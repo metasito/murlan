@@ -24,15 +24,15 @@ const placed = (line: SeatLine, need: number, h: number): Priced => {
   return { rect: { x, y: line.y - h / 2, w, h }, need };
 };
 
-/** The count's box for a seat holding `cards`: its last one is said louder. */
-export const seatCountBox = (cards: number) => (cards === 1 ? SEAT_COUNT.last : SEAT_COUNT);
+/** The count's box: a seat's `last` card is said louder. */
+export const seatCountBox = (last: boolean) => (last ? SEAT_COUNT.last : SEAT_COUNT);
 
 /** A seat's name, with the count of its `cards` beside it, or alone on null. A name longer than its room is cut; the count never is. */
 export function seatNameRow(line: SeatLine, name: string, cards: number | null, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
   const u = keyScale(scale);
   const { face, ...set } = seatNameSet(scale);
   const words = faceWordsWidth(face, { ...set, size: set.size * Math.min(osFontScale, TABLE_FONT_SCALE_MAX) }, locale, name, pricing);
-  return placed(line, words + (cards === null ? 0 : (SEAT_COUNT.gap + seatCountBox(cards).w) * u), SEAT_LINE.nameH * u);
+  return placed(line, words + (cards === null ? 0 : (SEAT_COUNT.gap + seatCountBox(cards === 1).w) * u), SEAT_LINE.nameH * u);
 }
 
 /** What became of a seat: it passed, its player left, or is reconnecting with `seconds` of grace shown. */

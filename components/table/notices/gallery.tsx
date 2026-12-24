@@ -1,13 +1,12 @@
 import type { ReactElement } from "react";
 import { useSharedValue } from "react-native-reanimated";
 import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
-import { START_CARD } from "@/lib/game/gameEngine";
 import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
-import { EmptyHandLine, WaitingLine } from "./tableLines";
+import { EmptyHandLine } from "./tableLines";
 import { OfflinePill, PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
-import { RoundResultNote, WhoStartsCard } from "./panels";
+import { RoundResultNote } from "./panels";
 import { TrickWinnerMark } from "./pileNotices";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
@@ -86,41 +85,6 @@ export const NOTICE_GALLERY = {
     { name: "you finished third, online", tone: "neutral", render: (scale) => <SettledResult place={3} scale={scale} /> },
     { name: "you finished last, online", tone: "neutral", render: (scale) => <SettledResult place={4} scale={scale} /> },
   ],
-  whoStarts: [
-    {
-      name: "a seat holds the start card, gated",
-      tone: "neutral",
-      render: (scale) => (
-        <WhoStartsCard
-          gated
-          scale={scale}
-          starterName="Besnik"
-          starterIsViewer={false}
-          reason={{ type: "start_card", card: { id: "3_clubs", rank: "3", suit: "clubs", isJoker: false }, playerIdx: 1 }}
-        />
-      ),
-    },
-    {
-      name: "you hold the 3 of spades",
-      tone: "neutral",
-      render: (scale) => (
-        <WhoStartsCard
-          gated={false}
-          scale={scale}
-          starterName="Ana"
-          starterIsViewer
-          reason={{ type: "start_card", card: START_CARD, playerIdx: 0 }}
-        />
-      ),
-    },
-    {
-      name: "a seat lost the round",
-      tone: "neutral",
-      render: (scale) => (
-        <WhoStartsCard gated scale={scale} starterName="Gent" starterIsViewer={false} reason={{ type: "lost_round", playerIdx: 3 }} />
-      ),
-    },
-  ],
   trickWinner: [{ name: "a seat took the round", tone: "lit", render: (scale) => <TrickWinnerMark scale={scale} name="Besnik" /> }],
   passed: [{ name: "a seat passed", tone: "quiet", render: (scale) => <PassedMark scale={scale} /> }],
   reconnecting: [
@@ -165,7 +129,6 @@ export const NOTICE_GALLERY = {
       render: (scale) => <TableNoteFloat note={{ type: "game_error", title: "Errore", hold: 4000 }} text="La mossa non è arrivata" scale={scale} strip={SHORT} />,
     },
   ],
-  waitingOthers: [{ name: "you went out", tone: "gold", render: (scale) => <WaitingLine scale={scale} /> }],
   emptyHand: [{ name: "your hand played out", tone: "gold", render: (scale) => <EmptyHandLine scale={scale} /> }],
   endMatchVote: [
     { name: "a seat left, no votes", tone: "neutral", render: (scale) => <EndMatchVote {...vote(false, 0)} scale={scale} /> },

@@ -4,13 +4,10 @@ import { appAt, appResumed, type PlatePaint, type Rect, type Stage } from "./hel
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { tap } from "./helpers/press";
 import { captureGameState, captureStateById, seatedSituation, type CaptureState } from "../../lib/captureStates";
-import { CARD_H, HAND_SCALE, tableScale } from "../../components/cardFaceModel";
-import { handVisibleH } from "../../components/seatLayout";
 import type { Card } from "../../lib/game/gameEngine";
 import { HAND_CARD_BOXES, HAND_SELECTED } from "./helpers/selectors.ts";
 
 const ONE_PT = 1;
-const HALF_PT = 0.5;
 const TURN = '[data-testid="notice-turn"]';
 const STAGES = [
   { name: "iPhone 16 Pro", width: 874, height: 402 },
@@ -166,46 +163,35 @@ function openingWithStartCard() {
   });
 }
 
-test("panel: who starts keeps its width, grows with its words and clips none of them at 1.2x", async ({ page, baseURL }) => {
+test("who starts: its words stand on the cloth, whole, clear of the hand and of every seat at 1.2x", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
 
   await page.setViewportSize(DESIGN);
   await resumeSaved(page, baseURL!, openingWithStartCard());
-  const plate = page.getByTestId("notice-whoStarts");
-  await expect(plate).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("who-starts")).toBeVisible({ timeout: 15_000 });
 
   const scaled = await page.evaluate((factor) => {
-    const plateEl = document.querySelector('[data-testid="notice-whoStarts"]') as HTMLElement;
-    const before = plateEl.getBoundingClientRect();
-    const texts = [...plateEl.querySelectorAll<HTMLElement>("*")].filter((el) =>
-      [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
-    );
+    const box = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+    const words = document.querySelector('[data-testid="who-starts"]') as HTMLElement;
+    const texts = [...words.querySelectorAll<HTMLElement>("*")].filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
     for (const el of texts) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * factor}px`;
-    const after = plateEl.getBoundingClientRect();
-    const clipped = texts
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.right > after.right + 0.5 || r.bottom > after.bottom + 0.5 || el.scrollWidth > el.clientWidth + 1;
-      })
-      .map((el) => el.textContent);
-    const tile = plateEl.querySelector('[data-testid="notice-tile"]')!.getBoundingClientRect();
-    const rank = texts.find((el) => el.closest('[data-testid="notice-tile"]'))!;
-    const range = document.createRange();
-    range.selectNodeContents(rank);
-    const ink = range.getBoundingClientRect();
-    const tileHolds = ink.left >= tile.left - 0.5 && ink.right <= tile.right + 0.5 && ink.top >= tile.top - 0.5 && ink.bottom <= tile.bottom + 0.5;
-    return { widthBefore: before.width, widthAfter: after.width, grew: after.height > before.height, texts: texts.length, clipped, tileHolds };
+    const cloth = box("table-cloth");
+    const hand = Math.min(...[...document.querySelectorAll('[data-testid="card-box"]')].map((el) => el.getBoundingClientRect().top));
+    const drawn = texts.map((el) => ({ text: el.textContent, r: el.getBoundingClientRect(), cut: el.scrollWidth > el.clientWidth + 1 }));
+    return {
+      texts: drawn.length,
+      cut: drawn.filter((d) => d.cut).map((d) => d.text),
+      off: drawn.filter(({ r }) => r.left < cloth.left || r.right > cloth.right || r.top < cloth.top || r.bottom > hand + 1).map((d) => d.text),
+    };
   }, FONT_SCALE);
-  expect(scaled.texts, "the panel has no words to scale").toBeGreaterThan(1);
-  expect(scaled.widthAfter).toBeCloseTo(scaled.widthBefore, 1);
-  expect(scaled.grew, "at 1.2x the panel did not grow with its words").toBe(true);
-  expect(scaled.clipped, "at 1.2x these run past the panel").toEqual([]);
-  expect(scaled.tileHolds, "at 1.2x the start card's rank runs past its tile").toBe(true);
+  expect(scaled.texts, "there are no words to scale").toBeGreaterThan(1);
+  expect(scaled.cut, "at 1.2x these are cut").toEqual([]);
+  expect(scaled.off, "at 1.2x these leave the cloth or run into the hand").toEqual([]);
 });
 
 const REJECT = '[data-testid="notice-rejectFloat"]';
-const WAITING = '[data-testid="notice-waitingOthers"]';
+const WAITING = '[data-testid="finish-stand"]';
 
 test("reject: a refused GIOCA floats its reason above GIOCA, on its right edge, and it goes", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
@@ -236,7 +222,7 @@ test("reject: a refused GIOCA floats its reason above GIOCA, on its right edge, 
   expect.soft(gioca.y - (got.y + got.h), "the gap over GIOCA").toBeGreaterThan(0);
 });
 
-test("waiting: a seat gone out waits on a pill over the hand's row, centred on it", async ({ browser, baseURL }) => {
+test("waiting: a seat gone out stands over the hand's row, centred on it", async ({ browser, baseURL }) => {
   test.setTimeout(120_000);
   const save = offlineSave({
     seats: 4,
@@ -246,14 +232,15 @@ test("waiting: a seat gone out waits on a pill over the hand's row, centred on i
   });
   save.gameState.players[0].finishPosition = 1;
   const app = await appResumed(browser, baseURL!, save);
-  await expect.poll(async () => (await app.plate(WAITING))?.opacity, { message: "the line shown", timeout: 30_000 }).toBe(1);
+  await expect.poll(() => app.page.getByTestId("finish-stand").evaluate((el) => Number(getComputedStyle(el).opacity)), { message: "the line shown", timeout: 30_000 }).toBe(1);
   const [got] = await app.boxes(WAITING);
   const [zone] = await app.boxes('[data-testid="hand-zone"]');
+  const [pile] = await app.boxes('[data-testid="pile-area"]');
   await app.close();
 
-  const row = zone.y + zone.h - handVisibleH(CARD_H(tableScale(DESIGN) * HAND_SCALE)) / 2;
-  expect.soft(Math.abs(got.x + got.w / 2 - (zone.x + zone.w / 2)), "the pill's centre off the row's").toBeLessThanOrEqual(ONE_PT);
-  expect.soft(Math.abs(got.y + got.h / 2 - row), "the pill's middle off the row's").toBeLessThanOrEqual(HALF_PT);
+  expect.soft(Math.abs(got.x + got.w / 2 - (zone.x + zone.w / 2)), "its centre off the row's").toBeLessThanOrEqual(ONE_PT);
+  expect.soft(got.y + got.h, "its foot over the window's edge").toBeLessThanOrEqual(zone.y + zone.h);
+  expect.soft(got.y - (pile.y + pile.h), "the gap under the pile").toBeGreaterThan(0);
 });
 
 const LAST_BADGE = '[data-testid="top-seat"] [data-testid="seat-card-count"]';

@@ -11,6 +11,7 @@ import { passedSeats } from "@/components/passes";
 import { handCountOf } from "@/shared/protocol";
 import Animated, {
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
   withDelay,
@@ -396,8 +397,9 @@ function useRise(up: boolean, u: number) {
 
 /** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
 function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: number; side: OpponentSide }) {
-  const left = useSecondsLeft(clock, clock.counting);
-  if (left <= 0 || left > urgentThresholdSeconds(clock.seconds)) return null;
+  const urgent = urgentThresholdSeconds(clock.seconds);
+  const left = useSecondsLeft(clock, clock.counting, urgent + 1);
+  if (left <= 0 || left > urgent) return null;
   const out = -SECONDS_OUT * scale;
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
@@ -412,13 +414,16 @@ function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: numb
 function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean; place?: number; scale: number }) {
   const { t } = useTranslation();
   const u = keyScale(scale);
-  const box = seatCountBox(last ? 1 : cards);
+  const box = seatCountBox(last);
   const text = { fontSize: tableFontSize(last ? LAST_FS : COUNT_FS, u) };
+  const { swell, glow } = useLastSwell(last);
+  const corner = { borderRadius: COUNT_RADIUS * u };
   return (
-    <View
+    <Animated.View
       testID="seat-card-count"
-      style={[seatStyles.count, last && seatStyles.countLast, last && { borderWidth: LAST_EDGE * u }, { minWidth: box.w * u, height: box.h * u, borderRadius: COUNT_RADIUS * u, marginLeft: SEAT_COUNT.gap * u }]}
+      style={[swell, seatStyles.count, last && seatStyles.countLast, last && { borderWidth: LAST_EDGE * u }, { minWidth: box.w * u, height: box.h * u, marginLeft: SEAT_COUNT.gap * u }, corner]}
     >
+      {last && <Animated.View testID="seat-last-glow" pointerEvents="none" style={[StyleSheet.absoluteFill, corner, { boxShadow: `0px 0px ${LAST_SWELL.glow * u}px ${LAST_SWELL.spread * u}px ${LastCard.glow}` }, glow]} />}
       {place !== undefined ? (
         <View {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(place, t) }))}>
           <TableText testID="seat-finish-place" {...a11yHidden()} style={[seatStyles.countText, text]}>
@@ -428,8 +433,26 @@ function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean
       ) : (
         <TableText style={[seatStyles.countText, last && seatStyles.countTextLast, text]}>{cards}</TableText>
       )}
-    </View>
+    </Animated.View>
   );
+}
+
+/** The badge swells once as its seat comes down to one card, never for a seat first drawn holding one. */
+function useLastSwell(last: boolean) {
+  const reduceMotion = usePrefersReducedMotion();
+  const at = useOwnedValue(1);
+  const was = useRef(last);
+  useEffect(() => {
+    const fell = last && !was.current;
+    was.current = last;
+    if (!fell || reduceMotion) return;
+    at.set(0);
+    at.set(withDelay(Motion.duration.shift, withTiming(1, { duration: LAST_SWELL.lasts, easing: Easing.linear, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never));
+  }, [last, reduceMotion, at]);
+  const height = useDerivedValue(() => Math.sin(Math.PI * at.value ** LAST_SWELL.early));
+  const swell = useAnimatedStyle(() => ({ transform: [{ scale: 1 + LAST_SWELL.by * height.value }] }));
+  const glow = useAnimatedStyle(() => ({ opacity: height.value }));
+  return { swell, glow };
 }
 
 export const OpponentSeat = memo(function OpponentSeat({
@@ -497,7 +520,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   const hand = finishPos === undefined ? cards : 0;
   const u = keyScale(scale);
 
-  const counts = finishPos === undefined ? cards > 0 : placementMetal(finishPos, seats) === null;
+  // Priced from the hand it is dealt, not the cards landed so far: the name keeps one place through the deal.
+  const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
   const row = seatNameRow(nameLine, player.name, counts ? held : null, scale, locale, osFontScale).rect;
@@ -537,7 +561,11 @@ export const OpponentSeat = memo(function OpponentSeat({
           >
             {player.name}
           </TableText>
-          {counts && <SeatCount cards={cards} last={finishPos === undefined && held === 1} place={finishPos} scale={scale} />}
+          {counts && (cards > 0 || finishPos !== undefined ? (
+            <SeatCount cards={cards} last={finishPos === undefined && held === 1} place={finishPos} scale={scale} />
+          ) : (
+            <View style={{ flexShrink: 0, width: (SEAT_COUNT.gap + seatCountBox(held === 1).w) * u }} />
+          ))}
         </View>
       )}
       {!focusMode && says && under && (
@@ -564,6 +592,8 @@ const SEAT_OUT = { filter: "grayscale(0.75) brightness(0.62)" } as const;
 const COUNT_FS = 14;
 const LAST_FS = 16;
 const LAST_EDGE = 1.5;
+/** Up fast and down slowly: `early` bends the half wave towards its start. */
+const LAST_SWELL = { lasts: 620, early: 0.55, by: 0.38, glow: 14, spread: 3 };
 const COUNT_RADIUS = 5;
 
 const seatStyles = StyleSheet.create({

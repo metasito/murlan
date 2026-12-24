@@ -396,6 +396,10 @@ export const en = {
 
   // ------------------------------------------------------------- gameShared.*
   "gameShared.emptyHand": "Hand empty",
+  "gameShared.opens": "{{name}} starts",
+  "gameShared.opensYou": "You start",
+  "gameShared.opensAfterLoss": "After losing the round",
+  "gameShared.opensAfterWin": "After winning the round, no exchange",
   "gameShared.startReasonCard": "{{name}} starts – holds the {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(the 3♠ was not dealt)",
   "gameShared.startReasonOneWaySub": "{{name}} had nothing from 3 to 10 to give back",
@@ -446,7 +450,7 @@ export const en = {
   "gameTable.playA11ySpokenWrongLength": "it must have the same number of cards as the one on the table",
   "gameTable.playA11yValid": "Play the selected cards",
   "gameTable.playA11yUnavailable": "Play – unavailable: {{reason}}",
-  "gameTable.waitingOthers": "You're out. Waiting for the others…",
+  "gameTable.waitingOthers": "Waiting for the others…",
   "gameTable.moveCardLeft": "Move this card left",
   "gameTable.moveCardRight": "Move this card right",
   "gameTable.startCardBannerSelf": "You start – you hold the {{rank}}{{suit}}",
@@ -836,7 +840,7 @@ export const en = {
   "tutorial.beat.royal.instruction": "Dea answers with a bomb of 5s: only a straight of one suit beats it.",
   "tutorial.beat.royal.tip": "The strongest combination: a rule of this version.",
   "tutorial.beat.royal.opponentLabel": "Dea played: Bomb of 5s",
-  "tutorial.beat.royal.successNarrative": "Only a higher royal straight with the same number of cards beats it.",
+  "tutorial.beat.royal.successNarrative": "Nice! Only a higher royal straight with the same number of cards beats it.",
 
   "tutorial.beat.exchange.title": "The card exchange",
   "tutorial.beat.exchange.instruction": "You won: Dea gave you her strongest card. Give one back, from 3 to 10.",

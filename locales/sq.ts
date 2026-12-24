@@ -396,6 +396,10 @@ export const sq: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------- gameShared.*
   "gameShared.emptyHand": "Letrat mbaruan",
+  "gameShared.opens": "{{name}} fillon",
+  "gameShared.opensYou": "Fillon ti",
+  "gameShared.opensAfterLoss": "Pas raundit të humbur",
+  "gameShared.opensAfterWin": "Pas raundit të fituar, pa shkëmbim",
   "gameShared.startReasonCard": "{{name}} fillon – ka {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(3♠ nuk u nda)",
   "gameShared.startReasonOneWaySub": "{{name}} nuk kishte letër nga 3 në 10 për ta kthyer",
@@ -446,7 +450,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.playA11ySpokenWrongLength": "duhet të ketë të njëjtin numër letrash si ajo në tavolinë",
   "gameTable.playA11yValid": "Luaj letrat e zgjedhura",
   "gameTable.playA11yUnavailable": "Luaj – jo e disponueshme: {{reason}}",
-  "gameTable.waitingOthers": "I mbarove letrat. Në pritje të të tjerëve…",
+  "gameTable.waitingOthers": "Në pritje të të tjerëve…",
   "gameTable.moveCardLeft": "Zhvendose këtë letër majtas",
   "gameTable.moveCardRight": "Zhvendose këtë letër djathtas",
   "gameTable.startCardBannerSelf": "Fillon ti – ke {{rank}}{{suit}}",
@@ -836,7 +840,7 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.beat.royal.instruction": "Dea përgjigjet me një katërshe me 5: e mund vetëm një shkallë e së njëjtës ngjyrë.",
   "tutorial.beat.royal.tip": "Kombinimi më i fortë: rregull i këtij versioni.",
   "tutorial.beat.royal.opponentLabel": "Dea luajti: katërshe me 5",
-  "tutorial.beat.royal.successNarrative": "E mund vetëm një shkallë mbretërore më e lartë me të njëjtin numër letrash.",
+  "tutorial.beat.royal.successNarrative": "Bravo! E mund vetëm një shkallë mbretërore më e lartë me të njëjtin numër letrash.",
 
   "tutorial.beat.exchange.title": "Shkëmbimi i letrave",
   "tutorial.beat.exchange.instruction": "Fitove: Dea të dha letrën e saj më të fortë. Ktheji një nga 3 deri në 10.",

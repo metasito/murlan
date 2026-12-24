@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { alpha, createParticles, dealSpecks, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
 import { SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
@@ -129,15 +129,6 @@ describe("what a landing throws", () => {
   test("the fullest moment fits the budget", () => {
     for (const all of [thrown("bomb_on_bomb", 4), matchPieces({ x: 200, y: 180 }, 844, 1, mulberry32(3))]) assert.ok(all.length <= PARTICLE_BUDGET, String(all.length));
   });
-});
-
-test("a dealt card's specks wait for it to land", () => {
-  const specks = dealSpecks({ x: 400, y: 100 }, 0.6, DUST, 1, mulberry32(1));
-  assert.equal(specks.length, 3);
-  for (const p of specks) {
-    assert.equal(p.delay, 0.6);
-    assert.ok(Math.hypot(p.x - 400, p.y - 100) < 12);
-  }
 });
 
 test("a won match throws its pieces from the winner's frame, then rains the rest from over the window, across all of it", () => {

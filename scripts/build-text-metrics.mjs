@@ -48,17 +48,6 @@ export const TABLE_TEXT = {
     key: ["common.retry"],
   },
   offline: { text: ["offlineBanner.text"] },
-  whoStarts: {
-    main: [
-      "gameShared.startReasonCard",
-      "gameShared.startReasonLostRound",
-      "gameShared.startReasonWonNoExchange",
-      "gameTable.startCardBannerSelf",
-    ],
-    sub: ["gameShared.startReasonCardSub", "gameShared.startReasonOneWaySub", "gameShared.startReasonOneWaySubYou"],
-    hint: ["gameShared.startReasonDismiss"],
-    disc: ["gameShared.you"],
-  },
   leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
   roundResult: {
     main: ["gameTable.roundFinished", "result.position1", "result.position2", "result.position3", "result.position4"],
@@ -69,7 +58,6 @@ export const TABLE_TEXT = {
   reconnecting: { text: ["gameTable.seatReconnecting"] },
   vacated: { text: ["game.seatLeft"] },
   passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle", "exchange.chipGive"] },
-  waitingOthers: { text: ["gameTable.waitingOthers"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
   roundVote: { text: ["result.nextRound", "roundOverOverlay.nextRoundWaiting"] },
   endMatchVote: { text: ["game.endMatchVoteShort"] },

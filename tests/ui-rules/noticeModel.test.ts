@@ -60,14 +60,9 @@ test("every selector's box is the mockup's", () => {
   }
 });
 
-// G1's approved line: padding=10 gap=6 radius=12 width=280.
-test("the who-starts panel takes G1's numbers, and its lines keep the table's floor", () => {
+test("a panel's lines keep the table's floor", () => {
   for (const s of SCALES) {
-    const box = noticeBox("whoStarts", s);
-    for (const [key, px] of [["padX", 10], ["padY", 10], ["gap", 6], ["radius", 12], ["width", 280]] as const) {
-      near(box[key] ?? NaN, at(px, s), `#panel ${key} at ${s}`);
-    }
-    assert.equal(box.height, undefined, "the panel grows with its words");
+    assert.equal(noticeBox("leftTable", s).height, undefined, "the panel grows with its words");
     for (const [line, px] of [["main", 15], ["sub", 11], ["hint", 10]] as const) {
       near(panelLine(line, s).fontSize, Math.max(at(px, s), 10), `${line} type at ${s}`);
     }

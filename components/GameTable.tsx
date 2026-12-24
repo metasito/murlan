@@ -30,6 +30,7 @@ import {
   handRaised,
   keyScale,
   handVisibleH,
+  keyFoot,
   HAND_ZONE_ALIGN,
   arrangeOpponents,
   viewerOwnsSeat,
@@ -55,7 +56,7 @@ import {
   type LeftTableNote,
   type RoundVoteNote,
 } from "@/components/table/notices/netNotes";
-import { WaitingLine } from "@/components/table/notices/tableLines";
+import { FinishStand } from "@/components/table/finishStand";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
@@ -64,7 +65,7 @@ import { pillSays, ScorePill, standingsSpoken } from "@/components/table/scorePi
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
-import { LeavingRoom, useArrival, useHung, useTableRise, type Leaving } from "@/components/table/arrival";
+import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
@@ -85,7 +86,7 @@ import {
   harnessState,
 } from "@/components/table/chrome";
 import { KnobGlyph } from "@/components/table/knobGlyph";
-import { RoundResultNote, WhoStartsPanel } from "@/components/table/notices/panels";
+import { RoundResultNote } from "@/components/table/notices/panels";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
 import { panelParts, playerLabel } from "@/components/table/noticeModel";
 import { canBeatPileOf, type TableFacts } from "@/lib/table/stagedPlay";
@@ -124,6 +125,7 @@ import { topPlay } from "@/components/table/trick";
 import { warmCardArt } from "@/components/CardView";
 import { BombFlash } from "@/components/table/bombFlash";
 import { BombWord } from "@/components/table/bombWord";
+import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
 import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
@@ -170,6 +172,8 @@ const RAIL_Z = { zIndex: Layer.rail } as const;
 const HELD_CLOCK_Z = { zIndex: Layer.clock } as const;
 
 const FOCUS_AFTER = [`${byTestId("left-table")} [role="button"]`, `${byTestId("round-vote")} [role="button"]`, HAND_STOP];
+/** The share of the cloth the words on it may take. */
+const OPENING_ROOM = 0.92;
 const NO_DISMISS = () => {};
 /** How far below its place the round's result rises from, at scale 1. */
 const NOTE_RISE = 8;
@@ -454,6 +458,8 @@ export function GameTable({
   const isFinished = viewer?.finishPosition !== undefined;
   // The round's end places the last player too, still holding cards: they keep their hand, untold.
   const wentOut = viewer?.finishPosition !== undefined && handCountOf(viewer) === 0;
+  const [resumedOut, setResumedOut] = useState(wentOut);
+  if (resumedOut && !wentOut) setResumedOut(false);
   const isNewTrick = gameState.lastPlayedCombination === null;
 
   // A spectator receives every hand blanked, so the bottom seat's cards come
@@ -608,6 +614,8 @@ export function GameTable({
   const arrival = useArrival();
   const rise = useTableRise(arrival, H);
   const hanging = useHung(arrival, scoreAtRest.top + scoreAtRest.restH * scoreAtRest.scale);
+  const standing = useStanding(arrival);
+  const keysStand = useStanding(arrival);
   const comings = useMemo(() => {
     if (!arrival) return null;
     const { clock, seats: places } = arrival;
@@ -791,12 +799,13 @@ export function GameTable({
   useEffect(() => {
     if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H });
   }, [nearlyOver, mode, locale, W, H]);
+  const clothSinking = useTableSinking(matchEnding.clock, H);
+  const tableSinking = useTableSinking(matchEnding.clock, H);
   const effects = useRef<ParticleEmitter>(null);
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
     const { box, unit } = layout.matchBoard;
-    const half = (BOARD.frame[0] * unit) / 2;
-    effects.current?.emit(matchPieces({ x: box.x + (BOARD.column * unit) / 2, y: box.y + half * BOARD.frameTall }, layout.window.width, scale, tableRng()));
+    effects.current?.emit(matchPieces({ x: box.x + (BOARD.column * unit) / 2, y: box.y + box.h / 2 }, layout.window.width, scale, tableRng()));
   };
   useAnimatedReaction(
     () => matchEnding.clock.value >= FRAME_LANDED,
@@ -994,6 +1003,16 @@ export function GameTable({
       ? { name: players[oneWayPhase.winnerIdx]?.name ?? "", isViewer: viewerOwnsSeat(oneWayPhase.winnerIdx, viewerSeat, spectating) }
       : undefined;
 
+  const opening: WhoStarts | null =
+    hand !== "covered" && !gameState.roundOver && (startGated || startCardDue) && whoStarts
+      ? {
+          reason: whoStarts,
+          starterName: players[whoStarts.playerIdx]?.name ?? "",
+          starterIsViewer: viewerOwnsSeat(whoStarts.playerIdx, viewerSeat, spectating),
+          nothingBack,
+        }
+      : null;
+
   useBenchHandle("tableAnchors", () => ({ width: W, height: H, anchors }));
   const seatTable: SeatTable = {
     onMoveSeat,
@@ -1052,12 +1071,13 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} rise={arrival ? rise : undefined}>
+          <TablePicture rim={layout.rim} rise={matchOnTable ? clothSinking : arrival ? rise : undefined}>
             <TurnLight places={layout.turnLight} on={lightOn} />
           </TablePicture>
           <ClothDark dark={clothDark} />
-          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} />
-          <YourTurn at={layout.bombWord} scale={furniture} turn={turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
+          <WhoStartsWords at={layout.bombWord} room={cloth.w * OPENING_ROOM} scale={furniture} who={opening} arriving={arrival ? standing : undefined} />
+          <YourTurn at={layout.bombWord} scale={furniture} turn={opening ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
 
@@ -1132,7 +1152,7 @@ export function GameTable({
               away={matchOnTable}
             />
             )}
-            {matchOnTable && <MatchRoom mode={mode} ending={matchEnding.clock} />}
+            {matchOnTable && <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />}
           </Animated.View>
         )}
 
@@ -1243,25 +1263,10 @@ export function GameTable({
           />
         )}
 
-        {/* Over the whole table rather than inside the mid band: while gated it holds
-            the table as well as saying something, so the first tap is spent clearing
-            it instead of playing a card; then it stays, holding nothing, until the first play. */}
-        {hand !== "covered" && !gameState.roundOver && (startGated || startCardDue) && whoStarts && (
-          <WhoStartsPanel
-            reason={whoStarts}
-            starterName={players[whoStarts.playerIdx]?.name ?? ""}
-            starterIsViewer={viewerOwnsSeat(whoStarts.playerIdx, viewerSeat, spectating)}
-            nothingBack={nothingBack}
-            gated={startGated}
-            veiled={veil.sheet}
-            onDone={() => setOpeningSpent(true)}
-            scale={scale}
-            tableLeft={frame.tableLeft}
-            tableRight={frame.tableRight}
-          />
-        )}
+        {/* Over the whole table: while gated it takes the first tap, which clears it instead of playing a card. */}
+        {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} onDone={() => setOpeningSpent(true)} />}
 
-        <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle]}>
+        <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle, arrival && keysStand]}>
           <ControlRail
             veiled={behindCoverOnly}
             corners={corners}
@@ -1336,6 +1341,7 @@ export function GameTable({
             TABLE_Z,
             layout.tableBox,
             greyStyle,
+            matchOnTable && [{ transformOrigin: `${W / 2 - layout.tableBox.left}px ${H / 2 - layout.tableBox.top}px` }, tableSinking],
           ]}
         >
           <A11yVeil veil={behindVeil}>
@@ -1447,7 +1453,7 @@ export function GameTable({
               <A11yVeil veil={handVeil}>
               {wentOut ? (
                 <View style={[styles.finishedRow, { height: dock ? layout.handZone.y + layout.handZone.h - layout.dock.y - layout.dock.h : handVisibleH(handCardH) }]}>
-                  {!gameState.roundOver && <WaitingLine scale={scale} />}
+                  <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
                 </View>
               ) : (
                 <HandRow
@@ -1552,6 +1558,6 @@ const styles = StyleSheet.create({
   handButton: { position: "absolute" },
 
 
-  finishedRow: { alignItems: "center", justifyContent: "center" },
+  finishedRow: { alignItems: "center", justifyContent: "flex-end" },
 
 });

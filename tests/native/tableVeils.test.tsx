@@ -133,7 +133,6 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'bomb-word': 'silent',
   'bomb-flash': 'silent',
   'grey-scrim': 'silent',
-  'notice-whoStarts': 'silent',
   'start-reason-gate': 'silent',
   'notice-errorToast': 'silent',
   'table-status': 'table',
@@ -169,7 +168,7 @@ const DRAWS: Record<Fixture, string[]> = {
   scoreOpen: ['score-pill-layer', 'round-vote'],
   refusal: ['left-table', 'float-status'],
   matchEnd: ['score-pill-layer', 'match-board-layer', 'round-vote'],
-  startCard: ['who-starts-status', 'notice-whoStarts'],
+  startCard: ['who-starts-status'],
 };
 
 beforeEach(() => setStoredMotion('on'));

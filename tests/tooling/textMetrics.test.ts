@@ -129,7 +129,6 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     opaque: [],
   },
   "lib/placement.ts": { why: "a place's ordinal, the words a notice's slot is filled with", keys: [], opaque: ['positionLabel: t(positionLabelKey(placement) ?? "result.position4")'] },
-  "components/CardView.tsx": { why: "a card's spoken hint", keys: ["cardView.selectedA11yHint"], opaque: [] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat", "cards.rankNumberPlural"], opaque: ["rankSpokenName: t(key)", "rankSpokenPlural: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
   "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint"], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
@@ -140,14 +139,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     keys: ["onlineGame.awayPoints", "onlineGame.awayCards", "onlineGame.awayRounds", "onlineGame.awayTitle"],
     opaque: [],
   },
-  "components/TutorialScreen.tsx": {
-    why: "the tutorial's own card words",
-    keys: [
-      "gameTable.playLabelGioca", "tutorial.progressText", "tutorial.skip", "tutorial.onTable", "tutorial.yourHand", "tutorial.pass",
-      "tutorial.playCombination", "tutorial.continue", "tutorial.yourHandAfterReceiving", "tutorial.justReceived", "tutorial.giveback", "tutorial.rereadRules", "tutorial.backToHome", "tutorial.backA11yLabel", "tutorial.skipA11yLabel", "gameTable.a11yYourTurn",
-    ],
-    opaque: [],
-  },
+  "components/tutorial/TutorialStage.tsx": { why: "the tutorial's own card words", keys: ["gameTable.a11yYourTurn", "tutorial.justReceived"], opaque: [] },
   "lib/i18n.ts": { why: "the translator itself", keys: ["common.unknownError"], opaque: ["tn: t(pluralKey(base, count), { count, ...params })"] },
 };
 
@@ -417,15 +409,18 @@ test("a glyph the served font lacks is listed by codepoint, not measured as noth
       for (const cp of run.fallback) assert.match(cp, /^U\+[0-9A-F]{4,6}$/, `${locale} ${key} lists ${cp}`);
     }
   }
-  assert.ok(
-    SUPPORTED_LOCALES.some((l) => runsOf(TEXT_METRICS, l).some(([, run]) => run.fallback.length > 0)),
-    "no run lists a fallback glyph, yet the combo names carry emoji the family has none of"
-  );
+});
+
+test("a suit a notice starts writing, which the served font lacks, is listed and given a width", async () => {
+  const key = specKeys[0]!;
+  const en = { ...catalogs.en, [key]: "3♠" } as Record<string, string>;
+  const planted = await textMetrics({ root: repoRoot, locales: { ...catalogs, en } });
+  assert.deepEqual([...new Set(runsOf(planted, "en").flatMap(([, run]) => run.fallback))], ["U+2660"]);
+  assert.ok((planted.fallbackEm as Record<string, number>)["U+2660"]! > 0);
 });
 
 test("every fallback glyph a run lists has an assumed width, and no other does", () => {
   const listed = new Set(SUPPORTED_LOCALES.flatMap((l) => runsOf(TEXT_METRICS, l).flatMap(([, run]) => run.fallback)));
-  assert.ok(listed.size > 0, "no run lists a fallback glyph: the check has stopped seeing the emoji");
   assert.deepEqual(Object.keys(TEXT_METRICS.fallbackEm).sort(), [...listed].sort());
 });
 

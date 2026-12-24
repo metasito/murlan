@@ -20,10 +20,6 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/screens/FriendsScreen.tsx person-add": [1, GOLD_CTA],
   "components/screens/FriendsScreen.tsx search": [1, GOLD_CTA],
   "components/RulesScreen.tsx school": [1, GOLD_CTA],
-  "components/TutorialScreen.tsx arrow-forward": [2, GOLD_CTA],
-  "components/TutorialScreen.tsx game-controller": [1, GOLD_CTA],
-  "components/TutorialScreen.tsx play": [1, GOLD_CTA],
-  "components/TutorialScreen.tsx swap-horizontal": [1, GOLD_CTA],
   "components/ErrorFallback.tsx refresh": [1, GOLD_CTA],
   "components/ReplayControls.tsx pause": [1, GOLD_CTA],
   "components/ReplayControls.tsx play": [1, GOLD_CTA],
@@ -36,7 +32,6 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/table/notices/netNotes.tsx flag": [1, SMALL_MARK],
   "components/table/notices/pileNotices.tsx star": [1, SMALL_MARK],
   "components/table/notices/tableLines.tsx checkmark-circle": [1, SMALL_MARK],
-  "components/table/notices/tableLines.tsx trophy": [1, SMALL_MARK],
   "components/table/medal.tsx trophy": [1, SMALL_MARK],
 };
 

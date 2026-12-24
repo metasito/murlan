@@ -60,16 +60,16 @@ export function lookedDown(clock: number): number {
   return eased(along(clock, LOOK_DOWN.from, LOOK_DOWN.to), "inOutSoft");
 }
 
-export function roomPose(clock: number, height: number): { y: number; scale: number } {
+/** The room with the camera `k` of the way down from it to the table. */
+export function roomPose(k: number, height: number): { y: number; scale: number } {
   "worklet";
-  const k = lookedDown(clock);
   return { y: -ROOM.up * height * k, scale: 1 + ROOM.grow * k };
 }
 
-export function tablePose(clock: number, height: number): { y: number; scale: number; lean: number } {
+export function tablePose(k: number, height: number): { y: number; scale: number; lean: number } {
   "worklet";
-  const k = 1 - lookedDown(clock);
-  return { y: TABLE.below * height * k, scale: 1 + TABLE.grow * k, lean: TABLE.lean * k };
+  const left = 1 - k;
+  return { y: TABLE.below * height * left, scale: 1 + TABLE.grow * left, lean: TABLE.lean * left };
 }
 
 const SEAT = { from: 50, apart: 45, takes: 450, hop: 26 };

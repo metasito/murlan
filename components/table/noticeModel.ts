@@ -5,7 +5,6 @@ import { CHIP_H, SEAT_LINE, TOP_ROW_H, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
-import { createDeck, getCardDisplayRank } from "../../lib/game/gameEngine.ts";
 
 export type NoticeShape = "pill" | "bar" | "chip" | "float" | "panel";
 export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" | "gold" | "quiet";
@@ -30,7 +29,6 @@ const MOCKUP = {
   // The mockup draws no table note: the refusal's two-line plate at the toast's width, or one row as wide as the strip lets it.
   "#n-note": { ...REJECT, maxWidth: TOAST.maxWidth },
   "#n-note-row": { ...REJECT, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
-  "#n-waiting": EXTRA_PILL,
   "#n-empty": EXTRA_PILL,
   "#n-vote": EXTRA_PILL,
 } as const;
@@ -63,7 +61,6 @@ export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
 export const NOTICES = {
   turn: { shape: "bar", selector: ".chip", tones: ["neutral", "ok", "bad"], line: "turn" },
   offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
-  whoStarts: { shape: "panel", selector: "#panel", tones: ["neutral"] },
   leftTable: { shape: "panel", selector: "#panel", tones: ["neutral"] },
   roundResult: { shape: "panel", selector: "#panel", tones: ["neutral"], strip: true },
   passed: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
@@ -76,7 +73,6 @@ export const NOTICES = {
   errorToast: { shape: "float", selector: "#n-toast", tones: ["bad"] },
   tableNote: { shape: "float", selector: "#n-note", tones: ["neutral", "bad"] },
   tableNoteRow: { shape: "float", selector: "#n-note-row", tones: ["neutral", "bad"] },
-  waitingOthers: { shape: "pill", selector: "#n-waiting", tones: ["gold"] },
   emptyHand: { shape: "pill", selector: "#n-empty", tones: ["gold"] },
   endMatchVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },
   roundVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },
@@ -112,14 +108,11 @@ export type RuntimeBound = { chars: number } | { maxWidth: number; lines: number
 type RuntimePx = { chars: number } | "plate";
 
 const CLOCK_CHARS = clockDigits(CLOCK_CEILING_MS);
-/** Only a suited card draws a tile. */
-const RANK_CHARS = Math.max(...createDeck().filter((card) => card.suit !== null).map((card) => getCardDisplayRank(card.rank).length));
 const POINTS_CHARS = 3;
 const TALLY_CHARS = `${SEATS_MAX}/${SEATS_MAX}`.length;
 
 const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = {
   turn: { strong: { chars: CLOCK_CHARS } },
-  whoStarts: { name: { chars: USERNAME_MAX }, initial: { chars: 1 }, tile: { chars: RANK_CHARS } },
   trickWinner: { text: { chars: USERNAME_MAX } },
   rejectFloat: { text: "plate" },
   errorToast: { text: "plate" },
@@ -226,30 +219,23 @@ export const NOTICE_FACES = {
 /** `upper` is a key's alone: every other run is set in the case its words are written in. */
 export type NoticeRun = { face: keyof typeof NOTICE_FACES; upper: boolean; tabular: boolean };
 
-/** What a notice sets in a run of words: `NoticeText`'s plain and counted runs, `NoticeKey`, `NoticeDisc`'s word and initial, `NoticeName`, `NoticeTile`'s rank, `NoticeBadge` and `NoticeLine`'s three. */
-export type NoticeRole = "text" | "strong" | "key" | "disc" | "initial" | "name" | "tile" | "badge" | PanelLine;
+/** What a notice sets in a run of words: `NoticeText`'s plain and counted runs, `NoticeKey`, `NoticeBadge` and `NoticeLine`'s three. */
+export type NoticeRole = "text" | "strong" | "key" | "badge" | PanelLine;
 
 export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
   if (role === "text" || role === "strong") {
     return { face: role === "strong" || box.bold ? "bold" : "regular", upper: false, tabular: role === "strong" };
   }
   if (role === "key") return { face: "bold", upper: true, tabular: false };
-  if (role === "initial" || role === "disc" || role === "name" || role === "tile") return { face: "bold", upper: false, tabular: false };
   if (role === "badge") return { face: "bold", upper: false, tabular: true };
   return { face: PANEL_LINES[role].weight === 700 ? "bold" : "regular", upper: false, tabular: false };
 }
 
-const FLOAT_TOP = 300;
 const PILE_NOTE_BELOW = 60.8;
 
 /** The exchange's label: its centre, down from the pile's, clear of five cards lying there and of a hand raised under it. */
 export function pileNoteBelowPile(scale: number): number {
   return at(PILE_NOTE_BELOW, scale);
-}
-
-/** `.floatchip`'s top edge, up from the foot of the stage. */
-export function floatAboveFoot(scale: number): number {
-  return at(MOCKUP_STAGE_H - FLOAT_TOP, scale);
 }
 
 const PANEL_LINES = {
@@ -264,19 +250,13 @@ export function panelLine(line: PanelLine, scale: number): { fontSize: number; t
   return { fontSize: tableFontSize(at(px.font, 1), scale), tracking: at(px.tracking, scale) };
 }
 
-const PANEL_PARTS = { rowX: 7.5, subY: 2, tileW: 22, tileH: 30, tileRadius: 3, tileLip: 1.5, tileFont: 13, tileSuit: 11, disc: 24, discFont: 10 } as const;
+const PANEL_PARTS = { rowX: 7.5, subY: 2 } as const;
 
 export function panelParts(scale: number) {
   const p = PANEL_PARTS;
   return {
     rowGap: at(p.rowX, scale),
     subGap: at(p.subY, scale),
-    tile: { width: at(p.tileW, scale), height: at(p.tileH, scale), radius: at(p.tileRadius, scale) },
-    tileLip: at(p.tileLip, scale),
-    tileFont: tableFontSize(at(p.tileFont, 1), scale),
-    tileSuit: at(p.tileSuit, scale),
-    disc: at(p.disc, scale),
-    discFont: tableFontSize(at(p.discFont, 1), scale),
   };
 }
 

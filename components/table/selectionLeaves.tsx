@@ -100,7 +100,7 @@ export function GiocaControl({
   const pick = giving ? (ids[0] ?? null) : null;
   const picked = pick === null ? null : (hand.find((c) => c.id === pick) ?? null);
   const face = giocaFace({ lit, staged, giving: giving ? { picked: picked !== null } : null });
-  const { flashStyle } = useGiocaCues(selectedIds.length, isMyTurn && !isFinished);
+  const { flashStyle, swell } = useGiocaCues(selectedIds.length, isMyTurn && !isFinished, face === "ready");
 
   // GIOCA is the exchange's confirm: a second button would be the dialog this replaced (#532).
   const give = () => {
@@ -122,6 +122,7 @@ export function GiocaControl({
       sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(comboName(staged.combo.type, t), scale, locale)}
       rejectX={rejectX}
       flashStyle={flashStyle}
+      swell={swell}
       onPress={giving ? give : () => submit(selectedIds)}
       // The combination is left out of the name: a button renamed on every tap is
       // re-announced on every tap. `tests/e2e/helpers/bot.ts` reads this exact

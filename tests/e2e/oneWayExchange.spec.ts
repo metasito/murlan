@@ -66,8 +66,8 @@ for (const { locale, strings, viewport } of CASES) {
     expect(turn.x + turn.width).toBeLessThanOrEqual(viewport.width);
     await expect(page.getByTestId("exchange-pile-label")).toHaveCount(0);
 
-    await stepUntil(page, () => page.getByTestId("notice-whoStarts").isVisible(), "the who-starts panel", { chunkMs: 100 });
-    await expect(page.getByTestId("notice-whoStarts")).toContainText(strings["gameShared.startReasonOneWaySubYou"]);
+    await stepUntil(page, () => page.getByTestId("who-starts").isVisible(), "who starts", { chunkMs: 100 });
+    await expect(page.getByTestId("who-starts")).toContainText(strings["gameShared.startReasonOneWaySubYou"]);
     await step(page);
   });
 }

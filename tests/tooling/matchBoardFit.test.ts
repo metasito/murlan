@@ -9,12 +9,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, catalogs, translate, type Locale, type TranslationKey } from "../../shared/i18n.ts";
-import { USERNAME_MAX } from "../../shared/username.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { keyScale } from "../../components/seatLayout.ts";
 import { PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";
-import { BOARD, matchBoardPlace } from "../../components/table/matchBoardModel.ts";
-import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
+import { tableLayout } from "../../components/tableLayout.ts";
+import { BOARD, matchBoardPlace, winnerFrame } from "../../components/table/matchBoardModel.ts";
 import { pillRace } from "../../lib/game/scorePill.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -24,6 +23,8 @@ const fonts = {
   display: await loadFont(readFileSync(path.join(repoRoot, "public", "fonts", "SpecialGothic_Title.woff2"))),
 };
 type Face = keyof typeof fonts;
+/** The menu key in its corner. */
+const KEY = { x: 8, y: 8, w: 40, h: 40 };
 const TARGETS = [11, 16, 21, 26, 31, 41, 51];
 /** The short edges the table is drawn at, from the smallest phone to past the scale cap. */
 const UNITS = [320, 360, 390, 412, 600, 900].map((edge) => pillUnit(tableScale({ width: edge * 2, height: edge })));
@@ -44,7 +45,7 @@ const key = (text: string, u: number) => width("bold", text, BOARD.keys.text, u)
 const says = (locale: Locale) => (k: TranslationKey, params?: Record<string, string | number>) => translate(locale, k, params);
 
 const MEASURED = [
-  "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon", "matchBoard.winsName",
+  "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon",
   "result.matchOverTitle", "result.matchDrawTitle", "reactionLayer.phrase.goodGame", "result.position1", "result.position2", "result.position3", "result.position4",
   "result.home", "result.newMatch", "result.tableStops", "roundOverOverlay.nextRoundWaiting",
   "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.ratingLabel", "matchBoard.provisional",
@@ -52,14 +53,8 @@ const MEASURED = [
 /** The resting pill's words, which `tests/ui-rules/scorePillGeometry.test.ts` prices against its width in every language. */
 const PRICED_AT_REST = ["scorePill.place", "scorePill.of"];
 const SPOKEN_ONLY = [
-  "scorePill.standings", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
+  "scorePill.standings", "matchBoard.winsName", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
   "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
-];
-
-/** The names a match can be won under: every bot and alias, and a team's label. */
-const winnerNames = (t: ReturnType<typeof says>) => [
-  ...BOT_PERSONALITIES.flatMap((p) => [p.name, ...p.aliases]),
-  ...["A", "B", "C", "D"].map((team) => t("lobby.team", { team })),
 ];
 
 /** What stands on one line of the board, each against its width. */
@@ -72,13 +67,6 @@ function lineOverflows(locale: Locale, u: number, probe?: string): string[] {
   for (const place of [1, 2, 3, 4] as const) title(t("scorePill.place", { position: t(`result.position${place}`) }));
   for (const target of TARGETS) fits(`race to ${target}`, width("bold", pillRace({ target }, t), BOARD.sub.text, u), BOARD.right);
   fits("good game", width("bold", t("reactionLayer.phrase.goodGame"), BOARD.sub.text, u), BOARD.right);
-  const { name } = BOARD;
-  const points = width("bold", "888", name.total, u) + (3 * name.chipPadX + 2 * BOARD.plate.padX) * u;
-  const line = (text: string) => width("bold", text, name.text, u) + points;
-  for (const who of winnerNames(t)) fits(`winsName ${who}`, line(t("matchBoard.winsName", { name: who })), BOARD.column);
-  // The verb is never cut: a name of the longest length shrinks to an ellipsis, and the line around it still fits.
-  fits(`winsName ellipsed, for a name of ${USERNAME_MAX} characters`, line(t("matchBoard.winsName", { name: "…" })), BOARD.column);
-  assert.ok(t("matchBoard.winsName", { name: "x" }) !== t("matchBoard.winsName", { name: "" }), "the winner's line has no name slot");
   if (probe) title(probe);
   return over;
 }
@@ -98,7 +86,7 @@ function wrapped(text: string, slot: number, u: number): number {
 /** The winner's column, lost with a rating: the longest of the notes a rated board can end on. */
 function ratedColumn(locale: Locale, u: number): number {
   const t = says(locale);
-  const { frame, frameTall, name, plate, rating } = BOARD;
+  const { frameTall, plate, rating } = BOARD;
   const small = tableFontSize(rating.text, u) * rating.lead;
   const lines = (note: string) => wrapped(note, (BOARD.column - 2 * BOARD.plate.padX) * u, u) * small;
   const tallest = Math.max(
@@ -106,7 +94,7 @@ function ratedColumn(locale: Locale, u: number): number {
     lines(t("matchBoard.notRanked")),
     tableFontSize(rating.value, u) * rating.lead + lines(translate(locale, "matchBoard.provisional_other", { count: 12 })),
   );
-  return (frame[0] * frameTall + plate.below + 2 * plate.padY + name.h) * u + tallest;
+  return (winnerFrame(1, true) * frameTall + plate.below + 2 * plate.padY) * u + tallest;
 }
 
 for (const locale of SUPPORTED_LOCALES) {
@@ -143,12 +131,31 @@ for (const locale of SUPPORTED_LOCALES) {
 
   test(`${locale}: the winner's column, lost with a rating, is no taller than the board`, () => {
     for (const [w, h] of [[667, 375], [844, 390], [932, 430], [1180, 820]] as const) {
-      const { unit: u, box } = matchBoardPlace({ x: 0, y: 0, w, h }, keyScale(tableScale({ width: w, height: h })));
+      const { unit: u, box } = matchBoardPlace({ x: 0, y: 0, w, h }, KEY, keyScale(tableScale({ width: w, height: h })));
       const column = ratedColumn(locale, u);
       assert.ok(column <= box.h, `${locale} ${w}×${h}: ${column.toFixed(1)} of ${box.h.toFixed(1)}`);
     }
   });
 }
+
+test("the winners' frames stand inside their column and the board, however many share the win", () => {
+  const tall = matchBoardPlace({ x: 0, y: 0, w: 844, h: 390 }, KEY, 1);
+  for (const n of [1, 2, 3, 4]) {
+    const w = winnerFrame(n, false);
+    assert.ok(n * w + (n - 1) * BOARD.framesApart <= BOARD.column + BOARD.apart, `${n} frames of ${w}`);
+    assert.ok(w * BOARD.frameTall * tall.unit <= tall.box.h, `a frame of ${w}`);
+  }
+  assert.ok(winnerFrame(1, false) * BOARD.frameTall * tall.unit >= 280, "the winner stands small in the room");
+});
+
+test("the winner's frame stands clear of the menu key, and the board inside the window, at every size a window lies down in", () => {
+  for (const [width, height] of [[568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [1180, 820], [1920, 1080]])
+    for (const insets of [{ top: 0, bottom: 0, left: 0, right: 0 }, { top: 0, bottom: 21, left: 59, right: 59 }]) {
+      const { corners: { menu }, matchBoard: { box } } = tableLayout({ width, height, insets });
+      assert.ok(box.x >= menu.x + menu.w || box.y >= menu.y + menu.h, `${width}×${height}: the frame at ${box.x}, the key to ${menu.x + menu.w}`);
+      assert.ok(box.x + box.w <= width - insets.right && box.y + box.h <= height, `${width}×${height}`);
+    }
+});
 
 test("a word is shaped to a real width: the served font is loaded", () => {
   for (const face of Object.keys(fonts) as Face[]) assert.ok(width(face, "Race to 21", BOARD.sub.text, 1) > 20);

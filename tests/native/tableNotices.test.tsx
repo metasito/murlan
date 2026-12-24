@@ -20,7 +20,7 @@ import { SettingsProvider } from '@/context/SettingsContext';
 import { TurnChip } from '@/components/table/notices/hud';
 import type { ConnectionNote } from '@/components/table/connectionNote';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Colors, NoticePalette, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
+import { Colors, NoticePalette } from '@/lib/theme';
 import { RetryKey } from '@/components/table/actions';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setConnectivity, setStoredMotion } from './harness/env';
@@ -58,21 +58,6 @@ describe('every notice kind paints one plate, in its tone', () => {
       expect([...shown].sort()).toEqual([...NOTICES[kind].tones].sort());
     });
   }
-});
-
-// No layout runs here: tests/e2e/tableNotices.nightly.spec.ts's 1.2x case measures the fit; this pins the two halves of it.
-describe('the who-starts tile', () => {
-  it('caps its rank like all table text, and grows to hold it rather than clipping', async () => {
-    const r = await render(NOTICE_GALLERY.whoStarts[0].render(1));
-    const tile = screen.getByTestId('notice-tile');
-    const rank = within(tile).getByText('3');
-    expect(rank.props.allowFontScaling).not.toBe(false);
-    expect(rank.props.maxFontSizeMultiplier).toBe(TABLE_FONT_SCALE_MAX);
-    const box = StyleSheet.flatten(tile.props.style);
-    expect([box.width, box.height, box.overflow]).toEqual([undefined, undefined, undefined]);
-    expect(box.minHeight).toBeGreaterThan(0);
-    await r.unmount();
-  });
 });
 
 const card = (id: string, rank: Card['rank'], suit: Card['suit']): Card => ({ id, rank, suit, isJoker: false });
@@ -424,16 +409,18 @@ describe("the table's refusals and lines", () => {
     await r.unmount();
   });
 
-  it('a seat gone out waits for the others on a gold pill, in its own words', async () => {
+  it('a seat gone out stands with its medal and its place where its hand was, and waits for the others', async () => {
     const r = await render(at(withAna({ hand: [], finishPosition: 1 })));
-    expect(edge('notice-waitingOthers')).toBe(NoticePalette.pill.gold.edge);
-    expect(within(screen.getByTestId('notice-waitingOthers', hidden)).getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
+    const stand = within(screen.getByTestId('finish-stand', hidden));
+    expect(stand.getByText(`${t('scorePill.place', { position: t('result.position1') })}!`, hidden)).toBeTruthy();
+    expect(stand.getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
+    expect(stand.getByTestId('seat-finish-trophy', hidden)).toBeTruthy();
     await r.unmount();
   });
 
   it('a seat the round placed last keeps its hand and is not told it finished', async () => {
     const r = await render(at(withAna({ finishPosition: 4 })));
-    expect(screen.queryByTestId('notice-waitingOthers', hidden)).toBeNull();
+    expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();
     expect(screen.queryByText(t('gameTable.waitingOthers'), hidden)).toBeNull();
     expect(screen.getAllByTestId(/^hand-card-/, hidden).length).toBe(STATE.players[0].hand.length);
     await r.unmount();

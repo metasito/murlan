@@ -286,9 +286,7 @@ export const TEXT_METRICS = {
       }
     }
   },
-  "fallbackEm": {
-    "U+2660": 1.05
-  },
+  "fallbackEm": {},
   "runs": {
     "it": {
       "pileNote": {
@@ -478,104 +476,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "whoStarts": {
-        "main:gameShared.startReasonCard": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5245,
-          "chars": 16,
-          "fallback": [],
-          "slots": [
-            "name",
-            "rank",
-            "suit"
-          ]
-        },
-        "main:gameShared.startReasonLostRound": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 12286,
-          "chars": 30,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameShared.startReasonWonNoExchange": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 14965,
-          "chars": 36,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameTable.startCardBannerSelf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5928,
-          "chars": 18,
-          "fallback": [],
-          "slots": [
-            "rank",
-            "suit"
-          ]
-        },
-        "sub:gameShared.startReasonCardSub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 10482,
-          "chars": 31,
-          "fallback": [
-            "U+2660"
-          ],
-          "slots": []
-        },
-        "sub:gameShared.startReasonOneWaySub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 14867,
-          "chars": 40,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "sub:gameShared.startReasonOneWaySubYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 14550,
-          "chars": 39,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8226,
-          "chars": 20,
-          "fallback": [],
-          "slots": []
-        },
-        "disc:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1027,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "leftTable": {
         "main:onlineGame.leftTableTitle": {
           "face": "bold",
@@ -749,17 +649,6 @@ export const TEXT_METRICS = {
           "slots": [
             "name"
           ]
-        }
-      },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15008,
-          "chars": 43,
-          "fallback": [],
-          "slots": []
         }
       },
       "emptyHand": {
@@ -996,104 +885,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "whoStarts": {
-        "main:gameShared.startReasonCard": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 7860,
-          "chars": 20,
-          "fallback": [],
-          "slots": [
-            "name",
-            "rank",
-            "suit"
-          ]
-        },
-        "main:gameShared.startReasonLostRound": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9705,
-          "chars": 24,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameShared.startReasonWonNoExchange": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 11581,
-          "chars": 27,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameTable.startCardBannerSelf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 10227,
-          "chars": 25,
-          "fallback": [],
-          "slots": [
-            "rank",
-            "suit"
-          ]
-        },
-        "sub:gameShared.startReasonCardSub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7907,
-          "chars": 22,
-          "fallback": [
-            "U+2660"
-          ],
-          "slots": []
-        },
-        "sub:gameShared.startReasonOneWaySub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 14529,
-          "chars": 38,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "sub:gameShared.startReasonOneWaySubYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15970,
-          "chars": 41,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6037,
-          "chars": 15,
-          "fallback": [],
-          "slots": []
-        },
-        "disc:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1599,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "leftTable": {
         "main:onlineGame.leftTableTitle": {
           "face": "bold",
@@ -1267,17 +1058,6 @@ export const TEXT_METRICS = {
           "slots": [
             "name"
           ]
-        }
-      },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 13497,
-          "chars": 35,
-          "fallback": [],
-          "slots": []
         }
       },
       "emptyHand": {
@@ -1514,104 +1294,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "whoStarts": {
-        "main:gameShared.startReasonCard": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4461,
-          "chars": 13,
-          "fallback": [],
-          "slots": [
-            "name",
-            "rank",
-            "suit"
-          ]
-        },
-        "main:gameShared.startReasonLostRound": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9456,
-          "chars": 23,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameShared.startReasonWonNoExchange": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 11489,
-          "chars": 29,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameTable.startCardBannerSelf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5245,
-          "chars": 15,
-          "fallback": [],
-          "slots": [
-            "rank",
-            "suit"
-          ]
-        },
-        "sub:gameShared.startReasonCardSub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4938,
-          "chars": 14,
-          "fallback": [
-            "U+2660"
-          ],
-          "slots": []
-        },
-        "sub:gameShared.startReasonOneWaySub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15880,
-          "chars": 43,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "sub:gameShared.startReasonOneWaySubYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 16284,
-          "chars": 44,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8040,
-          "chars": 20,
-          "fallback": [],
-          "slots": []
-        },
-        "disc:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 827,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "leftTable": {
         "main:onlineGame.leftTableTitle": {
           "face": "bold",
@@ -1787,17 +1469,6 @@ export const TEXT_METRICS = {
           ]
         }
       },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15445,
-          "chars": 42,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "emptyHand": {
         "text:gameShared.emptyHand": {
           "face": "regular",
@@ -1851,32 +1522,6 @@ export const TEXT_METRICS = {
         "face": "bold",
         "upper": false,
         "tabular": true,
-        "bound": {
-          "chars": 2
-        }
-      }
-    },
-    "whoStarts": {
-      "name": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "chars": 30
-        }
-      },
-      "initial": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "chars": 1
-        }
-      },
-      "tile": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
         "bound": {
           "chars": 2
         }

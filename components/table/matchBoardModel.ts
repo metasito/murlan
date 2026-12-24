@@ -5,14 +5,15 @@ import type { Rect } from "../tableLayout.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 export const BOARD = {
-  /** The winner's frame, and the narrower ones two winners or more stand in side by side. */
-  frame: [128, 104, 84, 72],
+  /** The winner's frame, as tall as the board, and the narrower ones two winners or more stand in side by side. */
+  frame: [204, 104, 62, 46],
+  /** The widest a frame stands over the viewer's rating. */
+  frameOverRating: 150,
   framesApart: 14,
   /** The frame's own height over its width. */
   frameTall: 1.4,
-  column: 190,
-  plate: { below: 8, padY: 5, padX: 8, radius: 10 },
-  name: { h: 26, text: 17, total: 15, chipPadX: 7, chipRadius: 6 },
+  column: 204,
+  plate: { below: 10, padY: 5, padX: 8, radius: 10 },
   rating: { text: 13, value: 17, between: 6, lead: 1.25 },
   apart: 26,
   right: 360,
@@ -37,11 +38,19 @@ export interface MatchBoardPlace {
 
 const rightTall = (rows: number) => BOARD.title.h + BOARD.sub.h + BOARD.sub.under + rows * BOARD.list.row + 2 * BOARD.list.pad + BOARD.keys.over + BOARD.keys.h;
 
-/** Sized for a full table's rows whatever `rows` there are, so a match of two and one of four stand in one place. */
-export function matchBoardPlace(safe: Rect, furniture: number): MatchBoardPlace {
+/** `key` is the menu key, which the winner's frame stands clear of. Sized for a full table's rows whatever `rows` there are, so a match of two and one of four stand in one place. */
+export function matchBoardPlace(safe: Rect, key: Rect, furniture: number): MatchBoardPlace {
   const w = BOARD.column + BOARD.apart + BOARD.right;
   const h = rightTall(SEATS_MAX);
-  const unit = Math.min(furniture, (safe.w - 2 * AIR) / w, (safe.h - WORDS_H * furniture - AIR) / h);
+  const from = key.x + key.w + AIR;
+  const to = safe.x + safe.w - AIR;
+  const unit = Math.min(furniture, (to - from) / w, (safe.h - WORDS_H * furniture - AIR) / h);
   const free = safe.h - WORDS_H * furniture - h * unit;
-  return { unit, box: { x: safe.x + (safe.w - w * unit) / 2, y: safe.y + Math.max(AIR / 2, free / 2), w: w * unit, h: h * unit } };
+  return { unit, box: { x: Math.max(from, safe.x + (safe.w - w * unit) / 2), y: safe.y + Math.max(AIR / 2, free / 2), w: w * unit, h: h * unit } };
+}
+
+/** How wide each of `winners` frames stands, in points of the board. */
+export function winnerFrame(winners: number, rated: boolean): number {
+  const w = BOARD.frame[Math.min(Math.max(winners, 1), BOARD.frame.length) - 1];
+  return rated ? Math.min(w, BOARD.frameOverRating) : w;
 }

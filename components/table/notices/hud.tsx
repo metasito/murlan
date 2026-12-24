@@ -144,7 +144,7 @@ export function WindowTurnChip({
   const slop = Math.max(0, (TOUCH_TARGET_MIN - height) / 2);
   // The plate draws the words the group's name, or the button's, already says; without one the name keeps its place.
   const plate = words === null ? <View style={{ width: room, height }} /> : (
-    <View {...a11yHidden()}>
+    <View {...a11yHidden()} style={styles.words}>
       <TableNotice kind="turn" tone={tone} scale={scale} room={room}>
         {connection && <NoticeDot testID="turn-chip-dot" />}
         {action ? (
@@ -156,7 +156,7 @@ export function WindowTurnChip({
           <NoticeText>{words}</NoticeText>
         )}
         {count.shown !== null && (
-          <Animated.View testID="turn-chip-clock" style={[styles.clock, countFade]}>
+          <Animated.View testID="turn-chip-clock" style={countFade}>
             <NoticeText strong={!muted} warn={!muted && count.shown <= threshold} testID="turn-chip-count">
               {count.shown}
             </NoticeText>
@@ -189,6 +189,6 @@ export function WindowTurnChip({
 }
 
 const styles = StyleSheet.create({
-  clock: { marginLeft: "auto" },
+  words: { alignItems: "flex-start" },
   target: { minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

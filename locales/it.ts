@@ -384,6 +384,10 @@ export const it: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------- gameShared.*
   "gameShared.emptyHand": "Carte finite",
+  "gameShared.opens": "{{name}} inizia",
+  "gameShared.opensYou": "Inizi tu",
+  "gameShared.opensAfterLoss": "Per la smazzata persa",
+  "gameShared.opensAfterWin": "Per la smazzata vinta, nessuno scambio",
   "gameShared.startReasonCard": "{{name}} inizia – ha il {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(il 3♠ non è stato distribuito)",
   "gameShared.startReasonOneWaySub": "{{name}} non aveva carte da 3 a 10 da restituire",
@@ -439,7 +443,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.playA11ySpokenWrongLength": "deve avere lo stesso numero di carte di quella sul tavolo",
   "gameTable.playA11yValid": "Gioca le carte selezionate",
   "gameTable.playA11yUnavailable": "Gioca – non disponibile: {{reason}}",
-  "gameTable.waitingOthers": "Hai finito le carte. In attesa degli altri…",
+  "gameTable.waitingOthers": "In attesa degli altri…",
   "gameTable.moveCardLeft": "Sposta questa carta a sinistra",
   "gameTable.moveCardRight": "Sposta questa carta a destra",
   "gameTable.startCardBannerSelf": "Inizi tu – hai il {{rank}}{{suit}}",
@@ -829,7 +833,7 @@ export const it: Record<keyof typeof en, string> = {
   "tutorial.beat.royal.instruction": "Dea risponde con una bomba di 5: la batte solo una scala dello stesso seme.",
   "tutorial.beat.royal.tip": "La combinazione più forte: una regola di questa versione.",
   "tutorial.beat.royal.opponentLabel": "Dea ha giocato: bomba di 5",
-  "tutorial.beat.royal.successNarrative": "La batte solo una scala reale più alta con lo stesso numero di carte.",
+  "tutorial.beat.royal.successNarrative": "Bella! La batte solo una scala reale più alta con lo stesso numero di carte.",
 
   "tutorial.beat.exchange.title": "Lo scambio di carte",
   "tutorial.beat.exchange.instruction": "Hai vinto: Dea ti ha dato la sua carta più forte. Rendine una dal 3 al 10.",

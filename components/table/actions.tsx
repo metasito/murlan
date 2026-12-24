@@ -23,6 +23,8 @@ const LABEL_FS = 19;
 const RETRY_LABEL_FS = 13;
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = 5;
+/** How much larger GIOCA stands for a moment as it comes alive. */
+const SWELL = 0.07;
 /** The line round PASSA that holds its shape on a red room, and wider as the only move left; gold is the turn's. */
 const LINE = { all: 1.25, onlyMove: 2.5 };
 
@@ -50,6 +52,7 @@ export function GiocaButton({
   face,
   rejectX,
   flashStyle,
+  swell,
   onPress,
   a11yLabel,
   label,
@@ -64,6 +67,8 @@ export function GiocaButton({
   /** Owned by GameTable — driven by handlePlay's reject shake, not by press. */
   rejectX: SharedValue<number>;
   flashStyle: AnimatedStyle<ViewStyle>;
+  /** 0 at rest, 1 at the height of the key's one swell as it comes alive. */
+  swell: SharedValue<number>;
   onPress: () => void;
   a11yLabel: string;
   /** What the key reads. The exchange borrows this button, so not always PLAY. */
@@ -76,14 +81,14 @@ export function GiocaButton({
   // selected is answered by the reject shake and the hint, so it has to feel
   // like a press first.
   const { sunk, sink } = useSink(KEY_TRAVEL * scale);
-  const tone = ready ? "gold" : "goldOff";
-  const shake = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }] }));
+  const tone = ready ? "gold" : "off";
+  const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, { scale: 1 + SWELL * swell.value }] }));
   const { shown: ring, opacity: ringFade } = useClockFade(clock, () => "mine");
 
   return (
     // Named so a device hierarchy can say whether the wrapper or the control
     // inside it is what went missing (#685).
-    <Animated.View testID="btn-gioca-box" style={[keyBox({ size, scale }), shake]}>
+    <Animated.View testID="btn-gioca-box" style={[keyBox({ size, scale }), pose]}>
       {ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={size * KEY_ASPECT} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
       <Pressable
         testID="btn-gioca"
@@ -127,7 +132,7 @@ export function RetryKey({ onPress, label, size, scale }: KeySize & { onPress: (
         accessibilityLabel={label}
         {...a11yState({ role: "button" })}
       >
-        <KeyFace tone="goldOff" k={scale} sunk={sunk} style={keyFill({ size, scale })}>
+        <KeyFace tone="off" k={scale} sunk={sunk} style={keyFill({ size, scale })}>
           <OnKey {...a11yHidden()} scale={scale}>
             <TableText style={[styles.label, styles.offLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>{label}</TableText>
           </OnKey>
@@ -201,7 +206,7 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center", gap: Spacing.xxs, zIndex: Layer.table },
   label: { fontFamily: Font.display },
   goldLabel: { color: Enamel.gold.ink },
-  offLabel: { color: Enamel.goldOff.ink },
+  offLabel: { color: Enamel.off.ink },
   redLabel: { color: Enamel.red.ink },
   redOffLabel: { color: Enamel.redOff.ink },
   // Sits behind the label, never over it: a wash on top of text would eat the
@@ -214,5 +219,5 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     paddingHorizontal: KEY_BORDER,
   },
-  retryLabel: { textAlign: "center", paddingHorizontal: Spacing.xs },
+  retryLabel: { color: Enamel.slab.ink, textAlign: "center", paddingHorizontal: Spacing.xs },
 });

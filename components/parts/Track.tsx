@@ -83,7 +83,7 @@ export function Track<T extends string | number>({
   onChange,
   width: given,
   k = 1,
-  height = (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k,
+  height: givenH,
   views = false,
   a11yLabel,
   testID,
@@ -106,6 +106,7 @@ export function Track<T extends string | number>({
   const reduceMotion = usePrefersReducedMotion();
   const [measured, setMeasured] = useState(UNMEASURED);
   const width = given ?? measured;
+  const height = givenH ?? (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
   const cuts = cutsOf(options);
   const pad = PAD * k;
   const chosen = Math.max(0, options.findIndex((option) => option.value === value));

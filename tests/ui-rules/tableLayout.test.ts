@@ -178,22 +178,16 @@ test("the pile stands halfway between the top hand's foot and the viewer's own, 
   }
 });
 
-test("the float slot is the mockup's .floatchip on its own stage: centred on the table, its top at 300", () => {
-  const l = phoneTable(874, 402);
-  assert.ok(Math.abs(l.anchors.pile.x - 437) <= 0.5);
-  assert.ok(Math.abs(l.floatTop - 300) <= 0.5, `y ${l.floatTop}`);
-});
-
-test("the float clears the resting hand by the same gap whatever the safe area", () => {
-  for (const [width, height] of [[874, 402], [568, 320], [932, 430]]) {
-    const gaps = Object.entries(INSETS).map(([name, insets]) => {
+test("the float stands centred over the hand's highest card, clear of it whatever the safe area", () => {
+  for (const [width, height] of [[874, 402], [844, 390], [667, 375], [568, 320], [932, 430]]) {
+    for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
-      const cardTop = height - l.frame.surplus - l.frame.bottomPad - handVisibleH(l.handCardH);
-      return { name, gap: cardTop - (l.floatTop + CHIP_H(l.scale)) };
-    });
-    for (const { name, gap } of gaps) {
-      assert.ok(gap > 0, `${width}×${height} at ${name}: the float overlaps the hand by ${-gap}`);
-      assert.ok(Math.abs(gap - gaps[0].gap) < 1e-9, `${width}×${height} at ${name}: gap ${gap} against ${gaps[0].gap}`);
+      const size = handCardSize(l.scale, true, false);
+      const row = layoutHandRow({ ids: Array.from({ length: 13 }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: Infinity });
+      const cardTop = l.handWindow.y + l.handWindow.h - row.reach;
+      const gap = cardTop - (l.floatTop + CHIP_H(l.scale));
+      assert.ok(gap > 0 && gap < 12, `${width}×${height} at ${name}: ${gap} between the float and the hand`);
+      assert.ok(l.floatTop > l.anchors.pile.y, `${width}×${height} at ${name}: the float is up on the pile`);
     }
   }
 });

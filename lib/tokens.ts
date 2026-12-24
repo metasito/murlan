@@ -498,11 +498,11 @@ export const FeltGradients = {
 /** Per felt: its room and its cloth in the flat, under the table's picture while it loads, and the dust a card raises off it, which is also the tint of its light. */
 export const TablePlain = {
   verde:    { room: '#1C513A', cloth: '#1E6241', dust: '#C4E8CE' },
-  blu:      { room: '#1D2779', cloth: '#2038A5', dust: '#C6D4FA' },
-  bordeaux: { room: '#5D1E31', cloth: '#81223E', dust: '#F0CCD4' },
-  rosso:    { room: '#6C1F1B', cloth: '#9A2B1E', dust: '#F6D2BE' },
+  blu:      { room: '#1D2779', cloth: '#1D39B9', dust: '#C6D4FA' },
+  bordeaux: { room: '#5D1E31', cloth: '#9A1A3F', dust: '#F0CCD4' },
+  rosso:    { room: '#731608', cloth: '#9E2111', dust: '#F6D2BE' },
   notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
-  petrolio: { room: '#1B453C', cloth: '#1E6354', dust: '#BFE9DF' },
+  petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF' },
 } as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
 
 /** The default felt. Anything not themed by the player's choice uses this. */
@@ -610,8 +610,7 @@ export const Enamel = {
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
   red:   { face: DANGER, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
-  /** A key that has nothing to do yet and still answers: dark, its words in its own colour. */
-  goldOff: { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,210,30,0.78)' },
+  /** The pass while there is nothing to pass: dark, its word still red. */
   redOff:  { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: '#FF6A5E' },
   /** A figure's eyes: a bot's light through its visor, a person's are ink. */
   eyes:  { bot: '#FFF1D6', person: '#17171C' },
@@ -895,25 +894,25 @@ export const RoundEnding = {
 /** A match ending on the table, in ms from the landing that ends it, whose last play is read for half a second first. */
 export const MatchEnding = {
   room: 500,
-  roomFor: 260,
-  frame: 500,
+  roomFor: 520,
+  frame: 560,
   frameFor: 450,
   /** How far what drops in or is dealt goes past its place: `Motion.spring.dealt`'s. */
   over: 1.25,
-  title: 760,
+  title: 860,
   titleFor: 200,
   /** A win's moulded words are stamped down once the frame has landed. */
-  stamp: 990,
-  row: 660,
-  rowStep: 50,
+  stamp: 1010,
+  row: 800,
+  rowStep: 45,
   rowFor: 280,
-  gain: 760,
+  gain: 880,
   gainStep: 60,
   countFor: 350,
-  actions: 940,
+  actions: 1000,
   actionsFor: 180,
   /** The winner's one hop, and the glint that crosses their frame with it. */
-  cheer: 1130,
+  cheer: 1160,
   cheerFor: 560,
 } as const;
 

@@ -5,10 +5,10 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
-import { pileSlots } from "./flightPose.ts";
+import { fieldSlots } from "./flightPose.ts";
 import { fanCorners, REST } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
-import type { OpponentSide } from "./seatLayout.ts";
+import type { FlyDirection, OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
 import { noticeWidth, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { noticeBox } from "./table/noticeModel.ts";
@@ -50,8 +50,9 @@ export interface TableState {
   /** Who sits each side and the cards they hold, 0 once they have gone out; null for a side no one sits. */
   seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState } | null>;
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
-  /** Cards in the combination on top of the pile; 0 on an empty table. */
+  /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
+  pileFrom?: FlyDirection;
   chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
 
@@ -173,7 +174,7 @@ export function tableRects(input: {
 
   const fieldW = CARD_W(scale * FIELD_SCALE);
   const fieldH = CARD_H(scale * FIELD_SCALE);
-  const pileCards = pileSlots(state.pile, fieldW, frame.fieldRoomW, fieldH).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
+  const pileCards = (state.pile > 0 ? fieldSlots(state.pile, state.pileFrom ?? "bottom", fieldW, fieldH, frame.fieldRoomW).slots : []).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
 
   const size = handCardSize(scale, state.hand.onTurn, state.hand.faceDown);
   const row = layoutHandRow({
