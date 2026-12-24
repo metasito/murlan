@@ -1,11 +1,11 @@
 // tests/native/noticeMarks.test.tsx — the marks the strings no longer carry are drawn
-// beside them: the double Joker's under the pile, the warning on the offline pill, and the online dot
-// on a friend's row (friendsPresenceRow.test.tsx).
+// beside them: the double Joker's under the pile, and the online dot on a friend's row
+// (friendsPresenceRow.test.tsx).
 import { describe, expect, it } from '@jest/globals';
 import React from 'react';
 import { render, within } from '@testing-library/react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { OfflinePill, PileNote } from '@/components/table/notices/hud';
+import { PileNote } from '@/components/table/notices/hud';
 import { exchangeNotes } from '@/components/table/exchangeModel';
 import { t } from '@/lib/i18n';
 
@@ -22,12 +22,6 @@ describe('a mark a string used to carry is drawn as an icon', () => {
     within(view.getByTestId('notice-pileNote', HIDDEN)).getByText(glyph('star'), HIDDEN);
     await view.rerender(<PileNote scale={1} note={{ text: 'x', testID: 'n' }} />);
     expect(view.queryByTestId('pile-note-joker', HIDDEN)).toBeNull();
-    await view.unmount();
-  });
-
-  it('the offline pill carries the warning', async () => {
-    const view = await render(<OfflinePill scale={1} />);
-    within(view.getByTestId('notice-offline', HIDDEN)).getByText(glyph('warning'), HIDDEN);
     await view.unmount();
   });
 });

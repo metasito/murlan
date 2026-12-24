@@ -200,7 +200,7 @@ function ChangePasswordCard() {
       setCurrentPassword("");
       setNewPassword("");
       showNotification({
-        type: "game_info",
+        type: "done",
         title: t("profile.passwordChangedTitle"),
         message: t("profile.passwordChangedBody"),
       });

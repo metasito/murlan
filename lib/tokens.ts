@@ -375,7 +375,6 @@ export const NoticePalette = {
     },
     ok: { fill: TableLook.ink, edge: Colors.onlineEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
     bad: { fill: TableLook.ink, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-    solid: { fill: Colors.danger, edge: Colors.danger, ink: Colors.white, strong: Colors.white },
     gold: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.gold, strong: TableLook.gold },
   },
   bar: {

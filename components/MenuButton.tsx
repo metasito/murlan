@@ -10,7 +10,7 @@ import { Enamel, Font, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Typ
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'ivory';
 type Size = 'xs' | 'sm' | 'md' | 'lg';
 
 interface MenuButtonProps {
@@ -35,7 +35,16 @@ interface MenuButtonProps {
 }
 
 /** Which enamel a button is made of. */
-const TONE = { primary: 'gold', danger: 'red', secondary: 'slab', ghost: 'slab' } as const satisfies Record<Variant, string>;
+const TONE = { primary: 'gold', danger: 'red', secondary: 'slab', ghost: 'slab', ivory: 'ivory' } as const satisfies Record<Variant, string>;
+const evenly = ({ face, lip }: { face: string; lip: string }) => [face, face, lip] as const;
+/** From its head to its foot, and the light on its upper edge. */
+const FACE = {
+  slab: [Enamel.slab.lit, Enamel.slab.foot, Enamel.slab.lip],
+  ivory: [Enamel.ivory.lit, Enamel.ivory.foot, Enamel.ivory.lit],
+  gold: evenly(Enamel.gold),
+  red: evenly(Enamel.red),
+  off: evenly(Enamel.off),
+} as const;
 /** How much of a button's foot shows its side, and the light on its upper edge. */
 const SIDE = { key: 4, slab: 3 };
 const LIP = 1.5;
@@ -73,11 +82,7 @@ export function MenuButton({
       {hintProps.node}
       <View {...a11yHidden()} style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
         <Animated.View style={[styles.face, sizeStyles[size], fullWidth && styles.filled, sunk]}>
-          {dark ? (
-            <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: Enamel.slab.lip }]} />
-          ) : (
-            <View style={[StyleSheet.absoluteFill, styles.lip, { backgroundColor: Enamel[tone].face, borderTopColor: Enamel[tone].lip }]} />
-          )}
+          <LinearGradient colors={[FACE[tone][0], FACE[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: FACE[tone][2] }]} />
           {loading ? (
             <ActivityIndicator color={ink} />
           ) : (

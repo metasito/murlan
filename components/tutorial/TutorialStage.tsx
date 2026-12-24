@@ -7,7 +7,7 @@ import { CardView, HeldCardArt, warmCardArt } from "@/components/CardView";
 import { figuresAt } from "@/components/parts/figureModel";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
 import { Slab } from "@/components/parts/Slab";
-import { Verdict } from "@/components/parts/Verdict";
+import { Mark } from "@/components/parts/Note";
 import { fanPoint, heldCardH } from "@/components/fanGeometry";
 import { REFAN_EASING } from "@/components/table/hand";
 import { PassaButton } from "@/components/table/actions";
@@ -112,7 +112,7 @@ function Words({ said, layout: { words, k } }: { said: Said; layout: StageLayout
   return (
     <View pointerEvents="box-none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }]}>
       <Slab k={k} style={[styles.plate, { gap: Spacing.sm * k, paddingHorizontal: Spacing.md * k, paddingVertical: Spacing.sm * k }]}>
-        {answer && <Verdict right={said.tone === "right"} />}
+        {answer && <Mark of={said.tone === "right" ? "done" : "failed"} />}
         <ScrollView testID={answer ? "tutorial-answer" : "tutorial-asks"} style={[styles.lines, { maxHeight: words.most }]} {...a11yHidden()}>
           <Text style={[styles.said, { fontSize: size, lineHeight: size * LEADING }]}>{said.text}</Text>
         </ScrollView>

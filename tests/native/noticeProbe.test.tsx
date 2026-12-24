@@ -50,7 +50,7 @@ const FRAME = 17;
 describe('a diagnostics build times every notice in UI frames', () => {
   it('a pill records its 160 ms entrance, the bar its 100 ms, a float its 100 ms entrance and exit, a still mark only that it showed', async () => {
     for (const [fixture, want] of [
-      [gallery.offline[0], [['offline', 'pill', 'enter', 160]]],
+      [gallery.emptyHand[0], [['emptyHand', 'pill', 'enter', 160]]],
       [gallery.turn[0], [['turn', 'bar', 'enter', 100]]],
       [gallery.passFloat[0], [['passFloat', 'float', 'enter', 100], ['passFloat', 'float', 'exit', 100]]],
       [{ render: () => stillPill() }, [['turn', 'bar', 'still', 0]]],
@@ -74,7 +74,7 @@ describe('a diagnostics build times every notice in UI frames', () => {
     setMotionPreference('on');
     for (const [kind, fixture, want] of [
       ['passFloat', gallery.passFloat[0], [['enter', 100], ['exit', 100]]],
-      ['offline', gallery.offline[0], [['enter', 160]]],
+      ['emptyHand', gallery.emptyHand[0], [['enter', 160]]],
     ] as const) {
       mockRows.length = 0;
       const view = await render(<><ReducedMotionConfig mode={ReduceMotion.Always} />{fixture.render(1)}</>);

@@ -185,7 +185,7 @@ test("browser back on the waiting room asks, and Cancel keeps the room, its URL 
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  const LEAVE_TITLE = "Lascia la stanza";
+  const LEAVE_TITLE = "Lasciare la stanza?";
   const seatedTwo = async (page: Page) => {
     await expect(page.getByTestId("room-seat-1")).toBeVisible();
     await expect(page.getByTestId("room-seat-1").getByRole("group", { name: it["room.waitingSeat"] })).toHaveCount(0);

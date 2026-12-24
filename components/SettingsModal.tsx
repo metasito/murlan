@@ -93,7 +93,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   useEffect(() => {
     if (user || !accountDeleted.current) return;
     accountDeleted.current = false;
-    showNotification({ type: "game_info", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
+    showNotification({ type: "done", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
     router.replace("/auth");
   }, [user, showNotification, router, t]);
 
@@ -114,6 +114,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
       body: t("settings.logoutConfirmBody"),
       cancelLabel: t("common.cancel"),
       confirmLabel: t("settings.logout"),
+      plain: true,
       onConfirm: handleLogout,
     });
   }
@@ -170,9 +171,9 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
             <SettingsPage view={view} onView={setView} actions={actions} name={user?.username ?? null} version={version} onClose={onClose} />
           )}
         </PageRoom>
-        <ModalBanner />
+        <ModalBanner over="tabbed" />
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
-        <OfflineBanner overTable />
+        <OfflineBanner over="tabbed" overTable />
       </GestureHandlerRootView>
     </AppModal>
   );

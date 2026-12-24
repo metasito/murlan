@@ -3,12 +3,12 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated from "react-native-reanimated";
 import { SlabKey } from "@/components/parts/Slab";
-import { SheetIn } from "@/components/sheetMotion";
+import { Lands } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { Colors, Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
-const CARD_MAX_W = 380;
+const CARD_MAX_W = 420;
 const CLOSE = 36;
 
 /** The dimming a dialog stands on, which lets the screen under it show. */
@@ -38,7 +38,7 @@ export function DialogTitle({ title, lines, close, lead, style }: { title: strin
 }
 
 /**
- * The one card every dialog is: a wide slab of black enamel the room shows through a little, rising into place. A Modal's own host
+ * The one card every dialog is: a wide slab of black enamel, landing in its place. A Modal's own host
  * view is not an accessibility element on iOS, so this is what confines VoiceOver to the dialog.
  */
 export function DialogCard({ title, titleLines, close, lead, style, children }: {
@@ -52,7 +52,7 @@ export function DialogCard({ title, titleLines, close, lead, style, children }: 
 }) {
   const reduceMotion = usePrefersReducedMotion();
   return (
-    <Animated.View entering={reduceMotion ? undefined : SheetIn.below} style={[styles.card, style]} accessibilityViewIsModal accessibilityRole="none">
+    <Animated.View entering={reduceMotion ? undefined : Lands} style={[styles.card, style]} accessibilityViewIsModal accessibilityRole="none">
       <DialogTitle title={title} lines={titleLines} close={close} lead={lead} />
       {children}
     </Animated.View>
