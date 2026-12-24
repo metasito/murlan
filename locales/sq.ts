@@ -734,7 +734,7 @@ export const sq: Record<keyof typeof en, string> = {
   "rules.comboPairBeats": "E mund një dyshe më të ulët",
   "rules.comboTripleDesc": "3 letra të së njëjtës vlerë",
   "rules.comboTripleBeats": "E mund një treshe më të ulët",
-  "rules.comboStraightDesc": "5 ose më shumë letra radhazi, edhe A-2-3-4-5",
+  "rules.comboStraightDesc": "5 ose më shumë letra radhazi",
   "rules.comboStraightBeats": "E mund një shkallë më të ulët me po aq letra",
   "rules.comboBombDesc": "4 letra të së njëjtës vlerë",
   "rules.comboBombBeats": "I mund të gjitha, përveç një katërsheje më të lartë ose një shkalle mbretërore",

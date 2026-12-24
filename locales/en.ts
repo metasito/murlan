@@ -734,7 +734,7 @@ export const en = {
   "rules.comboPairBeats": "Beats a lower pair",
   "rules.comboTripleDesc": "3 cards of the same rank",
   "rules.comboTripleBeats": "Beats a lower triple",
-  "rules.comboStraightDesc": "5 or more cards in a row, A-2-3-4-5 too",
+  "rules.comboStraightDesc": "5 or more cards in a row",
   "rules.comboStraightBeats": "Beats a lower straight of the same length",
   "rules.comboBombDesc": "4 cards of the same rank",
   "rules.comboBombBeats": "Beats everything, except a higher bomb or a royal straight",

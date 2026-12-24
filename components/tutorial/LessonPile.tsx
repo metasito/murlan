@@ -1,13 +1,13 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
+import type { SharedValue } from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
 import type { CardFrom } from "@/components/flightPose";
 import { arrangeOpponents } from "@/components/seatLayout";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import type { HandPoses } from "@/components/table/useCardRects";
-import { NO_LANDING } from "@/components/table/useFlightClock";
+import type { LandingSignal } from "@/components/table/useFlightClock";
 import { PILE_MIN_H, type TableLayout } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import type { Combination, LastMove, Player } from "@/lib/game/gameEngine";
@@ -15,7 +15,7 @@ import { Layer } from "@/lib/theme";
 
 const VIEWER = 0;
 /** The seat a table of four has at the viewer's left. */
-const LEFT = 3;
+export const LEFT = 3;
 const NO_POSES: HandPoses = new Map();
 const silent = () => {};
 
@@ -31,16 +31,17 @@ export interface Felt {
 }
 
 /** The game's own pile under the lesson's round. */
-export function LessonPile({ table, opponent, held, felt, origins }: {
+export function LessonPile({ table, opponent, held, felt, origins, landing: signal }: {
   table: TableLayout;
   opponent: Player;
   held: number;
   felt: Felt;
   /** Where each card of the hand stands, from the pile's middle. */
   origins: ReadonlyMap<string, CardFrom>;
+  /** Told of each play as it touches the cloth. */
+  landing: SharedValue<LandingSignal>;
 }) {
   const players = Array.from({ length: LEFT + 1 }, (_, seat) => ({ ...opponent, id: `${opponent.id}_${seat}`, handCount: held }));
-  const signal = useSharedValue(NO_LANDING);
   const timeline = useTableTimeline();
   const by = felt.by === "player" ? VIEWER : LEFT;
   const lastMove: LastMove = felt.seq === 0 ? { seq: 0, kind: "deal" } : felt.combo ? { seq: felt.seq, kind: "play", seat: by } : { seq: felt.seq, kind: "pass", seat: LEFT - by, closedTrick: true };

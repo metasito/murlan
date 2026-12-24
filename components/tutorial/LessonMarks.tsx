@@ -20,7 +20,7 @@ export function LessonMarks({ step, of, label }: { step: number; of: number; lab
 }
 
 const styles = StyleSheet.create({
-  track: { flexDirection: "row", alignSelf: "flex-start", maxWidth: "100%", gap: Spacing.xs, padding: Spacing.sm },
+  track: { flexDirection: "row", maxWidth: "100%", gap: Spacing.xs, padding: Spacing.sm },
   mark: { flexShrink: 1, width: MARK.w, height: MARK.h, borderRadius: MARK.h / 2, backgroundColor: Enamel.ivory.lit },
   ahead: { opacity: MARK.ahead },
 });

@@ -727,7 +727,7 @@ export const it: Record<keyof typeof en, string> = {
   "rules.comboPairBeats": "Batte una coppia più bassa",
   "rules.comboTripleDesc": "3 carte dello stesso valore",
   "rules.comboTripleBeats": "Batte un tris più basso",
-  "rules.comboStraightDesc": "5 o più carte di fila, anche A-2-3-4-5",
+  "rules.comboStraightDesc": "5 o più carte di fila",
   "rules.comboStraightBeats": "Batte una scala più bassa, lunga uguale",
   "rules.comboBombDesc": "4 carte dello stesso valore",
   "rules.comboBombBeats": "Batte tutto, tranne una bomba più alta o una scala reale",

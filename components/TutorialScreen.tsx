@@ -1,17 +1,22 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { router } from "expo-router";
 import { MenuButton } from "@/components/MenuButton";
 import { usePage } from "@/components/pageFrame";
+import { PAGE_MS } from "@/components/parts/camera";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { LessonMarks } from "@/components/tutorial/LessonMarks";
 import type { Felt } from "@/components/tutorial/LessonPile";
 import { TutorialStage, type Said } from "@/components/tutorial/TutorialStage";
 import { useAuth } from "@/context/AuthContext";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { leaveScreen } from "@/lib/goHome";
 import { buildCombination, TURN_TIMEOUT_MS, type Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
+import { useOwnedValue } from "@/lib/motion";
 import { Spacing } from "@/lib/theme";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import { buildBeats, evaluateExchange, evaluatePlay, exchangeHand, type Beat, type PlayBeat } from "@/lib/tutorial/beats";
@@ -20,6 +25,8 @@ import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/pro
 const DEALT = 18;
 /** How long a right move is looked at before the lesson goes on, and what a letter of what is said of it needs. */
 const LOOKED_AT = { least: 900, letter: 55 };
+/** How much larger the table stands as the lesson is left for a match. */
+const NEARER = 0.16;
 const NONE: readonly Card[] = [];
 
 /** What the opponent still holds at a step: every play of theirs up to it is gone, and an exchange opens a new round. */
@@ -104,6 +111,11 @@ export function TutorialScreen() {
     return () => clearTimeout(on);
   }, [goesOn, stepIndex, said]);
 
+  const reduceMotion = usePrefersReducedMotion();
+  const [leaving, setLeaving] = useState(false);
+  const gone = useOwnedValue(0);
+  const left = useAnimatedStyle(() => ({ opacity: 1 - gone.get(), transform: [{ scale: 1 + NEARER * gone.get() }] }));
+
   if (!loaded) return null;
 
   const beat = BEATS[stepIndex];
@@ -135,8 +147,17 @@ export function TutorialScreen() {
   }
 
   async function goToMatch() {
+    setLeaving(true);
     await clearProgress();
-    router.replace({ pathname: "/lobby", params: { mode: "bot" } });
+    const open = () => router.replace({ pathname: "/lobby", params: { mode: "bot", after: "lesson" } });
+    if (reduceMotion) open();
+    else
+      gone.set(
+        withTiming(1, { duration: PAGE_MS.out, easing: Easing.in(Easing.quad) }, (finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(open);
+        })
+      );
   }
 
   function toggleCard(card: Card, singleSelect: boolean) {
@@ -169,7 +190,7 @@ export function TutorialScreen() {
       onBack={goBack}
       backLabel={t("tutorial.backA11yLabel")}
       // Upright the title needs the row.
-      subtitle={lying ? undefined : marks}
+      subtitle={lying ? undefined : <View style={styles.under}>{marks}</View>}
       right={
         <View style={styles.right}>
           {lying && marks}
@@ -195,6 +216,7 @@ export function TutorialScreen() {
           said={says}
           held={held}
           passed={done && !beat.passes && next.kind === "play" && next.demand.toBeat === null}
+          won={done && beat.passes ? stepIndex : 0}
           felt={feltAt(beat, stepIndex, done, played)}
           played={played}
           hand={{
@@ -222,13 +244,14 @@ export function TutorialScreen() {
         said={says}
         held={done ? held : held - 1}
         passed={false}
+        won={0}
         felt={feltAt(beat, stepIndex, done, NONE)}
         played={NONE}
         given={given}
         hand={{ cards: hand, selected: selectedIds, label: t("tutorial.yourHandAfterReceiving"), receivedId, locked: done, onPress: (card) => toggleCard(card, true) }}
         play={
           done
-            ? { text: t("gameTable.playLabelGioca"), label: t("tutorial.beat.exchange.cta"), onPress: () => void goToMatch() }
+            ? { text: t("gameTable.playLabelGioca"), label: t("tutorial.beat.exchange.cta"), onPress: () => void goToMatch(), disabled: leaving }
             : { text: t("exchange.confirm"), label: t("tutorial.giveback"), onPress: () => settle(evaluateExchange(selectedIds, beat, t)), disabled: selectedIds.size === 0, silent: true }
         }
       />
@@ -237,12 +260,13 @@ export function TutorialScreen() {
 
   return (
     <View ref={lessonBox} tabIndex={-1} style={styles.lesson}>
-      {lesson()}
+      <Animated.View style={[styles.lesson, left]}>{lesson()}</Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   lesson: { flex: 1 },
+  under: { flexDirection: "row" },
   right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
 });
