@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
   cancelAnimation,
@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { Colors, Font, makeShadow, Motion, TableLook, withAlpha } from "@/lib/theme";
+import { Picture } from "@/components/parts/Picture";
 import { TableText } from "./TableText";
 import { medalEntrance, medalPulse, medalSheen, roundMedalBeat } from "@/lib/timeline/roundEnding";
 
@@ -48,15 +49,12 @@ export const medalPictures = (seats: number): number[] => Array.from({ length: s
 
 /** The medal of `place` at a table of `seats`; the place alone where its picture cannot be had. */
 export function MedalFace({ place, seats, size, testID }: { place: number; seats: number; size: number; testID: string }) {
-  const [missing, setMissing] = useState(false);
-  if (missing) {
-    return (
-      <View testID={testID} style={[styles.plain, { width: size, height: size, borderRadius: size / 2 }]}>
-        <TableText style={[styles.place, { fontSize: size * PLACE }]}>{`${place}`}</TableText>
-      </View>
-    );
-  }
-  return <Image testID={testID} source={medalPicture(place, seats)} resizeMode="contain" fadeDuration={0} onError={() => setMissing(true)} style={{ width: size, height: size }} />;
+  const plain = (
+    <View testID={`${testID}-plain`} style={[styles.plain, { width: size, height: size, borderRadius: size / 2 }]}>
+      <TableText style={[styles.place, { fontSize: size * PLACE }]}>{`${place}`}</TableText>
+    </View>
+  );
+  return <Picture testID={testID} source={medalPicture(place, seats)} instead={plain} resizeMode="contain" style={{ width: size, height: size }} />;
 }
 
 /** A medal struck on its place. `beat` is its one-shot shine and pulse, 0 and 1 both at rest. */
@@ -120,7 +118,7 @@ function useMedalBeat(ending: SharedValue<number> | undefined, order: number): S
 }
 
 const styles = StyleSheet.create({
-  plain: { backgroundColor: TableLook.medal.rim, borderWidth: 1, borderColor: TableLook.medal.edge, alignItems: "center", justifyContent: "center" },
+  plain: { position: "absolute", backgroundColor: TableLook.medal.rim, borderWidth: 1, borderColor: TableLook.medal.edge, alignItems: "center", justifyContent: "center" },
   place: { fontFamily: Font.display, color: TableLook.ivory },
   face: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   sheen: { position: "absolute" },

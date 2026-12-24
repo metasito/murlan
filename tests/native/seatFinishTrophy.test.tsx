@@ -2,7 +2,7 @@
 // medal (components/table/medal.tsx) instead
 // of its card count. The swap is the whole of what says "finished" — nothing
 // asserted it existed before now.
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
 import { act, render, screen, within } from '@testing-library/react-native';
@@ -58,12 +58,18 @@ describe('the finished-seat trophy', () => {
     await r.unmount();
   });
 
-  it('writes the place where the medal cannot be fetched', async () => {
+  it('writes the place until a medal that could not be fetched has come', async () => {
+    jest.useFakeTimers();
     const r = await render(<OpponentSeat place="left" player={player(2)} isActive={false} cardCount={0} />);
     const trophy = () => screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true });
+    const plain = () => screen.queryByTestId('seat-finish-trophy-plain', { includeHiddenElements: true });
     await act(async () => trophy().props.onError());
-    expect(within(trophy()).getByText('2', { includeHiddenElements: true })).toBeTruthy();
+    expect(within(plain()!).getByText('2', { includeHiddenElements: true })).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(2000));
+    await act(async () => trophy().props.onLoad());
+    expect(plain()).toBeNull();
     await r.unmount();
+    jest.useRealTimers();
   });
 
   it('shows no count while a seat holds nothing yet, as before its first dealt card lands', async () => {
