@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
-import { bombWordPose } from "@/components/impact";
+import { bombWordPose, isBombTier } from "@/components/impact";
 import type { TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -26,7 +26,7 @@ export function BombWord({ at, landing }: { at: TableLayout["bombWord"]; landing
   const elapsed = useOwnedValue<number>(WORD_FOR);
   useLandingReaction(landing, (l) => {
     "worklet";
-    if (l.tier !== "bomb" || l.catchUp) return;
+    if (!isBombTier(l.tier) || l.catchUp) return;
     elapsed.set(0);
     elapsed.set(withTiming(WORD_FOR, { duration: WORD_FOR, easing: Easing.linear }));
   });

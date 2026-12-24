@@ -3,12 +3,12 @@ import { Image, StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
-import { landingLight } from "@/components/impact";
+import { landingLight, type ImpactTier } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableFeltId, type TableFeltId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
-import { Motion, motionMs, TablePlain } from "@/lib/theme";
+import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 
@@ -22,6 +22,13 @@ const PICTURE: Record<TableFeltId, () => number> = {
 
 /** The picture's size, and in it the rim's left and top edges, width and corner, its cloth's inset, and the carved suit's middle and size, all in the picture's own units. */
 const ART = { w: 1000, h: 880, rimX: 212, rimY: 128, rimW: 576, corner: 102, rim: 14, suitY: 136, suitW: 185, suitH: 199 };
+
+/** The cloth inside its rim, in the window, with the corner of its top two. */
+export function clothOf(rim: Rect): Rect & { corner: number } {
+  const unit = rim.w / ART.rimW;
+  const inset = ART.rim * unit;
+  return { x: rim.x + inset, y: rim.y + inset, w: rim.w - 2 * inset, h: rim.h - inset, corner: (ART.corner - ART.rim) * unit };
+}
 
 /** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
 export function TablePicture({ rim }: { rim: Rect }) {
@@ -96,29 +103,40 @@ export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on
   );
 }
 
-/** Light out of the carved suit as a play lands: a breath for most, and for a bomb one that swells to the cloth's edge and no further. */
-export function SuitLight({ rim, landing }: { rim: Rect; landing: SharedValue<LandingSignal> }) {
+/** Milliseconds since the last landing, held once `ms` have passed, with its tier. */
+function useLandingClock(landing: SharedValue<LandingSignal>, ms: number) {
   const reduceMotion = usePrefersReducedMotion();
-  const elapsed = useOwnedValue<number>(SUIT_LIGHT_FOR);
-  const bomb = useSharedValue(false);
+  const elapsed = useOwnedValue(ms);
+  const tier = useSharedValue<ImpactTier>("single");
   useLandingReaction(landing, (l) => {
     "worklet";
     if (reduceMotion || l.catchUp) return;
-    bomb.set(l.tier === "bomb");
+    tier.set(l.tier);
     elapsed.set(0);
-    elapsed.set(withTiming(SUIT_LIGHT_FOR, { duration: SUIT_LIGHT_FOR, easing: Easing.linear }));
+    elapsed.set(withTiming(ms, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
+  return { elapsed, tier };
+}
+
+/** The cloth going dark under a bomb on its way down. */
+export function ClothDark({ dark }: { dark: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => ({ opacity: dark.value }));
+  return <Animated.View testID="cloth-dark" style={[StyleSheet.absoluteFill, styles.dark, style]} />;
+}
+
+/** Light on the cloth as a play lands: out of the carved suit, a breath for most and for a bomb one that swells to the cloth's edge; none of it leaves the cloth. */
+export function ClothLight({ rim, landing }: { rim: Rect; landing: SharedValue<LandingSignal> }) {
+  const { elapsed, tier } = useLandingClock(landing, SUIT_LIGHT_FOR);
   const style = useAnimatedStyle(() => {
-    const { opacity, scale } = landingLight(elapsed.value, bomb.value);
+    const { opacity, scale } = landingLight(elapsed.value, tier.value);
     return { opacity, transform: [{ scale }] };
   });
   const unit = rim.w / ART.rimW;
-  const inset = ART.rim * unit;
-  const corner = (ART.corner - ART.rim) * unit;
+  const cloth = clothOf(rim);
   return (
     <View
       testID="suit-light-cloth"
-      style={[styles.at, styles.clip, { left: rim.x + inset, top: rim.y + inset, width: rim.w - 2 * inset, height: rim.h - inset, borderTopLeftRadius: corner, borderTopRightRadius: corner }]}
+      style={[styles.at, styles.clip, { ...boxOf(cloth), borderTopLeftRadius: cloth.corner, borderTopRightRadius: cloth.corner }]}
     >
       <Animated.Image
         testID="suit-light"
@@ -126,7 +144,7 @@ export function SuitLight({ rim, landing }: { rim: Rect; landing: SharedValue<La
         resizeMode="stretch"
         style={[
           styles.at,
-          { left: rim.w / 2 - inset - (ART.suitW * unit) / 2, top: (ART.suitY - ART.suitH / 2) * unit - inset, width: ART.suitW * unit, height: ART.suitH * unit },
+          { left: cloth.w / 2 - (ART.suitW * unit) / 2, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2) * unit, width: ART.suitW * unit, height: ART.suitH * unit },
           style,
         ]}
         {...a11yHidden()}
@@ -137,4 +155,4 @@ export function SuitLight({ rim, landing }: { rim: Rect; landing: SharedValue<La
 
 const boxOf = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
 
-const styles = StyleSheet.create({ at: { position: "absolute" }, clip: { overflow: "hidden" } });
+const styles = StyleSheet.create({ at: { position: "absolute" }, clip: { overflow: "hidden" }, dark: { backgroundColor: Scrim.solid } });

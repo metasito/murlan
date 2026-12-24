@@ -118,8 +118,11 @@ import { useSameCards } from "@/components/useSameCards";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
 import { warmCardArt } from "@/components/CardView";
+import { BombFlash } from "@/components/table/bombFlash";
 import { BombWord } from "@/components/table/bombWord";
-import { SuitLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
+import { useTableFeltId } from "@/lib/cosmetics";
+import { ParticleLayer } from "@/components/table/particleLayer";
+import { ClothDark, ClothLight, clothOf, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { DealFlights, useDeal } from "@/components/table/deal";
@@ -133,6 +136,7 @@ import {
   Layer,
   Motion,
   TableLook,
+  TablePlain,
   TOUCH_TARGET_MIN,
 } from "@/lib/theme";
 import { useTableChoices } from "@/context/SettingsContext";
@@ -367,6 +371,8 @@ export function GameTable({
     [W, H, insets.top, insets.bottom, insets.left, insets.right, playOnLeft, reactions]
   );
   const { scale, furniture, corners, buttons } = layout;
+  const cloth = React.useMemo(() => clothOf(layout.rim), [layout.rim]);
+  const { dust } = TablePlain[useTableFeltId()];
   const [scoreWidths, setScoreWidths] = useState<PillWords>({});
   const measureScore = useCallback((word: keyof PillWords, width: number) => setScoreWidths((w) => (w[word] === width ? w : { ...w, [word]: width })), []);
   // What the player sees of a hand card, and how tall PASSA and GIOCA are —
@@ -665,6 +671,7 @@ export function GameTable({
   const tableA11yLabel = React.useMemo(() => describeTableForA11y(tableNews, tableA11yStrings), [tableNews, tableA11yStrings]);
 
   const landingSignal = useSharedValue<LandingSignal>(NO_LANDING);
+  const clothDark = useSharedValue(0);
   const timeline = useTableTimeline();
   usePlayOutGate(onPlayOutThrow, timeline.inFlight);
   const isTeamMode = gameState.gameMode === "teams";
@@ -676,7 +683,7 @@ export function GameTable({
     rejectPlay,
     passaRejectX,
     rejectPass,
-    dipStyle,
+    shakeStyle,
     tableMotion,
   } = useTableFeedback({
     isMyTurn: turnShown,
@@ -980,10 +987,11 @@ export function GameTable({
     <CardTableProvider value={cardTable}>
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
-        <Animated.View style={[StyleSheet.absoluteFill, dipStyle]}>
+        <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
           <TablePicture rim={layout.rim} />
           <TurnLight places={layout.turnLight} on={lightOn} />
-          <SuitLight rim={layout.rim} landing={landingSignal} />
+          <ClothDark dark={clothDark} />
+          <ClothLight rim={layout.rim} landing={landingSignal} />
         </Animated.View>
       </Animated.View>
 
@@ -1224,6 +1232,8 @@ export function GameTable({
         )}
 
 
+        <ParticleLayer room={layout.window} cloth={cloth} scale={scale} dust={dust} landing={landingSignal} layer={Layer.particles} />
+
         {/* Same coordinates, overflow visible so slots and buttons can extend out.
             `dataSet` and not `accessibilityLabel`: this sentence is the browser
             harness's hook, and a container without `accessible` names nobody on any
@@ -1242,7 +1252,7 @@ export function GameTable({
           ]}
         >
           <A11yVeil veil={behindVeil}>
-          <Animated.View testID="table-content" style={[sharedTableStyles.tableContent, dipStyle]}>
+          <Animated.View testID="table-content" style={[sharedTableStyles.tableContent, shakeStyle]}>
             <View testID="table-top-section" style={[sharedTableStyles.topSection, layout.placed.topBand]}>
               <View style={[sharedTableStyles.seat, layout.placed.seatTop]}>{opponentSeat("top")}</View>
             </View>
@@ -1273,6 +1283,7 @@ export function GameTable({
                   hidden={startCardDue}
                   opacity={roundEnding.pileOpacity}
                   lit={closedByWinners}
+                  dark={clothDark}
                 />
 
                 {/* Beside the pile, not beside the table: the flight has to
@@ -1416,6 +1427,7 @@ export function GameTable({
 
 
         <BombWord at={layout.bombWord} landing={landingSignal} />
+        <BombFlash at={anchors.pile} tint={dust} landing={landingSignal} />
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray)}</A11yVeil>
 
