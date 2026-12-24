@@ -416,11 +416,14 @@ export function NoticeDisc({ children, initial }: { children?: ReactNode; initia
 export function NoticeText({
   strong = false,
   warn = false,
+  whole = false,
   align,
   testID,
   children,
 }: {
   strong?: boolean;
+  /** Words that always fit. Clamped to a line, the web clips them at a whole pixel, which cuts the last letter of a word centred on a fraction of one. */
+  whole?: boolean;
   warn?: boolean;
   align?: "left" | "right";
   testID?: string;
@@ -431,7 +434,7 @@ export function NoticeText({
   const run = noticeRun(box, role);
   return (
     <TableText
-      numberOfLines={box.lines}
+      numberOfLines={whole ? undefined : box.lines}
       testID={testID}
       style={[
         styles.text,

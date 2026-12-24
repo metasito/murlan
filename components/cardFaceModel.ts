@@ -165,9 +165,9 @@ export function physicalTouchTarget(s: number): number {
 // The rank stands at the top left with its suit under it, once: a card in a hand is read off its left strip.
 
 /** Centre of the index column, a share of the card's width. */
-export const INDEX_X = 0.175;
+export const INDEX_X = 0.165;
 /** The strip of a card, from its left edge, that shows its whole index: 10, the widest rank, and its air. */
-export const INDEX_W = 0.31;
+export const INDEX_W = 0.295;
 const RANK = { y: 0.155, size: 0.229 };
 export const INDEX_SUIT_Y = 0.371;
 export const INDEX_SUIT_SIZE = 0.134;

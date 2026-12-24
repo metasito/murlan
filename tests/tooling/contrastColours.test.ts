@@ -23,9 +23,9 @@ function arraysIn(files: Record<string, string>): (name: string) => string[] {
 
 test("a stop is a token, a literal or a spread gradient, whatever follows it on the line", () => {
   const stops = arraysIn({
-    "components/a.tsx": 'const PRESSED = [Colors.gold, "#6B5220", ...Gradient.menuButton, LastCard.fill] as const; // [not a stop]\n',
+    "components/a.tsx": 'const PRESSED = [Colors.gold, "#6B5220", ...Gradient.menuCard, LastCard.fill] as const; // [not a stop]\n',
   });
-  assert.deepEqual(stops("PRESSED"), [Colors.gold, "#6B5220", ...Gradient.menuButton, LastCard.fill]);
+  assert.deepEqual(stops("PRESSED"), [Colors.gold, "#6B5220", ...Gradient.menuCard, LastCard.fill]);
 });
 
 test("a stop it cannot resolve is refused, not dropped", () => {

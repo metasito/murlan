@@ -12,7 +12,7 @@ export function PassedMark({ scale }: { scale: number }) {
   const { t } = useTranslation();
   return (
     <TableNotice kind="passed" tone="quiet" scale={scale}>
-      <NoticeText>{t("gameShared.passedLabel")}</NoticeText>
+      <NoticeText whole>{t("gameShared.passedLabel")}</NoticeText>
     </TableNotice>
   );
 }

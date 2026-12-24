@@ -27,7 +27,7 @@ const SUIT_IN = 131;
 const PILE_RISE = 30;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
-const HAND_LIGHT = { w: 680, h: 220, up: 50 };
+const HAND_LIGHT = { w: 680, h: 236, up: 54 };
 const BOMB_WORD_H = 39;
 /** The bar's left half, which says whose turn it is; the last play has the rest. */
 const TURN_HALF_W = 126;

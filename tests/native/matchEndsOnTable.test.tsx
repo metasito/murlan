@@ -82,7 +82,7 @@ type Screen = 'offline' | 'online';
 /** Past the deal of the saved table, so the last card is thrown onto a table at rest. */
 const DEALT = 3_000;
 /** The flight of Ana's last card: the ending's onsets count from its landing, as online they count from the finished table. */
-const THROWN = 300;
+const THROWN = 332;
 let live: FakeSocket;
 
 /**

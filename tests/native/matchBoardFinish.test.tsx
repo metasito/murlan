@@ -5,7 +5,7 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { MatchBoardButtons, MatchWinnerBox, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
-import { Colors, PressedFace } from '@/lib/theme';
+import { Colors, Font, PressedFace } from '@/lib/theme';
 import { t } from '@/lib/i18n';
 
 const HIDDEN = { includeHiddenElements: true };
@@ -42,7 +42,7 @@ describe('the match board keys', () => {
     const faces = screen.getAllByTestId('board-key-face', HIDDEN);
     expect(faces.map((f) => StyleSheet.flatten(f.props.style).height)).toEqual([40, 40]);
     const labels = screen.getAllByTestId('board-key-label', HIDDEN).map((l) => StyleSheet.flatten(l.props.style));
-    expect(labels.every((s) => s.textTransform === 'uppercase' && Number(s.letterSpacing) > 0)).toBe(true);
+    expect(labels.every((s) => s.textTransform === undefined && s.fontFamily === Font.title)).toBe(true);
     const order = screen.getAllByRole('button', HIDDEN).map((b) => b.props.testID);
     expect(order).toEqual(['btn-home', 'btn-new-match']);
   });

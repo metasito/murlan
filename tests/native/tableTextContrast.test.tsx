@@ -18,13 +18,12 @@ import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView"
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
 import { loadedAs, OSES, platformVariant, restoreVariants, variantsOf, variantTargets, type OS, type Variants } from "./harness/platformVariants";
-import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourceArrays, sourcesRead, withOpacity } from "../helpers/contrastColours.ts";
+import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourcesRead, withOpacity } from "../helpers/contrastColours.ts";
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 const THIS_TEST = "tests/native/tableTextContrast.test.tsx";
 const reads = readsOf(repoRoot, THIS_TEST);
 const { CLIENT } = require("../../eslint.guards.cjs") as { CLIENT: string[] };
-const sourceArray = sourceArrays(repoRoot, reads);
 const COMPONENT_FILES = sourcesRead(repoRoot, reads);
 const READ = new Set(COMPONENT_FILES.map(([file]) => file));
 const parsed = new Map(COMPONENT_FILES.map(([file, src]) => [file, ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)]));
@@ -121,24 +120,15 @@ function isNoticeFaces(source: ts.SourceFile, name: string): boolean {
   return imported && !hidden;
 }
 
-/** The initialiser of the `const color` CardView computes after `rankText`: the one ink its rank text is given. */
+/** The initialiser of the `const color` CardView computes after `suitColors`: the one ink its face is drawn in. */
 function cardColorInit(source: ts.SourceFile): ts.Expression | undefined {
   let found: ts.Expression | undefined;
   const visit = (n: ts.Node): void => {
-    if (ts.isVariableDeclaration(n) && n.name.getText() === "color" && n.initializer && source.text.slice(0, n.pos).includes("const rankText")) found = n.initializer;
+    if (ts.isVariableDeclaration(n) && n.name.getText() === "color" && n.initializer && source.text.slice(0, n.pos).includes("const suitColors")) found = n.initializer;
     ts.forEachChild(n, visit);
   };
   visit(source);
   return found;
-}
-
-/** Whether `prop` is `{ color }` or `color: color` with that `color` bound to the declaration `cardInks` reads. */
-function namesCardInk(prop: ts.ObjectLiteralElementLike): boolean {
-  const value = ts.isShorthandPropertyAssignment(prop) ? prop.name : ts.isPropertyAssignment(prop) ? prop.initializer : undefined;
-  if (!value || !ts.isIdentifier(value) || value.text !== "color") return false;
-  const declared = declarationsInScope(value);
-  const init = cardColorInit(prop.getSourceFile());
-  return declared !== "bound" && init !== undefined && declared.length === 1 && declared[0] === init;
 }
 
 /** What the nearest scope declaring `id`'s name initialises it with, or "bound" where a parameter or a pattern binds it. */
@@ -188,7 +178,6 @@ function styleRefs(file: string, source: ts.SourceFile, expr: ts.Node, out: Foun
     for (const p of expr.properties) {
       const key = ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p) ? nameOf(p.name) : undefined;
       if (key === undefined) unread("an object entry this audit cannot name");
-      else if (file === CARD_VIEW && key === "color" && namesCardInk(p)) continue;
       else if (INLINE_COLOUR_KEYS.has(key)) unread(`an inline ${key}`, "inline colour");
       else if (key === "opacity") unread("an inline opacity");
     }
@@ -494,6 +483,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.goldLabel": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/actions.tsx:styles.redLabel": { gradient: [Colors.danger, Colors.danger] },
   "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
+  "components/table/actions.tsx:styles.redOffLabel": { gradient: OFF_KEY },
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
   "components/table/seats.tsx:seatStyles.name": MEASURED,
@@ -579,7 +569,7 @@ test("the pile inks no text of its own: its notices are TableNotice's plate, in 
   assert.ok(TABLE_TEXT.some((r) => r.file === TABLE_NOTICE), "TableNotice inks no <TableText> style");
 });
 
-/** Every ink the card's rank text is given: the leaves of the `color` it computes, each a token or the suit table. */
+/** Every ink the card's face is given: the leaves of the `color` it computes, each a token or the suit table. */
 function cardInks(source: ts.SourceFile): Set<string> {
   const inks = new Set<string>();
   const leaf = (e: ts.Expression): void => {
@@ -592,7 +582,7 @@ function cardInks(source: ts.SourceFile): Set<string> {
     throw new Error(`${CARD_VIEW}: a card ink this audit cannot read: ${e.getText().slice(0, 60)}`);
   };
   const init = cardColorInit(source);
-  assert.ok(init, `${CARD_VIEW}: no \`const color\` after \`rankText\`: the card's ink is computed elsewhere now`);
+  assert.ok(init, `${CARD_VIEW}: no \`const color\` after \`suitColors\`: the card's ink is computed elsewhere now`);
   leaf(init);
   return inks;
 }
@@ -612,7 +602,7 @@ describe("the card's rank and suit ink on its face", () => {
   });
 
   test("an ink the face washes out, or one this audit cannot read, fails", () => {
-    const plant = (expr: string) => cardInks(asSource(CARD_VIEW, `const rankText = 1;\nconst color = ${expr};`));
+    const plant = (expr: string) => cardInks(asSource(CARD_VIEW, `const suitColors = 1;\nconst color = ${expr};`));
     assert.deepEqual([...plant("a ? Colors.heart : Colors.cardInk")].sort(), [Colors.cardInk, Colors.heart].sort());
     assert.throws(() => assertOnCardFace(plant("a ? Colors.heart : Colors.cardPaperEdge")), /is only .*:1/);
     assert.throws(() => plant("a ? Colors.heart : pick()"), /card ink this audit cannot read/);
@@ -743,22 +733,6 @@ describe("the audit sees what a text scan of `key: {` could not", () => {
       assert.ok(scan(TABLE_NOTICE, style(e)).unread.length > 0, `TableNotice: ${e}`);
       assert.ok(scan("components/CardView.tsx", `${IMPORT}const a = <TableText style={${e}} />;`).unread.length > 0, `CardView: ${e}`);
     }
-  });
-
-  test("CardView's inline colour is its computed ink and no other", () => {
-    const real = readFileSync(path.join(repoRoot, CARD_VIEW), "utf8");
-    const inCard = (text: string) => {
-      const sources = new Map([[CARD_VIEW, asSource(CARD_VIEW, text)], [TABLE_TEXT_FILE, asSource(TABLE_TEXT_FILE, "export function TableText() {}")]]);
-      return unreadIn(CARD_VIEW, tableTextIn(CARD_VIEW, sources.get(CARD_VIEW)!, tableTextGraph(sources)));
-    };
-    const withBottom = (ink: string) => real.replace('{ top: "auto", bottom: inset, color },', `{ top: "auto", bottom: inset, ${ink} },`);
-    assert.ok(withBottom("color: Colors.cardPaperEdge") !== real, "the plant found nothing to replace");
-    assert.deepEqual(inCard(real), []);
-    assert.deepEqual(inCard(withBottom("color: color")), []);
-    assert.equal(inCard(withBottom("color: Colors.cardPaperEdge")).length, 1);
-    assert.equal(inCard(withBottom("color: Colors.spade")).length, 1);
-    assert.equal(inCard(withBottom("backgroundColor: color")).length, 1);
-    assert.equal(inCard(real.replace("const color = card.isJoker", "const other = 1;\n  const color2 = card.isJoker")).length, 2, "a `color` bound to nothing the audit reads is not the card's ink");
   });
 
   test("TableText is followed through an alias, a renamed import and a spread", () => {

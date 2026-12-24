@@ -19,7 +19,7 @@ const JOKER = "JOKER";
 /** The font at its narrowest and boldest. */
 const CUT = [new hb.Variation("wdth", 75), new hb.Variation("wght", 700)];
 /** 10 is set closed up and narrowed, to stand in the column the other ranks do. */
-const TEN = { tight: 0.05, narrow: 0.82 };
+const TEN = { tight: 0.05, narrow: 0.78 };
 /** A rank is this tall in the units `SUIT_GLYPHS` is drawn in. */
 const CAP = 10;
 

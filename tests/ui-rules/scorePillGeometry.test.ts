@@ -114,7 +114,7 @@ test("the panel keeps the pill's right edge and top at every stage of the openin
   }
 });
 
-const LOW = 390;
+const LOW = 360;
 
 test("beside a medal with room to spare the panel is full size, and past it the whole panel is drawn smaller", () => {
   assert.equal(pillFit(MOCKUP, 534, LOW, 4), 1);
