@@ -21,9 +21,10 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, Font, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yValue } from "@/lib/a11y";
-import { IconButton } from "@/components/IconButton";
+import { ICON_PLATE, IconButton } from "@/components/IconButton";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { TFn } from "@/lib/i18n";
 import { comboMark, comboName } from "@/lib/comboName";
@@ -151,19 +152,11 @@ function ScrubBar({
 /** A transport key showing a word rather than a glyph. */
 function TextButton({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
   return (
-    <Pressable
-      onPress={() => {
-        uiFeedback("selection");
-        onPress();
-      }}
-      style={pressDim(styles.button)}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      <Text style={styles.buttonText} {...a11yHidden()}>
-        {text}
-      </Text>
-    </Pressable>
+    <SlabKey label={label} onPress={onPress} feedback="selection" face={ICON_PLATE}>
+      <View style={styles.word}>
+        <SlabText size={FontSize.sm}>{text}</SlabText>
+      </View>
+    </SlabKey>
   );
 }
 
@@ -365,21 +358,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.key,
     ...Surface.ground,
   },
-  button: {
-    minWidth: TOUCH_TARGET_MIN,
-    minHeight: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.key,
-  },
   transportCompact: { gap: Spacing.xs, paddingHorizontal: Spacing.sm },
-  buttonText: {
-    fontFamily: Font.title,
-    fontSize: FontSize.sm,
-    color: Colors.controlInk,
-    paddingHorizontal: Spacing.sm,
-    fontVariant: ["tabular-nums"],
-  },
+  word: { paddingHorizontal: Spacing.sm },
   counter: {
     ...Type.caption,
     color: Colors.textSecondary,
