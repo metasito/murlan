@@ -395,8 +395,9 @@ function useRise(up: boolean, u: number) {
 
 /** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
 function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: number; side: OpponentSide }) {
-  const left = useSecondsLeft(clock, clock.counting);
-  if (left <= 0 || left > urgentThresholdSeconds(clock.seconds)) return null;
+  const urgent = urgentThresholdSeconds(clock.seconds);
+  const left = useSecondsLeft(clock, clock.counting, urgent + 1);
+  if (left <= 0 || left > urgent) return null;
   const out = -SECONDS_OUT * scale;
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
