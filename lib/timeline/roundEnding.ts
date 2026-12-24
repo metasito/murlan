@@ -9,14 +9,17 @@ import { ROUND_RESULT_HOLD_MS } from "../game/turnSchedule.ts";
 
 export const ROUND_IDLE = -1;
 
-/** The pill's part of an ending; a match's never closes (`matchEnding.ts`). */
-export interface EndingSteps {
-  open: number;
-  openFor: number;
+/** When each player's points count in, one after another in finishing order. */
+export interface CountSteps {
   gain: number;
   gainStep: number;
-  popFor: number;
   countFor: number;
+}
+
+export interface EndingSteps extends CountSteps {
+  open: number;
+  openFor: number;
+  popFor: number;
   rerank: number;
   rerankFor: number;
   close: number;
@@ -92,14 +95,14 @@ export function roundRowPop(e: number, order: number, s: EndingSteps): number {
 }
 
 /** How far the row's total has counted from before the round to after it. */
-export function roundRowCount(e: number, order: number, s: EndingSteps): number {
+export function roundRowCount(e: number, order: number, s: CountSteps): number {
   "worklet";
   if (e < 0) return 1;
   return easeOut(clamp01((e - (s.gain + order * s.gainStep)) / s.countFor));
 }
 
 /** The row's total as it stands at `e`, whole points. */
-export function roundRowTotal(e: number, row: { before: number; total: number; order: number }, s: EndingSteps): number {
+export function roundRowTotal(e: number, row: { before: number; total: number; order: number }, s: CountSteps): number {
   "worklet";
   return Math.round(row.before + (row.total - row.before) * roundRowCount(e, row.order, s));
 }

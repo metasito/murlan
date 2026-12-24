@@ -1,4 +1,5 @@
 import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
+import type { BotDifficulty } from "../../lib/game/gameEngine.ts";
 import { FigureMedals } from "../../lib/tokens.ts";
 
 /** The three hats there are. */
@@ -46,6 +47,10 @@ export function figureOf(name: string): Figure {
   const pick = hashOf(name.trim().toLowerCase()) % (HATS.length * FigureMedals.length);
   return { hat: HATS[pick % HATS.length], who: "person", medal: FigureMedals[Math.floor(pick / HATS.length)] };
 }
+
+const PLAYS = new Map(BOT_PERSONALITIES.flatMap(({ name, aliases, difficulty }) => [name, ...aliases].map((called): [string, BotDifficulty] => [called, difficulty])));
+/** How well the bot of this name plays, which is how it looks at you; nothing for a person. */
+export const botDifficultyOf = (name: string): BotDifficulty | undefined => PLAYS.get(name);
 
 /** What a hat out of place costs, dearest first: an uneven spread, two alike side by side, somebody else out of their own. */
 const COST = { uneven: 100, beside: 30, own: 5, noCrown: 1 };

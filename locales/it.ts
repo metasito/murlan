@@ -490,7 +490,7 @@ export const it: Record<keyof typeof en, string> = {
   "scorePill.a11yLabel_other": "Hai {{count}} punti su {{target}}, {{position}} posto.",
   "scorePill.a11yRow_one": "{{position}} {{name}}, {{count}} punto.",
   "scorePill.a11yRow_other": "{{position}} {{name}}, {{count}} punti.",
-  "matchBoard.youWon": "Hai vinto",
+  "matchBoard.youWon": "Hai vinto!",
   "matchBoard.withdrawVoteA11yHint": "Tocca di nuovo per ritirare il tuo voto.",
   "matchBoard.winsName": "Vince {{name}}",
   "matchBoard.ratingLabel": "Il tuo punteggio",

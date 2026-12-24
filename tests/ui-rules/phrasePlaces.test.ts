@@ -8,7 +8,6 @@ import { aligned } from "../../components/flexAlign.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
 import { resultRowH } from "../../components/table/noticeModel.ts";
-import { scorePillBox } from "../../components/table/scorePillModel.ts";
 import { faceWordsWidth, roundRowScale, roundRowWidth } from "../../components/table/noticeWidth.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
 import { tableLayout, type TableStage } from "../../components/tableLayout.ts";
@@ -146,7 +145,7 @@ describe("a phrase on the table", () => {
       const rooms = places.map((p) => p.room);
       rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b) => assert.equal(intersects(a, b), false, c.label)));
       for (const r of rooms) {
-        for (const [name, rect] of [["board", scorePillBox(0, 1, layout.pill)], ["menu", layout.corners.menu]] as const) if (intersects(r, rect)) broken.push(`${c.label}: ${name}`);
+        for (const [name, rect] of [["board", layout.matchBoard.box], ["menu", layout.corners.menu]] as const) if (intersects(r, rect)) broken.push(`${c.label}: ${name}`);
         if (r.x < c.insets.left || r.x + r.w > c.width - c.insets.right || r.y + r.h > c.height - c.insets.bottom) broken.push(`${c.label}: the glass`);
       }
     }

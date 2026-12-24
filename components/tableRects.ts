@@ -144,7 +144,7 @@ export function tableRects(input: {
     pileNote: note !== undefined && whole(note) && capped.pileNote,
     hudTurn: cantGiveBack(said) && sentenceCut(locale, u, said, bar.w),
   };
-  const pill = scorePillBox(0, 0, pillAround(layout.pill, state.chips.score ?? {}));
+  const pill = scorePillBox(0, pillAround(layout.pill, state.chips.score ?? {}));
 
   const fan = (dir: OpponentSide): Card[] => {
     const who = state.seats[dir];

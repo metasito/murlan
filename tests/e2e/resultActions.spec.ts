@@ -18,7 +18,7 @@ import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 
 const PRIMARY = "btn-new-match";
-const BOARD = '[data-testid="score-pill-layer"]';
+const BOARD = '[data-testid="match-board"]';
 /** Layout rounds; a sub-pixel overlap is not something anyone can see. */
 const TOLERANCE = 1;
 
@@ -68,7 +68,7 @@ test("the board's actions read as a pair inside it, below the rows, at every lan
     await atRest(page, BOARD);
     const [board, winnerRow, home, primary] = await rects(
       page,
-      ["score-pill-panel", "score-pill-winner-row", "btn-home", PRIMARY],
+      ["match-board", "match-row", "btn-home", PRIMARY],
       vp.width
     );
 

@@ -656,6 +656,9 @@ export const Layer = {
   /** Dust, sparks and rings off the cloth: out from under the cards, before the table in the tree at its own layer. */
   particles: 2,
   moment: 10,
+  /** A won match's suit pieces: over the room the match ends in, under the board that stands in it. */
+  matchPieces: 11,
+  matchBoard: 12,
   rail: 20,
   /** Darkens the table and its HUD on iOS while the viewer's link is held, where `brightness()` cannot: over the rail, under every hint. */
   greyScrim: 25,
@@ -902,27 +905,24 @@ export const RoundEnding = {
   deal: 2500,
 } as const;
 
-/** A match ending on the table, in ms from the landing that ends it: the mockup's `payoff` with `match` (#1267). */
+/** A match ending on the table, in ms from the landing that ends it, whose last play is read for half a second first. */
 export const MatchEnding = {
-  open: 600,
-  openFor: 240,
-  gain: 800,
-  gainStep: 100,
-  popFor: 180,
-  countFor: 450,
-  rerank: 1350,
-  rerankFor: 300,
-  close: Infinity,
-  closeFor: 0,
-  glowFor: 0,
-  board: 1600,
-  boardFor: 600,
-  dim: 0.6,
-  dimFor: 400,
-  winnerBox: 2100,
-  winnerBoxFor: 300,
-  actions: 2600,
-  actionsFor: 300,
+  room: 500,
+  roomFor: 260,
+  frame: 500,
+  frameFor: 450,
+  /** How far what drops in or is dealt goes past its place: `Motion.spring.dealt`'s. */
+  over: 1.25,
+  title: 760,
+  titleFor: 200,
+  row: 660,
+  rowStep: 50,
+  rowFor: 280,
+  gain: 760,
+  gainStep: 60,
+  countFor: 350,
+  actions: 940,
+  actionsFor: 180,
 } as const;
 
 /**

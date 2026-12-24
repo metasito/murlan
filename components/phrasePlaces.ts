@@ -8,7 +8,6 @@ import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
 import { SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
-import { scorePillBox } from "./table/scorePillModel.ts";
 import { Spacing, TABLE_FONT_SCALE_MAX } from "../lib/tokens.ts";
 
 export interface PhrasePlace {
@@ -47,7 +46,7 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
   const gap = Spacing.xs;
 
   if (stage === "board") {
-    const board = scorePillBox(0, 1, layout.pill);
+    const board = layout.matchBoard.box;
     const x = frame.leftPad + gap;
     const y = board.y + board.h + gap;
     const column = (window.width - frame.rightPad - gap - x) / BOARD_ORDER.length;

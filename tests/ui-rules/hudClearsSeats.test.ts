@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
 import { pileReachBelow } from "../../components/flightPose.ts";
 import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
-import { HAT_RISE, handVisibleH } from "../../components/seatLayout.ts";
+import { HAT_REACH, handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
 import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
 import { pillAround, pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
@@ -41,22 +41,26 @@ const covered = (panel: Rect, rects: ReturnType<typeof table>["rects"]) =>
     return r !== null && intersects(panel, r);
   });
 
-test("the standings, open on four seats, stop short of the top seat's medal, the bar and the right seat's hat and hand, at the opening's overshoot too", () => {
+/** The smallest a point of the open standings may be drawn. */
+const READABLE = 0.7;
+
+test("the standings, open on four seats, stop short of the top seat and its hand, the right seat's hat and the pile, at the opening's overshoot too", () => {
   for (const [w, h] of WINDOWS) {
     const { layout, rects } = table(w, h);
     const scores = [{}, scoreWords("en", { width: w, height: h }, { total: 100, target: 101, place: 2 })];
-    const { top } = layout.seats;
+    const { seats: { top }, anchors } = layout;
     for (const score of scores) {
       const atRest = pillAround(layout.pill, score);
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...atRest, rows, fit: pillFit(atRest, top.x + top.w, layout.standingsFoot, rows) };
+        const pill = { ...atRest, rows, fit: pillFit(atRest, layout.standings.left, layout.standings.foot, rows) };
         for (const open of [1, 1.1]) {
-          const box = scorePillBox(open, 0, pill);
+          const box = scorePillBox(open, pill);
           assert.ok(box.x > top.x + top.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top medal's ${top.x + top.w}`);
-          assert.ok(box.x > layout.bar.x + layout.bar.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the bar`);
-          const hat = layout.seats.right.y + layout.seats.right.h * (1 / 2 - HAT_RISE);
-          const side = Math.min(hat, rects.fanRight!.y);
-          assert.ok(box.y + box.h <= side, `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${box.y + box.h}, over the right seat from ${side}`);
+          assert.ok(box.x > rects.fanTop!.x + rects.fanTop!.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top hand`);
+          const hat = anchors.right.x - layout.seats.right.w * HAT_REACH;
+          assert.ok(box.x + box.w <= hat, `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${box.x + box.w}, over the right seat's hat from ${hat}`);
+          assert.ok(box.y + box.h <= rects.pile!.y, `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${box.y + box.h}, over the pile`);
+          assert.ok(pill.fit * pill.unit > READABLE, `${w}×${h}, ${rows} rows: drawn at ${pill.fit * pill.unit}`);
         }
       }
     }
