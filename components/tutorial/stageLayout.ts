@@ -3,7 +3,8 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { CARD_H, CARD_W, FIELD_SCALE } from "../cardFaceModel.ts";
-import { tableLayout, type Rect, type TableLayout } from "../tableLayout.ts";
+import { SEAT_LINE, seatDisc, type SeatLine } from "../seatLayout.ts";
+import { seatLines, tableLayout, type Rect, type TableLayout } from "../tableLayout.ts";
 
 const FOOT = 10;
 const APART = 10;
@@ -18,8 +19,8 @@ const WORDS_H = 80;
 const WORDS_W = 540;
 /** Larger text takes this much of what is over the hand. */
 const MOST = 0.62;
-/** Beside the table lying down, over the pile upright. */
-const DEA = { w: 54, beside: 70, tall: 1.4, apart: 34 };
+/** What a seat's hat takes over its medal. */
+const HAT = 42;
 /** An answer lands this far beside what it beats, of a card. */
 export const LANDS = { x: 0.32, y: 0.1 };
 const CARD_TALL = CARD_H(1) / CARD_W(1);
@@ -34,7 +35,8 @@ export interface StageLayout {
   /** What the lesson says, growing upwards from its foot. */
   words: { x: number; w: number; bottom: number; /** As tall as they may get before they scroll: the pile stays in sight. */ most: number };
   pile: { x: number; y: number; drawn: number; cardW: number; cardH: number };
-  opponent: { x: number; y: number; w: number };
+  /** A side seat of the table's: at its own place lying down, over the pile upright. */
+  seat: { at: Rect; nameLine: SeatLine; markLine: SeatLine };
   keys: { play: Rect; pass: Rect };
 }
 
@@ -56,9 +58,16 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const wordsW = Math.min(span, WORDS_W * k);
   const roomTop = lying ? table.rim.y + RIM * k : headerFoot + APART * k;
   const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - roomTop;
-  const deaW = (lying ? DEA.beside : DEA.w) * k;
-  // Upright the opponent sits over the pile, lying down beside it.
-  const pileTop = lying ? roomTop : roomTop + deaW * DEA.tall + DEA.apart * k;
+  const u = table.furniture;
+  const disc = seatDisc(k, "left");
+  const upright = { x: (width - disc) / 2, y: headerFoot + HAT * u, w: disc, h: disc };
+  const middle = upright.y + disc / 2;
+  const line = (at: number): SeatLine => ({ left: table.tableBox.left, right: width - table.tableBox.right, centre: width / 2, y: middle + at * u });
+  const lines = seatLines(table, "left");
+  const seat = lying
+    ? { at: table.seats.left, nameLine: lines.name, markLine: lines.mark }
+    : { at: upright, nameLine: line(SEAT_LINE.side.name), markLine: line(SEAT_LINE.side.mark) };
+  const pileTop = lying ? roomTop : seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u;
   const pileH = Math.min(CARD_H(k * FIELD_SCALE), (lying ? room : room / 2) / (1 + LANDS.y));
   const pileW = pileH / CARD_TALL;
   const pileY = lying ? roomTop + (room - pileH * (1 + LANDS.y)) / 2 : Math.max(pileTop, table.anchors.pile.y - pileH);
@@ -80,7 +89,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
     },
     words: { x: (width - wordsW) / 2, w: wordsW, bottom: height - bottom, most: Math.max(WORDS_H * Math.max(1, k), (bottom - roomTop) * MOST) },
     pile: { x: width / 2, y: pileY, drawn: pileH / CARD_H(1), cardW: pileW, cardH: pileH },
-    opponent: lying ? { x: pass.x + (pass.w - deaW) / 2, y: roomTop + (2 * APART - RIM) * k, w: deaW } : { x: (width - deaW) / 2, y: roomTop, w: deaW },
+    seat,
     keys: { play, pass },
   };
 }

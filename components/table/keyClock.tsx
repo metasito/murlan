@@ -38,6 +38,11 @@ function outline(w: number, h: number, r: number): { d: string; length: number }
   };
 }
 
+/** The ring of a turn without a deadline, whole and still, so a border draws it: an SVG would be built anew on each of the viewer's turns. */
+function WholeRing({ testID, out, stroke, width, height, corner, colour, at }: { testID?: string; out: number; stroke: number; width: number; height: number; corner: number; colour: string; at: number }) {
+  return <View testID={testID} style={[styles.ring, { left: at, top: at, width: width + 2 * out, height: height + 2 * out, borderRadius: corner + out, borderWidth: stroke, borderColor: colour }]} />;
+}
+
 /** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end. Full and still on a turn without a deadline. */
 export function KeyClock({ clock, timed, fade, width, height, corner, scale }: { clock: CountdownClock; timed: boolean; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
   const left = useSecondsLeft(clock, timed);
@@ -50,7 +55,13 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale }: {
   const faded = useAnimatedStyle(() => ({ opacity: fade?.value ?? 1 }));
   return (
     <Animated.View testID="key-clock" pointerEvents="none" {...a11yHidden()} style={[styles.ring, { left: -reach, top: -reach, width: box.w, height: box.h }, faded]}>
-      <Svg preserveAspectRatio="none" width={box.w} height={box.h} viewBox={`${-box.w / 2} ${-box.h / 2} ${box.w} ${box.h}`}>
+      {!timed && (
+        <>
+          <WholeRing out={reach} stroke={RING.groove * scale} width={width} height={height} corner={corner} colour={Enamel.track.lit} at={0} />
+          <WholeRing testID="key-clock-left" out={out + (RING.stroke * scale) / 2} stroke={RING.stroke * scale} width={width} height={height} corner={corner} colour={TableLook.gold} at={((RING.groove - RING.stroke) * scale) / 2} />
+        </>
+      )}
+      {timed && <Svg preserveAspectRatio="none" width={box.w} height={box.h} viewBox={`${-box.w / 2} ${-box.h / 2} ${box.w} ${box.h}`}>
         <Path d={d} stroke={Enamel.track.lit} strokeWidth={RING.groove * scale} fill="none" />
         <Path
           testID="key-clock-left"
@@ -61,7 +72,7 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale }: {
           strokeDasharray={share < 1 ? [share * length, length] : undefined}
           fill="none"
         />
-      </Svg>
+      </Svg>}
       {urgent && (
         <View style={[styles.beadAt, { top: reach - out - (BEAD.h * scale) / 2 }]}>
           <ClockBead seconds={left} scale={scale} testID="key-clock-count" />
