@@ -62,7 +62,7 @@ export function HomeActionButton({
           numberOfLines={sentence ? SENTENCE_LINES : 1}
           adjustsFontSizeToFit
           maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
-          style={[styles.text, { fontSize: size, lineHeight: size * LEADING }]}
+          style={[styles.text, !sentence && styles.word, { fontSize: size, lineHeight: size * LEADING }]}
         >
           {text}
         </Text>
@@ -84,4 +84,5 @@ const styles = StyleSheet.create({
     borderTopColor: Menu.actionLit,
   },
   text: { fontFamily: Font.title, color: Menu.actionInk, textAlign: "center" },
+  word: { fontFamily: Font.display },
 });

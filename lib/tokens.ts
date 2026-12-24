@@ -777,7 +777,7 @@ export const Motion = {
     settle:   { damping: 10, stiffness: 200 },
     gentle:   { damping: 10, stiffness: 180 },
     /** The home menu's hand, turned from one way to play to the next. */
-    turn:     { damping: 22.6, stiffness: 200 },
+    turn:     { mass: 1, damping: 22.6, stiffness: 200 },
     entrance: { damping: 12, stiffness: 200 },
     reveal:   { damping: 8,  stiffness: 150 },
     // Direct manipulation: the object must arrive under the finger with no

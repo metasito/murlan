@@ -10,6 +10,8 @@ const LINE_LEADING = 1.35;
 const UNDER_GAP = 8;
 /** How far the words travel for one card turned, in widths of their own column: past it, so two titles never cross. */
 const TRAVEL = 1.12;
+/** The column shows this much to its left, in the design's points: a letter leans out of its box, and the hand overshoots a little. */
+const BLEED = 10;
 
 export interface HomeWording {
   title: string;
@@ -24,7 +26,7 @@ function Wording({ wording, index, front, turn, layout }: { wording: HomeWording
     return { opacity: Math.abs(u) < 1 ? 1 : 0, transform: [{ translateX: u * w * TRAVEL }] };
   });
   return (
-    <Animated.View pointerEvents={front ? "box-none" : "none"} style={[styles.wording, slide]} {...a11yHidden(!front)}>
+    <Animated.View pointerEvents={front ? "box-none" : "none"} style={[styles.wording, { left: BLEED * layout.k }, slide]} {...a11yHidden(!front)}>
       <Text
         accessibilityRole="header"
         numberOfLines={1}
@@ -51,8 +53,9 @@ function Wording({ wording, index, front, turn, layout }: { wording: HomeWording
 /** Each way to play's title and what stands under it, riding with the cards. Only the front one's are read out. */
 export function HomeWords({ words, front, turn, layout }: { words: readonly HomeWording[]; front: number; turn: SharedValue<number>; layout: HomeLayout }) {
   const { x, y, w, h } = layout.words;
+  const bleed = BLEED * layout.k;
   return (
-    <View style={[styles.column, { left: x, top: y, width: w, height: h }]}>
+    <View style={[styles.column, { left: x - bleed, top: y, width: w + bleed, height: h }]}>
       {words.map((wording, index) => (
         <Wording key={index} wording={wording} index={index} front={index === front} turn={turn} layout={layout} />
       ))}
@@ -62,7 +65,7 @@ export function HomeWords({ words, front, turn, layout }: { words: readonly Home
 
 const styles = StyleSheet.create({
   column: { position: "absolute", overflow: "hidden", pointerEvents: "box-none" },
-  wording: { position: "absolute", left: 0, right: 0, top: 0 },
-  title: { fontFamily: Font.title, color: Menu.words },
+  wording: { position: "absolute", right: 0, top: 0 },
+  title: { fontFamily: Font.display, color: Menu.words },
   line: { fontFamily: Font.textStrong, color: Menu.line },
 });
