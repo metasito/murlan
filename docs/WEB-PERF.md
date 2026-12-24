@@ -113,9 +113,9 @@ refuses to publish a number unless the hand's order actually changed.
 `turn-4x` is the 2.5 s after the viewer's seeded lead on the `idle-4x` table: the throw, its
 landing, the lamp's glide to the next seat and the bots behind it.
 
-`PERF_SKIA=1 npm run perf:web` records the Skia felt instead of the fallback. This browser draws
-WebGL on SwiftShader, where the table keeps its fallback felt (`drawsOnGpu`,
-`components/table/drawsOnGpu.ts`), and only an e2e build lets a spec ask for Skia anyway, so this
+**The Skia felt is gone since ADR-0024, so nothing under `PERF_SKIA` has a subject any more**; what
+follows describes the figures recorded before it. `PERF_SKIA=1 npm run perf:web` recorded the Skia felt
+instead of the fallback. This browser draws WebGL on SwiftShader, where the table kept its fallback felt, and only an e2e build lets a spec ask for Skia anyway, so this
 mode runs against the e2e build, never `PERF_URL`, and fails a window whose trace saw any felt but
 Skia's. It records at device pixel ratio 1: at 3 SwiftShader draws the Skia table at about four
 frames a second, under every window's floor, and `drag` holds a floor of its own at 1
@@ -372,8 +372,8 @@ every second.
 
 `records the Skia felt past its cap` runs under `PERF_SKIA=1` alone, at device pixel ratio 3 and
 874x402, unthrottled, on the seeded table of `idle-4x`. The case reads the k the Skia felt itself
-draws at (`dpr · min(sx, sy)` in `components/table/feltCanvas.tsx`, reported to the trace as
-`feltK`) and fails unless it passes `FELT_K_CAP` (2.5, `components/table/feltShader.ts`); it
+draws at (`dpr · min(sx, sy)` in the felt's canvas, reported to the trace as
+`feltK`) and fails unless it passes `FELT_K_CAP` (2.5); it
 confirms the lead left the hand before the turn window and checks the hand counts after. It prints
 `idle-dpr3`, the seeded table at rest, and `turn-dpr3`, the 2.5 s after the seeded lead. **SwiftShader rasterises on the CPU: these figures compare runs of
 this case with each other, never with a phone's GPU.** Three runs of `6f60f0fc` plus this case,

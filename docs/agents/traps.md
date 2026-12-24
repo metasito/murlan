@@ -79,7 +79,7 @@ one that doesn't needs a device capture (`docs/agents/device-runs.md`).
 
 Rule 6: a scan must fail on a planted defect. A scan that never found anything and a scan that
 can't see anything produce the identical empty list — the convention here is a `// The floor…`
-comment (about seventy files carry it, e.g. `tests/ui-rules/feltSurface.test.ts`,
+comment (about seventy files carry it, e.g. `tests/ui-rules/spacingLint.test.ts`,
 `tests/tooling/bundleRoutes.test.ts`; grepping the literal phrase undercounts it —
 `tests/ui-rules/a11yProps.test.ts` does it under a name of its own).
 

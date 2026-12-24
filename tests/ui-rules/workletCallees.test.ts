@@ -31,26 +31,17 @@ const RANDOM = "a parameter: on native, the worklets that call this pass the UI 
 const EXCUSED: Record<string, string> = {
   "react-native-reanimated: defineAnimation": LIBRARY,
   "react-native-reanimated: withDelay": LIBRARY,
+  "react-native-reanimated: withSequence": LIBRARY,
   "react-native-reanimated: withSpring": LIBRARY,
   "react-native-reanimated: withTiming": LIBRARY,
   "react-native-worklets: isRNRuntime": LIBRARY,
   "react-native-worklets: scheduleOnRN": LIBRARY,
-  "@shopify/react-native-skia: rect": LIBRARY,
   "react-native-turbo-haptics: triggerHaptics": "a native host function, which its docs allow in a worklet",
-  "components/table/skiaDispose.ts: scheduleOnUI": "runs on web only, behind DISPOSE_PATHS",
-  "components/table/air.ts: rng": RANDOM,
-  "components/table/coneRain.ts: rng": RANDOM,
-  "components/table/ember.ts: rng": RANDOM,
   "components/table/particles.ts: rng": RANDOM,
-  "components/table/feltCanvas.tsx: now": "a prop: the rig's `now`, a worklet in `steppedLamp`; `createLampHold`'s plain one is made on web only",
   "components/table/hand.tsx: tapSelection": "`useSelection`'s `tap`, a worklet",
   "components/table/noticeClock.ts: inner": "a Reanimated animation, whose factory is a worklet",
   "components/table/particleLayer.tsx: wake": "the worklet `useDuring` returns",
-  "components/table/useBombBeat.ts: react": CALLERS,
   "components/table/useCardRects.ts: read": CALLERS,
-  "components/table/useLampRig.ts: apply": CALLERS,
-  "components/table/useLampRig.ts: then": "an optional parameter no caller passes",
-  "components/table/useLampRig.ts: wake": "the worklet `useDuring` returns",
   "components/table/useLandingReaction.ts: react": CALLERS,
   "lib/motion.ts: plain arm": "called only where `isRNRuntime()`, on the JS thread",
   "lib/motion.ts: step": CALLERS,
@@ -187,7 +178,7 @@ test("no worklet calls a plain function", { timeout: 120_000 }, () => {
   const files = sourcesUnder(repoRoot, ["app", "components", "context", "lib"]).filter(([rel, source]) => !/\.web\.tsx?$|\.d\.ts$/.test(rel) && UI_CODE.test(source));
   const read = files.map(([rel]) => scan(rel));
   const worklets = read.reduce((n, r) => n + r.worklets, 0);
-  assert.ok(worklets > 400, `the scan found only ${worklets} worklets: it is not reading the sources`);
+  assert.ok(worklets > 350, `the scan found only ${worklets} worklets: it is not reading the sources`);
 
   const calls = read.flatMap((r) => r.calls);
   assert.deepEqual(
@@ -242,7 +233,7 @@ test("the scan follows a name the worklet itself declares, and passes a function
 });
 
 test("an excuse for a callee the scan cannot follow does not cover a plain function of that name", () => {
-  const wake = { file: "components/table/useLampRig.ts", line: 1, name: "wake" };
+  const wake = { file: "components/table/particleLayer.tsx", line: 1, name: "wake" };
   assert.equal(unexcused({ ...wake, is: undefined }), false);
   assert.equal(unexcused({ ...wake, is: "plain" }), true);
 });

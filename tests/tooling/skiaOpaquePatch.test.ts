@@ -78,13 +78,13 @@ test("an opaque canvas is found in every spelling", () => {
   assert.equal(asksOpaque(`// an opaque note\n<Canvas style={s} />`), false);
 });
 
-test("only the felt's canvas asks for an opaque layer", () => {
+test("no canvas asks for an opaque layer", () => {
   const files = trackedFiles(repoRoot).filter(
     (f) => /\.[jt]sx$/.test(f) && !f.split("/").slice(0, -1).some((d) => /^(node_modules|tests|dist|ios|android)$|^\./.test(d))
   );
   assert.ok(files.includes("components/table/particleLayer.tsx"), "the scan no longer reaches components/");
   assert.deepEqual(
     files.filter((f) => asksOpaque(read(f))),
-    ["components/table/feltCanvas.tsx"]
+    []
   );
 });

@@ -12,7 +12,7 @@ import { capNear, listedTests, LOCAL_PROJECTS, localProjectOf, NATIVE_TEST, near
 const repoRoot = resolve(import.meta.dirname, "..", "..");
 const T = (n: string) => `tests/native/${n}.test.tsx`;
 const src: Record<string, string> = {
-  [T("feltFallbackShade")]: "import { Felt } from '@/components/table/feltSkia.web';",
+  [T("particleLayerWeb")]: "import { ParticleLayer } from '@/components/table/particleLayer.web';",
   [T("scorePill")]: "import { GameTable } from '@/components/GameTable';",
   [T("screenShake")]: "import { GameTable } from '@/components/GameTable';",
   [T("soundAssets")]: "import { fonts } from '@/lib/device/fonts';",
@@ -24,7 +24,7 @@ describe("the native tests a change reaches first", () => {
     assert.deepEqual(near(["components/table/scorePill.tsx"]), [T("scorePill")]));
   test("#1256: named after the module, which its fixture does not import", () => assert.deepEqual(near(["lib/device/soundAssets.ts"]), [T("soundAssets")]));
   test("#1257: imports the changed platform file", () =>
-    assert.deepEqual(near(["components/table/feltSkia.web.tsx"]), [T("feltFallbackShade")]));
+    assert.deepEqual(near(["components/table/particleLayer.web.tsx"]), [T("particleLayerWeb")]));
   test("a name match jest's graph does not reach is dropped", () => assert.deepEqual(near(["lib/screenShake.ts"], [T("scorePill")]), []));
   test("a changed test file always runs", () => assert.deepEqual(near([T("brandNew")], []), [T("brandNew")]));
   test("the command the loop runs selects jest projects only through onLocalProjects", () => {
