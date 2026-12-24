@@ -17,7 +17,7 @@ import { PageRoom } from "@/components/PageRoom";
 import { usePage } from "@/components/pageFrame";
 import { Sunk, Track } from "@/components/parts/Track";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { HEADER_TABS_H, ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsControls } from "@/components/SettingsControls";
 import { SettingsKeys, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
@@ -39,7 +39,6 @@ interface Props {
 
 /** The controls as they are drawn on a phone lying down stand in this much; more draws them larger, up to `most`. */
 const CONSOLE = { h: 262, least: 0.9, most: 1.35 };
-const COLUMNS = { lying: 3, upright: 2 };
 
 type SettingsView = "game" | "help";
 
@@ -139,15 +138,15 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
     </View>
   ) : null;
   const actions: SettingsAction[] = [
-    ...(onRules ? [{ icon: <Ionicons name="book-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("home.howToPlay"), onPress: onRules, testID: "home-how-to-play" }] : []),
-    { icon: <Ionicons name="chatbubble-ellipses-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.reportBug"), hint: t("settings.reportBugA11yHint"), onPress: () => setBugOpen(true) },
-    { icon: <Ionicons name="shield-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.privacyShort"), label: t("legal.privacyPolicy"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("privacy") },
-    { icon: <Ionicons name="document-text-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.termsShort"), label: t("legal.terms"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("terms") },
+    ...(onRules ? [{ icon: <Ionicons name="book-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked" as const, word: t("home.howToPlay"), onPress: onRules, testID: "home-how-to-play" }] : []),
+    { icon: <Ionicons name="chatbubble-ellipses-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked", word: t("settings.reportBug"), hint: t("settings.reportBugA11yHint"), onPress: () => setBugOpen(true) },
+    { icon: <Ionicons name="shield-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.privacyShort"), label: t("legal.privacyPolicy"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("privacy") },
+    { icon: <Ionicons name="document-text-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.termsShort"), label: t("legal.terms"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("terms") },
     ...(user
       ? [
-          { icon: <Ionicons name="download-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />, word: exporting ? t("settings.exporting") : t("settings.exportDataShort"), label: t("settings.exportData"), hint: t("settings.exportDataA11yHint"), busy: exporting, onPress: handleExport },
-          { icon: <Ionicons name="log-out-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout },
-          { icon: <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />, word: deleting ? t("settings.deleting") : t("settings.deleteAccount"), label: t("settings.deleteAccount"), hint: t("settings.deleteAccountA11yHint"), busy: deleting, final: true, onPress: confirmDelete },
+          { icon: <Ionicons name="download-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: exporting ? t("settings.exporting") : t("settings.exportDataShort"), label: t("settings.exportData"), hint: t("settings.exportDataA11yHint"), busy: exporting, onPress: handleExport },
+          { icon: <Ionicons name="log-out-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout },
+          { icon: <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />, word: deleting ? t("settings.deleting") : t("settings.deleteAccount"), label: t("settings.deleteAccount"), hint: t("settings.deleteAccountA11yHint"), busy: deleting, rank: "final" as const, onPress: confirmDelete },
         ]
       : []),
   ];
@@ -169,7 +168,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
               onBack={() => setBugOpen(false)}
             />
           ) : (
-            <SettingsPage view={view} onView={setView} actions={actions} version={version} onClose={onClose} />
+            <SettingsPage view={view} onView={setView} actions={actions} name={user?.username ?? null} version={version} onClose={onClose} />
           )}
         </PageRoom>
         <ModalBanner over="tabbed" />
@@ -181,9 +180,10 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
 }
 
 /** What a player sets, and behind the track in the title row what is not a setting: neither view scrolls on any phone lying down. */
-function SettingsPage({ view, onView, actions, version, onClose }: { view: SettingsView; onView: (view: SettingsView) => void; actions: readonly SettingsAction[]; version: React.ReactNode; onClose: () => void }) {
+function SettingsPage({ view, onView, actions, name, version, onClose }: { view: SettingsView; onView: (view: SettingsView) => void; actions: readonly SettingsAction[]; name: string | null; version: React.ReactNode; onClose: () => void }) {
   const { t } = useTranslation();
-  const { lying, h } = usePage();
+  const page = usePage();
+  const { lying, h } = page;
   const large = useTextRoom() > 1;
   const k = lying ? Math.max(CONSOLE.least, Math.min(CONSOLE.most, h / CONSOLE.h)) : 1;
   return (
@@ -203,7 +203,7 @@ function SettingsPage({ view, onView, actions, version, onClose }: { view: Setti
       {view === "game" ? (
         <SettingsControls lying={lying && !large} k={k} />
       ) : (
-        <SettingsKeys actions={actions} columns={lying ? COLUMNS.lying : COLUMNS.upright} h={h} foot={version} />
+        <SettingsKeys actions={actions} name={name} page={lying ? page : { ...page, h: page.h - HEADER_TABS_H }} foot={version} />
       )}
     </MenuFrame>
   );

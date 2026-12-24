@@ -29,7 +29,6 @@ import {
   type GameState,
   type Player,
 } from '@/lib/game/gameEngine';
-import { CLOCK_DEMO_SECONDS } from '@/lib/tutorial/beats';
 import { CLOCK_CEILING_MS } from '@/shared/clock';
 import { SEATS_MAX } from '@/shared/seats';
 import { Motion } from '@/lib/theme';
@@ -275,7 +274,6 @@ async function renderEverything() {
   for (const [name, ms] of [
     ['the ceiling', CLOCK_CEILING_MS],
     ['an offline turn', TURN_TIMEOUT_MS],
-    ["the tutorial's", CLOCK_DEMO_SECONDS * 1000],
   ] as const)
     await collect(`the clock at ${name}`, chip(presented(vote), null, true, Math.ceil(ms / 1000)));
   const reconnects = RECONNECT_CODES.map((code) => ({ code, params: { username: 'Besnik' } }));
