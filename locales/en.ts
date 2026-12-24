@@ -913,7 +913,7 @@ export const en = {
   "room.leaveConfirmConfirm": "Leave",
   "room.shareMessage": "Join my Murlan Royale room. Code: {{code}} {{link}}",
   "room.fillWithBotsLabel": "Fill with bots",
-  "room.botsComingIn": "Bots join in {{seconds}}s",
+  "room.botsComingIn": "You can add bots in {{seconds}}s",
   "room.botsUnrecordedNote": "Too many bots: the result won't be recorded.",
   "room.fillWithBotsA11yLabel": "Fill empty seats with bots",
   "room.fillWithBotsA11yHint": "Turn on to have bots take the empty seats when the match starts",

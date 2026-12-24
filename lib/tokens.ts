@@ -515,6 +515,8 @@ export const Enamel = {
   track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
   ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
+  /** Beside the gold key, the way on that is not the likelier one. */
+  quiet: { face: '#24252B', side: '#060608', lip: '#5A5B66', ink: '#FFFFFF' },
   red:   { face: DANGER, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
   /** The pass while there is nothing to pass: dark, its word still red. */

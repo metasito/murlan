@@ -84,8 +84,10 @@ const STEPS: Step[] = [
 type Clear = { width: number; height: number; side: number; bottom: number };
 /** The tightest phone lying down that shows every button at once: tighter both ways than the notched ones, insets taken off. */
 const TIGHT: Clear = { width: 667, height: 375, side: 0, bottom: 0 };
-/** Too short for that: there the first step scrolls. */
+/** The shortest phone. */
 const SHORTEST: Clear = { width: 568, height: 320, side: 0, bottom: 0 };
+/** A browser's window on it with its bars out: the first step is whole on the phone itself, and scrolls here. */
+const SCROLLING: Clear = { width: 568, height: 240, side: 0, bottom: 0 };
 /** What an island and a home bar leave clear. */
 const NOTCHED: Clear = { width: 874, height: 402, side: 62, bottom: 21 };
 
@@ -186,22 +188,25 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
 
 test("a step opens at its top after a scrolled one, and the keyboard's place moves with it", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize(SHORTEST);
+  await page.setViewportSize(SCROLLING);
   await page.goto(baseURL!);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const start = button(copy["tutorial.beat.welcome.cta"]);
   await start.waitFor({ timeout: 30_000 });
   const content = (await page.getByTestId("menu-content").boundingBox())!;
-  await page.mouse.move(content.x + content.width / 2, SHORTEST.height / 2);
-  await page.mouse.wheel(0, SHORTEST.height);
+  await page.mouse.move(content.x + content.width / 2, SCROLLING.height / 2);
+  await page.mouse.wheel(0, SCROLLING.height);
   await expect.poll(() => scrolledBy(page), "the first step scrolls").toBeGreaterThan(0);
   await start.click();
   await page.getByTestId("tutorial-card-3_spades").waitFor();
   await settled(page, SETTLE_CEILING_MS);
   expect(await scrolledBy(page), "the step opens at its top").toBe(0);
   expect(await page.evaluate(() => document.activeElement?.querySelector('[data-testid="tutorial-card-3_spades"]') !== null && document.activeElement !== document.body), "the step's box holds the focus").toBe(true);
+  await page.setViewportSize(SHORTEST);
+  await settled(page, SETTLE_CEILING_MS);
   const cards = await page.locator('[data-testid^="tutorial-card-"]').all();
   expect(await outsideWindow([button("Indietro"), button(copy["tutorial.skipA11yLabel"]), ...cards, button(PLAY)], SHORTEST)).toEqual([]);
+  await page.setViewportSize(SCROLLING);
   await button("Indietro").click();
   await start.waitFor();
   await settled(page, SETTLE_CEILING_MS);

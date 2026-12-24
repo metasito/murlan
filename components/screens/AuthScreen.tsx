@@ -267,7 +267,7 @@ export function AuthScreen() {
                     />
                   </Pressable>
               </FormField>
-            <FormKey>
+            <FormKey long={tab === "register"}>
               <MenuButton
                 label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
                 onPress={handleSubmit}

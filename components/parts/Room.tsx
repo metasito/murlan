@@ -53,7 +53,7 @@ export function Room({ mode }: { mode: HomeMode }) {
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <LinearGradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />
       <Picture testID={`room-${mode}`} source={INSIDE[mode][shape]()} style={styles.inside} />
-      <LinearGradient colors={CALM[mode]} locations={CALM_STOPS} style={styles.calm} />
+      <LinearGradient colors={CALM[mode]} locations={CALM_STOPS} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
@@ -62,9 +62,8 @@ export function Room({ mode }: { mode: HomeMode }) {
 const CALM = Object.fromEntries(
   (Object.keys(Menu.foot) as HomeMode[]).map((mode) => [mode, [Menu.foot[mode], withAlpha(Menu.foot[mode], 0.86), withAlpha(Menu.foot[mode], 0)]])
 ) as unknown as Record<HomeMode, readonly [string, string, string]>;
-const CALM_STOPS = [0, 0.6, 1] as const;
+const CALM_STOPS = [0, 0.13, 0.22] as const;
 
 const styles = StyleSheet.create({
-  calm: { position: "absolute", left: 0, right: 0, top: 0, height: "22%" },
   inside: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
 });

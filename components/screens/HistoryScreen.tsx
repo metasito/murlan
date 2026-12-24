@@ -28,8 +28,9 @@ import { useTranslation } from "@/lib/i18n";
 const PAGE_SIZE = 10;
 
 const PLACING = 34;
-/** Under the portrait: the medals and the gap over them. */
-const TALLY_H = PLACING + Spacing.wide;
+const TIMES_H = 22;
+/** Under the portrait: the medals, how often under each, and the gap over them. */
+const TALLY_H = PLACING + TIMES_H + Spacing.wide;
 /** Any table seats more than a podium place, so every place of the first three is a medal here. */
 const FULL = 4;
 
@@ -131,9 +132,9 @@ export function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  places: { flexDirection: "row", justifyContent: "center", gap: Spacing.cosy },
-  place: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
-  times: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
+  places: { flexDirection: "row", justifyContent: "center", gap: Spacing.sm },
+  place: { alignItems: "center" },
+  times: { lineHeight: TIMES_H, fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
   pager: {
     flexDirection: "row",
     alignItems: "center",
