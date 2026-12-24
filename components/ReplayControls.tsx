@@ -374,7 +374,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.controlEdge,
   },
-  transportCompact: { gap: Spacing.xs },
+  transportCompact: { gap: Spacing.xs, paddingHorizontal: Spacing.sm },
   buttonPrimary: { backgroundColor: Colors.action, borderColor: Colors.action },
   buttonText: {
     fontFamily: Font.title,

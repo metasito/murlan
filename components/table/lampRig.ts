@@ -8,8 +8,10 @@
 import { speedOf, swept } from "../../lib/swayTable.ts";
 import { longestTurnSeconds } from "../../lib/game/turnSchedule.ts";
 import type { FlyDirection } from "../seatLayout.ts";
+import { DESIGN, designScale } from "./designScale.ts";
 
-export const DESIGN = { width: 874, height: 402 } as const;
+export { DESIGN, designScale };
+
 
 export type LampTarget = FlyDirection | "centre";
 
@@ -480,9 +482,3 @@ export const lampControls = {
     s.freeze = clamp01(amount);
   },
 };
-
-/** Design points to the felt box's own: the table stretches to the window it is given. */
-export function designScale(width: number, height: number): { sx: number; sy: number } {
-  "worklet";
-  return { sx: width / DESIGN.width, sy: height / DESIGN.height };
-}

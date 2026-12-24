@@ -7,7 +7,8 @@
 // what makes that structural — a caller cannot pass a larger multiplier in.
 import { Text, type TextProps } from "react-native";
 import { TABLE_FONT_SCALE_MAX } from "@/lib/theme";
+import { UNKERNED } from "@/lib/platform";
 
-export function TableText(props: TextProps) {
-  return <Text {...props} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} />;
+export function TableText({ style, ...props }: TextProps) {
+  return <Text {...props} style={UNKERNED ? [UNKERNED, style] : style} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} />;
 }

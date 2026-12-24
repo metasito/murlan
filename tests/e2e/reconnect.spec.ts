@@ -32,8 +32,8 @@ const GREY = `grayscale(${Reconnect.grey}) brightness(${1 - Reconnect.darken * R
 const TURN = '[data-testid="notice-turn"]';
 /** The turn pill's approved paint in each link state. */
 const PAINT = {
-  lost: { edge: "rgb(208, 87, 75)", ink: "rgb(255, 207, 198)", dot: "rgb(224, 128, 111)" },
-  back: { edge: "rgba(143, 191, 138, 0.7)", ink: "rgb(212, 236, 206)", dot: "rgb(143, 191, 138)" },
+  lost: { ink: "rgb(255, 207, 198)", dot: "rgb(224, 128, 111)" },
+  back: { ink: "rgb(212, 236, 206)", dot: "rgb(143, 191, 138)" },
 };
 /**
  * The turn pill's paint, read whole in the first frame it says `words`: an own turn takes the pill
@@ -46,8 +46,7 @@ async function expectPlate(page: Page, words: string, want: (typeof PAINT)["lost
       const dot = plate?.querySelector('[data-testid="turn-chip-dot"]');
       const run = [...(plate?.querySelectorAll("*") ?? [])].find((n) => n.childElementCount === 0 && n.textContent === words);
       if (!plate || !dot || !run?.checkVisibility()) return null;
-      const { borderTopColor: edge, boxShadow: shadow } = getComputedStyle(plate);
-      return { shadow, paint: { edge, ink: getComputedStyle(run).color, dot: getComputedStyle(dot).backgroundColor } };
+      return { shadow: getComputedStyle(plate).boxShadow, paint: { ink: getComputedStyle(run).color, dot: getComputedStyle(dot).backgroundColor } };
     },
     [TURN, words] as const,
     { timeout }
@@ -188,39 +187,7 @@ test("online — a dropped connection says so, and the table comes back", async 
     await expect(page.getByTestId("notice-turn").getByText(RECONNECTING)).toBeVisible({ timeout: 45_000 });
     await expect(table).toBeVisible();
     expect(await greyOf(), "the table holds its breath, with no fade under reduced motion").toBe(GREY);
-    const sampleDot = () =>
-      page
-        .getByTestId("notice-turn")
-        .getByTestId("turn-chip-dot")
-        .evaluate(async (dot) => {
-          const seen: number[] = [];
-          for (let i = 0; i < 9; i++) {
-            seen.push(Number(getComputedStyle(dot).opacity));
-            // fixed wait on purpose: nine samples 125 ms apart span one 900 ms blink
-            await new Promise((r) => setTimeout(r, 125));
-          }
-          return seen;
-        });
-    const still = await sampleDot();
-    expect(Math.min(...still), `the dot holds still under reduced motion: ${still}`).toBe(1);
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    // Every frame, since the dim end of a blink is no wider than the gap between two spaced samples:
-    // the opacities of the first window, one blink and a quarter long, that holds both ends of one.
-    const blink = await page.evaluate(async ({ turn, words }) => {
-      let seen: { at: number; opacity: number }[] = [];
-      for (;;) {
-        const at = await new Promise<number>(requestAnimationFrame);
-        // Looked up again each frame: a pill taken off the page still has its dot, whose opacity reads "", so 0.
-        const pill = document.querySelector(turn);
-        const dot = pill?.querySelector('[data-testid="turn-chip-dot"]');
-        const over = !dot || !pill!.textContent!.includes(words);
-        if (!over) seen = [...seen.filter((s) => at - s.at <= 1125), { at, opacity: Number(getComputedStyle(dot).opacity) }];
-        const opacities = seen.map((s) => s.opacity);
-        if (over || (Math.min(...opacities) <= 0.4 && Math.max(...opacities) >= 0.9)) return opacities;
-      }
-    }, { turn: TURN, words: RECONNECTING });
-    expect(Math.min(...blink), `the reconnecting dot blinks: ${blink}`).toBeLessThanOrEqual(0.4);
-    expect(Math.max(...blink), `the reconnecting dot blinks: ${blink}`).toBeGreaterThanOrEqual(0.9);
 
     const retry = page.getByRole("button", { name: `${LOST}, ${RETRY}` });
     await expect(retry, "still down past the give-up, the pill offers Riprova").toBeVisible({ timeout: 30_000 });

@@ -7,6 +7,7 @@ import { PHONES } from "./helpers/phones";
 import { BADGES, misfits, settled } from "./helpers/drawnRects";
 import { INSETS } from "../helpers/phoneTable";
 import { tableRects } from "../../components/tableRects";
+import type { PillWords } from "../../components/table/scorePillModel";
 import { TABLETS } from "../helpers/tableScenes";
 
 const SIXTEEN = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
@@ -18,13 +19,13 @@ test.describe("a seat's badge is drawn in the solver's rects: online", () => {
   /** The seats as the page draws them: who sits, and the badge each wears with the seconds it counts. */
   const seated = (page: Page) =>
     page.evaluate((sides) => {
-      const out: Record<string, { name: string; badge?: { kind: "vacated" } | { kind: "reconnecting"; seconds: number } }> = {};
+      const out: Record<string, { name: string; cards: number; badge?: { kind: "vacated" } | { kind: "reconnecting"; seconds: number } }> = {};
       for (const [dir, sel] of Object.entries(sides)) {
         const seat = document.querySelector(sel);
         const name = seat?.querySelector('[data-testid="seat-name"]')?.textContent;
         if (!seat || !name) continue;
         const wait = seat.querySelector('[data-testid="notice-reconnecting"]')?.textContent?.match(/\d+/)?.[0];
-        out[dir] = { name, badge: wait ? { kind: "reconnecting", seconds: Number(wait) } : seat.querySelector('[data-testid="notice-vacated"]') ? { kind: "vacated" } : undefined };
+        out[dir] = { name, cards: Number(seat.querySelector('[data-testid="seat-card-count"]')?.textContent ?? 0), badge: wait ? { kind: "reconnecting", seconds: Number(wait) } : seat.querySelector('[data-testid="notice-vacated"]') ? { kind: "vacated" } : undefined };
       }
       return out;
     }, SIDES);
@@ -40,7 +41,7 @@ test.describe("a seat's badge is drawn in the solver's rects: online", () => {
       const before = await seated(page);
       const got = await settled(page, BADGES);
       const after = await seated(page);
-      const shape = (seats: typeof before) => JSON.stringify(Object.entries(seats).map(([dir, seat]) => [dir, seat.name, seat.badge?.kind]));
+      const shape = (seats: typeof before) => JSON.stringify(Object.entries(seats).map(([dir, seat]) => [dir, seat.name, seat.cards, seat.badge?.kind]));
       if (shape(before) !== shape(after)) continue;
       const seats = Object.fromEntries(
         Object.entries(after).map(([dir, seat]) => {
@@ -64,17 +65,18 @@ test.describe("a seat's badge is drawn in the solver's rects: online", () => {
     test.setTimeout(360_000);
     const sizes = [SE, SIXTEEN, TABLETS[0]];
     const table = await openOnlineTable(browser, baseURL!, { playerCount: 4, gameMode: "free_for_all", viewport: { width: SE.width, height: SE.height } });
-    const solve = (vp: (typeof sizes)[number], seats: Awaited<ReturnType<typeof seated>>) =>
+    const solve = (vp: (typeof sizes)[number], seats: Awaited<ReturnType<typeof seated>>, score: PillWords) =>
       tableRects({
         width: vp.width,
         height: vp.height,
         insets: INSETS["0/0"],
         locale: "it",
+        reactions: true,
         state: {
-          seats: { top: null, left: null, right: null, ...Object.fromEntries(Object.entries(seats).map(([dir, seat]) => [dir, { name: seat.name, cards: 0, badge: seat.badge }])) },
+          seats: { top: null, left: null, right: null, ...Object.fromEntries(Object.entries(seats).map(([dir, seat]) => [dir, { name: seat.name, cards: seat.cards, badge: seat.badge }])) },
           hand: { cards: 0, onTurn: false, faceDown: false },
           pile: 0,
-          chips: { combo: [], turn: [] },
+          chips: { combo: [], turn: [], score },
         },
       });
     const compare = async (what: string, badged: readonly string[]) => {
@@ -84,7 +86,7 @@ test.describe("a seat's badge is drawn in the solver's rects: online", () => {
         expect(Object.entries(seats).map(([dir, seat]) => `${dir} ${seat.badge?.kind ?? "bare"}`).sort(), `${vp.name}: ${what}`).toEqual([...badged].sort());
         const drawn = Object.entries(seats).filter(([, seat]) => seat.badge).map(([dir]) => BADGE[dir as keyof typeof BADGE]);
         for (const name of drawn) expect(got.boxes[name], `${vp.name}, ${what}: ${name} is drawn`).toBeDefined();
-        expect(misfits(got, solve(vp, seats), BADGES), `${vp.name}, ${what}`).toEqual([]);
+        expect(misfits(got, solve(vp, seats, got.score), BADGES), `${vp.name}, ${what}`).toEqual([]);
       }
     };
     try {

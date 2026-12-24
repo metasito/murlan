@@ -71,37 +71,14 @@ export function firstLoadFiles(distDir) {
   return new Set(files);
 }
 
-/** Which JS files carry CanvasKit's loader; the first load must have none, and some file must. */
-export function canvasKitCheck(dir, firstLoad) {
+/** No JS file may carry CanvasKit's loader: the table draws nothing through Skia. */
+export function canvasKitCheck(dir) {
   const carrying = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".js") && fs.readFileSync(path.join(dir, f), "utf8").includes(CANVASKIT_MARK));
-  if (carrying.length === 0) {
-    return { ok: false, message: `No bundle file carries ${CANVASKIT_MARK}: the CanvasKit check found nothing to hold out.` };
-  }
-  const early = carrying.filter((f) => firstLoad.has(f));
-  return early.length
-    ? { ok: false, message: `CanvasKit is in the web first load (docs/BUNDLE.md): ${early.join(", ")}` }
-    : { ok: true, message: `CanvasKit loads on demand, in ${carrying.join(", ")}.` };
-}
-
-/** NativeSkiaModule.web's side effect, minified: the property names survive, the `global` alias does not. */
-export const SKIA_VIEW_API_MARK = /\.SkiaViewApi\s*=\s*\{\s*views\s*:\s*\{\s*\}\s*,\s*deferedPictures\s*:/;
-
-/** Some bundle file must still assign `SkiaViewApi`; tree shaking drops it when nothing uses the import. */
-export function skiaViewApiCheck(dir) {
-  const found = fs
-    .readdirSync(dir)
-    .some((f) => f.endsWith(".js") && SKIA_VIEW_API_MARK.test(fs.readFileSync(path.join(dir, f), "utf8")));
-  return found
-    ? { ok: true, message: "The bundle still assigns SkiaViewApi." }
-    : {
-        ok: false,
-        message:
-          "No bundle file assigns SkiaViewApi: NativeSkiaModule.web's side effect was tree-shaken away.\n" +
-          "Keep `void skiaViewApi` in components/table/feltSkiaBoundary.tsx,\n" +
-          "or SKIA_VIEW_API_MARK no longer matches NativeSkiaModule.web in @shopify/react-native-skia; update the regex.",
-      };
+  return carrying.length
+    ? { ok: false, message: `CanvasKit is back in the web bundle (docs/BUNDLE.md): ${carrying.join(", ")}` }
+    : { ok: true, message: "No bundle file carries CanvasKit." };
 }
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
@@ -138,10 +115,8 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   const verdicts = [report(initial.total, initial.files, BUDGET_BYTES, "The web first load")];
   const deferred = gzippedJsSize(BUNDLE_DIR, (f) => !first.has(f));
   verdicts.push(report(deferred.total, deferred.files, DEFERRED_BUDGET_BYTES, "Deferred web JS"));
-  const canvasKit = canvasKitCheck(BUNDLE_DIR, first);
-  const skiaViewApi = skiaViewApiCheck(BUNDLE_DIR);
+  const canvasKit = canvasKitCheck(BUNDLE_DIR);
   for (const v of verdicts) console.log(v.message);
   console.log(canvasKit.message);
-  console.log(skiaViewApi.message);
-  if (verdicts.some((v) => v.over) || !canvasKit.ok || !skiaViewApi.ok) process.exit(1);
+  if (verdicts.some((v) => v.over) || !canvasKit.ok) process.exit(1);
 }

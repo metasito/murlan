@@ -6,6 +6,8 @@ import { fits, type Box, type Fit } from "../../helpers/drawnFit";
 import type { Rect, RectName, TableRects } from "../../../components/tableRects";
 import type { PillWords } from "../../../components/table/scorePillModel";
 
+/** A seat's name with the count beside it: the solver prices the two as one line. */
+const NAME_SEL = ':is([data-testid="seat-name"], [data-testid="seat-card-count"])';
 export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   menu: { sel: '[data-testid="control-rail"] > div:first-child [role="button"]', fit: "same" },
   hudCombo: { sel: '[data-testid="notice-hudCombo"]', fit: "words" },
@@ -15,9 +17,9 @@ export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   seatTop: { sel: '[data-testid="top-seat"] [data-testid="seat-ring"]', fit: "same" },
   seatLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-ring"]', fit: "same" },
   seatRight: { sel: '[data-testid="side-seat-right"] [data-testid="seat-ring"]', fit: "same" },
-  nameTop: { sel: '[data-testid="top-seat"] [data-testid="seat-name"]', fit: "line" },
-  nameLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-name"]', fit: "line" },
-  nameRight: { sel: '[data-testid="side-seat-right"] [data-testid="seat-name"]', fit: "line" },
+  nameTop: { sel: `[data-testid="top-seat"] ${NAME_SEL}`, fit: "line" },
+  nameLeft: { sel: `[data-testid="side-seat-left"] ${NAME_SEL}`, fit: "line" },
+  nameRight: { sel: `[data-testid="side-seat-right"] ${NAME_SEL}`, fit: "line" },
   fanTop: { sel: '[data-testid="top-seat"] [data-testid="seat-back"]', fit: "same" },
   fanLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-back"]', fit: "same" },
   fanRight: { sel: '[data-testid="side-seat-right"] [data-testid="seat-back"]', fit: "same" },
@@ -78,10 +80,23 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
       const y = Math.min(...live.map((r) => r.top));
       return { x, y, w: Math.max(...live.map((r) => r.right)) - x, h: Math.max(...live.map((r) => r.bottom)) - y };
     };
+    /** A key off its turn stands faded out below its place, and rises into it: it is judged at the place. */
+    const atItsPlace = (el: Element) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const slot = el.closest('[data-testid="passa-slot"], [data-testid="gioca-slot"]');
+      const cs = slot && getComputedStyle(slot);
+      const risen = cs && cs.opacity === "0" && cs.transform !== "none" ? new DOMMatrixReadOnly(cs.transform).f : 0;
+      return new DOMRect(x, y - risen, width, height);
+    };
+    const wordsIn = (el: Element) => {
+      const read = el.cloneNode(true) as Element;
+      read.querySelectorAll('[data-testid="notice-cards"]').forEach((c) => c.remove());
+      return read.textContent ?? "";
+    };
     const boxes: Record<string, Box> = {};
     for (const [name, { sel, fit }] of Object.entries(specs)) {
       const els = [...document.querySelectorAll(sel)];
-      const r = union(els.map((e) => e.getBoundingClientRect()));
+      const r = union(els.map(atItsPlace));
       if (!r) continue;
       boxes[name] = r;
       if (fit === "same") continue;
@@ -89,14 +104,17 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
       let [drawnW, linearW] = [0, 0];
       for (const e of els)
         for (let walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), node = walk.nextNode(); node; node = walk.nextNode()) {
-          if (!node.textContent) continue;
+          if (!node.textContent || node.parentElement!.closest('[data-testid="notice-cards"]')) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
           drawnW += range.getBoundingClientRect().width;
           linearW += linear(node.parentElement!, node.textContent);
         }
-      boxes[name].text = { words: els.map((e) => e.textContent ?? "").join(""), em: Math.max(...sizes), drawn: drawnW, linear: linearW };
+      boxes[name].text = { words: els.map((e) => wordsIn(e)).join(""), em: Math.max(...sizes), drawn: drawnW, linear: linearW };
     }
+    // The last play's words are its name: the small cards beside it, a picture's width whatever they say, write their own ranks, and a name set on two lines reads as one.
+    const combo = document.querySelector('[data-testid="notice-hudCombo"]');
+    const comboWords = (combo ? wordsIn(combo) : "").replace(/\p{Co}/gu, "").replace(/\n/g, " ");
     const window = document.querySelector('[data-testid="hand-window"]');
     const c = window && getComputedStyle(window).overflowX !== "visible" ? window.getBoundingClientRect() : null;
     const total = document.querySelector<HTMLElement>('[data-testid="score-pill-total"]');
@@ -106,7 +124,7 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
       clip: c && { x: c.left, y: c.top, w: c.width, h: c.height },
       // An icon's glyph is a private-use character in the words; the scenes name the icon apart from them.
       texts: {
-        combo: (document.querySelector('[data-testid="notice-hudCombo"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
+        combo: comboWords,
         turn: (document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
         note: (document.querySelector('[data-testid="notice-pileNote"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
       },

@@ -1,4 +1,4 @@
-import { Platform, type ViewStyle } from "react-native";
+import { Platform, type TextStyle, type ViewStyle } from "react-native";
 
 /**
  * Web only: `hidden` still leaves a scrollable box, which the browser scrolls a focused card into
@@ -22,3 +22,6 @@ export const hapticsAvailable = Platform.OS !== "web";
  * the worklet a closure to key on. On native it keys on that closure, and warns when handed a list.
  */
 export const webDeps = (deps: unknown[]): unknown[] | undefined => (Platform.OS === "web" ? deps : undefined);
+
+/** Words set as `faceWordsWidth` prices them, glyph by glyph: kerned, a pill drawn at its price would shrink once measured. */
+export const UNKERNED = Platform.OS === "web" ? ({ fontKerning: "none" } as unknown as TextStyle) : null;

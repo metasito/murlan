@@ -212,12 +212,14 @@ export function drawnChips(
     comboScene(table.game.lastPlayedCombination, locale),
     ...exchange.map((s) => s.combo),
   ];
+  // A bar too narrow for even the last play's name leaves its half empty; the solver says whether this one is.
+  const combo = read.combo === "" ? combos[0] : combos.find((c) => wordsOf(c, locale) === read.combo);
   const digits = read.turn.match(/\d+$/)?.[0];
   const turn = [...turnScenes(table.onMove), ...exchange]
     .map((s) => [...s.turn.slice(0, -1), ...(digits ? [{ runtime: "strong", text: digits } as const] : [])])
     .find((c) => wordsOf(c, locale) === read.turn);
   const note = read.note === "" ? [] : exchange.flatMap((s) => (s.note ? [s.note] : [])).filter((n) => wordsOf(n, locale) === read.note);
-  return { combo: combos.find((c) => wordsOf(c, locale) === read.combo) ?? null, turn: turn ?? null, note: note[0] ?? null };
+  return { combo: combo ?? null, turn: turn ?? null, note: note[0] ?? null };
 }
 
 /** The tablets the table's rects are held to beside the phones: a 4:3 screen and the largest iPad. */

@@ -77,12 +77,10 @@ and Riprova handed to the table over a finished match.
 
 ## A table card's shadow
 
-`tests/ui-rules/cardShadows.test.ts`, `tests/ui-rules/shadowSprites.test.ts`, `tests/native/tableCards.test.tsx`,
-`tests/native/shadowSprites.test.tsx` (no blur at draw time, one Atlas per pass), `tests/e2e/tableCanvases.spec.ts` (blocking: one WebGL context, the felt's),
-`tests/e2e/landingShadowStill.spec.ts` (blocking: no shadow rebuilt through a landing wobble),
-then `tests/e2e/cardShadowViews.nightly.spec.ts` under `tests/e2e/playwright.parity.config.ts`. They
-catch: any card view carrying its own shadow; the card shade's canvas, the hand's and pile's paint
-order and rebuild on a resize.
+`tests/native/tableCards.test.tsx` (every card the table draws is in the registry) and
+`tests/e2e/cardRects.spec.ts` (each where the page draws it). The lamp's cast shadows are off the
+table (ADR-0024); `tests/ui-rules/cardShadows.test.ts` and `shadowSprites.test.ts` hold their
+modules alone.
 
 ## Differential: how a round plays
 

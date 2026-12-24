@@ -99,7 +99,7 @@ import { PassaButton, RetryKey } from "@/components/table/actions";
 import { useLinkHold } from "@/components/table/useLinkHold";
 import type { OwnLink } from "@/lib/ownLink";
 import { CardTableProvider, useCardTableValue, type HandPoses } from "@/components/table/useCardRects";
-import { designScale } from "@/components/table/lampRig";
+import { designScale } from "@/components/table/designScale";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { usePlayOutGate } from "@/components/table/usePlayOutGate";
 import { useRoundEnding } from "@/components/table/useRoundEnding";

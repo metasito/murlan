@@ -1,4 +1,4 @@
-// tests/e2e/pileBeaten.spec.ts — a beaten play turns, drops and darkens, on the views that flew.
+// tests/e2e/pileBeaten.spec.ts — a beaten play fades out where it lies, on the views that flew.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
@@ -13,7 +13,6 @@ const HOLDING = [
   ["3_clubs", "7_hearts", "10_spades"],
   ["5_spades", "6_hearts", "9_diamonds"],
 ];
-const BEATEN = { drop: 9, rotateDeg: -7, shade: "rgba(0, 0, 0, 0.16)" };
 
 async function botPlays(page: Page) {
   await page.evaluate(() => (globalThis as unknown as { murlanBotMove: () => void }).murlanBotMove());
@@ -21,7 +20,7 @@ async function botPlays(page: Page) {
   await page.locator('[data-testid="flying-cards"]').waitFor({ state: "detached", timeout: 15_000 });
 }
 
-test("the beaten play turns and darkens, on the cards that landed", async ({ page, baseURL }) => {
+test("the beaten play fades out where it lies, on the cards that landed", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   await page.setViewportSize(VIEWPORT);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -44,34 +43,18 @@ test("the beaten play turns and darkens, on the cards that landed", async ({ pag
   const seen = await page.evaluate(() => {
     const group = document.querySelector('[data-testid="pile-prev-layer"]')!;
     const style = getComputedStyle(group);
-    const m = new DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform);
     const flew = (window as unknown as { __flew: Set<Element> }).__flew;
     const cards = [...group.querySelectorAll('[data-testid="pile-card"]')];
     return {
-      rotateDeg: (Math.atan2(m.b, m.a) * 180) / Math.PI,
-      dx: m.e,
-      drop: m.f,
+      transform: style.transform,
       opacity: Number(style.opacity),
-      filter: style.filter,
       cards: cards.length,
       landed: cards.filter((el) => flew.has(el)).length,
-      shades: [...group.querySelectorAll('[data-testid="beaten-shade"]')].map((el) => {
-        const s = getComputedStyle(el);
-        return { color: s.backgroundColor, opacity: Number(s.opacity) };
-      }),
     };
   });
 
   expect(seen.cards, "a card was played and beaten").toBeGreaterThan(0);
   expect(seen.landed, "the beaten cards are the views that flew").toBe(seen.cards);
-  expect(Math.abs(seen.rotateDeg - BEATEN.rotateDeg), `turned ${seen.rotateDeg.toFixed(2)}deg`).toBeLessThan(1);
-  expect(Math.abs(seen.drop - BEATEN.drop), `dropped ${seen.drop.toFixed(2)}pt`).toBeLessThan(1);
-  expect(Math.abs(seen.dx), `drifted ${seen.dx.toFixed(2)}pt sideways`).toBeLessThan(1);
-  expect(seen.opacity).toBe(1);
-  expect(seen.filter).toBe("none");
-  expect(seen.shades, "one shade per card").toHaveLength(seen.cards);
-  for (const s of seen.shades) {
-    expect(s.color).toBe(BEATEN.shade);
-    expect(s.opacity).toBe(1);
-  }
+  expect(["none", "matrix(1, 0, 0, 1, 0, 0)"], "it leaves without moving").toContain(seen.transform);
+  expect(seen.opacity).toBe(0);
 });

@@ -31,7 +31,7 @@ export function TablePicture({ rim }: { rim: Rect }) {
   const { room, cloth } = TablePlain[id];
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: room }]}>
-      <View style={[styles.at, { left: rim.x, top: rim.y, width: rim.w, height: rim.h, borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
+      <View testID="table-cloth" style={[styles.at, { left: rim.x, top: rim.y, width: rim.w, height: rim.h, borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
       <Image
         testID="table-picture"
         source={PICTURE[id]()}

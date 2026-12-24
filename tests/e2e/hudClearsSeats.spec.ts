@@ -171,27 +171,15 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
   });
 }
 
-test("a last card's badge leaves the seat's initial readable", async ({ page, baseURL }) => {
+test("a last card's badge stands beside the seat's name, clear of it and of the medal", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await page.setViewportSize(PHONES[0]);
   const holding = [["3_hearts", "4_hearts", "6_clubs", "8_spades", "9_hearts"], ["10_clubs"], ["J_diamonds"], ["Q_clubs"]];
   await resumeSaved(page, baseURL!, offlineSave({ seats: 4, holding }), { holdTurn: true });
   await atRest(page, '[data-testid="game-table"]');
-  const seats = await page.locator('[data-testid="seat-ring"]').evaluateAll((rings) =>
-    rings.map((ring) => {
-      const disc = ring.querySelector('[data-testid="seat-disc"]');
-      const glyph = disc && [...disc.querySelectorAll("*")].find((e) => e.childElementCount === 0 && e.textContent?.trim());
-      const badge = ring.querySelector('[data-testid="seat-card-count"]');
-      const range = document.createRange();
-      if (glyph) range.selectNodeContents(glyph);
-      const r = (b: DOMRect | undefined) => b && { x: b.x, y: b.y, width: b.width, height: b.height };
-      return { glyph: r(glyph ? range.getBoundingClientRect() : undefined), badge: r(badge?.getBoundingClientRect()), label: badge?.textContent ?? "" };
-    })
-  );
-  expect(seats.length).toBe(3);
-  for (const [i, s] of seats.entries()) {
-    expect(s.glyph && s.badge, `seat ${i} draws no initial or no badge`).toBeTruthy();
-    expect(s.label, `seat ${i}'s badge`).toBe("1");
-    expect(overlaps(s.glyph!, s.badge!), `seat ${i}: the badge ${JSON.stringify(s.badge)} covers the initial ${JSON.stringify(s.glyph)}`).toBe(false);
-  }
+  const badges = await boxes(page, '[data-testid="seat-card-count"]');
+  expect(await page.getByTestId("seat-card-count").allTextContents()).toEqual(["1", "1", "1"]);
+  const others = [...(await boxes(page, '[data-testid="seat-name"]')), ...(await boxes(page, '[data-testid="seat-disc"]'))];
+  expect(others).toHaveLength(6);
+  for (const badge of badges) expect(others.filter((b) => overlaps(b, badge)), `the badge ${JSON.stringify(badge)} covers a name or a medal`).toEqual([]);
 });

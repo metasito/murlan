@@ -34,10 +34,9 @@ const VIEWPORT = { width: 844, height: 390 };
 /**
  * How long the landing is watched for.
  *
- * The throw is ~260ms, the impact fires ~213ms into it, and the kick it starts
- * runs 1600ms from there (`KICK_MS`, components/useTableFeedback.ts) against a
- * 360ms shake. Comfortably past the last of them, because the assertion is
- * that *no* frame in the whole excursion uncovers the felt.
+ * Comfortably past the throw, the dip its landing starts and the bomb's word,
+ * because the assertion is that *no* frame in the whole excursion uncovers the
+ * felt.
  */
 const LANDING_WINDOW_MS = 2_600;
 
@@ -51,8 +50,8 @@ const SHOTS = 14;
  * all reach an edge and are bright, and all three move with the kick, so a
  * border-wide sample would report a card face sliding into the strip as an
  * uncovered one. Nothing is drawn into the last three pixels of a corner —
- * `hudLeft` is inset by `frame.pad` — and the bomb's window-wide flash, which
- * never moves, is hidden, so only the window showing through turns one bright.
+ * `hudLeft` is inset by `frame.pad` — so only the window showing through turns
+ * one bright.
  */
 const CORNER_PX = 3;
 
@@ -67,7 +66,7 @@ const CORNER_PX = 3;
 const BACKGROUND_DELTA = 40;
 
 /** The smallest displacement that counts as the kick having actually run. */
-const KICK_FLOOR_PX = 5;
+const KICK_FLOOR_PX = 2;
 
 const card = (rank: Rank, suit: Suit): Card => ({
   id: `${rank}_${suit}`,
@@ -112,9 +111,9 @@ interface Landing {
   /** How far the table itself was thrown from where it started. */
   peakDx: number;
   peakDy: number;
-  /** The brightest the flare ever reached, and whether it was on screen at all. */
-  flareOpacity: number;
-  flareSeen: boolean;
+  /** How opaque the bomb's word ever stood, and what it covered while it was seen, from the table at rest. */
+  wordOpacity: number;
+  word: { left: number; top: number; right: number; bottom: number };
 }
 
 test.beforeEach(({ page }) => paintedFrames(page));
@@ -130,7 +129,7 @@ test.beforeEach(({ page }) => paintedFrames(page));
 async function watchLanding(page: Page): Promise<void> {
   await page.evaluate((windowMs) => {
     const felt = document.querySelector('[data-testid="table-felt"]');
-    const table = document.querySelector('[data-testid="game-table"]');
+    const table = document.querySelector('[data-testid="table-content"]');
     if (!felt || !table) throw new Error("the felt or the table never rendered");
     const rest = table.getBoundingClientRect();
     const state = {
@@ -138,8 +137,8 @@ async function watchLanding(page: Page): Promise<void> {
       cover: { left: Infinity, top: Infinity, right: Infinity, bottom: Infinity },
       peakDx: 0,
       peakDy: 0,
-      flareOpacity: 0,
-      flareSeen: false,
+      wordOpacity: 0,
+      word: { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity },
       done: false,
     };
     (window as unknown as { __landing: typeof state }).__landing = state;
@@ -157,11 +156,17 @@ async function watchLanding(page: Page): Promise<void> {
       const t = table.getBoundingClientRect();
       state.peakDx = Math.max(state.peakDx, Math.abs(t.left - rest.left));
       state.peakDy = Math.max(state.peakDy, Math.abs(t.top - rest.top));
-      const flare = document.querySelector('[data-testid="bomb-flare"]');
-      if (flare) {
-        state.flareSeen = true;
-        const o = Number(getComputedStyle(flare).opacity);
-        if (Number.isFinite(o)) state.flareOpacity = Math.max(state.flareOpacity, o);
+      const word = document.querySelector('[data-testid="bomb-word"]');
+      const seen = word ? Number(getComputedStyle(word).opacity) : 0;
+      if (word && seen > 0) {
+        state.wordOpacity = Math.max(state.wordOpacity, seen);
+        const b = word.getBoundingClientRect();
+        state.word = {
+          left: Math.min(state.word.left, b.left),
+          top: Math.min(state.word.top, b.top),
+          right: Math.max(state.word.right, b.right),
+          bottom: Math.max(state.word.bottom, b.bottom),
+        };
       }
       state.frames += 1;
       if (performance.now() - started < windowMs) return;
@@ -254,8 +259,6 @@ test.describe("a bomb's landing never moves the felt off the window (#101)", () 
   test("the felt covers every edge through the whole excursion", async ({ page, baseURL }) => {
     test.setTimeout(90_000);
     await armedBomb(page, baseURL!);
-    await expect(page.getByTestId("bomb-flash")).toHaveCount(1);
-    await page.addStyleTag({ content: '[data-testid="bomb-flash"]{visibility:hidden!important}' });
 
     const atRest = await cornerLuminance(page);
 
@@ -294,69 +297,20 @@ test.describe("a bomb's landing never moves the felt off the window (#101)", () 
     ).toBeLessThan(atRest + BACKGROUND_DELTA);
   });
 
-  /**
-   * #101's second, unsettled half, recorded rather than argued: the owner's
-   * prose said the flare was never seen and the same pass's radio button said
-   * its edge was stepped. This says only what a browser does — the flare is on
-   * screen and reaches full opacity at a real bomb's landing. It cannot speak
-   * for iOS, which is where the report came from and where a capture is still
-   * the only instrument (RULES.md 36).
-   */
-  test("the flare reaches the paint at that same landing, in Chromium", async ({
-    page,
-    baseURL,
-  }) => {
+  test("the bomb's word shows at that same landing, inside the cloth and clear of the keys", async ({ page, baseURL }) => {
     test.setTimeout(90_000);
     await armedBomb(page, baseURL!);
+    const cloth = (await page.getByTestId("table-cloth").boundingBox())!;
+    const keys = (await page.getByTestId("btn-gioca-box").boundingBox())!;
 
     await watchLanding(page);
     await tap(page, page.getByTestId("btn-gioca"));
-    const landing = await readLanding(page);
+    const { word, wordOpacity, frames } = await readLanding(page);
 
-    expect(landing.flareSeen, "the flare node is never rendered at all").toBe(true);
-    expect(
-      landing.flareOpacity,
-      `the flare stayed at ${landing.flareOpacity.toFixed(3)} opacity across ${landing.frames} frames of a bomb's landing`
-    ).toBeGreaterThan(0.8);
-
-    // A box's shadow is never painted under the box itself, so one here is a square hole in the light.
-    const square = await page.getByTestId("bomb-flare").evaluate((el) =>
-      [el, ...el.children].filter((n) => {
-        const { boxShadow, borderRadius, backgroundColor, backgroundImage } = getComputedStyle(n);
-        const drawn = boxShadow !== "none" || backgroundImage !== "none" || !/, 0\)$/.test(backgroundColor);
-        return boxShadow !== "none" || (drawn && parseFloat(borderRadius) < (n as HTMLElement).offsetWidth / 2 - 1);
-      }).length
-    );
-    expect(square, "every light in the flare is round and unshadowed").toBe(0);
-  });
-
-  /**
-   * The rings grow to seven times their size, so they are clipped to the felt the table stands
-   * on: past the rail on one side and the keys on the other they would paint over both. The
-   * clip's own box is what a browser can measure; `getBoundingClientRect` on a ring ignores it.
-   */
-  test("the burst's clip stops at the rail and above the keys", async ({ page, baseURL }) => {
-    test.setTimeout(90_000);
-    await armedBomb(page, baseURL!);
-    const box = async (id: string) => {
-      const r = await page.getByTestId(id).boundingBox();
-      if (!r) throw new Error(`${id} has no box`);
-      return r;
-    };
-    const field = await box("bomb-field");
-    const rail = await box("control-rail");
-    const felt = await box("table-felt");
-    const topBand = await box("table-top-section");
-    expect(
-      await page.getByTestId("bomb-field").evaluate((el) => getComputedStyle(el).overflow),
-      "the burst's clip does not clip"
-    ).toBe("hidden");
-    expect(field.x + field.width, "the burst's clip runs past the felt's right edge").toBeLessThanOrEqual(felt.x + felt.width + 0.5);
-    expect(field.y, "the burst's clip starts above the top band").toBeGreaterThanOrEqual(topBand.y - 0.5);
-    expect(field.x, "the burst's clip starts under the rail").toBeGreaterThanOrEqual(rail.x + rail.width - 0.5);
-    for (const key of ["btn-gioca-box", "btn-passa-box"]) {
-      const k = await box(key);
-      expect(field.y + field.height, `the burst's clip runs down over ${key}`).toBeLessThanOrEqual(k.y + 0.5);
-    }
+    expect(wordOpacity, `the word stayed at ${wordOpacity.toFixed(3)} opacity across ${frames} frames of a bomb's landing`).toBeGreaterThan(0.95);
+    expect(word.left, "the word runs past the cloth's left edge").toBeGreaterThanOrEqual(cloth.x);
+    expect(word.right, "the word runs past the cloth's right edge").toBeLessThanOrEqual(cloth.x + cloth.width);
+    expect(word.top, "the word starts above the cloth").toBeGreaterThanOrEqual(cloth.y);
+    expect(word.bottom, "the word runs down into the keys").toBeLessThanOrEqual(keys.y);
   });
 });

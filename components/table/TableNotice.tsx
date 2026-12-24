@@ -350,7 +350,7 @@ export function NoticeCards({ cards, ends }: { cards: readonly Card[]; ends: boo
     );
   };
   return (
-    <View style={[styles.cards, { gap: at.gap }]}>
+    <View testID="notice-cards" style={[styles.cards, { gap: at.gap }]}>
       {ends ? (
         <>
           {card(cards[0])}

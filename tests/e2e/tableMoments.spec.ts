@@ -1,5 +1,5 @@
 // tests/e2e/tableMoments.spec.ts — #1102's table moments, sampled live: the
-// lamp comes up with the deal, an opponent's hand ramps in as it lands, and a
+// viewer's cards land one by one, an opponent's hand ramps in as it lands, and a
 // won match turns the score pill into the board.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -22,7 +22,6 @@ test.beforeEach(({ page }) => paintedFrames(page));
 
 interface EntryFrame {
   t: number;
-  level: number | null;
   leftCount: string | null;
 }
 
@@ -30,7 +29,7 @@ async function watchEntry(page: Page, windowMs: number): Promise<void> {
   await page.evaluate((windowMs) => {
     const state = { frames: [] as EntryFrame[], done: false };
     (window as unknown as { __entry: typeof state }).__entry = state;
-    const trace = (window as unknown as { murlanTrace: { start(): void; frames: { lamp: { level: number | null } | null }[] } }).murlanTrace;
+    const trace = (window as unknown as { murlanTrace: { start(): void } }).murlanTrace;
     trace.start();
     const started = performance.now();
     const step = () => {
@@ -39,7 +38,6 @@ async function watchEntry(page: Page, windowMs: number): Promise<void> {
       );
       state.frames.push({
         t: performance.now() - started,
-        level: trace.frames.at(-1)?.lamp?.level ?? null,
         leftCount: count ? count.textContent : null,
       });
       if (performance.now() - started < windowMs) return;
@@ -73,24 +71,14 @@ async function openFreshTable(page: Page, baseURL: string): Promise<EntryFrame[]
 }
 
 test.describe("table entry", () => {
-  test("the lamp comes up from 75% as the table is dealt", async ({ page, baseURL }) => {
+  test("the viewer's cards land one after another as the table is dealt", async ({ page, baseURL }) => {
     test.setTimeout(60_000);
     await page.setViewportSize(VIEWPORT);
-    const frames = await openFreshTable(page, baseURL!);
-
-    const opening = frames.find((f) => f.level !== null)!;
-    expect(opening, "the lamp never rendered").toBeTruthy();
-    expect(opening.level, "the lamp opens already at full").toBeLessThan(0.8);
-
-    const rest = frames[frames.length - 1];
-    expect(rest.level, "the lamp never comes up to full").toBeGreaterThan(0.97);
+    await openFreshTable(page, baseURL!);
 
     const traced = await page.evaluate(() =>
-      (window as unknown as { murlanTrace: { frames: { t: number; onsets: string[]; breath?: number }[] } }).murlanTrace.frames
+      (window as unknown as { murlanTrace: { frames: { t: number; onsets: string[] }[] } }).murlanTrace.frames
     );
-    const breaths = traced.map((f) => f.breath ?? 1);
-    expect(Math.max(...breaths), "the felt never breathed").toBeGreaterThan(1.003);
-    expect(breaths.at(-1), "the felt is still swollen at rest").toBe(1);
     const dealt = traced.flatMap((f) => f.onsets.filter((o) => o === "moment:dealt").map(() => f.t));
     expect(dealt, "one landing per card in your hand").toHaveLength(SEAT_HAND);
     expect(dealt.at(-1)! - dealt[0], "your cards land one after another, 42 ms apart").toBeGreaterThanOrEqual(

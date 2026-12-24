@@ -1,7 +1,7 @@
 // tests/e2e/tableProportions.spec.ts — the table on each phone, at each seat count, is drawn where
 // `tableRects` solved it and the solved table keeps its rules; beside that, what the solver's rects
 // do not name, measured on the page: the seat count badges and the HUD stack off the cards, a side
-// seat above the pile's middle, the turn pill at the top left with nothing between the two pills but the top
+// seat's middle above the pile's and its medal off the table, the turn pill at the top left with nothing between the two pills but the top
 // seat, the pile between the two hands, and no seat name ellipsised.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -14,8 +14,8 @@ import { gameTable } from "../helpers/tableScenes";
 
 /** `toBeCloseTo` precision: 0 admits half a point, which is sub-pixel rounding. */
 const SUB_PIXEL = 0;
-/** How far off halfway, as a share of the height, the pile may stand to leave a chosen card its lift. */
-const PILE_OFF = 0.03;
+/** How far off halfway, as a share of the height, the pile may stand: up onto the suit carved in the table, down hardly at all. */
+const PILE_OFF = { up: 0.055, down: 0.03 };
 
 interface Box { x: number; y: number; w: number; h: number }
 
@@ -35,19 +35,18 @@ async function boxes(page: Page) {
 
     return {
       scorePill: one('[data-testid="score-pill"]'),
-      turnChip: (() => {
-        const b = document.querySelector('[data-testid="turn-chip-dot"]')?.parentElement?.getBoundingClientRect();
-        return b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null;
-      })(),
+      turnChip: one('[data-testid="notice-turn"]'),
       menu: one('[data-testid="control-rail"] > div:first-child [role="button"]'),
+      topMedal: one('[data-testid="top-seat"] [data-testid="seat-ring"]'),
       topName: one('[data-testid="top-seat"] [data-testid="seat-name"]'),
       topBacks: many('[data-testid="top-seat"] [data-testid="seat-back"]'),
       ownCards: many('[data-testid="hand-row"] [data-testid="card-box"]'),
       pile: one('[data-testid="pile-area"]'),
       hand: one(handZone),
+      cloth: one('[data-testid="table-cloth"]'),
       sideSeats: [
-        one('[data-testid="side-seat-left"]'),
-        one('[data-testid="side-seat-right"]'),
+        one('[data-testid="side-seat-left"] [data-testid="seat-ring"]'),
+        one('[data-testid="side-seat-right"] [data-testid="seat-ring"]'),
       ].filter((b): b is Box => b !== null),
       chrome: [
         ...many('[data-testid="seat-ring"]').map((r) => ({ what: "a seat ring", r })),
@@ -90,16 +89,20 @@ for (const phone of PHONES)
         expect(b.turnChip.x + b.turnChip.w, "the turn pill ends left of the top seat's name").toBeLessThan(b.topName.x);
         expect(b.scorePill.x, "the score pill starts right of the top seat's name").toBeGreaterThan(b.topName.x + b.topName.w);
         expect(b.topName.y, "the top seat stands level with the pills, not under them").toBeLessThan(b.turnChip.y + b.turnChip.h);
-        expect(b.topName.x + b.topName.w / 2, "the top seat is centred over the pile").toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
+        if (!b.topMedal) throw new Error("the top seat drew no medal");
+        expect(b.topMedal.x + b.topMedal.w / 2, "the top seat's medal is centred over the pile").toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
         expect(b.turnChip.y + b.turnChip.h, "the turn pill sits above the pile").toBeLessThan(b.pile.y);
       }
       const between = (Math.max(...b.topBacks.map((r) => r.y + r.h)) + Math.min(...b.ownCards.map((r) => r.y))) / 2;
-      expect(Math.abs(b.pile.y + b.pile.h / 2 - between), "the pile's middle stands halfway between the top hand and the viewer's").toBeLessThanOrEqual(PILE_OFF * phone.height);
+      const off = b.pile.y + b.pile.h / 2 - between;
+      expect(off, "the pile's middle stands under halfway between the top hand and the viewer's").toBeLessThanOrEqual(PILE_OFF.down * phone.height);
+      expect(-off, "the pile's middle stands far over halfway between the top hand and the viewer's").toBeLessThanOrEqual(PILE_OFF.up * phone.height);
 
-      // A side seat that spans the pile's own centre line is a ring drawn beside the played cards.
-      const pileMiddle = b.pile.y + b.pile.h / 2;
-      for (const seat of b.sideSeats)
-        expect(Math.round(seat.y + seat.h), `a side seat runs to ${Math.round(seat.y + seat.h)}, past the middle of the pile (${Math.round(pileMiddle)})`).toBeLessThanOrEqual(Math.round(pileMiddle));
+      if (!b.cloth) throw new Error("the table drew no cloth");
+      for (const seat of b.sideSeats) {
+        expect(seat.y + seat.h / 2, "a side seat's middle stands under the pile's").toBeLessThan(b.pile.y + b.pile.h / 2);
+        expect(Math.min(b.cloth.x + b.cloth.w, seat.x + seat.w) - Math.max(b.cloth.x, seat.x), "a side seat's medal stands on the table, not outside its rim").toBeLessThanOrEqual(1);
+      }
 
       const hits = (target: Box) =>
         b.chrome

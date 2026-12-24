@@ -24,6 +24,9 @@ grammar C tier table from #101 (hold/shake/aftermath per tier) is assumed read.
 
 ---
 
+The table's own light, dust and shake went with ADR-0024: a frame check below that reads the lamp, its
+flare, a shake's axes or the beaten cards' tilt describes a reference, not this table.
+
 ## Deal
 
 **1. Material Design 3 motion duration tokens**
@@ -429,13 +432,9 @@ moments, each a checkable frame property rather than a claim of quality:
   `Motion.deal.breath` — a single symmetric "breath" (`dealBreath`) so the whole hand's
   arrival reads as one gesture starting before the first card moves.
 - **Card landing.** On the flight's contact frame (`contactMs` of `flightPose`, held to the
-  landing sound by `tests/e2e/landingContact.spec.ts`) the trace's `live`
-  count rises by `16 + 5n` dust and three puffs for `n` cards, and the landed cards' scale
-  departs from 1 by under 3.5% (`landWobble`) and is back at exactly 1 by `LAND_WOBBLE_MS` —
-  held to the contact frame by `tests/e2e/landingContact.spec.ts`. Their shadow
-  does not wobble: from contact it lies at the cards' rest, on the felt and on the cards beneath
-  alike, so the felt places none of their shadow sprites anew through the wobble
-  (`tests/e2e/landingShadowStill.spec.ts`, `tests/ui-rules/cardShadows.test.ts`, #1414).
+  landing sound by `tests/e2e/landingContact.spec.ts`) the landed cards' scale departs from 1 by
+  under 3.5% (`landWobble`) and is back at exactly 1 by `LAND_WOBBLE_MS`, while the table dips and
+  the played suit lights on the cloth (`components/table/landing.ts`).
 - **Turn hand-off.** At the single frame nearest the midpoint of a hand-off, the outgoing
   seat's indicator and the incoming seat's indicator never both measure at full opacity —
   their combined opacity at that frame stays under a named ceiling (e.g. 140%) — so the

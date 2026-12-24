@@ -9,7 +9,6 @@ import { test, expect } from "./fixtures";
 import { heldTurnTable, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
-import { UNLIT_AIR } from "./helpers/tableTrace";
 import { PHONES } from "./helpers/phones";
 import { PNG } from "pngjs";
 
@@ -17,7 +16,7 @@ const PHONE = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
 const SEED = 1255;
 /** Past the restored table's entrance. */
 const SETTLE = 120;
-const NO_TEXT = `${UNLIT_AIR} * { color: transparent !important; text-shadow: none !important; }`;
+const NO_TEXT = "* { color: transparent !important; text-shadow: none !important; }";
 
 /**
  * Levels, in the worst channel, at which one point is off its DPR 2 twin: a one-device-pixel line
@@ -41,9 +40,8 @@ async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: num
     await installVirtualClock(page, SEED);
     await heldTurnTable(page, baseURL);
     await stepUntil(page, () => page.locator(HAND_CARD_BOXES).first().isVisible(), "the viewer's hand");
-    await stepUntil(page, () => page.evaluate(() => ((globalThis as { murlanShadowBuilds?: number }).murlanShadowBuilds ?? 0) > 0), "the Skia felt's shadows");
-    const felt = await stepFrames<string | undefined>(page, SETTLE, "window.murlanTrace.frames.at(-1)?.felt");
-    expect(felt.at(-1), "the felt drawn").toBe("skia");
+    await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
+    await stepFrames(page, SETTLE, "0");
     expect(await page.evaluate(() => devicePixelRatio)).toBe(deviceScaleFactor);
     const shot = PNG.sync.read(await page.screenshot({ type: "png", style: NO_TEXT }));
     expect([shot.width, shot.height]).toEqual([STAGE.width * deviceScaleFactor, STAGE.height * deviceScaleFactor]);

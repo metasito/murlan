@@ -20,8 +20,6 @@ import {
   firstLoadFiles,
   gzippedJsSize,
   report,
-  SKIA_VIEW_API_MARK,
-  skiaViewApiCheck,
 } from "../../scripts/bundle-budget.mjs";
 
 const require = createRequire(import.meta.url);
@@ -114,7 +112,7 @@ describe("the web bundle's size budget", () => {
   });
 });
 
-describe("CanvasKit stays out of the web first load", () => {
+describe("CanvasKit stays out of the web bundle", () => {
   const html = (...srcs: string[]) =>
     `<!doctype html><script>var x=1</script>${srcs.map((s) => `<script src="/_expo/static/js/web/${s}" defer></script>`).join("")}`;
 
@@ -129,22 +127,14 @@ describe("CanvasKit stays out of the web first load", () => {
     }
   });
 
-  test("fails when a first-load file carries it, passes when only a lazy chunk does", () => {
-    const dir = tempBundle({ "entry-a.js": `x("${CANVASKIT_MARK}")`, "felt-b.js": "y()" });
+  test("fails when any file carries it, a lazy chunk too, and passes when none does", () => {
+    const dir = tempBundle({ "entry-a.js": "x()", "felt-b.js": `y("${CANVASKIT_MARK}")` });
     try {
-      const early = canvasKitCheck(dir, new Set(["entry-a.js"]));
-      assert.equal(early.ok, false);
-      assert.match(early.message, /first load.*entry-a\.js/);
-      assert.equal(canvasKitCheck(dir, new Set(["felt-b.js"])).ok, true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  test("fails when no file carries it, so a renamed loader cannot pass by vanishing", () => {
-    const dir = tempBundle({ "entry-a.js": "x()", "felt-b.js": "y()" });
-    try {
-      assert.equal(canvasKitCheck(dir, new Set(["entry-a.js"])).ok, false);
+      const { ok, message } = canvasKitCheck(dir);
+      assert.equal(ok, false);
+      assert.match(message, /felt-b\.js/);
+      writeFileSync(path.join(dir, "felt-b.js"), "y()");
+      assert.equal(canvasKitCheck(dir).ok, true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -153,52 +143,5 @@ describe("CanvasKit stays out of the web first load", () => {
   test("the mark is a string canvaskit-wasm's loader really carries", () => {
     const loader = require.resolve("canvaskit-wasm/bin/full/canvaskit.js");
     assert.ok(readFileSync(loader, "utf8").includes(CANVASKIT_MARK));
-  });
-});
-
-describe("the SkiaViewApi side effect", () => {
-  const assigned = 'var n=1;e.SkiaViewApi={views:{},deferedPictures:{},unregisteredViews:new Set,deferedOnSize:{},web:!0};';
-
-  test("passes when a bundle file assigns it", () => {
-    const dir = tempBundle({ "a.js": "var x=1;", "b.js": assigned });
-    try {
-      assert.equal(skiaViewApiCheck(dir).ok, true);
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
-
-  test("fails when tree shaking dropped it, naming feltSkiaBoundary.tsx", () => {
-    const dir = tempBundle({ "a.js": "var x=1;e.SkiaViewApi.views;" });
-    try {
-      const { ok, message } = skiaViewApiCheck(dir);
-      assert.equal(ok, false);
-      assert.match(message, /feltSkiaBoundary\.tsx/);
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
-
-  test("passes on whitespace the minifier did not strip", () => {
-    const dir = tempBundle({ "a.js": "e.SkiaViewApi = { views : { } , deferedPictures:{}" });
-    try {
-      assert.equal(skiaViewApiCheck(dir).ok, true);
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
-
-  test("says when the regex itself may be stale", () => {
-    const dir = tempBundle({ "a.js": "var x=1;" });
-    try {
-      assert.match(skiaViewApiCheck(dir).message, /SKIA_VIEW_API_MARK no longer matches NativeSkiaModule\.web in @shopify\/react-native-skia; update the regex/);
-    } finally {
-      rmSync(dir, { recursive: true });
-    }
-  });
-
-  test("still matches the assignment in the installed NativeSkiaModule.web", () => {
-    const source = readFileSync(require.resolve("@shopify/react-native-skia/lib/module/specs/NativeSkiaModule.web.js"), "utf8");
-    assert.match(source, SKIA_VIEW_API_MARK);
   });
 });
