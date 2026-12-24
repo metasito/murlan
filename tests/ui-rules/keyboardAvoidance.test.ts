@@ -41,7 +41,7 @@ function isKeyboardAware(src: string): boolean {
 function trustedWrappers(sources: [string, string][]): string[] {
   const menuLayout = sources.find(([file]) => file === MENU_LAYOUT);
   assert.ok(menuLayout, `expected ${MENU_LAYOUT} to exist`);
-  return ["KeyboardAvoidingView", ...(isKeyboardAware(menuLayout[1]) ? ["MenuLayout"] : [])];
+  return ["KeyboardAvoidingView", ...(isKeyboardAware(menuLayout[1]) ? ["MenuLayout", "MenuFrame"] : [])];
 }
 
 /** Files rendering a <TextInput>, by tag name, so a <TextInputFoo> is not one. */

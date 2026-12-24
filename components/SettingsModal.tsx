@@ -2,16 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
-  ScrollView,
   Pressable,
   StyleSheet,
   TextInput,
-  KeyboardAvoidingView,
 } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useRouter, usePathname } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useSettings } from "@/context/SettingsContext";
 import { useBanner, useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
@@ -21,45 +18,48 @@ import { isTableRoute } from "@/components/tableFrame";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
 import { Toggle } from "@/components/Toggle";
-import { ChoiceChips } from "@/components/ChoiceChips";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
-import { useOrientedWindow } from "@/lib/device/orientation";
-import { useMoreBelow } from "@/components/useMoreBelow";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, Enamel, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type } from "@/lib/theme";
+import { CardFan, fanScale } from "@/components/CardFan";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { MenuFrame } from "@/components/MenuLayout";
+import { useAside } from "@/components/pageFrame";
+import { Track } from "@/components/parts/Track";
+import { RoomBackdrop } from "@/components/RoomBackdrop";
+import { NEUTRAL_ROOM, RoomModeProvider } from "@/components/roomMode";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsRow } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
-import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
 import { registerForPush } from "@/lib/device/pushRegistration";
 import { useOpenLegalPage } from "./useOpenLegalPage";
 import { saveAccountExport } from "@/lib/saveAccountExport";
+import type { Card } from "@/lib/game/gameEngine";
 import type { LegalPage } from "@/shared/legalPages";
 import type { MotionPreference } from "@/lib/accessibility";
 import { TurnClockRow } from "./TurnClockRow";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import Constants from "expo-constants";
 import { AppModal } from "./AppModal";
-import { DialogCard, dialogBackdrop } from "./DialogCard";
 
 interface Props {
   visible: boolean;
   onClose: () => void;
   /** Given, a row leads to how the game is played: home's, which has no other way there. */
   onRules?: () => void;
+  /** Whose room it opens in. */
+  room?: HomeMode;
 }
 
 /** Room for a couple of sentences without the send button leaving the screen. */
+/** Of its row, beside the name. */
+const SLIDER_W = "62%";
 const BUG_INPUT_MIN_H = 96;
-const CARD_MAX_W = 400;
-/** Two columns beside each other, wherever a window has the width for both. */
-const CARD_WIDE_W = 720;
-const WIDE_FROM = 640;
 const ROW_H = 52;
-const MORE_BELOW_H = 44;
 const ICON_W = 22;
 
 /** A one-tap action: its label, busy while it runs, and where it leads. */
@@ -107,6 +107,9 @@ function ActionRow({
   );
 }
 
+/** One of each suit, which shows at once what the four-colour choice does. */
+const SUITS: Card[] = (["spades", "hearts", "clubs", "diamonds"] as const).map((suit) => ({ id: `A-${suit}`, rank: "A", suit, isJoker: false }));
+
 const MOTION_CHOICES: MotionPreference[] = ["system", "on", "off"];
 const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
   system: "settings.motionSystem",
@@ -115,7 +118,7 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 };
 
 
-export function SettingsModal({ visible, onClose, onRules }: Props) {
+export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }: Props) {
   const {
     soundVolume,
     musicVolume,
@@ -130,9 +133,7 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
     setScreenShake,
     setMotion,
   } = useSettings();
-  const { width: windowW } = useOrientedWindow();
-  const wide = windowW >= WIDE_FROM;
-  const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
+  const { lying, w: asideW, h: asideH } = useAside();
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
   const appVersion = Constants.expoConfig?.version;
@@ -269,99 +270,48 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
   }
 
   return (
-    <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} accessibilityLabel={t("settings.title")}>
+    <AppModal visible={visible} onRequestClose={onClose} accessibilityLabel={t("settings.title")}>
       {/* A Modal renders in its own native window, outside the root view the
           gesture handler attaches to, so the volume sliders need their own. */}
-      <GestureHandlerRootView style={styles.backdrop} pointerEvents="box-none">
-        <DialogCard title={t("settings.title")} close={{ label: t("settings.closeA11yLabel"), onPress: onClose }} style={wide ? styles.cardWide : styles.card}>
-          <ScrollView
-            testID="settings-scroll"
-            style={styles.body}
-            contentContainerStyle={styles.bodyContent}
-            showsVerticalScrollIndicator={false}
-            {...scroller}
+      <GestureHandlerRootView style={styles.page}>
+        <RoomModeProvider mode={room}>
+          <RoomBackdrop />
+          <MenuFrame
+            scrollTestID="settings-scroll"
+            header={<ScreenHeader title={t("settings.title")} onBack={onClose} backLabel={t("settings.closeA11yLabel")} />}
+            aside={lying && <CardFan cards={SUITS} scale={fanScale(asideW, asideH)} />}
           >
-            <View style={wide && styles.columns}>
-              <View style={wide && styles.column}>
-                <View style={styles.group}>
-                  <SettingsRow
-                    icon={soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline"}
-                    label={t("settings.sounds")}
-                    hint={t("settings.soundsSubtitle")}
-                    stacked
-                  >
-                    <Slider
-                      value={soundVolume}
-                      onValueChange={setSoundVolume}
-                      a11yLabel={t("settings.volumeA11yLabel")}
-                      valueText={volumeText(t, soundVolume)}
-                    />
+            <View style={styles.groups}>
+              <View>
+                <SettingsRow icon={soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline"} label={t("settings.sounds")}>
+                  <View style={styles.slider}><Slider value={soundVolume} onValueChange={setSoundVolume} a11yLabel={t("settings.volumeA11yLabel")} valueText={volumeText(t, soundVolume)} /></View>
+                </SettingsRow>
+                <SettingsRow icon="musical-notes-outline" label={t("settings.music")}>
+                  <View style={styles.slider}><Slider value={musicVolume} onValueChange={setMusicVolume} a11yLabel={t("settings.musicVolumeA11yLabel")} valueText={volumeText(t, musicVolume)} /></View>
+                </SettingsRow>
+                {hapticsAvailable && (
+                  <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")}>
+                    <Toggle value={hapticsEnabled} onValueChange={setHapticsEnabled} a11yLabel={t("settings.hapticsA11yLabel")} a11yHint={t("settings.hapticsA11yHint")} />
                   </SettingsRow>
-                  <SettingsRow icon="musical-notes-outline" label={t("settings.music")} hint={t("settings.musicSubtitle")} stacked>
-                    <Slider
-                      value={musicVolume}
-                      onValueChange={setMusicVolume}
-                      a11yLabel={t("settings.musicVolumeA11yLabel")}
-                      valueText={volumeText(t, musicVolume)}
-                    />
-                  </SettingsRow>
-                </View>
-
-                <View style={styles.group}>
-                  {hapticsAvailable && (
-                    <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")} hint={t("settings.hapticsSubtitle")}>
-                      <Toggle
-                        value={hapticsEnabled}
-                        onValueChange={setHapticsEnabled}
-                        a11yLabel={t("settings.hapticsA11yLabel")}
-                        a11yHint={t("settings.hapticsA11yHint")}
-                      />
-                    </SettingsRow>
-                  )}
-                  <SettingsRow icon="pulse-outline" label={t("settings.screenShake")} hint={t("settings.screenShakeSubtitle")}>
-                    <Toggle
-                      value={screenShake}
-                      onValueChange={setScreenShake}
-                      a11yLabel={t("settings.screenShakeA11yLabel")}
-                      a11yHint={t("settings.screenShakeA11yHint")}
-                    />
-                  </SettingsRow>
-                  <SettingsRow icon="film-outline" label={t("settings.motion")} hint={t("settings.motionSubtitle")} stacked>
-                    <ChoiceChips
-                      choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
-                      fill={false}
-                      value={motion}
-                      onChange={setMotion}
-                      weight="caption"
-                      a11yLabel={t("settings.motionA11yLabel")}
-                    />
-                  </SettingsRow>
-                </View>
-
+                )}
               </View>
-              <View style={wide && styles.column}>
-                <View style={styles.group}>
-                  <TurnClockRow />
-                  <SettingsRow icon="color-palette-outline" label={t("settings.fourColourSuits")} hint={t("settings.fourColourSuitsSubtitle")}>
-                    <Toggle
-                      value={fourColourSuits}
-                      onValueChange={setFourColourSuits}
-                      a11yLabel={t("settings.fourColourSuits")}
-                      a11yHint={t("settings.fourColourSuitsA11yHint")}
-                    />
-                  </SettingsRow>
-                  <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>
-                    <ChoiceChips
-                      choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}
-                      value={locale}
-                      onChange={handleSelectLocale}
-                      weight="caption"
-                    />
-                  </SettingsRow>
-                </View>
-
-                <View style={styles.group}>
-                  {onRules ? <ActionRow testID="home-how-to-play" icon="book-outline" label={t("home.howToPlay")} onPress={onRules} /> : null}
+              <View>
+                <SettingsRow icon="globe-outline" label={t("settings.language")} stacked>
+                  <Track options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={handleSelectLocale} a11yLabel={t("settings.language")} />
+                </SettingsRow>
+                <TurnClockRow />
+                <SettingsRow icon="film-outline" label={t("settings.motion")} stacked>
+                  <Track options={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))} value={motion} onChange={setMotion} a11yLabel={t("settings.motionA11yLabel")} />
+                </SettingsRow>
+                <SettingsRow icon="pulse-outline" label={t("settings.screenShake")}>
+                  <Toggle value={screenShake} onValueChange={setScreenShake} a11yLabel={t("settings.screenShakeA11yLabel")} a11yHint={t("settings.screenShakeA11yHint")} />
+                </SettingsRow>
+                <SettingsRow icon="color-palette-outline" label={t("settings.fourColourSuits")}>
+                  <Toggle value={fourColourSuits} onValueChange={setFourColourSuits} a11yLabel={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} />
+                </SettingsRow>
+              </View>
+              <View>
+                {onRules ? <ActionRow testID="home-how-to-play" icon="book-outline" label={t("home.howToPlay")} onPress={onRules} /> : null}
                   {/* Opened in place rather than in a Modal of its own: this screen
                       is already a Modal, and a second one over it is unreliable on
                       iOS. One tap either way. */}
@@ -388,10 +338,7 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
                     </Pressable>
 
                     {bugOpen && (
-                      <KeyboardAvoidingView
-                        behavior={keyboardBehavior({ contentAdjustsInsets: false })}
-                        style={styles.bugForm}
-                      >
+                      <View style={styles.bugForm}>
                         <Text style={styles.bugHint}>{t("settings.reportBugPrompt")}</Text>
                         <TextInput
                           value={bugText}
@@ -410,7 +357,7 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
                           disabled={sendingBug || bugText.trim().length === 0}
                           size="sm"
                         />
-                      </KeyboardAvoidingView>
+                      </View>
                     )}
                   </View>
                   {user && (
@@ -437,10 +384,9 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
                     onPress={() => showLegalPage("terms")}
                     leaves
                   />
-                </View>
-
+              </View>
                 {user && (
-                  <View style={styles.group}>
+                  <View>
                     <Pressable
                       onPress={confirmLogout}
                       disabled={loggingOut}
@@ -479,12 +425,10 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
                   </View>
                 )}
 
-                {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
-              </View>
+              {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
             </View>
-          </ScrollView>
-          {hasMore && <LinearGradient testID="settings-more-below" pointerEvents="none" colors={[withAlpha(Enamel.ground, 0), Enamel.ground]} style={styles.moreBelow} {...a11yHidden()} />}
-        </DialogCard>
+          </MenuFrame>
+        </RoomModeProvider>
         {/* A Modal is its own stacking context, so the root banners cannot
             paint over it. */}
         <NotificationBanner notification={notification} onDismiss={dismissNotification} onTable={isTableRoute(pathname)} />
@@ -496,17 +440,9 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...dialogBackdrop, padding: Spacing.md },
-  card: { maxWidth: CARD_MAX_W, maxHeight: "96%", paddingBottom: Spacing.snug, gap: Spacing.sm },
-  cardWide: { maxWidth: CARD_WIDE_W, maxHeight: "96%", paddingBottom: Spacing.snug, gap: Spacing.sm },
-  columns: { flexDirection: "row", gap: Spacing.lg },
-  column: { flex: 1 },
-  body: { flexShrink: 1 },
-  moreBelow: { position: "absolute", left: Spacing.lg, right: Spacing.lg, bottom: Spacing.snug, height: MORE_BELOW_H },
-  bodyContent: { gap: Spacing.cosy, paddingBottom: Spacing.lg },
-  group: {
-    paddingHorizontal: Spacing.cosy,
-  },
+  page: { flex: 1 },
+  groups: { gap: Spacing.md },
+  slider: { width: SLIDER_W },
   icon: { width: ICON_W, textAlign: "center" },
   actionRow: {
     flexDirection: "row",

@@ -22,6 +22,7 @@ import { NARROW_FROM, useAside } from "@/components/pageFrame";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
+import { CardFan, fanScale } from "@/components/CardFan";
 import { CardView } from "@/components/CardView";
 import { CARD_H, CARD_W } from "@/components/cardFaceModel";
 import { hasFinePointer, usePrefersReducedMotion } from "@/lib/accessibility";
@@ -48,13 +49,13 @@ const LADDERS = Object.fromEntries(
   )
 );
 
-/** The three strongest cards beside the slab: how much of its width they take, how far they fan, and how tall that stands against one of them. */
-const STRONGEST = { share: 0.84, step: 0.5, lean: 11, sag: 0.045, tall: 1.14 };
-/** Under them: the way into the tutorial and what it is. */
+/** Under the cards beside the slab: the way into the tutorial and what it is. */
 const CTA_H = 112;
 const STRENGTH_SCALE = 0.62;
 const STRENGTH_LYING = 0.54;
 const STRENGTH_ITEM_W = 56;
+/** Two rows of five on a small phone lying down. */
+const STRENGTH_FIFTH = "20%";
 const COMBO_SCALE = 0.72;
 /** A combination as it is held: how far each card's corner shows, how much it leans, and how much lower the outer ones hang. */
 const FAN_STEP = 19;
@@ -150,6 +151,7 @@ export function RulesScreen() {
   const { lying, w: asideW, h: asideH } = useAside();
   const { width: windowW } = useOrientedWindow();
   const inLine = lying && windowW >= NARROW_FROM;
+  const itemW = lying && !inLine ? STRENGTH_FIFTH : STRENGTH_ITEM_W;
   const strengthScale = inLine ? STRENGTH_LYING : STRENGTH_SCALE;
 
   const strength: { card: Card; label: string }[] = [
@@ -178,7 +180,7 @@ export function RulesScreen() {
       header={<ScreenHeader title={t("rules.headerTitle")} />}
       aside={
         <View style={styles.aside}>
-          {lying && <Strongest scale={Math.min((asideW * STRONGEST.share) / (2 * CARD_W(1)), (asideH - CTA_H) / (CARD_H(1) * STRONGEST.tall))} />}
+          {lying && <CardFan cards={STRONGEST_CARDS} scale={fanScale(asideW, asideH - CTA_H)} />}
           <MenuButton
             label={t("rules.startTutorial")}
             onPress={() => router.push("/tutorial")}
@@ -191,14 +193,14 @@ export function RulesScreen() {
     >
       <View style={styles.contentWrapper}>
         <MenuCard title={t("rules.strengthSectionLabel")} padding="sm" style={styles.section}>
-          <View style={[styles.strengthRow, inLine && styles.strengthLine]}>
+          <View style={[styles.strengthRow, inLine ? styles.strengthLine : lying && styles.strengthTwo]}>
             {strength.map((item) => (
-              <StrengthCard key={item.card.id} {...item} scale={strengthScale} />
+              <StrengthCard key={item.card.id} {...item} scale={strengthScale} w={itemW} />
             ))}
-            <View style={[styles.strengthGap, { height: CARD_H(strengthScale) }]} {...a11yHidden()}>
+            <View style={[styles.strengthGap, { width: itemW, height: CARD_H(strengthScale) }]} {...a11yHidden()}>
               <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
             </View>
-            <StrengthCard {...weakest} scale={strengthScale} />
+            <StrengthCard {...weakest} scale={strengthScale} w={itemW} />
           </View>
         </MenuCard>
 
@@ -250,24 +252,11 @@ const COMBO_CARDS: Record<CombinationType, Card[]> = {
   royal_straight: run(["9", "10", "J", "Q", "K"], ["hearts"]),
 };
 
-function StrengthCard({ card: c, label, scale }: { card: Card; label: string; scale: number }) {
+function StrengthCard({ card: c, label, scale, w }: { card: Card; label: string; scale: number; w: ViewStyle["width"] }) {
   return (
-    <View style={styles.strengthItem}>
+    <View style={[styles.strengthItem, { width: w }]}>
       <CardView card={c} scale={scale} decorative />
       <Text style={styles.strengthLabel} numberOfLines={2}>{label}</Text>
-    </View>
-  );
-}
-
-function Strongest({ scale }: { scale: number }) {
-  const w = CARD_W(scale);
-  return (
-    <View style={{ width: w * (1 + 2 * STRONGEST.step), height: CARD_H(scale) * STRONGEST.tall }} {...a11yHidden()}>
-      {STRONGEST_CARDS.map((c, i) => (
-        <View key={c.id} style={{ position: "absolute", left: i * w * STRONGEST.step, top: CARD_H(scale) * (0.02 + (i - 1) ** 2 * STRONGEST.sag), transform: [{ rotate: `${(i - 1) * STRONGEST.lean}deg` }] }}>
-          <CardView card={c} scale={scale} decorative />
-        </View>
-      ))}
     </View>
   );
 }
@@ -311,8 +300,9 @@ const styles = StyleSheet.create({
     padding: Spacing.xs,
   },
   strengthLine: { flexWrap: "nowrap" },
-  strengthItem: { flexShrink: 1, width: STRENGTH_ITEM_W, alignItems: "center", gap: Spacing.slim },
-  strengthGap: { flexShrink: 1, width: STRENGTH_ITEM_W, alignItems: "center", justifyContent: "center" },
+  strengthTwo: { columnGap: 0 },
+  strengthItem: { flexShrink: 1, alignItems: "center", gap: Spacing.slim },
+  strengthGap: { flexShrink: 1, alignItems: "center", justifyContent: "center" },
   strengthLabel: { ...Type.caption, color: Colors.textSecondary, textAlign: "center" },
 
   combos: { flexDirection: "row", flexWrap: "wrap", rowGap: Spacing.md, paddingVertical: Spacing.sm },

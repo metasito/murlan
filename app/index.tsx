@@ -396,6 +396,7 @@ export default function HomeScreen() {
       ) : null}
       <SettingsSlot
         visible={settingsVisible}
+        room={menu.front}
         onClose={() => setSettingsVisible(false)}
         onRules={() => {
           setSettingsVisible(false);
