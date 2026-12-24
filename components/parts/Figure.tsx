@@ -77,7 +77,7 @@ export function Figure({
     height: tall * BUST_IN_MEDALS.h,
   };
   return (
-    <View style={[{ width: size, height: size }, style]} {...a11yHidden()}>
+    <View testID="figure" style={[{ width: size, height: size }, style]} {...a11yHidden()}>
       <View style={[styles.rim, disc, { borderWidth: (MEDAL.edge - MEDAL.rim) * u, boxShadow: `0px ${SHADE.y * u}px ${SHADE.blur * u}px ${TableLook.shade}` }]} />
       <LinearGradient
         testID={testID}

@@ -10,6 +10,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useAuth } from "@/context/AuthContext";
 import { MenuLayout } from "@/components/MenuLayout";
 import { useAside } from "@/components/pageFrame";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Panel } from "@/components/Panel";
 import { FRAME_TALL } from "@/components/parts/Frame";
@@ -30,6 +31,8 @@ import type { LeaderboardEntryDto } from "@/shared/http";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
 
 const RANK_W = 30;
+/** A window lying down narrower than this is the smallest phone's. */
+const SMALL = 620;
 const RATING_MIN_W = 48;
 
 const PODIUM = 3;
@@ -53,7 +56,7 @@ const spoken = (entry: Entry, self: boolean, t: TFn) =>
   t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
 
 /** The first three, framed: first in the middle and highest, second to its left, third to its right and lowest. */
-function Podium({ entries, selfId, w }: { entries: Entry[]; selfId?: string; w: number }) {
+function Podium({ entries, selfId, w, nameLines }: { entries: Entry[]; selfId?: string; w: number; nameLines: number }) {
   const { t } = useTranslation();
   return (
     <View style={styles.podium}>
@@ -72,7 +75,7 @@ function Podium({ entries, selfId, w }: { entries: Entry[]; selfId?: string; w: 
               )}
             </View>
             <View style={styles.podiumName}>
-              <Text style={styles.nameUnder} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>{entry.username}</Text>
+              <Text style={styles.nameUnder} numberOfLines={nameLines} adjustsFontSizeToFit {...a11yHidden()}>{entry.username}</Text>
               {!self && w >= NAMED_FROM && <Ionicons name="ellipsis-horizontal-outline" size={IconSize.s} color={Colors.textMuted} {...a11yHidden()} />}
             </View>
           </View>
@@ -100,7 +103,9 @@ export function RankingScreen() {
   const board = boardQuery.data ?? [];
   const me = meQuery.data;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
-  const { w: asideW } = useAside();
+  const { lying, w: asideW } = useAside();
+  const { width: windowW } = useOrientedWindow();
+  const small = lying && windowW < SMALL;
   const large = useLargeRow();
   const podium = board.slice(0, PODIUM);
   const rest = board.slice(PODIUM);
@@ -123,7 +128,7 @@ export function RankingScreen() {
       aside={
         <View style={styles.aside}>
           <View testID={`ladder-rows-${scope}`}>
-            {podium.length > 0 && <Podium entries={podium} selfId={user?.id} w={Math.min(PODIUM_W, (asideW - (PODIUM - 1) * PODIUM_GAP) / PODIUM)} />}
+            {podium.length > 0 && <Podium entries={podium} selfId={user?.id} nameLines={small ? 1 : 2} w={Math.min(PODIUM_W, (asideW - (PODIUM - 1) * PODIUM_GAP) / PODIUM)} />}
           </View>
           {meQuery.isLoading && <LoadingBlock label={t("ladder.meLoadingA11yLabel")} />}
           {meQuery.isError && (
@@ -134,7 +139,7 @@ export function RankingScreen() {
             />
           )}
           {me && (
-            <Panel style={styles.self}>
+            <Panel style={[styles.self, small && styles.selfSmall]}>
               <RatingSummary rating={me} inLine style={styles.selfRating} />
             </Panel>
           )}
@@ -166,11 +171,13 @@ export function RankingScreen() {
                 <View key={entry.userId} style={[styles.row, self && styles.rowSelf]}>
                   <View style={[styles.rowText, large?.row]} {...a11yGroup(spoken(entry, self, t))}>
                     <Text style={[styles.rank, self && styles.onIvory]} {...a11yHidden()}>{entry.rank}</Text>
-                    <Avatar name={entry.username} size="lg" />
-                    <Text style={[styles.name, large?.words, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>
+                    <Avatar name={entry.username} size={small ? "md" : "lg"} />
+                    <View style={small ? styles.stacked : styles.inLine}>
+                    <Text style={[small ? styles.nameOver : styles.name, large?.words, self && styles.onIvory]} numberOfLines={2} {...a11yHidden()}>
                       {entry.username}
                     </Text>
-                    <Text style={[styles.rating, self && styles.onIvory]} {...a11yHidden()}>{entry.rating}</Text>
+                    <Text style={[styles.rating, small && styles.ratingUnder, self && styles.onIvory]} numberOfLines={1} {...a11yHidden()}>{entry.rating}</Text>
+                    </View>
                   </View>
                   {/* The menu's own width held open on the viewer's row, so every rating shares one edge. */}
                   {self ? <View style={styles.menuSlot} /> : <PlayerMenu player={{ id: entry.userId, username: entry.username }} />}
@@ -200,6 +207,7 @@ const styles = StyleSheet.create({
   podiumName: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, marginTop: Spacing.xs, maxWidth: "100%" },
   podiumPlace: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.slim },
   self: { flexDirection: "row", paddingHorizontal: Spacing.wide, paddingVertical: Spacing.snug },
+  selfSmall: { paddingHorizontal: Spacing.sm },
   selfRating: { flex: 1 },
   row: {
     flexDirection: "row",
@@ -211,6 +219,11 @@ const styles = StyleSheet.create({
   rowSelf: Surface.ivory,
   onIvory: { color: Enamel.ivory.ink },
   rowText: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.snug },
+  inLine: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: Spacing.snug },
+  /** On the smallest phone lying down a name has no room beside its rating. */
+  stacked: { flex: 1, minWidth: 0, paddingVertical: Spacing.xs },
+  nameOver: { ...Type.bodyStrong, fontSize: FontSize.md },
+  ratingUnder: { textAlign: "left", fontSize: FontSize.lg },
   rank: {
     fontFamily: Font.title,
     fontSize: FontSize.lg,
@@ -219,8 +232,8 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontVariant: ["tabular-nums"],
   },
-  name: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1 },
-  nameUnder: { ...Type.bodyStrong, fontSize: FontSize.md, flexShrink: 1 },
+  name: { ...Type.bodyStrong, fontSize: FontSize.md, flex: 1, minWidth: 0 },
+  nameUnder: { ...Type.bodyStrong, fontSize: FontSize.md, flexShrink: 1, minWidth: 0, textAlign: "center" },
   nameSelf: { color: Colors.accentTextBright },
   rating: {
     fontFamily: Font.title,

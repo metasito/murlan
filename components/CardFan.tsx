@@ -17,7 +17,7 @@ export function CardFan({ cards, scale }: { cards: readonly Card[]; scale: numbe
   const h = CARD_H(scale);
   const half = (cards.length - 1) / 2;
   return (
-    <View style={[styles.fan, { width: 2 * w, height: h * HELD.tall }]} {...a11yHidden()}>
+    <View testID="card-fan" style={[styles.fan, { width: 2 * w, height: h * HELD.tall }]} {...a11yHidden()}>
       {cards.map((card, i) => {
         const off = (i - half) / half;
         return (

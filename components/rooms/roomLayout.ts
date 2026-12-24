@@ -52,6 +52,8 @@ const BOARD = { w: 1180, h: 820, from: 600 };
 /** The most players a room seats. */
 export const SEATS = 4;
 const CARD_TALL = 1.4;
+/** A label and what keeps it off the thing under it. */
+const LABEL_H = 19;
 export const ROOM_TITLE_LEADING = 1.15;
 
 const gapOf = (span: number, w: number) => (span - w * SEATS) / (SEATS - 1);
@@ -70,7 +72,8 @@ function lying(vw: number, vh: number, insets: Insets): RoomLayout {
   const keyH = Math.max(28, 28 * k);
   const keyY = 186 * kv - keyH;
   const nameSize = Math.max(16, 17 * k);
-  const row = (label: number, top: number, h: number): TrackRow => ({ labelY: at(label), track: { x: safe, y: at(top), w: left, h: Math.max(TOUCH_TARGET_MIN, h * kv) } });
+  const over = (label: number, top: number) => Math.min(at(label), at(top) - LABEL_H * Math.max(1, k));
+  const row = (label: number, top: number, h: number): TrackRow => ({ labelY: over(label, top), track: { x: safe, y: at(top), w: left, h: Math.max(TOUCH_TARGET_MIN, h * kv) } });
   return {
     landscape: true,
     k,
@@ -78,7 +81,7 @@ function lying(vw: number, vh: number, insets: Insets): RoomLayout {
     title: { x: safe + back + 14 * k, y: at(18) + (back - title * ROOM_TITLE_LEADING) / 2, w: vw - 2 * safe - back - 14 * k, size: title },
     rows: [row(78, 98, 78), row(192, 212, 52), row(280, 300, 52)],
     seats: {
-      labelY: at(78),
+      labelY: over(78, 98),
       x,
       y: at(99),
       span,

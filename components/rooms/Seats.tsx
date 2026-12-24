@@ -26,7 +26,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, IconSize, Motion, pressDim, TeamColor, TOUCH_TARGET_MIN } from "@/lib/theme";
 
-const LEADING = 1.1;
+const LEADING = 1.25;
 const PERSPECTIVE = 7;
 const EMPTY_CORNER = 0.092;
 /** Of an empty place, so that the wall behind it keeps its colour. */
@@ -229,7 +229,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
   const level = bot && t(difficultyLabelKey(bot.difficulty));
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
-      <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
+      <View style={{ position: "absolute", top: box.nameY - box.nameSize * 0.07, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
         <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(player.name, box), lineHeight: box.nameSize * LEADING }]}>
           {player.name}
         </Text>
@@ -271,7 +271,7 @@ function SeatBody({ seat, player, look, hero, box, k, x, slot, from, seated, lea
   const size = { width: w, height: box.keyY + box.keyH };
   const next = bot && BOT_PERSONALITIES[(BOT_PERSONALITIES.findIndex((p) => p.id === bot.id) + 1) % BOT_PERSONALITIES.length];
   return (
-    <Animated.View style={[styles.seat, size, { zIndex: !flight ? SEATS - slot : hero ? SEATS + 1 : seat === 0 && !mine ? 0 : SEATS - slot, transformOrigin: [w / 2, (w * CARD_TALL) / 2, 0] }, place]} {...a11yHidden(leaving)}>
+    <Animated.View testID="room-place" style={[styles.seat, size, { zIndex: !flight ? SEATS - slot : hero ? SEATS + 1 : seat === 0 && !mine ? 0 : SEATS - slot, transformOrigin: [w / 2, (w * CARD_TALL) / 2, 0] }, place]} {...a11yHidden(leaving)}>
       {bot && next ? (
         <Pressable
           testID="room-bot"
