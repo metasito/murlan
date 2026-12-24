@@ -1,16 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { figuresAt, TEAM_SLOTS } from "@/components/parts/figureModel";
-import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
 import { Places, type PlaceView } from "@/components/rooms/Places";
 import { waitingLayout } from "@/components/rooms/placesLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { teamForSeat, type GameMode } from "@/lib/game/gameEngine";
-import { Font, Menu, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, IconSize, Menu, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -48,6 +49,8 @@ export interface RoomSeatListProps {
 
 /** Of the portrait it stands under. */
 const KEY_W = 0.84;
+/** The key about a player who has a word beside it. */
+const MORE_ASPECT = 1.5;
 const WORDS = { size: 14, floor: 13 };
 
 const nextPersonality = (id: BotPersonalityId): BotPersonalityId => BOT_PERSONALITIES[(BOT_PERSONALITIES.findIndex((p) => p.id === id) + 1) % BOT_PERSONALITIES.length].id;
@@ -193,7 +196,17 @@ export function RoomSeatList({
                   {note}
                 </Text>
               )}
-              {!mine && !isBotSeatKey(player.userId) && <PlayerMenu player={{ id: player.userId, username: player.username }} />}
+              {!mine && !isBotSeatKey(player.userId) && (
+                <PlayerMenu
+                  player={{ id: player.userId, username: player.username }}
+                  menuStyle={styles.menu}
+                  opener={
+                    <Slab k={k} style={[styles.more, { width: note ? at.keyH * MORE_ASPECT : key.width, height: at.keyH }]}>
+                      <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
+                    </Slab>
+                  }
+                />
+              )}
             </>
           ),
         };
@@ -203,5 +216,7 @@ export function RoomSeatList({
 }
 
 const styles = StyleSheet.create({
+  menu: { justifyContent: "center" },
+  more: { alignItems: "center", justifyContent: "center" },
   note: { fontFamily: Font.small, color: Menu.line },
 });

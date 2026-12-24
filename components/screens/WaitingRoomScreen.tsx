@@ -131,6 +131,9 @@ export function WaitingRoomScreen() {
   const layout = waitingLayout(useOrientedWindow(), useSafeAreaInsets());
   // Read `finished` between the rounds of a running match too, so only a waiting room is a lobby.
   const underway = room !== null && room.status !== "waiting";
+  // What this host set stays as it is while the server deals, and leaves with the rest of the room.
+  const [begun, setBegun] = useState(false);
+  const setting = !underway || begun;
 
   useEffect(() => {
     if (error) {
@@ -172,7 +175,7 @@ export function WaitingRoomScreen() {
   // Offered, never assumed: the card is not on screen until the host has
   // actually been kept waiting, so a bot can only ever be something they
   // reached for.
-  const hostIsWaiting = isHost && room.status === "waiting" && hasEmptySeats;
+  const hostIsWaiting = isHost && setting && hasEmptySeats;
   const showBotFillControls = hostIsWaiting && botsOffered;
   const dealsItself = room.autoStart === true;
   const showMatchmakingToggle = hostIsWaiting && !dealsItself;
@@ -227,6 +230,7 @@ export function WaitingRoomScreen() {
 
   function handleStart() {
     if (!canStart) return;
+    setBegun(true);
     startGame({ fillWithBots, botPersonality, matchLength });
   }
 
@@ -238,13 +242,13 @@ export function WaitingRoomScreen() {
         ? null
         : t("room.waitingForHost");
 
-  const starts = isHost && !underway && (canStart || !dealsItself);
+  const starts = isHost && setting && (canStart || !dealsItself);
   const action: StageAction | null = starts
     ? {
         text: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t("room.startGame"),
         hint: notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined,
         feedback: "medium",
-        disabled: !canStart,
+        disabled: !canStart && !begun,
         onPress: handleStart,
       }
     : null;
@@ -276,7 +280,7 @@ export function WaitingRoomScreen() {
             <View style={[at(top), styles.middle]}>
               <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
             </View>
-          ) : isHost && !underway && !dealsItself ? (
+          ) : isHost && setting && !dealsItself ? (
             <View style={at(top)}>
               <Track
                 options={MATCH_LENGTHS.map((length) => {
