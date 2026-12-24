@@ -2,7 +2,6 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Rect, TableLayout } from "../tableLayout.ts";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { clamp01, eased } from "../../lib/timeline/easing.ts";
 import { ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
 import { between, type SeatPose } from "./arrivalModel.ts";
@@ -16,6 +15,8 @@ export const PODIUM = {
   teamsApart: 44,
   /** Shares of the frame's width: the frame's height, what of the hat stands over it, and the medal with what of it hangs under the frame. */
   tall: 1.4,
+  /** How much higher the winner's plate lifts them. */
+  raise: 10,
   hat: 0.03,
   medal: 0.44,
   hangs: 0.5,
@@ -23,8 +24,11 @@ export const PODIUM = {
   name: 15,
   total: 24,
   gain: 17,
-  /** Over the line, which is a full touch high whatever the podium's size. */
+  /** Over the line, and how high it is whatever the podium's size. */
   lineOver: 5,
+  line: 34,
+  /** Between a plate and the key that takes the table on. */
+  key: 12,
   note: 26,
   /** Kept free inside the cloth's edge. */
   edge: { x: 24, y: 8 },
@@ -50,8 +54,8 @@ export interface PodiumPlace {
 }
 
 /** On `cloth`, inside the table's rim. `groups` are how many stand together, in the order the round was finished; the first of the first is its winner. */
-export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners">, cloth: Rect, groups: readonly number[], noteFrom: number): PodiumPlace {
-  const { window, frame, furniture, corners } = layout;
+export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners" | "buttons">, cloth: Rect, groups: readonly number[], noteFrom: number): PodiumPlace {
+  const { window, frame, furniture, corners, buttons } = layout;
   const P = PODIUM;
   const widthOf = (group: number, at: number) => P.frame * (group === 0 && at === 0 ? P.lead : 1);
   const teams = groups.some((n) => n > 1);
@@ -60,13 +64,22 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const lead = P.frame * P.lead;
   const plateH = 2 * P.plate.padY + P.plate.name + P.plate.points;
   const under = lead * P.medal * P.hangs + P.plate.over;
-  const tall = lead * (P.hat + P.tall) + under + plateH + P.lineOver;
+  const tall = lead * (P.hat + P.tall) + P.raise + under + plateH + P.lineOver;
+  const lineH = P.line * furniture;
   const from = { x: cloth.x + P.edge.x * furniture, y: cloth.y + P.edge.y * furniture };
   const floor = Math.min(cloth.y + cloth.h, window.height - frame.surplus - frame.bottomPad);
   const room = { w: cloth.w - 2 * P.edge.x * furniture, h: floor - from.y };
-  const unit = Math.min(furniture, room.w / wide, (room.h - TOUCH_TARGET_MIN) / tall);
-  const top = from.y + Math.max(0, (room.h - TOUCH_TARGET_MIN - tall * unit) / 2);
-  const foot = top + lead * (P.hat + P.tall) * unit;
+  // The key on stands where GIOCA does: the plates end over it, or on this side of it.
+  const mid = from.x + room.w / 2;
+  const key = buttons.gioca;
+  const beside = (key.x > mid ? key.x - mid : mid - key.x - key.w) - P.key * furniture;
+  const over = key.y - P.key * furniture - from.y;
+  const high = (h: number) => Math.min(furniture, h / tall);
+  const above = Math.min(room.w / wide, high(Math.min(room.h - lineH, over)));
+  const unit = Math.max(above, Math.min((2 * beside) / (wide + P.plate.wide), high(room.h - lineH)));
+  const free = Math.min(room.h - lineH, unit === above ? over : Infinity);
+  const top = from.y + Math.max(0, (free - tall * unit) / 2);
+  const foot = top + (lead * (P.hat + P.tall) + P.raise) * unit;
   const plateY = foot + under * unit;
   let x = from.x + (room.w - wide * unit) / 2;
   const plates: Rect[] = [];
@@ -75,24 +88,25 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
     const group = Array.from({ length: n }, (_, i): PodiumStand => {
       const w = widthOf(g, i) * unit;
       const m = w * P.medal;
-      const one = { frame: { x, y: foot - w * P.tall, w, h: w * P.tall }, medal: { x: x + (w - m) / 2, y: foot - m * (1 - P.hangs), w: m, h: m } };
+      const at = foot - (g === 0 ? P.raise * unit : 0);
+      const one = { frame: { x, y: at - w * P.tall, w, h: w * P.tall }, medal: { x: x + (w - m) / 2, y: at - m * (1 - P.hangs), w: m, h: m } };
       x += w + P.apart * unit;
       return one;
     });
     const w = x - P.apart * unit - start;
     const more = P.plate.wide * unit;
-    plates.push({ x: start - more / 2, y: plateY, w: w + more, h: plateH * unit });
+    const step = g === 0 ? P.raise * unit : 0;
+    plates.push({ x: start - more / 2, y: plateY - step, w: w + more, h: plateH * unit + step });
     x += (apart - P.apart) * unit;
     return group;
   });
   const lineY = plateY + (plateH + P.lineOver) * unit;
-  const mid = from.x + room.w / 2;
   const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid);
   return {
     unit,
     stands,
     plates,
-    line: { x: from.x, y: lineY, w: room.w, h: floor - lineY },
+    line: { x: mid - Math.min(beside, room.w / 2), y: lineY, w: 2 * Math.min(beside, room.w / 2), h: floor - lineY },
     note: { x: mid - half, y: frame.tableTop, w: 2 * half, h: P.note * furniture },
   };
 }

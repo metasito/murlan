@@ -347,15 +347,6 @@ export const TEXT_METRICS = {
         }
       },
       "turn": {
-        "text:gameShared.roundOver": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 6120,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
         "text:exchange.chipOneWay": {
           "face": "bold",
           "upper": false,
@@ -499,6 +490,18 @@ export const TEXT_METRICS = {
             "position"
           ]
         },
+        "main:gameTable.roundFinishedNamed": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 3277,
+          "chars": 8,
+          "fallback": [],
+          "slots": [
+            "name",
+            "position"
+          ]
+        },
         "main:result.position1": {
           "face": "bold",
           "upper": false,
@@ -532,15 +535,6 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 963,
           "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8226,
-          "chars": 20,
           "fallback": [],
           "slots": []
         }
@@ -611,29 +605,6 @@ export const TEXT_METRICS = {
           "chars": 12,
           "fallback": [],
           "slots": []
-        }
-      },
-      "roundVote": {
-        "text:result.nextRound": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7538,
-          "chars": 17,
-          "fallback": [],
-          "slots": []
-        },
-        "text:roundOverOverlay.nextRoundWaiting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2897,
-          "chars": 8,
-          "fallback": [],
-          "slots": [
-            "count",
-            "total"
-          ]
         }
       },
       "endMatchVote": {
@@ -707,15 +678,6 @@ export const TEXT_METRICS = {
         }
       },
       "turn": {
-        "text:gameShared.roundOver": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4894,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
         "text:exchange.chipOneWay": {
           "face": "bold",
           "upper": false,
@@ -859,6 +821,18 @@ export const TEXT_METRICS = {
             "position"
           ]
         },
+        "main:gameTable.roundFinishedNamed": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 3775,
+          "chars": 10,
+          "fallback": [],
+          "slots": [
+            "name",
+            "position"
+          ]
+        },
         "main:result.position1": {
           "face": "bold",
           "upper": false,
@@ -892,15 +866,6 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 1530,
           "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6037,
-          "chars": 15,
           "fallback": [],
           "slots": []
         }
@@ -971,29 +936,6 @@ export const TEXT_METRICS = {
           "chars": 10,
           "fallback": [],
           "slots": []
-        }
-      },
-      "roundVote": {
-        "text:result.nextRound": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4293,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "text:roundOverOverlay.nextRoundWaiting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2734,
-          "chars": 7,
-          "fallback": [],
-          "slots": [
-            "count",
-            "total"
-          ]
         }
       },
       "endMatchVote": {
@@ -1067,15 +1009,6 @@ export const TEXT_METRICS = {
         }
       },
       "turn": {
-        "text:gameShared.roundOver": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 6250,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
         "text:exchange.chipOneWay": {
           "face": "bold",
           "upper": false,
@@ -1219,6 +1152,18 @@ export const TEXT_METRICS = {
             "position"
           ]
         },
+        "main:gameTable.roundFinishedNamed": {
+          "face": "bold",
+          "upper": false,
+          "tabular": false,
+          "units": 2715,
+          "chars": 7,
+          "fallback": [],
+          "slots": [
+            "name",
+            "position"
+          ]
+        },
         "main:result.position1": {
           "face": "bold",
           "upper": false,
@@ -1252,15 +1197,6 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 963,
           "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8040,
-          "chars": 20,
           "fallback": [],
           "slots": []
         }
@@ -1333,29 +1269,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "roundVote": {
-        "text:result.nextRound": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5086,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:roundOverOverlay.nextRoundWaiting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2029,
-          "chars": 6,
-          "fallback": [],
-          "slots": [
-            "count",
-            "total"
-          ]
-        }
-      },
       "endMatchVote": {
         "text:game.endMatchVoteShort": {
           "face": "regular",
@@ -1370,16 +1283,6 @@ export const TEXT_METRICS = {
     }
   },
   "dynamic": {
-    "turn": {
-      "strong": {
-        "face": "bold",
-        "upper": false,
-        "tabular": true,
-        "bound": {
-          "chars": 2
-        }
-      }
-    },
     "rejectFloat": {
       "text": {
         "face": "regular",
@@ -1449,16 +1352,6 @@ export const TEXT_METRICS = {
       }
     },
     "endMatchVote": {
-      "badge": {
-        "face": "bold",
-        "upper": false,
-        "tabular": true,
-        "bound": {
-          "chars": 3
-        }
-      }
-    },
-    "roundVote": {
       "badge": {
         "face": "bold",
         "upper": false,

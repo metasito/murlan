@@ -79,13 +79,13 @@ test("a viewer's lost seat has its panel centred on the pile inside the pile ban
   }
 });
 
-test("the round's result holds its strip between the pile and the hand, with room for its two lines", () => {
+test("the round's result holds its strip between the pile and the hand, with room for its line", () => {
   for (const [w, h] of WINDOWS) {
     const { layout, rects } = table(w, h);
     const { result, anchors, scale, handCardH, handWindow } = layout;
     const box = noticeBox("roundResult", scale);
     const LINE = 1.3;
-    const tall = 2 * box.padY + 2 + (panelLine("main", scale).fontSize + panelLine("hint", scale).fontSize) * LINE;
+    const tall = 2 * box.padY + 2 + panelLine("main", scale).fontSize * LINE;
     const top = result.y + result.h - tall;
     const pileFoot = anchors.pile.y + pileReachBelow(1, CARD_W(scale * FIELD_SCALE), CARD_H(scale * FIELD_SCALE));
     assert.ok(top >= pileFoot, `${w}×${h}: the result from ${top} covers a pile down to ${pileFoot}`);
@@ -95,19 +95,14 @@ test("the round's result holds its strip between the pile and the hand, with roo
   }
 });
 
-test("the round's result fits its strip in every language, the next round's vote beside it, and keeps the table's scale where there is room", () => {
+test("the round's result fits its strip in every language, at the table's scale", () => {
   const locales: NoticeLocale[] = ["en", "it", "sq"];
   for (const [w, h] of [...WINDOWS, [568, 320], [874, 402], [1024, 768], [1366, 1024]] as const) {
     const { layout } = table(w, h);
     for (const locale of locales) {
-      for (const vote of [false, true]) {
-        const drawn = roundRowScale(locale, layout.scale, layout.result.w, vote);
-        const wide = roundRowWidth(locale, drawn, vote, "linear");
-        assert.ok(wide <= layout.result.w, `${w}×${h} ${locale}, vote ${vote}: ${wide} wide in ${layout.result.w}`);
-        // Snapped glyphs may spend the pad beside the strip; at 320 tall the 10 pt floor leaves them more than that.
-        if (h > 320) assert.ok(roundRowWidth(locale, drawn, vote) <= layout.result.w + layout.frame.pad, `${w}×${h} ${locale}, vote ${vote}: snapped glyphs leave the felt`);
-        if (!vote) assert.equal(drawn, layout.scale, `${w}×${h} ${locale}: the result alone is drawn smaller`);
-      }
+      assert.equal(roundRowScale(locale, layout.scale, layout.result.w), layout.scale, `${w}×${h} ${locale}: the result is drawn smaller`);
+      const wide = roundRowWidth(locale, layout.scale);
+      assert.ok(wide <= layout.result.w, `${w}×${h} ${locale}: ${wide} wide in ${layout.result.w}`);
     }
   }
 });

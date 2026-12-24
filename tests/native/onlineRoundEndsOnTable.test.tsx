@@ -83,7 +83,7 @@ describe('a round ending online', () => {
     expect(podiumUp()).toBe(true);
     expect(pillOpen()).toBe(false);
     expect(voteShown()).toBe(true);
-    expect(within(screen.getByTestId('round-vote', HIDDEN)).getAllByText('0/4', HIDDEN).length).toBe(1);
+    expect(within(screen.getByTestId('round-vote', HIDDEN)).getAllByTestId('ready-mark-open', HIDDEN).length).toBe(4);
 
     await fireEvent.press(voteButton()!);
     expect(view.socket().sentAs('game:rematch_vote')).toHaveLength(1);

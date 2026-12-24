@@ -29,7 +29,6 @@ const chip = (active = true) => (
     active={active}
     resetKey="turn-1"
     scale={1}
-    counted
     chipText={DRAWN_SEAT}
     spokenSeat={SPOKEN_SEAT}
   />
@@ -52,15 +51,11 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
-  it('offers neither its drawn words nor its digit as a second stop', async () => {
+  it('does not offer its drawn words as a second stop', async () => {
     const r = await render(chip());
     expect(screen.queryByText(DRAWN_SEAT)).toBeNull();
-    expect(screen.queryByText(String(CLOCK_SECONDS))).toBeNull();
     // Withdrawn from a reader, still drawn on the screen.
     expect(screen.queryByText(DRAWN_SEAT, { includeHiddenElements: true })).not.toBeNull();
-    expect(
-      screen.queryByText(String(CLOCK_SECONDS), { includeHiddenElements: true })
-    ).not.toBeNull();
     await r.unmount();
   });
 
@@ -211,19 +206,19 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
-  it('counts a clock that does not warn down to the end in silence, its seconds still drawn', async () => {
+  it('counts a clock that does not warn down to the end in silence, its seconds still in its name', async () => {
     const r = await render(
-      <TurnChip seconds={CLOCK_SECONDS} active warns={false} resetKey="vote" scale={1} counted chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
+      <TurnChip seconds={CLOCK_SECONDS} active warns={false} resetKey="vote" scale={1} chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
     );
     await runFor((CLOCK_SECONDS - 1) * 1000);
-    expect(screen.queryByText('1', { includeHiddenElements: true })).not.toBeNull();
+    expect(screen.getByLabelText(/ 1 second left/)).toBeTruthy();
     expect(clockVoices()).toHaveLength(0);
     await r.unmount();
   });
 
   it('cuts the alarm when the clock stops warning mid-sound', async () => {
     const warning = (warns: boolean) => (
-      <TurnChip seconds={CLOCK_SECONDS} active warns={warns} resetKey="vote" scale={1} counted chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
+      <TurnChip seconds={CLOCK_SECONDS} active warns={warns} resetKey="vote" scale={1} chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
     );
     const r = await render(warning(true));
     await runFor((CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS) * 1000);

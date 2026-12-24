@@ -15,6 +15,7 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
 import { COMBO_NAME_KEYS } from "../../lib/comboName.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
+import { urgentThresholdSeconds } from "../../components/turnTimerUi.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { CLOCK_DEMO_SECONDS } from "../../lib/tutorial/beats.ts";
@@ -123,9 +124,11 @@ const NEEDS = ["card", "length", "higher", "bomb", "royal"].map((need) => `gameT
 
 /** A file a notice, or the table that composes it, imports that translates, the keys it is excused for (neither measured nor spoken-only by name), and the calls whose key it cannot read. */
 const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: string[] }> = {
+  "components/table/roundOnward.tsx": { why: "the way on is a table key, fitted by the key itself; it takes the vote's own type from its notice", keys: ["result.nextRound", "roundOverOverlay.nextRoundA11yLabel", "roundOverOverlay.waitingA11yLabel"], opaque: [] },
   "components/table/matchBoard.tsx": {
     why: "the match board's own words; its BoardButton is imported by the vote notices",
     keys: [
+      "gameShared.you", "roundOverOverlay.nextRoundWaiting",
       "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.winsName", "matchBoard.youWon",
       "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.ratingSpoken", "matchBoard.finished", "matchBoard.withdrawVoteA11yHint", "scorePill.place", "reactionLayer.phrase.goodGame",
     ],
@@ -186,8 +189,6 @@ const NOT_A_RUN: Record<string, string> = {
   "gameTable.passA11yLead": "spoken to a screen reader, never drawn",
   "gameTable.roundPointsA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.settingsA11yLabel": "spoken to a screen reader, never drawn",
-  "roundOverOverlay.nextRoundA11yLabel": "spoken to a screen reader, never drawn",
-  "roundOverOverlay.waitingA11yLabel": "spoken to a screen reader, never drawn",
   "gameShared.you": "a player's name on the podium's own plate and in the seats' spoken names, on no notice",
   "seat.partnerA11yLabel": "spoken to a screen reader, never drawn",
   "seat.finishedA11yLabel": "spoken to a screen reader, never drawn",
@@ -463,8 +464,8 @@ test("a locale missing a key the table draws stops the generator rather than fal
   );
 });
 
-test("no clock a seat is given counts from more digits than the turn chip reserves for its ceiling", () => {
-  assert.deepEqual(TEXT_METRICS.dynamic.turn.strong.bound, { chars: clockDigits(CLOCK_CEILING_MS) });
+test("no clock a seat is given runs past its ceiling, nor counts out more digits than its bead holds", () => {
+  assert.ok(clockDigits(urgentThresholdSeconds(CLOCK_CEILING_MS / 1000) * 1000) <= 2);
   for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS], ["the tutorial's clock", CLOCK_DEMO_SECONDS * 1000]] as const)
     assert.ok(ms <= CLOCK_CEILING_MS, `${name} counts from ${ms} ms, over the clock's ${CLOCK_CEILING_MS} ms ceiling`);
   const knobs = [["MURLAN_AFK_TIMEOUT_MS", afkTimeoutMs], ["MURLAN_VOTE_DEADLINE_MS", voteDeadlineMs]] as const;

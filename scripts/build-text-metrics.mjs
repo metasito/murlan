@@ -33,7 +33,6 @@ export const TABLE_TEXT = {
   },
   turn: {
     text: [
-      "gameShared.roundOver",
       "exchange.chipOneWay",
       "exchange.chipOneWayYou",
       "exchange.waitingForYou",
@@ -49,15 +48,13 @@ export const TABLE_TEXT = {
   offline: { text: ["offlineBanner.text"] },
   leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
   roundResult: {
-    main: ["gameTable.roundFinished", "result.position1", "result.position2", "result.position3", "result.position4"],
-    hint: ["gameShared.startReasonDismiss"],
+    main: ["gameTable.roundFinished", "gameTable.roundFinishedNamed", "result.position1", "result.position2", "result.position3", "result.position4"],
   },
   passed: { text: ["gameShared.passedLabel"] },
   reconnecting: { text: ["gameTable.seatReconnecting"] },
   vacated: { text: ["game.seatLeft"] },
   passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
-  roundVote: { text: ["result.nextRound", "roundOverOverlay.nextRoundWaiting"] },
   endMatchVote: { text: ["game.endMatchVoteShort"] },
 };
 

@@ -1,11 +1,12 @@
 import type { ReactElement } from "react";
 import { useSharedValue } from "react-native-reanimated";
 import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
+import { SEATS_MAX } from "@/shared/seats";
 import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
 import { EmptyHandLine } from "./tableLines";
 import { OfflinePill, PileNote, TurnChip } from "./hud";
-import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
+import { EndMatchVote, LeftTable } from "./netNotes";
 import { RoundResultNote } from "./panels";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
@@ -14,12 +15,10 @@ const ROOMY = { w: 2000, h: 400 };
 /** A strip too short for that, as wide as any plate. */
 const SHORT = { w: 2000, h: 0 };
 
-const PODIUM_ROWS = [3, 2, 1, 0].map((gain, order) => ({ before: 8, total: 8 + gain, gain, order, mine: true }));
-
 /** The result as its ending holds it. */
-function SettledResult({ place, scale, onContinue }: { place: number; scale: number; onContinue?: () => void }) {
-  const ending = useSharedValue(roundEndingOnsets(PODIUM_ROWS.length).close);
-  return <RoundResultNote place={place} scale={scale} onContinue={onContinue} rows={[PODIUM_ROWS[place - 1]]} ending={ending} />;
+function SettledResult({ place, name, scale }: { place: number; name?: string; scale: number }) {
+  const ending = useSharedValue(roundEndingOnsets(SEATS_MAX).close);
+  return <RoundResultNote place={place} name={name} scale={scale} spoken="" ending={ending} />;
 }
 
 const turn = (scale: number, chipText: string | null = null) => ({
@@ -46,7 +45,6 @@ export const NOTICE_GALLERY = {
   ],
   turn: [
     { name: "the exchange", tone: "neutral", render: (scale) => <TurnChip {...turn(scale, "Card exchange")} /> },
-    { name: "a vote's deadline", tone: "neutral", render: (scale) => <TurnChip {...turn(scale, "Round over")} counted /> },
     {
       name: "reconnecting",
       tone: "neutral",
@@ -79,10 +77,11 @@ export const NOTICE_GALLERY = {
     },
   ],
   roundResult: [
-    { name: "you finished first, offline", tone: "neutral", render: (scale) => <SettledResult place={1} scale={scale} onContinue={() => {}} /> },
-    { name: "you finished second, online", tone: "neutral", render: (scale) => <SettledResult place={2} scale={scale} /> },
-    { name: "you finished third, online", tone: "neutral", render: (scale) => <SettledResult place={3} scale={scale} /> },
-    { name: "you finished last, online", tone: "neutral", render: (scale) => <SettledResult place={4} scale={scale} /> },
+    { name: "you finished first", tone: "neutral", render: (scale) => <SettledResult place={1} scale={scale} /> },
+    { name: "you finished second", tone: "neutral", render: (scale) => <SettledResult place={2} scale={scale} /> },
+    { name: "you finished third", tone: "neutral", render: (scale) => <SettledResult place={3} scale={scale} /> },
+    { name: "somebody at a shared phone finished first", tone: "neutral", render: (scale) => <SettledResult place={1} name="Besnik" scale={scale} /> },
+    { name: "you finished last", tone: "neutral", render: (scale) => <SettledResult place={4} scale={scale} /> },
   ],
   passed: [{ name: "a seat passed", tone: "quiet", render: (scale) => <PassedMark scale={scale} /> }],
   reconnecting: [
@@ -132,10 +131,5 @@ export const NOTICE_GALLERY = {
     { name: "a seat left, no votes", tone: "neutral", render: (scale) => <EndMatchVote {...vote(false, 0)} scale={scale} /> },
     { name: "another seat voted", tone: "neutral", render: (scale) => <EndMatchVote {...vote(false, 1)} scale={scale} /> },
     { name: "you voted", tone: "lit", render: (scale) => <EndMatchVote {...vote(true, 2)} scale={scale} /> },
-  ],
-  roundVote: [
-    { name: "the round is over", tone: "neutral", render: (scale) => <RoundVote {...vote(false, 0)} scale={scale} /> },
-    { name: "another seat is ready", tone: "neutral", render: (scale) => <RoundVote {...vote(false, 1)} scale={scale} /> },
-    { name: "you are ready", tone: "lit", render: (scale) => <RoundVote {...vote(true, 2)} scale={scale} /> },
   ],
 } satisfies { [K in NoticeKind]: NoticeFixture<K>[] };

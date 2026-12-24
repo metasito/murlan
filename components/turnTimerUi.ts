@@ -180,7 +180,7 @@ export function turnPresentation(i: {
   const seatClock = !!timer && (onClock === null || !i.isBot(onClock)) && runs({ isMyTurn: true, isFinished: false });
   return {
     chip: {
-      text: exchange.chip ?? (vote ? i.t("gameShared.roundOver") : null),
+      text: exchange.chip,
       spoken: exchange.spoken ?? say(SPOKEN_KEYS[state]),
     },
     clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: true },

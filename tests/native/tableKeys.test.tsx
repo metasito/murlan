@@ -90,14 +90,14 @@ describe('GIOCA before the tap', () => {
     jest.useRealTimers();
   });
 
-  it('is fully lit only for a selection it will play, and names that combination', async () => {
+  it('is fully lit only for a selection it will play, and names that combination, or what the move asks for', async () => {
     const r = await render(table(state()));
     expect(face()).toEqual(['soft']);
     expect(sub()).toBeNull();
 
     await press(SEVEN_H);
     expect(face()).toEqual(['soft']);
-    expect(sub()).toBeNull();
+    expect(sub()).toBe(t('gameTable.need.pair'));
 
     await press(SEVEN_C);
     expect(face()).toEqual(['ready']);
@@ -105,16 +105,16 @@ describe('GIOCA before the tap', () => {
 
     await press(NINE);
     expect(face()).toEqual(['soft']);
-    expect(sub()).toBeNull();
+    expect(sub()).toBe(t('gameTable.need.pair'));
     expect(screen.getByTestId('btn-gioca').props.accessibilityState?.disabled).toBeUndefined();
     await r.unmount();
   });
 
-  it('leaves the table off the viewer’s turn, whatever is staged', async () => {
+  it('keeps its place in the shade off the viewer’s turn, whatever is staged', async () => {
     const r = await render(table(state({ currentTurnIndex: 1 })));
     await press(SEVEN_H);
     await step(400);
-    expect([opacity('gioca-slot'), blocked('gioca-slot')]).toEqual([0, true]);
+    expect([opacity('gioca-slot'), blocked('gioca-slot')]).toEqual([0.35, true]);
     await r.unmount();
   });
 });
@@ -148,10 +148,10 @@ describe('the exchange’s give', () => {
     await r.unmount();
   });
 
-  it('fades PASSA, which can do nothing there, and keeps GIOCA', async () => {
+  it('shades PASSA, which can do nothing there, and keeps GIOCA', async () => {
     const r = await render(table(EXCHANGE()));
     await step(OPENS + 400);
-    expect(opacity('passa-slot')).toBe(0);
+    expect(opacity('passa-slot')).toBe(0.35);
     expect(blocked('passa-slot')).toBe(true);
     expect(opacity('gioca-slot')).toBe(1);
     expect(blocked('gioca-slot')).toBe(false);
@@ -206,13 +206,13 @@ describe('keys under a result', () => {
     await r.unmount();
   });
 
-  it('take no tap while they fade back in, only once they are there', async () => {
+  it('answer from the moment they are asked for, while their light still comes up', async () => {
     const r = await render(table(state({ roundOver: true, finishingOrder: ['player_1', 'player_0'] })));
     await step(400);
     await act(async () => r.rerender(table(state())));
     await step(32);
     expect(opacity('passa-slot')).toBeLessThan(1);
-    expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([true, true]);
+    expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([false, false]);
     await step(400);
     expect([opacity('passa-slot'), opacity('gioca-slot')]).toEqual([1, 1]);
     expect([blocked('passa-slot'), blocked('gioca-slot')]).toEqual([false, false]);
