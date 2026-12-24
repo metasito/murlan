@@ -318,10 +318,13 @@ describe("the viewer's own win", () => {
     await view.unmount();
   });
 
-  it('says them plainly where their picture cannot be had', async () => {
+  it('says them plainly until their picture is had, which is asked for again', async () => {
     const view = await won();
     await act(async () => void fireEvent(screen.getByTestId('match-won-word', HIDDEN), 'error'));
     expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent(t('matchBoard.youWon'));
+    await advance(1500);
+    await act(async () => void fireEvent(screen.getByTestId('match-won-word', HIDDEN), 'load'));
+    expect(screen.queryByTestId('match-title', HIDDEN)).toBeNull();
     await view.unmount();
   });
 

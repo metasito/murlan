@@ -17,15 +17,17 @@ export type { Float };
 const FLOAT_SLOT = 440;
 /** G2: the reject float's foot over GIOCA's top. */
 const ABOVE_GIOCA = 8;
+/** How long a pass that closed the trick is read, before the winner is named in its place. */
+const CLOSING_HOLD = 700;
 const PULSE_SCALE = 1.08;
 const PULSE_DIM = 0.45;
 
 /** GIOCA's top edge, up from the window's foot, and the table's edges it sits against. */
 export type BesideGioca = { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
 
-export function PassFloat({ text, scale }: { text: string; scale: number }) {
+export function PassFloat({ text, scale, closes = false, onGone }: { text: string; scale: number; closes?: boolean; onGone?: () => void }) {
   return (
-    <TableNotice kind="passFloat" tone="neutral" scale={scale}>
+    <TableNotice kind="passFloat" tone="neutral" scale={scale} hold={closes ? CLOSING_HOLD : undefined} onGone={onGone}>
       <NoticeText>{text}</NoticeText>
     </TableNotice>
   );
@@ -131,6 +133,7 @@ export function FloatSlot({
   beside,
   between,
   onNoteGone,
+  onPassGone,
   scale,
   veiled,
 }: {
@@ -141,6 +144,8 @@ export function FloatSlot({
   between: { x: number; y: number; w: number; h: number };
   /** The note has faded out, so the notification it says is done with. */
   onNoteGone?: () => void;
+  /** The pass that closed the trick has faded out. */
+  onPassGone?: () => void;
   scale: number;
   veiled: boolean;
 }) {
@@ -164,7 +169,7 @@ export function FloatSlot({
           ) : float.note ? (
             <TableNoteFloat key={float.id} note={float.note} text={float.text} scale={scale} strip={between} onGone={onNoteGone} />
           ) : (
-            <PassFloat key={float.id} text={float.text} scale={scale} />
+            <PassFloat key={float.id} text={float.text} scale={scale} closes={float.closes} onGone={float.closes ? onPassGone : undefined} />
           )}
         </View>
       )}

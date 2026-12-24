@@ -11,6 +11,8 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 
 const ICON_GUTTER = 22;
+/** A row on the page, as high as the page's other keys. */
+const PAGE_ROW_H = 52;
 
 export function SettingsRow({
   icon,
@@ -72,7 +74,7 @@ export function SettingsRow({
       </View>
     </View>
   );
-  const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: physicalTouchTarget(s) };
+  const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: scale === undefined ? PAGE_ROW_H : physicalTouchTarget(s) };
   if (stacked) {
     return (
       <View testID={testID} style={[{ paddingVertical: Spacing.sm * s }, scale === undefined && styles.stackedMenu]}>

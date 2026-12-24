@@ -37,6 +37,7 @@ import {
   type OpponentSide,
   seatDirection,
   topRowTouch,
+  CLEAR,
 } from "@/components/seatLayout";
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
@@ -134,6 +135,7 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { ClothDark, ClothLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
+import { saysPass } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { botDifficultyOf, figuresAt } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
@@ -550,7 +552,7 @@ export function GameTable({
     gameState.lastPlayedCombination,
     players
   );
-  const { float, raise: raiseFloat, noteGone } = useTableFloat({
+  const { float, raise: raiseFloat, noteGone, passGone } = useTableFloat({
     gameState,
     error,
     autoPassed,
@@ -1113,7 +1115,7 @@ export function GameTable({
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
           <WhoStartsWords at={layout.bombWord} room={cloth.w * OPENING_ROOM} scale={furniture} who={opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.bombWord} scale={furniture} turn={opening ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <YourTurn at={layout.bombWord} scale={furniture} turn={opening || trickWinnerTag ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
 
@@ -1287,6 +1289,7 @@ export function GameTable({
           beside={layout.floatBeside}
           between={podiumNow ? podiumNow.note : layout.noteRoom[stage]}
           onNoteGone={noteGone}
+          onPassGone={passGone}
           scale={scale}
           veiled={tableWithdrawn}
         />
@@ -1331,8 +1334,9 @@ export function GameTable({
         {settingsOpen && (
           <GameSettingsSheet
             rail={frame.rail}
-            topPad={frame.tableTop}
-            bottomPad={frame.tableBottom}
+            topPad={frame.topPad + frame.surplus + CLEAR.edge}
+            bottomPad={layout.floatBeside.giocaTopFromBottom + CLEAR.apart}
+            room={W - frame.rail - frame.tableRight}
             scale={keyScale(scale)}
             extra={sheetExtra?.(keyScale(scale))}
             onClose={closeSettings}
@@ -1405,7 +1409,7 @@ export function GameTable({
                   onFlightClock={onFlightClock}
                   onSweepEnd={endSweep}
                   trickWinner={
-                    trickWinnerTag === null || gameState.roundOver || float?.kind === "note"
+                    trickWinnerTag === null || gameState.roundOver || float?.kind === "note" || saysPass(float)
                       ? null
                       : playerLabel(viewerOwnsSeat(trickWinnerTag.seat, viewerSeat, spectating), players[trickWinnerTag.seat]?.name ?? "", t)
                   }

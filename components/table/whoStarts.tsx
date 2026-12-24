@@ -35,7 +35,7 @@ export function whoStartsWords(t: TFunction, { reason, starterName, starterIsVie
   const suit = card ? getSuitSymbol(card.suit) : "";
   const why = WHY[reason.type];
   const sub =
-    card && card.id !== START_CARD.id
+    card && !(card.rank === START_CARD.rank && card.suit === START_CARD.suit)
       ? t("gameShared.startReasonCardSub")
       : nothingBack
         ? t(nothingBack.isViewer ? "gameShared.startReasonOneWaySubYou" : "gameShared.startReasonOneWaySub", { name: nothingBack.name })

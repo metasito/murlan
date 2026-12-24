@@ -6,7 +6,7 @@ import { FRAME_TALL } from "@/components/parts/Frame";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Room } from "@/components/parts/Room";
-import { ARRIVAL_FOR, hung, lookedDown, roomPose, seatPose, tablePose, takeArrival, type PortraitPlace, type TableArrival } from "@/components/table/arrivalModel";
+import { ARRIVAL_FOR, hung, lookedDown, roomPose, seatPose, tablePose, takeArrival, turnStyle, type PortraitPlace, type TableArrival } from "@/components/table/arrivalModel";
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -20,7 +20,6 @@ export interface Arrival extends TableArrival {
 }
 
 const PERSPECTIVE = 900;
-const TURN_PERSPECTIVE = 7;
 
 /** Frames drawn with the room still standing, before the way begins: a table's first mount can take longer than all of it. */
 const STILL_FRAMES = 2;
@@ -101,8 +100,7 @@ export function useSeatComing(coming: SeatComing | undefined, at: Rect) {
   const to = { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w };
   return useAnimatedStyle(() => {
     if (!clock || !from) return {};
-    const { dx, dy, medal, turn, seated } = seatPose(clock.value, order, from, to);
-    return { opacity: seated ? 1 : 0, transform: [{ translateX: dx }, { translateY: dy }, { perspective: to.w * TURN_PERSPECTIVE }, { rotateY: `${turn}deg` }, { scale: medal }] };
+    return turnStyle(seatPose(clock.value, order, from, to), "medal", to, to);
   });
 }
 
@@ -117,19 +115,7 @@ export interface Leaving {
 
 function LeavingPortrait({ name, look, from, to, order, clock }: Leaving & { clock: SharedValue<number> }) {
   const start = centre(from);
-  const style = useAnimatedStyle(() => {
-    const { dx, dy, portrait, turn, seated } = seatPose(clock.value, order, start, to);
-    return {
-      opacity: seated ? 0 : 1,
-      transform: [
-        { translateX: to.x + dx - start.x },
-        { translateY: to.y + dy - start.y },
-        { perspective: from.w * TURN_PERSPECTIVE },
-        { rotateY: `${turn}deg` },
-        { scale: portrait },
-      ],
-    };
-  });
+  const style = useAnimatedStyle(() => turnStyle(seatPose(clock.value, order, start, to), "portrait", to, start));
   return (
     <Animated.View style={[styles.portrait, { left: from.x, top: from.y, width: from.w, height: from.w * FRAME_TALL }, style]}>
       <Portrait name={name} look={look} difficulty={botDifficultyOf(name)} w={from.w} />

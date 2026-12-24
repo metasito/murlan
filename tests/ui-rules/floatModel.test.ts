@@ -1,7 +1,7 @@
 // The table's one float, as the game moves under it.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { nextFloat, raised, type FloatInput } from "../../components/table/floatModel.ts";
+import { nextFloat, raised, saysPass, type FloatInput } from "../../components/table/floatModel.ts";
 
 const LABELS = { passed: "PASSED", autoPass: "AUTO-PASS" };
 const quiet: FloatInput = { withdrawn: false };
@@ -16,6 +16,16 @@ describe("nextFloat", () => {
 
     const withdrawn = nextFloat(auto, { withdrawn: true, withdrew: true }, LABELS);
     assert.deepEqual(withdrawn, { id: 1, kind: "autoPass", text: "AUTO-PASS", live: false });
+  });
+
+  test("a pass that closed the trick stands where the winner is named until it is over; any other float does not", () => {
+    const closing = nextFloat(null, { ...quiet, viewerPassed: true, closedTrick: true }, LABELS);
+    const auto = nextFloat(closing, { ...quiet, autoPassed: true }, LABELS);
+    assert.deepEqual([closing, auto].map(saysPass), [true, true]);
+    assert.equal(saysPass({ ...auto!, over: true }), false);
+    assert.equal(saysPass(nextFloat(null, { ...quiet, viewerPassed: true }, LABELS)), false);
+    assert.equal(saysPass(raised(null, "toast", "Nope")), false);
+    assert.equal(saysPass(null), false);
   });
 
   test("a float reads as a sentence of its own, though a refusal's words are written to sit inside one", () => {

@@ -531,7 +531,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/SettingsRow.tsx:styles.hint": { gradient: [Enamel.track.foot, Enamel.track.foot] },
   "components/table/settingsSheet.tsx:sheetStyles.title": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.foot": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: SHEET, plate: "sheetStyles.exit" },
+  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: [Enamel.redOff.face, Enamel.redOff.face] },
 };
 
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */

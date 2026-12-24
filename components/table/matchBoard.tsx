@@ -23,7 +23,7 @@ import { roundRowTotal } from "@/lib/timeline/roundEnding";
 import { tn, useTranslation, type Locale } from "@/lib/i18n";
 import { a11yGroup, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { byTestId, restoreFocus } from "@/lib/focus";
-import { fetchPictures } from "@/lib/pictures";
+import { fetchPictures, usePicture } from "@/lib/pictures";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { stampedWord } from "@/components/impact";
@@ -212,18 +212,21 @@ const GLINT_LIGHT = [withAlpha(TableLook.ivory, 0), TableLook.ivory, TableLook.i
 /** A win's words, stamped into the title's place; plain ones where their picture cannot be had. */
 function WonWord({ unit: u, ending, instead }: { unit: number; ending: SharedValue<number>; instead: ReactNode }) {
   const { locale } = useTranslation();
-  const [missing, setMissing] = useState(false);
+  const { art, aspect } = WON[locale];
+  const picture = art();
+  const { asked, missing, onError, onLoad } = usePicture(picture);
   const stamped = useAnimatedStyle(() => {
     const { opacity, scale } = stampedWord(matchStamp(ending.value));
     return { opacity, transform: [{ scale }] };
   });
-  if (missing) return instead;
-  const { art, aspect } = WON[locale];
   const h = BOARD.won.h * u;
   return (
-    <View style={{ height: BOARD.title.h * u, paddingBottom: BOARD.won.over * u, justifyContent: "flex-end" }}>
-      <Animated.Image testID="match-won-word" source={art()} resizeMode="stretch" fadeDuration={0} onError={() => setMissing(true)} style={[{ width: h * aspect, height: h }, stamped]} />
-    </View>
+    <>
+      {missing && instead}
+      <View style={missing ? styles.awaited : { height: BOARD.title.h * u, paddingBottom: BOARD.won.over * u, justifyContent: "flex-end" }}>
+        <Animated.Image key={asked} testID="match-won-word" source={picture} resizeMode="stretch" fadeDuration={0} onError={onError} onLoad={onLoad} style={[{ width: h * aspect, height: h }, stamped]} />
+      </View>
+    </>
   );
 }
 
@@ -508,6 +511,7 @@ function SlabFace({ unit: u, height, sunk, children }: { unit: number; height: n
 }
 
 const styles = StyleSheet.create({
+  awaited: { position: "absolute", opacity: 0 },
   room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces },
   glint: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   side: { position: "absolute", overflow: "hidden" },

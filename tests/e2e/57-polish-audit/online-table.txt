@@ -1,7 +1,7 @@
-ONLINE	phone-se	vp=568x320	table=452x309	handSlot=23x90	emptyBand=97	cards=14	hand=304x66@254	wide=
-OFFLINE	phone-se	vp=568x320	table=452x309	handSlot=23x90	emptyBand=97	cards=14	hand=304x66@254	wide=
-ONLINE	phone-12	vp=844x390	table=728x377	handSlot=46x111	emptyBand=111	cards=14	hand=548x87@303	wide=
-OFFLINE	phone-12	vp=844x390	table=728x377	handSlot=46x111	emptyBand=111	cards=14	hand=548x87@303	wide=
+ONLINE	phone-se	vp=568x320	table=545x309	handSlot=33x91	emptyBand=112	cards=14	hand=381x73@247	wide=
+OFFLINE	phone-se	vp=568x320	table=545x309	handSlot=33x91	emptyBand=112	cards=14	hand=381x73@247	wide=
+ONLINE	phone-12	vp=844x390	table=750x376	handSlot=49x111	emptyBand=138	cards=14	hand=550x93@297	wide=
+OFFLINE	phone-12	vp=844x390	table=750x376	handSlot=49x111	emptyBand=138	cards=14	hand=550x93@297	wide=
 ONLINE	phone-max	vp=956x440	table=839x425	handSlot=53x125	emptyBand=125	cards=14	hand=636x99@341	wide=
 OFFLINE	phone-max	vp=956x440	table=839x425	handSlot=53x125	emptyBand=125	cards=14	hand=636x99@341	wide=
 ONLINE	tablet	vp=1112x834	table=951x717	handSlot=51x207	emptyBand=225	cards=14	hand=672x153@635	wide=
@@ -10,7 +10,7 @@ ONLINE	phone-se	vp=568x320	table=452x309	handSlot=25x90	emptyBand=97	cards=13	ha
 OFFLINE	phone-se	vp=568x320	table=452x309	handSlot=25x90	emptyBand=97	cards=13	hand=304x66@254	wide=
 ONLINE	phone-12	vp=844x390	table=728x377	handSlot=49x111	emptyBand=111	cards=13	hand=548x87@303	wide=
 OFFLINE	phone-12	vp=844x390	table=728x377	handSlot=49x111	emptyBand=111	cards=13	hand=548x87@303	wide=
-ONLINE	phone-max	vp=956x440	table=839x425	handSlot=55x125	emptyBand=126	cards=13	hand=636x98@342	wide=
-OFFLINE	phone-max	vp=956x440	table=839x425	handSlot=55x125	emptyBand=126	cards=13	hand=636x98@342	wide=
-ONLINE	tablet	vp=1112x834	table=951x717	handSlot=54x207	emptyBand=225	cards=13	hand=672x153@635	wide=
-OFFLINE	tablet	vp=1112x834	table=951x717	handSlot=54x207	emptyBand=225	cards=13	hand=672x153@635	wide=
+ONLINE	phone-max	vp=956x440	table=850x424	handSlot=58x126	emptyBand=156	cards=13	hand=624x105@335	wide=
+OFFLINE	phone-max	vp=956x440	table=850x424	handSlot=58x126	emptyBand=156	cards=13	hand=624x105@335	wide=
+ONLINE	tablet	vp=1112x834	table=1069x720	handSlot=60x208	emptyBand=335	cards=13	hand=759x160@628	wide=
+OFFLINE	tablet	vp=1112x834	table=1069x720	handSlot=60x208	emptyBand=335	cards=13	hand=759x160@628	wide=

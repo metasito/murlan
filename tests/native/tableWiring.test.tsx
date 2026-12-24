@@ -9,7 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { GameTable } from '@/components/GameTable';
 import { tableLayout } from '@/components/tableLayout';
-import { actionBtnSize, KEY_ASPECT, keyScale, topRowTouch } from '@/components/seatLayout';
+import { CLEAR, actionBtnSize, KEY_ASPECT, keyScale, topRowTouch } from '@/components/seatLayout';
 import { physicalTouchTarget } from '@/components/cardFaceModel';
 import { TOUCH_TARGET_MIN } from '@/lib/tokens';
 import { t } from '@/lib/i18n';
@@ -83,7 +83,7 @@ it('the screens tell each floored pad, and a surplus, from the raw numbers', () 
 });
 
 describe.each(SCREENS)('on $name', (screenSize) => {
-  it('draws the table bottom edge at the surplus, the menu key in the corner the layout gives it, and the sheet at the floored pads', async () => {
+  it('draws the table bottom edge at the surplus, the menu key in the corner the layout gives it, and the sheet from the top of the table to clear of the keys', async () => {
     const { layout } = await mount(screenSize);
     const { frame } = layout;
 
@@ -95,7 +95,7 @@ describe.each(SCREENS)('on $name', (screenSize) => {
 
     await fireEvent.press(screen.getByLabelText(t('gameTable.settingsA11yLabel')));
     const sheet = styleOf(byTestId('settings-sheet'));
-    expect([sheet.top, sheet.bottom]).toEqual([frame.tableTop, frame.tableBottom]);
+    expect([sheet.top, sheet.bottom]).toEqual([frame.topPad + frame.surplus + CLEAR.edge, layout.floatBeside.giocaTopFromBottom + CLEAR.apart]);
   });
 
   it('sizes the menu key, PASSA, GIOCA and the sheet exit by the touch-target model', async () => {

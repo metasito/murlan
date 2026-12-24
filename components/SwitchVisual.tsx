@@ -1,9 +1,9 @@
 // What an on/off switch looks like, with no control of its own.
 //
 // Two things render it: `components/Toggle.tsx`, which wraps it in its own
-// Pressable, and the table's settings sheet, where the whole row is the
-// control and the switch is the part of it that moves. Neither may expose an
-// accessible node here — the control that owns it is already named.
+// Pressable, and `SwitchRow` (components/SettingsRows.tsx), where the whole row
+// is the control and the switch is the part of it that moves. Neither may expose
+// an accessible node here — the control that owns it is already named.
 import React, { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";

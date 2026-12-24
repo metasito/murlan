@@ -4,41 +4,34 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import { Fragment, type ComponentProps, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { RAIL_TESTID } from "./chrome";
 import { useBackToClose } from "@/lib/useBackGuard";
 import { useEscapeToClose } from "./useDismissKeys";
-import { pastPhone } from "@/components/seatLayout";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { SettingsRow } from "@/components/SettingsRow";
+import { GoldButton } from "@/components/parts/GoldButton";
+import { SettingsColumns, SoundRows, SwitchRow } from "@/components/SettingsRows";
 import { useMoreBelow } from "@/components/useMoreBelow";
-import { SwitchVisual } from "@/components/SwitchVisual";
-import { Slider } from "@/components/Slider";
-import { volumeText } from "@/lib/audioLevel";
-import { uiFeedback } from "@/lib/device/feedback";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useSettings } from "@/context/SettingsContext";
-import { hapticsAvailable } from "@/lib/platform";
 import { a11yDialog, a11yHidden, a11yTabStop, useFocusTrap } from "@/lib/a11y";
 
 const SHEET_TESTID = "settings-sheet";
 
-/** The sheet's rows are laid out at their own scale, so the switch follows it. */
-const SWITCH_SCALE = 34 / 52;
-
-const SHEET_W = 228;
+const SHEET_W = 476;
+/** The least a column of rows keeps its words whole in: two stand side by side on every phone. */
+const COLUMN_W = 196;
+const EXIT_W = 190;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
-const EXIT_SIDE = 3;
-const EXIT_SINK = 2;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
@@ -48,6 +41,8 @@ export interface GameSettingsSheetProps {
   rail: number;
   topPad: number;
   bottomPad: number;
+  /** The width between the rail and the table's far margin. */
+  room: number;
   scale: number;
   /** The rail's menu knob turns into the cross and closes the sheet; this is every other way out. */
   onClose: () => void;
@@ -63,6 +58,7 @@ export function GameSettingsSheet({
   rail,
   topPad,
   bottomPad,
+  room,
   scale,
   onClose,
   onExit,
@@ -73,18 +69,7 @@ export function GameSettingsSheet({
   // Read here rather than in `GameTable` so that only the sheet — a subtree
   // that exists solely while the player has it open — depends on the provider
   // being mounted above it; the table reads its two through `useTableChoices`.
-  const {
-    soundVolume,
-    setSoundVolume,
-    musicVolume,
-    setMusicVolume,
-    hapticsEnabled,
-    setHapticsEnabled,
-    focusMode,
-    setFocusMode,
-    playOnLeft,
-    setPlayOnLeft,
-  } = useSettings();
+  const { focusMode, setFocusMode, playOnLeft, setPlayOnLeft } = useSettings();
   useEscapeToClose(onClose);
   useBackToClose(onClose);
   // The veil covers pixels and nothing else, so without this the hand, PASSA
@@ -94,37 +79,21 @@ export function GameSettingsSheet({
   const { hasMore, scroller } = useMoreBelow(ROWS_FADE_H * scale);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
+  const exitSize = tableFontSize(FontSize.md, scale);
   const footSize = tableFontSize(FontSize.xs, scale);
 
-  const toggle = (key: string, icon: ComponentProps<typeof SettingsRow>["icon"], label: string, on: boolean, set: (v: boolean) => void, extra: { hint?: string; a11yLabel?: string; a11yHint?: string }) => (
-    <SettingsRow key={key} testID={`settings-row-${label}`} icon={icon} label={label} scale={scale} onPress={() => set(!on)} checked={on} {...extra}>
-      <SwitchVisual on={on} scale={scale * SWITCH_SCALE} />
-    </SettingsRow>
+  const rows = (
+    <SettingsColumns least={COLUMN_W * scale} gap={Spacing.lg * scale}>
+      <>
+        <SwitchRow icon="return-down-back-outline" label={t("gameSettingsSheet.playOnLeft")} hint={t("gameSettingsSheet.playOnLeftHint")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
+        <SoundRows scale={scale} />
+      </>
+      <>
+        {extra}
+        <SwitchRow icon="eye-outline" label={t("gameSettingsSheet.focusMode")} hint={t("gameSettingsSheet.focusModeHint")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} scale={scale} />
+      </>
+    </SettingsColumns>
   );
-  const volume = (key: string, icon: ComponentProps<typeof SettingsRow>["icon"], label: string, a11yLabel: string, value: number, onChange: (v: number) => void) => (
-    <SettingsRow key={key} testID={`settings-row-${label}`} icon={icon} label={label} scale={scale} stacked>
-      <Slider scale={pastPhone(scale)} value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
-    </SettingsRow>
-  );
-
-  const rows = [
-    toggle("left", "return-down-back-outline", t("gameSettingsSheet.playOnLeft"), playOnLeft, setPlayOnLeft, {
-      hint: t("gameSettingsSheet.playOnLeftHint"),
-      a11yHint: t("gameSettingsSheet.playOnLeftA11yHint"),
-    }),
-    volume("sounds", soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline", t("settings.sounds"), t("settings.volumeA11yLabel"), soundVolume, setSoundVolume),
-    volume("music", "musical-notes-outline", t("settings.music"), t("settings.musicVolumeA11yLabel"), musicVolume, setMusicVolume),
-    hapticsAvailable &&
-      toggle("haptics", "phone-portrait-outline", t("settings.haptics"), hapticsEnabled, setHapticsEnabled, {
-        a11yLabel: t("settings.hapticsA11yLabel"),
-        a11yHint: t("settings.hapticsA11yHint"),
-      }),
-    extra,
-    toggle("focus", "eye-outline", t("gameSettingsSheet.focusMode"), focusMode, setFocusMode, {
-      hint: t("gameSettingsSheet.focusModeHint"),
-      a11yHint: t("gameSettingsSheet.focusModeA11yHint"),
-    }),
-  ].filter(Boolean);
 
   return (
     <>
@@ -155,7 +124,7 @@ export function GameSettingsSheet({
             {
               top: topPad,
               bottom: bottomPad,
-              width: SHEET_W * scale,
+              width: Math.min(SHEET_W * scale, room),
             },
           ]}
         >
@@ -164,9 +133,9 @@ export function GameSettingsSheet({
               {t("gameSettingsSheet.title")}
             </TableText>
 
-            {/* Sized to its rows and free to shrink: the sheet's own height is
-                fixed by `top`/`bottom`, so the list is the one part that gives,
-                and scrolls once it has to. */}
+            {/* Sized to its rows and free to shrink: `top` and `bottom` bound the
+                sheet, so the list is the one part that gives, and scrolls once
+                it has to. */}
             <View style={[sheetStyles.group, { backgroundColor: group, borderRadius: Radius.md * scale, paddingHorizontal: Spacing.sm * scale }]}>
               <ScrollView
                 testID="settings-rows"
@@ -174,9 +143,7 @@ export function GameSettingsSheet({
                 showsVerticalScrollIndicator={false}
                 {...scroller}
               >
-                {rows.map((row, i) => (
-                  <Fragment key={i}>{row}</Fragment>
-                ))}
+                {rows}
               </ScrollView>
               {hasMore && (
                 <LinearGradient
@@ -188,41 +155,21 @@ export function GameSettingsSheet({
               )}
             </View>
 
-            <Pressable
-              testID="settings-exit"
-              onPress={() => {
-                uiFeedback("light");
-                onExit();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={t("gameSettingsSheet.exit")}
-              style={({ pressed }) => [
-                sheetStyles.exit,
-                {
-                  gap: Spacing.sm * scale,
-                  paddingHorizontal: Spacing.md * scale,
-                  // The floor is physical, never `TOUCH_TARGET_MIN * scale`: a
-                  // scaled box shrinks straight through it on a small phone.
-                  minHeight: target,
-                },
-                pressed && sheetStyles.exitPressed,
-              ]}
-            >
-              <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.red.ink} {...a11yHidden()} />
+            <View style={[sheetStyles.end, { gap: Spacing.md * scale }]}>
               <TableText
-                {...a11yHidden()}
-                numberOfLines={2}
-                style={[sheetStyles.exitLabel, { fontSize: tableFontSize(FontSize.md, scale) }]}
+                style={[sheetStyles.foot, { fontSize: footSize, lineHeight: footSize * FOOT_LEADING }]}
               >
-                {t("gameSettingsSheet.exit")}
+                {t("gameSettingsSheet.footnote")}
               </TableText>
-            </Pressable>
-
-            <TableText
-              style={[sheetStyles.foot, { fontSize: footSize, lineHeight: footSize * FOOT_LEADING }]}
-            >
-              {t("gameSettingsSheet.footnote")}
-            </TableText>
+              <GoldButton testID="settings-exit" tone="redOff" k={scale} text={t("gameSettingsSheet.exit")} size={exitSize} onPress={onExit} style={{ minWidth: EXIT_W * scale, minHeight: target }}>
+                <View style={[sheetStyles.exit, { gap: Spacing.sm * scale }]}>
+                  <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
+                  <TableText numberOfLines={2} style={[sheetStyles.exitLabel, { fontSize: exitSize }]}>
+                    {t("gameSettingsSheet.exit")}
+                  </TableText>
+                </View>
+              </GoldButton>
+            </View>
           </View>
         </Animated.View>
       </View>
@@ -240,27 +187,18 @@ const sheetStyles = StyleSheet.create({
     backgroundColor: Scrim.medium,
   },
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
-  sheetPos: { position: "absolute", left: 0 },
-  sheet: { flex: 1, ...Surface.ground },
+  sheetPos: { position: "absolute", left: 0, pointerEvents: "box-none" },
+  sheet: { flexShrink: 1, ...Surface.ground },
   title: { flexShrink: 0, fontFamily: Font.title, color: Colors.text },
   group: {
     flexShrink: 1,
     minHeight: 0,
     overflow: "hidden",
   },
+  end: { flexShrink: 0, flexDirection: "row", alignItems: "center" },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
-  exit: {
-    flexShrink: 0,
-    marginTop: "auto",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: Radius.key,
-    backgroundColor: Enamel.red.face,
-    boxShadow: `inset 0px 1px 0px ${Enamel.red.lip}, 0px ${EXIT_SIDE}px 0px ${Enamel.red.side}`,
-  },
-  exitPressed: { transform: [{ translateY: EXIT_SINK }], boxShadow: `inset 0px 1px 0px ${Enamel.red.lip}, 0px ${EXIT_SIDE - EXIT_SINK}px 0px ${Enamel.red.side}` },
-  exitLabel: { fontFamily: Font.tableBold, color: Enamel.red.ink, flexShrink: 1 },
-  foot: { fontFamily: Font.tableText, color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
+  exit: { flexDirection: "row", alignItems: "center" },
+  exitLabel: { fontFamily: Font.tableBold, color: Enamel.redOff.ink, flexShrink: 1 },
+  foot: { fontFamily: Font.tableText, color: Colors.textMuted, flex: 1 },
 });

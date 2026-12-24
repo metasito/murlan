@@ -23,7 +23,7 @@ export function useTableFloat(i: {
   spectating: boolean;
   notice: NotificationData | null;
   takeNotice: (n: NotificationData) => void;
-}): { float: Float | null; raise: (kind: "reject", text: string) => void; noteGone: () => void } {
+}): { float: Float | null; raise: (kind: "reject", text: string) => void; noteGone: () => void; passGone: () => void } {
   const { gameState, error, autoPassed, withdrawn, viewerSeat, spectating, notice, takeNotice } = i;
   const { t } = useTranslation();
   const shownNotice = withdrawn ? null : notice;
@@ -42,6 +42,7 @@ export function useTableFloat(i: {
         viewerPassed: moved
           ? move?.kind === "pass" && viewerOwnsSeat(move.seat, viewerSeat, spectating)
           : undefined,
+        closedTrick: move?.kind === "pass" && move.closedTrick,
         error: erred ? error : undefined,
         note:
           noticed && shownNotice
@@ -68,5 +69,6 @@ export function useTableFloat(i: {
     counted.current = autoPassed;
   }, [autoPassed]);
   const raise = useCallback((kind: "reject", text: string) => setFloat((standing) => raised(standing, kind, text)), []);
-  return { float, raise, noteGone };
+  const passGone = useCallback(() => setFloat((standing) => standing && { ...standing, over: true }), []);
+  return { float, raise, noteGone, passGone };
 }
