@@ -1,4 +1,4 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, View, StyleSheet } from "react-native";
 import Animated, {
   useAnimatedReaction,
@@ -618,7 +618,7 @@ export function usePileFlight({
   const [flights, setFlights] = useState<Flight[]>([]);
   const [endedAt, setEndedAt] = useState<number | null>(null);
   const flightsRef = useRef(flights);
-  useEffect(() => {
+  useLayoutEffect(() => {
     flightsRef.current = flights;
   });
   const touched = useRef(new Set<string>());
@@ -634,7 +634,7 @@ export function usePileFlight({
   const atRestRef = useRef(restored);
   const closureRef = useRef({ matchOver, viewerWon });
   const clocks = useRef(new Map<string, FlightClock>());
-  useEffect(() => {
+  useLayoutEffect(() => {
     closureRef.current = { matchOver, viewerWon };
     for (const f of flightsRef.current) {
       if (touched.current.has(f.key)) continue;
@@ -672,7 +672,10 @@ export function usePileFlight({
   // The dedupe on `prevComboKeyRef` comes before anything with an effect, so a
   // re-run for one of the other dependencies leaves the pile, the flying card
   // and the pending impact exactly as they were.
-  useEffect(() => {
+  //
+  // A layout effect: the commit it follows has taken the cards out of the hand, and they must be
+  // on the pile's own views before that is painted.
+  useLayoutEffect(() => {
     // Clearing the felt and announcing a new trick are one beat, whether it
     // happens now or after the winning cards have been held.
     const openNewTrick = () => {

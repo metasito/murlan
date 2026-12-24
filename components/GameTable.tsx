@@ -126,7 +126,7 @@ import { useHandOrder } from "@/components/useHandOrder";
 import { useSameCards } from "@/components/useSameCards";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
-import { warmCardArt } from "@/components/CardView";
+import { HeldCardArt, warmCardArt } from "@/components/CardView";
 import { BombFlash } from "@/components/table/bombFlash";
 import { BombWord } from "@/components/table/bombWord";
 import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
@@ -1389,6 +1389,7 @@ export function GameTable({
         >
           <A11yVeil veil={behindVeil}>
           <Animated.View testID="table-content" style={[sharedTableStyles.tableContent, shakeStyle]}>
+            <HeldCardArt />
             <View testID="table-top-section" style={[sharedTableStyles.topSection, layout.placed.topBand]}>
               <View style={[sharedTableStyles.seat, layout.placed.seatTop]}>{opponentSeat("top")}</View>
             </View>
