@@ -1,7 +1,7 @@
 // tests/native/tutorialTableBeats.test.tsx — the Pass, turn-clock and staging beats.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('expo-router', () => ({
@@ -46,6 +46,37 @@ describe('tutorial beats on the table the player will meet', () => {
     expect(screen.getByText(t('tutorial.beat.pass.successNarrative'))).toBeTruthy();
     expect(screen.queryByLabelText(t('tutorial.pass'))).toBeNull();
     await r.unmount();
+  });
+
+  it("seats the opponent as the table does: the cards held go down with every play, and a pass turns them dark", async () => {
+    const r = await openAt('open', t('tutorial.beat.open.title'));
+    const seat = () => within(screen.getByTestId('side-seat-left', HIDDEN));
+    const held = () => Number(seat().getByTestId('seat-card-count', HIDDEN).props.children[1].props.children);
+    const dealt = held();
+    expect(seat().queryByTestId('figure-out', HIDDEN)).toBeNull();
+
+    await press(screen.getByTestId('tutorial-card-3_spades'));
+    await press(screen.getByLabelText(t('tutorial.playCombination')));
+    expect(seat().getByTestId('figure-out', HIDDEN)).toBeTruthy();
+    expect(held()).toBe(dealt);
+
+    await press(screen.getByLabelText(t('tutorial.continue')));
+    expect(screen.getByText(t('tutorial.beat.respond.title'))).toBeTruthy();
+    expect(seat().queryByTestId('figure-out', HIDDEN)).toBeNull();
+    expect(held()).toBe(dealt - 1);
+    await r.unmount();
+  });
+
+  it("shows the table's PASSA, answering only where nothing in hand goes", async () => {
+    const r = await openAt('respond', t('tutorial.beat.respond.title'));
+    expect(screen.getByTestId('btn-passa').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.queryByTestId('btn-passa-surface', HIDDEN)).toBeNull();
+    await r.unmount();
+
+    const lesson = await openAt('pass', t('tutorial.beat.pass.title'));
+    expect(screen.getByTestId('btn-passa').props.accessibilityState).toMatchObject({ disabled: false });
+    expect(screen.getByTestId('btn-passa-surface', HIDDEN)).toBeTruthy();
+    await lesson.unmount();
   });
 
   it('runs the turn clock under the text', async () => {
