@@ -13,6 +13,7 @@ import { useSettings } from "@/context/SettingsContext";
 import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { ModalBanner } from "@/components/ModalBanner";
+import { isTableRoute } from "@/components/tableFrame";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -427,7 +428,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
             </View>
           </MenuFrame>
         </RoomModeProvider>
-        <ModalBanner />
+        <ModalBanner onTable={isTableRoute(pathname)} />
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
         <OfflineBanner overTable />
       </GestureHandlerRootView>

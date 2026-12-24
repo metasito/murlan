@@ -19,7 +19,6 @@ const mockSetString = jest.fn(async (_s: string) => true);
 
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
-  usePathname: () => '/room',
 }));
 
 jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));

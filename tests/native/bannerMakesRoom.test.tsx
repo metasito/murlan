@@ -20,7 +20,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
   useIsFocused: () => true,
-  usePathname: () => '/',
 }));
 
 jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
