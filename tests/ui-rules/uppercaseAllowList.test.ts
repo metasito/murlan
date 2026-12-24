@@ -56,7 +56,7 @@ test("every disc drawing a player's letter asks lib/game/initials.ts for it", as
   const { nameInitial } = await import("../../lib/game/initials.ts");
   assert.deepEqual(["ana", "  luan", "émile", "Besnik 2", ""].map(nameInitial), ["A", "L", "É", "B", ""]);
   const sources = new Map(clientSources(root));
-  for (const file of ["components/table/TableNotice.tsx", "lib/game/scorePill.ts"]) {
+  for (const file of ["lib/game/scorePill.ts"]) {
     const src = sources.get(file);
     assert.ok(src, `${file} was not scanned`);
     assert.match(src, /\bnameInitial\(/, `${file} draws its own initial`);

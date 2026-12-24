@@ -1,19 +1,15 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, withDelay, withTiming } from "react-native-reanimated";
-import { tableFontSize } from "@/components/cardFaceModel";
 import type { TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Font, TableLook } from "@/lib/theme";
+import { ClothWord } from "./clothWord";
 import type { CountdownClock } from "./countdown";
-import { TableText } from "./TableText";
 import { reminderMs, TURN_WORD_MS, turnWordPose } from "./turnWord";
 
-const WORD_FS = 25;
-const DEEP = 2;
 const RISE = 12;
 const SAID = () => withTiming(TURN_WORD_MS, { duration: TURN_WORD_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never });
 
@@ -68,9 +64,9 @@ export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched }: {
   return (
     <View testID="your-turn" pointerEvents="none" {...a11yHidden()} style={[styles.at, { top: at.y, height: at.h }]}>
       <Animated.View style={style}>
-        <TableText numberOfLines={1} style={[styles.word, { fontSize: tableFontSize(WORD_FS, scale), lineHeight: at.h, textShadowOffset: { width: 0, height: DEEP * scale } }]}>
+        <ClothWord mine numberOfLines={1} scale={scale} height={at.h}>
           {t("gameShared.yourTurn")}
-        </TableText>
+        </ClothWord>
       </Animated.View>
     </View>
   );
@@ -78,6 +74,4 @@ export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched }: {
 
 const styles = StyleSheet.create({
   at: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  // Android draws no shadow of radius 0.
-  word: { fontFamily: Font.display, textAlign: "center", color: TableLook.gold, textShadowColor: TableLook.goldSide, textShadowRadius: 1 },
 });

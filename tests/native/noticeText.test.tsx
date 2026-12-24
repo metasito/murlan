@@ -12,7 +12,6 @@ import { TEXT_METRICS } from '@/components/table/textMetrics.generated';
 import { NOTICES, NOTICE_FACES, type NoticeKind, type NoticeRole } from '@/components/table/noticeModel';
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
 import { PileNote, TurnChip } from '@/components/table/notices/hud';
-import { WhoStartsCard } from '@/components/table/notices/panels';
 import { GivePrompt, PassFloat } from '@/components/table/notices/floats';
 import { EndMatchVote, RoundVote } from '@/components/table/notices/netNotes';
 import { TableNotice } from '@/components/table/TableNotice';
@@ -24,14 +23,11 @@ import { floatLabels, nextFloat } from '@/components/table/floatModel';
 import { turnPresentation } from '@/components/turnTimerUi';
 import { LINK_PILLS } from '@/lib/ownLink';
 import {
-  START_CARD,
   TURN_TIMEOUT_MS,
-  createDeck,
   type Card,
   type Combination,
   type GameState,
   type Player,
-  type StartReason,
 } from '@/lib/game/gameEngine';
 import { CLOCK_DEMO_SECONDS } from '@/lib/tutorial/beats';
 import { CLOCK_CEILING_MS } from '@/shared/clock';
@@ -43,7 +39,6 @@ import { aThreePlayed } from '../support/game';
 import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
 import type { LegStage } from '@/lib/timeline/exchangeTimeline';
 
-// whoStartsWords passes a NUL as the name and splits its sentence on it, so it is left bare.
 function mockTag(key: string, params?: Record<string, string | number>): string {
   const args = Object.values(params ?? {}).map((v) => (String(v).includes('\u0000') ? String(v) : `⟨${v}⟩`));
   return `⟦${key}⟧${args.join('')}`;
@@ -77,9 +72,6 @@ jest.mock('@/components/table/TableNotice', () => {
     NoticeMedal: mark('NoticeMedal', () => ({ icon: true })),
     NoticeText: mark('NoticeText', (p) => ({ noticeRole: p.strong ? 'strong' : 'text' })),
     NoticeKey: mark('NoticeKey', () => ({ noticeRole: 'key' })),
-    NoticeDisc: mark('NoticeDisc', (p) => ({ noticeRole: p.initial === undefined ? 'disc' : 'initial' })),
-    NoticeName: mark('NoticeName', () => ({ noticeRole: 'name' })),
-    NoticeTile: mark('NoticeTile', () => ({ noticeRole: 'tile' })),
     NoticeBadge: mark('NoticeBadge', () => ({ noticeRole: 'badge' })),
     NoticeLine: mark('NoticeLine', (p) => ({ noticeRole: p.line })),
   };
@@ -121,7 +113,7 @@ const STYLE = new Map<string, Measured>();
 for (const [kind, runs] of Object.entries(RUNS)) for (const [rk, run] of Object.entries(runs)) STYLE.set(`${kind}|${rk.split(':')[0]}`, run);
 for (const [kind, roles] of Object.entries(DYNAMIC)) for (const [role, run] of Object.entries(roles)) STYLE.set(`${kind}|${role}`, run);
 
-const ROLES = ['text', 'strong', 'key', 'disc', 'initial', 'name', 'tile', 'badge', 'main', 'sub', 'hint'] as const satisfies readonly NoticeRole[];
+const ROLES = ['text', 'strong', 'key', 'badge', 'main', 'sub', 'hint'] as const satisfies readonly NoticeRole[];
 const everyRole: [Exclude<NoticeRole, (typeof ROLES)[number]>] extends [never] ? true : never = true;
 
 const FACE_OF = new Map(Object.entries(NOTICE_FACES).map(([face, f]) => [f.fontFamily as string, face]));
@@ -270,11 +262,6 @@ const chip = (chipText: string | null, connection: ConnectionNote | null = null,
   <TurnChip scale={1} counted chipText={chipText} spokenSeat="" seconds={seconds} resetKey="r" frozen active={active} connection={connection} />
 );
 
-const START: StartReason = { type: 'start_card', card: card('7', 'hearts'), playerIdx: 1 };
-const who = (reason: StartReason, starterIsViewer: boolean, gated: boolean, nothingBack?: { name: string; isViewer: boolean }) => (
-  <WhoStartsCard gated={gated} scale={1} starterName="Besnik" starterIsViewer={starterIsViewer} reason={reason} nothingBack={nothingBack} />
-);
-
 async function renderEverything() {
   for (const [kind, fixtures] of Object.entries(NOTICE_GALLERY) as [NoticeKind, NoticeFixture[]][])
     for (const fixture of fixtures) await collect(`gallery ${kind}: ${fixture.name}`, fixture.render(1), !PLACEHOLDER_WORDS.has(kind));
@@ -305,21 +292,9 @@ async function renderEverything() {
   const auto = nextFloat(passed, { autoPassed: true, withdrawn: false }, floatLabels(t))!;
   for (const float of [passed, auto]) await collect(`the ${float.kind} float`, <PassFloat scale={1} text={float.text} />);
 
-  for (const rank of new Set(createDeck().filter((c) => c.suit !== null).map((c) => c.rank)))
-    await collect(`a seat holds the ${rank}`, who({ type: 'start_card', card: card(rank, 'clubs'), playerIdx: 1 }, false, false));
   const full = { votes: SEATS_MAX, total: SEATS_MAX, onPress: () => {} };
   await collect('every seat voted to end', <EndMatchVote scale={1} voted={false} {...full} />);
   await collect('every seat is ready', <RoundVote scale={1} voted={false} {...full} />);
-
-  for (const gated of [true, false]) {
-    await collect('a seat holds a card', who(START, false, gated));
-    await collect('you hold a card', who(START, true, gated));
-    await collect('you hold the 3 of spades', who({ type: 'start_card', card: START_CARD, playerIdx: 0 }, true, gated));
-    await collect('a seat lost the round', who({ type: 'lost_round', playerIdx: 1 }, false, gated));
-    await collect('you lost the round', who({ type: 'lost_round', playerIdx: 0 }, true, gated));
-    for (const isViewer of [true, false])
-      await collect('a seat won with nothing back', who({ type: 'won_no_exchange', playerIdx: 1 }, isViewer, gated, { name: 'Besnik', isViewer }));
-  }
 }
 
 const TABLE_METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };

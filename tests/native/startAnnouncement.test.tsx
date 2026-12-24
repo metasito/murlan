@@ -9,7 +9,7 @@
 // table having moved on is enough, on its own, to take the announcement away.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -238,26 +238,26 @@ describe('the round-opening announcement', () => {
     await view.unmount();
   });
 
-  it('is one panel while the gate holds and the start card is due, and stays until the first play', async () => {
+  it('is one sentence while the gate holds and the start card is due, and stays until the first play', async () => {
     const dealt: GameState = {
       ...state(OPENER),
       openingCard: card(`3_${OPENER}`),
       startReason: { type: 'start_card', card: card(`3_${OPENER}`), playerIdx: OPENER },
     };
-    const plates = () => screen.queryAllByTestId('notice-whoStarts', { includeHiddenElements: true });
+    const said = () => screen.queryAllByTestId('who-starts', { includeHiddenElements: true });
     const view = await render(table(dealt));
 
     expect(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })).toBeTruthy();
-    expect(plates()).toHaveLength(1);
+    expect(said()).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
 
     await fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
     expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
-    expect(plates()).toHaveLength(1);
+    expect(said()).toHaveLength(1);
     expect(screen.getAllByRole('alert')).toHaveLength(1);
 
     await view.rerender(table({ ...midRound(OPENER + 1), openingCard: null }));
-    expect(plates()).toHaveLength(0);
+    await waitFor(() => expect(said()).toHaveLength(0));
 
     await view.unmount();
   });
@@ -282,6 +282,16 @@ describe('the round-opening announcement', () => {
     expect(screen.getByTestId('game-table')).toBeTruthy();
     expect(screen.getByTestId('control-rail')).toBeTruthy();
 
+    await view.unmount();
+  });
+
+  it.each([
+    ['the seat that lost the last round', { type: 'lost_round', playerIdx: OPENER } as const, 0, ['P1', ' starts', t('gameShared.opensAfterLoss')]],
+    ['the viewer, who won it with no exchange', { type: 'won_no_exchange', playerIdx: OPENER } as const, OPENER, [t('gameShared.opensYou'), t('gameShared.opensAfterWin')]],
+  ])('says on the cloth who opens and why: %s', async (_, startReason, viewerSeat, words) => {
+    const view = await render(table({ ...state(OPENER), startReason }, { viewerSeat }));
+    const said = within(screen.getByTestId('who-starts', { includeHiddenElements: true }));
+    for (const word of words) expect(said.getByText(word, { includeHiddenElements: true, normalizer: (words) => words })).toBeTruthy();
     await view.unmount();
   });
 

@@ -53,6 +53,12 @@ export function useHung(arrival: Arrival | null, drop: number) {
   return useAnimatedStyle(() => (clock ? { transform: [{ translateY: (hung(clock.value) - 1) * drop }] } : {}));
 }
 
+/** What is written on the table, once the table lies still under the camera. */
+export function useStanding(arrival: Arrival | null) {
+  const clock = arrival?.clock;
+  return useAnimatedStyle(() => (clock ? { opacity: Math.min(1, Math.max(0, hung(clock.value))) } : {}));
+}
+
 export interface SeatComing {
   clock: SharedValue<number>;
   order: number;

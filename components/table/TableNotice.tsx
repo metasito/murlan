@@ -11,16 +11,11 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { LinearGradient } from "expo-linear-gradient";
-import Svg from "react-native-svg";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, Type, withAlpha } from "@/lib/theme";
-import { nameInitial } from "@/lib/game/initials";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
-import type { Suit } from "@/lib/game/gameEngine";
 import { clocked } from "./noticeClock";
-import { SuitShape, useSuitColors } from "@/components/CardView";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
 import {
@@ -36,7 +31,6 @@ import {
   NOTICE_KEY,
   noticeRun,
   panelLine,
-  panelParts,
   type KindTone,
   type NoticeBox,
   type NoticeKind,
@@ -59,14 +53,7 @@ type Paint = {
   hairline?: string;
 };
 
-const CARD_FACE = [Colors.cardPaper, Colors.cardPaperMid, Colors.cardPaperEdge] as const;
-const CARD_FACE_STOPS = [0, 0.55, 1] as const;
-const DISC_FILL = [Colors.panelLit, Colors.panelFoot] as const;
 const PLATE_SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
-const DISC_GLOW = 10;
-const TILE_SHADOW = 3;
-const TILE_CAST = withAlpha(Colors.shadow, 0.5);
-const SUIT_BOX = "-5.2 -5.2 10.4 10.4";
 // A one-off: how often diagnostics read the calm dot, not a motion the player sees.
 // `noticeTiming` already answers the app's preference. Left to the root's ReduceMotion.Always, a
 // sequence skips every leg but its last, and a float never shows at all.
@@ -271,63 +258,6 @@ export function NoticeRule() {
   return <View style={[styles.rule, { backgroundColor: paint.edge }]} />;
 }
 
-export function NoticeName({ children }: { children: ReactNode }) {
-  const { paint, box } = useInk("a panel part");
-  const run = noticeRun(box, "name");
-  return <TableText style={[NOTICE_FACES[run.face], { color: paint.strong }]}>{children}</TableText>;
-}
-
-export function NoticeTile({ rank, suit }: { rank: string; suit: Suit }) {
-  const { box, scale } = useInk("a panel part");
-  const run = noticeRun(box, "tile");
-  const part = panelParts(scale);
-  const unit = mockupPx(1, scale);
-  const ink = useSuitColors()[suit];
-  return (
-    <LinearGradient
-      testID="notice-tile"
-      colors={CARD_FACE}
-      locations={CARD_FACE_STOPS}
-      start={{ x: 0.3, y: 0 }}
-      end={{ x: 0.7, y: 1 }}
-      style={[
-        styles.tile,
-        { minWidth: part.tile.width, minHeight: part.tile.height, borderRadius: part.tile.radius },
-        { boxShadow: `0px ${part.tileLip}px 0px ${Colors.cardLip}, 0px ${unit}px ${TILE_SHADOW * unit}px ${TILE_CAST}` },
-      ]}
-    >
-      <TableText style={[NOTICE_FACES[run.face], { color: ink, fontSize: part.tileFont }]}>{rank}</TableText>
-      <Svg width={part.tileSuit} height={part.tileSuit} viewBox={SUIT_BOX} preserveAspectRatio="xMidYMid meet">
-        <SuitShape suit={suit} color={ink} />
-      </Svg>
-    </LinearGradient>
-  );
-}
-
-/** A word, or a name's `initial`, which it draws as the name's first letter. */
-export function NoticeDisc({ children, initial }: { children?: ReactNode; initial?: string }) {
-  const { paint, box, scale } = useInk("a panel part");
-  const part = panelParts(scale);
-  const run = noticeRun(box, initial === undefined ? "disc" : "initial");
-  return (
-    <LinearGradient
-      testID="notice-disc"
-      colors={DISC_FILL}
-      start={{ x: 0.3, y: 0.25 }}
-      end={{ x: 1, y: 1 }}
-      style={[
-        styles.disc,
-        { width: part.disc, height: part.disc, borderRadius: part.disc / 2 },
-        makeShadow(Colors.accentText, 0, 0, 0.3, mockupPx(DISC_GLOW, scale), 0),
-      ]}
-    >
-      <TableText style={[NOTICE_FACES[run.face], { color: paint.ink, fontSize: part.discFont }]}>
-        {initial === undefined ? children : nameInitial(initial)}
-      </TableText>
-    </LinearGradient>
-  );
-}
-
 export function NoticeText({
   strong = false,
   warn = false,
@@ -435,18 +365,6 @@ const styles = StyleSheet.create({
   line: { ...NOTICE_FACES.regular },
   hint: { textAlign: "center" },
   rule: { width: PLATE_BORDER, alignSelf: "stretch" },
-  tile: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.cardEdge,
-  },
-  disc: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.accentText,
-  },
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,

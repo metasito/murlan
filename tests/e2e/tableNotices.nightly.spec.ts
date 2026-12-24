@@ -166,42 +166,31 @@ function openingWithStartCard() {
   });
 }
 
-test("panel: who starts keeps its width, grows with its words and clips none of them at 1.2x", async ({ page, baseURL }) => {
+test("who starts: its words stand on the cloth, whole, clear of the hand and of every seat at 1.2x", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
 
   await page.setViewportSize(DESIGN);
   await resumeSaved(page, baseURL!, openingWithStartCard());
-  const plate = page.getByTestId("notice-whoStarts");
-  await expect(plate).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("who-starts")).toBeVisible({ timeout: 15_000 });
 
   const scaled = await page.evaluate((factor) => {
-    const plateEl = document.querySelector('[data-testid="notice-whoStarts"]') as HTMLElement;
-    const before = plateEl.getBoundingClientRect();
-    const texts = [...plateEl.querySelectorAll<HTMLElement>("*")].filter((el) =>
-      [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())
-    );
+    const box = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+    const words = document.querySelector('[data-testid="who-starts"]') as HTMLElement;
+    const texts = [...words.querySelectorAll<HTMLElement>("*")].filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
     for (const el of texts) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * factor}px`;
-    const after = plateEl.getBoundingClientRect();
-    const clipped = texts
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.right > after.right + 0.5 || r.bottom > after.bottom + 0.5 || el.scrollWidth > el.clientWidth + 1;
-      })
-      .map((el) => el.textContent);
-    const tile = plateEl.querySelector('[data-testid="notice-tile"]')!.getBoundingClientRect();
-    const rank = texts.find((el) => el.closest('[data-testid="notice-tile"]'))!;
-    const range = document.createRange();
-    range.selectNodeContents(rank);
-    const ink = range.getBoundingClientRect();
-    const tileHolds = ink.left >= tile.left - 0.5 && ink.right <= tile.right + 0.5 && ink.top >= tile.top - 0.5 && ink.bottom <= tile.bottom + 0.5;
-    return { widthBefore: before.width, widthAfter: after.width, grew: after.height > before.height, texts: texts.length, clipped, tileHolds };
+    const cloth = box("table-cloth");
+    const hand = Math.min(...[...document.querySelectorAll('[data-testid="card-box"]')].map((el) => el.getBoundingClientRect().top));
+    const drawn = texts.map((el) => ({ text: el.textContent, r: el.getBoundingClientRect(), cut: el.scrollWidth > el.clientWidth + 1 }));
+    return {
+      texts: drawn.length,
+      cut: drawn.filter((d) => d.cut).map((d) => d.text),
+      off: drawn.filter(({ r }) => r.left < cloth.left || r.right > cloth.right || r.top < cloth.top || r.bottom > hand + 1).map((d) => d.text),
+    };
   }, FONT_SCALE);
-  expect(scaled.texts, "the panel has no words to scale").toBeGreaterThan(1);
-  expect(scaled.widthAfter).toBeCloseTo(scaled.widthBefore, 1);
-  expect(scaled.grew, "at 1.2x the panel did not grow with its words").toBe(true);
-  expect(scaled.clipped, "at 1.2x these run past the panel").toEqual([]);
-  expect(scaled.tileHolds, "at 1.2x the start card's rank runs past its tile").toBe(true);
+  expect(scaled.texts, "there are no words to scale").toBeGreaterThan(1);
+  expect(scaled.cut, "at 1.2x these are cut").toEqual([]);
+  expect(scaled.off, "at 1.2x these leave the cloth or run into the hand").toEqual([]);
 });
 
 const REJECT = '[data-testid="notice-rejectFloat"]';

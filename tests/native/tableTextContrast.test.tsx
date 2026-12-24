@@ -480,6 +480,7 @@ const IVORY = { gradient: [Enamel.ivory.lit, Enamel.ivory.foot] };
 const ROOMS = { gradient: Object.values(RoomGround).map(([lit]) => lit) };
 /** The rooms a match can end in with the table closing after it. */
 const ONLINE_ROOMS = { gradient: [RoomGround.online[0], RoomGround.friends[0]] };
+const CLOTHS = { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) };
 const ON_TABLE: Record<string, Backdrop> = {
   "components/ReactionLayer.tsx:styles.phraseName": { gradient: SHEET },
   "components/ReactionLayer.tsx:styles.phraseWords": { gradient: SHEET },
@@ -490,7 +491,9 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.redOffLabel": { gradient: OFF_KEY },
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/keyClock.tsx:styles.count": { plate: "styles.bead" },
-  "components/table/yourTurn.tsx:styles.word": { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) },
+  "components/table/clothWord.tsx:styles.mine": CLOTHS,
+  "components/table/clothWord.tsx:styles.theirs": CLOTHS,
+  "components/table/whoStarts.tsx:styles.under": CLOTHS,
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,
@@ -528,7 +531,7 @@ const ON_TABLE: Record<string, Backdrop> = {
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
 const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel"]);
 /** Words of display size, which WCAG holds to the large-text bar. */
-const LARGE = new Set(["components/table/yourTurn.tsx:styles.word", "components/table/matchBoard.tsx:styles.title", "components/table/matchBoard.tsx:styles.sub"]);
+const LARGE = new Set(["components/table/clothWord.tsx:styles.mine", "components/table/clothWord.tsx:styles.theirs", "components/table/matchBoard.tsx:styles.title", "components/table/matchBoard.tsx:styles.sub"]);
 
 test("every <TableText> style is one this audit can follow to a sheet the modules made", () => {
   assert.deepEqual(FOUND.unread.map((u) => u.text), [], "a style the audit cannot read passes it by not looking: name it through a StyleSheet entry");

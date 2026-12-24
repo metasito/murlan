@@ -147,6 +147,7 @@ const filled = (key: keyof typeof locale, vars: Record<string, string>) =>
 
 const START_CARD = card('start', '3', 'spades');
 const startsSelf = filled('gameTable.startCardBannerSelf', { rank: '3', suit: '♠' });
+const startSpoken = () => screen.getByTestId('who-starts-status', HIDDEN_TOO).props.accessibilityLabel;
 const startsOther = filled('gameShared.startReasonCard', { name: 'Ana', rank: '3', suit: '♠' });
 
 const dealt = (turn: number): GameState => ({
@@ -178,9 +179,9 @@ describe('a watcher is never the player on move', () => {
 
   it('the start-card banner names the seat rather than the watcher', async () => {
     const r = await render(table(dealt(0), true));
-    const panel = within(screen.getByTestId('notice-whoStarts', HIDDEN_TOO));
-    expect(panel.queryByText(startsSelf, HIDDEN_TOO)).toBeNull();
-    expect(panel.queryByText(startsOther, HIDDEN_TOO)).not.toBeNull();
+    const words = within(screen.getByTestId('who-starts', HIDDEN_TOO));
+    expect(words.queryByText('Ana', HIDDEN_TOO)).not.toBeNull();
+    expect(startSpoken()).toBe(startsOther);
     await r.unmount();
   });
 });
@@ -195,8 +196,9 @@ describe('a seated player is still the player on move', () => {
 
   it('the start-card banner uses the self form', async () => {
     const r = await render(table(dealt(0)));
-    const panel = within(screen.getByTestId('notice-whoStarts', HIDDEN_TOO));
-    expect(panel.queryByText(startsSelf, HIDDEN_TOO)).not.toBeNull();
+    const words = within(screen.getByTestId('who-starts', HIDDEN_TOO));
+    expect(words.queryByText(filled('gameShared.opensYou', {}), HIDDEN_TOO)).not.toBeNull();
+    expect(startSpoken()).toBe(startsSelf);
     await r.unmount();
   });
 

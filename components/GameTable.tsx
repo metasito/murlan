@@ -64,7 +64,7 @@ import { pillSays, ScorePill, standingsSpoken } from "@/components/table/scorePi
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
-import { LeavingRoom, useArrival, useHung, useTableRise, type Leaving } from "@/components/table/arrival";
+import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
@@ -85,7 +85,7 @@ import {
   harnessState,
 } from "@/components/table/chrome";
 import { KnobGlyph } from "@/components/table/knobGlyph";
-import { RoundResultNote, WhoStartsPanel } from "@/components/table/notices/panels";
+import { RoundResultNote } from "@/components/table/notices/panels";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
 import { panelParts, playerLabel } from "@/components/table/noticeModel";
 import { canBeatPileOf, type TableFacts } from "@/lib/table/stagedPlay";
@@ -124,6 +124,7 @@ import { topPlay } from "@/components/table/trick";
 import { warmCardArt } from "@/components/CardView";
 import { BombFlash } from "@/components/table/bombFlash";
 import { BombWord } from "@/components/table/bombWord";
+import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
 import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
@@ -170,6 +171,8 @@ const RAIL_Z = { zIndex: Layer.rail } as const;
 const HELD_CLOCK_Z = { zIndex: Layer.clock } as const;
 
 const FOCUS_AFTER = [`${byTestId("left-table")} [role="button"]`, `${byTestId("round-vote")} [role="button"]`, HAND_STOP];
+/** The share of the cloth the words on it may take. */
+const OPENING_ROOM = 0.92;
 const NO_DISMISS = () => {};
 /** How far below its place the round's result rises from, at scale 1. */
 const NOTE_RISE = 8;
@@ -608,6 +611,7 @@ export function GameTable({
   const arrival = useArrival();
   const rise = useTableRise(arrival, H);
   const hanging = useHung(arrival, scoreAtRest.top + scoreAtRest.restH * scoreAtRest.scale);
+  const standing = useStanding(arrival);
   const comings = useMemo(() => {
     if (!arrival) return null;
     const { clock, seats: places } = arrival;
@@ -994,6 +998,16 @@ export function GameTable({
       ? { name: players[oneWayPhase.winnerIdx]?.name ?? "", isViewer: viewerOwnsSeat(oneWayPhase.winnerIdx, viewerSeat, spectating) }
       : undefined;
 
+  const opening: WhoStarts | null =
+    hand !== "covered" && !gameState.roundOver && (startGated || startCardDue) && whoStarts
+      ? {
+          reason: whoStarts,
+          starterName: players[whoStarts.playerIdx]?.name ?? "",
+          starterIsViewer: viewerOwnsSeat(whoStarts.playerIdx, viewerSeat, spectating),
+          nothingBack,
+        }
+      : null;
+
   useBenchHandle("tableAnchors", () => ({ width: W, height: H, anchors }));
   const seatTable: SeatTable = {
     onMoveSeat,
@@ -1057,7 +1071,8 @@ export function GameTable({
           </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} />
-          <YourTurn at={layout.bombWord} scale={furniture} turn={turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <WhoStartsWords at={layout.bombWord} room={cloth.w * OPENING_ROOM} scale={furniture} who={opening} arriving={arrival ? standing : undefined} />
+          <YourTurn at={layout.bombWord} scale={furniture} turn={opening ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
 
@@ -1243,23 +1258,8 @@ export function GameTable({
           />
         )}
 
-        {/* Over the whole table rather than inside the mid band: while gated it holds
-            the table as well as saying something, so the first tap is spent clearing
-            it instead of playing a card; then it stays, holding nothing, until the first play. */}
-        {hand !== "covered" && !gameState.roundOver && (startGated || startCardDue) && whoStarts && (
-          <WhoStartsPanel
-            reason={whoStarts}
-            starterName={players[whoStarts.playerIdx]?.name ?? ""}
-            starterIsViewer={viewerOwnsSeat(whoStarts.playerIdx, viewerSeat, spectating)}
-            nothingBack={nothingBack}
-            gated={startGated}
-            veiled={veil.sheet}
-            onDone={() => setOpeningSpent(true)}
-            scale={scale}
-            tableLeft={frame.tableLeft}
-            tableRight={frame.tableRight}
-          />
-        )}
+        {/* Over the whole table: while gated it takes the first tap, which clears it instead of playing a card. */}
+        {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} onDone={() => setOpeningSpent(true)} />}
 
         <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle]}>
           <ControlRail
