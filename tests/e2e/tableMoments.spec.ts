@@ -194,7 +194,7 @@ test.describe("on the cloth", () => {
       state: { finishingOrder: ["player_0"] },
     });
     save.gameState.players[0].finishPosition = 1;
-    await resumeSaved(page, baseURL!, save);
+    await resumeSaved(page, baseURL!, save, { holdTurn: true });
     const stand = page.getByTestId("finish-stand");
     await expect.poll(() => stand.evaluate((el) => Number(getComputedStyle(el).opacity)), { timeout: 30_000 }).toBe(1);
     const [got, zone, pile] = await Promise.all([stand, page.getByTestId("hand-zone"), page.getByTestId("pile-area")].map(async (l) => (await l.boundingBox())!));

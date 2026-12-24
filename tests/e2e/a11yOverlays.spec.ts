@@ -232,7 +232,7 @@ const passOnlySave = () =>
 test("PASSA's label fits at the font-scale cap when it is the only move", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await resumeSaved(page, baseURL!, passOnlySave());
-  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "2px", { timeout: 15_000 });
+  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "3px", { timeout: 15_000 });
   await atRest(page, TABLE);
 
   const atCap = await clippedGlyphs(page, TABLE_FONT_SCALE_MAX);
