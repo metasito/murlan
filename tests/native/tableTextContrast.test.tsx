@@ -519,7 +519,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/matchBoard.tsx:styles.votedInk": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.title": ROOMS,
   "components/table/matchBoard.tsx:styles.sub": ROOMS,
-  "components/table/matchBoard.tsx:styles.frameName": ROOMS,
+  "components/table/matchBoard.tsx:styles.frameName": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.stops": ONLINE_ROOMS,
   "components/table/matchBoard.tsx:styles.mineInk": IVORY,
   "components/table/matchBoard.tsx:styles.goldInk": { gradient: [Enamel.gold.face, Enamel.gold.face] },

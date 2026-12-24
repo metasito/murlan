@@ -243,7 +243,7 @@ function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: Match
   });
   const rated = useAnimatedStyle(() => ({ opacity: matchTitle(ending.value) }));
   const hopping = useAnimatedStyle(() => hopPose(matchCheer(ending.value), w));
-  const { plate } = BOARD;
+  const { name, plate } = BOARD;
   return (
     <View testID="match-winner" style={[styles.column, { width: BOARD.column * u }]}>
       <Animated.View style={[styles.frames, { width: across, gap: BOARD.framesApart * u }, drop]}>
@@ -252,9 +252,11 @@ function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: Match
             <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={w} figureStyle={hopping} />
             {winner.mine && <Glint w={w} ending={ending} />}
             {named && (
-              <TableText testID="match-frame-name" numberOfLines={1} style={[styles.frameName, { width: w, height: BOARD.name.h * u, lineHeight: BOARD.name.h * u, fontSize: nameFit(who.name, w, tableFontSize(BOARD.name.text, u)) }]}>
-                {who.name}
-              </TableText>
+              <Slab k={u} corner={plate.radius} style={{ marginTop: name.over * u, width: w, height: name.h * u, paddingHorizontal: name.padX * u, justifyContent: "center" }}>
+                <TableText testID="match-frame-name" numberOfLines={1} style={[styles.frameName, { fontSize: nameFit(who.name, w - 2 * name.padX * u, tableFontSize(name.text, u)) }]}>
+                  {who.name}
+                </TableText>
+              </Slab>
             )}
           </View>
         ))}

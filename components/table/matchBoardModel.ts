@@ -8,9 +8,9 @@ export const BOARD = {
   /** The winner's frame, as tall as the board, and the narrower ones two winners or more stand in side by side. */
   frame: [204, 104, 62, 46],
   /** The widest a frame stands over the viewer's rating, over the winner's name, and over both. */
-  frameOver: { rating: 150, name: 184, both: 130 },
+  frameOver: { rating: 150, name: 178, both: 124 },
   /** The name under a winner's frame where the viewer is not the winner. */
-  name: { h: 28, text: 19 },
+  name: { over: 6, h: 28, padX: 8, text: 17 },
   framesApart: 14,
   /** The frame's own height over its width. */
   frameTall: 1.4,
