@@ -65,10 +65,9 @@ export function keyLabelTracking(tracking: number, osFontScale: number): number 
 // A card face (lying on the felt or standing in a hand) at scale 1.
 const FACE_W = 64;
 const FACE_H = 90;
-// A card back (an opponent's hand) at scale 1 — its own aspect, not the face
-// scaled down: a card standing in a hand is not a card lying on cloth.
-const BACK_W = 27;
-const BACK_H = 48;
+// A card back at scale 1, in its picture's own proportions.
+const BACK_W = 35;
+const BACK_H = 49;
 
 export const CARD_W = (s: number) => FACE_W * s;
 export const CARD_H = (s: number) => FACE_H * s;
@@ -82,7 +81,7 @@ export const HAND_SCALE = 1.08;
 export const HAND_SCALE_ON_TURN = 1.2;
 /** What the hand's width share is multiplied by at that size, so the fan opens with it. */
 export const HAND_NEAR_RATIO = HAND_SCALE_ON_TURN / HAND_SCALE;
-export const BACK_SCALE = 0.88;
+export const BACK_SCALE = 0.8;
 
 /**
  * A hand card as the row draws it: `scale` and the box CardView paints at it (a spectated hand

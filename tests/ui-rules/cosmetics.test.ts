@@ -9,7 +9,6 @@ import {
   DEFAULT_CARD_BACK,
   DEFAULT_TABLE_FELT,
   TABLE_FELT_IDS,
-  cardBackField,
   getCardBack,
   getTableFelt,
   isCardBackId,
@@ -83,11 +82,11 @@ test("the felts and card backs are the lantern colours the owner kept", () => {
   assert.deepEqual(
     { ...CardBacks },
     {
-      smeraldo:   { field: ["#1E6544", "#19583B", "#144B32", "#0F3E29", "#0A3120"], ink: "#C9A84C", lattice: 7, starPoints: 8 },
-      oro:        { field: ["#7A5528", "#654520", "#503718", "#3B2811", "#271A0A"], ink: "#E2BE62", lattice: 7, starPoints: 8 },
-      rubino:     { field: ["#5E1B28", "#4C1520", "#3A1018", "#2A0B11", "#1A060A"], ink: "#C9A84C", lattice: 7, starPoints: 8 },
-      zaffiro:    { field: ["#1C3B63", "#172F50", "#12243E", "#0C192C", "#07101C"], ink: "#BFC3C8", lattice: 9, starPoints: 6 },
-      inchiostro: { field: ["#34302C", "#2A2623", "#201D1A", "#171513", "#0E0C0B"], ink: "#C9A84C", lattice: 5, starPoints: 4, emboss: true },
+      smeraldo:   { field: ["#26453A", "#0A1611"], ink: "#FFC72C" },
+      oro:        { field: ["#4A3D24", "#181208"], ink: "#FFC72C" },
+      rubino:     { field: ["#4D222E", "#190A0F"], ink: "#FFC72C" },
+      zaffiro:    { field: ["#263459", "#0A0F20"], ink: "#BFC3C8" },
+      inchiostro: { field: ["#303342", "#0F1016"], ink: "#FFC72C" },
     }
   );
 });
@@ -97,47 +96,11 @@ test("every felt has the five stops the table's `locations` prop expects", () =>
 });
 
 test("card backs are visually distinct, not just differently named", () => {
-  const looks = CARD_BACK_IDS.map((id) => {
-    const b = CardBacks[id];
-    return `${b.field}|${b.ink}|${b.lattice}|${b.starPoints}`;
-  });
-  assert.equal(new Set(looks).size, looks.length);
+  assert.equal(new Set(CARD_BACK_IDS.map((id) => CardBacks[id].field.join())).size, CARD_BACK_IDS.length);
 });
 
-test("every card back has its own five-stop field", () => {
-  for (const id of CARD_BACK_IDS) {
-    const field = cardBackField(id);
-    assert.equal(field.length, 5);
-    field.forEach((stop) => assert.match(stop, /^#[0-9A-Fa-f]{6}$/));
-  }
-});
-
-// The back's cut edge is its ink at reduced alpha, and `withAlpha` (lib/theme.ts)
-// reads a hex triplet: an ink already written as `rgba()` would parse to NaN and
-// leave the edge invisible rather than fail.
-test("every card back's ink is a hex colour", () => {
-  for (const id of CARD_BACK_IDS) assert.match(CardBacks[id].ink, /^#[0-9A-Fa-f]{6}$/);
-});
-
-// A back's own field must stay its own literal gradient — sharing one with a
-// felt would mean repainting the felt silently repaints the back too.
-test("a card back's field is never a reference to a felt's gradient", () => {
-  for (const id of CARD_BACK_IDS) {
-    const field = CardBacks[id].field;
-    for (const feltId of TABLE_FELT_IDS) {
-      assert.notEqual(field, FeltGradients[feltId], `${id}'s field is felt "${feltId}"`);
-    }
-  }
-});
-
-// A back drawn with too fine a lattice moires at card size, and a star with
-// fewer than three points is not a star.
-test("card back parameters stay inside what the drawing can render", () => {
-  for (const id of CARD_BACK_IDS) {
-    const b = CardBacks[id];
-    assert.ok(b.lattice >= 4 && b.lattice <= 12, `${id} lattice ${b.lattice}`);
-    assert.ok(b.starPoints >= 3 && b.starPoints <= 12, `${id} starPoints ${b.starPoints}`);
-  }
+test("a back's field and ink are hex triplets, which its bake parses", () => {
+  for (const id of CARD_BACK_IDS) for (const c of [...CardBacks[id].field, CardBacks[id].ink]) assert.match(c, /^#[0-9A-Fa-f]{6}$/, id);
 });
 
 test("an unknown or missing choice resolves to the default", () => {

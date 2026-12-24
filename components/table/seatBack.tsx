@@ -4,7 +4,7 @@ import { BACK_ART } from "@/components/CardView";
 import { ART_FILL, cardRadius } from "@/components/cardFaceModel";
 import type { HeldBack } from "@/components/fanGeometry";
 import { a11yHidden } from "@/lib/a11y";
-import { getCardBack, type CardBackId } from "@/lib/cosmetics";
+import type { CardBackId } from "@/lib/cosmetics";
 import { TableLook } from "@/lib/theme";
 
 /** The shade a back throws on the one under it, in shares of its height. */
@@ -27,7 +27,7 @@ function placed({ w, h, origin, rot }: HeldBack): ViewStyle {
 /** One back in a seat's hand; `zIndex` is its place in the hand's own paint order. */
 export const SeatBack = memo(function SeatBack({ id, back, backId, zIndex }: { id: string; back: HeldBack; backId: CardBackId; zIndex: number }) {
   return (
-    <View testID="seat-back" nativeID={`card-${id}`} style={[styles.back, placed(back), { zIndex, backgroundColor: getCardBack(backId).field[2] }]}>
+    <View testID="seat-back" nativeID={`card-${id}`} style={[styles.back, placed(back), { zIndex, backgroundColor: TableLook.ivory }]}>
       <Image source={BACK_ART[backId]()} style={[ART_FILL, { borderRadius: cardRadius(back.w) }]} resizeMode="stretch" {...a11yHidden()} />
     </View>
   );

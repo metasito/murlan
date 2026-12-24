@@ -39,17 +39,12 @@ export function getCardBack(id: string | undefined) {
   return CardBacks[cardBackId(id)];
 }
 
-/** Five gradient stops, light centre to dark rim — a felt's or a card back's own field. */
+/** Five gradient stops, light centre to dark rim. */
 export type FeltStops = readonly [string, string, string, string, string];
 
 /** Always resolves: an unknown or absent id falls back to the default. */
 export function getTableFelt(id: string | undefined): FeltStops {
   return FeltGradients[isTableFeltId(id) ? id : DEFAULT_TABLE_FELT];
-}
-
-/** The field a card back is printed on — its own gradient, not the table's. */
-export function cardBackField(id: string | undefined): FeltStops {
-  return getCardBack(id).field;
 }
 
 export function cardBackNameKey(id: CardBackId): TranslationKey {

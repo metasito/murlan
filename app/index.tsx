@@ -22,8 +22,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path } from "react-native-svg";
 import { getLattice } from "@/components/cardFaceModel";
 import { Avatar } from "@/components/Avatar";
-import { DEFAULT_CARD_BACK } from "@/lib/cosmetics";
-import { CardBacks, IconSize } from "@/lib/tokens";
+import { IconSize } from "@/lib/tokens";
 import {
   DEPTH_BANDS,
   LANDSCAPE_CARDS,
@@ -74,7 +73,7 @@ import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 
 
 /** The field borrows the lattice of the back a fresh install deals with. */
-const LATTICE_SPACING = CardBacks[DEFAULT_CARD_BACK].lattice;
+const LATTICE_SPACING = 7;
 const LATTICE_INK = 0.22;
 const LATTICE_STROKE = 0.6;
 

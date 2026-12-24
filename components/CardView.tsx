@@ -9,9 +9,9 @@ import {
   Colors,
   Font,
   Layer,
-  withAlpha,
+  TableLook,
 } from "@/lib/theme";
-import { cardBackId, getCardBack, useCardBackId, type CardBackId } from "@/lib/cosmetics";
+import { cardBackId, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
 import { useTableChoices } from "@/context/SettingsContext";
 import { cardSpokenName } from "@/lib/cardNames";
@@ -225,7 +225,7 @@ interface CardViewProps {
    * finger belongs to the row's tap (`components/table/hand.tsx`).
    */
   onActivate?: () => void;
-  /** Multiplies the base card size (face 64×90, back 27×48 at scale 1). */
+  /** Multiplies the base card size (face 64×90, back 35×49 at scale 1). */
   scale?: number;
   /** Too small for a pip field — one centred mark instead, no court bitmap. */
   compact?: boolean;
@@ -305,7 +305,6 @@ function CardViewBase({
   );
   const chosenBack = useCardBackId();
   const backKey = backId ? cardBackId(backId) : chosenBack;
-  const back = getCardBack(backKey);
 
   const interactive = !!onActivate && !disabled;
   const handleActivate = () => {
@@ -319,7 +318,6 @@ function CardViewBase({
   if (faceDown) {
     const backStyle = {
       borderRadius: cardRadius(w),
-      borderColor: withAlpha(back.ink, 0.32),
       ...shadow,
     };
     return (
@@ -489,8 +487,7 @@ const styles = StyleSheet.create({
     ...edgeAntialiased,
   },
   cardBack: {
-    backgroundColor: Colors.cardBack,
-    borderWidth: 1,
+    backgroundColor: TableLook.ivory,
     zIndex: Layer.table,
   },
   // A solid view under the card rather than a shadow layer: nothing to mask, on the felt or off it.

@@ -533,19 +533,13 @@ export const TablePlain = {
 /** The default felt. Anything not themed by the player's choice uses this. */
 export const FeltGradient = FeltGradients.verde;
 
-// Card backs. Only three things survive at card size — the ink, the field
-// colour and how dense the lattice is — so a back is those plus a star count,
-// not a bespoke drawing. The field is card stock, not cloth: its own five-stop
-// gradient, so repainting FeltGradients can never repaint a back.
+/** Card backs: one drawing, near black, each in its own tint from the middle to the edge, with its line in its ink. */
 export const CardBacks = {
-  // The prototype's own back, and the default: a green field, so an opponent's
-  // fan still reads as cards on the far side of the table.
-  smeraldo:   { field: ['#1E6544', '#19583B', '#144B32', '#0F3E29', '#0A3120'], ink: Colors.gold, lattice: 7, starPoints: 8 },
-  oro:        { field: ['#7A5528', '#654520', '#503718', '#3B2811', '#271A0A'], ink: '#E2BE62',   lattice: 7, starPoints: 8 },
-  rubino:     { field: ['#5E1B28', '#4C1520', '#3A1018', '#2A0B11', '#1A060A'], ink: Colors.gold, lattice: 7, starPoints: 8 },
-  zaffiro:    { field: ['#1C3B63', '#172F50', '#12243E', '#0C192C', '#07101C'], ink: Pewter,      lattice: 9, starPoints: 6 },
-  // Blind embossed: the lattice and frame are pressed, not inked, and only the star is gold.
-  inchiostro: { field: ['#34302C', '#2A2623', '#201D1A', '#171513', '#0E0C0B'], ink: Colors.gold, lattice: 5, starPoints: 4, emboss: true },
+  smeraldo:   { field: ['#26453A', '#0A1611'], ink: '#FFC72C' },
+  oro:        { field: ['#4A3D24', '#181208'], ink: '#FFC72C' },
+  rubino:     { field: ['#4D222E', '#190A0F'], ink: '#FFC72C' },
+  zaffiro:    { field: ['#263459', '#0A0F20'], ink: Pewter },
+  inchiostro: { field: ['#303342', '#0F1016'], ink: '#FFC72C' },
 } as const;
 
 // Ordered by value, and only the order says so: nothing in slim, snug, cosy,
