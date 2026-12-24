@@ -124,7 +124,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     why: "the match board's own words; its BoardButton is imported by the vote notices",
     keys: [
       "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.winsName", "matchBoard.youWon",
-      "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.ratingSpoken", "matchBoard.finished", "matchBoard.withdrawVoteA11yHint",
+      "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.ratingSpoken", "matchBoard.finished", "matchBoard.withdrawVoteA11yHint", "scorePill.place", "reactionLayer.phrase.goodGame",
     ],
     opaque: [],
   },

@@ -74,7 +74,7 @@ export function CHIP_H(scale: number): number {
 
 /** The menu key, the bar, the score and the reactions key: one row, one height. */
 export const TOP_ROW_H = 40;
-export const TOP_ROW_RADIUS = 10;
+export const TOP_ROW_RADIUS = 12;
 /**
  * The band the hand zone keeps above its row: what a chosen card rises into before it leaves the
  * zone, and tall enough for the keys. It is layout, not the lift: `chosenLift` (`handLayout.ts`) goes past it, into the room
@@ -248,6 +248,8 @@ const SEAT_COUNT_GAP = 6;
 export const SEAT_COUNT = { w: 23, h: 20, gap: SEAT_COUNT_GAP, last: { w: 26, h: 23 } } as const;
 /** How far a side seat's hat reaches over its medal's middle, in shares of the medal. */
 export const HAT_RISE = 1.07;
+/** And how far to either side of it. */
+export const HAT_REACH = 0.94;
 const SEAT_NAME_FS = 15;
 
 /** How a seat's name is set. */

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { View, StyleSheet, Pressable, type AccessibilityProps, type ViewProps } from "react-native";
+import { View, StyleSheet, type AccessibilityProps, type ViewProps } from "react-native";
 import {
   useAnimatedStyle,
   withTiming,
@@ -10,16 +10,13 @@ import {
   Font,
   FontSize,
   Motion,
-  pressDim,
   Spacing,
   Layer,
-  TableLook,
   Tracking,
 } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { a11yState } from "@/lib/a11y";
-import { uiFeedback } from "@/lib/device/feedback";
+import { SlabKey } from "@/components/parts/Slab";
 import { keyScale, TOP_ROW_H, TOP_ROW_RADIUS } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import type { Channel } from "@/lib/harnessChannels";
@@ -71,7 +68,7 @@ export interface KnobSize {
   scale: number;
 }
 
-/** One corner key: a plate as tall as the top row, in the middle of a touch target never under 44pt. */
+/** One corner key: a slab as tall as the top row, in the middle of a touch target never under 44pt. */
 export function RailKnob({
   onPress,
   a11yLabel,
@@ -91,41 +88,29 @@ export function RailKnob({
   children: ReactNode;
 }) {
   const u = keyScale(scale);
-  const plate = TOP_ROW_H * u;
   return (
-    <Pressable
+    <SlabKey
       testID={testID}
+      k={u}
+      corner={TOP_ROW_RADIUS}
+      plate={TOP_ROW_H * u}
+      label={a11yLabel}
+      onPress={onPress}
+      expanded={expanded}
       disabled={disabled}
-      onPress={() => {
-        uiFeedback("light");
-        onPress();
-      }}
-      accessibilityLabel={a11yLabel}
-      {...a11yState({ role: "button", expanded, disabled })}
-      style={pressDim([railStyles.target, { width: size, height: size }])}
+      style={{ width: size, height: size }}
     >
-      <View style={[railStyles.knob, { width: plate, height: plate, borderRadius: TOP_ROW_RADIUS * u, boxShadow: `0px ${KNOB_SHADE.y * u}px ${KNOB_SHADE.blur * u}px ${TableLook.shade}` }]}>
-        {children}
-      </View>
-    </Pressable>
+      {children}
+    </SlabKey>
   );
 }
 
-const KNOB_SHADE = { y: 3, blur: 7 };
 /** Over the felt and the seats, under the banners and the overlays. */
 const RAIL_Z = Layer.rail;
 
 const railStyles = StyleSheet.create({
   rail: { ...StyleSheet.absoluteFill, zIndex: RAIL_Z, pointerEvents: "box-none" },
   slot: { position: "absolute" },
-  target: { alignItems: "center", justifyContent: "center" },
-  knob: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: TableLook.ink,
-    borderWidth: 1,
-    borderColor: TableLook.inkEdge,
-  },
 });
 
 // ─── Portrait overlay ─────────────────────────────────────────────────────────
