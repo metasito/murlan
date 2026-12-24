@@ -8,7 +8,7 @@ import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
 import { fieldSlots } from "./flightPose.ts";
 import { fanCorners, REST } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
-import type { FlyDirection, OpponentSide } from "./seatLayout.ts";
+import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
 import { noticeWidth, sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { noticeBox } from "./table/noticeModel.ts";
@@ -59,8 +59,21 @@ export interface TableState {
 /** One card as drawn: its four corners, in order round the card. */
 export type Card = readonly (readonly [number, number])[];
 
+/** What the eye sees of the table: its keys without the room a finger has round them, but with the side they stand on, and every seat's figure, clock and prize. */
+export const DRAWN_NAMES = [
+  "menuKey", "reactionsKey", "score", "sentence", "note", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
+  "figureTop", "figureLeft", "figureRight", "ringTop", "ringLeft", "ringRight", "secondsTop", "secondsLeft", "secondsRight",
+  "heldTop", "heldLeft", "heldRight", "callTop", "callLeft", "callRight", "markTop", "markLeft", "markRight",
+] as const;
+export type DrawnName = (typeof DRAWN_NAMES)[number];
+
 export interface TableRects {
   layout: TableLayout;
+  drawn: Record<DrawnName, Rect | null>;
+  /** The table's rim, which a side player and their words stand outside of. */
+  rim: Rect;
+  /** What the device leaves the table. */
+  safe: Rect;
   rects: Record<RectName, Rect | null>;
   /** The cards inside a fan's or the pile's rect, which are what may not touch: the rect's corners beside a turned card are bare felt. */
   cards: Partial<Record<RectName, readonly Card[]>>;
@@ -204,15 +217,73 @@ export function tableRects(input: {
     } else hand = drawn;
   }
 
+  const reaches = (dir: OpponentSide) => {
+    if (!state.seats[dir]) return { figure: null, ring: null, seconds: null };
+    const { x, y } = anchors[dir];
+    const [reach, medal, out, k] = [figureReach(scale, dir), layout.seats[dir], SEAT_SECONDS.out[dir === "top" ? "top" : "side"] * u, SEAT_SECONDS];
+    return {
+      figure: box(x - reach.half, y - reach.over, 2 * reach.half, reach.over + reach.eyes),
+      ring: box(medal.x - SEAT_RING * u, medal.y - SEAT_RING * u, medal.w + 2 * SEAT_RING * u, medal.h + 2 * SEAT_RING * u),
+      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * u : medal.x - out, y - (k.h * u) / 2, k.w * u, k.h * u),
+    };
+  };
+  const seen = { top: reaches("top"), left: reaches("left"), right: reaches("right") };
+  /** A key as tall as its row in the middle of its touch box, on its side. */
+  const key = (r: Rect | null) => r && box(r.x + (r.w - layout.topRow.h) / 2, r.y + (r.h - layout.topRow.h) / 2, layout.topRow.h, layout.topRow.h + SLAB_SIDE * u);
+
   const names = { top: named("top", "nameTop"), left: named("left", "nameLeft"), right: named("right", "nameRight") };
+  const badges = { top: badged("top", "badgeTop", names.top), left: badged("left", "badgeLeft", names.left), right: badged("right", "badgeRight", names.right) };
+  const heard = plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h);
+  const noted = note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null;
+  /** A name's line as tall as the count on it: a last card's is the larger. */
+  const call = (dir: OpponentSide) => {
+    const r = names[dir];
+    const over = state.seats[dir]?.cards === 1 ? ((SEAT_COUNT.last.h - SEAT_COUNT.h) / 2) * u : 0;
+    return r && box(r.x, r.y - over, r.w, r.h + 2 * over);
+  };
+  const held = { top: span(fans.top.map(cover)), left: span(fans.left.map(cover)), right: span(fans.right.map(cover)) };
+  const pile = span(pileCards.map(cover));
+  const ringOut = (KEY_RING.off + KEY_RING.stroke / 2) * u;
   return {
     layout,
+    drawn: {
+      menuKey: key(corners.menu),
+      reactionsKey: key(corners.reactions),
+      score: box(pill.x, pill.y, pill.w, pill.h + SLAB_SIDE * u),
+      sentence: heard,
+      note: noted,
+      passaKey: { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
+      giocaKey: box(buttons.gioca.x - KEY_RING_REACH * u, buttons.gioca.y - KEY_RING_REACH * u, buttons.gioca.w + 2 * KEY_RING_REACH * u, buttons.gioca.h + KEY_SIDE * u + 2 * KEY_RING_REACH * u),
+      giocaCount: box(buttons.gioca.x + (buttons.gioca.w - SEAT_SECONDS.w * u) / 2, buttons.gioca.y - ringOut - (SEAT_SECONDS.h * u) / 2, SEAT_SECONDS.w * u, SEAT_SECONDS.h * u),
+      handCards: hand,
+      pileCards: pile,
+      figureTop: seen.top.figure,
+      figureLeft: seen.left.figure,
+      figureRight: seen.right.figure,
+      ringTop: seen.top.ring,
+      ringLeft: seen.left.ring,
+      ringRight: seen.right.ring,
+      secondsTop: seen.top.seconds,
+      secondsLeft: seen.left.seconds,
+      secondsRight: seen.right.seconds,
+      heldTop: held.top,
+      heldLeft: held.left,
+      heldRight: held.right,
+      callTop: call("top"),
+      callLeft: call("left"),
+      callRight: call("right"),
+      markTop: badges.top,
+      markLeft: badges.left,
+      markRight: badges.right,
+    },
+    rim: layout.rim,
+    safe: box(insets.left, insets.top, width - insets.left - insets.right, height - insets.top - insets.bottom),
     rects: {
       window: box(0, 0, width, height),
       menu: corners.menu,
       reactions: corners.reactions,
-      hudTurn: plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h),
-      pileNote: note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null,
+      hudTurn: heard,
+      pileNote: noted,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
       seatTop: state.seats.top && layout.seats.top,
       seatLeft: state.seats.left && layout.seats.left,
@@ -220,13 +291,13 @@ export function tableRects(input: {
       nameTop: names.top,
       nameLeft: names.left,
       nameRight: names.right,
-      badgeTop: badged("top", "badgeTop", names.top),
-      badgeLeft: badged("left", "badgeLeft", names.left),
-      badgeRight: badged("right", "badgeRight", names.right),
-      fanTop: span(fans.top.map(cover)),
-      fanLeft: span(fans.left.map(cover)),
-      fanRight: span(fans.right.map(cover)),
-      pile: span(pileCards.map(cover)),
+      badgeTop: badges.top,
+      badgeLeft: badges.left,
+      badgeRight: badges.right,
+      fanTop: held.top,
+      fanLeft: held.left,
+      fanRight: held.right,
+      pile,
       handZone: handZone,
       passa: buttons.passa,
       gioca: buttons.gioca,
@@ -287,6 +358,44 @@ export const TABLE_RULES: { inside: readonly RectName[]; apart: readonly Pair[] 
   inside: RECT_NAMES.filter((name) => name !== "window"),
   apart: pairs(SOLID).filter(([a, b]) => !HELD_BEFORE.some(([seat, fan]) => a === seat && b === fan)),
 };
+
+/** What is one player's stands together, but their words stand clear of it and their hand below their eyes; and what is one key's. */
+const TOGETHER: readonly (readonly DrawnName[])[] = [
+  ["figureTop", "ringTop", "secondsTop"],
+  ["heldTop", "ringTop", "secondsTop"],
+  ["figureLeft", "ringLeft", "secondsLeft"],
+  ["heldLeft", "ringLeft", "secondsLeft"],
+  ["figureRight", "ringRight", "secondsRight"],
+  ["heldRight", "ringRight", "secondsRight"],
+  ["giocaKey", "giocaCount"],
+];
+/** A player's hand may come right up to their own eyes, and their words read as one line, or as two. */
+const NEAR: readonly (readonly DrawnName[])[] = [["figureTop", "heldTop"], ["figureLeft", "heldLeft"], ["figureRight", "heldRight"], ["callTop", "markTop"], ["callLeft", "markLeft"], ["callRight", "markRight"]];
+const SIDES: readonly DrawnName[] = ["figureLeft", "ringLeft", "secondsLeft", "heldLeft", "callLeft", "markLeft", "figureRight", "ringRight", "secondsRight", "heldRight", "callRight", "markRight"];
+
+const apart = (a: Rect, b: Rect) => Math.max(b.x - a.x - a.w, a.x - b.x - b.w, b.y - a.y - a.h, a.y - b.y - b.h);
+
+/** Every two things the eye sees that stand nearer than `CLEAR` has them, with how near, in words; empty on a table where each is seen whole. `where` names the drawn boxes, the solver's or the browser's. */
+export function crowded({ drawn, rim, safe }: Pick<TableRects, "rim" | "safe"> & { drawn: Partial<Record<DrawnName, Rect | null>> }): string[] {
+  const out: string[] = [];
+  const seen = DRAWN_NAMES.flatMap((name) => (drawn[name] ? [{ name, r: drawn[name] }] : []));
+  const said = (what: string, by: number) => out.push(`${what} by ${by.toFixed(1)}`);
+  seen.forEach(({ name: a, r }, i) => {
+    const edges = [r.x - safe.x, safe.x + safe.w - r.x - r.w, r.y - safe.y, ...(a === "handCards" ? [] : [safe.y + safe.h - r.y - r.h])];
+    if (Math.min(...edges) < CLEAR.edge - EPS) said(`${a} is off the edge`, Math.min(...edges));
+    if (SIDES.includes(a)) {
+      const off = Math.max(rim.x - r.x - r.w, r.x - rim.x - rim.w);
+      if (off < CLEAR.apart - EPS) said(`${a} is off the rim`, off);
+    }
+    for (const { name: b, r: s } of seen.slice(i + 1)) {
+      const both = (group: readonly DrawnName[]) => group.includes(a) && group.includes(b);
+      if (TOGETHER.some(both)) continue;
+      const least = NEAR.some(both) ? 0 : CLEAR.apart;
+      if (apart(r, s) < least - EPS) said(`${a} is off ${b}`, apart(r, s));
+    }
+  });
+  return out;
+}
 
 /** Float noise, far under a device pixel; neither side of a rule is moved by it. */
 const EPS = 1e-6;

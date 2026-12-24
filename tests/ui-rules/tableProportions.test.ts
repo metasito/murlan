@@ -11,8 +11,8 @@
 // browser is the most expensive possible way to check.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { actionBtnSize, HAND_ZONE_H, keyScale, RIM_IN } from "../../components/seatLayout.ts";
-import { computeTableFrame, surplusHeight, topBandHeight } from "../../components/tableFrame.ts";
+import { actionBtnSize, HAND_ZONE_H, keyScale } from "../../components/seatLayout.ts";
+import { computeTableFrame, rimOf, surplusHeight, topBandHeight } from "../../components/tableFrame.ts";
 import { CARD_H, CARD_W, HAND_SCALE, HAND_SCALE_ON_TURN, INDEX_W, tableScale } from "../../components/cardFaceModel.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
 
@@ -36,7 +36,7 @@ const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
 function band(width: number, height: number) {
   const scale = tableScale({ width, height });
   const frame = computeTableFrame({ width, height, insets: NO_INSETS, scale });
-  const topSectionH = topBandHeight(scale);
+  const topSectionH = topBandHeight(frame, scale);
   const handZoneH = HAND_ZONE_H(CARD_H(scale * HAND_SCALE));
   // The same two edges GameTable draws the table between: `frame.tableTop`,
   // and `frame.surplus` up from the window's own bottom. Not `tableBottom` —
@@ -115,8 +115,7 @@ describe("the width the table does not use", () => {
   test("the margin and the medal are what stands beside the table, and not much more, at every size", () => {
     for (const vp of VIEWPORTS) {
       const scale = tableScale(vp);
-      const { tableLeft } = computeTableFrame({ width: vp.width, height: vp.height, insets: NO_INSETS, scale });
-      const beside = (tableLeft + RIM_IN * keyScale(scale)) / vp.width;
+      const beside = rimOf(computeTableFrame({ width: vp.width, height: vp.height, insets: NO_INSETS, scale }), vp.width, vp.height, scale).x / vp.width;
       assert.ok(beside > 0.1 && beside < 0.18, `${vp.name}: ${(beside * 100).toFixed(1)}% of the width stands beside the rim`);
     }
   });

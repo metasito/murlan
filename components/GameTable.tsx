@@ -1477,6 +1477,7 @@ export function GameTable({
                     onPress={handlePass}
                     a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
                     size={actionBtn}
+                    width={buttons.gioca.w}
                     scale={keyScale(scale)}
                   />
                 </Animated.View>
@@ -1526,7 +1527,7 @@ export function GameTable({
 
               {!spectating && connectionNote?.state === "lost" && connectionNote.action && (
                 <View testID="retry-slot" style={[styles.handButton, layout.placed.gioca]}>
-                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} scale={keyScale(scale)} />
+                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} width={buttons.gioca.w} scale={keyScale(scale)} />
                 </View>
               )}
 
@@ -1549,6 +1550,7 @@ export function GameTable({
                     onGive={onExchangeGive}
                     clock={keys.gioca && (shownTurnIsMine || exchange.open) ? { countdown, timed: turn.clock.active } : null}
                     size={actionBtn}
+                    width={buttons.gioca.w}
                     scale={keyScale(scale)}
                   />
                 </Animated.View>

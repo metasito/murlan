@@ -45,7 +45,7 @@ import { useTraceSource } from "@/lib/e2eTrace";
 import { positionLabel } from "@/lib/placement";
 import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
-import { topRowTouch } from "@/components/seatLayout";
+import { SLAB_SIDE, topRowTouch } from "@/components/seatLayout";
 import {
   PILL_BORDER,
   PILL_FACE,
@@ -79,7 +79,6 @@ const MOVED = -1;
 /** The closed pill's words are laid out in this much, past the pill's own edge: in its width, which follows them, new words would wrap until it had grown. */
 const WORDS_ROOM = 400;
 /** The solid side a slab shows under it. */
-const SLAB_SIDE = 3;
 
 // The open panel's own px, multiplied by `anchor.unit`.
 const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };

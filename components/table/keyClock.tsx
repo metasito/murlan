@@ -3,15 +3,14 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 import Svg, { Path } from "react-native-svg";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { urgentThresholdSeconds } from "@/components/turnTimerUi";
+import { KEY_RING, KEY_RING_REACH, SEAT_SECONDS } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, Enamel, Font, TableLook } from "@/lib/theme";
 import { useSecondsLeft, type CountdownClock } from "./countdown";
 import { TableText } from "./TableText";
 
-const RING = { off: 2.5, stroke: 3.5, groove: 5.5 };
-/** What the ring takes round a key, in points of the furniture. */
-export const KEY_RING_REACH = RING.off + (RING.stroke + RING.groove) / 2;
-const BEAD = { h: 22, minW: 28, padX: 7, edge: 2 };
+const RING = KEY_RING;
+const BEAD = { h: SEAT_SECONDS.h, minW: SEAT_SECONDS.w, padX: 7, edge: 2 };
 const BEAD_FS = 14.5;
 /** The smallest the count is drawn: it is read at a glance, and only when time runs out. */
 const BEAD_FS_MIN = 13;

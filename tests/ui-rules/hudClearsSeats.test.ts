@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
 import { pileReachBelow } from "../../components/flightPose.ts";
 import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
-import { HAT_REACH, handVisibleH } from "../../components/seatLayout.ts";
+import { figureReach, handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
 import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
 import { pillAround, pillFit, pillOpen, scorePillBox } from "../../components/table/scorePillModel.ts";
@@ -58,7 +58,7 @@ test("the standings, open on four seats, stop short of the menu key, the top sea
           const box = scorePillBox(open, pill);
           const end = box.x + box.w;
           assert.ok(end < Math.min(top.x, rects.fanTop!.x, layout.sentence.x), `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${end}, over the top seat`);
-          const hat = anchors.left.x + layout.seats.left.w * HAT_REACH;
+          const hat = anchors.left.x + figureReach(layout.scale, "left").half;
           assert.ok(box.x >= hat && box.x >= rects.menu!.x + rects.menu!.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} is over the left seat's hat to ${hat}, or the menu key`);
           assert.ok(box.y + box.h <= rects.pile!.y, `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${box.y + box.h}, over the pile`);
           assert.ok(pill.fit * pill.unit > READABLE, `${w}×${h}, ${rows} rows: drawn at ${pill.fit * pill.unit}`);

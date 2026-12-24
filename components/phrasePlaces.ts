@@ -7,7 +7,7 @@
 import { CARD_H, FIELD_SCALE } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
-import { HAT_REACH, keyScale, pastPhone, type FlyDirection } from "./seatLayout.ts";
+import { figureReach, keyScale, pastPhone, type FlyDirection } from "./seatLayout.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
@@ -43,7 +43,7 @@ export function phraseSet(scale: number): { fontSize: number; lineHeight: number
 const BOARD_ORDER: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 
 /** How far in from a side seat's middle its figure and its hand reach over the cloth. */
-const sideIn = ({ scale, seats }: Pick<TableLayout, "scale" | "seats">) => Math.max(drawnFanBounds(scale).sideReach, HAT_REACH * seats.left.w) + Spacing.xs;
+const sideIn = ({ scale }: Pick<TableLayout, "scale">) => Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "left").half) + Spacing.xs;
 /** How far the pile reaches from its middle, up and down. */
 const pileHalf = (scale: number) => CARD_H(scale * FIELD_SCALE) / 2 + PILE_TILT_OUT * scale;
 const topHalf = (scale: number) => drawnFanBounds(scale).topW / 2 + Spacing.xs;

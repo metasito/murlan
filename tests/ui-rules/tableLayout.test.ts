@@ -9,7 +9,7 @@ import type { CardFrom } from "../../components/flightPose.ts";
 import {
   arrangeOpponents,
   CHIP_H,
-  HAT_REACH,
+  figureReach,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
   handVisibleH,
@@ -191,12 +191,12 @@ test("under the row a vote stands at the left and the table's sentence at the ri
       const what = `${width}×${height} at ${name}`;
       const half = drawnFanBounds(l.scale).topW / 2;
       const [left, right] = [l.votes, l.sentence];
-      assert.ok(left.x >= l.anchors.left.x + HAT_REACH * l.seats.left.w && left.x + left.w <= l.anchors.top.x - half, `${what}: the vote`);
+      assert.ok(left.x >= l.anchors.left.x + figureReach(l.scale, "left").half && left.x + left.w <= l.anchors.top.x - half, `${what}: the vote`);
       assert.equal(intersects(right, l.corners.reactions!), false, `${what}: the sentence meets the reactions key`);
-      assert.ok(right.x >= l.anchors.top.x + half && right.x + right.w <= l.anchors.right.x - HAT_REACH * l.seats.right.w, `${what}: the sentence`);
+      assert.ok(right.x >= l.anchors.top.x + half && right.x + right.w <= l.anchors.right.x - figureReach(l.scale, "right").half, `${what}: the sentence`);
       const pileTop = l.anchors.pile.y - CARD_H(l.scale * FIELD_SCALE) / 2;
       const lost = right.y + stackedHeight(l.furniture, 1);
-      assert.ok(right.y >= l.anchors.top.y + (SEAT_LINE.top.name + SEAT_LINE.nameH / 2) * l.furniture && lost <= pileTop, `${what}: a lost link's plate ends at ${lost}, over a pile from ${pileTop}`);
+      assert.ok(right.y >= l.topRow.y + (l.topRow.h + SEAT_LINE.nameH * l.furniture) / 2 && lost <= pileTop, `${what}: a lost link's plate ends at ${lost}, over a pile from ${pileTop}`);
       assert.ok(left.y >= l.topRow.y + l.topRow.h && left.y + left.h <= pileTop, `${what}: the vote's touch`);
     }
 });
@@ -437,7 +437,7 @@ describe("the middle band, the hand zone and the hand window", () => {
 
   test("the middle band spans the table from the top band down to the hand zone", () => {
     for (const { what, l } of tables) {
-      near(l.midBand.y, l.frame.tableTop + topBandHeight(l.scale), `${what} top`);
+      near(l.midBand.y, l.frame.tableTop + topBandHeight(l.frame, l.scale), `${what} top`);
       near(l.midBand.y + l.midBand.h, l.handZone.y, `${what} foot`);
       assert.deepEqual([l.midBand.x, l.midBand.w], [l.handZone.x, l.handZone.w], what);
     }

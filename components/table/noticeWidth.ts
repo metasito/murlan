@@ -87,8 +87,8 @@ export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { siz
 }
 
 /** GIOCA's sub-label as the key sets it: the words in at most two lines of the key's width, or null where they would be clipped. */
-export function keySub(words: string, scale: number, locale: NoticeLocale): string | null {
-  const room = actionBtnSize(scale) * KEY_ASPECT - 2 * KEY_BORDER;
+export function keySub(words: string, scale: number, locale: NoticeLocale, keyW = actionBtnSize(scale) * KEY_ASPECT): string | null {
+  const room = keyW - 2 * KEY_BORDER;
   const width = (s: string) => faceWordsWidth("regular", { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: false }, locale, s);
   let lines = 1;
   let line = "";

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { cardScale, physicalTouchTarget } from "../../components/cardFaceModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
-import { HAT_REACH } from "../../components/seatLayout.ts";
+import { figureReach } from "../../components/seatLayout.ts";
 import { drawnFanBounds } from "../../components/fanGeometry.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
@@ -62,7 +62,7 @@ function derived(c: { viewport: string; insets: string }) {
   const at = place(c);
   const layout = tableLayout(at);
   const { pill, frame, buttons, seats, furniture: u } = layout;
-  const hat = layout.anchors.left.x + HAT_REACH * seats.left.w;
+  const hat = layout.anchors.left.x + figureReach(layout.scale, "left").half;
   return {
     actual: {
       votes: layout.votes,

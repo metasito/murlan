@@ -16,9 +16,10 @@ import type { NoticeRun } from "./table/noticeModel.ts";
 // that read them, so one module owns the number and the frame maths in
 // tableFrame.ts can use it directly.
 
-/** A side seat's centre and the table's rim, in from the side margin, in points of the table's furniture (`keyScale`). */
-export const SIDE_SEAT_IN = 43;
-export const RIM_IN = 87;
+/** A side seat's centre, in from the side margin, in points of the table's furniture (`keyScale`). */
+export const SIDE_SEAT_IN = 45;
+/** The least air, in window points, between any two things on the table, and from any of them to what the device leaves it. */
+export const CLEAR = { apart: 6, edge: 4 };
 
 const ACTION_BTN = 64;
 /** PASSA and GIOCA's width for their height. */
@@ -32,10 +33,11 @@ export const KEY_SUB_FS = 13;
 export const KEY_BORDER = 1;
 /** A comfortable thumb, in physical points — never `48 * scale`. */
 export const ACTION_BTN_FLOOR = 48;
-const KEY_FOOT = 20;
-/** How far above the window's foot the keys stand. */
+const KEY_FOOT = 17;
+/** How far above the window's foot the keys stand: their side and the ring round GIOCA clear of the home indicator. */
 export function keyFoot(bottomPad: number, scale: number): number {
-  return Math.max(bottomPad, KEY_FOOT * keyScale(scale));
+  const u = keyScale(scale);
+  return Math.max(KEY_FOOT * u, bottomPad + CLEAR.edge + (KEY_SIDE + KEY_RING_REACH) * u);
 }
 /** Hand to button, and button to the edge of the play area. */
 export const HAND_ZONE_GAP = 22;
@@ -239,24 +241,37 @@ export function seatDisc(scale: number, place: OpponentSide): number {
   return SEAT_DISC[place === "top" ? "top" : "side"] * keyScale(scale);
 }
 /** How large a seat's figure stands on its medal. */
-export const SEAT_STATURE: Record<OpponentSide, number> = { left: 1.2, right: 1.2, top: 1 };
+export const SEAT_STATURE: Record<OpponentSide, number> = { left: 1.12, right: 1.12, top: 1 };
+/** The widest and the tallest hat of the pictures `Figure` draws, from the medal's middle, and the eyes' foot under it, in medals for a stature of 1. */
+const FIGURE_REACH = { half: 0.57, over: 1.13, stands: 0.29, eyes: 0.12 };
+/** What a seat's figure covers of its medal and over it, whatever hat it wears: half its width, how far over the medal's middle, and how far under it the eyes end. */
+export function figureReach(scale: number, side: OpponentSide): { half: number; over: number; eyes: number } {
+  const [d, tall] = [seatDisc(scale, side), SEAT_STATURE[side]];
+  return { half: FIGURE_REACH.half * tall * d, over: (FIGURE_REACH.over * tall - FIGURE_REACH.stands) * d, eyes: FIGURE_REACH.eyes * d };
+}
+/** The last seconds on a seat's medal: how far past its side the bead stands, and its box. */
+export const SEAT_SECONDS = { out: { top: 20, side: 12 }, w: 28, h: 22 } as const;
+/** The ring the viewer's own turn runs round GIOCA, and what it takes past the key. */
+export const KEY_RING = { off: 1.5, stroke: 3.5, groove: 4.5 };
+export const KEY_RING_REACH = KEY_RING.off + (KEY_RING.stroke + KEY_RING.groove) / 2;
+/** The solid edge a slab stands on, and PASSA and GIOCA on theirs. */
+export const SLAB_SIDE = 3;
+export const KEY_SIDE = 5;
 
 /**
  * A seat's two lines in points of the furniture, from its own middle: `name` with the count beside it, `mark` for a pass,
- * a reconnect or a seat left. A side seat's stand under the hand it holds, and reach `nameIn` and `markIn` inboard; the
- * top seat's mark goes on from its name, and both end `toKey` short of the corner.
+ * a reconnect or a seat left. A side seat's stand under the hand it holds, between the safe edge and the rim; the
+ * top seat's stand on the top row, its mark going on from its name, and end `toKey` short of the corner.
  */
 export const SEAT_LINE = {
-  top: { x: 40, name: -2, toKey: 12 },
-  side: { name: 98, mark: 118, nameIn: 40, markIn: 84, edge: 12 },
+  top: { x: 40, toKey: 12 },
+  side: { name: 96.5, mark: 116.5 },
   nameH: 20,
   markH: 16,
 } as const;
 /** The count beside a seat's name. */
 const SEAT_COUNT_GAP = 6;
 export const SEAT_COUNT = { w: 23, h: 20, gap: SEAT_COUNT_GAP, last: { w: 26, h: 23 } } as const;
-/** How far a side seat's hat reaches to either side of its medal's middle, in shares of the medal. */
-export const HAT_REACH = 0.76;
 const SEAT_NAME_FS = 15;
 
 /** How a seat's name is set. */
