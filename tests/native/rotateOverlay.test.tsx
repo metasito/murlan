@@ -9,7 +9,7 @@ import { Platform } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
 import { RotateOverlay } from '@/components/table/rotateOverlay';
-import { DEFAULT_CARD_BACK, DEFAULT_TABLE_FELT, setCosmetics, TABLE_FELT_IDS } from '@/lib/cosmetics';
+import { DEFAULT_CARD_BACK, setCosmetics, TABLE_FELT_IDS } from '@/lib/cosmetics';
 import { Motion, TablePlain } from '@/lib/theme';
 import { en as locale } from '@/locales/en';
 
@@ -43,7 +43,7 @@ it.each(TABLE_FELT_IDS)('the cover draws the %s table to a player who chose it',
   const view = await render(<RotateOverlay up />);
   expect(view.getByTestId(`mini-table-${felt}`, { includeHiddenElements: true })).toHaveStyle({ backgroundColor: TablePlain[felt].cloth });
   await view.unmount();
-  setCosmetics(DEFAULT_CARD_BACK, DEFAULT_TABLE_FELT);
+  setCosmetics(DEFAULT_CARD_BACK, null);
 });
 
 describe('the cover once the window has turned', () => {

@@ -2,12 +2,16 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { TableFeltId } from "@/lib/cosmetics";
 import { TableLook, TablePlain } from "@/lib/theme";
 
-/** The table at a glance in its plain colours: its room, and its rimmed cloth running off the near edge. */
-export function MiniTable({ cloth, style, children }: { cloth: TableFeltId; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
-  const plain = TablePlain[cloth];
+/** The table at a glance in its plain colours: its room, and its rimmed cloth running off the near edge. Several cloths share it, side by side. */
+export function MiniTable({ cloth, style, children }: { cloth: TableFeltId | readonly TableFeltId[]; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+  const cloths = typeof cloth === "string" ? [cloth] : cloth;
+  const bands = (part: "room" | "cloth") => cloths.slice(1).length > 0 && cloths.map((id) => <View key={id} style={[styles.band, { backgroundColor: TablePlain[id][part] }]} />);
   return (
-    <View style={[styles.room, { backgroundColor: plain.room }, style]}>
-      <View testID={`mini-table-${cloth}`} style={[styles.table, { backgroundColor: plain.cloth }]} />
+    <View style={[styles.room, { backgroundColor: TablePlain[cloths[0]].room }, style]}>
+      <View style={styles.side}>{bands("room")}</View>
+      <View testID={`mini-table-${cloths.join("-")}`} style={[styles.table, { backgroundColor: TablePlain[cloths[0]].cloth }]}>
+        {bands("cloth")}
+      </View>
       {children}
     </View>
   );
@@ -15,8 +19,12 @@ export function MiniTable({ cloth, style, children }: { cloth: TableFeltId; styl
 
 const styles = StyleSheet.create({
   room: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  side: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, flexDirection: "row" },
+  band: { flex: 1 },
   table: {
     position: "absolute",
+    flexDirection: "row",
+    overflow: "hidden",
     left: "9%",
     right: "9%",
     top: "14%",

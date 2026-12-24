@@ -490,19 +490,21 @@ export const PressedFace = {
 //
 // Every alternate is at or below the green's luminance at every stop, so the
 // contrast ratios tests/ui-rules/contrast.test.ts pins against `Colors.felt` are a
-// floor for all four — pinned by tests/ui-rules/cosmetics.test.ts.
+// floor for all of them — pinned by tests/ui-rules/cosmetics.test.ts.
 export const FeltGradients = {
   verde:    ['#2E9F62', '#23854F', '#186B41', '#0F4E31', '#093320'],
-  blu:      ['#1F8A93', '#197279', '#135A60', '#0D4247', '#082C30'],
+  blu:      ['#2F55DE', '#2444C4', '#1B35A2', '#13267A', '#0C1A56'],
   bordeaux: ['#9A3A5E', '#80304E', '#66263F', '#4C1C2F', '#331320'],
+  rosso:    ['#B4452A', '#96341D', '#762714', '#561A0D', '#381007'],
   notte:    ['#566878', '#475765', '#394652', '#2B353F', '#1E252C'],
 } as const;
 
 /** Per felt: its room and its cloth in the flat, under the table's picture while it loads, and the dust a card raises off it, which is also the tint of its light. */
 export const TablePlain = {
-  verde:    { room: '#1C402D', cloth: '#1E6139', dust: '#C4E8CE' },
-  blu:      { room: '#1C3F4A', cloth: '#1E6573', dust: '#C4D6F6' },
-  bordeaux: { room: '#411E27', cloth: '#732641', dust: '#F0CCD4' },
+  verde:    { room: '#1C513A', cloth: '#1E6241', dust: '#C4E8CE' },
+  blu:      { room: '#1D2779', cloth: '#2038A5', dust: '#C6D4FA' },
+  bordeaux: { room: '#5D1E31', cloth: '#81223E', dust: '#F0CCD4' },
+  rosso:    { room: '#5D211C', cloth: '#7E2B20', dust: '#F6D2BE' },
   notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
 } as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
 

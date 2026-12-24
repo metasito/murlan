@@ -589,9 +589,11 @@ export const it: Record<keyof typeof en, string> = {
   "cosmetics.back.rubino": "Rubino",
   "cosmetics.back.zaffiro": "Zaffiro",
   "cosmetics.back.inchiostro": "Inchiostro",
+  "cosmetics.felt.byMode": "Come la modalità",
   "cosmetics.felt.verde": "Verde",
-  "cosmetics.felt.blu": "Blu",
+  "cosmetics.felt.blu": "Blu reale",
   "cosmetics.felt.bordeaux": "Bordeaux",
+  "cosmetics.felt.rosso": "Mattone",
   "cosmetics.felt.notte": "Notte",
 
   // ----------------------------------------------------------------- month.*

@@ -11,12 +11,12 @@ import { CardView } from "@/components/CardView";
 import { MenuButton } from "@/components/MenuButton";
 import { tableScale } from "@/components/cardFaceModel";
 import { keyScale } from "@/components/seatLayout";
+import { useCloth } from "./cloth";
 import { MiniTable } from "./miniTable";
 import { TableText } from "./TableText";
 import { portraitOverlayStyles } from "./chrome";
 import { ROTATE_SETTLED, ROTATE_UPRIGHT, rotateGlyphAngle } from "./rotateGlyph";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { useTableFeltId } from "@/lib/cosmetics";
 import { landscapeHelp, turnToLandscape, useOrientedWindow, type LandscapeHelp } from "@/lib/device/orientation";
 import type { Card } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -77,7 +77,7 @@ function FannedCard({ card, spread, keyframes, moving }: (typeof FAN)[number] & 
 
 /** The table in the player's hand, turning the way they are asked to turn it; lying still for a window, which nobody turns. */
 function TurningTable({ turns, unit }: { turns: boolean; unit: number }) {
-  const cloth = useTableFeltId();
+  const cloth = useCloth();
   const turning = useAmbient(turns ? { keyframes: TURNING, duration: PERIOD } : null);
   return (
     <View style={{ width: PHONE.w * unit, height: (turns ? PHONE.w : PHONE.h) * unit, alignItems: "center", justifyContent: "center" }}>
