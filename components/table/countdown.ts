@@ -95,22 +95,22 @@ export function wholeSeconds(ms: number): number {
   return Math.ceil(ms / 1000);
 }
 
-/** Whole seconds left in `clock`, re-rendering only its reader on each whole second of what remains, and only while `on`. */
-export function useSecondsLeft(clock: CountdownClock, on = true): number {
+/** Whole seconds left in `clock`, re-rendering only its reader on each whole second of what remains, and only while `on`. A reader that shows only the last seconds passes `from`, the count it still shows nothing at: more than that reads as `from`, and re-renders nothing. */
+export function useSecondsLeft(clock: CountdownClock, on = true, from = Infinity): number {
   // A new window shows full in the same render, so its first frame is never the last one's remainder.
-  const full = wholeSeconds(clock.seconds * 1000);
+  const full = Math.min(wholeSeconds(clock.seconds * 1000), from);
   const [shown, setShown] = useState({ key: clock.key, left: full });
   if (shown.key !== clock.key) setShown({ key: clock.key, left: full });
   useEffect(() => {
     let id: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       const ms = Math.max(0, clock.seconds * 1000 - clock.elapsedMs());
-      const left = wholeSeconds(ms);
+      const left = Math.min(wholeSeconds(ms), from);
       setShown((s) => (s.key === clock.key && s.left === left ? s : { key: clock.key, left }));
       if (on && clock.counting && ms > 0) id = setTimeout(tick, ms % 1000 || 1000);
     };
     tick();
     return () => clearTimeout(id);
-  }, [clock, on]);
+  }, [clock, on, from]);
   return shown.left;
 }

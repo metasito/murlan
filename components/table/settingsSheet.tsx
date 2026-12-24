@@ -177,7 +177,7 @@ export function GameSettingsSheet({
                   onClose();
                 }}
                 accessibilityRole="button"
-                accessibilityLabel={t("settings.closeA11yLabel")}
+                accessibilityLabel={t("common.close")}
                 style={pressDim([sheetStyles.close, { width: target, height: target, marginRight: -Spacing.sm * scale }])}
               >
                 <Ionicons name="close-outline" size={tableFontSize(IconSize.l, scale)} color={Colors.text} {...a11yHidden()} />

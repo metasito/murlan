@@ -397,8 +397,9 @@ function useRise(up: boolean, u: number) {
 
 /** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
 function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: number; side: OpponentSide }) {
-  const left = useSecondsLeft(clock, clock.counting);
-  if (left <= 0 || left > urgentThresholdSeconds(clock.seconds)) return null;
+  const urgent = urgentThresholdSeconds(clock.seconds);
+  const left = useSecondsLeft(clock, clock.counting, urgent + 1);
+  if (left <= 0 || left > urgent) return null;
   const out = -SECONDS_OUT * scale;
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
@@ -413,7 +414,7 @@ function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: numb
 function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean; place?: number; scale: number }) {
   const { t } = useTranslation();
   const u = keyScale(scale);
-  const box = seatCountBox(last ? 1 : cards);
+  const box = seatCountBox(last);
   const text = { fontSize: tableFontSize(last ? LAST_FS : COUNT_FS, u) };
   const { swell, glow } = useLastSwell(last);
   const corner = { borderRadius: COUNT_RADIUS * u };
@@ -519,7 +520,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   const hand = finishPos === undefined ? cards : 0;
   const u = keyScale(scale);
 
-  const counts = finishPos === undefined ? cards > 0 : placementMetal(finishPos, seats) === null;
+  // Priced from the hand it is dealt, not the cards landed so far: the name keeps one place through the deal.
+  const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
   const row = seatNameRow(nameLine, player.name, counts ? held : null, scale, locale, osFontScale).rect;
@@ -559,7 +561,11 @@ export const OpponentSeat = memo(function OpponentSeat({
           >
             {player.name}
           </TableText>
-          {counts && <SeatCount cards={cards} last={finishPos === undefined && held === 1} place={finishPos} scale={scale} />}
+          {counts && (cards > 0 || finishPos !== undefined ? (
+            <SeatCount cards={cards} last={finishPos === undefined && held === 1} place={finishPos} scale={scale} />
+          ) : (
+            <View style={{ flexShrink: 0, width: (SEAT_COUNT.gap + seatCountBox(held === 1).w) * u }} />
+          ))}
         </View>
       )}
       {!focusMode && says && under && (
