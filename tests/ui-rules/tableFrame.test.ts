@@ -7,6 +7,7 @@ import {
   CHIP_H,
   HAND_WIDTH_SHARE,
   KEY_ASPECT,
+  CLEAR,
 } from "../../components/seatLayout.ts";
 import { drawnShortEdge, tableScale } from "../../components/cardFaceModel.ts";
 import { bannerTop, computeTableFrame, sideMargin } from "../../components/tableFrame.ts";
@@ -62,8 +63,8 @@ describe("sideMargin", () => {
   });
 
   test("a cutout on either side is cleared, by both sides alike", () => {
-    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 59, right: 0 }, 1), 59);
-    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 0, right: 59 }, 1), 59);
+    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 59, right: 0 }, 1), 59 + CLEAR.edge);
+    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 0, right: 59 }, 1), 59 + CLEAR.edge);
   });
 
   test("the table stands on the window's centre line, off every cutout, whichever side it is on", () => {
@@ -85,8 +86,8 @@ describe("computeTableFrame", () => {
   test("each edge clears both the safe area and the table's own padding", () => {
     const f = frameOf();
     assert.equal(f.tableTop, 20);
-    assert.equal(f.tableLeft, 44);
-    assert.equal(f.tableRight, 44);
+    assert.equal(f.tableLeft, 44 + CLEAR.edge);
+    assert.equal(f.tableRight, 44 + CLEAR.edge);
     assert.equal(f.tableBottom, 20);
     assert.ok(f.pad > 0, "nothing separates the chrome from the table's edge");
   });
@@ -106,9 +107,9 @@ describe("computeTableFrame", () => {
     assert.equal(f.rightPad, insets.right);
   });
 
-  test("the hand gets what the two buttons and their gaps leave", () => {
+  test("the hand gets what the two buttons at the cutout and their gaps leave", () => {
     const f = frameOf();
-    const tableW = 800 - f.tableLeft - f.tableRight;
+    const tableW = 800 - insets.left - insets.right;
     assert.equal(f.handAvailW, tableW - (actionBtnSize(1) * KEY_ASPECT + HAND_ZONE_GAP) * 2);
   });
 

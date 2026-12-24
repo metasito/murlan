@@ -8,11 +8,12 @@ import { test, expect } from "./fixtures";
 import { dismissStartAnnouncement, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
 import { driveSeats } from "./helpers/bot";
+import { SEAT_LIT } from "./helpers/selectors";
 
 const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
 /** The prompt's wrapper is on both seats' chips; only the winner's reads "Scegli da 3 a 10". */
 const WINNER_PROMPT = '[data-testid="exchange-prompt"]:has-text("Scegli da 3 a 10")';
-const OTHER_ON_MOVE = '[data-testid="top-seat"] [data-seat-lit="true"]';
+const OTHER_ON_MOVE = `[data-testid="top-seat"] [${SEAT_LIT}="true"]`;
 const JOLLY = '[data-testid="hand-row"] [aria-label^="Jolly"]';
 const SHOTS = process.env.E2E_SHOTS_DIR;
 

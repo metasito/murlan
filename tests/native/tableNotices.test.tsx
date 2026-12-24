@@ -598,7 +598,7 @@ describe('the end-match vote', () => {
 describe('the Riprova key', () => {
   it('retries on a press', async () => {
     const retry = jest.fn();
-    const r = await render(<RetryKey onPress={retry} label="Riprova" size={64} scale={1} />);
+    const r = await render(<RetryKey onPress={retry} label="Riprova" size={64} width={78} scale={1} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Riprova' }));
     expect(retry).toHaveBeenCalledTimes(1);
     await r.unmount();

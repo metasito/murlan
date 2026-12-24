@@ -147,7 +147,7 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
 }
 
 /** Under this much room, in points, the table's sentence takes a third line. */
-const SENTENCE_NARROW = 108;
+const SENTENCE_NARROW = 118;
 
 /** `room` is the width the table gives the plate, which it is held to whatever it holds. */
 export function noticeBox(kind: NoticeKind, scale: number, room?: number): NoticeBox {

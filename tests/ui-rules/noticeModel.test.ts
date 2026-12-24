@@ -25,7 +25,7 @@ test("the bar and a seat's mark are set in the furniture's own points, with noth
       assert.deepEqual([box.tracking, box.strongTracking], [0, 0], kind);
     }
   }
-  assert.deepEqual([noticeBox("turn", 1, 100), noticeBox("turn", 1, 110)].map((b) => [b.lines, b.height]), [[3, 54], [2, 36]], "a narrow room gives the sentence a third line");
+  assert.deepEqual([noticeBox("turn", 1, 100), noticeBox("turn", 1, 120)].map((b) => [b.lines, b.height]), [[3, 54], [2, 36]], "a narrow room gives the sentence a third line");
   for (const s of SCALES) for (const room of [100, 200]) {
     const box = noticeBox("turn", s, room);
     assert.ok(box.lines * box.lineHeight! <= box.height!, `the sentence's ${box.lines} lines stand inside its plate at ${s}`);

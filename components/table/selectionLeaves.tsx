@@ -73,6 +73,7 @@ export function GiocaControl({
   onGive,
   clock,
   size,
+  width,
   scale,
 }: {
   store: SettledSelection;
@@ -87,6 +88,7 @@ export function GiocaControl({
   onGive: (cardId: string) => void;
   clock: ComponentProps<typeof GiocaButton>["clock"];
   size: number;
+  width: number;
   scale: number;
 }) {
   const { t, locale } = useTranslation();
@@ -119,7 +121,7 @@ export function GiocaControl({
     <GiocaButton
       face={face}
       label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
-      sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(comboName(staged.combo.type, t), scale, locale)}
+      sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(comboName(staged.combo.type, t), scale, locale, width)}
       rejectX={rejectX}
       flashStyle={flashStyle}
       swell={swell}
@@ -130,6 +132,7 @@ export function GiocaControl({
       a11yLabel={giveName ?? (staged.playable ? t("gameTable.playA11yValid") : t("gameTable.playA11yUnavailable", { reason }))}
       clock={clock}
       size={size}
+      width={width}
       scale={scale}
     />
   );

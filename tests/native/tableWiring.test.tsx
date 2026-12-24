@@ -106,7 +106,9 @@ describe.each(SCREENS)('on $name', (screenSize) => {
 
     for (const id of ['btn-passa-box', 'btn-gioca-box']) {
       const box = styleOf(byTestId(id));
-      expect(box.width).toBeCloseTo(actionBtnSize(scale) * KEY_ASPECT, 9);
+      // Beside a cutout a key gives width up before the hand does, never below its own height.
+      expect(box.width).toBeLessThanOrEqual(actionBtnSize(scale) * KEY_ASPECT + 1e-9);
+      expect(box.width).toBeGreaterThanOrEqual(actionBtnSize(scale));
       expect(box.height).toBe(actionBtnSize(scale));
     }
 

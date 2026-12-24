@@ -62,7 +62,7 @@ import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
-import { pillSays, ScorePill, standingsSpoken } from "@/components/table/scorePill";
+import { pillSays, ScorePill, standingsSpoken, usePillNeeds } from "@/components/table/scorePill";
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
@@ -72,7 +72,7 @@ import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, t
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
-import { pillAround, pillFit, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
+import { pillAround, pillFit, pillOpen, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
 import { matchBoardFor, pillRace, pillRowName, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { PileNote, WindowTurnChip } from "@/components/table/notices/hud";
@@ -588,6 +588,8 @@ export function GameTable({
       finishingOrder: gameState.finishingOrder,
       viewerId: sideId,
     });
+  const fontScale = PixelRatio.getFontScale();
+  const pillNeed = usePillNeeds(pillStandings);
   const matchOnTable = gameState.roundOver && matchOver && matchActions !== undefined;
   const roundPlace = sideId && gameState.roundOver && !matchOver ? gameState.finishingOrder.indexOf(sideId) + 1 : 0;
   const resultOnTable = !leftTable && (roundVote !== null || (roundResult !== undefined && roundPlace > 0));
@@ -606,7 +608,6 @@ export function GameTable({
   const pillDrawn = pillStandings !== undefined && !matchScore?.single;
   const { total, place } = pillStandings?.mine ?? {};
   const target = matchScore?.target;
-  const fontScale = PixelRatio.getFontScale();
   const scoreAtRest = React.useMemo(() => {
     const { brief } = layout.pill;
     const says = pillSays(total === undefined || target === undefined || place === undefined ? undefined : { place, total, target }, brief, t);
@@ -616,7 +617,7 @@ export function GameTable({
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
   const liveFit = pillFit(scoreAtRest, layout.standings.right, layout.standings.foot, pillRows);
   const scoreBox = scorePillBox(0, scoreAtRest);
-  const pillAnchor = { ...scoreAtRest, rows: pillRows };
+  const pillAnchor = pillNeed ? pillOpen({ ...scoreAtRest, rows: pillRows, fit: liveFit }, layout.standings.right, pillNeed) : scoreAtRest;
 
   const arrival = useArrival();
   const rise = useTableRise(arrival, H);
@@ -1476,6 +1477,7 @@ export function GameTable({
                     onPress={handlePass}
                     a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
                     size={actionBtn}
+                    width={buttons.gioca.w}
                     scale={keyScale(scale)}
                   />
                 </Animated.View>
@@ -1525,7 +1527,7 @@ export function GameTable({
 
               {!spectating && connectionNote?.state === "lost" && connectionNote.action && (
                 <View testID="retry-slot" style={[styles.handButton, layout.placed.gioca]}>
-                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} scale={keyScale(scale)} />
+                  <RetryKey onPress={connectionNote.action.onPress} label={connectionNote.action.label} size={actionBtn} width={buttons.gioca.w} scale={keyScale(scale)} />
                 </View>
               )}
 
@@ -1548,6 +1550,7 @@ export function GameTable({
                     onGive={onExchangeGive}
                     clock={keys.gioca && (shownTurnIsMine || exchange.open) ? { countdown, timed: turn.clock.active } : null}
                     size={actionBtn}
+                    width={buttons.gioca.w}
                     scale={keyScale(scale)}
                   />
                 </Animated.View>

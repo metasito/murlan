@@ -6,9 +6,15 @@ import { test, expect } from "./fixtures";
 import { offlineSave, resumeOnVirtualClock, resumeSaved } from "./helpers/offlineSeed";
 import { playLowest } from "./helpers/seededTables";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
+import { seenRects } from "./helpers/drawnRects";
+import { setSafeArea } from "./helpers/safeArea";
 import { atRest } from "./helpers/settle";
 import { installVirtualClock, STEP_MS, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { ROUND_STEPS, roundResultDealMs } from "../../lib/timeline/roundEnding";
+import { OVER_INSET } from "../../components/seatLayout";
+import { crowded } from "../../components/tableRects";
+import { createDeck } from "../../lib/game/gameEngine";
+import { SETTINGS_KEY } from "../../lib/storageKeys";
 import { it } from "../../locales/it";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -74,6 +80,37 @@ test("the open standings hang from the closed pill's top, clear of every seat â€
     await atRest(page, '[data-testid="score-pill-plate"]');
   }
 });
+
+/** The table's windows, and the notch each phone may have at either side with its home bar under it. */
+const FULL_AT = [[568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [1180, 820], [1440, 900]] as const;
+const NOTCH = { top: 0, bottom: 21, left: 62, right: 62 };
+const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
+const LONG_NAMES = ["Ana", "Massimiliano_Ferr_87", "Alessandro_Bianchi_9", "Wilhelmina_Wagner_90"];
+const FIVE = ["5_clubs", "6_hearts", "7_spades", "8_diamonds", "9_clubs"];
+
+for (const [seats, playOnLeft] of [[4, false], [4, true], [3, false], [2, true]] as const)
+  test(`with ${seats} at the table${playOnLeft ? ", played on the left" : ""}, full hands, long names and a play on it, everything drawn is clear of everything else, the rim and the glass, at every size`, async ({ page, baseURL }) => {
+    test.setTimeout(4 * 60_000);
+    await page.setViewportSize(PHONES[0]);
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft })] as const);
+    const free = createDeck().map((c) => c.id).filter((id) => !FIVE.includes(id));
+    const holding = Array.from({ length: seats }, (_, i) => free.slice(12 * i, 12 * (i + 1)));
+    const save = offlineSave({ seats, holding, names: LONG_NAMES, scores: { player_0: 100 }, target: 101, pile: { cards: FIVE, by: 1 }, state: { passCount: seats - 2 } });
+    await resumeSaved(page, baseURL!, save, { holdTurn: true });
+    const broken: string[] = [];
+    for (const [width, height] of FULL_AT)
+      for (const insets of width >= 740 && height < 500 ? [NONE, NOTCH] : [NONE]) {
+        await page.setViewportSize({ width, height });
+        await setSafeArea(page, insets.left, insets.bottom, insets.right, insets.top);
+        await atRest(page, '[data-testid="game-table"]');
+        const { cloth, ...drawn } = await seenRects(page);
+        const where = `${width}Ã—${height}${insets === NOTCH ? " with a notch" : ""}`;
+        expect(Object.keys(drawn).length, `${where}: only ${Object.keys(drawn).join(", ")} drawn`).toBeGreaterThanOrEqual(7 + 3 * (seats - 1));
+        const safe = { x: insets.left, y: insets.top, w: width - insets.left - insets.right, h: height - insets.bottom * OVER_INSET };
+        broken.push(...crowded({ drawn, rim: cloth!, safe }).map((said) => `${where}: ${said}`));
+      }
+    expect(broken).toEqual([]);
+  });
 
 const ENDINGS = [
   // The viewer's only card, a 2, goes out first; the bots run theirs out behind it.

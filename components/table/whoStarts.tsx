@@ -6,7 +6,7 @@ import { tableFontSize } from "@/components/cardFaceModel";
 import type { TableLayout } from "@/components/tableLayout";
 import { a11yHidden, A11yStatus, a11yTabStop } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { getCardDisplayRank, getSuitSymbol, type StartReason } from "@/lib/game/gameEngine";
+import { getCardDisplayRank, getSuitSymbol, START_CARD, type StartReason } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { Font, Layer, motionMs, TableLook } from "@/lib/theme";
@@ -35,7 +35,7 @@ export function whoStartsWords(t: TFunction, { reason, starterName, starterIsVie
   const suit = card ? getSuitSymbol(card.suit) : "";
   const why = WHY[reason.type];
   const sub =
-    card && !(card.rank === "3" && card.suit === "spades")
+    card && card.id !== START_CARD.id
       ? t("gameShared.startReasonCardSub")
       : nothingBack
         ? t(nothingBack.isViewer ? "gameShared.startReasonOneWaySubYou" : "gameShared.startReasonOneWaySub", { name: nothingBack.name })

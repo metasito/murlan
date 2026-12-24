@@ -17,7 +17,8 @@ export const PILL_FACE = { padL: 6, padR: 13, gap: Spacing.sm, chipH: 32, chipPa
 const MEASURE_ROUNDING = 1.5;
 /** The bare table the closed pill leaves before the top seat when it says its words in full, in points of the furniture. */
 const FULL_AIR = 44;
-const OPEN_W = 180;
+/** The open panel at its narrowest. */
+export const OPEN_W = 180;
 /** How far past its width the panel springs as it opens, as a share of its growth, and the air it keeps at that. */
 const OPEN_OVERSHOOT = 0.03;
 const OPEN_AIR = 2;
@@ -25,17 +26,25 @@ const OPEN_AIR = 2;
 const OPEN_FOOT = 5;
 const OPEN_RADIUS = 12;
 
-export const PILL_ROW = { x: 5, y: 23, step: 26, w: 170, h: 25 };
+export const PILL_ROW = { x: 5, y: 23, step: 26, h: 25 };
 /** What stands in a row, in the panel's points; a partner's figure stands `tuck` behind the first. */
 export const PILL_ROW_SET = { padL: 7, padR: 8, between: 5, place: 9, figure: 17, tuck: 9, gain: 18, total: 20, small: 12, text: 13, points: 14 };
 
-/** The room a row leaves the name of one player, or of a team of `figures`. */
-export function rowNameRoom(figures: number): number {
+/** What a row takes beside the name of one player, or of a team of `figures`: its points paid stand in a column only while some are. */
+const besideName = (figures: number, gains: boolean) => {
   const { padL, padR, between, place, figure, tuck, gain, total } = PILL_ROW_SET;
-  return PILL_ROW.w - padL - padR - 4 * between - place - gain - total - figure - (figures - 1) * (figure - tuck);
+  return 2 * PILL_ROW.x + padL + padR + 3 * between + place + total + figure + (figures - 1) * (figure - tuck) + (gains ? between + gain : 0);
+};
+/** The room a row of a panel `openW` wide leaves its name. */
+export const rowNameRoom = (figures: number, gains: boolean, openW = OPEN_W) => openW - besideName(figures, gains);
+/** The least share of its size a name is set at before it is cut. */
+const NAME_LEAST = 0.8;
+/** A row's name in the panel's points: whole at `size` where it fits, else smaller, down to where it is cut. */
+export function rowNameSize(need: number, room: number): number {
+  return PILL_ROW_SET.text * Math.max(NAME_LEAST, Math.min(1, room / need));
 }
 /** The header over the rows: from their left edge inward, and as far in from their right. */
-export const PILL_HEADER = { x: 12, y: 6, w: OPEN_W - 24, between: 6, chevW: 7 };
+export const PILL_HEADER = { x: 12, y: 6, between: 6, chevW: 7 };
 export const PILL_BORDER = 1;
 
 export interface PillAnchor {
@@ -53,6 +62,8 @@ export interface PillAnchor {
   unit: number;
   /** The standings' rows, which the open panel is as tall as. */
   rows: number;
+  /** The open panel's width, in the mockup's px. */
+  openW: number;
   /** The share of its size the open panel is drawn at: below 1 only where the seats beside it leave it less room (`pillFit`). */
   fit: number;
   /** The closed pill says the place and the points without their words. */
@@ -76,6 +87,7 @@ export function pillAnchorFor(at: { left: number; openLeft: number; top: number;
     centreX: at.centreX,
     unit,
     rows: SEATS_MAX,
+    openW: OPEN_W,
     fit: 1,
     brief,
   };
@@ -117,10 +129,22 @@ const openHeight = (rows: number) => {
   return PILL_ROW.y + rows * PILL_ROW.step + OPEN_FOOT;
 };
 
+/** The most the open panel may be wide at its full size, its spring past that included, from its own left edge to `right`. */
+const across = (pill: PillAnchor, right: number) => ((right - pill.openLeft) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW) / (1 + OPEN_OVERSHOOT);
+
 /** The open panel's `fit` in the room it has from its own left edge to `right`, the top seat and its hand, and from its top to `foot`, with `rows` rows. */
 export function pillFit(pill: PillAnchor, right: number, foot: number, rows: number): number {
-  const across = (right - pill.openLeft) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
-  return Math.min(1, across / ((1 + OPEN_OVERSHOOT) * OPEN_W), (foot - pill.top) / pill.unit / openHeight(rows));
+  return Math.min(1, across(pill, right) / OPEN_W, (foot - pill.top) / pill.unit / openHeight(rows));
+}
+
+/** The panel grown until the longest of its names stands whole, as far as its room goes. `need` is that name's width in the panel's points. */
+export function pillOpen(pill: PillAnchor, right: number, need: { name: number; figures: number; gains: boolean }): PillAnchor {
+  return { ...pill, openW: Math.max(OPEN_W, Math.min(besideName(need.figures, need.gains) + need.name, across(pill, right) / pill.fit)) };
+}
+
+/** A row's name in the panel's points, at the size it is set at whole. */
+export function rowNameNeed(name: string, locale: NoticeLocale, osFontScale = 1): number {
+  return faceWordsWidth("bold", { size: PILL_ROW_SET.text * Math.min(osFontScale, TABLE_FONT_SCALE_MAX), tracking: 0, upper: false }, locale, name, "snapped");
 }
 
 export interface PillBox {
@@ -146,7 +170,7 @@ export function scorePillBox(open: number, a: PillAnchor): PillBox {
   "worklet";
   const u = a.unit;
   const k = clamp01(open);
-  const w = lerp(a.restW, OPEN_W * a.fit, Math.min(open, 1 + OPEN_OVERSHOOT)) * u;
+  const w = lerp(a.restW, a.openW * a.fit, Math.min(open, 1 + OPEN_OVERSHOOT)) * u;
   return {
     x: lerp(a.left, a.openLeft, k),
     y: a.top,

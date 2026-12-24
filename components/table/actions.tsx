@@ -16,25 +16,26 @@ import { useTranslation } from "@/lib/i18n";
 import { Enamel, Font, Highlight, Layer, Radius, Spacing, TableLook } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
-import { KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "@/components/seatLayout";
+import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
 
 const LABEL_FS = 19;
 /** Smaller than the one-word keys': the retry's words are the longest a key carries. */
 const RETRY_LABEL_FS = 13;
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
-const SIDE = 5;
+const SIDE = KEY_SIDE;
 /** How much larger GIOCA stands for a moment as it comes alive. */
 const SWELL = 0.07;
 /** The line round PASSA that holds its shape on a red room, and wider as the only move left; gold is the turn's. */
 const LINE = { all: 1.25, onlyMove: 2.5 };
 
 interface KeySize {
-  /** The key's height, never under a comfortable thumb; it is `KEY_ASPECT` as wide. */
+  /** The key's height, never under a comfortable thumb. */
   size: number;
+  width: number;
   scale: number;
 }
 
-const keyFill = ({ size, scale }: KeySize): ViewStyle => ({ position: "absolute", left: 0, right: 0, top: 0, height: size + SIDE * scale });
+const keyFill = ({ size, scale }: Pick<KeySize, "size" | "scale">): ViewStyle => ({ position: "absolute", left: 0, right: 0, top: 0, height: size + SIDE * scale });
 
 /** Everything a key's face holds: its flash behind, its words over it. */
 function OnKey({ scale, flashStyle, children, ...hidden }: { scale: number; flashStyle?: AnimatedStyle<ViewStyle>; children: ReactNode } & ReturnType<typeof a11yHidden>) {
@@ -46,7 +47,7 @@ function OnKey({ scale, flashStyle, children, ...hidden }: { scale: number; flas
   );
 }
 
-const keyBox = ({ size }: KeySize) => ({ width: size * KEY_ASPECT, height: size });
+const keyBox = ({ size, width }: Pick<KeySize, "size" | "width">) => ({ width, height: size });
 
 export function GiocaButton({
   face,
@@ -59,6 +60,7 @@ export function GiocaButton({
   sub,
   clock,
   size,
+  width,
   scale,
 }: KeySize & {
   face: GiocaFace;
@@ -88,7 +90,7 @@ export function GiocaButton({
   return (
     // Named so a device hierarchy can say whether the wrapper or the control
     // inside it is what went missing (#685).
-    <Animated.View testID="btn-gioca-box" style={[keyBox({ size, scale }), pose]}>
+    <Animated.View testID="btn-gioca-box" style={[keyBox({ size, width }), pose]}>
       <Pressable
         testID="btn-gioca"
         onPress={onPress}
@@ -113,16 +115,16 @@ export function GiocaButton({
           </OnKey>
         </KeyFace>
       </Pressable>
-      {ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={size * KEY_ASPECT} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
+      {ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
     </Animated.View>
   );
 }
 
 /** The way back while the link is lost: GIOCA's place, its outlined face, since a tap here is a retry and no play. */
-export function RetryKey({ onPress, label, size, scale }: KeySize & { onPress: () => void; label: string }) {
+export function RetryKey({ onPress, label, size, width, scale }: KeySize & { onPress: () => void; label: string }) {
   const { sunk, sink } = useSink(KEY_TRAVEL * scale);
   return (
-    <View testID="btn-retry-box" style={keyBox({ size, scale })}>
+    <View testID="btn-retry-box" style={keyBox({ size, width })}>
       <Pressable
         testID="btn-retry"
         onPress={onPress}
@@ -151,6 +153,7 @@ export function PassaButton({
   onPress,
   a11yLabel,
   size,
+  width,
   scale,
 }: KeySize & {
   canPass: boolean;
@@ -171,7 +174,7 @@ export function PassaButton({
   const shake = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }] }));
 
   return (
-    <Animated.View testID="btn-passa-box" style={[keyBox({ size, scale }), shake]}>
+    <Animated.View testID="btn-passa-box" style={[keyBox({ size, width }), shake]}>
       <Pressable
         testID="btn-passa"
         onPress={onPress}
