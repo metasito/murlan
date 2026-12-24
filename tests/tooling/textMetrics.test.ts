@@ -152,6 +152,8 @@ const NOT_A_RUN: Record<string, string> = {
   "game.endMatchVoteTallyVoted": "A11yStatus, spoken",
   "game.endMatchVoteButton": "the vote's accessibility label",
   "game.endMatchWithdrawButton": "the vote's accessibility label",
+  "exchange.chipTitle": "spoken to a screen reader, never drawn",
+  "exchange.chipGive": "a ClothWord on one line, cut to the room GivePrompt is given, on no notice",
   "settings.muted": "a volume slider's spoken value, never drawn",
   "settings.volumePercent": "a volume slider's spoken value, never drawn",
   "gameTable.a11yCardMoved": "spoken to a screen reader, never drawn",
