@@ -878,6 +878,7 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const turnCalled = shownTurnIsMine && isMyTurn && !isFinished && !gameState.roundOver && !exchange.open && !deal.dealing && !holdingForStart ? turnOf(gameState) : null;
+  const pileOpen = gameState.lastPlayedCombination === null;
   const touchedTurn = useRef<string | null>(null);
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
     touchedTurn.current = turnCalled;
@@ -1115,7 +1116,7 @@ export function GameTable({
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
           <WhoStartsWords at={layout.bombWord} room={cloth.w * OPENING_ROOM} scale={furniture} who={opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.bombWord} scale={furniture} turn={opening || trickWinnerTag ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} scale={furniture} turn={opening || trickWinnerTag ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
 

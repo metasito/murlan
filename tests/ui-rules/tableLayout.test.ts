@@ -520,6 +520,17 @@ describe("the middle band, the hand zone and the hand window", () => {
     }
   });
 
+  test("the turn is called over every chosen card where the pile is open", () => {
+    for (const { width, height } of WINDOWS)
+      for (const insets of Object.values(INSETS)) {
+        const l = tableLayout({ width, height, insets });
+        const chosenTop = height - l.frame.surplus - l.handRaise - l.handCeiling;
+        const { y, h } = l.turnWord.open;
+        assert.ok(y + h + CLEAR.apart <= chosenTop, `${width}x${height}: the words end at ${y + h}, a chosen card at ${chosenTop}`);
+        assert.ok(y >= l.anchors.top.y, `${width}x${height}: the words reach the top seat`);
+      }
+  });
+
   test("the hand row rests centred in the window, or at one end of its pan when it scrolls", () => {
     let scrolled = 0;
     for (const { what, l } of tables) {
