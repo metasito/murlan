@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { StyleSheet } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -12,29 +11,58 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import type { placementMetal } from "@/lib/placement";
-import { Colors, makeShadow, Motion, withAlpha } from "@/lib/theme";
-import { medalEntrance, medalPulse, medalSheen, roundMedalBeat, roundNoteShown } from "@/lib/timeline/roundEnding";
+import { Colors, Font, makeShadow, Motion, TableLook, withAlpha } from "@/lib/theme";
+import { TableText } from "./TableText";
+import { medalEntrance, medalPulse, medalSheen, roundMedalBeat } from "@/lib/timeline/roundEnding";
 
 /** The seat medal's diameter at scale 1. */
 export const SEAT_MEDAL = 27;
-/** Shares of the diameter: the bezel, the trophy, the drop shadow and the sheen's band. */
-const BEZEL = 0.09;
-const TROPHY = 0.56;
+/** Shares of the diameter: the drop shadow and the sheen's band. */
 const SHADOW_Y = 0.09;
 const SHADOW_BLUR = 0.2;
 const BAND = 0.36;
+const PLACE = 0.55;
 const SHEEN_TILT = "22deg";
-const DIAGONAL = { start: { x: 0.15, y: 0 }, end: { x: 0.85, y: 1 } };
 const SHEEN = [withAlpha(Colors.white, 0), withAlpha(Colors.white, 0.85), withAlpha(Colors.white, 0)] as const;
 
-export type Metal = NonNullable<ReturnType<typeof placementMetal>>;
+/** The podium's medals, and the dark one of a table's last place, whose place is cut into each. */
+const PODIUM = [
+  () => require("../../assets/images/medals/gold.webp") as number,
+  () => require("../../assets/images/medals/silver.webp") as number,
+  () => require("../../assets/images/medals/bronze.webp") as number,
+];
+const LAST: Record<number, () => number> = {
+  2: () => require("../../assets/images/medals/last2.webp") as number,
+  3: () => require("../../assets/images/medals/last3.webp") as number,
+  4: () => require("../../assets/images/medals/last4.webp") as number,
+};
 
-/** A podium place struck in its metal. `beat` is its one-shot shine and pulse, 0 and 1 both at rest. */
-function Medal({ metal, size, testID, entrance, beat }: {
-  metal: Metal;
+/** What the medal of `place` at a table of `seats` is drawn from. */
+export function medalPicture(place: number, seats: number): number {
+  return (place < seats ? PODIUM[place - 1] : (LAST[seats] ?? LAST[4]))();
+}
+
+/** Every medal a table of `seats` gives, to fetch before one is shown. */
+export const medalPictures = (seats: number): number[] => Array.from({ length: seats }, (_, i) => medalPicture(i + 1, seats));
+
+/** The medal of `place` at a table of `seats`; the place alone where its picture cannot be had. */
+export function MedalFace({ place, seats, size, testID }: { place: number; seats: number; size: number; testID: string }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) {
+    return (
+      <View testID={testID} style={[styles.plain, { width: size, height: size, borderRadius: size / 2 }]}>
+        <TableText style={[styles.place, { fontSize: size * PLACE }]}>{`${place}`}</TableText>
+      </View>
+    );
+  }
+  return <Image testID={testID} source={medalPicture(place, seats)} resizeMode="contain" fadeDuration={0} onError={() => setMissing(true)} style={{ width: size, height: size }} />;
+}
+
+/** A medal struck on its place. `beat` is its one-shot shine and pulse, 0 and 1 both at rest. */
+function Medal({ place, seats, size, testID, entrance, beat }: {
+  place: number;
+  seats: number;
   size: number;
   testID: string;
   entrance: SharedValue<number>;
@@ -52,32 +80,24 @@ function Medal({ metal, size, testID, entrance, beat }: {
     const at = medalSheen(s);
     return { display: at > 0 && at < 1 ? "flex" : "none", transform: [{ translateX: (at * 2 - 1) * size }, { rotate: SHEEN_TILT }] };
   });
-  const bezel = size * BEZEL;
-  const face = size - 2 * bezel;
   const band = size * BAND;
+  const round = { width: size, height: size, borderRadius: size / 2 };
   return (
-    <Animated.View style={[{ width: size, height: size, borderRadius: size / 2 }, makeShadow(Colors.shadow, 0, size * SHADOW_Y, 0.7, size * SHADOW_BLUR, 0), pose]}>
-      <LinearGradient {...DIAGONAL} colors={[metal.light, metal.edge]} style={[styles.centre, { width: size, height: size, borderRadius: size / 2 }]}>
-        <LinearGradient
-          {...DIAGONAL}
-          colors={[metal.mid, metal.light, metal.mid, metal.deep]}
-          locations={[0, 0.3, 0.6, 1]}
-          style={[styles.centre, styles.face, { width: face, height: face, borderRadius: face / 2 }]}
-        >
-          <Ionicons testID={testID} name="trophy" size={size * TROPHY} color={metal.ink} {...a11yHidden()} />
-          <Animated.View pointerEvents="none" style={[styles.sheen, { width: band, height: size * 2, left: (face - band) / 2, top: (face - size * 2) / 2 }, sheen]}>
-            <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={SHEEN} style={StyleSheet.absoluteFill} />
-          </Animated.View>
-        </LinearGradient>
-      </LinearGradient>
+    <Animated.View style={[round, makeShadow(Colors.shadow, 0, size * SHADOW_Y, 0.7, size * SHADOW_BLUR, 0), pose]}>
+      <MedalFace testID={testID} place={place} seats={seats} size={size} />
+      <Animated.View pointerEvents="none" style={[styles.face, round]}>
+        <Animated.View style={[styles.sheen, { width: band, height: size * 2, left: (size - band) / 2, top: -size / 2 }, sheen]}>
+          <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={SHEEN} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      </Animated.View>
     </Animated.View>
   );
 }
 
 /** A seat's medal: struck once as the seat goes out, then catching the light as its gain counts in at the round's end. */
-export function SeatMedal({ place, metal, scale, arrives, ending }: {
+export function SeatMedal({ place, seats, scale, arrives, ending }: {
   place: number;
-  metal: Metal;
+  seats: number;
   scale: number;
   /** False for a seat that was already out when it was first drawn: a resumed round shows its medals, not their arrival. */
   arrives: boolean;
@@ -92,14 +112,7 @@ export function SeatMedal({ place, metal, scale, arrives, ending }: {
     return () => cancelAnimation(entrance);
   }, [struck, entrance]);
   const beat = useMedalBeat(ending, place - 1);
-  return <Medal metal={metal} size={SEAT_MEDAL * scale} testID="seat-finish-trophy" entrance={entrance} beat={beat} />;
-}
-
-/** The viewer's own medal in the round's result, struck on the ending's clock. */
-export function ResultMedal({ metal, size, order, ending }: { metal: Metal; size: number; order: number; ending: SharedValue<number> }) {
-  const entrance = useDerivedValue(() => roundNoteShown(ending.value));
-  const beat = useMedalBeat(ending, order);
-  return <Medal metal={metal} size={size} testID="round-result-trophy" entrance={entrance} beat={beat} />;
+  return <Medal place={place} seats={seats} size={SEAT_MEDAL * scale} testID="seat-finish-trophy" entrance={entrance} beat={beat} />;
 }
 
 function useMedalBeat(ending: SharedValue<number> | undefined, order: number): SharedValue<number> {
@@ -107,7 +120,8 @@ function useMedalBeat(ending: SharedValue<number> | undefined, order: number): S
 }
 
 const styles = StyleSheet.create({
-  centre: { alignItems: "center", justifyContent: "center" },
-  face: { overflow: "hidden" },
+  plain: { backgroundColor: TableLook.medal.rim, borderWidth: 1, borderColor: TableLook.medal.edge, alignItems: "center", justifyContent: "center" },
+  place: { fontFamily: Font.display, color: TableLook.ivory },
+  face: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   sheen: { position: "absolute" },
 });

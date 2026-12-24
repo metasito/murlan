@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Pressable, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -7,15 +7,17 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { CARD_W, cardRadius } from "@/components/cardFaceModel";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { a11yState, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { cardSpokenName } from "@/lib/cardNames";
 import type { Card } from "@/lib/game/gameEngine";
 
 const LIFT = -14;
+const MARK = 3;
 
 interface TutorialCardProps {
   card: Card;
@@ -24,12 +26,13 @@ interface TutorialCardProps {
   /** Absent for a card shown but not offered: it keeps its name and is no button. */
   onPress?: () => void;
   testID?: string;
-  style?: object;
+  /** One to tap: a line runs round it. */
+  marked?: boolean;
   scale?: number;
 }
 
 /** A card the tutorial offers to tap: it lifts when selected and rises under the finger. */
-export function TutorialCard({ card, selected, disabled = false, onPress, testID, style, scale }: TutorialCardProps) {
+export function TutorialCard({ card, selected, disabled = false, onPress, testID, marked = false, scale = 1 }: TutorialCardProps) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const selectedHint = useA11yHint(selected ? t("cardView.selectedA11yHint") : undefined);
@@ -68,7 +71,7 @@ export function TutorialCard({ card, selected, disabled = false, onPress, testID
   }));
 
   return (
-    <Animated.View style={[animStyle, style]}>
+    <Animated.View style={animStyle}>
       <Pressable
         testID={testID}
         style={styles.target}
@@ -83,10 +86,13 @@ export function TutorialCard({ card, selected, disabled = false, onPress, testID
         {selectedHint.node}
         <CardView card={card} selected={selected} scale={scale} decorative />
       </Pressable>
+      {/* A border: a shadow's spread draws no line on an older Android. */}
+      {marked && <View testID="tutorial-mark" pointerEvents="none" style={[styles.mark, { borderRadius: cardRadius(CARD_W(scale)) + MARK }]} />}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  mark: { position: "absolute", left: -MARK, right: -MARK, top: -MARK, bottom: -MARK, borderWidth: MARK, borderColor: Colors.mark },
   target: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
 });

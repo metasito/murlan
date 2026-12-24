@@ -1,5 +1,6 @@
 import { it, expect, jest } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { setWindow } from './harness/env';
 import { renderAppHook } from './harness/renderApp';
@@ -34,6 +35,13 @@ it('the join field keeps a whole code out of a loose paste, and Join waits for o
   await fireEvent.changeText(field(), '  abc1234');
   expect(field().props.value).toBe('ABC123');
   expect(join()).toBeEnabled();
+
+  // A whole code has no next letter: the last one keeps the mark, or a keyboard's focus shows nowhere.
+  const marked = () => screen.getAllByTestId('code-hollow', { includeHiddenElements: true }).map((tile) => StyleSheet.flatten(tile.props.style).outlineWidth > 0);
+  expect(marked()).toEqual([false, false, false, false, false, false]);
+  await fireEvent(field(), 'focus');
+  expect(marked()).toEqual([false, false, false, false, false, true]);
+
   await fireEvent.press(join()!);
   expect(view.socket().sentAs('room:join')).toEqual([expect.objectContaining({ code: 'ABC123' })]);
   await view.unmount();

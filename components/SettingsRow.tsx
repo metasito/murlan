@@ -2,6 +2,7 @@
 // and gets capped text (TableText); the menu leaves it out and gets plain text at scale 1.
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useTextRoom } from "@/components/textRoom";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TableText } from "@/components/table/TableText";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
@@ -44,12 +45,13 @@ export function SettingsRow({
 }) {
   const a11y = useA11yHint(a11yHint);
   const s = scale ?? 1;
+  const large = useTextRoom() > 1;
   const left = (
     <View style={[styles.left, { gap: Spacing.cosy * s }]} {...a11yHidden()}>
       <Ionicons name={icon} size={tableFontSize(IconSize.m, s)} color={Colors.textSecondary} style={{ width: ICON_GUTTER * s, textAlign: "center" }} {...a11yHidden()} />
       <View style={styles.labels}>
         {scale === undefined ? (
-          <Text numberOfLines={1} style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
+          <Text numberOfLines={large ? 2 : 1} adjustsFontSizeToFit style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
             {label}
           </Text>
         ) : (
@@ -59,7 +61,7 @@ export function SettingsRow({
         )}
         {hint &&
           (scale === undefined ? (
-            <Text numberOfLines={2} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
+            <Text numberOfLines={large ? undefined : 2} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
               {hint}
             </Text>
           ) : (

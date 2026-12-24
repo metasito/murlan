@@ -9,11 +9,10 @@ import Animated, {
   useSharedValue,
   withSequence,
   withTiming,
-  type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, Type, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, TableLook, Type, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
@@ -23,7 +22,6 @@ import { TableText } from "./TableText";
 import {
   NOTICES,
   BADGE,
-  RESULT_MEDAL,
   noticeBlink,
   noticeBox,
   noticeGlow,
@@ -42,7 +40,6 @@ import {
   type PanelLine,
 } from "./noticeModel";
 import { PLATE_BORDER } from "./noticeWidth";
-import { ResultMedal, type Metal } from "./medal";
 import { PILL_SHADOW } from "./scorePillModel";
 
 type Paint = {
@@ -179,6 +176,7 @@ export function TableNotice<K extends NoticeKind>({
 
   const ink = useMemo(() => ({ kind, paint, box, dotGlow: glow.dot, scale }), [kind, paint, box, glow.dot, scale]);
   const panel = shape === "panel";
+  const onCloth = "strip" in NOTICES[kind];
   const plated = shape === "bar" && box.radius > 0;
   const unit = mockupPx(1, scale);
   const { offsetY, blur } = PILL_SHADOW.lifted;
@@ -197,13 +195,13 @@ export function TableNotice<K extends NoticeKind>({
           borderColor: paint.edge,
         },
         stacked !== undefined && styles.stacked,
-        !plated && { backgroundColor: paint.fill },
+        !plated && !onCloth && { backgroundColor: paint.fill },
         box.minHeight !== undefined && { minHeight: box.minHeight },
         box.maxWidth !== undefined && { maxWidth: box.maxWidth },
         box.width !== undefined && { width: box.width },
-        shape === "bar" && styles.bare,
+        (shape === "bar" || onCloth) && styles.bare,
         paint.glow && makeShadow(paint.glow.color, 0, 0, paint.glow.opacity, glow.plate, 0),
-        panel && {
+        panel && !onCloth && {
           boxShadow: `${paint.hairline ? `inset 0px ${unit}px 0px ${paint.hairline}, ` : ""}0px ${offsetY * unit}px ${blur * unit}px ${PILL_SHADOW.spread * unit}px ${PLATE_SHADOW}`,
         },
         motion,
@@ -258,25 +256,13 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
       style={[
         styles.line,
         NOTICE_FACES[run.face],
+        { color: line === "sub" ? (paint.quiet ?? paint.ink) : paint.ink, fontSize: type.fontSize, letterSpacing: type.tracking },
         line === "hint" && styles.hint,
-        { color: line === "main" ? paint.ink : paint.quiet ?? paint.ink, fontSize: type.fontSize, letterSpacing: type.tracking },
       ]}
     >
       {children}
     </TableText>
   );
-}
-
-/** The viewer's own medal, struck on the ending's clock. */
-export function NoticeMedal({ metal, order, ending }: { metal: Metal; order: number; ending: SharedValue<number> }) {
-  const { scale } = useInk("a panel part");
-  return <ResultMedal metal={metal} size={mockupPx(RESULT_MEDAL, scale)} order={order} ending={ending} />;
-}
-
-/** A hairline between two parts of a strip. */
-export function NoticeRule() {
-  const { paint } = useInk("a panel part");
-  return <View style={[styles.rule, { backgroundColor: paint.edge }]} />;
 }
 
 export function NoticeText({
@@ -374,6 +360,9 @@ export function NoticeBadge({ children }: { children: ReactNode }) {
   );
 }
 
+/** What the words beside a line's main ones are drawn at. */
+const UNDER = 0.88;
+
 const styles = StyleSheet.create({
   keyCase: { textTransform: Type.key.textTransform },
   plate: {
@@ -385,8 +374,7 @@ const styles = StyleSheet.create({
   panel: { borderWidth: PLATE_BORDER },
   bare: { borderWidth: 0 },
   line: { ...NOTICE_FACES.regular },
-  hint: { textAlign: "center" },
-  rule: { width: PLATE_BORDER, alignSelf: "stretch" },
+  hint: { color: withAlpha(TableLook.ivory, UNDER) },
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,

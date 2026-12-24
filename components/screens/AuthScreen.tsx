@@ -13,7 +13,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
 import { Colors, Hold, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { FormField, FormKey, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
-import { SegmentedControl } from "@/components/SegmentedControl";
+import { Track } from "@/components/parts/Track";
 import { MenuLayout } from "@/components/MenuLayout";
 import { useAside } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";
@@ -128,13 +128,14 @@ export function AuthScreen() {
   }
 
   const tabs = checkEmail ? null : (
-    <SegmentedControl
-      segments={[
-        { key: "login", label: t("auth.tabLogin") },
-        { key: "register", label: t("auth.tabRegister") },
+    <Track
+      views
+      options={[
+        { value: "login", label: t("auth.tabLogin") },
+        { value: "register", label: t("auth.tabRegister") },
       ]}
-      selected={tab}
-      onSelect={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setRule(null); }}
+      value={tab}
+      onChange={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setRule(null); }}
     />
   );
   const submit = (

@@ -4,7 +4,7 @@ import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
 import { roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
-import { keyScale, SEAT_COUNT, SEAT_RING, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
+import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
 import { passedSeats } from "@/components/passes";
@@ -39,6 +39,7 @@ import { Enamel, Font, LastCard, Motion, motionMs, TableLook, TeamColor, withAlp
 import { placementMetal, positionLabel } from "@/lib/placement";
 import { SEATS_MAX } from "@/shared/seats";
 import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
+import { useSeatOut, type SeatOut } from "@/components/table/roundPodium";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { repeatTimes, useOwnedValue } from "@/lib/motion";
@@ -377,7 +378,7 @@ function SeatRing({
           {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(finishPos, t) }))}
           style={[seatStyles.medal, { bottom: medalReach }, side === "left" ? { left: medalReach } : { right: medalReach }]}
         >
-          <SeatMedal place={finishPos} metal={metal} scale={u} arrives={!restored} ending={ending} />
+          <SeatMedal place={finishPos} seats={seats} scale={u} arrives={!restored} ending={ending} />
         </View>
       )}
       {countdown && <SeatSeconds clock={countdown} scale={u} side={side} />}
@@ -474,6 +475,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   ending,
   seats = SEATS_MAX,
   coming,
+  out,
   ...marking
 }: SlotMark & {
   /** The round's ending clock, which a finished seat's medal shines on. */
@@ -506,6 +508,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   dealArrivals?: DealArrivals;
   /** Where the seat comes from, at a table that opens out of a room. */
   coming?: SeatComing;
+  /** Where its player stands while the round's podium is up. */
+  out?: SeatOut;
 }) {
   const { locale } = useTranslation();
   const arrived = useArrivedCount(dealArrivals);
@@ -528,8 +532,9 @@ export const OpponentSeat = memo(function OpponentSeat({
   const markRoom = markLine.right - (place === "top" && under ? under.x : markLine.left);
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   const come = useSeatComing(coming, at);
+  const away = useSeatOut(out, at);
   return (
-    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={[!!reconnecting && seatStyles.seatDim, coming && come]}>
+    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
       {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       <SeatRing
         name={player.name}
@@ -583,8 +588,6 @@ export const OpponentSeat = memo(function OpponentSeat({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
-/** How far a seat recedes while its player is reconnecting. */
-const SEAT_DIM_OPACITY = 0.62;
 const COUNT_FS = 14;
 const LAST_FS = 16;
 const LAST_EDGE = 1.5;
@@ -595,7 +598,7 @@ const COUNT_RADIUS = 5;
 const seatStyles = StyleSheet.create({
   // Not far enough to cost the card count its legibility — that is the most
   // important thing on the seat.
-  seatDim: { opacity: SEAT_DIM_OPACITY },
+  seatDim: { opacity: SEAT_AWAY },
   words: { position: "absolute", flexDirection: "row", alignItems: "center" },
   name: { color: TableLook.ivory, flexShrink: 1 },
   ring: { position: "absolute", top: 0 },

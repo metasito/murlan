@@ -71,6 +71,7 @@ function Option({
       <Text
         style={[styles.optionLabel, narrow && styles.optionLabelNarrow, selected && styles.optionLabelSelected]}
         numberOfLines={wraps ? 2 : 1}
+        adjustsFontSizeToFit
         {...a11yHidden()}
       >
         {label}

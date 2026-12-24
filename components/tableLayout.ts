@@ -5,19 +5,22 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
+import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableFontSize, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { CHIP_H, actionBtnSize, HAT_REACH, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_COUNT, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
-import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, type PillAnchor } from "./table/scorePillModel.ts";
 import { noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
+import { Spacing, TABLE_FONT_SCALE_MAX } from "../lib/tokens.ts";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
 export const PILE_MIN_H = 80;
+
+/** The air between a side seat's marks and the key under them: two lines of the table's smallest words. */
+const overKeyH = (scale: number) => 2 * (tableFontSize(11.5, scale) * 1.2 * TABLE_FONT_SCALE_MAX + Spacing.xs) + Spacing.xxs + Spacing.xs;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
 /** The air between the float and the highest card of the hand, at scale 1. */
@@ -28,8 +31,8 @@ const SIDE_SEAT_AT = 124;
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
 export const BOMB_WORD_H = 39;
-/** The top row's middle under the table's top line, in points of the furniture. */
-const TOP_ROW_AT = 20;
+/** The top row's foot under the table's top line, in points of the furniture. */
+const TOP_ROW_FOOT = 41.5;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
 export const WIDEST_DEAL = 18;
 
@@ -192,14 +195,15 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
   const noteH = Math.ceil(tableNoteRowH(scale));
-  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideFoot);
+  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - overKeyH(scale) - seatFoot, resultY - handGap - noteH - sideFoot);
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
   const table = { x: tableBox.left, y: tableBox.top, w: width - tableBox.left - tableBox.right, h: height - tableBox.top - tableBox.bottom };
   const knob = physicalTouchTarget(u);
   const row = topRowH(u);
-  const topRow = { x: frame.tableLeft, y: Math.max(frame.topPad + frame.surplus, frame.tableTop + TOP_ROW_AT * u - row / 2), w: tableW, h: row };
+  const touch = topRowTouch(u);
+  const topRow = { x: frame.tableLeft, y: Math.max(frame.topPad + frame.surplus, (touch - row) / 2, frame.tableTop + TOP_ROW_FOOT * u - row), w: tableW, h: row };
   const rowFoot = topRow.y + row;
   const chipsBottom = rowFoot + frame.pad;
   const keyW = btn * KEY_ASPECT;
@@ -222,7 +226,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     return { x: anchors[dir].x - d / 2, y: anchors[dir].y - d / 2, w: d, h: d };
   };
   const seats = { top: medal("top"), left: medal("left"), right: medal("right") };
-  const touch = topRowTouch(u);
   const cornerY = topRow.y - (touch - row) / 2;
   // On either side of the top seat's hand, as far as the hat of the seat beside it.
   const topHalf = Math.max(seats.top.w, topW) / 2 + frame.pad;
@@ -231,7 +234,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pill = pillAnchorFor({ left: frame.rail, openLeft: beside.from, top: topRow.y, centreX: x, room: seats.top.x - SEAT_RING * u - frame.rail }, u);
   const sentenceW = besideW + frame.pad;
   const nameFoot = anchors.top.y + (SEAT_LINE.top.name + SEAT_COUNT.last.h / 2) * u;
-  const sentence = { x: x + topHalf - frame.pad / 2, y: nameFoot + frame.pad / 2, w: sentenceW, h: noticeBox("turn", u, sentenceW).height ?? 0 };
+  const sentence = { x: x + topHalf - frame.pad / 2, y: nameFoot + 1, w: sentenceW, h: noticeBox("turn", u, sentenceW).height ?? 0 };
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };

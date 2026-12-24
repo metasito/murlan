@@ -146,7 +146,7 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART, HELD_STOCK_ART];
+  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART];
   cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
     .then(() => undefined)
     .catch(() => undefined);
@@ -190,13 +190,18 @@ export const BACK_ART: Record<CardBackId, () => number> = {
 };
 
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
-const HELD_STOCK_ART = () => require("../assets/images/cards/stock_held.webp") as number;
+/** The stock a hand holds, darker by a step towards the hand's ends. */
+const HELD_STOCK_ART = [
+  () => require("../assets/images/cards/stock_held.webp") as number,
+  () => require("../assets/images/cards/stock_held_out.webp") as number,
+  () => require("../assets/images/cards/stock_held_end.webp") as number,
+];
 
 // ─── CardView ─────────────────────────────────────────────────────────────────
 
-/** How much of the light a held card has lost at the far end of a full hand, and the turn, in degrees, it has there. */
-const END_SHADE = { lost: 0.03, turn: 7 } as const;
-const heldLight = (turn: number) => 1 - END_SHADE.lost * Math.min(1, turn / END_SHADE.turn) ** 2;
+/** The turn, in degrees, a card has at the far end of a full hand, where it has lost the most light. */
+const END_TURN = 7;
+const heldStock = (turn: number) => HELD_STOCK_ART[Math.round((HELD_STOCK_ART.length - 1) * Math.min(1, Math.abs(turn) / END_TURN) ** 2)];
 
 /** The finger-down acknowledgement: how far a pressed card rises, in points, and tips, in degrees. */
 export const PRESS_RISE = -3;
@@ -373,7 +378,7 @@ function CardViewBase({
           {heldTurn === undefined ? (
             <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
           ) : (
-            <Image source={HELD_STOCK_ART()} style={[ART_FILL, { filter: `brightness(${heldLight(Math.abs(heldTurn)).toFixed(3)})` }]} resizeMode="stretch" {...a11yHidden()} />
+            <Image source={heldStock(heldTurn)()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
           )}
           {!compact && COURT_RANKS.has(card.rank) && <CourtArt card={card} w={w} h={h} />}
           {card.isJoker && <JokerArt card={card} w={w} h={h} />}

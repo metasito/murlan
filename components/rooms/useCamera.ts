@@ -7,6 +7,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { awaitReturn, backHome, land, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
+import { useSystemBack } from "@/lib/useBackGuard";
 
 const ROOM_AT: Record<HomeMode, Href> = {
   offline: { pathname: "/lobby", params: { mode: "bot" } },
@@ -65,8 +66,7 @@ export function useCamera(focused: boolean, ready: boolean) {
           fly(-1, home);
           return;
         }
-        if (!draft.current) return;
-        land({ draft: draft.current, start: asked.current.start });
+        if (draft.current) land({ draft: draft.current, start: asked.current.start });
         router.push(ROOM_AT[last.current]);
       }), CAMERA_MS.drawn
     );
@@ -125,5 +125,7 @@ export function useCamera(focused: boolean, ready: boolean) {
   const onBack = useCallback(() => {
     asked.current.back = true;
   }, []);
+  // On its way in the room has no screen of its own yet, so a way back would leave the game.
+  useSystemBack(way === "in", onBack);
   return { flight, trip, enter, whenHome, pressed: { onDraft, onStart, onBack } };
 }

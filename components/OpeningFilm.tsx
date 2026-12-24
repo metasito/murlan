@@ -266,7 +266,7 @@ export function OpeningFilm({
           <Hat {...play} />
         </Animated.View>
         <Animated.View style={finished}>
-          <Wordmark width={fw * u} onLoad={() => setLogoIn(true)} />
+          {begun && <Wordmark width={fw * u} onLoad={() => setLogoIn(true)} />}
         </Animated.View>
       </Animated.View>
     </View>

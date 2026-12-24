@@ -94,7 +94,7 @@ const RESULT_SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768
 const SEED = 2283;
 const RELAID = 20;
 
-test("a note at the round's result covers neither the result, nor its button, nor a seat, at any table size", async ({ page, baseURL }) => {
+test("a note at the round's result covers neither the result, nor its button, nor a player, at any table size", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize(SMALLEST_LANDSCAPE);
   await installVirtualClock(page, SEED);
@@ -113,7 +113,7 @@ test("a note at the round's result covers neither the result, nor its button, no
     const [plate] = await boxes(page, NOTE);
     expect(plate, `${where}: the note is no longer up`).toBeTruthy();
     if (plate!.x < 0 || plate!.x + plate!.w > width) found.push(`${where}: the note leaves the window`);
-    for (const [name, selector] of [["the result", '[data-testid="notice-roundResult"]'], ["a seat", '[data-testid="seat-ring"], [data-testid="seat-name"], [data-testid="top-seat"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
+    for (const [name, selector] of [["the result", '[data-testid="notice-roundResult"]'], ["a player", '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
       const others = await boxes(page, selector);
       expect(others.length, `${where}: ${name} is not on the table`).toBeGreaterThan(0);
       for (const other of others) if (overlaps(plate!, other)) found.push(`${where}: the note ${JSON.stringify(plate)} covers ${name} ${JSON.stringify(other)}`);

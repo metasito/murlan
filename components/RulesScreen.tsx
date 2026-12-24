@@ -256,7 +256,7 @@ function StrengthCard({ card: c, label, scale, w }: { card: Card; label: string;
   return (
     <View style={[styles.strengthItem, { width: w }]}>
       <CardView card={c} scale={scale} decorative />
-      <Text style={styles.strengthLabel} numberOfLines={2}>{label}</Text>
+      <Text style={styles.strengthLabel} numberOfLines={2} adjustsFontSizeToFit>{label}</Text>
     </View>
   );
 }

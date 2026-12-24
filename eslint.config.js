@@ -124,13 +124,13 @@ module.exports = defineConfig([
           object: "router",
           property: "back",
           message:
-            "Leave through `leaveScreen` (components/ScreenHeader.tsx): a screen a link opened has no history, and a bare back does nothing there.",
+            "Leave through `leaveScreen` (lib/goHome.ts): a screen a link opened has no history, and a bare back does nothing there.",
         },
       ],
     },
   },
   {
-    files: ["components/ScreenHeader.tsx"],
+    files: ["lib/goHome.ts"],
     rules: { "no-restricted-properties": "off" },
   },
   {

@@ -76,7 +76,7 @@ export function CHIP_H(scale: number): number {
 const TOP_ROW_H = 44;
 const TOP_ROW_TOUCH = 48;
 const TOP_ROW_APART = 8;
-const inRow = (points: number) => (u: number) => points * Math.max(1, u);
+const inRow = (points: number) => (scale: number) => points * Math.max(1, scale);
 /** How tall the top row is drawn, what a press on any of it has at least, and the air between two of its touch areas. */
 export const topRowH = inRow(TOP_ROW_H);
 export const topRowTouch = inRow(TOP_ROW_TOUCH);
@@ -231,6 +231,8 @@ export function arrangeOpponents<T>(
 
 /** A side seat's medal, and the top seat's, which shares its row with the score and the keys. */
 const SEAT_DISC = { side: 66, top: 46 };
+/** How far a player recedes while they are reconnecting. */
+export const SEAT_AWAY = 0.62;
 /** How far off the medal the ring of a turn's clock stands. */
 export const SEAT_RING = 5;
 export function seatDisc(scale: number, place: OpponentSide): number {

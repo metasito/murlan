@@ -17,6 +17,17 @@ import { render, screen, act } from '@testing-library/react-native';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  useIsFocused: () => true,
+}));
+
+jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
+
+import HomeScreen from '@/app/index';
+import OnlineLobbyScreen from '@/app/(online)/index';
+import { homeLayout } from '@/components/homeCardField';
+import { hubLayout } from '@/components/rooms/hubLayout';
 import { MenuLayout } from '@/components/MenuLayout';
 import {
   NotificationProvider,
@@ -26,6 +37,7 @@ import {
 } from '@/context/NotificationContext';
 import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
 import { setWindow } from './harness/env';
+import { renderApp } from './harness/renderApp';
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -43,18 +55,23 @@ let raise: (n: NotificationData) => void = () => {};
 let measure: (bottom: number) => void = () => {};
 let dismiss: () => void = () => {};
 
-function Harness() {
+function Drive() {
   const { showNotification } = useNotification();
   const { reportBannerBottom, dismissNotification } = useBanner();
   raise = showNotification;
   measure = reportBannerBottom;
   dismiss = dismissNotification;
-  return (
+  return null;
+}
+
+const Harness = () => (
+  <>
+    <Drive />
     <MenuLayout>
       <Text>content</Text>
     </MenuLayout>
-  );
-}
+  </>
+);
 
 const mount = () =>
   render(
@@ -180,6 +197,40 @@ describe('a menu screen and a banner over it', () => {
     await settle();
     expect(padTop()).toBe(quiet);
 
+    await r.unmount();
+  });
+});
+
+// Their things have places of their own, so no padding moves them: all of them step back together.
+describe.each([
+  ['home', () => <HomeScreen />, 'home-things', homeLayout(METRICS.frame, METRICS.insets).logo.y],
+  ['a room', () => <OnlineLobbyScreen />, 'room-things', hubLayout(METRICS.frame, METRICS.insets).back.y],
+] as const)('%s and a banner over it', (_, Screen, things, top) => {
+  /** Where `y` of its layout is drawn. */
+  const drawn = (y: number) => {
+    const { height } = METRICS.frame;
+    const [{ translateY }, { scale }] = getAnimatedStyle(screen.getByTestId(things)).transform as unknown as [{ translateY: number }, { scale: number }];
+    return height / 2 + (y - height / 2) * scale + translateY;
+  };
+
+  it('has its first thing clear of the banner and its last where it was, and stands as before once it leaves', async () => {
+    // The account boots on real time.
+    jest.useRealTimers();
+    const r = await renderApp(<><Drive /><Screen /></>, { user: { id: 'u1', username: 'Ana' }, online: things === 'room-things' });
+    jest.useFakeTimers();
+    expect(drawn(top)).toBeCloseTo(top);
+
+    await act(async () => {
+      raise(NOTICE);
+      measure(96);
+    });
+    await settle();
+    expect(drawn(top)).toBeCloseTo(96 + TOP_GAP);
+    expect(drawn(METRICS.frame.height)).toBeCloseTo(METRICS.frame.height);
+
+    await act(async () => dismiss());
+    await settle();
+    expect(drawn(top)).toBeCloseTo(top);
     await r.unmount();
   });
 });

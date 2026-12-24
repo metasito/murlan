@@ -8,10 +8,12 @@ import { Slab } from "@/components/parts/Slab";
 import { KEY_W, KEY_WORDS, Places, type PlaceView } from "@/components/rooms/Places";
 import { waitingLayout } from "@/components/rooms/placesLayout";
 import { a11yHidden } from "@/lib/a11y";
+import { useTextRoom } from "@/components/textRoom";
+import { tallRoom } from "@/components/textRoomModel";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { teamForSeat, type GameMode } from "@/lib/game/gameEngine";
-import { Enamel, Font, IconSize, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
+import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -118,7 +120,7 @@ export function RoomSeatList({
     if (filled > 0 && seated.size >= maxSeats) uiFeedback("roomFull");
   }, [players, maxSeats]);
 
-  const layout = waitingLayout(useOrientedWindow(), useSafeAreaInsets());
+  const layout = tallRoom(waitingLayout(useOrientedWindow(), useSafeAreaInsets()), useTextRoom());
   const { k, places: at } = layout;
   const mode = gameMode as GameMode;
   const teams = mode === "teams" && maxSeats === TEAM_SLOTS.length;
@@ -180,7 +182,7 @@ export function RoomSeatList({
           foot: (
             <>
               {note && (
-                <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} {...a11yHidden()}>
+                <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
                   {note}
                 </Text>
               )}

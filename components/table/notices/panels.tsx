@@ -1,63 +1,25 @@
-import { useRef, useState, type ComponentProps, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { a11yHidden, a11yState, A11yStatus } from "@/lib/a11y";
-import { placementMetal, positionLabel } from "@/lib/placement";
+import { positionLabel } from "@/lib/placement";
 import type { PillRow } from "@/lib/game/scorePill";
-import { ROUND_STEPS, roundNoteShown, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
-import { NoticeLine, NoticeMedal, NoticeRule, NoticeText, TableNotice } from "../TableNotice";
+import { roundNoteShown } from "@/lib/timeline/roundEnding";
+import { NoticeLine, TableNotice } from "../TableNotice";
 import { noticeBox } from "../noticeModel";
 
-type ResultRow = Pick<PillRow, "before" | "total" | "gain" | "order" | "mine">;
-
-function ResultCell({ caption, testID, pop, children }: { caption: string; testID: string; pop?: ComponentProps<typeof Animated.View>["style"]; children: string }) {
-  return (
-    <View style={styles.cell}>
-      <Animated.View style={pop}>
-        <NoticeText strong testID={testID}>
-          {children}
-        </NoticeText>
-      </Animated.View>
-      <NoticeLine line="hint">{caption}</NoticeLine>
-    </View>
-  );
-}
-
-/** What the round gave and what it makes, counting with the viewer's own row of the standings. */
-function ResultPoints({ row, ending }: { row: ResultRow; ending: SharedValue<number> }) {
-  const { t } = useTranslation();
-  const [total, setTotal] = useState(row.total);
-  useAnimatedReaction(
-    () => roundRowTotal(ending.value, row, ROUND_STEPS),
-    (now, prev) => {
-      if (now !== prev) scheduleOnRN(setTotal, now);
-    }
-  );
-  const pop = useAnimatedStyle(() => {
-    const k = roundRowPop(ending.value, row.order, ROUND_STEPS);
-    return { opacity: Math.min(1, k), transform: [{ scale: k }] };
-  });
-  return (
-    <>
-      <NoticeRule />
-      <ResultCell testID="round-result-gain" pop={pop} caption={t("gameTable.roundPoints")}>{`+${total - row.before}`}</ResultCell>
-      <NoticeRule />
-      <ResultCell testID="round-result-total" caption={t("gameTable.roundTotal")}>{`${total}`}</ResultCell>
-    </>
-  );
-}
+type ResultRow = Pick<PillRow, "total" | "gain" | "mine">;
 
 const CONTINUE = "round-result-continue";
 const FOCUS_SHOWN = [byTestId(CONTINUE)];
 
-/** Where the viewer finished the round and what it paid, between the pile and the hand; where the viewer moves the table on, a press continues. */
+/** Where the viewer finished the round, in a line on the cloth under the podium, whose points it says aloud; where the viewer moves the table on, a press continues. */
 export function RoundResultNote({
   place,
-  seats,
   scale,
   room,
   onContinue,
@@ -66,8 +28,6 @@ export function RoundResultNote({
   ending,
 }: {
   place: number;
-  /** How many sit at the table: its last place wins no medal. */
-  seats: number;
   scale: number;
   room?: number;
   onContinue?: () => void;
@@ -78,11 +38,12 @@ export function RoundResultNote({
   ending: SharedValue<number>;
 }) {
   const { t, tn } = useTranslation();
-  const metal = placementMetal(place, seats);
   const spent = useRef(false);
+  const [read, setRead] = useState(false);
   useAnimatedReaction(
     () => roundNoteShown(ending.value) >= 1,
     (shown, was) => {
+      if (shown !== was) scheduleOnRN(setRead, shown);
       if (shown && !was) scheduleOnRN(restoreFocus, FOCUS_SHOWN);
     }
   );
@@ -95,23 +56,15 @@ export function RoundResultNote({
     <View {...a11yHidden()}>
       <TableNotice kind="roundResult" tone="neutral" scale={scale} room={room} still>
         <View style={[styles.row, { gap }]}>
-          {metal && <NoticeMedal metal={metal} order={row?.order ?? place - 1} ending={ending} />}
-          <View>
-            <NoticeLine line="main">{headline}</NoticeLine>
-            {onContinue && (
-              <View style={styles.row}>
-                <NoticeLine line="hint">{hint}</NoticeLine>
-              </View>
-            )}
-          </View>
-          {row && <ResultPoints row={row} ending={ending} />}
+          <NoticeLine line="main">{headline}</NoticeLine>
+          {onContinue && <NoticeLine line="hint">{hint}</NoticeLine>}
         </View>
       </TableNotice>
     </View>
   );
   return (
     <>
-      <A11yStatus label={spoken} />
+      <A11yStatus label={read ? spoken : ""} />
       {onContinue ? (
         <Pressable
           testID={CONTINUE}
@@ -139,6 +92,5 @@ export function RoundResultNote({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
-  cell: { alignItems: "center" },
   reach: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

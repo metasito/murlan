@@ -6,6 +6,7 @@ import { returnPathFor } from "@/lib/authRedirect";
 import { OnlineGameProvider } from "@/context/OnlineGameContext";
 import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
+import { leavesGroupWith } from "@/lib/goHome";
 import { zoomedScreen } from "@/lib/device/orientation";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { RoomWait } from "@/components/RoomWait";
@@ -14,23 +15,25 @@ import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
 
 export const ErrorBoundary = routeErrorBoundary("online");
 
-/**
- * From a replaced session the menu is the stack above's `index`: a href of "/" names this group's own
- * lobby from inside it, and `useResumeOnline` reopens the socket only as the group mounts again.
- */
-function useMenuFromReplaced() {
+/** The menu is the stack above's `index`; from a replaced session `useResumeOnline` reopens the socket only as the group mounts again. */
+function useWayHome() {
   const navigation = useNavigation();
   const { leaveWith } = useSessionReplaced();
   useEffect(() => {
-    leaveWith(() => navigation.dispatch(StackActions.popTo("index")));
-    return () => leaveWith(null);
+    const home = () => navigation.dispatch(StackActions.popTo("index"));
+    leaveWith(home);
+    const forget = leavesGroupWith(home);
+    return () => {
+      leaveWith(null);
+      forget();
+    };
   }, [navigation, leaveWith]);
 }
 
 function FollowTable() {
   useOnlineRouting();
   useResumeOnline();
-  useMenuFromReplaced();
+  useWayHome();
   return null;
 }
 

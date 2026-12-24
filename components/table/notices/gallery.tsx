@@ -20,7 +20,7 @@ const PODIUM_ROWS = [3, 2, 1, 0].map((gain, order) => ({ before: 8, total: 8 + g
 /** The result as its ending holds it. */
 function SettledResult({ place, scale, onContinue }: { place: number; scale: number; onContinue?: () => void }) {
   const ending = useSharedValue(roundEndingOnsets(PODIUM_ROWS.length).close);
-  return <RoundResultNote place={place} seats={PODIUM_ROWS.length} scale={scale} onContinue={onContinue} rows={[PODIUM_ROWS[place - 1]]} ending={ending} />;
+  return <RoundResultNote place={place} scale={scale} onContinue={onContinue} rows={[PODIUM_ROWS[place - 1]]} ending={ending} />;
 }
 
 const turn = (scale: number, chipText: string | null = null) => ({

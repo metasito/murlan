@@ -9,7 +9,7 @@
 // table having moved on is enough, on its own, to take the announcement away.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -20,6 +20,8 @@ import { GameTable } from '@/components/GameTable';
 import type { TurnTimerConfig } from '@/components/turnTimerUi';
 import { t, tn } from '@/lib/i18n';
 import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
+import { cardSpokenName } from '@/lib/cardNames';
+import { activate } from './tapHelpers';
 import { setMotion, setWindow } from './harness/env';
 
 const INSETS = { top: 0, left: 47, right: 0, bottom: 21 };
@@ -65,13 +67,14 @@ const midRound = (currentTurnIndex: number) => state(currentTurnIndex, 1);
 
 const noop = () => {};
 
-function table(gameState: GameState, opts: { viewerSeat?: number; turnTimer?: TurnTimerConfig } = {}) {
+function table(gameState: GameState, opts: { viewerSeat?: number; turnTimer?: TurnTimerConfig; exchangeTold?: boolean } = {}) {
   return (
     <SafeAreaProvider initialMetrics={METRICS}>
       <GameTable
         gameState={gameState}
         viewerSeat={opts.viewerSeat ?? 0}
         turnTimer={opts.turnTimer}
+        exchangeAnnouncement={opts.exchangeTold === undefined ? undefined : { visible: opts.exchangeTold, data: null, onDismiss: noop }}
         onPlay={noop}
         onPass={noop}
         onQuit={noop}
@@ -159,6 +162,29 @@ describe('the round-opening announcement', () => {
 
     await view.rerender(table(midRound(OPENER)));
     expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
+
+    await view.unmount();
+  });
+
+  // The hand answers while the exchange is still being told. A gate that came up then took the
+  // release of the finger already down on GIOCA, and the play was never sent.
+  it('does not come up over a card the viewer has already chosen', async () => {
+    const viewer = { viewerSeat: OPENER };
+    const view = await render(table(state(OPENER), { ...viewer, exchangeTold: true }));
+    const chosen = screen.getAllByLabelText(cardSpokenName(card('any'), t))[0]!;
+    await act(async () => { await activate(chosen); });
+
+    await view.rerender(table(state(OPENER), { ...viewer, exchangeTold: false }));
+    expect(screen.queryByTestId('start-reason-gate', { includeHiddenElements: true })).toBeNull();
+
+    await view.unmount();
+  });
+
+  it('comes up after the exchange over a hand nobody has touched', async () => {
+    const viewer = { viewerSeat: OPENER };
+    const view = await render(table(state(OPENER), { ...viewer, exchangeTold: true }));
+    await view.rerender(table(state(OPENER), { ...viewer, exchangeTold: false }));
+    expect(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })).toBeTruthy();
 
     await view.unmount();
   });

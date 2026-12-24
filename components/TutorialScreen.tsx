@@ -8,15 +8,16 @@ import { MenuLayout } from "@/components/MenuLayout";
 import { NARROW_FROM, useAside } from "@/components/pageFrame";
 import { figureOf, JESTER } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
-import { leaveScreen, ScreenHeader } from "@/components/ScreenHeader";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { TutorialStage, type Said } from "@/components/tutorial/TutorialStage";
 import { useAuth } from "@/context/AuthContext";
 import { a11yHidden } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { leaveScreen } from "@/lib/goHome";
 import type { Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, Menu, Spacing, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Menu, Spacing, Type } from "@/lib/theme";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import {
   buildBeats,
@@ -36,6 +37,8 @@ import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/pro
 const JESTER_W = 0.72;
 /** The five cards of the first step, in one row of the slab. */
 const RANKED = 0.86;
+/** Lower than this, what stands beside the thing is set closer. */
+const LOW = 300;
 const RANKED_NARROW = 0.66;
 
 export function TutorialScreen() {
@@ -154,9 +157,11 @@ export function TutorialScreen() {
       title={beat.title}
       onBack={goBack}
       backLabel={t("tutorial.backA11yLabel")}
+      // Upright the title needs the row.
+      subtitle={lying ? undefined : progress}
       right={
         <View style={styles.right}>
-          <Text style={[styles.progress, !lying && styles.under]} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}>{progress}</Text>
+          {lying && <Text style={styles.progress}>{progress}</Text>}
           <MenuButton label={t("tutorial.skip")} onPress={handleSkip} accessibilityLabel={t("tutorial.skipA11yLabel")} variant="ghost" size="sm" fullWidth={false} />
         </View>
       }
@@ -231,7 +236,7 @@ export function TutorialScreen() {
   const cards = beat.kind === "info" ? beat.cards : undefined;
   return (
     <MenuLayout header={header} aside={lying && <View style={styles.jester}><Portrait name={JESTER} look={figureOf(JESTER)} w={Math.min(asideW * JESTER_W, asideH / CARD_TALL)} /></View>}>
-      <View ref={stepBox} tabIndex={-1} style={styles.body}>
+      <View ref={stepBox} tabIndex={-1} style={[styles.body, lying && asideH < LOW && styles.close]}>
         {body.map((p) => (
           <Text key={p} style={styles.paragraph}>{p}</Text>
         ))}
@@ -239,7 +244,7 @@ export function TutorialScreen() {
           <View style={styles.ranked} {...a11yHidden()}>
             {cards.map((c, i) => (
               <React.Fragment key={c.id}>
-                {i > 0 && <Text style={styles.over}>{">"}</Text>}
+                {i > 0 && <Text style={styles.beats}>{">"}</Text>}
                 <CardView card={c} scale={windowW < NARROW_FROM ? RANKED_NARROW : RANKED} decorative />
               </React.Fragment>
             ))}
@@ -261,12 +266,12 @@ const styles = StyleSheet.create({
   step: { flex: 1 },
   right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   progress: { fontFamily: Font.title, fontSize: FontSize.md, color: Menu.line, fontVariant: ["tabular-nums"] },
-  // Upright the title needs the row.
-  under: { position: "absolute", right: 0, top: TOUCH_TARGET_MIN + Spacing.sm },
+  /** All of the last step on a small phone lying down, its keys included. */
+  close: { gap: Spacing.sm },
   body: { gap: Spacing.md },
   paragraph: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
   ranked: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.xs },
-  over: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.textMuted },
+  beats: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.textMuted },
   jester: { alignItems: "center" },
   after: { flexDirection: "row", gap: Spacing.sm },
   half: { flex: 1 },

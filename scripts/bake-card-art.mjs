@@ -128,14 +128,19 @@ const PAPER_SIDE = "#A39B90";
 
 /** The viewer's own stock, in shares of its width: the side it shows, the lit rim round its face and its corner. */
 const HELD_STOCK = { side: 0.009, rim: 0.014, corner: 0.09 };
-function drawHeldStock(canvas, w, h) {
+/** How much of the light a card has lost on its way out to the end of a full hand. A baked step each: a filter per card is a layer per card on a phone. */
+const HELD_LOST = { stock_held: 0, stock_held_out: 0.015, stock_held_end: 0.03 };
+const drawHeldStock = (lost) => (canvas, w, h) => {
   const [side, rim, corner] = [HELD_STOCK.side * w, HELD_STOCK.rim * w, HELD_STOCK.corner * w];
   const sheet = (inset, right, round) => CK.RRectXY(CK.XYWHRect(inset, inset, w - right - inset, 2 * h), round, round);
   canvas.drawRRect(sheet(0, 0, corner), paint("fill", color(rgb(PAPER_SIDE))));
   canvas.drawRRect(sheet(0, side, corner), paint("fill", color(rgb("#FFFFFF"))));
+  canvas.save();
   canvas.clipRRect(sheet(rim, side, corner - rim), CK.ClipOp.Intersect, true);
   drawStock(canvas, w, h);
-}
+  canvas.restore();
+  if (lost > 0) canvas.drawRRect(sheet(0, 0, corner), paint("fill", color([0, 0, 0], lost)));
+};
 
 const drawFoil = (canvas, ww, hh) => line(canvas, color([255, 255, 255]), ww, hh);
 
@@ -187,7 +192,7 @@ const jobs = [
     [`glint_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), glint(spec)],
   ]),
   ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawn(drawStock, GRAIN)],
-  ["stock_held", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, drawn(drawHeldStock, GRAIN)],
+  ...Object.entries(HELD_LOST).map(([name, lost]) => [name, CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, drawn(drawHeldStock(lost), GRAIN)]),
   ["gloss_spot", 2 * CardGloss.spot.radius * BASE_SCALE, 2 * CardGloss.spot.radius * BASE_SCALE, drawn(drawGlossSpot, 0)],
 ];
 

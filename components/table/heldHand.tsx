@@ -13,9 +13,6 @@ import { beatFor, type HandState } from "./handBeats";
 import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
 
-/** How a hand out of the trick is drawn. */
-const LET_DOWN = { filter: "brightness(0.7)" } as const;
-
 /** The seat's beats as the hand's live pose, each from wherever the last one stands, and always back to rest: down while its seat has passed. */
 function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
   const lift = useOwnedValue(REST.lift);
@@ -97,12 +94,12 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
     <Animated.View
       testID="seat-hand"
       pointerEvents="none"
-      style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, state.passed && LET_DOWN, posed]}
+      style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, posed]}
       {...a11yHidden()}
     >
       {shadow && <View testID="seat-hand-shadow" style={[styles.shadow, { left: shadow.x, top: shadow.y, width: shadow.w, height: shadow.h }]} />}
       {backs.map((back, i) => (
-        <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} backId={backId} zIndex={i} />
+        <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} backId={backId} zIndex={i} down={state.passed} />
       ))}
     </Animated.View>
   );

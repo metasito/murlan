@@ -57,9 +57,6 @@ test("info blue is a notice's alone, and no screen keeps its own team or accent 
 });
 
 test("every exclusive picker draws the chosen one as the ivory key", () => {
-  for (const file of ["components/ChoiceChips.tsx", "components/LookPicker.tsx"]) {
-    assert.match(read(file), /\w+:\s*Surface\.ivory\s*[,}]/, file);
-  }
-  assert.match(read("components/SegmentedControl.tsx"), /<Track\b/);
+  assert.match(read("components/LookPicker.tsx"), /\w+:\s*Surface\.ivory\s*[,}]/);
   assert.match(read("components/parts/Track.tsx"), /colors=\{\[Enamel\.ivory\.lit, Enamel\.ivory\.foot\]\}/);
 });

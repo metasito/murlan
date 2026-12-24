@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { IconButton } from '@/components/IconButton';
 import { MenuButton } from '@/components/MenuButton';
-import { SegmentedControl } from '@/components/SegmentedControl';
+import { Track } from '@/components/parts/Track';
 import { SettingsRow } from '@/components/SettingsRow';
 import { Toggle } from '@/components/Toggle';
 import { RailKnob } from '@/components/table/chrome';
@@ -37,7 +37,7 @@ describe('a control answers its own press', () => {
     ['RailKnob', <RailKnob key="k" a11yLabel="x" size={44} scale={1} onPress={noop}><Text>k</Text></RailKnob>, ['impactLight']],
     ['Toggle', <Toggle key="k" value={false} onValueChange={noop} a11yLabel="x" />, ['selection']],
     ['SettingsRow', <SettingsRow key="k" icon="eye-outline" label="x" onPress={noop} checked />, ['selection']],
-    ['SegmentedControl', <SegmentedControl key="k" segments={[{ key: 'a', label: 'x' }]} selected="a" onSelect={noop} />, ['selection']],
+    ['Track', <Track key="k" options={[{ value: 'a', label: 'x' }]} value="a" onChange={noop} />, ['selection']],
   ] as const)('%s', async (_, control, felt) => {
     const r = await render(control as React.ReactElement);
     await press('x');

@@ -53,7 +53,7 @@ type Spec<S extends NoticeShape> = {
   tones: readonly ToneOf<S>[];
   /** Sized in the table's own points (`LINES`), with no plate border of its own. */
   line?: keyof typeof LINES;
-  /** One row, as wide as its words, in place of the panel's stack. */
+  /** One row on the bare cloth, as wide as its words, in place of the panel's stack. */
   strip?: true;
 };
 export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
@@ -108,7 +108,6 @@ export type RuntimeBound = { chars: number } | { maxWidth: number; lines: number
 type RuntimePx = { chars: number } | "plate";
 
 const CLOCK_CHARS = clockDigits(CLOCK_CEILING_MS);
-const POINTS_CHARS = 3;
 const TALLY_CHARS = `${SEATS_MAX}/${SEATS_MAX}`.length;
 
 const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = {
@@ -119,7 +118,6 @@ const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = 
   tableNote: { text: "plate", strong: "plate" },
   tableNoteRow: { text: "plate", strong: "plate" },
   roundVote: { badge: { chars: TALLY_CHARS } },
-  roundResult: { strong: { chars: POINTS_CHARS } },
   endMatchVote: { badge: { chars: TALLY_CHARS } },
 };
 
@@ -183,16 +181,17 @@ export function tableNoteRowH(scale: number): number {
 }
 
 const RESULT_LINE = 1.3;
+/** The smaller of the two lines the band over the hand is kept free for, whatever is said in it. */
+const RESULT_UNDER = 10;
 
-/** The height the round's result is drawn in. */
+/** The height of the band over the hand. */
 export function resultRowH(scale: number): number {
-  return 2 * (noticeBox("roundResult", scale).padY + 1) + (panelLine("main", scale).fontSize + panelLine("hint", scale).fontSize) * RESULT_LINE;
+  return 2 * (noticeBox("roundResult", scale).padY + 1) + (panelLine("main", scale).fontSize + tableFontSize(RESULT_UNDER, scale)) * RESULT_LINE;
 }
 
-/** A count on gold at a plate's end and the result's medal, in the mockup's px; the vote's glyph is one icon step. */
+/** A count on gold at a plate's end, in the mockup's px; the vote's glyph is one icon step. */
 export const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
 export const VOTE_GLYPH: IconStep = "s";
-export const RESULT_MEDAL = 30;
 
 const STRIP = { padX: 14, padY: 4, gapX: 12 } as const;
 
@@ -251,7 +250,7 @@ export function pileNoteBelowPile(scale: number): number {
 const PANEL_LINES = {
   main: { font: 15, weight: 700, tracking: 0.3 },
   sub: { font: 11, weight: 600, tracking: 0.4 },
-  hint: { font: 10, weight: 600, tracking: 1.5 },
+  hint: { font: 13, weight: 600, tracking: 0 },
 } as const;
 export type PanelLine = keyof typeof PANEL_LINES;
 

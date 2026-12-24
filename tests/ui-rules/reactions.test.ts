@@ -52,14 +52,13 @@ test("each reaction expires on its own clock", (t) => {
   assert.equal(readReactions().length, 0);
 });
 
-test("a burst rolls off the oldest rather than piling up", (t) => {
+test("a burst leaves each seat its latest rather than piling up", (t) => {
   fresh(t);
   // The server allows 8 per 10s per seat, so four seats can send this many
   // well inside one reaction's lifetime.
   for (let i = 0; i < 32; i++) pushReaction(emoji(i));
   const shown = readReactions();
-  assert.equal(shown.length, 10);
-  assert.equal(shown.at(-1)!.username, "p31", "the newest must be the one kept");
+  assert.deepEqual(shown.map((r) => r.username), ["p28", "p29", "p30", "p31"]);
 });
 
 test("the snapshot only changes identity when the list does", (t) => {
@@ -116,14 +115,14 @@ test("a phrase stays long enough to read, and longer than an emoji", (t) => {
   assert.equal(readReactions().length, 0);
 });
 
-test("a seat's new phrase replaces its last, and touches no other seat's words nor its own emoji", (t) => {
+test("what a seat says replaces what it said last, phrase or emoji, and touches no other seat's", (t) => {
   fresh(t);
   pushReaction(phrase("hello", 1));
   pushReaction(phrase("thanks", 2));
   pushReaction(emoji(1));
   t.mock.timers.tick(PHRASE_TTL_MS / 4);
   pushReaction(phrase("goodGame", 1));
-  assert.deepEqual(readReactions().map((r) => r.phrase ?? r.emoji), ["thanks", "🔥", "goodGame"]);
+  assert.deepEqual(readReactions().map((r) => r.phrase ?? r.emoji), ["thanks", "goodGame"]);
 
   let notifications = 0;
   const unsubscribe = subscribeToReactions(() => {
@@ -132,13 +131,14 @@ test("a seat's new phrase replaces its last, and touches no other seat's words n
   t.mock.timers.tick(PHRASE_TTL_MS);
   unsubscribe();
   assert.equal(readReactions().length, 0);
-  assert.equal(notifications, 3, "the replaced phrase's removal still fired");
+  assert.equal(notifications, 2, "the replaced phrase's removal still fired");
 });
 
-test("phrases and emojis roll off one list, the oldest first", (t) => {
+test("an emoji takes the place of its seat's phrase, which does not come back after it", (t) => {
   fresh(t);
   pushReaction(phrase("hello", 0));
-  for (let i = 0; i < 10; i++) pushReaction(emoji(i));
-  assert.equal(readReactions().length, 10);
-  assert.ok(readReactions().every((r) => r.phrase === undefined), "the phrase was the oldest");
+  pushReaction(emoji(0));
+  assert.deepEqual(readReactions().map((r) => r.emoji), ["🔥"]);
+  t.mock.timers.tick(REACTION_TTL_MS);
+  assert.equal(readReactions().length, 0);
 });

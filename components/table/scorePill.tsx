@@ -108,6 +108,7 @@ export function ScorePill({
   anchor,
   onWord,
   ending,
+  opens = true,
   figures,
   away = false,
 }: {
@@ -125,6 +126,8 @@ export function ScorePill({
   onWord: (word: keyof PillWords, width: number) => void;
   /** The ending's clock (`lib/timeline/roundEnding.ts`), which opens, counts in, re-ranks and closes the pill. */
   ending?: SharedValue<number>;
+  /** False where the ending shows the points elsewhere: they still count in, in the closed pill. */
+  opens?: boolean;
   figures: RowFigures;
   /** The match's end stands in front of it: it takes no press and is read by nobody. */
   away?: boolean;
@@ -134,7 +137,7 @@ export function ScorePill({
   const progress = useSharedValue(0);
   const idle = useSharedValue(ROUND_IDLE);
   const clock = ending ?? idle;
-  const shownOpen = useDerivedValue(() => Math.max(progress.value, roundOpen(clock.value, ROUND_STEPS)));
+  const shownOpen = useDerivedValue(() => Math.max(progress.value, opens ? roundOpen(clock.value, ROUND_STEPS) : 0));
   // A window that changed since the panel opened measures the chip afresh, so the fit follows it, back in the first window too.
   const openedIn = useSharedValue(anchor.centreX);
   const windowAt = anchor.centreX;

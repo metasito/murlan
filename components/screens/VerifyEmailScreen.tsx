@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { View, Text, TextInput, StyleSheet } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { ScreenHeader, leaveScreen } from "@/components/ScreenHeader";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { leaveScreen } from "@/lib/goHome";
 import { MenuLayout } from "@/components/MenuLayout";
 import { useAside } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";

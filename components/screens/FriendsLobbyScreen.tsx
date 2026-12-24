@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler } from "react-native";
-import { router } from "expo-router";
 import { InlineError } from "@/components/InlineError";
-import { leaveScreen } from "@/components/ScreenHeader";
+import { goHome, leaveScreen } from "@/lib/goHome";
 import { flyBack, takeQuickLanding } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
@@ -71,7 +70,7 @@ export function FriendsLobbyScreen() {
   }
 
   const back = useCallback(() => {
-    const away = landing ? () => router.dismissTo("/") : leaveScreen;
+    const away = landing ? goHome : leaveScreen;
     if (reduceMotion || !landing || !flyBack({ mode: "friends", quick: table }, away)) away();
   }, [landing, reduceMotion, table]);
   const covered = room !== null || hasGame;
