@@ -14,16 +14,16 @@ export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" |
 type ToneOf<S extends NoticeShape> = keyof (typeof NoticePalette)[S] & NoticeTone;
 
 const FULL = "full";
-const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 10, weight: 600, tracking: 1.55 } as const;
+const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 11, weight: 600, tracking: 0.2 } as const;
 const EXTRA_PILL = { ...CHIP, gapX: 7 } as const;
-const REJECT = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 11, weight: 600, tracking: 0.5, leading: 1.25, maxWidth: 260, lines: 2 } as const;
+const REJECT = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 12, weight: 600, tracking: 0.2, leading: 1.25, maxWidth: 260, lines: 2 } as const;
 const TOAST = { ...EXTRA_PILL, maxWidth: 420 } as const;
 
 const MOCKUP = {
   ".chip": CHIP,
   ".floatchip": CHIP,
   // content-box: 15 px and its two 1 px edges
-  ".cchip": { height: 15, padX: 9, gapX: 0, radius: FULL, font: 9, weight: 700, tracking: 1.5 },
+  ".cchip": { height: 15, padX: 9, gapX: 0, radius: FULL, font: 10, weight: 700, tracking: 0.2 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
   "#n-offline": EXTRA_PILL,
@@ -258,22 +258,22 @@ export function barCard(scale: number) {
   const c = BAR_CARD;
   return { w: c.w * scale, h: c.h * scale, radius: c.radius * scale, gap: c.gap * scale, font: tableFontSize(c.font, scale), suit: c.suit * scale };
 }
-/** Past this many cards, or where they do not fit, a play is drawn as its first and its last with a dash between. */
-const BAR_CARDS_MOST = 4;
-/** How wide `count` cards of a play stand in the bar: every one, or its two ends around a dash as wide as a card's half. */
-export function barCards(count: number, scale: number, room: number): { ends: boolean; w: number } {
+/** Past this many cards a play is drawn as its first and its last with a dash between. */
+export const BAR_CARDS_MOST = 4;
+/** What a play of `count` cards may stand as in the bar, widest first: every card, its two ends around a dash as wide as a card's half, or its name alone. */
+export function barCards(count: number, scale: number): readonly { shown: "all" | "ends" | "none"; w: number }[] {
   const { w, gap } = barCard(scale);
-  const whole = count * w + (count - 1) * gap;
-  if (count <= BAR_CARDS_MOST && whole <= room) return { ends: false, w: whole };
-  return { ends: true, w: 2 * w + 2 * gap + w / 2 };
+  const all = { shown: "all", w: count * w + (count - 1) * gap } as const;
+  const ends = { shown: "ends", w: 2 * w + 2 * gap + w / 2 } as const;
+  const none = { shown: "none", w: 0 } as const;
+  return count > BAR_CARDS_MOST ? [ends, none] : all.w > ends.w ? [all, ends, none] : [all, none];
 }
-
-/** What the last play's name leaves its cards in a half `room` wide: never less than the two ends take. */
-const LAST_PLAY_NAME_LEAST = 48;
-export function lastPlayCardsRoom(room: number, scale: number): number {
-  const { padX, gap } = noticeBox("hudCombo", scale);
-  return room - 2 * padX - gap - LAST_PLAY_NAME_LEAST * scale;
-}
+/** The type of the last play's name: on one line, or smaller on up to two where the half has no room for that. */
+export const BAR_NAME = [
+  { font: 15, lines: 1 },
+  { font: 12, lines: 2 },
+] as const;
+export const BAR_NAME_LINE = 1.15;
 
 const PANEL_LINES = {
   main: { font: 15, weight: 700, tracking: 0.3 },
@@ -339,10 +339,10 @@ export function noticeTiming(
 
 export { playerLabel } from "../../lib/game/playerLabel.ts";
 
-/** The HUD pill's combination text: its kind, and how many cards once there are more than two. */
+/** What the bar calls the last play: its kind, and how many cards once it no longer draws them all. */
 export function comboLabel(combo: Combination | null, t: TFn): string | null {
   if (!combo) return null;
   const label = comboName(combo.type, t);
-  if (combo.cards.length > 2) return `${label}${t("gameShared.comboMultiplier", { count: combo.cards.length })}`;
+  if (combo.cards.length > BAR_CARDS_MOST) return `${label}${t("gameShared.comboMultiplier", { count: combo.cards.length })}`;
   return label;
 }

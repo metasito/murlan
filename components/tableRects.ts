@@ -10,7 +10,7 @@ import { fanCorners } from "./fanGeometry.ts";
 import { layoutHandRow } from "./handLayout.ts";
 import type { OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
-import { noticeWidth, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
+import { lastPlayFit, noticeNeed, noticeWidth, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { noticeBox } from "./table/noticeModel.ts";
 import { seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
@@ -126,7 +126,7 @@ export function tableRects(input: {
   const { scale, frame, anchors, furniture: u, corners, handZone, buttons } = layout;
 
   const comboRoom = layout.lastPlay.w;
-  const comboShown = state.chips.combo.length > 0;
+  const comboShown = state.chips.combo.length > 0 && state.chips.combo.every((part) => !("play" in part) || lastPlayFit(part.play, comboRoom, u, locale, 1) !== null);
   const comboW = comboShown ? noticeWidth("hudCombo", locale, u, state.chips.combo, "snapped", comboRoom) : 0;
   const oneWay = cantGiveBack(state.chips.turn);
   const turn = layout.turnPill(oneWay ? "sentence" : "turn");
@@ -134,7 +134,7 @@ export function tableRects(input: {
     hudCombo: comboShown ? comboW - noticeWidth("hudCombo", locale, u, state.chips.combo, "linear", comboRoom) : 0,
   };
   const capped: TableRects["capped"] = {
-    hudCombo: comboShown && noticeWidth("hudCombo", locale, u, state.chips.combo) > comboRoom + EPS,
+    hudCombo: comboShown && noticeNeed("hudCombo", locale, u, state.chips.combo, "snapped", comboRoom) > comboRoom + EPS,
   };
   const note = state.chips.note;
   const noteRoom = layout.pileNote.room;
@@ -143,7 +143,7 @@ export function tableRects(input: {
     overcount.pileNote = noteW - noticeWidth("pileNote", locale, scale, note, "linear", noteRoom);
     capped.pileNote = noticeWidth("pileNote", locale, scale, note) > noteRoom + EPS;
   }
-  const whole = (content: NoticeContent) => content.every((part) => "runs" in part || "icon" in part);
+  const whole = (content: NoticeContent) => content.every((part) => !("runtime" in part));
   const cut: TableRects["cut"] = {
     hudCombo: comboShown && whole(state.chips.combo) && capped.hudCombo,
     pileNote: note !== undefined && whole(note) && capped.pileNote,

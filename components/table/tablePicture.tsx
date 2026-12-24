@@ -1,8 +1,16 @@
+import { useEffect, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import type { Rect } from "@/components/tableLayout";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import type { Rect, TableLayout } from "@/components/tableLayout";
+import type { FlyDirection } from "@/components/seatLayout";
+import { landingLight } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableFeltId, type TableFeltId } from "@/lib/cosmetics";
-import { TablePlain } from "@/lib/theme";
+import { useOwnedValue } from "@/lib/motion";
+import { Motion, motionMs, TablePlain } from "@/lib/theme";
+import type { LandingSignal } from "./useFlightClock";
+import { useLandingReaction } from "./useLandingReaction";
 
 /** The table seen from above in its room, one picture per cloth (docs/adr/0024-the-table-surface.md). */
 const PICTURE: Record<TableFeltId, () => number> = {
@@ -12,8 +20,8 @@ const PICTURE: Record<TableFeltId, () => number> = {
   notte: () => require("../../assets/images/table/cloth_notte.webp") as number,
 };
 
-/** The picture's size, and in it the rim's left and top edges, width and corner, all in the picture's own units. */
-const ART = { w: 1000, h: 880, rimX: 212, rimY: 128, rimW: 576, corner: 102 };
+/** The picture's size, and in it the rim's left and top edges, width and corner, its cloth's inset, and the carved suit's middle and size, all in the picture's own units. */
+const ART = { w: 1000, h: 880, rimX: 212, rimY: 128, rimW: 576, corner: 102, rim: 14, suitY: 136, suitW: 185, suitH: 199 };
 
 /** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
 export function TablePicture({ rim }: { rim: Rect }) {
@@ -35,4 +43,83 @@ export function TablePicture({ rim }: { rim: Rect }) {
   );
 }
 
-const styles = StyleSheet.create({ at: { position: "absolute" } });
+const SUIT_LIGHT_FOR = Motion.landing.bombLight;
+
+const LIGHT = {
+  seat: () => require("../../assets/images/table/light_turn.webp") as number,
+  hand: () => require("../../assets/images/table/light_hand.webp") as number,
+  suit: () => require("../../assets/images/table/light_suit.webp") as number,
+};
+
+const GLIDE = Easing.inOut(Easing.quad);
+
+/** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. */
+export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on: FlyDirection | null }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const [lastOn, setLastOn] = useState(on ?? "bottom");
+  if (on !== null && on !== lastOn) setLastOn(on);
+  const home = places.top;
+  const to = { x: places[lastOn].x + places[lastOn].w / 2 - home.x - home.w / 2, y: places[lastOn].y + places[lastOn].h / 2 - home.y - home.h / 2 };
+  const x = useOwnedValue(to.x);
+  const y = useOwnedValue(to.y);
+  const seat = useOwnedValue(on !== null && on !== "bottom" ? 1 : 0);
+  const hand = useOwnedValue(on === "bottom" ? 1 : 0);
+  useEffect(() => {
+    const timing = { duration: motionMs("turnLight", reduceMotion), easing: GLIDE, reduceMotion: ReduceMotion.Never };
+    x.set(withTiming(to.x, timing));
+    y.set(withTiming(to.y, timing));
+    seat.set(withTiming(on !== null && on !== "bottom" ? 1 : 0, timing));
+    hand.set(withTiming(on === "bottom" ? 1 : 0, timing));
+  }, [on, to.x, to.y, reduceMotion, x, y, seat, hand]);
+  const seatStyle = useAnimatedStyle(() => ({ opacity: seat.value, transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  const handStyle = useAnimatedStyle(() => ({ opacity: hand.value }));
+  return (
+    <>
+      <Animated.Image testID="turn-light" source={LIGHT.seat()} resizeMode="stretch" style={[styles.at, boxOf(home), seatStyle]} {...a11yHidden()} />
+      <Animated.Image testID="hand-light" source={LIGHT.hand()} resizeMode="stretch" style={[styles.at, boxOf(places.bottom), handStyle]} {...a11yHidden()} />
+    </>
+  );
+}
+
+/** Light out of the carved suit as a play lands: a breath for most, and for a bomb one that swells to the cloth's edge and no further. */
+export function SuitLight({ rim, landing }: { rim: Rect; landing: SharedValue<LandingSignal> }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const elapsed = useOwnedValue<number>(SUIT_LIGHT_FOR);
+  const bomb = useSharedValue(false);
+  useLandingReaction(landing, (l) => {
+    "worklet";
+    if (reduceMotion || l.catchUp) return;
+    bomb.set(l.tier === "bomb");
+    elapsed.set(0);
+    elapsed.set(withTiming(SUIT_LIGHT_FOR, { duration: SUIT_LIGHT_FOR, easing: Easing.linear }));
+  });
+  const style = useAnimatedStyle(() => {
+    const { opacity, scale } = landingLight(elapsed.value, bomb.value);
+    return { opacity, transform: [{ scale }] };
+  });
+  const unit = rim.w / ART.rimW;
+  const inset = ART.rim * unit;
+  const corner = (ART.corner - ART.rim) * unit;
+  return (
+    <View
+      testID="suit-light-cloth"
+      style={[styles.at, styles.clip, { left: rim.x + inset, top: rim.y + inset, width: rim.w - 2 * inset, height: rim.h - inset, borderTopLeftRadius: corner, borderTopRightRadius: corner }]}
+    >
+      <Animated.Image
+        testID="suit-light"
+        source={LIGHT.suit()}
+        resizeMode="stretch"
+        style={[
+          styles.at,
+          { left: rim.w / 2 - inset - (ART.suitW * unit) / 2, top: (ART.suitY - ART.suitH / 2) * unit - inset, width: ART.suitW * unit, height: ART.suitH * unit },
+          style,
+        ]}
+        {...a11yHidden()}
+      />
+    </View>
+  );
+}
+
+const boxOf = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
+
+const styles = StyleSheet.create({ at: { position: "absolute" }, clip: { overflow: "hidden" } });

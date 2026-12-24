@@ -8,9 +8,10 @@ import { clockRunningOut, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import { chipConnection, type ConnectionNote } from "../connectionNote";
 import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
-import { NoticeCards, NoticeDot, NoticeDrain, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
+import { NoticeCards, NoticeDot, NoticeDrain, NoticeKey, NoticePlayName, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
-import { lastPlayCardsRoom, noticeBox } from "../noticeModel";
+import { noticeBox } from "../noticeModel";
+import type { LastPlayFit } from "../noticeWidth";
 import { useClockDrain } from "../useClockDrain";
 import type { Card } from "@/lib/game/gameEngine";
 import { useClockFade } from "../useClockFade";
@@ -38,12 +39,13 @@ export function HudComboPill({
   scale: number;
   room: number;
   shown?: boolean;
-  play: { cards: readonly Card[]; combo: string };
+  play: { cards: readonly Card[]; fit: LastPlayFit };
 }) {
+  const { cards, fit } = play;
   return (
     <TableNotice kind="hudCombo" tone="neutral" scale={scale} room={room} shown={shown} joins="left">
-      <NoticeCards cards={play.cards} room={lastPlayCardsRoom(room, scale)} />
-      <NoticeText strong>{play.combo}</NoticeText>
+      {fit.cards !== "none" && <NoticeCards cards={cards} ends={fit.cards === "ends"} />}
+      <NoticePlayName lines={fit.lines} size={fit.size} />
     </TableNotice>
   );
 }

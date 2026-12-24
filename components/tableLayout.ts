@@ -25,6 +25,10 @@ const SIDES_ABOVE_PILE = 21;
 /** The carved suit's middle under the rim's top edge, which the pile stands on where a rise of `PILE_RISE` over halfway between the hands reaches it. */
 const SUIT_IN = 131;
 const PILE_RISE = 30;
+/** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
+const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
+const HAND_LIGHT = { w: 680, h: 220, up: 50 };
+const BOMB_WORD_H = 39;
 /** The bar's left half, which says whose turn it is; the last play has the rest. */
 const TURN_HALF_W = 126;
 /** The least of a name the score leaves the top seat; short of it the score says less. */
@@ -88,6 +92,10 @@ export interface TableLayout {
   furniture: number;
   /** The rounded table the cloth covers, its rim included; it runs off the window's foot. */
   rim: Rect;
+  /** Where the turn's light lies: between the seat on the move and its hand, or under the viewer's. */
+  turnLight: Record<FlyDirection, Rect>;
+  /** The bomb's word, between the pile and the hand at its highest rest. */
+  bombWord: { centreX: number; y: number; h: number };
   /** The bar at the top left, right of the menu key and clear of the top seat's medal. */
   bar: Rect;
   /** What the bar says on its left: whose turn it is in its left half, or a sentence over the whole bar. */
@@ -231,6 +239,9 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     result: { ...result, y: sidesFoot, h: result.y - sidesFoot },
     board: { ...result, y: gioca.y, h: gioca.h },
   };
+  const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
+  const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };
+  const wordH = Math.min(BOMB_WORD_H * u, wordRoom.h);
   return {
     scale,
     window: { width, height },
@@ -255,6 +266,13 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
     furniture: u,
     rim,
+    turnLight: {
+      left: lit(anchors.left, SEAT_LIGHT.toCloth, -SEAT_LIGHT.up, SEAT_LIGHT),
+      right: lit(anchors.right, -SEAT_LIGHT.toCloth, -SEAT_LIGHT.up, SEAT_LIGHT),
+      top: lit(anchors.top, 0, SEAT_LIGHT.toHand, SEAT_LIGHT),
+      bottom: lit({ x, y: handFloor }, 0, -HAND_LIGHT.up, HAND_LIGHT),
+    },
+    bombWord: { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH },
     bar,
     turnPill: (says) => (says === "turn" ? { ...bar, w: turnW, lines: 1 } : { ...bar, lines: 2 }),
     lastPlay: { ...bar, x: bar.x + turnW, w: bar.w - turnW },

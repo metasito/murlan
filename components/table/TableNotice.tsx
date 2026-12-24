@@ -26,7 +26,7 @@ import { SuitShape, useSuitColors } from "@/components/CardView";
 import { TableText } from "./TableText";
 import {
   barCard,
-  barCards,
+  BAR_NAME_LINE,
   NOTICES,
   noticeBlink,
   BADGE,
@@ -59,7 +59,6 @@ type Paint = {
   warn?: string;
   glow?: { color: string; opacity: number };
   dot?: { color: string; glow?: number };
-  top?: string;
   quiet?: string;
   hairline?: string;
   drain?: { track: string; run: string };
@@ -69,7 +68,6 @@ const CARD_FACE = [Colors.cardPaper, Colors.cardPaperMid, Colors.cardPaperEdge] 
 const CARD_FACE_STOPS = [0, 0.55, 1] as const;
 const DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
 const PLATE_SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
-const PILL_PLATE_STOPS = [0, 0.6, 1] as const;
 const DISC_GLOW = 10;
 const BAR_SHADE = { y: 3, blur: 7 };
 const DRAIN_H = 4;
@@ -240,13 +238,6 @@ export function TableNotice<K extends NoticeKind>({
         motion,
       ]}
     >
-      {paint.top && (
-        <LinearGradient
-          colors={[paint.top, paint.fill, paint.fill]}
-          locations={PILL_PLATE_STOPS}
-          style={[StyleSheet.absoluteFill, { borderRadius: box.radius - StyleSheet.hairlineWidth }]}
-        />
-      )}
       <Ink.Provider value={ink}>{children}</Ink.Provider>
     </Animated.View>
   );
@@ -373,11 +364,10 @@ export function NoticeTile({ rank, suit }: { rank: string; suit: Suit }) {
 }
 
 /** A play's cards in the bar, small: each its rank over its suit, or its first and last around a dash. */
-export function NoticeCards({ cards, room }: { cards: readonly Card[]; room: number }) {
+export function NoticeCards({ cards, ends }: { cards: readonly Card[]; ends: boolean }) {
   const { paint, scale } = useInk("NoticeCards");
   const inks = useSuitColors();
   const at = barCard(scale);
-  const { ends } = barCards(cards.length, scale, room);
   const card = (c: Card) => {
     const ink = c.suit ? inks[c.suit] : c.rank === "joker_colored" ? Colors.heart : Colors.spade;
     return (
@@ -407,6 +397,19 @@ export function NoticeCards({ cards, room }: { cards: readonly Card[]; room: num
         cards.map(card)
       )}
     </View>
+  );
+}
+
+/** The last play's name, in the lines and size it was fitted in. */
+export function NoticePlayName({ lines, size }: { lines: readonly string[]; size: number }) {
+  const { paint, box } = useInk("NoticePlayName");
+  return (
+    <TableText
+      numberOfLines={lines.length}
+      style={[styles.text, NOTICE_FACES[noticeRun(box, "strong").face], { color: paint.strong, fontSize: size, lineHeight: lines.length > 1 ? size * BAR_NAME_LINE : undefined }]}
+    >
+      {lines.join("\n")}
+    </TableText>
   );
 }
 

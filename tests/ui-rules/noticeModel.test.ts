@@ -38,9 +38,9 @@ test("the bar is ink, solid gold on the viewer's move, and a seat's marks have n
 
 test("every selector's box is the mockup's", () => {
   const MOCKUP = {
-    ".chip": { height: 23.7, padX: 12, gap: 6, font: 10, tracking: 1.55, bold: false },
-    ".floatchip": { height: 23.7, padX: 12, gap: 6, font: 10, tracking: 1.55, bold: false },
-    ".cchip": { height: 15, padX: 9, gap: 0, font: 9, tracking: 1.5, bold: true },
+    ".chip": { height: 23.7, padX: 12, gap: 6, font: 11, tracking: 0.2, bold: false },
+    ".floatchip": { height: 23.7, padX: 12, gap: 6, font: 11, tracking: 0.2, bold: false },
+    ".cchip": { height: 15, padX: 9, gap: 0, font: 10, tracking: 0.2, bold: true },
     "#score": { padX: 10, gap: 6, font: 9.5, tracking: 2, radius: 12, bold: true },
   } as const;
   for (const s of SCALES) {
@@ -95,7 +95,7 @@ test("the offline pill is G2's #n-offline: a .chip with a 7 px gap, solid red wi
     near(box.height ?? NaN, at(23.7, s), `height at ${s}`);
     near(box.padX, at(12, s), `padding at ${s}`);
     near(box.gap, at(7, s), `gap at ${s}`);
-    near(box.fontSize, Math.max(at(10, s), 10), `type at ${s}`);
+    near(box.fontSize, Math.max(at(11, s), 10), `type at ${s}`);
   }
   assert.deepEqual([...NOTICES.offline.tones], ["solid"]);
   const solid = NoticePalette.pill.solid;
@@ -104,10 +104,10 @@ test("the offline pill is G2's #n-offline: a .chip with a 7 px gap, solid red wi
 
 test("the lit pill is #turn.lit: its edge, its glow, its count and its dot", () => {
   const lit = NoticePalette.pill.lit;
-  assert.equal(lit.edge, "rgba(243,224,166,0.8)");
-  assert.deepEqual(lit.glow, { color: "#F3E0A6", opacity: 0.28 });
-  assert.equal(lit.strong, "#F3E0A6");
-  assert.deepEqual(lit.dot, { color: "#F3E0A6", glow: 1 });
+  assert.equal(lit.edge, "#FFD21E");
+  assert.deepEqual(lit.glow, { color: "#FFD21E", opacity: 0.28 });
+  assert.equal(lit.strong, "#FFD21E");
+  assert.deepEqual(lit.dot, { color: "#FFD21E", glow: 1 });
 });
 
 test("a notice rises 6 mockup px, and not at all under reduced motion", () => {
@@ -145,12 +145,9 @@ test("every kind's tones are paintable by its shape", () => {
   }
 });
 
-test("the gold edges map onto the five-step scale (Q4), and nothing paints the power red (Q5)", () => {
-  assert.equal(NoticePalette.pill.neutral.edge, Colors.goldBorder);
-  assert.equal(NoticePalette.pill.neutral.dot.color, Colors.gold, "#turn .dot's .8");
-  assert.equal(NoticePalette.chip.neutral.edge, Colors.goldBorder);
-  assert.equal(NoticePalette.chip.lit.edge, Colors.goldStrong);
-  assert.equal(NoticePalette.panel.neutral.edge, Colors.goldStrong);
+test("every plate at rest is the bar's ink and edge, and nothing paints the power red (Q5)", () => {
+  for (const paint of [NoticePalette.pill.neutral, NoticePalette.pill.gold, NoticePalette.chip.neutral, NoticePalette.chip.lit, NoticePalette.float.neutral, NoticePalette.panel.neutral])
+    assert.deepEqual([paint.fill, paint.edge], [TableLook.ink, TableLook.inkEdge]);
   const power = new Set([Colors.bombText, Colors.bombFill]);
   const painted = JSON.stringify(NoticePalette);
   for (const colour of power) assert.ok(!painted.includes(colour), `the notice palette paints ${colour}`);

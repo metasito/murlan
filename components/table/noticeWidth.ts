@@ -3,8 +3,8 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, barCards, lastPlayCardsRoom, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
-import { IconSize } from "../../lib/tokens.ts";
+import { BADGE, BAR_NAME, barCards, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
+import { IconSize, TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
@@ -24,8 +24,8 @@ export type NoticePart =
   | { runtime: NoticeRole; text?: string }
   | { dot: true }
   | { icon: true }
-  /** `NoticeCards`, for a play of this many. */
-  | { cards: number };
+  /** The last play in the bar: how many cards, and what it is called. */
+  | { play: { cards: number; name: string } };
 
 export type NoticeContent = readonly NoticePart[];
 
@@ -138,23 +138,68 @@ export function widestDigits(kind: NoticeKind, scale: number, count: number): st
   return [..."0123456789"].reduce((a, b) => (drawn[b]! > drawn[a]! ? b : a)).repeat(count);
 }
 
-/** The plate's outer width: border, padding, then its children a `gap` apart. */
-export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): number {
+/** What the words and marks need, the plate's border and padding round them and a `gap` between: more than it may be wide where they are cut. */
+export function noticeNeed(kind: NoticeKind, locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): number {
   const box = noticeBox(kind, scale, room);
   const widths = content.map((part) =>
     "dot" in part
       ? box.dot
       : "icon" in part
         ? advance(pricing)(box.fontSize) + box.tracking
-        : "cards" in part
-          ? barCards(part.cards, scale, lastPlayCardsRoom(room ?? Infinity, scale)).w
+        : "play" in part
+          ? (lastPlayFit(part.play, room ?? Infinity, scale, locale, 1, pricing)?.w ?? 0)
           : "runs" in part
-          ? part.runs.reduce((sum, r) => sum + runWidth(kind, locale, box, r.run, r.slots ?? [], scale, pricing), 0)
-          : runtimeWidth(kind, locale, box, part.runtime, scale, part.text, pricing)
+            ? part.runs.reduce((sum, r) => sum + runWidth(kind, locale, box, r.run, r.slots ?? [], scale, pricing), 0)
+            : runtimeWidth(kind, locale, box, part.runtime, scale, part.text, pricing)
   );
   const inner = widths.reduce((sum, w) => sum + w, 0) + box.gap * Math.max(0, widths.length - 1);
-  const wide = 2 * (box.padX + ("line" in NOTICES[kind] ? 0 : PLATE_BORDER)) + inner;
-  return box.maxWidth === undefined ? wide : Math.min(wide, box.maxWidth);
+  return 2 * (box.padX + ("line" in NOTICES[kind] ? 0 : PLATE_BORDER)) + inner;
+}
+
+/** The plate's outer width. */
+export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): number {
+  return Math.min(noticeNeed(kind, locale, scale, content, pricing, room), noticeBox(kind, scale, room).maxWidth ?? Infinity);
+}
+
+export interface LastPlayFit {
+  cards: "all" | "ends" | "none";
+  /** The name as it is set, a line each. */
+  lines: readonly string[];
+  size: number;
+  w: number;
+}
+
+/** `words` in at most `lines` lines no wider than `room`, or null. */
+function wrapped(words: string, lines: number, room: number, width: (s: string) => number): string[] | null {
+  const out: string[] = [];
+  for (const word of words.split(" ")) {
+    const last = out[out.length - 1];
+    if (last !== undefined && width(`${last} ${word}`) <= room) out[out.length - 1] = `${last} ${word}`;
+    else out.push(word);
+  }
+  return out.length <= lines && out.every((line) => width(line) <= room) ? out : null;
+}
+
+/** The last play in a half `room` wide, at the player's text size: its name whole before its cards, both as large as they fit, or null where not even the name does. */
+export function lastPlayFit(play: { cards: number; name: string }, room: number, scale: number, locale: NoticeLocale, osFontScale: number, pricing: Pricing = "snapped"): LastPlayFit | null {
+  const box = noticeBox("hudCombo", scale);
+  const face = glyphs(box, "strong", scale);
+  const inner = room - 2 * box.padX;
+  const sets = BAR_NAME.map((type) => {
+    const size = tableFontSize(type.font, scale);
+    const width = (s: string) => wordsWidth({ ...face, size: size * Math.min(osFontScale, TABLE_FONT_SCALE_MAX) }, locale, s, pricing);
+    return { ...type, size, width };
+  });
+  const cards = barCards(play.cards, scale);
+  const drawn = cards.filter((c) => c.shown !== "none");
+  for (const [set, of] of [...sets.map((set) => [set, drawn] as const), ...sets.map((set) => [set, cards.slice(-1)] as const)]) {
+    for (const { shown, w } of of) {
+      const beside = shown === "none" ? 0 : w + box.gap;
+      const lines = wrapped(play.name, set.lines, inner - beside, set.width);
+      if (lines) return { cards: shown, lines, size: set.size, w: beside + Math.max(...lines.map(set.width)) };
+    }
+  }
+  return null;
 }
 
 /** `TableNotice`'s plate border, which `box-sizing` counts inside the width. */

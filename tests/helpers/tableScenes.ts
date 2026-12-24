@@ -84,9 +84,9 @@ export function turnScenes(name: string): { name: string; turn: NoticeContent }[
 }
 
 /** The bar's right half for a play on top of the pile: its cards and what it is called. */
-export function comboScene(combo: Combination | null): NoticeContent {
-  const label = comboLabel(combo, tagged);
-  return label === null || combo === null ? [] : [{ cards: combo.cards.length }, runsOf(label, "strong")];
+export function comboScene(combo: Combination | null, locale: Locale): NoticeContent {
+  const name = comboLabel(combo, ((key: TranslationKey, params) => translate(locale, key, params)) as TFn);
+  return name === null || combo === null ? [] : [{ play: { cards: combo.cards.length, name } }];
 }
 
 /** Each chair's view of an open exchange between two players called `name`. */
@@ -181,6 +181,7 @@ export function gameTable(game: GameState): DrawnTable {
 export function wordsOf(content: NoticeContent, locale: Locale): string {
   return content
     .map((part) => {
+      if ("play" in part) return part.play.name;
       if (!("runtime" in part || "runs" in part)) return "";
       if ("runtime" in part) return part.text ?? "";
       return part.runs
@@ -208,7 +209,7 @@ export function drawnChips(
 ): { combo: NoticeContent | null; turn: NoticeContent | null; note: NoticeContent | null } {
   const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards, locale);
   const combos = [
-    comboScene(table.game.lastPlayedCombination),
+    comboScene(table.game.lastPlayedCombination, locale),
     ...exchange.map((s) => s.combo),
   ];
   const digits = read.turn.match(/\d+$/)?.[0];

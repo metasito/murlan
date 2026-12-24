@@ -9,6 +9,7 @@ import { HudComboPill, OfflinePill, PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
 import { RoundResultNote, WhoStartsCard } from "./panels";
 import { TrickWinnerMark } from "./pileNotices";
+import type { LastPlayFit } from "../noticeWidth";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
 /** Room enough for a table note's title over its words. */
@@ -28,6 +29,7 @@ const card = (rank: Card["rank"], suit: Card["suit"]): Card => ({ id: `${rank}_$
 const PAIR = [card("9", "hearts"), card("9", "clubs")];
 const RUN = [card("5", "hearts"), card("6", "clubs"), card("7", "spades"), card("8", "diamonds"), card("9", "clubs")];
 const HALF = 168;
+const named = (name: string, cards: LastPlayFit["cards"]): LastPlayFit => ({ cards, lines: [name], size: 15, w: 0 });
 
 const turn = (scale: number, lit: boolean, seconds: number) => ({
   scale,
@@ -50,8 +52,8 @@ export type NoticeFixture<K extends NoticeKind = NoticeKind> = {
 
 export const NOTICE_GALLERY = {
   hudCombo: [
-    { name: "a pair", tone: "neutral", render: (scale) => <HudComboPill scale={scale} room={HALF * scale} play={{ cards: PAIR, combo: "Coppia" }} /> },
-    { name: "a run, by its ends", tone: "neutral", render: (scale) => <HudComboPill scale={scale} room={HALF * scale} play={{ cards: RUN, combo: "Scala" }} /> },
+    { name: "a pair", tone: "neutral", render: (scale) => <HudComboPill scale={scale} room={HALF * scale} play={{ cards: PAIR, fit: named("Coppia", "all") }} /> },
+    { name: "a run, by its ends", tone: "neutral", render: (scale) => <HudComboPill scale={scale} room={HALF * scale} play={{ cards: RUN, fit: named("Scala ×5", "ends") }} /> },
   ],
   pileNote: [
     { name: "an exchange's card resting on the pile", tone: "lit", render: (scale) => <PileNote scale={scale} note={{ text: "Luan dà 2♥ a Ana", testID: "exchange-pill-note" }} /> },

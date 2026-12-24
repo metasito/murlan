@@ -12,11 +12,7 @@ import { Colors, Gradient, FeltGradients, NoticePalette, Selected, TableLook, Ta
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
 import { BODY_MIN, LARGE_MIN, resolve } from "../helpers/contrastColours.ts";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 test("lib/contrast reads hex pairs either way round, from 1:1 to 21:1", () => {
   assert.equal(relativeLuminance([255, 255, 255]), 1);

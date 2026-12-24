@@ -241,7 +241,7 @@ export function seatDisc(scale: number, place: OpponentSide): number {
  */
 export const SEAT_LINE = {
   top: { x: 40, name: 0, mark: 18 },
-  side: { name: 55, mark: 73, nameIn: 58, markIn: 84, edge: 6 },
+  side: { name: 55, mark: 73, nameIn: 40, markIn: 84, edge: 6 },
   nameH: 20,
   markH: 16,
 } as const;

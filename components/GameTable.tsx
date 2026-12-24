@@ -34,6 +34,7 @@ import {
   arrangeOpponents,
   viewerOwnsSeat,
   type OpponentSide,
+  seatDirection,
 } from "@/components/seatLayout";
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
@@ -62,7 +63,7 @@ import { TableAnnouncer } from "@/components/table/tableAnnouncer";
 import { pillSays, ScorePill } from "@/components/table/scorePill";
 import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
 import { matchDim } from "@/lib/timeline/matchEnding";
-import { roundRowScale } from "@/components/table/noticeWidth";
+import { lastPlayFit, roundRowScale } from "@/components/table/noticeWidth";
 import { pillAround, pillFit, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
@@ -117,8 +118,8 @@ import { useSameCards } from "@/components/useSameCards";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
 import { warmCardArt } from "@/components/CardView";
-import { BombBurst, BombFlash, burstField, FeltScrim } from "@/components/table/moments";
-import { TablePicture } from "@/components/table/tablePicture";
+import { BombWord } from "@/components/table/bombWord";
+import { SuitLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { DealFlights, useDeal } from "@/components/table/deal";
@@ -145,9 +146,7 @@ const BANNER_BAND_Z = Layer.band;
  * over the seats, the pile and the hand on the iOS renderer, which draws that
  * subtree above them however the tree is written (#209).
  *
- * They are the root's only two children, and the pair is what keeps the felt
- * covering the window: `kickStyle` rides the upper one, so the cloth the game
- * is played on never leaves the viewport whatever the landing displaces.
+ * They are the root's only two children.
  */
 const FELT_Z = { zIndex: Layer.felt } as const;
 const TABLE_Z = { zIndex: Layer.table } as const;
@@ -673,12 +672,11 @@ export function GameTable({
   const matchOutcome = matchOutcomeFor(players, matchOver ? matchWinners : undefined, sideId, isTeamMode);
   const {
     passaFlashStyle,
-    kickStyle,
     giocaRejectX,
     rejectPlay,
     passaRejectX,
     rejectPass,
-    shakeStyle,
+    dipStyle,
     tableMotion,
   } = useTableFeedback({
     isMyTurn: turnShown,
@@ -712,8 +710,6 @@ export function GameTable({
     onFlightContact,
     onFlightDone,
     onFlightClock,
-    bombClock,
-    feltDim,
     ending,
   } = usePileFlight({
     lastPlayedCombination: gameState.lastPlayedCombination,
@@ -896,6 +892,7 @@ export function GameTable({
   const topBarA11yLabel = pillNote?.text ?? topBarLabel(onTop, playedByViewer, lastPlayName, t);
 
   const onMoveSeat = !shownExchange && shown === null ? shownTurnIndex : null;
+  const lightOn = onMoveSeat === null ? null : seatDirection(onMoveSeat, viewerSeat, players.length);
   const turn = turnPresentation({
     roundOver: gameState.roundOver,
     matchOver,
@@ -917,7 +914,9 @@ export function GameTable({
   });
   const link = chipConnection(connectionNote, turn.clock.active || choiceOpen);
   const turnPill = layout.turnPill(turnPillSays(link, shownExchange?.oneWay === true));
-  const barPlay = onTop && comboLabel !== null && exchangeChip === null && !gameState.roundOver && turnPill.lines === 1 ? { cards: onTop.cards, combo: comboLabel } : null;
+  const lastPlay = onTop && comboLabel !== null && exchangeChip === null && !gameState.roundOver && turnPill.lines === 1 ? { cards: onTop.cards, name: comboLabel } : null;
+  const barFit = lastPlay && lastPlayFit({ cards: lastPlay.cards.length, name: lastPlay.name }, layout.lastPlay.w, furniture, locale, fontScale);
+  const barPlay = lastPlay && barFit && { cards: lastPlay.cards, fit: barFit };
   const countdown = useCountdown(turn.window);
   // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
   useTurnLag(countdown, turn.clockSeat === gameState.currentTurnIndex ? players[turn.clockSeat]?.name : undefined);
@@ -984,14 +983,14 @@ export function GameTable({
     <CardTableProvider value={cardTable}>
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
-        <TablePicture rim={layout.rim} />
-        <FeltScrim dim={feltDim} />
+        <Animated.View style={[StyleSheet.absoluteFill, dipStyle]}>
+          <TablePicture rim={layout.rim} />
+          <TurnLight places={layout.turnLight} on={lightOn} />
+          <SuitLight rim={layout.rim} landing={landingSignal} />
+        </Animated.View>
       </Animated.View>
 
-      {/* The game, and everything a landing displaces. It clips at its own
-          moving edge, so the strip the kick uncovers is the cloth behind it
-          rather than whatever the window is drawn on. */}
-      <Animated.View testID="game-layer" style={[styles.kick, clipOverflow, TABLE_Z, kickStyle]}>
+      <Animated.View testID="game-layer" style={[styles.game, clipOverflow, TABLE_Z]}>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
         <A11yStatus testID="table-summary" live="off" label={tableA11yLabel} veiled={tableWithdrawn} />
         {/* Over the felt where the cards never reach: whose turn it is and the last play under it in one
@@ -1255,7 +1254,7 @@ export function GameTable({
           ]}
         >
           <A11yVeil veil={behindVeil}>
-          <Animated.View style={[sharedTableStyles.tableContent, shakeStyle]}>
+          <Animated.View style={[sharedTableStyles.tableContent, dipStyle]}>
             <View testID="table-top-section" style={[sharedTableStyles.topSection, layout.placed.topBand]}>
               <View style={[sharedTableStyles.seat, layout.placed.seatTop]}>{opponentSeat("top")}</View>
             </View>
@@ -1271,7 +1270,6 @@ export function GameTable({
                   trick={trick}
                   flights={flights}
                   signal={landingSignal}
-                  bombClock={bombClock}
                   onFlightStart={onFlightStart}
                   onFlightContact={onFlightContact}
                   onFlightEnd={onFlightDone}
@@ -1288,10 +1286,6 @@ export function GameTable({
                   opacity={roundEnding.pileOpacity}
                   lit={closedByWinners}
                 />
-
-                {/* Centred on the same point the pile draws at, so the burst
-                    rings the impact rather than the middle of the table box. */}
-                <BombBurst landing={landingSignal} scale={scale} field={burstField(layout)} />
 
                 {/* Beside the pile, not beside the table: the flight has to
                     settle exactly where the pile then draws the same cards,
@@ -1432,11 +1426,12 @@ export function GameTable({
         </Animated.View>
 
 
+        <BombWord at={layout.bombWord} landing={landingSignal} />
+
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray)}</A11yVeil>
 
         <RotateOverlay up={portrait} />
       </Animated.View>
-      <BombFlash landing={landingSignal} />
     </View>
     </CardTableProvider>
   );
@@ -1444,7 +1439,7 @@ export function GameTable({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: TableLook.ink, overflow: "hidden" },
-  kick: { ...StyleSheet.absoluteFill, overflow: "hidden" },
+  game: { ...StyleSheet.absoluteFill, overflow: "hidden" },
 
   bannerBand: {
     position: "absolute",

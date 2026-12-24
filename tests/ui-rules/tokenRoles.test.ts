@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import ts from "typescript";
 import { sourcesUnder } from "../helpers/sourceScan.ts";
-import { Colors, Scrim, Highlight, Layer, Type } from "../../lib/tokens.ts";
+import { Colors, Scrim, Highlight, Type } from "../../lib/tokens.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -359,8 +359,4 @@ describe("stacking order is stated as a role", () => {
     assert.deepEqual(stackingValues("x = { zIndex: 0 };"), [["0", "0"]]);
     assert.deepEqual(stackingValues("x = { zIndex: Layer.felt };"), [["Layer", "Layer"]]);
   });
-});
-
-test("the bomb's felt scrim sits over the felt and under every card", () => {
-  assert.ok(Layer.felt < Layer.feltScrim && Layer.feltScrim < Layer.table);
 });

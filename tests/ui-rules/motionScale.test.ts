@@ -114,12 +114,11 @@ test("motionMs answers with the step, or with the reduced form the step states",
   }
 });
 
-// Off the ladder: 280 sits within a quarter of travel's 260.
-test("the beaten play turns over the lantern mockup's .grp transition, and at once under reduced motion", () => {
-  assert.equal(Motion.beaten, 280);
-  assert.ok(!("beaten" in Motion.duration), "280 on the ladder would be a rounding of travel");
-  assert.equal(motionMs("beaten", false), 280);
-  assert.equal(motionMs("beaten", true), 0);
+test("a beaten play goes out and the turn's light glides in their own times, and at once under reduced motion", () => {
+  for (const [step, ms] of [["beaten", 120], ["turnLight", 280]] as const) {
+    assert.equal(motionMs(step, false), ms);
+    assert.equal(motionMs(step, true), 0);
+  }
 });
 
 test("the hand grows into its turn over the mockup's .12s, and at once under reduced motion", () => {

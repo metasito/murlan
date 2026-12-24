@@ -1,11 +1,9 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View, StyleSheet } from "react-native";
 import Animated, {
-  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
-  withSpring,
   withTiming,
   withSequence,
   Easing,
@@ -16,7 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
-import { Beaten, BombFx, CardGlow, Colors, RoundMoment, Motion, motionMs, Shadow, Layer } from "@/lib/theme";
+import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
@@ -25,7 +23,7 @@ import { readFlightFromDom } from "./flightTrace";
 import type { Card, Combination, LastMove } from "@/lib/game/gameEngine";
 import { CARD_W, CARD_H, FIELD_SCALE, cardRadius } from "@/components/cardFaceModel";
 import { seatDirection } from "@/components/seatLayout";
-import { flinchFor, landingTier, LAND_WOBBLE_MS, landWobble } from "@/components/impact";
+import { landingTier, LAND_WOBBLE_MS, landWobble } from "@/components/impact";
 import { comboKey } from "@/components/passes";
 import { moveSince } from "@/lib/game/moves";
 import { readThrownPlay } from "@/components/table/throws";
@@ -38,7 +36,6 @@ import { a11yHidden } from "@/lib/a11y";
 import { landingPulsesFor } from "@/lib/device/moments";
 import { AT_REST, flightSpec, inBackground, useFlightClock, type FlightClock, type FlightSpec, type LandingPayload, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
-import { useBombBeat } from "./useBombBeat";
 import type { TableTimeline } from "./tableTimeline";
 import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRects";
 import { useCardRect, useCardTable, type HandPoses } from "./useCardRects";
@@ -78,29 +75,26 @@ interface SweepMotion {
   to: { dx: number; dy: number };
 }
 
-const SWEEP_SCALE = 0.6;
-// Above `groupPose`: a worklet takes its closure where it is declared, before a later `const` is set.
-const BEATEN_EASING = Easing.bezierFn(0, 0, 0.58, 1);
-// CSS's default `ease`, as the mockup's `.grp` filter takes it: the darkening runs ahead of the ease-out turn.
-const SHADE_EASING = Easing.bezierFn(0.25, 0.1, 0.25, 1);
+const SWEEP_SCALE = 0.5;
+/** How much of the way to the winner's hand a swept trick goes: it is gone before it is over anything. */
+const SWEEP_SHARE = 0.37;
+/** How much of the sweep the trick is still seen for. */
+const SWEEP_SEEN = 180 / 260;
+const SWEEP_EASING = Easing.inOut(Easing.quad);
 
-interface GroupMotion { sweep: SweepMotion | null; flinchY: SharedValue<number>; asideX: SharedValue<number>; flinchBy: SharedValue<string>; beaten: boolean; key: string; drawn: SharedValue<boolean> }
+interface GroupMotion { sweep: SweepMotion | null; out: SharedValue<number>; drawn: SharedValue<boolean> }
 
-/** A play is knocked only by a later play's contact, and only while it is the beaten one (#764). */
-function groupPose(g: GroupMotion, turn: number): GroupPose & { opacity: number } {
+function groupPose(g: GroupMotion): GroupPose & { opacity: number } {
   "worklet";
-  const turned = BEATEN_EASING(turn);
   const t = g.sweep ? g.sweep.travel.value : 0;
   const fade = g.sweep ? g.sweep.fade.value : 0;
-  const flinch = g.beaten && g.flinchBy.value !== g.key ? g.flinchY.value : 0;
-  const aside = g.beaten && g.flinchBy.value !== g.key ? g.asideX.value : 0;
   return {
-    tx: t * (g.sweep?.to.dx ?? 0) + aside,
-    ty: t * (g.sweep?.to.dy ?? 0),
-    scale: 1 - t * fade * (1 - SWEEP_SCALE),
-    drop: turned * Beaten.drop + flinch,
-    rot: turned * Beaten.rotateDeg,
-    opacity: 1 - fade,
+    tx: t * SWEEP_SHARE * (g.sweep?.to.dx ?? 0),
+    ty: t * SWEEP_SHARE * (g.sweep?.to.dy ?? 0),
+    scale: 1 - t * (1 - SWEEP_SCALE),
+    drop: 0,
+    rot: 0,
+    opacity: (1 - fade) * (1 - g.out.value),
   };
 }
 
@@ -125,19 +119,13 @@ function catchLift(catching: number, cardScale: number): number {
 
 const CATCH_EASING = Easing.out(Easing.cubic);
 
-// The flight clock counts from the throw (`useFlightClock`), a timing from its first frame after: the turn
-// starts a frame in, in step with the throw that beats it. A frame's length, so off the Motion scale.
-const TURN_LEAD_MS = 1000 / 60;
-// Over the card, never a `filter` on the group: on iOS that darkens the felt beneath.
-const SHADE_Z = Layer.table + 1;
-
 // ─── PlayGroup ────────────────────────────────────────────────────────────────
 
 /**
  * One play's cards, from the throw to the sweep: they fly on the play's own
- * clock, rest on the felt, are beaten, buried and swept on these same views.
+ * clock, rest on the felt, go out under the play that beats them and are swept on these same views.
  */
-function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, flinchY, asideX, flinchBy, signal, bombClock, report, cardScale, roomW }: {
+function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, signal, report, cardScale, roomW }: {
   play: TrickPlay;
   /** Its top card is lit. */
   lit: boolean;
@@ -150,12 +138,7 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, fl
   hidden: boolean;
   /** The whole pile's opacity: a pile faded out casts nothing on the felt. */
   drawn: SharedValue<boolean>;
-  flinchY: SharedValue<number>;
-  asideX: SharedValue<number>;
-  /** The play whose contact set off the flinch. */
-  flinchBy: SharedValue<string>;
   signal: SharedValue<LandingSignal>;
-  bombClock?: SharedValue<BombClock>;
   report: Report;
   cardScale: number;
   roomW: number;
@@ -190,54 +173,27 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, fl
     clock.halt();
   }, [flying, armed, clock, goingOut, still, catching]);
 
-  const heavy = armed?.landing.heavy ?? false;
-  // The scrim is this bomb's only until it touches: after that another may be falling.
-  useAnimatedReaction(
-    () => clock.elapsed.value,
-    (t, was) => {
-      if (!heavy || !bombClock) return;
-      if (t < spec.contact) bombClock.set({ elapsed: t, contact: spec.contact });
-      else if (was !== null && was < spec.contact) bombClock.set(NO_BOMB);
-    }
-  );
-  const { elapsed } = clock;
-  const contact = spec.contact;
-  useEffect(() => () => {
-    if (heavy && elapsed.get() < contact) bombClock?.set(NO_BOMB);
-  }, [heavy, bombClock, elapsed, contact]);
-
   const wobble = useAnimatedStyle(() => {
     const w = wobbleAt(clock.elapsed.value, spec.end, still);
     return { transform: [{ scale: w.scale }, { rotate: `${w.rot}deg` }] };
   });
 
   const beaten = role === "beaten";
-  const buried = role === "buried";
-  const turned = useOwnedValue(beaten ? 1 : 0);
+  const gone = useOwnedValue(beaten ? 1 : 0);
+  const { key } = play;
+  const fadeMs = motionMs("beaten", reduced);
+  useLandingReaction(signal, (l) => {
+    "worklet";
+    if (beaten && l.key !== key) gone.set(withTiming(1, { duration: fadeMs, reduceMotion: ReduceMotion.Never }));
+  });
   useEffect(() => {
-    // Buried in the air, it is still drawn until it lands: a turn under way finishes rather than turning back.
-    if (buried) return;
-    const to = beaten ? 1 : 0;
-    const ms = motionMs("beaten", reduced);
-    if (ms === 0) {
-      turned.set(to);
-      return;
-    }
-    const from = turned.get();
-    turned.set(from + (to - from) * Math.min(1, TURN_LEAD_MS / ms));
-    turned.set(withTiming(to, { duration: Math.max(0, ms - TURN_LEAD_MS), easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-  }, [beaten, buried, reduced, turned]);
-  const key = play.key;
-  const group = useMemo(() => ({ sweep, flinchY, asideX, flinchBy, beaten, key, drawn }), [sweep, flinchY, asideX, flinchBy, beaten, key, drawn]);
-  // The beaten pose rides this one worklet with the flinch (#764) and the sweep: React Native
-  // replaces a style's `transform` wholesale.
+    if (role === "top") gone.set(0);
+  }, [role, gone]);
+  const group = useMemo(() => ({ sweep, out: gone, drawn }), [sweep, gone, drawn]);
+  // One worklet for the whole pose: React Native replaces a style's `transform` wholesale.
   const pose = useAnimatedStyle(() => {
-    const transform: ({ translateX: number } | { translateY: number } | { scale: number } | { rotate: string })[] = [];
-    const g = groupPose(group, turned.value);
-    transform.push({ translateX: g.tx });
-    if (sweep) transform.push({ translateY: g.ty }, { scale: g.scale });
-    transform.push({ translateY: g.drop }, { rotate: `${g.rot}deg` });
-    return { opacity: g.opacity, transform };
+    const { tx, ty, scale, opacity } = groupPose(group);
+    return { opacity, transform: sweep ? [{ translateX: tx }, { translateY: ty }, { scale }] : [] };
   });
 
   const { slots, w, h } = fieldSlots(cards, cardScale, roomW);
@@ -257,7 +213,7 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, fl
           return (
             <Fragment key={card.id}>
               {flying && <View testID="flight-slot" pointerEvents="none" style={box} />}
-              <PlayCard card={card} i={i} spec={spec} still={still} elapsed={clock.elapsed} box={box} flying={flying} catching={goingOut ? catching : null} turned={turned} cardScale={cardScale} group={group} out={out} lit={lit && i === cards.length - 1} />
+              <PlayCard card={card} i={i} spec={spec} still={still} elapsed={clock.elapsed} box={box} flying={flying} catching={goingOut ? catching : null} cardScale={cardScale} group={group} out={out} lit={lit && i === cards.length - 1} />
             </Fragment>
           );
         })}
@@ -266,7 +222,7 @@ function PlayGroup({ play, flight, role, sweep, sweepTop, hidden, drawn, lit, fl
   );
 }
 
-function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned, cardScale, group, out, lit }: {
+function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardScale, group, out, lit }: {
   card: Card;
   lit: boolean;
   i: number;
@@ -277,7 +233,6 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned
   flying: boolean;
   /** Null for a play that empties no hand: it never catches. */
   catching: SharedValue<number> | null;
-  turned: SharedValue<number>;
   cardScale: number;
   group: GroupMotion;
   out: boolean;
@@ -294,11 +249,11 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned
     table,
     `pile:${card.id}`,
     !out,
-    [motion, turned, catching, elapsed, group],
+    [motion, catching, elapsed, group],
     () => {
       "worklet";
       if (!pile || !felt || !motion || out) return null;
-      const g = groupPose(group, turned.value);
+      const g = groupPose(group);
       if (g.opacity <= 0 || !group.drawn.value) return null;
       const c = catching?.value ?? 0;
       const at = (t: number, held: boolean) => {
@@ -334,7 +289,6 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned
   // at render, so resizing the table cannot read as a fresh catch.
   const lift = useAnimatedStyle(() => ({ transform: [{ translateY: catchLift(catching?.value ?? 0, cardScale) }] }));
   const glow = useAnimatedStyle(() => ({ opacity: catching?.value ?? 0 }));
-  const shade = useAnimatedStyle(() => ({ opacity: SHADE_EASING(turned.value) }));
   return (
     <Animated.View testID={flying ? "flying-card" : undefined} nativeID={`card-pile:${card.id}`} style={[box, { zIndex: i }, style]}>
       <Animated.View style={lift}>
@@ -343,23 +297,10 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned
         <View style={pileStyles.caughtCard}>
           <CardView testID="pile-card" card={card} scale={cardScale} />
         </View>
-        <Animated.View testID="beaten-shade" pointerEvents="none" style={[pileStyles.beatenShade, { borderRadius: cardRadius(CARD_W(cardScale)) }, shade]} />
       </Animated.View>
     </Animated.View>
   );
 }
-
-// ─── The pile's notices ───────────────────────────────────────────────────────
-
-const FELT_SCRIM_PEAK = 0.25;
-const SCRIM_EASING = Easing.in(Easing.quad);
-
-/** The bomb in the air: its clock until contact, then `NO_BOMB`. */
-export interface BombClock {
-  elapsed: number;
-  contact: number;
-}
-const NO_BOMB: BombClock = { elapsed: -1, contact: 0 };
 
 // ─── PileLayer ────────────────────────────────────────────────────────────────
 
@@ -368,8 +309,6 @@ export interface PileLayerProps {
   /** The plays in the air, each until its flight reports its end. */
   flights: readonly Flight[];
   signal: SharedValue<LandingSignal>;
-  /** A heavy flight's own clock, for the scrim, until it touches. */
-  bombClock?: SharedValue<BombClock>;
   onFlightStart?: (key: string, landsAt: number, endsAt: number) => void;
   onFlightContact?: (key: string) => void;
   onFlightEnd: (key: string) => void;
@@ -395,7 +334,7 @@ export interface PileLayerProps {
  * the throw to the end of its sweep, with the winner tag.
  */
 export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
-  const { trick, flights, signal, bombClock, trickWinner, roomW, scale = 1, hidden = false, lit = false } = props;
+  const { trick, flights, signal, trickWinner, roomW, scale = 1, hidden = false, lit = false } = props;
   const cardScale = scale * FIELD_SCALE;
   const reduceMotion = usePrefersReducedMotion();
   const opaque = useSharedValue(1);
@@ -419,26 +358,6 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   }));
   const sweepEnd = useCallback(() => on.current.onSweepEnd(), []);
 
-  // The beaten combination's own reaction (#764): knocked further under the
-  // new one, then spring-settled back to its resting offset. No `|| reduceMotion`:
-  // `flinchFor` already reads it and answers 0. `* scale` because a knock is a
-  // fraction of the table, not a fixed pixel count.
-  const flinchY = useOwnedValue(0);
-  const flinchBy = useSharedValue("");
-  useLandingReaction(signal, (l) => {
-    "worklet";
-    flinchBy.set(l.key);
-    const distance = flinchFor(l.tier, reduceMotion) * scale;
-    if (distance === 0) return;
-    flinchY.set(withSequence(withTiming(distance, { duration: Motion.duration.flash }), withSpring(0, Motion.spring.land)));
-  });
-  const asideX = useOwnedValue(0);
-  useBombBeat(signal, reduceMotion, () => {
-    "worklet";
-    asideX.set(-BombFx.asidePt * scale);
-    asideX.set(withTiming(0, { duration: BombFx.asideMs, easing: Easing.linear }));
-  });
-
   const swept = trick.swept;
   const travel = useSharedValue(0);
   const fade = useSharedValue(0);
@@ -452,14 +371,14 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
       fade.value = 0;
     }
     const travelMs = motionMs("travel", reduceMotion);
-    const shiftMs = motionMs("shift", reduceMotion);
+    const seenMs = travelMs * SWEEP_SEEN;
     if (!reduceMotion) {
-      travel.value = withTiming(1, { duration: travelMs, easing: Easing.in(Easing.cubic), reduceMotion: ReduceMotion.Never });
+      travel.value = withTiming(1, { duration: travelMs, easing: SWEEP_EASING, reduceMotion: ReduceMotion.Never });
     }
     fade.value = withSequence(
       ReduceMotion.Never,
-      withTiming(0, { duration: travelMs - shiftMs }),
-      withTiming(1, { duration: shiftMs }, (finished) => {
+      withTiming(1, { duration: seenMs, easing: SWEEP_EASING }),
+      withTiming(1, { duration: travelMs - seenMs }, (finished) => {
         if (finished) scheduleOnRN(sweepEnd);
       })
     );
@@ -507,11 +426,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
             hidden={hidden}
             lit={lit && motion === null && play.key === top?.key}
             drawn={drawn}
-            flinchY={flinchY}
-            asideX={asideX}
-            flinchBy={flinchBy}
             signal={signal}
-            bombClock={bombClock}
             report={report}
             cardScale={cardScale}
             roomW={roomW}
@@ -548,7 +463,7 @@ export interface PileFlightInput {
   viewerWon: boolean;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
   timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
-  /** Each flight's clock, once, as it starts — the same clock the bomb's scrim is drawn from. */
+  /** Each flight's clock, once, as it starts. */
   onClock?: (key: string, clock: FlightClock) => void;
   playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
@@ -655,14 +570,6 @@ export function usePileFlight({
       });
     }
   }, [matchOver, viewerWon]);
-
-  // The bomb's flight writes its own clock here from the UI thread, so the scrim darkens on the
-  // frames the bomb falls and lifts on the one it lands.
-  const bombClock = useSharedValue<BombClock>(NO_BOMB);
-  const feltDim = useDerivedValue(() => {
-    const { elapsed, contact } = bombClock.value;
-    return elapsed < 0 ? 0 : FELT_SCRIM_PEAK * SCRIM_EASING(Math.min(1, elapsed / contact));
-  });
 
   useEffect(
     () => () => {
@@ -832,8 +739,6 @@ export function usePileFlight({
     onFlightContact,
     onFlightDone,
     onFlightClock,
-    bombClock,
-    feltDim,
   };
 }
 
@@ -868,7 +773,6 @@ const pileStyles = StyleSheet.create({
     ...Shadow.litCard,
   },
   caughtCard: { zIndex: Layer.table },
-  beatenShade: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: SHADE_Z, backgroundColor: Beaten.shade },
   winnerAt: { position: "absolute", top: -28, zIndex: Layer.rail },
   pileStack: {
     alignItems: "center",

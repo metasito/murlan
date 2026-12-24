@@ -4,7 +4,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { ALL_CAPTURE_STATES } from "../../lib/captureStates.ts";
-import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
+import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { brokenRules, intersects, RECT_NAMES, TABLE_RULES, tableRects, type TableState } from "../../components/tableRects.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
@@ -65,11 +65,11 @@ function* cases(): Generator<Case> {
         });
         for (const s of states) {
           const name = longest(s.game.players.map((p) => p.name));
-          const combo = comboScene(s.game.lastPlayedCombination);
+          const combo = comboScene(s.game.lastPlayedCombination, locale);
           for (const turn of turnScenes(name)) yield at(s.id, { ...s.base, chips: { combo, turn: turn.turn } });
         }
         const [onMove] = turnScenes(LONGEST_BOT).filter((t) => t.name.includes("turnOf"));
-        const straight: NoticeContent = [{ cards: 13 }, { runs: [{ run: "strong:term.combo.royalStraight" }] }];
+        const straight: NoticeContent = [{ play: { cards: 13, name: `${translate(locale, "term.combo.royalStraight")}${translate(locale, "gameShared.comboMultiplier", { count: 13 })}` } }];
         for (const base of EXTREMES) yield at("extreme", { ...base, chips: { combo: straight, turn: onMove.turn } });
         const [onMoveLong] = turnScenes(LONGEST_USERNAME).filter((t) => t.name.includes("turnOf"));
         yield at("longest username", { ...DEALT, chips: { combo: straight, turn: onMoveLong.turn } });
@@ -139,7 +139,7 @@ describe("the rules see what they are for", () => {
     seats: FULL,
     hand: { cards: 13, onTurn: true, faceDown: false },
     pile: 5,
-    chips: { combo: [{ cards: 2 }, { runs: [{ run: "strong:term.combo.straight" }] }], turn: [], note: [{ runs: [{ run: "text:exchange.pillNothing" }] }] },
+    chips: { combo: [{ play: { cards: 2, name: "Scala" } }], turn: [], note: [{ runs: [{ run: "text:exchange.pillNothing" }] }] },
   };
   const solved = () => tableRects({ ...tablet, reactions: true, state });
 

@@ -29,10 +29,8 @@ const RANDOM = "a parameter: on native, the worklets that call this pass the UI 
 
 /** Why a call the scan cannot clear is safe on the UI thread, by `file: callee`, by `package: callee` where it is safe anywhere, or by `file: plain callee` for a function known to be plain. */
 const EXCUSED: Record<string, string> = {
-  "react-native-reanimated: cancelAnimation": LIBRARY,
   "react-native-reanimated: defineAnimation": LIBRARY,
   "react-native-reanimated: withDelay": LIBRARY,
-  "react-native-reanimated: withSequence": LIBRARY,
   "react-native-reanimated: withSpring": LIBRARY,
   "react-native-reanimated: withTiming": LIBRARY,
   "react-native-worklets: isRNRuntime": LIBRARY,
@@ -46,12 +44,8 @@ const EXCUSED: Record<string, string> = {
   "components/table/particles.ts: rng": RANDOM,
   "components/table/feltCanvas.tsx: now": "a prop: the rig's `now`, a worklet in `steppedLamp`; `createLampHold`'s plain one is made on web only",
   "components/table/hand.tsx: tapSelection": "`useSelection`'s `tap`, a worklet",
-  "components/table/moments.tsx: fire": CALLERS,
   "components/table/noticeClock.ts: inner": "a Reanimated animation, whose factory is a worklet",
   "components/table/particleLayer.tsx: wake": "the worklet `useDuring` returns",
-  "components/table/pile.tsx: BEATEN_EASING": "a worklet Reanimated's `Easing` returns",
-  "components/table/pile.tsx: SCRIM_EASING": "a worklet Reanimated's `Easing` returns",
-  "components/table/pile.tsx: SHADE_EASING": "a worklet Reanimated's `Easing` returns",
   "components/table/useBombBeat.ts: react": CALLERS,
   "components/table/useCardRects.ts: read": CALLERS,
   "components/table/useLampRig.ts: apply": CALLERS,
