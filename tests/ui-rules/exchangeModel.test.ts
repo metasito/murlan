@@ -50,17 +50,18 @@ const notes = (viewerSeat: number, over: Partial<Parameters<typeof exchangeNotes
   });
 
 test("nothing shown says nothing", () => {
-  assert.deepEqual(notes(WINNER, { shown: null }), { chip: null, pillNote: null, prompt: null });
+  assert.deepEqual(notes(WINNER, { shown: null }), { chip: null, spoken: null, pillNote: null, prompt: null });
 });
 
-test("until the received card is read, the chip only names the exchange", () => {
-  assert.equal(notes(WINNER).chip, "exchange.chipTitle");
+test("until the received card is read nothing but its note is drawn, and a reader is told of the exchange", () => {
+  assert.equal(notes(WINNER).chip, null);
+  assert.equal(notes(WINNER).spoken, "exchange.chipTitle");
 });
 
-test("the winner is asked, above the hand, to give to the loser, and told the card came to them", () => {
+test("the winner is asked, in one place, to give to the loser, and told the card came to them", () => {
   const { chip, pillNote, prompt } = notes(WINNER, { stages: stages({ receive: "rest", ready: true }) });
   assert.equal(prompt, 'exchange.chipGive {"name":"Ana"}');
-  assert.equal(chip, "exchange.chipTitle", "the chip names the exchange; the ask stands where the choice is made");
+  assert.equal(chip, null, "the ask stands alone");
   assert.deepEqual(pillNote, { text: 'exchange.pileGivesYou {"from":"Ana","card":"A♠"}', testID: "exchange-pill-note" });
 });
 
@@ -98,14 +99,15 @@ test("a Joker is named in words, never by the card face's short index", () => {
 
 test("after the phase has closed, the winner's give still reads as theirs", () => {
   const { chip, pillNote } = notes(WINNER, { shown: given, stages: stages({ receive: "landed", give: "rest", ready: true }), live: INACTIVE_EXCHANGE });
-  assert.equal(chip, "exchange.chipTitle");
+  assert.equal(chip, null);
   assert.deepEqual(pillNote, { text: 'exchange.pileYouGive {"card":"7♥","to":"Ana"}', testID: "exchange-pill-note" });
 });
 
 test("two jokers: no exchange, the jokers on the pile while they rest there", () => {
   const jokers = buildExchangeAnnounce(PLAYERS, { ...phase, kind: "twoJokers" });
   assert.deepEqual(notes(LOSER, { shown: jokers, live: INACTIVE_EXCHANGE }), {
-    chip: "exchange.chipTitle",
+    chip: null,
+    spoken: "exchange.chipTitle",
     pillNote: { text: "exchangeAnnouncement.noExchangeText", testID: "exchange-pill-note", joker: true },
     prompt: null,
   });
@@ -471,7 +473,7 @@ describe("a one-way exchange: the winner holds nothing to give back", () => {
     assert.equal(asked(WINNER).pillNote?.text, 'exchange.pileGivesYou {"from":"Ana","card":"A♠"}');
     assert.equal(asked(LOSER).pillNote?.text, 'exchange.pileYouGive {"card":"A♠","to":"Cim"}');
     assert.equal(asked(WATCHER).pillNote?.text, 'exchange.pileGives {"from":"Ana","card":"A♠","to":"Cim"}');
-    assert.equal(asked(WINNER).chip, "exchange.chipTitle");
+    assert.equal(asked(WINNER).chip, null);
   });
 
   test("once the receive is read, the turn pill names the winner one-way and the last-played pill says there is nothing to give back", () => {
@@ -479,6 +481,7 @@ describe("a one-way exchange: the winner holds nothing to give back", () => {
     for (const seat of [LOSER, WATCHER]) {
       assert.deepEqual(asked(seat, read), {
         chip: 'exchange.chipOneWay {"name":"Cim"}',
+        spoken: 'exchange.chipOneWay {"name":"Cim"}',
         pillNote: { text: "exchange.pillNothing", testID: "exchange-pill-note" },
         prompt: null,
       });

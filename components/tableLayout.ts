@@ -75,8 +75,6 @@ export interface TableLayout {
   seatPoint(dir: FlyDirection): Delta;
   /** The float slot's top edge: `.floatchip`, above the hand row's floor. */
   floatTop: number;
-  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, a gap above the pile note and the pile's foot, which no picked card's lift reaches. */
-  givePromptBottom: number;
   /** The band a refused play's float stands in beside GIOCA: GIOCA's top as a distance from the window's bottom, and the table's side margins. */
   floatBeside: { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
   /** Bottom edge of the top row: the banner band's top, and the notification banner's in landscape. */
@@ -101,7 +99,7 @@ export interface TableLayout {
   turnLight: Record<FlyDirection, Rect>;
   /** The bomb's word, between the pile and the hand at its highest rest. */
   bombWord: WordPlace;
-  /** Where the turn is called: with nothing on the pile, in its place, over every chosen card; else `under` it, where a chosen card reaches, so the words make way for one. */
+  /** Where the viewer is called to act, their turn or the card they give: with nothing on the pile, in its place, over every chosen card; else `under` it, where a chosen card reaches, so the words make way for one. */
   turnWord: { open: WordPlace; under: WordPlace };
   /** The row the menu key, the score and the reactions key are drawn in, margin to margin. */
   topRow: Rect;
@@ -272,7 +270,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: handFloor - handReach - FLOAT_OVER_HAND * scale - CHIP_H(scale),
-    givePromptBottom: height - (Math.min(pileFoot, note.top) - handGap),
     floatBeside: { giocaTopFromBottom: height - gioca.y, left: onCloth.x, right: onCloth.x, mirrored: playOnLeft },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },

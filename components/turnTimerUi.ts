@@ -142,7 +142,7 @@ export function turnPresentation(i: {
   shownTurnIsMine: boolean;
   onMoveName: string;
   /** `chip` outranks the state. */
-  exchange: { chip: string | null; open: boolean; winnerSeat: number | null };
+  exchange: { chip: string | null; spoken: string | null; open: boolean; winnerSeat: number | null };
   timer?: TurnTimerConfig;
   /** The seat the table lights as on move, null while an exchange or the round's outcome holds the turn. */
   shownTurnSeat: number | null;
@@ -180,7 +180,7 @@ export function turnPresentation(i: {
   return {
     chip: {
       text: exchange.chip ?? (vote ? i.t("gameShared.roundOver") : null),
-      spoken: exchange.chip ?? say(SPOKEN_KEYS[state]),
+      spoken: exchange.spoken ?? say(SPOKEN_KEYS[state]),
     },
     clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: true },
     seatClock,

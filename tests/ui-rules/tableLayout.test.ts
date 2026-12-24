@@ -228,27 +228,6 @@ test("the float stands centred over the hand's highest card, clear of it whateve
   }
 });
 
-test("the give's ask stands clear of a picked card's lift, and on the table below the chips, whatever the safe area", () => {
-  for (const [width, height] of [[874, 402], [568, 320], [667, 375], [932, 430]]) {
-    for (const [name, insets] of Object.entries(INSETS)) {
-      const l = phoneTable(width, height, insets);
-      const size = handCardSize(l.scale, true, false);
-      const zoneMid = l.handZone.y + l.handZone.h / 2;
-      const liftedTop = Math.min(
-        ...([2, 3, 4] as const).flatMap((seats) => dealCards(seats).hands.map((h) => h.length)).map((n) => {
-          const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: l.handCeiling });
-          return Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
-        })
-      );
-      const foot = height - l.givePromptBottom;
-      const askH = noticeBox("passFloat", l.scale).height ?? CHIP_H(l.scale);
-      assert.ok(liftedTop - foot > 0, `${width}×${height} at ${name}: the ask overlaps a lifted card by ${foot - liftedTop}`);
-      assert.ok(l.pileNote.top - foot > 0, `${width}×${height} at ${name}: the ask overlaps the pile note`);
-      assert.ok(foot - askH - l.chipsBottom > 0, `${width}×${height} at ${name}: the ask of height ${askH} reaches into the chips`);
-    }
-  }
-});
-
 /** The arc's solver moves a hand's reach by this much between counts on its plateau. */
 const REACH_NOISE = 0.25;
 
@@ -520,14 +499,14 @@ describe("the middle band, the hand zone and the hand window", () => {
     }
   });
 
-  test("the turn is called over every chosen card where the pile is open", () => {
+  test("the turn is called, and the give asked for, over every chosen card where the pile is open", () => {
     for (const { width, height } of WINDOWS)
       for (const insets of Object.values(INSETS)) {
         const l = tableLayout({ width, height, insets });
         const chosenTop = height - l.frame.surplus - l.handRaise - l.handCeiling;
         const { y, h } = l.turnWord.open;
         assert.ok(y + h + CLEAR.apart <= chosenTop, `${width}x${height}: the words end at ${y + h}, a chosen card at ${chosenTop}`);
-        assert.ok(y >= l.anchors.top.y, `${width}x${height}: the words reach the top seat`);
+        assert.ok(y - l.chipsBottom > 0, `${width}x${height}: the words reach into the top row`);
       }
   });
 

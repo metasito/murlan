@@ -272,7 +272,7 @@ describe("the turn chip and its clocks", () => {
     matchOver: false,
     dealing: false,
     shownTurnIsMine: false,
-    exchange: { chip: null, open: false, winnerSeat: null },
+    exchange: { chip: null, spoken: null, open: false, winnerSeat: null },
     isMyTurn: false,
     isFinished: false,
     isNewTrick: false,
@@ -284,6 +284,10 @@ describe("the turn chip and its clocks", () => {
     t: fakeT,
   };
 
+  test("an exchange with nothing to draw is still told to a reader", () => {
+    assert.deepEqual(turnPresentation({ ...base, exchange: { chip: null, spoken: "EXCHANGE", open: true, winnerSeat: 0 } }).chip, { text: null, spoken: "EXCHANGE" });
+  });
+
   for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, chip, spoken] of TURN_TABLE) {
     test(`chip for ${[roundOver, matchOver, dealing, viewerOnMove, exchange].join("")}`, () => {
       const shown = turnPresentation({
@@ -292,7 +296,7 @@ describe("the turn chip and its clocks", () => {
         matchOver: matchOver === 1,
         dealing: dealing === 1,
         shownTurnIsMine: viewerOnMove === 1,
-        exchange: exchange ? { chip: "CHIP", open: true, winnerSeat: null } : base.exchange,
+        exchange: exchange ? { chip: "CHIP", spoken: "CHIP", open: true, winnerSeat: null } : base.exchange,
       }).chip;
       assert.deepEqual(shown, { text: chip, spoken });
     });

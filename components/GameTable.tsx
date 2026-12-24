@@ -506,6 +506,7 @@ export function GameTable({
     exchangeLoserName,
     choiceOpen,
     exchangeChip,
+    exchangeSpoken,
     pillNote,
     exchangePrompt,
   } = useTableExchange({
@@ -1005,7 +1006,7 @@ export function GameTable({
     dealing: deal.dealing,
     shownTurnIsMine,
     onMoveName: players[shownTurnIndex]?.name ?? "",
-    exchange: { chip: exchangeChip, open: exchange.open, winnerSeat: exchange.open ? exchange.winnerSeat : null },
+    exchange: { chip: exchangeChip, spoken: exchangeSpoken, open: exchange.open, winnerSeat: exchange.open ? exchange.winnerSeat : null },
     timer: turnTimer,
     shownTurnSeat: onMoveSeat,
     isBot: (seat) => players[seat]?.type === "bot" || (!!players[seat] && vacatedOf(players[seat])),
@@ -1299,9 +1300,9 @@ export function GameTable({
           <GivePrompt
             text={exchangePrompt}
             pulse={refusedGives}
-            x={anchors.pile.x}
-            bottom={layout.givePromptBottom}
-            scale={scale}
+            at={layout.turnWord.open}
+            room={cloth.w * OPENING_ROOM}
+            scale={furniture}
             veiled={tableWithdrawn}
           />
         )}

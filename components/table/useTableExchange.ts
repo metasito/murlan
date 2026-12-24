@@ -33,6 +33,8 @@ export interface TableExchange {
   exchangeLoserName: string;
   choiceOpen: boolean;
   exchangeChip: string | null;
+  /** What a reader hears of the exchange, words drawn or not. */
+  exchangeSpoken: string | null;
   /** The winner's ask, which stands above the hand rather than in the chip. */
   exchangePrompt: string | null;
   /** What the last-played pill says while a traded card rests, or the winner has nothing to give back. */
@@ -107,6 +109,7 @@ export function useTableExchange(input: {
     exchangeLoserName: exchange.loser?.name ?? "",
     choiceOpen: exchange.open && stages.ready,
     exchangeChip: notes.chip,
+    exchangeSpoken: notes.spoken,
     pillNote: notes.pillNote,
     exchangePrompt: notes.prompt,
   };

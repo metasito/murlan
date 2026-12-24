@@ -6,6 +6,8 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { A11yStatus, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
+import { ClothWord } from "../clothWord";
+import type { WordPlace } from "@/components/tableLayout";
 import { mockupPx, tableNoteKind } from "../noticeModel";
 import { notificationGlyph } from "@/components/notificationGlyph";
 import type { Float, FloatNote } from "../floatModel";
@@ -42,9 +44,8 @@ export function RejectFloat({ text, scale, mirrored = false }: { text: string; s
   );
 }
 
-/** The exchange's ask, its foot at `bottom` up from the window's foot: just over the hand, where the winner's eyes are while choosing. */
-export function GivePrompt({ text, x, bottom, scale, veiled, pulse = 0 }: { text: string; x: number; bottom: number; scale: number; veiled: boolean; pulse?: number }) {
-  const slot = mockupPx(FLOAT_SLOT, scale);
+/** The exchange's ask, in the words that call a turn and in their place: a name too long for the `room` is cut at its end. */
+export function GivePrompt({ text, at, room, scale, veiled, pulse = 0 }: { text: string; at: WordPlace; room: number; scale: number; veiled: boolean; pulse?: number }) {
   const reduceMotion = usePrefersReducedMotion();
   const beat = useSharedValue(1);
   const dim = useSharedValue(1);
@@ -63,11 +64,11 @@ export function GivePrompt({ text, x, bottom, scale, veiled, pulse = 0 }: { text
   }, [pulse, reduceMotion, beat, dim]);
   const beatStyle = useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ scale: beat.value }] }));
   return (
-    <View testID="exchange-prompt" pointerEvents="none" {...a11yGroup(text)} {...a11yVeiled(veiled)} style={[styles.slot, { width: slot, left: x - slot / 2, bottom }]}>
+    <View testID="exchange-prompt" pointerEvents="none" {...a11yGroup(text)} {...a11yVeiled(veiled)} style={[styles.slot, { width: room, height: at.h, left: at.centreX - room / 2, top: at.y }]}>
       <Animated.View testID="exchange-prompt-pulse" {...a11yHidden()} style={beatStyle}>
-        <TableNotice kind="passFloat" tone="neutral" scale={scale} still>
-          <NoticeText>{text}</NoticeText>
-        </TableNotice>
+        <ClothWord mine numberOfLines={1} scale={scale} height={at.h}>
+          {text}
+        </ClothWord>
       </Animated.View>
     </View>
   );
