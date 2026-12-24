@@ -175,9 +175,8 @@ export const sharedTableStyles = StyleSheet.create({
   handSection: { position: "absolute" },
 });
 
-/** `level` is the opacity it stands at while shown; `rise` how far up it comes as it fades in. */
+/** `rise` is how far up it comes as it fades in. */
 interface Fade {
-  level?: number;
   rise?: number;
   ms?: number;
 }
@@ -188,12 +187,12 @@ interface Fade {
  * inside them (the turn countdown included) is never torn down and restarted
  * by a toggle that is about decluttering the felt, not about the turn itself.
  */
-export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void, { level = 1, rise = 0, ms = Motion.duration.travel }: Fade = {}) {
-  const fade = useOwnedValue(focusMode ? 0 : level);
+export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void, { rise = 0, ms = Motion.duration.travel }: Fade = {}) {
+  const fade = useOwnedValue(focusMode ? 0 : 1);
   const reduceMotion = usePrefersReducedMotion();
 
   useEffect(() => {
-    const target = focusMode ? 0 : level;
+    const target = focusMode ? 0 : 1;
     if (reduceMotion) {
       cancelAnimation(fade);
       fade.set(target);
@@ -205,7 +204,7 @@ export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void
         if (finished && !focusMode && onShown) scheduleOnRN(onShown, true);
       })
     );
-  }, [focusMode, level, ms, reduceMotion, fade, onShown]);
+  }, [focusMode, ms, reduceMotion, fade, onShown]);
 
   return useAnimatedStyle(() => (rise ? { opacity: fade.value, transform: [{ translateY: (1 - fade.value) * rise }] } : { opacity: fade.value }));
 }

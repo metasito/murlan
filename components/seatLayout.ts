@@ -91,8 +91,15 @@ export function handRowHeadroom(cardH: number): number {
 // table height while making the cards bigger rather than smaller. The crop
 // costs nothing: a card's index is at its top-left.
 
-/** How much of a hand card falls past the bottom edge: enough that the arc's highest card, chosen and lifted, still keeps its foot under it. */
-export const HAND_CROP = 33 / 90;
+/** How much of a hand card falls past the hand zone's floor; its stock runs on under it (`HandRow.tail`). */
+export const HAND_CROP = 24 / 90;
+
+/** How far the hand stands off the screen's edge where a home indicator lies over it: clear of what a card is read by, short of the whole inset. */
+const HAND_OVER_INSET = 0.8;
+export function handRaise(bottomPad: number): number {
+  return bottomPad * HAND_OVER_INSET;
+}
+
 
 /**
  * The part of a hand card the player actually sees — which is also how tall
@@ -103,11 +110,7 @@ export function handVisibleH(cardH: number): number {
   return cardH * (1 - HAND_CROP);
 }
 
-/**
- * The hand zone's own height. It runs to the device bottom, safe pad and all: the buttons
- * sit above that line (`keyFoot`) and the cards run past the screen's own edge, so no
- * card shows its foot, a chosen one included.
- */
+/** The hand zone's own height. It stands on the screen's edge, or `handRaise` over it, and the cards run past that edge. */
 export function HAND_ZONE_H(cardH: number): number {
   return handVisibleH(cardH) + handRowHeadroom(cardH);
 }

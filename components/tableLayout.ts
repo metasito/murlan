@@ -7,8 +7,7 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
-import { actionBtnSize, HAT_RISE, handVisibleH, HAND_ZONE_ALIGN, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
-import { aligned } from "./flexAlign.ts";
+import { actionBtnSize, HAT_RISE, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
@@ -64,6 +63,8 @@ export interface TableLayout {
   frame: TableFrame;
   handCardH: number;
   handZoneH: number;
+  /** How far the hand zone's floor stands over the screen's edge: clear of a home indicator. */
+  handRaise: number;
   /** Each seat's point and the pile's centre, in window points: a ring's centre, or the hand zone's. */
   anchors: Record<FlyDirection | "pile", Point>;
   /** A seat's point from the pile: where its throw starts, a closed trick is swept, and a dealt card lands. */
@@ -120,7 +121,7 @@ export interface TableLayout {
    * into the band, takes the hand into the pile's compositing layer and moves its antialiasing.
    */
   pile: Rect;
-  /** The hand zone at its designed place; its row stands on the window's edge, its buttons on `keyFoot`. */
+  /** The hand zone at its designed place, its row on its floor, its buttons on `keyFoot`. */
   handZone: Rect;
   /** One key's height of table width, standing on the hand zone's top edge or, where the pile reaches lower, under the pile's foot: clear of every seat's plate and fan, and over the hand zone's empty padding. */
   dock: Rect;
@@ -164,10 +165,12 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const topH = topBandHeight(scale);
   const midTop = frame.tableTop + topH;
   const tableFloor = height - frame.surplus;
-  const midH = tableFloor - midTop - handZoneH;
+  const raise = raiseOver(frame.bottomPad);
+  const handFloor = tableFloor - raise;
+  const midH = handFloor - midTop - handZoneH;
   const tableW = width - frame.tableLeft - frame.tableRight;
   const x = frame.tableLeft + tableW / 2;
-  const handZone = { x: frame.tableLeft, y: tableFloor - handZoneH, w: tableW, h: handZoneH };
+  const handZone = { x: frame.tableLeft, y: handFloor - handZoneH, w: tableW, h: handZoneH };
   const topBand = { x: frame.tableLeft, y: frame.tableTop, w: tableW, h: topH };
   const midBand = { x: frame.tableLeft, y: midTop, w: tableW, h: midH };
   const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h };
@@ -177,7 +180,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handReach = reachOf(lifted);
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
   const handGap = PILE_HAND_GAP * scale;
-  const handFloor = handWindow.y + handWindow.h;
   const liftClear = handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH;
   const handTop = handFloor - handVisibleH(handCardH);
   const backsTop = handFloor - reachOf(handCardSize(scale, false, true));
@@ -186,10 +188,13 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const onSuit = Math.min(halfway, Math.max(rim.y + SUIT_IN * u, halfway - PILE_RISE * u));
   const pileY = Math.max(midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2, Math.min(onSuit, liftClear));
   const btn = actionBtnSize(scale);
-  const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - keyFoot(frame.bottomPad, scale), btn);
+  const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
   const { sideReach, sideH, topW } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
-  const sideY = Math.max(rim.y + frame.pad + sideH / 2, Math.min(pileY - SIDES_ABOVE_PILE * u, btnY - phraseRoomH(scale) - seatFoot));
+  const resultH = resultRowH(scale);
+  const resultY = handTop - handGap - resultH;
+  const noteH = Math.ceil(tableNoteRowH(scale));
+  const sideY = Math.max(rim.y + frame.pad + sideH / 2, Math.min(pileY - SIDES_ABOVE_PILE * u, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideH / 2));
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
@@ -205,7 +210,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const anchors: Record<FlyDirection | "pile", Point> = {
     pile: { x, y: pileY },
     top: { x, y: topSeatY(frame, scale) },
-    bottom: { x, y: tableFloor - handZoneH / 2 },
+    bottom: { x, y: handFloor - handZoneH / 2 },
     left: { x: frame.tableLeft + SIDE_SEAT_IN * u, y: sideY },
     right: { x: width - frame.tableRight - SIDE_SEAT_IN * u, y: sideY },
   };
@@ -231,11 +236,9 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const sidesFoot = sideY + seatFoot;
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
   const strip = { x: frame.tableLeft + frame.pad, w: tableW - 2 * frame.pad };
-  const resultH = resultRowH(scale);
-  const result = { ...strip, y: handTop - handGap - resultH, h: resultH };
-  const noteH = tableNoteRowH(scale);
-  const noteTop = Math.max(pileFoot, sidesFoot + Math.ceil(noteH));
-  const overResult = Math.min(pileFoot, result.y - handGap - Math.ceil(noteH));
+  const result = { ...strip, y: resultY, h: resultH };
+  const noteTop = Math.max(pileFoot, sidesFoot + noteH);
+  const overResult = Math.min(pileFoot, result.y - handGap - noteH);
   const noteRoom = {
     play: { ...strip, y: noteTop, h: handZone.y - noteTop },
     result: { ...strip, y: overResult, h: result.y - handGap - overResult },
@@ -250,6 +253,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     frame,
     handCardH,
     handZoneH,
+    handRaise: raise,
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: tableFloor - frame.bottomPad - floatAboveFoot(scale),

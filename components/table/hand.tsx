@@ -222,6 +222,10 @@ interface CardItemProps {
   rects?: HandRects;
   /** How far it rises when chosen: the row's `lift`. */
   lift: number;
+  /** `HandRow.tail`, or none while it is in the air. */
+  tail: number;
+  /** Nothing to do with it now: a shade darker. */
+  unlit: boolean;
   /** Whether Tab lands here: one card of the row holds the stop. */
   tabStop: boolean | undefined;
 }
@@ -275,6 +279,8 @@ function CardItemBase({
   hidden,
   rects,
   lift,
+  tail,
+  unlit,
   tabStop,
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
@@ -495,7 +501,7 @@ function CardItemBase({
       <Animated.View
         testID="hand-chosen-edge"
         pointerEvents="none"
-        style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
+        style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, bottom: -tail, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
       />
       {giveable === true && (
         <Animated.View
@@ -522,6 +528,7 @@ function CardItemBase({
         disabled={disabled}
         faceDown={faceDown}
         scale={size.scale}
+        tail={tail}
         hitWidth={hitW}
         testID={isStartCard ? "card-start" : undefined}
         hint={hint}
@@ -534,13 +541,14 @@ function CardItemBase({
         <View
           testID="hand-received-edge"
           pointerEvents="none"
-          style={[handStyles.receivedEdge, { borderRadius: cardRadius(cardW) }]}
+          style={[handStyles.receivedEdge, { bottom: -tail, borderRadius: cardRadius(cardW) }]}
         />
       )}
+      {unlit && <View testID="hand-unlit" pointerEvents="none" style={[handStyles.unlit, { bottom: -tail, borderRadius: cardRadius(cardW) }]} />}
       {giveable === false && (
         <Animated.View
           pointerEvents="none"
-          style={[handStyles.ungiveableVeil, { borderRadius: cardRadius(cardW) }, veilStyle]}
+          style={[handStyles.ungiveableVeil, { bottom: -tail, borderRadius: cardRadius(cardW) }, veilStyle]}
         />
       )}
     </Animated.View>
@@ -603,6 +611,7 @@ export const StraightHand = React.memo(function StraightHand({
   availW,
   roomW,
   isMyTurn,
+  lit = true,
   faceDown = false,
   scale = 1,
   giveableIds,
@@ -617,6 +626,7 @@ export const StraightHand = React.memo(function StraightHand({
   lifted,
   startCardId,
   ceiling,
+  raise = 0,
   deal,
   onOrigins,
 }: {
@@ -635,6 +645,7 @@ export const StraightHand = React.memo(function StraightHand({
   /** The share of the table the hand aims at — see HAND_WIDTH_SHARE. */
   roomW: number;
   isMyTurn?: boolean;
+  lit?: boolean;
   /** Draw backs instead of faces — the hand belongs to someone else. */
   faceDown?: boolean;
   /** The table's own scale — this hand draws its cards at `scale * HAND_SCALE`. */
@@ -685,6 +696,8 @@ export const StraightHand = React.memo(function StraightHand({
   startCardId?: string;
   /** `TableLayout.handCeiling`, which a chosen card's lift stays under. */
   ceiling: number;
+  /** `TableLayout.handRaise`. */
+  raise?: number;
   /** Absent while the table deals nothing, and the hand appears in place. */
   deal?: HandDeal;
   /** Each drawn card's resting pose, from the hand zone's centre, in field-card units — where a throw leaves from. */
@@ -733,8 +746,8 @@ export const StraightHand = React.memo(function StraightHand({
   // Solved above the empty-hand return so the scroll effect below it can be a hook.
   const ids = useMemo(() => cards.map((c) => c.id), [cards]);
   const row = useMemo(
-    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, ceiling }),
-    [ids, arrivingIndex, heldId, size, roomW, availW, ceiling]
+    () => layoutHandRow({ ids, arriving: arrivingIndex, held: heldId, size, roomW, availW, ceiling, raise }),
+    [ids, arrivingIndex, heldId, size, roomW, availW, ceiling, raise]
   );
   const { totalW, scrollable, crop, visibleH, arcRise, tiltOverhang, topClearance, heldCeiling, strips } = row;
 
@@ -1251,6 +1264,8 @@ export const StraightHand = React.memo(function StraightHand({
           hidden={lifted}
           rects={handRow}
           lift={row.lift}
+          tail={deal || descending ? 0 : row.tail}
+          unlit={!lit}
           tabStop={disabled ? undefined : i === stopAt}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.
@@ -1368,6 +1383,7 @@ const handStyles = StyleSheet.create({
     zIndex: VEIL_Z,
     backgroundColor: UNGIVEABLE_DIM,
   },
+  unlit: { ...StyleSheet.absoluteFill, zIndex: VEIL_Z, backgroundColor: TableLook.unlit },
   // Behind the card (`GIVEABLE_HALO_Z` is `Layer.felt`, under `cardLayer`'s
   // `Layer.table`), so nothing it draws ever reaches the card's own face —
   // only the rim a fan's overlap leaves exposed. `GIVEABLE_HALO_PAD` inset

@@ -20,6 +20,7 @@ import type { HandSelection } from "./useSelection";
 export function HandRow({
   facts,
   turnShown,
+  lit,
   viewerSeat,
   arrangement,
   exchange,
@@ -31,6 +32,8 @@ export function HandRow({
   facts: TableFacts;
   /** The turn as the table shows it, which waits out the deal. */
   turnShown: boolean;
+  /** The viewer has something to do with the hand (`handRaised`). */
+  lit: boolean;
   /** Null for a spectator, whose hand is backs and is nobody's to arrange. */
   viewerSeat: number | null;
   arrangement: HandOrder;
@@ -45,6 +48,7 @@ export function HandRow({
     availW: number;
     roomW: number;
     ceiling: number;
+    raise: number;
     scale: number;
     onOrigins: (origins: ReadonlyMap<string, CardFrom>) => void;
   };
@@ -106,6 +110,7 @@ export function HandRow({
         availW={geometry.availW}
         roomW={geometry.roomW}
         isMyTurn={turnShown && !facts.isFinished}
+        lit={lit}
         scale={geometry.scale}
         // Off whenever a card is held back or lent: the fan is drawn
         // without the state's hand, but `arrange` moves within it, so
@@ -118,6 +123,7 @@ export function HandRow({
         markedId={markedId}
         lifted={exchange.lifted}
         ceiling={geometry.ceiling}
+        raise={geometry.raise}
         onOrigins={geometry.onOrigins}
         // Only while the opening is still owed. Named rather than
         // counted to: Maestro's `index` sorts by position, and the

@@ -163,9 +163,8 @@ const FOCUS_AFTER = [`${byTestId("left-table")} [role="button"]`, `${byTestId("r
 const NO_DISMISS = () => {};
 /** How far below its place the round's result rises from, at scale 1. */
 const NOTE_RISE = 8;
-/** The keys rise into place as the turn comes to the viewer, and the hand brightens from this. */
+/** The keys rise into place as the turn comes to the viewer. */
 const KEY_RISE = 26;
-const HAND_UNLIT = 0.91;
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
 const trickStart = () => event([{ kind: "trickStart" }]);
@@ -925,7 +924,7 @@ export function GameTable({
   const keyFade = { rise: KEY_RISE * layout.furniture, ms: Motion.duration.tap };
   const passaFade = useReachFade(keys.passa, keyFade);
   const giocaFade = useReachFade(keys.gioca, keyFade);
-  const handFade = useReachFade(keys.hand, { level: handUp || wentOut ? 1 : HAND_UNLIT });
+  const handFade = useReachFade(keys.hand);
   const handVeil = a11yVeiled(!keys.hand);
 
   const startCardDue = gameState.openingCard !== null;
@@ -1369,6 +1368,7 @@ export function GameTable({
                 <HandRow
                   facts={facts}
                   turnShown={turnShown}
+                  lit={handUp || spectating}
                   viewerSeat={concealed ? null : viewerSeat}
                   arrangement={handOrder}
                   exchange={{ shown: shownExchange, stages, giveableIds, lifted }}
@@ -1377,6 +1377,7 @@ export function GameTable({
                     availW: layout.handWindow.w,
                     roomW: frame.handRoomW,
                     ceiling: layout.handCeiling,
+                    raise: layout.handRaise,
                     scale,
                     onOrigins: onHandOrigins,
                   }}

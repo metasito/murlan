@@ -95,7 +95,7 @@ export function computeHandLayout(
   const ideal = (Math.min(room, availW) - cardW) / (n - 1);
   const step = Math.min(Math.max(ideal, floor), cardW * MAX_STEP_RATIO);
   const totalW = step * (n - 1) + cardW;
-  return { step, totalW, scrollable: totalW > availW };
+  return { step, totalW, scrollable: totalW > availW + 1e-6 };
 }
 
 /**
@@ -126,8 +126,8 @@ export function slotForCard(i: number, arrivingIndex: number | undefined): numbe
 export const SELECT_TILT = -3;
 
 /** The most a chosen card rises, as a share of its own height, where the table has room for it. */
-export const LIFT_SHARE = 0.165;
-/** What of a chosen card stays under the screen's edge: its gold edge and its tilted corner. */
+export const LIFT_SHARE = 0.306;
+/** How far under the screen's edge a chosen card's foot stays, for its gold edge and its tilted corner. */
 const FOOT_HIDDEN = 0.05;
 
 /** How far a chosen card rises: `LIFT_SHARE` of its height, cut to the `room` it has, and never negative. */
@@ -184,8 +184,10 @@ export interface HandRow {
   topClearance: number;
   /** The highest a held card may follow the finger, as a translate from the row's origin. */
   heldCeiling: number;
-  /** How far a chosen card rises: `chosenLift` of the room under `ceiling`, and no further than its foot stays off the screen. */
+  /** How far a chosen card's top rises: `chosenLift` of the room under `ceiling`. */
   lift: number;
+  /** How much longer than its face a card's stock runs, under the screen's edge: a chosen one shows no foot at that rise. */
+  tail: number;
   /** The most the row's cards and their tilt occupy above the hand window's floor, at rest. */
   reach: number;
   /** The row's baseline, off the hand zone's centre. */
@@ -214,11 +216,13 @@ export function layoutHandRow(input: {
   size: HandCardSize;
   roomW: number;
   availW: number;
-  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. `Infinity` leaves it the room above the screen's edge alone. */
+  /** `TableLayout.handCeiling`: how high above the hand window's floor a chosen card may reach. */
   ceiling: number;
+  /** `TableLayout.handRaise`: how far that floor stands over the screen's edge. */
+  raise?: number;
 }): HandRow {
   const { ids, size, availW } = input;
-  const { w, h, drop } = size;
+  const { w, h } = size;
   const n = ids.length;
   const heldAt = input.held == null ? -1 : ids.indexOf(input.held);
   const parting = input.held == null ? input.arriving : undefined;
@@ -238,9 +242,10 @@ export function layoutHandRow(input: {
   const tiltOverhang = (w * Math.sin(tiltRad) + h * Math.cos(tiltRad) - h) / 2;
   const baseOverFloor = arcRise / 2;
   const base = HAND_ZONE_H(size.restH) / 2 - baseOverFloor;
-  const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang - drop;
-  const foot = crop - baseOverFloor + full.cards.reduce((m, at) => Math.min(m, at.y), Infinity) + drop;
-  const lift = chosenLift(h, Math.min(input.ceiling - reach, foot - h * FOOT_HIDDEN));
+  const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
+  const foot = crop - baseOverFloor + full.cards.reduce((m, at) => Math.min(m, at.y), Infinity) - (input.raise ?? 0);
+  const lift = chosenLift(h, input.ceiling - reach);
+  const tail = Math.max(0, lift - foot + FOOT_HIDDEN * h);
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;
@@ -256,16 +261,16 @@ export function layoutHandRow(input: {
     const hitW = hitWidth(slot, arcLefts, w);
     strips.lefts.push(mid + at.x);
     strips.widths.push(hitW);
-    strips.tops.push(home.y + drop);
+    strips.tops.push(home.y);
     strips.rots.push(home.rot);
     return {
       left: mid + home.x,
-      bottom: -crop - home.y - drop,
+      bottom: -crop - home.y,
       rot: home.rot,
       shift: at.x - home.x,
       hitW,
       restX: home.x + w / 2,
-      restY: base + crop + home.y + drop - h / 2,
+      restY: base + crop + home.y - h / 2,
     };
   });
   return {
@@ -281,6 +286,7 @@ export function layoutHandRow(input: {
     arcRise,
     tiltOverhang,
     lift,
+    tail,
     reach,
     topClearance: fanRise + tiltOverhang,
     // Level with the fan's own high point: the card is lifted out of the hand, not thrown into the
@@ -291,7 +297,7 @@ export function layoutHandRow(input: {
     arrivalRise: exchangeArrivalRise(size.restH, arcRise / 2),
     cards,
     strips,
-    slots: full.cards.map((at) => ({ x: mid + at.x, y: crop + at.y + drop, rot: at.rot })),
+    slots: full.cards.map((at) => ({ x: mid + at.x, y: crop + at.y, rot: at.rot })),
   };
 }
 

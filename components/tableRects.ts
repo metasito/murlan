@@ -187,6 +187,7 @@ export function tableRects(input: {
     roomW: frame.handRoomW,
     availW: layout.handWindow.w,
     ceiling: layout.handCeiling,
+    raise: layout.handRaise,
   });
   const rowLeft = anchors.bottom.x + row.left;
   const rowTop = anchors.bottom.y + row.base - row.visibleH;
@@ -232,7 +233,7 @@ export function tableRects(input: {
       hand,
     },
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
-    bleed: { hand: { bottom: row.crop + row.tiltOverhang + size.drop } },
+    bleed: { hand: { bottom: row.crop + row.tiltOverhang } },
     aligns: {
       hudCombo: "flex-start",
       pileNote: "center",
