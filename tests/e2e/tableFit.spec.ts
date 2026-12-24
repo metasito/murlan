@@ -97,7 +97,7 @@ test.describe("the top seat's name", () => {
   // Both well past any reasonable cap, and of deliberately different lengths —
   // a line that is actually capped renders both at the same width; one that
   // merely grows to fit its content renders the longer of the two wider.
-  const LONG_NAME_A = "Konstantinopolitanosovicka Maximilliana Alexandreea";
+  const LONG_NAME_A = "Konstantinopolitanosovicka Maximilliana Alexandreea Konstantinopolitanosovicka";
   const LONG_NAME_B = LONG_NAME_A + " " + LONG_NAME_A;
 
   /** A 2-seat offline save with `name` on the move. */
