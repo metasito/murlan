@@ -23,12 +23,9 @@ const SNAPPED = 1.02;
 
 const WINDOWS = [[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1112, 834], [1180, 820], [1440, 900]] as const;
 const KEYS = [...Object.values(PLAY_SPOKEN_KEYS), "gameTable.passLeadHint", "gameTable.playA11ySpokenYouAreDone", "gameTable.playA11ySpokenNotYourTurn"] as const;
-/** Windows whose room beside the top seat is too small over the widest pile: a phone 320 tall with a strip on either side. */
-const SHORT = ["568x320 62/21/62", "568x320 24/48/0/48"];
 
 test("a refusal's words end inside the room they are said in", () => {
   const over: string[] = [];
-  const short = new Set<string>();
   for (const [width, height] of WINDOWS)
     for (const [inset, insets] of Object.entries(INSETS)) {
       const { scale, refusal } = tableLayout({ width, height, insets });
@@ -47,13 +44,9 @@ test("a refusal's words end inside the room they are said in", () => {
               assert.ok(wide(word) <= inside, `"${word}" is wider than its line at ${width}x${height} ${inset}`);
             }
             const h = Math.max(box.minHeight ?? 0, lines * box.lineHeight! + 2 * (box.padY + PLATE_BORDER));
-            const at = `${width}x${height} ${inset}`;
-            if (lines <= box.lines && h <= room.h) continue;
-            if (SHORT.includes(at) && where === "under" && lines <= box.lines) short.add(at);
-            else over.push(`${at} ${locale} ${where}: ${lines} lines, ${h.toFixed(1)} of ${room.h.toFixed(1)}: ${words.join(" ")}`);
+            if (lines > box.lines || h > room.h) over.push(`${width}x${height} ${inset} ${locale} ${where}: ${lines} lines, ${h.toFixed(1)} of ${room.h.toFixed(1)}: ${words.join(" ")}`);
           }
       }
     }
   assert.deepEqual(over, []);
-  assert.deepEqual([...short].sort(), [...SHORT].sort(), "one of these fits by now: take it out");
 });

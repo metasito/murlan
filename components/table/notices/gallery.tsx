@@ -97,7 +97,7 @@ export const NOTICE_GALLERY = {
     {
       name: "the longest reason",
       tone: "bad",
-      render: (scale) => <RejectFloat text="Devi rispondere con lo stesso tipo di combinazione, oppure passare" scale={scale} room={ROOMY.w} />,
+      render: (scale) => <RejectFloat text="Serve lo stesso tipo di combinazione, o passa" scale={scale} room={ROOMY.w} />,
     },
   ],
   errorToast: [{ name: "the server refuses a pass", tone: "bad", render: (scale) => <ErrorToast text="Non puoi passare" scale={scale} /> }],

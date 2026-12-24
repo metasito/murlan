@@ -56,10 +56,11 @@ describe("bannerTop", () => {
 describe("sideMargin", () => {
   const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
 
-  test("the design's 47 on its own window, less on a narrower phone, never under 14", () => {
-    assert.equal(sideMargin(844, NONE, 1), 47);
-    assert.ok(sideMargin(780, NONE, 1) < 47);
+  test("48 on the design's own window, clear of a 44 pt notch, less on a narrower phone, never under 14", () => {
+    assert.equal(sideMargin(844, NONE, 1), 48);
+    assert.ok(sideMargin(780, NONE, 1) < 48);
     assert.equal(sideMargin(600, NONE, 1), 14);
+    assert.equal(sideMargin(844, { top: 0, bottom: 0, left: 44, right: 44 }, 1), 48);
   });
 
   test("a cutout on either side is cleared, by both sides alike", () => {

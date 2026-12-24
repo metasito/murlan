@@ -49,21 +49,21 @@ describe("the design's table, on its own window", () => {
 
   test("the rim and the seats", () => {
     const [rim, a] = [l.rim, l.anchors];
-    near(rim.x, 139, "rim left");
-    near(rim.x + rim.w, 705, "rim right");
+    near(rim.x, 140, "rim left");
+    near(rim.x + rim.w, 704, "rim right");
     near(rim.y, 70, "rim top");
     assert.ok(rim.y + rim.h >= 390, "the table runs off the window's foot");
     near(a.top.x, 422, "top seat x");
     near(a.top.y, 43, "top seat y");
-    near(a.left.x, 92, "left seat x");
-    near(a.right.x, 752, "right seat x");
+    near(a.left.x, 93, "left seat x");
+    near(a.right.x, 751, "right seat x");
     near(a.left.y, 126, "side seats y");
     assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 66, 66]);
   });
 
   test("the menu key and the score share one row at the left, 44 tall, 10 apart and on the margin", () => {
-    near(l.corners.menu.x + l.corners.menu.w / 2, 47 + 22, "menu key");
-    near(l.pill.left, 47 + 44 + 10, "score left");
+    near(l.corners.menu.x + l.corners.menu.w / 2, 48 + 22, "menu key");
+    near(l.pill.left, 48 + 44 + 10, "score left");
     assert.deepEqual([l.topRow.h, l.pill.restH], [44, 44]);
     for (const y of [l.topRow.y, l.pill.top]) near(y, 8, "row top");
   });
@@ -71,8 +71,8 @@ describe("the design's table, on its own window", () => {
   test("the keys are 78 by 64, on the margin and 15 over the foot", () => {
     const { passa, gioca } = l.buttons;
     assert.deepEqual([passa, gioca].map((k) => [k.w, k.h]), [[78, 64], [78, 64]]);
-    near(passa.x, 47, "Passa");
-    near(gioca.x + gioca.w, 844 - 47, "Gioca");
+    near(passa.x, 48, "Passa");
+    near(gioca.x + gioca.w, 844 - 48, "Gioca");
     near(390 - passa.y - passa.h, 15, "foot");
   });
 });

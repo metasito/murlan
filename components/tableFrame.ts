@@ -17,7 +17,7 @@ const PAD_INNER = 10;
  * The side margin, in points of the furniture: the design's on a window as wide as its own, less on a narrower one,
  * whose hand and top row need the width. Both sides take the same, so the table stands on the window's centre line.
  */
-const MARGIN = { full: 47, least: 14, narrowest: 750 };
+const MARGIN = { full: 48, least: 14, narrowest: 748 };
 
 /** How far a turned card at the end of the widest pile reaches past the pile's own width. */
 const PILE_TURN_OUT = 1;

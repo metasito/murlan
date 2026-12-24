@@ -2,6 +2,7 @@
 
 import type { TFn } from "@/lib/i18n";
 import type { NotificationType } from "@/context/NotificationContext";
+import { Reading } from "../../lib/tokens.ts";
 
 /** A notification the table says itself: its type's glyph and tone, its title before its words, and how long it is read. */
 export type FloatNote = { type: NotificationType; title: string; hold: number };
@@ -43,6 +44,10 @@ export const raised = (standing: Float | null, kind: Float["kind"], text: string
 /** Whether a pass still stands where the trick's winner is named. */
 export const saysPass = (float: Float | null) => (float?.kind === "pass" || float?.kind === "autoPass") && float.closes === true && !float.over;
 
+const REFUSAL_MS = { least: 1200, letter: 60, most: Reading.notice };
+/** How long a refusal is read: longer for longer words. */
+export const refusalMs = (text: string) => Math.min(REFUSAL_MS.most, REFUSAL_MS.least + REFUSAL_MS.letter * text.length);
+
 /** Whether a refusal still stands where the table's own words do. */
 export const refuses = (float: Float | null) => float?.kind === "reject" && !float.over;
 
@@ -55,7 +60,7 @@ export function nextFloat(
 ): Float | null {
   let float = prev;
   if (input.viewerPassed) float = { ...raised(float, "pass", labels.passed, !input.withdrawn), ...(input.closedTrick && { closes: true }) };
-  else if (input.viewerPassed === false && float?.live) float = { ...float, live: false };
+  else if (input.viewerPassed === false && float?.live) float = { ...float, live: false, ...(float.kind === "reject" && { over: true }) };
   if (input.error) float = raised(float, "toast", input.error.text, !input.withdrawn);
   else if (input.error === null && float?.kind === "toast" && float.live) float = { ...float, live: false };
   if (input.note) {

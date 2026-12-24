@@ -1291,6 +1291,7 @@ export function GameTable({
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
           refusal={{ room: layout.refusal[pileOpen ? "open" : "under"], centred: pileOpen }}
+          choice={shownSelection}
           between={podiumNow ? podiumNow.note : layout.noteRoom[stage]}
           onNoteGone={noteGone}
           onSaid={said}

@@ -30,7 +30,7 @@ import { useSecondsLeft, type CountdownClock } from "./countdown";
 import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
 import Svg, { Path } from "react-native-svg";
-import { Ionicons } from "@expo/vector-icons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { Figure } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { tableFontSize } from "@/components/cardFaceModel";

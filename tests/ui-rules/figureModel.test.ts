@@ -7,11 +7,12 @@ import { it as italian } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { trackedFiles } from "../helpers/trackedFiles.ts";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "components");
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const key = (name: string) => `${figureOf(name).hat} ${figureOf(name).medal[0]}`;
 const distinct = (names: string[]) => new Set(names.map(key)).size;
@@ -80,8 +81,8 @@ test("every person keeps their own figure, and no hat comes twice while there ar
 });
 
 test("a room, a table, its podium and its result ask the one function, and tell it nothing but who sits there", () => {
-  const callers = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !file.endsWith("figureModel.ts"));
-  const calls = callers.flatMap((file) => [...readFileSync(path.join(root, file), "utf8").matchAll(/figuresAt\((?=[^)])/g)].map(() => file));
+  const callers = trackedFiles(repoRoot, "components").filter((file) => /\.tsx?$/.test(file) && !file.endsWith("figureModel.ts"));
+  const calls = callers.flatMap((file) => [...readFileSync(path.join(repoRoot, file), "utf8").matchAll(/figuresAt\((?=[^)])/g)].map(() => file));
   assert.ok(new Set(calls).size >= 4, calls.join(", "));
   assert.equal(figuresAt.length, 1);
 });

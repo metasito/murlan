@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { Layer, Motion } from "@/lib/theme";
@@ -10,7 +10,8 @@ import { ClothWord } from "../clothWord";
 import type { Rect, WordPlace } from "@/components/tableLayout";
 import { mockupPx, tableNoteKind } from "../noticeModel";
 import { notificationGlyph } from "@/components/notificationGlyph";
-import type { Float, FloatNote } from "../floatModel";
+import { refusalMs, refuses, type Float, type FloatNote } from "../floatModel";
+import type { SelectionStore } from "../selection";
 
 
 export type { Float };
@@ -32,7 +33,7 @@ export function PassFloat({ text, scale, closes = false, onGone }: { text: strin
 
 export function RejectFloat({ text, scale, room, onGone }: { text: string; scale: number; room: number; onGone?: () => void }) {
   return (
-    <TableNotice kind="rejectFloat" tone="bad" scale={scale} room={room} onGone={onGone}>
+    <TableNotice kind="rejectFloat" tone="bad" scale={scale} room={room} hold={refusalMs(text)} onGone={onGone}>
       <NoticeDot />
       <NoticeText>{text}</NoticeText>
     </TableNotice>
@@ -42,9 +43,16 @@ export function RejectFloat({ text, scale, room, onGone }: { text: string; scale
 /** Where a refusal's words stand (`TableLayout.refusal`): in the middle of its room, or from the room's top at its outer edge. */
 export type RefusalPlace = { room: Rect; centred: boolean };
 
-/** It ends where it began: the play that corrects it may fill the pile while it still stands. */
-function Refusal({ text, scale, place, onGone }: { text: string; scale: number; place: RefusalPlace; onGone?: () => void }) {
+type Choice = Pick<SelectionStore, "get" | "subscribe">;
+
+/** It ends where it began, and as soon as the cards it was said of are not the ones chosen. */
+function Refusal({ text, scale, place, choice, onGone }: { text: string; scale: number; place: RefusalPlace; choice: Choice; onGone?: () => void }) {
   const [{ room, centred }] = useState(place);
+  const [refused] = useState(() => choice.get().ids.join());
+  const chosen = useSyncExternalStore(choice.subscribe, () => choice.get().ids.join());
+  useEffect(() => {
+    if (chosen !== refused) onGone?.();
+  }, [chosen, refused, onGone]);
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[styles.refusal, centred && styles.centred, { left: room.x, top: room.y, width: room.w, height: room.h }]}>
       <RejectFloat text={text} scale={scale} room={room.w} onGone={onGone} />
@@ -140,6 +148,7 @@ export function FloatSlot({
   float,
   at,
   refusal,
+  choice,
   between,
   onNoteGone,
   onSaid,
@@ -149,11 +158,13 @@ export function FloatSlot({
   float: Float | null;
   at: { x: number; y: number };
   refusal: RefusalPlace;
+  /** The viewer's chosen cards. */
+  choice: Choice;
   /** The room a note centres in: `TableLayout.noteRoom`. */
   between: { x: number; y: number; w: number; h: number };
   /** The note has faded out, so the notification it says is done with. */
   onNoteGone?: () => void;
-  /** The refusal, or the pass that closed the trick, has faded out. */
+  /** The refusal has gone, or the pass that closed the trick has faded out. */
   onSaid?: () => void;
   scale: number;
   veiled: boolean;
@@ -167,7 +178,7 @@ export function FloatSlot({
   return (
     <>
       <A11yStatus testID="float-status" label={float?.live ? spoken : ""} veiled={veiled} nonce={float?.id} />
-      {float?.kind === "reject" && <Refusal key={float.id} text={float.text} scale={scale} place={refusal} onGone={onSaid} />}
+      {float && refuses(float) && <Refusal key={float.id} text={float.text} scale={scale} place={refusal} choice={choice} onGone={onSaid} />}
       {float && float.kind !== "reject" && (
         <View pointerEvents="none" {...a11yHidden()} style={place}>
           {float.kind === "toast" ? (
