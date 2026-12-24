@@ -19,7 +19,7 @@ jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({ mode: 'bot' }),
 }));
-jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
 jest.mock('@/lib/browserBack', () => ({ useBrowserBackGuard: () => {} }));
 
 const RoomScreen = (require('@/app/(online)/room') as { default: React.ComponentType }).default;

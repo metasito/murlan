@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { placesBehind, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
-import { away, beatAt, type Flight } from "@/components/parts/camera";
+import { atHome, beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { Font, Menu } from "@/lib/theme";
 
@@ -21,8 +21,8 @@ export interface HomeWording {
 }
 
 function Wording({ wording, index, front, turn, layout, flight }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
-  const titled = useAnimatedStyle(() => ({ opacity: away(flight.clock.get(), flight.heading.get()) ? 0 : 1 }));
-  const lined = useAnimatedStyle(() => ({ opacity: 1 - beatAt("home", flight.clock.get(), flight.heading.get()) }));
+  const titled = useAnimatedStyle(() => ({ opacity: atHome(flight) }));
+  const lined = useAnimatedStyle(() => ({ opacity: flight.to.get() === "room" ? 1 - beatAt("home", flight.clock.get(), flight.heading.get()) : atHome(flight) }));
   const { w, title, under, line, lineW } = layout.words;
   const slide = useAnimatedStyle(() => {
     const u = placesBehind(index, turn.get());

@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import type { Box } from "@/components/homeCardField";
-import { away, type Flight } from "@/components/parts/camera";
+import { atHome, type Flight } from "@/components/parts/camera";
 import { GoldButton } from "@/components/parts/GoldButton";
 import type { ActionWas } from "@/components/rooms/RoomStage";
 import { boxStyle } from "@/components/boxStyle";
@@ -32,7 +32,7 @@ export function HomeActionButton({
   flight: Flight;
   onPress: () => void;
 }) {
-  const here = useAnimatedStyle(() => ({ opacity: away(flight.clock.get(), flight.heading.get()) ? 0 : 1 }));
+  const here = useAnimatedStyle(() => ({ opacity: atHome(flight) }));
   return (
     <Animated.View style={[styles.box, boxStyle(box), here]}>
       <GoldButton testID="home-hero" {...set} k={k} label={label} onPress={onPress} style={styles.fill} />

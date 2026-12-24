@@ -31,7 +31,7 @@ afterEach(() => {
 const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
 
 it('comes home again instead of leaving the game', async () => {
-  const camera = await renderHook(() => useCamera(true, true));
+  const camera = await renderHook(() => useCamera(true, true, () => {}));
   expect(asked).toHaveLength(0);
   await act(async () => camera.result.current.enter('online'));
   await pass(CAMERA_MS.in / 2);
@@ -45,7 +45,7 @@ it('comes home again instead of leaving the game', async () => {
 });
 
 it('opens the room when nobody asks to go back', async () => {
-  const camera = await renderHook(() => useCamera(true, true));
+  const camera = await renderHook(() => useCamera(true, true, () => {}));
   await act(async () => camera.result.current.enter('online'));
   await pass(CAMERA_MS.in + 200);
   expect(mockPush).toHaveBeenCalledWith('/(online)/quickmatch');

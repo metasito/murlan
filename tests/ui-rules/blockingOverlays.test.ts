@@ -50,7 +50,6 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/table/arrival.tsx", 1, "the room a table opened out of, on its way up and out of sight: it takes no touch, and is gone before the first card lands"],
   ["app/index.tsx", 4, "home itself over its room: the box-none layer all of it steps back in under a banner; the logo, the words, the button and the links in another, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],
   ["components/HomeBackdrop.tsx", 2, "the picture behind home and the layer that brings it nearer, inside one that takes no touch and is drawn under everything else"],
-  ["components/RoomBackdrop.tsx", 1, "the picture of the room behind a screen's own content, drawn under everything else"],
   ["components/tutorial/TutorialStage.tsx", 3, "the lesson's own table, which is the screen itself, and the layers of its cards, none of which takes a touch"],
   ["components/LookTable.tsx", 1, "the new cloth over the old one, absolute within the preview's own box"],
   ["components/parts/OwnCard.tsx", 4, "a card's two sides and what is on its back, each absolute within that card's own box"],

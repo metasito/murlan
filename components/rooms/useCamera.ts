@@ -2,9 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Easing, ReduceMotion, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { router, type Href } from "expo-router";
-import { CAMERA_MS, type Flight } from "@/components/parts/camera";
+import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { awaitReturn, backHome, land, type RoomDraft } from "@/components/rooms/flightPlan";
+import { awaitReturn, backHome, diveToTable, land, takeRise, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { useSystemBack } from "@/lib/useBackGuard";
@@ -22,14 +22,18 @@ type Trip = { mode: HomeMode; way: "in" } | { mode: HomeMode; way: "out"; draft:
 /**
  * Home's camera. It goes into the front card, hands over to that room's own screen once nothing moves
  * any more, and comes back out of it the same way. A room opened by its address, or left by the browser's
- * own way back, is simply there or gone, and so is one whose code is not here yet (`ready`).
+ * own way back, is simply there or gone, and so is one whose code is not here yet (`ready`). To a table
+ * it goes through the card, and comes up out of the card of the one that was left: `onRise` brings that to the front.
  */
-export function useCamera(focused: boolean, ready: boolean) {
+export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeMode) => void) {
   const reduceMotion = usePrefersReducedMotion();
   const clock = useOwnedValue(0);
   const heading = useOwnedValue<1 | -1>(1);
-  const [flight] = useState<Flight>(() => ({ clock, heading }));
+  const to = useOwnedValue<Bound>("room");
+  const [flight] = useState<Flight>(() => ({ clock, heading, to }));
   const [trip, setTrip] = useState<Trip | null>(null);
+  /** Whose card the camera goes through, to a table or up from one. */
+  const [passing, setPassing] = useState<HomeMode | null>(null);
   const last = useRef<HomeMode>("offline");
   const draft = useRef<RoomDraft | null>(null);
   /** What was pressed in the room before the camera had arrived. */
@@ -37,11 +41,12 @@ export function useCamera(focused: boolean, ready: boolean) {
   const waiting = useRef<(() => void) | null>(null);
 
   const fly = useCallback(
-    (to: 1 | -1, arrived: () => void) => {
+    (to: 1 | -1, arrived: () => void, ms?: number) => {
+      const length = to > 0 ? CAMERA_MS.in : CAMERA_MS.out;
       heading.set(to);
       clock.set(0);
       clock.set(
-        withTiming(to > 0 ? CAMERA_MS.in : CAMERA_MS.out, { duration: to > 0 ? CAMERA_MS.in : CAMERA_MS.out, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+        withTiming(length, { duration: ms ?? length, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
           "worklet";
           if (finished) scheduleOnRN(arrived);
         })
@@ -86,21 +91,57 @@ export function useCamera(focused: boolean, ready: boolean) {
   // Covered by the room's own screen: home puts itself back in order out of sight.
   if (!focused && trip?.way === "in") setTrip(null);
   useEffect(() => {
-    if (way) return;
-    if (focused) backHome();
+    if (!way && focused) backHome();
+  }, [focused, way]);
+  // Not for a change of focus alone: a page has home fly with it (components/pageFlight.ts).
+  useEffect(() => {
+    if (way || passing) return;
     heading.set(1);
     clock.set(0);
-  }, [clock, focused, heading, way]);
+  }, [clock, heading, passing, way]);
 
   useEffect(
     () =>
       awaitReturn((carried, ready) => {
+        to.set("room");
         heading.set(-1);
         clock.set(0);
         setTrip({ mode: carried.mode, way: "out", draft: carried, left: ready });
       }),
-    [clock, heading]
+    [clock, heading, to]
   );
+
+  /** Through the card of `mode` to a table that is there already. */
+  const dive = (mode: HomeMode, open: () => void) => {
+    if (reduceMotion) {
+      open();
+      return;
+    }
+    if (passing) return;
+    to.set("table");
+    setPassing(mode);
+    fly(1, () => diveToTable(mode, open), PAGE_MS.in);
+  };
+  const latest = useRef(onRise);
+  const pass = useRef(setPassing);
+  useLayoutEffect(() => {
+    latest.current = onRise;
+  });
+  useLayoutEffect(() => {
+    if (!focused) return;
+    const mode = takeRise();
+    if (!mode) return;
+    latest.current(mode);
+    if (reduceMotion) return;
+    to.set("table");
+    heading.set(-1);
+    clock.set(0);
+    pass.current(mode);
+    const drawn = setTimeout(() => fly(-1, () => setPassing(null)), CAMERA_MS.drawn);
+    return () => clearTimeout(drawn);
+  }, [clock, fly, focused, heading, reduceMotion, to]);
+  // Covered by the table: home is itself again out of sight.
+  if (!focused && passing) setPassing(null);
 
   const enter = (mode: HomeMode) => {
     last.current = mode;
@@ -109,6 +150,7 @@ export function useCamera(focused: boolean, ready: boolean) {
       return;
     }
     asked.current = { start: false, back: false };
+    to.set("room");
     setTrip({ mode, way: "in" });
   };
   /** Runs what a press on home asks for: at once, or when the camera is back if it is still on its way. */
@@ -127,5 +169,5 @@ export function useCamera(focused: boolean, ready: boolean) {
   }, []);
   // On its way in the room has no screen of its own yet, so a way back would leave the game.
   useSystemBack(way === "in", onBack);
-  return { flight, trip, enter, whenHome, pressed: { onDraft, onStart, onBack } };
+  return { flight, trip, passing, enter, dive, whenHome, pressed: { onDraft, onStart, onBack } };
 }

@@ -5,6 +5,7 @@
 // underneath laid out for the old size — every tap then lands on nothing.
 import React, { useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
+import { InPageModal } from "@/components/pageLayer";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
 import { OrientationProvider, WindowZoom } from "@/lib/device/orientation";
@@ -72,7 +73,9 @@ export function AppModal({
             {...a11yHidden()}
           />
         )}
-        <WindowZoom page={page}>{children}</WindowZoom>
+        <InPageModal.Provider value={page}>
+          <WindowZoom page={page}>{children}</WindowZoom>
+        </InPageModal.Provider>
       </OrientationProvider>
     </Modal>
   );
