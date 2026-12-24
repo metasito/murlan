@@ -12,6 +12,7 @@ import { fanBacks } from "./cardRects";
 import { beatFor, type HandState } from "./handBeats";
 import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
+import { boxStyle } from "@/components/boxStyle";
 
 /** The seat's beats as the hand's live pose, each from wherever the last one stands, and always back to rest: down while its seat has passed. */
 function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
@@ -97,7 +98,7 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
       style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, posed]}
       {...a11yHidden()}
     >
-      {shadow && <View testID="seat-hand-shadow" style={[styles.shadow, { left: shadow.x, top: shadow.y, width: shadow.w, height: shadow.h }]} />}
+      {shadow && <View testID="seat-hand-shadow" style={[styles.shadow, boxStyle(shadow)]} />}
       {backs.map((back, i) => (
         <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} backId={backId} zIndex={i} down={state.passed} />
       ))}

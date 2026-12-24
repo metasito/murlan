@@ -22,6 +22,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import { teamForSeat } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { Motion } from "@/lib/theme";
+import { boxStyle } from "@/components/boxStyle";
 
 /**
  * Looking for a match, inside the globe: its suits have come apart and each is a place at the table. While players are
@@ -88,7 +89,7 @@ export function QuickRoom({
         </RoomWords>
       </RoomLine>
       {searching ? (
-        <Animated.View entering={appears} exiting={goes} style={[styles.said, { left: left.x, top: left.y, width: left.w, height: left.h }]} accessibilityLiveRegion="polite">
+        <Animated.View entering={appears} exiting={goes} style={[styles.said, boxStyle(left)]} accessibilityLiveRegion="polite">
           <RoomWords k={k} large lines={1}>{t("quickmatch.searching")}</RoomWords>
           <RoomWords k={k}>{t("quickmatch.searchingSubtitle")}</RoomWords>
         </Animated.View>

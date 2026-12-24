@@ -183,7 +183,6 @@ export const Colors = {
 
   // A solid spot that is neither an action nor a choice: a count, a win, progress.
   mark:         BRIGHT,
-  markInk:      ON_BRIGHT,
 
   fill:         light(0.05),
   fillStrong:   light(0.1),
@@ -213,10 +212,6 @@ export const TableLook = {
   red: '#EE2A1F',
   /** Words beside the main ones: a pass, the points' target. */
   quiet: '#C9D4F5',
-  track: { dark: 'rgba(255,255,255,0.14)', gold: 'rgba(12,12,16,0.2)' },
-  /** A key with nothing to play, drawn as an outline. */
-  off: { face: '#14151C', side: '#0A0B10', gold: { edge: 'rgba(255,210,30,0.55)', ink: 'rgba(255,210,30,0.72)' }, red: { edge: 'rgba(238,42,31,0.7)', ink: '#F2473D' } },
-  keyLip: 'rgba(255,255,255,0.45)',
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
   /** What lies over a figure that is out of the trick, and how much of it. */
@@ -255,17 +250,13 @@ export const TEAM_RING = 1.5;
 
 // Black washes for depth and modal backdrops.
 export const Scrim = {
-  subtle: 'rgba(0,0,0,0.1)',
-  soft:   'rgba(0,0,0,0.22)',
   medium: 'rgba(0,0,0,0.35)',
-  heavy:  'rgba(0,0,0,0.6)',
   // For a wash animated by opacity: the view's opacity is then the darkness.
   solid:  'rgba(0,0,0,1)',
 } as const;
 
 // White lifts on dark surfaces: inner edges, glass highlights.
 export const Highlight = {
-  faint: 'rgba(255,255,255,0.03)',
   soft:  'rgba(255,255,255,0.06)',
   clear: 'rgba(255,255,255,0.12)',
 } as const;
@@ -279,40 +270,20 @@ export const CardFaceGradient = [
 
 // The Lantern Table mockup's `gloss()`, in design points at reach 1 (components/table/cardGloss.ts).
 export const CardGloss = {
-  falloff: 440,
-  squash: 1.2,
   spot: { radius: 85, color: '#FFF8E8', alpha: 0.3, mid: { at: 0.3, color: '#FFF4DE', alpha: 0.1 } },
-  streak: { color: '#FFF6E4', reach: 260, travel: 0.7, width: 0.2, alpha: { floor: 0.05, lit: 0.22 } },
   // The materials mockup's `drawBack` glint, over a back's foil ink only (`foilGlint`).
   foil: { gold: '#FFEEBE', silver: '#E8F0FF', reach: 260, travel: 0.75, width: 0.42, alpha: { edge: 0.1, floor: 0.3, lit: 0.7 } },
 } as const;
 
-// A round's outcome on the felt: the mockup's `burstMotes`, `mwin` and `mlose` (#1469).
+// The won round's top card: the card-glow mockup's `.card.hi`.
 export const RoundMoment = {
-  golds: ['#FFE2A8', '#E9C46A', '#FFF6D8'],
-  motes: { won: 46, lost: 20 },
-  lostScale: 0.7,
-  ringPt: 14,
-  speed: [30, 150],
-  lifeSec: [0.9, 1.8],
-  size: [0.6, 1.8],
-  glow: 5,
-  // The won round's top card: the card-glow mockup's `.card.hi`.
   litRingPt: 2,
   litGlowPt: 22,
-  lostLevel: 0.8,
-  lostLevelRate: 5,
-  releaseRate: 3,
 } as const;
 
-// The turn hand-off: the mockup's `ember` along the rim, and its `.ring` transition, the outgoing
-// clock out before the incoming in, at once under reduced motion (#1264).
+// The turn hand-off: the mockup's `.ring` transition, the outgoing clock out before the incoming in, at
+// once under reduced motion (#1264).
 export const Handoff = {
-  emberHead: '#FFF1C8',
-  emberTrail: '#FFD27A',
-  emberMs: 380,
-  headLifeSec: 0.05,
-  trailLifeSec: [0.25, 0.4],
   clockOutMs: 100,
   clockInMs: 100,
 } as const;
@@ -426,13 +397,6 @@ export const NoticePalette = {
   },
 } as const;
 
-/**
- * The gradients, together, so a drifted copy is visible as one.
- */
-export const Gradient = {
-  menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
-} as const;
-
 // Table colours, from the surface directly under the lamp out to the edge of its reach. Order is
 // the falloff order: the first stop is the surface lit and the last is the surface barely lit.
 //
@@ -482,7 +446,6 @@ export const Spacing = {
   lg: 24,
   xl: 32,
   xxl: 40,
-  xxxl: 48,
 };
 
 // iOS HIG's 44pt floor for a touch target. react-native-web reads `hitSlop`
@@ -583,8 +546,6 @@ export const Layer = {
   /** A seat's hand, held up before its own figure. */
   seatHand: 1,
   table: 2,
-  /** The lamp's level over one hand, seat or pile card, face or back, and a face's lip, as the mockup's `#shade` over `#lit`. */
-  levelShade: 3,
   /** Dust, sparks and rings off the cloth: out from under the cards, before the table in the tree at its own layer. */
   particles: 2,
   moment: 10,
@@ -612,8 +573,6 @@ export const Layer = {
   banner: 9999,
   /** Above an ordinary banner: the connection itself is the news. */
   alert: 10000,
-  /** Nothing may cover this: the app has stopped and is saying so. */
-  blocking: 10001,
 };
 
 // The game table is built from fixed boxes — CARD_W/CARD_H, TOP_BAR_H, the
@@ -661,14 +620,9 @@ export const Tracking = {
   /** Caps on the felt, as a share of the font size, and a title: every word is set at its face's own spacing. */
   caps: 0,
   title: 0,
-  /** A room code, which is read out letter by letter. */
-  code: 3,
-  /** A card's rank: two glyphs drawn together read as one number. */
-  rank: -0.5,
 } as const;
 
 export const Type = {
-  display:    { fontFamily: Font.display,      fontSize: FontSize.hero, color: Colors.text },
   title:      { fontFamily: Font.display,      fontSize: FontSize.xxl,  color: Colors.text },
   heading:    { fontFamily: Font.display,      fontSize: FontSize.xl,   color: Colors.text },
   subheading: { fontFamily: Font.name,       fontSize: FontSize.md,   color: Colors.textSecondary },
@@ -676,7 +630,6 @@ export const Type = {
   bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },
   label:      { fontFamily: Font.name,       fontSize: FontSize.sm,   color: Colors.textSecondary },
   caption:    { fontFamily: Font.text,       fontSize: FontSize.xs,   color: Colors.textMuted },
-  sectionLabel: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.headingText },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
   key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
@@ -816,8 +769,6 @@ export const Reconnect = {
    * longer wait leaves Riprova only a seat already taken over.
    */
   giveUp: 15_000,
-  lamp: 0.55,
-  lampRate: 1,
 } as const;
 
 /** A round ending on the table, in ms from the landing that ends it: the lantern mockup's `payoff` (#1266). */

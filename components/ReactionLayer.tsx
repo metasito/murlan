@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Enamel, Font, FontSize, Layer, motionMs, Radius, Reading, Spacing, TableLook, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { eased } from "@/lib/timeline/easing";
+import { clamp01, eased } from "@/lib/timeline/easing";
 import { fetchPictures } from "@/lib/pictures";
 import { Picture } from "@/components/parts/Picture";
 import { useSink } from "@/components/parts/press";
@@ -43,6 +43,7 @@ import { useEscapeToClose } from "@/components/table/useDismissKeys";
 import { useBackToClose } from "@/lib/useBackGuard";
 import { HAND_STOP } from "@/components/table/useTableKeys";
 import { KnobGlyph } from "@/components/table/knobGlyph";
+import { boxStyle } from "@/components/boxStyle";
 
 // The spoken word travels with the glyph: a label built from the glyph alone leaves
 // the announcement to the OS's emoji pronunciation.
@@ -197,7 +198,7 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
       <Animated.View
         pointerEvents="none"
         {...a11yHidden()}
-        style={[styles.phraseRoom, { left: room.x, top: room.y, width: room.w, height: room.h, alignItems: across, justifyContent: down }, aStyle]}
+        style={[styles.phraseRoom, { ...boxStyle(room), alignItems: across, justifyContent: down }, aStyle]}
       >
         <Slab of="ivory" testID={`phrase-from-${said.fromSeat}`} corner={Radius.md} style={[styles.phrase, { paddingHorizontal: padX, paddingVertical: padY }]}>
           {tail && <View style={[styles.tail, TAIL_AT[tail]]} />}
@@ -282,7 +283,7 @@ const DEALT = DEAL.apart * (REACTIONS.length - 1) + DEAL.takes;
 
 function Dealt({ clock, order, children }: { clock: SharedValue<number>; order: number; children: ReactNode }) {
   const style = useAnimatedStyle(() => {
-    const t = Math.min(1, Math.max(0, (clock.value - order * DEAL.apart) / DEAL.takes));
+    const t = clamp01((clock.value - order * DEAL.apart) / DEAL.takes);
     const k = eased(t, "back");
     return { opacity: Math.min(1, t * 3), transform: [{ translateY: (1 - k) * DEAL.below }, { rotate: `${(1 - k) * DEAL.tilt}deg` }, { scale: 0.6 + 0.4 * k }] };
   });

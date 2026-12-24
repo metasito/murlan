@@ -1,14 +1,15 @@
 import React, { useEffect, useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withSpring } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { CARD_H, CARD_W } from "@/components/cardFaceModel";
-import { CardView } from "@/components/CardView";
+import { CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
+import { CardView, HeldCardArt, warmCardArt } from "@/components/CardView";
 import { figureOf } from "@/components/parts/figureModel";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
 import { Slab } from "@/components/parts/Slab";
 import { fanPoint, heldCardH } from "@/components/fanGeometry";
+import { REFAN_EASING } from "@/components/table/hand";
 import { PassaButton } from "@/components/table/actions";
 import { useCountdown } from "@/components/table/countdown";
 import { KeyClock } from "@/components/table/keyClock";
@@ -16,16 +17,20 @@ import { WindowTurnChip } from "@/components/table/notices/hud";
 import { OpponentSeat } from "@/components/table/seats";
 import { TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
-import { TutorialCard } from "@/components/TutorialCard";
-import { LANDS, stageLayout, type StageLayout } from "@/components/tutorial/stageLayout";
+import { LIFT, TutorialCard } from "@/components/TutorialCard";
+import { LessonPile } from "@/components/tutorial/LessonPile";
+import { stageLayout, type StageLayout } from "@/components/tutorial/stageLayout";
 import type { Rect } from "@/components/tableLayout";
-import { A11yStatus, a11yGroup, a11yHidden, a11yToolbar } from "@/lib/a11y";
+import { A11yStatus, a11yHidden, a11yToolbar } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import type { Card, Player } from "@/lib/game/gameEngine";
+import type { Card, Combination, Player } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Enamel, Font, IconSize, Motion, Spacing, Type } from "@/lib/theme";
+import { Colors, Enamel, Font, IconSize, Motion, motionMs, Spacing, Type } from "@/lib/theme";
+import { clamp01 } from "@/lib/timeline/easing";
+import { boxStyle } from "@/components/boxStyle";
+import { fitSize } from "@/components/nameFit";
 
 const DEA: Player = { id: "dea", name: "Dea", hand: [], type: "bot" };
 const DEA_LOOK = figureOf(DEA.name);
@@ -41,8 +46,6 @@ const KEY_PAD = 8;
 const KEY_WORD_LEAST = 12;
 /** The last of a given card's way, over which the hand it goes to takes it in. */
 const TAKEN_FROM = 0.2;
-/** Cards of one play overlap like this on the cloth. */
-const PILE_STEP = 0.46;
 const RECEIVED = { w: 110, up: 20 };
 
 /** What the lesson has to say now: one thing at a time. */
@@ -72,39 +75,30 @@ interface StageHand {
   onPress: (card: Card) => void;
 }
 
-const boxOf = ({ x, y, w, h }: Rect) => ({ left: x, top: y, width: w, height: h });
 
-/** A card on its way to where it now lies, from one hand or, once the step has come in, the other. One that is `taken` is gone when it gets there. */
-function Thrown({ from, waits = 0, taken = false, style, children }: { from: { dx: number; dy: number; scale: number }; waits?: number; taken?: boolean; style: object; children: ReactNode }) {
+/** A card on its way from one hand to the other, gone when it gets there. */
+function Taken({ from, style, children }: { from: { dx: number; dy: number; scale: number }; style: object; children: ReactNode }) {
   const reduceMotion = usePrefersReducedMotion();
   const at = useOwnedValue(reduceMotion ? 1 : 0);
   useEffect(() => {
-    if (!reduceMotion) at.set(withDelay(waits, withSpring(1, Motion.spring.dealt), ReduceMotion.System));
-  }, [at, reduceMotion, waits]);
+    if (!reduceMotion) at.set(withSpring(1, Motion.spring.dealt));
+  }, [at, reduceMotion]);
   const flying = useAnimatedStyle(() => {
     const left = 1 - at.get();
-    return { opacity: taken ? Math.min(1, Math.max(0, left / TAKEN_FROM)) : 1, transform: [{ translateX: from.dx * left }, { translateY: from.dy * left }, { scale: 1 + (from.scale - 1) * left }] };
+    return { opacity: clamp01(left / TAKEN_FROM), transform: [{ translateX: from.dx * left }, { translateY: from.dy * left }, { scale: 1 + (from.scale - 1) * left }] };
   });
   return <Animated.View style={[styles.at, style, flying]}>{children}</Animated.View>;
 }
 
-/** Where a card leaves a hand: its middle, and how high it is drawn there. */
-interface Slot { x: number; y: number; h: number }
-
-function Play({ cards, layout, x, y, thrownFrom, waits }: { cards: readonly Card[]; layout: StageLayout; x: number; y: number; thrownFrom: (card: Card) => Slot; waits?: number }) {
-  const { pile } = layout;
-  const step = pile.cardW * PILE_STEP;
-  const first = x - (pile.cardW + step * (cards.length - 1)) / 2;
-  return cards.map((card, i) => {
-    const left = first + step * i;
-    const slot = thrownFrom(card);
-    const from = { dx: slot.x - left - pile.cardW / 2, dy: slot.y - y - pile.cardH / 2, scale: slot.h / pile.cardH };
-    return (
-      <Thrown key={card.id} from={from} waits={waits} style={{ left, top: y }}>
-        <CardView card={card} scale={pile.drawn} decorative />
-      </Thrown>
-    );
-  });
+/** A card's place along the hand, which it slides to as the hand closes up. */
+function Slid({ left, top, children }: { left: number; top: number; children: ReactNode }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const at = useOwnedValue(left);
+  useEffect(() => {
+    at.set(withTiming(left, { duration: motionMs("refan", reduceMotion), easing: REFAN_EASING, reduceMotion: ReduceMotion.Never }));
+  }, [at, left, reduceMotion]);
+  const slid = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() }] }));
+  return <Animated.View pointerEvents="box-none" style={[styles.at, { top }, slid]}>{children}</Animated.View>;
 }
 
 const TONES = {
@@ -139,9 +133,9 @@ function Words({ said, layout: { words, k } }: { said: Said; layout: StageLayout
 }
 
 function StageButton({ box, k, action, children }: { box: Rect; k: number; action: StageKey; children?: ReactNode }) {
-  const size = Math.max(KEY_WORD_LEAST, Math.min(KEY_WORD * k, (box.w - KEY_PAD * k) / (action.text.length * LETTER)));
+  const size = fitSize(action.text.length, box.w - KEY_PAD * k, { letter: LETTER, least: KEY_WORD_LEAST, full: KEY_WORD * k });
   return (
-    <View style={[styles.at, boxOf(box)]}>
+    <View style={[styles.at, boxStyle(box)]}>
       {children}
       <GoldButton text={action.text} label={action.label} size={size} k={k} disabled={action.disabled} feedback={action.silent ? null : "light"} onPress={action.onPress} style={styles.fill} />
     </View>
@@ -168,7 +162,7 @@ function PassKey({ box, k, action }: { box: Rect; k: number; action: StageKey })
   const still = useSharedValue(0);
   const alive = !action.disabled;
   return (
-    <View style={[styles.at, boxOf(box)]}>
+    <View style={[styles.at, boxStyle(box)]}>
       <PassaButton canPass={alive} onlyMove={alive} turn={alive} rejectX={still} flashStyle={UNLIT} onPress={action.onPress} a11yLabel={action.label} size={box.h} width={box.w} scale={k} />
     </View>
   );
@@ -201,7 +195,7 @@ export function TutorialStage({
   /** The opponent has passed. */
   passed: boolean;
   /** What the opponent has played, and how that is said. */
-  pile?: { cards: readonly Card[]; label: string };
+  pile?: { play: Combination; label: string };
   /** What has been answered with. */
   played?: readonly Card[];
   /** The card handed to the opponent. */
@@ -212,15 +206,22 @@ export function TutorialStage({
   pass?: StageKey;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  useEffect(warmCardArt, []);
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
-  const { k, lying, table, seat, keys, header: head } = layout;
+  const { k, lying, table, felt, seat, keys, header: head } = layout;
   const gone = new Set([...(played ?? []), ...(given ? [given] : [])].map(({ id }) => id));
-  const lefts = layout.hand.lefts(hand?.cards.length ?? 0);
-  const mine = (card: Card): Slot => ({ x: lefts[hand?.cards.findIndex(({ id }) => id === card.id) ?? 0] + layout.hand.cardW / 2, y: layout.hand.y + layout.hand.cardH / 2, h: layout.hand.cardH });
+  const { cardW, cardH, y: handY } = layout.hand;
+  const cards = hand?.cards ?? [];
+  const full = layout.hand.lefts(cards.length);
+  const rest = cards.filter(({ id }) => !gone.has(id));
+  const lefts = layout.hand.lefts(rest.length);
+  const { x: pileX, y: pileY } = felt.anchors.pile;
+  const cardOnFelt = CARD_H(felt.scale * FIELD_SCALE);
+  const origins = new Map(cards.map(({ id }, i) => [id, { x: full[i] + cardW / 2 - pileX, y: handY + cardH / 2 + (hand?.selected.has(id) ? LIFT : 0) - pileY, rot: 0, scale: cardH / cardOnFelt }]));
   const { x: fanX, y: fanY } = fanPoint({ dx: seat.at.x + seat.at.w / 2, dy: seat.at.y + seat.at.h / 2 }, SIDE, k, held);
-  const theirs: Slot = { x: fanX, y: fanY, h: heldCardH(SIDE, k) };
-  const takenAt = theirs.h / CARD_H(1);
-  const over = pile ? { x: layout.pile.x + layout.pile.cardW * LANDS.x, y: layout.pile.y + layout.pile.cardH * LANDS.y } : layout.pile;
+  const takenH = heldCardH(SIDE, k);
+  const takenAt = takenH / CARD_H(1);
+  const from = given && origins.get(given.id);
   return (
     <View testID="menu-content" style={[StyleSheet.absoluteFill, styles.stage]} role="main">
       {lying ? (
@@ -230,47 +231,40 @@ export function TutorialStage({
       ) : (
         <RoomBackdrop />
       )}
+      <HeldCardArt />
       <View style={[styles.at, { left: head.x, top: head.y, width: head.w }]}>{header}</View>
-      <View pointerEvents="none" style={[styles.at, boxOf(seat.at)]}>
+      <View pointerEvents="none" style={[styles.at, boxStyle(seat.at)]}>
         <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} scale={k} />
       </View>
       <Animated.View key={step} entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel)} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-        {pile && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yGroup(pile.label)}>
-            <Play cards={pile.cards} layout={layout} x={layout.pile.x} y={layout.pile.y} thrownFrom={() => theirs} waits={Motion.duration.travel} />
-          </View>
-        )}
-        {played && (
+        <LessonPile table={felt} opponent={DEA} held={held} toBeat={pile} played={played} origins={origins} />
+        {given && from && (
           <View pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
-            <Play cards={played} layout={layout} x={over.x} y={over.y} thrownFrom={mine} />
-          </View>
-        )}
-        {given && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
-            <Thrown taken from={{ dx: mine(given).x - theirs.x, dy: mine(given).y - theirs.y, scale: layout.hand.cardH / theirs.h }} style={{ left: theirs.x - CARD_W(takenAt) / 2, top: theirs.y - theirs.h / 2 }}>
+            <Taken from={{ dx: from.x + pileX - fanX, dy: from.y + pileY - fanY, scale: cardH / takenH }} style={{ left: fanX - CARD_W(takenAt) / 2, top: fanY - takenH / 2 }}>
               <CardView card={given} scale={takenAt} decorative />
-            </Thrown>
+            </Taken>
           </View>
         )}
         <Words said={said} layout={layout} />
         {hand && (
           <View pointerEvents="box-none" style={StyleSheet.absoluteFill} {...a11yToolbar(hand.label)}>
-            {hand.cards.map((card, i) => {
-              if (gone.has(card.id)) return null;
+            {rest.map((card, i) => {
               const received = card.id === hand.receivedId;
               return (
-                <Animated.View key={card.id} entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.travel)} pointerEvents="box-none" style={[styles.at, { left: lefts[i], top: layout.hand.y }]}>
-                  {received && <Received k={k} cardW={layout.hand.cardW} />}
-                  <TutorialCard
-                    testID={`tutorial-card-${card.id}`}
-                    card={card}
-                    scale={layout.hand.drawn}
-                    selected={hand.selected.has(card.id)}
-                    disabled={hand.locked || received}
-                    onPress={received ? undefined : () => hand.onPress(card)}
-                    marked={hand.marked?.includes(card.id)}
-                  />
-                </Animated.View>
+                <Slid key={card.id} left={lefts[i]} top={handY}>
+                  <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.travel)} pointerEvents="box-none">
+                    {received && <Received k={k} cardW={cardW} />}
+                    <TutorialCard
+                      testID={`tutorial-card-${card.id}`}
+                      card={card}
+                      scale={layout.hand.drawn}
+                      selected={hand.selected.has(card.id)}
+                      disabled={hand.locked || received}
+                      onPress={received ? undefined : () => hand.onPress(card)}
+                      marked={hand.marked?.includes(card.id)}
+                    />
+                  </Animated.View>
+                </Slid>
               );
             })}
           </View>

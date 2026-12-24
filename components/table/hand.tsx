@@ -44,6 +44,7 @@ import { designRect, handCard, panShown, type Felt, type HandPlace, type TableMo
 import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
 import { carriedPose, carriedShadow, homeOf, NO_OFFSET, playLine, type CardPose } from "./handCarry";
 import { useCarries, useHandDrag, type Carry, type HandPlay, type Held } from "./useHandDrag";
+import { clamp01 } from "@/lib/timeline/easing";
 
 /**
  * The viewer's hand as the table draws it while a exchanged card is on its way in or out.
@@ -78,7 +79,7 @@ export function useHandArrival(input: {
 // own id once. CardView then sees a new `onActivate` only when this card's id or
 // the callback changes — not when some other card's selection does.
 const DESCEND_EASING = Easing.bezier(0.2, 0.85, 0.3, 1);
-const REFAN_EASING = Easing.bezier(0.22, 1, 0.36, 1);
+export const REFAN_EASING = Easing.bezier(0.22, 1, 0.36, 1);
 const RESIZE_EASING = Easing.inOut(Easing.quad);
 // The exchange's two states. Colour cannot be the only channel that carries
 // them, and it is not: the ungiveable card recedes under a veil, which is
@@ -115,7 +116,6 @@ const UNGIVEABLE_FILTER = { filter: "grayscale(1)" } as const;
 // brighter smear than the rest of the run (reported 2026-09-02, iOS). A flat
 // fill has no radius to concentrate — every exposed sliver, corner or edge,
 // shows the same rim.
-
 
 // ─── Reordering (#531) ────────────────────────────────────────────────────────
 //
@@ -436,7 +436,7 @@ function CardItemBase({
     const restRot = s.arc + s.tilt - s.press * s.tip * PRESS_TILT;
     const { dx: ahead, dy: ty } = risen(-s.lift - s.press * PRESS_RISE, s.arc);
     if (e.leaveMs >= 0) {
-      const t = dealEase(Math.min(1, Math.max(0, (now - e.leaveMs) / DEAL_FLIGHT_MS)));
+      const t = dealEase(clamp01((now - e.leaveMs) / DEAL_FLIGHT_MS));
       const a = handDealArc(t, restRot);
       return {
         opacity: s.gone || now < e.leaveMs ? 0 : 1,

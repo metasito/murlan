@@ -150,7 +150,6 @@ for (const [name, ink, fill] of [
   ["actionInk on action", Colors.actionInk, Colors.action],
   ["the ivory key's words on it", Enamel.ivory.ink, Enamel.ivory.foot],
   ["controlInk on control", Colors.controlInk, Colors.control],
-  ["markInk on mark", Colors.markInk, Colors.mark],
 ] as const) {
   test(`${name} clears body text contrast`, () => {
     const ratio = contrastRatio(ink, fill);
@@ -171,7 +170,8 @@ test("the keys' labels clear body text contrast on their faces", () => {
   for (const [what, ink, face] of [
     ["Gioca", TableLook.ink, TableLook.gold],
     ["Passa", Colors.white, Colors.danger],
-    ["a key with nothing to play", over(TableLook.off.face, TableLook.gold, 0.72), TableLook.off.face],
+    ["Gioca with nothing to play", resolve(Enamel.off.ink, Enamel.off.face), Enamel.off.face],
+    ["Passa with nothing to pass", Enamel.redOff.ink, Enamel.redOff.face],
   ] as const) {
     const ratio = contrastRatio(ink, face);
     assert.ok(ratio >= BODY_MIN, `${what}: ${ratio.toFixed(2)}:1`);

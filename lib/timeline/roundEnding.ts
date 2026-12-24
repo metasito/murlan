@@ -6,6 +6,7 @@
 // "Node's TypeScript loader".
 import { RoundEnding as M } from "../tokens.ts";
 import { ROUND_RESULT_HOLD_MS } from "../game/turnSchedule.ts";
+import { clamp01 } from "./easing.ts";
 
 export const ROUND_IDLE = -1;
 
@@ -62,10 +63,6 @@ export function roundResultDealMs(reduceMotion: boolean): number {
   return roundEndingOnsets(0, reduceMotion).open + ROUND_RESULT_HOLD_MS;
 }
 
-export function clamp01(k: number): number {
-  "worklet";
-  return Math.min(1, Math.max(0, k));
-}
 function backOut(k: number): number {
   "worklet";
   return k <= 0 ? 0 : 1 + 2.70158 * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2);

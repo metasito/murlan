@@ -5,6 +5,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { ModeObject } from "@/components/ModeObject";
+import { fitSize } from "@/components/nameFit";
 import { useIsLandscape, useFontScale } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { leaveScreen } from "@/lib/goHome";
@@ -39,8 +40,7 @@ export function ScreenHeader({
   const large = useIsLandscape() && !subtitle;
   const [room, setRoom] = useState(0);
   const full = large ? FontSize.xxl : FontSize.xl;
-  // The web shrinks no text of its own accord.
-  const size = room && title ? Math.max(FontSize.md, Math.min(full, room / (title.length * LETTER))) : full;
+  const size = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
   const tall = useFontScale() > 1;
   return (
     <View style={[styles.bar, large && styles.barWide]} testID="screen-header">

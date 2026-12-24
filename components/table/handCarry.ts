@@ -5,6 +5,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { HELD_SCALE, type CardPlace, type HandStrips } from "../handLayout.ts";
+import { clamp01 } from "../../lib/timeline/easing.ts";
 
 /**
  * How far the finger travels before the hold becomes a drag. The gate the tap
@@ -163,6 +164,6 @@ const SHADOW_LEAST = 0.3;
 /** The shadow under a card carried `ty` off its place, 0 to 1: longer the higher it is. */
 export function carriedShadow(by: number, ty: number, cardH: number): number {
   "worklet";
-  const up = Math.max(0, Math.min(1, -ty / cardH));
-  return Math.max(0, Math.min(1, by)) * (SHADOW_LEAST + (1 - SHADOW_LEAST) * up);
+  const up = clamp01(-ty / cardH);
+  return clamp01(by) * (SHADOW_LEAST + (1 - SHADOW_LEAST) * up);
 }

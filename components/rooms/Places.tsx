@@ -21,6 +21,7 @@ import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { clamp01, mix } from "@/lib/timeline/easing";
 
 const PERSPECTIVE = 7;
 const LEADING = 1.2;
@@ -64,11 +65,6 @@ export interface PlacesFrom {
   /** Home shows the player's own face; a guest is never here. */
   mine: number;
 }
-
-const mix = (a: number, b: number, t: number) => {
-  "worklet";
-  return a + (b - a) * t;
-};
 
 function Suit({ seat, side, seeking }: { seat: number; side: number; seeking: boolean }) {
   const light = useAmbient(seeking ? { keyframes: SEEK.keyframes, duration: SEEK.duration, delay: seat * SEEK.apart - SEEK.duration } : null);
@@ -124,26 +120,26 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
     let opacity = 1;
     if (flight && start && face) {
       const e = beatAt(beat, flight.clock.get(), flight.heading.get());
-      const hop = Math.sin(Math.PI * Math.min(1, Math.max(0, e)));
+      const hop = Math.sin(Math.PI * clamp01(e));
       if (mine) {
         cx = mix(face.x, cx, e);
         cy = mix(face.y, cy, e) - hop * 34 * layout.k;
         size = mix(face.w / w, 1, e);
         ry = (1 - e) * -14 + hop * 40;
         rz = (1 - e) * -3 - hop * 12;
-        opacity = Math.min(1, Math.max(0, e * 9));
+        opacity = clamp01(e * 9);
       } else {
         cx = mix(start.x, cx, e);
         cy = mix(start.y, cy, e) - hop * 26 * layout.k;
         size = mix(0.4, 1, e);
         rz = (1 - e) * (seat % 2 ? -40 : 40);
-        opacity = Math.min(1, Math.max(0, e * 4 - 0.5));
+        opacity = clamp01(e * 4 - 0.5);
       }
     }
     return { opacity, transform: [{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }] };
   });
   const gone = useLeft();
-  const landing = useDerivedValue(() => (gone ? 1 - gone.get() : 1) * (flight ? Math.max(0, Math.min(1, (beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15)) : 1));
+  const landing = useDerivedValue(() => (gone ? 1 - gone.get() : 1) * (flight ? clamp01((beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15) : 1));
   const landed = useAnimatedStyle(() => ({ opacity: landing.get() }));
   const opened = useAnimatedStyle(() => ({ opacity: HOLLOW * (player ? (gone ? 1 - gone.get() : 1) : landing.get()) }));
   const portrait = useAnimatedStyle(() => ({
@@ -263,7 +259,7 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
   }, [closed, reduceMotion, there]);
   const wide = gap * LINK.wide;
   const gone = useLeft();
-  const closing = useAnimatedStyle(() => ({ opacity: Math.min(1, Math.max(0, closed.get() * 3)) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, { scale: 0.4 + 0.6 * closed.get() }] }));
+  const closing = useAnimatedStyle(() => ({ opacity: clamp01(closed.get() * 3) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, { scale: 0.4 + 0.6 * closed.get() }] }));
   return (
     <Animated.View pointerEvents="none" style={[styles.link, { left: x - wide / 2, top: y + (w * CARD_TALL - wide * LINK.tall) / 2 }, closing]} {...a11yHidden()}>
       <Picture source={at % 2 ? LINKS.white() : LINKS.pink()} style={{ width: wide, height: wide * LINK.tall }} />

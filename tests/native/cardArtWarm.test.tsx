@@ -3,8 +3,12 @@
 // (#838). `warmCardArt` is exported from CardView.tsx because it is the only
 // module that knows the keys — this pins that the warm-up actually reaches all
 // of them, without keeping a second list of filenames here.
-import { describe, it, expect, jest } from "@jest/globals";
+import { afterEach, describe, it, expect, jest } from "@jest/globals";
+import React from "react";
+import { Platform } from "react-native";
+import { render } from "@testing-library/react-native";
 
+import { HeldCardArt } from "@/components/CardView";
 import { CARD_BACK_IDS } from "@/lib/cosmetics";
 
 const COURT_FIGURES = 12;
@@ -40,5 +44,22 @@ describe("warmCardArt", () => {
     expect(() => warm()).not.toThrow();
     // Let the rejection settle so it does not surface as an unhandled one.
     await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+});
+
+describe("HeldCardArt", () => {
+  const { OS } = Platform;
+  afterEach(() => {
+    Platform.OS = OS;
+  });
+
+  it("holds every face's picture on Android, each at a size, and nothing elsewhere", async () => {
+    Platform.OS = "android";
+    const held = await render(<HeldCardArt />);
+    const pictures = held.getAllByTestId("held-art", { includeHiddenElements: true });
+    expect(new Set(pictures.map(({ props }) => JSON.stringify(props.source))).size).toBe(COURT_FIGURES + JOKERS + 1);
+    for (const { props } of pictures) expect(props.style).toMatchObject({ width: 1, height: 1 });
+    Platform.OS = "ios";
+    expect((await render(<HeldCardArt />)).toJSON()).toBeNull();
   });
 });

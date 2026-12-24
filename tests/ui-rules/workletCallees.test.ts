@@ -29,6 +29,7 @@ const RANDOM = "a parameter: on native, the worklets that call this pass the UI 
 
 /** Why a call the scan cannot clear is safe on the UI thread, by `file: callee`, by `package: callee` where it is safe anywhere, or by `file: plain callee` for a function known to be plain. */
 const EXCUSED: Record<string, string> = {
+  "react-native-reanimated: clamp": LIBRARY,
   "react-native-reanimated: defineAnimation": LIBRARY,
   "react-native-reanimated: interpolateColor": LIBRARY,
   "react-native-reanimated: withDelay": LIBRARY,

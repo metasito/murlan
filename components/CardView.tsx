@@ -32,6 +32,7 @@ import {
 } from "@/components/cardFaceModel";
 import { a11yHidden, a11yState, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { byId, propsEqualExcept } from "@/lib/memo";
+import { fetchPictures } from "@/lib/pictures";
 
 // Suit → colour. `Suit` is plural ("spades") while the theme tokens are singular
 // ("spade"), so the mapping has to be explicit. Typed as Record<Suit, string> so
@@ -146,8 +147,10 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART];
-  cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
+  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART].map((load) => load());
+  // The web's `Image` draws nothing on its first render for a picture its own loader has not had.
+  fetchPictures(art);
+  cardArtWarmed = Asset.loadAsync(art)
     .then(() => undefined)
     .catch(() => undefined);
 }
@@ -196,6 +199,23 @@ const HELD_STOCK_ART = [
   () => require("../assets/images/cards/stock_held_out.webp") as number,
   () => require("../assets/images/cards/stock_held_end.webp") as number,
 ];
+
+const FACE_ART = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), STOCK_ART];
+
+/**
+ * Android decodes a picture off the main thread the first time it is drawn, so an opponent's court card would leave
+ * its fan without one. It draws at once a picture another view holds: this one holds every face's.
+ */
+export function HeldCardArt() {
+  if (Platform.OS !== "android") return null;
+  return (
+    <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
+      {FACE_ART.map((art) => (
+        <Image key={art()} testID="held-art" source={art()} resizeMode="stretch" style={styles.unseen} />
+      ))}
+    </View>
+  );
+}
 
 // ─── CardView ─────────────────────────────────────────────────────────────────
 
@@ -467,4 +487,6 @@ const styles = StyleSheet.create({
   courtArt: {
     position: "absolute",
   },
+  /** With a size, or Android would ask for no picture. */
+  unseen: { position: "absolute", width: 1, height: 1, opacity: 0 },
 });

@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { useFontScale } from "@/lib/device/orientation";
-import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import type { Box } from "@/components/homeCardField";
@@ -13,9 +12,12 @@ import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, EnamelEdge, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
+import { clamp01 } from "@/lib/timeline/easing";
+import { boxStyle } from "@/components/boxStyle";
+import { Slab } from "@/components/parts/Slab";
 
 export const LINKS = {
   white: () => require("../../assets/images/room/link_white.webp") as number,
@@ -46,12 +48,14 @@ function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: 
   const size = (Math.min(w, h) * LETTER) / Math.max(1, useFontScale());
   return (
     <Animated.View style={falling}>
-      <LinearGradient
-        colors={[Enamel.ivory.lit, Enamel.ivory.foot]}
-        style={[styles.key, { width: w, height: h, borderRadius: KEY_CORNER * k, boxShadow: `0px ${SIDE * k}px 0px ${Enamel.ivory.side}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
+      <Slab
+        of="ivory"
+        k={k}
+        corner={KEY_CORNER}
+        style={[styles.key, { width: w, height: h, boxShadow: `${EnamelEdge.ivory(k)}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
       >
         <Text style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
-      </LinearGradient>
+      </Slab>
     </Animated.View>
   );
 }
@@ -65,11 +69,11 @@ export function CodeBoard({ box, k, children }: { box: Box; k: number; children:
   const end = { width: link, height: link * LINK.tall, top: (box.h - link * LINK.tall) / 2 };
   const left = useAnimatedStyle(() => {
     const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: Math.min(1, Math.max(0, e * 5 - 0.6)), transform: [{ translateX: (1 - e) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * -70}deg` }] };
+    return { opacity: clamp01(e * 5 - 0.6), transform: [{ translateX: (1 - e) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * -70}deg` }] };
   });
   const right = useAnimatedStyle(() => {
     const e = flight ? beatAt("seat1", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: Math.min(1, Math.max(0, e * 5 - 0.6)), transform: [{ translateX: (e - 1) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * 110}deg` }] };
+    return { opacity: clamp01(e * 5 - 0.6), transform: [{ translateX: (e - 1) * (box.w / 2 - out) }, { rotateZ: `${(1 - e) * 110}deg` }] };
   });
   const unrolled = useAnimatedStyle(() => ({ transform: [{ scaleX: flight ? Math.max(0.001, beatAt("seat1", flight.clock.get(), flight.heading.get())) : 1 }] }));
   return (
@@ -110,7 +114,7 @@ export function CodeTiles({ box, k, value, onChange, field, open = true, label, 
   const h = box.h - 2 * PAD * k;
   const next = Math.min(value.length, ROOM_CODE_LENGTH - 1);
   return (
-    <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, { left: box.x, top: box.y, width: box.w, height: box.h }]}>
+    <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, boxStyle(box)]}>
       <CodeBoard box={box} k={k}>
         <View style={[styles.row, { padding: PAD * k, gap: GAP * k }]} {...a11yHidden()}>
           {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (

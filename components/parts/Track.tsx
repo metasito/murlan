@@ -4,11 +4,12 @@ import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { interpolateColor, useAnimatedStyle, withSpring, type SharedValue } from "react-native-reanimated";
 import { useSink } from "@/components/parts/press";
+import { Slab } from "@/components/parts/Slab";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, EnamelEdge, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 export interface TrackOption<T> {
   value: T;
@@ -79,7 +80,7 @@ function Option({ box, rowH, x, y, children }: { box: { x: number; y: number; w:
 
 /** The hollow itself, as large as what holds it. */
 export function Sunk({ corner }: { corner: number }) {
-  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner, boxShadow: SUNK }]} />;
+  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner, boxShadow: EnamelEdge.sunk }]} />;
 }
 
 /** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */
@@ -154,7 +155,7 @@ export function Track<T extends string | number>({
       <Sunk corner={CORNER * k} />
       <Animated.View pointerEvents="none" style={[styles.key, { top: pad, height: keyH }, key]}>
         <Animated.View style={[styles.fill, sunk]}>
-          <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[styles.fill, { borderRadius: KEY_CORNER * k, boxShadow: raised(k) }]} />
+          <Slab of="ivory" k={k} corner={KEY_CORNER} style={[styles.fill, { boxShadow: raised(k) }]} />
         </Animated.View>
       </Animated.View>
       {options.map((option, i) => {
@@ -195,8 +196,7 @@ export function Track<T extends string | number>({
   );
 }
 
-const SUNK = `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}`;
-const raised = (k: number) => `0px ${KEY_SIDE * k}px 0px ${Enamel.ivory.side}, 0px ${7 * k}px ${10 * k}px rgba(0,0,0,0.55)`;
+const raised = (k: number) => `${EnamelEdge.ivory(k)}, 0px ${7 * k}px ${10 * k}px rgba(0,0,0,0.55)`;
 
 /** What stands over a track, or over anything else that needs a name in a room. */
 export function TrackLabel({ k = 1, style, children }: { k?: number; style?: StyleProp<ViewStyle>; children: string }) {

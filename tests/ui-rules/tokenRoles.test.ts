@@ -189,8 +189,8 @@ describe("design tokens are used in the role they were designed for", () => {
     const fills = fillOnlyTokens();
     assert.ok(fills.size > 10, `expected many translucent tokens, found ${fills.size}`);
     assert.ok(fills.has("Colors.goldMuted"));
-    assert.ok(fills.has("Highlight.faint"));
-    assert.ok(fills.has("Scrim.heavy"));
+    assert.ok(fills.has("Highlight.soft"));
+    assert.ok(fills.has("Scrim.medium"));
     assert.ok(!fills.has("Colors.textMuted"), "textMuted is a text colour, not a fill");
     assert.ok(!fills.has("Colors.gold"), "opaque tokens are not fills");
   });

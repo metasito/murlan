@@ -8,6 +8,7 @@ import { MOCKUP_STAGE_H } from "./noticeModel.ts";
 import { faceWordsWidth, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
 import { Spacing, TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
+import { clamp01, mix } from "../../lib/timeline/easing.ts";
 
 /** The closed pill in points of the furniture, with its words and without: the widest any language needs (`tests/ui-rules/scorePillGeometry.test.ts`). */
 export const REST_W = { full: 216, brief: 146 };
@@ -155,28 +156,18 @@ export interface PillBox {
   radius: number;
 }
 
-function lerp(a: number, b: number, k: number): number {
-  "worklet";
-  return a + (b - a) * k;
-}
-
-function clamp01(v: number): number {
-  "worklet";
-  return Math.max(0, Math.min(1, v));
-}
-
 /** `open` may overshoot 1 on its back-out, which only the panel's width follows, and not far: a seat stands on either side of it. */
 export function scorePillBox(open: number, a: PillAnchor): PillBox {
   "worklet";
   const u = a.unit;
   const k = clamp01(open);
-  const w = lerp(a.restW, a.openW * a.fit, Math.min(open, 1 + OPEN_OVERSHOOT)) * u;
+  const w = mix(a.restW, a.openW * a.fit, Math.min(open, 1 + OPEN_OVERSHOOT)) * u;
   return {
-    x: lerp(a.left, a.openLeft, k),
+    x: mix(a.left, a.openLeft, k),
     y: a.top,
     w,
-    h: lerp(a.restH, openHeight(a.rows) * a.fit * u, k),
-    radius: lerp(TOP_ROW_RADIUS * a.scale, OPEN_RADIUS * u, k),
+    h: mix(a.restH, openHeight(a.rows) * a.fit * u, k),
+    radius: mix(TOP_ROW_RADIUS * a.scale, OPEN_RADIUS * u, k),
   };
 }
 

@@ -5,29 +5,22 @@ import Animated from "react-native-reanimated";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, Font, Opacity, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, EnamelEdge, Font, Opacity, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 const CORNER = 12;
-/** The solid edge a slab stands on. */
-const SIDE = 3;
 const SINK = 2;
 const LEADING = 1.2;
 
-const EDGE = {
-  slab: (k: number) => `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${SIDE * k}px 0px ${Enamel.slab.side}`,
-  gold: (k: number) => `inset 0px 1px 0px ${Enamel.gold.lip}, 0px ${SIDE * k}px 0px ${Enamel.gold.side}`,
-  ivory: (k: number) => `0px ${SIDE * k}px 0px ${Enamel.ivory.side}`,
-};
 const FACE = {
   slab: [Enamel.slab.lit, Enamel.slab.foot],
   gold: [Enamel.gold.face, Enamel.gold.face],
   ivory: [Enamel.ivory.lit, Enamel.ivory.foot],
 } as const;
 
-/** A piece of black enamel: a name's plate, a notice, a long list's ground; of ivory what somebody says, and of the gold button's enamel the one key a row is about. Its size is the caller's, its look is not. */
-export function Slab({ k = 1, corner = CORNER, of = "slab", style, testID, children }: { k?: number; corner?: number; of?: keyof typeof EDGE; style?: StyleProp<ViewStyle>; testID?: string; children?: ReactNode }) {
+/** A piece of black enamel: a name's plate, a notice, a long list's ground; of ivory what somebody says or has chosen, and of the gold button's enamel the one key a row is about. Its size is the caller's, its look is not. */
+export function Slab({ k = 1, corner = CORNER, of = "slab", flat = false, style, testID, children }: { k?: number; corner?: number; of?: keyof typeof FACE; /** Laid into another piece, on no side of its own. */ flat?: boolean; style?: StyleProp<ViewStyle>; testID?: string; children?: ReactNode }) {
   return (
-    <LinearGradient testID={testID} colors={FACE[of]} style={[{ borderRadius: corner * k, boxShadow: EDGE[of](k) }, style]}>
+    <LinearGradient testID={testID} colors={FACE[of]} style={[{ borderRadius: corner * k }, !flat && { boxShadow: EnamelEdge[of](k) }, style]}>
       {children}
     </LinearGradient>
   );

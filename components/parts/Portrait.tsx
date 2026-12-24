@@ -10,6 +10,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { Enamel, Motion } from "@/lib/theme";
+import { absoluteBox } from "@/components/boxStyle";
 
 const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
   bot: {
@@ -147,7 +148,7 @@ export function Portrait({
       {/* The window cuts the figure at its foot and nowhere else: a hat may stand out of the frame. */}
       <View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }]}>
         <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, { scale: FIGURE_AT.scale }] }, figureStyle]}>
-          <Picture source={PICTURES[who][hat]()} style={{ position: "absolute", left: PLATE.x * w, top: PLATE.y * w, width: PLATE.w * w, height: PLATE.h * w }} />
+          <Picture source={PICTURES[who][hat]()} style={absoluteBox(PLATE, w)} />
           <Eyes w={w} hat={hat} who={who} look={who === "person" ? "person" : (shown.difficulty ?? "medium")} blink={blink} glance={glance} />
           {double?.picture}
         </Animated.View>

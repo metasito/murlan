@@ -38,6 +38,7 @@ import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { getApiUrl } from "@/lib/query-client";
 import { Enamel, Font, Highlight, IconSize, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { absoluteBox } from "@/components/boxStyle";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
 const COPIED_FOR_MS = 1200;
@@ -273,7 +274,6 @@ export function WaitingRoomScreen() {
   const narrow = bots.w < NARROW;
   const botsSize = narrow ? WORDS_FLOOR : WORDS * Math.max(1, k);
   const botsGap = (narrow ? BOTS_GAP.over : BOTS_GAP.beside) * k;
-  const at = (box: { x: number; y: number; w: number; h: number }) => ({ position: "absolute" as const, left: box.x, top: box.y, width: box.w, height: box.h });
 
   return (
     <RoomScreen>
@@ -293,7 +293,7 @@ export function WaitingRoomScreen() {
           />
           <Leaves>
           {isHost && setting && !dealsItself ? (
-            <View style={at(top)}>
+            <View style={absoluteBox(top)}>
               <Track
                 options={MATCH_LENGTHS.map((length) => {
                   const label = t(MATCH_LENGTH_TITLE[length]);
@@ -321,10 +321,10 @@ export function WaitingRoomScreen() {
               <RoomKindNote visibility={room.visibility} k={k} />
             )}
           </RoomLine>
-          <View style={at(code)}>
+          <View style={absoluteBox(code)}>
             <CodeKey code={room.code} copied={copied} k={k} box={code} onPress={handleCopyCode} />
           </View>
-          <SlabKey k={k} label={t("room.share")} onPress={handleShare} style={at(share)}>
+          <SlabKey k={k} label={t("room.share")} onPress={handleShare} style={absoluteBox(share)}>
             <Ionicons name="share-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
           </SlabKey>
           {showBotFillControls ? (
@@ -337,7 +337,7 @@ export function WaitingRoomScreen() {
               feedback="selection"
               gold={botsNext}
               onPress={() => setFillWithBots(!fillWithBots)}
-              style={at(bots)}
+              style={absoluteBox(bots)}
             >
               <View style={[styles.botsWords, narrow && styles.botsOver, { gap: botsGap }]}>
                 <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.botsText, { fontSize: botsSize, color: Enamel[botsNext ? "gold" : "slab"].ink }]} {...a11yHidden()}>

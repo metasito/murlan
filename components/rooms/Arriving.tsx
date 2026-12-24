@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { useLeft } from "@/components/rooms/leaving";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { clamp01 } from "@/lib/timeline/easing";
 
 const FlightContext = createContext<Flight | null>(null);
 
@@ -32,7 +33,7 @@ function Flown({ flight, beat, x, y, door, style, children }: ArrivingProps & { 
     if (door) return { opacity: e > 0.02 ? 1 : 0, transform: [{ perspective: 400 }, { rotateY: `${(1 - e) * -100}deg` }] };
     const size = DEEP + (1 - DEEP) * e;
     return {
-      opacity: Math.min(1, Math.max(0, e * 3 - 0.4)),
+      opacity: clamp01(e * 3 - 0.4),
       transform: [{ translateX: (width / 2 - x) * (1 - size) }, { translateY: (height / 2 - y) * (1 - size) }, { scale: size }],
     };
   });

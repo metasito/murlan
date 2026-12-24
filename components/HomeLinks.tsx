@@ -7,6 +7,7 @@ import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, FontSize, Menu, Opacity, pressDim, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { boxStyle } from "@/components/boxStyle";
 
 const GLYPH_BOX = "0 0 24 24";
 const GLYPH_STROKE = 2;
@@ -189,7 +190,7 @@ export function HomeLinks({
         {settings}
       </View>
     );
-  const place = { left: links.x, top: links.y, width: links.w, height: links.h };
+  const place = boxStyle(links);
   if (landscape) {
     const gap = { gap: GAP * k };
     return (

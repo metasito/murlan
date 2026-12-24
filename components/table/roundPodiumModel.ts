@@ -3,8 +3,8 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Rect, TableLayout } from "../tableLayout.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
-import { eased } from "../../lib/timeline/easing.ts";
-import { clamp01, ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
+import { clamp01, eased } from "../../lib/timeline/easing.ts";
+import { ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
 import { between, type SeatPose } from "./arrivalModel.ts";
 
 /** In points of the furniture, but where a share of the frame's width is said. */

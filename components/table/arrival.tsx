@@ -14,6 +14,7 @@ import { useDuring, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { Layer } from "@/lib/theme";
 import { matchRoom } from "@/lib/timeline/matchEnding";
+import { clamp01 } from "@/lib/timeline/easing";
 
 export interface Arrival extends TableArrival {
   clock: SharedValue<number>;
@@ -83,7 +84,7 @@ export function useHung(arrival: Arrival | null, drop: number) {
 /** What is written on the table or stands at its edge, once the table lies still under the camera. */
 export function useStanding(arrival: Arrival | null) {
   const clock = arrival?.clock;
-  return useAnimatedStyle(() => (clock ? { opacity: Math.min(1, Math.max(0, hung(clock.value))) } : {}));
+  return useAnimatedStyle(() => (clock ? { opacity: clamp01(hung(clock.value)) } : {}));
 }
 
 export interface SeatComing {

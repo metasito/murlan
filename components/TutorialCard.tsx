@@ -16,7 +16,7 @@ import { useTranslation } from "@/lib/i18n";
 import { cardSpokenName } from "@/lib/cardNames";
 import type { Card } from "@/lib/game/gameEngine";
 
-const LIFT = -14;
+export const LIFT = -14;
 const MARK = 3;
 
 interface TutorialCardProps {

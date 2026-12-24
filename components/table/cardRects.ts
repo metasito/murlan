@@ -4,6 +4,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { shifted, type HandShift, type HeldFan } from "../fanGeometry.ts";
+import { clamp01 } from "../../lib/timeline/easing.ts";
 
 /**
  * `x`/`y`: the centre in the felt's design space (874 × 402), window point / `Felt.sx` and `/ Felt.sy`.
@@ -58,11 +59,6 @@ function turned(x: number, y: number, deg: number): Point {
   return { x: x * Math.cos(r) - y * Math.sin(r), y: x * Math.sin(r) + y * Math.cos(r) };
 }
 
-const unit = (v: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, v));
-};
-
 export function designRect(d: DrawnCard, felt: Felt, m: TableMotion): CardRect {
   "worklet";
   const shaken = turned(d.cx - felt.shakeAt.x, d.cy - felt.shakeAt.y, m.shr);
@@ -76,9 +72,9 @@ export function designRect(d: DrawnCard, felt: Felt, m: TableMotion): CardRect {
     h: d.h * k,
     rot: d.rot + m.shr,
     back: d.back,
-    lift: unit(d.lift),
-    glow: unit(d.glow),
-    seen: unit(d.seen ?? 1),
+    lift: clamp01(d.lift),
+    glow: clamp01(d.glow),
+    seen: clamp01(d.seen ?? 1),
     ...(d.aloft && { shadow: NO_SHADOW }),
   };
 }

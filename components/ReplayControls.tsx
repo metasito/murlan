@@ -31,7 +31,7 @@ import { comboMark, comboName } from "@/lib/comboName";
 import { playerLabel } from "@/components/table/noticeModel";
 import { viewerOwnsSeat } from "@/components/seatLayout";
 import { COUNTER_W, transportPlan } from "@/components/replayDock";
-
+import { clamp01 } from "@/lib/timeline/easing";
 
 const SCRUB_TRACK_H = 6;
 const SCRUB_THUMB = 16;
@@ -70,7 +70,7 @@ function scrubKeys(to: Record<string, number>, onScrub: (index: number) => void)
 }
 
 function clampRatio(value: number): number {
-  return Math.max(0, Math.min(1, value));
+  return clamp01(value);
 }
 
 function ScrubBar({

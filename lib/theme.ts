@@ -109,25 +109,30 @@ export function cardContact(kind: "face" | "back", s: number): { boxShadow: stri
   return style;
 }
 
+/** How high a piece of enamel stands on its own side. */
+const EDGE = 3;
+/** The edges of the enamel's pieces, `k` times as large, and of a groove cut into one. */
+export const EnamelEdge = {
+  slab: (k: number) => `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${EDGE * k}px 0px ${Enamel.slab.side}`,
+  gold: (k: number) => `inset 0px 1px 0px ${Enamel.gold.lip}, 0px ${EDGE * k}px 0px ${Enamel.gold.side}`,
+  ivory: (k: number, side = EDGE) => `0px ${side * k}px 0px ${Enamel.ivory.side}`,
+  sunk: `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}`,
+} as const;
+
 /**
  * What the menu's things are made of, for a box that cannot be one of `components/parts`: the wide slab
  * words stand on, the groove something is chosen or typed in, a key to press, and the ivory key that is chosen.
  */
 export const Surface = {
   ground: { backgroundColor: Enamel.ground, boxShadow: `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 8px 18px ${withAlpha('#000000', 0.35)}` },
-  sunk:   { backgroundColor: Enamel.track.foot, boxShadow: `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}` },
-  key:    { backgroundColor: Enamel.slab.lit, boxShadow: `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 3px 0px ${Enamel.slab.side}` },
-  ivory:  { backgroundColor: Enamel.ivory.lit, boxShadow: `0px 3px 0px ${Enamel.ivory.side}, 0px 6px 10px ${withAlpha('#000000', 0.45)}` },
+  sunk:   { backgroundColor: Enamel.track.foot, boxShadow: EnamelEdge.sunk },
+  key:    { backgroundColor: Enamel.slab.lit, boxShadow: EnamelEdge.slab(1) },
+  ivory:  { backgroundColor: Enamel.ivory.lit, boxShadow: `${EnamelEdge.ivory(1)}, 0px 6px 10px ${withAlpha('#000000', 0.45)}` },
 } as const;
 
 export const Shadow = {
-  button: makeShadow('#000000', 0, 4, 0.45, 10, 8),
-  dark: makeShadow('#000000', 0, 4, 0.5, 8, 8),
   cardGlow: makeShadow(CardGlow.color, 0, 0, CardGlow.alpha, CardGlow.blur, 0),
   litCard: makeShadow(Colors.goldLit, 0, 0, 1, RoundMoment.litGlowPt, 0),
   raised: makeShadow('#000000', 0, 2, 0.4, 8, 10),
   overlay: makeShadow('#000000', 0, 8, 0.5, 32, 20),
-  card: cardShadow("face"),
-  cardLifted: cardShadow("lifted"),
-  cardBack: cardShadow("back"),
 };
