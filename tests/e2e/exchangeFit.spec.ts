@@ -17,7 +17,7 @@
 import { test, expect } from "./fixtures";
 import { exchangeSave, DEAL_SIZE } from "./helpers/offlineSeed";
 import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens";
+import { Colors, TOUCH_TARGET_MIN } from "../../lib/tokens";
 import { HAND_CARD_BOXES, HAND_CARDS, TABLE, TABLE_SCREEN } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
 
@@ -127,8 +127,7 @@ test("the giveable marker is light around a card, not a line around the run", as
   await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
   await atRest(page, TABLE_SCREEN);
 
-  const marks = await page.evaluate((sel) => {
-    const gold = "rgb(201, 168, 76)";
+  const marks = await page.evaluate(({ sel, gold }) => {
     const out: { border: number; radius: number; cardRadius: number }[] = [];
     // Scoped to the hand: GIOCA's own face is this same gold on the turn it
     // borrows the exchange's confirm, and an unscoped sweep would read that
@@ -151,7 +150,7 @@ test("the giveable marker is light around a card, not a line around the run", as
       }
     }
     return out;
-  }, HAND_CARDS);
+  }, { sel: HAND_CARDS, gold: `rgb(${[1, 3, 5].map((at) => parseInt(Colors.action.slice(at, at + 2), 16)).join(", ")})` });
 
   expect(marks.length, "no giveable card carries a marker at all").toBeGreaterThan(0);
   for (const m of marks) {

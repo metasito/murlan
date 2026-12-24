@@ -3,6 +3,10 @@
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it } from "../../locales/it";
+import { Colors } from "../../lib/tokens";
+
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
+const RING = rgb(Colors.focusRing);
 
 test("focus rings the row, and a sign-in error is the danger-scrim banner", async ({ page, baseURL, browserErrors }) => {
   await openApp(page, baseURL!);
@@ -20,7 +24,7 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
     };
   });
   expect(look.inputOutline).toBe("none");
-  expect(look.rowBorder).toBe("rgb(201, 168, 76)");
+  expect(look.rowBorder).toBe(RING);
   expect(look.rowRadius).toBeGreaterThan(0);
 
   await input.fill("nobody-here-xyz");
@@ -38,14 +42,14 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
 
   await eye.click();
   const rowAfterClick = await password.evaluate((el) => getComputedStyle(el.parentElement!).borderTopColor);
-  expect(rowAfterClick).not.toBe("rgb(201, 168, 76)");
+  expect(rowAfterClick).not.toBe(RING);
 
   await page.getByRole("textbox", { name: "Password" }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
   const banner = page.getByTestId("form-error");
   await expect(banner).toBeVisible();
   const bg = await banner.evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(bg).toBe("rgba(198, 40, 40, 0.92)");
+  expect(bg).toBe(rgb(Colors.danger).replace("rgb", "rgba").replace(")", ", 0.92)"));
   const box = await banner.boundingBox();
   expect(box!.width).toBeGreaterThan(200);
 
@@ -71,7 +75,7 @@ test("the username being changed is ringed once, and a form's Cancel sits level 
   const field = page.getByTestId("input-rename");
   await expect(field).toBeFocused();
   const look = await field.evaluate((el) => ({ own: getComputedStyle(el).outlineStyle, row: getComputedStyle(el.parentElement!).borderTopColor }));
-  expect(look).toEqual({ own: "none", row: "rgb(201, 168, 76)" });
+  expect(look).toEqual({ own: "none", row: RING });
   await level("rename");
   await page.getByRole("button", { name: it["common.cancel"], exact: true }).click();
 
