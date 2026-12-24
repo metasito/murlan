@@ -172,7 +172,7 @@ test("the bar is as wide as a turn needs, or a sentence over all of its room, cl
   }
 });
 
-test("the pile stands halfway between the top hand's foot and the viewer's own, or a little higher for the carved suit", () => {
+test("the pile stands halfway between the top hand's foot and the viewer's own, or a little higher for a lifted card", () => {
   for (const [width, height] of [[667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const) {
     const l = phoneTable(width, height, NO_INSETS);
     const above = l.anchors.pile.y - l.midBand.y;

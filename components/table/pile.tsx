@@ -30,7 +30,7 @@ import { moveSince } from "@/lib/game/moves";
 import { fanCard, readThrownPlay } from "@/components/table/throws";
 import { PILE_MIN_H, type Seating, type TableLayout } from "@/components/tableLayout";
 import { clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type PlayRole, type Trick, type TrickPlay } from "./trick";
-import { cardLandsMs, flightAir, flightPose, leanTo, pileSlots, type CardFrom } from "@/components/flightPose";
+import { beatenPose, cardLandsMs, flightAir, fieldSlots, flightPose, type CardFrom } from "@/components/flightPose";
 import { TrickWinnerMark } from "./notices/pileNotices";
 import { noticeTiming, pileNoteBelowPile } from "./noticeModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -42,17 +42,11 @@ import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRec
 import { useCardRect, useCardTable, type HandPoses } from "./useCardRects";
 import { pileGroupZ } from "./pileOrder";
 
-/**
- * Where a combination's cards sit on the felt, the flight's own slots. A
- * combination mid-throw and the same combination the frame after it lands are
- * one call, so it cannot shift as it arrives.
- */
-function fieldSlots(n: number, dir: FlyDirection, cardScale: number, roomW: number) {
+/** A play's place on the felt at the pile's card size. Mid-throw and the frame after it lands are one call, so a play cannot shift as it arrives. */
+function placeOf(n: number, dir: FlyDirection, cardScale: number, roomW: number) {
   const w = CARD_W(cardScale);
   const h = CARD_H(cardScale);
-  const slots = leanTo(dir, pileSlots(n, w, roomW, h), w);
-  const span = n > 1 ? slots[n - 1].x - slots[0].x : 0;
-  return { slots, w, h, boxW: span + w };
+  return { ...fieldSlots(n, dir, w, h, roomW), w, h };
 }
 
 /** A play still in the air: what it lands with, from `usePileFlight`. */
@@ -82,12 +76,8 @@ const SWEEP_SCALE = 0.45;
 const SWEEP_SOLID = 0.55;
 const SWEEP_EASING = Easing.inOut(Easing.quad);
 
-/** The beaten play's place behind the one that beat it, in shares of a card from that one's corner, and what a hard landing adds to it. */
-const BEATEN = { x: 0.3, y: 0.15, deg: 4 };
-const KNOCKED = { x: 0.55, y: 0.06, deg: 10 };
-/** How much of that a knocked play keeps once it has come to rest, and how much less of a turn each card more takes. */
+/** How much of a hard landing's knock a beaten play keeps once it has come to rest. */
 const KNOCK_REST = 0.3;
-const TURN_PER_CARD = 0.2;
 const KNOCK_EASING = Easing.out(Easing.cubic);
 const BEATEN_SHADE = "rgba(0,0,0,0.2)";
 
@@ -106,15 +96,13 @@ function groupPose(g: GroupMotion): GroupPose & { opacity: number } {
   "worklet";
   const t = g.sweep ? g.sweep.travel.value : 0;
   const fade = g.sweep ? g.sweep.fade.value : 0;
-  const { w, h, n, beyond } = g.card;
-  const under = g.under.value * (1 - t);
-  const knock = g.knock.value * (1 - t);
+  const beaten = beatenPose(g.under.value * (1 - t), g.knock.value * (1 - t), g.card);
   return {
-    tx: t * (g.sweep?.to.dx ?? 0) - under * beyond - (under * BEATEN.x + knock * KNOCKED.x) * w,
-    ty: t * (g.sweep?.to.dy ?? 0) - (under * BEATEN.y + knock * KNOCKED.y) * h,
+    tx: t * (g.sweep?.to.dx ?? 0) + beaten.x,
+    ty: t * (g.sweep?.to.dy ?? 0) + beaten.y,
     scale: 1 - t * (1 - SWEEP_SCALE),
     drop: 0,
-    rot: -(under * BEATEN.deg + knock * KNOCKED.deg) / (1 + TURN_PER_CARD * (n - 1)),
+    rot: beaten.rot,
     opacity: (1 - fade) * (1 - g.gone.value),
   };
 }
@@ -256,7 +244,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
     }
     if (role !== "buried" && was === "buried") gone.set(0);
   }, [role, under, knock, gone]);
-  const { slots, w, h } = fieldSlots(cards.length, play.dir, cardScale, roomW);
+  const { slots, w, h } = placeOf(cards.length, play.dir, cardScale, roomW);
   const n = cards.length;
   const group = useMemo(() => ({ sweep, under, knock, gone, drawn, card: { w, h, n, beyond } }), [sweep, under, knock, gone, drawn, w, h, n, beyond]);
   // One worklet for the whole pose: React Native replaces a style's `transform` wholesale.
@@ -483,7 +471,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   // One list, so a play keeps its views as it moves from the felt to the sweep.
   const sweeping = swept?.plays ?? [];
   const held = new Set([...sweeping, ...trick.plays].map((p) => p.key));
-  const reach = (play: TrickPlay | undefined) => (play ? fieldSlots(play.combo.cards.length, play.dir, cardScale, roomW).boxW / 2 : 0);
+  const reach = (play: TrickPlay | undefined) => (play ? placeOf(play.combo.cards.length, play.dir, cardScale, roomW).reach : 0);
   const beyondOf = (plays: readonly TrickPlay[], i: number) => Math.max(0, reach(plays[i + 1]) - reach(plays[i]));
   const groups = [
     ...sweeping.map((play, i) => ({ play, role: roleOf(sweeping, i), leaving: false, beyond: beyondOf(sweeping, i), sweep, sweepTop: i === sweeping.length - 1 })),
@@ -493,7 +481,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const flightOf = new Map(flights.map((f) => [f.key, f]));
 
   const top = topPlay(trick.plays);
-  const stack = top ? fieldSlots(top.combo.cards.length, top.dir, cardScale, roomW) : null;
+  const stack = top ? placeOf(top.combo.cards.length, top.dir, cardScale, roomW) : null;
 
   // A plain view with no z-index of its own, so each group's `zIndex` reaches the moments beside it.
   return (
@@ -507,7 +495,7 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
         </Animated.View>
       ) : null}
 
-      <View style={[pileStyles.pileStack, { width: stack?.boxW ?? 0, height: stack?.h ?? 0 }]}>
+      <View style={[pileStyles.pileStack, { width: 2 * (stack?.reach ?? 0), height: stack?.h ?? 0 }]}>
         {groups.map(({ play, role, leaving, beyond, sweep: motion, sweepTop }) => (
           <PlayGroup
             key={play.key}
@@ -733,7 +721,7 @@ export function usePileFlight({
     const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current, handPoses);
     const force = playForce(combo.type, beatsRef.current?.type === "bomb");
     beatsRef.current = combo;
-    const { slots, boxW } = fieldSlots(thrown.cards.length, thrown.dir, layout.scale * FIELD_SCALE, roomW);
+    const { slots, reach } = placeOf(thrown.cards.length, thrown.dir, layout.scale * FIELD_SCALE, roomW);
     const spec = flightSpec(key, thrown.from, slots, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web", throwHeight(force));
     const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, dir: thrown.dir, spec };
     if (atRest) {
@@ -757,7 +745,7 @@ export function usePileFlight({
     const landing: LandingPayload = {
       tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),
       cards: thrown.cards.length,
-      span: boxW,
+      span: 2 * reach,
       x: thrown.pile.x,
       y: thrown.pile.y,
       goingOut: thrown.emptiedHand,

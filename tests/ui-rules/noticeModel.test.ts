@@ -40,7 +40,7 @@ test("every selector's box is the mockup's", () => {
   const MOCKUP = {
     ".chip": { height: 23.7, padX: 12, gap: 6, font: 11, tracking: 0.2, bold: false },
     ".floatchip": { height: 23.7, padX: 12, gap: 6, font: 11, tracking: 0.2, bold: false },
-    ".cchip": { height: 15, padX: 9, gap: 0, font: 10, tracking: 0.2, bold: true },
+    ".cchip": { height: 17, padX: 9, gap: 3, font: 13, tracking: 0, bold: true },
     "#score": { padX: 10, gap: 6, font: 9.5, tracking: 2, radius: 12, bold: true },
   } as const;
   for (const s of SCALES) {
@@ -129,7 +129,7 @@ test("mark text never renders under the table's floor of 10 (Q3)", () => {
     assert.ok(selectorBox(".cchip", s).fontSize >= 10, `.cchip at ${s}`);
     assert.ok(noticeBox("passed", s).fontSize >= 10, `a seat's mark at ${s}`);
   }
-  assert.equal(selectorBox(".cchip", 1).fontSize, 10);
+  assert.ok(selectorBox(".cchip", 1).fontSize >= 12);
 });
 
 test("every kind's tones are paintable by its shape", () => {

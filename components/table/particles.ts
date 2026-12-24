@@ -40,6 +40,8 @@ export interface ParticleSpawn {
   /** Radians, and radians a second. */
   turn?: number;
   spin?: number;
+  /** A suit piece's turn on its upright axis, in radians a second. */
+  tumble?: number;
   /** `#rrggbb`. */
   col?: string;
   alpha?: number;
@@ -49,8 +51,8 @@ export interface ParticleSpawn {
 export const PARTICLE_BUDGET = 200;
 
 /** Offsets into one particle's `STRIDE` floats of `Particles.f`; `shape` indexes `SHAPES`, `r`…`a` are 0–1, and `life` stands above `max` until its delay is over. */
-export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16 } as const;
-export const STRIDE = 17;
+export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16, tumble: 17 } as const;
+export const STRIDE = 18;
 
 /** The live particles are `f`'s first `live × STRIDE` floats, in no particular order. */
 export interface Particles {
@@ -113,6 +115,7 @@ export function spawn(s: Particles, p: ParticleSpawn): boolean {
   f[o + P.gr] = g;
   f[o + P.b] = b;
   f[o + P.a] = p.alpha ?? 1;
+  f[o + P.tumble] = p.tumble ?? 0;
   s.live++;
   return true;
 }
@@ -238,9 +241,10 @@ function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   const out: ParticleSpawn[] = [];
   const pieces = Math.round(BombFx.pieceCount * more);
   for (let i = 0; i < pieces; i++) {
-    const a = ((i + rng()) / pieces) * TAU;
-    const v = R(260, 520) * k;
-    out.push({ x: l.x + Math.cos(a) * l.w * 0.4, y: l.y + Math.sin(a) * l.h * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 60 * k, g: 300 * k, drag: 0.94, turn: R(0, TAU), spin: R(-7, 7), life: R(...BombFx.pieceLifeSec), size: R(...BombFx.pieceSizes) * k, col: SuitPieces.colours[i % 3], shape: SUITS[i % SUITS.length] });
+    const a = ((i + 0.2 + 0.6 * rng()) / pieces) * TAU;
+    const near = i % BombFx.nearEvery === 0;
+    const v = R(300, 560) * k;
+    out.push({ x: l.x + Math.cos(a) * l.w * 0.45, y: l.y + Math.sin(a) * l.h * 0.45, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 90 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 10), life: R(...BombFx.pieceLifeSec), size: R(...BombFx.pieceSizes) * k, grow: near ? BombFx.nearGrow * k : 0, col: SuitPieces.colours[i % 3], shape: SUITS[i % SUITS.length] });
   }
   for (let i = 0; i < Math.round(BombFx.sparkCount * more); i++) {
     const a = R(0, TAU);
@@ -276,7 +280,7 @@ export function dealSpecks(at: { x: number; y: number }, delay: number, dust: st
 export function matchPieces(at: { x: number; y: number }, w: number, k: number, rng: Rng): ParticleSpawn[] {
   const R = (a: number, b: number) => a + rng() * (b - a);
   const { thrown, falling, overSec, size, colours } = SuitPieces;
-  const piece = (i: number) => ({ shape: SUITS[i % SUITS.length], col: colours[i % colours.length], turn: R(0, TAU), size: R(size[0], size[1]) * k });
+  const piece = (i: number) => ({ shape: SUITS[i % SUITS.length], col: colours[i % colours.length], turn: R(-0.6, 0.6), tumble: R(4, 9), size: R(size[0], size[1]) * k });
   return [
     ...Array.from({ length: thrown }, (_, i) => {
       const a = ((i + R(0, 0.8)) / thrown) * TAU;

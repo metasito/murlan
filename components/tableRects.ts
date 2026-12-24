@@ -282,7 +282,7 @@ export function intersects(a: Rect, b: Rect): boolean {
 }
 
 /** Two convex cards touch unless an edge of one has the other wholly on its far side. */
-function cardsTouch(a: Card, b: Card): boolean {
+export function cardsTouch(a: Card, b: Card): boolean {
   for (const poly of [a, b])
     for (let i = 0; i < poly.length; i++) {
       const [x0, y0] = poly[i];

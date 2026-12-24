@@ -13,19 +13,46 @@ export const HALO = 5;
 export const SPARK_LEN = 128;
 
 /** A suit piece's enamel from its lit top to its foot, in greys its colour is laid over. */
-export const ENAMEL: readonly (readonly [at: number, grey: string])[] = [[0, "#FFFFFF"], [0.55, "#F4F4F4"], [0.8, "#D2D2D2"], [1, "#9C9C9C"]];
+export const ENAMEL: readonly (readonly [at: number, grey: string])[] = [[0, "#FFFFFF"], [0.4, "#F2F2F2"], [0.75, "#D8D8D8"], [1, "#B4B4B4"]];
+const SIDE_GREY = "#6A6A6A";
+/** A suit piece's thickness and what of its foot shows from above, in radii. */
+const THICK = 0.34;
+const FOOT = 0.14;
+const LAYERS = 5;
+
+/** The faces a piece turns through on its upright axis, half a turn of them: past it the other side is the same. */
+export const FACES = 8;
+
+export interface PieceFace {
+  /** How wide it is seen, 1 full on. */
+  across: number;
+  /** Its outline drawn over itself from the back, each `dx`, `dy` off the middle: a grey for the side, null for the enamel. */
+  layers: readonly { dx: number; dy: number; grey: string | null }[];
+}
+
+export function pieceFaces(r: number): PieceFace[] {
+  return Array.from({ length: FACES }, (_, f) => {
+    const angle = (f / FACES) * Math.PI;
+    const deep = THICK * r * Math.sin(angle);
+    const layers = Array.from({ length: LAYERS + 1 }, (_, j) => {
+      const back = 1 - j / LAYERS;
+      return { dx: deep * (back - 0.5), dy: FOOT * r * back, grey: j < LAYERS ? SIDE_GREY : null };
+    });
+    return { across: Math.max(0.05, Math.abs(Math.cos(angle))), layers };
+  });
+}
 
 export interface Cell {
   shape: ParticleShape;
   r: number;
-  /** The sprite's top-left on the sheet, and its centre — a spark's head — within it. */
+  /** The sprite's top-left on the sheet, and its centre — a spark's head — within it; a suit's other faces stand under its first, one `h` apart. */
   x: number;
   y: number;
   w: number;
   h: number;
   cx: number;
   cy: number;
-  /** A suit's outline about the sheet's own origin. */
+  /** A suit's outline about its own middle. */
   path: string | null;
 }
 
@@ -34,10 +61,10 @@ export const CELLS: readonly Cell[] = (() => {
   let x = 0;
   return SHAPES.map((shape) => {
     const r = RADIUS[shape];
-    const c = shape === "ember" ? r * (1 + HALO) : r + 1;
-    const w = 2 * c + (shape === "spark" ? SPARK_LEN : 0);
     const suit = SUITS.find((s) => s === shape);
-    const cell = { shape, r, x, y: 0, w, h: 2 * c, cx: c, cy: c, path: suit ? suitMarksPath(suit, [{ x: x + c, y: c, size: 2 * r, flipped: false }]) : null };
+    const c = shape === "ember" ? r * (1 + HALO) : suit ? Math.ceil(r * (1 + THICK / 2 + FOOT)) + 1 : r + 1;
+    const w = 2 * c + (shape === "spark" ? SPARK_LEN : 0);
+    const cell = { shape, r, x, y: 0, w, h: 2 * c, cx: c, cy: c, path: suit ? suitMarksPath(suit, [{ x: 0, y: 0, size: 2 * r, flipped: false }]) : null };
     x += w;
     return cell;
   });
@@ -45,7 +72,7 @@ export const CELLS: readonly Cell[] = (() => {
 
 export const SHEET = {
   width: Math.max(...CELLS.map((c) => c.x + c.w)),
-  height: Math.max(...CELLS.map((c) => c.h)),
+  height: Math.max(...CELLS.map((c) => c.h * (c.path ? FACES : 1))),
 };
 
 /** One live particle's draw: `sprite` rect on the sheet, its RSXform, its tint and alpha 0–1. */
@@ -67,6 +94,7 @@ export function layout(s: Particles, out: Float32Array): void {
     let scale = f[o + P.size] / cell.r;
     let angle = f[o + P.turn];
     let w = cell.w;
+    let y = cell.y;
     if (shape === SPARK) {
       scale /= 2;
       const vx = f[o + P.vx];
@@ -74,12 +102,15 @@ export function layout(s: Particles, out: Float32Array): void {
       angle = Math.atan2(-vy, -vx);
       w = Math.min(cell.w, cell.cx + (Math.hypot(vx, vy) * 0.035) / scale + cell.r);
     } else if (shape >= FIRST_SUIT) {
-      scale *= 1 - Math.pow(Math.max(0, 1 - f[o + P.life] / f[o + P.max]), 3);
+      const gone = Math.max(0, 1 - f[o + P.life] / f[o + P.max]);
+      scale *= 1 - Math.pow(gone, 3);
+      const turns = f[o + P.turn] / Math.PI + (f[o + P.tumble] * gone * f[o + P.max]) / Math.PI;
+      y += cell.h * (Math.floor((turns - Math.floor(turns)) * FACES) % FACES);
     }
     const scos = scale * Math.cos(angle);
     const ssin = scale * Math.sin(angle);
     out[d + D.x] = cell.x;
-    out[d + D.y] = cell.y;
+    out[d + D.y] = y;
     out[d + D.w] = w;
     out[d + D.h] = cell.h;
     out[d + D.scos] = scos;

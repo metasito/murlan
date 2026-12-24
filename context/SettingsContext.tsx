@@ -9,7 +9,6 @@ import { DEFAULT_MUSIC_VOLUME, migrateAudio, withVolume, type AudioLevel } from 
 import { isOfflineClock, type OfflineClock } from "@/lib/game/turnSchedule";
 import {
   DEFAULT_CARD_BACK,
-  DEFAULT_TABLE_FELT,
   isCardBackId,
   isTableFeltId,
   setCosmetics,
@@ -30,7 +29,8 @@ interface Settings {
   screenShake: boolean;
   motion: MotionPreference;
   cardBack: CardBackId;
-  tableFelt: TableFeltId;
+  /** Null follows the mode. Not `tableFelt`: every install wrote its default there, so a value under that name is no sign of a choice. */
+  cloth: TableFeltId | null;
   /** PASSA and GIOCA swap sides, for a left thumb. */
   playOnLeft: boolean;
   focusMode: boolean;
@@ -52,7 +52,7 @@ interface SettingsContextValue extends Settings {
   setScreenShake: (v: boolean) => void;
   setMotion: (v: MotionPreference) => void;
   setCardBack: (v: CardBackId) => void;
-  setTableFelt: (v: TableFeltId) => void;
+  setCloth: (v: TableFeltId | null) => void;
 }
 
 const DEFAULT_SOUND_VOLUME = 1;
@@ -66,7 +66,7 @@ const defaults: Settings = {
   screenShake: true,
   motion: "system",
   cardBack: DEFAULT_CARD_BACK,
-  tableFelt: DEFAULT_TABLE_FELT,
+  cloth: null,
   playOnLeft: false,
   focusMode: false,
   offlineClock: "standard",
@@ -105,7 +105,7 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   if (typeof v.screenShake === "boolean") out.screenShake = v.screenShake;
   if (isMotionPreference(v.motion)) out.motion = v.motion;
   if (isCardBackId(v.cardBack)) out.cardBack = v.cardBack;
-  if (isTableFeltId(v.tableFelt)) out.tableFelt = v.tableFelt;
+  if (isTableFeltId(v.cloth)) out.cloth = v.cloth;
   if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
   if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   if (isOfflineClock(v.offlineClock)) out.offlineClock = v.offlineClock;
@@ -155,8 +155,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, [settings.screenShake]);
 
   useEffect(() => {
-    setCosmetics(settings.cardBack, settings.tableFelt);
-  }, [settings.cardBack, settings.tableFelt]);
+    setCosmetics(settings.cardBack, settings.cloth);
+  }, [settings.cardBack, settings.cloth]);
 
   useEffect(() => {
     setTableChoices({ playOnLeft: settings.playOnLeft, focusMode: settings.focusMode, offlineClock: settings.offlineClock, fourColourSuits: settings.fourColourSuits });
@@ -179,8 +179,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => ({ ...s, motion: v })), []);
   const setCardBack = useCallback((v: CardBackId) =>
     setSettings((s) => ({ ...s, cardBack: v })), []);
-  const setTableFelt = useCallback((v: TableFeltId) =>
-    setSettings((s) => ({ ...s, tableFelt: v })), []);
+  const setCloth = useCallback((v: TableFeltId | null) =>
+    setSettings((s) => ({ ...s, cloth: v })), []);
   const setPlayOnLeft = useCallback((v: boolean) =>
     setSettings((s) => ({ ...s, playOnLeft: v })), []);
   const setFocusMode = useCallback((v: boolean) =>
@@ -203,7 +203,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setScreenShake,
       setMotion,
       setCardBack,
-      setTableFelt,
+      setCloth,
     }),
     [
       settings,
@@ -217,7 +217,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setScreenShake,
       setMotion,
       setCardBack,
-      setTableFelt,
+      setCloth,
     ]
   );
 

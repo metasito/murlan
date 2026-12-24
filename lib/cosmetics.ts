@@ -15,12 +15,11 @@ import type { TranslationKey } from "../shared/i18n.ts";
 export type CardBackId = keyof typeof CardBacks;
 export type TableFeltId = keyof typeof FeltGradients;
 
-/** Picker order. The default is first in each. */
+/** Picker order: the default card back first; the felts follow "as the mode", which is no felt of its own. */
 export const CARD_BACK_IDS = Object.keys(CardBacks) as CardBackId[];
 export const TABLE_FELT_IDS = Object.keys(FeltGradients) as TableFeltId[];
 
 export const DEFAULT_CARD_BACK: CardBackId = "smeraldo";
-export const DEFAULT_TABLE_FELT: TableFeltId = "verde";
 
 export function isCardBackId(value: unknown): value is CardBackId {
   return typeof value === "string" && value in CardBacks;
@@ -39,14 +38,6 @@ export function getCardBack(id: string | undefined) {
   return CardBacks[cardBackId(id)];
 }
 
-/** Five gradient stops, light centre to dark rim. */
-export type FeltStops = readonly [string, string, string, string, string];
-
-/** Always resolves: an unknown or absent id falls back to the default. */
-export function getTableFelt(id: string | undefined): FeltStops {
-  return FeltGradients[isTableFeltId(id) ? id : DEFAULT_TABLE_FELT];
-}
-
 export function cardBackNameKey(id: CardBackId): TranslationKey {
   return `cosmetics.back.${id}` as TranslationKey;
 }
@@ -63,13 +54,13 @@ export function tableFeltNameKey(id: TableFeltId): TranslationKey {
 // the context, which would drag the audio engine into every consumer of a card.
 
 let currentCardBack: CardBackId = DEFAULT_CARD_BACK;
-let currentTableFelt: TableFeltId = DEFAULT_TABLE_FELT;
+let chosenCloth: TableFeltId | null = null;
 const listeners = new Set<() => void>();
 
-export function setCosmetics(cardBack: CardBackId, tableFelt: TableFeltId): void {
-  if (cardBack === currentCardBack && tableFelt === currentTableFelt) return;
+export function setCosmetics(cardBack: CardBackId, cloth: TableFeltId | null): void {
+  if (cardBack === currentCardBack && cloth === chosenCloth) return;
   currentCardBack = cardBack;
-  currentTableFelt = tableFelt;
+  chosenCloth = cloth;
   listeners.forEach((fn) => fn());
 }
 
@@ -79,19 +70,14 @@ function subscribe(fn: () => void): () => void {
 }
 
 const readCardBack = () => currentCardBack;
-const readTableFelt = () => currentTableFelt;
+const readChosenCloth = () => chosenCloth;
 
 /** The card back the player chose. */
 export function useCardBackId(): CardBackId {
   return useSyncExternalStore(subscribe, readCardBack, readCardBack);
 }
 
-/** The felt the player chose. */
-export function useTableFeltId(): TableFeltId {
-  return useSyncExternalStore(subscribe, readTableFelt, readTableFelt);
-}
-
-/** …as its five gradient stops. */
-export function useTableFelt(): FeltStops {
-  return getTableFelt(useSyncExternalStore(subscribe, readTableFelt, readTableFelt));
+/** The felt the player chose, null while the table follows the mode: `useCloth` is what lies on it. */
+export function useChosenCloth(): TableFeltId | null {
+  return useSyncExternalStore(subscribe, readChosenCloth, readChosenCloth);
 }

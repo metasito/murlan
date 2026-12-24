@@ -596,9 +596,11 @@ export const sq: Record<keyof typeof en, string> = {
   "cosmetics.back.rubino": "Rubin",
   "cosmetics.back.zaffiro": "Safir",
   "cosmetics.back.inchiostro": "Bojë",
+  "cosmetics.felt.byMode": "Sipas mënyrës",
   "cosmetics.felt.verde": "Jeshile",
-  "cosmetics.felt.blu": "Blu",
+  "cosmetics.felt.blu": "Blu mbretërore",
   "cosmetics.felt.bordeaux": "Bordo",
+  "cosmetics.felt.rosso": "Tullë",
   "cosmetics.felt.notte": "Natë",
 
   // ----------------------------------------------------------------- month.*

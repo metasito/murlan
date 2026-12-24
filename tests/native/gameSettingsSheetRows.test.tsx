@@ -130,7 +130,7 @@ describe('in-game settings sheet rows', () => {
     );
 
     await act(async () => settings.setSoundVolume(0));
-    expect(glyphsOf(view)[1]).toBe(charsFor(['volume-mute-outline'])[0]);
+    expect(glyphsOf(view)[2]).toBe(charsFor(['volume-mute-outline'])[0]);
     await view.unmount();
   });
 

@@ -102,19 +102,20 @@ export interface HandPlace { x: number; y: number; clip: { x: number; w: number 
 
 export function handCard(
   row: HandPlace,
-  card: { left: number; bottom: number; w: number; h: number; tx: number; ty: number; rot: number; scale: number; back: boolean; lift: number; glow: number },
+  card: { left: number; bottom: number; w: number; h: number; /** How much longer than its face its stock runs, away from the middle it turns about. */ tail: number; tx: number; ty: number; rot: number; scale: number; back: boolean; lift: number; glow: number },
   pan: number
 ): DrawnCard {
   "worklet";
-  const cx = row.x + card.left + card.w / 2 + card.tx - pan;
+  const stock = turned(0, (card.tail / 2) * card.scale, card.rot);
+  const cx = row.x + card.left + card.w / 2 + card.tx - pan + stock.x;
   const w = card.w * card.scale;
   const clip = row.clip;
   const seen = clip ? (Math.min(cx + w / 2, clip.x + clip.w) - Math.max(cx - w / 2, clip.x)) / w : 1;
   return {
     cx,
-    cy: row.y - card.bottom - card.h / 2 + card.ty,
+    cy: row.y - card.bottom - card.h / 2 + card.ty + stock.y,
     w,
-    h: card.h * card.scale,
+    h: (card.h + card.tail) * card.scale,
     rot: card.rot,
     back: card.back,
     lift: card.lift,

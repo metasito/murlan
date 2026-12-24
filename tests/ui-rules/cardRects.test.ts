@@ -47,7 +47,7 @@ test("the kick scales about its own point and moves; the shake turns about the t
 });
 
 test("a hand card sits at its box in the row, moved by its transform and the pan", () => {
-  const c = { left: 10, bottom: -5, w: 40, h: 60, tx: 3, ty: -4, rot: 2, scale: 1, back: false, lift: 1.2, glow: 0.5 };
+  const c = { left: 10, bottom: -5, w: 40, h: 60, tail: 0, tx: 3, ty: -4, rot: 2, scale: 1, back: false, lift: 1.2, glow: 0.5 };
   const d = handCard({ x: 100, y: 300, clip: null }, c, 2);
   close(d.cx, 100 + 10 + 20 + 3 - 2, "x");
   close(d.cy, 300 + 5 - 30 - 4, "y");
@@ -58,8 +58,19 @@ test("a hand card sits at its box in the row, moved by its transform and the pan
   assert.equal(panShown(-50, 20), -20);
 });
 
+test("a hand card's box runs down its own tilt by the stock it hides under the screen's edge", () => {
+  const face = { left: 10, bottom: -5, w: 40, h: 60, tail: 0, tx: 0, ty: 0, rot: 30, scale: 1.5, back: false, lift: 0, glow: 0 };
+  const row = { x: 100, y: 300, clip: null };
+  const [short, long] = [handCard(row, face, 0), handCard(row, { ...face, tail: 20 }, 0)];
+  close(long.h - short.h, 30, "longer by the stock as drawn");
+  const rad = Math.PI / 6;
+  const head = (d: typeof short) => [d.cx + (d.h / 2) * Math.sin(rad), d.cy - (d.h / 2) * Math.cos(rad)];
+  close(head(long)[0]!, head(short)[0]!, "the head's x stays");
+  close(head(long)[1]!, head(short)[1]!, "the head's y stays");
+});
+
 test("a scrolled hand's card says how much of it the window shows", () => {
-  const c = { left: 0, bottom: 0, w: 40, h: 60, tx: 0, ty: 0, rot: 0, scale: 1, back: false, lift: 0, glow: 0 };
+  const c = { left: 0, bottom: 0, w: 40, h: 60, tail: 0, tx: 0, ty: 0, rot: 0, scale: 1, back: false, lift: 0, glow: 0 };
   const row = { x: 100, y: 300, clip: { x: 110, w: 180 } };
   close(handCard(row, c, 0).seen!, 30 / 40, "three quarters past the window's left edge");
   close(handCard(row, c, -30).seen!, 1, "panned fully in");

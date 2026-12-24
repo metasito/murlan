@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createParticles, spawn, step } from "../../components/table/particles.ts";
-import { CELLS, D, DRAW_STRIDE, SHEET, layout } from "../../components/table/particleSprites.ts";
+import { CELLS, D, DRAW_STRIDE, FACES, SHEET, layout } from "../../components/table/particleSprites.ts";
 
 function drawOf(p: Parameters<typeof spawn>[1]) {
   const s = createParticles(1);
@@ -12,17 +12,18 @@ function drawOf(p: Parameters<typeof spawn>[1]) {
     x: out[D.scos] * u - out[D.ssin] * v + out[D.tx],
     y: out[D.ssin] * u + out[D.scos] * v + out[D.ty],
   });
-  const cell = CELLS.find((c) => c.x === out[D.x] && c.y === out[D.y])!;
+  const cell = CELLS.find((c) => c.x === out[D.x] && (out[D.y] - c.y) % c.h === 0)!;
   return { out, at, cell };
 }
 
 const close = (a: number, b: number, msg: string) => assert.ok(Math.abs(a - b) < 1e-3, `${msg}: ${a} against ${b}`);
 
 test("the cells tile the sheet without overlapping", () => {
+  const tall = (c: (typeof CELLS)[number]) => c.h * (c.path ? FACES : 1);
   for (const [i, a] of CELLS.entries()) {
-    assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= SHEET.width && a.y + a.h <= SHEET.height, `cell ${i} off the sheet`);
+    assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= SHEET.width && a.y + tall(a) <= SHEET.height, `cell ${i} off the sheet`);
     for (const b of CELLS.slice(i + 1)) {
-      const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+      const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + tall(a) <= b.y || b.y + tall(b) <= a.y;
       assert.ok(apart, `${a.shape} overlaps ${b.shape}`);
     }
   }
@@ -70,4 +71,18 @@ test("a suit piece turns about its middle, and shrinks away at the end of its li
   const out = new Float32Array(DRAW_STRIDE);
   layout(s, out);
   assert.ok(out[D.scos] < (10 / cell.r) * 0.4);
+});
+
+test("a suit piece tumbles through all its faces in half a turn", () => {
+  const s = createParticles(1);
+  spawn(s, { x: 0, y: 0, size: 10, life: 10, tumble: Math.PI, shape: "clubs" });
+  const out = new Float32Array(DRAW_STRIDE);
+  const seen = new Set<number>();
+  for (let i = 0; i < 4 * FACES; i++) {
+    layout(s, out);
+    seen.add(out[D.y]);
+    assert.ok(out[D.y] + out[D.h] <= SHEET.height);
+    step(s, 1 / (4 * FACES));
+  }
+  assert.equal(seen.size, FACES);
 });
