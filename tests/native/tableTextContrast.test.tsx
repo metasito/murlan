@@ -13,7 +13,7 @@ import path from "node:path";
 import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
-import { CardFaceGradient, Colors, Enamel, FeltGradients, TableLook, TablePlain } from "../../lib/tokens.ts";
+import { CardFaceGradient, Colors, Enamel, FeltGradients, RoomGround, TableLook, TablePlain } from "../../lib/tokens.ts";
 import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
@@ -474,8 +474,12 @@ type Backdrop = { plate?: string | string[]; gradient?: readonly string[]; stops
 const MEASURED = { measuredBy: "tests/e2e/seatNameContrast.spec.ts" };
 const OFF_KEY = [TableLook.off.face, TableLook.off.face];
 const SHEET = [Enamel.slab.lit, Enamel.slab.foot];
-const SCORE_PILL = { gradient: [TableLook.ink, TableLook.ink] };
-const SCORE_ROW = { ...SCORE_PILL, plate: "styles.rowMine" };
+const SCORE_PILL = { gradient: [Enamel.slab.lit, Enamel.slab.foot] };
+const IVORY = { gradient: [Enamel.ivory.lit, Enamel.ivory.foot] };
+/** What the match's end is written over: its room's own light, brightest where the words stand. */
+const ROOMS = { gradient: Object.values(RoomGround).map(([lit]) => lit) };
+/** The rooms a match can end in with the table closing after it. */
+const ONLINE_ROOMS = { gradient: [RoomGround.online[0], RoomGround.friends[0]] };
 const ON_TABLE: Record<string, Backdrop> = {
   "components/ReactionLayer.tsx:styles.phraseName": { gradient: SHEET },
   "components/ReactionLayer.tsx:styles.phraseWords": { gradient: SHEET },
@@ -488,32 +492,30 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/keyClock.tsx:styles.count": { plate: "styles.bead" },
   "components/table/yourTurn.tsx:styles.word": { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) },
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
-  "components/table/seats.tsx:seatStyles.name": MEASURED,
-  "components/table/seats.tsx:seatStyles.countText": { plate: "seatStyles.count" },
-  "components/table/seats.tsx:seatStyles.countTextLast": { plate: "seatStyles.countLast" },
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.race": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.ink": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.gain": SCORE_PILL,
   "components/table/scorePill.tsx:styles.badgeText": { gradient: [TableLook.ivory, TableLook.ivory] },
-  "components/table/scorePill.tsx:styles.head": SCORE_PILL,
-  "components/table/scorePill.tsx:styles.sub": SCORE_PILL,
-  "components/table/scorePill.tsx:styles.place": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.discText": { gradient: [Colors.avatar, Colors.bg] },
-  "components/table/scorePill.tsx:styles.name": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.nameMine": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.gain": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.gainNone": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.rowTotal": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.placeWon": SCORE_ROW,
-  "components/table/matchBoard.tsx:styles.label": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.finish": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.mineInk": IVORY,
+  "components/table/scorePill.tsx:styles.mineGain": IVORY,
   "components/table/matchBoard.tsx:styles.name": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.nameMine": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.quiet": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.ratingLine": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.ratingGain": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.ratingLoss": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.btnText": { plate: "styles.btn" },
-  "components/table/matchBoard.tsx:styles.btnTextPrimary": { gradient: [Colors.action, Colors.action] },
-  "components/table/matchBoard.tsx:styles.btnTextVoted": { plate: "styles.btn" },
+  "components/table/matchBoard.tsx:styles.ink": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.votedInk": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.title": ROOMS,
+  "components/table/matchBoard.tsx:styles.sub": ROOMS,
+  "components/table/matchBoard.tsx:styles.stops": ONLINE_ROOMS,
+  "components/table/matchBoard.tsx:styles.pointsText": { gradient: [TableLook.ivory, TableLook.ivory] },
+  "components/table/matchBoard.tsx:styles.mineInk": IVORY,
+  "components/table/matchBoard.tsx:styles.goldInk": { gradient: [Enamel.gold.face, Enamel.gold.face] },
+  "components/table/seats.tsx:seatStyles.name": MEASURED,
+  "components/table/seats.tsx:seatStyles.countText": { plate: "seatStyles.count" },
+  "components/table/seats.tsx:seatStyles.countTextLast": { plate: "seatStyles.countLast" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.sub": { plate: "portraitOverlayStyles.overlay" },
   "components/SettingsRow.tsx:styles.label": { gradient: [Enamel.track.foot, Enamel.track.foot] },
@@ -526,7 +528,7 @@ const ON_TABLE: Record<string, Backdrop> = {
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
 const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel"]);
 /** Words of display size, which WCAG holds to the large-text bar. */
-const LARGE = new Set(["components/table/yourTurn.tsx:styles.word"]);
+const LARGE = new Set(["components/table/yourTurn.tsx:styles.word", "components/table/matchBoard.tsx:styles.title", "components/table/matchBoard.tsx:styles.sub"]);
 
 test("every <TableText> style is one this audit can follow to a sheet the modules made", () => {
   assert.deepEqual(FOUND.unread.map((u) => u.text), [], "a style the audit cannot read passes it by not looking: name it through a StyleSheet entry");

@@ -80,10 +80,15 @@ const CARD_LAYERS = {
     contactLayer(CardShadow.alpha.face),
     { color: '#000000', offsetY: CardShadow.lifted.y, opacity: CardShadow.lifted.alpha, radius: CardShadow.lifted.blur },
   ],
+  /** A card of the viewer's held hand, its shade on the card at its left. */
+  held: [
+    contactLayer(CardShadow.alpha.face),
+    { color: '#000000', offsetX: CardShadow.held.x, offsetY: CardShadow.held.y, opacity: CardShadow.held.alpha, radius: CardShadow.held.blur },
+  ],
   /** A card back: an opponent's fan resting on the felt. */
   back: [contactLayer(CardShadow.alpha.back), fallLayer],
 } as const;
-const CARD_ELEVATION = { face: 3, lifted: 14, back: 5 } as const;
+const CARD_ELEVATION = { face: 3, lifted: 14, held: 5, back: 5 } as const;
 
 /** The web table's cast, in window points, which `useCardCast` sets on the table's root as these custom properties. */
 export const TABLE_CAST = { x: "--card-cast-x", y: "--card-cast-y" } as const;

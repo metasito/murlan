@@ -163,10 +163,10 @@ for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
       expect([panel, chip].every(Boolean) && struck.length === medals && names.length === 3, `${where}: not everything is laid out`).toBe(true);
       expect(panel.x, `${where}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
       expect(struck.filter((m) => names.some((b) => overlaps(m, b))), `${where}: a medal covers a name`).toEqual([]);
-      const [rule] = await page.getByTestId("score-pill-rule").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
+      const [header] = await page.getByTestId("score-pill-race").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
       const tops = await boxes(page, '[data-testid="score-pill-row"]');
       expect(tops.length, `${where}: the standings' rows`).toBe(4);
-      expect(rule, `${where}: the header's rule cuts the first row`).toBeLessThanOrEqual(Math.min(...tops.map((r) => r.y)) + TOLERANCE);
+      expect(header, `${where}: the header runs into the first row`).toBeLessThanOrEqual(Math.min(...tops.map((r) => r.y)) + TOLERANCE);
     }
   });
 }

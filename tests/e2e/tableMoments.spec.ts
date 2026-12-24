@@ -1,6 +1,6 @@
 // tests/e2e/tableMoments.spec.ts — #1102's table moments, sampled live: the
 // viewer's cards land one by one, an opponent's hand ramps in as it lands, and a
-// won match turns the score pill into the board.
+// won match closes its room over the table.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
@@ -122,7 +122,7 @@ const BEATER: Card = { id: "8_hearts", rank: "8", suit: "hearts", isJoker: false
 const BEATER_LABEL = "8 di Cuori";
 
 test.describe("a match won on the felt", () => {
-  test("winning the match turns the score pill into the board, on the table", async ({ page, baseURL }) => {
+  test("winning the match closes its room over the table and stands the winner in it", async ({ page, baseURL }) => {
     test.setTimeout(60_000);
     await page.setViewportSize(VIEWPORT);
     await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 2, length: "match", last: BEATER, pile: [PILE_CARD] }));
@@ -136,7 +136,7 @@ test.describe("a match won on the felt", () => {
     await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/game/);
     await expect(page.getByTestId("match-winner-name")).toHaveText(playerLabel(true, "Ana", (key) => copy[key]));
-    await expect(page.getByText("Hai vinto")).toBeVisible();
+    await expect(page.getByTestId("match-won-word")).toBeVisible();
 
     await test.info().attach("match-board.png", {
       body: await page.screenshot(),

@@ -12,9 +12,10 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { ROUND_IDLE, roundEndingOnsets } from "@/lib/timeline/roundEnding";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { RoundEnding } from "@/lib/theme";
+import { SEATS_MAX } from "@/shared/seats";
 
 const { close, settled: roundSettled, glowEnd, pileFade: pileFadeAt } = roundEndingOnsets(0);
-const { settled: matchSettled } = matchEndingOnsets(0);
+const { settled: matchSettled } = matchEndingOnsets(SEATS_MAX);
 
 export interface RoundEndingClock {
   /** ms since the landing that ended the round, 0 while that play flies; ROUND_IDLE before any ending. */

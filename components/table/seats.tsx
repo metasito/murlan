@@ -24,6 +24,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import type { DealArrivals } from "./deal";
 import { useClockFade } from "./useClockFade";
+import { useSeatComing, type SeatComing } from "./arrival";
 import { useSecondsLeft, type CountdownClock } from "./countdown";
 import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
@@ -450,6 +451,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   dealArrivals,
   ending,
   seats = SEATS_MAX,
+  coming,
   ...marking
 }: SlotMark & {
   /** The round's ending clock, which a finished seat's medal shines on. */
@@ -482,6 +484,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   focusMode?: boolean;
   /** While a deal runs, when each of this seat's cards lands — see useArrivedCount. */
   dealArrivals?: DealArrivals;
+  /** Where the seat comes from, at a table that opens out of a room. */
+  coming?: SeatComing;
 }) {
   const { locale } = useTranslation();
   const arrived = useArrivedCount(dealArrivals);
@@ -501,8 +505,9 @@ export const OpponentSeat = memo(function OpponentSeat({
   const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
   const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
+  const come = useSeatComing(coming, at);
   return (
-    <View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={!!reconnecting && seatStyles.seatDim}>
+    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={[!!reconnecting && seatStyles.seatDim, coming && come]}>
       {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       <SeatRing
         name={player.name}
@@ -546,7 +551,7 @@ export const OpponentSeat = memo(function OpponentSeat({
           )}
         </View>
       )}
-    </View>
+    </Animated.View>
   );
 });
 

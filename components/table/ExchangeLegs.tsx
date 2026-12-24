@@ -9,8 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
-import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
-import { FAN_CARD_SCALE } from "@/components/impact";
+import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import { JOKERS, oneWayWords, readExchangeLegs, type ExchangeStages } from "@/components/table/exchangeModel";
 import type { CardFrom } from "@/components/flightPose";
@@ -136,7 +135,7 @@ function LegCard({ card, leg, show, points, clock, shows, reduced, drawn, scale,
     };
   });
   const table = useCardTable();
-  const backScale = (scale * BACK_SCALE) / FAN_CARD_SCALE;
+  const backScale = h / CARD_BACK_H(1);
   const backW = CARD_BACK_W(backScale);
   const backH = CARD_BACK_H(backScale);
   const pile = table?.pile;

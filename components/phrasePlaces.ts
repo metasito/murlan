@@ -3,12 +3,11 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { tableFontSize } from "./cardFaceModel.ts";
+import { CARD_H, FIELD_SCALE, tableFontSize } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
-import { HAT_RISE, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
+import { SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
-import { scorePillBox } from "./table/scorePillModel.ts";
 import { Spacing, TABLE_FONT_SCALE_MAX } from "../lib/tokens.ts";
 
 export interface PhrasePlace {
@@ -21,8 +20,10 @@ export interface PhrasePlace {
 
 const PHRASE_FS = 11.5;
 const LINE = 1.2;
-/** How much of the room over a side seat's hand the top seat's phrase has. */
-const OVER_FAN = 26;
+/** How far a side seat's figure, its hat the widest, reaches inboard of its medal's middle, in shares of the medal. */
+const FIGURE_IN = 0.76;
+/** How far a tilted card of the pile reaches over the pile's own height, at scale 1. */
+const PILE_TILT_OUT = 4;
 /** How far the hand's tilted end cards reach past its window, at scale 1. */
 const HAND_TILT_OUT = 5;
 
@@ -45,20 +46,24 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
   const gap = Spacing.xs;
 
   if (stage === "board") {
-    const board = scorePillBox(0, 1, layout.pill);
+    const board = layout.matchBoard.box;
     const x = frame.leftPad + gap;
     const y = board.y + board.h + gap;
     const column = (window.width - frame.rightPad - gap - x) / BOARD_ORDER.length;
     return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h: window.height - frame.bottomPad - y }, across: "center", down: "center", named: true };
   }
 
-  const { sideH, sideReach, topW } = drawnFanBounds(scale);
-
-  const handsTop = anchors.left.y - sideH / 2 - gap;
-  if (dir === "top") {
-    const x = anchors.left.x + sideReach - OVER_FAN * u + gap;
-    const y = layout.bar.y + layout.bar.h + gap;
-    return { room: { x, y, w: anchors.top.x - topW / 2 - gap - x, h: handsTop - y }, across: "flex-end", down: "flex-start", named: false };
+  // The cloth over the pile, on either side of the top seat's hand: the top seat's phrase in its upper row, a side seat's in the one under it.
+  const { sideReach, topW } = drawnFanBounds(scale);
+  const seatIn = Math.max(sideReach, FIGURE_IN * seats.left.w) + gap;
+  const handHalf = topW / 2 + gap;
+  const over = { y: layout.bar.y + layout.bar.h + gap, foot: (stage === "result" ? layout.result.y : anchors.pile.y - CARD_H(scale * FIELD_SCALE) / 2 - PILE_TILT_OUT * scale) - gap };
+  const rowH = (over.foot - over.y - gap) / 2;
+  const left = dir === "left";
+  if (dir !== "bottom") {
+    const [x0, x1] = dir === "right" ? [anchors.top.x + handHalf, anchors.right.x - seatIn] : [anchors.left.x + seatIn, anchors.top.x - handHalf];
+    const top = dir === "top";
+    return { room: { x: x0, y: top ? over.y : over.foot - rowH, w: x1 - x0, h: rowH }, across: left ? "flex-start" : "flex-end", down: top ? "flex-start" : "flex-end", named: false };
   }
 
   const edges = { left: frame.leftPad + gap, right: window.width - frame.rightPad - gap };
@@ -67,26 +72,12 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
   const { passa, gioca } = layout.buttons;
   const foot = passa.y - gap;
 
-  if (dir === "bottom") {
-    if (stage === "result") {
-      const y = Math.max(gioca.y, layout.result.y + layout.result.h + gap);
-      return { room: { x: handEdge.right, y, w: edges.right - handEdge.right, h: window.height - gap - y }, across: "flex-end", down: "center", named: watching };
-    }
-    const onLeft = passa.x < anchors.pile.x;
-    const [x0, x1] = onLeft ? [edges.left, handEdge.left] : [handEdge.right, edges.right];
-    const y = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + Spacing.xxs;
-    return { room: { x: x0, y, w: x1 - x0, h: foot - y }, across: onLeft ? "flex-start" : "flex-end", down: "flex-end", named: watching };
-  }
-
-  const left = dir === "left";
-  // By the result the pile is gone and its place is free; the vote takes the corner a phrase in play has over its seat.
   if (stage === "result") {
-    const y = Math.max(layout.midBand.y, handsTop) + gap;
-    const inner = anchors.pile.x - anchors.left.x - sideReach - 2 * gap;
-    return { room: { x: left ? anchors.pile.x - gap - inner : anchors.pile.x + gap, y, w: inner, h: layout.result.y - y }, across: left ? "flex-start" : "flex-end", down: "center", named: false };
+    const y = Math.max(gioca.y, layout.result.y + layout.result.h + gap);
+    return { room: { x: handEdge.right, y, w: edges.right - handEdge.right, h: window.height - gap - y }, across: "flex-end", down: "center", named: watching };
   }
-  const hat = anchors[dir].y - HAT_RISE * seats[dir].h;
-  const y = layout.corners.menu.y + layout.corners.menu.h + gap;
-  const [x0, x1] = left ? [edges.left, anchors.left.x + sideReach - OVER_FAN * u] : [anchors.right.x - sideReach + OVER_FAN * u, edges.right];
-  return { room: { x: x0, y, w: x1 - x0, h: Math.min(hat, handsTop) - gap - y }, across: left ? "flex-start" : "flex-end", down: "flex-end", named: false };
+  const onLeft = passa.x < anchors.pile.x;
+  const [x0, x1] = onLeft ? [edges.left, handEdge.left] : [handEdge.right, edges.right];
+  const y = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + Spacing.xxs;
+  return { room: { x: x0, y, w: x1 - x0, h: foot - y }, across: onLeft ? "flex-start" : "flex-end", down: "flex-end", named: watching };
 }

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
-import { handStretch, heldFan, REST } from "@/components/fanGeometry";
-import { seatDisc, type OpponentSide } from "@/components/seatLayout";
+import { between, handShift, heldFan, REST, stayed, stoodIn, type HeldFan } from "@/components/fanGeometry";
+import { keyScale, seatDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useCardBackId } from "@/lib/cosmetics";
@@ -13,62 +13,96 @@ import { beatFor, type HandState } from "./handBeats";
 import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
 
-/** The seat's beats as the hand's live pose, each from wherever the last one stands, and always back to rest. */
+/** How a hand out of the trick is drawn. */
+const LET_DOWN = { filter: "brightness(0.7)" } as const;
+
+/** The seat's beats as the hand's live pose, each from wherever the last one stands, and always back to rest: down while its seat has passed. */
 function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
   const lift = useOwnedValue(REST.lift);
-  const open = useOwnedValue(REST.open);
+  const low = useOwnedValue(passed ? 1 : REST.low);
   const reduceMotion = usePrefersReducedMotion();
   const last = useRef<HandState | null>(null);
   useEffect(() => {
     const now = { held, dealing, onTurn, passed };
     const was = last.current;
     last.current = now;
+    if (was && was.passed !== passed) low.set(withTiming(passed ? 1 : REST.low, { duration: motionMs("shift", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
     const beat = was && !reduceMotion ? beatFor(was, now) : null;
     if (!beat) return;
     const out = { duration: motionMs(beat.out, reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
     const back = { duration: motionMs(beat.back, reduceMotion), easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never };
     lift.set(withSequence(withTiming(beat.lift, out), withTiming(REST.lift, back)));
-    open.set(withSequence(withTiming(beat.open, out), withTiming(REST.open, back)));
-  }, [held, dealing, onTurn, passed, reduceMotion, lift, open]);
-  return { lift, open };
+  }, [held, dealing, onTurn, passed, reduceMotion, lift, low]);
+  return { lift, low };
 }
 
 /**
- * The first `count` backs of a seat's hand, laid out in its medal's own box and drawn from the medal's centre, pinched at its
- * grip. While it is dealt every back lands where the whole hand will hold it, so a landing draws that back alone and moves no other.
+ * Where each back still held stood before cards last left the hand, how far they have closed up since, and each back's key:
+ * one that stays is the same view, so the frame before its animated style takes the new hand up still shows it where it stood.
+ */
+function useClosingUp(fan: HeldFan, dealing: boolean) {
+  const [shown, setShown] = useState(fan);
+  const [keys, setKeys] = useState(() => fan.backs.map((_, i) => i));
+  const [left, setLeft] = useState<ReturnType<typeof stoodIn> | null>(null);
+  const reduceMotion = usePrefersReducedMotion();
+  const closed = useOwnedValue(1);
+  if (fan !== shown) {
+    setShown(fan);
+    const more = fan.backs.length - keys.length;
+    const next = Math.max(-1, ...keys) + 1;
+    if (more < 0) setKeys(stayed(keys, fan.backs.length));
+    else if (more > 0) setKeys([...keys, ...Array.from({ length: more }, (_, i) => next + i)]);
+    setLeft(!dealing && !reduceMotion && fan.scale === shown.scale && fan.backs.length < shown.backs.length ? stoodIn(shown, fan) : null);
+  }
+  // Before the paint, which would otherwise show the hand closed for a frame.
+  useLayoutEffect(() => {
+    if (!left) return;
+    closed.set(0);
+    closed.set(withTiming(1, { duration: motionMs("shift", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
+  }, [left, reduceMotion, closed]);
+  return { left, closed, keys };
+}
+
+/**
+ * The first `count` backs of a seat's hand, laid out in its medal's own box and drawn from the medal's centre, before its
+ * figure and turning about its grip. While it is dealt every back lands where the whole hand will hold it, so a landing draws that back alone and moves no other.
  */
 export function HeldHand({ count, side, scale, ...state }: HandState & { count: number; side: OpponentSide; scale: number }) {
   const cards = state.dealing ? state.held : count;
   const fan = useMemo(() => heldFan(side, cards, scale), [side, cards, scale]);
-  const { grip, contact } = fan;
+  const { grip, shadow } = fan;
+  const u = keyScale(scale);
   const backs = useMemo(() => fan.backs.slice(0, count), [fan, count]);
+  const { left, closed, keys } = useClosingUp(fan, state.dealing);
   const backId = useCardBackId();
   const table = useCardTable();
   const ring = table?.seats[side];
-  const { lift, open } = useHandBeats(state);
+  const { lift, low } = useHandBeats(state);
   // Drawn and thrown from by one pose, so no card in flight parts from the hand. Left in place on unmount: the play that empties a hand unmounts it before the throw reads where it stood.
   const poses = table?.poses;
-  useEffect(() => void poses?.set(side, () => ({ lift: lift.get(), open: open.get() })), [poses, side, lift, open]);
-  useCardGroupRects(table, `fan:${side}:`, [lift, open], () => {
+  useEffect(() => void poses?.set(side, () => ({ lift: lift.get(), low: low.get() })), [poses, side, lift, low]);
+  useCardGroupRects(table, `fan:${side}:`, [lift, low, closed], () => {
     "worklet";
     if (!ring) return [];
-    return fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, backs, handStretch(side, { lift: lift.value, open: open.value }));
+    const now = closed.value;
+    const standing = left && now < 1 ? backs.map(({ corners }, i) => ({ corners: corners.map((c, k) => between(left[i].corners[k], c, now) as [number, number]) })) : backs;
+    return fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, standing, handShift({ lift: lift.value, low: low.value }, u), true);
   });
   const posed = useAnimatedStyle(() => {
-    const { sx, sy } = handStretch(side, { lift: lift.value, open: open.value });
-    return { transform: [{ scaleX: sx }, { scaleY: sy }] };
+    const { s, dy } = handShift({ lift: lift.value, low: low.value }, u);
+    return { transform: [{ translateY: dy }, { scale: s }] };
   });
   const middle = seatDisc(scale, side) / 2;
   return (
     <Animated.View
       testID="seat-hand"
       pointerEvents="none"
-      style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, posed]}
+      style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, state.passed && LET_DOWN, posed]}
       {...a11yHidden()}
     >
-      <View testID="seat-fan-contact" style={[styles.contact, { left: -contact.w / 2, top: -contact.h / 2, width: contact.w, height: contact.h }]} />
+      {shadow && <View testID="seat-hand-shadow" style={[styles.shadow, { left: shadow.x, top: shadow.y, width: shadow.w, height: shadow.h }]} />}
       {backs.map((back, i) => (
-        <SeatBack key={i} id={`fan:${side}:${i}`} back={back} backId={backId} zIndex={i} />
+        <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} backId={backId} zIndex={i} />
       ))}
     </Animated.View>
   );
@@ -76,6 +110,6 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
 
 const styles = StyleSheet.create({
   grip: { position: "absolute", width: 0, height: 0, zIndex: Layer.seatHand },
-  /** The shadow under the pinch. */
-  contact: { position: "absolute", backgroundImage: "radial-gradient(closest-side, rgba(0,0,0,.5), transparent)" } as ViewStyle,
+  /** What a hand held over the cloth casts on it. */
+  shadow: { position: "absolute", backgroundImage: "radial-gradient(closest-side, rgba(0,0,0,.42) 25%, transparent)" } as ViewStyle,
 });

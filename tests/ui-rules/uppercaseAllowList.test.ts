@@ -21,6 +21,7 @@ const NOT_DISPLAY: Record<string, number> = {
   "lib/deepLink.ts": 1, // the join code read from a link
   "lib/tokens.ts": 1, // a hex colour
   "components/table/floatModel.ts": 1, // capitalises a sentence's first letter
+  "components/table/matchBoard.tsx": 1, // capitalises a sentence's first letter
   "lib/relativeTime.ts": 1, // capitalises a sentence's first letter
   "components/table/noticeWidth.ts": 1, // measures the width the renderer's `upper` run draws
   "lib/game/initials.ts": 1, // a name's monogram: one letter written as a capital, not a word set in caps

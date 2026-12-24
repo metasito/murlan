@@ -140,6 +140,7 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'table-summary': 'table',
   'game-top-bar': 'table',
   'score-pill-layer': 'table',
+  'match-board-layer': 'table',
   'end-match-vote': 'table',
   'round-vote': 'table',
   'left-table': 'table',
@@ -167,7 +168,7 @@ const DRAWS: Record<Fixture, string[]> = {
   table: ['score-pill-layer', 'end-match-vote', 'round-vote', 'float-status', 'the-cover'],
   scoreOpen: ['score-pill-layer', 'round-vote'],
   refusal: ['left-table', 'float-status'],
-  matchEnd: ['score-pill-layer', 'round-vote'],
+  matchEnd: ['score-pill-layer', 'match-board-layer', 'round-vote'],
   startCard: ['who-starts-status', 'notice-whoStarts'],
 };
 
@@ -183,7 +184,8 @@ describe('every child of the game layer answers to the veil its role names', () 
           const name = nameOf(child);
           expect(seen.has(name)).toBe(false);
           seen.add(name);
-          const role = ROLE[name];
+          // The room a match ends in stands in front of the score.
+          const role = fixture === 'matchEnd' && name === 'score-pill-layer' ? 'silent' : ROLE[name];
           expect([name, role]).toEqual([name, expect.any(String)]);
           // The rotate overlay is modal: in portrait it hides its siblings whatever their own veil.
           const veiled =

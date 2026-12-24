@@ -17,7 +17,7 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
-import { cardUnder, selectTilt, slotPlace, type HandRow } from "@/components/handLayout";
+import { cardUnder, risen, selectTilt, slotPlace, type HandRow } from "@/components/handLayout";
 import { dropIndex } from "@/components/handOrder";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -274,9 +274,9 @@ export function useHandDrag(i: {
     const at = fingerOn(grabX.value, grabY.value);
     if (at === null) return;
     const moved = carriedIds(strips.ids, strips.ids[at], shownIds.value);
-    const raised = shownIds.value.includes(strips.ids[at]) ? liftH : 0;
-    const dx = strips.lefts[at] + cardW / 2 - grabX.value;
-    const dy = strips.tops[at] - raised + cardH / 2 - grabY.value - HELD_RISE;
+    const up = risen(shownIds.value.includes(strips.ids[at]) ? liftH : 0, strips.rots[at]);
+    const dx = strips.lefts[at] + up.dx + cardW / 2 - grabX.value;
+    const dy = strips.tops[at] + up.dy + cardH / 2 - grabY.value - HELD_RISE;
     const fan = closedFan(moved.length, moved.indexOf(strips.ids[at]), cardW);
     moved.forEach((id, k) => {
       const c = carries[id];

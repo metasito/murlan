@@ -31,7 +31,7 @@ import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
 import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
-import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, MIN_STRIP_PT, minReadableStep } from "../../components/handLayout.ts";
+import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, MIN_STRIP_PT, minReadableStep, risen, SELECT_TILT } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
 
@@ -55,8 +55,8 @@ const STRIP_ARC_SLACK = 0.2;
 const SE_SECOND_GEN = { name: "iPhone SE 2nd gen", width: 667, height: 375 } as const;
 
 describe("the hand's two sizes", () => {
-  test("a hand card is bigger than a field card, and bigger still on your own turn", () => {
-    assert.ok(HAND_SCALE > FIELD_SCALE, `hand ${HAND_SCALE} is not above field ${FIELD_SCALE}`);
+  test("a hand card at rest is no smaller than a played one, and bigger on your own turn", () => {
+    assert.ok(HAND_SCALE >= FIELD_SCALE, `hand ${HAND_SCALE} is under field ${FIELD_SCALE}`);
     assert.ok(
       HAND_SCALE_ON_TURN > HAND_SCALE,
       `on turn ${HAND_SCALE_ON_TURN} is not above off turn ${HAND_SCALE}`
@@ -183,7 +183,10 @@ describe("a chosen card on your own turn", () => {
         for (const { n } of [...DEALS, { n: 1 }]) {
           const ids = Array.from({ length: n }, (_, i) => `c${i}`);
           const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, ceiling: table.handCeiling });
-          const top = Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
+          const top = Math.min(...row.cards.map((c) => {
+            const turned = ((Math.abs(c.rot) + Math.abs(SELECT_TILT)) * Math.PI) / 180;
+            return zoneMid + c.restY + risen(row.lift, c.rot).dy - (size.w * Math.sin(turned) + size.h * Math.cos(turned)) / 2;
+          }));
           const what = `${n} cards: top ${top.toFixed(1)}, pile foot ${pileFoot.toFixed(1)}, lift ${row.lift.toFixed(1)}`;
           assert.ok(top - pileFoot >= PILE_HAND_GAP * table.scale - 1e-9, what);
           // Any inset moves the zone up and leaves a full hand 6-9 pt under the pile: there the rise is what the pile allows, no less than the old floor.

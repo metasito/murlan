@@ -60,12 +60,16 @@ import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
-import { pillSays, ScorePill } from "@/components/table/scorePill";
-import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoard";
-import { matchDim } from "@/lib/timeline/matchEnding";
+import { pillSays, ScorePill, standingsSpoken } from "@/components/table/scorePill";
+import { BOARD } from "@/components/table/matchBoardModel";
+import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
+import { useRoomMode } from "@/components/roomMode";
+import { LeavingRoom, useArrival, useHung, useTableRise, type Leaving } from "@/components/table/arrival";
+import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
+import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
 import { pillAround, pillFit, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
-import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
+import { matchBoardFor, pillRace, pillRowName, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { PileNote, WindowTurnChip } from "@/components/table/notices/hud";
 import { chipConnection, tableConnection, type ConnectionNote } from "@/components/table/connectionNote";
@@ -125,7 +129,7 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { ClothDark, ClothLight, clothOf, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
-import { figuresAt } from "@/components/parts/figureModel";
+import { botDifficultyOf, figuresAt } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { DealFlights, useDeal } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
@@ -169,8 +173,10 @@ const FOCUS_AFTER = [`${byTestId("left-table")} [role="button"]`, `${byTestId("r
 const NO_DISMISS = () => {};
 /** How far below its place the round's result rises from, at scale 1. */
 const NOTE_RISE = 8;
+const { landed: FRAME_LANDED } = matchEndingOnsets(0);
 /** The keys rise into place as the turn comes to the viewer. */
 const KEY_RISE = 26;
+const NOBODY: readonly Leaving[] = [];
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
 const trickStart = () => event([{ kind: "trickStart" }]);
@@ -375,6 +381,7 @@ export function GameTable({
   const { scale, furniture, corners, buttons } = layout;
   const cloth = React.useMemo(() => clothOf(layout.rim), [layout.rim]);
   const { dust } = TablePlain[useCloth()];
+  const mode = useRoomMode();
   const [scoreWidths, setScoreWidths] = useState<PillWords>({});
   const measureScore = useCallback((word: keyof PillWords, width: number) => setScoreWidths((w) => (w[word] === width ? w : { ...w, [word]: width })), []);
   // What the player sees of a hand card, and how tall PASSA and GIOCA are —
@@ -548,6 +555,16 @@ export function GameTable({
 
   const seating = React.useMemo<Seating>(() => ({ viewerSeat, players, opponents }), [viewerSeat, players, opponents]);
   const { frame, handCardH } = layout;
+  const seated = players.map((p) => p.name).join("\n");
+  const looks = useMemo(() => figuresAt(seated.split("\n"), viewerSeat), [seated, viewerSeat]);
+  const rowFigures: RowFigures = useMemo(() => {
+    const rows: Record<string, Seated[]> = {};
+    players.forEach((p, seat) => {
+      const key = gameState.gameMode === "teams" ? (p.team ?? "") : p.id;
+      rows[key] = [...(rows[key] ?? []), { name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name) }];
+    });
+    return rows;
+  }, [players, looks, gameState.gameMode]);
   const pillStandings =
     matchScore &&
     scorePillStandings({
@@ -574,7 +591,7 @@ export function GameTable({
           t,
         })
       : null;
-  const pillDrawn = pillStandings !== undefined && (!matchScore?.single || matchOnTable);
+  const pillDrawn = pillStandings !== undefined && !matchScore?.single;
   const { total, place } = pillStandings?.mine ?? {};
   const target = matchScore?.target;
   const fontScale = PixelRatio.getFontScale();
@@ -585,9 +602,20 @@ export function GameTable({
     return pillAround(layout.pill, { ...priced, ...scoreWidths });
   }, [layout, scoreWidths, pillDrawn, total, target, place, locale, t, fontScale]);
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const liveFit = pillFit(scoreAtRest, layout.seats.top.x + layout.seats.top.w + frame.pad, layout.standingsFoot, pillRows);
+  const liveFit = pillFit(scoreAtRest, layout.standings.left, layout.standings.foot, pillRows);
   const pillAnchor = { ...scoreAtRest, rows: pillRows };
 
+  const arrival = useArrival();
+  const rise = useTableRise(arrival, H);
+  const hanging = useHung(arrival, scoreAtRest.top + scoreAtRest.restH * scoreAtRest.scale);
+  const comings = useMemo(() => {
+    if (!arrival) return null;
+    const { clock, seats: places } = arrival;
+    return players.map((_, seat) => {
+      const from = places[seat];
+      return from && seat !== viewerSeat ? { clock, order: seat, from } : undefined;
+    });
+  }, [arrival, players, viewerSeat]);
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
     layout,
@@ -758,7 +786,24 @@ export function GameTable({
     match: true,
     pileEmpty: trick.plays.length === 0,
   });
-  const dimStyle = useAnimatedStyle(() => ({ opacity: matchDim(matchEnding.clock.value) }));
+  // The match may end with the round under way once somebody has gone out.
+  const nearlyOver = matchActions !== undefined && gameState.finishingOrder.length > 0;
+  useEffect(() => {
+    if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H });
+  }, [nearlyOver, mode, locale, W, H]);
+  const effects = useRef<ParticleEmitter>(null);
+  const wonMatch = matchOnTable && matchOutcome === "won";
+  const rainPieces = () => {
+    const { box, unit } = layout.matchBoard;
+    const half = (BOARD.frame[0] * unit) / 2;
+    effects.current?.emit(matchPieces({ x: box.x + (BOARD.column * unit) / 2, y: box.y + half * BOARD.frameTall }, layout.window.width, scale, tableRng()));
+  };
+  useAnimatedReaction(
+    () => matchEnding.clock.value >= FRAME_LANDED,
+    (landed, before) => {
+      if (landed && before === false && wonMatch) scheduleOnRN(rainPieces);
+    }
+  );
   const roundVoteStyle = useAnimatedStyle(() => {
     const shown = roundVoteShown(roundEnding.clock.value);
     return { opacity: shown, display: shown > 0 ? "flex" : "none" };
@@ -792,7 +837,7 @@ export function GameTable({
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
-      const hit = scorePillHitBox(1, 0, { ...pillAnchor, fit: panelFit.get() }, TOUCH_TARGET_MIN);
+      const hit = scorePillHitBox(1, { ...pillAnchor, fit: panelFit.get() }, TOUCH_TARGET_MIN);
       const { pageX: x, pageY: y } = e.nativeEvent;
       if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
     }
@@ -950,8 +995,6 @@ export function GameTable({
       : undefined;
 
   useBenchHandle("tableAnchors", () => ({ width: W, height: H, anchors }));
-  const seated = players.map((p) => p.name).join("\n");
-  const looks = useMemo(() => figuresAt(seated.split("\n"), viewerSeat), [seated, viewerSeat]);
   const seatTable: SeatTable = {
     onMoveSeat,
     passed,
@@ -959,7 +1002,7 @@ export function GameTable({
     exchangeLit,
     exchangeShift,
   };
-  const scoreLeft = pillDrawn ? scorePillBox(0, 0, scoreAtRest).x : layout.pill.right;
+  const scoreLeft = pillDrawn ? scorePillBox(0, scoreAtRest).x : layout.pill.right;
   const seatWords = { top: seatLines(layout, "top", scoreLeft), left: seatLines(layout, "left", scoreLeft), right: seatLines(layout, "right", scoreLeft) };
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
@@ -980,11 +1023,23 @@ export function GameTable({
           focusMode={focusMode}
           ending={roundEnding.clock}
           seats={players.length}
+          coming={comings?.[opponent.seat]}
           flash={ringFlash}
         />
       )
     );
   };
+
+  const leavers = !arrival
+    ? NOBODY
+    : players.flatMap((p, seat): Leaving[] => {
+        const from = arrival.seats[seat];
+        const place = (["top", "left", "right"] as const).find((side) => opponents[side]?.seat === seat);
+        if (!from || (seat !== viewerSeat && !place)) return [];
+        const at = place && layout.seats[place];
+        const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : { x: W / 2, y: H + from.w, w: from.w };
+        return [{ name: p.name, look: looks[seat], from, to, order: comings?.[seat]?.order ?? 0 }];
+      });
 
   // A key or a card that held focus is withdrawn by the move it made; the next thing to act on takes it.
   useEffect(() => restoreFocus(FOCUS_AFTER), [gameState, concealed, deal.dealing, tableWithdrawn, leftTableLive]);
@@ -997,13 +1052,16 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} />
-          <TurnLight places={layout.turnLight} on={lightOn} />
+          <TablePicture rim={layout.rim} rise={arrival ? rise : undefined}>
+            <TurnLight places={layout.turnLight} on={lightOn} />
+          </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} />
           <YourTurn at={layout.bombWord} scale={furniture} turn={turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
+
+      {arrival && <LeavingRoom arrival={arrival} height={H} portraits={leavers} />}
 
       <Animated.View testID="game-layer" style={[styles.game, clipOverflow, TABLE_Z]}>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
@@ -1057,25 +1115,44 @@ export function GameTable({
           </A11yVeil>
         </Animated.View>
 
-        {pillDrawn && pillStandings && matchScore && (
-          <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle]}>
-            {matchOnTable && (
-              <Animated.View testID="match-dim" pointerEvents="none" style={[styles.matchDim, dimStyle]} />
-            )}
+        {pillStandings && matchScore && (pillDrawn || matchOnTable) && (
+          <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, arrival && hanging]}>
+            {pillDrawn && (
             <ScorePill
               standings={pillStandings}
               target={matchScore.target}
-              single={matchScore.single}
               open={scoreOpen}
               onPress={toggleScore}
               anchor={pillAnchor}
               onWord={measureScore}
               liveFit={liveFit}
               fit={panelFit}
-              ending={matchOnTable ? matchEnding.clock : roundEnding.clock}
-              match={matchOnTable ? matchBoard : null}
+              ending={roundEnding.clock}
+              figures={rowFigures}
+              away={matchOnTable}
             />
+            )}
+            {matchOnTable && <MatchRoom mode={mode} ending={matchEnding.clock} />}
           </Animated.View>
+        )}
+
+        {matchOnTable && matchBoard && pillStandings && matchScore && (
+          <View {...behindVeil} testID="match-board-layer" pointerEvents="box-none" style={styles.matchLayer}>
+            <A11yVeil veil={behindVeil}>
+              <MatchBoard
+                place={layout.matchBoard}
+                winner={matchBoard.winner}
+                winnerKeys={matchBoard.winnerKeys}
+                standings={pillStandings}
+                figures={rowFigures}
+                actions={matchBoard.actions}
+                race={pillRace(matchScore, t)}
+                nameOf={(row) => pillRowName(row, pillStandings.teams, t)}
+                spoken={standingsSpoken(pillStandings, t, tn)}
+                ending={matchEnding.clock}
+              />
+            </A11yVeil>
+          </View>
         )}
 
         {endMatchVote && !scoreOpen && (
@@ -1242,7 +1319,7 @@ export function GameTable({
         )}
 
 
-        <ParticleLayer room={layout.window} cloth={cloth} scale={scale} dust={dust} landing={landingSignal} layer={Layer.particles} />
+        <ParticleLayer room={layout.window} cloth={cloth} scale={scale} dust={dust} landing={landingSignal} layer={matchOnTable ? Layer.matchPieces : Layer.particles} ref={effects} />
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.
             `dataSet` and not `accessibilityLabel`: this sentence is the browser
@@ -1470,7 +1547,7 @@ const styles = StyleSheet.create({
   pileNote: { position: "absolute", alignItems: "center", zIndex: Layer.moment },
   pillLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: Layer.moment },
   greyScrim: { ...StyleSheet.absoluteFill, zIndex: Layer.greyScrim, backgroundColor: Colors.shadow },
-  matchDim: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: Layer.felt, backgroundColor: Colors.shadow },
+  matchLayer: { ...StyleSheet.absoluteFill, zIndex: Layer.matchBoard },
   handSlot: { position: "absolute", justifyContent: HAND_ZONE_ALIGN },
   handButton: { position: "absolute" },
 

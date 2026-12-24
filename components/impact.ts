@@ -6,9 +6,6 @@
 import type { Combination } from "@/lib/game/gameEngine";
 import { Motion } from "../lib/tokens.ts";
 
-/** A card leaving a fan starts at a fan card's size (`FAN`, fanGeometry.ts), as a share of its size on the cloth. */
-export const FAN_CARD_SCALE = 0.435;
-
 // ─── Flight and impact timing ─────────────────────────────────────────────────
 //
 // A played combination flies from its seat to the pile before it arrives. Sound,
@@ -167,14 +164,21 @@ export function knockOf(tier: ImpactTier): number {
   return LADDER[tier].knock;
 }
 
+/** A moulded word `t` ms after it began to fall: down onto its place, and ringing there a moment. */
+export function stampedWord(t: number): { opacity: number; scale: number } {
+  "worklet";
+  if (t <= 0) return { opacity: 0, scale: 1 };
+  const opacity = Math.min(1, t / WORD.in);
+  if (t < WORD.stamp) return { opacity, scale: 1.5 - 0.5 * (t / WORD.stamp) };
+  const rung = (t - WORD.stamp) / 1000;
+  return { opacity, scale: 1 - 0.05 * Math.exp(-11 * rung) * Math.cos(28 * rung) };
+}
+
 /** The bomb's word `elapsedMs` after its landing: stamped down onto the cloth, held, and gone. `still` leaves only the fades. */
 export function bombWordPose(elapsedMs: number, still: boolean): { opacity: number; scale: number } {
   "worklet";
   const t = elapsedMs - WORD.lead;
   if (t <= 0 || elapsedMs >= WORD.end) return { opacity: 0, scale: 1 };
-  const opacity = Math.min(1, t / WORD.in, (WORD.end - elapsedMs) / WORD.out);
-  if (still) return { opacity, scale: 1 };
-  if (t < WORD.stamp) return { opacity, scale: 1.5 - 0.5 * (t / WORD.stamp) };
-  const rung = (t - WORD.stamp) / 1000;
-  return { opacity, scale: 1 - 0.05 * Math.exp(-11 * rung) * Math.cos(28 * rung) };
+  const stamped = stampedWord(t);
+  return { opacity: Math.min(stamped.opacity, (WORD.end - elapsedMs) / WORD.out), scale: still ? 1 : stamped.scale };
 }

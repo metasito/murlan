@@ -17,26 +17,18 @@ import {
   roundGlow,
   roundOpen,
   roundRerank,
-  roundRowCount,
   roundRowPop,
   roundRowTotal,
-  type EndingSteps,
 } from "@/lib/timeline/roundEnding";
-import { MATCH_STEPS, matchActions, matchBoard, matchWinnerBox } from "@/lib/timeline/matchEnding";
-import {
-  MatchBoardButtons,
-  MatchWinnerBox,
-  matchWinnerSpoken,
-  type MatchBoardActions,
-  type MatchWinner,
-} from "./matchBoard";
+import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
+import type { RowFigures } from "./matchBoard";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Path } from "react-native-svg";
 import { TableText } from "./TableText";
 import {
   Colors,
+  Enamel,
   Font,
-  FontSize,
   Layer,
   motionMs,
   Opacity,
@@ -45,7 +37,6 @@ import {
   TEAM_RING,
   type Team,
   TOUCH_TARGET_MIN,
-  Type,
   withAlpha,
 } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -56,20 +47,14 @@ import { positionLabel } from "@/lib/placement";
 import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
 import {
-  BOARD_ACTIONS_AT,
-  BOARD_H,
-  HEADER_PX,
   PILL_BORDER,
   PILL_FACE,
+  PILL_HEADER,
   PILL_ROW,
   PILL_SHADOW,
   scorePillBox,
   scorePillFades,
-  scorePillFloor,
-  scorePillHeader,
   scorePillHitBox,
-  scorePillLift,
-  scorePillOpened,
   scorePillRow,
   type PillAnchor,
   type PillWords,
@@ -78,7 +63,7 @@ import {
 // ─── Score pill ───────────────────────────────────────────────────────────────
 //
 // Your place and your points toward the target, at the right end of the table's top row; a tap springs
-// it open into the standings, drawn as the mockup's `#score` (#1265).
+// it open into the standings.
 
 const OPEN_EASING = Easing.out(Easing.back(1.70158));
 const CLOSE_EASING = Easing.out(Easing.cubic);
@@ -88,28 +73,23 @@ const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
 /** No window's centre line: the open panel has seen its window change. */
 const MOVED = -1;
-const DISC_GLOW = withAlpha(Colors.accentText, 0.6);
+/** The solid side a slab shows under it. */
+const SLAB_SIDE = 3;
 
-// The mockup's px, multiplied by `anchor.unit`.
+// The open panel's own px, multiplied by `anchor.unit`.
 const PX = {
-  between: HEADER_PX.between,
-  chevW: HEADER_PX.chevW,
   chevH: 5,
-  headTracking: HEADER_PX.tracking,
-  subTracking: HEADER_PX.tracking,
-  /** Under the header: the open panel's first row starts right below it, the board's lower. */
-  headRule: { open: 2, board: 7 },
-  rowRadius: 6,
-  rowPadL: 6,
-  rowPadR: 7,
-  place: 10,
-  disc: 16,
-  discGlow: 8,
-  bar: 54,
-  barH: 4,
-  tickH: 8,
-  cell: 20,
-  meBar: 2,
+  between: 6,
+  rowRadius: 7,
+  rowPadL: 7,
+  rowPadR: 8,
+  place: 9,
+  figure: 17,
+  gain: 20,
+  total: 20,
+  small: 12,
+  text: 13,
+  points: 14,
 };
 
 /** The closed pill's words: the viewer's place, points and what they race to, or its title where they hold no seat. */
@@ -119,18 +99,28 @@ export function pillSays(mine: { place: number; total: number; target: number } 
   return { place: brief ? position : t("scorePill.place", { position }), total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
 }
 
+type Translate = ReturnType<typeof useTranslation>;
+
+/** The standings read out, best first. */
+export function standingsSpoken(standings: PillStandings, t: Translate["t"], tn: Translate["tn"]): string {
+  return [
+    t("scorePill.standings"),
+    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { position: positionLabel(row.place, t), name: pillRowName(row, standings.teams, t) })),
+  ].join(" ");
+}
+
 export function ScorePill({
   liveFit,
   fit,
   standings,
   target,
-  single = false,
   open,
   onPress,
   anchor,
   onWord,
   ending,
-  match = null,
+  figures,
+  away = false,
 }: {
   /** `pillFit` beside the turn chip as it is now. */
   liveFit: number;
@@ -138,8 +128,6 @@ export function ScorePill({
   fit: SharedValue<number>;
   standings: PillStandings;
   target: number;
-  /** A single round races to no target: the header names the format instead, and no closed face counts toward one. */
-  single?: boolean;
   open: boolean;
   /** Toggles `open`. A tap elsewhere on the table closing it is the table's job. */
   onPress: () => void;
@@ -148,23 +136,21 @@ export function ScorePill({
   onWord: (word: keyof PillWords, width: number) => void;
   /** The ending's clock (`lib/timeline/roundEnding.ts`), which opens, counts in, re-ranks and closes the pill. */
   ending?: SharedValue<number>;
-  /** The match is over: `ending` runs `lib/timeline/matchEnding.ts`, and the pill becomes the board. */
-  match?: { winner: MatchWinner; winnerKeys: readonly string[]; actions: MatchBoardActions } | null;
+  figures: RowFigures;
+  /** The match's end stands in front of it: it takes no press and is read by nobody. */
+  away?: boolean;
 }) {
   const { t, tn } = useTranslation();
   const reduce = usePrefersReducedMotion();
   const progress = useSharedValue(0);
   const idle = useSharedValue(ROUND_IDLE);
   const clock = ending ?? idle;
-  const steps = match ? MATCH_STEPS : ROUND_STEPS;
-  const boarding = match !== null;
-  const boardProgress = useDerivedValue(() => (boarding ? matchBoard(clock.value) : 0));
-  const shownOpen = useDerivedValue(() => Math.max(progress.value, roundOpen(clock.value, steps)));
+  const shownOpen = useDerivedValue(() => Math.max(progress.value, roundOpen(clock.value, ROUND_STEPS)));
   // A window that changed since the panel opened measures the chip afresh, so the fit follows it, back in the first window too.
   const openedIn = useSharedValue(anchor.centreX);
   const windowAt = anchor.centreX;
   useAnimatedReaction(
-    () => ({ up: shownOpen.value > 0 || boardProgress.value > 0, now: liveFit }),
+    () => ({ up: shownOpen.value > 0, now: liveFit }),
     ({ up, now }) => {
       if (!up) openedIn.set(windowAt);
       else if (openedIn.value !== windowAt) openedIn.set(MOVED);
@@ -173,15 +159,6 @@ export function ScorePill({
   );
   const held = useDerivedValue(() => ({ ...anchor, fit: fit.value }));
   const [down, setDown] = useState(false);
-  const [boardFilled, setBoardFilled] = useState(false);
-  const [actionsLive, setActionsLive] = useState(false);
-  useAnimatedReaction(
-    () => [boardProgress.value > 0, boarding && matchActions(clock.value) >= 1] as const,
-    ([filled, live], prev) => {
-      if (filled !== prev?.[0]) scheduleOnRN(setBoardFilled, filled);
-      if (live !== prev?.[1]) scheduleOnRN(setActionsLive, live);
-    }
-  );
   const u = anchor.unit;
   const mineRow = standings.rows.find((r) => r.mine);
   const glows = (mineRow?.gain ?? 0) > 0;
@@ -191,8 +168,8 @@ export function ScorePill({
   useAnimatedReaction(
     () => {
       const e = clock.value;
-      const reranked = roundRerank(e, steps) >= 0.5;
-      return JSON.stringify(counts.map((r) => ({ key: r.key, total: roundRowTotal(e, r, steps), place: reranked ? r.place : r.beforePlace })));
+      const reranked = roundRerank(e, ROUND_STEPS) >= 0.5;
+      return JSON.stringify(counts.map((r) => ({ key: r.key, total: roundRowTotal(e, r, ROUND_STEPS), place: reranked ? r.place : r.beforePlace })));
     },
     (json, prev) => {
       if (json !== prev) scheduleOnRN(setCountedJson, json);
@@ -212,47 +189,35 @@ export function ScorePill({
   }, [open, reduce, progress]);
 
   const traceRead = useCallback(() => {
-    const box = scorePillBox(shownOpen.value, boardProgress.value, held.value);
+    const box = scorePillBox(shownOpen.value, held.value);
     return { x: box.x, y: box.y, w: box.w, h: box.h, open: shownOpen.value };
-  }, [shownOpen, boardProgress, held]);
+  }, [shownOpen, held]);
   useTraceSource("scorePill", traceRead);
 
   const hitStyle = useAnimatedStyle(() => {
-    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
-    const opacity = single ? scorePillOpened(shownOpen.value, boardProgress.value) : 1;
-    return { left: hit.x, top: hit.y, width: hit.w, height: hit.h, opacity };
+    const hit = scorePillHitBox(shownOpen.value, held.value, TOUCH_TARGET_MIN);
+    return { left: hit.x, top: hit.y, width: hit.w, height: hit.h };
   });
   const pillStyle = useAnimatedStyle(() => {
-    const box = scorePillBox(shownOpen.value, boardProgress.value, held.value);
-    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
+    const box = scorePillBox(shownOpen.value, held.value);
+    const hit = scorePillHitBox(shownOpen.value, held.value, TOUCH_TARGET_MIN);
     return { top: box.y - hit.y, width: box.w, height: box.h, borderRadius: box.radius };
   });
-  const boardFloorStyle = useAnimatedStyle(() => ({ opacity: scorePillFloor(shownOpen.value, boardProgress.value) }));
-  const liftStyle = useAnimatedStyle(() => ({ opacity: scorePillLift(shownOpen.value, boardProgress.value) }));
-  const glowStyle = useAnimatedStyle(() => ({ opacity: roundGlow(clock.value, glows, steps) }));
-  const winnerBoxStyle = useAnimatedStyle(() => ({ opacity: matchWinnerBox(clock.value) }));
-  const actionsStyle = useAnimatedStyle(() => {
-    const box = scorePillBox(shownOpen.value, boardProgress.value, held.value);
-    const hit = scorePillHitBox(shownOpen.value, boardProgress.value, held.value, TOUCH_TARGET_MIN);
-    return {
-      transform: [{ translateX: box.x - hit.x + BOARD_ACTIONS_AT.x * u }, { translateY: box.y - hit.y + BOARD_ACTIONS_AT.y * u }],
-      opacity: matchActions(clock.value),
-    };
-  });
+  const liftStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, shownOpen.value) }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: roundGlow(clock.value, glows, ROUND_STEPS) }));
   const shadowOf = ({ offsetY, blur }: { offsetY: number; blur: number }) => ({
-    boxShadow: `0px ${offsetY * u}px ${blur * u}px ${PILL_SHADOW.spread * u}px ${SHADOW}`,
+    boxShadow: `0px ${SLAB_SIDE * anchor.scale}px 0px ${Enamel.slab.side}, 0px ${offsetY * u}px ${blur * u}px ${PILL_SHADOW.spread * u}px ${SHADOW}`,
   });
-  const chipStyle = useAnimatedStyle(() => ({ opacity: single ? 0 : scorePillFades(shownOpen.value, boardProgress.value).chip }));
+  const chipStyle = useAnimatedStyle(() => ({ opacity: scorePillFades(shownOpen.value).chip }));
   // Transparent is not enough: the rows would still be laid out past the pill, off the screen's right edge.
   const panelStyle = useAnimatedStyle(() => {
-    const panel = scorePillFades(shownOpen.value, boardProgress.value).panel;
+    const panel = scorePillFades(shownOpen.value).panel;
     return { opacity: panel, display: panel > 0 ? "flex" : "none" };
   });
-  const headerStyle = useAnimatedStyle(() => {
-    const at = scorePillHeader(boardProgress.value, u, fit.value);
-    return { width: at.w, transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: at.scale }] };
-  });
-  const ruleStyle = useAnimatedStyle(() => ({ transform: [{ translateY: boardProgress.value * (PX.headRule.board - PX.headRule.open) * u }] }));
+  const headerStyle = useAnimatedStyle(() => ({
+    transformOrigin: "top left",
+    transform: [{ translateX: PILL_HEADER.x * fit.value * u }, { translateY: PILL_HEADER.y * fit.value * u }, { scale: fit.value }],
+  }));
 
   const measured = (word: keyof PillWords) => (e: LayoutChangeEvent) => onWord(word, e.nativeEvent.layout.width);
 
@@ -261,33 +226,28 @@ export function ScorePill({
   const label = mine
     ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })
     : t("scorePill.standings");
-  const spokenStandings = [
-    ...(match && boardFilled ? [matchWinnerSpoken(match.winner, t)] : []),
-    t("scorePill.standings"),
-    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { position: positionLabel(row.place, t), name: nameOf(row) })),
-  ].join(" ");
+  const spokenStandings = standingsSpoken(standings, t, tn);
 
-  const small = tableFontSize(FontSize.xs, u);
+  const small = tableFontSize(PX.small, u);
   const k = anchor.scale;
   const says = pillSays(mineShown ? { ...mineShown, target } : undefined, anchor.brief, t);
 
   return (
-    <Animated.View style={[styles.hit, hitStyle]}>
-      {!boarding && (
-        <Pressable
-          testID="score-pill"
-          onPress={onPress}
-          onPressIn={() => setDown(true)}
-          onPressOut={() => setDown(false)}
-          accessibilityLabel={label}
-          {...a11yState({ role: "button", expanded: open })}
-          style={StyleSheet.absoluteFill}
-        />
-      )}
+    <Animated.View style={[styles.hit, hitStyle]} pointerEvents={away ? "none" : "auto"} {...a11yHidden(away)}>
+      <Pressable
+        testID="score-pill"
+        onPress={onPress}
+        onPressIn={() => setDown(true)}
+        onPressOut={() => setDown(false)}
+        disabled={away}
+        accessibilityLabel={label}
+        {...a11yState({ role: "button", expanded: open, disabled: away })}
+        style={StyleSheet.absoluteFill}
+      />
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.rest), pillStyle]} />
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.lifted), pillStyle, liftStyle]} />
-      <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle, down && !boarding && { opacity: Opacity.pressed }]}>
-        <Animated.View testID="score-pill-board-floor" style={[StyleSheet.absoluteFill, styles.boardFloor, boardFloorStyle]} />
+      <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle, down && { opacity: Opacity.pressed }]}>
+        <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
         <Animated.View
           {...a11yHidden()}
           style={[styles.chip, { height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown ? PILL_FACE.padL : PILL_FACE.padR) * k, paddingRight: PILL_FACE.padR * k, gap: PILL_FACE.gap * k }, chipStyle]}
@@ -310,29 +270,12 @@ export function ScorePill({
             </TableText>
           )}
         </Animated.View>
-        <Animated.View
-          testID="score-pill-panel"
-          {...(open || boarding ? a11yGroup(spokenStandings) : a11yHidden())}
-          style={[StyleSheet.absoluteFill, panelStyle]}
-        >
-          {match && boardFilled && (
-            <Animated.View style={[StyleSheet.absoluteFill, winnerBoxStyle]}>
-              <MatchWinnerBox winner={match.winner} unit={u} height={BOARD_H * u} />
-            </Animated.View>
-          )}
-          <Animated.View {...a11yHidden()} style={[styles.header, { gap: PX.between * u }, headerStyle]}>
-            <TableText style={[styles.head, { fontSize: small, letterSpacing: PX.headTracking * u }]}>
-              {t("scorePill.standings")}
+        <Animated.View testID="score-pill-panel" {...(open ? a11yGroup(spokenStandings) : a11yHidden())} style={[StyleSheet.absoluteFill, panelStyle]}>
+          <Animated.View {...a11yHidden()} style={[styles.header, { width: PILL_HEADER.w * u, gap: PILL_HEADER.between * u }, headerStyle]}>
+            <TableText testID="score-pill-race" style={[styles.race, { fontSize: small }]}>
+              {pillRace({ target }, t)}
             </TableText>
-            <View style={[styles.headSub, { gap: PX.between * u }]}>
-              <TableText testID="score-pill-race" style={[styles.sub, { fontSize: small, letterSpacing: PX.subTracking * u }]}>
-                {pillRace({ target, single }, t)}
-              </TableText>
-              {!boarding && <Chevron up unit={u} />}
-            </View>
-            <Animated.View testID="score-pill-rule" style={[styles.headRule, { bottom: -PX.headRule.open * u }, ruleStyle]}>
-              <LinearGradient colors={[Colors.edge, Colors.edgeFaint]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-            </Animated.View>
+            <Chevron unit={u} />
           </Animated.View>
           {standings.rows.map((row, pos) => (
             <StandingRowView
@@ -340,25 +283,16 @@ export function ScorePill({
               row={row}
               shown={shownOf(row)}
               name={nameOf(row)}
-              initial={row.initial}
+              seated={figures[row.key] ?? []}
               pos={pos}
-              board={boardProgress}
               ending={clock}
-              steps={steps}
-              won={boardFilled && (match?.winnerKeys.includes(row.key) ?? false)}
               fit={fit}
               team={standings.teams ? (row.key as Team) : null}
               unit={u}
-              target={target}
             />
           ))}
         </Animated.View>
       </Animated.View>
-      {match && boardFilled && (
-        <Animated.View style={[styles.actions, actionsStyle]} pointerEvents="box-none">
-          <MatchBoardButtons actions={match.actions} unit={u} live={actionsLive} />
-        </Animated.View>
-      )}
       <Animated.View testID="score-pill-glow" pointerEvents="none" style={[styles.shadow, styles.glow, { boxShadow: `0px 0px ${GLOW_BLUR * u}px ${GLOW}` }, pillStyle, glowStyle]} />
     </Animated.View>
   );
@@ -367,132 +301,65 @@ export function ScorePill({
 function StandingRowView({
   row,
   name,
-  initial,
+  seated,
   pos,
-  board,
   ending,
-  steps,
-  won,
   team,
   fit,
   unit: u,
-  target,
   shown: { total, place },
 }: {
   row: PillRow;
   name: string;
-  initial: string;
+  seated: RowFigures[string];
   pos: number;
-  board: SharedValue<number>;
   ending: SharedValue<number>;
-  steps: EndingSteps;
-  won: boolean;
-  /** In teams mode, the team the row stands for: its disc is ringed in the team's colour. */
+  /** In teams mode, the team the row stands for: its medals are ringed in the team's colour. */
   team: Team | null;
   fit: SharedValue<number>;
   unit: number;
-  target: number;
   shown: { total: number; place: number };
 }) {
-  const w = PILL_ROW.w * u;
-  const h = PILL_ROW.h * u;
-  const { before, total: after, order, beforePos } = row;
+  const { order, beforePos } = row;
   const placed = useAnimatedStyle(() => {
-    const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, steps), board.value, u, fit.value);
-    return {
-      transform: [
-        { translateX: at.x + (w * (at.scale - 1)) / 2 },
-        { translateY: at.y + (h * (at.scale - 1)) / 2 },
-        { scale: at.scale },
-      ],
-    };
+    const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, ROUND_STEPS), u, fit.value);
+    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: fit.value }] };
   });
   const popStyle = useAnimatedStyle(() => {
-    const pop = roundRowPop(ending.value, order, steps);
+    const pop = roundRowPop(ending.value, order, ROUND_STEPS);
     return { opacity: Math.min(1, pop), transform: [{ scale: GAIN_FROM_SCALE + (1 - GAIN_FROM_SCALE) * pop }] };
   });
-  const fillStyle = useAnimatedStyle(() => {
-    const counted = before + (after - before) * roundRowCount(ending.value, order, steps);
-    return { transform: [{ translateX: -(1 - Math.min(counted, target) / target) * PX.bar * u }] };
-  });
-  const text = tableFontSize(FontSize.xs, u);
-  const bar = <View style={[styles.rowMineBar, { width: PX.meBar * u }]} />;
+  const face = PX.figure * u;
+  const ink = row.mine ? styles.mineInk : styles.ink;
+  const points = tableFontSize(PX.points, u);
   return (
     <Animated.View
       {...a11yHidden()}
       testID="score-pill-row"
-      style={[
-        styles.row,
-        { width: w, height: h, borderRadius: PX.rowRadius * u, paddingLeft: PX.rowPadL * u, paddingRight: PX.rowPadR * u, gap: PX.between * u },
-        row.mine && styles.rowMine,
-        // The winner's disc glows past its row, which a clip would cut: only its bar is clipped, below.
-        !won && styles.rowClipped,
-        placed,
-      ]}
+      style={[styles.row, { width: PILL_ROW.w * u, height: PILL_ROW.h * u, paddingLeft: PX.rowPadL * u, paddingRight: PX.rowPadR * u, gap: PX.between * u }, placed]}
     >
-      {row.mine && won ? (
-        <View style={[StyleSheet.absoluteFill, styles.rowClipped, { borderRadius: PX.rowRadius * u }]} pointerEvents="none">
-          {bar}
-        </View>
-      ) : (
-        row.mine && bar
-      )}
-      <TableText testID={won ? "score-pill-winner-row" : undefined} style={[styles.place, won && styles.placeWon, { width: PX.place * u, fontSize: text }]}>
-        {place}
-      </TableText>
-      <LinearGradient
-        colors={[Colors.panelLit, Colors.panelFoot]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[
-          styles.disc,
-          { width: PX.disc * u, height: PX.disc * u, borderRadius: (PX.disc * u) / 2 },
-          team && { borderColor: TeamColor[team], borderWidth: TEAM_RING * u },
-          won && [styles.discWon, { boxShadow: `0px ${PILL_SHADOW.rest.offsetY * u}px ${PX.discGlow * u}px ${DISC_GLOW}` }],
-        ]}
-      >
-        <TableText numberOfLines={1} style={[styles.discText, { fontSize: tableFontSize(FontSize.xs, u) }]}>
-          {initial}
-        </TableText>
-      </LinearGradient>
-      <TableText numberOfLines={1} style={[styles.name, row.mine && styles.nameMine, { fontSize: text }]}>
+      {row.mine && <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[StyleSheet.absoluteFill, { borderRadius: PX.rowRadius * u }]} />}
+      <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u) }]}>{place}</TableText>
+      {seated.map((who, i) => (
+        <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2 }}>
+          {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
+        </Figure>
+      ))}
+      <TableText numberOfLines={1} style={[styles.name, ink, { fontSize: tableFontSize(PX.text, u) }]}>
         {name}
       </TableText>
-      <View style={[styles.bar, { width: PX.bar * u, height: PX.barH * u, borderRadius: (PX.barH * u) / 2 }]}>
-        <Animated.View style={[styles.barFill, { borderRadius: (PX.barH * u) / 2 }, fillStyle]}>
-          <LinearGradient
-            colors={[Colors.actionSide, Colors.action]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
-        <View style={[styles.tick, { height: PX.tickH * u, top: ((PX.barH - PX.tickH) / 2) * u }]} />
-      </View>
       <Animated.View style={popStyle}>
-        <TableText
-          style={[styles.gain, row.gain === 0 && styles.gainNone, { width: PX.cell * u, fontSize: tableFontSize(FontSize.xs, u) }]}
-        >
-          +{row.gain}
-        </TableText>
+        <TableText style={[styles.points, row.mine ? styles.mineGain : styles.gain, { width: PX.gain * u, fontSize: points }]}>{row.gain > 0 ? `+${row.gain}` : ""}</TableText>
       </Animated.View>
-      <TableText style={[styles.rowTotal, { width: PX.cell * u, fontSize: tableFontSize(FontSize.sm, u) }]}>
-        {total}
-      </TableText>
+      <TableText style={[styles.points, ink, { width: PX.total * u, fontSize: points }]}>{total}</TableText>
     </Animated.View>
   );
 }
 
-function Chevron({ up, unit }: { up: boolean; unit: number }) {
+function Chevron({ unit }: { unit: number }) {
   return (
-    <Svg width={PX.chevW * unit} height={PX.chevH * unit} viewBox="0 0 7 5" preserveAspectRatio="xMidYMid meet">
-      <Path
-        d={up ? "M.8 4l2.7-2.6L6.2 4" : "M.8 1l2.7 2.6L6.2 1"}
-        fill="none"
-        stroke={Colors.textMuted}
-        strokeWidth={1.2}
-        strokeLinecap="round"
-      />
+    <Svg width={PILL_HEADER.chevW * unit} height={PX.chevH * unit} viewBox="0 0 7 5" preserveAspectRatio="xMidYMid meet">
+      <Path d="M.8 4l2.7-2.6L6.2 4" fill="none" stroke={Enamel.track.ink} strokeWidth={1.2} strokeLinecap="round" />
     </Svg>
   );
 }
@@ -505,10 +372,9 @@ const styles = StyleSheet.create({
     right: 0,
     overflow: "hidden",
     borderWidth: PILL_BORDER,
-    borderColor: TableLook.inkEdge,
-    backgroundColor: TableLook.ink,
+    borderColor: Enamel.slab.edge,
+    borderTopColor: Enamel.slab.lip,
   },
-  boardFloor: { backgroundColor: TableLook.ink },
   chip: { position: "absolute", left: 0, top: 0, right: 0, flexDirection: "row", alignItems: "center" },
   title: { fontFamily: Font.tableBold, color: TableLook.ivory },
   total: { fontFamily: Font.tableBold, color: TableLook.ivory, fontVariant: ["tabular-nums"] },
@@ -516,27 +382,14 @@ const styles = StyleSheet.create({
   badge: { justifyContent: "center", backgroundColor: TableLook.ivory },
   badgeText: { fontFamily: Font.tableBold, color: TableLook.onIvory },
   header: { position: "absolute", left: 0, top: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  head: { ...Type.sectionLabel },
-  headSub: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  sub: { fontFamily: Font.tableSmall, color: Colors.textMuted },
-  headRule: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  race: { fontFamily: Font.tableSmall, color: Enamel.track.ink },
   row: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
-  rowClipped: { overflow: "hidden" },
-  rowMine: { backgroundColor: Colors.fillStrong },
-  rowMineBar: { position: "absolute", left: 0, top: 0, bottom: 0, backgroundColor: Colors.action },
-  place: { fontFamily: Font.tableBold, color: Colors.textSecondary, textAlign: "center", fontVariant: ["tabular-nums"] },
-  placeWon: { color: Colors.accentText },
-  disc: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Colors.edge },
-  discWon: { borderColor: Colors.accentText },
-  actions: { position: "absolute", left: 0, top: 0 },
-  discText: { fontFamily: Font.tableBold, color: Colors.text },
-  name: { flex: 1, fontFamily: Font.tableSmall, color: Colors.textSecondary },
-  nameMine: { color: Colors.accentText },
-  bar: { backgroundColor: Colors.track, overflow: "hidden" },
-  barFill: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, overflow: "hidden" },
+  ink: { color: Enamel.slab.ink },
+  mineInk: { color: Enamel.ivory.ink },
+  place: { fontFamily: Font.tableBold, textAlign: "center", fontVariant: ["tabular-nums"] },
+  name: { flex: 1, fontFamily: Font.tableBold },
   glow: { borderWidth: 1, borderColor: Colors.accentText },
-  tick: { position: "absolute", right: -1, width: 1, backgroundColor: Colors.edgeStrong },
-  gain: { fontFamily: Font.tableBold, color: Colors.accentText, textAlign: "right", fontVariant: ["tabular-nums"] },
-  gainNone: { color: Colors.textSecondary },
-  rowTotal: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "right", fontVariant: ["tabular-nums"] },
+  points: { fontFamily: Font.tableBold, textAlign: "right", fontVariant: ["tabular-nums"] },
+  gain: { color: Colors.accentText },
+  mineGain: { color: Enamel.ivory.ink },
 });

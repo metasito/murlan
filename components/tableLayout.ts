@@ -7,10 +7,11 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
-import { actionBtnSize, HAT_RISE, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
+import { actionBtnSize, HAT_REACH, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
+import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
 import { floatAboveFoot, noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
@@ -138,8 +139,10 @@ export interface TableLayout {
    */
   tableBox: { left: number; top: number; right: number; bottom: number };
   pill: PillAnchor;
-  /** The lowest the standings may open to: clear of the right seat's hat and hand. */
-  standingsFoot: number;
+  /** Where the match's end stands, in its room. */
+  matchBoard: MatchBoardPlace;
+  /** The room the open standings have: from the top seat and its hand, down to the pile; `pill.openRight` is the other side. */
+  standings: { left: number; foot: number };
 }
 
 /**
@@ -180,12 +183,12 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pileY = Math.max(highest, Math.min(halfway, liftClear));
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
-  const { sideReach, topW } = drawnFanBounds(scale);
+  const { sideReach, sideFoot, topW } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
   const noteH = Math.ceil(tableNoteRowH(scale));
-  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - phraseRoomH(scale) - seatFoot);
+  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideFoot);
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
@@ -219,7 +222,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const cornerY = frame.tableTop - (knob - row) / 2;
   const topNameLeft = anchors.top.x + SEAT_LINE.top.x * u;
   const pillRight = width - frame.tableRight - (reactions ? row + frame.pad : 0);
-  const pill = pillAnchorFor({ right: pillRight, top: frame.tableTop, centreX: x, room: pillRight - topNameLeft - (TOP_NAME_LEAST + SEAT_LINE.top.toScore) * u }, u);
+  const pill = pillAnchorFor({ right: pillRight, openRight: anchors.right.x - HAT_REACH * seats.right.w - frame.pad, top: frame.tableTop, centreX: x, room: pillRight - topNameLeft - (TOP_NAME_LEAST + SEAT_LINE.top.toScore) * u }, u);
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
@@ -297,7 +300,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     buttons: { passa, gioca },
     tableBox,
     pill,
-    standingsFoot: anchors.right.y - HAT_RISE * seats.right.h - frame.pad / 2,
+    standings: { left: anchors.top.x + Math.max(seats.top.w, topW) / 2 + frame.pad, foot: pileY - pileHalfH - frame.pad },
+    matchBoard: matchBoardPlace({ x: frame.leftPad, y: frame.tableTop, w: width - frame.leftPad - frame.rightPad, h: height - frame.tableTop - frame.bottomPad }, u),
   };
 }
 

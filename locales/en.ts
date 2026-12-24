@@ -498,7 +498,7 @@ export const en = {
   "scorePill.a11yLabel_other": "Your score: {{count}} points of {{target}}, {{position}} place.",
   "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} point.",
   "scorePill.a11yRow_other": "{{position}}: {{name}}, {{count}} points.",
-  "matchBoard.youWon": "You won",
+  "matchBoard.youWon": "You won!",
   "matchBoard.withdrawVoteA11yHint": "Tap again to withdraw your vote.",
   "matchBoard.winsName": "{{name}} wins",
   "matchBoard.ratingLabel": "Your rating",

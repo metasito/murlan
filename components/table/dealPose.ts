@@ -6,7 +6,6 @@ import type { DealLeg } from "./dealSlots.ts";
 const DEAL_LIFT = 18;
 const DEAL_FROM_DEG = -20;
 const HAND_FROM_SCALE = 0.8;
-const BACK_SHRINK = 0.1;
 
 export function dealEase(k: number): number {
   "worklet";
@@ -23,10 +22,10 @@ export function handDealArc(e: number, restRot: number) {
   };
 }
 
-/** An opponent's back at eased progress `e`, turning into its fan's `restRot`. */
-export function backDealArc(e: number, restRot: number) {
+/** An opponent's back at eased progress `e`, turning into its fan's `restRot` and growing into the size it is held at. */
+export function backDealArc(e: number, restRot: number, held: number) {
   "worklet";
-  return { rot: restRot * e, scale: 1 - BACK_SHRINK * e };
+  return { rot: restRot * e, scale: 1 + (held - 1) * e };
 }
 
 /** Where a leg's back is at `clockMs` on the deal's clock, from the pile; it is drawn only while in the air. */
@@ -34,7 +33,7 @@ export function dealFlight(leg: DealLeg, clockMs: number) {
   "worklet";
   const k = Math.min(1, Math.max(0, (clockMs - leg.leaveMs) / leg.flightMs));
   const e = dealEase(k);
-  const arc = backDealArc(e, leg.to.rot);
+  const arc = backDealArc(e, leg.to.rot, leg.to.scale);
   return { inAir: k > 0 && k < 1, dx: leg.to.dx * e, dy: leg.to.dy * e, rot: arc.rot, scale: arc.scale };
 }
 

@@ -3,6 +3,7 @@
 // catalogue keys the metrics measure and no mapping from state to words is written here.
 import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
 import { turnPresentation } from "../../components/turnTimerUi.ts";
+import { passedSeats } from "../../components/passes.ts";
 import { exchangeNotes, type ExchangeView } from "../../components/table/exchangeModel.ts";
 import type { ExchangeAnnounceData } from "../../lib/game/sharedGameFlow.ts";
 import { createDeck, type Card, type GameState } from "../../lib/game/gameEngine.ts";
@@ -149,9 +150,10 @@ export function capturedTable(state: CaptureState): DrawnTable {
 /** A game as the table draws it from the viewer's chair, the HUD pills aside. */
 export function gameTable(game: GameState): DrawnTable {
   const seats: TableState["seats"] = { top: null, left: null, right: null };
+  const passed = passedSeats({ ...game, outOfCards: game.players.map((p) => p.hand.length === 0) });
   game.players.forEach((p, seat) => {
     const dir = seatDirection(seat, CAPTURE_VIEWER_SEAT, game.players.length);
-    if (dir !== "bottom") seats[dir as OpponentSide] = { name: p.name, cards: p.hand.length };
+    if (dir !== "bottom") seats[dir as OpponentSide] = { name: p.name, cards: p.hand.length, ...(passed.includes(seat) && { badge: { kind: "passed" } }) };
   });
   const viewer = game.players[CAPTURE_VIEWER_SEAT];
   const combo = game.lastPlayedCombination;

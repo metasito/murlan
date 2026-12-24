@@ -41,12 +41,13 @@ const BLOCKING_OVERLAYS: [string, string][] = [
  * level up.
  */
 const NOT_A_BLOCKER: [string, number, string][] = [
-  ["components/GameTable.tsx", 4, "the table's picture and its lights, which a landing dips, at the back of the felt's own layer; the game itself at Layer.table, over the felt it is dealt on — the whole table rather than a layer across it; the score pill's box-none layer, which takes no touch and holds only the pill; and the rail's box-none layer, which takes no touch and holds only the rail, greyed with the table"],
-  ["components/table/scorePill.tsx", 4, "the pill's press target, its open panel, the board's winner box and a standing bar's fill, each absolute within its own box, never the table"],
+  ["components/GameTable.tsx", 5, "the table's picture and its lights, which a landing dips, at the back of the felt's own layer; the game itself at Layer.table, over the felt it is dealt on — the whole table rather than a layer across it; the score pill's box-none layer, which takes no touch and holds only the pill and, under a match's end, the room that covers it; the match board's box-none layer over that room; and the rail's box-none layer, which takes no touch and holds only the rail, greyed with the table"],
+  ["components/table/scorePill.tsx", 2, "the pill's press target and its open panel, each absolute within its own box, never the table"],
   ["components/table/chrome.tsx", 1, "the rail is a fixed-width strip down one edge: full-height, never full-screen, and the table is laid out beside it"],
   ["components/table/seats.tsx", 1, "a seat's medal and figure, absolute within that seat's own box: it takes no touch, and the seat is what a tap reaches"],
-  ["components/table/miniTable.tsx", 1, "the two hands over the small table of the cloth picker and the rotate prompt, inside that picture's own box"],
+  ["components/table/miniTable.tsx", 2, "the two halves of the cloth that follows the mode, and the two hands over the small table of the cloth picker and the rotate prompt, inside that picture's own box"],
   ["components/table/tablePicture.tsx", 1, "the room and the cloth, under everything on the table: there is nothing beneath it to withdraw"],
+  ["components/table/arrival.tsx", 1, "the room a table opened out of, on its way up and out of sight: it takes no touch, and is gone before the first card lands"],
   ["app/index.tsx", 3, "home itself over its room: the logo, the words, the button and the links in a box-none layer that takes no touch, the one inside it that arrives after the opening, and the links' own, which drops out of sight with them"],
   ["components/HomeBackdrop.tsx", 2, "the picture behind home and the layer that brings it nearer, inside one that takes no touch and is drawn under everything else"],
   ["components/RoomBackdrop.tsx", 1, "the picture of the room behind a screen's own content, drawn under everything else"],

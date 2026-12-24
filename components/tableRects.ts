@@ -6,8 +6,8 @@
 
 import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
 import { pileSlots } from "./flightPose.ts";
-import { fanCorners } from "./fanGeometry.ts";
-import { layoutHandRow } from "./handLayout.ts";
+import { fanCorners, REST } from "./fanGeometry.ts";
+import { layoutHandRow, risen } from "./handLayout.ts";
 import type { OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
 import { noticeWidth, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
@@ -63,7 +63,7 @@ export interface TableRects {
   rects: Record<RectName, Rect | null>;
   /** The cards inside a fan's or the pile's rect, which are what may not touch: the rect's corners beside a turned card are bare felt. */
   cards: Partial<Record<RectName, readonly Card[]>>;
-  /** How far past the window a rect is drawn on purpose: the hand's crop and tilt. */
+  /** How far past the window a rect is drawn on purpose: the hand's crop, tilt and hidden foot. */
   bleed: Partial<Record<RectName, { bottom: number }>>;
   /** Where a rect sized by priced words holds the words drawn in it, which may run narrower than the price. */
   aligns: Partial<Record<RectName, Align>>;
@@ -144,12 +144,12 @@ export function tableRects(input: {
     pileNote: note !== undefined && whole(note) && capped.pileNote,
     hudTurn: cantGiveBack(said) && sentenceCut(locale, u, said, bar.w),
   };
-  const pill = scorePillBox(0, 0, pillAround(layout.pill, state.chips.score ?? {}));
+  const pill = scorePillBox(0, pillAround(layout.pill, state.chips.score ?? {}));
 
   const fan = (dir: OpponentSide): Card[] => {
-    const count = state.seats[dir]?.cards ?? 0;
-    if (count === 0) return [];
-    return fanCorners(layout.seatPoint(dir), dir, count, scale).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
+    const who = state.seats[dir];
+    if (!who || who.cards === 0) return [];
+    return fanCorners(layout.seatPoint(dir), dir, who.cards, scale, { ...REST, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
   };
   const fans = { top: fan("top"), left: fan("left"), right: fan("right") };
   const named = (dir: OpponentSide, as: RectName): Rect | null => {
@@ -188,7 +188,12 @@ export function tableRects(input: {
   const rowTop = anchors.bottom.y + row.base - row.visibleH;
   let hand: Rect | null = null;
   if (row.cards.length > 0) {
-    const drawn = span(row.cards.map((c) => cover(turned(rowLeft + c.left + c.shift + size.w / 2, rowTop + row.visibleH - c.bottom - size.h / 2, size.w, size.h, c.rot))))!;
+    const drawn = span(
+      row.cards.map((c) => {
+        const tail = risen(-row.tail / 2, c.rot);
+        return cover(turned(rowLeft + c.left + c.shift + size.w / 2 + tail.dx, rowTop + row.visibleH - c.bottom - size.h / 2 + tail.dy, size.w, size.h + row.tail, c.rot));
+      })
+    )!;
     if (row.scrollable) {
       const x0 = Math.max(drawn.x, layout.handWindow.x);
       const y0 = Math.max(drawn.y, rowTop - row.topClearance);
@@ -227,7 +232,7 @@ export function tableRects(input: {
       hand,
     },
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
-    bleed: { hand: { bottom: row.crop + row.tiltOverhang } },
+    bleed: { hand: { bottom: row.crop + row.tiltOverhang + (row.scrollable ? 0 : row.tail) } },
     aligns: {
       hudTurn: "flex-start",
       pileNote: "center",
@@ -273,10 +278,13 @@ const SOLID: readonly RectName[] = [
 const pairs = (names: readonly RectName[]): Pair[] =>
   names.flatMap((a, i) => names.slice(i + 1).map((b): Pair => [a, b]));
 
-/** What must hold on every table. Everything solid keeps clear of everything else solid, and the hand zone only contains. */
+/** Each hand is held up before its own seat's figure. */
+const HELD_BEFORE: readonly Pair[] = [["seatTop", "fanTop"], ["seatLeft", "fanLeft"], ["seatRight", "fanRight"]];
+
+/** What must hold on every table. Everything solid keeps clear of everything else solid but a hand and the figure holding it, and the hand zone only contains. */
 export const TABLE_RULES: { inside: readonly RectName[]; apart: readonly Pair[] } = {
   inside: RECT_NAMES.filter((name) => name !== "window"),
-  apart: pairs(SOLID),
+  apart: pairs(SOLID).filter(([a, b]) => !HELD_BEFORE.some(([seat, fan]) => a === seat && b === fan)),
 };
 
 /** Float noise, far under a device pixel; neither side of a rule is moved by it. */

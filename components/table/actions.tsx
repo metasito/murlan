@@ -23,7 +23,7 @@ const LABEL_FS = 19;
 const RETRY_LABEL_FS = 13;
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = 5;
-/** The line round PASSA that holds its shape on a red room, and round it in gold as the only move left. */
+/** The line round PASSA that holds its shape on a red room, and wider as the only move left; gold is the turn's. */
 const LINE = { all: 1.25, onlyMove: 2.5 };
 
 interface KeySize {
@@ -185,7 +185,7 @@ export function PassaButton({
           k={scale}
           sunk={sunk}
           testID={canPass ? "btn-passa-surface" : undefined}
-          style={[keyFill({ size, scale }), canPass && { boxShadow: `0px 0px 0px ${line}px ${onlyMove ? TableLook.gold : TableLook.ivory}` }]}
+          style={[keyFill({ size, scale }), canPass && { boxShadow: `0px 0px 0px ${line}px ${TableLook.ivory}` }]}
         >
           <OnKey {...a11yHidden()} scale={scale} flashStyle={flashStyle}>
             <TableText style={[styles.label, canPass ? styles.redLabel : styles.redOffLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>

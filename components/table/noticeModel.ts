@@ -240,9 +240,9 @@ export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
 }
 
 const FLOAT_TOP = 300;
-const PILE_NOTE_BELOW = 58.2;
+const PILE_NOTE_BELOW = 60.8;
 
-/** The exchange's label: `#xcchip`'s centre, down from the pile's, in tests/e2e/fixtures/exchange-legs (`.cchip` at 282 under `PILE` at 222), 2 px higher: at 60 the label meets a raised hand on a phone with a home indicator. */
+/** The exchange's label: its centre, down from the pile's, clear of five cards lying there and of a hand raised under it. */
 export function pileNoteBelowPile(scale: number): number {
   return at(PILE_NOTE_BELOW, scale);
 }
