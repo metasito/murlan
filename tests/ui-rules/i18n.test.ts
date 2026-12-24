@@ -670,7 +670,7 @@ describe("no key outlives its last reader", () => {
    * added to silence a real orphan without naming code that builds the key.
    *
    * What it still cannot see: `rules.faq` is bounded by a count private to
-   * `app/rules.tsx`, so lowering that count leaves the keys above it exempt,
+   * `components/RulesScreen.tsx`, so lowering that count leaves the keys above it exempt,
    * and `server.*` is a prefix — its per-code check is the separate test
    * above. The other five entries name the id or the range, which is what
    * closes them.
@@ -695,7 +695,7 @@ describe("no key outlives its last reader", () => {
     },
     {
       covers: (key) => /^rules\.faq\.q\d+$/.test(key),
-      where: "app/rules.tsx",
+      where: "components/RulesScreen.tsx",
       needle: "`rules.faq.q${n}`",
     },
     {
@@ -703,7 +703,7 @@ describe("no key outlives its last reader", () => {
       // without the other, so an entry covering both would keep half the
       // catalogue exempt on the strength of the other half's constructor.
       covers: (key) => /^rules\.faq\.a\d+$/.test(key),
-      where: "app/rules.tsx",
+      where: "components/RulesScreen.tsx",
       needle: "`rules.faq.a${n}`",
     },
     {

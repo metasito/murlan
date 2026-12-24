@@ -1,0 +1,4 @@
+/** Of their own because Jest runs no `import()`: a test stands in for the downloads here. */
+export const rulesChunk = async () => (await import("./RulesScreen")).RulesScreen;
+export const settingsChunk = async () => (await import("./SettingsModal")).SettingsModal;
+export const tutorialChunk = async () => (await import("./TutorialScreen")).TutorialScreen;

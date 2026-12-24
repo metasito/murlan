@@ -13,7 +13,7 @@ import { homeMenu, type HomeAction, type HomeMode } from "@/components/homeMenuM
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
-import { SettingsModal } from "@/components/SettingsModal";
+import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
 import { warmFelt } from "@/components/table/warmFelt";
 import { useAuth } from "@/context/AuthContext";
@@ -172,7 +172,7 @@ export default function HomeScreen() {
   // First-launch onboarding: offer the interactive tutorial automatically, once
   // ever. This runs on every mount of the title screen, and every
   // `router.replace("/")` in the app remounts it, so "once" has to come from
-  // the stored answer alone: app/tutorial.tsx writes it when the screen opens,
+  // the stored answer alone: components/TutorialScreen.tsx writes it when the screen opens,
   // not when it is completed. Never gates play — the player can leave by any
   // route.
   //
@@ -329,7 +329,7 @@ export default function HomeScreen() {
           />
         </Animated.View>
       </View>
-      <SettingsModal
+      <SettingsSlot
         visible={settingsVisible}
         onClose={() => setSettingsVisible(false)}
         onRules={() => {

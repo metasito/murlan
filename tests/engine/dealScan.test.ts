@@ -84,8 +84,8 @@ describe("the rules screen's undealt count", () => {
     }
   });
 
-  test("app/rules.tsx fills the placeholder from dealCards", () => {
-    const src = readFileSync(path.join(repoRoot, "app", "rules.tsx"), "utf8");
+  test("components/RulesScreen.tsx fills the placeholder from dealCards", () => {
+    const src = readFileSync(path.join(repoRoot, "components", "RulesScreen.tsx"), "utf8");
     assert.match(src, /dealCards\(2\)\.excluded\.length/);
     assert.match(src, /undealt:\s*HEADS_UP_UNDEALT/);
   });

@@ -139,7 +139,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     keys: ["onlineGame.awayPoints", "onlineGame.awayCards", "onlineGame.awayRounds", "onlineGame.awayTitle"],
     opaque: [],
   },
-  "app/tutorial.tsx": {
+  "components/TutorialScreen.tsx": {
     why: "the tutorial's own card words; its chip text is CHIP_KEYS, measured through its owner",
     keys: [
       "tutorial.progressText", "tutorial.skip", "tutorial.onTable", "tutorial.yourHand", "tutorial.pass",

@@ -61,7 +61,7 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["app/(online)/room.tsx", 2, "copy and share, an icon plus a label", "room, waiting for players"],
   ["app/index.tsx", 1, "the invitation's Join and New match, a label plus padding", "home"],
   ["app/profile.tsx", 1, "a door row, the card's full width", "profile"],
-  ["app/rules.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
+  ["components/RulesScreen.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
 ];
 
 /**
