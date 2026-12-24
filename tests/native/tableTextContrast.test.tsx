@@ -28,6 +28,8 @@ const COMPONENT_FILES = sourcesRead(repoRoot, reads);
 const READ = new Set(COMPONENT_FILES.map(([file]) => file));
 const parsed = new Map(COMPONENT_FILES.map(([file, src]) => [file, ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)]));
 
+/** expo-router reads its address as it loads for the web, which every browser has. */
+(globalThis as { location?: unknown }).location ??= { href: "http://localhost/" };
 
 /** What `Platform.select` answers on `os`: the branch a phone or the browser would take. */
 const pickFor = (os: OS, spec: Record<string, unknown>) =>

@@ -9,7 +9,6 @@ import { beatAt, type Flight } from "@/components/parts/camera";
 import { GoldButton, GoldText } from "@/components/parts/GoldButton";
 import { Room } from "@/components/parts/Room";
 import { SlabKey } from "@/components/parts/Slab";
-import { useClearOfBanner } from "@/components/bannerSpace";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
 import { LeavingProvider, useLeft } from "@/components/rooms/leaving";
@@ -186,7 +185,6 @@ export function RoomStage({
 }) {
   const { t } = useTranslation();
   const { k, back } = layout;
-  const clear = useClearOfBanner(back.y);
   const { height } = useOrientedWindow();
   const tall = useTextRoom();
   return (
@@ -195,7 +193,7 @@ export function RoomStage({
         <LeavingProvider mode={mode} stands={!flight && tall === 1}>
         <View style={styles.wholeRoom}>
           <Inside mode={mode} flight={flight} />
-          <Animated.View testID="room-things" pointerEvents="box-none" style={[StyleSheet.absoluteFill, clear]}>
+          <View testID="room-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <TallRoom by={tall} height={height * tall}>
           <Arriving beat="back" x={back.x} y={back.y} door style={{ width: back.w, height: back.h }}>
             <SlabKey k={k} label={backLabel ?? t("common.back")} onPress={onBack} style={styles.fill}>
@@ -206,7 +204,7 @@ export function RoomStage({
           <Title text={title} was={titleWas} under={under} flight={flight} room={layout} />
           {action && <Action action={action} was={was} flight={flight} room={layout} />}
           </TallRoom>
-          </Animated.View>
+          </View>
         </View>
         </LeavingProvider>
       </FlightProvider>

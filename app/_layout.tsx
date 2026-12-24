@@ -1,10 +1,11 @@
-import { Stack, usePathname } from "expo-router";
+import { Stack, usePathname, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
 import { View } from "react-native";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useBanner } from "@/context/NotificationContext";
 import { AppProviders } from "@/context/AppProviders";
+import { bannerOver } from "@/components/bannerPlace";
 import NotificationBanner from "@/components/NotificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { Opening } from "@/components/Opening";
@@ -47,8 +48,9 @@ const BenchAutostart: () => null =
   process.env.EXPO_PUBLIC_DIAGNOSTICS === "1" ? require("@/lib/diagnostics/BenchAutostart").BenchAutostart : () => null;
 
 export function RootLayoutNav() {
-  const { notification, dismissNotification, reportBannerBottom } = useBanner();
+  const { notification, dismissNotification } = useBanner();
   const pathname = usePathname();
+  const segments = useSegments();
   const reduceMotion = usePrefersReducedMotion();
   const [opens] = useState(() => beginOpening(pathname));
 
@@ -101,8 +103,7 @@ export function RootLayoutNav() {
       <NotificationBanner
         notification={notification}
         onDismiss={dismissNotification}
-        onMeasure={reportBannerBottom}
-        onTable={isTableRoute(pathname)}
+        over={bannerOver(pathname, segments)}
       />
       <OfflineBanner />
       <UpdateRequired />

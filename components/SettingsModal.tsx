@@ -13,7 +13,6 @@ import { useSettings } from "@/context/SettingsContext";
 import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { ModalBanner } from "@/components/ModalBanner";
-import { isTableRoute } from "@/components/tableFrame";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { api } from "@/lib/query-client";
@@ -401,7 +400,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
             </View>
           </MenuFrame>
         </PageRoom>
-        <ModalBanner onTable={isTableRoute(pathname)} />
+        <ModalBanner />
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
         <OfflineBanner overTable />
       </GestureHandlerRootView>
