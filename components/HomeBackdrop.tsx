@@ -22,6 +22,9 @@ export function warmRooms(): void {
   for (const room of Object.values(ROOMS)) Image.prefetch(Asset.fromModule(room() as number).uri).catch(() => {});
 }
 
+/** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */
+const seen = new Set<HomeMode>();
+
 interface RoomLayer {
   id: number;
   mode: HomeMode;
@@ -31,16 +34,16 @@ const fadeIn = (reduceMotion: boolean, done?: (finished?: boolean) => void) =>
   withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }, done);
 
 /** Its own plain colour, which needs nothing from the network, and its picture over that once it is in. */
-function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean; onShown: () => void }) {
+export function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean; onShown?: () => void }) {
   const reduceMotion = usePrefersReducedMotion();
   const ground = useOwnedValue(first ? 1 : 0);
-  const picture = useOwnedValue(0);
+  const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
   const covers = useAnimatedStyle(() => ({ opacity: ground.get() }));
   const pictured = useAnimatedStyle(() => ({ opacity: picture.get() }));
   const shown = useRef(onShown);
   useEffect(() => {
     if (first) return;
-    const done = () => shown.current();
+    const done = () => shown.current?.();
     ground.set(
       fadeIn(reduceMotion, (finished) => {
         "worklet";
@@ -56,7 +59,10 @@ function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean; onShow
         source={ROOMS[mode]()}
         resizeMode="cover"
         style={[styles.room, pictured]}
-        onLoad={() => picture.set(fadeIn(reduceMotion))}
+        onLoad={() => {
+          if (!seen.has(mode)) picture.set(fadeIn(reduceMotion));
+          seen.add(mode);
+        }}
       />
     </Animated.View>
   );

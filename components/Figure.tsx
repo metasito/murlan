@@ -1,0 +1,79 @@
+import React, { type ReactNode } from "react";
+import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { figureOf, type Hat } from "@/components/figureModel";
+import { a11yHidden } from "@/lib/a11y";
+import { TableLook } from "@/lib/theme";
+
+const BUST: Record<Hat, () => number> = {
+  crown: () => require("../assets/images/table/bust_right.webp") as number,
+  horns: () => require("../assets/images/table/bust_top.webp") as number,
+  nightcap: () => require("../assets/images/table/bust_left.webp") as number,
+};
+
+/** The figure's picture in medals: its size, and where the medal's middle falls in it. */
+const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
+/** How far the tallest hat stands above the medal, in medals. */
+export const FIGURE_OVER_MEDAL = 0.34;
+/** The medal's dark rim and the light line round it, as spreads off its face, for a medal this wide. */
+const MEDAL = { size: 64, rim: 2.5, edge: 4 };
+const SHADE = { y: 6, blur: 14 };
+
+/**
+ * A player, as the jester `figureOf` gives them standing out of their medal. The box is the medal's face:
+ * the hat rises `FIGURE_OVER_MEDAL` above it.
+ */
+export function Figure({
+  name,
+  size,
+  unit,
+  testID,
+  style,
+  children,
+}: {
+  name: string;
+  /** The medal's diameter. */
+  size: number;
+  /** Points to one of the design's, for the rim and the shadow, where the medal alone does not say. */
+  unit?: number;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+  /** Rings on the medal, which the figure stands in front of. */
+  children?: ReactNode;
+}) {
+  const { hat, medal } = figureOf(name);
+  const u = unit ?? size / MEDAL.size;
+  return (
+    <View style={[{ width: size, height: size }, style]} {...a11yHidden()}>
+      <LinearGradient
+        testID={testID}
+        colors={medal}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          boxShadow: `0px 0px 0px ${MEDAL.rim * u}px ${TableLook.medal.rim}, 0px 0px 0px ${MEDAL.edge * u}px ${TableLook.medal.edge}, 0px ${SHADE.y * u}px ${SHADE.blur * u}px ${TableLook.shade}`,
+        }}
+      />
+      {children}
+      <Image
+        source={BUST[hat]()}
+        resizeMode="stretch"
+        fadeDuration={0}
+        style={[
+          styles.bust,
+          {
+            left: size * (0.5 - BUST_IN_MEDALS.x),
+            top: size * (0.5 - BUST_IN_MEDALS.y),
+            width: size * BUST_IN_MEDALS.w,
+            height: size * BUST_IN_MEDALS.h,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bust: { position: "absolute", pointerEvents: "none" },
+});

@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, withSpring, type SharedVal
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type Box, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
+import { MODE_OBJECT } from "@/components/ModeObject";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -36,21 +37,21 @@ const ART: Record<HomeMode, HomeCardArt> = {
   online: {
     front: () => require("../assets/images/home/front_online.webp") as number,
     waiting: () => require("../assets/images/home/wait_online.webp") as number,
-    object: { picture: () => require("../assets/images/home/object_online.webp") as number, box: [-0.0114, 0.1743, 1.0343, 0.95] },
+    object: { picture: MODE_OBJECT.online, box: [-0.0114, 0.1743, 1.0343, 0.95] },
     size: 0.82,
     fits: 0.93,
   },
   friends: {
     front: () => require("../assets/images/home/front_friends.webp") as number,
     waiting: () => require("../assets/images/home/wait_friends.webp") as number,
-    object: { picture: () => require("../assets/images/home/object_friends.webp") as number, box: [-0.0986, 0.02, 1.1971, 1.2971] },
+    object: { picture: MODE_OBJECT.friends, box: [-0.0986, 0.02, 1.1971, 1.2971] },
     size: 0.69,
     fits: 0.95,
   },
   offline: {
     front: () => require("../assets/images/home/front_bots.webp") as number,
     waiting: () => require("../assets/images/home/wait_bots.webp") as number,
-    object: { picture: () => require("../assets/images/home/object_bots.webp") as number, box: [-0.0843, -0.1071, 1.1829, 1.6214] },
+    object: { picture: MODE_OBJECT.offline, box: [-0.0843, -0.1071, 1.1829, 1.6214] },
     short: { picture: () => require("../assets/images/home/object_bots_head.webp") as number, box: [-0.0843, -0.1071, 1.1829, 1.3171] },
     size: 0.725,
     fits: 1.06,
@@ -58,7 +59,7 @@ const ART: Record<HomeMode, HomeCardArt> = {
   passAndPlay: {
     front: () => require("../assets/images/home/front_passAndPlay.webp") as number,
     waiting: () => require("../assets/images/home/wait_passAndPlay.webp") as number,
-    object: { picture: () => require("../assets/images/home/object_passAndPlay.webp") as number, box: [0.0243, 0.1314, 0.9286, 1.0914] },
+    object: { picture: MODE_OBJECT.passAndPlay, box: [0.0243, 0.1314, 0.9286, 1.0914] },
     size: 0.82,
     fits: 0.86,
   },

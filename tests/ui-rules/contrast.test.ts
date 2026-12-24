@@ -8,7 +8,7 @@
 //
 // Imports lib/tokens — the same palette — not lib/theme, whose Shadow helper pulls
 // react-native in; that and the extension — docs/agents/checks.md, "Node's TypeScript loader".
-import { Colors, Gradient, FeltGradients, NoticePalette, Selected, TableLook, TablePlain, over } from "../../lib/tokens.ts";
+import { Colors, Gradient, FeltGradients, Menu, NoticePalette, Selected, TableLook, TablePlain, over } from "../../lib/tokens.ts";
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -149,7 +149,7 @@ test("Colors.textMuted clears body text contrast on felt (the previously-failing
 for (const [name, ink, fill] of [
   ["actionInk on action", Colors.actionInk, Colors.action],
   ["chosenInk on Selected", Colors.chosenInk, Selected.backgroundColor],
-  ["chosenInkBright on Selected", Colors.chosenInkBright, Selected.backgroundColor],
+  ["chosenInkQuiet on Selected", Colors.chosenInkQuiet, Selected.backgroundColor],
   ["controlInk on control", Colors.controlInk, Colors.control],
   ["markInk on mark", Colors.markInk, Colors.mark],
   ["avatarInk on avatar", Colors.avatarInk, Colors.avatar],
@@ -191,4 +191,21 @@ for (const stop of MENU_BUTTON_GRADIENT_STOPS) {
     const ratio = contrastRatio(Colors.actionInk, stop);
     assert.ok(ratio >= BODY_MIN, `actionInk vs ${stop}: ${ratio.toFixed(2)}:1`);
   });
+}
+
+// --- Words on a room and on the panels that stand in it (components/RoomBackdrop.tsx, components/Panel.tsx) --
+
+const ROOMS = Object.keys(Menu.surface) as (keyof typeof Menu.surface)[];
+const ROOM_WORDS = { text: Colors.text, textSecondary: Colors.textSecondary, textMuted: Colors.textMuted, accentText: Colors.accentText };
+
+for (const room of ROOMS) {
+  const lit = over(Menu.room[room][0], Menu.shade, Menu.quiet);
+  for (const [on, surface] of Object.entries({ room: lit, foot: Menu.foot[room], panel: resolve(Menu.surface[room], lit) })) {
+    test(`words clear body contrast on ${room}'s ${on}`, () => {
+      for (const [name, ink] of Object.entries(ROOM_WORDS)) {
+        const ratio = contrastRatio(resolve(ink, surface), surface);
+        assert.ok(ratio >= BODY_MIN, `${name} vs ${surface} is only ${ratio.toFixed(2)}:1`);
+      }
+    });
+  }
 }

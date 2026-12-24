@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   scrubFill: {
     height: SCRUB_TRACK_H,
     borderRadius: Radius.full,
-    backgroundColor: Colors.chosen,
+    backgroundColor: Colors.mark,
   },
   marker: {
     position: "absolute",

@@ -179,5 +179,5 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: "center",
   },
-  optionLabelSelected: { color: Colors.accentTextBright },
+  optionLabelSelected: { color: Colors.chosen },
 });
