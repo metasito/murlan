@@ -415,6 +415,7 @@ export const CardShadow = {
   alpha: { face: 0.3, back: 0.35, fan: 0.35 },
   fall: { x: 78, y: 90, drop: 1 },
   lifted: { y: 4, blur: 8, alpha: 0.3 },
+  held: { x: -3, y: 1, blur: 7, alpha: 0.34 },
 } as const;
 
 // Design gate G1 (#1259 plan 4), tests/e2e/fixtures/card-glow: under a selected hand card and the going-out catch.
@@ -646,9 +647,9 @@ export const RoomGround = {
  * views at the same number are deliberately peers.
  */
 export const Layer = {
-  /** A seat's held hand, under its own disc, name, badges and pass mark. */
-  seatHand: -1,
   felt: 0,
+  /** A seat's hand, held up before its own figure. */
+  seatHand: 1,
   table: 2,
   /** The lamp's level over one hand, seat or pile card, face or back, and a face's lip, as the mockup's `#shade` over `#lit`. */
   levelShade: 3,

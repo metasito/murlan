@@ -140,6 +140,13 @@ export function selectTilt(reduceMotion: boolean): number {
   "worklet";
   return reduceMotion ? 0 : SELECT_TILT;
 }
+/** Where a card the hand holds at `rot` goes, `up` along its own length: out of the fan the way it would be drawn from it. */
+export function risen(up: number, rot: number): { dx: number; dy: number } {
+  "worklet";
+  const rad = (rot * Math.PI) / 180;
+  return { dx: up * Math.sin(rad), dy: -up * Math.cos(rad) };
+}
+
 /** How much bigger a card held out of the fan is drawn. */
 export const HELD_SCALE = 1.06;
 
@@ -243,12 +250,14 @@ export function layoutHandRow(input: {
   // A tilted card's box grows by `w·sin(a) + h·cos(a) − h`, half above and half below. The end
   // cards carry the most of the arc's tilt and a chosen one adds SELECT_TILT, so the worst case is
   // the two together.
-  const maxRot = full.cards.reduce((m, at) => Math.max(m, Math.abs(at.rot)), 0);
-  const tiltRad = ((maxRot + Math.abs(SELECT_TILT)) * Math.PI) / 180;
-  const tiltOverhang = (w * Math.sin(tiltRad) + h * Math.cos(tiltRad) - h) / 2;
+  const overhang = (rot: number) => {
+    const rad = ((Math.abs(rot) + Math.abs(SELECT_TILT)) * Math.PI) / 180;
+    return (w * Math.sin(rad) + h * Math.cos(rad) - h) / 2;
+  };
+  const tiltOverhang = full.cards.reduce((m, at) => Math.max(m, overhang(at.rot)), 0);
   const baseOverFloor = arcRise / 2;
   const base = HAND_ZONE_H(size.restH) / 2 - baseOverFloor;
-  const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
+  const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y + overhang(at.rot)), 0);
   const foot = crop - baseOverFloor + full.cards.reduce((m, at) => Math.min(m, at.y), Infinity) - (input.raise ?? 0);
   const lift = chosenLift(h, input.ceiling - reach);
   const tail = Math.max(0, lift - foot + FOOT_HIDDEN * h);
@@ -314,10 +323,10 @@ export function restingOrigin(
 ): { readonly x: number; readonly y: number; readonly rot: number } {
   return {
     get x() {
-      return place.restX + drawn.shift();
+      return place.restX + drawn.shift() + risen(-drawn.lift(), place.rot).dx;
     },
     get y() {
-      return place.restY + drawn.lift();
+      return place.restY + risen(-drawn.lift(), place.rot).dy;
     },
     get rot() {
       return place.rot + drawn.tilt();
@@ -356,8 +365,9 @@ export function cardUnder(
   const id = strips.ids[i];
   if (pose.gone.includes(id)) return null;
   const on = pose.raised.includes(id);
+  const up = risen(on ? pose.lift : 0, strips.rots[i]);
   const rad = ((strips.rots[i] + (on ? pose.tilt : 0)) * Math.PI) / 180;
-  const dx = x - strips.lefts[i] - card.w / 2;
-  const dy = y - (strips.tops[i] - (on ? pose.lift : 0)) - card.h / 2;
+  const dx = x - strips.lefts[i] - up.dx - card.w / 2;
+  const dy = y - strips.tops[i] - up.dy - card.h / 2;
   return dy * Math.cos(rad) - dx * Math.sin(rad) < -card.h / 2 ? null : i;
 }

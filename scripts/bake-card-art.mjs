@@ -122,64 +122,19 @@ function drawBack(spec) {
   };
 }
 
-// ─── Cards held in a hand ─────────────────────────────────────────────────────
-//
-// A held card curls a little about its long axis: its edges stand lower than its middle, and the light runs down it.
+// ─── The viewer's own cards, their thickness in the picture ───────────────────
 
-/** `flat`'s pixels, every column dropped by the curl (`drop` px at both edges) and lit by `light(share of the width)`: what it multiplies and what white it adds. */
-function curled(w, h, flat, drop, light) {
-  const out = new Uint8Array(flat.length);
-  for (let x = 0; x < w; x++) {
-    const u = (x + 0.5) / w;
-    const down = drop * (2 * u - 1) ** 2;
-    const [times, white] = light(u);
-    for (let y = 0; y < h; y++) {
-      const from = ((y + 0.5 - down) * h) / (h - drop) - 0.5;
-      const y0 = Math.floor(from);
-      const share = from - y0;
-      const at = (row, c) => (row < 0 || row >= h ? 0 : flat[(row * w + x) * 4 + c]);
-      const [a0, a1] = [at(y0, 3) * (1 - share), at(y0 + 1, 3) * share];
-      const o = (y * w + x) * 4;
-      out[o + 3] = Math.round(a0 + a1);
-      for (let c = 0; c < 3 && a0 + a1 > 0; c++) {
-        const v = (at(y0, c) * a0 + at(y0 + 1, c) * a1) / (a0 + a1);
-        out[o + c] = Math.max(0, Math.min(255, Math.round(v * times + 255 * white)));
-      }
-    }
-  }
-  return encode(w, h, out);
-}
-
-const hump = (u, at, width) => Math.exp(-(((u - at) / width) ** 2));
 const PAPER_SIDE = "#A39B90";
 
-/** In shares of the back's width: how thick its stock shows at the right and the foot, its corner, and its curl. */
-const HELD_BACK = { side: 0.014, corner: 0.085, curl: 0.05 };
-function heldBack(spec) {
-  return (w, h) => {
-    const flat = pixels(w, h, (canvas) => {
-      const side = HELD_BACK.side * w;
-      const corner = HELD_BACK.corner * w;
-      canvas.drawRRect(CK.RRectXY(CK.XYWHRect(0, 0, w, h), corner, corner), paint("fill", color(rgb(PAPER_SIDE))));
-      canvas.clipRRect(CK.RRectXY(CK.XYWHRect(0, 0, w - side, h - side), corner, corner), CK.ClipOp.Intersect, true);
-      canvas.scale((w - side) / w, (h - side) / h);
-      drawBack(spec)(canvas, w, h);
-    }, 0);
-    return curled(w, h, flat, HELD_BACK.curl * w, (u) => [0.78 + 0.28 * hump(u, 0.4, 0.33), 0.08 * hump(u, 0.34, 0.13)]);
-  };
-}
-
-/** The viewer's own stock, in shares of its width: the side it shows, the lit rim round its face, its corner and its curl. */
-const HELD_STOCK = { side: 0.009, rim: 0.014, corner: 0.09, curl: 0.032, shade: 0.09 };
-function heldStock(w, h) {
+/** The viewer's own stock, in shares of its width: the side it shows, the lit rim round its face and its corner. */
+const HELD_STOCK = { side: 0.009, rim: 0.014, corner: 0.09 };
+function drawHeldStock(canvas, w, h) {
   const [side, rim, corner] = [HELD_STOCK.side * w, HELD_STOCK.rim * w, HELD_STOCK.corner * w];
-  const sheet = (inset, right, ink, round) => [CK.RRectXY(CK.XYWHRect(inset, inset, w - right - inset, 2 * h), round, round), paint("fill", color(rgb(ink)))];
-  const flat = pixels(w, h, (canvas) => {
-    canvas.drawRRect(...sheet(0, 0, PAPER_SIDE, corner));
-    canvas.drawRRect(...sheet(0, side, "#FFFFFF", corner));
-    canvas.drawRRect(...sheet(rim, side, CardFaceGradient[1], corner - rim));
-  }, 0);
-  return curled(w, h, flat, HELD_STOCK.curl * w, (u) => [1 - HELD_STOCK.shade * (1 - hump(u, 0.3, 0.42)), 0]);
+  const sheet = (inset, right, round) => CK.RRectXY(CK.XYWHRect(inset, inset, w - right - inset, 2 * h), round, round);
+  canvas.drawRRect(sheet(0, 0, corner), paint("fill", color(rgb(PAPER_SIDE))));
+  canvas.drawRRect(sheet(0, side, corner), paint("fill", color(rgb("#FFFFFF"))));
+  canvas.clipRRect(sheet(rim, side, corner - rim), CK.ClipOp.Intersect, true);
+  drawStock(canvas, w, h);
 }
 
 const drawFoil = (canvas, ww, hh) => line(canvas, color([255, 255, 255]), ww, hh);
@@ -228,12 +183,11 @@ const drawn = (draw, grain) => (w, h) => render(w, h, draw, grain);
 const jobs = [
   ...Object.entries(CardBacks).flatMap(([id, spec]) => [
     [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawBack(spec), 0)],
-    [`held_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), heldBack(spec)],
     [`foil_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawFoil, 0)],
     [`glint_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), glint(spec)],
   ]),
   ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawn(drawStock, GRAIN)],
-  ["stock_held", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, heldStock],
+  ["stock_held", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, drawn(drawHeldStock, GRAIN)],
   ["gloss_spot", 2 * CardGloss.spot.radius * BASE_SCALE, 2 * CardGloss.spot.radius * BASE_SCALE, drawn(drawGlossSpot, 0)],
 ];
 

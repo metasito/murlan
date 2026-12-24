@@ -1,10 +1,10 @@
-// tests/ui-rules/fanGeometry.test.ts — a seat's held hand: every count drawn, the side hands mirrored, every hand arched in
-// toward its own player with its heads to the pile, and the bounds hold any count. Where the browser draws them is tests/e2e/fanGeometry.spec.ts's.
+// tests/ui-rules/fanGeometry.test.ts — a seat's held hand: every count drawn, the side hands mirrored, every hand upright
+// before its own player's face and short of its eyes, off the table's rim, and the bounds hold any count. Where the browser draws them is tests/e2e/fanGeometry.spec.ts's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD_BACK_H, CARD_BACK_W } from "../../components/cardFaceModel.ts";
 import { keyScale, seatDisc } from "../../components/seatLayout.ts";
-import { drawnFanBounds, FAN, fanCorners, flattened, heldFan, stoodIn } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanSpread, flattened, heldFan, REST, stoodIn } from "../../components/fanGeometry.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
@@ -24,74 +24,78 @@ test("the right hand is the left's in a mirror", () => {
   }
 });
 
-const TOWARD = { top: [0, 1], left: [1, 0], right: [-1, 0] } as const;
 const middleOf = (corners: [number, number][]) => [0, 1].map((axis) => corners.reduce((sum, corner) => sum + corner[axis]!, 0) / 4) as [number, number];
+const SIDES = ["top", "left", "right"] as const;
 
-test("each hand is held out from its medal toward the pile, its cards' heads that way, clear of the medal", () => {
-  for (const side of ["top", "left", "right"] as const) {
-    const [tx, ty] = TOWARD[side];
-    const along = ([x, y]: readonly [number, number]) => x * tx + y * ty;
+/** Where a figure's eyes end, under its medal's middle, in shares of the medal. */
+const EYES = 0.18;
+
+test("a hand is held up under its player's eyes: heads over feet, its middle card the highest, no card before the eyes in any pose", () => {
+  for (const side of SIDES)
     for (const n of COUNTS) {
-      const fan = heldFan(side, n, 1);
-      near(along([fan.grip.x, fan.grip.y]), (side === "top" ? FAN.out.top : FAN.out.side) * keyScale(1), `${side}: the hand stands toward the pile`);
-      assert.ok(along([fan.grip.x, fan.grip.y]) + Math.min(...fan.backs.flatMap((back) => back.corners.map(along))) > seatDisc(1, side) / 2, `${side} ${n}: the hand lies on its own medal`);
+      const { backs, grip } = heldFan(side, n, 1);
+      assert.equal(grip.x, 0, `${side}: held off to one side`);
+      const heads = backs.map(({ corners: [a, b] }) => (a[1] + b[1]) / 2);
+      backs.forEach(({ corners: [a, b, c, d] }, i) => assert.ok((a[1] + b[1]) / 2 < (c[1] + d[1]) / 2, `${side} ${n}, back ${i} lies head down`));
+      if (n > 2) assert.ok(heads[Math.floor(n / 2)]! < Math.min(heads[0]!, heads.at(-1)!), `${side} ${n}: no arch`);
+      for (const pose of [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }]) {
+        const highest = Math.min(...fanCorners({ dx: 0, dy: 0 }, side, n, 1, pose).flat().map(([, y]) => y));
+        assert.ok(highest > EYES * seatDisc(1, side), `${side} ${n}, lift ${pose.lift}: a card reaches ${highest}`);
+      }
     }
-    const full = heldFan(side, 13, 1);
-    const [ends, middle] = [full.backs[0]!, full.backs[6]!].map((back) => along(middleOf(back.corners)));
-    assert.ok(middle! > ends! + 5, `${side}: the hand arches in toward its player`);
+});
+
+test("the feet meet: the cards of a full hand stand closer under the grip than one card is wide", () => {
+  for (const side of SIDES) {
+    const { backs } = heldFan(side, 13, 1);
+    const feet = backs.map(({ corners: [, , c, d] }) => [(c[0] + d[0]) / 2, (c[1] + d[1]) / 2] as const);
+    for (const [x, y] of feet) assert.ok(Math.hypot(x, y) < 0.2 * backs[0]!.w, `${side}: a foot stands at ${x}, ${y}`);
   }
 });
 
-test("a hand stands on the line from its player to the pile: its two ends mirror across it", () => {
-  for (const side of ["top", "left", "right"] as const) {
-    const across = side === "top" ? 0 : 1;
-    for (const n of COUNTS.slice(1)) {
-      const middles = heldFan(side, n, 1).backs.map((back) => middleOf(back.corners));
-      middles.forEach((m, i) => {
-        const facing = middles[n - 1 - i]!;
-        assert.ok(Math.abs(m[across] + facing[across]) < 1.5 && Math.abs(m[1 - across]! - facing[1 - across]!) < 1.5, `${side} ${n}, back ${i}: ${m} against ${facing}`);
-      });
-    }
+test("a hand opens to 116 degrees at a full one and flattens as cards leave", () => {
+  assert.deepEqual([13, 9, 6, 3, 1].map((n) => Math.round(fanSpread(n))), [116, 92, 65, 29, 0]);
+  for (let n = 2; n <= 27; n++) assert.ok(fanSpread(n) >= fanSpread(n - 1) && (n < 3 || fanSpread(n) / (n - 1) <= fanSpread(n - 1) / (n - 2)), `${n} cards`);
+});
+
+test("the front card stands at the pile's end of a side hand", () => {
+  for (const [side, toPile] of [["left", 1], ["right", -1]] as const) {
+    const { backs } = heldFan(side, 9, 1);
+    assert.ok(toPile * middleOf(backs.at(-1)!.corners)[0] > toPile * middleOf(backs[0]!.corners)[0], side);
   }
 });
 
-test("the last card is held apart: larger than a hand's, and tipped", () => {
-  const [last, one] = [heldFan("top", 1, 1).backs[0]!, heldFan("top", 2, 1).backs[0]!];
-  assert.ok(last.h > 1.1 * one.h);
-  const [a, b] = last.corners;
-  assert.ok(Math.abs(Math.atan2(b![1] - a![1], b![0] - a![0])) > (5 * Math.PI) / 180, "it lies square");
-});
-
-test("a hand is held in depth: a card's head stands nearer the eye than its foot, and the card is drawn shorter than it is", () => {
-  const { corners: [a, b, c, d], h } = heldFan("top", 13, 1).backs[6]!;
-  const width = (p: [number, number], q: [number, number]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-  assert.ok(width(c!, d!) > width(a!, b!) + 1, "the head, toward the pile, is no wider than the foot");
-  assert.ok(width(a!, d!) < 0.95 * h, "the card lies flat");
+test("the last card is held apart: larger than a hand's, and nearly upright", () => {
+  for (const side of SIDES) {
+    const [last, one] = [heldFan(side, 1, 1).backs[0]!, heldFan(side, 2, 1).backs[0]!];
+    assert.ok(last.h > 1.1 * one.h);
+    assert.ok(Math.abs(last.turn) > 1 && Math.abs(last.turn) < 6, `${side}: turned ${last.turn}`);
+  }
 });
 
 /** `clothOf`'s, which components/table/tablePicture.tsx keeps beside the picture it measures. */
 const CLOTH = { rimW: 576, rim: 14, corner: 88 };
 
-test("every card of every hand shows cloth between it and the table's rim", () => {
+test("no card of a side hand touches the table's rim", () => {
   let tightest = { by: Infinity, at: "" };
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const { rim, anchors, seatPoint, scale } = tableLayout({ width, height, insets });
-      const u = rim.w / CLOTH.rimW;
-      const cloth = { left: rim.x + CLOTH.rim * u, right: rim.x + rim.w - CLOTH.rim * u, top: rim.y + CLOTH.rim * u, corner: CLOTH.corner * u };
-      const inside = (x: number, y: number) => {
-        const [fromSide, fromTop] = [Math.min(x - cloth.left, cloth.right - x), y - cloth.top];
-        if (fromSide >= cloth.corner || fromTop >= cloth.corner) return Math.min(fromSide, fromTop);
-        return cloth.corner - Math.hypot(cloth.corner - fromSide, cloth.corner - fromTop);
+      const corner = CLOTH.corner * (rim.w / CLOTH.rimW) + CLOTH.rim;
+      const outside = (x: number, y: number) => {
+        const fromSide = Math.min(x - rim.x, rim.x + rim.w - x);
+        if (fromSide >= corner || y - rim.y >= corner) return -Math.min(fromSide, y - rim.y);
+        return Math.hypot(corner - fromSide, corner - (y - rim.y)) - corner;
       };
-      for (const side of ["top", "left", "right"] as const)
+      for (const side of ["left", "right"] as const)
         for (let n = 1; n <= 18; n++)
-          for (const [x, y] of fanCorners(seatPoint(side), side, n, scale).flat()) {
-            const by = inside(anchors.pile.x + x, anchors.pile.y + y);
-            if (by < tightest.by) tightest = { by, at: `${side}, ${n} cards, ${width}x${height} ${name}` };
-          }
+          for (const pose of [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }])
+            for (const [x, y] of fanCorners(seatPoint(side), side, n, scale, pose).flat()) {
+              const by = outside(anchors.pile.x + x, anchors.pile.y + y);
+              if (by < tightest.by) tightest = { by, at: `${side}, ${n} cards, ${width}x${height} ${name}` };
+            }
     }
-  assert.ok(tightest.by >= 3, `${tightest.by.toFixed(1)} pt of cloth: ${tightest.at}`);
+  assert.ok(tightest.by >= 1, `${tightest.by.toFixed(1)} pt off the rim: ${tightest.at}`);
 });
 
 test("a short hand opens wider per card than a full one", () => {
@@ -110,7 +114,7 @@ test("drawnFanBounds is the most of every count's", () => {
     assert.ok(Math.max(...top.map(([, y]) => y)) <= b.topReach + 0.01, `top reach at ${n}`);
     assert.ok(Math.max(...top.map(([x]) => x)) - Math.min(...top.map(([x]) => x)) <= b.topW + 0.01, `top width at ${n}`);
     assert.ok(Math.max(...left.map(([x]) => x)) <= b.sideReach + 0.01, `side reach at ${n}`);
-    assert.ok(2 * Math.max(...left.map(([, y]) => Math.abs(y))) <= b.sideH + 0.01, `side height at ${n}`);
+    assert.ok(Math.max(...left.map(([, y]) => y)) <= b.sideFoot + 0.01, `side foot at ${n}`);
   }
   near(drawnFanBounds(2).topW, keyScale(2) * drawnFanBounds(1).topW, "the bounds scale with the table's furniture");
 });
@@ -149,29 +153,24 @@ test("a hand cards left starts closing up from where it stood: between the same 
     }
 });
 
-test("a back is the game's own card back, at the hand's size", () => {
+test("a back is the game's own card back", () => {
   const { w, h } = heldFan("top", 13, 1).backs[0]!;
-  near(h, FAN.cardH * keyScale(1), "height");
   near(w / h, CARD_BACK_W(1) / CARD_BACK_H(1), "its proportions");
 });
 
-test("a shadow falls down the screen however its back is turned", () => {
-  for (const side of ["top", "left", "right"] as const)
-    for (const n of [1, 6, 13])
-      for (const { matrix: m, down } of heldFan(side, n, 1).backs) {
-        const drawn = ([x, y]: [number, number]) => [(m[0]! * x + m[4]! * y + m[12]!) / (m[3]! * x + m[7]! * y + m[15]!), (m[1]! * x + m[5]! * y + m[13]!) / (m[3]! * x + m[7]! * y + m[15]!)] as const;
-        const [from, to] = [drawn([0, 0]), drawn([down.x, down.y])];
-        assert.ok(to[1] > from[1] && Math.abs(to[0] - from[0]) < 0.45 * (to[1] - from[1]), `${side} ${n}: ${to[0] - from[0]}, ${to[1] - from[1]}`);
-      }
+test("a held card's shadow falls on the one behind it, and the last card's straight down", () => {
+  for (const [side, outward] of [["top", -1], ["left", -1], ["right", 1]] as const) {
+    for (const { casts } of heldFan(side, 6, 1).backs) assert.ok(casts[1]!.x * outward > 0 && casts[1]!.y > 0, side);
+    const [contact, fall] = heldFan(side, 1, 1).backs[0]!.casts;
+    assert.deepEqual([contact!.x, contact!.y, fall!.x], [0, 0, 0]);
+    assert.ok(fall!.y > 2, side);
+  }
 });
 
-test("the light leaves a hand card by card: strongest near the front back, and none darker than half", () => {
-  for (const side of ["top", "left", "right"] as const) {
+test("the light is above: the front card the clearest of the middle ones, every foot in shade, none darker than half", () => {
+  for (const side of SIDES) {
     const lights = heldFan(side, 13, 1).backs.map((b) => b.light);
-    const sheens = lights.map((l) => l.sheen);
-    const brightest = sheens.indexOf(Math.max(...sheens));
-    assert.ok(brightest >= 9, `${side}: the sheen stands at back ${brightest}`);
-    for (let i = 1; i <= brightest; i++) assert.ok(sheens[i]! > sheens[i - 1]!, `${side}, back ${i}`);
-    for (const { dark } of lights) assert.ok(dark >= 0 && dark < 0.5, `${side}: ${dark}`);
+    for (const { dark, foot, head } of lights) assert.ok(dark >= 0 && head >= 0 && foot > dark && dark + foot < 0.6, `${side}: ${dark} ${foot}`);
+    assert.ok(lights[0]!.dark > lights[6]!.dark, `${side}: the last card is as light as the middle one`);
   }
 });

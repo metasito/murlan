@@ -1,6 +1,6 @@
 // tests/native/heldHand.test.tsx — an opponent's hand draws every back it holds, each one flat view
 // with its whole 3D transform baked into one `matrix`, flat on one plane where iOS would cut tilted views through each other, and no back goes through a mask view or a blend (plan Q6). The hand
-// moves as one, on every platform: each beat ends where it began, and reduced motion plays none.
+// moves as one, on every platform: each beat ends where it began, a pass lets the hand down, and reduced motion plays none.
 import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { Platform, StyleSheet } from 'react-native';
@@ -9,7 +9,7 @@ import type { TestInstance } from 'test-renderer';
 import { useSharedValue } from 'react-native-reanimated';
 
 import { TABLE_AT_REST } from '@/components/table/cardRects';
-import { heldFan } from '@/components/fanGeometry';
+import { handShift, heldFan } from '@/components/fanGeometry';
 import { LAYOUT, OpponentSeat } from './helpers/tableSeat';
 import { CardTableProvider, useCardTableValue, type HandPoses } from '@/components/table/useCardRects';
 import { setMotionPreference } from '@/lib/accessibility';
@@ -75,10 +75,11 @@ describe("an opponent's hand as things happen to its seat", () => {
   );
   const pose = () => JSON.stringify((getAnimatedStyle(screen.getByTestId('seat-hand', opts)) as { transform: object[] }).transform);
   const wait = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-  const REST = '[{"scaleX":1},{"scaleY":1}]';
-  const EVENTS = [['its turn', { isActive: true }], ['a pass', { passed: true }], ['a play', { cardCount: 6 }]] as const;
+  const REST = '[{"translateY":0},{"scale":1}]';
+  const LET_DOWN = JSON.stringify([{ translateY: handShift({ lift: 0, low: 1 }, 1).dy }, { scale: 1 }]);
+  const EVENTS = [['its turn', { isActive: true }, REST], ['a pass', { passed: true }, LET_DOWN], ['a play', { cardCount: 6 }, REST]] as const;
 
-  it.each(EVENTS)('moves for %s and settles exactly where it began', async (_name, change) => {
+  it.each(EVENTS)('moves for %s and settles exactly where it began, or let down after a pass', async (_name, change, settled) => {
     const view = await render(seat({}));
     await wait(1000);
     expect(pose()).toBe(REST);
@@ -86,7 +87,7 @@ describe("an opponent's hand as things happen to its seat", () => {
     await wait(100);
     expect(pose()).not.toBe(REST);
     await wait(2000);
-    expect(pose()).toBe(REST);
+    expect(pose()).toBe(settled);
   });
 
   it('settles exactly where it began when a play and then a pass cut its turn\'s beat short', async () => {
@@ -102,10 +103,10 @@ describe("an opponent's hand as things happen to its seat", () => {
     expect(pose()).not.toBe(raised);
     await view.rerender(seat({ cardCount: 4, passed: true }));
     await wait(3000);
+    expect(pose()).toBe(LET_DOWN);
+    await view.rerender(seat({ cardCount: 4 }));
+    await wait(1000);
     expect(pose()).toBe(REST);
-    await view.rerender(seat({ cardCount: 4, isActive: true }));
-    await wait(100);
-    expect(pose()).not.toBe(REST);
   });
 
   it('leaves the throw that empties it the pose it was thrown from', async () => {
@@ -120,13 +121,13 @@ describe("an opponent's hand as things happen to its seat", () => {
     expect(poses.get('top')!()).toEqual(raised);
   });
 
-  it.each(EVENTS)('stays still for %s under reduced motion', async (_name, change) => {
+  it.each(EVENTS)('goes for %s at once to where it settles under reduced motion', async (_name, change, settled) => {
     setMotionPreference('on');
     const view = await render(seat({}));
     await view.rerender(seat(change));
     for (let t = 0; t < 1000; t += 50) {
       await wait(50);
-      expect(pose()).toBe(REST);
+      expect(pose()).toBe(settled);
     }
   });
 });

@@ -2,7 +2,7 @@
 // table's rules (TABLE_RULES) as it does at rest: off every name, badge, note and pile, on every phone and safe area.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fanCorners, handStretch, heldFan, REST, type HandPose } from "../../components/fanGeometry.ts";
+import { fanCorners, handShift, REST, type HandPose } from "../../components/fanGeometry.ts";
 import type { OpponentSide } from "../../components/seatLayout.ts";
 import { beatFor, type HandState } from "../../components/table/handBeats.ts";
 import { brokenRules, tableRects, type RectName, type TableState } from "../../components/tableRects.ts";
@@ -16,36 +16,35 @@ test("each event plays its own beat, and nothing else plays one", () => {
   assert.equal(to({}), null);
   assert.equal(to({ held: 13, dealing: true }), null, "the count climbs while the deal lands");
   assert.equal(to({ onTurn: false }, { onTurn: true }), null, "a turn that ends without a play");
-  assert.ok(to({}, { dealing: true })!.open < 1, "the dealt hand opens");
+  assert.ok(to({}, { dealing: true })!.lift > 0, "the dealt hand is taken up");
   assert.ok(to({ onTurn: true })!.lift > 0, "the turn holds the hand up");
-  assert.ok(to({ passed: true })!.lift < 0, "a pass draws back");
+  assert.equal(to({ passed: true }), null, "a pass lets the hand down and leaves it there");
   assert.equal(to({ passed: false }, { passed: true }), null);
 });
 
 test("a play recoils over the turn it ends, harder the more cards leave, up to five", () => {
   const recoil = (cards: number) => to({ held: 9 - cards }, { onTurn: true })!;
   assert.ok(recoil(1).lift < 0);
-  assert.ok(recoil(5).lift < recoil(1).lift && recoil(5).open < recoil(1).open);
+  assert.ok(recoil(5).lift < recoil(1).lift);
   assert.deepEqual(recoil(8), recoil(5));
 });
 
 test("at rest a hand's pose is no transform at all", () => {
-  for (const [side] of SIDES) assert.deepEqual(handStretch(side, REST), { sx: 1, sy: 1 });
+  assert.deepEqual(handShift(REST, 1), { s: 1, dy: 0 });
 });
 
-const PEAKS: HandPose[] = [to({}, { dealing: true })!, to({ onTurn: true })!, to({ passed: true })!, to({ held: 8 })!, to({ held: 4 })!];
+const peak = (beat: { lift: number } | null): HandPose => ({ ...REST, lift: beat!.lift });
+const PEAKS: HandPose[] = [peak(to({}, { dealing: true })), peak(to({ onTurn: true })), peak(to({ held: 8 })), peak(to({ held: 4 })), { ...REST, low: 1 }];
 
-test("the hand's grip stays put through every beat, while its cards come nearer or draw back", () => {
+test("a lift brings a hand nearer and up, a recoil draws it back, and a pass lets it down as it is", () => {
   for (const [side] of SIDES)
     for (const pose of PEAKS) {
-      const reach = (posed: HandPose) => {
-        const { grip } = heldFan(side, 9, 1);
-        const [x, y] = [0, 1].map((axis) => fanCorners({ dx: 0, dy: 0 }, side, 9, 1, posed)[4]!.reduce((sum, corner) => sum + corner[axis]!, 0) / 4);
-        assert.ok(Math.hypot(x! - grip.x, y! - grip.y) < 1.5, `${side}, lift ${posed.lift}: the middle card leaves the grip`);
-        const along = fanCorners({ dx: 0, dy: 0 }, side, 9, 1, posed)[4]!.map((corner) => corner[side === "top" ? 1 : 0]);
-        return Math.max(...along) - Math.min(...along);
-      };
-      assert.equal(Math.sign(reach(pose) - reach(REST)), Math.sign(pose.lift), `${side}, lift ${pose.lift}: a lift draws it larger, a draw back smaller`);
+      const middle = (posed: HandPose) => fanCorners({ dx: 0, dy: 0 }, side, 9, 1, posed)[4]!;
+      const [now, rest] = [middle(pose), middle(REST)];
+      const width = ([a, b]: [number, number][]) => Math.hypot(a![0] - b![0], a![1] - b![1]);
+      assert.equal(Math.sign(width(now) - width(rest)), Math.sign(pose.lift), `${side}, lift ${pose.lift}`);
+      if (pose.lift !== 0) assert.equal(Math.sign(rest[0]![1] - now[0]![1]), Math.sign(pose.lift), `${side}, lift ${pose.lift}: its head`);
+      if (pose.low) assert.ok(now[0]![1] > rest[0]![1] + 2, `${side}: a hand let down stands no lower`);
     }
 });
 
@@ -76,7 +75,7 @@ test("at the peak of every beat a hand keeps the table's rules", () => {
               looked++;
             }
             for (const rule of brokenRules({ ...table, ...drawn }))
-              broken.add(`${rule}: ${width}x${height} ${inset}, ${cards} cards, pile ${pile}, lift ${pose.lift.toFixed(2)} open ${pose.open.toFixed(2)}`);
+              broken.add(`${rule}: ${width}x${height} ${inset}, ${cards} cards, pile ${pile}, lift ${pose.lift.toFixed(2)} low ${pose.low}`);
           }
         }
   assert.ok(looked > 1000, `only ${looked} hands looked at`);

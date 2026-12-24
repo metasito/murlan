@@ -180,12 +180,12 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pileY = Math.max(highest, Math.min(halfway, liftClear));
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
-  const { sideReach, topW } = drawnFanBounds(scale);
+  const { sideReach, sideFoot, topW } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
   const noteH = Math.ceil(tableNoteRowH(scale));
-  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - phraseRoomH(scale) - seatFoot);
+  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideFoot);
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };

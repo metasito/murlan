@@ -5,7 +5,6 @@ import { test, expect } from "./fixtures";
 import { FAN, heldFan } from "../../components/fanGeometry";
 import { keyScale } from "../../components/seatLayout";
 
-const HEADS = { top: 180, left: 90, right: -90 } as const;
 const GRIP = { x: 300, y: 300 };
 
 test("each back of every seat's hand stands where one camera over a held fan sees it", async ({ page }) => {
@@ -15,7 +14,7 @@ test("each back of every seat's hand stands where one camera over a held fan see
     for (const n of [2, 4, 13, 18]) {
       const { backs } = heldFan(side, n, 1);
       const boxes = await page.evaluate(
-        ({ heads, n, w, h, radius, depth, lean, wrap, step, first }) => {
+        ({ turns, w, h, foot, depth, pitch, yaw, thick }) => {
           const table = document.getElementById("t")!;
           table.innerHTML = "";
           const node = (parent: HTMLElement, css: string) => {
@@ -23,29 +22,24 @@ test("each back of every seat's hand stands where one camera over a held fan see
             el.style.cssText = `position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;${css}`;
             return parent.appendChild(el);
           };
-          const turned = node(table, `transform:rotate(${heads}deg)`);
-          const camera = node(turned, `perspective:${depth}px;perspective-origin:0 0`);
-          const hand = node(camera, `transform-style:preserve-3d;transform:rotateX(${-lean}deg)`);
-          const half = ((n - 1) / 2) * step;
-          return Array.from({ length: n }, (_, i) => {
-            const turn = first * (half - i * step);
-            const pivot = node(hand, `transform-style:preserve-3d;transform:translateY(${radius}px) rotate(${turn}deg) translateY(${-radius}px)`);
-            const card = node(pivot, `width:${w}px;height:${h}px;left:${-w / 2}px;top:${-h / 2}px;transform-origin:50% 50%;transform:rotateY(${(wrap * turn) / Math.max(half, step * 6)}deg)`);
-            const r = card.getBoundingClientRect();
+          const camera = node(table, `perspective:${depth}px;perspective-origin:0 0`);
+          const leant = node(camera, `transform-style:preserve-3d;transform:rotateX(${-pitch}deg)`);
+          const hand = node(leant, `transform-style:preserve-3d;transform:rotateY(${yaw}deg)`);
+          return turns.map((turn, i) => {
+            const held = node(hand, `transform-style:preserve-3d;transform:translateZ(${i * thick}px) rotate(${turn}deg)`);
+            const r = node(held, `width:${w}px;height:${h}px;left:${-w / 2}px;top:${(foot - 1) * h}px`).getBoundingClientRect();
             return [r.left, r.top, r.right, r.bottom];
           });
         },
         {
-          heads: HEADS[side],
-          n,
+          turns: backs.map((back) => back.turn),
           w: backs[0]!.w,
           h: backs[0]!.h,
-          radius: FAN.radius * u,
+          foot: FAN.foot,
           depth: FAN.perspective * u,
-          lean: FAN.lean,
-          wrap: FAN.wrap,
-          step: Math.min(FAN.step, (side === "top" ? FAN.spread.top : FAN.spread.side) / (n - 1)),
-          first: side === "right" ? -1 : 1,
+          pitch: FAN.pitch,
+          yaw: side === "top" ? FAN.top.yaw : (side === "right" ? -1 : 1) * FAN.side.yaw,
+          thick: FAN.thick * u,
         }
       );
       backs.forEach((back, i) => {
