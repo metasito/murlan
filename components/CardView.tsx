@@ -210,8 +210,8 @@ export function HeldCardArt() {
   if (Platform.OS !== "android") return null;
   return (
     <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
-      {FACE_ART.map((art) => (
-        <Image key={art()} testID="held-art" source={art()} resizeMode="stretch" style={styles.unseen} />
+      {FACE_ART.map((art, i) => (
+        <Image key={i} testID="held-art" source={art()} resizeMode="stretch" style={styles.unseen} />
       ))}
     </View>
   );
