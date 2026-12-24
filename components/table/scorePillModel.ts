@@ -91,12 +91,12 @@ export function pricedWords(
   pricing: Pricing = "linear"
 ): PillWords {
   const grown = Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
-  const width = (face: "regular" | "bold", size: number, words: string, tracking = 0) =>
-    faceWordsWidth(face, { size: tableFontSize(size, unit) * grown, tracking: tracking * unit * grown, upper: false }, locale, words, pricing);
+  const width = (face: "regular" | "bold", size: number, words: string, tracking = 0, tabular = false) =>
+    faceWordsWidth(face, { size: tableFontSize(size, unit) * grown, tracking: tracking * unit * grown, upper: false, tabular }, locale, words, pricing);
   if (score === null) return { title: width("regular", FontSize.xs, t("scorePill.standings"), CHIP_PX.tracking) };
   return {
     you: width("regular", FontSize.xs, t("scorePill.you"), CHIP_PX.tracking),
-    total: width("bold", FontSize.sm, String(score.total)) + width("regular", FontSize.xs, `/${score.target}`),
+    total: width("bold", FontSize.sm, String(score.total), 0, true) + width("regular", FontSize.xs, `/${score.target}`, 0, true),
     place: width("bold", FontSize.xs, score.place) + 2 * CHIP_PX.badgePadH * unit,
   };
 }

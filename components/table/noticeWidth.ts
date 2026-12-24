@@ -80,9 +80,10 @@ export function wordsWidth(
 }
 
 /** `wordsWidth` in one of the notice faces, for words set outside a notice. */
-export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { size: number; tracking: number; upper: boolean }, locale: NoticeLocale, words: string, pricing: Pricing = "snapped"): number {
+export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { size: number; tracking: number; upper: boolean; tabular?: boolean }, locale: NoticeLocale, words: string, pricing: Pricing = "snapped"): number {
   const f = TEXT_METRICS.faces[face];
-  return wordsWidth({ upem: f.upem, widest: f.widestGlyph, advances: f.advances, ...set }, locale, words, pricing);
+  const advances = set.tabular ? { ...f.advances, ...f.tabularDigits } : f.advances;
+  return wordsWidth({ upem: f.upem, widest: f.widestGlyph, ...set, advances }, locale, words, pricing);
 }
 
 /** GIOCA's sub-label as the key sets it: the words in at most two lines of the key's width, or null where they would be clipped. */
