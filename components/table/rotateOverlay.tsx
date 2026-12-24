@@ -11,16 +11,18 @@ import { CardView } from "@/components/CardView";
 import { MenuButton } from "@/components/MenuButton";
 import { tableScale } from "@/components/cardFaceModel";
 import { keyScale } from "@/components/seatLayout";
+import { MiniTable } from "./miniTable";
 import { TableText } from "./TableText";
 import { portraitOverlayStyles } from "./chrome";
 import { ROTATE_SETTLED, ROTATE_UPRIGHT, rotateGlyphAngle } from "./rotateGlyph";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import { useTableFeltId } from "@/lib/cosmetics";
 import { landscapeHelp, turnToLandscape, useOrientedWindow, type LandscapeHelp } from "@/lib/device/orientation";
 import type { Card } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { SINE_EASE, useAmbient, useOwnedValue } from "@/lib/motion";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import { Colors, FeltGradient, FontSize, Gradient, Motion, motionMs, Radius, Spacing } from "@/lib/theme";
+import { Colors, FontSize, Gradient, Motion, motionMs, Radius, Spacing } from "@/lib/theme";
 
 const BODY_LEADING = 1.45;
 const PHONE = { w: 184, h: 92, bezel: 5 };
@@ -75,16 +77,17 @@ function FannedCard({ card, spread, keyframes, moving }: (typeof FAN)[number] & 
 
 /** The table in the player's hand, turning the way they are asked to turn it; lying still for a window, which nobody turns. */
 function TurningTable({ turns, unit }: { turns: boolean; unit: number }) {
+  const cloth = useTableFeltId();
   const turning = useAmbient(turns ? { keyframes: TURNING, duration: PERIOD } : null);
   return (
     <View style={{ width: PHONE.w * unit, height: (turns ? PHONE.w : PHONE.h) * unit, alignItems: "center", justifyContent: "center" }}>
       <View style={{ transform: [{ scale: unit }] }}>
         <Animated.View style={[styles.phone, LYING, turning]}>
-          <LinearGradient colors={FeltGradient} style={styles.felt}>
+          <MiniTable cloth={cloth} style={styles.felt}>
             {FAN.map((held) => (
               <FannedCard key={held.card.id} {...held} moving={turns} />
             ))}
-          </LinearGradient>
+          </MiniTable>
         </Animated.View>
       </View>
     </View>
@@ -176,6 +179,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.action,
     backgroundColor: Colors.bg,
   },
-  felt: { flex: 1, borderRadius: Radius.md, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  felt: { flex: 1, borderRadius: Radius.md },
   card: { position: "absolute" },
 });

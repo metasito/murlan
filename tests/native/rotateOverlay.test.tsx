@@ -9,7 +9,8 @@ import { Platform } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
 import { RotateOverlay } from '@/components/table/rotateOverlay';
-import { Motion } from '@/lib/theme';
+import { DEFAULT_CARD_BACK, DEFAULT_TABLE_FELT, setCosmetics, TABLE_FELT_IDS } from '@/lib/cosmetics';
+import { Motion, TablePlain } from '@/lib/theme';
 import { en as locale } from '@/locales/en';
 
 const ANNOUNCEMENT = `${locale['gameTable.rotateTitle']}. ${locale['gameTable.rotateBody']}`;
@@ -35,6 +36,14 @@ describe('the portrait cover', () => {
       expect(view.queryAllByText(line, { includeHiddenElements: true }).length).toBeGreaterThan(0);
     }
   });
+});
+
+it.each(TABLE_FELT_IDS)('the cover draws the %s table to a player who chose it', async (felt) => {
+  setCosmetics(DEFAULT_CARD_BACK, felt);
+  const view = await render(<RotateOverlay up />);
+  expect(view.getByTestId(`mini-table-${felt}`, { includeHiddenElements: true })).toHaveStyle({ backgroundColor: TablePlain[felt].cloth });
+  await view.unmount();
+  setCosmetics(DEFAULT_CARD_BACK, DEFAULT_TABLE_FELT);
 });
 
 describe('the cover once the window has turned', () => {

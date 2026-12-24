@@ -1,10 +1,10 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CardView } from "@/components/CardView";
 import type { Card } from "@/lib/game/gameEngine";
 import { MenuCard } from "@/components/MenuCard";
+import { MiniTable } from "@/components/table/miniTable";
 import { useSettings } from "@/context/SettingsContext";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
@@ -13,7 +13,6 @@ import {
   CARD_BACK_IDS,
   TABLE_FELT_IDS,
   cardBackNameKey,
-  getTableFelt,
   tableFeltNameKey,
   type CardBackId,
   type TableFeltId,
@@ -125,26 +124,13 @@ export function LookPicker() {
       </OptionGroup>
 
       <OptionGroup label={t("profile.lookTableFelt")}>
-        {TABLE_FELT_IDS.map((id: TableFeltId) => {
-          const stops = getTableFelt(id);
-          return (
-            <Option
-              key={id}
-              label={t(tableFeltNameKey(id))}
-              selected={id === tableFelt}
-              onPress={() => setTableFelt(id)}
-            >
-              <LinearGradient
-                colors={[stops[0], stops[2], stops[4]]}
-                start={{ x: 0.2, y: 0 }}
-                end={{ x: 0.8, y: 1 }}
-                style={styles.felt}
-              >
-                <CardView card={STAND_IN} faceDown backId={cardBack} scale={ON_FELT_SCALE} decorative />
-              </LinearGradient>
-            </Option>
-          );
-        })}
+        {TABLE_FELT_IDS.map((id: TableFeltId) => (
+          <Option key={id} label={t(tableFeltNameKey(id))} selected={id === tableFelt} onPress={() => setTableFelt(id)}>
+            <MiniTable cloth={id} style={styles.felt}>
+              <CardView card={STAND_IN} faceDown backId={cardBack} scale={ON_FELT_SCALE} decorative />
+            </MiniTable>
+          </Option>
+        ))}
       </OptionGroup>
     </View>
   );
@@ -186,8 +172,6 @@ const styles = StyleSheet.create({
   felt: {
     height: FELT_H,
     borderRadius: Radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
   },
   optionLabel: {
     fontFamily: Font.name,

@@ -86,11 +86,12 @@ export function useCardBackId(): CardBackId {
   return useSyncExternalStore(subscribe, readCardBack, readCardBack);
 }
 
-/** The felt the player chose, as its five gradient stops. */
+/** The felt the player chose. */
 export function useTableFeltId(): TableFeltId {
   return useSyncExternalStore(subscribe, readTableFelt, readTableFelt);
 }
 
+/** …as its five gradient stops. */
 export function useTableFelt(): FeltStops {
   return getTableFelt(useSyncExternalStore(subscribe, readTableFelt, readTableFelt));
 }
