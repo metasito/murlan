@@ -40,7 +40,7 @@ export function KeyFace({
   const corner = { borderRadius: KEY_CORNER * k };
   return (
     <View testID={testID} style={[corner, { backgroundColor: side }, style]}>
-      <Animated.View style={[styles.face, hugs ? styles.hugs : styles.fills, corner, { [hugs ? "marginBottom" : "bottom"]: SIDE * k, borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
+      <Animated.View style={[styles.face, hugs ? styles.hugs : styles.fills, corner, hugs ? { marginBottom: SIDE * k } : { bottom: SIDE * k }, { borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
         {children}
       </Animated.View>
     </View>
