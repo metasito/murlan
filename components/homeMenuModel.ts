@@ -13,8 +13,10 @@ export type HomeAction =
   | "online"
   | "passAndPlay";
 
+export type HomeMode = Extract<HomeAction, "online" | "friends" | "offline" | "passAndPlay">;
+
 /** The four ways to play, in the order they are offered. */
-const WAYS_TO_PLAY: HomeAction[] = ["offline", "friends", "online", "passAndPlay"];
+export const WAYS_TO_PLAY: readonly HomeMode[] = ["online", "friends", "offline", "passAndPlay"];
 
 export interface HomeTile {
   action: HomeAction;

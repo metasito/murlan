@@ -90,9 +90,9 @@ test("a table still holding a seat outranks every other hero", () => {
       menu.tiles.map((t) => t.action),
       [
         ...(state.savedGame ? ["resume"] : []),
-        "offline",
-        "friends",
         "online",
+        "friends",
+        "offline",
         "passAndPlay",
       ],
       `${describe(state)}: returning to a table took a way to play out of the grid`
