@@ -7,6 +7,11 @@ import { it as italian } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "components");
 
 const key = (name: string) => `${figureOf(name).hat} ${figureOf(name).medal[0]}`;
 const distinct = (names: string[]) => new Set(names.map(key)).size;
@@ -46,32 +51,39 @@ test("every hat and every medal is reached", () => {
 });
 
 const HATS = 3;
-const seated = <T,>(figures: T[], seat: number) => figures[(seat + 1) % figures.length];
 
-function assertSpread(names: string[], people: number) {
+function assertTable(names: string[], people: number) {
   const figures = figuresAt(names);
   const said = `${names.join(", ")}: ${figures.map((f) => `${f.hat} ${f.medal[0]}`).join(", ")}`;
-  assert.equal(new Set(figures.map((f) => f.hat)).size, Math.min(HATS, names.length), said);
-  figures.forEach((figure, seat) => {
-    if (seat < people) assert.deepEqual(figure, figureOf(names[seat]), said);
-    else assert.notEqual(figure.hat, seated(figures, seat).hat, said);
-    const twins = figures.filter((other) => other.hat === figure.hat);
-    assert.ok(twins.length <= 2, said);
-    assert.equal(new Set(twins.map((twin) => twin.medal)).size, twins.length, said);
-  });
+  names.slice(0, people).forEach((name, seat) => assert.deepEqual(figures[seat], figureOf(name), said));
+  const bots = figures.slice(people);
+  assert.equal(new Set(bots.map((f) => f.hat)).size, Math.min(HATS, bots.length), said);
+  const worn = new Set(figures.slice(0, people).map((f) => f.hat));
+  assert.equal(new Set(figures.map((f) => f.hat)).size, Math.min(HATS, worn.size + bots.length), said);
+  const look = (f: (typeof figures)[number]) => `${f.hat} ${f.medal[0]}`;
+  const own = new Set(figures.slice(0, people).map(look));
+  for (const bot of bots) assert.ok(!own.has(look(bot)), said);
 }
 
-test("one person and their bots share the hats out evenly, two alike never side by side nor on one colour", () => {
+test("every person keeps their own figure, and no hat comes twice while there are enough", () => {
   const ids = BOT_PERSONALITIES.map((p) => p.id);
   for (let i = 0; i < 40; i++) {
+    const person = (n: number) => `guest${i}-${n}`;
     for (const a of ids) {
-      assertSpread([`player${i}`, ...botSeatNames([a])], 1);
+      for (const people of [1, 2, 3]) assertTable([...Array.from({ length: people }, (_, n) => person(n)), ...botSeatNames([a])], people);
       for (const b of ids) {
-        assertSpread([`player${i}`, ...botSeatNames([a, b])], 1);
-        for (const c of ids) assertSpread([`player${i}`, ...botSeatNames([a, b, c])], 1);
+        for (const people of [1, 2]) assertTable([...Array.from({ length: people }, (_, n) => person(n)), ...botSeatNames([a, b])], people);
+        for (const c of ids) assertTable([person(0), ...botSeatNames([a, b, c])], 1);
       }
     }
   }
+});
+
+test("a room, a table, its podium and its result ask the one function, and tell it nothing but who sits there", () => {
+  const callers = readdirSync(root, { recursive: true, encoding: "utf8" }).filter((file) => /\.tsx?$/.test(file) && !file.endsWith("figureModel.ts"));
+  const calls = callers.flatMap((file) => [...readFileSync(path.join(root, file), "utf8").matchAll(/figuresAt\((?=[^)])/g)].map(() => file));
+  assert.ok(new Set(calls).size >= 4, calls.join(", "));
+  assert.equal(figuresAt.length, 1);
 });
 
 test("a bot that changes hands changes its own figure and nobody else's", () => {
@@ -80,30 +92,6 @@ test("a bot that changes hands changes its own figure and nobody else's", () => 
     for (const [seat, name] of [[1, "Marko"], [2, "Leon"], [3, "Arben"]] as const) {
       const after = figuresAt(before.with(seat, name));
       figuresAt(before).forEach((figure, other) => (other === seat ? assert.notDeepEqual(after[other], figure) : assert.deepEqual(after[other], figure)));
-    }
-  }
-});
-
-test("at a table of people whoever looks at it keeps their own look, and the hats are spread as evenly round them", () => {
-  for (let i = 0; i < 300; i++) {
-    const names = [0, 1, 2, 3].map((n) => `guest${i}-${n}`);
-    const me = i % 4;
-    const figures = figuresAt(names, me);
-    assert.deepEqual(figures[me], figureOf(names[me]));
-    assert.equal(new Set(figures.map((f) => f.hat)).size, 3, names.join(", "));
-    figures.forEach((f, seat) => assert.notEqual(f.hat, figures[(seat + 1) % 4].hat, names.join(", ")));
-    assert.equal(new Set(figures.map((f) => `${f.hat} ${f.medal[0]}`)).size, 4, names.join(", "));
-  }
-});
-
-test("in two teams, shown partner beside partner, no two alike stand next to each other either", () => {
-  for (let i = 0; i < 60; i++) {
-    for (const names of [[`player${i}`, "Luan", "Besnik", "Gent"], [0, 1, 2, 3].map((n) => `guest${i}-${n}`)]) {
-      const figures = figuresAt(names, 0, true);
-      const shown = [0, 2, 1, 3].map((seat) => figures[seat].hat);
-      assert.deepEqual(figures[0], figureOf(names[0]));
-      assert.equal(new Set(shown).size, 3, names.join(", "));
-      shown.slice(1).forEach((hat, at) => assert.notEqual(hat, shown[at], `${names.join(", ")}: ${shown.join(", ")}`));
     }
   }
 });

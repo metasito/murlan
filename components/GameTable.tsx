@@ -571,7 +571,7 @@ export function GameTable({
   const seating = React.useMemo<Seating>(() => ({ viewerSeat, players, opponents }), [viewerSeat, players, opponents]);
   const { frame, handCardH } = layout;
   const seated = players.map((p) => p.name).join("\n");
-  const looks = useMemo(() => figuresAt(seated.split("\n"), viewerSeat), [seated, viewerSeat]);
+  const looks = useMemo(() => figuresAt(seated.split("\n")), [seated]);
   const rowFigures: RowFigures = useMemo(() => {
     const rows: Record<string, Seated[]> = {};
     players.forEach((p, seat) => {
