@@ -414,6 +414,8 @@ export const sq: Record<keyof typeof en, string> = {
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Lëvizja jote nuk arriti në tavolinë. Kontrollo lidhjen dhe provo sërish.",
   "game.autoPassTitle": "Kalim automatik",
+  "game.autoPlayTitle": "Lojë automatike",
+  "game.autoPlayed": "{{username}} nuk përgjigjet – letra u luajt automatikisht",
   "game.seatLeft": "{{username}} – u largua",
   "game.endMatchVoteButton": "Voto për të përfunduar ndeshjen",
   "game.endMatchVoteShort": "Voto për përfundimin",
@@ -488,6 +490,7 @@ export const sq: Record<keyof typeof en, string> = {
   "scorePill.standings": "Renditja",
   "scorePill.race": "Deri në {{target}} pikë",
   "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
+  "seat.partnerA11yLabel": "{{name}} luan me ty",
   "seat.finishedA11yLabel": "Përfundoi në vendin {{position}}",
   "scorePill.a11yLabel_other": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
   "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} pikë.",

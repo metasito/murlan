@@ -128,7 +128,7 @@ export function RoomSeatList({
   const filling = bots ? botSeatNames(seated.filter((player) => !player).map(() => bots.personality)) : [];
   const names = seated.map((player) => player?.username ?? filling.shift());
   const known = names.flatMap((name, seat) => (name ? [{ name, seat }] : []));
-  const looks = figuresAt(known.map(({ name }) => name), Math.max(0, known.findIndex(({ seat }) => seated[seat]?.userId === myUserId)), teams);
+  const looks = figuresAt(known.map(({ name }) => name));
   const lookAt = (seat: number) => looks[known.findIndex((one) => one.seat === seat)];
   const size = Math.max(KEY_WORDS.floor, KEY_WORDS.size * k);
 

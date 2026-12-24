@@ -2,7 +2,7 @@
 // holds the table to it. JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
-import { keyScale, SEAT_COUNT, SEAT_LINE, seatNameSet, type SeatLine } from "../seatLayout.ts";
+import { keyScale, PARTNER_MARK, SEAT_COUNT, SEAT_LINE, seatNameSet, type SeatLine } from "../seatLayout.ts";
 import type { Rect } from "../tableLayout.ts";
 import { faceWordsWidth, noticeWidth, vacatedName, widestDigits, type NoticeContent, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
 
@@ -50,6 +50,11 @@ export function roomBeside(line: SeatLine, name: string, mark: SeatMarkState | n
   const room = line.right - line.left - SEAT_COUNT.gap * keyScale(scale);
   const need = markNeed(name, mark, room, textUnit(scale, osFontScale), locale, "snapped");
   return { ...line, right: line.left + Math.max(room - need, room / 2) };
+}
+
+/** What the mark of a viewer's `partner` leaves their name, which it stands before. A partner sits opposite, whose line runs from its left end. */
+export function besidePartner(line: SeatLine, partner: boolean, scale: number): SeatLine {
+  return partner && line.centre === null ? { ...line, left: line.left + (PARTNER_MARK.w + PARTNER_MARK.gap) * keyScale(scale) } : line;
 }
 
 /** The least share of its size a name is set at before it is cut, and its least size. */

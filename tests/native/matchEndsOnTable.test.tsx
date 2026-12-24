@@ -154,6 +154,7 @@ describe.each<[Screen, string]>([
     await advance(settled);
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
+    expect(screen.getByTestId('match-frame-name', HIDDEN)).toHaveTextContent('Luan');
     expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent('2nd place');
     const totals = screen.getAllByTestId('match-row', HIDDEN).map((row) => Number(within(row).getAllByText(/^\d+$/, HIDDEN).at(-1)!.props.children));
     expect(totals).toEqual(where === 'online' ? [22, 12, 6, 3] : [23, 12, 8, 3]);

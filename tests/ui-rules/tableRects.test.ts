@@ -129,8 +129,8 @@ describe("the table keeps its rules", () => {
 
 /** Every window a table is looked at on, small phone to desktop. */
 const LOOKED_AT = [[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1180, 820], [1440, 900]] as const;
-/** The fullest each seat gets: the longest name with a hand, with a last card, with each mark, and gone out. */
-const SEATED = [undefined, ...BADGES].map((badge) => ({ name: "Massimiliano_Ferr_87", cards: badge ? 1 : 13, badge }));
+/** The fullest each seat gets: the longest name with a hand, with a last card, with each mark, and gone out, a partner too. */
+const SEATED = [undefined, ...BADGES].flatMap((badge) => [false, true].map((partner) => ({ name: "Massimiliano_Ferr_87", cards: badge ? 1 : 13, badge, partner })));
 /** What stands nearer than it should: a phone 320 tall under a status bar, its link lost over a pile of thirteen. The sentence and its key end 3.9 off the cards; more would take the table's height from the hand. */
 const NEARER = /^568x320 24\/48\/0\/48 .* pile 13 .*: sentence is off pileCards by 3\.9$/;
 
@@ -144,16 +144,16 @@ test("nothing on the table stands on anything else: every two things drawn are c
         for (const online of [true, false]) {
           const at = { width, height, insets, locale, playOnLeft: online, reactions: online };
           const score = scoreWords(locale, at, LONGEST_SCORE);
-          const played = [{ turn: [] }, voteScene(), ...LINK_SCENES];
+          const played = [{ turn: [] }, { turn: [], refused: true }, voteScene(), ...LINK_SCENES];
           const asked = exchangeScenes(LONGEST_USERNAME, undefined, locale).filter((s) => !s.name.startsWith("oneWay"));
           for (const who of SEATED)
             for (const [pile, pileFrom] of [[0, "bottom"], [5, "left"], [13, "right"]] as const)
-              for (const { turn, note } of (pile === 0 ? [...played, ...asked] : played) as { turn: NoticeContent; note?: NoticeContent | null }[]) {
+              for (const { turn, note, refused } of (pile === 0 ? [...played, ...asked] : played) as { turn: NoticeContent; note?: NoticeContent | null; refused?: boolean }[]) {
                 looked++;
-                const table = tableRects({ ...at, state: { seats: { top: who, left: who, right: who }, hand: { cards: 13, onTurn: true, faceDown: false }, pile, pileFrom, chips: { turn, note: note ?? undefined, score } } });
+                const table = tableRects({ ...at, state: { seats: { top: who, left: who, right: who }, hand: { cards: 13, onTurn: true, faceDown: false }, pile, pileFrom, refused, chips: { turn, note: note ?? undefined, score } } });
                 for (const name of DRAWN_NAMES) if (table.drawn[name]) seen.add(name);
                 for (const what of crowded(table)) {
-                  const said = `${width}x${height} ${inset} ${locale}${online ? "" : " offline"}, ${who.badge?.kind ?? "seated"} ${who.cards}, pile ${pile} from ${pileFrom}, turn ${tagOf(turn)}: ${what}`;
+                  const said = `${width}x${height} ${inset} ${locale}${online ? "" : " offline"}, ${who.badge?.kind ?? "seated"} ${who.cards}, pile ${pile} from ${pileFrom}, turn ${refused ? "refused" : tagOf(turn)}: ${what}`;
                   if (NEARER.test(said)) kept++;
                   else near.push(said);
                 }

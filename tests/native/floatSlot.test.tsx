@@ -21,9 +21,9 @@ const AT = { x: 200, y: 100 };
 const { enter, exit } = Motion.mark;
 const hold = Hold.mark;
 
-const BESIDE = { giocaTopFromBottom: 60, left: 0, right: 0, mirrored: false };
+const REFUSAL = { room: { x: 460, y: 48, w: 236, h: 90 }, centred: false };
 const BETWEEN = { x: 60, y: 240, w: 700, h: 400 };
-const slot = (float: Float | null) => <FloatSlot float={float} at={AT} beside={BESIDE} between={BETWEEN} scale={1} veiled={false} />;
+const slot = (float: Float | null) => <FloatSlot float={float} at={AT} refusal={REFUSAL} between={BETWEEN} scale={1} veiled={false} />;
 const drawn = () => {
   const style = getAnimatedStyle(screen.getByTestId(PLATE, hidden)) as { opacity?: number; transform?: Record<string, number>[] };
   return { opacity: style.opacity, rise: style.transform?.find((t) => 'translateY' in t)?.translateY };
@@ -66,7 +66,7 @@ describe('the float slot', () => {
     const note = { type: 'game_info' as const, title: 'While you were away', hold: 4000 };
     const gone = jest.fn();
     const r = await render(
-      <FloatSlot float={{ id: 1, kind: 'note', text: '+3 pts', live: true, note }} at={AT} beside={BESIDE} between={BETWEEN} onNoteGone={gone} scale={1} veiled={false} />
+      <FloatSlot float={{ id: 1, kind: 'note', text: '+3 pts', live: true, note }} at={AT} refusal={REFUSAL} between={BETWEEN} onNoteGone={gone} scale={1} veiled={false} />
     );
     // `getAnimatedStyle` walks every style value and trips on the undefined `height` of a plate sized by `minHeight`.
     const opacity = () => (screen.getByTestId('notice-tableNote', hidden).props.jestAnimatedStyle as { value: { opacity?: number } }).value.opacity;
@@ -116,7 +116,7 @@ describe('the float slot', () => {
     expect(drawn().opacity).toBe(1);
     expect(liveRegion().props.accessibilityLabel).toBe('');
 
-    await r.rerender(<FloatSlot float={quiet} at={AT} beside={BESIDE} between={BETWEEN} scale={1} veiled />);
+    await r.rerender(<FloatSlot float={quiet} at={AT} refusal={REFUSAL} between={BETWEEN} scale={1} veiled />);
     await r.rerender(slot(quiet));
     await advance(16);
     expect(liveRegion().props.accessibilityLabel).toBe('');

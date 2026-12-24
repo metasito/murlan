@@ -135,7 +135,7 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { ClothDark, ClothLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
-import { saysPass } from "@/components/table/floatModel";
+import { refuses, saysPass } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { botDifficultyOf, figuresAt } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
@@ -506,6 +506,7 @@ export function GameTable({
     exchangeLoserName,
     choiceOpen,
     exchangeChip,
+    exchangeSpoken,
     pillNote,
     exchangePrompt,
   } = useTableExchange({
@@ -552,7 +553,7 @@ export function GameTable({
     gameState.lastPlayedCombination,
     players
   );
-  const { float, raise: raiseFloat, noteGone, passGone } = useTableFloat({
+  const { float, raise: raiseFloat, noteGone, said } = useTableFloat({
     gameState,
     error,
     autoPassed,
@@ -571,7 +572,7 @@ export function GameTable({
   const seating = React.useMemo<Seating>(() => ({ viewerSeat, players, opponents }), [viewerSeat, players, opponents]);
   const { frame, handCardH } = layout;
   const seated = players.map((p) => p.name).join("\n");
-  const looks = useMemo(() => figuresAt(seated.split("\n"), viewerSeat), [seated, viewerSeat]);
+  const looks = useMemo(() => figuresAt(seated.split("\n")), [seated]);
   const rowFigures: RowFigures = useMemo(() => {
     const rows: Record<string, Seated[]> = {};
     players.forEach((p, seat) => {
@@ -878,6 +879,7 @@ export function GameTable({
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
   const turnCalled = shownTurnIsMine && isMyTurn && !isFinished && !gameState.roundOver && !exchange.open && !deal.dealing && !holdingForStart ? turnOf(gameState) : null;
+  const pileOpen = gameState.lastPlayedCombination === null;
   const touchedTurn = useRef<string | null>(null);
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
     touchedTurn.current = turnCalled;
@@ -1004,7 +1006,7 @@ export function GameTable({
     dealing: deal.dealing,
     shownTurnIsMine,
     onMoveName: players[shownTurnIndex]?.name ?? "",
-    exchange: { chip: exchangeChip, open: exchange.open, winnerSeat: exchange.open ? exchange.winnerSeat : null },
+    exchange: { chip: exchangeChip, spoken: exchangeSpoken, open: exchange.open, winnerSeat: exchange.open ? exchange.winnerSeat : null },
     timer: turnTimer,
     shownTurnSeat: onMoveSeat,
     isBot: (seat) => players[seat]?.type === "bot" || (!!players[seat] && vacatedOf(players[seat])),
@@ -1069,6 +1071,7 @@ export function GameTable({
           place={place}
           player={opponent.player}
           look={looks[opponent.seat]}
+          partner={onViewersSide(players, opponent.player.id, sideId, isTeamMode)}
           {...seatView(opponent.seat, opponent.player, seatTable)}
           dealArrivals={deal.arrivalsFor(opponent.seat)}
           at={layout.seats[place]}
@@ -1115,7 +1118,7 @@ export function GameTable({
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
           <WhoStartsWords at={layout.bombWord} room={cloth.w * OPENING_ROOM} scale={furniture} who={opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.bombWord} scale={furniture} turn={opening || trickWinnerTag ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={refuses(float)} scale={furniture} turn={opening || trickWinnerTag ? null : turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
 
@@ -1156,7 +1159,7 @@ export function GameTable({
           ]}
         >
           <A11yVeil veil={clockVeil}>
-            <View testID={choiceOpen && exchangePrompt === null ? "exchange-prompt" : undefined}>
+            <View style={refuses(float) && !pileOpen && styles.makesWay} testID={choiceOpen && exchangePrompt === null ? "exchange-prompt" : undefined}>
               <WindowTurnChip
                 scale={furniture}
                 room={layout.sentence.w}
@@ -1286,10 +1289,10 @@ export function GameTable({
         <FloatSlot
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
-          beside={layout.floatBeside}
+          refusal={{ room: layout.refusal[pileOpen ? "open" : "under"], centred: pileOpen }}
           between={podiumNow ? podiumNow.note : layout.noteRoom[stage]}
           onNoteGone={noteGone}
-          onPassGone={passGone}
+          onSaid={said}
           scale={scale}
           veiled={tableWithdrawn}
         />
@@ -1297,9 +1300,9 @@ export function GameTable({
           <GivePrompt
             text={exchangePrompt}
             pulse={refusedGives}
-            x={anchors.pile.x}
-            bottom={layout.givePromptBottom}
-            scale={scale}
+            at={layout.turnWord.open}
+            room={cloth.w * OPENING_ROOM}
+            scale={furniture}
             veiled={tableWithdrawn}
           />
         )}
@@ -1335,7 +1338,7 @@ export function GameTable({
           <GameSettingsSheet
             rail={frame.rail}
             topPad={frame.topPad + frame.surplus + CLEAR.edge}
-            bottomPad={layout.floatBeside.giocaTopFromBottom + CLEAR.apart}
+            bottomPad={layout.keysTop + CLEAR.apart}
             room={W - frame.rail - frame.tableRight}
             scale={keyScale(scale)}
             extra={sheetExtra?.(keyScale(scale))}
@@ -1592,6 +1595,8 @@ const styles = StyleSheet.create({
   resultSpot: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   seatLostSpot: { alignItems: "center", justifyContent: "center" },
 
+  /** For a refusal, said in the same place. */
+  makesWay: { opacity: 0 },
   sentence: { position: "absolute", zIndex: Layer.moment },
   pileSaid: { position: "absolute", zIndex: Layer.moment },
   pileNote: { position: "absolute", alignItems: "center", zIndex: Layer.moment },

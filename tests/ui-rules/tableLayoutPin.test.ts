@@ -66,7 +66,7 @@ function derived(c: { viewport: string; insets: string }) {
   return {
     actual: {
       votes: layout.votes,
-      floatBeside: layout.floatBeside,
+      keysTop: layout.keysTop,
       bannerBand: layout.bannerBand,
       tableCentre: layout.tableCentre,
     },
@@ -77,7 +77,7 @@ function derived(c: { viewport: string; insets: string }) {
         w: layout.anchors.top.x - (drawnFanBounds(at.scale).topW / 2 + frame.pad) - (hat + frame.pad),
         h: physicalTouchTarget(u),
       },
-      floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: layout.rim.x + frame.pad, right: layout.rim.x + frame.pad, mirrored: false },
+      keysTop: at.height - buttons.gioca.y,
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
       tableCentre: { x: (frame.tableLeft + at.width - frame.tableRight) / 2, y: (frame.tableTop + at.height - frame.surplus) / 2 },
     },

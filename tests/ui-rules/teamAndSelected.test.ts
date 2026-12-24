@@ -40,10 +40,11 @@ test("the lit FeltGradient stops are not covered: team B on a felt needs a plate
   }
 });
 
-test("every screen showing a team reads TeamColor", () => {
-  for (const file of ["components/rooms/Places.tsx", "components/table/seats.tsx", "components/table/scorePill.tsx"]) {
+test("every screen showing a team reads TeamColor, and a seat at the table does not: gold there is the turn's", () => {
+  for (const file of ["components/rooms/Places.tsx", "components/table/roundPodium.tsx", "components/table/scorePill.tsx"]) {
     assert.match(read(file), /TeamColor\[team\]/, file);
   }
+  assert.doesNotMatch(read("components/table/seats.tsx"), /TeamColor|Colors\.mark/);
 });
 
 test("info blue is a notice's alone, and no screen keeps its own team or accent colour", () => {

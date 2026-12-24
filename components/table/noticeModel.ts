@@ -11,24 +11,25 @@ export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" |
 type ToneOf<S extends NoticeShape> = keyof (typeof NoticePalette)[S] & NoticeTone;
 
 const FULL = "full";
-const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 11, weight: 600, tracking: 0.2 } as const;
+const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 13, weight: 600, tracking: 0.2 } as const;
 const EXTRA_PILL = { ...CHIP, gapX: 7 } as const;
-const REJECT = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 12, weight: 600, tracking: 0.2, leading: 1.25, maxWidth: 260, lines: 2 } as const;
-const TOAST = { ...EXTRA_PILL, maxWidth: 420 } as const;
+const PLATE = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 14, weight: 600, tracking: 0.2, leading: 1.25, maxWidth: 480, lines: 2 } as const;
+const REJECT = { ...PLATE, padY: 4, font: 13, maxWidth: 300, lines: 5 } as const;
+const TOAST = { ...EXTRA_PILL, maxWidth: PLATE.maxWidth } as const;
 
 const MOCKUP = {
   ".chip": CHIP,
   ".floatchip": CHIP,
-  // content-box: 15 px and its two 1 px edges
-  ".cchip": { height: 17, padX: 9, gapX: 3, radius: FULL, font: 13, weight: 700, tracking: 0 },
+  // content-box: 18 px and its two 1 px edges
+  ".cchip": { height: 20, padX: 10, gapX: 3, radius: FULL, font: 15, weight: 700, tracking: 0 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
   "#n-offline": EXTRA_PILL,
   "#n-reject": REJECT,
   "#n-toast": TOAST,
-  // The mockup draws no table note: the refusal's two-line plate at the toast's width, or one row as wide as the strip lets it.
-  "#n-note": { ...REJECT, maxWidth: TOAST.maxWidth },
-  "#n-note-row": { ...REJECT, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
+  // The mockup draws no table note: a two-line plate at the toast's width, or one row as wide as the strip lets it.
+  "#n-note": PLATE,
+  "#n-note-row": { ...PLATE, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
   "#n-empty": EXTRA_PILL,
   "#n-vote": EXTRA_PILL,
 } as const;
@@ -37,7 +38,7 @@ export type NoticeSelector = keyof typeof MOCKUP;
 /** The table's sentence and the line under a seat's name, in points at scale 1. */
 const LINES = {
   turn: { height: 36, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true, lines: 2, leading: 1.1 },
-  seat: { height: SEAT_LINE.markH, padX: 7, gapX: 0, radius: 5, font: 12, strongFont: 12, bold: false, lines: 1, leading: undefined },
+  seat: { height: SEAT_LINE.markH, padX: 7, gapX: 0, radius: 5, font: 13, strongFont: 13, bold: false, lines: 1, leading: undefined },
 } as const;
 
 /** The turn pill's Riprova key, `#turn u` in the mockup's px. */
@@ -149,11 +150,18 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
 /** Under this much room, in points, the table's sentence takes a third line. */
 const SENTENCE_NARROW = 118;
 
+/** Under this much room, in points at scale 1, a refusal's words are a size smaller. */
+const REFUSAL_NARROW = { room: 143, font: 12 } as const;
+
 /** `room` is the width the table gives the plate, which it is held to whatever it holds. */
 export function noticeBox(kind: NoticeKind, scale: number, room?: number): NoticeBox {
   const fitted = onStrip(NOTICES[kind], asLine(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale), scale);
   const box = room === undefined ? fitted : { ...fitted, maxWidth: Math.min(room, fitted.maxWidth ?? room) };
   if (kind === "turn" && room !== undefined && room < SENTENCE_NARROW) Object.assign(box, { lines: 3, height: LINES.turn.height * 1.5 * scale });
+  if (kind === "rejectFloat" && room !== undefined && room < REFUSAL_NARROW.room * scale) {
+    const fontSize = tableFontSize(at(REFUSAL_NARROW.font, 1), scale);
+    Object.assign(box, { fontSize, strongFontSize: fontSize, lineHeight: fontSize * REJECT.leading });
+  }
   const runtime: NoticeBox["runtime"] = {};
   for (const [role, bound] of Object.entries(RUNTIME[kind] ?? {}) as [NoticeRole, RuntimePx][]) {
     if (bound !== "plate") runtime[role] = bound;
@@ -240,7 +248,7 @@ export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
   return { face: PANEL_LINES[role].weight === 700 ? "bold" : "regular", upper: false, tabular: false };
 }
 
-const PILE_NOTE_BELOW = 60.8;
+const PILE_NOTE_BELOW = 62.8;
 
 /** The exchange's label: its centre, down from the pile's, clear of five cards lying there and of a hand raised under it. */
 export function pileNoteBelowPile(scale: number): number {
@@ -248,9 +256,9 @@ export function pileNoteBelowPile(scale: number): number {
 }
 
 const PANEL_LINES = {
-  main: { font: 15, weight: 700, tracking: 0.3 },
-  sub: { font: 11, weight: 600, tracking: 0.4 },
-  hint: { font: 13, weight: 600, tracking: 0 },
+  main: { font: 17, weight: 700, tracking: 0.3 },
+  sub: { font: 13, weight: 600, tracking: 0.4 },
+  hint: { font: 14, weight: 600, tracking: 0 },
 } as const;
 export type PanelLine = keyof typeof PANEL_LINES;
 

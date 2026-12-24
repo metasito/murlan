@@ -8,7 +8,8 @@ export type FloatNote = { type: NotificationType; title: string; hold: number };
 
 /**
  * `live` while the state that raised it stands: the region's text goes with it, so the next float is a change.
- * A pass that `closes` the trick is said briefly, and the trick's winner is named once it is `over`.
+ * A pass that `closes` the trick is said briefly, and the trick's winner is named once it is `over`; so is the sentence, or
+ * the turn, that a refusal stands in the place of.
  */
 export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast" | "note"; text: string; live: boolean; note?: FloatNote; closes?: boolean; over?: boolean };
 
@@ -41,6 +42,9 @@ export const raised = (standing: Float | null, kind: Float["kind"], text: string
 
 /** Whether a pass still stands where the trick's winner is named. */
 export const saysPass = (float: Float | null) => (float?.kind === "pass" || float?.kind === "autoPass") && float.closes === true && !float.over;
+
+/** Whether a refusal still stands where the table's own words do. */
+export const refuses = (float: Float | null) => float?.kind === "reject" && !float.over;
 
 export const floatLabels = (t: TFn) => ({ passed: t("gameShared.passedLabel"), autoPass: t("game.autoPassTitle") });
 

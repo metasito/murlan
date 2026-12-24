@@ -407,6 +407,8 @@ export const it: Record<keyof typeof en, string> = {
   // online the server announces its own.
   "game.moveNotDelivered": "La tua mossa non è arrivata al tavolo. Controlla la connessione e riprova.",
   "game.autoPassTitle": "Passaggio automatico",
+  "game.autoPlayTitle": "Giocata automatica",
+  "game.autoPlayed": "{{username}} non risponde – carta giocata automaticamente",
   "game.seatLeft": "{{username}} – via",
   "game.endMatchVoteButton": "Vota per terminare la partita",
   "game.endMatchVoteShort": "Vota per terminare",
@@ -481,6 +483,7 @@ export const it: Record<keyof typeof en, string> = {
   "scorePill.standings": "Classifica",
   "scorePill.race": "Partita a {{target}} punti",
   "scorePill.a11yLabel_one": "Hai {{count}} punto su {{target}}, {{position}} posto.",
+  "seat.partnerA11yLabel": "{{name}} gioca con te",
   "seat.finishedA11yLabel": "Ha finito al {{position}} posto",
   "scorePill.a11yLabel_other": "Hai {{count}} punti su {{target}}, {{position}} posto.",
   "scorePill.a11yRow_one": "{{position}} {{name}}, {{count}} punto.",

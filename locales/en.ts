@@ -414,6 +414,8 @@ export const en = {
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Your move did not reach the table. Check your connection and try again.",
   "game.autoPassTitle": "Auto-pass",
+  "game.autoPlayTitle": "Auto-play",
+  "game.autoPlayed": "{{username}} is inactive – a card was played automatically",
   "game.seatLeft": "{{username}} – left",
   "game.endMatchVoteButton": "Vote to end match",
   "game.endMatchVoteShort": "Vote to end",
@@ -488,6 +490,7 @@ export const en = {
   "scorePill.standings": "Standings",
   "scorePill.race": "Match to {{target}} points",
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, {{position}} place.",
+  "seat.partnerA11yLabel": "{{name}} plays with you",
   "seat.finishedA11yLabel": "Finished {{position}}",
   "scorePill.a11yLabel_other": "Your score: {{count}} points of {{target}}, {{position}} place.",
   "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} point.",

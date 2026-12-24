@@ -12,7 +12,7 @@ import { TEXT_METRICS } from '@/components/table/textMetrics.generated';
 import { NOTICES, NOTICE_FACES, type NoticeKind, type NoticeRole } from '@/components/table/noticeModel';
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
 import { PileNote, TurnChip } from '@/components/table/notices/hud';
-import { GivePrompt, PassFloat } from '@/components/table/notices/floats';
+import { PassFloat } from '@/components/table/notices/floats';
 import { EndMatchVote, RoundVote } from '@/components/table/notices/netNotes';
 import { TableNotice } from '@/components/table/TableNotice';
 import { BoardButton } from '@/components/table/matchBoard';
@@ -244,7 +244,7 @@ const presented = (o: Partial<Parameters<typeof turnPresentation>[0]>) =>
     dealing: false,
     shownTurnIsMine: false,
     onMoveName: 'Besnik',
-    exchange: { chip: null, open: false, winnerSeat: null },
+    exchange: { chip: null, spoken: null, open: false, winnerSeat: null },
     shownTurnSeat: 1,
     isBot: () => false,
     isMyTurn: false,
@@ -267,8 +267,7 @@ async function renderEverything() {
 
   for (const [i, notes] of exchanges().entries()) {
     if (notes.pillNote) await collect(`exchange ${i}'s pill note`, <PileNote scale={1} note={notes.pillNote} />);
-    if (notes.prompt) await collect(`exchange ${i}'s give prompt`, <GivePrompt scale={1} text={notes.prompt} x={0} bottom={0} veiled={false} />);
-    if (notes.chip) await collect(`exchange ${i}'s chip`, chip(presented({ exchange: { chip: notes.chip, open: true, winnerSeat: 1 } })));
+    if (notes.chip) await collect(`exchange ${i}'s chip`, chip(presented({ exchange: { chip: notes.chip, spoken: notes.spoken, open: true, winnerSeat: 1 } })));
   }
 
   const vote = { roundOver: true, vote: { seconds: 30, resetKey: 'v', voted: false } };

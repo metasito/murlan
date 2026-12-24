@@ -59,7 +59,7 @@ export function voteScene(): { name: string; turn: NoticeContent } {
     dealing: false,
     shownTurnIsMine: false,
     onMoveName: "",
-    exchange: { chip: null, open: false, winnerSeat: null },
+    exchange: { chip: null, spoken: null, open: false, winnerSeat: null },
     shownTurnSeat: null,
     isBot: () => false,
     vote: { seconds: 30, resetKey: "", voted: false },
@@ -123,10 +123,10 @@ export function exchangeScenes(name: string, cards: { received: Card; given?: Ca
         { label: "choice", stages: { key: "", receive: "landed", give: "waiting", ready: true }, live: view },
       ] as const) {
         const { chip, pillNote } = exchangeNotes({ shown, stages, live: shown.twoJokers ? CLOSED : live, players, viewerSeat: 0, spectating: false, t });
-        if (chip === null) continue;
+        if (chip === null && pillNote === null) continue;
         out.push({
           name: `${shape} as ${seat}, ${label}`,
-          turn: [runsOf(chip, "text")],
+          turn: chip === null ? [] : [runsOf(chip, "text")],
           note: pillNote ? (pillNote.joker ? [ICON, runsOf(pillNote.text, "text")] : [runsOf(pillNote.text, "text")]) : null,
         });
       }
@@ -153,7 +153,8 @@ export function gameTable(game: GameState): DrawnTable {
   const passed = passedSeats({ ...game, outOfCards: game.players.map((p) => p.hand.length === 0) });
   game.players.forEach((p, seat) => {
     const dir = seatDirection(seat, CAPTURE_VIEWER_SEAT, game.players.length);
-    if (dir !== "bottom") seats[dir as OpponentSide] = { name: p.name, cards: p.hand.length, ...(passed.includes(seat) && { badge: { kind: "passed" } }) };
+    const partner = p.team !== undefined && p.team === game.players[CAPTURE_VIEWER_SEAT].team;
+    if (dir !== "bottom") seats[dir as OpponentSide] = { name: p.name, cards: p.hand.length, partner, ...(passed.includes(seat) && { badge: { kind: "passed" } }) };
   });
   const viewer = game.players[CAPTURE_VIEWER_SEAT];
   const combo = game.lastPlayedCombination;
