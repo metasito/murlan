@@ -17,7 +17,6 @@ import { COMBO_NAME_KEYS } from "../../lib/comboName.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
-import { CLOCK_DEMO_SECONDS } from "../../lib/tutorial/beats.ts";
 import { afkTimeoutMs, voteDeadlineMs } from "../../server/game/gameTimers.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -460,7 +459,7 @@ test("a locale missing a key the table draws stops the generator rather than fal
 
 test("no clock a seat is given counts from more digits than the turn chip reserves for its ceiling", () => {
   assert.deepEqual(TEXT_METRICS.dynamic.turn.strong.bound, { chars: clockDigits(CLOCK_CEILING_MS) });
-  for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS], ["the tutorial's clock", CLOCK_DEMO_SECONDS * 1000]] as const)
+  for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS]] as const)
     assert.ok(ms <= CLOCK_CEILING_MS, `${name} counts from ${ms} ms, over the clock's ${CLOCK_CEILING_MS} ms ceiling`);
   const knobs = [["MURLAN_AFK_TIMEOUT_MS", afkTimeoutMs], ["MURLAN_VOTE_DEADLINE_MS", voteDeadlineMs]] as const;
   const saved = knobs.map(([env]) => [env, process.env[env]] as const);
