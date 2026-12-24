@@ -342,6 +342,26 @@ describe("which card a tap belongs to", () => {
   });
 });
 
+test("a hand with cards out of it, and their slot held open anywhere along it, is no wider than the whole one", () => {
+  for (const phone of PHONES) {
+    const scale = tableScale(phone);
+    const frame = computeTableFrame({ width: phone.width, height: phone.height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, scale });
+    for (const n of [5, 9, 13, 18]) for (const out of [1, 3]) {
+      const ids = Array.from({ length: n }, (_, i) => `c${i}`);
+      const at = { ids, size: handCardSize(scale, true, false), roomW: frame.handRoomW, availW: frame.handAvailW, ceiling: Infinity };
+      const { gapW, totalW, width, cards, size } = layoutHandRow({ ...at, held: ids.slice(0, out) });
+      const lefts = cards.map((c) => c.left + c.shift);
+      for (let slot = 0; slot <= cards.length; slot++) {
+        const drawn = lefts.map((x, i) => x + (i >= slot ? gapW / 2 : -gapW / 2) - (width - totalW) / 2);
+        assert.ok(
+          Math.min(...drawn) >= -0.5 && Math.max(...drawn) + size.w <= totalW + 0.5,
+          `${phone.name}, ${n} cards, ${out} out at ${slot}: ${Math.min(...drawn).toFixed(1)} to ${(Math.max(...drawn) + size.w).toFixed(1)} of ${totalW.toFixed(1)}`
+        );
+      }
+    }
+  }
+});
+
 // The gap #650's arrival descends into. The row is stepped for the hand
 // *including* the card still in the air, and the slot it is coming to is left
 // empty — so the card lands in a space already waiting rather than over a fan

@@ -2,18 +2,16 @@ import React, { useEffect, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { CardView } from "@/components/CardView";
-import { CARD_TALL } from "@/components/homeCardField";
+import { CARD_W } from "@/components/cardFaceModel";
 import { MenuButton } from "@/components/MenuButton";
 import { MenuLayout } from "@/components/MenuLayout";
-import { NARROW_FROM, useAside } from "@/components/pageFrame";
-import { figureOf, JESTER } from "@/components/parts/figureModel";
-import { Portrait } from "@/components/parts/Portrait";
+import { PageFace } from "@/components/PageFace";
+import { usePage } from "@/components/pageFrame";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { TutorialStage, type Said } from "@/components/tutorial/TutorialStage";
 import { useAuth } from "@/context/AuthContext";
 import { a11yHidden } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
-import { useOrientedWindow } from "@/lib/device/orientation";
 import { leaveScreen } from "@/lib/goHome";
 import type { Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
@@ -34,13 +32,9 @@ import {
 } from "@/lib/tutorial/beats";
 import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/progress";
 
-/** Of the column beside the slab. */
-const JESTER_W = 0.72;
-/** The five cards of the first step, in one row of the slab. */
+/** The cards of the first step at the largest: they stand in one row of the slab, with a sign of this width between two. */
 const RANKED = 0.86;
-/** Lower than this, what stands beside the thing is set closer. */
-const LOW = 300;
-const RANKED_NARROW = 0.66;
+const SIGN_W = 18;
 
 const DEALT = 18;
 /** What the opponent still holds at a step: every play of theirs up to it is gone, and an exchange opens a new round. */
@@ -52,8 +46,7 @@ export function TutorialScreen() {
   const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
-  const { lying, w: asideW, h: asideH } = useAside();
-  const { width: windowW } = useOrientedWindow();
+  const { lying, slab } = usePage();
   const BEATS = React.useMemo(() => buildBeats(t), [t]);
   const [stepIndex, setStepIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -248,9 +241,10 @@ export function TutorialScreen() {
   // The first step and the last stand in the room with the jester; every one between is at the table.
   const { body, cta } = beat as InfoBeat | CompleteBeat;
   const cards = beat.kind === "info" ? beat.cards : undefined;
+  const ranked = cards ? Math.min(RANKED, (slab - 2 * Spacing.md - (cards.length - 1) * SIGN_W) / (cards.length * CARD_W(1))) : 0;
   return (
-    <MenuLayout header={header} aside={lying && <View style={styles.jester}><Portrait name={JESTER} look={figureOf(JESTER)} w={Math.min(asideW * JESTER_W, asideH / CARD_TALL)} /></View>}>
-      <View ref={stepBox} tabIndex={-1} style={[styles.body, lying && asideH < LOW && styles.close]}>
+    <MenuLayout header={header} aside={(page) => (page.spare || (page.lying && cards)) && <PageFace page={page} />}>
+      <View ref={stepBox} tabIndex={-1} style={styles.body}>
         {body.map((p) => (
           <Text key={p} style={styles.paragraph}>{p}</Text>
         ))}
@@ -259,7 +253,7 @@ export function TutorialScreen() {
             {cards.map((c, i) => (
               <React.Fragment key={c.id}>
                 {i > 0 && <Text style={styles.beats}>{">"}</Text>}
-                <CardView card={c} scale={windowW < NARROW_FROM ? RANKED_NARROW : RANKED} decorative />
+                <CardView card={c} scale={ranked} decorative />
               </React.Fragment>
             ))}
           </View>
@@ -280,13 +274,10 @@ const styles = StyleSheet.create({
   step: { flex: 1 },
   right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   progress: { fontFamily: Font.title, fontSize: FontSize.md, color: Menu.line, fontVariant: ["tabular-nums"] },
-  /** All of the last step on a small phone lying down, its keys included. */
-  close: { gap: Spacing.sm },
-  body: { gap: Spacing.md },
+  body: { gap: Spacing.cosy },
   paragraph: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
   ranked: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.xs },
   beats: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.textMuted },
-  jester: { alignItems: "center" },
   after: { flexDirection: "row", gap: Spacing.sm },
   half: { flex: 1 },
 });

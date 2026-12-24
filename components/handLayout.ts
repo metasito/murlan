@@ -210,6 +210,8 @@ export interface HandRow {
   /** The drawn cards, the held one left out, in order. */
   cards: CardPlace[];
   strips: HandStrips;
+  /** How wide the slot is held open for the `held` cards; the rest close up by it, so the row stays as wide as it was. */
+  gapW: number;
   /** Where each slot of the whole hand sits — where a released card is going. */
   slots: { x: number; y: number; rot: number }[];
 }
@@ -241,8 +243,8 @@ export function layoutHandRow(input: {
   const parting = held.length === 0 ? input.arriving : undefined;
   const slotCount = parting === undefined ? n : n + 1;
   const { step, totalW, scrollable } = computeHandLayout(slotCount, handRoom(slotCount, input.roomW, size, availW), w, availW, handStepFloor(size));
-  const solve = (count: number) =>
-    solveArc(count, { budget: HAND_ARC, cardW: w, cardH: h, scale: size.scale, room: totalW, step });
+  const solve = (count: number, room = totalW) =>
+    solveArc(count, { budget: HAND_ARC, cardW: w, cardH: h, scale: size.scale, room, step });
   const full = solve(slotCount);
   const crop = h * HAND_CROP;
   const visibleH = h - crop;
@@ -265,7 +267,8 @@ export function layoutHandRow(input: {
   const width = scrollable ? totalW : Math.min(totalW, availW);
   const mid = width / 2;
   const rest = ids.filter((id) => !held.includes(id));
-  const arc = rest.length === n ? full.cards : solve(rest.length).cards;
+  const gapW = held.length === 0 ? 0 : w + (held.length - 1) * step;
+  const arc = rest.length === n ? full.cards : solve(rest.length, Math.max(w, totalW - gapW)).cards;
   const closed = parting === undefined ? full : solve(n);
   const arcLefts = arc.map((at) => at.x);
   const strips: HandStrips = { ids: rest, lefts: [], widths: [], tops: [], rots: [] };
@@ -309,6 +312,7 @@ export function layoutHandRow(input: {
     arrivalRise: exchangeArrivalRise(size.restH, arcRise / 2),
     cards,
     strips,
+    gapW,
     slots: full.cards.map((at) => ({ x: mid + at.x, y: crop + at.y, rot: at.rot })),
   };
 }

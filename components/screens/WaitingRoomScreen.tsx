@@ -37,7 +37,7 @@ import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { getApiUrl } from "@/lib/query-client";
-import { Enamel, Font, Highlight, IconSize, Menu, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Highlight, IconSize, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
 const COPIED_FOR_MS = 1200;
@@ -61,7 +61,7 @@ function secondsToBotsFrom(startedAt: number): number {
  * the room. It counts from the room's own `startedAt`, never from its mount or its ticks: the
  * table can fill and empty again, and a backgrounded tab throttles the interval.
  */
-function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue: () => void; k: number; ink: string }) {
+function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue: () => void; k: number; /** On the room's button. Without one it stands on the wall itself, large. */ ink?: string }) {
   const { t } = useTranslation();
   const [secondsToBots, setSecondsToBots] = useState(() => secondsToBotsFrom(startedAt));
   useEffect(() => {
@@ -78,12 +78,14 @@ function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue
     return () => clearInterval(timer);
   }, [startedAt, onDue]);
   const size = WORDS_FLOOR * Math.max(1, k);
+  const words = t("room.botsComingIn", { seconds: secondsToBots });
+  if (!ink) return <RoomWords k={k} large lines={1}>{words}</RoomWords>;
   return (
     <Text
       numberOfLines={1}
       adjustsFontSizeToFit
       style={[styles.coming, { fontSize: size, color: ink }]}>
-      {t("room.botsComingIn", { seconds: secondsToBots })}
+      {words}
     </Text>
   );
 }
@@ -250,7 +252,7 @@ export function WaitingRoomScreen() {
         ? null
         : t("room.waitingForHost");
 
-  const coming = (ink: string) => (hostIsWaiting && !botsOffered ? <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={layout.k} ink={ink} /> : undefined);
+  const coming = (ink?: string) => (hostIsWaiting && !botsOffered ? <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={layout.k} ink={ink} /> : undefined);
   const starts = isHost && setting && (canStart || !dealsItself);
   const action: StageAction | null = starts
     ? {
@@ -342,7 +344,7 @@ export function WaitingRoomScreen() {
               </View>
             </SlabKey>
           ) : !action && hostIsWaiting ? (
-            <View style={[at(layout.action), styles.middle]}>{coming(Menu.line)}</View>
+            <RoomLine box={{ ...layout.line, y: layout.action.y, h: layout.action.h }}>{coming()}</RoomLine>
           ) : null}
           </Leaves>
         </View>
@@ -370,7 +372,6 @@ const SWITCH_SMALL = 0.62;
 const NARROW = 172;
 
 const styles = StyleSheet.create({
-  middle: { alignItems: "center", justifyContent: "center" },
   coming: { fontFamily: Font.textStrong },
   code: { flexDirection: "row", alignItems: "center" },
   copy: { flex: 1, alignItems: "center" },

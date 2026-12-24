@@ -18,8 +18,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, FontSize, IconSize, motionMs, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { MenuLayout } from "@/components/MenuLayout";
-import { NARROW_FROM, useAside } from "@/components/pageFrame";
-import { useOrientedWindow } from "@/lib/device/orientation";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { CardFan, fanScale } from "@/components/CardFan";
@@ -52,10 +50,8 @@ const LADDERS = Object.fromEntries(
 /** Under the cards beside the slab: the way into the tutorial and what it is. */
 const CTA_H = 112;
 const STRENGTH_SCALE = 0.62;
-const STRENGTH_LYING = 0.54;
-const STRENGTH_ITEM_W = 56;
-/** Two rows of five on a small phone lying down. */
-const STRENGTH_FIFTH = "20%";
+/** Two rows of five. */
+const FIFTH = "20%";
 const COMBO_SCALE = 0.72;
 /** A combination as it is held: how far each card's corner shows, how much it leans, and how much lower the outer ones hang. */
 const FAN_STEP = 19;
@@ -148,11 +144,6 @@ function FAQItem({ item, index }: { item: FAQ; index: number }) {
 export function RulesScreen() {
   const { t } = useTranslation();
   const faqs = useFaqs();
-  const { lying, w: asideW, h: asideH } = useAside();
-  const { width: windowW } = useOrientedWindow();
-  const inLine = lying && windowW >= NARROW_FROM;
-  const itemW = lying && !inLine ? STRENGTH_FIFTH : STRENGTH_ITEM_W;
-  const strengthScale = lying ? STRENGTH_LYING : STRENGTH_SCALE;
 
   const strength: { card: Card; label: string }[] = [
     { card: card("joker_colored", null), label: t("rules.strengthJokerColored") },
@@ -178,7 +169,7 @@ export function RulesScreen() {
   return (
     <MenuLayout
       header={<ScreenHeader title={t("rules.headerTitle")} />}
-      aside={
+      aside={({ lying, w, h }) => (
         <View style={styles.aside}>
           <MenuButton
             label={t("rules.startTutorial")}
@@ -187,20 +178,20 @@ export function RulesScreen() {
             icon={<Ionicons name="school" size={IconSize.m} color={Colors.actionInk} />}
           />
           <Text style={styles.ctaNote}>{t("rules.startTutorialSubtitle")}</Text>
-          {lying && <CardFan cards={STRONGEST_CARDS} scale={fanScale(asideW, asideH - CTA_H)} />}
+          {lying && <CardFan cards={STRONGEST_CARDS} scale={fanScale(w, h - CTA_H)} />}
         </View>
-      }
+      )}
     >
       <View style={styles.contentWrapper}>
         <MenuCard title={t("rules.strengthSectionLabel")} padding="sm" style={styles.section}>
-          <View style={[styles.strengthRow, inLine ? styles.strengthLine : lying && styles.strengthTwo]}>
+          <View style={styles.strengthRow}>
             {strength.map((item) => (
-              <StrengthCard key={item.card.id} {...item} scale={strengthScale} w={itemW} />
+              <StrengthCard key={item.card.id} {...item} />
             ))}
-            <View style={[styles.strengthGap, { width: itemW, height: CARD_H(strengthScale) }]} {...a11yHidden()}>
+            <View style={styles.strengthGap} {...a11yHidden()}>
               <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
             </View>
-            <StrengthCard {...weakest} scale={strengthScale} w={itemW} />
+            <StrengthCard {...weakest} />
           </View>
         </MenuCard>
 
@@ -252,10 +243,10 @@ const COMBO_CARDS: Record<CombinationType, Card[]> = {
   royal_straight: run(["9", "10", "J", "Q", "K"], ["hearts"]),
 };
 
-function StrengthCard({ card: c, label, scale, w }: { card: Card; label: string; scale: number; w: ViewStyle["width"] }) {
+function StrengthCard({ card: c, label }: { card: Card; label: string }) {
   return (
-    <View style={[styles.strengthItem, { width: w }]}>
-      <CardView card={c} scale={scale} decorative />
+    <View style={styles.strengthItem}>
+      <CardView card={c} scale={STRENGTH_SCALE} decorative />
       <Text style={styles.strengthLabel} numberOfLines={2} adjustsFontSizeToFit>{label}</Text>
     </View>
   );
@@ -295,14 +286,11 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     justifyContent: "center",
     alignItems: "flex-start",
-    columnGap: Spacing.xs,
     rowGap: Spacing.sm,
     padding: Spacing.xs,
   },
-  strengthLine: { flexWrap: "nowrap" },
-  strengthTwo: { columnGap: 0 },
-  strengthItem: { flexShrink: 1, alignItems: "center", gap: Spacing.slim },
-  strengthGap: { flexShrink: 1, alignItems: "center", justifyContent: "center" },
+  strengthItem: { width: FIFTH, alignItems: "center", gap: Spacing.slim },
+  strengthGap: { width: FIFTH, height: CARD_H(STRENGTH_SCALE), alignItems: "center", justifyContent: "center" },
   strengthLabel: { ...Type.caption, color: Colors.textSecondary, textAlign: "center" },
 
   combos: { flexDirection: "row", flexWrap: "wrap", rowGap: Spacing.md, paddingVertical: Spacing.sm },

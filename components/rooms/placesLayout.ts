@@ -4,14 +4,15 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Box } from "../homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
-import { ROOM_TITLE_LEADING, SEATS, type Insets } from "./roomLayout.ts";
+import { SEATS } from "./roomLayout.ts";
+import { stageChrome, type Chrome, type Insets, type Title } from "./stageChrome.ts";
 
 export interface PlacesLayout {
   landscape: boolean;
   /** How large the design is drawn here: 1 on an 844 × 390 window, or 390 × 844 upright. */
   k: number;
   back: Box;
-  title: { x: number; y: number; w: number; size: number };
+  title: Title;
   /** Beside the title or in a row of its own: what can be set about the match, or how the room is doing. */
   top: Box;
   places: {
@@ -37,17 +38,7 @@ export interface PlacesLayout {
 export type RowLayout = Pick<PlacesLayout, "k" | "landscape" | "places">;
 
 const CARD_TALL = 1.4;
-export const DRAWN = { short: 390, long: 844 };
-export const BOARD = { w: 1180, h: 820, from: 600 };
-
-function lying(vw: number, vh: number, insets: Insets): PlacesLayout {
-  const k = Math.min(vw / DRAWN.long, vh / DRAWN.short);
-  const kv = Math.min(vh / DRAWN.short, k * 1.22);
-  const at = (v: number) => (vh - DRAWN.short * kv) / 2 + v * kv;
-  const safe = Math.max(TOUCH_TARGET_MIN, 46 * k, insets.left, insets.right);
-  const span = vw - 2 * safe;
-  const back = Math.max(TOUCH_TARGET_MIN, 44 * k);
-  const title = 28 * k;
+function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): PlacesLayout {
   const nameSize = Math.max(15, 17 * k);
   const keyH = 28 * Math.max(1, k);
   // What the name and the key under it leave above the line, on a window where neither gets smaller.
@@ -58,11 +49,11 @@ function lying(vw: number, vh: number, insets: Insets): PlacesLayout {
   const barY = at(308);
   const barH = Math.max(48, 52 * kv);
   return {
-    landscape: true,
+    landscape,
     k,
-    back: { x: safe, y: at(16), w: back, h: back },
-    title: { x: safe + back + 14 * k, y: at(16) + (back - title * ROOM_TITLE_LEADING) / 2, w: span * 0.46 - back - 14 * k, size: title },
-    top: { x: safe + span * 0.52, y: at(16), w: span * 0.48, h: back },
+    back,
+    title: title(0.46),
+    top: { x: safe + span * 0.52, y: back.y, w: span * 0.48, h: back.h },
     places: {
       x: safe,
       y: at(80),
@@ -81,22 +72,15 @@ function lying(vw: number, vh: number, insets: Insets): PlacesLayout {
   };
 }
 
-function board(vw: number, vh: number, insets: Insets): PlacesLayout {
-  const u = Math.min(vw / BOARD.w, vh / BOARD.h);
-  const k = 1.4 * u;
-  const at = (v: number) => (vh - BOARD.h * u) / 2 + v * u;
-  const span = Math.min(vw - 2 * Math.max(insets.left, insets.right, 56 * u), 1068 * u);
-  const x = (vw - span) / 2;
-  const back = Math.max(TOUCH_TARGET_MIN, 62 * u);
-  const title = 40 * u;
+function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): PlacesLayout {
   const w = 210 * u;
   const left = span * 0.56;
   return {
-    landscape: true,
+    landscape,
     k,
-    back: { x, y: at(34), w: back, h: back },
-    title: { x: x + back + 20 * u, y: at(34) + (back - title * ROOM_TITLE_LEADING) / 2, w: span * 0.5 - back - 20 * u, size: title },
-    top: { x: x + span * 0.56, y: at(34), w: span * 0.44, h: 66 * u },
+    back,
+    title: title(0.5),
+    top: { x: x + span * 0.56, y: back.y, w: span * 0.44, h: 66 * u },
     places: {
       x,
       y: at(156),
@@ -115,24 +99,16 @@ function board(vw: number, vh: number, insets: Insets): PlacesLayout {
   };
 }
 
-function upright(vw: number, vh: number, insets: Insets): PlacesLayout {
-  const k = Math.min(vw / DRAWN.short, vh / DRAWN.long);
-  const top = Math.max(insets.top, 14 * k);
-  const kv = (vh - top - Math.max(insets.bottom, 14 * k)) / 776;
-  const at = (v: number) => top + v * kv;
-  const safe = Math.max(16, 22 * k, insets.left, insets.right);
-  const back = Math.max(TOUCH_TARGET_MIN, 44 * k);
-  const title = 26 * k;
-  const span = vw - 2 * safe;
+function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): PlacesLayout {
   const nameSize = Math.max(14, 17 * k);
   const keyH = 28 * Math.max(1, k);
   const tall = Math.min(152 * kv, (214 - 8) * kv - nameSize * 1.25 - keyH);
   const w = Math.min(span * 0.36, tall / CARD_TALL);
   return {
-    landscape: false,
+    landscape,
     k,
-    back: { x: safe, y: at(6), w: back, h: back },
-    title: { x: safe + back + 12 * k, y: at(6) + (back - title * ROOM_TITLE_LEADING) / 2, w: span - back - 12 * k, size: title },
+    back,
+    title: title(),
     top: { x: safe, y: at(548), w: span, h: Math.max(TOUCH_TARGET_MIN, 60 * kv) },
     places: {
       x: safe,
@@ -152,9 +128,11 @@ function upright(vw: number, vh: number, insets: Insets): PlacesLayout {
   };
 }
 
-export function placesLayout({ width, height }: { width: number; height: number }, insets: Insets): PlacesLayout {
-  if (width <= height) return upright(width, height, insets);
-  return (height < BOARD.from ? lying : board)(width, height, insets);
+const STAGES = { lying, board, upright };
+
+export function placesLayout(window: { width: number; height: number }, insets: Insets): PlacesLayout {
+  const chrome = stageChrome(window, insets);
+  return STAGES[chrome.stage](chrome);
 }
 
 /** The middle and the upper edge of place `slot` of `count`: in one row, or upright in rows of two; `pairs` parts the first two from the last two. */

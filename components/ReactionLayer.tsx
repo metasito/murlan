@@ -39,7 +39,8 @@ import type { RailTray } from "@/components/GameTable";
 import type { Stands } from "@/components/table/roundPodium";
 import { RailKnob, type KnobSize } from "@/components/table/chrome";
 import { TableText } from "@/components/table/TableText";
-import { useBackToClose, useEscapeToClose } from "@/components/table/useDismissKeys";
+import { useEscapeToClose } from "@/components/table/useDismissKeys";
+import { useBackToClose } from "@/lib/useBackGuard";
 import { HAND_STOP } from "@/components/table/useTableKeys";
 import { KnobGlyph } from "@/components/table/knobGlyph";
 

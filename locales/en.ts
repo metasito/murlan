@@ -120,7 +120,6 @@ export const en = {
   "auth.usernameLabel": "Username",
   "auth.usernameA11yHint": "Enter your username to sign in or create an account",
   "auth.emailLabel": "Email",
-  "auth.emailPlaceholder": "you@example.com",
   "auth.emailA11yHint": "Enter your email to create an account",
   "auth.passwordLabel": "Password",
   "auth.passwordA11yHint": "Enter your password to sign in",

@@ -125,6 +125,22 @@ test("the opening leaves the logo where home draws it, a tap ends it at once, an
   await expect(opening).toHaveCount(0);
 });
 
+test("a press on home while the logo is still on its way takes the logo off the next screen", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);
+  await withPicturesIn(page, baseURL!);
+  await openApp(page, baseURL!);
+  const opening = page.getByTestId("opening");
+  // Home may be pressed as soon as the opening lets presses through, with the logo still flying.
+  await page.waitForFunction(() => {
+    const over = document.querySelector('[data-testid="opening"]');
+    return over && getComputedStyle(over).pointerEvents === "none";
+  }, undefined, { polling: "raf" });
+  await page.getByTestId("home-rules").evaluate((el: HTMLElement) => el.click());
+  await expect(page).toHaveURL(/\/rules/);
+  await expect(opening).toHaveCount(0, { timeout: 1_500 });
+});
+
 test("the finished logo is asked for only once the opening has its own pictures", async ({ page, baseURL }) => {
   await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_OPENING_KEY);
   const order: string[] = [];

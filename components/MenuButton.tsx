@@ -84,7 +84,7 @@ export function MenuButton({
             <>
               {/* The caller builds the icon, so the hide goes on a wrapper. */}
               {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-              <Text {...a11yHidden()} style={[styles.label, labelSizes[size], { color: ink }]} numberOfLines={2}>
+              <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, labelSizes[size], { color: ink }]} numberOfLines={2}>
                 {label}
               </Text>
             </>
@@ -112,6 +112,8 @@ const styles = StyleSheet.create({
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
   label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.title },
+  /** The gold and the red key speak in the face of `GoldButton`. */
+  main: { fontFamily: Font.display },
   loading: { opacity: Opacity.disabled },
   reason: { ...Type.caption, textAlign: 'center', marginTop: Spacing.xxs },
 });

@@ -14,9 +14,10 @@ import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
 import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, pressDim, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { nameFit } from "@/components/nameFit";
 import { MenuLayout } from "@/components/MenuLayout";
-import { NARROW_FROM, useAside } from "@/components/pageFrame";
-import { FRAME_TALL } from "@/components/parts/Frame";
+import { usePage, type Page } from "@/components/pageFrame";
+import { frameWidth } from "@/components/parts/Frame";
 import { LookTable } from "@/components/LookTable";
 import { Placing } from "@/components/PlaceMedal";
 import { OwnCard } from "@/components/parts/OwnCard";
@@ -40,7 +41,6 @@ import { getLocale, useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
 import type { TranslationKey } from "@/lib/i18n";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOrientedWindow } from "@/lib/device/orientation";
 import { RatingSummary } from "@/components/RatingSummary";
 import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
@@ -66,13 +66,13 @@ const FORM_VALUE_W = 28;
 const MODAL_INPUT_H = 52;
 
 
-const OWN_CARD_W = 168;
 const OWN_CARD_UPRIGHT = 84;
 /** Under the player's card: their name and the key beside it. */
 const NAME_H = 56;
+/** Its face is wider than the one names are fitted for. */
+const NAME_FACE = 0.85;
 const LOOK_UPRIGHT_H = 176;
 const PLACING = 34;
-const PLACING_NARROW = 27;
 
 /** One of the three figures a player is known by. */
 function Figure({ value, label }: { value: string; label: string }) {
@@ -94,7 +94,7 @@ function StatRow({ value, label }: { value: number; label: string }) {
 }
 
 /** The signed-in player, and the one control that changes who they are. */
-function UserCard({ user, editing, onDone }: { user: { username: string }; editing: boolean; onDone: () => void }) {
+function UserCard({ user, room, editing, onDone }: { user: { username: string }; /** What the name has beside its key. */ room: number; editing: boolean; onDone: () => void }) {
   const { t } = useTranslation();
   const { rename } = useAuth();
   const queryClient = useQueryClient();
@@ -120,7 +120,7 @@ function UserCard({ user, editing, onDone }: { user: { username: string }; editi
   if (!editing) {
     return (
       <View style={styles.name} {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}>
-        <Text style={styles.username} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
+        <Text style={[styles.username, { fontSize: nameFit(user.username, room * NAME_FACE, Type.heading.fontSize) }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
           {user.username}
         </Text>
       </View>
@@ -443,20 +443,20 @@ function VerifyEmailCard({ email }: { email: string }) {
 }
 
 /** The player themself; once a look has been tried on, the table laid with it. */
-function Own({ user, onTable }: { user: { username: string }; onTable: boolean }) {
+function Own({ user, onTable, page }: { user: { username: string }; onTable: boolean; page: Page }) {
   const { t } = useTranslation();
   const { cardBack } = useSettings();
-  const { lying, w, h } = useAside();
+  const { lying, w, h } = page;
   const [renaming, setRenaming] = useState(false);
   return (
     <View style={[styles.own, !lying && !renaming && styles.ownUpright]}>
       {renaming ? null : onTable ? (
         <LookTable w={w} h={lying ? h - NAME_H : LOOK_UPRIGHT_H} />
       ) : (
-        <OwnCard name={user.username} back={cardBack} w={lying ? Math.min(OWN_CARD_W, (h - NAME_H) / FRAME_TALL) : OWN_CARD_UPRIGHT} label={t("profile.turnCardA11yLabel")} />
+        <OwnCard name={user.username} back={cardBack} w={lying ? frameWidth(page, NAME_H) : OWN_CARD_UPRIGHT} label={t("profile.turnCardA11yLabel")} />
       )}
       <View style={[styles.named, renaming && styles.renaming]}>
-        <UserCard key={String(renaming)} user={user} editing={renaming} onDone={() => setRenaming(false)} />
+        <UserCard key={String(renaming)} user={user} room={w - TOUCH_TARGET_MIN - Spacing.sm} editing={renaming} onDone={() => setRenaming(false)} />
         {!renaming && <IconButton name="pencil-outline" label={t("profile.renameA11yLabel")} onPress={() => setRenaming(true)} testID="btn-rename" />}
       </View>
     </View>
@@ -481,9 +481,7 @@ export function ProfileScreen() {
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
 
   const stats = statsQuery.data;
-  const { lying, w: asideW, h: asideH } = useAside();
-  const { width: windowWidth } = useOrientedWindow();
-  const placing = windowWidth < NARROW_FROM ? PLACING_NARROW : PLACING;
+  const placing = Math.min(PLACING, (usePage().slab - 2 * Spacing.md) / RECENT_FORM_LIMIT - Spacing.xs);
   const { cardBack, cloth } = useSettings();
   const [opened] = useState({ cardBack, cloth });
   const [tried, setTried] = useState(false);
@@ -512,12 +510,12 @@ export function ProfileScreen() {
     <MenuLayout
       // Signed out, home's door here is Customize, so the screen is that.
       header={<ScreenHeader title={signedOut ? t("home.customize") : t("profile.title")} />}
-      aside={
+      aside={(page) =>
         user ? (
-          <Own user={user} onTable={tried} />
+          <Own user={user} onTable={tried} page={page} />
         ) : signedOut ? (
           <View style={styles.own}>
-            <LookTable w={asideW} h={lying ? asideH - NAME_H : LOOK_UPRIGHT_H} />
+            <LookTable w={page.w} h={page.lying ? page.h - NAME_H : LOOK_UPRIGHT_H} />
             <MenuButton label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} variant="secondary" size="sm" style={styles.signIn} />
           </View>
         ) : undefined
@@ -529,7 +527,7 @@ export function ProfileScreen() {
             <View style={styles.standing}>
               <View style={styles.rating}>
                 {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
-                {rating && <RatingSummary rating={rating} inLine />}
+                {rating && <RatingSummary rating={rating} />}
                 {ratingQuery.isError && (
                   <ErrorBlock
                     stale={rating !== undefined}

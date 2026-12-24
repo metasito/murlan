@@ -3,6 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
+import { sides, type Insets } from "./rooms/stageChrome.ts";
 
 export interface Box {
   x: number;
@@ -87,13 +88,6 @@ const DEAL_GAP = 0.12;
 
 const DEG = Math.PI / 180;
 
-interface Insets {
-  top: number;
-  bottom: number;
-  left: number;
-  right: number;
-}
-
 export const TITLE_LEADING = 1.15;
 /** What stands under the title keeps this far from it, and a control there this far from the button below. */
 const underTitle = (k: number) => Math.max(10, 12 * k);
@@ -106,7 +100,7 @@ const FRONT_CLEAR = 14;
 
 function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const k = Math.min(vw / LYING.w, vh / LYING.h);
-  const safe = Math.max(TOUCH_TARGET_MIN, 46 * k, insets.left, insets.right);
+  const safe = sides(true, k, insets);
   const slackX = (vw - LYING.w * k) / 2;
   const slackY = vh - LYING.h * k;
   const linksH = Math.max(TOUCH_TARGET_MIN, 42 * k);
@@ -159,7 +153,7 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
 
 function portraitLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const k = Math.min(vw / UPRIGHT.w, vh / UPRIGHT.h);
-  const safe = Math.max(16, 22 * k, insets.left, insets.right);
+  const safe = sides(false, k, insets);
   const logoH = Math.min(vh * 0.21 - 40, (vw * 0.56) / LOGO_ASPECT);
   const logoY = Math.max(12, insets.top);
   const linksH = 52;
@@ -303,3 +297,9 @@ export function cardPose({ places, arc }: Pick<CardField, "places" | "arc">, u: 
     depth: -3.4 * smooth(t * 1.7),
   };
 }
+
+/** The player's own face among the links, by its middle. */
+export function ownFace({ landscape, links }: HomeLayout): { x: number; y: number; w: number } {
+  return landscape ? { x: links.x + OWN_FACE.lying / 2, y: links.y + links.h / 2, w: OWN_FACE.lying } : { x: links.x + links.w / 8, y: links.y + OWN_FACE.upright / 2, w: OWN_FACE.upright };
+}
+const OWN_FACE = { lying: 30, upright: 24 };

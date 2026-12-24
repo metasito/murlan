@@ -113,7 +113,6 @@ export const it: Record<keyof typeof en, string> = {
   "auth.usernameLabel": "Nome utente",
   "auth.usernameA11yHint": "Inserisci il tuo nome utente per accedere o creare un account",
   "auth.emailLabel": "Email",
-  "auth.emailPlaceholder": "tu@esempio.com",
   "auth.emailA11yHint": "Inserisci la tua email per creare un account",
   "auth.passwordLabel": "Password",
   "auth.passwordA11yHint": "Inserisci la tua password per accedere",

@@ -15,9 +15,8 @@ import { Colors, Hold, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } fro
 import { FormField, FormKey, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
 import { MenuLayout } from "@/components/MenuLayout";
-import { NARROW_FROM, useAside } from "@/components/pageFrame";
-import { FRAME_TALL } from "@/components/parts/Frame";
-import { useOrientedWindow } from "@/lib/device/orientation";
+import { usePage } from "@/components/pageFrame";
+import { frameWidth } from "@/components/parts/Frame";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
@@ -50,8 +49,7 @@ interface CheckEmailState {
 
 export function AuthScreen() {
   const { t } = useTranslation();
-  const { lying, h: asideH } = useAside();
-  const { width: vw } = useOrientedWindow();
+  const { lying, spare, slab } = usePage();
   const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const { login, register, user } = useAuth();
@@ -138,40 +136,29 @@ export function AuthScreen() {
       onChange={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setRule(null); }}
     />
   );
-  /** Half a narrow slab does not hold this key's words on one line. */
-  const ownRow = tab === "register" && vw < NARROW_FROM;
-  const submitKey = (
-      <MenuButton
-        label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-        onPress={handleSubmit}
-        variant="primary"
-        loading={loading}
-        accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-      />
-  );
-  const submit = ownRow ? submitKey : <FormKey>{submitKey}</FormKey>;
+
+  const why = reason
+    ? reason.key === "auth.joinCodeKept"
+      ? t(reason.key, reason.params)
+      : t(reason.key)
+    : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister");
+  const faced = spare || !lying;
 
   return (
     <MenuLayout
       header={
         <ScreenHeader
           title={t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister")}
-          right={lying && tabs ? <View style={{ width: Math.min(TABS_W, vw * TABS_SHARE) }}>{tabs}</View> : null}
+          right={lying && tabs ? <View style={{ width: Math.min(TABS_W, slab * TABS_SHARE) }}>{tabs}</View> : null}
         />
       }
       head={lying ? null : tabs}
-      aside={
+      aside={(page) => faced && (
         <View style={[styles.aside, lying && styles.asideWide]}>
-          <NewFace name={username.trim()} w={lying ? Math.min(FACE_W, (asideH - WORDS_H) / FRAME_TALL) : FACE_UPRIGHT} />
-          <Text style={[styles.subtitle, !lying && styles.subtitleBeside]}>
-            {reason
-              ? reason.key === "auth.joinCodeKept"
-                ? t(reason.key, reason.params)
-                : t(reason.key)
-              : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister")}
-          </Text>
+          <NewFace name={username.trim()} w={lying ? frameWidth(page, WORDS_H) : FACE_UPRIGHT} />
+          <Text style={[styles.subtitle, !lying && styles.subtitleBeside]}>{why}</Text>
         </View>
-      }
+      )}
     >
       {checkEmail ? (
         <View style={styles.checkEmail}>
@@ -200,6 +187,7 @@ export function AuthScreen() {
       ) : (
         <View style={styles.form}>
           {notice && <FormNotice tone="success" text={notice} />}
+          {!faced && <Text style={fieldStyles.body}>{why}</Text>}
           <FormRow>
               <FormField
                 label={t("auth.usernameLabel")}
@@ -229,8 +217,6 @@ export function AuthScreen() {
                       style={fieldStyles.input}
                       value={email}
                       onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-                      placeholder={t("auth.emailPlaceholder")}
-                      placeholderTextColor={Colors.textMuted}
                       autoCapitalize="none"
                       autoCorrect={false}
                       keyboardType="email-address"
@@ -281,21 +267,26 @@ export function AuthScreen() {
                     />
                   </Pressable>
               </FormField>
-            {lying && tab === "login" ? (
-              <FormKey>
-                <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
+            <FormKey>
+              <MenuButton
+                label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+                onPress={handleSubmit}
+                variant="primary"
+                loading={loading}
+                accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
+              />
+            </FormKey>
+            {tab === "login" && (
+              <FormKey long>
+                <FormLink wide label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
               </FormKey>
-            ) : null}
-            {!ownRow && submit}
+            )}
           </FormRow>
-          {ownRow && submit}
 
           {rule && !errors.fields[rule] && <Text style={styles.rule}>{t(rule === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: rule === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })}</Text>}
           {errors.form && <FormNotice tone="error" text={errors.form} />}
 
-          {tab === "login" ? (
-            lying ? null : <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
-          ) : (
+          {tab === "register" && (
             <View style={styles.legal}>
               <Text style={styles.legalBody}>{t("legal.agreeOnRegister")}</Text>
               <View style={styles.legalLinks}>
@@ -310,12 +301,11 @@ export function AuthScreen() {
   );
 }
 
-const FACE_W = 184;
 const FACE_UPRIGHT = 84;
 /** Under the portrait: two lines and the gap over them. */
 const WORDS_H = 52;
 const TABS_W = 320;
-const TABS_SHARE = 0.4;
+const TABS_SHARE = 0.8;
 const CAPTION_LINE_H = 17;
 
 const styles = StyleSheet.create({

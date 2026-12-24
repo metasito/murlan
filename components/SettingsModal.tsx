@@ -22,11 +22,9 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type } from "@/lib/theme";
 import { CardFan, fanScale } from "@/components/CardFan";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { MenuFrame } from "@/components/MenuLayout";
-import { useAside } from "@/components/pageFrame";
+import { MenuFrame, PageRoom } from "@/components/MenuLayout";
 import { Track } from "@/components/parts/Track";
-import { RoomBackdrop } from "@/components/RoomBackdrop";
-import { NEUTRAL_ROOM, RoomModeProvider } from "@/components/roomMode";
+import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsRow } from "@/components/SettingsRow";
 import { SettingsColumns, SoundRows, SwitchRow } from "@/components/SettingsRows";
@@ -124,7 +122,6 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
     setScreenShake,
     setMotion,
   } = useSettings();
-  const { lying, w: asideW, h: asideH } = useAside();
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
   const appVersion = Constants.expoConfig?.version;
@@ -259,16 +256,15 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   }
 
   return (
-    <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} accessibilityLabel={t("settings.title")}>
+    <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} animation="none" page accessibilityLabel={t("settings.title")}>
       {/* A Modal renders in its own native window, outside the root view the
           gesture handler attaches to, so the volume sliders need their own. */}
       <GestureHandlerRootView style={styles.page} pointerEvents="box-none">
-        <RoomModeProvider mode={room}>
-          <RoomBackdrop />
+        <PageRoom mode={room}>
           <MenuFrame
             scrollTestID="settings-scroll"
             header={<ScreenHeader title={t("settings.title")} onBack={onClose} backLabel={t("settings.closeA11yLabel")} />}
-            aside={lying && <CardFan cards={SUITS} scale={fanScale(asideW, asideH)} />}
+            aside={({ spare, w, h }) => spare && <CardFan cards={SUITS} scale={fanScale(w, h)} />}
           >
             <View style={styles.groups}>
               <SettingsColumns least={COLUMN_W} gap={Spacing.lg}>
@@ -404,7 +400,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
               {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
             </View>
           </MenuFrame>
-        </RoomModeProvider>
+        </PageRoom>
         <ModalBanner onTable={isTableRoute(pathname)} />
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
         <OfflineBanner overTable />

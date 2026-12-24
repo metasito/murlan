@@ -1,22 +1,20 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler } from "react-native";
+import React, { useEffect, useState } from "react";
 import { InlineError } from "@/components/InlineError";
-import { goHome, leaveScreen } from "@/lib/goHome";
-import { flyBack, takeQuickLanding } from "@/components/rooms/flightPlan";
+import { takeQuickLanding } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
+import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
+import { useBackToClose } from "@/lib/useBackGuard";
 import { WaitNotice } from "@/components/WaitNotice";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites } from "@/context/SocketContext";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { joinCode as roomCodeOf } from "@/lib/deepLink";
 import { useTranslation } from "@/lib/i18n";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
 export function FriendsLobbyScreen() {
   const { t } = useTranslation();
-  const reduceMotion = usePrefersReducedMotion();
   const { createRoom, joinRoom, spectateRoom, room, hasGame } = useOnlineRoom();
   const { connected, clearError } = useOnlineConnection();
   const error = useServerError("lobby");
@@ -47,16 +45,10 @@ export function FriendsLobbyScreen() {
     if (asking) clearInvite();
   }, [asking, clearInvite]);
 
-  const create = useCallback(() => {
+  const create = useKeptStart(landing?.start ?? false, connected, () => {
     const { gameMode, maxPlayers } = QUICK_MODES[table];
     createRoom(gameMode, maxPlayers);
-  }, [createRoom, table]);
-  const pressed = useRef(landing?.start ?? false);
-  useEffect(() => {
-    if (!pressed.current || !connected) return;
-    pressed.current = false;
-    create();
-  }, [connected, create]);
+  });
 
   const { submit: join, field } = useGuardedSubmit(async () => {
     if (!canJoin) return;
@@ -69,19 +61,8 @@ export function FriendsLobbyScreen() {
     spectateRoom(code);
   }
 
-  const back = useCallback(() => {
-    const away = landing ? goHome : leaveScreen;
-    if (reduceMotion || !landing || !flyBack({ mode: "friends", quick: table }, away)) away();
-  }, [landing, reduceMotion, table]);
-  const covered = room !== null || hasGame;
-  useEffect(() => {
-    if (covered) return;
-    const asked = BackHandler.addEventListener("hardwareBackPress", () => {
-      back();
-      return true;
-    });
-    return () => asked.remove();
-  }, [back, covered]);
+  const back = useRoomBack({ mode: "friends", quick: table }, landing !== null);
+  useBackToClose(back, room === null && !hasGame);
 
   const notice = joiningInvite ? (
     <WaitNotice>{t("onlineLobby.joiningInvite")}</WaitNotice>
@@ -93,11 +74,7 @@ export function FriendsLobbyScreen() {
 
   return (
     <RoomScreen>
-      <HubRoom table={table} onTable={setTable} code={code} onCode={setCode} notice={notice} onBack={back} onCreate={() => {
-        if (connected) create();
-        // Kept, and answered by the effect above as soon as there is somebody to ask.
-        else pressed.current = true;
-      }} field={field} onJoin={() => void join()} onWatch={watch} />
+      <HubRoom table={table} onTable={setTable} code={code} onCode={setCode} notice={notice} onBack={back} onCreate={create} field={field} onJoin={() => void join()} onWatch={watch} />
     </RoomScreen>
   );
 }

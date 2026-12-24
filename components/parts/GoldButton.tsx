@@ -21,6 +21,7 @@ export function KeyFace({
   tone,
   k = 1,
   sunk,
+  hugs = false,
   testID,
   style,
   children,
@@ -29,6 +30,8 @@ export function KeyFace({
   /** How large the design is drawn here. */
   k?: number;
   sunk?: AnimatedStyle<ViewStyle>;
+  /** As wide as what it holds; otherwise it fills the size it is given, and has none of its own. */
+  hugs?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
@@ -37,7 +40,7 @@ export function KeyFace({
   const corner = { borderRadius: KEY_CORNER * k };
   return (
     <View testID={testID} style={[corner, { backgroundColor: side }, style]}>
-      <Animated.View style={[styles.face, corner, { bottom: SIDE * k, borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
+      <Animated.View style={[styles.face, hugs ? styles.hugs : styles.fills, corner, hugs ? { marginBottom: SIDE * k } : { bottom: SIDE * k }, { borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
         {children}
       </Animated.View>
     </View>
@@ -115,7 +118,7 @@ export function GoldText({ text, size, lines = 1, color = Enamel.gold.ink }: { t
     <Text
       numberOfLines={lines}
       adjustsFontSizeToFit
-      style={[styles.text, lines === 1 && styles.word, { fontSize: size, lineHeight: size * LEADING, color }]}
+      style={[styles.text, { fontSize: size, lineHeight: size * LEADING, color }]}
     >
       {text}
     </Text>
@@ -126,7 +129,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
-  face: { position: "absolute", left: 0, right: 0, top: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  text: { fontFamily: Font.title, textAlign: "center" },
-  word: { fontFamily: Font.display },
+  fills: { position: "absolute", left: 0, right: 0, top: 0 },
+  hugs: { flex: 1 },
+  face: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  text: { fontFamily: Font.display, textAlign: "center" },
 });

@@ -180,3 +180,38 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     await table.close();
   }
 });
+
+test("a reaction whose picture does not come is read as its glyph, and the picture is asked for again", async ({ browser, baseURL, browserErrors }) => {
+  test.setTimeout(3 * 60_000);
+  let refused = 0;
+  let down = true;
+  const table = await openOnlineTable(browser, baseURL!, {
+    playerCount: 2,
+    gameMode: "free_for_all",
+    viewport: SMALLEST,
+    prepare: async (page) =>
+      void (await page.route(/\/(laugh|fire|frustrated|applause|shock|clown|bomb|crown)\.[^/]*webp/, (route) => {
+        if (!down) return route.continue();
+        refused += 1;
+        return route.abort();
+      })),
+  });
+  try {
+    const { page, others } = table;
+    await trigger(page).click();
+    const key = page.getByTestId("reaction-applause");
+    await expect(key.getByText("👏"), "the glyph stands in for the picture").toBeVisible();
+    expect(refused, "the pictures were refused").toBeGreaterThan(0);
+    await Promise.all([others[0].locator('[data-testid^="reaction-from-"]').getByText("👏").waitFor({ timeout: 10_000 }), key.click()]);
+
+    await trigger(page).click();
+    await expect(key.getByText("👏")).toBeVisible();
+    down = false;
+    await expect(key.getByText("👏"), "the picture takes its place back").toHaveCount(0, { timeout: 5_000 });
+    await expect(key.locator("img")).toHaveCount(1);
+    expect(browserErrors.entries.filter((e) => !e.includes("net::ERR_FAILED")), "nothing but the refused pictures is reported").toEqual([]);
+    browserErrors.entries.length = 0;
+  } finally {
+    await table.close();
+  }
+});

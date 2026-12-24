@@ -14,7 +14,7 @@ import { comesFromARoom } from '@/components/HomeBackdrop';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { BackdropFade } from '@/components/BackdropFade';
-import { CONTENT_H_PAD, MENU_MAX_W, useAside, WIDE_FOOT, WIDE_MARGIN, WIDE_TOP } from '@/components/pageFrame';
+import { ASIDE_GAP, CONTENT_H_PAD, MENU_MAX_W, usePage, WIDE_FOOT, WIDE_TOP, type Page } from '@/components/pageFrame';
 import { useDeviceOffline } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
@@ -26,6 +26,8 @@ import { useMoreBelow } from '@/components/useMoreBelow';
 
 const MORE_BELOW_H = 24;
 const PILL_LINE_H = 44;
+/** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
+const ROOMY = 400;
 /** Gone before the slab's edge, so nothing is cut by it. */
 const MORE_BELOW_STOPS = [0, 0.85] as const;
 
@@ -44,8 +46,8 @@ interface MenuFrameProps {
   children: React.ReactNode;
   /** The screen's title row, which stays while the rest scrolls. A screen that has one keeps the rest on one slab. */
   header?: React.ReactNode;
-  /** The one large thing a screen is known by: beside the slab lying down, over it upright. It never scrolls. */
-  aside?: React.ReactNode;
+  /** The one large thing a screen is known by, given the room there is: beside the slab lying down, over it upright. It never scrolls, and without it the slab has its room. */
+  aside?: (page: Page) => React.ReactNode;
   /** What stands at the head of the slab while the rest of it scrolls. */
   head?: React.ReactNode;
   scrollable?: boolean;
@@ -74,10 +76,13 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
   const insets = useSafeAreaInsets();
   const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
-  const { lying, w: asideW } = useAside();
+  const page = usePage();
+  const { lying } = page;
+  const aside = thing?.(page);
+  const roomy = lying && page.h >= ROOMY;
   // Text past what a slab beside or under its thing can hold: the whole page scrolls, as tall as it is.
   const tall = useTextRoom() > 1 && !!header && scrollable;
   const beside = lying && !!aside;
@@ -85,9 +90,6 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
 
   const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
   const paddingBottom = Math.max(insets.bottom, header && lying ? WIDE_FOOT : CONTENT_H_PAD);
-  const margin = lying ? WIDE_MARGIN : CONTENT_H_PAD;
-  const paddingLeft   = Math.max(insets.left + CONTENT_H_PAD, margin);
-  const paddingRight  = Math.max(insets.right + CONTENT_H_PAD, margin);
 
   // A banner floats over the navigator at a z-index above it, so nothing here
   // is told it is there and the screen would otherwise lay itself out under it.
@@ -125,8 +127,8 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
 
   const parts = (
     <View pointerEvents="box-none" style={[tall ? styles.partsTall : styles.parts, beside && styles.beside]}>
-      {aside ? <View pointerEvents="box-none" style={beside ? [!tall && styles.asideBeside, { width: asideW }] : undefined}>{aside}</View> : null}
-      <View pointerEvents="box-none" style={tall ? styles.slabTall : styles.slabRoom}>
+      {aside ? <View pointerEvents="box-none" style={beside ? [!tall && !(roomy && head) && styles.asideBeside, { width: page.w }] : undefined}>{aside}</View> : null}
+      <View pointerEvents="box-none" style={tall ? styles.slabTall : [styles.slabRoom, roomy && !head && styles.middle]}>
         <Panel style={!tall && styles.slab}>
           <OnSlab.Provider value>
             {head ? <View style={styles.head}>{head}</View> : null}
@@ -147,7 +149,7 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
       behavior={avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
     >
       {/* `padTopStyle` last: no caller's style reaches it, by its type. */}
-      <Animated.View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingBottom, paddingLeft, paddingRight }, padTopStyle]}>
+      <Animated.View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingBottom, paddingLeft: page.left, paddingRight: page.right }, padTopStyle]}>
         {header}
         {offline && !lying && <View style={styles.underPill} />}
         {header && scrollable ? (
@@ -166,17 +168,24 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
   );
 }
 
-export function MenuLayout({ room = NEUTRAL_ROOM, ...frame }: MenuLayoutProps) {
+/** The room a page stands in, and the way into it. */
+export function PageRoom({ mode, children }: { mode: HomeMode; children: React.ReactNode }) {
   const { walk, arriving } = useWalkIn();
   return (
-    <RoomModeProvider mode={room}>
-      <View style={styles.root} role="main">
-        <RoomBackdrop walk={walk} />
-        <Animated.View style={[styles.fill, arriving]}>
-          <MenuFrame {...frame} />
-        </Animated.View>
-      </View>
+    <RoomModeProvider mode={mode}>
+      <RoomBackdrop walk={walk} />
+      <Animated.View pointerEvents="box-none" style={[styles.fill, arriving]}>{children}</Animated.View>
     </RoomModeProvider>
+  );
+}
+
+export function MenuLayout({ room = NEUTRAL_ROOM, ...frame }: MenuLayoutProps) {
+  return (
+    <View style={styles.root} role="main">
+      <PageRoom mode={room}>
+        <MenuFrame {...frame} />
+      </PageRoom>
+    </View>
   );
 }
 
@@ -212,7 +221,9 @@ const styles = StyleSheet.create({
   /** Room for the hats, which rise out of their frames and which a scroller cuts off. */
   partsTall: { paddingTop: Spacing.lg, gap: Spacing.md },
   slabTall: { flexGrow: 1, flexShrink: 1 },
-  beside:   { flexDirection: 'row', gap: Spacing.lg },
+  beside:   { flexDirection: 'row', gap: ASIDE_GAP },
+  /** Not under a head: rows that come and go would move it under the finger. */
+  middle:   { justifyContent: 'center' },
   /** The slab is as tall as what is on it, up to the room there is. */
   slabRoom: { flex: 1, minHeight: 0 },
   slab:     { flexShrink: 1, minHeight: 0, overflow: 'hidden' },

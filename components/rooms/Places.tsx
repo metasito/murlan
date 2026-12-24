@@ -2,7 +2,8 @@ import React, { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from "react-native-reanimated";
-import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
+import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";
+import { nameFit } from "@/components/nameFit";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import type { Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
@@ -30,14 +31,12 @@ const SUIT = 0.56;
 /** The key under a place, of the portrait's width. */
 export const KEY_W = 0.84;
 export const KEY_WORDS = { size: 14, floor: 13 };
-const NAME = { apart: 4, floor: 12, letter: 0.52 };
+const NAME_APART = 12;
 /** Between two frames, touching neither. */
 const LINK = { wide: 1.02, tall: 158 / 256 };
 /** A new portrait comes up out of its place, turning from its edge to its face. */
 const FROM_BELOW = 0.16;
 const EDGE_ON = 88;
-/** Where home has the player's own face among its links. */
-const FACE = { lying: 30, upright: 24 };
 /** While somebody is looked for, the light goes from one empty place to the next. */
 const SEEK = { keyframes: thereAndBack({ opacity: 0.32, transform: [{ scale: 0.92 }] }, { opacity: 1, transform: [{ scale: 1.12 }] }), duration: Motion.duration.dwell, apart: 260 };
 
@@ -101,14 +100,8 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   }, [here, still]);
 
   const start = from?.home.cards.places[0];
-  const links = from?.home.links;
-  const lying = !!from?.home.landscape;
   const mine = from?.mine === seat;
-  const face = links && {
-    x: lying ? links.x + FACE.lying / 2 : links.x + links.w / 8,
-    y: links.y + (lying ? links.h / 2 : FACE.upright / 2),
-    size: (lying ? FACE.lying : FACE.upright) / w,
-  };
+  const face = from && ownFace(from.home);
   const beat = `seat${Math.min(3, seat)}` as Beat;
   const place = useAnimatedStyle(() => {
     let cx = x.get();
@@ -123,7 +116,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       if (mine) {
         cx = mix(face.x, cx, e);
         cy = mix(face.y, cy, e) - hop * 34 * layout.k;
-        size = mix(face.size, 1, e);
+        size = mix(face.w / w, 1, e);
         ry = (1 - e) * -14 + hop * 40;
         rz = (1 - e) * -3 - hop * 12;
         opacity = Math.min(1, Math.max(0, e * 9));
@@ -145,9 +138,9 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
     opacity: here.get() > 0.001 ? 1 : 0,
     transform: [{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }],
   }));
-  const room = w + Math.min(gap - NAME.apart, w * 0.36);
+  const room = w + Math.min(gap - NAME_APART, w * 0.36);
   const dot = team ? nameSize * 0.55 : 0;
-  const fit = Math.max(NAME.floor, Math.min(nameSize, (room - dot * 2) / (Math.max(1, words?.length ?? 0) * NAME.letter)));
+  const fit = nameFit(words ?? "", room - dot * 2, nameSize);
   const box = { width: w, height: h };
   const spoken = view.a11yLabel ?? words ?? "";
   const stands = (

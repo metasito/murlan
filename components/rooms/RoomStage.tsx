@@ -13,7 +13,7 @@ import { useClearOfBanner } from "@/components/bannerSpace";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
 import { LeavingProvider, useLeft } from "@/components/rooms/leaving";
-import { ROOM_TITLE_LEADING } from "@/components/rooms/roomLayout";
+import { ROOM_TITLE_LEADING } from "@/components/rooms/stageChrome";
 import { TallRoom, useTextRoom } from "@/components/textRoom";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
