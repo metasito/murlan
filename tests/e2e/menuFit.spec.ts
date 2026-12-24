@@ -366,7 +366,7 @@ const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Pr
   ["history", (page) => page.goto("/history")],
   ["rules", (page) => page.goto("/rules")],
   ["tutorial, first page", async (page) => { await page.evaluate((key) => window.localStorage.removeItem(key), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
-  ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "stage"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
+  ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "stage"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
   ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "done"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
   ["hub", (page) => page.goto("/(online)")],

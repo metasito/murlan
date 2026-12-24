@@ -10,8 +10,9 @@ const ONE_THING = [
   '[role="radiogroup"]',
   '[role="tablist"]',
   '[role="slider"]',
-  // Home's hand of cards, and a seat of the lesson's table: medal, hat and held cards.
+  // Home's hand of cards, the pile with the cards on their way to it, and a seat of the lesson's table: medal, hat and held cards.
   '[data-testid="home-play"]',
+  '[data-testid="pile-area"]',
   '[data-testid^="side-seat-"]',
   '[data-testid="portrait"]',
   // A place at a table: who sits there, their name and the key under it.
