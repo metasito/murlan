@@ -61,7 +61,7 @@ function current(c: { viewport: string; insets: string }) {
 function derived(c: { viewport: string; insets: string }) {
   const at = place(c);
   const layout = tableLayout(at);
-  const { pill, frame, buttons, seats, furniture: u } = layout;
+  const { pill, frame, buttons, furniture: u } = layout;
   const hat = layout.anchors.left.x + figureReach(layout.scale, "left").half;
   return {
     actual: {
@@ -77,7 +77,7 @@ function derived(c: { viewport: string; insets: string }) {
         w: layout.anchors.top.x - (drawnFanBounds(at.scale).topW / 2 + frame.pad) - (hat + frame.pad),
         h: physicalTouchTarget(u),
       },
-      floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },
+      floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: layout.rim.x + frame.pad, right: layout.rim.x + frame.pad, mirrored: false },
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
       tableCentre: { x: (frame.tableLeft + at.width - frame.tableRight) / 2, y: (frame.tableTop + at.height - frame.surplus) / 2 },
     },

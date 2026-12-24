@@ -29,6 +29,8 @@ interface Case { label: string; width: number; height: number; insets: EdgeInset
 const NARROWEST = 568;
 const TABLET_H = 768;
 const SHOWN = 25;
+/** The viewer's own reaction, which they have just picked, stands as large as the corner over PASSA lets it. */
+const OWN_LEAST = 30;
 /** From here up a window's safe part has room for a full reaction. */
 const ROOMY = { width: 667 };
 /** What four reactions in a row need beside the pile. */
@@ -119,7 +121,7 @@ describe("a phrase on the table", () => {
       for (const dir of DIRECTIONS) {
         looked++;
         const box = boxOf(dir);
-        if (box.w < (dir !== "bottom" && c.insets.bottom === 0 && safe >= ROOMY.width ? 47 : 40)) say(`${box.w.toFixed(1)} across`);
+        if (box.w < (dir === "bottom" ? OWN_LEAST : c.insets.top + c.insets.bottom === 0 && safe >= ROOMY.width ? 47 : 40)) say(`${box.w.toFixed(1)} across`);
         for (const [name, r] of things) if (intersects(box, r)) say(`${dir} covers ${name} by ${Math.min(box.x + box.w - r.x, r.x + r.w - box.x).toFixed(1)} x ${Math.min(box.y + box.h - r.y, r.y + r.h - box.y).toFixed(1)}`);
         if (box.x < c.insets.left || box.x + box.w > c.width - c.insets.right || box.y < 0 || box.y + box.h > c.height) say(`${dir} leaves the safe glass`);
         const from = layout.anchors[dir];

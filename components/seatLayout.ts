@@ -33,11 +33,13 @@ export const KEY_SUB_FS = 13;
 export const KEY_BORDER = 1;
 /** A comfortable thumb, in physical points — never `48 * scale`. */
 export const ACTION_BTN_FLOOR = 48;
-const KEY_FOOT = 17;
+const KEY_FOOT = 15;
+/** How much of the inset under a home indicator the hand and the keys keep off: the indicator itself, and not the air the system leaves over it. */
+export const OVER_INSET = 0.8;
 /** How far above the window's foot the keys stand: their side and the ring round GIOCA clear of the home indicator. */
 export function keyFoot(bottomPad: number, scale: number): number {
   const u = keyScale(scale);
-  return Math.max(KEY_FOOT * u, bottomPad + CLEAR.edge + (KEY_SIDE + KEY_RING_REACH) * u);
+  return Math.max(KEY_FOOT * u, bottomPad * OVER_INSET + CLEAR.edge + (KEY_SIDE + KEY_RING_REACH) * u);
 }
 /** Hand to button, and button to the edge of the play area. */
 export const HAND_ZONE_GAP = 22;
@@ -103,10 +105,8 @@ export function handRowHeadroom(cardH: number): number {
 /** How much of a hand card falls past the hand zone's floor; its stock runs on under it (`HandRow.tail`). */
 export const HAND_CROP = 24 / 90;
 
-/** How far the hand stands off the screen's edge where a home indicator lies over it: clear of what a card is read by, short of the whole inset. */
-const HAND_OVER_INSET = 0.8;
 export function handRaise(bottomPad: number): number {
-  return bottomPad * HAND_OVER_INSET;
+  return bottomPad * OVER_INSET;
 }
 
 
@@ -241,7 +241,7 @@ export function seatDisc(scale: number, place: OpponentSide): number {
   return SEAT_DISC[place === "top" ? "top" : "side"] * keyScale(scale);
 }
 /** How large a seat's figure stands on its medal. */
-export const SEAT_STATURE: Record<OpponentSide, number> = { left: 1.12, right: 1.12, top: 1 };
+export const SEAT_STATURE: Record<OpponentSide, number> = { left: 1.1, right: 1.1, top: 1 };
 /** The widest and the tallest hat of the pictures `Figure` draws, from the medal's middle, and the eyes' foot under it, in medals for a stature of 1. */
 const FIGURE_REACH = { half: 0.57, over: 1.13, stands: 0.29, eyes: 0.12 };
 /** What a seat's figure covers of its medal and over it, whatever hat it wears: half its width, how far over the medal's middle, and how far under it the eyes end. */

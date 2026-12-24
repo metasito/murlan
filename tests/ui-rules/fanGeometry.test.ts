@@ -106,9 +106,9 @@ test("a short hand opens wider per card than a full one", () => {
   assert.ok(spread(4) > spread(13));
 });
 
-test("drawnFanBounds is the most of every count's", () => {
+test("drawnFanBounds is the most of every count's a seat is ever dealt", () => {
   const b = drawnFanBounds(1.2);
-  for (const n of [...COUNTS, 52]) {
+  for (const n of [...COUNTS.filter((n) => n <= 20), 20]) {
     const top = fanCorners({ dx: 0, dy: 0 }, "top", n, 1.2).flat();
     const left = fanCorners({ dx: 0, dy: 0 }, "left", n, 1.2).flat();
     assert.ok(Math.max(...top.map(([, y]) => y)) <= b.topReach + 0.01, `top reach at ${n}`);

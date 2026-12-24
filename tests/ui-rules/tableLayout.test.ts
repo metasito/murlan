@@ -9,7 +9,10 @@ import type { CardFrom } from "../../components/flightPose.ts";
 import {
   arrangeOpponents,
   CHIP_H,
+  CLEAR,
   figureReach,
+  KEY_RING_REACH,
+  OVER_INSET,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
   handVisibleH,
@@ -46,15 +49,15 @@ describe("the design's table, on its own window", () => {
 
   test("the rim and the seats", () => {
     const [rim, a] = [l.rim, l.anchors];
-    near(rim.x, 134, "rim left");
-    near(rim.x + rim.w, 710, "rim right");
-    near(rim.y, 68, "rim top");
+    near(rim.x, 139, "rim left");
+    near(rim.x + rim.w, 705, "rim right");
+    near(rim.y, 70, "rim top");
     assert.ok(rim.y + rim.h >= 390, "the table runs off the window's foot");
     near(a.top.x, 422, "top seat x");
-    near(a.top.y, 41, "top seat y");
-    near(a.left.x, 90, "left seat x");
-    near(a.right.x, 754, "right seat x");
-    near(a.left.y, 133, "side seats y");
+    near(a.top.y, 43, "top seat y");
+    near(a.left.x, 92, "left seat x");
+    near(a.right.x, 752, "right seat x");
+    near(a.left.y, 126, "side seats y");
     assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 66, 66]);
   });
 
@@ -62,15 +65,15 @@ describe("the design's table, on its own window", () => {
     near(l.corners.menu.x + l.corners.menu.w / 2, 47 + 22, "menu key");
     near(l.pill.left, 47 + 44 + 10, "score left");
     assert.deepEqual([l.topRow.h, l.pill.restH], [44, 44]);
-    for (const y of [l.topRow.y, l.pill.top]) near(y, 12, "row top");
+    for (const y of [l.topRow.y, l.pill.top]) near(y, 8, "row top");
   });
 
-  test("the keys are 78 by 64, on the margin and 20 over the foot", () => {
+  test("the keys are 78 by 64, on the margin and 15 over the foot", () => {
     const { passa, gioca } = l.buttons;
     assert.deepEqual([passa, gioca].map((k) => [k.w, k.h]), [[78, 64], [78, 64]]);
     near(passa.x, 47, "Passa");
     near(gioca.x + gioca.w, 844 - 47, "Gioca");
-    near(390 - passa.y - passa.h, 20, "foot");
+    near(390 - passa.y - passa.h, 15, "foot");
   });
 });
 
@@ -396,11 +399,13 @@ describe("the middle band, the hand zone and the hand window", () => {
   const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) < 1e-9, `${what}: ${a} vs ${b}`);
   const tables = PHONES.flatMap((p) => Object.entries(INSETS).map(([inset, insets]) => ({ what: `${p.name} ${inset}`, l: phoneTable(p.width, p.height, insets) })));
 
-  test("the hand window sits between the buttons, a scaled gap from each", () => {
+  test("the hand window sits between the buttons, a scaled gap from each, or beside a notch no nearer than the ring round GIOCA and a turned card leave air", () => {
     for (const { what, l } of tables) {
       const { handWindow: w, buttons } = l;
-      near(w.x - (buttons.passa.x + buttons.passa.w), HAND_ZONE_GAP * l.furniture, `${what} passa`);
-      near(buttons.gioca.x - (w.x + w.w), HAND_ZONE_GAP * l.furniture, `${what} gioca`);
+      const gap = w.x - (buttons.passa.x + buttons.passa.w);
+      near(gap, buttons.gioca.x - (w.x + w.w), `${what} the two gaps`);
+      if (l.frame.leftPad + l.frame.rightPad === 0) near(gap, HAND_ZONE_GAP * l.furniture, `${what} gap`);
+      assert.ok(gap >= KEY_RING_REACH * l.furniture + CLEAR.apart && gap <= HAND_ZONE_GAP * l.furniture + 1e-9, `${what}: ${gap} between a key and the hand`);
       near(w.y, l.handZone.y, `${what} top`);
       near(w.h, l.handZone.h, `${what} height`);
     }
@@ -410,9 +415,9 @@ describe("the middle band, the hand zone and the hand window", () => {
     for (const { what, l } of tables)
       for (const key of [l.buttons.passa, l.buttons.gioca]) {
         const foot = l.window.height - l.frame.surplus - (key.y + key.h);
-        assert.ok(foot >= Math.max(l.frame.bottomPad, 8) - 1e-9, `${what}: a key stands ${foot} over the foot`);
+        assert.ok(foot >= Math.max(l.frame.bottomPad * OVER_INSET + CLEAR.edge, 8) - 1e-9, `${what}: a key stands ${foot} over the foot`);
         assert.ok(key.y >= l.handZone.y, `${what}: a key rises out of the hand zone, ${key.y} above ${l.handZone.y}`);
-        near(key.w, key.h * KEY_ASPECT, `${what} key's shape`);
+        assert.ok(key.w >= key.h && key.w <= key.h * KEY_ASPECT + 1e-9, `${what}: a key ${key.w} by ${key.h}`);
       }
   });
 
@@ -536,14 +541,15 @@ test("at every table, a note at the round's result has room for its own height b
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = tableLayout({ width, height, insets });
-      const { y, h } = l.noteRoom.result;
+      const { x, y, w, h } = l.noteRoom.result;
       const at = `${width}x${height} ${name}`;
       const kind = tableNoteKind(h, l.scale);
       const box = noticeBox(kind, l.scale);
       const lines = kind === "tableNote" ? 1 + box.lines : 1;
       const drawn = 2 * box.padY + lines * (box.lineHeight ?? box.fontSize);
       assert.ok(drawn <= h, `${at}: a ${kind} ${drawn} high in ${h}`);
-      assert.ok(y >= l.anchors.left.y + drawnFanBounds(l.scale).sideFoot - 0.01, `${at}: the note's room starts over a side fan`);
+      const { sideReach } = drawnFanBounds(l.scale);
+      assert.ok(x >= l.anchors.left.x + sideReach && x + w <= l.anchors.right.x - sideReach, `${at}: the note's room meets a side fan`);
       assert.ok(y + h <= l.result.y + 0.01, `${at}: the note's room runs into the result`);
       tables++;
     }

@@ -188,8 +188,8 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
     opacity: opacity.value,
   }));
 
-  const { room, across, down, named, tail, padX, grows } = phrasePlace(layout, direction, stage, watching);
-  const { fontSize, lineHeight, padY, name } = phraseSet(layout.scale);
+  const { room, across, down, named, tail, padX, padY, grows } = phrasePlace(layout, direction, stage, watching);
+  const { fontSize, lineHeight, name } = phraseSet(layout.scale);
   return (
     <>
       <A11yArriving testID="phrase-status" label={t("reactionLayer.phraseSpoken", { name: said.username, phrase: words })} />

@@ -23,13 +23,13 @@ export const PILE_HAND_GAP = 6;
 /** The air between the float and the highest card of the hand, at scale 1. */
 const FLOAT_OVER_HAND = 3;
 /** How far under the table's top line a side seat's middle stands, in points of the furniture. */
-const SIDE_SEAT_AT = 124;
+const SIDE_SEAT_AT = 112;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
 export const BOMB_WORD_H = 39;
 /** The top row's foot under the table's top line, in points of the furniture. */
-const TOP_ROW_FOOT = 41.5;
+const TOP_ROW_FOOT = 38;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
 export const WIDEST_DEAL = 18;
 
@@ -187,7 +187,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pileY = Math.max(highest, Math.min(halfway, liftClear));
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
-  const { sideFoot, topW } = drawnFanBounds(scale);
+  const { topW } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
@@ -200,7 +200,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const figure = figureReach(scale, "left");
   const underKey = rowFoot + SLAB_SIDE * u + CLEAR.apart + figure.over;
   const overKey = btnY - (KEY_RING_REACH + SEAT_SECONDS.h / 2) * u - CLEAR.apart - seatFoot;
-  const sideY = Math.min(Math.max(underKey, frame.tableTop + SIDE_SEAT_AT * u), Math.max(underKey, Math.min(overKey, resultY - handGap - noteH - sideFoot)));
+  const sideY = Math.min(Math.max(underKey, frame.tableTop + SIDE_SEAT_AT * u), Math.max(underKey, overKey));
   const sideColumn = sideColumnW(scale);
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
@@ -264,7 +264,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: handFloor - handReach - FLOAT_OVER_HAND * scale - CHIP_H(scale),
     givePromptBottom: height - (Math.min(pileFoot, note.top) - handGap),
-    floatBeside: { giocaTopFromBottom: height - gioca.y, left: onCloth.x, right: width - onCloth.x - onCloth.w, mirrored: playOnLeft },
+    floatBeside: { giocaTopFromBottom: height - gioca.y, left: onCloth.x, right: onCloth.x, mirrored: playOnLeft },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     votes: { x: beside.from, y: rowFoot + frame.pad / 2, w: besideW, h: knob },

@@ -21,8 +21,9 @@ export interface PhrasePlace {
   named: "over" | null;
   /** The side of the bubble its tail leaves for the speaker; `room` leaves the tail its place. */
   tail: "left" | "right" | null;
-  /** The bubble's own padding across, and what the OS text size may add to its words. */
+  /** The bubble's own padding across and down, and what the OS text size may add to its words. */
   padX: number;
+  padY: number;
   grows: number;
 }
 
@@ -67,7 +68,8 @@ function ownRoom(layout: TableLayout, watching: boolean): Rect {
 export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: TableStage, watching: boolean): PhrasePlace {
   const { scale, window, frame, anchors, furniture: u } = layout;
   const gap = Spacing.xs;
-  const set = { padX: Spacing.sm, grows: PHRASE_GROWS };
+  const { lineHeight, padY, name } = phraseSet(scale);
+  const set = { padX: Spacing.sm, padY, grows: PHRASE_GROWS };
 
   if (stage === "board") {
     const board = layout.matchBoard.box;
@@ -79,7 +81,6 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
 
   // Everybody stands on the cloth: beside it, two on either side of the table, each on their own.
   if (stage === "result") {
-    const { lineHeight, padY, name } = phraseSet(scale);
     const h = (2 * lineHeight + name.lineHeight) * PHRASE_GROWS + 2 * padY;
     const cloth = clothOf(layout.rim);
     const kept = PODIUM.edge.x * u - gap;
@@ -89,7 +90,6 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     return { room: { x: x0, y: dir === "left" || dir === "top" ? y : y + h, w: x1 - x0, h }, across: "center", down: "center", named: "over", tail: null, ...set };
   }
 
-  const { lineHeight, padY } = phraseSet(scale);
   // The cloth over the pile. Its lowest line is the side seats', up to the table's middle under the top seat's hand; the top seat's phrase has what is over that, beside its hand.
   if (dir !== "bottom") {
     const lineH = lineHeight * PHRASE_GROWS + 2 * padY;
@@ -107,7 +107,10 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
       : { room: { x: anchors.right.x - inboard - w, y: sidesY, w, h: lineH }, across: "flex-end", down: "center", named: null, tail: "right", ...set };
   }
 
-  return { room: ownRoom(layout, watching), across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: "flex-end", named: watching ? "over" : null, tail: null, padX: Spacing.xs, grows: 1 };
+  // Two lines stand in a low corner by the air round them.
+  const room = ownRoom(layout, watching);
+  const air = Math.max(0, Math.min(padY, (room.h - 2 * lineHeight) / 2));
+  return { room, across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: "flex-end", named: watching ? "over" : null, tail: null, padX: Spacing.xs, padY: air, grows: 1 };
 }
 
 export interface ReactionPlace {

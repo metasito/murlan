@@ -54,10 +54,12 @@ export interface ScreenPads {
   rightPad: number;
 }
 
-export function sideMargin(width: number, insets: EdgeInsets, scale: number, clear: number = CLEAR.edge): number {
+function wantedMargin(width: number, scale: number): number {
   const u = keyScale(scale);
-  const wanted = Math.min(MARGIN.full, Math.max(MARGIN.least, (width / u - MARGIN.narrowest) / 2));
-  return Math.max(wanted * u, insets.left + clear, insets.right + clear);
+  return Math.min(MARGIN.full, Math.max(MARGIN.least, (width / u - MARGIN.narrowest) / 2)) * u;
+}
+export function sideMargin(width: number, insets: EdgeInsets, scale: number): number {
+  return Math.max(wantedMargin(width, scale), insets.left + CLEAR.edge, insets.right + CLEAR.edge);
 }
 
 export interface TableFrame extends ScreenPads {
@@ -127,7 +129,7 @@ export function computeTableFrame(opts: {
   // What the keys give up to stand clear of a notch is no card's.
   const ring = KEY_RING_REACH * u;
   const keyIn = Math.max(tableLeft, leftPad + CLEAR.edge + ring, rightPad + CLEAR.edge + ring);
-  const handIn = sideMargin(opts.width, opts.insets, opts.scale, 0) + HAND_ZONE_GAP * u + actionBtnSize(opts.scale) * KEY_ASPECT;
+  const handIn = Math.max(wantedMargin(opts.width, opts.scale), leftPad, rightPad) + HAND_ZONE_GAP * u + actionBtnSize(opts.scale) * KEY_ASPECT;
   const handAvailW = opts.width - 2 * handIn;
   const keyW = Math.min(actionBtnSize(opts.scale) * KEY_ASPECT, handIn - HAND_TURN_OUT * u - CLEAR.apart - ring - keyIn);
 
@@ -169,19 +171,19 @@ export function bannerTop(layout: Pick<TableLayout, "chipsBottom"> | null, topPa
 // Sized for the drawn cap's hands (`drawnFanBounds`), never for a count: a seat's place, and the pile's
 // between them, must not move as a hand shrinks or a seat goes out.
 
-/** From the table's top line: the top seat's middle, or lower where its hat needs it, and the rim's upper edge, in points of the furniture. */
+/** In points of the furniture: the top seat's middle from the table's top line, or lower where its hat needs it, and the rim's upper edge from there. */
 const TOP_SEAT_AT = 27;
-const RIM_AT = 54;
+const RIM_UNDER = 27;
 
 export function topSeatY(frame: Pick<TableFrame, "tableTop" | "topPad" | "surplus">, scale: number): number {
   return Math.max(frame.tableTop + TOP_SEAT_AT * keyScale(scale), frame.topPad + frame.surplus + CLEAR.edge + figureReach(scale, "top").over);
 }
 
 /** The rounded table the cloth covers, its rim included, in window points; it runs off the window's foot. */
-export function rimOf(frame: Pick<TableFrame, "tableLeft" | "tableTop">, width: number, height: number, scale: number): { x: number; y: number; w: number; h: number } {
+export function rimOf(frame: Pick<TableFrame, "tableLeft" | "tableTop" | "topPad" | "surplus">, width: number, height: number, scale: number): { x: number; y: number; w: number; h: number } {
   const u = keyScale(scale);
   const x = frame.tableLeft + sideColumnW(scale) + CLEAR.apart;
-  const y = frame.tableTop + RIM_AT * u;
+  const y = topSeatY(frame, scale) + RIM_UNDER * u;
   return { x, y, w: width - 2 * x, h: height - y };
 }
 

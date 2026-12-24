@@ -31,7 +31,7 @@ export interface Bubble {
 
 /** One phrase's bubble in its room: broken between words only, and hugging its corner. `largest` is the OS text at the most the table allows. */
 export function phraseBubble(layout: TableLayout, dir: FlyDirection, stage: TableStage, phrase: Phrase, locale: NoticeLocale, o: { largest?: boolean; watching?: boolean } = {}): Bubble {
-  const { room, across, down, named, padX, grows } = phrasePlace(layout, dir, stage, o.watching ?? false);
+  const { room, across, down, named, padX, padY, grows } = phrasePlace(layout, dir, stage, o.watching ?? false);
   const set = phraseSet(layout.scale);
   const grown = o.largest ? grows : 1;
   const width = (words: string) => faceWordsWidth("regular", { size: set.fontSize * grown, tracking: 0, upper: false }, locale, words, o.largest ? "linear" : "snapped");
@@ -43,7 +43,7 @@ export function phraseBubble(layout: TableLayout, dir: FlyDirection, stage: Tabl
     else lines.push(word);
   }
   const w = Math.max(...lines.map(width)) + 2 * padX;
-  const h = (lines.length * set.lineHeight + (named ? set.name.lineHeight : 0)) * grown + 2 * set.padY;
+  const h = (lines.length * set.lineHeight + (named ? set.name.lineHeight : 0)) * grown + 2 * padY;
   return { box: { x: aligned(across, room.x, room.w, w), y: aligned(down, room.y, room.h, h), w, h }, lines: lines.length, room, breaksAWord: w > room.w + 1e-6 };
 }
 

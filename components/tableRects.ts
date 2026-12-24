@@ -8,7 +8,7 @@ import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
 import { fieldSlots } from "./flightPose.ts";
 import { fanCorners, REST } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
-import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
+import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
 import { noticeWidth, sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { noticeBox } from "./table/noticeModel.ts";
@@ -277,7 +277,7 @@ export function tableRects(input: {
       markRight: badges.right,
     },
     rim: layout.rim,
-    safe: box(insets.left, insets.top, width - insets.left - insets.right, height - insets.top - insets.bottom),
+    safe: box(insets.left, insets.top, width - insets.left - insets.right, height - insets.top - insets.bottom * OVER_INSET),
     rects: {
       window: box(0, 0, width, height),
       menu: corners.menu,
