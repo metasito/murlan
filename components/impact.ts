@@ -4,6 +4,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Combination } from "@/lib/game/gameEngine";
+import { LANDING_PULSES } from "../lib/device/moments.ts";
 import { Motion } from "../lib/tokens.ts";
 
 // ─── Flight and impact timing ─────────────────────────────────────────────────
@@ -44,7 +45,7 @@ interface Impact {
   sway: number;
   turn: number;
   punch: number;
-  /** How long the table takes to come to rest. */
+  /** How long the table takes to come to rest from its last strike. */
   ms: number;
   /** How much dust, how fast and how far. */
   dust: number;
@@ -97,27 +98,43 @@ export function landingTier(input: {
 }
 
 interface TableShake { x: number; y: number; rot: number; scale: number }
-const STILL: TableShake = { x: 0, y: 0, rot: 0, scale: 1 };
+
+/**
+ * When the table is struck, and how hard: once at contact, and by a bomb with each of its pulses, the boom's the hardest,
+ * so what is seen, heard and felt is one blow.
+ */
+const ONE_STRIKE = [{ at: 0, share: 1 }];
+const STRIKE_SHARE = { rigid: 0.5, heavy: 1, light: 0.4, medium: 1 };
+const BOMB_STRIKES = LANDING_PULSES.bomb.map((p) => ({ at: p.offsetMs, share: STRIKE_SHARE[p.strength] }));
+
+export function strikesOf(tier: ImpactTier): readonly { at: number; share: number }[] {
+  "worklet";
+  return isBombTier(tier) ? BOMB_STRIKES : ONE_STRIKE;
+}
 
 /** How long a tier's table takes to rest; none where the player asked for less motion or no shake. */
 export function shakeMs(tier: ImpactTier, reduceMotion: boolean, shakeOff: boolean): number {
   "worklet";
-  return reduceMotion || shakeOff ? 0 : LADDER[tier].ms;
+  const strikes = strikesOf(tier);
+  return reduceMotion || shakeOff ? 0 : strikes[strikes.length - 1].at + LADDER[tier].ms;
 }
 
-/** Where the table stands `elapsedMs` after a landing, at scale 1: struck at once, and swinging back to rest. */
+/** Where the table stands `elapsedMs` after a landing, at scale 1: swinging back to rest from each strike. */
 export function tableShake(elapsedMs: number, tier: ImpactTier): TableShake {
   "worklet";
   const { dip, sway, turn, punch, ms } = LADDER[tier];
-  if (elapsedMs >= ms) return STILL;
-  const left = Math.pow(1 - elapsedMs / ms, 2);
-  const t = elapsedMs / 1000;
-  return {
-    x: -sway * left * Math.cos(46 * t),
-    y: dip * left * Math.cos(34 * t),
-    rot: turn * left * Math.cos(40 * t),
-    scale: 1 + punch * left,
-  };
+  let [x, y, rot, near] = [0, 0, 0, 0];
+  for (const { at, share } of strikesOf(tier)) {
+    const since = elapsedMs - at;
+    if (since < 0 || since >= ms) continue;
+    const left = share * Math.pow(1 - since / ms, 2);
+    const t = since / 1000;
+    x -= sway * left * Math.cos(46 * t);
+    y += dip * left * Math.cos(34 * t);
+    rot += turn * left * Math.cos(40 * t);
+    near += punch * left;
+  }
+  return { x, y, rot, scale: 1 + near };
 }
 
 const { breath: BREATH_FOR, bombLight: BOMB_LIGHT_FOR, wave: WAVE, word: WORD } = Motion.landing;

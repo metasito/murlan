@@ -8,7 +8,7 @@ jest.mock('@/components/table/burstScene', () => {
 });
 
 import { act, render, type RenderResult } from '@testing-library/react-native';
-import { makeMutable } from 'react-native-reanimated';
+import { makeMutable, ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
 import { landInto } from '@/components/table/burstScene';
 import { BombFlash } from '@/components/table/bombFlash';
 import { NO_LANDING } from '@/components/table/useFlightClock';
@@ -30,8 +30,13 @@ const turnOf = (r: RenderResult) => parseFloat(String((styleOf(r, 'table-content
 const dipOf = (r: RenderResult) => (styleOf(r, 'table-content').transform ?? []).find((t) => 'translateY' in t)?.translateY ?? 0;
 
 /** The most each reaches from the contact frame on, over the second after it. */
-async function reactionTo(combo: Combination, catchUp = false) {
-  const r = await render(tableAfter({ by: 3, combo, catchUp }));
+async function reactionTo(combo: Combination, { catchUp = false, reduced = false } = {}) {
+  const r = await render(
+    <>
+      <ReducedMotionConfig mode={reduced ? ReduceMotion.Always : ReduceMotion.Never} />
+      {tableAfter({ by: 3, combo, catchUp })}
+    </>
+  );
   await frameOfFirst(r, () => farthest(r) <= 1);
   const most = { dip: 0, turn: 0, light: 0, word: 0 };
   for (let ms = 0; ms < 1000; ms += 16) {
@@ -81,7 +86,7 @@ describe('a landing on the cloth', () => {
 
   it('keeps only the word under reduced motion', async () => {
     await setMotion('on');
-    const { most } = await reactionTo(BOMB);
+    const { most } = await reactionTo(BOMB, { reduced: true });
     expect(most).toEqual({ dip: 0, turn: 0, light: 0, word: 1 });
   });
 
@@ -93,7 +98,7 @@ describe('a landing on the cloth', () => {
   });
 
   it('sets off nothing for a play caught up on after a reconnect', async () => {
-    const { most } = await reactionTo(BOMB, true);
+    const { most } = await reactionTo(BOMB, { catchUp: true });
     expect(most.light).toBe(0);
     expect(most.word).toBe(0);
   });
@@ -121,7 +126,7 @@ describe('a landing on the cloth', () => {
     const thrown = jest.mocked(landInto);
     thrown.mockClear();
     await setMotion(motion);
-    await reactionTo(BOMB, catchUp);
+    await reactionTo(BOMB, { catchUp, reduced: motion === 'on' });
     expect(thrown).not.toHaveBeenCalled();
   });
 

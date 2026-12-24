@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { useAnimatedReaction, useSharedValue, type SharedValue } from "react-native-reanimated";
+import { Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import type { ImpactTier } from "@/components/impact";
+import { useOwnedValue } from "@/lib/motion";
 import type { LandingSignal } from "./useFlightClock";
 
 /**
@@ -20,4 +22,18 @@ export function useLandingReaction(signal: SharedValue<LandingSignal>, react: (l
       if (seq !== last) react(signal.value);
     }
   );
+}
+
+/** Milliseconds since the last landing that `starts` it, held once `ms` have passed, with its tier. It runs under reduced motion too: what it times answers that, or `starts` does. */
+export function useLandingClock(landing: SharedValue<LandingSignal>, ms: number, starts: (l: LandingSignal) => boolean) {
+  const elapsed = useOwnedValue(ms);
+  const tier = useSharedValue<ImpactTier>("single");
+  useLandingReaction(landing, (l) => {
+    "worklet";
+    if (!starts(l)) return;
+    tier.set(l.tier);
+    elapsed.set(0);
+    elapsed.set(withTiming(ms, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  });
+  return { elapsed, tier };
 }

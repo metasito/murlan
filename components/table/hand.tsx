@@ -283,6 +283,7 @@ function CardItemBase({
     if (!received) return;
     const edge = Motion.duration.tap;
     halo.value = withSequence(
+      ReduceMotion.Never,
       withTiming(1, { duration: edge }),
       withTiming(1, { duration: Motion.exchange.highlight - 2 * edge }),
       withTiming(0, { duration: edge })

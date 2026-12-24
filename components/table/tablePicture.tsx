@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
 import { landingLight, type ImpactTier } from "@/components/impact";
@@ -12,7 +12,7 @@ import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
 import { useCloth } from "./cloth";
 import { CLOTH_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
-import { useLandingReaction } from "./useLandingReaction";
+import { useLandingClock } from "./useLandingReaction";
 
 /** The picture's size, and in it the rim's left and top edges, width and corner, its cloth's inset, and the carved suit's middle and size, all in the picture's own units. */
 const ART = { w: 1000, h: 880, rimX: 212, rimY: 128, rimW: 576, corner: 102, rim: 14, suitY: 136, suitW: 185, suitH: 199 };
@@ -78,21 +78,6 @@ export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on
   );
 }
 
-/** Milliseconds since the last landing, held once `ms` have passed, with its tier. */
-function useLandingClock(landing: SharedValue<LandingSignal>, ms: number) {
-  const reduceMotion = usePrefersReducedMotion();
-  const elapsed = useOwnedValue(ms);
-  const tier = useSharedValue<ImpactTier>("single");
-  useLandingReaction(landing, (l) => {
-    "worklet";
-    if (reduceMotion || l.catchUp) return;
-    tier.set(l.tier);
-    elapsed.set(0);
-    elapsed.set(withTiming(ms, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-  });
-  return { elapsed, tier };
-}
-
 /** The cloth going dark under a bomb on its way down. */
 export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   const style = useAnimatedStyle(() => ({ opacity: dark.value }));
@@ -117,7 +102,10 @@ export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: 
     },
     webDeps([armed, ready, answer])
   );
-  const { elapsed, tier } = useLandingClock(landing, SUIT_LIGHT_FOR);
+  const { elapsed, tier } = useLandingClock(landing, SUIT_LIGHT_FOR, (l) => {
+    "worklet";
+    return !reduceMotion && !l.catchUp;
+  });
   const { clock: dealt, startMs } = deal;
   const style = useAnimatedStyle(() => {
     const { opacity, scale } = landingLight(elapsed.value, tier.value);
