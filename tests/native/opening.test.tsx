@@ -8,7 +8,8 @@ import { openingChunk } from '@/components/openingChunk';
 import { renderApp } from './harness/renderApp';
 import { setStoredMotion } from './harness/env';
 
-jest.mock('expo-router', () => ({ usePathname: () => '/', router: { push: jest.fn() } }));
+let mockPath = '/';
+jest.mock('expo-router', () => ({ usePathname: () => mockPath, router: { push: jest.fn() } }));
 jest.mock('@/components/openingChunk', () => ({ openingChunk: jest.fn() }));
 
 type Chunk = Awaited<ReturnType<typeof openingChunk>>;
@@ -26,16 +27,20 @@ function Stage() {
   return <Text testID="stage">{useOpening().stage}</Text>;
 }
 
-async function open() {
+function screens() {
   const { Opening } = jest.requireActual<typeof import('@/components/Opening')>('@/components/Opening');
-  const { setOpeningStage } = jest.requireActual<typeof import('@/components/openingStage')>('@/components/openingStage');
-  setOpeningStage('covered');
-  return renderApp(
+  return (
     <>
       <Stage />
       <Opening />
     </>
   );
+}
+
+async function open() {
+  const { setOpeningStage } = jest.requireActual<typeof import('@/components/openingStage')>('@/components/openingStage');
+  setOpeningStage('covered');
+  return renderApp(screens());
 }
 
 const stage = () => screen.getByTestId('stage').props.children;
@@ -45,6 +50,7 @@ const wait = (ms: number) => act(async () => void (await jest.advanceTimersByTim
 beforeEach(() => {
   jest.useFakeTimers();
   film = undefined;
+  mockPath = '/';
   load.mockResolvedValue(chunk);
 });
 afterEach(() => {
@@ -61,6 +67,33 @@ describe('the opening', () => {
     expect(stage()).toBe('covered');
     await act(async () => film!.onReveal());
     expect(stage()).toBe('reveal');
+    await act(async () => film!.onEnd());
+    expect(stage()).toBe('done');
+    expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+  });
+
+  it.each([
+    ['before home is dealt', false],
+    ['while the logo flies to its place', true],
+  ])('goes with a player who opens another screen %s', async (_when, revealed) => {
+    const r = await open();
+    await wait(100);
+    await act(async () => film!.onStart());
+    if (revealed) await act(async () => film!.onReveal());
+    mockPath = '/rules';
+    await r.rerender(screens());
+    expect(stage()).toBe('done');
+    await wait(600);
+    expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+  });
+
+  it('is gone at the end of its film on any screen', async () => {
+    const r = await open();
+    await wait(100);
+    await act(async () => film!.onStart());
+    mockPath = '/game';
     await act(async () => film!.onEnd());
     expect(stage()).toBe('done');
     expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();

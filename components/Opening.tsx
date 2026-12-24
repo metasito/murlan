@@ -58,6 +58,12 @@ function OpeningStageView() {
     latest.current = leave;
   });
 
+  // A press on home while the logo is still on its way there: it does not follow the player to the next screen.
+  const leftHome = !home && stage !== "done";
+  useEffect(() => {
+    if (leftHome) latest.current();
+  }, [leftHome]);
+
   const deadline = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     let live = true;
@@ -119,9 +125,10 @@ function OpeningStageView() {
             clearTimeout(deadline.current);
             setPlaying(true);
           }}
-          onReveal={() => (home ? setOpeningStage("reveal") : leave())}
+          onReveal={() => {
+            if (stage === "covered") setOpeningStage("reveal");
+          }}
           onEnd={() => {
-            if (!home) return;
             setOpeningStage("done");
             setGone(true);
           }}
