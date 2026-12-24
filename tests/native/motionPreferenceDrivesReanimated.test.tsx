@@ -1,12 +1,11 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { act, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { setMotionPreference, type MotionPreference } from '@/lib/accessibility';
-import { useEntrance } from '@/lib/useEntrance';
 import { Motion } from '@/lib/theme';
 
 const { ReducedMotionManager } = require('react-native-reanimated/lib/module/ReducedMotion');
@@ -34,7 +33,11 @@ const STEP = 5;
 const DELAY_MS = STEP * Motion.duration.tap;
 
 function Item() {
-  return <Animated.View testID="item" style={useEntrance(STEP)} />;
+  const opacity = useSharedValue(0);
+  useEffect(() => {
+    opacity.value = withDelay(DELAY_MS, withTiming(1, { duration: 0, reduceMotion: ReduceMotion.Never }), ReduceMotion.System);
+  }, [opacity]);
+  return <Animated.View testID="item" style={useAnimatedStyle(() => ({ opacity: opacity.value }))} />;
 }
 
 async function opacityAfter(system: boolean, preference: MotionPreference, ms: number): Promise<number> {

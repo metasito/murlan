@@ -6,7 +6,6 @@ import * as Clipboard from "expo-clipboard";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { matchLengthDetail } from "@/components/lobbyPickers";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { Sunk, Track } from "@/components/parts/Track";
 import { RoomKindNote } from "@/components/RoomKindNote";
@@ -34,7 +33,7 @@ import { botBlurbKey, DEFAULT_BOT_PERSONALITY, type BotPersonalityId } from "@/l
 import { isContestedTable } from "@/lib/game/contestedTable";
 import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, modeFits, type MatchLength } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { MATCH_LENGTH_TITLE } from "@/lib/matchLengthLabel";
+import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { getApiUrl } from "@/lib/query-client";
 import { Enamel, Font, Highlight, IconSize, Menu, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";

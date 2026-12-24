@@ -3,7 +3,6 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { homeLayout } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
-import { matchLengthDetail } from "@/components/lobbyPickers";
 import type { Flight } from "@/components/parts/camera";
 import { Track, TrackLabel } from "@/components/parts/Track";
 import { Arriving } from "@/components/rooms/Arriving";
@@ -15,7 +14,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { firstTargetFor, MATCH_LENGTHS, type GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { MATCH_LENGTH_TITLE } from "@/lib/matchLengthLabel";
+import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 
 const COUNTS = [2, 3, 4] as const;

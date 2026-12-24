@@ -17,7 +17,7 @@ import { Avatar } from "@/components/Avatar";
 import { Portrait } from "@/components/parts/Portrait";
 import { PlaceMedal } from "@/components/PlaceMedal";
 import { podiumMetal } from "@/lib/placement";
-import { SegmentedControl } from "@/components/SegmentedControl";
+import { Track } from "@/components/parts/Track";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -107,14 +107,15 @@ export function RankingScreen() {
     <MenuLayout
       header={<ScreenHeader title={t("ladder.title")} />}
       head={
-        <SegmentedControl
+        <Track
+          views
           testID="ladder-scope"
-          segments={[
-            { key: "global", label: t("ladder.scopeGlobal") },
-            { key: "friends", label: t("ladder.scopeFriends") },
+          options={[
+            { value: "global", label: t("ladder.scopeGlobal"), testID: "ladder-scope-global" },
+            { value: "friends", label: t("ladder.scopeFriends"), testID: "ladder-scope-friends" },
           ]}
-          selected={scope}
-          onSelect={setScope}
+          value={scope}
+          onChange={setScope}
         />
       }
       aside={
