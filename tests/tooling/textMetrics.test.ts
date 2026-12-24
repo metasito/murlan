@@ -152,8 +152,8 @@ const NOT_A_RUN: Record<string, string> = {
   "game.endMatchVoteTallyVoted": "A11yStatus, spoken",
   "game.endMatchVoteButton": "the vote's accessibility label",
   "game.endMatchWithdrawButton": "the vote's accessibility label",
-  "exchange.chipGive": "a ClothWord on the cloth itself, cut at its room",
   "exchange.chipTitle": "spoken to a screen reader, never drawn",
+  "exchange.chipGive": "a ClothWord on one line, cut to the room GivePrompt is given, on no notice",
   "settings.muted": "a volume slider's spoken value, never drawn",
   "settings.volumePercent": "a volume slider's spoken value, never drawn",
   "gameTable.a11yCardMoved": "spoken to a screen reader, never drawn",
@@ -186,6 +186,7 @@ const NOT_A_RUN: Record<string, string> = {
   "roundOverOverlay.waitingA11yLabel": "spoken to a screen reader, never drawn",
   "seat.partnerA11yLabel": "spoken to a screen reader, never drawn",
   "seat.finishedA11yLabel": "spoken to a screen reader, never drawn",
+  "seat.partnerA11yLabel": "spoken to a screen reader, never drawn",
 };
 /** A `t(...)` whose key the source cannot show, and the owner's export the spec takes it from. */
 const KEY_FROM_OWNER: Record<string, { owner: string; calls: string[] }> = {

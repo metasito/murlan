@@ -14,6 +14,8 @@ export interface PlayOptions {
   /** `performance.now()` ms at which the hit is heard, dropped if already past; absent, the whole sound starts now. */
   at?: number;
   gain?: number;
+  /** Over the sound's own pitch. */
+  rate?: number;
   bus?: Bus;
   /** `performance.now()` ms at which the sound fades out, if it runs that long. */
   until?: number;
@@ -90,9 +92,9 @@ export function msFromHit(e: Effect<Pcm> | undefined, spec: SoundSpec): number {
 const jitter = (spread: number) => 1 + (Math.random() * 2 - 1) * spread;
 
 /** A play's pitch and level, which vary for the effects that repeat through a round. */
-export function voiced(spec: SoundSpec, gain = 1): { rate: number; level: number } {
+export function voiced(spec: SoundSpec, gain = 1, pitch = 1): { rate: number; level: number } {
   return {
-    rate: (spec.rate ?? 1) * (spec.vary ? jitter(PITCH_JITTER) : 1),
+    rate: (spec.rate ?? 1) * pitch * (spec.vary ? jitter(PITCH_JITTER) : 1),
     level: Math.min(1, spec.gain * gain * (spec.vary ? jitter(GAIN_JITTER) : 1)),
   };
 }

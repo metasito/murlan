@@ -27,6 +27,8 @@ export interface Landing {
   goingOut?: boolean;
   /** The throw ended the round, whose own sting is then the going-out's cue. */
   closesRound?: boolean;
+  /** A straight's cards touch down this far apart, the last on the landing itself. */
+  stepMs?: number;
 }
 
 export interface PulseStep {
@@ -39,11 +41,19 @@ export interface Haptic {
   atMs: number;
 }
 
+interface Step {
+  sound: SoundId;
+  beforeMs: number;
+  rate: number;
+}
+
 interface CueMix {
   bus: Bus;
   gain?: number;
   /** Sounds with it, at the same hit. */
   under?: SoundId;
+  /** Heard on the way to the hit. */
+  steps?: readonly Step[];
   /** `performance.now()` ms at which it fades out. */
   endsAt?: number;
 }
@@ -96,6 +106,16 @@ function landingKind(m: Landing): LandingKind {
 const comboGain = (cards: number): number =>
   COMBO_GAIN_PAIR + ((1 - COMBO_GAIN_PAIR) * (Math.min(cards, COMBO_FULL_CARDS) - 2)) / (COMBO_FULL_CARDS - 2);
 
+const CLIMB_CARDS = 13;
+/** A quarter tone a card. */
+const CLIMB_RISE = 2 ** (1 / 24);
+
+function climb({ cards, bomb, stepMs }: Landing): { steps?: readonly Step[] } {
+  if (bomb || !stepMs) return {};
+  const n = Math.min(cards, CLIMB_CARDS) - 1;
+  return { steps: Array.from({ length: n }, (_, i) => ({ sound: "climb", beforeMs: (n - i) * stepMs, rate: CLIMB_RISE ** i })) };
+}
+
 /** A landing that closes the match pulses nothing of its own: `matchOver`'s lead tap is on its contact. */
 export function landingPulsesFor(m: Landing & { closesMatch?: boolean }): readonly PulseStep[] {
   return !m.closesMatch && (m.bomb || m.mine) ? LANDING_PULSES[landingKind(m)] : [];
@@ -131,8 +151,9 @@ export const MOMENTS = {
     cue: (m) => {
       const kind = landingKind(m);
       if (kind === "bomb") return { sound: "bomb", bus: "sting", haptics: [] };
-      if (kind === "goingOut") return { ...sfx(kind), under: "goingOutCard" };
-      return kind === "combo" ? { ...sfx(kind), gain: comboGain(m.cards) } : sfx(kind);
+      const hit = { ...sfx(kind), ...climb(m) };
+      if (kind === "goingOut") return { ...hit, under: "goingOutCard" };
+      return kind === "combo" ? { ...hit, gain: comboGain(m.cards) } : hit;
     },
   },
   pass: { priority: 60, cue: () => sfx("pass") },
@@ -171,7 +192,7 @@ export function mix(
   const top = ranked.find((r) => r.cue.sound !== null);
   // A started sound cannot be taken back, so it holds its window; one still waiting yields to a higher one.
   const masked = !!top && !top.spec.input && near.some((p) => p.priority > top.spec.priority || p.at <= now);
-  const how = top && { bus: top.cue.bus, gain: top.cue.gain, under: top.cue.under, endsAt: top.cue.endsAt };
+  const how = top && { bus: top.cue.bus, gain: top.cue.gain, under: top.cue.under, endsAt: top.cue.endsAt, ...(top.cue.steps && { steps: top.cue.steps }) };
   const sound = top?.cue.sound && how && !masked ? { id: top.cue.sound, ...how } : null;
   const withdrawn = sound && top ? near.filter((p) => p.priority < top.spec.priority && p.at > now) : [];
   const pulsed = batch.some((m) => m.kind === "landing" && landingPulsesFor(m).length > 0);

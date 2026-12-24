@@ -24,17 +24,17 @@ interface HandCard {
 }
 
 /** The viewer's hand as it is actually laid out, left to right. */
-async function handRow(page: Page): Promise<HandCard[]> {
-  const cards = await page.locator(HAND_CARDS).all();
-  const row: HandCard[] = [];
-  for (const card of cards) {
-    const box = await card.boundingBox();
-    const label = await card.getAttribute("aria-label");
-    if (!box || !label) continue;
-    row.push({ label, x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  }
-  return row.sort((a, b) => a.x - b.x);
-}
+const handRow = (page: Page): Promise<HandCard[]> =>
+  page.locator(HAND_CARDS).evaluateAll((cards) =>
+    cards
+      .flatMap((card) => {
+        const label = card.getAttribute("aria-label");
+        const box = card.getBoundingClientRect();
+        // A card out of the row keeps its place there with no name or no size.
+        return label && box.width > 0 ? [{ label, x: box.x + box.width / 2, y: box.y + box.height / 2 }] : [];
+      })
+      .sort((a, b) => a.x - b.x)
+  );
 
 const labels = (row: HandCard[]) => row.map((c) => c.label);
 
@@ -136,11 +136,10 @@ test.describe("arranging your own hand", () => {
     ).toBe(before[0].label);
   });
 
-  // WCAG 2.5.7's alternative, on the surface where it is the *only* one.
-  // `accessibilityActions` is the native half and react-native-web forwards it
-  // nowhere, so on web Shift with an arrow key is the whole of it — and a drag with no
-  // single-pointer equivalent fails the criterion outright.
-  test("Shift with an arrow key moves the focused card, with no drag at all", async ({ page, baseURL }) => {
+  // Picking a card to play is the whole game, so a press that never travels is a tap however long it
+  // lasts: a thumb rests on a card past the hold as a matter of course, and a card it cannot put back
+  // down again is unplayable. The hold is what a *drag* starts from.
+  test("a tap or a still press only chooses a card and puts it back, and Shift with an arrow key moves one with no drag at all", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(VIEWPORT);
     await openSeededGame(page, baseURL!, 2);
@@ -149,141 +148,86 @@ test.describe("arranging your own hand", () => {
 
     const before = await handRow(page);
     expect(before.length, "the seeded hand rendered no cards").toBeGreaterThan(4);
+    // A card is a toggle button rather than a listbox option, so selection
+    // reaches the DOM as `aria-pressed` (`a11yState`, lib/a11y.tsx).
+    const chosen = page.locator(`${HAND_CARDS}[aria-pressed="true"]`);
+    const stillPress = async (label: string) => {
+      // Where it sits now — selection lifts the card out of the row.
+      const at = (await handRow(page)).find((c) => c.label === label)!;
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.waitForTimeout(PAST_HOLD_MS + 400); // fixed wait on purpose: the press's length is what the app reads
+      await page.mouse.up();
+      await rowAtRest(page, before.length);
+    };
 
+    await tapPoint(page, before[0].x, before[0].y);
+    await rowAtRest(page, before.length);
+    expect(labels(await handRow(page)), "a tap moved a card").toEqual(labels(before));
+    await expect(chosen, "a tap did not select the card it landed on").toHaveCount(1);
+
+    await stillPress(before[2].label);
+    expect(labels(await handRow(page)), "a press with no travel rearranged the hand").toEqual(labels(before));
+    await expect(chosen, "a press held past the hold selected nothing — the reorder ate the tap").toHaveCount(2);
+
+    await stillPress(before[2].label);
+    await expect(chosen, `pressing ${before[2].label} again left it selected`).toHaveCount(1);
+    await stillPress(before[0].label);
+    await expect(chosen, `pressing ${before[0].label}, chosen by a tap, left it selected`).toHaveCount(0);
+
+    // WCAG 2.5.7's alternative, on the surface where it is the *only* one.
+    // `accessibilityActions` is the native half and react-native-web forwards it
+    // nowhere, so on web Shift with an arrow key is the whole of it — and a drag with no
+    // single-pointer equivalent fails the criterion outright.
     const target = before[0].label;
     await page.locator(`${HAND_CARDS}[aria-label="${target}"]`).focus();
     await page.keyboard.press("Shift+ArrowRight");
     await rowAtRest(page, before.length);
-
     const after = labels(await handRow(page));
-    expect(after, "a card was lost or duplicated").toHaveLength(before.length);
-    expect(
-      after.indexOf(target),
-      `Shift+ArrowRight on ${target} left the hand as ${after.join(", ")} — on web this is the only ` +
-        "way to arrange a hand without dragging"
-    ).toBe(1);
-  });
-
-  test("a plain tap still only selects", async ({ page, baseURL }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize(VIEWPORT);
-    await openSeededGame(page, baseURL!, 2);
-    await page.locator(TABLE).waitFor({ timeout: 30_000 });
-    await atRest(page, HAND);
-
-    const before = await handRow(page);
-    await tapPoint(page, before[0].x, before[0].y);
-    await rowAtRest(page, before.length);
-
-    expect(labels(await handRow(page)), "a tap moved a card").toEqual(labels(before));
-    // A card is a toggle button rather than a listbox option, so selection
-    // reaches the DOM as `aria-pressed` (`a11yState`, lib/a11y.tsx).
-    await expect(
-      page.locator(`${HAND_CARDS}[aria-pressed="true"]`),
-      "a tap did not select the card it landed on"
-    ).toHaveCount(1);
-  });
-
-  // A thumb rests on a card for longer than a mouse does, routinely past the
-  // hold. Picking a card to play is the whole game, so a press that never
-  // travels is a tap however long it lasts — the hold is what a *drag* starts
-  // from, not something a stationary finger can spend its tap on.
-  test("a stationary press past the hold still selects, and moves nothing", async ({
-    page,
-    baseURL,
-  }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize(VIEWPORT);
-    await openSeededGame(page, baseURL!, 2);
-    await page.locator(TABLE).waitFor({ timeout: 30_000 });
-    await atRest(page, HAND);
-
-    const before = await handRow(page);
-    const target = before[2];
-    await page.mouse.move(target.x, target.y);
-    await page.mouse.down();
-    await page.waitForTimeout(PAST_HOLD_MS + 400); // fixed wait on purpose: the press's length is what the app reads
-    await page.mouse.up();
-    await rowAtRest(page, before.length);
-
-    const after = await handRow(page);
-    expect(labels(after), "a press with no travel rearranged the hand").toEqual(labels(before));
-    await expect(
-      page.locator(`${HAND_CARDS}[aria-pressed="true"]`),
-      "a press held past the hold selected nothing — the reorder ate the tap"
-    ).toHaveCount(1);
-  });
-
-  // The same press again, on a card that is already chosen. This is the one the
-  // owner reported as unplayable: a card that cannot be put back down.
-  test("a stationary press deselects a selected card", async ({ page, baseURL }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize(VIEWPORT);
-    await openSeededGame(page, baseURL!, 2);
-    await page.locator(TABLE).waitFor({ timeout: 30_000 });
-    await atRest(page, HAND);
-
-    const before = await handRow(page);
-    const target = before[2];
-    await tapPoint(page, target.x, target.y);
-    await rowAtRest(page, before.length);
-    await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(1);
-
-    // Where it sits now — selection lifts the card out of the row.
-    const lifted = (await handRow(page)).find((c) => c.label === target.label)!;
-    await page.mouse.move(lifted.x, lifted.y);
-    await page.mouse.down();
-    await page.waitForTimeout(PAST_HOLD_MS + 400); // fixed wait on purpose: the press's length is what the app reads
-    await page.mouse.up();
-    await rowAtRest(page, before.length);
-
-    await expect(
-      page.locator(`${HAND_CARDS}[aria-pressed="true"]`),
-      `pressing ${target.label} again left it selected`
-    ).toHaveCount(0);
+    expect(after.toSorted(), "a card was lost or duplicated").toEqual(labels(before).toSorted());
+    expect(after.indexOf(target), `Shift+ArrowRight on ${target} left the hand as ${after.join(", ")}`).toBe(1);
   });
 
   // Whatever takes the finger away in the middle of a drag, the hand is whole again and can be dragged again.
-  for (const [what, interrupt] of [
-    ["the window turning", async (page: Page) => page.setViewportSize({ width: 740, height: 360 })],
-    [
-      "a hidden tab that never hears the release",
-      async (page: Page) =>
-        page.evaluate(() => {
-          for (const type of ["pointerup", "mouseup"]) window.addEventListener(type, (e) => e.stopImmediatePropagation(), { capture: true, once: true });
-          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
-          document.dispatchEvent(new Event("visibilitychange"));
-        }),
-    ],
-  ] as const) {
-    test(`a drag cut short by ${what} loses no card, and the next drag works`, async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
-      await page.setViewportSize(VIEWPORT);
-      await openSeededGame(page, baseURL!, 2);
-      await page.locator(TABLE).waitFor({ timeout: 30_000 });
-      await atRest(page, HAND);
-      const before = await handRow(page);
-      const target = before[1];
+  test("a drag cut short by the window turning or by a hidden tab loses no card, and the next drag works", async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(VIEWPORT);
+    await openSeededGame(page, baseURL!, 2);
+    await page.locator(TABLE).waitFor({ timeout: 30_000 });
+    await atRest(page, HAND);
+    const all = labels(await handRow(page)).toSorted();
+    for (const [what, interrupt] of [
+      ["the window turning", () => page.setViewportSize({ width: 740, height: 360 })],
+      [
+        "a hidden tab that never hears the release",
+        () =>
+          page.evaluate(() => {
+            for (const type of ["pointerup", "mouseup"]) window.addEventListener(type, (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+            Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+            document.dispatchEvent(new Event("visibilitychange"));
+          }),
+      ],
+    ] as const) {
+      const target = (await handRow(page))[1];
       await page.mouse.move(target.x, target.y);
       await page.mouse.down();
       await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
       await page.mouse.move(target.x + 160, target.y - 20, { steps: 10 });
-      await rowAtRest(page, before.length - 1);
+      await rowAtRest(page, all.length - 1);
 
-      await interrupt(page);
+      await interrupt();
       await page.mouse.up();
       await page.evaluate(() => {
         Reflect.deleteProperty(document, "visibilityState");
         document.dispatchEvent(new Event("visibilitychange"));
       });
-      await rowAtRest(page, before.length);
+      await rowAtRest(page, all.length);
       const after = await handRow(page);
-      expect(labels(after).toSorted(), "the hand holds other cards than it did").toEqual(labels(before).toSorted());
-
+      expect(labels(after).toSorted(), `${what}: the hand holds other cards than it did`).toEqual(all);
       await dragCard(page, after, after[0], after.at(-1)!.x + 40);
-      expect(labels(await handRow(page)).at(-1), "the hand does not answer a drag any more").toBe(after[0].label);
-    });
-  }
+      expect(labels(await handRow(page)).at(-1), `${what}: the hand does not answer a drag any more`).toBe(after[0].label);
+    }
+  });
 
   // The gesture counted a touch only inside the row's own box, which the arc and a chosen card stand out of.
   for (const { name, viewport, playOnLeft } of [

@@ -19,6 +19,9 @@ function timing(catchUp: boolean, native: boolean): { card: number; stagger: num
   return native ? Motion.nativeThrow : { card: Motion.throw.card, stagger: Motion.throw.stagger };
 }
 
+/** How long after one card of a play the next touches. */
+export const throwStaggerMs = (catchUp: boolean, native = false): number => timing(catchUp, native).stagger;
+
 /** When card `i` of a play that touches at `contact` touches itself. */
 export function cardLandsMs(contact: number, i: number, n: number, catchUp: boolean, native = false): number {
   "worklet";
