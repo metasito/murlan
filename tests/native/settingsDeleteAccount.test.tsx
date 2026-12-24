@@ -52,6 +52,7 @@ async function mountSignedIn() {
 }
 
 async function confirmDelete() {
+  await fireEvent.press(screen.getByLabelText(locale['settings.viewHelp']));
   await act(async () => {
     fireEvent.press(screen.getByLabelText(locale['settings.deleteAccount']));
   });

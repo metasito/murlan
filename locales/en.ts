@@ -190,6 +190,8 @@ export const en = {
 
   // ------------------------------------------------------------ settings.*
   "settings.title": "Settings",
+  "settings.viewGame": "Game",
+  "settings.viewHelp": "Help & account",
   "settings.closeA11yLabel": "Close settings",
   "settings.sounds": "Sounds",
   "settings.haptics": "Vibration",
@@ -245,6 +247,7 @@ export const en = {
   "settings.deletedTitle": "Account deleted",
   "settings.deletedBody": "Your account and its data are gone.",
   "settings.exportData": "Download my data",
+  "settings.exportDataShort": "My data",
   "settings.exportDataA11yHint": "Saves a copy of everything Murlan Royale keeps about your account",
   "settings.exporting": "Preparing your data…",
   "settings.exportFailedTitle": "Download failed",
@@ -254,6 +257,8 @@ export const en = {
   // ---------------------------------------------------------------- legal.*
   "legal.privacyPolicy": "Privacy policy",
   "legal.terms": "Terms of use",
+  "legal.privacyShort": "Privacy",
+  "legal.termsShort": "Terms",
   "legal.backToApp": "Back to Murlan Royale",
   "legal.opensInBrowserA11yHint": "Opens in your browser",
   "legal.openFailedTitle": "Couldn't open the page",

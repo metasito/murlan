@@ -13,12 +13,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
 import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, pressDim, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { HEADER_TABS_H, ScreenHeader } from "@/components/ScreenHeader";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { Track } from "@/components/parts/Track";
 import { nameFit } from "@/components/nameFit";
 import { MenuLayout } from "@/components/MenuLayout";
 import { usePage, type Page } from "@/components/pageFrame";
+import { useTextRoom } from "@/components/textRoom";
 import { frameWidth } from "@/components/parts/Frame";
-import { LookTable } from "@/components/LookTable";
+import { LookGround, lookFits, LookStage } from "@/components/LookTable";
 import { Placing } from "@/components/PlaceMedal";
 import { OwnCard } from "@/components/parts/OwnCard";
 import { useSettings } from "@/context/SettingsContext";
@@ -36,7 +39,6 @@ import {
 import { MenuButton } from "@/components/MenuButton";
 import { IconButton } from "@/components/IconButton";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
-import { LookPicker } from "@/components/LookPicker";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { relativeTime } from "@/lib/relativeTime";
 import type { TranslationKey } from "@/lib/i18n";
@@ -71,7 +73,8 @@ const OWN_CARD_UPRIGHT = 84;
 const NAME_H = 56;
 /** Its face is wider than the one names are fitted for. */
 const NAME_FACE = 0.85;
-const LOOK_UPRIGHT_H = 176;
+/** The key to an account, small in the title row. */
+const SIGN_IN = { w: 176, words: 14 };
 const PLACING = 34;
 
 /** One of the three figures a player is known by. */
@@ -442,17 +445,15 @@ function VerifyEmailCard({ email }: { email: string }) {
   );
 }
 
-/** The player themself; once a look has been tried on, the table laid with it. */
-function Own({ user, onTable, page }: { user: { username: string }; onTable: boolean; page: Page }) {
+/** The player themself. */
+function Own({ user, page }: { user: { username: string }; page: Page }) {
   const { t } = useTranslation();
   const { cardBack } = useSettings();
-  const { lying, w, h } = page;
+  const { lying, w } = page;
   const [renaming, setRenaming] = useState(false);
   return (
     <View style={[styles.own, !lying && !renaming && styles.ownUpright]}>
-      {renaming ? null : onTable ? (
-        <LookTable w={w} h={lying ? h - NAME_H : LOOK_UPRIGHT_H} />
-      ) : (
+      {renaming ? null : (
         <OwnCard name={user.username} back={cardBack} w={lying ? frameWidth(page, NAME_H) : OWN_CARD_UPRIGHT} label={t("profile.turnCardA11yLabel")} />
       )}
       <View style={[styles.named, renaming && styles.renaming]}>
@@ -468,8 +469,7 @@ export function ProfileScreen() {
   // `loading` matters here in a way it never did inside the `(online)` group,
   // whose layout held a spinner until the session resolved. Outside it, `user`
   // is null for the first frames of every cold load, and a signed-in player
-  // would be told they have no account until the session comes back. The Look
-  // section does not depend on the answer and renders throughout.
+  // would be told they have no account until the session comes back.
   const { user, loading } = useAuth();
   const reduceMotion = usePrefersReducedMotion();
 
@@ -481,11 +481,14 @@ export function ProfileScreen() {
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
 
   const stats = statsQuery.data;
-  const placing = Math.min(PLACING, (usePage().slab - 2 * Spacing.md) / RECENT_FORM_LIMIT - Spacing.xs);
-  const { cardBack, cloth } = useSettings();
-  const [opened] = useState({ cardBack, cloth });
-  const [tried, setTried] = useState(false);
-  if (!tried && (opened.cardBack !== cardBack || opened.cloth !== cloth)) setTried(true);
+  const page = usePage();
+  const placing = Math.min(PLACING, (page.slab - 2 * Spacing.md) / RECENT_FORM_LIMIT - Spacing.xs);
+  const [view, setView] = useState<"me" | "look">("me");
+  // Signed out, home's door here is Customise, so the screen is that alone.
+  const look = signedOut || view === "look";
+  const large = useTextRoom();
+  const tabsH = signedIn && !page.lying ? HEADER_TABS_H : 0;
+  const laid = { ...page, top: page.top + tabsH, h: page.h - tabsH };
   const history = historyQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
   const rating = ratingQuery.data;
@@ -508,20 +511,27 @@ export function ProfileScreen() {
 
   return (
     <MenuLayout
-      // Signed out, home's door here is Customize, so the screen is that.
-      header={<ScreenHeader title={signedOut ? t("home.customize") : t("profile.title")} />}
-      aside={(page) =>
-        user ? (
-          <Own user={user} onTable={tried} page={page} />
-        ) : signedOut ? (
-          <View style={styles.own}>
-            <LookTable w={page.w} h={page.lying ? page.h - NAME_H : LOOK_UPRIGHT_H} />
-            <MenuButton label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} variant="secondary" size="sm" style={styles.signIn} />
-          </View>
-        ) : undefined
+      header={
+        <ScreenHeader
+          title={look ? t("home.customize") : t("profile.title")}
+          tabs={signedIn ? <Track views options={[{ value: "me", label: t("profile.title") }, { value: "look", label: t("home.customize") }]} value={view} onChange={setView} a11yLabel={t("profile.title")} /> : undefined}
+          right={
+            signedOut ? (
+              <SlabKey label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} style={styles.signIn}>
+                <SlabText size={SIGN_IN.words} lines={2}>{t("profile.signedOutAction")}</SlabText>
+              </SlabKey>
+            ) : undefined
+          }
+        />
       }
+      open={look || !user}
+      scrollable={!look || !lookFits(laid, large)}
+      ground={look ? <LookGround page={laid} /> : undefined}
+      aside={(page) => user && !look && <Own user={user} page={page} />}
     >
-        {user && (
+        {loading && !user && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
+        {look && <LookStage page={laid} />}
+        {user && !look && (
           <>
           <Animated.View entering={entering} style={styles.first}>
             <View style={styles.standing}>
@@ -750,7 +760,6 @@ export function ProfileScreen() {
           {account}
           </>
         )}
-        <LookPicker />
     </MenuLayout>
   );
 }
@@ -767,7 +776,7 @@ const styles = StyleSheet.create({
   named: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, maxWidth: "100%" },
   renaming: { alignSelf: "stretch" },
   name: { flexShrink: 1 },
-  signIn: { paddingHorizontal: Spacing.sm },
+  signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
   first: { gap: Spacing.sm, marginBottom: Spacing.lg },
   standing: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rating: { flex: 1 },

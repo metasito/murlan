@@ -49,7 +49,7 @@ interface CheckEmailState {
 
 export function AuthScreen() {
   const { t } = useTranslation();
-  const { lying, spare, slab } = usePage();
+  const { lying, spare } = usePage();
   const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const { login, register, user } = useAuth();
@@ -149,10 +149,9 @@ export function AuthScreen() {
       header={
         <ScreenHeader
           title={t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister")}
-          right={lying && tabs ? <View style={{ width: Math.min(TABS_W, slab * TABS_SHARE) }}>{tabs}</View> : null}
+          tabs={tabs}
         />
       }
-      head={lying ? null : tabs}
       aside={(page) => faced && (
         <View style={[styles.aside, lying && styles.asideWide]}>
           <NewFace name={username.trim()} w={lying ? frameWidth(page, WORDS_H) : FACE_UPRIGHT} />
@@ -307,8 +306,6 @@ export function AuthScreen() {
 const FACE_UPRIGHT = 84;
 /** Under the portrait: two lines and the gap over them. */
 const WORDS_H = 52;
-const TABS_W = 320;
-const TABS_SHARE = 0.8;
 const CAPTION_LINE_H = 17;
 
 const styles = StyleSheet.create({

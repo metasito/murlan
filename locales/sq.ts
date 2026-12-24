@@ -199,6 +199,8 @@ export const sq: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------ settings.*
   "settings.title": "Cilësimet",
+  "settings.viewGame": "Loja",
+  "settings.viewHelp": "Ndihma dhe llogaria",
   "settings.closeA11yLabel": "Mbyll cilësimet",
   "settings.sounds": "Tingujt",
   "settings.haptics": "Vibrimi",
@@ -254,6 +256,7 @@ export const sq: Record<keyof typeof en, string> = {
   "settings.deletedTitle": "Llogaria u fshi",
   "settings.deletedBody": "Llogaria jote dhe të dhënat e saj nuk ekzistojnë më.",
   "settings.exportData": "Shkarko të dhënat e mia",
+  "settings.exportDataShort": "Të dhënat e mia",
   "settings.exportDataA11yHint": "Ruan një kopje të gjithçkaje që Murlan Royale mban për llogarinë tënde",
   "settings.exporting": "Po përgatiten të dhënat…",
   "settings.exportFailedTitle": "Shkarkimi dështoi",
@@ -263,6 +266,8 @@ export const sq: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------------- legal.*
   "legal.privacyPolicy": "Politika e privatësisë",
   "legal.terms": "Kushtet e përdorimit",
+  "legal.privacyShort": "Privatësia",
+  "legal.termsShort": "Kushtet",
   "legal.backToApp": "Kthehu te Murlan Royale",
   "legal.opensInBrowserA11yHint": "Hapet në shfletues",
   "legal.openFailedTitle": "Faqja nuk u hap",

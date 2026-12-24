@@ -6,12 +6,17 @@ import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { ModeObject } from "@/components/ModeObject";
 import { fitSize } from "@/components/nameFit";
-import { useIsLandscape, useFontScale } from "@/lib/device/orientation";
+import { usePage } from "@/components/pageFrame";
+import { useFontScale } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { leaveScreen } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 
 const OBJECT = 36;
+/** The screen's views, beside the title: as wide as this, or this share of the page. */
+const TABS = { w: 320, share: 0.46 };
+/** Their own row, upright. */
+export const HEADER_TABS_H = 60;
 /** A letter's share of its size, in the title's wide face. */
 const LETTER = 0.62;
 
@@ -20,6 +25,7 @@ export function ScreenHeader({
   title,
   onBack,
   right,
+  tabs,
   backLabel,
   subtitle,
   object,
@@ -32,17 +38,21 @@ export function ScreenHeader({
   onBack?: () => void;
   /** Sits at the far end of the row. */
   right?: React.ReactNode;
+  /** The track that turns to another view of this screen: at the far end of the row, or upright in a row of its own. */
+  tabs?: React.ReactNode;
   backLabel?: string;
   /** The way to play this screen belongs to, shown by its thing beside the title. */
   object?: HomeMode;
 }) {
   const { t } = useTranslation();
-  const large = useIsLandscape() && !subtitle;
+  const { lying, across } = usePage();
+  const large = lying && !subtitle;
+  const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
   const full = large ? FontSize.xxl : FontSize.xl;
   const size = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
   const tall = useFontScale() > 1;
-  return (
+  const bar = (
     <View style={[styles.bar, large && styles.barWide]} testID="screen-header">
       <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} style={styles.back}>
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
@@ -56,8 +66,15 @@ export function ScreenHeader({
         ) : null}
         {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
       </View>
-      {right ? <View style={[styles.rightSlot, tall && styles.rightTall]}>{right}</View> : null}
+      {end ? <View style={[styles.rightSlot, tall && styles.rightTall]}>{end}</View> : null}
     </View>
+  );
+  if (lying || !tabs) return bar;
+  return (
+    <>
+      {bar}
+      <View style={styles.tabs}>{tabs}</View>
+    </>
   );
 }
 
@@ -71,6 +88,7 @@ const styles = StyleSheet.create({
   },
   /** What stands under it may rise out of its frame. */
   barWide: { marginBottom: Spacing.cosy },
+  tabs: { minHeight: HEADER_TABS_H },
   back: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN },
   titleBlock: { flex: 1, marginLeft: Spacing.cosy },
   title: { fontFamily: Font.display, color: Menu.words },

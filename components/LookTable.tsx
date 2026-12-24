@@ -1,123 +1,174 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { Image, StyleSheet, Text, View } from "react-native";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { CardView } from "@/components/CardView";
-import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "@/components/cardFaceModel";
+import { CARD_BACK_W } from "@/components/cardFaceModel";
+import { boxStyle } from "@/components/boxStyle";
+import { BY_MODE, CLOTHS, LookPicker, STAND_IN } from "@/components/LookPicker";
+import { lean, lookPlaces, type LookPlaces } from "@/components/lookPlaces";
+import { fitSize } from "@/components/nameFit";
+import type { Page } from "@/components/pageFrame";
 import { useCloth } from "@/components/table/cloth";
+import { CLOTH_ART } from "@/components/table/tableArt";
 import { TablePicture } from "@/components/table/tablePicture";
+import { useTextRoom } from "@/components/textRoom";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import type { CardBackId, TableFeltId } from "@/lib/cosmetics";
-import type { Card } from "@/lib/game/gameEngine";
+import { CARD_BACK_IDS, cardBackNameKey, TABLE_FELT_IDS, type CardBackId, type TableFeltId } from "@/lib/cosmetics";
+import { useOrientedWindow } from "@/lib/device/orientation";
+import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, motionMs, Radius, Shadow } from "@/lib/theme";
+import { fetchPictures } from "@/lib/pictures";
+import { Font, Menu, Motion, motionMs, Type } from "@/lib/theme";
+import { clamp01, eased, mix } from "@/lib/timeline/easing";
 
-interface Look {
-  back: CardBackId;
-  cloth: TableFeltId;
+/** How far the table reaches past the window at either side, in shares of it, and up behind the foot of the title row. */
+const PAST = 0.18;
+const BEHIND_TITLE = 12;
+/** The light the chosen back lies in, in shares of that back. */
+const LIGHT = { w: 3.1, h: 1.75 };
+/** The chosen back's name. */
+const NAME = { letter: 0.64, least: 16, full: 44 };
+/** The spot a cloth spreads from, in shares of what it grows to. */
+const SPOT = 0.04;
+const SPREADS = Easing.inOut(Easing.quad);
+/** How the chosen back lies, and how high it comes over the cloth on the way there. */
+const LIES = -6;
+const LIFT = 0.16;
+
+/** Whether all of it stands in the page, and nothing has to scroll. */
+export const lookFits = (page: Page, text: number) => places(page, text).h <= page.h;
+
+const places = ({ across, h, foot, lying }: Page, text: number) => lookPlaces({ w: across, h, foot, lying, backs: CARD_BACK_IDS.length, cloths: CLOTHS.length, text });
+
+/** What is shown now, on what was shown before it: each time another comes it is a new layer. */
+function useLayers<T>(value: T): readonly { value: T; id: number }[] {
+  const [layers, setLayers] = useState<readonly { value: T; id: number }[]>([{ value, id: 0 }]);
+  const top = layers[layers.length - 1];
+  if (top.value !== value) setLayers([top, { value, id: top.id + 1 }]);
+  return layers;
 }
 
-const STAND_IN: Card = { id: "look", rank: "3", suit: "spades", isJoker: false };
-const HAND: Card[] = (
-  [
-    ["5", "clubs"],
-    ["8", "hearts"],
-    ["10", "spades"],
-    ["J", "diamonds"],
-    ["Q", "clubs"],
-    ["K", "hearts"],
-    ["A", "spades"],
-  ] as const
-).map(([rank, suit]) => ({ id: `look_${rank}`, rank, suit, isJoker: false }));
-
-/** Shares of the picture: the table's rim, the card in the middle, the one across's hand and one's own. */
-const RIM = { x: 0.09, y: 0.13 };
-const MIDDLE = { h: 0.36, y: 0.34 };
-const ACROSS = { h: 0.2, y: 0.02, count: 5, step: 0.5, lean: 7, sag: 0.012 };
-const OWN = { w: 0.125, step: 0.8, shown: 0.62 };
-const PERSPECTIVE = 700;
-const EDGE = 5;
-/** The table's picture covers no more than this of its width. */
-const TALLEST = 1.2;
-
-function Scene({ look, w, h }: { look: Look; w: number; h: number }) {
-  const scale = (h * ACROSS.h) / CARD_BACK_H(1);
-  const card = CARD_BACK_W(scale);
-  return (
-    <>
-      <TablePicture rim={{ x: w * RIM.x, y: h * RIM.y, w: w * (1 - 2 * RIM.x), h }} cloth={look.cloth} />
-      {Array.from({ length: ACROSS.count }, (_, i) => {
-        const off = i - (ACROSS.count - 1) / 2;
-        return (
-          <View key={i} style={{ position: "absolute", left: w / 2 - card / 2 + off * card * ACROSS.step, top: h * (ACROSS.y + (off * off - 4) * -ACROSS.sag), transform: [{ rotate: `${-off * ACROSS.lean}deg` }] }}>
-            <CardView card={STAND_IN} faceDown backId={look.back} scale={scale} decorative />
-          </View>
-        );
-      })}
-    </>
-  );
-}
-
-/** The look as it becomes: the new cloth comes up over the old one while the card in the middle turns over to its new back. */
-function Becoming({ look, was, w, h }: { look: Look; was: Look | null; w: number; h: number }) {
+/** A cloth, and one just chosen spreading over the last out of the swatch that was pressed. */
+function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null; page: Page }) {
   const reduceMotion = usePrefersReducedMotion();
-  const at = useOwnedValue(was ? 0 : 1);
-  useEffect(() => {
-    at.set(withTiming(1, { duration: motionMs("travel", reduceMotion), reduceMotion: ReduceMotion.Never }));
-  }, [at, reduceMotion]);
-  const comes = useAnimatedStyle(() => ({ opacity: at.get() }));
-  const turned = useAnimatedStyle(() => {
-    const half = Math.max(0, 2 * at.get() - 1);
-    return reduceMotion ? { opacity: at.get(), transform: [] } : { opacity: at.get() < 0.5 ? 0 : 1, transform: [{ perspective: PERSPECTIVE }, { rotateY: `${(half - 1) * 90}deg` }] };
-  });
-  const turning = useAnimatedStyle(() => ({ opacity: at.get() < 0.5 ? 1 : 0, transform: reduceMotion ? [] : [{ perspective: PERSPECTIVE }, { rotateY: `${Math.min(1, 2 * at.get()) * 90}deg` }] }));
-  const scale = (h * MIDDLE.h) / CARD_BACK_H(1);
-  const place = [styles.middle, { left: (w - CARD_BACK_W(scale)) / 2, top: h * MIDDLE.y }];
+  const { width, height } = useOrientedWindow();
+  const at = places(page, useTextRoom());
+  const left = page.left + Math.max(0, (width - page.across - page.left - page.right) / 2);
+  const { chosen, cloths } = at;
+  const come = useOwnedValue(from === null ? 1 : 0);
+  useEffect(() => come.set(withTiming(1, { duration: motionMs("travel", reduceMotion), easing: SPREADS, reduceMotion: ReduceMotion.Never })), [come, reduceMotion]);
+  const out = cloths[from ?? 0];
+  const x = left + out.x + out.w / 2;
+  const y = page.top + out.y + out.h / 2;
+  // As far as the farthest corner of the window.
+  const r = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
+  const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [{ scale: mix(SPOT, 1, come.get()) }] }));
+  const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [{ scale: 1 / mix(SPOT, 1, come.get()) }] }));
+  const light = { w: chosen.w * LIGHT.w, h: chosen.h * LIGHT.h };
+  const table = (
+    <TablePicture cloth={cloth} rim={{ x: -width * PAST, y: page.top - BEHIND_TITLE, w: width * (1 + 2 * PAST), h: height }}>
+      <Image
+        source={CLOTH_ART[cloth].seat()}
+        resizeMode="stretch"
+        style={[styles.at, boxStyle({ x: left + chosen.x + (chosen.w - light.w) / 2, y: page.top + chosen.y + (chosen.h - light.h) / 2, ...light })]}
+        {...a11yHidden()}
+      />
+    </TablePicture>
+  );
+  if (from === null) return <View style={StyleSheet.absoluteFill}>{table}</View>;
+  const round = { width: 2 * r, height: 2 * r };
   return (
-    <>
-      {was && <Scene look={was} w={w} h={h} />}
-      <Animated.View style={[StyleSheet.absoluteFill, comes]}>
-        <Scene look={look} w={w} h={h} />
+    <Animated.View style={[styles.at, styles.spot, round, { left: x - r, top: y - r, borderRadius: r }, spreads]}>
+      <Animated.View style={[round, still]}>
+        <View style={[styles.at, { left: r - x, top: r - y, width, height }]}>{table}</View>
       </Animated.View>
-      {was && (
-        <Animated.View style={[place, turning]}>
-          <CardView card={STAND_IN} faceDown backId={was.back} scale={scale} decorative />
-        </Animated.View>
-      )}
-      <Animated.View style={[place, turned]}>
-        <CardView card={STAND_IN} faceDown backId={look.back} scale={scale} decorative />
-      </Animated.View>
-    </>
+    </Animated.View>
   );
 }
 
-/** A small table laid with the cloth and the card back chosen. */
-export function LookTable({ w, h: room }: { w: number; h: number }) {
-  const h = Math.min(room, w * TALLEST);
-  const { cardBack: back } = useSettings();
-  const cloth = useCloth();
-  const [shown, setShown] = useState<{ look: Look; was: Look | null; turns: number }>({ look: { back, cloth }, was: null, turns: 0 });
-  if (shown.look.back !== back || shown.look.cloth !== cloth) setShown({ look: { back, cloth }, was: shown.look, turns: shown.turns + 1 });
-  const inner = { w: w - 2 * EDGE, h: h - 2 * EDGE };
-  const hand = (inner.w * OWN.w) / CARD_W(1);
-  const span = CARD_W(hand) * (1 + (HAND.length - 1) * OWN.step);
+/** The table itself, from edge to edge, in the cloth chosen. */
+export function LookGround({ page }: { page: Page }) {
+  const { cloth } = useSettings();
+  const layers = useLayers(useCloth());
+  const pressed = CLOTHS.findIndex((id) => id === (cloth ?? BY_MODE));
+  useEffect(() => fetchPictures(TABLE_FELT_IDS.map((id) => CLOTH_ART[id].table())), []);
   return (
-    <View testID="look-table" style={[styles.box, { width: w, height: h }]} {...a11yHidden()}>
-      <View style={[styles.inside, { width: inner.w, height: inner.h }]}>
-        <Becoming key={shown.turns} look={shown.look} was={shown.was} {...inner} />
-        {HAND.map((card, i) => (
-          <View key={card.id} style={{ position: "absolute", left: (inner.w - span) / 2 + i * CARD_W(hand) * OWN.step, top: inner.h - CARD_H(hand) * OWN.shown }}>
-            <CardView card={card} scale={hand} compact decorative />
-          </View>
+    <View testID="look-cloth" style={styles.whole} {...a11yHidden()}>
+      {layers.map(({ value, id }) => (
+        <Cloth key={id} cloth={value} from={id > 0 ? pressed : null} page={page} />
+      ))}
+    </View>
+  );
+}
+
+/** A back on the cloth, thrown there out of the deck where it was just chosen. */
+function Lying({ back, thrown, at }: { back: CardBackId; thrown: boolean; at: LookPlaces }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const { chosen, deck } = at;
+  const flight = useOwnedValue(thrown ? 0 : 1);
+  useEffect(() => {
+    flight.set(withTiming(1, { duration: reduceMotion ? motionMs("reveal", true) : Motion.throw.card, reduceMotion: ReduceMotion.Never }));
+  }, [flight, reduceMotion]);
+  const i = CARD_BACK_IDS.indexOf(back);
+  const from = deck[i];
+  const dx = from.x + from.w / 2 - (chosen.x + chosen.w / 2);
+  const dy = from.y + from.h / 2 - (chosen.y + chosen.h / 2);
+  const small = from.w / chosen.w;
+  const leant = lean(i, CARD_BACK_IDS.length);
+  const rise = chosen.h * LIFT;
+  const pose = useAnimatedStyle(() => {
+    const t = flight.get();
+    if (reduceMotion) return { opacity: t, transform: [{ rotate: `${LIES}deg` }] };
+    const e = eased(t, "out");
+    const air = Math.sin(Math.PI * e);
+    return {
+      opacity: 1,
+      transform: [
+        { translateX: mix(dx, 0, e) },
+        { translateY: mix(dy, 0, e) - air * rise },
+        { scale: mix(small, 1, e) * (1 + air * LIFT) },
+        { rotate: `${mix(leant, LIES, eased(clamp01(t), "back"))}deg` },
+      ],
+    };
+  });
+  return (
+    <Animated.View style={[styles.at, { left: chosen.x, top: chosen.y }, pose]}>
+      <CardView card={STAND_IN} faceDown backId={back} scale={chosen.w / CARD_BACK_W(1)} decorative />
+    </Animated.View>
+  );
+}
+
+/** A table being laid: the backs and the cloths to choose from, and the chosen back large on the chosen cloth. */
+export function LookStage({ page }: { page: Page }) {
+  const { t } = useTranslation();
+  const { cardBack } = useSettings();
+  const back = t(cardBackNameKey(cardBack));
+  const at = places(page, useTextRoom());
+  const layers = useLayers(cardBack);
+  return (
+    <View style={{ width: page.across, height: at.h }}>
+      <View pointerEvents="none" style={[styles.at, styles.named, !page.lying && styles.over, boxStyle(at.name)]} {...a11yHidden()}>
+        <Text numberOfLines={1} style={[styles.name, { fontSize: fitSize(back.length, at.name.w, NAME) }]}>{back}</Text>
+        <Text numberOfLines={2} style={styles.what}>{t("profile.lookCardBack")}</Text>
+      </View>
+      <View testID="look-table" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
+        {layers.map(({ value, id }) => (
+          <Lying key={id} back={value} thrown={id > 0} at={at} />
         ))}
       </View>
+      <LookPicker places={at} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: Radius.lg, backgroundColor: Enamel.ground, padding: EDGE, ...Shadow.raised },
-  inside: { borderRadius: Radius.lg - EDGE, overflow: "hidden" },
-  middle: { position: "absolute" },
+  whole: { flex: 1 },
+  at: { position: "absolute" },
+  named: { justifyContent: "center" },
+  over: { alignItems: "center" },
+  name: { fontFamily: Font.display, color: Menu.words },
+  what: { ...Type.body, color: Menu.words },
+  spot: { overflow: "hidden" },
 });
