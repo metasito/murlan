@@ -1,9 +1,9 @@
 // tests/e2e/handScroll.spec.ts — a hand too wide for the phone, under a
 // finger (#531).
 //
-// A three-player deal gives a seat 18 cards, the widest hand the game deals.
-// On the smallest real phone that row does not fit its window, so part of the
-// hand is out of sight and has to be brought in. Reaching for it and
+// A three-player deal gives a seat 18 cards and the exchange a nineteenth, the
+// widest hand the game reaches. On the smallest real phone that row does not fit
+// its window, so part of the hand is out of sight and has to be brought in. Reaching for it and
 // rearranging it are then two things one finger has to mean.
 //
 // Only a real touch can tell them apart. Attaching a gesture to the row makes
@@ -21,8 +21,8 @@ import { HAND_CARDS, HAND_SELECTED, TABLE } from "./helpers/selectors";
 
 /** iPhone SE landscape — the smallest real phone, and the worst case. */
 const VIEWPORT = { width: 568, height: 320 };
-/** The widest hand the game deals anyone, whatever §3 says today. */
-const MAX_HAND = DEAL_SIZE[3];
+/** The widest hand anyone holds, whatever §3 says today: the widest deal's, with the exchange's card. */
+const MAX_HAND = DEAL_SIZE[3] + 1;
 /** Hidden past this, `reach` stays a few points above zero, so a row that never moved cannot pass. */
 const MIN_HIDDEN = 10;
 
@@ -99,7 +99,7 @@ async function finger(
   await page.waitForTimeout(400);
 }
 
-async function openBigHand(page: Page, baseURL: string, seats: 2 | 3 | 4 = 3, cards = MAX_HAND): Promise<HandCard[]> {
+async function openBigHand(page: Page, baseURL: string, seats: 2 | 3 | 4 = 2, cards = MAX_HAND): Promise<HandCard[]> {
   await page.setViewportSize(VIEWPORT);
   await openSeededGame(page, baseURL, seats, cards);
   await page.locator(TABLE).waitFor({ timeout: 30_000 });

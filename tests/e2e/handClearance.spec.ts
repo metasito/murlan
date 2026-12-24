@@ -186,7 +186,8 @@ test(`a card dragged out of the fan is not cut off — ${NARROWEST.name}`, async
 }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: NARROWEST.width, height: NARROWEST.height });
-  await resumeSaved(page, baseURL!, offlineSave({ seats: WIDEST_SEATS, hand: DEAL_SIZE[WIDEST_SEATS] }));
+  // The widest deal and the exchange's card; only the seed's two-seat table has as many to give.
+  await resumeSaved(page, baseURL!, offlineSave({ seats: 2, hand: DEAL_SIZE[WIDEST_SEATS] + 1 }));
   await atRest(page, HAND_ZONE);
   expect(await clippedCards(page), "no clipping window to test against").toBeGreaterThan(0);
 

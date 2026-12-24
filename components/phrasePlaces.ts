@@ -69,7 +69,8 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
 
   if (dir === "bottom") {
     if (stage === "result") {
-      return { room: { x: handEdge.right, y: gioca.y, w: edges.right - handEdge.right, h: window.height - frame.bottomPad - gioca.y }, across: "flex-end", down: "center", named: watching };
+      const y = Math.max(gioca.y, layout.result.y + layout.result.h + gap);
+      return { room: { x: handEdge.right, y, w: edges.right - handEdge.right, h: window.height - gap - y }, across: "flex-end", down: "center", named: watching };
     }
     const onLeft = passa.x < anchors.pile.x;
     const [x0, x1] = onLeft ? [edges.left, handEdge.left] : [handEdge.right, edges.right];

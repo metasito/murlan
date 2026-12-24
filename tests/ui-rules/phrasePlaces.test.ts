@@ -7,7 +7,7 @@ import { phrasePlace, phraseSet } from "../../components/phrasePlaces.ts";
 import { aligned } from "../../components/flexAlign.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
-import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
+import { resultRowH } from "../../components/table/noticeModel.ts";
 import { scorePillBox } from "../../components/table/scorePillModel.ts";
 import { faceWordsWidth, roundRowScale, roundRowWidth } from "../../components/table/noticeWidth.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
@@ -22,8 +22,6 @@ import { scoreWords, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
 
 const DIRECTIONS: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 const VIEWPORTS = [...WINDOWS, ...PHONES, ...TABLETS, { width: 1280, height: 800 }];
-/** A result row's line, as tests/ui-rules/hudClearsSeats.test.ts sizes it. */
-const ROW_LINE = 1.3;
 const NAME = "W".repeat(USERNAME_MAX);
 
 interface Case { label: string; width: number; height: number; insets: EdgeInsets; playOnLeft: boolean; locale: Locale }
@@ -85,7 +83,7 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
   if (stage === "play") return [...named, ["a chosen card", { x: hand.x, y: result.y, w: hand.w, h: hand.y + hand.h - result.y }]];
   const rowScale = roundRowScale(c.locale, layout.scale, result.w, true);
   const rowW = roundRowWidth(c.locale, rowScale, true);
-  const rowH = 2 * noticeBox("roundResult", rowScale).padY + 2 + (panelLine("main", rowScale).fontSize + panelLine("hint", rowScale).fontSize) * ROW_LINE;
+  const rowH = resultRowH(rowScale);
   return [...named, ["the round's result", { x: result.x + (result.w - rowW) / 2, y: result.y + result.h - rowH, w: rowW, h: rowH }]];
 }
 

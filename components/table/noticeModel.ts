@@ -185,6 +185,13 @@ export function tableNoteRowH(scale: number): number {
   return 2 * box.padY + (box.lineHeight ?? box.fontSize);
 }
 
+const RESULT_LINE = 1.3;
+
+/** The height the round's result is drawn in. */
+export function resultRowH(scale: number): number {
+  return 2 * (noticeBox("roundResult", scale).padY + 1) + (panelLine("main", scale).fontSize + panelLine("hint", scale).fontSize) * RESULT_LINE;
+}
+
 /** A count on gold at a plate's end and the result's medal, in the mockup's px; the vote's glyph is one icon step. */
 export const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
 export const VOTE_GLYPH: IconStep = "s";

@@ -137,8 +137,9 @@ test("the tray opens in one tap on the smallest phone, whole and thumb-sized, an
     expect(tray.y).toBeGreaterThanOrEqual(0);
     expect(tray.x + tray.width).toBeLessThanOrEqual(SMALLEST.width);
     expect(tray.y + tray.height).toBeLessThanOrEqual(SMALLEST.height);
-    const gioca = (await page.getByTestId("btn-gioca").boundingBox())!;
-    expect(tray.x + tray.width, "the tray stands over GIOCA").toBeLessThanOrEqual(gioca.x);
+    const asBox = (r: { x: number; y: number; width: number; height: number }): Box => ({ x: r.x, y: r.y, w: r.width, h: r.height });
+    for (const key of ["btn-gioca", "btn-passa"])
+      expect(over(asBox(tray), asBox((await page.getByTestId(key).boundingBox())!)), `the tray stands over ${key}`).toBe(false);
     expect(await page.locator(`${TRAY} [role="button"]`).count()).toBe(REACTIONS.length + PHRASES.length);
     await sweepSizes(page, "the reactions tray", [], PHRASES.map((p) => words("it", p)));
     await page.keyboard.press("Escape");

@@ -1000,9 +1000,9 @@ export function GameTable({
         <Animated.View
           testID="game-top-bar"
           {...a11yGroup(topBarA11yLabel)}
-          pointerEvents={focusMode ? "none" : undefined}
+          pointerEvents={focusMode ? "none" : "box-none"}
           {...behindVeil}
-          style={[styles.hudLeft, { left: layout.lastPlay.x, top: layout.lastPlay.y }, focusFadeStyle, greyStyle]}
+          style={[styles.hudLeft, styles.topBar, { left: layout.lastPlay.x, top: layout.lastPlay.y, width: layout.lastPlay.w, height: layout.lastPlay.h }, focusFadeStyle, greyStyle]}
         >
           {/* The chip draws the words the group's label already says. */}
           {barPlay && (
@@ -1454,6 +1454,7 @@ const styles = StyleSheet.create({
   seatLostSpot: { alignItems: "center", justifyContent: "center" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },
+  topBar: { alignItems: "flex-start" },
   pileNote: { position: "absolute", alignItems: "center", zIndex: Layer.moment },
   pillLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: Layer.moment },
   greyScrim: { ...StyleSheet.absoluteFill, zIndex: Layer.greyScrim, backgroundColor: Colors.shadow },

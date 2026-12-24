@@ -180,7 +180,7 @@ function wrapped(words: string, lines: number, room: number, width: (s: string) 
   return out.length <= lines && out.every((line) => width(line) <= room) ? out : null;
 }
 
-/** The last play in a half `room` wide, at the player's text size: its name whole before its cards, both as large as they fit, or null where not even the name does. */
+/** The last play in a half `room` wide, at the player's text size: its name whole before its cards, both as large as they fit, or null where not even the name does. `pricing` prices the width of what stands there, never what does. */
 export function lastPlayFit(play: { cards: number; name: string }, room: number, scale: number, locale: NoticeLocale, osFontScale: number, pricing: Pricing = "snapped"): LastPlayFit | null {
   const box = noticeBox("hudCombo", scale);
   const strong = glyphs(box, "strong", scale);
@@ -188,8 +188,8 @@ export function lastPlayFit(play: { cards: number; name: string }, room: number,
   const inner = room - 2 * box.padX;
   const sets = BAR_NAME.map((type) => {
     const size = tableFontSize(type.font, scale);
-    const width = (s: string) => wordsWidth({ ...face, size: size * Math.min(osFontScale, TABLE_FONT_SCALE_MAX) }, locale, s, pricing);
-    return { ...type, size, width };
+    const width = (as: Pricing) => (s: string) => wordsWidth({ ...face, size: size * Math.min(osFontScale, TABLE_FONT_SCALE_MAX) }, locale, s, as);
+    return { ...type, size, width: width("snapped"), priced: width(pricing) };
   });
   const cards = barCards(play.cards, scale);
   const drawn = cards.filter((c) => c.shown !== "none");
@@ -197,7 +197,7 @@ export function lastPlayFit(play: { cards: number; name: string }, room: number,
     for (const { shown, w } of of) {
       const beside = shown === "none" ? 0 : w + box.gap;
       const lines = wrapped(play.name, set.lines, inner - beside, set.width);
-      if (lines) return { cards: shown, lines, size: set.size, w: beside + Math.max(...lines.map(set.width)) };
+      if (lines) return { cards: shown, lines, size: set.size, w: beside + Math.max(...lines.map(set.priced)) };
     }
   }
   return null;

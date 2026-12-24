@@ -35,16 +35,23 @@ export function seatNameRow(line: SeatLine, name: string, counts: boolean, scale
 /** What became of a seat: it passed, its player left, or is reconnecting with `seconds` of grace shown. */
 export type SeatMarkState = { kind: "passed" } | { kind: "vacated" } | { kind: "reconnecting"; seconds: number };
 
-/** The mark, centred `under` a side seat's name as that is drawn. */
+/** The mark, centred `under` a side seat's name as that is drawn, for as long as its own words keep to the room: what its price leaves blank may pass the edge. */
 export function seatMarkRow(line: SeatLine, under: Rect, name: string, mark: SeatMarkState, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
   const u = keyScale(scale) * Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
-  const digits = (n: number) => (pricing === "snapped" ? widestDigits("reconnecting", u, String(n).length) : String(n));
-  const content: NoticeContent =
-    mark.kind === "passed"
-      ? [{ runs: [{ run: "text:gameShared.passedLabel" }] }]
-      : mark.kind === "vacated"
-        ? [{ runs: [{ run: "text:game.seatLeft", slots: [vacatedName(name, locale, u, line.right - line.left)] }] }]
-        : [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [digits(mark.seconds)] }] }];
-  const at = { ...line, centre: line.centre === null ? null : under.x + under.w / 2 };
-  return placed(at, noticeWidth(mark.kind, locale, u, content, pricing), SEAT_LINE.markH * keyScale(scale));
+  const wide = (as: Pricing) => {
+    const digits = (n: number) => (as === "snapped" ? widestDigits("reconnecting", u, String(n).length) : String(n));
+    const content: NoticeContent =
+      mark.kind === "passed"
+        ? [{ runs: [{ run: "text:gameShared.passedLabel" }] }]
+        : mark.kind === "vacated"
+          ? [{ runs: [{ run: "text:game.seatLeft", slots: [vacatedName(name, locale, u, line.right - line.left)] }] }]
+          : [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [digits(mark.seconds)] }] }];
+    return noticeWidth(mark.kind, locale, u, content, as);
+  };
+  const need = wide(pricing);
+  const h = SEAT_LINE.markH * keyScale(scale);
+  if (line.centre === null) return placed(line, need, h);
+  const words = seatLineAt({ ...line, centre: under.x + under.w / 2 }, wide("linear"));
+  const w = Math.min(need, line.right - line.left);
+  return { rect: { x: words.x + words.w / 2 - w / 2, y: line.y - h / 2, w, h }, need };
 }

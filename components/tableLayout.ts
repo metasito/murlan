@@ -13,7 +13,7 @@ import { drawnFanBounds } from "./fanGeometry.ts";
 import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
-import { floatAboveFoot, noticeBox, pileNoteBelowPile, tableNoteRowH, type TurnPillSays } from "./table/noticeModel.ts";
+import { floatAboveFoot, noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH, type TurnPillSays } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
@@ -80,7 +80,7 @@ export interface TableLayout {
   bannerBand: { left: number; right: number };
   /** A vote's corner under the score pill at rest: `right` from the window's right edge, `top` from its top; `room` is its width before it meets the top seat's name. */
   votes: { right: number; top: number; room: number };
-  /** The round's result and the vote beside it: the strip between the pile and the hand, its content at the foot. */
+  /** The round's result and the vote beside it: at the foot of the strip between the pile and the hand. */
   result: Rect;
   /** The room a note no seat says stands in: over the pile's foot in play, clear above the round's `result`, and in the keys' row under the match board, which takes the keys away. */
   noteRoom: Record<TableStage, Rect>;
@@ -232,13 +232,17 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
   const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
   const sidesFoot = sideY + seatFoot;
-  const resultTop = Math.max(pileFoot, sidesFoot + Math.ceil(tableNoteRowH(scale)));
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
-  const result = { x: frame.tableLeft + frame.pad, y: resultTop, w: tableW - 2 * frame.pad, h: Math.min(handTop - handGap, gioca.y - frame.pad) - resultTop };
+  const strip = { x: frame.tableLeft + frame.pad, w: tableW - 2 * frame.pad };
+  const resultH = resultRowH(scale);
+  const result = { ...strip, y: handTop - handGap - resultH, h: resultH };
+  const noteH = tableNoteRowH(scale);
+  const noteTop = Math.max(pileFoot, sidesFoot + Math.ceil(noteH));
+  const overResult = Math.min(pileFoot, result.y - Math.ceil(noteH));
   const noteRoom = {
-    play: { ...result, h: handZone.y - result.y },
-    result: { ...result, y: sidesFoot, h: result.y - sidesFoot },
-    board: { ...result, y: gioca.y, h: gioca.h },
+    play: { ...strip, y: noteTop, h: handZone.y - noteTop },
+    result: { ...strip, y: overResult, h: result.y - overResult },
+    board: { ...strip, y: gioca.y, h: gioca.h },
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };

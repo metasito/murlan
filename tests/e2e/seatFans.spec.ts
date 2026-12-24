@@ -45,11 +45,13 @@ async function hands(page: Page): Promise<{ pile: { x: number; y: number }; hand
   }, SIDES);
 }
 
-/** The depth row of every back's drawn matrix: elements 2, 6, 10 and 14 of its `matrix3d`. */
+/** The depth row of every back's drawn matrix: elements 2, 6, 10 and 14 of its `matrix3d`; a 2D `matrix` has no depth. */
 const depthRows = (page: Page) =>
   page.locator('[data-testid="seat-back"]').evaluateAll((backs) =>
     backs.map((el) => {
-      const matrix = /^matrix3d\((.*)\)$/.exec(getComputedStyle(el).transform)?.[1]?.split(",").map(Number) ?? [];
+      const drawn = getComputedStyle(el).transform;
+      if (drawn.startsWith("matrix(")) return [0, 0, 1, 0];
+      const matrix = /^matrix3d\((.*)\)$/.exec(drawn)?.[1]?.split(",").map(Number) ?? [];
       return [2, 6, 10, 14].map((i) => matrix[i]);
     })
   );

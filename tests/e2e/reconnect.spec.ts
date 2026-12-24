@@ -35,6 +35,8 @@ const PAINT = {
   lost: { ink: "rgb(255, 207, 198)", dot: "rgb(224, 128, 111)" },
   back: { ink: "rgb(212, 236, 206)", dot: "rgb(143, 191, 138)" },
 };
+/** How far apart a shade's or an edge's channels stand; a glow's colour is further. */
+const NEUTRAL = 24;
 /**
  * The turn pill's paint, read whole in the first frame it says `words`: an own turn takes the pill
  * over as soon as the link is back, so a second read may find another pill.
@@ -53,7 +55,8 @@ async function expectPlate(page: Page, words: string, want: (typeof PAINT)["lost
   );
   const { paint, shadow } = (await read.jsonValue())!;
   expect.soft(paint, "the turn pill's paint").toEqual(want);
-  expect.soft(shadow, "the turn pill casts no glow").toBe("none");
+  const casts = [...shadow.matchAll(/rgba?\((\d+), (\d+), (\d+)[^)]*\)/g)].map((m) => m.slice(1, 4).map(Number));
+  expect.soft(casts.filter((c) => Math.max(...c) - Math.min(...c) > NEUTRAL), `the turn pill casts no glow, only its dark shade and its edge: ${shadow}`).toEqual([]);
 }
 
 const KEY_SIZES = [
