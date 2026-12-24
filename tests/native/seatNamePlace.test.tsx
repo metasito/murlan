@@ -4,7 +4,7 @@ import { PixelRatio, StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { seatNameSet } from '@/components/seatLayout';
 import { NOTICE_FACES } from '@/components/table/noticeModel';
-import { seatMarkRow, seatNameRow, type SeatMarkState } from '@/components/table/seatWords';
+import { roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from '@/components/table/seatWords';
 import { seatLines } from '@/components/tableLayout';
 import type { Player } from '@/lib/game/gameEngine';
 import { LAYOUT, OpponentSeat } from './helpers/tableSeat';
@@ -20,7 +20,7 @@ const MARKS: [string, SeatMarkState, object][] = [
 
 describe("a seat's words sit where tableRects places them", () => {
   describe.each(['top', 'left', 'right'] as const)('on the %s seat', (place) => {
-    const lines = seatLines(LAYOUT, place, LAYOUT.pill.right - LAYOUT.pill.restW * LAYOUT.pill.scale);
+    const lines = seatLines(LAYOUT, place);
     const at = LAYOUT.seats[place];
     const inSeat = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => ({ left: x - at.x, top: y - at.y, width: w, height: h });
 
@@ -33,9 +33,9 @@ describe("a seat's words sit where tableRects places them", () => {
       await r.unmount();
     });
 
-    it.each(MARKS)('%s: what became of it stands on the line under the name', async (_, state, props) => {
+    it.each(MARKS)('%s: what became of it stands under the name, or beside it at the top seat', async (_, state, props) => {
       const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={CARDS} {...props} />);
-      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(lines.name, PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
+      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(roomBeside(lines.name, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()), PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
       const boxes = r.container.queryAll((n) => StyleSheet.flatten(n.props.style)?.top === under.top).map((n) => StyleSheet.flatten(n.props.style));
       expect(boxes).toEqual([expect.objectContaining(under)]);
       await r.unmount();

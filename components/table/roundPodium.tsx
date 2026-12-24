@@ -80,7 +80,7 @@ interface Finished {
   layout: TableLayout;
   cloth: Rect;
   /** The score pill's left edge, which a note stands short of. */
-  noteTo: number;
+  noteFrom: number;
   you: string;
   disconnectedSeats: Record<number, Away["clock"]>;
 }
@@ -94,7 +94,7 @@ function podiumOf(i: Finished): Podium {
   });
   const keys = [...new Set(finished.map((f) => f.key))];
   const members = keys.map((key) => finished.filter((f) => f.key === key));
-  const { unit, line, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteTo);
+  const { unit, line, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom);
   const sideOf = (seat: number) => (["top", "left", "right"] as const).find((side) => i.sides[side]?.seat === seat) ?? null;
   const mineAt = (seat: number) => players[seat].id === i.viewerId;
   return {

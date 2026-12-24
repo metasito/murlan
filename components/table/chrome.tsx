@@ -17,7 +17,7 @@ import {
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { SlabKey } from "@/components/parts/Slab";
-import { keyScale, TOP_ROW_H, TOP_ROW_RADIUS } from "@/components/seatLayout";
+import { keyScale, TOP_ROW_RADIUS, topRowH } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import type { Channel } from "@/lib/harnessChannels";
 import { scheduleOnRN } from "react-native-worklets";
@@ -68,7 +68,7 @@ export interface KnobSize {
   scale: number;
 }
 
-/** One corner key: a slab as tall as the top row, in the middle of a touch target never under 44pt. */
+/** One corner key: a slab as tall as the top row, in the middle of its touch target. */
 export function RailKnob({
   onPress,
   a11yLabel,
@@ -93,7 +93,7 @@ export function RailKnob({
       testID={testID}
       k={u}
       corner={TOP_ROW_RADIUS}
-      plate={TOP_ROW_H * u}
+      plate={topRowH(u)}
       label={a11yLabel}
       onPress={onPress}
       expanded={expanded}

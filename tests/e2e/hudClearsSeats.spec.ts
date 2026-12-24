@@ -1,5 +1,5 @@
 // The table's HUD: the round's podium stands on the cloth, a last card's badge clear of the seats (Impeccable
-// F5, F13), and the standings hang from the score pill, short of the seats on either side. Only a browser
+// F5, F13), and the standings hang from the score pill, short of the seats on either side and of the menu key. Only a browser
 // can say it: `react-test-renderer` runs no flexbox.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
@@ -9,6 +9,7 @@ import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { atRest } from "./helpers/settle";
 import { installVirtualClock, STEP_MS, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { ROUND_STEPS, roundResultDealMs } from "../../lib/timeline/roundEnding";
+import { it } from "../../locales/it";
 
 type Box = { x: number; y: number; width: number; height: number };
 const PHONES = [
@@ -18,35 +19,33 @@ const PHONES = [
 /** Layout rounds; a sub-pixel touch is not something anyone can see. */
 const TOLERANCE = 1;
 const SEATS = '[data-testid="top-seat"], [data-testid^="side-seat-"], [data-testid="seat-name"]';
+const MENU_KEY = `[aria-label="${it["gameTable.settingsA11yLabel"]}"]`;
 
 const overlaps = (a: Box, b: Box) =>
   Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > TOLERANCE &&
   Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > TOLERANCE;
 
-/** `shown` leaves out what has given way: the top seat's name goes while the standings are open. */
-async function boxes(page: Page, selector: string, shown = false): Promise<Box[]> {
-  return page.locator(selector).evaluateAll((els, only) =>
+async function boxes(page: Page, selector: string): Promise<Box[]> {
+  return page.locator(selector).evaluateAll((els) =>
     els
-      .filter((el) => !only || el.checkVisibility({ opacityProperty: true }))
       .map((el) => el.getBoundingClientRect())
       .filter((r) => r.width > 0 && r.height > 0)
-      .map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height })),
-    shown
+      .map((r) => ({ x: r.x, y: r.y, width: r.width, height: r.height }))
   );
 }
 
 function inPlace(panel: Box, rest: Box, where: string) {
-  expect(panel.width, `${where}: the standings never opened`).toBeGreaterThan(rest.width + 20);
-  expect(panel.x + panel.width, `${where}: the standings run past the pill's right edge`).toBeLessThanOrEqual(rest.x + rest.width + TOLERANCE);
-  expect(panel.x, `${where}: the standings part from the pill`).toBeLessThan(rest.x);
+  expect(panel.height, `${where}: the standings never opened`).toBeGreaterThan(rest.height * 2);
+  expect(panel.x, `${where}: the standings start before the pill does`).toBeGreaterThanOrEqual(rest.x - TOLERANCE);
+  expect(panel.x, `${where}: the standings part from the pill`).toBeLessThan(rest.x + rest.width);
   expect(Math.abs(panel.y - rest.y), `${where}: the standings leave the pill's top`).toBeLessThanOrEqual(TOLERANCE);
 }
 
 async function clearOfSeats(page: Page, what: string, selector: string, where: string) {
   const [panel] = await boxes(page, selector);
   expect(panel, `${where}: ${what} is not laid out`).toBeTruthy();
-  const seats = await boxes(page, SEATS, true);
-  expect(seats.length, `${where}: no seats measured`).toBeGreaterThanOrEqual(5);
+  const seats = await boxes(page, `${SEATS}, ${MENU_KEY}`);
+  expect(seats.length, `${where}: not every seat, name and the menu key measured`).toBeGreaterThanOrEqual(7);
   const hit = seats.filter((s) => overlaps(panel, s));
   expect(hit, `${where}: ${what} at ${JSON.stringify(panel)} covers ${JSON.stringify(hit)}`).toEqual([]);
 }

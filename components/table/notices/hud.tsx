@@ -11,6 +11,7 @@ import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/
 import { NoticeDot, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
 import { noticeBox } from "../noticeModel";
+import { linkLines } from "../noticeWidth";
 import { useClockFade } from "../useClockFade";
 import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from "../countdown";
 
@@ -45,7 +46,7 @@ type TurnChipProps = {
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
-  /** The room its words have (`layout.bar`): they wrap or ellipsize in it, the clock stays. */
+  /** The room its words have (`layout.sentence`), against whose right edge the plate stands: they wrap or ellipsize in it, the clock stays. */
   room?: number;
   /** What the plate reads, null while there is nothing to say: then it is not drawn. */
   chipText: string | null;
@@ -90,7 +91,7 @@ export function WindowTurnChip({
   counted = false,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
-  const { tn } = useTranslation();
+  const { tn, locale } = useTranslation();
   const connection = chipConnection(carried, active);
   const seconds = countdown.seconds;
   const timeLeft = useSecondsLeft(countdown, active);
@@ -140,21 +141,17 @@ export function WindowTurnChip({
   const tone = connection ? CONNECTION_TONE[connection.state] : "neutral";
   const words = connection ? connection.text : chipText;
   const action = connection?.action;
-  const height = noticeBox("turn", scale).height ?? 0;
-  const slop = Math.max(0, (TOUCH_TARGET_MIN - height) / 2);
+  const box = noticeBox("turn", scale, room);
+  const height = box.height ?? 0;
   // The plate draws the words the group's name, or the button's, already says; without one the name keeps its place.
   const plate = words === null ? <View style={{ width: room, height }} /> : (
     <View {...a11yHidden()} style={styles.words}>
-      <TableNotice kind="turn" tone={tone} scale={scale} room={room}>
-        {connection && <NoticeDot testID="turn-chip-dot" blink={connection.state === "reconnecting"} />}
-        {action ? (
-          <>
-            <NoticeText>{connection.text}</NoticeText>
-            <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>
-          </>
-        ) : (
+      <TableNotice kind="turn" tone={tone} scale={scale} room={room} stacked={action && linkLines(locale, scale, connection.text, room ?? Infinity)}>
+        <View style={[styles.line, { gap: box.gap }]}>
+          {connection && <NoticeDot testID="turn-chip-dot" blink={connection.state === "reconnecting"} />}
           <NoticeText>{words}</NoticeText>
-        )}
+        </View>
+        {action && <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>}
         {count.shown !== null && (
           <Animated.View testID="turn-chip-clock" style={countFade}>
             <NoticeText strong={!muted} warn={!muted && count.shown <= threshold} testID="turn-chip-count">
@@ -177,7 +174,7 @@ export function WindowTurnChip({
           onPress={action.onPress}
           accessibilityRole="button"
           accessibilityLabel={`${connection.text}, ${action.label}`}
-          style={pressDim(styles.target, { paddingVertical: slop, marginVertical: -slop })}
+          style={pressDim(styles.target)}
         >
           {plate}
         </Pressable>
@@ -189,6 +186,7 @@ export function WindowTurnChip({
 }
 
 const styles = StyleSheet.create({
-  words: { alignItems: "flex-start" },
+  words: { alignItems: "flex-end" },
+  line: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
   target: { minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

@@ -50,7 +50,7 @@ export interface PodiumPlace {
 }
 
 /** On `cloth`, inside the table's rim. `groups` are how many stand together, in the order the round was finished; the first of the first is its winner. */
-export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners">, cloth: Rect, groups: readonly number[], noteTo: number): PodiumPlace {
+export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners">, cloth: Rect, groups: readonly number[], noteFrom: number): PodiumPlace {
   const { window, frame, furniture, corners } = layout;
   const P = PODIUM;
   const widthOf = (group: number, at: number) => P.frame * (group === 0 && at === 0 ? P.lead : 1);
@@ -86,9 +86,8 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
     return group;
   });
   const lineY = plateY + (plateH + P.lineOver) * unit;
-  const noteX = corners.menu.x + corners.menu.w;
   const mid = from.x + room.w / 2;
-  const half = Math.min(mid - noteX, noteTo - mid);
+  const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid);
   return {
     unit,
     stands,

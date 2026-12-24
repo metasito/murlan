@@ -32,6 +32,7 @@ import {
   NOTICE_KEY,
   noticeRun,
   panelLine,
+  stackedHeight,
   type KindTone,
   type NoticeBox,
   type NoticeKind,
@@ -86,6 +87,7 @@ export function TableNotice<K extends NoticeKind>({
   tone,
   scale,
   room,
+  stacked,
   shown = true,
   still = false,
   hold: readFor,
@@ -97,6 +99,8 @@ export function TableNotice<K extends NoticeKind>({
   scale: number;
   /** The widest the table lets the plate be; its words give way to the clock and the dot. */
   room?: number;
+  /** Puts its action's key under its words, which take this many lines, in place of beside them. */
+  stacked?: number;
   shown?: boolean;
   /** Shown on the frame it mounts and gone on the frame it hides: for a notice another clock times. */
   still?: boolean;
@@ -183,13 +187,14 @@ export function TableNotice<K extends NoticeKind>({
       style={[
         panel ? styles.panel : styles.plate,
         {
-          height: box.height,
+          height: stacked ? stackedHeight(scale, stacked) : box.height,
           paddingHorizontal: box.padX,
           paddingVertical: box.padY,
           gap: box.gap,
           borderRadius: box.radius,
           borderColor: paint.edge,
         },
+        stacked !== undefined && styles.stacked,
         !plated && !onCloth && { backgroundColor: paint.fill },
         box.minHeight !== undefined && { minHeight: box.minHeight },
         box.maxWidth !== undefined && { maxWidth: box.maxWidth },
@@ -365,6 +370,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: PLATE_BORDER,
   },
+  stacked: { flexDirection: "column", justifyContent: "center" },
   panel: { borderWidth: PLATE_BORDER },
   bare: { borderWidth: 0 },
   line: { ...NOTICE_FACES.regular },
@@ -372,6 +378,7 @@ const styles = StyleSheet.create({
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,
+    minWidth: 0,
   },
   strong: { fontVariant: ["tabular-nums"] },
   badge: { backgroundColor: Colors.action },

@@ -5,7 +5,7 @@ import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 
-const PILL = { right: 846.2, openRight: 806.2, top: 13.4, restH: 23.7, restW: 124, centreX: 457, unit: 1, rows: 4, fit: 1, scale: 1, brief: false };
+const PILL = { left: 101, openLeft: 162, top: 13.4, restH: 23.7, restW: 124, centreX: 457, unit: 1, rows: 4, fit: 1, scale: 1, brief: false };
 const says = (total: number, target = 21) => ({ place: translate("en", "scorePill.place", { position: "2nd" }), total, of: translate("en", "scorePill.of", { target }) });
 
 const close = <T extends object>(actual: T, expected: Partial<Record<keyof T, number>>) => {
@@ -15,14 +15,14 @@ const close = <T extends object>(actual: T, expected: Partial<Record<keyof T, nu
   }
 };
 
-test("the box grows from the pill to the panel, whose right edge moves in beside the seat it opens over", () => {
-  close(scorePillBox(0, PILL), { x: 722.2, y: 13.4, w: 124, h: 23.7, radius: 12 });
-  close(scorePillBox(0.5, PILL), { x: 674.2, y: 13.4, w: 152, h: 77.85, radius: 12 });
-  close(scorePillBox(1, PILL), { x: 626.2, y: 13.4, w: 180, h: 132, radius: 12 });
-  close(scorePillBox(1.1, PILL), { x: 624.52, w: 181.68, h: 132 });
+test("the box grows from the pill to the panel, whose left edge moves in beside the seat it opens over", () => {
+  close(scorePillBox(0, PILL), { x: 101, y: 13.4, w: 124, h: 23.7, radius: 12 });
+  close(scorePillBox(0.5, PILL), { x: 131.5, y: 13.4, w: 152, h: 77.85, radius: 12 });
+  close(scorePillBox(1, PILL), { x: 162, y: 13.4, w: 180, h: 132, radius: 12 });
+  close(scorePillBox(1.1, PILL), { x: 162, w: 181.68, h: 132 });
 });
 
-test("the pill is as wide as its words, its padding and its chip, and grows leftward", () => {
+test("the pill is as wide as its words, its padding and its chip, and grows rightward", () => {
   assert.equal(pillAround(PILL, {}), PILL);
   for (const scale of [0.8, 1, 2]) {
     const { padL, padR, gap, chipPadH } = PILL_FACE;
@@ -30,8 +30,8 @@ test("the pill is as wide as its words, its padding and its chip, and grows left
     const row = (padL + padR + 2 * chipPadH + gap) * scale + 50 + 70 + 2 * PILL_BORDER;
     const box = scorePillBox(0, grown);
     assert.ok(box.w >= row && box.w < row + 2, `scale ${scale}: ${box.w} around a row of ${row}`);
-    close({ right: box.x + box.w }, { right: PILL.right });
-    close(scorePillHitBox(0, grown, 44), { x: box.x, w: box.w });
+    close(box, { x: PILL.left });
+    close(scorePillHitBox(0, grown, 48), { x: box.x, w: box.w });
     close(scorePillBox(1, grown), scorePillBox(1, { ...PILL, scale }));
   }
 });
@@ -60,9 +60,9 @@ test("the score's digits are priced at the one width they are drawn at, so a poi
   close({ total: total(11) }, { total: total(20) });
 });
 
-test("the press target is 44 pt tall around the pill at rest, and the panel itself when open", () => {
-  close(scorePillHitBox(0, PILL, 44), { x: 722.2, y: 3.25, w: 124, h: 44 });
-  close(scorePillHitBox(1, PILL, 44), { x: 626.2, y: 3.25, w: 180, h: 142.15 });
+test("the press target is 48 pt tall around the pill at rest, and the panel itself when open", () => {
+  close(scorePillHitBox(0, PILL, 48), { x: 101, y: 1.25, w: 124, h: 48 });
+  close(scorePillHitBox(1, PILL, 48), { x: 162, y: 1.25, w: 180, h: 144.15 });
 });
 
 test("the chip fades out in the first third of the open, the panel in from .3 to .8", () => {
@@ -99,11 +99,11 @@ test("a team's name stands whole beside its two players, in every language", () 
     }
 });
 
-test("the panel keeps the pill's top at every stage of the opening, and stands at its own right edge from the first frame past it", () => {
+test("the panel keeps the pill's top at every stage of the opening, and stands at its own left edge from the first frame past it", () => {
   for (const [rows, fit] of [[2, 1], [4, 1], [4, 0.7]]) {
     for (const open of [0, 0.25, 0.5, 1, 1.1]) {
       const box = scorePillBox(open, { ...PILL, rows, fit });
-      close({ right: box.x + box.w, top: box.y }, { right: PILL.right - 40 * Math.min(1, open), top: PILL.top });
+      close(box, { x: PILL.left + 61 * Math.min(1, open), y: PILL.top });
     }
   }
 });
@@ -111,18 +111,19 @@ test("the panel keeps the pill's top at every stage of the opening, and stands a
 const LOW = 360;
 
 test("beside a medal with room to spare the panel is full size, and past it the whole panel is drawn smaller", () => {
-  assert.equal(pillFit(PILL, 534, LOW, 4), 1);
-  const fit = pillFit(PILL, 654, LOW, 4);
+  assert.equal(pillFit(PILL, 434, LOW, 4), 1);
+  const fit = pillFit(PILL, 314, LOW, 4);
   const overshot = scorePillBox(1.1, { ...PILL, fit });
-  assert.ok(fit < 1 && overshot.x > 654);
+  assert.ok(fit < 1 && overshot.x + overshot.w < 314);
   const wide = { ...PILL, restW: 157 };
-  close({ air: scorePillBox(1.1, { ...wide, fit: pillFit(wide, 654, LOW, 4) }).x - 654 }, { air: 2 });
+  const drawn = scorePillBox(1.1, { ...wide, fit: pillFit(wide, 314, LOW, 4) });
+  close({ air: 314 - drawn.x - drawn.w }, { air: 2 });
   close(scorePillBox(1, { ...PILL, fit }), { w: 180 * fit, h: 132 * fit });
 });
 
 test("over the pile the whole panel is drawn small enough to end above it", () => {
   const foot = PILL.top + 88;
-  const { y, h } = scorePillBox(1, { ...PILL, fit: pillFit(PILL, 534, foot, 4) });
+  const { y, h } = scorePillBox(1, { ...PILL, fit: pillFit(PILL, 434, foot, 4) });
   close({ foot: y + h }, { foot });
 });
 

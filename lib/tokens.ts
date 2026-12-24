@@ -163,30 +163,16 @@ export const Colors = {
   action:       BRIGHT,
   actionLit:    '#FFF0AE',
   actionSide:   BRIGHT_SIDE,
-  actionDeep:   '#A37700',
   actionInk:    ON_BRIGHT,
   iconInk:      INK, // two icons drawn a shade off the ink beside them, on the action and on a mark
 
   // What is chosen or switched on.
   chosen:       CHOSEN,
-  chosenInk:    ON_BRIGHT,
-  chosenInkQuiet: '#4A4A52',
-  chosenInkFaint: withAlpha(ON_BRIGHT, 0.25),
-  chosenKnob:   INK,
-  knob:         IVORY,      // a slider's
   scrubKnob:    BRIGHT_LIT, // the replay's
 
-  // Anything else that is pressed. A secondary button is only an outline.
+  // Anything else that is pressed.
   control:      SURFACE,
-  controlWash:  light(0.05),
-  controlTint:  light(0.12),
-  controlTrack: Palette.bgElevated,
   controlInk:   IVORY,
-  controlOutline: light(0.5),
-  controlOutlinePressed: Palette.white,
-  controlEdge:  light(0.18),
-  controlEdgeSoft: light(0.12),
-  controlEdgePressed: light(0.4),
   focusRing:    BRIGHT,
 
   // Words, numbers and glyphs on a screen or a panel, never on a control or a chosen fill.
@@ -201,13 +187,10 @@ export const Colors = {
 
   fill:         light(0.05),
   fillStrong:   light(0.1),
-  edgeFaint:    light(0.08),
   edgeSoft:     light(0.13),
   edge:         light(0.18),
-  edgeStrong:   light(0.35),
 
   dangerInk:    Palette.white,
-  dangerSide:   '#8C0F0A',
   dangerFill:   Palette.redMuted,
 
   panelLit:     PANEL_LIT,
@@ -215,14 +198,6 @@ export const Colors = {
   panelFoot:    '#0D0E15',
   backdropFoot: '#070B24',
 
-  avatar:       '#22318F',
-  avatarInk:    IVORY,
-
-  // A card back where no art is drawn: under the art while it loads, and the home screen's cards.
-  cardBackLit:  PANEL_LIT,
-  cardBack:     INK,
-  cardBackInk:  BRIGHT,
-  cardBackEdge: BRIGHT_SIDE,
 };
 
 export const Pewter = PEWTER;
@@ -455,7 +430,6 @@ export const NoticePalette = {
  * The gradients, together, so a drifted copy is visible as one.
  */
 export const Gradient = {
-  menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
   menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
 } as const;
 
@@ -546,12 +520,6 @@ export const Menu = {
   words:      '#FFFFFF',
   line:       'rgba(255,255,255,0.88)',
   shade:      '#040308',
-  action:     Colors.action,
-  actionLit:  Colors.actionLit,
-  actionSide: Colors.actionSide,
-  actionInk:  Colors.actionInk,
-  outline:    'rgba(255,255,255,0.55)',
-  outlineSoft:'rgba(255,255,255,0.1)',
   mark:       '#EE2A1F',
   /** Each way to play's room without its picture, from its lit corner to its dark one. */
   room: {

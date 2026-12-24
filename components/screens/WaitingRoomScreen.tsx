@@ -20,7 +20,6 @@ import { RoomScreen } from "@/components/rooms/RoomScreen";
 import { Leaves } from "@/components/rooms/leaving";
 import { RoomStage, type StageAction } from "@/components/rooms/RoomStage";
 import { SwitchVisual } from "@/components/SwitchVisual";
-import { WaitNotice } from "@/components/WaitNotice";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
@@ -307,7 +306,7 @@ export function WaitingRoomScreen() {
           ) : null}
           <RoomLine box={alone ? { ...layout.line, y: layout.action.y, h: layout.action.h } : layout.line}>
             {said === "connecting" ? (
-              <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
+              <RoomWords k={k} role="alert">{t("onlineLobby.connecting")}</RoomWords>
             ) : said === "unrecorded" ? (
               <RoomWords k={k} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
             ) : said === "bots" ? (

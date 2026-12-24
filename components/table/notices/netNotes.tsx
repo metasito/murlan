@@ -6,6 +6,7 @@ import { BoardButton } from "../matchBoard";
 import { useVoteTallyCues } from "../useVoteTallyCues";
 import { NoticeBadge, NoticeGlyph, NoticeLine, NoticeText, TableNotice } from "../TableNotice";
 import { mockupPx, noticeBox, panelParts, VOTE_GLYPH, type NoticeKind } from "../noticeModel";
+import { endMatchVoteWidth } from "../noticeWidth";
 
 export type EndMatchVoteNote = { voted: boolean; votes: number; total: number; onPress: () => void };
 export type RoundVoteNote = EndMatchVoteNote & { deadline?: { seconds: number; resetKey: string } };
@@ -93,16 +94,17 @@ export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote
   );
 }
 
-/** G2's vote: the button's words, the tally as a count, lit once the viewer has voted. */
+/** G2's vote: the button's words, the tally as a count, lit once the viewer has voted. Its flag gives way to its words in a narrow `room`, and its touch runs on under its plate, clear of the score above. */
 export function EndMatchVote({ scale, voted, votes, total, onPress, room }: EndMatchVoteNote & { scale: number; room?: number }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const flagged = room === undefined || endMatchVoteWidth(locale, scale) <= room;
   const hint = useA11yHint(t("game.endMatchVoteHint"));
   const tally = votes === 0 ? "" : t(voted ? "game.endMatchVoteTallyVoted" : "game.endMatchVoteTally", { votes, total });
   return (
     <>
       <A11yStatus label={tally} />
       <Pressable
-        style={pressDim(reach("endMatchVote", scale))}
+        style={pressDim(styles.endMatchVote)}
         {...a11yState({ role: "button", selected: voted })}
         accessibilityLabel={voted ? t("game.endMatchWithdrawButton") : t("game.endMatchVoteButton")}
         {...hint.props}
@@ -110,7 +112,7 @@ export function EndMatchVote({ scale, voted, votes, total, onPress, room }: EndM
       >
         <View {...a11yHidden()}>
           <TableNotice kind="endMatchVote" tone={voted ? "lit" : "neutral"} scale={scale} room={room}>
-            <NoticeGlyph name={voted ? "flag" : "flag-outline"} step="s" />
+            {flagged && <NoticeGlyph name={voted ? "flag" : "flag-outline"} step={VOTE_GLYPH} />}
             <NoticeText>{t("game.endMatchVoteShort")}</NoticeText>
             {votes > 0 && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
           </TableNotice>
@@ -124,4 +126,5 @@ export function EndMatchVote({ scale, voted, votes, total, onPress, room }: EndM
 const styles = StyleSheet.create({
   leftTable: { alignItems: "flex-end" },
   actions: { flexDirection: "row", alignItems: "center" },
+  endMatchVote: { minHeight: TOUCH_TARGET_MIN, alignItems: "flex-start" },
 });

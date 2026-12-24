@@ -9,6 +9,7 @@ import { CARD_W, FIELD_SCALE, INDEX_W } from "../../components/cardFaceModel.ts"
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
+import { scorePillBox } from "../../components/table/scorePillModel.ts";
 import { podiumPlace } from "../../components/table/roundPodiumModel.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
 import { tableLayout, type TableStage } from "../../components/tableLayout.ts";
@@ -50,8 +51,12 @@ const bubbles = (c: Case, dir: FlyDirection, stage: TableStage, text: "drawn" | 
   return PHRASES.map((p) => phraseBubble(layout, dir, stage, p, c.locale, { largest: text === "largest", watching }));
 };
 
+const noteFrom = (layout: ReturnType<typeof tableLayout>) => {
+  const { x, w } = scorePillBox(0, layout.pill);
+  return x + w;
+};
 /** The podium of a round, each on their own and in teams. */
-const podium = (layout: ReturnType<typeof tableLayout>) => [[1, 1, 1, 1], [2, 2], [1, 1]].map((groups) => podiumPlace(layout, clothOf(layout.rim), groups, layout.pill.right));
+const podium = (layout: ReturnType<typeof tableLayout>) => [[1, 1, 1, 1], [2, 2], [1, 1]].map((groups) => podiumPlace(layout, clothOf(layout.rim), groups, noteFrom(layout)));
 
 /** The table at its fullest, and what `tableRects` does not name: the band a chosen card rises through. */
 function covered(c: Case, stage: TableStage): [string, Rect][] {
