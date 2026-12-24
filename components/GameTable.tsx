@@ -993,7 +993,7 @@ export function GameTable({
           <TablePicture rim={layout.rim} />
           <TurnLight places={layout.turnLight} on={lightOn} />
           <ClothDark dark={clothDark} />
-          <ClothLight rim={layout.rim} landing={landingSignal} />
+          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} />
         </Animated.View>
       </Animated.View>
 

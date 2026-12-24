@@ -803,27 +803,28 @@ export const Motion = {
    * predictable and must line up with its neighbours; springs drift apart
    * under load.
    */
+  /** Reanimated's own mass is 4, which would leave every one of these ringing at half its damping: each states 1. */
   spring: {
-    settle:   { damping: 10, stiffness: 200 },
-    gentle:   { damping: 10, stiffness: 180 },
+    settle:   { mass: 1, damping: 10, stiffness: 200 },
+    gentle:   { mass: 1, damping: 10, stiffness: 180 },
     /** The home menu's hand, turned from one way to play to the next. */
     turn:     { mass: 1, damping: 22.6, stiffness: 200 },
-    entrance: { damping: 12, stiffness: 200 },
-    reveal:   { damping: 8,  stiffness: 150 },
+    entrance: { mass: 1, damping: 12, stiffness: 200 },
+    reveal:   { mass: 1, damping: 8,  stiffness: 150 },
     // Direct manipulation: the object must arrive under the finger with no
     // visible wobble, which means critical damping — damping = 2·sqrt(stiffness)
     // at unit mass. Anything below that overshoots and rings under the finger.
-    pickup:   { damping: 37, stiffness: 340 },
+    pickup:   { mass: 1, damping: 37, stiffness: 340 },
     // Something dropped onto a surface: fast approach, one small bounce. A
     // damping ratio near 0.65 overshoots about 7% once; the second bounce is
     // half a percent, which is to say invisible.
-    land:     { damping: 21, stiffness: 260 },
+    land:     { mass: 1, damping: 21, stiffness: 260 },
     /** The ivory key on its way along its track: no wobble. */
-    key:      { damping: 32, stiffness: 260 },
+    key:      { mass: 1, damping: 32, stiffness: 260 },
     /** A pressed thing coming back up. */
-    release:  { damping: 24, stiffness: 520 },
+    release:  { mass: 1, damping: 24, stiffness: 520 },
     /** A portrait dealt to its place, or making room for another. */
-    dealt:    { damping: 22, stiffness: 210 },
+    dealt:    { mass: 1, damping: 22, stiffness: 210 },
   },
   // Gap between consecutive items in a run that should read as one gesture
   // (a hand being dealt) rather than as simultaneous appearance.

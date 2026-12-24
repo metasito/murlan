@@ -77,7 +77,6 @@ function row(c: Case) {
     arcRise: r.arcRise,
     tiltOverhang: r.tiltOverhang,
     topClearance: r.topClearance,
-    heldCeiling: r.heldCeiling,
     rowCentreY: r.base - r.visibleH / 2,
     rowBase: r.base,
     cards: r.cards.map((p, i) => {

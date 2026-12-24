@@ -190,8 +190,6 @@ export interface HandRow {
   tiltOverhang: number;
   /** Everything a card can occupy above the row's top edge. */
   topClearance: number;
-  /** The highest a held card may follow the finger, as a translate from the row's origin. */
-  heldCeiling: number;
   /** How far a chosen card's top rises: `chosenLift` of the room under `ceiling`. */
   lift: number;
   /** How much longer than its face a card's stock runs, under the screen's edge: a chosen one shows no foot at that rise. */
@@ -297,9 +295,6 @@ export function layoutHandRow(input: {
     tail,
     reach,
     topClearance: fanRise + tiltOverhang,
-    // Level with the fan's own high point: the card is lifted out of the hand, not thrown into the
-    // air, and a rise the row can state is a rise the window can clear.
-    heldCeiling: crop - fanRise + (h * (HELD_SCALE - 1)) / 2,
     base,
     // The resting face's height, not this hand's: the flight was solved against it whatever the turn.
     arrivalRise: exchangeArrivalRise(size.restH, arcRise / 2),

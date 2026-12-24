@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
 import { landingLight, type ImpactTier } from "@/components/impact";
@@ -8,6 +8,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTableFeltId, type TableFeltId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
+import { webDeps } from "@/lib/platform";
 import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
@@ -124,12 +125,25 @@ export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   return <Animated.View testID="cloth-dark" style={[StyleSheet.absoluteFill, styles.dark, style]} />;
 }
 
-/** Light on the cloth as a play lands: out of the carved suit, a breath for most and for a bomb one that swells to the cloth's edge; none of it leaves the cloth. */
-export function ClothLight({ rim, landing }: { rim: Rect; landing: SharedValue<LandingSignal> }) {
+/** The carved suit's light while letting go of the held cards would play them. */
+const READY_LIGHT = 0.6;
+
+/** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a bomb one that swells to the cloth's edge; none of it leaves the cloth. */
+export function ClothLight({ rim, landing, armed }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean> }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const answer = motionMs("tap", reduceMotion);
+  const ready = useOwnedValue(0);
+  useAnimatedReaction(
+    () => armed.value,
+    (now, prev) => {
+      if (now !== prev) ready.set(withTiming(now ? READY_LIGHT : 0, { duration: answer, reduceMotion: ReduceMotion.Never }));
+    },
+    webDeps([armed, ready, answer])
+  );
   const { elapsed, tier } = useLandingClock(landing, SUIT_LIGHT_FOR);
   const style = useAnimatedStyle(() => {
     const { opacity, scale } = landingLight(elapsed.value, tier.value);
-    return { opacity, transform: [{ scale }] };
+    return { opacity: Math.max(opacity, ready.value), transform: [{ scale }] };
   });
   const unit = rim.w / ART.rimW;
   const cloth = clothOf(rim);

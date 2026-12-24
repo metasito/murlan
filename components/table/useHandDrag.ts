@@ -95,9 +95,6 @@ export interface HandPlay {
   armed: SharedValue<boolean>;
 }
 
-/** `land` is damped for a unit mass, and reanimated's own default is four: the bounce would still be going seconds after the card was home. */
-const HOME_SPRING = { ...Motion.spring.land, mass: 1 };
-
 const IDLE = 0;
 const HOLDING = 1;
 /** Let go of, on the way into a slot or waiting on the table: no other drag starts. */
@@ -233,7 +230,7 @@ export function useHandDrag(i: {
       }
       const slot = homeOf(slotPlace(row, ids.indexOf(id)), cardH);
       c.lean.set(withTiming(homeTurn(slot.dx - c.hold.value.x - c.hold.value.dx), { duration: LEAN_MS.in }));
-      c.by.set(withSpring(0, HOME_SPRING, home));
+      c.by.set(withSpring(0, Motion.spring.land, home));
     });
     scheduleOnRN(closeGap, which);
   };
