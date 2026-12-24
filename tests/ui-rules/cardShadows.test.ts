@@ -23,18 +23,10 @@ describe("the card shadows are the owner's ruling, not the mockup's", () => {
   test("a face's or back's contact is its own view's, which reads no lamp; no canvas draws a card on a card", () => {
     const src = (file: string) => fs.readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), "utf8");
     const view = src("components/CardView.tsx");
-    assert.match(src("components/table/feltCanvas.tsx"), /cardContacts\(\)\.felt/);
-    for (const file of ["components/CardView.tsx", "components/table/feltCanvas.tsx"]) assert.doesNotMatch(src(file), /drawsBoxShadow|viewContact\(|feltContactPaths\(/, file);
+    assert.doesNotMatch(view, /drawsBoxShadow|viewContact\(|feltContactPaths\(/);
     assert.match(view, /cardShadow\(/);
     assert.doesNotMatch(src("lib/theme.ts").match(/export function cardContact[\s\S]*?\n}/)![0], /fall|cast|TABLE_CAST/);
     assert.deepEqual(fs.readdirSync(fileURLToPath(new URL("../../components/table/", import.meta.url))).filter((f) => /^handShade/.test(f)), []);
-  });
-
-  test("the Skia felt's passes paint the tokens", () => {
-    const felt = fs.readFileSync(fileURLToPath(new URL("../../components/table/feltCanvas.tsx", import.meta.url)), "utf8");
-    assert.match(felt, /shadowPaint\(/);
-    assert.match(felt, /shadowFall\(/);
-    assert.doesNotMatch(felt, /CardShadow\.(cast|contact|fall)\.\w+\s*[*/+-]/);
   });
 
   test("on the felt the cast is a third of the old (fall 26, 30, drop 3, blur 10), a lifted card's shadow larger", () => {

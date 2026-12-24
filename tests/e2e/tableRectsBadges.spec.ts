@@ -76,7 +76,7 @@ test.describe("a seat's badge is drawn in the solver's rects: online", () => {
           seats: { top: null, left: null, right: null, ...Object.fromEntries(Object.entries(seats).map(([dir, seat]) => [dir, { name: seat.name, cards: seat.cards, badge: seat.badge }])) },
           hand: { cards: 0, onTurn: false, faceDown: false },
           pile: 0,
-          chips: { combo: [], turn: [], score },
+          chips: { turn: [], score },
         },
       });
     const compare = async (what: string, badged: readonly string[]) => {

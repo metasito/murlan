@@ -33,7 +33,6 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/ChoiceChips.tsx lock-closed": [1, SMALL_MARK],
   "components/ReplayControls.tsx flame": [2, SMALL_MARK],
   "components/ReplayControls.tsx star": [1, SMALL_MARK],
-  "components/table/TableNotice.tsx star": [1, SMALL_MARK],
   "components/table/notices/hud.tsx star": [1, SMALL_MARK],
   "components/table/notices/hud.tsx warning": [1, SMALL_MARK],
   "components/table/notices/netNotes.tsx checkmark-circle": [1, SMALL_MARK],

@@ -1,6 +1,6 @@
 # 0020. The table at rest plays precomputed tracks, and nothing redraws per frame
 
-**Status:** Accepted; decisions 4 and 1 amended 2026-11-12 and 2026-12-01; decision 1's encoding updated 2026-12-22
+**Status:** Superseded by ADR-0024 (no ambient motion is left on the table); was Accepted; decisions 4 and 1 amended 2026-11-12 and 2026-12-01; decision 1's encoding updated 2026-12-22
 **Date:** 2026-11-10
 
 ## Context
@@ -24,7 +24,7 @@ the mockup wins.
    compositor move and blend the pictures.
 2. **The lamp rig stays the source of truth** (`components/table/lampRig.ts`), with the mockup's
    semantics. A track is baked from the rig's state when the lamp settles and rebaked at the next
-   settle. The rig, the tracks and the trace source read one sway model (`lib/swayTable.ts`),
+   settle. The rig, the tracks and the trace source read one sway model (`swayTable.ts`),
    so there is one copy of the sway (rule 48).
 3. **Live drawing is for events only** (glide, flare, kick), started with the event and released
    at its end. The one-off bakes an event needs are done at glide time.
@@ -50,7 +50,7 @@ the mockup wins.
   the lamp's sway, a deviation of up to 0.06 alpha that the owner approved on a before/after capture. Their steps are
   delayed half a measured frame interval so none falls on a frame tick.
   - **How a held sway track is written, 2026-12-22** (the decision is unchanged): end B and the gloss are two keyframes
-    and one `linear()` table of steps at the same bands (`swaySteps`, `components/table/restEnds.ts`), not a keyframe a
+    and one `linear()` table of steps at the same bands (`swaySteps`, `restEnds.ts`), not a keyframe a
     band. About 1,250 keyframes a rule, nine rules a settle, were most of what a settle cost in script. The table runs
     between a track's two ends, so a style it moves must be affine in the sway. `ambientSteps` (`lib/motion.ts`) names
     where: Chromium from 113, which has `linear()`; an older one plays the linear tracks. `ambientHold` is the motes'.
@@ -62,7 +62,7 @@ the mockup wins.
   `8b7b571ca`. The 33 fps that motivated it was taken at 4x CPU throttle, which a pixel cap does not move. In play,
   with the blurred card shadows and glow off, the window's total GPU time falls 16% (730 against 864 ms); the
   per-frame figure is noise-dominated and is not quoted. The 16% above is the share of the window's GPU time that the shadows and glow cost, under the 20% that would have justified a cap or held shadow and glow images. A cap needs a new decision with a moire plan.
-  The shadows and glow have since become held images on the owner's ruling of 2026-12-02: pre-blurred sprites the felt draws through one `drawAtlas` a pass (`components/table/shadowSprites.ts`).
+  The shadows and glow have since become held images on the owner's ruling of 2026-12-02: pre-blurred sprites the felt draws through one `drawAtlas` a pass (`shadowSprites.ts`).
 
 ## Consequences
 

@@ -69,7 +69,6 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
     hand: { cards: 18, onTurn: true, faceDown: false },
     pile: 13,
     chips: {
-      combo: [],
       turn: turnScenes(NAME).find((s) => s.name.includes("turnOf"))!.turn,
       score: scoreWords(c.locale, c, { total: 100, target: 101, place: 2 }),
     },

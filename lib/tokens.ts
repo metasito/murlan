@@ -244,6 +244,8 @@ export const TableLook = {
   keyLip: 'rgba(255,255,255,0.45)',
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
+  /** Over the hand while there is nothing to do with it. */
+  unlit: 'rgba(0,0,0,0.08)',
   /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
   lamp: '#FFF1D6',
 } as const;
@@ -345,29 +347,6 @@ export const RoundMoment = {
   releaseRate: 3,
 } as const;
 
-// A won match's gold through the lamp's cone, in RoundMoment's golds: the mockup's `coneRain` (#1423).
-export const ConeRain = {
-  motes: 60,
-  overMs: 1200,
-  above: [40, 130],
-  halfWidth: 130,
-  vx: 8,
-  vy: [30, 70],
-  g: 12,
-  drag: 0.99,
-  lifeSec: [1.3, 2],
-  size: [0.8, 1.8],
-} as const;
-
-// What a card landing throws up off the felt: the mockup's `landDust` (#1242).
-export const Dust = {
-  mote: '#FFE2A8',
-  puff: 'rgba(230,215,180,0.1)',
-  moteLifeSec: [0.5, 1.1],
-  puffLifeSec: [0.7, 1.1],
-  speckLifeSec: [0.4, 0.8],
-} as const;
-
 // The turn hand-off: the mockup's `ember` along the rim, and its `.ring` transition, the outgoing
 // clock out before the incoming in, at once under reduced motion (#1264).
 export const Handoff = {
@@ -382,21 +361,38 @@ export const Handoff = {
 
 // The bomb's beat after its landing: the mockup's `bombFx` and `flash` (#1263).
 export const BombFx = {
-  delayMs: 90,
-  sparks: ['#FFD27A', '#FFB347', '#FFF1C8'],
-  sparkSizes: [1, 1.8, 2.8],
-  sparkLifeSec: [0.5, 1.2],
-  ember: '#FF9A4A',
-  emberLifeSec: [1.5, 2.6],
+  /** White at the pile, then the cloth's own light tint, this strong half way and at the table's edge. */
+  flash: { core: 'rgba(255,255,255,0.9)', bloom: 0.42, edge: 0.1 },
+  flashMs: 280,
+  /** The least between two flashes, for a player light can hurt. */
+  flashGapMs: 1000,
+  sparks: ['#FFFFFF', '#FFC72C', '#FFF0B8'],
+  sparkCount: 26,
+  sparkSizes: [0.9, 1.4, 2],
+  sparkLifeSec: [0.4, 0.95],
+  ember: '#FFC72C',
+  pieceCount: 16,
+  pieceSizes: [5, 9],
+  pieceLifeSec: [0.6, 1.1],
+  emberCount: 18,
+  emberLifeSec: [0.7, 1.3],
 } as const;
 
-// The table at rest: the mockup's `drawAir` (#1261). A mote's alpha is its light's.
-export const RestAir = {
-  mote: '#FFE4AA',
-  moth: 'rgba(232,214,176,0.9)',
-  mothShadow: 'rgba(0,0,0,0.28)',
-  /** The shadow's blur, its standard deviation in design px: a moth under a lamp casts a penumbra, never a cut-out (CSS `blur()` and Skia's sigma alike). */
-  mothShadowBlur: 6,
+/** One of a bomb's rings, drawn as lines about it, `off` points from its middle: a soft swell to its crest, and the hollow behind. */
+export const RingLook = [
+  { off: 0, width: 18, col: 'rgba(255,255,255,0.12)' },
+  { off: 0, width: 8, col: 'rgba(255,255,255,0.2)' },
+  { off: 0, width: 2.5, col: 'rgba(255,255,255,0.4)' },
+  { off: -12, width: 10, col: 'rgba(0,0,0,0.16)' },
+] as const;
+
+/** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
+export const SuitPieces = {
+  thrown: 26,
+  falling: 44,
+  overSec: 1.1,
+  size: [8, 15],
+  colours: ['#FFC31F', '#FFFFFF', '#FF4B32'],
 } as const;
 
 // A seat down to its last card: the lantern mockup's `.badge.last` (#1259 D4 #4).
@@ -487,8 +483,7 @@ export const PressedFace = {
 
 
 // Table colours, from the surface directly under the lamp out to the edge of its reach. Order is
-// the falloff order: the felt shader (components/table/feltShader.ts) lays these along the lamp's
-// falloff, so the first stop is the surface lit and the last is the surface barely lit.
+// the falloff order: the first stop is the surface lit and the last is the surface barely lit.
 //
 // Every alternate is at or below the green's luminance at every stop, so the
 // contrast ratios tests/ui-rules/contrast.test.ts pins against `Colors.felt` are a
@@ -500,13 +495,13 @@ export const FeltGradients = {
   notte:    ['#566878', '#475765', '#394652', '#2B353F', '#1E252C'],
 } as const;
 
-/** Under the table's picture while it loads: its room and its cloth in the flat, per felt. */
+/** Per felt: its room and its cloth in the flat, under the table's picture while it loads, and the dust a card raises off it, which is also the tint of its light. */
 export const TablePlain = {
-  verde:    { room: '#1C402D', cloth: '#1E6139' },
-  blu:      { room: '#1C3F4A', cloth: '#1E6573' },
-  bordeaux: { room: '#411E27', cloth: '#732641' },
-  notte:    { room: '#212940', cloth: '#37455B' },
-} as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string }>;
+  verde:    { room: '#1C402D', cloth: '#1E6139', dust: '#C4E8CE' },
+  blu:      { room: '#1C3F4A', cloth: '#1E6573', dust: '#C4D6F6' },
+  bordeaux: { room: '#411E27', cloth: '#732641', dust: '#F0CCD4' },
+  notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
+} as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
 
 /** The default felt. Anything not themed by the player's choice uses this. */
 export const FeltGradient = FeltGradients.verde;
@@ -629,13 +624,15 @@ export const Layer = {
   table: 2,
   /** The lamp's level over one hand, seat or pile card, face or back, and a face's lip, as the mockup's `#shade` over `#lit`. */
   levelShade: 3,
-  /** The bomb's sparks and embers, the deal's specks and the win's motes: over every card, under the HUD, as the mockup's `#fx` over `#lit`. */
-  particles: 6,
+  /** Dust, sparks and rings off the cloth: out from under the cards, before the table in the tree at its own layer. */
+  particles: 2,
   moment: 10,
   rail: 20,
   /** Darkens the table and its HUD on iOS while the viewer's link is held, where `brightness()` cannot: over the rail, under every hint. */
   greyScrim: 25,
   hint: 30,
+  /** A bomb's flash: over the table, its hand and its keys, for as long as it lasts. */
+  flash: 35,
   /**
    * The turn countdown, and nothing else. A layer that holds the table covers
    * the cards and the buttons on purpose, but a clock the seat is being charged
@@ -821,10 +818,10 @@ export const Motion = {
   exchange: { beat: 344, lift: 500, fly: 1000, tuck: 1000, highlight: 1500, giveWait: 420, read: 900, descend: 500 },
   /** A notice's mark or float fading in and out. */
   mark: { enter: 100, exit: 100 },
-  /** The beaten play going out from under the one that beats it, a tap's length; at once under reduced motion. */
-  beaten: 120,
-  /** What a landing sets off (components/impact.ts): the table's dip, the carved suit's light, and a bomb's word, from its lead to its end. */
-  landing: { dip: 600, breath: 500, bombLight: 620, word: { lead: 40, in: 60, stamp: 120, out: 170, end: 1290 } },
+  /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
+  beaten: 220,
+  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, its rings of light, and its word from its lead to its end. */
+  landing: { breath: 500, bombLight: 620, wave: { ms: 760, apart: 130 }, dark: { peak: 0.46, clears: 240 }, word: { lead: 40, in: 60, stamp: 120, out: 170, end: 1290 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */

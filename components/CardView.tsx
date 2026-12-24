@@ -222,6 +222,8 @@ interface CardViewProps {
   onActivate?: () => void;
   /** Multiplies the base card size (face 64×90, back 35×49 at scale 1). */
   scale?: number;
+  /** Points of blank stock below a face laid out for `scale`: a hand's card runs on past the screen's edge. */
+  tail?: number;
   /** Too small for a pip field — one centred mark instead, no court bitmap. */
   compact?: boolean;
   faceDown?: boolean;
@@ -280,6 +282,7 @@ function CardViewBase({
   selected = false,
   onActivate,
   scale = 1,
+  tail = 0,
   compact = false,
   faceDown = false,
   backId,
@@ -369,7 +372,7 @@ function CardViewBase({
         <View
           testID="card-box"
           pointerEvents="none"
-          style={[styles.card, styles.stock, { width: w, height: h }, stockStyle]}
+          style={[styles.card, styles.stock, { width: w, height: h + tail }, stockStyle]}
         >
           {selectedHint.node}
           <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />

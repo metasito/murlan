@@ -15,7 +15,7 @@ import type { LastMove } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useScreenShakeEnabled } from "@/lib/screenShake";
 import { scheduleOnRN } from "react-native-worklets";
-import { dipDepth, tableDip } from "@/components/impact";
+import { shakeMs, tableShake, type ImpactTier } from "@/components/impact";
 import { moveSince } from "@/lib/game/moves";
 import { cancelLandingPulses, runLandingPulses } from "@/lib/device/feedback";
 import type { RoundOutcome } from "@/lib/game/matchState";
@@ -46,9 +46,9 @@ interface TableFeedbackState {
   outcome: RoundOutcome;
   /** The match's once it is decided, `"pending"` until then; its sting replaces the round's. */
   matchOutcome: RoundOutcome;
-  /** The table's own scale, which its dip reads off. */
+  /** The table's own scale, which its shake reads off. */
   scale: number;
-  /** Written by the flight clock on the contact frame; the dip and the landing pulses react to it. */
+  /** Written by the flight clock on the contact frame; the shake and the landing pulses react to it. */
   landing: SharedValue<LandingSignal>;
   /** Every cue goes out through it, at its flight's reported times. */
   timeline: Pick<TableTimeline, "moment">;
@@ -84,13 +84,13 @@ interface TableFeedback {
   /** Driven by `rejectPass`; PassaButton folds it into its own press style. */
   passaRejectX: SharedValue<number>;
   rejectPass: () => void;
-  /** The table's drop under a landing, worn by the cloth and by everything lying on it. */
-  dipStyle: AnimatedStyle<ViewStyle>;
+  /** The table struck by a landing, worn by the cloth and by everything lying on it. */
+  shakeStyle: AnimatedStyle<ViewStyle>;
   tableMotion: SharedValue<TableMotion>;
 }
 
 /**
- * The dip and reject animations: the values, the style that reads them and
+ * The shake and reject animations: the values, the style that reads them and
  * the two callbacks that write them, all in the one hook.
  *
  * They are together because the compiler will not compile them apart, and each
@@ -104,8 +104,8 @@ interface TableFeedback {
 function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: boolean, screenShake: boolean, scale: number) {
   const giocaRejectX = useOwnedValue(0);
   const passaRejectX = useOwnedValue(0);
-  const dipped = useOwnedValue<number>(Motion.landing.dip);
-  const depth = useSharedValue(0);
+  const struck = useOwnedValue(Number.POSITIVE_INFINITY);
+  const by = useSharedValue<ImpactTier>("single");
 
   const reduceMotionRef = useRef(reduceMotion);
   useEffect(() => {
@@ -116,12 +116,12 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   useLandingReaction(landing, (l) => {
     "worklet";
     runLandingPulses(l.pulses);
-    const drop = dipDepth(l.tier, reduceMotion, !screenShake) * scale;
-    if (drop === 0) return;
+    const ms = shakeMs(l.tier, reduceMotion, !screenShake);
+    if (ms === 0) return;
     scheduleOnRN(traceOnset, "moment", l.tier);
-    depth.set(drop);
-    dipped.set(0);
-    dipped.set(withTiming(Motion.landing.dip, { duration: Motion.landing.dip, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+    by.set(l.tier);
+    struck.set(0);
+    struck.set(withTiming(ms, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
 
   const reject = (x: SharedValue<number>) => {
@@ -136,9 +136,19 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
     );
   };
 
-  const tableMotion = useDerivedValue<TableMotion>(() => ({ ...TABLE_AT_REST, ky: tableDip(dipped.value, depth.value) }));
-  const dipStyle = useAnimatedStyle(() => ({ transform: [{ translateY: tableMotion.value.ky }] }));
-  useTraceSource("shake", () => ({ x: 0, y: tableDip(dipped.value, depth.value), rotate: 0 }));
+  const tableMotion = useDerivedValue<TableMotion>(() => {
+    const s = tableShake(struck.value, by.value);
+    return { ...TABLE_AT_REST, kx: s.x * scale, ky: s.y * scale, ks: s.scale, shr: s.rot };
+  });
+  const shakeStyle = useAnimatedStyle(() => {
+    const { kx, ky, ks, shr } = tableMotion.value;
+    return { transform: [{ translateX: kx }, { translateY: ky }, { rotate: `${shr}deg` }, { scale: ks }] };
+  });
+  useTraceSource("shake", () => {
+    "worklet";
+    const s = tableShake(struck.value, by.value);
+    return { x: s.x * scale, y: s.y * scale, rotate: s.rot };
+  });
 
   // A plain closure: the compiler refuses a function that writes a shared value if that function
   // was passed to a hook. The ref holds the first render's, which reads its input through a ref.
@@ -146,7 +156,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   const rejectPlay = useCallback(() => writers.current.reject(giocaRejectX), [giocaRejectX]);
   const rejectPass = useCallback(() => writers.current.reject(passaRejectX), [passaRejectX]);
 
-  return { giocaRejectX, rejectPlay, passaRejectX, rejectPass, dipStyle, tableMotion };
+  return { giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion };
 }
 
 export function useTableFeedback({
@@ -174,7 +184,7 @@ export function useTableFeedback({
   // on a view containing text makes React Native resample the already-rasterised
   // glyphs, and PASSA/GIOCA read as blurry for as long as it is applied.
   const passaFlashVal = useOwnedValue(0);
-  const { giocaRejectX, rejectPlay, passaRejectX, rejectPass, dipStyle, tableMotion } = useImpactFeedback(landing, reduceMotion, screenShake, scale);
+  const { giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion } = useImpactFeedback(landing, reduceMotion, screenShake, scale);
 
   const { moment } = timeline;
   useEffect(() => () => cancelLandingPulses(), []);
@@ -203,7 +213,7 @@ export function useTableFeedback({
       return;
     }
     if (prevRoundOverRef.current) return;
-    // The table's dip is NOT fired here: it reacts to the
+    // The table's shake is NOT fired here: it reacts to the
     // winning card's own landing signal, on its contact frame.
     // Online, `roundOver` reaches this effect (`game:state`) a render ahead of
     // the scores that decide it (`game:round_over`, unawaited server-side and
@@ -244,7 +254,7 @@ export function useTableFeedback({
     rejectPlay,
     passaRejectX,
     rejectPass,
-    dipStyle,
+    shakeStyle,
     tableMotion,
   };
 }

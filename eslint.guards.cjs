@@ -270,7 +270,7 @@ const GUARDS = [
   },
   {
     id: "skia-image-fit",
-    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`, as components/table/feltCanvas.tsx draws its cloth.",
+    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`. The one Skia canvas is components/table/particleLayer.tsx.",
     selector: 'JSXOpeningElement[name.name=/^(Image|ImageShader)$/]:has(> JSXAttribute[name.name="image"])',
     refine: (node) => !namesAttribute(node, "fit"),
     files: DRAWN,
@@ -1519,8 +1519,6 @@ const GUARDS = [
       { glob: "lib/motion.ts", reason: "the owner" },
       { glob: "lib/e2eTrace.ts", reason: "wraps the host's requestAnimationFrame to count frames for the specs" },
       { glob: "lib/diagnostics/FrameProbe.tsx", reason: "measures the frame callback itself, so it cannot be driven by one it owns" },
-      { glob: "components/table/feltSkia.web.tsx", reason: "a one-shot, deferring the Skia probe past first paint" },
-      { glob: "components/table/feltCanvas.tsx", reason: "a one-shot, waiting two frames for the canvas to be drawn" },
     ],
     plant: [
       { file: "components/Plant.tsx", code: ["useFrameCallback(step, true);", "const id = requestAnimationFrame(tick);", "window.requestAnimationFrame(tick);", "value.set(withRepeat(1, -1));", "const style = { animationName: [] };", 'const style = { "animationName": [] };'].join("\n"), hits: 6 },
@@ -1573,17 +1571,13 @@ const GUARDS = [
   },
   {
     id: "one-bake-context",
-    why: "Skia's web MakeOffscreen, and every Skia helper built on it, opens a WebGL context per surface and never closes it; past sixteen Chromium loses the oldest, which can be the table's own canvas. Bake on components/table/bakeSurface.ts, whose web twin draws every bake on one context (components/table/bakeContext.ts).",
+    why: "Skia's web MakeOffscreen, and every Skia helper built on it, opens a WebGL context per surface and never closes it; past sixteen Chromium loses the oldest, which can be the table's own canvas. Ship the picture, or draw it on a plain 2D canvas on the web as components/table/particleLayer.web.tsx does.",
     selector: [
       `MemberExpression[property.name=${OFFSCREEN_CALLS}]`,
       `ObjectPattern > Property[key.name=${OFFSCREEN_CALLS}]`,
       `ImportDeclaration[source.value=/^@shopify\\x2Freact-native-skia(\\x2F|$)/] > ImportSpecifier[imported.name=/^(drawAsImage|drawAsImageFromPicture|useTexture|usePictureAsTexture|useImageAsTexture)$/]`,
     ].join(", "),
     files: SCREENS,
-    ignores: [
-      { glob: "components/table/bakeSurface.ts", reason: "the native bake surface, one per bake as Skia makes it" },
-      { glob: "components/table/bakeContext.ts", reason: "the one WebGL context every web bake draws on" },
-    ],
     plant: [
       { file: "components/Plant.tsx", code: [
         'import { drawAsImage } from "@shopify/react-native-skia";',
@@ -1600,7 +1594,6 @@ const GUARDS = [
       'import { useImage } from "@shopify/react-native-skia";',
       'import { drawAsImage } from "./drawAsImage";',
       "const surface = Skia.Surface.Make(10, 10);",
-      "const surface = bakeSurface(10, 10);",
       "// Skia.Surface.MakeOffscreen\nconst s = 'MakeOffscreen';",
     ].map((code) => ({ file: "components/Plant.tsx", code })),
   },

@@ -5,9 +5,6 @@ import React from 'react';
 import { act, render } from '@testing-library/react-native';
 import type { FrameInfo } from 'react-native-reanimated';
 
-// The rest air is a lazy chunk the test runner cannot import dynamically; its layer is tested in particleLayerTrace.
-jest.mock('react', () => ({ ...jest.requireActual<typeof import('react')>('react'), lazy: () => () => null }));
-
 const mockControllers: { isActive: boolean }[] = [];
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual<typeof import('react-native-reanimated')>('react-native-reanimated');
@@ -27,16 +24,12 @@ import { makeMutable } from 'react-native-reanimated';
 const g = globalThis as Record<string, unknown>;
 const savedDocument = g.document;
 import { ParticleLayer } from '@/components/table/particleLayer.web';
-import { glossLightOf } from '@/components/table/cardGloss';
-import { restingLamp, steppedLamp, TABLE_CENTRE } from '@/components/table/lampRig';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import type { ParticleEmitter } from '@/components/table/particles';
+import { fireLanding } from './helpers/landing';
+import { setMotion } from './harness/env';
 
-const lamp = restingLamp(TABLE_CENTRE);
-const rig = () => {
-  const own = makeMutable(lamp);
-  return { lamp: own, ...steppedLamp(own), stillLight: makeMutable(glossLightOf(lamp)), sx: 1, sy: 1 };
-};
+const PLACE = { room: { width: 844, height: 390 }, cloth: { x: 140, y: 80, w: 560, h: 310, corner: 90 }, scale: 1, dust: '#C4E8CE', layer: 2 };
 const running = () => mockControllers.filter((c) => c.isActive).length;
 
 type Node = { props?: Record<string, unknown>; children?: (Node | string)[] | null };
@@ -51,17 +44,19 @@ describe('the web particle layer', () => {
   beforeEach(() => {
     const ctx: object = new Proxy(function () {}, { get: () => ctx, apply: () => ctx });
     g.document = { createElement: () => ({ getContext: () => ctx }) };
+    g.Path2D = class {};
     mockControllers.length = 0;
     jest.useFakeTimers();
   });
   afterEach(() => {
     g.document = savedDocument;
+    delete g.Path2D;
     jest.useRealTimers();
   });
 
   it('keeps its canvas, runs no frame callback at rest, one while dust flies, and none once it is spent', async () => {
     const ref = React.createRef<ParticleEmitter>();
-    const view = await render(<ParticleLayer ref={ref} rig={rig()} landing={makeMutable(NO_LANDING)} />);
+    const view = await render(<ParticleLayer ref={ref} {...PLACE} landing={makeMutable(NO_LANDING)} />);
     await act(async () => jest.advanceTimersByTime(3000));
     expect(canvases(view)).toBe(1);
     expect(running()).toBe(0);
@@ -74,5 +69,18 @@ describe('the web particle layer', () => {
     expect(running()).toBe(0);
     expect(canvases(view)).toBe(1);
     await view.unmount();
+  });
+
+  it('throws nothing under reduced motion', async () => {
+    await setMotion('on');
+    const ref = React.createRef<ParticleEmitter>();
+    const landing = makeMutable(NO_LANDING);
+    const view = await render(<ParticleLayer ref={ref} {...PLACE} landing={landing} />);
+    await act(async () => ref.current!.emit([{ x: 0, y: 0, life: 5, size: 1 }]));
+    await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb' }));
+    await act(async () => jest.advanceTimersByTime(48));
+    expect(running()).toBe(0);
+    await view.unmount();
+    await setMotion('off');
   });
 });

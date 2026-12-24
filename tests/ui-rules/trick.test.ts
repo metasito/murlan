@@ -11,7 +11,7 @@ const combo = (ids: string[]): Combination => ({ type: "single", strength: 1, ca
 const thrown = (ids: string[], playedBy: number): TrickPlay => {
   const c = combo(ids);
   const key = comboKey(c, playedBy);
-  return { key, combo: c, playedBy, spec: { key, n: ids.length, from: [], to: [], catchUp: false, reduced: true, contact: 0, end: 0 } };
+  return { key, combo: c, playedBy, dir: "bottom", spec: { key, n: ids.length, from: [], to: [], catchUp: false, reduced: true, contact: 0, end: 0 } };
 };
 
 const onFelt = (t: Trick) => [...t.plays, ...(t.swept?.plays ?? [])].flatMap((p) => p.combo.cards.map((c) => c.id));

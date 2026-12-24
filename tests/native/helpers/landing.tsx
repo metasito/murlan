@@ -23,7 +23,7 @@ export function fireLanding(
 ): void {
   const heavy = l.heavy ?? false;
   const mine = l.mine ?? false;
-  const tier = l.tier ?? (heavy ? 'bomb' : 'ordinary');
+  const tier = l.tier ?? (heavy ? 'bomb' : 'single');
   signal.value = {
     ...NO_LANDING,
     ...l,
@@ -98,7 +98,7 @@ export function tableAfter({ by, combo, passCount = 0, turn = 0, catchUp = false
 export function flightOf(key: string, cards: Card[], from: CardFrom[], reduced = false): Flight {
   const combo = { type: 'single', cards, strength: 0 } as Combination;
   const spec = flightSpec(key, from, pileSlots(cards.length, 60, 400, 84), false, reduced);
-  return { key, combo, playedBy: 0, spec, landing: { ...NO_LANDING, cards: cards.length }, roundOver: false, hidden: false };
+  return { key, combo, playedBy: 0, dir: 'bottom', force: 'single', spec, landing: { ...NO_LANDING, cards: cards.length }, roundOver: false, hidden: false };
 }
 
 /** `PileLayer` alone, holding `plays` in order, the last on top. */

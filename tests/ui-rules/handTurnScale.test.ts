@@ -217,7 +217,8 @@ describe("how far a chosen card rises", () => {
         assert.ok(Math.abs(row.lift - size.h * LIFT_SHARE) < 0.25, `${n} cards: lift ${row.lift.toFixed(1)}`);
         for (const c of row.cards) {
           const under = -c.bottom - row.arcRise / 2;
-          assert.ok(row.lift < under, `${n} cards: a card's foot, ${under} under the glass, shows at a lift of ${row.lift}`);
+          const foot = under + row.tail - row.lift;
+          assert.ok(foot > 0, `${n} cards: a chosen card's foot shows, ${foot} under the glass`);
         }
       }
     });

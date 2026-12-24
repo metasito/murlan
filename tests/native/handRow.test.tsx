@@ -48,13 +48,13 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
   return (
     <HandRow
       facts={facts}
-      turnShown={false}
+      turnShown={false} lit
       moves={moves}
       viewerSeat={0}
       arrangement={{ arranged: HAND, moveTo, order: HAND.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
       deal={{ key: 1, hand: undefined }}
-      geometry={{ availW: 600, roomW: 456, ceiling: Infinity, scale: 1, onOrigins: () => {} }}
+      geometry={{ availW: 600, roomW: 456, raise: 0, ceiling: Infinity, scale: 1, onOrigins: () => {} }}
       selection={{ store: storeOf(), ui: stillSelection(), onActivate: () => {}, onClear: () => {} }}
     />
   );

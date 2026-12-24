@@ -11,7 +11,7 @@ export interface PillFacts {
   neighbours: Record<string, Rect>;
 }
 
-const NEIGHBOURS = ['[data-testid="notice-turn"]', '[data-testid="notice-hudCombo"]', '[data-testid="score-pill"]', '[data-testid="control-rail"] > :first-child', '[data-testid="control-rail"] > :nth-child(2)'];
+const NEIGHBOURS = ['[data-testid="notice-turn"]', '[data-testid="score-pill"]', '[data-testid="control-rail"] > :first-child', '[data-testid="control-rail"] > :nth-child(2)'];
 
 /** Runs in the page. */
 export function readPillFacts(selectors: string[]): PillFacts {

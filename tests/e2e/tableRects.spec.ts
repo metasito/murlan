@@ -140,7 +140,7 @@ test("the corner keys are drawn in the solver's rects: online", async ({ browser
   const table = await openOnlineTable(browser, baseURL!, { playerCount: 2, gameMode: "free_for_all", viewport: { width: SIXTEEN.width, height: SIXTEEN.height } });
   try {
     const got = await settled(table.page, CORNER_KEYS);
-    const solved = tableRects({ width: SIXTEEN.width, height: SIXTEEN.height, insets: INSETS["0/0"], locale: "it", reactions: true, state: { seats: { top: null, left: null, right: null }, hand: { cards: 0, onTurn: false, faceDown: false }, pile: 0, chips: { combo: [], turn: [] } } });
+    const solved = tableRects({ width: SIXTEEN.width, height: SIXTEEN.height, insets: INSETS["0/0"], locale: "it", reactions: true, state: { seats: { top: null, left: null, right: null }, hand: { cards: 0, onTurn: false, faceDown: false }, pile: 0, chips: { turn: [] } } });
     expect(misfits(got, solved, CORNER_KEYS), "iPhone 16 Pro, online").toEqual([]);
   } finally {
     await table.close();

@@ -401,7 +401,6 @@ export const en = {
   "cardView.selectedA11yHint": "Selected",
 
   // ------------------------------------------------------------- gameShared.*
-  "gameShared.comboMultiplier": " ×{{count}}",
   "gameShared.emptyHand": "Hand empty",
   "gameShared.startReasonCard": "{{name}} starts – holds the {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(the 3♠ was not dealt)",

@@ -19,9 +19,15 @@ owner asked for one simple table that adapts to every screen.
    the rim runs off the window's foot.
 4. Nothing on it moves at rest: no lamp, no particles, no loop. The seat on move is told by its
    ring, its light and the bar.
+5. What an event throws (dust, sparks, suit pieces, a bomb's rings) goes through one layer over the
+   cloth and under the cards: Skia's atlas on iOS and Android (`components/table/particleLayer.tsx`),
+   a 2D canvas on the web, so the web downloads no CanvasKit. One simulation feeds both
+   (`components/table/burstScene.ts`), under one budget that shrinks while frames run late, and its
+   frame callback is released when nothing flies.
 
 ## Consequences
 
-- The Skia felt, the web felt and the lamp rig are no longer mounted by the table.
+- The Skia felt, the web felt, the lamp rig and their tracks are deleted. ADR-0020 is superseded, and
+  the felt ADR-0018 counts is no longer there to count.
 - Where ADR-0020 names the weave, the rail and the lamp among the looks to keep, this record holds
   instead.
