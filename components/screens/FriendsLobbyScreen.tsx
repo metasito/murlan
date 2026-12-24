@@ -4,8 +4,7 @@ import { takeQuickLanding } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
-import { useBackToClose } from "@/lib/useBackGuard";
+import { useKeptStart, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
 import { WaitNotice } from "@/components/WaitNotice";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites } from "@/context/SocketContext";
@@ -62,7 +61,7 @@ export function FriendsLobbyScreen() {
   }
 
   const back = useRoomBack({ mode: "friends", quick: table }, landing !== null);
-  useBackToClose(back, room === null && !hasGame);
+  useRoomLeaving(back, landing !== null, room === null && !hasGame);
 
   const notice = joiningInvite ? (
     <WaitNotice>{t("onlineLobby.joiningInvite")}</WaitNotice>

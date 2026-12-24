@@ -2,24 +2,17 @@ import React from 'react';
 import {
   View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
-import Animated, {
-  Easing, useAnimatedStyle, withTiming,
-} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useOwnedValue } from '@/lib/motion';
-import { Colors, Motion, Spacing } from '@/lib/theme';
-import { comesFromARoom } from '@/components/HomeBackdrop';
+import { Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { clipOverflow } from '@/lib/platform';
-import { usePrefersReducedMotion } from '@/lib/accessibility';
 import { BackdropFade } from '@/components/BackdropFade';
 import { ASIDE_GAP, CONTENT_H_PAD, MENU_MAX_W, usePage, WIDE_FOOT, WIDE_TOP, type Page } from '@/components/pageFrame';
 import { useDeviceOffline } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
-import { RoomBackdrop } from '@/components/RoomBackdrop';
 import { SlabFade } from '@/components/ScrollPanel';
-import { NEUTRAL_ROOM, RoomModeProvider } from '@/components/roomMode';
+import { Comes, PageRoom } from '@/components/PageRoom';
 import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
@@ -27,17 +20,6 @@ const MORE_BELOW_H = 24;
 const PILL_LINE_H = 44;
 /** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
 const ROOMY = 400;
-
-/** The few steps into the room a screen is opened with: the room comes nearer, and what stands in it comes up to meet the player. */
-function useWalkIn() {
-  const reduceMotion = usePrefersReducedMotion();
-  const walk = useOwnedValue(reduceMotion || !comesFromARoom() ? 1 : 0);
-  React.useEffect(() => walk.set(withTiming(1, { duration: Motion.duration.shake, easing: Easing.out(Easing.cubic) })), [walk]);
-  const arriving = useAnimatedStyle(() => ({ opacity: Math.min(1, walk.get() * 2), transform: [{ scale: FROM + (1 - FROM) * walk.get() }] }));
-  return { walk, arriving };
-}
-
-const FROM = 0.94;
 
 interface MenuFrameProps {
   children: React.ReactNode;
@@ -65,7 +47,7 @@ interface MenuFrameProps {
 }
 
 interface MenuLayoutProps extends MenuFrameProps {
-  /** Whose room this screen stands in. */
+  /** Whose room this screen stands in; without one, that of the screen it was opened from. */
   room?: HomeMode;
   /** What the screen stands on instead of the room's own floor, from edge to edge. */
   ground?: React.ReactNode;
@@ -118,8 +100,8 @@ export function MenuFrame({ children, header, aside: thing, asideRead = false, o
 
   const parts = (
     <View pointerEvents="box-none" style={[tall ? styles.partsTall : styles.parts, beside && styles.beside]}>
-      {aside ? <View pointerEvents="box-none" style={beside ? [!tall && !(roomy && head) && styles.asideBeside, { width: page.w }] : undefined}>{aside}</View> : null}
-      <View pointerEvents="box-none" style={tall ? styles.slabTall : [styles.slabRoom, roomy && !head && styles.middle]}>
+      {aside ? <Comes beat="thing" style={beside ? [!tall && !(roomy && head) && styles.asideBeside, { width: page.w }] : undefined}>{aside}</Comes> : null}
+      <Comes beat="board" style={tall ? styles.slabTall : [styles.slabRoom, roomy && !head && styles.middle]}>
         <Panel style={!tall && styles.slab}>
           <OnSlab.Provider value>
             {head ? <View style={styles.head}>{head}</View> : null}
@@ -128,7 +110,7 @@ export function MenuFrame({ children, header, aside: thing, asideRead = false, o
           {!tall && hasPast && <SlabFade edge="head" />}
           {!tall && goesOn}
         </Panel>
-      </View>
+      </Comes>
     </View>
   );
 
@@ -141,7 +123,7 @@ export function MenuFrame({ children, header, aside: thing, asideRead = false, o
       behavior={avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
     >
       <View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingTop, paddingBottom, paddingLeft: page.left, paddingRight: page.right }]}>
-        {header}
+        {header ? <Comes beat="head">{header}</Comes> : null}
         {offline && !lying && <View style={styles.underPill} />}
         {onSlab ? (
           <>
@@ -149,29 +131,17 @@ export function MenuFrame({ children, header, aside: thing, asideRead = false, o
             {tall && goesOn}
           </>
         ) : (
-          <>
+          <Comes beat="board" style={styles.fill}>
             {scrolling}
             {goesOn}
-          </>
+          </Comes>
         )}
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-/** The room a page stands in, and the way into it. */
-export function PageRoom({ mode, ground, children }: { mode: HomeMode; ground?: React.ReactNode; children: React.ReactNode }) {
-  const { walk, arriving } = useWalkIn();
-  return (
-    <RoomModeProvider mode={mode}>
-      <RoomBackdrop walk={walk} />
-      {ground ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arriving]}>{ground}</Animated.View> : null}
-      <Animated.View pointerEvents="box-none" style={[styles.fill, arriving]}>{children}</Animated.View>
-    </RoomModeProvider>
-  );
-}
-
-export function MenuLayout({ room = NEUTRAL_ROOM, ground, ...frame }: MenuLayoutProps) {
+export function MenuLayout({ room, ground, ...frame }: MenuLayoutProps) {
   return (
     <View style={[styles.root, clipOverflow]} role="main">
       <PageRoom mode={room} ground={ground}>
@@ -195,7 +165,7 @@ export { takesSlack };
 
 const styles = StyleSheet.create({
   asideBeside: { justifyContent: "center" },
-  root:     { flex: 1, backgroundColor: Colors.bg, overflow: 'hidden' },
+  root:     { flex: 1, overflow: 'hidden' },
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },
   page:     { flex: 1, width: '100%', maxWidth: MENU_MAX_W, alignSelf: 'center' },

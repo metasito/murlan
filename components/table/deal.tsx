@@ -16,7 +16,7 @@ import { useDuring } from "@/lib/motion";
 import { handCountOf } from "@/shared/protocol";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import type { HandDeal } from "@/components/table/hand";
-import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs } from "@/lib/timeline/dealTimeline";
+import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealFelt } from "@/lib/timeline/dealTimeline";
 import { armGateWatchdog, gateForced } from "@/components/table/gateForced";
 import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/components/table/dealSlots";
 import { dealFlight, dealPose } from "@/components/table/dealPose";
@@ -68,6 +68,8 @@ export function useDeal({
   clock: SharedValue<number>;
   startMs: number;
   endMs: number;
+  /** When the viewer feels a card come in, from the first one's start. */
+  feltMs: readonly number[];
   onLanded: () => void;
 } {
   const { players, viewerSeat } = seating;
@@ -105,6 +107,8 @@ export function useDeal({
       onLanded();
     });
   }, [dealKey, reduceMotion, onLanded]);
+  const mine = last?.counts[viewerSeat] ?? 0;
+  const feltMs = useMemo(() => dealFelt(mine), [mine]);
   const cards = deal && arrivals ? deal.legs : [];
   return {
     cards,
@@ -115,6 +119,7 @@ export function useDeal({
     clock,
     startMs: last?.offsetMs ?? 0,
     endMs: last ? dealEndMs(last.counts, last.offsetMs) : 0,
+    feltMs,
     onLanded,
   };
 }

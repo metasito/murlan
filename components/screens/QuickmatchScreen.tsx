@@ -3,9 +3,8 @@ import { takeQuickLanding } from "@/components/rooms/flightPlan";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { QuickRoom } from "@/components/rooms/QuickRoom";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
+import { useKeptStart, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
-import { useBackToClose } from "@/lib/useBackGuard";
 
 export function QuickmatchScreen() {
   const { quickmatch, leaveRoom } = useOnlineRoom();
@@ -35,7 +34,7 @@ export function QuickmatchScreen() {
     if (searching && !error) cancel();
     else leave();
   };
-  useBackToClose(back);
+  useRoomLeaving(back, landing !== null);
 
   return (
     <RoomScreen>

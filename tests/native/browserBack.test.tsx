@@ -87,4 +87,19 @@ describe("the browser's back under the guard", () => {
     expect(forward).not.toHaveBeenCalled();
     expect(onBack).not.toHaveBeenCalled();
   });
+
+  it('goes back to the page below once the one over it is gone', async () => {
+    const [below, over] = [jest.fn(), jest.fn()];
+    const under = await render(<Screen active onBack={below} />);
+    const page = await render(<Screen active onBack={over} />);
+    pop();
+    pop();
+    expect([below, over].map((f) => f.mock.calls.length)).toEqual([0, 1]);
+
+    await page.unmount();
+    pop();
+    pop();
+    expect([below, over].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+    await under.unmount();
+  });
 });

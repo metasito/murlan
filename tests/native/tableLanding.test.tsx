@@ -84,6 +84,16 @@ describe('a landing on the cloth', () => {
     expect(bomb.rest).toEqual(STILL);
   });
 
+  it('stamps a royal straight with its own word', async () => {
+    const royal: Combination = { type: 'royal_straight', cards: (['5', '6', '7', '8', '9'] as const).map((rank) => card(`${rank}_spades`, rank, 'spades')), strength: 9 };
+    const r = await render(tableAfter({ by: 3, combo: royal }));
+    await frameOfFirst(r, () => farthest(r) <= 1);
+    await act(async () => void jest.advanceTimersByTime(600));
+    expect(seen(r, 'royal-word')).toBe(1);
+    expect(r.queryByTestId('bomb-word', { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+  });
+
   it('keeps only the word under reduced motion', async () => {
     await setMotion('on');
     const { most } = await reactionTo(BOMB, { reduced: true });

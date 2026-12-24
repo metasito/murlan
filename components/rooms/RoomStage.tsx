@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { homeLayout, type Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { GoldButton, GoldText } from "@/components/parts/GoldButton";
 import { Room } from "@/components/parts/Room";
@@ -179,6 +180,7 @@ export function RoomStage({
   const { k, back } = layout;
   const { height } = useOrientedWindow();
   const tall = useTextRoom();
+  useStandsUnderPages(flight ? null : mode, null);
   return (
     <RoomModeProvider mode={mode}>
       <FlightProvider value={flight}>

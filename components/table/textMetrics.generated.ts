@@ -556,17 +556,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "trickWinner": {
-        "text:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1027,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "reconnecting": {
         "text:gameTable.seatReconnecting": {
           "face": "regular",
@@ -923,17 +912,6 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 2829,
           "chars": 6,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "trickWinner": {
-        "text:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1599,
-          "chars": 3,
           "fallback": [],
           "slots": []
         }
@@ -1298,17 +1276,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "trickWinner": {
-        "text:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 827,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "reconnecting": {
         "text:gameTable.seatReconnecting": {
           "face": "regular",
@@ -1410,16 +1377,6 @@ export const TEXT_METRICS = {
         "tabular": true,
         "bound": {
           "chars": 2
-        }
-      }
-    },
-    "trickWinner": {
-      "text": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "chars": 30
         }
       }
     },

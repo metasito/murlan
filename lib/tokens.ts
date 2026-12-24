@@ -215,7 +215,7 @@ export const TableLook = {
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
   /** What lies over a figure that is out of the trick, and how much of it. */
-  out: { tint: '#24262C', of: 0.6 },
+  out: { tint: '#24262C', of: 0.6, waits: 0.14 },
   /** Over the hand while there is nothing to do with it. */
   unlit: 'rgba(0,0,0,0.08)',
   /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
@@ -312,10 +312,10 @@ export const BombFx = {
 
 /** One of a bomb's rings, drawn as lines about it, `off` points from its middle: a soft swell to its crest, and the hollow behind. */
 export const RingLook = [
-  { off: 0, width: 18, col: 'rgba(255,255,255,0.12)' },
-  { off: 0, width: 8, col: 'rgba(255,255,255,0.2)' },
-  { off: 0, width: 2.5, col: 'rgba(255,255,255,0.4)' },
-  { off: -12, width: 10, col: 'rgba(0,0,0,0.16)' },
+  { off: 0, width: 36, col: 'rgba(255,255,255,0.07)' },
+  { off: 0, width: 24, col: 'rgba(255,255,255,0.08)' },
+  { off: 0, width: 12, col: 'rgba(255,255,255,0.1)' },
+  { off: -18, width: 14, col: 'rgba(0,0,0,0.12)' },
 ] as const;
 
 /** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
@@ -518,8 +518,9 @@ export const Enamel = {
   /** Beside the gold key, the way on that is not the likelier one. */
   quiet: { face: '#24252B', side: '#060608', lip: '#5A5B66', ink: '#FFFFFF' },
   red:   { face: DANGER, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
-  off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
-  /** The pass while there is nothing to pass: dark, its word still red. */
+  /** `shut` is the word on a key the rules forbid now. */
+  off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)', shut: '#7C7E88' },
+  /** A way out that gives something up, where it is not the thing to press: dark, its word red. */
   redOff:  { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: '#FF6A5E' },
   /** A figure's eyes: a bot's light through its visor, a person's are ink. */
   eyes:  { bot: '#FFF1D6', person: '#17171C' },
@@ -745,7 +746,7 @@ export const Motion = {
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
   /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, its rings of light, and its word from its lead to its end. */
-  landing: { breath: 500, bombLight: 620, wave: { ms: 760, apart: 130 }, dark: { peak: 0.46, clears: 240 }, word: { lead: 40, in: 60, stamp: 120, out: 170, end: 1290 } },
+  landing: { breath: 280, bombLight: 620, wave: { ms: 760, apart: 130 }, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */

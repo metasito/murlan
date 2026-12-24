@@ -4,7 +4,7 @@ import Animated, { FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, w
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
 import { CardView, HeldCardArt, warmCardArt } from "@/components/CardView";
-import { figureOf } from "@/components/parts/figureModel";
+import { figuresAt } from "@/components/parts/figureModel";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
 import { Slab } from "@/components/parts/Slab";
 import { Verdict } from "@/components/parts/Verdict";
@@ -33,7 +33,7 @@ import { boxStyle } from "@/components/boxStyle";
 import { fitSize } from "@/components/nameFit";
 
 const DEA: Player = { id: "dea", name: "Dea", hand: [], type: "bot" };
-const DEA_LOOK = figureOf(DEA.name);
+const DEA_LOOK = figuresAt([DEA])[0];
 const SIDE = "left";
 const UNLIT = { opacity: 0 };
 const WORDS = 16;

@@ -3,13 +3,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { takeLanding, toTable } from "@/components/rooms/flightPlan";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
+import { useKeptStart, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
 import { TableRoom } from "@/components/rooms/TableRoom";
 import { useTableSetup, type LocalMode } from "@/components/rooms/useTableSetup";
 import { leaveScreen } from "@/lib/goHome";
 import { useLocalSession } from "@/context/gameHooks";
 import { useTranslation } from "@/lib/i18n";
-import { useBackToClose } from "@/lib/useBackGuard";
 
 export function LobbyScreen() {
   const { t } = useTranslation();
@@ -45,7 +44,7 @@ export function LobbyScreen() {
   useKeptStart(landing?.start ?? false, bootSettled, start);
   const { players, gameMode, matchLength } = setup;
   const back = useRoomBack({ mode, table: { players, gameMode, matchLength } }, landing !== null, leaveScreen);
-  useBackToClose(back);
+  useRoomLeaving(back, landing !== null);
 
   return (
     <RoomScreen>

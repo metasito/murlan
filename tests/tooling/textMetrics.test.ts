@@ -117,6 +117,9 @@ const NOTICE_ENTRIES = readdirSync(path.join(repoRoot, "components", "table", "n
   .filter((f) => f.endsWith(".tsx") && f !== "gallery.tsx")
   .map((f) => `components/table/notices/${f}`);
 
+/** What GIOCA asks for under its label, fitted to the key by `keySub`. */
+const NEEDS = ["card", "length", "higher", "bomb", "royal"].map((need) => `gameTable.need.${need}`);
+
 /** A file a notice, or the table that composes it, imports that translates, the keys it is excused for (neither measured nor spoken-only by name), and the calls whose key it cannot read. */
 const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: string[] }> = {
   "components/table/matchBoard.tsx": {
@@ -130,7 +133,8 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "lib/placement.ts": { why: "a place's ordinal, the words a notice's slot is filled with", keys: [], opaque: ['positionLabel: t(positionLabelKey(placement) ?? "result.position4")'] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat", "cards.rankNumberPlural"], opaque: ["rankSpokenName: t(key)", "rankSpokenPlural: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
-  "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint"], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
+  "components/table/usePlaySubmit.ts": { why: "what GIOCA asks for under its label, fitted to the key by `keySub`", keys: ["gameTable.need.other", "gameTable.need.choose"], opaque: [] },
+  "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint", ...NEEDS], opaque: ["playNeedLabel: t(NEED_TYPE[toBeat.type as keyof typeof NEED_TYPE])", 'playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
   "components/table/hand.tsx": { why: "the hand's spoken name and move actions", keys: ["gameTable.moveCardLeft", "gameTable.moveCardRight", "tutorial.yourHand"], opaque: [] },
   "context/NotificationContext.tsx": { why: "a notification's words, which the table note draws as a runtime run bounded by noticeBox", keys: ["common.error"], opaque: [] },
   "context/awaySummary.ts": {
@@ -183,6 +187,7 @@ const NOT_A_RUN: Record<string, string> = {
   "gameTable.settingsA11yLabel": "spoken to a screen reader, never drawn",
   "roundOverOverlay.nextRoundA11yLabel": "spoken to a screen reader, never drawn",
   "roundOverOverlay.waitingA11yLabel": "spoken to a screen reader, never drawn",
+  "gameShared.you": "a player's name on the podium's own plate and in the seats' spoken names, on no notice",
   "seat.partnerA11yLabel": "spoken to a screen reader, never drawn",
   "seat.finishedA11yLabel": "spoken to a screen reader, never drawn",
 };
@@ -339,7 +344,7 @@ test("a key named for accessibility is not exempt by its name", () => {
 
 test("a model a notice starts importing is scanned for the keys it translates", () => {
   const model = "components/table/pileModel.ts";
-  const entry = "components/table/notices/pileNotices.tsx";
+  const entry = "components/table/notices/tableLines.tsx";
   const sources = noticeSources({
     [model]: 'export const pileWords = (t: (k: string) => string) => t("game.pileX");',
     [entry]: `${read(entry)}\nimport { pileWords } from "../pileModel";\nexport const planted = pileWords;\n`,
@@ -358,7 +363,7 @@ test("words a table model computes and passes down to a notice are scanned too",
 test("a file that hands a notice its words as a prop is scanned, .tsx included", () => {
   const seats = "components/table/seats.tsx";
   const real = noticeSources();
-  for (const file of [seats, "components/GameTable.tsx", "components/table/hand.tsx", "components/table/pile.tsx"]) assert.ok(file in real, `${file} imports a notice and is not scanned`);
+  for (const file of [seats, "components/GameTable.tsx", "components/table/hand.tsx"]) assert.ok(file in real, `${file} imports a notice and is not scanned`);
   const mark = "<PassedMark scale={u} />";
   assert.ok(read(seats).includes(mark), "the plant found no PassedMark");
   const planted = noticeSources({ [seats]: read(seats).replace(mark, '<PassedMark label={t("game.passedShort")} scale={u} />') });

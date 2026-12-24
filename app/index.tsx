@@ -13,7 +13,9 @@ import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/compon
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
+import { flownOut, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
+import { Room } from "@/components/parts/Room";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
@@ -239,7 +241,22 @@ export default function HomeScreen() {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
-  const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1);
+  const [risen, setRisen] = useState<HomeMode | null>(null);
+  const choose = (mode: HomeMode) => {
+    setRisen(null);
+    setChosen(mode);
+  };
+  const { flight, trip, passing, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+    setRisen(mode);
+    setChosen(mode);
+  });
+  const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
+  useStandsUnderPages(menu.front, flight);
+  const closeSettings = (then?: () => void) =>
+    flownOut(() => {
+      setSettingsVisible(false);
+      then?.();
+    });
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
@@ -255,7 +272,7 @@ export default function HomeScreen() {
     let next = front;
     do next = (next + by + count) % count;
     while (menu.cards[next].unreachable);
-    setChosen(menu.cards[next].mode);
+    choose(menu.cards[next].mode);
   };
   const arrows = useRef(step);
   useEffect(() => {
@@ -274,10 +291,10 @@ export default function HomeScreen() {
   // Resuming restores the context first; the table renders from what it finds.
   const signInFor = (next: string) => () => router.push({ pathname: "/auth", params: { next } });
   const go: Record<HomeAction, () => void> = {
-    returnToTable: () => router.push("/(online)"),
+    returnToTable: () => dive("online", () => router.push("/(online)")),
     resume: () => {
       if (resumeOrDiscard({ resumeGame, resetGame })) {
-        router.push("/game");
+        dive("offline", () => router.push("/game"));
         return;
       }
       showNotification({
@@ -351,13 +368,13 @@ export default function HomeScreen() {
       <HomeCards
         cards={cards}
         front={front}
-        chosen={chosen === menu.front}
+        chosen={chosen === menu.front && risen !== menu.front}
         turn={turn}
         deal={deal}
         flight={flight}
         flies={trip && trip.mode !== "passAndPlay" && (trip.way === "in" || rooms?.bringsObject(trip.draft)) ? trip.mode : null}
         field={layout.cards}
-        onChoose={(mode) => whenHome(() => setChosen(mode))}
+        onChoose={(mode) => whenHome(() => choose(mode))}
         onPlay={() => whenHome(act)}
       />
       <View testID="home-brand" style={styles.over}>
@@ -406,14 +423,16 @@ export default function HomeScreen() {
           {...pressed}
         />
       ) : null}
+      {passing ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.inside, inside]}>
+          <Room mode={passing} />
+        </Animated.View>
+      ) : null}
       <SettingsSlot
         visible={settingsVisible}
         room={menu.front}
-        onClose={() => setSettingsVisible(false)}
-        onRules={() => {
-          setSettingsVisible(false);
-          router.push("/rules");
-        }}
+        onClose={() => closeSettings()}
+        onRules={() => closeSettings(() => router.push("/rules"))}
       />
     </View>
   );
@@ -453,6 +472,7 @@ const WARM_AFTER_MS = 1500;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Menu.night, overflow: "hidden" },
   over: { ...StyleSheet.absoluteFill, zIndex: Layer.overlay, pointerEvents: "box-none" },
+  inside: { zIndex: Layer.overlay + 1 },
   devBadge: {
     position: "absolute",
     top: 0,

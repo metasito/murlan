@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { tableFontSize } from "@/components/cardFaceModel";
-import type { TableLayout } from "@/components/tableLayout";
+import type { WordPlace } from "@/components/tableLayout";
 import { a11yHidden, A11yStatus, a11yTabStop } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { getCardDisplayRank, getSuitSymbol, START_CARD, type StartReason } from "@/lib/game/gameEngine";
@@ -99,7 +99,7 @@ export function WhoStartsGate({ gated, veiled, choosing, onDone, ...who }: WhoSt
 const UNDER = { text: 14, h: 18 };
 
 interface WordsPlace {
-  at: TableLayout["bombWord"];
+  at: WordPlace;
   /** How wide they may be. */
   room: number;
   scale: number;

@@ -14,6 +14,10 @@ export interface TableTimeline {
   inFlight: boolean;
   moment(m: Moment, anchor?: Anchor, afterMs?: number): void;
   awaitFlight(key: string): void;
+  /** A taken trick is still on its way: the turn passes no sooner than `untilMs`. */
+  holdTurn(untilMs: number): void;
+  /** Read at call time, for an effect of the commit that held it. */
+  turnHeldUntil(): number;
   /** Read at call time, so an effect later in the same commit sees the throw `awaitFlight` just took. */
   pending(): boolean;
   flightStarted(key: string, landsAt: number, endsAt: number): void;
@@ -39,12 +43,13 @@ export function useTableTimeline(): TableTimeline {
   const held = useRef(new Map<string, Batch>());
   const awaiting = useRef<string | null>(null);
   const timesRef = useRef<Times | null>(null);
+  const turnHeld = useRef(0);
 
   const send = useCallback((batch: Batch, times: Times | null, strict: boolean) => {
     const now = performance.now();
     for (const { anchor, after, moments } of batch.values()) {
       const base = times === null ? now : anchor === "landing" ? times.landsAt : times.handsOffAt;
-      const at = base + after;
+      const at = (anchor === "handoff" ? Math.max(base, turnHeld.current) : base) + after;
       if (strict && at < now - LATE_SOUND_MS) {
         if (DIAGNOSTICS) diag({ k: "dropped", t: now, name: moments.map((m) => m.kind).join("+") });
         continue;
@@ -64,6 +69,10 @@ export function useTableTimeline(): TableTimeline {
     setClock({ times: null, awaiting: key });
   }, []);
   const pending = useCallback(() => awaiting.current !== null, []);
+  const holdTurn = useCallback((untilMs: number) => {
+    turnHeld.current = untilMs;
+  }, []);
+  const turnHeldUntil = useCallback(() => turnHeld.current, []);
   const flightStarted = useCallback(
     (key: string, landsAt: number, endsAt: number) => {
       const times = { landsAt, handsOffAt: endsAt + Hold.land };
@@ -99,7 +108,7 @@ export function useTableTimeline(): TableTimeline {
   }, [times]);
   const inFlight = clock.awaiting !== null || (times !== null && landedAt !== times.landsAt);
   return useMemo(
-    () => ({ landsAt: times?.landsAt ?? null, handsOffAt: times?.handsOffAt ?? null, inFlight, moment, awaitFlight, pending, flightStarted, drop, flush }),
-    [times, inFlight, moment, awaitFlight, pending, flightStarted, drop, flush]
+    () => ({ landsAt: times?.landsAt ?? null, handsOffAt: times?.handsOffAt ?? null, inFlight, moment, awaitFlight, holdTurn, turnHeldUntil, pending, flightStarted, drop, flush }),
+    [times, inFlight, moment, awaitFlight, holdTurn, turnHeldUntil, pending, flightStarted, drop, flush]
   );
 }

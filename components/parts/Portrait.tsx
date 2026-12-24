@@ -75,7 +75,7 @@ export function Portrait({
   const turn = useOwnedValue(0);
   const blink = useOwnedValue(0);
   const glance = useOwnedValue(0);
-  const changed = shown.name !== name || shown.difficulty !== difficulty || shown.figure.hat !== figure.hat || shown.figure.medal !== figure.medal;
+  const changed = shown.name !== name || shown.difficulty !== difficulty || shown.figure.who !== figure.who || shown.figure.hat !== figure.hat || shown.figure.medal !== figure.medal;
   if (changed && reduceMotion) setShown({ name, difficulty, figure });
   const next = useRef(() => {});
   useEffect(() => {
