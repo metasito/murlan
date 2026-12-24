@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -11,6 +11,8 @@ import { leaveScreen } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 
 const OBJECT = 36;
+/** A letter's share of its size, in the title's wide face. */
+const LETTER = 0.62;
 
 /** The row every menu screen opens with: a way back, the title in home's own face, and whatever that screen puts on the right. */
 export function ScreenHeader({
@@ -35,6 +37,10 @@ export function ScreenHeader({
 }) {
   const { t } = useTranslation();
   const large = useIsLandscape() && !subtitle;
+  const [room, setRoom] = useState(0);
+  const full = large ? FontSize.xxl : FontSize.xl;
+  // The web shrinks no text of its own accord.
+  const size = room && title ? Math.max(FontSize.md, Math.min(full, room / (title.length * LETTER))) : full;
   const tall = useFontScale() > 1;
   return (
     <View style={[styles.bar, large && styles.barWide]} testID="screen-header">
@@ -42,9 +48,9 @@ export function ScreenHeader({
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
       </SlabKey>
       {object && <ModeObject mode={object} size={OBJECT} />}
-      <View style={styles.titleBlock}>
+      <View style={styles.titleBlock} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {title ? (
-          <Text style={[styles.title, large && styles.titleLarge]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
+          <Text style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
             {title}
           </Text>
         ) : null}
@@ -67,8 +73,7 @@ const styles = StyleSheet.create({
   barWide: { marginBottom: Spacing.cosy },
   back: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN },
   titleBlock: { flex: 1, marginLeft: Spacing.cosy },
-  title: { fontFamily: Font.display, fontSize: FontSize.xl, color: Menu.words },
-  titleLarge: { fontSize: FontSize.xxl },
+  title: { fontFamily: Font.display, color: Menu.words },
   subtitle: Type.caption,
   // A control's own margin must not grow the bar past the back target.
   rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },

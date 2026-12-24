@@ -7,6 +7,8 @@ import { tableLayout, type Rect, type TableLayout } from "../tableLayout.ts";
 
 const FOOT = 10;
 const APART = 10;
+/** The metal round the cloth, and a little cloth. */
+const RIM = 17;
 /** A chosen card rises into this. */
 const LIFT = 20;
 /** Over the keys, upright, where the hand has a row of its own. */
@@ -52,7 +54,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const headerFoot = table.corners.menu.y + table.corners.menu.h;
   const bottom = handY - LIFT * k;
   const wordsW = Math.min(span, WORDS_W * k);
-  const roomTop = lying ? table.rim.y + APART * k : headerFoot + APART * k;
+  const roomTop = lying ? table.rim.y + RIM * k : headerFoot + APART * k;
   const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - roomTop;
   const deaW = (lying ? DEA.beside : DEA.w) * k;
   // Upright the opponent sits over the pile, lying down beside it.
@@ -78,7 +80,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
     },
     words: { x: (width - wordsW) / 2, w: wordsW, bottom: height - bottom, most: Math.max(WORDS_H * Math.max(1, k), (bottom - roomTop) * MOST) },
     pile: { x: width / 2, y: pileY, drawn: pileH / CARD_H(1), cardW: pileW, cardH: pileH },
-    opponent: lying ? { x: pass.x + (pass.w - deaW) / 2, y: roomTop + APART * k, w: deaW } : { x: (width - deaW) / 2, y: roomTop, w: deaW },
+    opponent: lying ? { x: pass.x + (pass.w - deaW) / 2, y: roomTop + (2 * APART - RIM) * k, w: deaW } : { x: (width - deaW) / 2, y: roomTop, w: deaW },
     keys: { play, pass },
   };
 }
