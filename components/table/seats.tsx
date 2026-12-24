@@ -364,11 +364,10 @@ function SeatRing({
               style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: TEAM_RING_WIDTH * u, borderColor: TeamColor[team] }]}
             />
           )}
-          {lit && !clock.shown && (
-            <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u }]}>
-              <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
-            </View>
-          )}
+          {/* Shown and hidden, never built: an SVG made anew on every bot's turn is what the move would wait for. */}
+          <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u, opacity: lit && !clock.shown ? 1 : 0 }]}>
+            <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
+          </View>
           {clock.shown && <CountdownRing size={size} clock={clock.shown} leaving={!countdown} scale={u} fade={clock.opacity} />}
         </Figure>
       </Animated.View>
