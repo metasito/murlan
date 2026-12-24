@@ -14,7 +14,7 @@ import { CELLS, D, DRAW_STRIDE, ENAMEL, HALO, pieceFaces, SHEET, SPARK_LEN } fro
 import { useLandingReaction } from "./useLandingReaction";
 
 /** A denser canvas than this costs more to clear than its small shapes gain. */
-const MAX_DENSITY = 2;
+const MAX_DENSITY = 1.5;
 
 function bakeSheet(): HTMLCanvasElement {
   const sheet = document.createElement("canvas");
