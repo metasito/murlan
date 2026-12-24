@@ -22,6 +22,7 @@ import { Colors, Enamel, Font, Layer, TableLook, TeamColor, type Team } from "@/
 import { vacatedOf } from "@/shared/protocol";
 import { MedalFace, medalPictures } from "./medal";
 import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
+import { turnStyle } from "./arrivalModel";
 import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
 import { TableText } from "./TableText";
@@ -157,12 +158,10 @@ export function useSeatOut(out: SeatOut | undefined, at: Rect) {
   const stand = out ? middle(out.stand) : seat;
   return useAnimatedStyle(() => {
     if (!clock) return {};
-    const { dx, dy, medal, turn, seated } = podiumPose(podiumAt(clock.value, order, still), seat, stand);
-    return { opacity: seated ? 1 : 0, transform: [{ translateX: dx }, { translateY: dy }, { perspective: seat.w * TURN_PERSPECTIVE }, { rotateY: `${turn}deg` }, { scale: medal }] };
+    return turnStyle(podiumPose(podiumAt(clock.value, order, still), seat, stand), "medal", seat, seat);
   });
 }
 
-const TURN_PERSPECTIVE = 7;
 /** How far the viewer's own portrait leans on its way up from the foot of the table. */
 const LEAN = -7;
 /** How far under the window's foot it starts, in its own widths. */
@@ -178,17 +177,7 @@ function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; sea
   const comes = useAnimatedStyle(() => {
     const at = podiumAt(clock.value, order, still);
     if (!from) return { opacity: at === 0 ? 0 : 1, transform: [{ translateX: (1 - at) * aside }, { translateY: (1 - at) * below }, { rotate: `${(1 - at) * LEAN}deg` }] };
-    const { dx, dy, portrait, turn, seated } = podiumPose(at, from, stand);
-    return {
-      opacity: seated ? 0 : 1,
-      transform: [
-        { translateX: from.x + dx - stand.x },
-        { translateY: from.y + dy - stand.y },
-        { perspective: stand.w * TURN_PERSPECTIVE },
-        { rotateY: `${turn}deg` },
-        { scale: portrait },
-      ],
-    };
+    return turnStyle(podiumPose(at, from, stand), "portrait", from, stand);
   });
   const stamped = useAnimatedStyle(() => {
     const { opacity, scale } = stampedWord(podiumStamp(clock.value, order, still));

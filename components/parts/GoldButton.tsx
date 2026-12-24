@@ -67,7 +67,7 @@ export function GoldButton({
   /** Of the letters, in points. */
   size: number;
   lines?: number;
-  tone?: "gold" | "red";
+  tone?: Exclude<KeyTone, "off">;
   /** How large the design is drawn here. */
   k?: number;
   /** What it is called in full: `text` is part of it. */
@@ -79,7 +79,7 @@ export function GoldButton({
   disabled?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
-  /** In the text's place, while one word turns into another. */
+  /** In the text's place: a glyph beside it, or one word turning into another. */
   children?: ReactNode;
 }) {
   const { sunk, sink } = useSink(KEY_TRAVEL * k);

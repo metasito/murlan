@@ -102,6 +102,10 @@ const tagShownAfterThePass = async () => {
   expect((getAnimatedStyle(pass()!) as { opacity?: number }).opacity).toBe(0);
   await tagShown();
 };
+const turnWord = () => {
+  const word = within(screen.getByTestId('your-turn', { includeHiddenElements: true })).getByText(t('gameShared.yourTurn'), { includeHiddenElements: true });
+  return Number((getAnimatedStyle(word.parent!) as { opacity?: number }).opacity);
+};
 /** Not present, hidden or otherwise — the tag unmounts on dismissal rather
  *  than fading in place, so a plain absence check is the real claim here. */
 const tagGone = () => pileArea().queryByText(WINNER, { includeHiddenElements: true }) === null;
@@ -116,6 +120,23 @@ describe('the trick-winner tag', () => {
   });
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('calls the turn once the tag has left the place they share', async () => {
+    const led = { ...leading(3), currentTurnIndex: 0 };
+    const r = await render(table({ ...closed(2), currentTurnIndex: 1 }));
+    await act(async () => r.rerender(table(led)));
+    let called = false;
+    for (let ms = 0; ms < 3500; ms += 16) {
+      await act(async () => {
+        jest.advanceTimersByTime(16);
+      });
+      if (turnWord() === 0) continue;
+      called = true;
+      expect(tagGone()).toBe(true);
+    }
+    expect(called).toBe(true);
+    await r.unmount();
   });
 
   it('shows the winner, dismisses itself, and shows the same winner again next trick', async () => {

@@ -15,13 +15,9 @@ import { useAuth } from "@/context/AuthContext";
 import { ModalBanner } from "@/components/ModalBanner";
 import { isTableRoute } from "@/components/tableFrame";
 import { OfflineBanner } from "@/components/OfflineBanner";
-import { Slider } from "@/components/Slider";
-import { volumeText } from "@/lib/audioLevel";
-import { Toggle } from "@/components/Toggle";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
-import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
 import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type } from "@/lib/theme";
 import { CardFan, fanScale } from "@/components/CardFan";
@@ -33,6 +29,7 @@ import { RoomBackdrop } from "@/components/RoomBackdrop";
 import { NEUTRAL_ROOM, RoomModeProvider } from "@/components/roomMode";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsRow } from "@/components/SettingsRow";
+import { SettingsColumns, SoundRows, SwitchRow } from "@/components/SettingsRows";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
 import { registerForPush } from "@/lib/device/pushRegistration";
@@ -56,8 +53,8 @@ interface Props {
 }
 
 /** Room for a couple of sentences without the send button leaving the screen. */
-/** Of its row, beside the name. */
-const SLIDER_W = "62%";
+/** The least a column of the page keeps its words whole in. */
+const COLUMN_W = 340;
 const BUG_INPUT_MIN_H = 96;
 const ROW_H = 52;
 const ICON_W = 22;
@@ -120,16 +117,10 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 
 export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }: Props) {
   const {
-    soundVolume,
-    musicVolume,
-    hapticsEnabled,
     screenShake,
     fourColourSuits,
     setFourColourSuits,
     motion,
-    setSoundVolume,
-    setMusicVolume,
-    setHapticsEnabled,
     setScreenShake,
     setMotion,
   } = useSettings();
@@ -145,7 +136,6 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   const accountDeleted = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
-  // "0%" reads as a level, not as off.
   const deleteHint = useA11yHint(t("settings.deleteAccountA11yHint"));
   const bugHint = useA11yHint(t("settings.reportBugA11yHint"));
   const [bugOpen, setBugOpen] = useState(false);
@@ -281,18 +271,9 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
             aside={lying && <CardFan cards={SUITS} scale={fanScale(asideW, asideH)} />}
           >
             <View style={styles.groups}>
+              <SettingsColumns least={COLUMN_W} gap={Spacing.lg}>
               <View>
-                <SettingsRow icon={soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline"} label={t("settings.sounds")}>
-                  <View style={styles.slider}><Slider value={soundVolume} onValueChange={setSoundVolume} a11yLabel={t("settings.volumeA11yLabel")} valueText={volumeText(t, soundVolume)} /></View>
-                </SettingsRow>
-                <SettingsRow icon="musical-notes-outline" label={t("settings.music")}>
-                  <View style={styles.slider}><Slider value={musicVolume} onValueChange={setMusicVolume} a11yLabel={t("settings.musicVolumeA11yLabel")} valueText={volumeText(t, musicVolume)} /></View>
-                </SettingsRow>
-                {hapticsAvailable && (
-                  <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")}>
-                    <Toggle value={hapticsEnabled} onValueChange={setHapticsEnabled} a11yLabel={t("settings.hapticsA11yLabel")} a11yHint={t("settings.hapticsA11yHint")} />
-                  </SettingsRow>
-                )}
+                <SoundRows />
               </View>
               <View>
                 <SettingsRow icon="globe-outline" label={t("settings.language")} stacked>
@@ -302,12 +283,8 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
                 <SettingsRow icon="film-outline" label={t("settings.motion")} stacked>
                   <Track options={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))} value={motion} onChange={setMotion} a11yLabel={t("settings.motionA11yLabel")} />
                 </SettingsRow>
-                <SettingsRow icon="pulse-outline" label={t("settings.screenShake")}>
-                  <Toggle value={screenShake} onValueChange={setScreenShake} a11yLabel={t("settings.screenShakeA11yLabel")} a11yHint={t("settings.screenShakeA11yHint")} />
-                </SettingsRow>
-                <SettingsRow icon="color-palette-outline" label={t("settings.fourColourSuits")}>
-                  <Toggle value={fourColourSuits} onValueChange={setFourColourSuits} a11yLabel={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} />
-                </SettingsRow>
+                <SwitchRow icon="pulse-outline" label={t("settings.screenShake")} a11yLabel={t("settings.screenShakeA11yLabel")} a11yHint={t("settings.screenShakeA11yHint")} on={screenShake} onChange={setScreenShake} />
+                <SwitchRow icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} />
               </View>
               <View>
                 {onRules ? <ActionRow testID="home-how-to-play" icon="book-outline" label={t("home.howToPlay")} onPress={onRules} /> : null}
@@ -423,7 +400,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
                     </Pressable>
                   </View>
                 )}
-
+              </SettingsColumns>
               {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
             </View>
           </MenuFrame>
@@ -439,7 +416,6 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
 const styles = StyleSheet.create({
   page: { flex: 1 },
   groups: { gap: Spacing.md },
-  slider: { width: SLIDER_W },
   icon: { width: ICON_W, textAlign: "center" },
   actionRow: {
     flexDirection: "row",

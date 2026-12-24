@@ -80,7 +80,7 @@ test.describe("the rail's settings sheet", () => {
     // Reopen and close through the veil instead, proving that path too.
     await knob.click();
     await expect(page.locator(SHEET)).toBeVisible();
-    await page.locator(VEIL).click({ position: { x: 5, y: 5 } });
+    await page.locator(VEIL).click({ position: { x: veilBox.width - 5, y: 5 } });
     await expect(page.locator(SHEET)).toHaveCount(0);
   });
 
@@ -479,7 +479,8 @@ test("scrolled to its end, the settings list shows its last row whole under no f
   const failures: string[] = [];
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
-    await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
+    // A phone's browser with its bars out: every taller window shows the rows whole.
+    await openSheet(page, baseURL!, name, L, { width: 640, height: 240 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
     const metrics = () =>

@@ -105,6 +105,24 @@ export function between(raw: number, k: number, from: { x: number; y: number; w:
   };
 }
 
+/** In widths of what turns. */
+const TURN_PERSPECTIVE = 7;
+
+/** One side of the turn as it is drawn from where it stands itself, `at`: the seat's medal at `seat`, or the portrait. */
+export function turnStyle(pose: SeatPose, side: "medal" | "portrait", seat: { x: number; y: number }, at: { x: number; y: number; w: number }) {
+  "worklet";
+  return {
+    opacity: pose.seated === (side === "medal") ? 1 : 0,
+    transform: [
+      { translateX: seat.x + pose.dx - at.x },
+      { translateY: seat.y + pose.dy - at.y },
+      { perspective: at.w * TURN_PERSPECTIVE },
+      { rotateY: `${pose.turn}deg` },
+      { scale: pose[side] },
+    ],
+  };
+}
+
 /** One player on the way from a portrait in the room to a medal at the table, `order` of them on. */
 export function seatPose(clock: number, order: number, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
   "worklet";
