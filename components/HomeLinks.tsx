@@ -194,11 +194,17 @@ export function HomeLinks({
   }
   return (
     <View style={[styles.row, place]}>
-      {[profile, signIn ?? friends, ranking, links.w >= FIVE_FROM ? rules : null, settings].filter((item) => item !== null).map((item, i) => (
-        <View key={i} style={styles.column}>
-          {item}
-        </View>
-      ))}
+      <View style={styles.column}>{profile}</View>
+      {signedIn ? (
+        <>
+          <View style={styles.column}>{friends}</View>
+          <View style={styles.column}>{ranking}</View>
+        </>
+      ) : (
+        <View style={styles.columns}>{signIn}</View>
+      )}
+      {links.w >= FIVE_FROM ? <View style={styles.column}>{rules}</View> : null}
+      <View style={styles.column}>{settings}</View>
     </View>
   );
 }
@@ -208,6 +214,8 @@ const styles = StyleSheet.create({
   group: { flexDirection: "row", alignItems: "center" },
   link: { flexDirection: "row", alignItems: "center", minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN },
   column: { flex: 1 },
+  /** The room of the friends and the ranking, so nothing moves once the server says who is playing. */
+  columns: { flex: 2 },
   uprightLink: { alignItems: "center", justifyContent: "center", gap: Spacing.xs, minHeight: TOUCH_TARGET_MIN },
   off: { opacity: Opacity.disabled },
   text: { fontFamily: Font.textStrong, color: Menu.words },
