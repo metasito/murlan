@@ -109,12 +109,14 @@ export function FormLink({
   onPress,
   disabled = false,
   busyLabel,
+  size = "sm",
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   /** Shown instead of the label while the action runs; the spoken name stays `label`. */
   busyLabel?: string;
+  size?: "xs" | "sm";
 }) {
   return (
     <View style={styles.link}>
@@ -125,9 +127,9 @@ export function FormLink({
         disabled={disabled}
         busy={!!busyLabel}
         variant="ghost"
-        size="sm"
+        size={size}
         fullWidth={false}
-        style={styles.linkKey}
+        style={size === "sm" ? styles.linkKey : undefined}
       />
     </View>
   );
@@ -174,7 +176,7 @@ const styles = StyleSheet.create({
   hint: { ...Type.caption, paddingHorizontal: Spacing.xxs },
   error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
-  link: { alignSelf: "center" },
+  link: { alignSelf: "center", flexShrink: 1 },
   linkKey: { paddingHorizontal: Spacing.wide },
   notice: {
     flexDirection: "row",

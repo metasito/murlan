@@ -68,7 +68,7 @@ describe('a friend row carries presence by text, not only by the avatar dot', ()
 
   it('shows and speaks the offline friend’s last-seen text', async () => {
     const r = await mount();
-    expectPainted(/seen/i);
+    expectPainted(/ago/i);
     expect(screen.getByRole('button', { name: /^Ana, Last seen/ })).toBeTruthy();
     await r.unmount();
   });

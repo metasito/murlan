@@ -143,7 +143,6 @@ export function AuthScreen() {
         label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
         onPress={handleSubmit}
         variant="primary"
-        style={styles.submit}
         loading={loading}
         accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
       />
@@ -297,8 +296,8 @@ export function AuthScreen() {
             <View style={styles.legal}>
               <Text style={styles.legalBody}>{t("legal.agreeOnRegister")}</Text>
               <View style={styles.legalLinks}>
-                <FormLink label={t("legal.terms")} onPress={() => void openLegalPage("terms")} />
-                <FormLink label={t("legal.privacyPolicy")} onPress={() => void openLegalPage("privacy")} />
+                <FormLink size="xs" label={t("legal.terms")} onPress={() => void openLegalPage("terms")} />
+                <FormLink size="xs" label={t("legal.privacyPolicy")} onPress={() => void openLegalPage("privacy")} />
               </View>
             </View>
           )}
@@ -338,8 +337,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  submit: { paddingHorizontal: Spacing.sm },
   legal: { gap: Spacing.xs },
   legalBody: { ...Type.caption, lineHeight: CAPTION_LINE_H, textAlign: "center" },
-  legalLinks: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: Spacing.sm },
+  legalLinks: { flexDirection: "row", justifyContent: "center", gap: Spacing.sm },
 });

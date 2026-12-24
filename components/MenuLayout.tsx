@@ -166,7 +166,7 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
         {header}
         {header && scrollable ? (
           <View pointerEvents="box-none" style={[styles.parts, beside && styles.beside]}>
-            {aside ? <View pointerEvents="box-none" style={beside ? { width: asideW } : undefined}>{aside}</View> : null}
+            {aside ? <View pointerEvents="box-none" style={beside ? [styles.asideBeside, { width: asideW }] : undefined}>{aside}</View> : null}
             <View pointerEvents="box-none" style={styles.slabRoom}>
               <Panel style={styles.slab}>
                 <OnSlab.Provider value>
@@ -215,6 +215,7 @@ const takesSlack: ViewStyle = { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' };
 export { takesSlack };
 
 const styles = StyleSheet.create({
+  asideBeside: { justifyContent: "center" },
   root:     { flex: 1, backgroundColor: Colors.bg },
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },

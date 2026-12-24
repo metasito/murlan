@@ -36,7 +36,7 @@ import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { IconButton } from "@/components/IconButton";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { useTranslation } from "@/lib/i18n";
-import { relativeTime } from "@/lib/relativeTime";
+import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
 import { registerForPush } from "@/lib/device/pushRegistration";
 import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
 
@@ -334,7 +334,7 @@ export function FriendsScreen() {
                             <View style={styles.rowStatus}>
                               {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
                               <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={2}>
-                                {statusText.replace(" · ", "\n")}
+                                {isOnline ? statusText : relativeTimeLine(item.lastSeen, t, tn)}
                               </Text>
                             </View>
                           </View>

@@ -83,12 +83,18 @@ const STEPS: Step[] = [
 type Clear = { width: number; height: number; side: number; bottom: number };
 /** The tightest phone lying down that shows every button at once: tighter both ways than the notched ones, insets taken off. */
 const TIGHT: Clear = { width: 667, height: 375, side: 0, bottom: 0 };
-/** Too short for that: there the column scrolls, and only a refusal has to be in view. */
+/** Too short for that: there the first step scrolls. */
 const SHORTEST: Clear = { width: 568, height: 320, side: 0, bottom: 0 };
 /** What an island and a home bar leave clear. */
 const NOTCHED: Clear = { width: 874, height: 402, side: 62, bottom: 21 };
 
-const contentTop = async (page: Page) => Math.round((await page.getByTestId("menu-content").boundingBox())!.y);
+/** How far down whatever scrolls the step stands; a step at the table does not scroll. */
+const scrolledBy = (page: Page) =>
+  page.getByTestId("menu-content").evaluate((content) => {
+    let down = 0;
+    for (let at: Element | null = content; at; at = at.parentElement) down += at.scrollTop;
+    return Math.round(down);
+  });
 
 async function outsideWindow(targets: Locator[], { width, height, side, bottom }: Clear): Promise<string[]> {
   const out: string[] = [];
@@ -118,8 +124,8 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
     let next = "next" in step ? step.next : step.act;
     await button(next).waitFor();
     await settled(page, SETTLE_CEILING_MS);
-    const top = await contentTop(page);
-    if (top !== 0) failures.push(`step ${i + 1}: opens ${-top} px down`);
+    const down = await scrolledBy(page);
+    if (down !== 0) failures.push(`step ${i + 1}: opens ${down} px down`);
     if (i > 0 && (await page.evaluate(() => document.activeElement === document.body))) {
       failures.push(`step ${i + 1}: the keyboard's place fell back to the page`);
     }
@@ -160,18 +166,23 @@ test("a step opens at its top after a scrolled one, and the keyboard's place mov
   await page.setViewportSize(SHORTEST);
   await page.goto(baseURL!);
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button(copy["tutorial.beat.welcome.cta"]).click({ timeout: 30_000 });
-  await page.getByTestId("tutorial-card-3_spades").click();
-  await button(PLAY).click();
-  await page.mouse.move(SHORTEST.width / 2, SHORTEST.height / 2);
+  const start = button(copy["tutorial.beat.welcome.cta"]);
+  await start.waitFor({ timeout: 30_000 });
+  const content = (await page.getByTestId("menu-content").boundingBox())!;
+  await page.mouse.move(content.x + content.width / 2, SHORTEST.height / 2);
   await page.mouse.wheel(0, SHORTEST.height);
-  await expect.poll(() => contentTop(page), "the played step scrolls").toBeLessThan(0);
-  await button(copy["tutorial.continue"]).click();
-  await page.getByTestId("tutorial-card-9_clubs").waitFor();
+  await expect.poll(() => scrolledBy(page), "the first step scrolls").toBeGreaterThan(0);
+  await start.click();
+  await page.getByTestId("tutorial-card-3_spades").waitFor();
   await settled(page, SETTLE_CEILING_MS);
-  expect(await contentTop(page), "the step opens at its top").toBe(0);
-  expect(await page.evaluate(() => document.activeElement?.querySelector('[data-testid="tutorial-card-9_clubs"]') !== null && document.activeElement !== document.body), "the step's box holds the focus").toBe(true);
-  expect(await outsideWindow([button("Indietro"), button(copy["tutorial.skipA11yLabel"])], SHORTEST)).toEqual([]);
+  expect(await scrolledBy(page), "the step opens at its top").toBe(0);
+  expect(await page.evaluate(() => document.activeElement?.querySelector('[data-testid="tutorial-card-3_spades"]') !== null && document.activeElement !== document.body), "the step's box holds the focus").toBe(true);
+  const cards = await page.locator('[data-testid^="tutorial-card-"]').all();
+  expect(await outsideWindow([button("Indietro"), button(copy["tutorial.skipA11yLabel"]), ...cards, button(PLAY)], SHORTEST)).toEqual([]);
+  await button("Indietro").click();
+  await start.waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  expect(await scrolledBy(page), "and so does the first, gone back to").toBe(0);
 });
 
 test("lying down, a step keeps clear of the island and the home bar", async ({ page, baseURL }) => {

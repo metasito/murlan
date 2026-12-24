@@ -11,7 +11,7 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
-type Size = 'sm' | 'md' | 'lg';
+type Size = 'xs' | 'sm' | 'md' | 'lg';
 
 interface MenuButtonProps {
   label: string;
@@ -72,7 +72,7 @@ export function MenuButton({
     >
       {hintProps.node}
       <View {...a11yHidden()} style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
-        <Animated.View style={[styles.face, sizeStyles[size], sunk]}>
+        <Animated.View style={[styles.face, sizeStyles[size], fullWidth && styles.filled, sunk]}>
           {dark ? (
             <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: Enamel.slab.lip }]} />
           ) : (
@@ -107,6 +107,7 @@ const styles = StyleSheet.create({
   fullWidth: { width: '100%' },
   body: { borderRadius: Radius.key },
   face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
+  filled: { paddingHorizontal: Spacing.sm },
   lip: { borderRadius: Radius.key, borderTopWidth: LIP },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
@@ -116,12 +117,14 @@ const styles = StyleSheet.create({
 });
 
 const sizeStyles = StyleSheet.create({
+  xs: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.xs, paddingHorizontal: Spacing.cosy },
   sm: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.snug, paddingHorizontal: Spacing.lg },
   md: { minHeight: 52, paddingVertical: Spacing.snug, paddingHorizontal: Spacing.xl },
   lg: { minHeight: 60, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl },
 });
 
 const labelSizes = StyleSheet.create({
+  xs: { fontSize: FontSize.sm },
   sm: { fontSize: FontSize.md },
   md: { fontSize: FontSize.lg },
   lg: { fontSize: FontSize.xl },
