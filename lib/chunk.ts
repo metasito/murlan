@@ -8,11 +8,11 @@ export interface Chunk<T extends object> {
 }
 
 /** Asked for as the app starts, once its first load has run, so what a player opens is usually waiting. */
-export function chunk<T extends object>(fetch: () => Promise<T>): Chunk<T> {
+export function chunk<T extends object>(download: () => Promise<T>): Chunk<T> {
   let loaded: T | null = null;
   let coming: Promise<T> | null = null;
   const load = () =>
-    (coming ??= fetch().then(
+    (coming ??= download().then(
       (got) => (loaded = got),
       (error: unknown) => {
         coming = null;

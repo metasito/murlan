@@ -25,9 +25,7 @@ test("menu screens render every icon glyph, across the states reachable with no 
   test.setTimeout(60_000);
 
   await openApp(page, baseURL!);
-  // Home draws its own marks: the way in to an account is the one Ionicon left.
-  await assertAllGlyphsRender(page, "home", 1);
-
+  // Home draws its own marks as paths, so it has no icon font to check.
   await openWay(page, copy["lobby.titleVsBot"]);
   // Four players is what reveals the game-mode row (app/lobby.tsx) — both its
   // options render at once, so both the "person" and "people" mode icons and

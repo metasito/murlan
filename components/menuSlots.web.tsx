@@ -14,8 +14,8 @@ import { useTranslation } from "@/lib/i18n";
 const settings = chunk(settingsChunk);
 
 // Not `lazy`: its boundary would take the screen's own crashes for a failed download.
-function screenSlot(fetch: () => Promise<ComponentType>) {
-  const screen = chunk(fetch);
+function screenSlot(download: () => Promise<ComponentType>) {
+  const screen = chunk(download);
   return function ScreenSlot() {
     const { t } = useTranslation();
     const { loaded, failed } = useChunk(screen);
