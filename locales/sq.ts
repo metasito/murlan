@@ -912,7 +912,7 @@ export const sq: Record<keyof typeof en, string> = {
   "room.leaveConfirmConfirm": "Largohu",
   "room.shareMessage": "Bashkohu në dhomën time të Murlan Royale. Kodi: {{code}} {{link}}",
   "room.fillWithBotsLabel": "Plotëso me bot-ë",
-  "room.botsComingIn": "Mund të shtosh bot-ë pas {{seconds}}s",
+  "room.botsComingIn": "Bot-ët lejohen pas {{seconds}}s",
   "room.botsUnrecordedNote": "Shumë bot-ë: rezultati nuk do të regjistrohet.",
   "room.fillWithBotsA11yLabel": "Plotëso vendet e lira me bot-ë",
   "room.fillWithBotsA11yHint": "Aktivizoje që bot-ët të zënë vendet e lira kur fillon ndeshja",
