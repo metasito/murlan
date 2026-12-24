@@ -94,7 +94,7 @@ function ratedColumn(locale: Locale, u: number): number {
     lines(t("matchBoard.notRanked")),
     tableFontSize(rating.value, u) * rating.lead + lines(translate(locale, "matchBoard.provisional_other", { count: 12 })),
   );
-  return (winnerFrame(1, true) * frameTall + plate.below + 2 * plate.padY) * u + tallest;
+  return (winnerFrame(1, true, true) * frameTall + BOARD.name.h + plate.below + 2 * plate.padY) * u + tallest;
 }
 
 for (const locale of SUPPORTED_LOCALES) {
@@ -141,11 +141,13 @@ for (const locale of SUPPORTED_LOCALES) {
 test("the winners' frames stand inside their column and the board, however many share the win", () => {
   const tall = matchBoardPlace({ x: 0, y: 0, w: 844, h: 390 }, KEY, 1);
   for (const n of [1, 2, 3, 4]) {
-    const w = winnerFrame(n, false);
+    const w = winnerFrame(n, false, false);
+    const over = winnerFrame(n, false, true) * BOARD.frameTall + BOARD.name.h;
+    assert.ok(over * tall.unit <= tall.box.h, `a frame over its name, ${over}`);
     assert.ok(n * w + (n - 1) * BOARD.framesApart <= BOARD.column + BOARD.apart, `${n} frames of ${w}`);
     assert.ok(w * BOARD.frameTall * tall.unit <= tall.box.h, `a frame of ${w}`);
   }
-  assert.ok(winnerFrame(1, false) * BOARD.frameTall * tall.unit >= 280, "the winner stands small in the room");
+  assert.ok(winnerFrame(1, false, false) * BOARD.frameTall * tall.unit >= 280, "the winner stands small in the room");
 });
 
 test("the winner's frame stands clear of the menu key, and the board inside the window, at every size a window lies down in", () => {
