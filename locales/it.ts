@@ -275,7 +275,7 @@ export const it: Record<keyof typeof en, string> = {
   "home.howToPlay": "Come si gioca",
   "home.requiresAccount": "Richiede un account",
   "home.lockedFriends": "Accedi per giocare con gli amici",
-  "home.inviteWaiting": "{{name}} ti sta aspettando",
+  "home.inviteWaiting": "Invito di {{name}}",
   "home.inviteJoin": "Entra",
   "home.modeOnlineLine": "Giocatori veri, punti e classifica.",
   "home.modeFriends": "Con amici",

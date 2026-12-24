@@ -1,11 +1,13 @@
-import React, { useState } from "react";
-import { StyleSheet, View, type ImageSourcePropType } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Asset } from "expo-asset";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 
 const ROOMS: Record<HomeMode, () => ImageSourcePropType> = {
@@ -15,36 +17,52 @@ const ROOMS: Record<HomeMode, () => ImageSourcePropType> = {
   passAndPlay: () => require("../assets/images/home/room_passAndPlay.webp") as number,
 };
 
+/** Fetches every room, so one chosen with no connection has its picture. */
+export function warmRooms(): void {
+  for (const room of Object.values(ROOMS)) Image.prefetch(Asset.fromModule(room() as number).uri).catch(() => {});
+}
+
 interface RoomLayer {
   id: number;
   mode: HomeMode;
 }
 
-function Room({ mode, onShown }: { mode: HomeMode; onShown: () => void }) {
+const fadeIn = (reduceMotion: boolean, done?: (finished?: boolean) => void) =>
+  withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }, done);
+
+/** Its own plain colour, which needs nothing from the network, and its picture over that once it is in. */
+function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean; onShown: () => void }) {
   const reduceMotion = usePrefersReducedMotion();
-  const opacity = useSharedValue(0);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const ground = useOwnedValue(first ? 1 : 0);
+  const picture = useOwnedValue(0);
+  const covers = useAnimatedStyle(() => ({ opacity: ground.get() }));
+  const pictured = useAnimatedStyle(() => ({ opacity: picture.get() }));
+  const shown = useRef(onShown);
+  useEffect(() => {
+    if (first) return;
+    const done = () => shown.current();
+    ground.set(
+      fadeIn(reduceMotion, (finished) => {
+        "worklet";
+        if (finished) scheduleOnRN(done);
+      })
+    );
+  }, [first, ground, reduceMotion]);
   return (
-    <Animated.Image
-      testID={`home-room-${mode}`}
-      source={ROOMS[mode]()}
-      resizeMode="cover"
-      style={[styles.room, style]}
-      onLoad={() =>
-        opacity.set(
-          withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }, (finished) => {
-            if (finished) scheduleOnRN(onShown);
-          })
-        )
-      }
-    />
+    <Animated.View style={[StyleSheet.absoluteFill, covers]}>
+      <LinearGradient colors={Menu.room[mode]} start={LEFT} end={CORNER} style={StyleSheet.absoluteFill} />
+      <Animated.Image
+        testID={`home-room-${mode}`}
+        source={ROOMS[mode]()}
+        resizeMode="cover"
+        style={[styles.room, pictured]}
+        onLoad={() => picture.set(fadeIn(reduceMotion))}
+      />
+    </Animated.View>
   );
 }
 
-/**
- * The room behind the home menu. A mode's picture is fetched when that mode is first chosen, and the
- * one on show stays until the new one has loaded and covered it.
- */
+/** The room behind the home menu. The one on show stays until the new one has covered it. */
 export function HomeBackdrop({ mode }: { mode: HomeMode }) {
   const [layers, setLayers] = useState<RoomLayer[]>([{ id: 0, mode }]);
   const top = layers[layers.length - 1];
@@ -52,11 +70,11 @@ export function HomeBackdrop({ mode }: { mode: HomeMode }) {
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
-      <LinearGradient colors={GROUND} style={StyleSheet.absoluteFill} />
       {layers.map((layer) => (
         <Room
           key={layer.id}
           mode={layer.mode}
+          first={layer.id === 0}
           onShown={() => setLayers((now) => now.filter((other) => other.id >= layer.id))}
         />
       ))}
@@ -66,10 +84,9 @@ export function HomeBackdrop({ mode }: { mode: HomeMode }) {
   );
 }
 
-/** What public/index.html paints before the app has loaded. */
-const GROUND = [Menu.nightLit, Menu.night] as const;
 const LEFT = { x: 0, y: 0 };
 const RIGHT = { x: 1, y: 0 };
+const CORNER = { x: 1, y: 1 };
 /** The words keep a quiet, darker side of the room, and the links a darker foot, whatever its colour. */
 const SIDE_SHADE = [withAlpha(Menu.shade, 0.34), withAlpha(Menu.shade, 0.2), withAlpha(Menu.shade, 0)] as const;
 const SIDE_STOPS = [0, 0.3, 0.55] as const;

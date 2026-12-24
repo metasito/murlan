@@ -1,5 +1,5 @@
 // tests/native/homeBackdrop.test.tsx — the home menu's room: one picture asked for at a time, and
-// the old one kept until the new one has loaded and covered it.
+// the old one kept until the new one has covered it, with its own colour where it has no picture.
 import { describe, it, expect } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -20,13 +20,11 @@ describe('the home backdrop', () => {
     expect(mounted()).toEqual(['friends']);
   });
 
-  it('keeps the old room until the new one has loaded, then lets it go', async () => {
+  it('keeps the old room until the new one has covered it, whether or not its picture comes', async () => {
     await render(<HomeBackdrop mode="online" />);
     await load('online');
     await screen.rerender(<HomeBackdrop mode="offline" />);
-    await settle();
     expect(mounted()).toEqual(['online', 'offline']);
-    await load('offline');
     await settle();
     expect(mounted()).toEqual(['offline']);
   });

@@ -4,11 +4,11 @@ import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HomeActionButton } from "@/components/HomeAction";
-import { HomeBackdrop } from "@/components/HomeBackdrop";
+import { HomeBackdrop, warmRooms } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
-import { HomeWords, TITLE_LEADING } from "@/components/HomeWords";
-import { homeLayout, type HomeLayout } from "@/components/homeCardField";
+import { HomeWords } from "@/components/HomeWords";
+import { homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
 import { homeMenu, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
@@ -20,7 +20,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
-import { A11yStatus, a11yHidden, a11yState } from "@/lib/a11y";
+import { A11yStatus, a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -72,7 +72,7 @@ function HomeOfflineNotice({ layout }: { layout: HomeLayout }) {
   // The waiting cards say it too, so a short window keeps the sentence.
   const titled = h - titleSize * TITLE_LEADING >= NOTICE_LINES * size.lineHeight;
   return (
-    <View testID="home-offline-banner" style={[styles.notice, { maxWidth: layout.words.w }]}>
+    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.w }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
       {titled && (
         <Text maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.noticeTitle, size]} {...a11yHidden()}>
@@ -99,11 +99,18 @@ function HomeOfflineNotice({ layout }: { layout: HomeLayout }) {
 function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string; layout: HomeLayout }) {
   const { t } = useTranslation();
   const { accept: acceptInvite } = useInvites();
+  const [before, after] = t("home.inviteWaiting", { name: NAME_HERE }).split(NAME_HERE);
+  const line = { numberOfLines: 1, maxFontSizeMultiplier: TABLE_FONT_SCALE_MAX };
+  const size = noticeText(layout);
   return (
-    <View style={styles.invite}>
-      <Text numberOfLines={2} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.inviteText, noticeText(layout)]}>
-        {t("home.inviteWaiting", { name: from })}
-      </Text>
+    <View style={[styles.invite, { marginTop: layout.words.under, maxWidth: layout.words.w - CARD_CLEAR }]}>
+      <View testID="home-invite" style={styles.inviteBox} {...a11yGroup(t("home.inviteWaiting", { name: from }))}>
+        <View style={styles.inviteLine} {...a11yHidden()}>
+          {!!before && <Text {...line} style={[styles.inviteText, size]}>{before}</Text>}
+          <Text {...line} style={[styles.inviteText, styles.inviteName, size]}>{from}</Text>
+          {!!after && <Text {...line} style={[styles.inviteText, size]}>{after}</Text>}
+        </View>
+      </View>
       <OutlineButton
         testID="home-invite-join"
         text={t("home.inviteJoin")}
@@ -207,6 +214,13 @@ export default function HomeScreen() {
     if (stage === "reveal" && !reduceMotion) deal.set(withTiming(1, { duration: DEAL_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
     else if (stage !== "covered") deal.set(1);
   }, [deal, reduceMotion, stage]);
+  // A phone's app holds its pictures.
+  const settled = Platform.OS === "web" && stage === "done" && !offline;
+  useEffect(() => {
+    if (!settled) return;
+    const later = setTimeout(warmRooms, WARM_AFTER_MS);
+    return () => clearTimeout(later);
+  }, [settled]);
   const arriving = useAnimatedStyle(() => {
     const here = Math.min(1, Math.max(0, (deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER)));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
@@ -280,7 +294,9 @@ export default function HomeScreen() {
   ) : invite ? (
     <HomeInvite from={invite.from} roomCode={invite.roomCode} layout={layout} />
   ) : menu.offersNewMatch ? (
-    <OutlineButton testID="home-new-match" text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
+    <View style={{ marginTop: layout.words.under }}>
+      <OutlineButton testID="home-new-match" text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
+    </View>
   ) : menu.action === "returnToTable" ? (
     t("home.returnToTableSublabel")
   ) : null;
@@ -357,6 +373,13 @@ const NOTICE_TEXT = 13;
 const NOTICE_LEADING = 1.25;
 const NOTICE_LINES = 4;
 const HAIRLINE = 1.5;
+/** The front card stands at the end of the words' column. */
+const CARD_CLEAR = 16;
+const INVITE_GAP = 12;
+/** Stands for the inviter in the sentence, so that a long name gives way and the rest does not. */
+const NAME_HERE = "\u0000";
+/** Home has been still for this long before it fetches what it does not show yet. */
+const WARM_AFTER_MS = 1500;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Menu.night, overflow: "hidden" },
@@ -372,15 +395,16 @@ const styles = StyleSheet.create({
   },
   devBadgeText: { fontFamily: Font.small, fontSize: FontSize.xxs, color: Colors.dangerInk, letterSpacing: Tracking.label },
 
-  notice: { marginTop: Spacing.xxs },
   noticeTitle: { fontFamily: Font.small, color: Menu.words },
   noticeText: { fontFamily: Font.textStrong, color: Menu.line },
-  invite: { flexDirection: "row", alignItems: "center", gap: Spacing.md, marginTop: Spacing.xs, paddingRight: Spacing.sm },
-  inviteText: { flexShrink: 1, fontFamily: Font.textStrong, color: Menu.words },
+  invite: { flexDirection: "row", alignItems: "center", gap: INVITE_GAP },
+  inviteBox: { flexShrink: 1 },
+  inviteLine: { flexDirection: "row" },
+  inviteName: { flexShrink: 1 },
+  inviteText: { flexShrink: 0, fontFamily: Font.textStrong, color: Menu.words },
   outline: {
     alignSelf: "flex-start",
     minHeight: TOUCH_TARGET_MIN,
-    marginTop: Spacing.xxs,
     justifyContent: "center",
     paddingHorizontal: Spacing.lg,
     borderRadius: Radius.md,

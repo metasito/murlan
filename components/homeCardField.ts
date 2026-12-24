@@ -52,7 +52,8 @@ export interface HomeLayout {
   /** How large the design is drawn here: 1 on an 844 × 390 window, or 390 × 844 upright. */
   k: number;
   logo: { x: number; y: number; w: number; h: number };
-  words: Box & { title: number; line: number; lineW: number };
+  /** `under`: how far below the title the next thing stands. */
+  words: Box & { title: number; under: number; line: number; lineW: number };
   action: Box;
   links: Box;
   cards: CardField;
@@ -72,8 +73,9 @@ const DIM = [0, 0.08, 0.18, 0.28] as const;
 const SIDE = [0, 0.255, 0.23, 0.205] as const;
 const BEHIND = DIM.length - 1;
 const SIDE_LAST = SIDE[BEHIND];
-/** A waiting name's widest word, in its own font size per letter. */
-const LETTER_W = 0.5;
+/** No name's line is wider than this, in its own font size: so much a letter, and some over for a short word of wide ones. */
+const LETTER_W = 0.42;
+const WORD_W = 0.4;
 /** A waiting name starts this far clear of the card in front of it, and ends here, in card widths. */
 const NAME_CLEAR = 0.0395;
 const NAME_END = 0.955;
@@ -92,6 +94,11 @@ interface Insets {
   right: number;
 }
 
+export const TITLE_LEADING = 1.15;
+/** What stands under the title keeps this far from it, and a control there this far from the button below. */
+const underTitle = (k: number) => Math.max(10, 12 * k);
+const CONTROL_CLEAR = 12;
+
 function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const k = Math.min(vw / LYING.w, vh / LYING.h);
   const safe = Math.max(TOUCH_TARGET_MIN, 46 * k, insets.left, insets.right);
@@ -109,13 +116,15 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const logoH = 110 * k;
   const col = slackY * 0.42;
   const linksH = Math.max(TOUCH_TARGET_MIN, 42 * k);
-  const wordsY = col + 146 * k;
   const actionY = col + 268 * k;
+  const title = Math.min(35.5 * k, (wordsW - 14 * k) / TITLE_EMS);
+  const under = underTitle(k);
+  const wordsY = Math.min(col + 146 * k, actionY - CONTROL_CLEAR - TOUCH_TARGET_MIN - under - title * TITLE_LEADING);
   return {
     landscape: true,
     k,
     logo: { x: safe - LOGO_LETTERS_X * logoH, y: slackY * 0.22 + 11 * k, w: logoH * LOGO_ASPECT, h: logoH },
-    words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title: Math.min(35.5 * k, (wordsW - 14 * k) / TITLE_EMS), line: Math.max(13.5, 15 * k), lineW: 250 * k },
+    words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title, under, line: Math.max(13.5, 15 * k), lineW: 250 * k },
     action: { x: safe, y: actionY, w: 196 * k, h: Math.max(48, 56 * k) },
     links: { x: safe, y: vh - linksH - 10 * k, w: vw - 2 * safe, h: linksH },
     cards: {
@@ -152,8 +161,9 @@ function portraitLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const action = { x: safe, y: links.y - 12 * k - actionH, w: vw - 2 * safe, h: actionH };
   const title = Math.max(26, 34 * k);
   const line = Math.max(13.5, 15 * k);
-  const wordsH = title * 1.15 + 4 + TOUCH_TARGET_MIN;
-  const words = { x: safe, y: action.y - 10 * k - wordsH, w: vw - 2 * safe, h: wordsH, title, line, lineW: vw - 2 * safe };
+  const under = underTitle(k);
+  const wordsH = title * TITLE_LEADING + under + TOUCH_TARGET_MIN;
+  const words = { x: safe, y: action.y - CONTROL_CLEAR - wordsH, w: vw - 2 * safe, h: wordsH, title, under, line, lineW: vw - 2 * safe };
   const top = logoY + logoH + 10 * k;
   const room = words.y - 16 * k - top;
   const strip = Math.max(TOUCH_TARGET_MIN, 46 * k);
@@ -194,7 +204,7 @@ export function homeLayout({ width, height }: { width: number; height: number },
 /** The size at which every line of a name fits the strip it stands in. */
 export function nameSize(lines: readonly string[], room: { w: number; size: number }): number {
   const longest = Math.max(...lines.map((line) => line.length));
-  return Math.min(room.size, room.w / (longest * LETTER_W));
+  return Math.min(room.size, room.w / (longest * LETTER_W + WORD_W));
 }
 
 const clamp01 = (v: number) => {

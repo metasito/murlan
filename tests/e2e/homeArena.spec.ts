@@ -213,15 +213,17 @@ test("on a wide window home and the bots lobby keep a centred body, and the lobb
   for (const [name, body] of Object.entries({ home, lobby })) expect(body.offCentre, `${name}'s body is centred`).toBeLessThanOrEqual(1);
 });
 
-test("no card cuts its name and no word on home is cut in Albanian, on the narrowest phones each way up", async ({ page, baseURL }) => {
-  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
+test("no card cuts its name and no word on home is cut in Albanian or English, on the narrowest phones each way up", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
   const cut: string[] = [];
-  for (const { saved, ...viewport } of [
-    { width: 320, height: 568, saved: false },
-    { width: 667, height: 375, saved: true },
-    { width: 568, height: 320, saved: true },
-    { width: 320, height: 568, saved: true },
+  for (const { saved, locale, ...viewport } of [
+    { width: 320, height: 568, saved: false, locale: "sq" },
+    { width: 667, height: 375, saved: true, locale: "sq" },
+    { width: 568, height: 320, saved: true, locale: "sq" },
+    { width: 320, height: 568, saved: true, locale: "sq" },
+    { width: 568, height: 320, saved: false, locale: "en" },
   ]) {
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
     await page.setViewportSize(viewport);
     await (saved ? openWithSave : openApp)(page, baseURL!);
     await expect(page.locator(TILE)).toHaveCount(3);
@@ -241,7 +243,7 @@ test("no card cuts its name and no word on home is cut in Albanian, on the narro
         })
         .map((el) => el.textContent)
     );
-    cut.push(...found.map((label) => `${viewport.width}x${viewport.height}: ${label}`));
+    cut.push(...found.map((label) => `${locale} ${viewport.width}x${viewport.height}: ${label}`));
   }
   expect(cut).toEqual([]);
 });

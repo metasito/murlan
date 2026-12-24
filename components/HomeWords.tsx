@@ -1,13 +1,13 @@
 import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { placesBehind, type HomeLayout } from "@/components/homeCardField";
+import { placesBehind, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
 import { a11yHidden } from "@/lib/a11y";
 import { Font, Menu, TABLE_FONT_SCALE_MAX } from "@/lib/theme";
 
-export const TITLE_LEADING = 1.15;
 const LINE_LEADING = 1.35;
-const UNDER_GAP = 8;
+/** A line of text has this much air of its own above its letters, in its own size. */
+const LINE_AIR = 0.27;
 /** How far the words travel for one card turned, in widths of their own column: past it, so two titles never cross. */
 const TRAVEL = 1.12;
 /** The column shows this much to its left, in the design's points: a letter leans out of its box, and the hand overshoots a little. */
@@ -20,7 +20,7 @@ export interface HomeWording {
 }
 
 function Wording({ wording, index, front, turn, layout }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout }) {
-  const { w, title, line, lineW } = layout.words;
+  const { w, title, under, line, lineW } = layout.words;
   const slide = useAnimatedStyle(() => {
     const u = placesBehind(index, turn.get());
     return { opacity: Math.abs(u) < 1 ? 1 : 0, transform: [{ translateX: u * w * TRAVEL }] };
@@ -39,7 +39,7 @@ function Wording({ wording, index, front, turn, layout }: { wording: HomeWording
       {typeof wording.under === "string" ? (
         <Text
           maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX}
-          style={[styles.line, { fontSize: line, lineHeight: line * LINE_LEADING, maxWidth: lineW, marginTop: UNDER_GAP * layout.k }]}
+          style={[styles.line, { fontSize: line, lineHeight: line * LINE_LEADING, maxWidth: lineW, marginTop: under - line * LINE_AIR }]}
         >
           {wording.under}
         </Text>

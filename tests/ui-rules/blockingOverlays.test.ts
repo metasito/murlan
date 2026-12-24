@@ -45,6 +45,7 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/table/scorePill.tsx", 4, "the pill's press target, its open panel, the board's winner box and a standing bar's fill, each absolute within its own box, never the table"],
   ["components/table/chrome.tsx", 1, "the rail is a fixed-width strip down one edge: full-height, never full-screen, and the table is laid out beside it"],
   ["app/index.tsx", 2, "home itself over its room: the logo, the words, the button and the links in a box-none layer that takes no touch, and the one inside it that arrives after the opening"],
+  ["components/HomeBackdrop.tsx", 1, "the picture behind home, inside a layer that takes no touch and is drawn under everything else"],
   ["components/HomeCards.tsx", 7, "home's hand of cards: the hidden, pointer-transparent layer they are drawn in, the box-none one that holds their targets, and a card's own object, dimming and name, each absolute within that card"],
   ["components/table/ExchangeLegs.tsx", 4, "a exchanged card's face and back, each absolute within that card's own box; the pointer-transparent layer the cards and tags ride on; and the overlay's root, which takes no touch except in a device e2e build, where it takes the one tap exchange-phase.yaml releases it with"],
   ["components/table/settingsSheet.tsx", 1, "the sheet's clip, a box-none layer from the rail's edge that takes no touch and holds only the sheet, so its slide never passes over the knob"],

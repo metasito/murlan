@@ -9,6 +9,7 @@ import {
   homeLayout,
   nameSize,
   placesBehind,
+  TITLE_LEADING,
   turnsTo,
   type Box,
 } from "../../components/homeCardField.ts";
@@ -98,6 +99,15 @@ test("the hand turns without end either way, by the nearer way round", () => {
       assert.ok(Math.abs(by) <= 2, `turn ${turn} to card ${index} goes ${by}`);
       assert.equal(frontAt(turn + by), index);
     }
+  }
+});
+
+test("a control under the title keeps its distance from the title and from the button below", () => {
+  for (const { name, layout } of named) {
+    const { words, action } = layout;
+    assert.ok(words.under >= 10, `${name}: ${words.under} under the title`);
+    const foot = words.y + words.title * TITLE_LEADING + words.under + TOUCH_TARGET_MIN;
+    assert.ok(action.y - foot >= 11.99, `${name}: ${action.y - foot} above the button`);
   }
 });
 

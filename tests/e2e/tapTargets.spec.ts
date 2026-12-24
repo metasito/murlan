@@ -379,9 +379,13 @@ for (const size of SIZES) {
       await sweepSizes(otherPage, "friends, a game invite", [], [dismiss]);
 
       await otherPage.getByRole("button", { name: copy["common.back"] }).locator("visible=true").first().click();
-      const invite = otherPage.getByText(copy["home.inviteWaiting"].replace("{{name}}", sender)).locator("visible=true");
-      await invite.waitFor();
-      const over = await invite.evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight));
+      const invite = otherPage.getByTestId("home-invite").locator("visible=true");
+      await expect(invite).toHaveAttribute("aria-label", copy["home.inviteWaiting"].replace("{{name}}", sender));
+      // A long name gives way; that it is an invitation never does.
+      const over = await invite.evaluate((el) => {
+        const said = el.firstElementChild!.firstElementChild!;
+        return Math.max(said.scrollWidth - said.clientWidth, el.scrollHeight - el.clientHeight);
+      });
       expect(over, "home's invitation is cut short").toBeLessThanOrEqual(1);
     } finally {
       await other.close();
@@ -436,16 +440,13 @@ test("settings scrolls to its last control at a short viewport", async ({ page, 
   await expect(last).toBeInViewport();
 });
 
-// The home's quiet row is pinned to the bottom edge (`marginTop: "auto"`),
-// so at a short viewport it is the row most likely to be pushed out of reach.
-test("the home menu scrolls to its last row", async ({ page, baseURL }) => {
+// Home does not scroll, and its links are the row most likely to be pushed out of a short window.
+test("the home menu holds its last row", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 375, height: 667 });
   await openApp(page, baseURL!);
 
-  const lastRow = page.getByRole("button", { name: "Come si gioca" });
-  await lastRow.scrollIntoViewIfNeeded();
-  await expect(lastRow).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Impostazioni" })).toBeInViewport({ ratio: 1 });
 });
 
 // UI-06: MenuLayout capped its content at 800pt (components/MenuLayout.tsx

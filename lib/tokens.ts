@@ -574,7 +574,6 @@ export const pressDim =
 /** The home menu's and the opening's own colours. */
 export const Menu = {
   night:      '#070B24',
-  nightLit:   '#0D1547',
   words:      '#FFFFFF',
   line:       'rgba(255,255,255,0.88)',
   shade:      '#040308',
@@ -585,6 +584,13 @@ export const Menu = {
   outline:    'rgba(255,255,255,0.55)',
   outlineSoft:'rgba(255,255,255,0.1)',
   mark:       '#EE2A1F',
+  /** Each way to play's room without its picture, from its lit corner to its dark one. */
+  room: {
+    online:      ['#2334AB', '#12217F'],
+    friends:     ['#9D224C', '#721232'],
+    offline:     ['#A62D21', '#771A12'],
+    passAndPlay: ['#1F6758', '#0F493C'],
+  },
   /** A waiting card's panel, top and foot, and the brighter one set into it. */
   panel: {
     online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },
