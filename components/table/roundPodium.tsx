@@ -9,7 +9,7 @@ import { stampedWord } from "@/components/impact";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { FRAME_TALL, framePictures } from "@/components/parts/Frame";
 import { Portrait, portraitPictures } from "@/components/parts/Portrait";
-import { SEAT_AWAY, type OpponentSide } from "@/components/seatLayout";
+import { SEAT_AWAY, type FlyDirection, type OpponentSide } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden, A11yVeil } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -287,6 +287,12 @@ export function RoundPodium({ podium, seats, clock, veil }: { podium: Podium; se
       ))}
     </View>
   );
+}
+
+/** Each side's player as they stand on the podium, the viewer's own side `bottom`. */
+export type Stands = Partial<Record<FlyDirection, Rect>>;
+export function standsOf(podium: Podium): Stands {
+  return Object.fromEntries(podium.standing.map((who) => [who.side ?? "bottom", who.frame]));
 }
 
 /** The podium's own frame of a seat, for the seat to turn over into. */

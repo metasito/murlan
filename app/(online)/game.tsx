@@ -298,7 +298,7 @@ export default function OnlineGameScreen() {
             }
           : null
       }
-      overlays={(veiled, layout, stage, tray) => (
+      overlays={(veiled, layout, stage, tray, stands) => (
         <>
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
@@ -320,6 +320,7 @@ export default function OnlineGameScreen() {
               watching={isSpectator}
               layout={layout}
               stage={stage}
+              stands={stands}
             />
 
             {tray.open && (

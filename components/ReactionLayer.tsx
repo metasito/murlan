@@ -6,20 +6,18 @@
 // `overlays`) keep each one where it belongs.
 
 import React, { useEffect, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Image, Platform, Text, StyleSheet, Pressable, View, type DimensionValue } from "react-native";
+import { AccessibilityInfo, Image, Platform, Text, StyleSheet, Pressable, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming,
   withSequence,
-  withSpring,
   Easing,
   ReduceMotion,
   type SharedValue,
 } from "react-native-reanimated";
-import { Colors, Enamel, Font, FontSize, Layer, Menu, Motion, motionMs, PanelEdge, Radius, Reading, Spacing, TableLook } from "@/lib/theme";
-import { useRoomMode } from "@/components/roomMode";
+import { Enamel, Font, FontSize, Layer, motionMs, Radius, Reading, Spacing, TableLook, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
 import { eased } from "@/components/parts/camera";
 import { useSink } from "@/components/parts/press";
@@ -27,15 +25,16 @@ import { Slab } from "@/components/parts/Slab";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { phrasePlace, phraseSet } from "@/components/phrasePlaces";
+import { PHRASE_GROWS, PHRASE_TAIL, phrasePlace, phraseSet, reactionPlace } from "@/components/phrasePlaces";
 import { inTwo, TRAY, type TrayPlace } from "@/components/trayPlace";
-import type { TableLayout, TableStage } from "@/components/tableLayout";
+import type { Rect, TableLayout, TableStage } from "@/components/tableLayout";
 import { PHRASE_TTL_MS, useTableReactions, type TableEmoji, type TablePhrase } from "@/lib/reactions";
 import { PHRASES, REACTIONS, type Phrase, type Reaction } from "@/shared/reactions";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import { a11yDialog, a11yHidden, A11yStatus } from "@/lib/a11y";
+import { a11yDialog, a11yHidden, A11yArriving } from "@/lib/a11y";
 import { byTestId, enterFocus, onFocusLeft, restoreFocus } from "@/lib/focus";
 import type { RailTray } from "@/components/GameTable";
+import type { Stands } from "@/components/table/roundPodium";
 import { RailKnob, type KnobSize } from "@/components/table/chrome";
 import { TableText } from "@/components/table/TableText";
 import { useBackToClose, useEscapeToClose } from "@/components/table/useDismissKeys";
@@ -81,14 +80,14 @@ const isReaction = (glyph: string): glyph is Reaction => glyph in PICTURES;
 const nameOf = (glyph: Reaction) => LABEL_KEYS[glyph].split(".").at(-1);
 
 /** A reaction as it is sculpted; its glyph where a newer server knows one more, or the picture cannot be had. */
-function ReactionPicture({ glyph, size }: { glyph: string; size: number }) {
+function ReactionPicture({ glyph, size, label }: { glyph: string; size: number; label?: string }) {
   const { t } = useTranslation();
   const [missing, setMissing] = useState(false);
   if (!isReaction(glyph) || missing) return <Text style={{ fontSize: size * GLYPH, lineHeight: size }}>{glyph}</Text>;
   return (
     <Image
       testID={`picture-${nameOf(glyph)}`}
-      accessibilityLabel={t(LABEL_KEYS[glyph])}
+      accessibilityLabel={label ?? t(LABEL_KEYS[glyph])}
       source={PICTURES[glyph]()}
       resizeMode="contain"
       fadeDuration={0}
@@ -101,88 +100,65 @@ function ReactionPicture({ glyph, size }: { glyph: string; size: number }) {
 /** A glyph's letters in the picture's box. */
 const GLYPH = 0.8;
 
-/** Above the picker it flies out of; the gap itself carries no meaning. */
+/** Above the picker it was picked from; the gap itself carries no meaning. */
 const EMOJI_Z = Layer.held + 1;
-
-/** How long a reaction stays on screen as it rises. */
-const RISE_MS = 1800;
-const RISE_PX = -44;
 
 /** Under the picker: someone else's words never cover a choice being made. */
 const PHRASE_Z = Layer.hint;
 const PHRASE_RISE = Spacing.slim;
 
-/** The bubble's corner nearest its speaker is square. */
-const SPEAKERS_CORNER = {
-  bottom: { borderBottomLeftRadius: 0 },
-  top: { borderTopRightRadius: 0 },
-  left: { borderTopLeftRadius: 0 },
-  right: { borderTopRightRadius: 0 },
-} as const satisfies Record<FlyDirection, object>;
+/** A bubble's tail: a square on its corner, half of it out of the bubble. */
+const TAIL = PHRASE_TAIL * Math.SQRT2;
+const TAIL_AT = {
+  left: { left: -TAIL / 2, top: "50%", marginTop: -TAIL / 2 },
+  right: { right: -TAIL / 2, top: "50%", marginTop: -TAIL / 2 },
+  foot: { bottom: -TAIL / 2 - Spacing.xxs, left: Radius.md },
+} as const;
 
-/** Where a reaction lands, its middle: on the cloth beside its sender's seat as this viewer sees the table, clear of the pile and of every hand. */
-export const REACTION_ANCHOR: Record<FlyDirection, { left: DimensionValue; top: DimensionValue }> = {
-  bottom: { left: "68%", top: "50%" },
-  top:    { left: "36%", top: "33%" },
-  left:   { left: "22%", top: "42%" },
-  right:  { left: "78%", top: "42%" },
-};
+/** How a reaction pops up at its sender, stands and is gone, in ms, and how small and how far turned it starts. */
+const POP = { comes: 280, stands: 1500, goes: 180, scale: 0.3, tilt: -16 };
+const POPPED = POP.comes + POP.stands + POP.goes;
 
-/** How far it comes from its sender, in points, and how it stands as it leaves them. */
-const FLOWN: Record<FlyDirection, { x: number; y: number }> = {
-  bottom: { x: -40, y: 70 },
-  top:    { x: 60, y: -50 },
-  left:   { x: -90, y: 0 },
-  right:  { x: 90, y: 0 },
-};
-const FLOATING = { size: 64, room: 120, from: 0.4, tilt: 24 };
-
-function FloatingReaction({ reaction, direction }: { reaction: TableEmoji; direction: FlyDirection }) {
-  const reduceMotion = usePrefersReducedMotion();
-  const mode = useRoomMode();
-  const landed = useSharedValue(reduceMotion ? 1 : 0);
-  const rise = useSharedValue(0);
-  const opacity = useSharedValue(0);
-
+function FloatingReaction({ reaction, direction, layout, stage, watching, stand }: { reaction: TableEmoji; direction: FlyDirection; stand?: Rect } & PhraseTable) {
+  const { t } = useTranslation();
+  const still = usePrefersReducedMotion();
+  // It stays where it popped up, whatever its sender does next.
+  const [{ x, y, size, named, from }] = useState(() => reactionPlace(layout, direction, stage, watching, stand));
+  const clock = useOwnedValue(0);
   useEffect(() => {
-    const appear = motionMs("shift", reduceMotion);
-    opacity.value = withSequence(
-      ReduceMotion.Never,
-      withTiming(1, { duration: appear }),
-      withTiming(1, { duration: (RISE_MS - appear) / 2 }),
-      withTiming(0, { duration: (RISE_MS - appear) / 2 })
-    );
-    if (reduceMotion) return;
-    landed.value = withSpring(1, { ...Motion.spring.land, reduceMotion: ReduceMotion.Never });
-    rise.value = withDelay(appear, withTiming(RISE_PX, { duration: RISE_MS - appear, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never }), ReduceMotion.Never);
-  }, [landed, opacity, reduceMotion, rise]);
-
-  const { x, y } = FLOWN[direction];
-  const aStyle = useAnimatedStyle(() => {
-    const out = 1 - landed.value;
+    clock.set(withTiming(POPPED, { duration: POPPED, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  }, [clock]);
+  const popping = useAnimatedStyle(() => {
+    const come = Math.min(1, clock.value / POP.comes);
+    const gone = Math.max(0, (clock.value - POP.comes - POP.stands) / POP.goes);
+    const opacity = Math.min(1, come * 3) * (1 - gone);
+    if (still) return { opacity };
+    const out = 1 - eased(come, "back");
     return {
-      transform: [
-        { translateX: x * out },
-        { translateY: y * out + rise.value },
-        { rotate: `${FLOATING.tilt * out}deg` },
-        { scale: 1 - (1 - FLOATING.from) * out },
-      ],
-      opacity: opacity.value,
+      opacity,
+      transform: [{ translateX: from.x * size * out }, { translateY: from.y * size * out }, { rotate: `${POP.tilt * out}deg` }, { scale: (1 - (1 - POP.scale) * out) * (1 - (1 - POP.scale) * gone) }],
     };
   });
-
+  const glyph = reaction.emoji;
+  const label = t("reactionLayer.phraseSpoken", { name: reaction.username, phrase: isReaction(glyph) ? t(LABEL_KEYS[glyph]) : glyph });
   return (
-    <Animated.View
-      testID={`reaction-from-${reaction.fromSeat}`}
-      style={[styles.floatingEmoji, REACTION_ANCHOR[direction], aStyle]}
-    >
-      <ReactionPicture glyph={reaction.emoji} size={FLOATING.size} />
-      <Text numberOfLines={1} style={[styles.floatingEmojiName, { backgroundColor: Menu.dialog[mode] }]}>{reaction.username}</Text>
-    </Animated.View>
+    <>
+      <A11yArriving testID="reaction-status" label={label} />
+      <Animated.View testID={`reaction-from-${reaction.fromSeat}`} pointerEvents="none" style={[styles.reaction, { left: x, top: y, width: size, height: size }, popping]}>
+        <ReactionPicture glyph={glyph} size={size} label={label} />
+        {named && (
+          <TableText numberOfLines={1} style={[styles.sender, { width: size * SENDER_W }, named === "under" ? { top: size, left: (size * (1 - SENDER_W)) / 2, textAlign: "center" } : { left: size, top: (size - FontSize.xs) / 2 }]}>
+            {reaction.username}
+          </TableText>
+        )}
+      </Animated.View>
+    </>
   );
 }
+/** The room a sender's name has, in shares of the picture's width. */
+const SENDER_W = 2.2;
 
-/** The table a phrase finds its place on. */
+/** The table a phrase or a reaction finds its place on. */
 interface PhraseTable {
   layout: TableLayout;
   stage: TableStage;
@@ -192,17 +168,9 @@ interface PhraseTable {
 function FloatingPhrase({ said, direction, layout, stage, watching }: { said: TablePhrase; direction: FlyDirection } & PhraseTable) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
-  const mode = useRoomMode();
   const y = useSharedValue(reduceMotion ? 0 : PHRASE_RISE);
   const opacity = useSharedValue(0);
   const words = t(PHRASE_KEYS[said.phrase]);
-
-  // A live region that mounts with its words in it announces nothing.
-  const [spoken, setSpoken] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setSpoken(true), 0);
-    return () => clearTimeout(id);
-  }, []);
 
   useEffect(() => {
     const fade = motionMs("shift", reduceMotion);
@@ -220,24 +188,25 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
     opacity: opacity.value,
   }));
 
-  const { room, across, down, named } = phrasePlace(layout, direction, stage, watching);
-  const { fontSize, lineHeight, padX, padY } = phraseSet(layout.scale);
+  const { room, across, down, named, tail } = phrasePlace(layout, direction, stage, watching);
+  const { fontSize, lineHeight, padX, padY, name } = phraseSet(layout.scale);
   return (
     <>
-      <A11yStatus testID="phrase-status" label={spoken ? t("reactionLayer.phraseSpoken", { name: said.username, phrase: words }) : ""} />
+      <A11yArriving testID="phrase-status" label={t("reactionLayer.phraseSpoken", { name: said.username, phrase: words })} />
       <Animated.View
         pointerEvents="none"
         {...a11yHidden()}
         style={[styles.phraseRoom, { left: room.x, top: room.y, width: room.w, height: room.h, alignItems: across, justifyContent: down }, aStyle]}
       >
-        <View testID={`phrase-from-${said.fromSeat}`} style={[styles.phrase, SPEAKERS_CORNER[direction], { backgroundColor: Menu.dialog[mode], paddingHorizontal: padX, paddingVertical: padY }]}>
+        <Slab of="ivory" testID={`phrase-from-${said.fromSeat}`} corner={Radius.md} style={[styles.phrase, named === "beside" && styles.besideName, { paddingHorizontal: padX, paddingVertical: padY }]}>
+          {tail && <View style={[styles.tail, TAIL_AT[tail]]} />}
           {named && (
-            <TableText numberOfLines={1} style={[styles.phraseName, { fontSize, lineHeight }]}>
+            <TableText grows={PHRASE_GROWS} numberOfLines={1} style={[styles.phraseName, { fontSize: name.fontSize, lineHeight: name.lineHeight }]}>
               {said.username}
             </TableText>
           )}
-          <TableText style={[styles.phraseWords, { fontSize, lineHeight }]}>{words}</TableText>
-        </View>
+          <TableText grows={PHRASE_GROWS} style={[styles.phraseWords, { fontSize, lineHeight }]}>{words}</TableText>
+        </Slab>
       </Animated.View>
     </>
   );
@@ -248,12 +217,15 @@ export function FloatingReactions({
   viewerSeat,
   playerCount,
   blocked,
+  stands,
   ...table
 }: {
   viewerSeat: number;
   playerCount: number;
   /** The accounts the reader has blocked; nobody is shown while they are not known. */
   blocked: ReadonlySet<string> | undefined;
+  /** Each side's player on the round's podium, while they stand there. */
+  stands?: Stands;
 } & PhraseTable) {
   const reactions = useTableReactions();
   if (!blocked) return null;
@@ -262,7 +234,7 @@ export function FloatingReactions({
       {reactions.filter((r) => !blocked.has(r.userId)).map((r) => {
         const direction = seatDirection(r.fromSeat, viewerSeat, playerCount);
         return r.phrase === undefined ? (
-          <FloatingReaction key={r.id} reaction={r} direction={direction} />
+          <FloatingReaction key={r.id} reaction={r} direction={direction} stand={stands?.[direction]} {...table} />
         ) : (
           <FloatingPhrase key={r.id} said={r} direction={direction} {...table} />
         );
@@ -422,36 +394,19 @@ const styles = StyleSheet.create({
   // The pictures come first to a reader and a keyboard, and stand nearest the knob.
   tray: { padding: TRAY.pad, gap: TRAY.gap },
   row: { flexDirection: "row", gap: TRAY.gap },
-  key: { flexGrow: 1, minWidth: TRAY.key, height: TRAY.key },
+  key: { flexGrow: 1, minWidth: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN },
   keyFill: { flex: 1, alignItems: "center", justifyContent: "center" },
   plate: { alignSelf: "stretch", paddingHorizontal: Spacing.xs },
   small: { fontSize: FontSize.xs },
   phraseBtnText: { fontFamily: Font.name, fontSize: FontSize.sm, lineHeight: FontSize.sm * PHRASE_LEADING, color: Enamel.slab.ink, textAlign: "center" },
 
   phraseRoom: { position: "absolute", zIndex: PHRASE_Z },
-  phrase: {
-    maxWidth: "100%",
-    borderRadius: Radius.md,
-    boxShadow: PanelEdge,
-  },
-  phraseName: { fontFamily: Font.name, color: Colors.accentText },
-  phraseWords: { fontFamily: Font.name, color: Colors.text },
+  phrase: { maxWidth: "100%" },
+  besideName: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
+  tail: { position: "absolute", width: TAIL, height: TAIL, backgroundColor: TableLook.ivory, transform: [{ rotate: "45deg" }] },
+  phraseName: { flexShrink: 1, fontFamily: Font.name, color: withAlpha(Enamel.ivory.ink, 0.7) },
+  phraseWords: { fontFamily: Font.name, color: Enamel.ivory.ink },
 
-  floatingEmoji: {
-    position: "absolute",
-    width: FLOATING.room,
-    marginLeft: -FLOATING.room / 2,
-    marginTop: -FLOATING.size / 2,
-    alignItems: "center",
-    zIndex: EMOJI_Z,
-  },
-  floatingEmojiName: {
-    fontFamily: Font.name,
-    fontSize: FontSize.xs,
-    color: Colors.text,
-    maxWidth: "100%",
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xxs,
-  },
+  reaction: { position: "absolute", zIndex: EMOJI_Z },
+  sender: { position: "absolute", fontSize: FontSize.xs, fontFamily: Font.tableBold, color: TableLook.ivory },
 });

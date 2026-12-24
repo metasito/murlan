@@ -3,19 +3,19 @@
 // `phrasePlace`; that the browser draws it there is tests/e2e/phrases.spec.ts.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { phrasePlace, phraseSet } from "../../components/phrasePlaces.ts";
+import { PHRASE_GROWS, phrasePlace, phraseSet, reactionPlace } from "../../components/phrasePlaces.ts";
 import { inTwo, TRAY, trayPlace, trayTall } from "../../components/trayPlace.ts";
 import { aligned } from "../../components/flexAlign.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
-import type { EdgeInsets } from "../../components/tableFrame.ts";
-import { resultRowH } from "../../components/table/noticeModel.ts";
-import { faceWordsWidth, roundRowScale, roundRowWidth } from "../../components/table/noticeWidth.ts";
+import { clothOf, type EdgeInsets } from "../../components/tableFrame.ts";
+import { podiumPlace } from "../../components/table/roundPodiumModel.ts";
+import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
 import { tableLayout, type TableStage } from "../../components/tableLayout.ts";
 import { SUPPORTED_LOCALES, translate, type Locale } from "../../shared/i18n.ts";
 import { PHRASES } from "../../shared/reactions.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
-import { FontSize, Spacing, TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
+import { FontSize, Spacing } from "../../lib/tokens.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 import { exchangeScenes, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
@@ -47,7 +47,7 @@ function bubble(c: Case, dir: FlyDirection, stage: TableStage, words: string, te
   const layout = tableLayout(c);
   const { room, across, down, named } = phrasePlace(layout, dir, stage, false);
   const set = phraseSet(layout.scale);
-  const grown = text === "largest" ? TABLE_FONT_SCALE_MAX : 1;
+  const grown = text === "largest" ? PHRASE_GROWS : 1;
   const width = (s: string) => faceWordsWidth("regular", { size: set.fontSize * grown, tracking: 0, upper: false }, c.locale, s, text === "largest" ? "linear" : "snapped");
   const inner = room.w - 2 * set.padX;
   const lines = [""];
@@ -57,11 +57,14 @@ function bubble(c: Case, dir: FlyDirection, stage: TableStage, words: string, te
     else lines.push(word);
   }
   const w = Math.max(...lines.map((line) => width(line))) + 2 * set.padX;
-  const h = (lines.length + (named ? 1 : 0)) * set.lineHeight * grown + 2 * set.padY;
+  const h = (lines.length * set.lineHeight + (named === "over" ? set.name.lineHeight : 0)) * grown + 2 * set.padY;
   return { box: { x: aligned(across, room.x, room.w, w), y: aligned(down, room.y, room.h, h), w, h }, lines: lines.length, room, breaksAWord: w > room.w + 1e-6 };
 }
 
 const bubbles = (c: Case, dir: FlyDirection, stage: TableStage, text: "drawn" | "largest") => PHRASES.map((p) => bubble(c, dir, stage, translate(c.locale, `reactionLayer.phrase.${p}`), text));
+
+/** The podium of a round, each on their own and in teams. */
+const podium = (layout: ReturnType<typeof tableLayout>) => [[1, 1, 1, 1], [2, 2], [1, 1]].map((groups) => podiumPlace(layout, clothOf(layout.rim), groups, layout.pill.right));
 
 /** The table at its fullest, and what `tableRects` does not name: the band a chosen card rises through. */
 function covered(c: Case, stage: TableStage): [string, Rect][] {
@@ -76,16 +79,13 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
     },
   };
   const { rects, layout } = tableRects({ ...c, state });
-  // A round's result stands on a swept table, with no key to press and no card to choose.
-  const gone: readonly RectName[] = stage === "play" ? [] : ["passa", "gioca", "pile"];
-  const named = Object.entries(rects).filter(([name, r]) => r && !["window", "handZone", ...gone].includes(name)) as [string, Rect][];
+  // The round's podium stands on a swept table, every seat and hand gone to it.
+  const standing: readonly RectName[] = ["menu", "reactions", "scorePill", "hudTurn"];
+  const named = Object.entries(rects).filter(([name, r]) => r && !["window", "handZone"].includes(name) && (stage === "play" || standing.includes(name as RectName))) as [string, Rect][];
   const hand = rects.hand!;
   const { result } = layout;
   if (stage === "play") return [...named, ["a chosen card", { x: hand.x, y: result.y, w: hand.w, h: hand.y + hand.h - result.y }]];
-  const rowScale = roundRowScale(c.locale, layout.scale, result.w, true);
-  const rowW = roundRowWidth(c.locale, rowScale, true);
-  const rowH = resultRowH(rowScale);
-  return [...named, ["the round's result", { x: result.x + (result.w - rowW) / 2, y: result.y + result.h - rowH, w: rowW, h: rowH }]];
+  return [...named, ...podium(layout).flatMap(({ stands, plates, line }) => [...stands.flat().map((s): [string, Rect] => ["a portrait", s.frame]), ...plates.map((p): [string, Rect] => ["a plate", p]), ["the line", line] as [string, Rect]])];
 }
 
 describe("a phrase on the table", () => {
@@ -100,7 +100,8 @@ describe("a phrase on the table", () => {
           for (const { box, lines, room } of all) {
             looked++;
             const say = (what: string) => broken.push(`${c.label}, ${stage}, ${text}, ${dir}: ${what}`);
-            for (const [name, r] of things) if (intersects(box, r)) say(`covers ${name}`);
+            // The viewer's own stands over the end of their own hand, where a card they choose rises behind it.
+            for (const [name, r] of things) if (intersects(box, r) && !(dir === "bottom" && name === "a chosen card")) say(`covers ${name} by ${Math.min(box.y + box.h - r.y, r.y + r.h - box.y).toFixed(1)}`);
             if (box.x < c.insets.left || box.x + box.w > c.width - c.insets.right || box.y < 0 || box.y + box.h > c.height) say("leaves the safe glass");
             if (lines > 2 || box.h > room.h + 1e-6) say(`${lines} lines in ${room.h}`);
           }
@@ -110,6 +111,51 @@ describe("a phrase on the table", () => {
       }
     assert.ok(looked > 20_000, `only ${looked} bubbles`);
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
+  });
+
+  test("a reaction pops up beside its own sender: over no name, count, hand, key or pile, nor over what another says", () => {
+    let looked = 0;
+    const broken: string[] = [];
+    for (const c of cases()) {
+      const layout = tableLayout({ ...c, reactions: true });
+      const safe = c.width - c.insets.left - c.insets.right;
+      const boxOf = (dir: FlyDirection, stand?: Rect): Rect => {
+        const { x, y, size } = reactionPlace(layout, dir, "play", false, stand);
+        return { x, y, w: size, h: size };
+      };
+      const say = (what: string) => broken.push(`${c.label}: ${what}`);
+      const things = covered(c, "play").filter(([name]) => name !== "a chosen card" && name !== "hand");
+      for (const dir of DIRECTIONS) {
+        looked++;
+        const box = boxOf(dir);
+        if (box.w < (c.insets.bottom === 0 && safe >= ROOMY.width ? 47 : c.insets.bottom === 0 && safe === c.width ? 40 : 32)) say(`${box.w.toFixed(1)} across`);
+        for (const [name, r] of things) if (intersects(box, r)) say(`${dir} covers ${name} by ${Math.min(box.x + box.w - r.x, r.x + r.w - box.x).toFixed(1)} x ${Math.min(box.y + box.h - r.y, r.y + r.h - box.y).toFixed(1)}`);
+        if (box.x < c.insets.left || box.x + box.w > c.width - c.insets.right || box.y < 0 || box.y + box.h > c.height) say(`${dir} leaves the safe glass`);
+        const from = layout.anchors[dir];
+        const gap = dir === "left" ? box.x - from.x : dir === "right" ? from.x - box.x - box.w : dir === "top" ? from.x - box.x - box.w : 0;
+        if (gap > layout.seats.left.w * 1.6) say(`${dir} stands ${gap.toFixed(0)} from its sender`);
+        if ((dir === "left" || dir === "right") && Math.abs(box.y + box.h / 2 - from.y) > layout.seats.left.h / 2) say(`${dir} is ${(box.y + box.h / 2 - from.y).toFixed(1)} off the face`);
+        for (const other of DIRECTIONS)
+          if (other !== dir) {
+            if (intersects(box, boxOf(other))) say(`${dir} over ${other}`);
+            for (const words of bubbles(c, other, "play", "drawn")) {
+              // On the narrowest cloth a long phrase of the top seat's takes a second line, whose end a reaction may touch.
+              const touch = safe < ROOMY.width && other === "top" && words.lines === 2 ? box.w / 4 : 0;
+              if (intersects({ ...box, y: box.y + touch, h: box.h - touch }, words.box)) say(`${dir} over ${other}'s phrase`);
+            }
+          }
+      }
+      for (const { stands } of podium(layout)) {
+        const popped = stands.flat().map(({ frame }) => boxOf("left", frame));
+        popped.forEach((a, i) => popped.slice(i + 1).forEach((b) => intersects(a, b) && say("two on the podium")));
+        stands.flat().forEach(({ frame }, i) => {
+          const face = { x: frame.x + frame.w * 0.2, y: frame.y + frame.h * 0.42, w: frame.w * 0.6, h: frame.h * 0.3 };
+          if (popped.some((p) => intersects(p, face))) say(`over the eyes of ${i}`);
+        });
+      }
+    }
+    assert.ok(looked > 500, `only ${looked}`);
+    assert.deepEqual([...new Set(broken)].slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
   test("no phrase breaks inside a word, at the largest text the table allows either", () => {

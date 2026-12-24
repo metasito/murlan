@@ -12,13 +12,15 @@ const CORNER = 12;
 const SIDE = 3;
 const SINK = 2;
 
-const edge = (k: number) =>
-  `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${SIDE * k}px 0px ${Enamel.slab.side}`;
+const EDGE = {
+  slab: (k: number) => `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${SIDE * k}px 0px ${Enamel.slab.side}`,
+  ivory: (k: number) => `0px ${SIDE * k}px 0px ${Enamel.ivory.side}`,
+};
 
-/** A piece of black enamel: a name's plate, a notice, a bubble, a long list's ground. Its size is the caller's, its look is not. */
-export function Slab({ k = 1, corner = CORNER, style, children }: { k?: number; corner?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+/** A piece of black enamel: a name's plate, a notice, a long list's ground; or of ivory: what somebody says. Its size is the caller's, its look is not. */
+export function Slab({ k = 1, corner = CORNER, of = "slab", style, testID, children }: { k?: number; corner?: number; of?: keyof typeof EDGE; style?: StyleProp<ViewStyle>; testID?: string; children?: ReactNode }) {
   return (
-    <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={[{ borderRadius: corner * k, boxShadow: edge(k) }, style]}>
+    <LinearGradient testID={testID} colors={[Enamel[of].lit, Enamel[of].foot]} style={[{ borderRadius: corner * k, boxShadow: EDGE[of](k) }, style]}>
       {children}
     </LinearGradient>
   );

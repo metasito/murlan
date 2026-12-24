@@ -5,7 +5,7 @@
 import { drawnShortEdge } from "./cardFaceModel.ts";
 import { FIELD_WIDTH_SHARE, HAND_WIDTH_SHARE, HAND_ZONE_GAP, KEY_ASPECT, RIM_IN, SIDE_SEAT_IN, TOP_ROW_H, actionBtnSize, keyScale } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
-import type { TableLayout } from "./tableLayout.ts";
+import type { Rect, TableLayout } from "./tableLayout.ts";
 
 // ─── The table's own pads ─────────────────────────────────────────────────────
 
@@ -167,6 +167,16 @@ export function rimOf(frame: Pick<TableFrame, "tableLeft" | "tableTop">, width: 
   const x = frame.tableLeft + RIM_IN * u;
   const y = frame.tableTop + RIM_AT * u;
   return { x, y, w: width - 2 * x, h: height - y };
+}
+
+/** The drawn rim's width and corner, and its cloth's inset, in the picture's own units (components/table/tablePicture.tsx). */
+export const RIM_ART = { rimW: 576, corner: 102, rim: 14 };
+
+/** The cloth inside its rim, in the window, with the corner of its top two. */
+export function clothOf(rim: Rect): Rect & { corner: number } {
+  const unit = rim.w / RIM_ART.rimW;
+  const inset = RIM_ART.rim * unit;
+  return { x: rim.x + inset, y: rim.y + inset, w: rim.w - 2 * inset, h: rim.h - inset, corner: (RIM_ART.corner - RIM_ART.rim) * unit };
 }
 
 /** The top seat's column: its medal, and its hand reaching past it toward the pile. */

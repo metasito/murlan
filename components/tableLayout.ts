@@ -9,7 +9,6 @@ import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSiz
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { actionBtnSize, HAT_REACH, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
-import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
@@ -18,6 +17,10 @@ import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, typ
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
 export const PILE_MIN_H = 80;
+
+/** The air between a side seat's marks and the key under them. */
+const OVER_KEY = { at: 33, least: 29, and: 14 };
+const overKeyH = (scale: number) => Math.max(OVER_KEY.at * scale, OVER_KEY.least) + OVER_KEY.and;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
 /** How far under the table's top line a side seat's middle stands, in points of the furniture. */
@@ -188,7 +191,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
   const noteH = Math.ceil(tableNoteRowH(scale));
-  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideFoot);
+  const sideY = Math.min(frame.tableTop + SIDE_SEAT_AT * u, btnY - overKeyH(scale) - seatFoot, resultY - handGap - noteH - sideFoot);
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };

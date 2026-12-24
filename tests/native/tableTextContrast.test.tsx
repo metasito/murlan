@@ -482,8 +482,9 @@ const ROOMS = { gradient: Object.values(RoomGround).map(([lit]) => lit) };
 const ONLINE_ROOMS = { gradient: [RoomGround.online[0], RoomGround.friends[0]] };
 const CLOTHS = { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) };
 const ON_TABLE: Record<string, Backdrop> = {
-  "components/ReactionLayer.tsx:styles.phraseName": { gradient: SHEET },
-  "components/ReactionLayer.tsx:styles.phraseWords": { gradient: SHEET },
+  "components/ReactionLayer.tsx:styles.phraseName": IVORY,
+  "components/ReactionLayer.tsx:styles.phraseWords": IVORY,
+  "components/ReactionLayer.tsx:styles.sender": CLOTHS,
   "components/ReactionLayer.tsx:styles.phraseBtnText": SCORE_PILL,
   "components/table/actions.tsx:styles.goldLabel": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/actions.tsx:styles.redLabel": { gradient: [Colors.danger, Colors.danger] },

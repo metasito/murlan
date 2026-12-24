@@ -67,7 +67,7 @@ import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/
 import { useRoomMode } from "@/components/roomMode";
 import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
-import { RoundPodium, seatOutOf, useMakesWay, usePodium, warmPodium } from "@/components/table/roundPodium";
+import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
@@ -131,7 +131,8 @@ import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/tabl
 import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
-import { ClothDark, ClothLight, clothOf, TablePicture, TurnLight } from "@/components/table/tablePicture";
+import { clothOf } from "@/components/tableFrame";
+import { ClothDark, ClothLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { botDifficultyOf, figuresAt } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
@@ -326,7 +327,7 @@ export interface GameTableProps {
    * only the caller knows. `layout` is the one this table drew this render, and
    * `stage` what stands on it. `tray` is drawn here while it is open.
    */
-  overlays?: (veiled: AccessibilityProps, layout: TableLayout, stage: TableStage, tray: RailTray) => React.ReactNode;
+  overlays?: (veiled: AccessibilityProps, layout: TableLayout, stage: TableStage, tray: RailTray, stands?: Stands) => React.ReactNode;
 
   /**
    * A layer in `overlays` covers the table and the player may not act. It
@@ -1561,7 +1562,7 @@ export function GameTable({
         <BombWord at={layout.bombWord} landing={landingSignal} />
         <BombFlash at={anchors.pile} tint={dust} landing={landingSignal} />
 
-        <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray)}</A11yVeil>
+        <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray, podiumNow ? standsOf(podiumNow) : undefined)}</A11yVeil>
 
         <RotateOverlay up={portrait} />
       </Animated.View>
