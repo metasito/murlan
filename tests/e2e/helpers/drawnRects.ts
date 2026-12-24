@@ -10,7 +10,7 @@ import type { PillWords } from "../../../components/table/scorePillModel";
 const NAME_SEL = ':is([data-testid="seat-name"], [data-testid="seat-card-count"])';
 export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   menu: { sel: '[data-testid="control-rail"] > div:first-child [role="button"]', fit: "same" },
-  hudTurn: { sel: '[data-testid="notice-turn"]', fit: "same" },
+  hudTurn: { sel: '[data-testid="notice-turn"]', fit: "words" },
   pileNote: { sel: '[data-testid="notice-pileNote"]', fit: "words" },
   scorePill: { sel: '[data-testid="score-pill-plate"]', fit: "same" },
   seatTop: { sel: '[data-testid="top-seat"] [data-testid="seat-ring"]', fit: "same" },

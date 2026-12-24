@@ -6,7 +6,7 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import { Enamel, Font, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
 
-const CORNER = 15;
+export const KEY_CORNER = 15;
 const SIDE = 5;
 const LIP = 1.5;
 const LEADING = 1.2;
@@ -34,7 +34,7 @@ export function KeyFace({
   children?: ReactNode;
 }) {
   const { face, side, lip } = Enamel[tone];
-  const corner = { borderRadius: CORNER * k };
+  const corner = { borderRadius: KEY_CORNER * k };
   return (
     <View testID={testID} style={[corner, { backgroundColor: side }, style]}>
       <Animated.View style={[styles.face, corner, { bottom: SIDE * k, borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>

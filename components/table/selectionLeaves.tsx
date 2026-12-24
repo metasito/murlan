@@ -1,4 +1,4 @@
-import React, { useMemo, useSyncExternalStore } from "react";
+import React, { useMemo, useSyncExternalStore, type ComponentProps } from "react";
 import { View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useTranslation } from "@/lib/i18n";
@@ -71,6 +71,7 @@ export function GiocaControl({
   onRefuse,
   onPlay,
   onGive,
+  clock,
   size,
   scale,
 }: {
@@ -84,6 +85,7 @@ export function GiocaControl({
   onRefuse: (reason: string) => void;
   onPlay: (cardIds: string[]) => void;
   onGive: (cardId: string) => void;
+  clock: ComponentProps<typeof GiocaButton>["clock"];
   size: number;
   scale: number;
 }) {
@@ -125,6 +127,7 @@ export function GiocaControl({
       // re-announced on every tap. `tests/e2e/helpers/bot.ts` reads this exact
       // sentence as the signal that the play is legal.
       a11yLabel={giveName ?? (staged.playable ? t("gameTable.playA11yValid") : t("gameTable.playA11yUnavailable", { reason }))}
+      clock={clock}
       size={size}
       scale={scale}
     />

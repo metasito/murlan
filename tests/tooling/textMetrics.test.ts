@@ -13,7 +13,6 @@ import ts from "typescript";
 import { OUT, TABLE_TEXT, renderTextMetrics, textMetrics } from "../../scripts/build-text-metrics.mjs";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
-import { CHIP_KEYS } from "../../components/turnTimerUi.ts";
 import { COMBO_NAME_KEYS } from "../../lib/comboName.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
@@ -57,7 +56,7 @@ test("the committed metrics are what the served fonts and locales shape to now",
 
 test("every locale is measured for every key the spec names, and the spec is not empty", () => {
   assert.deepEqual(Object.keys(TEXT_METRICS.runs).sort(), [...SUPPORTED_LOCALES].sort());
-  const floor = new Set([...Object.values(COMBO_NAME_KEYS), ...Object.values(CHIP_KEYS)]).size;
+  const floor = Object.values(COMBO_NAME_KEYS).length;
   assert.ok(spec.size >= floor, `the spec names ${spec.size} keys, under the ${floor} its owners export`);
   for (const locale of SUPPORTED_LOCALES) {
     const runs = runsOf(TEXT_METRICS, locale);
@@ -142,12 +141,12 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     opaque: [],
   },
   "components/TutorialScreen.tsx": {
-    why: "the tutorial's own card words; its chip text is CHIP_KEYS, measured through its owner",
+    why: "the tutorial's own card words",
     keys: [
-      "tutorial.progressText", "tutorial.skip", "tutorial.onTable", "tutorial.yourHand", "tutorial.pass",
+      "gameTable.playLabelGioca", "tutorial.progressText", "tutorial.skip", "tutorial.onTable", "tutorial.yourHand", "tutorial.pass",
       "tutorial.playCombination", "tutorial.continue", "tutorial.yourHandAfterReceiving", "tutorial.justReceived", "tutorial.giveback", "tutorial.rereadRules", "tutorial.backToHome", "tutorial.backA11yLabel", "tutorial.skipA11yLabel", "gameTable.a11yYourTurn",
     ],
-    opaque: ["renderBody: t(CHIP_KEYS.yourTurn)"],
+    opaque: [],
   },
   "lib/i18n.ts": { why: "the translator itself", keys: ["common.unknownError"], opaque: ["tn: t(pluralKey(base, count), { count, ...params })"] },
 };

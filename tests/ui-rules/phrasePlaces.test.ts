@@ -18,7 +18,7 @@ import { USERNAME_MAX } from "../../shared/username.ts";
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
-import { scoreWords, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
+import { exchangeScenes, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
 
 const DIRECTIONS: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 const VIEWPORTS = [...WINDOWS, ...PHONES, ...TABLETS, { width: 1280, height: 800 }];
@@ -69,7 +69,7 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
     hand: { cards: 18, onTurn: true, faceDown: false },
     pile: 13,
     chips: {
-      turn: turnScenes(NAME).find((s) => s.name.includes("turnOf"))!.turn,
+      turn: exchangeScenes(NAME, undefined, c.locale).find((s) => s.name.startsWith("oneWay as watcher"))!.turn,
       score: scoreWords(c.locale, c, { total: 100, target: 101, place: 2 }),
     },
   };

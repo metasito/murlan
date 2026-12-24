@@ -12,7 +12,7 @@ import { drawnFanBounds } from "./fanGeometry.ts";
 import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
-import { floatAboveFoot, noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH, type TurnPillSays } from "./table/noticeModel.ts";
+import { floatAboveFoot, noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
@@ -27,8 +27,6 @@ const SIDES_ABOVE_SUIT = 21;
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
 const BOMB_WORD_H = 39;
-/** The bar where it says whose turn it is; a sentence takes all of its room. */
-const TURN_W = 168;
 /** The least of a name the score leaves the top seat; short of it the score says less. */
 const TOP_NAME_LEAST = 100;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
@@ -96,10 +94,8 @@ export interface TableLayout {
   turnLight: Record<FlyDirection, Rect>;
   /** The bomb's word, between the pile and the hand at its highest rest. */
   bombWord: { centreX: number; y: number; h: number };
-  /** The room the bar has at the top left, right of the menu key and clear of the top seat's medal. */
+  /** Where the table's sentences stand, right of the menu key and clear of the top seat's medal. */
   bar: Rect;
-  /** The bar as it is drawn for what it says. */
-  turnPill(says: TurnPillSays): Rect & { lines: number };
   /** The exchange's note, centred under the pile, which is empty while an exchange runs. */
   pileNote: { centreX: number; top: number; h: number; room: number };
   /** The menu key's box at the top left, and the reactions key's at the top right where the table has one: drawn `TOP_ROW_H` across in the middle of a full touch target. */
@@ -225,7 +221,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const barX = frame.rail;
   const barRight = seats.top.x - SEAT_RING * u - frame.pad;
   const bar = { x: barX, y: frame.tableTop, w: barRight - barX, h: row };
-  const turnW = Math.min(TURN_W * u, bar.w);
   const cornerY = frame.tableTop - (knob - row) / 2;
   const topNameLeft = anchors.top.x + SEAT_LINE.top.x * u;
   const pillRight = width - frame.tableRight - (reactions ? row + frame.pad : 0);
@@ -279,7 +274,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     },
     bombWord: { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH },
     bar,
-    turnPill: (says) => (says === "turn" ? { ...bar, w: turnW, lines: 1 } : { ...bar, lines: 2 }),
     pileNote: note,
     corners: {
       menu: { x: frame.tableLeft - (knob - row) / 2, y: cornerY, w: knob, h: knob },

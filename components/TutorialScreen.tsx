@@ -29,12 +29,15 @@ import {
 import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/progress";
 import { useTranslation } from "@/lib/i18n";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
-import { TurnChip } from "@/components/table/notices/hud";
-import { CHIP_KEYS } from "@/components/turnTimerUi";
+import { WindowTurnChip } from "@/components/table/notices/hud";
+import { useCountdown } from "@/components/table/countdown";
+import { KeyClock } from "@/components/table/keyClock";
+import { GoldText, KEY_CORNER, KeyFace } from "@/components/parts/GoldButton";
 
 /** Lying down, a hand this size stands whole over its buttons on the shortest phone. */
 const HAND_SCALE_LANDSCAPE = 0.8;
 const PILE_SCALE = 0.625;
+const CLOCK_KEY = { w: 118, h: 65, font: 19 };
 
 function BeatTitle({ title }: { title: string }) {
   return (
@@ -78,6 +81,24 @@ function FeedbackBox({ feedback, tight }: { feedback: { ok: boolean; text: strin
   );
 }
 
+/** The viewer's own clock as the table runs it, round and round. */
+function ClockBeat({ seconds }: { seconds: number }) {
+  const { t } = useTranslation();
+  const [run, setRun] = useState(0);
+  const countdown = useCountdown({ seconds, resetKey: String(run), running: true, onExpire: () => setRun((n) => n + 1) });
+  return (
+    <View style={styles.clockKey}>
+      <KeyClock clock={countdown} timed width={CLOCK_KEY.w} height={CLOCK_KEY.h} corner={KEY_CORNER} scale={1} />
+      <KeyFace tone="gold" style={styles.clockKey}>
+        <View {...a11yHidden()}>
+          <GoldText text={t("gameTable.playLabelGioca")} size={CLOCK_KEY.font} />
+        </View>
+      </KeyFace>
+      <WindowTurnChip countdown={countdown} active scale={1} room={CLOCK_KEY.w} chipText={null} spokenSeat={t("gameTable.a11yYourTurn")} />
+    </View>
+  );
+}
+
 export function TutorialScreen() {
   const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
@@ -90,7 +111,6 @@ export function TutorialScreen() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [beatDone, setBeatDone] = useState(false);
-  const [clockRun, setClockRun] = useState(0);
 
   // Not until the session has been asked: a player who opens this screen and
   // leaves again before AuthProvider answers would otherwise be recorded on
@@ -236,16 +256,7 @@ export function TutorialScreen() {
           )}
           {beat.kind === "info" && beat.clockSeconds !== undefined && (
             <View style={styles.clockRow}>
-              <TurnChip
-                seconds={beat.clockSeconds}
-                active
-                resetKey={String(clockRun)}
-                onExpire={() => setClockRun((n) => n + 1)}
-                scale={1}
-                lit
-                chipText={t(CHIP_KEYS.yourTurn)}
-                spokenSeat={t("gameTable.a11yYourTurn")}
-              />
+              <ClockBeat key={beat.id} seconds={beat.clockSeconds} />
             </View>
           )}
         </MenuCard>
@@ -476,7 +487,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   pileTight: { gap: Spacing.xs },
-  clockRow: { alignItems: "flex-start", marginTop: Spacing.sm },
+  clockRow: { alignItems: "flex-start", marginTop: Spacing.md, marginLeft: Spacing.sm, marginBottom: Spacing.sm },
+  clockKey: { width: CLOCK_KEY.w, height: CLOCK_KEY.h },
   stagedText: { ...Type.caption, color: Colors.dangerDim, marginTop: Spacing.sm },
   stagedReady: { color: Colors.success },
 

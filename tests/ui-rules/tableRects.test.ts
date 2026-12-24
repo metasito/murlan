@@ -14,7 +14,7 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import type { NoticeContent } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS } from "../helpers/tableMatrix.ts";
-import { capturedTable, exchangeScenes, scoreWords, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
+import { capturedTable, exchangeScenes, LINK_SCENES, scoreWords, TABLETS, voteScene } from "../helpers/tableScenes.ts";
 
 const VIEWPORTS = [...PHONES, ...TABLETS];
 
@@ -63,16 +63,11 @@ function* cases(): Generator<Case> {
           locale,
           state: { ...state, chips: { ...state.chips, score } },
         });
-        for (const s of states) {
-          const name = longest(s.game.players.map((p) => p.name));
-          for (const turn of turnScenes(name)) yield at(s.id, { ...s.base, chips: { turn: turn.turn } });
-        }
-        const [onMove] = turnScenes(LONGEST_BOT).filter((t) => t.name.includes("turnOf"));
-        for (const base of EXTREMES) yield at("extreme", { ...base, chips: { turn: onMove.turn } });
-        const [onMoveLong] = turnScenes(LONGEST_USERNAME).filter((t) => t.name.includes("turnOf"));
-        yield at("longest username", { ...DEALT, chips: { turn: onMoveLong.turn } });
+        for (const s of states) for (const { turn } of [{ turn: [] }, voteScene(), ...LINK_SCENES]) yield at(s.id, { ...s.base, chips: { turn } });
+        for (const base of EXTREMES) yield at("extreme", { ...base, chips: { turn: [] } });
+        for (const scene of exchangeScenes(LONGEST_USERNAME, undefined, locale).filter((s) => !s.name.startsWith("oneWay"))) yield at(`longest username, exchange ${scene.name}`, { ...DEALT, chips: { turn: scene.turn } });
         for (const scene of exchangeScenes(LONGEST_BOT, undefined, locale)) yield at(`exchange ${scene.name}`, { ...DEALT, chips: { turn: scene.turn, note: scene.note ?? undefined } });
-        for (const badge of BADGES) yield at(`badged ${badge.kind}`, { ...DEALT, seats: badgedSeats(badge), chips: { turn: onMove.turn } });
+        for (const badge of BADGES) yield at(`badged ${badge.kind}`, { ...DEALT, seats: badgedSeats(badge), chips: { turn: [] } });
       }
 }
 
@@ -143,7 +138,7 @@ describe("the rules see what they are for", () => {
 
   test("a clean table is clean, and every rule names rects that exist", () => {
     const t = solved();
-    const badged = tableRects({ ...tablet, state: { ...state, seats: badgedSeats(BADGES[0]) } });
+    const badged = tableRects({ ...tablet, state: { ...state, seats: badgedSeats(BADGES[0]), chips: { turn: voteScene().turn } } });
     assert.deepEqual(brokenRules(t), []);
     for (const name of new Set([...TABLE_RULES.inside, ...TABLE_RULES.apart.flat()])) assert.ok(t.rects[name] ?? badged.rects[name], name);
   });
@@ -185,13 +180,14 @@ describe("the rules see what they are for", () => {
     assert.equal(intersects(a, { x: 9.9, y: 0, w: 10, h: 10 }), true);
   });
 
-  test("the turn pill keeps its box whatever it holds, words cut are named, and a note that meets it is an overlap", () => {
+  test("a sentence keeps to its room whatever it holds, words cut are named, and a note that meets it is an overlap", () => {
     const sentence = { runs: [{ run: "text:exchange.pileGives", slots: ["w".repeat(30), "w".repeat(30), "w".repeat(30)] }] };
     const oneWay = { runs: [{ run: "text:exchange.chipOneWay", slots: ["w".repeat(30)] }] };
-    const long = turnScenes("w".repeat(30)).find((s) => s.name.includes("turnOf"))!.turn;
+    const long: NoticeContent = [oneWay];
     const named = tableRects({ ...tablet, state: { ...state, chips: { turn: long } } });
-    assert.deepEqual(brokenRules(named), [], "a turn pill is held to its box whatever it holds");
-    assert.deepEqual(named.rects.hudTurn, solved().rects.hudTurn, "a long name moves the pill's box");
+    assert.deepEqual(brokenRules(named), ["hudTurn cuts its words"], "a sentence too long for its room is not named as cut");
+    assert.deepEqual(named.rects.hudTurn, named.layout.bar, "a long name leaves the room");
+    assert.equal(solved().rects.hudTurn, null, "a table with nothing to say draws a plate");
     const noteCut = tableRects({ ...tablet, state: { ...state, chips: { turn: [], note: [sentence, sentence, sentence, sentence] } } });
     assert.ok(brokenRules(noteCut).includes("pileNote cuts its words"), brokenRules(noteCut).join("; "));
     const asked = tableRects({ ...tablet, state: { ...state, chips: { turn: [{ dot: true }, oneWay, oneWay] } } });

@@ -19,7 +19,8 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 
 import { GameTable } from '@/components/GameTable';
 import { useCountdown } from '@/components/table/countdown';
-import { WindowTurnChip } from '@/components/table/notices/hud';
+import { KeyClock } from '@/components/table/keyClock';
+import { keyClockSeconds } from './helpers/keyClock';
 import { CountdownRing } from '@/components/table/seats';
 import type { TurnTimerConfig } from '@/components/turnTimerUi';
 import { urgentThresholdSeconds } from '@/components/turnTimerUi';
@@ -167,7 +168,7 @@ describe("a seat's turn clock", () => {
 
   it("holds the viewer's own count while the link is down, and runs on from where it stood", async () => {
     const ui = (ownLink: OwnLink) => table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER, ownLink);
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
+    const count = () => keyClockSeconds(OFFLINE_TIMER.seconds);
     const advance = async (ms: number) => {
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -187,7 +188,7 @@ describe("a seat's turn clock", () => {
 
   it("counts on from a hold to the millisecond the ring holds, not from a whole second", async () => {
     const ui = (ownLink: OwnLink) => table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER, ownLink);
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
+    const count = () => keyClockSeconds(OFFLINE_TIMER.seconds);
     const advance = async (ms: number) => {
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -255,7 +256,7 @@ describe("a seat's turn clock", () => {
   it('turns red without pulsing under reduced motion', async () => {
     await renderSettled(table(state({ lastPlayedCombination: single(KING), lastPlayedBy: 0 }), OFFLINE_TIMER));
     await act(async () => {
-      jest.advanceTimersByTime(urgentAt - 1000);
+      jest.advanceTimersByTime(urgentAt - 1500);
     });
     expect(red()).toEqual([0, 0]);
     for (let i = 0; i < 20; i++) {
@@ -400,12 +401,12 @@ describe("a seat's turn clock", () => {
     expect(left).toBeLessThanOrEqual(ONLINE_TIMER.seconds);
     await screen.unmount();
     await renderSettled(table(state(EXCHANGE(0)), OFFLINE_TIMER));
-    expect(screen.queryByTestId('turn-chip-clock', { includeHiddenElements: true })).toBeNull();
+    expect(keyClockSeconds(OFFLINE_TIMER.seconds)).toBe(OFFLINE_TIMER.seconds);
     expect(spoken()).toEqual([]);
   });
 });
 
-describe('the chip and the ring on one window', () => {
+describe('the key and the ring on one window', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
     await setMotion('off');
@@ -418,7 +419,7 @@ describe('the chip and the ring on one window', () => {
     const clock = useCountdown({ seconds: OFFLINE_TIMER.seconds, resetKey: 'turn', running: true, held });
     return (
       <>
-        <WindowTurnChip countdown={clock} active scale={1} lit chipText="" spokenSeat="" />
+        <KeyClock clock={clock} timed fade={makeMutable(1)} width={118} height={65} corner={15} scale={1} />
         <CountdownRing size={40} clock={clock} leaving={false} scale={1} fade={makeMutable(1)} />
       </>
     );
@@ -474,8 +475,8 @@ describe('the chip and the ring on one window', () => {
     await view.unmount();
   });
 
-  it("shows the ring's own remainder as the chip's count, across a hold and a resume", async () => {
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
+  it("shows a seat's own remainder round the viewer's key, across a hold and a resume", async () => {
+    const count = () => keyClockSeconds(OFFLINE_TIMER.seconds);
     const ringLeftMs = () => {
       const turned = (testID: string) =>
         parseFloat((getAnimatedStyle(screen.getByTestId(testID)) as { transform: { rotate: string }[] }).transform[0].rotate);

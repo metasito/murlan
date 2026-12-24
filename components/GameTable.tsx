@@ -68,7 +68,7 @@ import { pillAround, pillFit, pricedWords, scorePillBox, scorePillHitBox, type P
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { PileNote, WindowTurnChip } from "@/components/table/notices/hud";
-import { chipConnection, tableConnection, turnPillSays, type ConnectionNote } from "@/components/table/connectionNote";
+import { chipConnection, tableConnection, type ConnectionNote } from "@/components/table/connectionNote";
 import { useCountdown } from "@/components/table/countdown";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import {
@@ -120,6 +120,7 @@ import { topPlay } from "@/components/table/trick";
 import { warmCardArt } from "@/components/CardView";
 import { BombFlash } from "@/components/table/bombFlash";
 import { BombWord } from "@/components/table/bombWord";
+import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { ClothDark, ClothLight, clothOf, TablePicture, TurnLight } from "@/components/table/tablePicture";
@@ -783,7 +784,10 @@ export function GameTable({
   // Capture, returning false: every touch on the table closes the pill on its way to
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
+  const turnCalled = shownTurnIsMine && isMyTurn && !isFinished && !gameState.roundOver && !exchange.open && !deal.dealing && !holdingForStart ? turnOf(gameState) : null;
+  const touchedTurn = useRef<string | null>(null);
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
+    touchedTurn.current = turnCalled;
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
@@ -907,7 +911,7 @@ export function GameTable({
     dealing: deal.dealing,
     shownTurnIsMine,
     onMoveName: players[shownTurnIndex]?.name ?? "",
-    exchange: { chip: exchangeChip, choiceOpen, viewerIsWinner: exchange.viewerIsWinner, open: exchange.open, winnerSeat: exchange.open ? exchange.winnerSeat : null },
+    exchange: { chip: exchangeChip, open: exchange.open, winnerSeat: exchange.open ? exchange.winnerSeat : null },
     timer: turnTimer,
     shownTurnSeat: onMoveSeat,
     isBot: (seat) => players[seat]?.type === "bot" || (!!players[seat] && vacatedOf(players[seat])),
@@ -921,7 +925,6 @@ export function GameTable({
     t,
   });
   const link = chipConnection(connectionNote, turn.clock.active || choiceOpen);
-  const turnPill = layout.turnPill(turnPillSays(link, shownExchange?.oneWay === true));
   const countdown = useCountdown(turn.window);
   // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
   useTurnLag(countdown, turn.clockSeat === gameState.currentTurnIndex ? players[turn.clockSeat]?.name : undefined);
@@ -994,6 +997,7 @@ export function GameTable({
           <TurnLight places={layout.turnLight} on={lightOn} />
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} />
+          <YourTurn at={layout.bombWord} scale={furniture} turn={turnCalled} afterMs={top?.combo.type === "bomb" ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
         </Animated.View>
       </Animated.View>
 
@@ -1026,7 +1030,7 @@ export function GameTable({
           {...clockVeil}
           style={[
             styles.hudLeft,
-            { left: turnPill.x, top: turnPill.y },
+            { left: layout.bar.x, top: layout.bar.y, width: layout.bar.w },
             (holdingForStart || (darkenStyle && linkGreyed)) && HELD_CLOCK_Z,
             stackFadeStyle,
           ]}
@@ -1035,13 +1039,13 @@ export function GameTable({
             <View testID={choiceOpen && exchangePrompt === null ? "exchange-prompt" : undefined}>
               <WindowTurnChip
                 scale={furniture}
-                size={turnPill}
-                lit={turn.chip.lit}
+                room={layout.bar.w}
                 chipText={turn.chip.text}
                 spokenSeat={turn.chip.spoken}
                 countdown={countdown}
                 active={turn.clock.active}
                 revealed={turn.clock.revealed}
+                counted={roundVote?.deadline != null}
                 warns={turn.clock.warns}
                 connection={link}
               />
@@ -1418,6 +1422,7 @@ export function GameTable({
                     onRefuse={showRefusal}
                     onPlay={onPlay}
                     onGive={onExchangeGive}
+                    clock={keys.gioca && (shownTurnIsMine || exchange.open) ? { countdown, timed: turn.clock.active } : null}
                     size={actionBtn}
                     scale={keyScale(scale)}
                   />

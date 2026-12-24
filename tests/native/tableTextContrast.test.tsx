@@ -13,7 +13,7 @@ import path from "node:path";
 import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
-import { CardFaceGradient, Colors, FeltGradients, Menu, TableLook } from "../../lib/tokens.ts";
+import { CardFaceGradient, Colors, FeltGradients, Menu, TableLook, TablePlain } from "../../lib/tokens.ts";
 import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
@@ -485,6 +485,8 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
   "components/table/actions.tsx:styles.redOffLabel": { gradient: OFF_KEY },
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
+  "components/table/keyClock.tsx:styles.count": { plate: "styles.bead" },
+  "components/table/yourTurn.tsx:styles.word": { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) },
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
   "components/table/seats.tsx:seatStyles.name": MEASURED,
   "components/table/seats.tsx:seatStyles.countText": { plate: "seatStyles.count" },
@@ -523,6 +525,8 @@ const ON_TABLE: Record<string, Backdrop> = {
 
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
 const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel"]);
+/** Words of display size, which WCAG holds to the large-text bar. */
+const LARGE = new Set(["components/table/yourTurn.tsx:styles.word"]);
 
 test("every <TableText> style is one this audit can follow to a sheet the modules made", () => {
   assert.deepEqual(FOUND.unread.map((u) => u.text), [], "a style the audit cannot read passes it by not looking: name it through a StyleSheet entry");
@@ -813,7 +817,7 @@ for (const ref of TABLE_TEXT) {
   const id = idOf(ref);
   const backdrop = ON_TABLE[id];
   if (!backdrop) continue;
-  const min = DISABLED.has(id) ? LARGE_MIN : BODY_MIN;
+  const min = DISABLED.has(id) || LARGE.has(id) ? LARGE_MIN : BODY_MIN;
   const spec = backdrop.measuredBy;
   if (spec) {
     test(`the table's ${id} is measured over the real felt by ${spec}`, () => {

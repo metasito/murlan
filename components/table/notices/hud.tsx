@@ -8,10 +8,9 @@ import { clockRunningOut, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import { chipConnection, type ConnectionNote } from "../connectionNote";
 import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
-import { NoticeDot, NoticeDrain, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
+import { NoticeDot, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
 import { noticeBox } from "../noticeModel";
-import { useClockDrain } from "../useClockDrain";
 import { useClockFade } from "../useClockFade";
 import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from "../countdown";
 
@@ -39,23 +38,24 @@ export function PileNote({ scale, room, note }: { scale: number; room?: number; 
 
 type TurnChipProps = {
   active: boolean;
-  /** False keeps an active clock counting toward its deadline without drawing it: the table has not shown the turn yet. */
+  /** False keeps an active clock counting toward its deadline without telling of it: the table has not shown the turn yet. */
   revealed?: boolean;
+  /** Whether the count stands beside the words, for a deadline no seat or key carries. */
+  counted?: boolean;
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
-  /** The chip's own box (`layout.turnPill`): its words wrap or ellipsize in it, the clock stays. */
-  size?: { w: number; h: number; lines: number };
-  lit: boolean;
-  /** The seat state as the chip draws it: short, glanceable. */
-  chipText: string;
-  /** The same state as a sentence, which is what the group's name opens with. */
+  /** The room its words have (`layout.bar`): they wrap or ellipsize in it, the clock stays. */
+  room?: number;
+  /** What the plate reads, null while there is nothing to say: then it is not drawn. */
+  chipText: string | null;
+  /** The turn as a sentence, which is what the group's name opens with. */
   spokenSeat: string;
   /** Outranks the seat state (`chipConnection`). */
   connection?: ConnectionNote | null;
 };
 
-/** A chip that owns its window, for a screen with no seat ring to share it with. */
+/** The table's sentence with a window of its own, for a screen with no seat ring to share it with. */
 export function TurnChip({
   seconds,
   resetKey,
@@ -74,7 +74,7 @@ export function TurnChip({
   return <WindowTurnChip countdown={countdown} {...chip} />;
 }
 
-// The seconds are read here, off the window the table owns, so the once-a-second
+// The table's one place for words, and the voice of every turn. The seconds are read here, off the window the table owns, so the once-a-second
 // tick re-renders a single chip and not the whole board — which, with hands of
 // up to 18 cards, matters. It is also the only place that holds both halves of
 // what a reader has to hear, since the seconds never leave this component's state.
@@ -82,12 +82,12 @@ export function WindowTurnChip({
   countdown,
   active,
   scale,
-  size,
-  lit,
+  room,
   chipText,
   spokenSeat,
   connection: carried = null,
   revealed = true,
+  counted = false,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
@@ -116,11 +116,9 @@ export function WindowTurnChip({
   }, [runningOut, countdown.key]);
 
   const muted = connection?.state === "reconnecting" || connection?.state === "lost" || connection?.state === "offline";
-  const count = useClockFade(active && revealed && (!connection || muted) ? timeLeft : null, String);
-  const drain = useClockDrain(countdown, active && revealed && !connection);
+  const count = useClockFade(active && counted && (!connection || muted) ? timeLeft : null, String);
   const countFade = useAnimatedStyle(() => ({ opacity: count.opacity.value }));
   const threshold = urgentThresholdSeconds(seconds);
-  const ember = lit && active && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
   // A live region speaks every time its text changes, so seconds in its label
   // are an interruption a second for the length of the round. Two moments in a
   // turn are worth one; between them an empty label and an unchanged one are
@@ -139,13 +137,15 @@ export function WindowTurnChip({
     : active && revealed
       ? `${spokenSeat} ${tn("gameTable.a11ySecondsLeft", timeLeft)}`
       : spokenSeat;
-  const tone = connection ? CONNECTION_TONE[connection.state] : ember ? "urgent" : lit ? "lit" : "neutral";
+  const tone = connection ? CONNECTION_TONE[connection.state] : "neutral";
+  const words = connection ? connection.text : chipText;
   const action = connection?.action;
-  const slop = Math.max(0, (TOUCH_TARGET_MIN - (size?.h ?? noticeBox("turn", scale).height ?? 0)) / 2);
-  // The plate draws the words the group's name, or the button's, already says.
-  const plate = (
+  const height = noticeBox("turn", scale).height ?? 0;
+  const slop = Math.max(0, (TOUCH_TARGET_MIN - height) / 2);
+  // The plate draws the words the group's name, or the button's, already says; without one the name keeps its place.
+  const plate = words === null ? <View style={{ width: room, height }} /> : (
     <View {...a11yHidden()}>
-      <TableNotice kind="turn" tone={tone} scale={scale} size={size}>
+      <TableNotice kind="turn" tone={tone} scale={scale} room={room}>
         {connection && <NoticeDot testID="turn-chip-dot" />}
         {action ? (
           <>
@@ -153,7 +153,7 @@ export function WindowTurnChip({
             <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>
           </>
         ) : (
-          <NoticeText>{connection ? connection.text : chipText}</NoticeText>
+          <NoticeText>{words}</NoticeText>
         )}
         {count.shown !== null && (
           <Animated.View testID="turn-chip-clock" style={[styles.clock, countFade]}>
@@ -162,7 +162,6 @@ export function WindowTurnChip({
             </NoticeText>
           </Animated.View>
         )}
-        {active && revealed && !connection && <NoticeDrain left={drain} />}
       </TableNotice>
     </View>
   );

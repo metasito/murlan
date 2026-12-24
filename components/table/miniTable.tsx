@@ -8,7 +8,7 @@ export function MiniTable({ cloth, style, children }: { cloth: TableFeltId | rea
   const bands = (part: "room" | "cloth") => cloths.slice(1).length > 0 && cloths.map((id) => <View key={id} style={[styles.band, { backgroundColor: TablePlain[id][part] }]} />);
   return (
     <View style={[styles.room, { backgroundColor: TablePlain[cloths[0]].room }, style]}>
-      <View style={styles.side}>{bands("room")}</View>
+      <View style={styles.halves}>{bands("room")}</View>
       <View testID={`mini-table-${cloths.join("-")}`} style={[styles.table, { backgroundColor: TablePlain[cloths[0]].cloth }]}>
         {bands("cloth")}
       </View>
@@ -19,7 +19,7 @@ export function MiniTable({ cloth, style, children }: { cloth: TableFeltId | rea
 
 const styles = StyleSheet.create({
   room: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  side: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, flexDirection: "row" },
+  halves: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0, flexDirection: "row" },
   band: { flex: 1 },
   table: {
     position: "absolute",

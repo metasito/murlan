@@ -21,6 +21,7 @@ const PICTURE: Record<TableFeltId, () => number> = {
   bordeaux: () => require("../../assets/images/table/cloth_bordeaux.webp") as number,
   rosso: () => require("../../assets/images/table/cloth_rosso.webp") as number,
   notte: () => require("../../assets/images/table/cloth_notte.webp") as number,
+  petrolio: () => require("../../assets/images/table/cloth_petrolio.webp") as number,
 };
 
 /** The picture's size, and in it the rim's left and top edges, width and corner, its cloth's inset, and the carved suit's middle and size, all in the picture's own units. */
@@ -80,6 +81,11 @@ const LIGHT: Record<TableFeltId, { seat: () => number; hand: () => number; suit:
     seat: () => require("../../assets/images/table/light_turn_notte.webp") as number,
     hand: () => require("../../assets/images/table/light_hand_notte.webp") as number,
     suit: () => require("../../assets/images/table/light_suit_notte.webp") as number,
+  },
+  petrolio: {
+    seat: () => require("../../assets/images/table/light_turn_petrolio.webp") as number,
+    hand: () => require("../../assets/images/table/light_hand_petrolio.webp") as number,
+    suit: () => require("../../assets/images/table/light_suit_petrolio.webp") as number,
   },
 };
 

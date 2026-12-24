@@ -24,7 +24,8 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import type { DealArrivals } from "./deal";
 import { useClockFade } from "./useClockFade";
-import type { CountdownClock } from "./countdown";
+import { useSecondsLeft, type CountdownClock } from "./countdown";
+import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
 import Svg, { Path } from "react-native-svg";
 import { LinearGradient } from "expo-linear-gradient";
@@ -114,7 +115,7 @@ function useArrivedCount(arrivals: DealArrivals | undefined): number {
 // A seat is a medal off the table's rim, its player's figure standing out of it. While the seat is on
 // move a gold ring stands round the medal and drains with the turn's own clock.
 
-const RING_STROKE = 4;
+const RING_STROKE = 5;
 const RING_PING_SCALE = 1.25;
 const RING_PULSE_LOW = 0.6;
 
@@ -261,6 +262,8 @@ const MEDAL_RIM = 2.5;
 const MEDAL_EDGE = 4;
 const MEDAL_SHADE = { y: 6, blur: 12 };
 const TEAM_RING_WIDTH = 3;
+/** How far past the medal's side the last seconds stand. */
+const SECONDS_OUT = 14;
 
 function SeatRing({
   name,
@@ -392,6 +395,19 @@ function SeatRing({
           <SeatMedal place={finishPos} metal={metal} scale={u} arrives={!restored} ending={ending} />
         </View>
       )}
+      {countdown && <SeatSeconds clock={countdown} scale={u} side={side} />}
+    </View>
+  );
+}
+
+/** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
+function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: number; side: OpponentSide }) {
+  const left = useSecondsLeft(clock, clock.counting);
+  if (left <= 0 || left > urgentThresholdSeconds(clock.seconds)) return null;
+  const out = -SECONDS_OUT * scale;
+  return (
+    <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
+      <ClockBead seconds={left} scale={scale} testID="seat-seconds" />
     </View>
   );
 }
@@ -558,6 +574,7 @@ const seatStyles = StyleSheet.create({
   goldRing: { position: "absolute", borderColor: TableLook.gold },
   bust: { position: "absolute" },
   medal: { position: "absolute" },
+  seconds: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
   count: { flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TableLook.ivory },
   countLast: { backgroundColor: LastCard.fill },
   countText: { fontFamily: Font.tableBold, color: TableLook.onIvory, fontVariant: ["tabular-nums"] },

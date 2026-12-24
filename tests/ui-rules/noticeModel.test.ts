@@ -25,13 +25,12 @@ test("the bar and a seat's mark are set in the furniture's own points, with noth
     }
   }
   assert.deepEqual(noticeBox("turn", 1).runtime, { strong: { chars: 2 } });
-  assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "lit", "neutral", "ok", "urgent"]);
+  assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "neutral", "ok"]);
 });
 
-test("the bar is ink, solid gold on the viewer's move, and a seat's marks have no plate", () => {
-  const { neutral, lit, quiet } = NoticePalette.bar;
+test("the table's sentence is ink, and a seat's marks have no plate", () => {
+  const { neutral, quiet } = NoticePalette.bar;
   assert.deepEqual([neutral.fill, neutral.ink], [TableLook.ink, TableLook.ivory]);
-  assert.deepEqual([lit.fill, lit.ink], ["#FFD21E", "#12131B"]);
   assert.equal(quiet.fill, Colors.bgClear);
   for (const kind of ["passed", "reconnecting", "vacated"] as const) assert.deepEqual([NOTICES[kind].shape, NOTICES[kind].tones], ["bar", ["quiet"]], kind);
 });

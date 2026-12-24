@@ -4,7 +4,6 @@
 // layout container with no `accessible` and no role is on no platform.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
-import { StyleSheet } from 'react-native';
 import { render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -13,7 +12,6 @@ import { isLiveRegion } from '../helpers/liveRegions';
 import { GameTable } from '@/components/GameTable';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { en as locale } from '@/locales/en';
-import { TableLook } from '@/lib/theme';
 import { setMotion } from './harness/env';
 import { aThreePlayed } from '../support/game';
 
@@ -156,18 +154,13 @@ const dealt = (turn: number): GameState => ({
   openingCard: START_CARD,
 });
 
-/** The plate turns gold on the viewer's own turn, and only then. */
-const chipIsLit = () => StyleSheet.flatten(screen.getAllByTestId('notice-turn', HIDDEN_TOO)[0].props.style).backgroundColor === TableLook.gold;
-
 describe('a watcher is never the player on move', () => {
   // Every seat, because `viewerSeat` is the watcher's drawing seat rather than
   // a claim about the turn: none of the four may address them as the player.
-  it.each([0, 1, 2, 3])('the turn chip is silent and dark, at seat %i', async (turn) => {
+  it.each([0, 1, 2, 3])('nothing says it is their turn, at seat %i', async (turn) => {
     const r = await render(table(state(turn), true));
-    const hud = within(screen.getByTestId('game-hud-stack'));
-    expect(hud.queryByText(locale['gameShared.yourTurn'], HIDDEN_TOO)).toBeNull();
     expect(chipNames(new RegExp(YOUR_TURN))).toHaveLength(0);
-    expect(chipIsLit()).toBe(false);
+    expect(screen.queryByTestId('key-clock', HIDDEN_TOO)).toBeNull();
     await r.unmount();
   });
 
@@ -193,12 +186,10 @@ describe('a watcher is never the player on move', () => {
 });
 
 describe('a seated player is still the player on move', () => {
-  it('the turn chip speaks and lights', async () => {
+  it('the turn is spoken, and stands round their key', async () => {
     const r = await render(table(state(0)));
-    const hud = within(screen.getByTestId('game-hud-stack'));
-    expect(hud.queryByText(locale['gameShared.yourTurn'], HIDDEN_TOO)).not.toBeNull();
     expect(chipNames(new RegExp(YOUR_TURN))).toHaveLength(1);
-    expect(chipIsLit()).toBe(true);
+    expect(screen.queryByTestId('key-clock', HIDDEN_TOO)).not.toBeNull();
     await r.unmount();
   });
 
