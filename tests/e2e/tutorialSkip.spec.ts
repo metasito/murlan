@@ -9,6 +9,7 @@
 
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { countDrawnCards } from "./helpers/drawnCards";
 import { settled } from "./helpers/settle";
 import { TUTORIAL_SEEN_KEY as SEEN_KEY } from "../../lib/storageKeys";
 import { it as copy } from "../../locales/it";
@@ -163,11 +164,14 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
         await first.click();
       }
       for (const id of step.select) await page.getByTestId(`tutorial-card-${id}`).click();
+      const drawn = await countDrawnCards(page, "menu-content");
       await act.click();
       next = copy["tutorial.continue"];
       await button(next).waitFor();
       await onScreen(i + 1, "answered", [answer]);
       if (step.select.length > 0 && step.act === PLAY) {
+        const { before, fewest } = await drawn();
+        if (fewest < before) failures.push(`step ${i + 1}: ${before - fewest} of the cards gone, or without their picture, on the way to the pile`);
         const said = (await answer.boundingBox())!;
         const pile = await middles(page.locator('[data-testid="pile-area"] [data-testid="pile-card"]:visible'));
         const top = pile.slice(-step.select.length);

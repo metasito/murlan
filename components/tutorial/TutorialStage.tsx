@@ -4,7 +4,7 @@ import Animated, { FadeIn, FadeInDown, ReduceMotion, useAnimatedStyle, useShared
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
-import { CardView } from "@/components/CardView";
+import { CardView, HeldCardArt, warmCardArt } from "@/components/CardView";
 import { figureOf } from "@/components/parts/figureModel";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
 import { Slab } from "@/components/parts/Slab";
@@ -206,6 +206,7 @@ export function TutorialStage({
   pass?: StageKey;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  useEffect(warmCardArt, []);
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
   const { k, lying, table, felt, seat, keys, header: head } = layout;
   const gone = new Set([...(played ?? []), ...(given ? [given] : [])].map(({ id }) => id));
@@ -230,6 +231,7 @@ export function TutorialStage({
       ) : (
         <RoomBackdrop />
       )}
+      <HeldCardArt />
       <View style={[styles.at, { left: head.x, top: head.y, width: head.w }]}>{header}</View>
       <View pointerEvents="none" style={[styles.at, boxStyle(seat.at)]}>
         <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} scale={k} />
