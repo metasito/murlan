@@ -371,9 +371,12 @@ export const BombFx = {
   sparkSizes: [0.9, 1.4, 2],
   sparkLifeSec: [0.4, 0.95],
   ember: '#FFC72C',
-  pieceCount: 16,
-  pieceSizes: [5, 9],
-  pieceLifeSec: [0.6, 1.1],
+  pieceCount: 11,
+  /** Their radii; one in every `nearEvery` comes up toward the eye, growing by `nearGrow` a second. */
+  pieceSizes: [8, 13],
+  nearEvery: 4,
+  nearGrow: 16,
+  pieceLifeSec: [0.8, 1.25],
   emberCount: 18,
   emberLifeSec: [0.7, 1.3],
 } as const;

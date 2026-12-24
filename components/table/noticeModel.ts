@@ -21,7 +21,7 @@ const MOCKUP = {
   ".chip": CHIP,
   ".floatchip": CHIP,
   // content-box: 15 px and its two 1 px edges
-  ".cchip": { height: 15, padX: 9, gapX: 0, radius: FULL, font: 10, weight: 700, tracking: 0.2 },
+  ".cchip": { height: 17, padX: 9, gapX: 3, radius: FULL, font: 13, weight: 700, tracking: 0 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
   "#n-offline": EXTRA_PILL,
@@ -242,9 +242,9 @@ export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
 }
 
 const FLOAT_TOP = 300;
-const PILE_NOTE_BELOW = 57;
+const PILE_NOTE_BELOW = 58.2;
 
-/** The exchange's label: `#xcchip`'s centre, down from the pile's, in tests/e2e/fixtures/exchange-legs (`.cchip` at 282 under `PILE` at 222), 3 px higher: at 60 the label meets a raised hand on a phone with a home indicator. */
+/** The exchange's label: `#xcchip`'s centre, down from the pile's, in tests/e2e/fixtures/exchange-legs (`.cchip` at 282 under `PILE` at 222), 2 px higher: at 60 the label meets a raised hand on a phone with a home indicator. */
 export function pileNoteBelowPile(scale: number): number {
   return at(PILE_NOTE_BELOW, scale);
 }

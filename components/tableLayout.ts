@@ -19,11 +19,10 @@ import { computeTableFrame, rimOf, topBandHeight, topSeatY, type EdgeInsets, typ
 export const PILE_MIN_H = 80;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
-/** How far over the pile's middle the side seats' middles stand, in points of the furniture. */
-const SIDES_ABOVE_PILE = 21;
-/** The carved suit's middle under the rim's top edge, which the pile stands on where a rise of `PILE_RISE` over halfway between the hands reaches it. */
+/** The carved suit's middle under the rim's top edge, in points of the furniture, and how far over it the side seats' middles stand; the suit counts as no higher than `SUIT_UP` over halfway between the hands. */
 const SUIT_IN = 131;
-const PILE_RISE = 30;
+const SUIT_UP = 30;
+const SIDES_ABOVE_SUIT = 21;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
@@ -183,8 +182,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const backsTop = handFloor - reachOf(handCardSize(scale, false, true));
   const rim = rimOf(frame, width, height, scale);
   const halfway = (midTop + handTop) / 2;
-  const onSuit = Math.min(halfway, Math.max(rim.y + SUIT_IN * u, halfway - PILE_RISE * u));
-  const pileY = Math.max(midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2, Math.min(onSuit, liftClear));
+  const onSuit = Math.min(halfway, Math.max(rim.y + SUIT_IN * u, halfway - SUIT_UP * u));
+  const highest = midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2;
+  const pileY = Math.max(highest, Math.min(halfway, liftClear));
+  const seatsAbove = Math.max(highest, Math.min(onSuit, liftClear)) - SIDES_ABOVE_SUIT * u;
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
   const { sideReach, sideH, topW } = drawnFanBounds(scale);
@@ -192,7 +193,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
   const noteH = Math.ceil(tableNoteRowH(scale));
-  const sideY = Math.max(rim.y + frame.pad + sideH / 2, Math.min(pileY - SIDES_ABOVE_PILE * u, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideH / 2));
+  const sideY = Math.max(rim.y + frame.pad + sideH / 2, Math.min(seatsAbove, btnY - phraseRoomH(scale) - seatFoot, resultY - handGap - noteH - sideH / 2));
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };

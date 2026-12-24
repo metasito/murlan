@@ -10,7 +10,7 @@ import { RingLook } from "@/lib/theme";
 import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, type EffectsProps } from "./effects";
 import { tableRng } from "./particles";
-import { CELLS, D, DRAW_STRIDE, ENAMEL, HALO, SHEET, SPARK_LEN } from "./particleSprites";
+import { CELLS, D, DRAW_STRIDE, ENAMEL, HALO, pieceFaces, SHEET, SPARK_LEN } from "./particleSprites";
 import { useLandingReaction } from "./useLandingReaction";
 
 /** A denser canvas than this costs more to clear than its small shapes gain. */
@@ -26,10 +26,17 @@ function bakeSheet(): HTMLCanvasElement {
     const y = cell.y + cell.cy;
     c.fillStyle = c.strokeStyle = "#fff";
     if (cell.path) {
-      const g = c.createLinearGradient(0, cell.y, 0, cell.y + cell.h);
+      const g = c.createLinearGradient(0, -cell.r, 0, cell.r);
       ENAMEL.forEach(([at, grey]) => g.addColorStop(at, grey));
-      c.fillStyle = g;
-      c.fill(new Path2D(cell.path));
+      const outline = new Path2D(cell.path);
+      pieceFaces(cell.r).forEach(({ across, layers }, f) => {
+        for (const { dx, dy, grey } of layers) {
+          c.setTransform(across, 0, 0, 1, x + dx, y + f * cell.h + dy);
+          c.fillStyle = grey ?? g;
+          c.fill(outline);
+        }
+      });
+      c.setTransform(1, 0, 0, 1, 0, 0);
     } else if (cell.shape === "spark") {
       c.lineWidth = 2 * cell.r;
       c.lineCap = "round";

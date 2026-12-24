@@ -53,25 +53,28 @@ export function TablePicture({ rim }: { rim: Rect }) {
 
 const SUIT_LIGHT_FOR = Motion.landing.bombLight;
 
-const LIGHT: Record<TableFeltId, { seat: () => number; hand: () => number }> = {
+const LIGHT: Record<TableFeltId, { seat: () => number; hand: () => number; suit: () => number }> = {
   verde: {
     seat: () => require("../../assets/images/table/light_turn_verde.webp") as number,
     hand: () => require("../../assets/images/table/light_hand_verde.webp") as number,
+    suit: () => require("../../assets/images/table/light_suit_verde.webp") as number,
   },
   blu: {
     seat: () => require("../../assets/images/table/light_turn_blu.webp") as number,
     hand: () => require("../../assets/images/table/light_hand_blu.webp") as number,
+    suit: () => require("../../assets/images/table/light_suit_blu.webp") as number,
   },
   bordeaux: {
     seat: () => require("../../assets/images/table/light_turn_bordeaux.webp") as number,
     hand: () => require("../../assets/images/table/light_hand_bordeaux.webp") as number,
+    suit: () => require("../../assets/images/table/light_suit_bordeaux.webp") as number,
   },
   notte: {
     seat: () => require("../../assets/images/table/light_turn_notte.webp") as number,
     hand: () => require("../../assets/images/table/light_hand_notte.webp") as number,
+    suit: () => require("../../assets/images/table/light_suit_notte.webp") as number,
   },
 };
-const SUIT_LIGHT = () => require("../../assets/images/table/light_suit.webp") as number;
 
 const GLIDE = Easing.inOut(Easing.quad);
 
@@ -132,6 +135,7 @@ const READY_LIGHT = 0.6;
 export function ClothLight({ rim, landing, armed }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean> }) {
   const reduceMotion = usePrefersReducedMotion();
   const answer = motionMs("tap", reduceMotion);
+  const light = LIGHT[useTableFeltId()];
   const ready = useOwnedValue(0);
   useAnimatedReaction(
     () => armed.value,
@@ -154,7 +158,7 @@ export function ClothLight({ rim, landing, armed }: { rim: Rect; landing: Shared
     >
       <Animated.Image
         testID="suit-light"
-        source={SUIT_LIGHT()}
+        source={light.suit()}
         resizeMode="stretch"
         style={[
           styles.at,

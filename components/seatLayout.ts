@@ -27,7 +27,7 @@ export const KEY_ASPECT = 78 / 64;
 const CONTROL_FULL_SCALE = 1.2;
 const CONTROL_GROWTH_PAST = 0.5;
 /** GIOCA's sub-label, under its word: two lines at most. */
-export const KEY_SUB_FS = 10;
+export const KEY_SUB_FS = 13;
 /** The hairline round a lit or soft key's face. */
 export const KEY_BORDER = 1;
 /** A comfortable thumb, in physical points — never `48 * scale`. */

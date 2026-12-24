@@ -80,21 +80,35 @@ export function pileReachBelow(n: number, cardW: number, cardH: number): number 
   return (cardH * Math.cos(turn) + cardW * Math.sin(turn)) / 2;
 }
 
-/** A play lies a little toward the seat it came from, its foot turned to it; a wide one turns less, so its ends stay on the cloth. */
-const LEAN: Record<FlyDirection, { x: number; y: number; deg: number }> = {
-  left: { x: -5, y: 0, deg: 4 },
-  right: { x: 5, y: 0, deg: -4 },
-  top: { x: 0, y: -4, deg: 0 },
-  bottom: { x: 0, y: 3, deg: 0 },
-};
+/** A play lies turned about the pile's middle, its foot to the seat it came from; a wide one turns less, so its ends stay on the cloth. */
+const LEAN: Record<FlyDirection, number> = { left: 4, right: -4, top: 0, bottom: 0 };
 const LEAN_PER_CARD = 0.3;
 
-export function leanTo(dir: FlyDirection, slots: CardSlot[], cardW: number): CardSlot[] {
-  const { x, y, deg } = LEAN[dir];
-  const turn = deg / (1 + LEAN_PER_CARD * (slots.length - 1));
+function leanTo(dir: FlyDirection, slots: CardSlot[]): CardSlot[] {
+  const turn = LEAN[dir] / (1 + LEAN_PER_CARD * (slots.length - 1));
   const r = (turn * Math.PI) / 180;
-  const u = cardW / MOCKUP_CARD_W;
-  return slots.map((s) => ({ x: x * u + s.x * Math.cos(r) - s.y * Math.sin(r), y: y * u + s.x * Math.sin(r) + s.y * Math.cos(r), rot: s.rot + turn }));
+  return slots.map((s) => ({ x: s.x * Math.cos(r) - s.y * Math.sin(r), y: s.x * Math.sin(r) + s.y * Math.cos(r), rot: s.rot + turn }));
+}
+
+/** Where a play's `n` cards of `cardW` by `cardH` lie on the felt, thrown from `dir`, and how far they reach to either side of the pile's middle. */
+export function fieldSlots(n: number, dir: FlyDirection, cardW: number, cardH: number, roomW: number): { slots: CardSlot[]; reach: number } {
+  const slots = leanTo(dir, pileSlots(n, cardW, roomW, cardH));
+  return { slots, reach: (slots[n - 1].x - slots[0].x + cardW) / 2 };
+}
+
+/** The beaten play's place beside the one that beat it, in shares of a card, and what a hard landing adds to it: out to the left and never up, where the top seat's hand hangs. */
+const BEATEN = { x: 0.3, y: 0.02, deg: 4 };
+const KNOCKED = { x: 0.6, y: 0.05, deg: 8 };
+const TURN_PER_CARD = 0.2;
+
+/** `under`: 1 lying beaten; `knock`: how far past that it was struck; `beyond`: how far the play over it reaches past its side, in points. */
+export function beatenPose(under: number, knock: number, card: { w: number; h: number; n: number; beyond: number }): { x: number; y: number; rot: number } {
+  "worklet";
+  return {
+    x: -under * card.beyond - (under * BEATEN.x + knock * KNOCKED.x) * card.w,
+    y: (under * BEATEN.y + knock * KNOCKED.y) * card.h,
+    rot: -(under * BEATEN.deg + knock * KNOCKED.deg) / (1 + TURN_PER_CARD * (card.n - 1)),
+  };
 }
 
 /** `roomW` bounds the cards as drawn: the outer two are turned `SLOT_ROT` a step, which takes their corners past their slots. */

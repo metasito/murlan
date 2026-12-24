@@ -29,7 +29,7 @@ import { RingLook } from "@/lib/theme";
 import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, type EffectsProps } from "./effects";
 import { PARTICLE_BUDGET } from "./particles";
-import { CELLS, D, DRAW_STRIDE, ENAMEL, HALO, SHEET, SPARK_LEN } from "./particleSprites";
+import { CELLS, D, DRAW_STRIDE, ENAMEL, HALO, pieceFaces, SHEET, SPARK_LEN } from "./particleSprites";
 import { useLandingReaction } from "./useLandingReaction";
 
 function bakeSheet(): SkImage | null {
@@ -46,8 +46,19 @@ function bakeSheet(): SkImage | null {
     paint.setColor(white);
     const path = cell.path && Skia.Path.MakeFromSVGString(cell.path);
     if (path) {
-      paint.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: cell.y }, { x: 0, y: cell.y + cell.h }, ENAMEL.map(([, grey]) => Skia.Color(grey)), ENAMEL.map(([at]) => at), TileMode.Clamp));
-      canvas.drawPath(path, paint);
+      const side = Skia.Paint();
+      side.setAntiAlias(true);
+      paint.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: -cell.r }, { x: 0, y: cell.r }, ENAMEL.map(([, grey]) => Skia.Color(grey)), ENAMEL.map(([at]) => at), TileMode.Clamp));
+      pieceFaces(cell.r).forEach(({ across, layers }, f) => {
+        for (const { dx, dy, grey } of layers) {
+          canvas.save();
+          canvas.translate(x + dx, y + f * cell.h + dy);
+          canvas.scale(across, 1);
+          if (grey) side.setColor(Skia.Color(grey));
+          canvas.drawPath(path, grey ? side : paint);
+          canvas.restore();
+        }
+      });
     } else if (cell.shape === "spark") {
       paint.setStyle(PaintStyle.Stroke);
       paint.setStrokeWidth(2 * cell.r);
