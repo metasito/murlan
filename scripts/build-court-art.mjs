@@ -25,7 +25,12 @@ const BASE = "https://raw.githubusercontent.com/hayeah/playing-cards-assets/mast
 const FRAME = { x0: 0.1305, x1: 0.8715, y0: 0.0899, y1: 0.9122 };
 /** The frame's width in pixels: 3x on a phone's hand card, 2x on a tablet's. */
 const FRAME_W = 192;
-const QUALITY = 88;
+const QUALITY = 82;
+/**
+ * Each pixel shares a little with its neighbours: the lace is one pixel fine, and a 2x phone draws the art at under
+ * half size, where unsoftened it stipples. Not a CSS blur, which rounds a radius this small to nothing or to twice it.
+ */
+const SOFTEN = '<svg style="position:absolute;width:0;height:0"><filter id="soften" color-interpolation-filters="sRGB"><feConvolveMatrix order="3" kernelMatrix="1 2 1 2 8 2 1 2 1"/></filter></svg>';
 
 const INKS = { gold: "#C19A3D", navy: "#22376B", mist: "#8C97B5", moss: "#8E7A45", pine: "#3D4250", red: Colors.heart, ink: Colors.cardInk };
 
@@ -44,7 +49,7 @@ for (const name of NAMES) {
   if (!res.ok) throw new Error(`${name}.svg: HTTP ${res.status}`);
   const svg = (await res.text()).replace(/<\?xml[^>]*>|<!DOCTYPE[^>]*>/g, "");
   await page.setViewportSize({ width: renderW, height: 2 * renderW });
-  await page.setContent(`<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block;width:${renderW}px;height:auto}</style>${svg}`);
+  await page.setContent(`<!doctype html><style>html,body{margin:0;background:transparent}svg{display:block;width:${renderW}px;height:auto;filter:url(#soften)}</style>${svg}${SOFTEN}`);
   const { height, marks } = await page.evaluate((inks) => {
     const root = document.querySelector("svg");
     const card = root.getBoundingClientRect();

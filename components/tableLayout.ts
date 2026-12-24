@@ -184,6 +184,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handFloor = handWindow.y + handWindow.h;
   const liftClear = handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH;
   const handTop = handFloor - handVisibleH(handCardH);
+  const backs = handCardSize(scale, false, true);
+  const backsTop = handFloor - (backs.h - (backs.restH - handVisibleH(backs.restH)) - backs.drop);
   const rim = rimOf(frame, width, height, scale);
   const halfway = (midTop + handTop) / 2;
   const onSuit = Math.min(halfway, Math.max(rim.y + SUIT_IN * u, halfway - PILE_RISE * u));
@@ -292,7 +294,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pileBand,
     pile,
     handZone,
-    dock: { x: frame.tableLeft, y: Math.max(handZone.y - knob, pileY + pileReachBelow(WIDEST_DEAL, CARD_W(scale * FIELD_SCALE), 2 * pileHalfH)), w: tableW, h: knob },
+    dock: { x: frame.tableLeft, y: Math.max(backsTop - handGap - knob, pileY + pileReachBelow(WIDEST_DEAL, CARD_W(scale * FIELD_SCALE), 2 * pileHalfH)), w: tableW, h: knob },
     handWindow,
     handCeiling: handFloor - pileFoot,
     placed: {

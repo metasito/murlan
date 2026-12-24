@@ -1362,7 +1362,7 @@ export function GameTable({
               >
               <A11yVeil veil={handVeil}>
               {wentOut ? (
-                <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
+                <View style={[styles.finishedRow, { height: dock ? layout.handZone.y + layout.handZone.h - layout.dock.y - layout.dock.h : handVisibleH(handCardH) }]}>
                   {!gameState.roundOver && <WaitingLine scale={scale} />}
                 </View>
               ) : (

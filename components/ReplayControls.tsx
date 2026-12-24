@@ -21,7 +21,7 @@ import {
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { cardRankText } from "@/lib/cardNames";
 import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, Font, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, TableLook, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yValue } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -363,6 +363,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.sm,
     paddingHorizontal: Spacing.md,
+    borderRadius: Radius.key,
+    backgroundColor: TableLook.ink,
+    boxShadow: `inset 0 0 0 1px ${TableLook.inkEdge}`,
   },
   button: {
     minWidth: TOUCH_TARGET_MIN,
@@ -370,12 +373,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.key,
-    backgroundColor: Colors.chipFill,
-    borderWidth: 1,
-    borderColor: Colors.controlEdge,
   },
   transportCompact: { gap: Spacing.xs, paddingHorizontal: Spacing.sm },
-  buttonPrimary: { backgroundColor: Colors.action, borderColor: Colors.action },
+  buttonPrimary: { backgroundColor: Colors.action },
   buttonText: {
     fontFamily: Font.title,
     fontSize: FontSize.sm,

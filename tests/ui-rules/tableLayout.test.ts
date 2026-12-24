@@ -260,7 +260,10 @@ describe("the replay dock", () => {
       const l = phoneTable(width, height, NO_INSETS);
       const pileBottom = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2;
       assert.ok(l.dock.y >= pileBottom - 1e-6, `the dock starts ${pileBottom - l.dock.y} above the pile's foot`);
-      assert.ok(l.dock.y + l.dock.h <= l.window.height, "the dock is on the window");
+      const backs = handCardSize(l.scale, false, true);
+      const shown = backs.h - backs.drop - (backs.restH - handVisibleH(backs.restH));
+      const over = l.handZone.y + l.handZone.h - shown - (l.dock.y + l.dock.h);
+      assert.ok(Math.abs(over - PILE_HAND_GAP * l.scale) < 1e-6, `the dock stands ${over} above the watched hand`);
       for (const side of ["left", "right"] as const) {
         const seat = l.seats[side];
         const apart = l.dock.y >= seat.y + seat.h || l.dock.y + l.dock.h <= seat.y;

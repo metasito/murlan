@@ -137,13 +137,6 @@ const Palette = {
   shadow:       '#000000',
   border:       light(0.12),
   borderStrong: light(0.22),
-  // The chips over the felt. The prototype gets away with rgba(3,14,9,.55)
-  // because it also carries `backdrop-filter: blur(6px)`, which React Native
-  // has no equivalent for on any platform — without the blur behind it the
-  // sheerer fill drops the chip's own label under 4.5:1 on the felt's lit
-  // stop (tests/ui-rules/contrast.test.ts). The extra opacity buys back what the blur
-  // was doing.
-  chipFill:     'rgba(3,14,9,0.72)',
   track:        light(0.12), // an empty progress line
   badgeInk:     '#241A06',                // text on a gold badge
   overlay:      'rgba(4,6,20,0.82)',
