@@ -110,7 +110,7 @@ const TABLE_FONT_SCALE_MAX = 1.2;
 // What iOS goes up to with no cap at all — the state the prop exists to refuse.
 const IOS_MAX_TEXT_SCALE = 3.1;
 /** The pass key's label, the widest a key reads in Italian. */
-const PASSA = "PASSA";
+const PASSA = "Passa";
 
 interface Clipped {
   label: string;

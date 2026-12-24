@@ -22,7 +22,7 @@ import { cancelLandingPulses, runLandingPulses } from "@/lib/device/feedback";
 import type { RoundOutcome } from "@/lib/game/matchState";
 import { Hold, Motion, motionMs } from "@/lib/theme";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
-import { useLoop, useOwnedValue } from "@/lib/motion";
+import { useOwnedValue } from "@/lib/motion";
 import { useLandingReaction } from "@/components/table/useLandingReaction";
 import type { LandingSignal } from "@/components/table/useFlightClock";
 import type { TableTimeline } from "@/components/table/tableTimeline";
@@ -334,21 +334,10 @@ export function useTableFeedback({
   };
 }
 
-/** GIOCA's own cues: the bloom while a staged play is legal, the flash as the staging changes. */
-export function useGiocaCues(playable: boolean, selectedCount: number, onMove: boolean) {
+/** GIOCA's own cues: the flash as the staging changes. */
+export function useGiocaCues(selectedCount: number, onMove: boolean) {
   const reduceMotion = usePrefersReducedMotion();
   const flash = useOwnedValue(0);
-  const glow = useOwnedValue(0);
-
-  const blooming = playable && !reduceMotion;
-  useLoop(glow, blooming ? () => {
-    const breath = (to: number) =>
-      withTiming(to, { duration: Motion.duration.dwell, easing: Easing.inOut(Easing.sin) });
-    return { cycle: withSequence(breath(1.0), breath(0.35)) };
-  } : null);
-  useEffect(() => {
-    if (!blooming) glow.set(reduceMotion && playable ? 0.6 : withTiming(0, { duration: Motion.duration.tap }));
-  }, [blooming, playable, reduceMotion, glow]);
 
   // Seeded with the count it mounts over: GIOCA remounts when the seat stops spectating, and a
   // staging that was already there is no change to flash for.
@@ -366,8 +355,5 @@ export function useGiocaCues(playable: boolean, selectedCount: number, onMove: b
   }, [selectedCount, onMove, reduceMotion, flash]);
 
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value }));
-  // Opacity only, on the childless sibling behind the button. A shadow written
-  // per frame is main-thread paint the browser cannot composite.
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-  return { flashStyle, glowStyle };
+  return { flashStyle };
 }

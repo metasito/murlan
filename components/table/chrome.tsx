@@ -175,38 +175,44 @@ export const sharedTableStyles = StyleSheet.create({
   handSection: { position: "absolute" },
 });
 
+/** `level` is the opacity it stands at while shown; `rise` how far up it comes as it fades in. */
+interface Fade {
+  level?: number;
+  rise?: number;
+}
+
 /**
  * The HUD chips and the reactions trigger fade rather than vanish under focus
  * mode — kept mounted throughout, so a timer or an in-flight animation living
  * inside them (the turn countdown included) is never torn down and restarted
  * by a toggle that is about decluttering the felt, not about the turn itself.
  */
-export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void) {
-  const fade = useOwnedValue(1);
+export function useFocusFade(focusMode: boolean, onShown?: (shown: true) => void, { level = 1, rise = 0 }: Fade = {}) {
+  const fade = useOwnedValue(focusMode ? 0 : level);
   const reduceMotion = usePrefersReducedMotion();
 
   useEffect(() => {
-    const target = focusMode ? 0 : 1;
+    const target = focusMode ? 0 : level;
     if (reduceMotion) {
       cancelAnimation(fade);
       fade.set(target);
-      if (target === 1 && onShown) onShown(true);
+      if (!focusMode && onShown) onShown(true);
       return;
     }
     fade.set(
       withTiming(target, { duration: Motion.duration.travel }, (finished) => {
-        if (finished && target === 1 && onShown) scheduleOnRN(onShown, true);
+        if (finished && !focusMode && onShown) scheduleOnRN(onShown, true);
       })
     );
-  }, [focusMode, reduceMotion, fade, onShown]);
+  }, [focusMode, level, reduceMotion, fade, onShown]);
 
-  return useAnimatedStyle(() => ({ opacity: fade.value }));
+  return useAnimatedStyle(() => (rise ? { opacity: fade.value, transform: [{ translateY: (1 - fade.value) * rise }] } : { opacity: fade.value }));
 }
 
 /** `useFocusFade` for something tapped: out of reach as soon as it starts to go, and back in reach only once it has faded in. */
-export function useReachFade(shown: boolean) {
+export function useReachFade(shown: boolean, fade?: Fade) {
   const [arrived, setArrived] = useState(shown);
   if (!shown && arrived) setArrived(false);
-  const style = useFocusFade(!shown, setArrived);
+  const style = useFocusFade(!shown, setArrived, fade);
   return { style, pointerEvents: shown && arrived ? undefined : ("none" as const) };
 }

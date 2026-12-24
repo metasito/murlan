@@ -13,7 +13,7 @@ import path from "node:path";
 import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
-import { CardFaceGradient, Colors, FeltGradients, Gradient } from "../../lib/tokens.ts";
+import { CardFaceGradient, Colors, FeltGradients, Gradient, TableLook } from "../../lib/tokens.ts";
 import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
@@ -483,8 +483,7 @@ const ANY_STOP = [0, 1, 2, 3, 4];
  */
 type Backdrop = { plate?: string | string[]; gradient?: readonly string[]; stops?: number[]; measuredBy?: string };
 const MEASURED = { measuredBy: "tests/e2e/seatNameContrast.spec.ts" };
-const GIOCA = [...Gradient.playButton, ...sourceArray("GIOCA_GRADIENT_PRESSED")];
-const PASSA = [...Gradient.garnet, ...sourceArray("PASS_GRADIENT_PRESSED")];
+const OFF_KEY = [TableLook.off.face, TableLook.off.face];
 const SHEET = sourceArray("SHEET_GRADIENT");
 const SCORE_PILL = { gradient: [Colors.scorePillTop, Colors.scorePillFoot] };
 const SCORE_ROW = { ...SCORE_PILL, plate: "styles.rowMine" };
@@ -492,12 +491,10 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/ReactionLayer.tsx:styles.phraseName": { plate: "styles.phrase" },
   "components/ReactionLayer.tsx:styles.phraseWords": { plate: "styles.phrase" },
   "components/ReactionLayer.tsx:styles.phraseBtnText": { plate: ["styles.panel", "styles.phraseBtn", "styles.emojiBtnPressed"] },
-  "components/table/actions.tsx:styles.playBtnLabel": { gradient: GIOCA },
-  "components/table/actions.tsx:styles.playBtnSub": { gradient: GIOCA },
-  // PASSA's dim fill is a sibling of its label, not an ancestor; both buttons draw the same one.
-  "components/table/actions.tsx:styles.btnDimLabel": { plate: "styles.btnDimFace" },
-  "components/table/actions.tsx:styles.softLabel": { plate: "styles.btnDimFace" },
-  "components/table/actions.tsx:styles.passBtnLabel": { gradient: PASSA },
+  "components/table/actions.tsx:styles.goldLabel": { gradient: [TableLook.gold, TableLook.gold] },
+  "components/table/actions.tsx:styles.redLabel": { gradient: [TableLook.alarm, TableLook.alarm] },
+  "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
+  "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/scorePill.tsx:styles.you": SCORE_PILL,
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,
@@ -538,7 +535,7 @@ const ON_TABLE: Record<string, Backdrop> = {
 };
 
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
-const DISABLED = new Set(["components/table/actions.tsx:styles.btnDimLabel"]);
+const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel"]);
 
 test("every <TableText> style is one this audit can follow to a sheet the modules made", () => {
   assert.deepEqual(FOUND.unread.map((u) => u.text), [], "a style the audit cannot read passes it by not looking: name it through a StyleSheet entry");

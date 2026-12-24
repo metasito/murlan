@@ -163,6 +163,9 @@ const FOCUS_AFTER = [`${byTestId("left-table")} [role="button"]`, `${byTestId("r
 const NO_DISMISS = () => {};
 /** How far below its place the round's result rises from, at scale 1. */
 const NOTE_RISE = 8;
+/** The keys rise into place as the turn comes to the viewer, and the hand brightens from this. */
+const KEY_RISE = 26;
+const HAND_UNLIT = 0.91;
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
 const trickStart = () => event([{ kind: "trickStart" }]);
@@ -918,10 +921,10 @@ export function GameTable({
   const countdown = useCountdown(turn.window);
   // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
   useTurnLag(countdown, turn.clockSeat === gameState.currentTurnIndex ? players[turn.clockSeat]?.name : undefined);
-  const keys = keysShown({ roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, isNewTrick, matchOnTable });
-  const passaFade = useReachFade(keys.passa);
-  const giocaFade = useReachFade(keys.gioca);
-  const handFade = useReachFade(keys.hand);
+  const keys = keysShown({ asked: handUp, roundOver: gameState.roundOver, isFinished, exchangeOpen: exchange.open, isNewTrick, matchOnTable });
+  const passaFade = useReachFade(keys.passa, { rise: KEY_RISE * layout.furniture });
+  const giocaFade = useReachFade(keys.gioca, { rise: KEY_RISE * layout.furniture });
+  const handFade = useReachFade(keys.hand, { level: handUp ? 1 : HAND_UNLIT });
   const handVeil = a11yVeiled(!keys.hand);
 
   const startCardDue = gameState.openingCard !== null;

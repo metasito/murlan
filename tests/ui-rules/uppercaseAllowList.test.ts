@@ -13,7 +13,6 @@ const UPPERCASE = /textTransform\s*:[^,}]*?["']uppercase["']|\.to(?:Locale)?Uppe
 // Type.key is the table keys' and the match-board buttons' style.
 const KEYS: Record<string, number> = {
   "lib/tokens.ts": 1,
-  "components/table/actions.tsx": 1,
 };
 
 // Capitals that are not display: a code, a hex, a first letter of a sentence, a width measure.

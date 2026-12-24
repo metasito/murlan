@@ -232,7 +232,7 @@ export function tableRects(input: {
       hand,
     },
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
-    bleed: { hand: { bottom: row.crop + row.tiltOverhang } },
+    bleed: { hand: { bottom: row.crop + row.tiltOverhang + size.drop } },
     aligns: {
       hudCombo: "flex-start",
       pileNote: "center",

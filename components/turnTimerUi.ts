@@ -22,9 +22,9 @@ export function passKeyOf(facts: TurnFacts): PassKey {
   return PASS_KEY[turnAction({ exchangeOpen: facts.exchangeOpen, leading: facts.isNewTrick })];
 }
 
-/** Which of the keys and the hand are on the table: a key that can do nothing fades out rather than standing dimmed. */
-export function keysShown(i: { roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
-  const playing = !i.roundOver && !i.isFinished;
+/** Which of the keys and the hand are on the table: the keys stand there only while the viewer is `asked` for a play or a card to give. */
+export function keysShown(i: { asked: boolean; roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
+  const playing = i.asked && !i.roundOver && !i.isFinished;
   return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable };
 }
 
@@ -131,24 +131,12 @@ export interface TurnClock {
 export interface TurnPresentation {
   chip: { text: string; spoken: string; lit: boolean };
   clock: TurnClock;
-  /** Whether PASSA and GIOCA count down the viewer's own deadline in its urgent window. */
-  keyClock: boolean;
   /** Whether the seat on the clock draws its ring. */
   seatClock: boolean;
   /** The seat whose ring sweeps: the one the table shows on move, or the exchange winner while the exchange is open. */
   clockSeat: number | null;
   /** The one window the chip and the ring both read. */
   window: { seconds: number; resetKey: string; running: boolean; held: boolean; onExpire?: () => void };
-}
-
-/** Whether PASSA and GIOCA draw their clock, `msLeft` before a `seconds` deadline: in its urgent window only. */
-export function keyClockShows(msLeft: number, seconds: number): boolean {
-  return msLeft <= urgentThresholdSeconds(seconds) * 1000;
-}
-
-/** Whether the turn chip draws its seconds: a revealed count, unless PASSA and GIOCA are drawing it already. */
-export function chipDrawsSeconds(turn: { revealed: boolean; keyClock: boolean }, secondsLeft: number, seconds: number): boolean {
-  return turn.revealed && !(turn.keyClock && keyClockShows(secondsLeft * 1000, seconds));
 }
 
 /** The turn chip, its countdown and the seat ring's, from one reading of the turn. */
@@ -203,7 +191,6 @@ export function turnPresentation(i: {
       lit: exchange.chip === null ? state === "yourTurn" : exchange.choiceOpen && exchange.viewerIsWinner,
     },
     clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: true },
-    keyClock: !vote && active && clockShown,
     seatClock,
     clockSeat: seatClock ? onClock : null,
     window: vote

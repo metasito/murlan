@@ -8,16 +8,15 @@
 //
 // Imports lib/tokens — the same palette — not lib/theme, whose Shadow helper pulls
 // react-native in; that and the extension — docs/agents/checks.md, "Node's TypeScript loader".
-import { Colors, Garnet, Gradient, FeltGradients, NoticePalette, Selected, TablePlain } from "../../lib/tokens.ts";
+import { Colors, Gradient, FeltGradients, NoticePalette, Selected, TableLook, TablePlain, over } from "../../lib/tokens.ts";
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourceArrays } from "../helpers/contrastColours.ts";
+import { BODY_MIN, LARGE_MIN, resolve } from "../helpers/contrastColours.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const sourceArray = sourceArrays(root, readsOf(root, "tests/native/tableTextContrast.test.tsx"));
 
 test("lib/contrast reads hex pairs either way round, from 1:1 to 21:1", () => {
   assert.equal(relativeLuminance([255, 255, 255]), 1);
@@ -172,35 +171,18 @@ test("Colors.dangerInk on Colors.danger clears body text contrast (button labels
   assert.ok(ratio >= BODY_MIN, `dangerInk vs danger: ${ratio.toFixed(2)}:1`);
 });
 
-// --- The table's two keys: GIOCA and PASSA (components/table/actions.tsx) --
-// Both labels sit on a raked gradient rather than a flat fill, so the pair to
-// check is the label against each stop the gradient actually visits —
-// including the pressed variant, which is on screen for exactly as long as
-// the finger reading the label is still down. FontSize.lg (18) Rajdhani Bold
-// falls short of the 18.66px bold floor, so BODY_MIN applies, same as
-// components/MenuButton.tsx's own primary label a few lines below.
-
-// Both the resting gradient (Gradient.playButton, a real token — not a copy)
-// and the pressed one (GIOCA_GRADIENT_PRESSED, a component-local array) are
-// read rather than retyped, so a stop either one adds is caught without
-// anyone remembering to mirror it here.
-const GIOCA_GRADIENT_STOPS = [...new Set([...Gradient.playButton, ...sourceArray("GIOCA_GRADIENT_PRESSED")])];
-
-for (const stop of GIOCA_GRADIENT_STOPS) {
-  test(`GIOCA's label (Colors.bg) clears body text contrast on gradient stop ${stop}`, () => {
-    const ratio = contrastRatio(Colors.bg, stop);
-    assert.ok(ratio >= BODY_MIN, `bg vs ${stop}: ${ratio.toFixed(2)}:1`);
-  });
-}
-
-const PASSA_GRADIENT_STOPS = [...new Set([...Gradient.garnet, ...sourceArray("PASS_GRADIENT_PRESSED")])];
-
-for (const stop of PASSA_GRADIENT_STOPS) {
-  test(`PASSA's label (Garnet.label) clears body text contrast on gradient stop ${stop}`, () => {
-    const ratio = contrastRatio(Garnet.label, stop);
-    assert.ok(ratio >= BODY_MIN, `Garnet.label vs ${stop}: ${ratio.toFixed(2)}:1`);
-  });
-}
+// --- The table's keys (components/table/actions.tsx) --
+// The label shrinks under the large-text bar on a small phone, so body contrast applies throughout.
+test("the keys' labels clear body text contrast on their faces", () => {
+  for (const [what, ink, face] of [
+    ["Gioca", TableLook.ink, TableLook.gold],
+    ["Passa", Colors.white, TableLook.alarm],
+    ["a key with nothing to play", over(TableLook.off.face, TableLook.gold, 0.72), TableLook.off.face],
+  ] as const) {
+    const ratio = contrastRatio(ink, face);
+    assert.ok(ratio >= BODY_MIN, `${what}: ${ratio.toFixed(2)}:1`);
+  }
+});
 
 // components/MenuButton.tsx's own primary label — the reference the two above
 // are held to. Confirms the home screen's gold buttons are not the same

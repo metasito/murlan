@@ -217,7 +217,7 @@ export function layoutHandRow(input: {
   ceiling: number;
 }): HandRow {
   const { ids, size, availW, bottomPad } = input;
-  const { w, h } = size;
+  const { w, h, drop } = size;
   const n = ids.length;
   const heldAt = input.held == null ? -1 : ids.indexOf(input.held);
   const parting = input.held == null ? input.arriving : undefined;
@@ -237,7 +237,7 @@ export function layoutHandRow(input: {
   const tiltOverhang = (w * Math.sin(tiltRad) + h * Math.cos(tiltRad) - h) / 2;
   const baseOverFloor = arcRise / 2;
   const base = HAND_ZONE_H(size.restH, bottomPad) / 2 - bottomPad - baseOverFloor;
-  const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang;
+  const reach = baseOverFloor + full.cards.reduce((m, at) => Math.max(m, visibleH - at.y), 0) + tiltOverhang - drop;
   const lift = chosenLift(h, input.ceiling - reach);
   const fanRise = arcRise + lift;
   const width = scrollable ? totalW : Math.min(totalW, availW);
@@ -254,16 +254,16 @@ export function layoutHandRow(input: {
     const hitW = hitWidth(slot, arcLefts, w);
     strips.lefts.push(mid + at.x);
     strips.widths.push(hitW);
-    strips.tops.push(home.y);
+    strips.tops.push(home.y + drop);
     strips.rots.push(home.rot);
     return {
       left: mid + home.x,
-      bottom: -crop - home.y,
+      bottom: -crop - home.y - drop,
       rot: home.rot,
       shift: at.x - home.x,
       hitW,
       restX: home.x + w / 2,
-      restY: base + crop + home.y - h / 2,
+      restY: base + crop + home.y + drop - h / 2,
     };
   });
   return {
@@ -289,7 +289,7 @@ export function layoutHandRow(input: {
     arrivalRise: exchangeArrivalRise(size.restH, bottomPad, arcRise / 2),
     cards,
     strips,
-    slots: full.cards.map((at) => ({ x: mid + at.x, y: crop + at.y, rot: at.rot })),
+    slots: full.cards.map((at) => ({ x: mid + at.x, y: crop + at.y + drop, rot: at.rot })),
   };
 }
 

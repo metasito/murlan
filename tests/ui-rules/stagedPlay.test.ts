@@ -278,7 +278,7 @@ describe("GIOCA's sub-label", () => {
     for (const { name, width, height } of [...PHONES, { name: "iPhone SE (2nd gen)", width: 667, height: 375 }]) {
       const { scale } = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
       const room = actionBtnSize(scale) * KEY_ASPECT - 2 * KEY_BORDER;
-      const set = { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: true };
+      const set = { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: false };
       for (const locale of SUPPORTED_LOCALES) {
         const tr = ((key: TranslationKey) => catalogs[locale][key]) as TFn;
         for (const type of Object.keys(COMBO_NAME_KEYS) as CombinationType[]) {

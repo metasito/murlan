@@ -97,7 +97,7 @@ export function GiocaControl({
   const pick = giving ? (ids[0] ?? null) : null;
   const picked = pick === null ? null : (hand.find((c) => c.id === pick) ?? null);
   const face = giocaFace({ lit, staged, giving: giving ? { picked: picked !== null } : null });
-  const { flashStyle, glowStyle } = useGiocaCues(staged.playable, selectedIds.length, isMyTurn && !isFinished);
+  const { flashStyle } = useGiocaCues(selectedIds.length, isMyTurn && !isFinished);
 
   // The button stays pressable while it is unavailable so a refusal has a
   // channel: a rigid haptic, a shake, and the reason in words.
@@ -134,7 +134,6 @@ export function GiocaControl({
       sub={giving ? (picked && cardText(picked, t)) : staged.combo && keySub(comboName(staged.combo.type, t), scale, locale)}
       rejectX={rejectX}
       flashStyle={flashStyle}
-      glowStyle={glowStyle}
       onPress={giving ? give : play}
       // The combination is left out of the name: a button renamed on every tap is
       // re-announced on every tap. `tests/e2e/helpers/bot.ts` reads this exact

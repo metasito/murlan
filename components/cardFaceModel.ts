@@ -95,7 +95,11 @@ export interface HandCardSize {
   h: number;
   reach: number;
   restH: number;
+  /** How much lower the hand stands off the viewer's turn: it comes forward when the turn does. */
+  drop: number;
 }
+
+const HAND_DROP = 8;
 
 export function handCardSize(tableScale: number, onTurn: boolean, faceDown: boolean): HandCardSize {
   const scale = tableScale * (onTurn ? HAND_SCALE_ON_TURN : HAND_SCALE);
@@ -105,6 +109,7 @@ export function handCardSize(tableScale: number, onTurn: boolean, faceDown: bool
     h: faceDown ? CARD_BACK_H(scale) : CARD_H(scale),
     reach: onTurn ? HAND_NEAR_RATIO : 1,
     restH: CARD_H(tableScale * HAND_SCALE),
+    drop: onTurn ? 0 : HAND_DROP * tableScale,
   };
 }
 
