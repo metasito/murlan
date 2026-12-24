@@ -3,18 +3,20 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { drawnShortEdge, tableFontSize } from "../cardFaceModel.ts";
-import { TOP_ROW_H, TOP_ROW_RADIUS } from "../seatLayout.ts";
-import { MOCKUP_STAGE_H, mockupPx } from "./noticeModel.ts";
+import { topRowH, TOP_ROW_RADIUS } from "../seatLayout.ts";
+import { MOCKUP_STAGE_H } from "./noticeModel.ts";
 import { faceWordsWidth, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
 import { Spacing, TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 /** The closed pill in points of the furniture, with its words and without: the widest any language needs (`tests/ui-rules/scorePillGeometry.test.ts`). */
-export const REST_W = { full: 190, brief: 124 };
+export const REST_W = { full: 216, brief: 146 };
 /** The closed pill's parts, in points of the furniture. */
-export const PILL_FACE = { padL: 6, padR: 13, gap: Spacing.sm, chipH: 28, chipPadH: 8, chipRadius: 6, place: 14, total: 16, of: 13 };
+export const PILL_FACE = { padL: 6, padR: 13, gap: Spacing.sm, chipH: 32, chipPadH: 9, chipRadius: 7, place: 16, total: 21, of: 14 };
 /** Added to a grown pill, whose three words are each taken to a whole point: react-native-web measures them so. */
 const MEASURE_ROUNDING = 1.5;
+/** The bare table the closed pill leaves before the top seat when it says its words in full, in points of the furniture. */
+const FULL_AIR = 44;
 const OPEN_W = 180;
 /** How far past its width the panel springs as it opens, as a share of its growth, and the air it keeps at that. */
 const OPEN_OVERSHOOT = 0.03;
@@ -37,9 +39,9 @@ export const PILL_HEADER = { x: 12, y: 6, w: OPEN_W - 24, between: 6, chevW: 7 }
 export const PILL_BORDER = 1;
 
 export interface PillAnchor {
-  /** The pill's right edge at rest, and the open panel's, which clears the right seat's hat. */
-  right: number;
-  openRight: number;
+  /** The pill's left edge at rest, and the open panel's, which clears the left seat's hat. */
+  left: number;
+  openLeft: number;
   top: number;
   restH: number;
   /** The pill's width at rest, in the mockup's px: the most it may need, or what its words do (`pillAround`). */
@@ -60,15 +62,15 @@ export interface PillAnchor {
 /** How many points one of the mockup's px is, at the table's `scale`. */
 export const pillUnit = (scale: number) => drawnShortEdge(scale) / MOCKUP_STAGE_H;
 
-/** The pill at rest at the table's top right, sized for a full table's rows. `room` is what the top seat's name leaves it. */
-export function pillAnchorFor(at: { right: number; openRight: number; top: number; centreX: number; room: number }, scale: number): PillAnchor {
+/** The pill at rest beside the menu key, sized for a full table's rows. `room` is what stands between it and the top seat. */
+export function pillAnchorFor(at: { left: number; openLeft: number; top: number; centreX: number; room: number }, scale: number): PillAnchor {
   const unit = pillUnit(scale);
-  const brief = at.room < REST_W.full * scale;
+  const brief = at.room < (REST_W.full + FULL_AIR) * scale;
   return {
-    right: at.right,
-    openRight: at.openRight,
+    left: at.left,
+    openLeft: at.openLeft,
     top: at.top,
-    restH: TOP_ROW_H * scale,
+    restH: topRowH(scale),
     restW: ((brief ? REST_W.brief : REST_W.full) * scale) / unit,
     scale,
     centreX: at.centreX,
@@ -115,17 +117,10 @@ const openHeight = (rows: number) => {
   return PILL_ROW.y + rows * PILL_ROW.step + OPEN_FOOT;
 };
 
-/** The open panel's `fit` in the room it has from `left`, the top seat and its hand, to its own right edge, and from its top to `foot`, with `rows` rows. */
-export function pillFit(pill: PillAnchor, left: number, foot: number, rows: number): number {
-  const across = (pill.openRight - left) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
+/** The open panel's `fit` in the room it has from its own left edge to `right`, the top seat and its hand, and from its top to `foot`, with `rows` rows. */
+export function pillFit(pill: PillAnchor, right: number, foot: number, rows: number): number {
+  const across = (right - pill.openLeft) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
   return Math.min(1, across / ((1 + OPEN_OVERSHOOT) * OPEN_W), (foot - pill.top) / pill.unit / openHeight(rows));
-}
-
-/** G2: a vote's top edge, under the pill at rest. */
-const VOTE_BELOW_PILL = 7;
-
-export function voteTop(anchor: PillAnchor, scale: number): number {
-  return anchor.top + anchor.restH + mockupPx(VOTE_BELOW_PILL, scale);
 }
 
 export interface PillBox {
@@ -153,7 +148,7 @@ export function scorePillBox(open: number, a: PillAnchor): PillBox {
   const k = clamp01(open);
   const w = lerp(a.restW, OPEN_W * a.fit, Math.min(open, 1 + OPEN_OVERSHOOT)) * u;
   return {
-    x: lerp(a.right, a.openRight, k) - w,
+    x: lerp(a.left, a.openLeft, k),
     y: a.top,
     w,
     h: lerp(a.restH, openHeight(a.rows) * a.fit * u, k),

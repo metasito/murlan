@@ -12,11 +12,16 @@
 
 import type { Page, WebSocketRoute } from "@playwright/test";
 import { test, expect, isExpectedNoise } from "./fixtures";
-import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { dismissStartAnnouncement, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { stage } from "./helpers/tableStage";
 import { sweepSizes } from "./helpers/tapTargets";
+import { openOnlineTable } from "./helpers/onlineTable";
+import { driveSeats, toggle } from "./helpers/bot";
+import { PAST_HOLD_MS, tap } from "./helpers/press";
+import { GIVEBACK_RANK_WORDS } from "./helpers/labels";
+import { HAND_CARDS } from "./helpers/selectors";
 import { settled } from "./helpers/settle";
 import { Reconnect } from "../../lib/tokens";
 import { en } from "../../locales/en";
@@ -239,5 +244,157 @@ test("online — a dropped connection says so, and the table comes back", async 
     expect(errors, "no console errors/warnings outside the offline window").toEqual([]);
   } finally {
     await context.close();
+  }
+});
+
+/** The link of one page to the server: cut and let back at once, not at the pace a ping times out. */
+async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; mend: () => Promise<void> }> {
+  const open = new Set<WebSocketRoute>();
+  // Held rather than refused: an attempt left alone fails only at socket.io's own `timeout`, longer than a vote is open.
+  const waiting: WebSocketRoute[] = [];
+  let down = false;
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    open.add(ws);
+    if (down) waiting.push(ws);
+    else ws.connectToServer();
+  });
+  return {
+    cut: async () => {
+      down = true;
+      for (const ws of open) await ws.close();
+      open.clear();
+      await expect(page.getByTestId("notice-turn").getByText(RECONNECTING), "the table says that the link is gone").toBeVisible({ timeout: 20_000 });
+    },
+    mend: async () => {
+      down = false;
+      for (const ws of waiting.splice(0)) ws.connectToServer();
+      await expect(page.getByTestId("notice-turn").getByText(RECONNECTING)).toBeHidden({ timeout: 30_000 });
+    },
+  };
+}
+
+const handOf = (page: Page) => page.locator(HAND_CARDS).evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label")!, box: el.getBoundingClientRect() })).sort((a, b) => a.box.x - b.box.x).map(({ name, box }) => ({ name, x: box.x + box.width / 2, y: box.y + box.height / 2 })));
+const names = async (page: Page) => (await handOf(page)).map((c) => c.name);
+
+test("a link lost in the middle of a drag loses no card, plays none twice, and the hand answers again", async ({ browser, baseURL }) => {
+  test.setTimeout(4 * 60_000);
+  const links = new Map<Page, Awaited<ReturnType<typeof cuttable>>>();
+  const table = await openOnlineTable(browser, baseURL!, {
+    playerCount: 2,
+    gameMode: "free_for_all",
+    viewport: { width: 844, height: 390 },
+    motion: true,
+    prepare: async (page) => void links.set(page, await cuttable(page)),
+  });
+  try {
+    const { page, others } = table;
+    const link = links.get(page)!;
+    const pickUp = async (at: number, dx: number, dy: number) => {
+      const card = (await handOf(page))[at];
+      await page.mouse.move(card.x, card.y);
+      await page.mouse.down();
+      await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
+      await page.mouse.move(card.x + dx, card.y + dy, { steps: 12 });
+      return card.name;
+    };
+    const before = await names(page);
+
+    // Put back into the hand while the link is down.
+    const moved = await pickUp(0, 500, -10);
+    await link.cut();
+    await page.mouse.up();
+    await expect.poll(() => names(page).then((n) => n.toSorted()), "the whole hand, with the link down").toEqual(before.toSorted());
+    await link.mend();
+    await expect.poll(() => names(page).then((n) => n.toSorted()), "the whole hand, with the link back").toEqual(before.toSorted());
+    expect(before).toContain(moved);
+
+    // Let go over the table while the link is down: played once at most, and never lost.
+    const lead = (await names(page)).findIndex((n) => n === before[0]);
+    const thrown = await pickUp(lead, 0, -170);
+    await link.cut();
+    await page.mouse.up();
+    await link.mend();
+    const seen = () => others[0].locator('[data-testid="pile-card"]').count();
+    await expect
+      .poll(async () => {
+        const mine = await names(page);
+        const onPile = await seen();
+        return mine.length + onPile === before.length && mine.includes(thrown) === (onPile === 0);
+      }, { message: "the card is in the hand or on the pile, on both sides of the link", timeout: 20_000 })
+      .toBe(true);
+
+    const row = await names(page);
+    const last = await pickUp(0, 520, -10);
+    await page.mouse.up();
+    await expect.poll(() => names(page).then((n) => n.indexOf(last)), "the hand answers a drag again").toBeGreaterThan(row.length / 2);
+    expect(table.errors.filter((e) => !/WebSocket/i.test(String(e))), "no console errors").toEqual([]);
+  } finally {
+    await table.close();
+  }
+});
+
+test("a link lost at the round's end and in the middle of an exchange comes back to the same podium and the same exchange", async ({ browser, baseURL }) => {
+  test.setTimeout(8 * 60_000);
+  const links = new Map<Page, Awaited<ReturnType<typeof cuttable>>>();
+  const table = await openOnlineTable(browser, baseURL!, {
+    playerCount: 2,
+    gameMode: "free_for_all",
+    viewport: { width: 844, height: 390 },
+    prepare: async (page) => void links.set(page, await cuttable(page)),
+  });
+  try {
+    const pages = [table.page, ...table.others];
+    const vote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
+    const prompt = '[data-testid="exchange-prompt"]:has-text("Scegli da 3 a 10")';
+    const loadAgain = async (page: Page) => {
+      await page.reload();
+      await page.getByRole("button", { name: "Torna al tuo tavolo" }).click({ timeout: 10_000 });
+    };
+    const finishRound = () => driveSeats(pages, { isFinished: (page) => vote(page).isVisible() });
+
+    await finishRound();
+    await links.get(pages[0])!.cut();
+    await expect(pages[0].getByTestId("round-podium"), "the podium stays through a lost link").toBeVisible();
+    await links.get(pages[0])!.mend();
+    await expect(pages[0].getByTestId("podium-portrait")).toHaveCount(2);
+    await loadAgain(pages[1]);
+    await expect(vote(pages[1]), "a page loaded again at the round's end still asks for the next").toBeVisible({ timeout: 12_000 });
+
+    let winner = -1;
+    for (let deal = 0; winner < 0 && deal < 4; deal++) {
+      if (deal > 0) await finishRound();
+      for (const page of pages) await vote(page).click();
+      // A deal whose loser holds both Jokers has no exchange (docs/GAME-RULES.md §10.1).
+      await expect
+        .poll(async () => {
+          await Promise.all(pages.map(dismissStartAnnouncement));
+          winner = (await Promise.all(pages.map((page) => page.locator(prompt).isVisible()))).indexOf(true);
+          return winner;
+        }, { timeout: 25_000 })
+        .toBeGreaterThanOrEqual(0)
+        .catch(() => undefined);
+    }
+    expect(winner, "no deal of four had an exchange").toBeGreaterThanOrEqual(0);
+    const [giver, taker] = [pages[winner], pages[1 - winner]];
+    const held = (await names(giver)).toSorted();
+    await links.get(giver)!.cut();
+    await links.get(giver)!.mend();
+    await expect(giver.locator(prompt), "the exchange still asks").toBeVisible({ timeout: 15_000 });
+    expect((await names(giver)).toSorted(), "the same hand").toEqual(held);
+    await loadAgain(giver);
+    await expect(giver.locator(prompt), "and after the page is loaded again").toBeVisible({ timeout: 15_000 });
+    expect((await names(giver)).toSorted(), "the same hand once more").toEqual(held);
+
+    await links.get(taker)!.cut();
+    const low = (await names(giver)).find((name) => GIVEBACK_RANK_WORDS.some((rank) => name.startsWith(`${rank} `)))!;
+    expect(await toggle(giver, giver.getByRole("button", { name: low, exact: true })), `${low} could not be chosen`).toBe(true);
+    await tap(giver, giver.getByTestId("btn-gioca"));
+    await links.get(taker)!.mend();
+    await expect.poll(() => names(taker), { message: "the card given while they were away is in their hand", timeout: 20_000 }).toContain(low);
+    await expect.poll(async () => [(await names(giver)).length, (await names(taker)).length], "both hands are whole").toEqual([held.length - 1, held.length - 1]);
+    await finishRound();
+    expect(table.errors.filter((e) => !/WebSocket/i.test(String(e))), "no console errors").toEqual([]);
+  } finally {
+    await table.close();
   }
 });

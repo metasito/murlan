@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
+import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, VOTE_GLYPH, stackedHeight, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
@@ -157,6 +157,24 @@ export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: numbe
   return Math.min(noticeNeed(kind, locale, scale, content, pricing, room), noticeBox(kind, scale, room).maxWidth ?? Infinity);
 }
 
+const isKey = (part: NoticePart) => "runs" in part && part.runs.some((r) => r.run.startsWith("key:"));
+
+/** How many lines a link's `words` take in the sentence's `room`, their dot before them. */
+export function linkLines(locale: NoticeLocale, scale: number, words: string, room: number): number {
+  const box = noticeBox("turn", scale);
+  const wide = faceWordsWidth("bold", { size: box.fontSize, tracking: 0, upper: false }, locale, words);
+  return wide + 2 * box.padX + box.dot + box.gap > room ? 2 : 1;
+}
+
+/** The plate of the table's sentence in its `room`. An action's key stands under the words, and the plate is as tall as the lines they take. */
+export function sentencePlate(locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): { w: number; h: number } {
+  const box = noticeBox("turn", scale, room);
+  const words = content.filter((part) => !isKey(part));
+  const key = content.filter(isKey);
+  const w = Math.max(...[words, key].filter((line) => line.length > 0).map((line) => noticeWidth("turn", locale, scale, line, pricing, room)));
+  return { w, h: key.length === 0 ? box.height ?? 0 : stackedHeight(scale, noticeNeed("turn", locale, scale, words) > (room ?? Infinity) ? 2 : 1) };
+}
+
 /** `TableNotice`'s plate border, which `box-sizing` counts inside the width. */
 export const PLATE_BORDER = 1;
 
@@ -177,6 +195,13 @@ function voteWidth(locale: NoticeLocale, scale: number, pricing: Pricing): numbe
   const cast = run("text:roundOverOverlay.nextRoundWaiting", [`${SEATS_MAX}`, `${SEATS_MAX}`]);
   const open = run("text:result.nextRound", []) + box.gap + badge;
   return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + box.gap + Math.max(cast, open);
+}
+
+/** The widest the vote to end the match may be drawn, its flag and its count with it. */
+export function endMatchVoteWidth(locale: NoticeLocale, scale: number, pricing: Pricing = "snapped"): number {
+  const box = noticeBox("endMatchVote", scale);
+  const badge = runtimeWidth("endMatchVote", locale, box, "badge", scale, undefined, pricing) + 2 * mockupPx(BADGE.padX, scale);
+  return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + 2 * box.gap + runWidth("endMatchVote", locale, box, "text:game.endMatchVoteShort", [], scale, pricing) + badge;
 }
 
 /** What a round's ending lays out under its podium: the result, then online the vote beside it. */

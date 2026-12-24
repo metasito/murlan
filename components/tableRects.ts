@@ -10,9 +10,9 @@ import { fanCorners, REST } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
 import type { FlyDirection, OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
-import { noticeWidth, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
+import { noticeWidth, sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { noticeBox } from "./table/noticeModel.ts";
-import { seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
+import { roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
 import { seatLines, tableLayout, type Rect, type TableLayout } from "./tableLayout.ts";
@@ -85,7 +85,7 @@ const WRAPPED_SHARE = 0.8;
 function sentenceCut(locale: NoticeLocale, scale: number, content: NoticeContent, room: number): boolean {
   const words = content.filter((part) => "runs" in part);
   const bare = noticeWidth("turn", locale, scale, []);
-  return noticeWidth("turn", locale, scale, words) - bare > (room - bare) * noticeBox("turn", scale).lines * WRAPPED_SHARE;
+  return noticeWidth("turn", locale, scale, words) - bare > (room - bare) * noticeBox("turn", scale, room).lines * WRAPPED_SHARE;
 }
 
 const box = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
@@ -124,14 +124,14 @@ export function tableRects(input: {
   const layout = tableLayout({ width, height, insets, playOnLeft, reactions });
   const { scale, frame, anchors, furniture: u, corners, handZone, buttons } = layout;
 
-  const { bar } = layout;
+  const { sentence } = layout;
   const said = state.chips.turn;
-  const saidW = said.length > 0 ? noticeWidth("turn", locale, u, said, "snapped", bar.w) : 0;
+  const plate = said.length > 0 ? sentencePlate(locale, u, said, "snapped", sentence.w) : null;
   const overcount: TableRects["overcount"] = {};
   const capped: TableRects["capped"] = {};
-  if (said.length > 0) {
-    overcount.hudTurn = saidW - noticeWidth("turn", locale, u, said, "linear", bar.w);
-    capped.hudTurn = noticeWidth("turn", locale, u, said) > bar.w + EPS;
+  if (plate) {
+    overcount.hudTurn = plate.w - sentencePlate(locale, u, said, "linear", sentence.w).w;
+    capped.hudTurn = sentencePlate(locale, u, said).w > sentence.w + EPS;
   }
   const note = state.chips.note;
   const noteRoom = layout.pileNote.room;
@@ -143,7 +143,7 @@ export function tableRects(input: {
   const whole = (content: NoticeContent) => content.every((part) => !("runtime" in part));
   const cut: TableRects["cut"] = {
     pileNote: note !== undefined && whole(note) && capped.pileNote,
-    hudTurn: cantGiveBack(said) && sentenceCut(locale, u, said, bar.w),
+    hudTurn: cantGiveBack(said) && sentenceCut(locale, u, said, sentence.w),
   };
   const pill = scorePillBox(0, pillAround(layout.pill, state.chips.score ?? {}));
 
@@ -156,7 +156,7 @@ export function tableRects(input: {
   const named = (dir: OpponentSide, as: RectName): Rect | null => {
     const who = state.seats[dir];
     if (!who) return null;
-    const line = seatLines(layout, dir, pill.x).name;
+    const line = roomBeside(seatLines(layout, dir).name, who.name, who.badge ?? null, scale, locale);
     const { rect, need } = seatNameRow(line, who.name, who.cards || null, scale, locale);
     overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards || null, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
@@ -165,7 +165,7 @@ export function tableRects(input: {
   const badged = (dir: OpponentSide, as: RectName, under: Rect | null): Rect | null => {
     const who = state.seats[dir];
     if (!who?.badge || !under) return null;
-    const line = seatLines(layout, dir, pill.x).mark;
+    const line = seatLines(layout, dir).mark;
     const { rect, need } = seatMarkRow(line, under, who.name, who.badge, scale, locale);
     overcount[as] = rect.w - Math.min(seatMarkRow(line, under, who.name, who.badge, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
@@ -211,7 +211,7 @@ export function tableRects(input: {
       window: box(0, 0, width, height),
       menu: corners.menu,
       reactions: corners.reactions,
-      hudTurn: said.length > 0 ? box(bar.x, bar.y, saidW, bar.h) : null,
+      hudTurn: plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h),
       pileNote: note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
       seatTop: state.seats.top && layout.seats.top,
@@ -235,7 +235,7 @@ export function tableRects(input: {
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
     bleed: { hand: { bottom: row.crop + row.tiltOverhang + (row.scrollable ? 0 : row.tail) } },
     aligns: {
-      hudTurn: "flex-start",
+      hudTurn: "flex-end",
       pileNote: "center",
       nameTop: "flex-start",
       nameLeft: "center",

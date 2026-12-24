@@ -6,10 +6,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { cardScale } from "../../components/cardFaceModel.ts";
-import { voteTop } from "../../components/table/scorePillModel.ts";
+import { cardScale, physicalTouchTarget } from "../../components/cardFaceModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
-import { SEAT_LINE } from "../../components/seatLayout.ts";
+import { HAT_REACH } from "../../components/seatLayout.ts";
 import { drawnFanBounds } from "../../components/fanGeometry.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
@@ -53,14 +52,17 @@ function current(c: { viewport: string; insets: string }) {
     tableBox: layout.tableBox,
     dock: layout.dock,
     pill: layout.pill,
-    voteTop: layout.votes.top,
+    votes: layout.votes,
+    sentence: layout.sentence,
+    corners: layout.corners,
   };
 }
 
 function derived(c: { viewport: string; insets: string }) {
   const at = place(c);
   const layout = tableLayout(at);
-  const { pill, frame, buttons, furniture: u } = layout;
+  const { pill, frame, buttons, seats, furniture: u } = layout;
+  const hat = layout.anchors.left.x + HAT_REACH * seats.left.w;
   return {
     actual: {
       votes: layout.votes,
@@ -70,9 +72,10 @@ function derived(c: { viewport: string; insets: string }) {
     },
     expected: {
       votes: {
-        right: at.width - pill.right,
-        top: Math.max(voteTop(pill, u), layout.anchors.top.y + (SEAT_LINE.top.mark + SEAT_LINE.markH / 2) * u + frame.pad / 2),
-        room: pill.right - (layout.anchors.top.x + drawnFanBounds(at.scale).topW / 2 + frame.pad),
+        x: hat + frame.pad,
+        y: pill.top + pill.restH + frame.pad / 2,
+        w: layout.anchors.top.x - (drawnFanBounds(at.scale).topW / 2 + frame.pad) - (hat + frame.pad),
+        h: physicalTouchTarget(u),
       },
       floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },

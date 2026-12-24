@@ -3,7 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { drawnShortEdge } from "./cardFaceModel.ts";
-import { FIELD_WIDTH_SHARE, HAND_WIDTH_SHARE, HAND_ZONE_GAP, KEY_ASPECT, RIM_IN, SIDE_SEAT_IN, TOP_ROW_H, actionBtnSize, keyScale } from "./seatLayout.ts";
+import { FIELD_WIDTH_SHARE, HAND_WIDTH_SHARE, HAND_ZONE_GAP, KEY_ASPECT, RIM_IN, SIDE_SEAT_IN, actionBtnSize, keyScale, topRowApart, topRowH, topRowTouch } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { TableLayout } from "./tableLayout.ts";
 
@@ -56,7 +56,7 @@ export function sideMargin(width: number, insets: EdgeInsets, scale: number): nu
 }
 
 export interface TableFrame extends ScreenPads {
-  /** From the left edge to the bar, past the menu key: where the settings sheet opens from. */
+  /** From the left edge to the score, past the menu key: where the settings sheet opens from. */
   rail: number;
   /** Air between two things on the top row. */
   pad: number;
@@ -122,7 +122,7 @@ export function computeTableFrame(opts: {
     bottomPad,
     leftPad,
     rightPad,
-    rail: tableLeft + (TOP_ROW_H + PAD_INNER) * u,
+    rail: tableLeft + (topRowH(u) + topRowTouch(u)) / 2 + topRowApart(u),
     pad: PAD_INNER * u,
     tableLeft,
     tableTop,

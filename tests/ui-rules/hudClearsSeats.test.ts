@@ -1,4 +1,4 @@
-// The HUD's end-of-round panels: the round's result covers no seat, the open standings no top seat and no turn pill.
+// The HUD's end-of-round panels: the round's result covers no seat, the open standings no seat, and leave the sentence and the reactions tray their side.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
@@ -44,7 +44,7 @@ const covered = (panel: Rect, rects: ReturnType<typeof table>["rects"]) =>
 /** The smallest a point of the open standings may be drawn. */
 const READABLE = 0.7;
 
-test("the standings, open on four seats, stop short of the top seat and its hand, the right seat's hat and the pile, at the opening's overshoot too", () => {
+test("the standings, open on four seats, stop short of the menu key, the top seat and its hand, the left seat's hat and the pile, at the opening's overshoot too", () => {
   for (const [w, h] of WINDOWS) {
     const { layout, rects } = table(w, h);
     const scores = [{}, scoreWords("en", { width: w, height: h }, { total: 100, target: 101, place: 2 })];
@@ -52,13 +52,13 @@ test("the standings, open on four seats, stop short of the top seat and its hand
     for (const score of scores) {
       const atRest = pillAround(layout.pill, score);
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...atRest, rows, fit: pillFit(atRest, layout.standings.left, layout.standings.foot, rows) };
+        const pill = { ...atRest, rows, fit: pillFit(atRest, layout.standings.right, layout.standings.foot, rows) };
         for (const open of [1, 1.1]) {
           const box = scorePillBox(open, pill);
-          assert.ok(box.x > top.x + top.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top medal's ${top.x + top.w}`);
-          assert.ok(box.x > rects.fanTop!.x + rects.fanTop!.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top hand`);
-          const hat = anchors.right.x - layout.seats.right.w * HAT_REACH;
-          assert.ok(box.x + box.w <= hat, `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${box.x + box.w}, over the right seat's hat from ${hat}`);
+          const end = box.x + box.w;
+          assert.ok(end < Math.min(top.x, rects.fanTop!.x, layout.sentence.x), `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${end}, over the top seat`);
+          const hat = anchors.left.x + layout.seats.left.w * HAT_REACH;
+          assert.ok(box.x >= hat && box.x >= rects.menu!.x + rects.menu!.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} is over the left seat's hat to ${hat}, or the menu key`);
           assert.ok(box.y + box.h <= rects.pile!.y, `${w}×${h}, ${rows} rows, open ${open}: the panel ends at ${box.y + box.h}, over the pile`);
           assert.ok(pill.fit * pill.unit > READABLE, `${w}×${h}, ${rows} rows: drawn at ${pill.fit * pill.unit}`);
         }

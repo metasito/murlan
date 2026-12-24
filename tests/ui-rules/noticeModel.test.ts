@@ -14,7 +14,7 @@ const near = (actual: number, expected: number, what: string) =>
 
 test("the bar and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
   for (const s of SCALES) {
-    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 12, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
+    for (const [kind, px] of [["turn", { height: 36, padX: 12, gap: 7, radius: 12, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
       const box = noticeBox(kind, s);
       near(box.height ?? NaN, px.height * s, `${kind} height at ${s}`);
       near(box.padX, px.padX * s, `${kind} padding at ${s}`);
@@ -24,6 +24,11 @@ test("the bar and a seat's mark are set in the furniture's own points, with noth
       near(box.strongFontSize, Math.max(px.strong * s, 10), `${kind} strong type at ${s}`);
       assert.deepEqual([box.tracking, box.strongTracking], [0, 0], kind);
     }
+  }
+  assert.deepEqual([noticeBox("turn", 1, 100), noticeBox("turn", 1, 110)].map((b) => [b.lines, b.height]), [[3, 54], [2, 36]], "a narrow room gives the sentence a third line");
+  for (const s of SCALES) for (const room of [100, 200]) {
+    const box = noticeBox("turn", s, room);
+    assert.ok(box.lines * box.lineHeight! <= box.height!, `the sentence's ${box.lines} lines stand inside its plate at ${s}`);
   }
   assert.deepEqual(noticeBox("turn", 1).runtime, { strong: { chars: 2 } });
   assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "neutral", "ok"]);

@@ -187,7 +187,7 @@ describe("the rules see what they are for", () => {
     const long: NoticeContent = [oneWay];
     const named = tableRects({ ...tablet, state: { ...state, chips: { turn: long } } });
     assert.deepEqual(brokenRules(named), ["hudTurn cuts its words"], "a sentence too long for its room is not named as cut");
-    assert.deepEqual(named.rects.hudTurn, named.layout.bar, "a long name leaves the room");
+    assert.deepEqual(named.rects.hudTurn, named.layout.sentence, "a long name leaves the room");
     assert.equal(solved().rects.hudTurn, null, "a table with nothing to say draws a plate");
     const noteCut = tableRects({ ...tablet, state: { ...state, chips: { turn: [], note: [sentence, sentence, sentence, sentence] } } });
     assert.ok(brokenRules(noteCut).includes("pileNote cuts its words"), brokenRules(noteCut).join("; "));
