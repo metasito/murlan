@@ -265,7 +265,7 @@ const TEAM_RING_WIDTH = 3;
 const GLOW = { blur: 20, spread: 5, light: withAlpha(TableLook.lamp, 0.5) };
 const RISE = 3;
 /** How far past the medal's side the last seconds stand. */
-const SECONDS_OUT = 14;
+const SECONDS_OUT = { top: 22, side: 14 };
 
 function SeatRing({
   name,
@@ -400,7 +400,7 @@ function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: numb
   const urgent = urgentThresholdSeconds(clock.seconds);
   const left = useSecondsLeft(clock, clock.counting, urgent + 1);
   if (left <= 0 || left > urgent) return null;
-  const out = -SECONDS_OUT * scale;
+  const out = -SECONDS_OUT[side === "top" ? "top" : "side"] * scale;
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
       <ClockBead seconds={left} scale={scale} testID="seat-seconds" />
