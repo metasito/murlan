@@ -30,7 +30,7 @@ function table(width: number, height: number) {
       seats: { top: { name: "Besnik", cards: 13 }, left: { name: "Gent", cards: 13 }, right: { name: "Luan", cards: 13 } },
       hand: { cards: 13, onTurn: false, faceDown: false },
       pile: 2,
-      chips: { combo: [], turn: [] },
+      chips: { turn: [] },
     },
   });
 }

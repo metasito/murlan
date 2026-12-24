@@ -389,7 +389,6 @@ export const it: Record<keyof typeof en, string> = {
   "cardView.selectedA11yHint": "Selezionata",
 
   // ------------------------------------------------------------- gameShared.*
-  "gameShared.comboMultiplier": " ×{{count}}",
   "gameShared.emptyHand": "Carte finite",
   "gameShared.startReasonCard": "{{name}} inizia – ha il {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(il 3♠ non è stato distribuito)",

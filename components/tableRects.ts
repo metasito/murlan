@@ -10,7 +10,7 @@ import { fanCorners } from "./fanGeometry.ts";
 import { layoutHandRow } from "./handLayout.ts";
 import type { OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
-import { lastPlayFit, noticeNeed, noticeWidth, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
+import { noticeWidth, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { noticeBox } from "./table/noticeModel.ts";
 import { seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
@@ -23,7 +23,6 @@ export const RECT_NAMES = [
   "window",
   "menu",
   "reactions",
-  "hudCombo",
   "hudTurn",
   "pileNote",
   "scorePill",
@@ -53,7 +52,7 @@ export interface TableState {
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
   /** Cards in the combination on top of the pile; 0 on an empty table. */
   pile: number;
-  chips: { combo: NoticeContent; turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
+  chips: { turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
 
 /** One card as drawn: its four corners, in order round the card. */
@@ -125,17 +124,10 @@ export function tableRects(input: {
   const layout = tableLayout({ width, height, insets, playOnLeft, reactions });
   const { scale, frame, anchors, furniture: u, corners, handZone, buttons } = layout;
 
-  const comboRoom = layout.lastPlay.w;
-  const comboShown = state.chips.combo.length > 0 && state.chips.combo.every((part) => !("play" in part) || lastPlayFit(part.play, comboRoom, u, locale, 1) !== null);
-  const comboW = comboShown ? noticeWidth("hudCombo", locale, u, state.chips.combo, "snapped", comboRoom) : 0;
   const oneWay = cantGiveBack(state.chips.turn);
   const turn = layout.turnPill(oneWay ? "sentence" : "turn");
-  const overcount: TableRects["overcount"] = {
-    hudCombo: comboShown ? comboW - noticeWidth("hudCombo", locale, u, state.chips.combo, "linear", comboRoom) : 0,
-  };
-  const capped: TableRects["capped"] = {
-    hudCombo: comboShown && noticeNeed("hudCombo", locale, u, state.chips.combo, "snapped", comboRoom) > comboRoom + EPS,
-  };
+  const overcount: TableRects["overcount"] = {};
+  const capped: TableRects["capped"] = {};
   const note = state.chips.note;
   const noteRoom = layout.pileNote.room;
   const noteW = note ? noticeWidth("pileNote", locale, scale, note, "snapped", noteRoom) : 0;
@@ -145,7 +137,6 @@ export function tableRects(input: {
   }
   const whole = (content: NoticeContent) => content.every((part) => !("runtime" in part));
   const cut: TableRects["cut"] = {
-    hudCombo: comboShown && whole(state.chips.combo) && capped.hudCombo,
     pileNote: note !== undefined && whole(note) && capped.pileNote,
     hudTurn: oneWay && sentenceCut(locale, u, state.chips.turn, turn),
   };
@@ -210,7 +201,6 @@ export function tableRects(input: {
       window: box(0, 0, width, height),
       menu: corners.menu,
       reactions: corners.reactions,
-      hudCombo: comboShown ? box(layout.lastPlay.x, layout.lastPlay.y, comboW, layout.lastPlay.h) : null,
       hudTurn: box(turn.x, turn.y, turn.w, turn.h),
       pileNote: note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
@@ -235,7 +225,6 @@ export function tableRects(input: {
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
     bleed: { hand: { bottom: row.crop + row.tiltOverhang } },
     aligns: {
-      hudCombo: "flex-start",
       pileNote: "center",
       nameTop: "flex-start",
       nameLeft: "center",
@@ -255,7 +244,6 @@ type Pair = readonly [RectName, RectName];
 const SOLID: readonly RectName[] = [
   "menu",
   "reactions",
-  "hudCombo",
   "hudTurn",
   "pileNote",
   "scorePill",

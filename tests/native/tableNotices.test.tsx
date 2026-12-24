@@ -100,17 +100,16 @@ const noop = () => {};
 /** The float opens a sentence with a refusal's words, which are written to sit inside one. */
 const sentence = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
-describe('the HUD combination pill', () => {
-  it('is a notice plate, the only one in the top bar', async () => {
+describe('the last play', () => {
+  it('is said over the pile and drawn by the pile alone', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
         <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
       </SafeAreaProvider>,
     );
-    const bar = screen.getByTestId('game-top-bar', { includeHiddenElements: true });
-    const plates = within(bar).getAllByTestId('notice-hudCombo', { includeHiddenElements: true });
-    expect(plates).toHaveLength(1);
-    expect(StyleSheet.flatten(plates[0].props.style).borderColor).toBe(NoticePalette.bar.neutral.edge);
+    const said = screen.getByTestId('game-top-bar', { includeHiddenElements: true });
+    expect(said.props.accessibilityLabel).toMatch(/played/);
+    expect(said.children).toHaveLength(0);
     await r.unmount();
   });
 });

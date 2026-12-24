@@ -10,7 +10,6 @@ import type { PillWords } from "../../../components/table/scorePillModel";
 const NAME_SEL = ':is([data-testid="seat-name"], [data-testid="seat-card-count"])';
 export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   menu: { sel: '[data-testid="control-rail"] > div:first-child [role="button"]', fit: "same" },
-  hudCombo: { sel: '[data-testid="notice-hudCombo"]', fit: "words" },
   hudTurn: { sel: '[data-testid="notice-turn"]', fit: "same" },
   pileNote: { sel: '[data-testid="notice-pileNote"]', fit: "words" },
   scorePill: { sel: '[data-testid="score-pill-plate"]', fit: "same" },
@@ -42,7 +41,7 @@ export const CORNER_KEYS: Partial<Record<RectName, { sel: string; fit: Fit }>> =
   menu: DRAWN.menu,
   reactions: { sel: '[data-testid="reaction-trigger"]', fit: "same" },
 };
-export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; texts: { combo: string; turn: string; note: string }; /** The score pill's words as the table's own `onLayout` reports them; none off a match. */ score: PillWords }
+export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; texts: { turn: string; note: string }; /** The score pill's words as the table's own `onLayout` reports them; none off a match. */ score: PillWords }
 
 /** Each rect as the union of what its selector matched; a scrolled hand as the part its window shows. */
 export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: string; fit: Fit }>>): Promise<Drawn> {
@@ -104,7 +103,7 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
       let [drawnW, linearW] = [0, 0];
       for (const e of els)
         for (let walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), node = walk.nextNode(); node; node = walk.nextNode()) {
-          if (!node.textContent || node.parentElement!.closest('[data-testid="notice-cards"]')) continue;
+          if (!node.textContent) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
           drawnW += range.getBoundingClientRect().width;
@@ -112,9 +111,6 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
         }
       boxes[name].text = { words: els.map((e) => wordsIn(e)).join(""), em: Math.max(...sizes), drawn: drawnW, linear: linearW };
     }
-    // The last play's words are its name: the small cards beside it, a picture's width whatever they say, write their own ranks, and a name set on two lines reads as one.
-    const combo = document.querySelector('[data-testid="notice-hudCombo"]');
-    const comboWords = (combo ? wordsIn(combo) : "").replace(/\p{Co}/gu, "").replace(/\n/g, " ");
     const window = document.querySelector('[data-testid="hand-window"]');
     const c = window && getComputedStyle(window).overflowX !== "visible" ? window.getBoundingClientRect() : null;
     const total = document.querySelector<HTMLElement>('[data-testid="score-pill-total"]');
@@ -124,7 +120,6 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
       clip: c && { x: c.left, y: c.top, w: c.width, h: c.height },
       // An icon's glyph is a private-use character in the words; the scenes name the icon apart from them.
       texts: {
-        combo: comboWords,
         turn: (document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
         note: (document.querySelector('[data-testid="notice-pileNote"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
       },

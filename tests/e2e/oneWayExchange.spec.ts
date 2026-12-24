@@ -12,7 +12,6 @@ import { sq } from "../../locales/sq";
 import { oneWaySave, rigTheDeal, ONE_WAY_NAMES } from "./helpers/oneWayDeal";
 
 const NOTE = '[data-testid="exchange-pill-note"]';
-const COMBO_PILL = '[data-testid="notice-hudCombo"]';
 const TURN_PILL = '[data-testid="notice-turn"]';
 
 const text = (page: Page, selector: string) => page.evaluate((s) => document.querySelector(s)?.textContent ?? null, selector);
@@ -51,7 +50,6 @@ for (const { locale, strings, viewport } of CASES) {
 
     const receive = await text(page, NOTE);
     expect(receive).toBe(say(strings, "exchange.pileGivesYou", { from: ONE_WAY_NAMES[1], card: "2♣" }));
-    await expect(page.locator(COMBO_PILL), "the empty table's pill gives the chip row to the exchange").toHaveCount(0);
     await expect(page.getByTestId("exchange-pile-label")).toHaveCount(0);
     expectNoteFits(await page.evaluate(readPillFacts, NEIGHBOUR_IDS), viewport, "the receive");
     const pile = await box(page, '[data-testid="pile-area"]');

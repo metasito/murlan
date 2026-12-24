@@ -38,7 +38,7 @@ afterEach(() => {
 const stillPill = () => {
   const { TableNotice, NoticeText } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
   return (
-    <TableNotice kind="hudCombo" tone="neutral" scale={1} still>
+    <TableNotice kind="turn" tone="neutral" scale={1} still>
       <NoticeText>combo</NoticeText>
     </TableNotice>
   );
@@ -51,9 +51,9 @@ describe('a diagnostics build times every notice in UI frames', () => {
   it('a pill records its 160 ms entrance, the bar its 100 ms, a float its 100 ms entrance and exit, a still mark only that it showed', async () => {
     for (const [fixture, want] of [
       [gallery.offline[0], [['offline', 'pill', 'enter', 160]]],
-      [gallery.hudCombo[0], [['hudCombo', 'bar', 'enter', 100]]],
+      [gallery.turn[0], [['turn', 'bar', 'enter', 100]]],
       [gallery.passFloat[0], [['passFloat', 'float', 'enter', 100], ['passFloat', 'float', 'exit', 100]]],
-      [{ render: () => stillPill() }, [['hudCombo', 'bar', 'still', 0]]],
+      [{ render: () => stillPill() }, [['turn', 'bar', 'still', 0]]],
     ] as const) {
       mockRows.length = 0;
       const view = await render(fixture.render(1));
@@ -91,7 +91,7 @@ describe('a diagnostics build times every notice in UI frames', () => {
   it('a pill already showing records no second entrance when its effect re-runs for another prop', async () => {
     const { TableNotice, NoticeText } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
     const pill = (still: boolean) => (
-      <TableNotice kind="hudCombo" tone="neutral" scale={1} still={still}>
+      <TableNotice kind="turn" tone="neutral" scale={1} still={still}>
         <NoticeText>combo</NoticeText>
       </TableNotice>
     );
@@ -107,7 +107,7 @@ describe('a diagnostics build times every notice in UI frames', () => {
 
   it('a notice inside the gallery stamps its rows gallery, one outside stamps none', async () => {
     const { NoticeSource } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
-    const pill = gallery.hudCombo[0];
+    const pill = gallery.turn[0];
     let view = await render(<NoticeSource.Provider value="gallery">{pill.render(1)}</NoticeSource.Provider>);
     await advance(2000);
     await view.unmount();

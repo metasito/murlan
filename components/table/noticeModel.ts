@@ -5,9 +5,7 @@ import { CHIP_H, SEAT_LINE, TOP_ROW_H, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
-import { createDeck, getCardDisplayRank, type Combination } from "../../lib/game/gameEngine.ts";
-import { comboName } from "../../lib/comboName.ts";
-import type { TFn } from "../../lib/i18n.ts";
+import { createDeck, getCardDisplayRank } from "../../lib/game/gameEngine.ts";
 
 export type NoticeShape = "pill" | "bar" | "chip" | "float" | "panel";
 export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" | "gold" | "quiet";
@@ -38,10 +36,9 @@ const MOCKUP = {
 } as const;
 export type NoticeSelector = keyof typeof MOCKUP;
 
-/** The bar's halves and the line under a seat's name, in points at scale 1. */
+/** The bar and the line under a seat's name, in points at scale 1. */
 const LINES = {
   turn: { height: TOP_ROW_H, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true },
-  lastPlay: { height: TOP_ROW_H, padX: 10, gapX: 8, radius: TOP_ROW_RADIUS, font: 15, strongFont: 15, bold: true },
   seat: { height: SEAT_LINE.markH, padX: 0, gapX: 0, radius: 0, font: 13, strongFont: 13, bold: false },
 } as const;
 
@@ -64,7 +61,6 @@ type Spec<S extends NoticeShape> = {
 export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
 
 export const NOTICES = {
-  hudCombo: { shape: "bar", selector: ".chip", tones: ["neutral"], line: "lastPlay" },
   turn: { shape: "bar", selector: ".chip", tones: ["neutral", "lit", "urgent", "ok", "bad"], line: "turn" },
   offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
   whoStarts: { shape: "panel", selector: "#panel", tones: ["neutral"] },
@@ -221,7 +217,7 @@ function asLine(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
   };
 }
 
-/** What the bar's left says: whose turn it is, in its own half, or a sentence over the whole bar. */
+/** What the bar says: whose turn it is, or a sentence, which takes all of its room. */
 export type TurnPillSays = "turn" | "sentence";
 
 export const NOTICE_FACES = {
@@ -257,30 +253,6 @@ export function pileNoteBelowPile(scale: number): number {
 export function floatAboveFoot(scale: number): number {
   return at(MOCKUP_STAGE_H - FLOAT_TOP, scale);
 }
-
-/** The last play's cards in the bar, in points at scale 1. */
-const BAR_CARD_GAP = 3;
-const BAR_CARD = { w: 19, h: 28, radius: 3, gap: BAR_CARD_GAP, font: 14, suit: 10 } as const;
-export function barCard(scale: number) {
-  const c = BAR_CARD;
-  return { w: c.w * scale, h: c.h * scale, radius: c.radius * scale, gap: c.gap * scale, font: tableFontSize(c.font, scale), suit: c.suit * scale };
-}
-/** Past this many cards a play is drawn as its first and its last with a dash between. */
-export const BAR_CARDS_MOST = 4;
-/** What a play of `count` cards may stand as in the bar, widest first: every card, or past `BAR_CARDS_MOST` its two ends around a dash as wide as a card's half; else its name alone. */
-export function barCards(count: number, scale: number): readonly { shown: "all" | "ends" | "none"; w: number }[] {
-  const { w, gap } = barCard(scale);
-  const all = { shown: "all", w: count * w + (count - 1) * gap } as const;
-  const ends = { shown: "ends", w: 2 * w + 2 * gap + w / 2 } as const;
-  const none = { shown: "none", w: 0 } as const;
-  return count > BAR_CARDS_MOST ? [ends, none] : [all, none];
-}
-/** The type of the last play's name: on one line, or smaller on up to two where the half has no room for that. */
-export const BAR_NAME = [
-  { font: 15, lines: 1 },
-  { font: 12, lines: 2 },
-] as const;
-export const BAR_NAME_LINE = 1.15;
 
 const PANEL_LINES = {
   main: { font: 15, weight: 700, tracking: 0.3 },
@@ -339,11 +311,3 @@ export function noticeTiming(
 }
 
 export { playerLabel } from "../../lib/game/playerLabel.ts";
-
-/** What the bar calls the last play: its kind, and how many cards once it no longer draws them all. */
-export function comboLabel(combo: Combination | null, t: TFn): string | null {
-  if (!combo) return null;
-  const label = comboName(combo.type, t);
-  if (combo.cards.length > BAR_CARDS_MOST) return `${label}${t("gameShared.comboMultiplier", { count: combo.cards.length })}`;
-  return label;
-}

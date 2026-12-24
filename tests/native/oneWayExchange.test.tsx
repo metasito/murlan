@@ -99,7 +99,6 @@ describe('a one-way exchange on the table', () => {
     const r = await render(table(oneWay(), { viewerSeat: 2 }));
     await step(DEAL_END + Motion.exchange.beat + LEG.rest + 96);
     expect(pileNote(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
-    expect(screen.queryByTestId('notice-hudCombo', { includeHiddenElements: true })).toBeNull();
     expect(turnPill(t('exchange.chipTitle'))).toBeGreaterThan(0);
     await r.unmount();
   });
@@ -179,7 +178,6 @@ describe('a two-way exchange on the same label and pill', () => {
     );
     await step(dealEndMs(counts(s), Motion.duration.reveal) + Motion.exchange.beat + LEG.rest + 96);
     expect(pileNote(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
-    expect(screen.queryByTestId('notice-hudCombo', { includeHiddenElements: true })).toBeNull();
     await r.unmount();
   });
 });

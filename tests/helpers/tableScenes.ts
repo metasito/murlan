@@ -3,10 +3,9 @@
 // catalogue keys the metrics measure and no mapping from state to words is written here.
 import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
 import { CHIP_KEYS, turnPresentation } from "../../components/turnTimerUi.ts";
-import { comboLabel } from "../../components/table/noticeModel.ts";
 import { exchangeNotes, type ExchangeView } from "../../components/table/exchangeModel.ts";
 import type { ExchangeAnnounceData } from "../../lib/game/sharedGameFlow.ts";
-import { createDeck, type Card, type Combination, type GameState } from "../../lib/game/gameEngine.ts";
+import { createDeck, type Card, type GameState } from "../../lib/game/gameEngine.ts";
 import type { TFn, TranslationKey } from "../../lib/i18n.ts";
 import { CAPTURE_VIEWER_SEAT, captureGameState, type CaptureState } from "../../lib/captureStates.ts";
 import { seatDirection, type OpponentSide } from "../../components/seatLayout.ts";
@@ -42,7 +41,6 @@ const card = (rank: string): Card => DECK.find((c) => c.rank === rank && c.suit 
 
 export interface ChipScene {
   name: string;
-  combo: NoticeContent;
   turn: NoticeContent;
   /** What the exchange says under the pile, when it says anything. */
   note: NoticeContent | null;
@@ -81,12 +79,6 @@ export function turnScenes(name: string): { name: string; turn: NoticeContent }[
   ];
   if (new Set(states.map((s) => say(s))).size !== Object.keys(CHIP_KEYS).length) throw new Error("the turn states no longer cover CHIP_KEYS");
   return states.map((s) => ({ name: say(s), turn: [DOT, runsOf(say(s), "text"), CLOCK] }));
-}
-
-/** The bar's right half for a play on top of the pile: its cards and what it is called. */
-export function comboScene(combo: Combination | null, locale: Locale): NoticeContent {
-  const name = comboLabel(combo, ((key: TranslationKey, params) => translate(locale, key, params)) as TFn);
-  return name === null || combo === null ? [] : [{ play: { cards: combo.cards.length, name } }];
 }
 
 /** Each chair's view of an open exchange between two players called `name`. */
@@ -134,7 +126,6 @@ export function exchangeScenes(name: string, cards: { received: Card; given?: Ca
         if (chip === null) continue;
         out.push({
           name: `${shape} as ${seat}, ${label}`,
-          combo: [],
           turn: [DOT, runsOf(chip, "text"), CLOCK],
           note: pillNote ? (pillNote.joker ? [ICON, runsOf(pillNote.text, "text")] : [runsOf(pillNote.text, "text")]) : null,
         });
@@ -181,7 +172,6 @@ export function gameTable(game: GameState): DrawnTable {
 export function wordsOf(content: NoticeContent, locale: Locale): string {
   return content
     .map((part) => {
-      if ("play" in part) return part.play.name;
       if (!("runtime" in part || "runs" in part)) return "";
       if ("runtime" in part) return part.text ?? "";
       return part.runs
@@ -203,23 +193,17 @@ export function wordsOf(content: NoticeContent, locale: Locale): string {
 export function drawnChips(
   table: DrawnTable,
   locale: Locale,
-  read: { combo: string; turn: string; note: string },
+  read: { turn: string; note: string },
   exchangeName?: string,
   exchangeCards?: { received: Card; given?: Card }
-): { combo: NoticeContent | null; turn: NoticeContent | null; note: NoticeContent | null } {
+): { turn: NoticeContent | null; note: NoticeContent | null } {
   const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards, locale);
-  const combos = [
-    comboScene(table.game.lastPlayedCombination, locale),
-    ...exchange.map((s) => s.combo),
-  ];
-  // A bar too narrow for even the last play's name leaves its half empty; the solver says whether this one is.
-  const combo = read.combo === "" ? combos[0] : combos.find((c) => wordsOf(c, locale) === read.combo);
   const digits = read.turn.match(/\d+$/)?.[0];
   const turn = [...turnScenes(table.onMove), ...exchange]
     .map((s) => [...s.turn.slice(0, -1), ...(digits ? [{ runtime: "strong", text: digits } as const] : [])])
     .find((c) => wordsOf(c, locale) === read.turn);
   const note = read.note === "" ? [] : exchange.flatMap((s) => (s.note ? [s.note] : [])).filter((n) => wordsOf(n, locale) === read.note);
-  return { combo: combo ?? null, turn: turn ?? null, note: note[0] ?? null };
+  return { turn: turn ?? null, note: note[0] ?? null };
 }
 
 /** The tablets the table's rects are held to beside the phones: a 4:3 screen and the largest iPad. */

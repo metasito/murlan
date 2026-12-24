@@ -92,13 +92,6 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
-  it('draws no play chip once the round is over', async () => {
-    const view = await render(table(jest.fn()));
-    await advance(close);
-    expect(screen.queryByTestId('notice-hudCombo', HIDDEN)).toBeNull();
-    await view.unmount();
-  });
-
   it('names a last place as such, with no medal', async () => {
     const view = await render(table(jest.fn(), LAST));
     await advance(close);

@@ -11,9 +11,9 @@ const SCALES = [0.82, 1, 402 / 390, 1.13, 2];
 const near = (actual: number, expected: number, what: string) =>
   assert.ok(Math.abs(actual - expected) < 0.05, `${what}: ${actual} is not the mockup's ${expected}`);
 
-test("the bar's two halves and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
+test("the bar and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
   for (const s of SCALES) {
-    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 10, font: 15, strong: 16 }], ["hudCombo", { height: 40, padX: 10, gap: 8, radius: 10, font: 15, strong: 15 }], ["passed", { height: 16, padX: 0, gap: 0, radius: 0, font: 13, strong: 13 }]] as const) {
+    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 10, font: 15, strong: 16 }], ["passed", { height: 16, padX: 0, gap: 0, radius: 0, font: 13, strong: 13 }]] as const) {
       const box = noticeBox(kind, s);
       near(box.height ?? NaN, px.height * s, `${kind} height at ${s}`);
       near(box.padX, px.padX * s, `${kind} padding at ${s}`);

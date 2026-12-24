@@ -11,7 +11,7 @@ import type { TFn } from '@/lib/i18n';
 import { TEXT_METRICS } from '@/components/table/textMetrics.generated';
 import { NOTICES, NOTICE_FACES, type NoticeKind, type NoticeRole } from '@/components/table/noticeModel';
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
-import { HudComboPill, PileNote, TurnChip } from '@/components/table/notices/hud';
+import { PileNote, TurnChip } from '@/components/table/notices/hud';
 import { WhoStartsCard } from '@/components/table/notices/panels';
 import { GivePrompt, PassFloat } from '@/components/table/notices/floats';
 import { EndMatchVote, RoundVote } from '@/components/table/notices/netNotes';
@@ -20,18 +20,15 @@ import { BoardButton } from '@/components/table/matchBoard';
 import { GameTable } from '@/components/GameTable';
 import { linkNote, RECONNECT_CODES, tableConnection, type ConnectionNote } from '@/components/table/connectionNote';
 import { exchangeNotes, type ExchangeView } from '@/components/table/exchangeModel';
-import { comboLabel } from '@/components/table/noticeModel';
 import { floatLabels, nextFloat } from '@/components/table/floatModel';
 import { turnPresentation } from '@/components/turnTimerUi';
 import { LINK_PILLS } from '@/lib/ownLink';
-import { COMBO_NAME_KEYS } from '@/lib/comboName';
 import {
   START_CARD,
   TURN_TIMEOUT_MS,
   createDeck,
   type Card,
   type Combination,
-  type CombinationType,
   type GameState,
   type Player,
   type StartReason,
@@ -78,8 +75,6 @@ jest.mock('@/components/table/TableNotice', () => {
     TableNotice: mark('TableNotice', (p) => ({ notice: p.kind })),
     NoticeGlyph: mark('NoticeGlyph', () => ({ icon: true })),
     NoticeMedal: mark('NoticeMedal', () => ({ icon: true })),
-    NoticeCards: mark('NoticeCards', () => ({ icon: true })),
-    NoticePlayName: mark('NoticePlayName', () => ({ noticeRole: 'strong' })),
     NoticeText: mark('NoticeText', (p) => ({ noticeRole: p.strong ? 'strong' : 'text' })),
     NoticeKey: mark('NoticeKey', () => ({ noticeRole: 'key' })),
     NoticeDisc: mark('NoticeDisc', (p) => ({ noticeRole: p.initial === undefined ? 'disc' : 'initial' })),
@@ -210,7 +205,7 @@ function scan(where: string, container: TestInstance, words: boolean, strict: bo
   }
 }
 
-const PLACEHOLDER_WORDS = new Set<NoticeKind>(['hudCombo', 'pileNote', 'turn', 'passFloat']);
+const PLACEHOLDER_WORDS = new Set<NoticeKind>(['pileNote', 'turn', 'passFloat']);
 
 const card = (rank: Card['rank'], suit: Card['suit']) => ({ id: `${rank}_${suit}`, rank, suit, isJoker: false }) as Card;
 const player = (name: string) => ({ id: name, name, hand: [], type: 'human' }) as Player;
@@ -284,11 +279,6 @@ async function renderEverything() {
   for (const [kind, fixtures] of Object.entries(NOTICE_GALLERY) as [NoticeKind, NoticeFixture[]][])
     for (const fixture of fixtures) await collect(`gallery ${kind}: ${fixture.name}`, fixture.render(1), !PLACEHOLDER_WORDS.has(kind));
 
-  for (const type of Object.keys(COMBO_NAME_KEYS) as CombinationType[])
-    for (const cards of [1, 5]) {
-      const combo = comboLabel({ type, cards: Array.from({ length: cards }, () => START_CARD) } as never, t)!;
-      await collect(`a ${type} on the pile`, <HudComboPill scale={1} room={161} play={{ cards: [START_CARD], fit: { cards: 'all', lines: [combo], size: 15, w: 0 } }} />);
-    }
   for (const [i, notes] of exchanges().entries()) {
     if (notes.pillNote) await collect(`exchange ${i}'s pill note`, <PileNote scale={1} note={notes.pillNote} />);
     if (notes.prompt) await collect(`exchange ${i}'s give prompt`, <GivePrompt scale={1} text={notes.prompt} x={0} bottom={0} veiled={false} />);

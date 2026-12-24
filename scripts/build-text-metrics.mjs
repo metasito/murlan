@@ -23,16 +23,12 @@ import { SUPPORTED_LOCALES, catalogs, templateParts } from "../shared/i18n.ts";
 import { NOTICES, NOTICE_FACES, noticeBox, noticeRun } from "../components/table/noticeModel.ts";
 import { RECONNECT_CODES } from "../components/table/connectionNote.ts";
 import { CHIP_KEYS } from "../components/turnTimerUi.ts";
-import { COMBO_NAME_KEYS } from "../lib/comboName.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const OUT = path.join(ROOT, "components", "table", "textMetrics.generated.ts");
 
 /** The catalogue keys each notice kind draws, by the `noticeRun` role that sets them. */
 export const TABLE_TEXT = {
-  hudCombo: {
-    strong: [...Object.values(COMBO_NAME_KEYS), "gameShared.comboMultiplier"],
-  },
   pileNote: {
     text: ["exchange.pileGives", "exchange.pileYouGive", "exchange.pileGivesYou", "exchange.pillNothing", "exchangeAnnouncement.noExchangeText"],
   },
