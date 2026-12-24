@@ -4,9 +4,8 @@ import assert from "node:assert/strict";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
 import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { drawnFanBounds, fanCorners, fanPoint } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanPoint, heldFan } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
-import { FAN_CARD_SCALE } from "../../components/impact.ts";
 import {
   arrangeOpponents,
   CHIP_H,
@@ -39,7 +38,7 @@ describe("the design's table, on its own window", () => {
   const l = tableLayout({ width: 844, height: 390, insets: NO_INSETS });
   const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a}, the design draws ${b}`);
 
-  test("the rim, the seats and the hands on the cloth", () => {
+  test("the rim and the seats", () => {
     const [rim, a] = [l.rim, l.anchors];
     near(rim.x, 134, "rim left");
     near(rim.x + rim.w, 710, "rim right");
@@ -99,7 +98,7 @@ describe("anchors", () => {
   });
 });
 
-test("seats stand outside the rim, and every hand they hold in the window", () => {
+test("seats and the side hands stand outside the rim, and the top hand over its middle, at every window", () => {
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = phoneTable(width, height, insets);
@@ -113,7 +112,8 @@ test("seats stand outside the rim, and every hand they hold in the window", () =
         for (const n of [1, 5, 13, WIDEST_DEAL])
           for (const [x, y] of fanCorners(l.seatPoint(dir), dir, n, l.scale).flat()) {
             const at = { x: l.anchors.pile.x + x, y: l.anchors.pile.y + y };
-            assert.ok(at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height, `${what}: the ${dir} hand of ${n} leaves the window at ${at.x},${at.y}`);
+            assert.ok(at.y >= 0 && at.y < l.handZone.y && at.x >= 0 && at.x <= width, `${what}: the ${dir} hand of ${n} leaves its room at ${at.x},${at.y}`);
+            if (dir !== "top") assert.ok(at.x <= rim.x || at.x >= rim.x + rim.w, `${what}: the ${dir} hand of ${n} lies on the rim at ${at.x},${at.y}`);
           }
       }
     }
@@ -327,7 +327,7 @@ describe("throws and exchange legs start from the layout's seat points", () => {
   const own = new Map<string, CardFrom>([["x", { x: -40, y: -6, rot: 4, scale: 1.1 }]]);
   const fanFrom = (dir: "top" | "left" | "right", seatIdx: number) => ({
     ...fanPoint(POINTS[dir], dir, odd.scale, players[seatIdx].hand.length),
-    scale: FAN_CARD_SCALE,
+    scale: heldFan(dir, 13, odd.scale).backs[0]!.h / CARD_H(odd.scale),
   });
 
   test("a throw", () => {
@@ -350,7 +350,7 @@ describe("throws and exchange legs start from the layout's seat points", () => {
 
   test("a throw and an exchange leg leave from the same live pose, and a leg lands at rest", () => {
     const pair = { type: "pair", cards: [card("x")], strength: 5 } as Combination;
-    const poses = new Map([["top", () => ({ lift: 1, open: 0.8 })]] as const);
+    const poses = new Map([["top", () => ({ lift: 1, low: 0 })]] as const);
     const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
     const legs = readExchangeLegs(announced, odd, seating, own, poses);
     const live = readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating, own, poses).from[0];
@@ -516,7 +516,7 @@ test("at every table, a note at the round's result has room for its own height b
       const lines = kind === "tableNote" ? 1 + box.lines : 1;
       const drawn = 2 * box.padY + lines * (box.lineHeight ?? box.fontSize);
       assert.ok(drawn <= h, `${at}: a ${kind} ${drawn} high in ${h}`);
-      assert.ok(y >= l.anchors.left.y + drawnFanBounds(l.scale).sideH / 2 - 0.01, `${at}: the note's room starts over a side fan`);
+      assert.ok(y >= l.anchors.left.y + drawnFanBounds(l.scale).sideFoot - 0.01, `${at}: the note's room starts over a side fan`);
       assert.ok(y + h <= l.result.y + 0.01, `${at}: the note's room runs into the result`);
       tables++;
     }

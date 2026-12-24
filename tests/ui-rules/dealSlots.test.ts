@@ -2,6 +2,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { dealCards, type Player } from "../../lib/game/gameEngine.ts";
+import { BACK_SCALE, CARD_BACK_H } from "../../components/cardFaceModel.ts";
+import { heldFan } from "../../components/fanGeometry.ts";
 import { arrangeOpponents } from "../../components/seatLayout.ts";
 import { tableLayout, type Seating } from "../../components/tableLayout.ts";
 import { dealLegs, dealSlots, legAt, type DealLeg } from "../../components/table/dealSlots.ts";
@@ -33,7 +35,7 @@ function busiest(legs: readonly DealLeg[]): number {
 
 describe("the deal's pool of views", () => {
   test("hands a view on at the instant its leg lands and the next leaves, drawing neither twice", () => {
-    const to = { dx: 0, dy: -100, rot: 0 };
+    const to = { dx: 0, dy: -100, rot: 0, scale: 1 };
     const first = { key: "a", leaveMs: 0, flightMs: 100, to };
     const next = { key: "b", leaveMs: 100, flightMs: 100, to };
     const slots = dealSlots([next, first]);
@@ -71,4 +73,20 @@ describe("the deal's pool of views", () => {
       }
     });
   }
+
+  test("a leg lands on its own back of the hand it fills, at the size that back is held", () => {
+    const counts = [13, 13, 13, 13];
+    const legs = dealLegs(LAYOUT, seatingOf(4), { key: 1, offsetMs: 0, counts });
+    for (const [seat, side] of [[1, "right"], [2, "top"], [3, "left"]] as const) {
+      const { backs, grip } = heldFan(side, 13, LAYOUT.scale);
+      const at = LAYOUT.seatPoint(side);
+      backs.forEach((back, i) => {
+        const { to } = legs.find((l) => l.key === `1-${seat}-${i}`)!;
+        const middle = [0, 1].map((axis) => back.corners.reduce((sum, corner) => sum + corner[axis]!, 0) / 4);
+        assert.ok(Math.hypot(to.dx - at.dx - grip.x - middle[0]!, to.dy - at.dy - grip.y - middle[1]!) < 1e-9, `${side} ${i}: lands off its back`);
+        assert.equal(to.rot, back.turn);
+        assert.ok(Math.abs(to.scale * CARD_BACK_H(LAYOUT.scale * BACK_SCALE) - back.h) < 1e-9, `${side} ${i}: lands ${to.scale} of its size`);
+      });
+    }
+  });
 });

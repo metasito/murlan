@@ -1,29 +1,31 @@
-// A seat's hand of backs, held like a real fan: pinched at one grip at its foot, heads toward the seat that holds it, tilted
-// back, curled round and lit from above. Its hold is the owner's, tuned on their own mockup (#2192).
+// A seat's hand of backs, held upright before its player's face: feet together at the grip, heads fanned round it, each card a
+// flat sheet a hair in front of the last. The player reads the faces; the table sees the backs.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { CARD_BACK_H, CARD_BACK_W } from "./cardFaceModel.ts";
-import { keyScale, type OpponentSide } from "./seatLayout.ts";
+import { keyScale, seatDisc, type OpponentSide } from "./seatLayout.ts";
 
 /**
- * Lengths in points of the table's furniture, turns in degrees. `rotateX` lays the cards back, `spread` is a full hand's fan and
- * `wrap` its curl; a small `arc` keeps the cards thin: their feet meet in one pinch, where feet spread along an arc read as a
- * thick stack. `eye` is how far past the grip the camera stands over the cloth. `grip` is the pinch from the seat's own middle.
+ * `card` and `grip` are shares of the seat's medal: a card's height, and how far under the medal's middle the cards turn. `foot`
+ * is how much of a card lies under that point, a share of its height. `yaw` turns a hand to the pile and `pitch` leans it back,
+ * in degrees. `perspective` and `thick`, from one card to the next, are points of the furniture.
  */
-export const FAN = { cardH: 47, rotateX: 48, spread: 92, wrap: -30, arc: 13.7, perspective: 560, eye: 74, grip: { top: 86, side: 103.5 } } as const;
-/** Where the hand pinches the cards, as a share of a card's height up from its foot. */
-const GRIP = 0.13;
-/** The count a full hand opens to `spread` at, and how far past its share of it a short hand's cards may open. */
+export const FAN = {
+  side: { card: 42 / 66, grip: 61 / 66, yaw: 22 },
+  top: { card: 39 / 46, grip: 50 / 46, yaw: 0 },
+  foot: 0.08,
+  pitch: 10,
+  perspective: 420,
+  thick: 0.4,
+} as const;
+/** The last card, held alone: nearer, so larger, with its head no higher before the face, and squarer to the table; its turns in degrees. */
+const ALONE = { scale: 1.2, yaw: 0.6, tilt: { side: 4, top: 3 } } as const;
+/** The count that opens a hand all the way; past it the cards only stand closer. */
 const FULL = 13;
-const OPEN = 1.5;
 
-/** A quarter turn a side, so one hand serves all three seats; the right one is the left's in a mirror. */
-export const FAN_TURN: Record<OpponentSide, number> = { top: 0, left: -90, right: 90 };
-const TOWARD_PILE: Record<OpponentSide, { x: number; y: number }> = { top: { x: 0, y: 1 }, left: { x: 1, y: 0 }, right: { x: -1, y: 0 } };
-
-/** The light over the table, in a seat's own frame. */
-const LIGHT = [0, 0.4819, 0.8762] as const;
+/** The light on the cards, above them and a little to the left, in degrees from upright. */
+const LIGHT_FROM = -15;
 
 // ─── 4×4 matrices, column-major as CSS `matrix3d` and React Native's `matrix` ──
 
@@ -70,185 +72,194 @@ export function flattened(matrix: readonly number[]): M4 {
 
 // ─── The hand ─────────────────────────────────────────────────────────────────
 
-/** The angle between neighbours: a short hand opens wider per card, never past `OPEN` times its share of a full hand. */
-function cardStep(n: number): number {
-  return n < 2 ? 0 : Math.min((FAN.spread / (FULL - 1)) * OPEN, FAN.spread / (n - 1));
+/** A card's height in a seat's hand, before the hand's own turn; the last card, held alone, stands larger. */
+export function heldCardH(side: OpponentSide, scale: number): number {
+  return (side === "top" ? FAN.top : FAN.side).card * seatDisc(scale, side);
 }
 
-/** The light on one back, as strengths laid over its art: how bright its top is, and how dark it falls at the top and at the foot. */
+/** How far a hand of `count` stands open, in degrees from its first card to its last: fewer cards, a flatter arch. */
+export function fanSpread(count: number): number {
+  const gaps = Math.min(count, FULL) - 1;
+  return gaps < 1 ? 0 : (15.3 - 0.47 * gaps) * gaps;
+}
+
+/** The light on one back, laid over its art: what its head gains in white and its foot loses in black, and how much is lost all over. */
 export interface BackLight {
-  lit: number;
-  top: number;
+  head: number;
   foot: number;
+  dark: number;
 }
 
-/**
- * The next back's shade on this one, in the box above the grip: a gradient at `angle` (deg), clear until `from` and
- * full at `to`. Clear at the grip and deepest at the top, as the gap between two thin cards pinched together opens.
- */
-export interface BackCast {
-  angle: number;
-  from: number;
-  to: number;
-}
-
-/** One back as drawn, in paint order: `matrix` turns its `w` × `h` box about `origin`, its grip, which stands on the hand's grip. */
+/** One back as drawn, in paint order: `matrix` turns its `w` × `h` box about its middle, which stands on the hand's grip. */
 export interface HeldBack {
   w: number;
   h: number;
-  origin: { x: number; y: number };
   matrix: number[];
-  /** Its four corners as the page draws them, from the hand's grip, clockwise from the top left. */
+  /** Its four corners as the page draws them, from the hand's grip, clockwise from its own top left. */
   corners: [number, number][];
+  /** Its turn about the grip, in degrees, clockwise. */
+  turn: number;
   light: BackLight;
-  /** Null on the front back, which nothing lies over. */
-  cast: BackCast | null;
+  /** What it casts, in its own frame: its line of contact, then its shadow. */
+  casts: Cast[];
 }
 
+export interface Cast { x: number; y: number; blur: number; alpha: number }
+
 export interface HeldFan {
-  /** From the seat's own middle to the hand's grip. */
+  scale: number;
+  /** From the seat's own middle to the point the cards turn about. */
   grip: { x: number; y: number };
   backs: HeldBack[];
-  /** The right seat's hand is the left's in a mirror: its edge light and cast fall the other way. */
-  mirrored: boolean;
-  /** The shadow under the grip, an ellipse this wide and tall. */
-  contact: { w: number; h: number };
+  /** The hand's shadow on the cloth, from the grip; none for a hand held off the table's side. */
+  shadow: { x: number; y: number; w: number; h: number } | null;
 }
 
 /**
- * A seat's hand of `count` backs at the table's `scale`. Each back carries its whole chain, the
- * camera, the hand's hold and its own place in the hand, because React Native has no `preserve-3d`:
- * a back is a flat view with one 3D transform, and backs are painted in the hand's own order.
+ * A seat's hand of `count` backs at the table's `scale`. Each back carries its whole chain, the camera, the hand's own turn and
+ * its place in the hand, because React Native has no `preserve-3d`: a back is a flat view with one 3D transform, and backs are
+ * painted in the hand's own order, the front one at the end nearer the pile.
  */
 export function heldFan(side: OpponentSide, count: number, scale: number): HeldFan {
   const u = keyScale(scale);
-  const mirrored = side === "right";
-  const way = TOWARD_PILE[side];
-  const reach = (side === "top" ? FAN.grip.top : FAN.grip.side) * u;
-  const h = FAN.cardH * u;
-  const w = h * (CARD_BACK_W(1) / CARD_BACK_H(1));
-  const g = h * GRIP;
-  const arc = FAN.arc * u;
-  const eye = FAN.eye * u;
-  const raise = g * Math.sin(rad(FAN.rotateX));
-  const hold = rotateX(-FAN.rotateX);
-  const view = chain(rotateZ(FAN_TURN[side]), translate(0, eye), perspective(FAN.perspective * u), translate(0, -eye), translate(0, 0, raise), hold);
   const n = Math.max(0, count);
-  const step = cardStep(n);
-  const half = ((n - 1) / 2) * step || 1;
-  const box: [number, number][] = [[-w / 2, -(h - g)], [w / 2, -(h - g)], [w / 2, g], [-w / 2, g]];
-  const cast = castOn(w, h, step, arc);
+  const alone = n === 1;
+  const hold = side === "top" ? FAN.top : FAN.side;
+  const mirror = side === "right" ? -1 : 1;
+  const disc = seatDisc(scale, side);
+  const inHand = heldCardH(side, scale);
+  const h = inHand * (alone ? ALONE.scale : 1);
+  const w = h * (CARD_BACK_W(1) / CARD_BACK_H(1));
+  const spread = fanSpread(n);
+  const held = chain(translate(0, (1 - FAN.foot) * (h - inHand)), perspective(FAN.perspective * u), rotateX(-FAN.pitch), rotateY(mirror * hold.yaw * (alone ? ALONE.yaw : 1)));
+  // On the back behind it, at its outer side; the last card's falls on what is behind the hand.
+  const fall = alone ? { x: 0, y: 4 * u, blur: 6 * u, alpha: 0.55 } : { x: -1.1 * mirror * u, y: 0.7 * u, blur: 2 * u, alpha: 0.5 };
+  const casts = [{ x: 0, y: 0, blur: 0.6 * u, alpha: 0.8 }, fall];
+  const box: [number, number][] = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
   const backs = Array.from({ length: n }, (_, i): HeldBack => {
-    const t = (i - (n - 1) / 2) * step;
-    const phi = -FAN.wrap * (t / Math.max(half, step * 6));
-    const gx = arc * Math.sin(rad(t));
-    const gy = arc * (1 - Math.cos(rad(t)));
-    const gz = -Math.abs(gx) * Math.sin(rad(phi)) * Math.sign(t);
-    const turn = chain(rotateY(phi), rotateZ(t));
-    const matrix = chain(view, translate(gx, gy, gz), turn);
-    const depth = n < 2 ? 0 : (mirrored ? i : n - 1 - i) / (n - 1);
-    return { w, h, origin: { x: w / 2, y: h - g }, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), light: lit(mul(hold, turn), depth), cast: (mirrored ? i === 0 : i === n - 1) ? null : { ...cast, angle: mirrored ? 360 - cast.angle : cast.angle } };
+    const turn = mirror * (alone ? ALONE.tilt[side === "top" ? "top" : "side"] : (i / (n - 1) - 0.5) * spread);
+    const matrix = chain(held, rotateZ(turn), translate(0, (FAN.foot - 0.5) * h, i * FAN.thick * u));
+    return { w, h, matrix, corners: box.map(([x, y]) => project(matrix, x, y)), turn, light: lit(turn, alone ? 0 : 1 - i / (n - 1), alone), casts };
   });
-  if (mirrored) backs.reverse();
-  return { grip: { x: way.x * reach, y: way.y * reach }, backs, mirrored, contact: side === "top" ? { w: w * 1.2, h: w } : { w: w * 1.1, h: w * 0.4 } };
+  return { scale, grip: { x: 0, y: hold.grip * disc }, backs, shadow: side === "top" ? shadowOf(backs, h) : null };
 }
 
-/** How far a back's shade on the one under it takes to deepen, as a share of a card's height. */
-const CAST = 0.11;
+/** The top hand's shadow, wider than its cards by this and as high as one, `up` its height over the grip. */
+const CLOTH = { wide: 1.1, up: 0.42 } as const;
 
-/** The shade of a back's free edge, `step` degrees on, over the back under it: leaning off that edge by just enough to be clear at the grip. */
-function castOn(w: number, h: number, step: number, arc: number): BackCast {
-  const [up, soft] = [h * (1 - GRIP), h * CAST];
-  const lean = rad(step) - Math.atan(soft / up);
-  const [dx, dy] = [Math.cos(lean), Math.sin(lean)];
-  // Where the next back's edge crosses the grip's height, from the middle of this back's box above the grip.
-  const x = -(w / 2) * Math.cos(rad(step)) + arc * Math.sin(rad(step));
-  const y = -(w / 2) * Math.sin(rad(step)) - arc * Math.cos(rad(step)) + arc + up / 2;
-  const from = (Math.abs(w * dx) + Math.abs(up * dy)) / 2 + x * dx + y * dy;
-  return { angle: 90 + step - (Math.atan(soft / up) * 180) / Math.PI, from, to: from + soft };
+function shadowOf(backs: readonly HeldBack[], h: number): HeldFan["shadow"] {
+  const xs = backs.flatMap((back) => back.corners.map(([x]) => x));
+  if (xs.length === 0) return null;
+  const w = 2 * CLOTH.wide * Math.max(...xs.map(Math.abs));
+  return { x: -w / 2, y: -CLOTH.up * h, w, h };
 }
 
-/**
- * The light over the table on a back facing it by `diffuse` and `depth` (0 the front, 1 the last) into the hand. It mostly takes
- * light away: a back is its own art where the light reaches it, and brighter than that is another colour.
- */
-function lit(turned: M4, depth: number): BackLight {
-  const diffuse = Math.max(0, turned[8] * LIGHT[0] + turned[9] * LIGHT[1] + turned[10] * LIGHT[2]);
-  const top = 0.1 * (1 - diffuse) + 0.13 * depth;
-  return { lit: 0.06 * diffuse * (1 - depth), top, foot: top + 0.05 + 0.11 * depth };
+/** The light on a back turned by `turn`, `depth` (0 the front, 1 the last) into its hand. */
+function lit(turn: number, depth: number, alone: boolean): BackLight {
+  const facing = Math.cos(rad(turn - LIGHT_FROM));
+  return {
+    head: 0.16 * Math.max(0, facing) ** 3,
+    foot: alone ? 0.12 : 0.34,
+    dark: 0.16 * (1 - facing) + 0.12 * depth,
+  };
 }
 
-/** `lift`: 1 the cards stood up toward the eye, below 0 laid back. `open`: the share of its spread the hand stands open. */
-export interface HandPose { lift: number; open: number }
-export const REST: HandPose = { lift: 0, open: 1 };
+/** Which of a hand's `was` stay when `count` are left: cards leave from its middle. */
+export function stayed<T>(was: readonly T[], count: number): T[] {
+  const left = was.length - count;
+  return Array.from({ length: count }, (_, i) => was[i < count / 2 ? i : i + left]);
+}
 
-/** How much longer a hand stood all the way up draws. */
-const TALLER = 0.12;
+/** Where each back of `now` stood in the fuller hand `was`: cards leave from its middle, so its front back and its last one are still its ends. */
+export function stoodIn(was: HeldFan, now: HeldFan): Pick<HeldBack, "matrix" | "corners">[] {
+  return stayed(was.backs, now.backs.length).map((from, i) => {
+    const size = from.w / now.backs[i].w;
+    return { matrix: from.matrix.map((v, k) => (k < 8 ? v * size : v)), corners: from.corners };
+  });
+}
 
-/** What a pose does to a hand: scaled along each axis about its grip, which never moves. */
-export interface HandStretch { sx: number; sy: number }
-
-/**
- * A hand stands up along the line to the pile and opens across it, from the pinch that holds it. Never wider than at rest:
- * a side hand's name stands just under its last back.
- */
-export function handStretch(side: OpponentSide, { lift, open }: HandPose): HandStretch {
+/** `share` of the way from `a` to `b`, number by number: near enough for a back closing up by a few degrees, whose matrix and corners both take it. */
+export function between(a: readonly number[], b: readonly number[], share: number): number[] {
   "worklet";
-  const tall = 1 + TALLER * lift;
-  return side === "top" ? { sx: open, sy: tall } : { sx: tall, sy: open };
+  return b.map((v, i) => a[i] + (v - a[i]) * share);
 }
 
-/** A point of a hand, from its grip, where `stretch` draws it. */
-export function stretched([x, y]: readonly [number, number], stretch: HandStretch): [number, number] {
+/** `lift`: 1 the hand held up toward its player's eyes, below 0 drawn back. `low`: 1 the hand let down, out of the trick. */
+export interface HandPose { lift: number; low: number }
+export const REST: HandPose = { lift: 0, low: 0 };
+
+/** What a hand held all the way up does: draws this much larger, and rises this far; and how far one let down stands lower. In points of the furniture. */
+const HELD_UP = { nearer: 0.04, rise: 1.5, drop: 3 } as const;
+
+/** What a pose does to a hand: scaled about its grip, and moved down the screen. */
+export interface HandShift { s: number; dy: number }
+
+/** `u` is one point of the furniture (`keyScale`). */
+export function handShift({ lift, low }: HandPose, u: number): HandShift {
   "worklet";
-  return [x * stretch.sx, y * stretch.sy];
+  return { s: 1 + HELD_UP.nearer * lift, dy: (HELD_UP.drop * low - HELD_UP.rise * lift) * u };
 }
 
-/** Each back's four corners as the page draws them, from the pile, for a seat whose ring stands at `ring` from it. */
+/** A point of a hand, from its grip, where `shift` draws it. */
+export function shifted([x, y]: readonly [number, number], { s, dy }: HandShift): [number, number] {
+  "worklet";
+  return [x * s, y * s + dy];
+}
+
+/** Each back's four corners as the page draws them, from the pile, for a seat whose medal's middle stands at `ring` from it. */
 export function fanCorners(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number, pose: HandPose = REST): [number, number][][] {
   const fan = heldFan(side, count, scale);
-  const [x, y] = [ring.dx + fan.grip.x, ring.dy + fan.grip.y];
-  const stretch = handStretch(side, pose);
+  const shift = handShift(pose, keyScale(scale));
   return fan.backs.map((back) => back.corners.map((corner): [number, number] => {
-    const [cx, cy] = stretched(corner, stretch);
-    return [x + cx, y + cy];
+    const [x, y] = shifted(corner, shift);
+    return [ring.dx + fan.grip.x + x, ring.dy + fan.grip.y + y];
   }));
 }
 
-/** The middle of what a seat's hand draws, from the pile: where a card it plays or gives leaves from. */
-export function fanPoint(ring: { dx: number; dy: number }, dir: OpponentSide, scale: number, count: number, pose?: HandPose): { x: number; y: number; rot: number } {
+/** A place in a hand, from the pile, and its turn in degrees. */
+export interface FanSlot { x: number; y: number; rot: number }
+
+/** Where the middle of each back of a seat's hand stands, in paint order. */
+export function fanSlots(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number): FanSlot[] {
+  const { backs } = heldFan(side, count, scale);
+  return fanCorners(ring, side, count, scale).map((corners, i) => ({
+    x: corners.reduce((sum, [x]) => sum + x, 0) / 4,
+    y: corners.reduce((sum, [, y]) => sum + y, 0) / 4,
+    rot: backs[i].turn,
+  }));
+}
+
+/** The middle of what a seat's hand draws, from the pile: where a card it plays, gives or takes leaves or joins it. */
+export function fanPoint(ring: { dx: number; dy: number }, dir: OpponentSide, scale: number, count: number, pose?: HandPose): FanSlot {
   const all = fanCorners(ring, dir, Math.max(1, count), scale, pose).flat();
   const xs = all.map(([x]) => x);
   const ys = all.map(([, y]) => y);
-  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, rot: FAN_TURN[dir] };
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, rot: 0 };
 }
 
 export interface FanBounds {
   topReach: number;
   topW: number;
-  sideH: number;
   sideReach: number;
+  sideFoot: number;
 }
 const known = new Map<number, FanBounds>();
 /** From `FULL` cards on a hand only draws more points of one curve, which this many backs sample to within a hundredth of a point. */
 const CURVE = 133;
 
-/**
- * The most any count's hand takes, from its seat's own middle: how far the top hand reaches toward the pile and how wide
- * it is, a side hand's height about its seat and how far it reaches inboard.
- */
+/** The most any count's hand takes in any pose it rests in or passes through, from its seat's own middle: how far down the top hand reaches and how wide it is, how far a side hand reaches inboard and down. */
 export function drawnFanBounds(scale: number): FanBounds {
   const cached = known.get(scale);
   if (cached) return cached;
   const counts = [...Array.from({ length: FULL }, (_, i) => i + 1), CURVE];
-  const at = (side: OpponentSide) => counts.flatMap((n) => fanCorners({ dx: 0, dy: 0 }, side, n, scale).flat());
-  const top = at("top");
-  const left = at("left");
+  const at = (side: OpponentSide) =>
+    [REST, { lift: 1, low: 0 }, { lift: 0, low: 1 }].flatMap((pose) => counts.flatMap((n) => fanCorners({ dx: 0, dy: 0 }, side, n, scale, pose).flat()));
+  const [top, left] = [at("top"), at("left")];
   const out = {
     topReach: Math.max(...top.map(([, y]) => y)),
-    topW: Math.max(...top.map(([x]) => x)) - Math.min(...top.map(([x]) => x)),
-    sideH: 2 * Math.max(...left.map(([, y]) => Math.abs(y))),
+    topW: 2 * Math.max(...top.map(([x]) => Math.abs(x))),
     sideReach: Math.max(...left.map(([x]) => x)),
+    sideFoot: Math.max(...left.map(([, y]) => y)),
   };
   known.set(scale, out);
   return out;

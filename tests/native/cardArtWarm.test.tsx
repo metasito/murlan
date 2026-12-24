@@ -9,7 +9,8 @@ import { CARD_BACK_IDS } from "@/lib/cosmetics";
 
 const COURT_FIGURES = 12;
 const JOKERS = 2;
-const STOCK = 1;
+/** Drawn flat, and as the viewer holds it. */
+const STOCK = 2;
 
 describe("warmCardArt", () => {
   it("fetches every court figure, every back and the stock, once per session", () => {

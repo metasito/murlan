@@ -9,6 +9,7 @@ import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { gesturesOf } from './tapHelpers';
 import { setMotion } from './harness/env';
 import { aThreePlayed } from '../support/game';
+import { SELECT_TILT } from '@/components/handLayout';
 
 const mockRow: { gesture: Parameters<typeof gesturesOf>[0] | null } = { gesture: null };
 jest.mock('react-native-gesture-handler', () => {
@@ -57,7 +58,13 @@ const strip = (c: Card) => {
 };
 const pose = (c: Card) => {
   const { transform } = getAnimatedStyle(screen.queryByTestId(`hand-held-${c.id}`) ?? wrapper(c)) as unknown as { transform: Record<string, number>[] };
-  return { x: transform[0].translateX, y: transform[1].translateY };
+  return { x: transform[0].translateX, y: transform[1].translateY, rot: parseFloat(String(transform[2].rotate)) };
+};
+/** How far a card stands beside the line it rises on: its own long axis, as the fan holds it. */
+const besideItsAxis = (c: Card) => {
+  const { x, y, rot } = pose(c);
+  const held = ((rot - (y < -1 ? SELECT_TILT : 0)) * Math.PI) / 180;
+  return Math.abs(x * Math.cos(held) + y * Math.sin(held));
 };
 const order = () => screen.getAllByTestId(/^hand-card-/).map((n) => String(n.props.testID).slice('hand-card-'.length));
 const gesture = () => gesturesOf(mockRow.gesture!);
@@ -113,7 +120,7 @@ function expectWholeHand(cards = HAND) {
   expect(order().sort()).toEqual(cards.map((c) => c.id).sort());
   expect(screen.queryByTestId(/^hand-held-/)).toBeNull();
   expect(screen.queryAllByTestId('held-shadow')).toHaveLength(0);
-  for (const c of cards) expect(Math.abs(pose(c).x)).toBeLessThan(0.5);
+  for (const c of cards) expect(besideItsAxis(c)).toBeLessThan(0.5);
 }
 const NOT_YOUR_TURN = /turno|turn/i;
 

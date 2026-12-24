@@ -5,17 +5,17 @@
 import type { Card, Combination } from "@/lib/game/gameEngine";
 import { isBombOrRoyal } from "../../lib/game/gameEngine.ts";
 import { handCountOf } from "../../shared/protocol.ts";
-import { fanPoint } from "../fanGeometry.ts";
+import { CARD_H, FIELD_SCALE } from "../cardFaceModel.ts";
+import { fanPoint, heldCardH } from "../fanGeometry.ts";
 import type { CardFrom } from "../flightPose.ts";
-import { FAN_CARD_SCALE } from "../impact.ts";
 import { seatDirection, type FlyDirection, type OpponentSide } from "../seatLayout.ts";
 import { ownSlotFrom, type Point, type Seating, type TableLayout } from "../tableLayout.ts";
 import type { HandPoses } from "./useCardRects";
 
-/** Where a card leaves or joins a seat's hand, from the pile. */
+/** Where a card leaves or joins a seat's hand, from the pile, and its size there as a share of its size on the cloth. */
 export function fanCard(dir: OpponentSide, seat: number, layout: TableLayout, { players }: Seating, poses?: HandPoses): CardFrom {
   const player = players[seat];
-  return { ...fanPoint(layout.seatPoint(dir), dir, layout.scale, player ? handCountOf(player) : 0, poses?.get(dir)?.()), scale: FAN_CARD_SCALE };
+  return { ...fanPoint(layout.seatPoint(dir), dir, layout.scale, player ? handCountOf(player) : 0, poses?.get(dir)?.()), scale: heldCardH(dir, layout.scale) / CARD_H(layout.scale * FIELD_SCALE) };
 }
 
 interface ThrownPlay {

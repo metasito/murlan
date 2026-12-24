@@ -25,21 +25,21 @@ describe("the deal's arc", () => {
     }
   });
 
-  test("an opponent's back turns from 0 to its fan's angle and shrinks to 0.9, without lift", () => {
+  test("an opponent's back turns from 0 to its fan's angle and grows to the size it is held at, without lift", () => {
     const cases = [
       { e: 0, rot: 0, scale: 1 },
-      { e: 0.5, rot: -45, scale: 0.95 },
-      { e: 1, rot: -90, scale: 0.9 },
+      { e: 0.5, rot: -45, scale: 1.05 },
+      { e: 1, rot: -90, scale: 1.1 },
     ];
     for (const c of cases) {
-      const p = backDealArc(c.e, -90);
+      const p = backDealArc(c.e, -90, 1.1);
       near(p.rot, c.rot, `rot at ${c.e}`);
       near(p.scale, c.scale, `scale at ${c.e}`);
     }
   });
 
   test("a back flies straight from the pile, drawn only between leaving and landing", () => {
-    const leg = { key: "a", leaveMs: 100, flightMs: 260, to: { dx: 200, dy: -80, rot: 90 } };
+    const leg = { key: "a", leaveMs: 100, flightMs: 260, to: { dx: 200, dy: -80, rot: 90, scale: 0.9 } };
     assert.equal(dealFlight(leg, 100).inAir, false);
     const mid = dealFlight(leg, 230);
     assert.equal(mid.inAir, true);

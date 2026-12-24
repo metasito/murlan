@@ -16,6 +16,7 @@ import {
   selectTilt,
   cardUnder,
   restingOrigin,
+  risen,
   computeHandLayout,
   handRoom,
   slotForCard,
@@ -345,6 +346,29 @@ describe("which card a tap belongs to", () => {
 // *including* the card still in the air, and the slot it is coming to is left
 // empty — so the card lands in a space already waiting rather than over a fan
 // that has not moved.
+describe("risen", () => {
+  test("a card comes out of the fan along its own length, whichever way it leans", () => {
+    for (const rot of [-7, 0, 3]) {
+      const { dx, dy } = risen(33, rot);
+      assert.ok(Math.abs(Math.hypot(dx, dy) - 33) < 1e-9);
+      assert.ok(Math.abs((Math.atan2(dx, -dy) * 180) / Math.PI - rot) < 1e-9);
+    }
+  });
+
+  test("a finger finds a risen card where it is drawn", () => {
+    const row: HandStrips = { ids: ["end"], lefts: [0], widths: [CARD.w], tops: [0], rots: [7] };
+    const pose = { raised: ["end"], gone: [], lift: 60, tilt: 0 };
+    const up = risen(pose.lift, 7);
+    const rad = (7 * Math.PI) / 180;
+    const under = (above: number) => {
+      const from = CARD.h / 2 + above;
+      return cardUnder(row, CARD.w / 2 + up.dx + from * Math.sin(rad), CARD.h / 2 + up.dy - from * Math.cos(rad), CARD, pose);
+    };
+    assert.equal(under(-1), 0, "just inside its top edge");
+    assert.equal(under(1), null, "just over it");
+  });
+});
+
 describe("restingOrigin", () => {
   test("reads only the axis asked for, each time it is asked", () => {
     const reads = { shift: 0, lift: 0, tilt: 0 };
@@ -354,11 +378,12 @@ describe("restingOrigin", () => {
       lift: () => (reads.lift++, -4),
       tilt: () => (reads.tilt++, 5),
     });
-    assert.equal(o.x, 13);
-    assert.deepEqual(reads, { shift: 1, lift: 0, tilt: 0 });
-    assert.equal(o.y, 16);
+    const up = risen(4, place.rot);
+    assert.equal(o.x, 13 + up.dx);
+    assert.deepEqual(reads, { shift: 1, lift: 1, tilt: 0 });
+    assert.equal(o.y, 20 + up.dy);
     assert.equal(o.rot, 7);
-    assert.deepEqual(reads, { shift: 1, lift: 1, tilt: 1 });
+    assert.deepEqual(reads, { shift: 1, lift: 2, tilt: 1 });
   });
 });
 

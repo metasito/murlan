@@ -22,7 +22,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
 import type { Card } from "@/lib/game/gameEngine";
-import { selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
+import { risen, selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
 import { lendBack } from "@/components/handOrder";
 import { byId, propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { HandSelection } from "./useSelection";
@@ -428,19 +428,19 @@ function CardItemBase({
   const poseOf = (e: typeof arrival, s: PoseInputs, now: number) => {
     "worklet";
     const restRot = s.arc + s.tilt - s.press * s.tip * PRESS_TILT;
-    const ty = s.lift + s.press * PRESS_RISE;
+    const { dx: ahead, dy: ty } = risen(-s.lift - s.press * PRESS_RISE, s.arc);
     if (e.leaveMs >= 0) {
       const t = dealEase(Math.min(1, Math.max(0, (now - e.leaveMs) / DEAL_FLIGHT_MS)));
       const a = handDealArc(t, restRot);
       return {
         opacity: s.gone || now < e.leaveMs ? 0 : 1,
-        tx: e.from.dx * (1 - t) + s.shift,
+        tx: e.from.dx * (1 - t) + s.shift + ahead,
         ty: ty + e.from.dy * (1 - t) - a.lift,
         rot: a.rot,
         scale: a.scale,
       };
     }
-    return { opacity: s.gone ? 0 : 1, tx: e.from.dx * s.descent + s.shift, ty: ty + e.from.dy * s.descent, rot: restRot * (1 - s.descent), scale: 1 };
+    return { opacity: s.gone ? 0 : 1, tx: e.from.dx * s.descent + s.shift + ahead, ty: ty + e.from.dy * s.descent, rot: restRot * (1 - s.descent), scale: 1 };
   };
   const resized = (p: ReturnType<typeof poseOf>, from: { dx: number; dy: number; s: number }, k: number) => {
     "worklet";
@@ -546,6 +546,7 @@ function CardItemBase({
         faceDown={faceDown}
         scale={size.scale}
         tail={tail}
+        heldTurn={Math.round(arcRot)}
         hitWidth={hitW}
         testID={isStartCard ? "card-start" : undefined}
         hint={hint}

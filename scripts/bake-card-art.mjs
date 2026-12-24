@@ -90,6 +90,18 @@ function render(w, h, draw, grain) {
 
 const HAT = CK.MakeImageFromEncoded(readFileSync(path.join(repoRoot, "scripts", "art", "back_hat.webp")));
 
+/** A back's colour as the lamp over the table shows it: its own hue, clearer and stronger, so it stands off a cloth of its own colour. */
+const LIT = { saturation: 1.95, lightness: 1.7 };
+function litColor(hex) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const [hi, lo] = [Math.max(r, g, b), Math.min(r, g, b)];
+  const [mid, chroma] = [(hi + lo) / 2, hi - lo];
+  const saturation = Math.min(0.62, (chroma / (1 - Math.abs(2 * mid - 1))) * LIT.saturation);
+  const lightness = mid * LIT.lightness;
+  const spread = (saturation * (1 - Math.abs(2 * lightness - 1))) / 2;
+  return [r, g, b].map((v) => Math.round(255 * (lightness + ((v - mid) / (chroma / 2)) * spread)));
+}
+
 /** In shares of the back's width: the ivory edge round the field, the line inside it, the corners of both, and the hat. */
 const BACK = { edge: 0.041, corner: 0.049, line: 0.103, lineW: 0.011, hat: 0.675, light: 0.42 };
 
@@ -101,13 +113,28 @@ function drawBack(spec) {
     canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), paint("fill", color(rgb(TableLook.ivory))));
     const field = new CK.Paint();
     field.setAntiAlias(true);
-    field.setShader(CK.Shader.MakeRadialGradient([ww / 2, hh * BACK.light], ww * 0.8, spec.field.map((c) => color(rgb(c))), [0, 1], CK.TileMode.Clamp));
+    field.setShader(CK.Shader.MakeRadialGradient([ww / 2, hh * BACK.light], ww * 0.8, spec.field.map((c) => color(litColor(c))), [0, 1], CK.TileMode.Clamp));
     canvas.drawRRect(roundedIn(BACK.edge, ww, hh), field);
     line(canvas, color(rgb(spec.ink)), ww, hh);
     const w = BACK.hat * ww;
     const h = (w * HAT.height()) / HAT.width();
     canvas.drawImageRectOptions(HAT, CK.XYWHRect(0, 0, HAT.width(), HAT.height()), CK.XYWHRect((ww - w) / 2, (hh - h) / 2, w, h), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
   };
+}
+
+// ─── The viewer's own cards, their thickness in the picture ───────────────────
+
+const PAPER_SIDE = "#A39B90";
+
+/** The viewer's own stock, in shares of its width: the side it shows, the lit rim round its face and its corner. */
+const HELD_STOCK = { side: 0.009, rim: 0.014, corner: 0.09 };
+function drawHeldStock(canvas, w, h) {
+  const [side, rim, corner] = [HELD_STOCK.side * w, HELD_STOCK.rim * w, HELD_STOCK.corner * w];
+  const sheet = (inset, right, round) => CK.RRectXY(CK.XYWHRect(inset, inset, w - right - inset, 2 * h), round, round);
+  canvas.drawRRect(sheet(0, 0, corner), paint("fill", color(rgb(PAPER_SIDE))));
+  canvas.drawRRect(sheet(0, side, corner), paint("fill", color(rgb("#FFFFFF"))));
+  canvas.clipRRect(sheet(rim, side, corner - rim), CK.ClipOp.Intersect, true);
+  drawStock(canvas, w, h);
 }
 
 const drawFoil = (canvas, ww, hh) => line(canvas, color([255, 255, 255]), ww, hh);
@@ -148,6 +175,9 @@ function glint(spec) {
   };
 }
 
+/** A hand's card runs on past the screen's edge (`HandRow.tail`), by about this much of its face. */
+const HELD_LENGTH = 1.2;
+
 const drawn = (draw, grain) => (w, h) => render(w, h, draw, grain);
 
 const jobs = [
@@ -157,6 +187,7 @@ const jobs = [
     [`glint_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), glint(spec)],
   ]),
   ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawn(drawStock, GRAIN)],
+  ["stock_held", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, drawn(drawHeldStock, GRAIN)],
   ["gloss_spot", 2 * CardGloss.spot.radius * BASE_SCALE, 2 * CardGloss.spot.radius * BASE_SCALE, drawn(drawGlossSpot, 0)],
 ];
 

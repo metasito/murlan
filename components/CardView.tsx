@@ -159,7 +159,7 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART];
+  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART, HELD_STOCK_ART];
   cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
     .then(() => undefined)
     .catch(() => undefined);
@@ -203,8 +203,13 @@ export const BACK_ART: Record<CardBackId, () => number> = {
 };
 
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
+const HELD_STOCK_ART = () => require("../assets/images/cards/stock_held.webp") as number;
 
 // ─── CardView ─────────────────────────────────────────────────────────────────
+
+/** How much of the light a held card has lost at the far end of a full hand, and the turn, in degrees, it has there. */
+const END_SHADE = { lost: 0.03, turn: 7 } as const;
+const heldLight = (turn: number) => 1 - END_SHADE.lost * Math.min(1, turn / END_SHADE.turn) ** 2;
 
 /** The finger-down acknowledgement: how far a pressed card rises, in points, and tips, in degrees. */
 export const PRESS_RISE = -3;
@@ -224,6 +229,8 @@ interface CardViewProps {
   scale?: number;
   /** Points of blank stock below a face laid out for `scale`: a hand's card runs on past the screen's edge. */
   tail?: number;
+  /** The turn, in degrees, the viewer's hand holds this card at: it shades the card at its left and is lit by its place in the hand. */
+  heldTurn?: number;
   /** Too small for a pip field — one centred mark instead, no court bitmap. */
   compact?: boolean;
   faceDown?: boolean;
@@ -283,6 +290,7 @@ function CardViewBase({
   onActivate,
   scale = 1,
   tail = 0,
+  heldTurn,
   compact = false,
   faceDown = false,
   backId,
@@ -311,7 +319,7 @@ function CardViewBase({
 
   const w = faceDown ? CARD_BACK_W(scale) : CARD_W(scale);
   const h = faceDown ? CARD_BACK_H(scale) : CARD_H(scale);
-  const shadow = cardShadow(faceDown ? "back" : selected ? "lifted" : "face");
+  const shadow = cardShadow(faceDown ? "back" : selected ? "lifted" : heldTurn === undefined ? "face" : "held");
 
   if (faceDown) {
     const backStyle = {
@@ -372,10 +380,14 @@ function CardViewBase({
         <View
           testID="card-box"
           pointerEvents="none"
-          style={[styles.card, styles.stock, { width: w, height: h + tail }, stockStyle]}
+          style={[styles.card, styles.stock, heldTurn !== undefined && styles.heldStock, { width: w, height: h + tail }, stockStyle]}
         >
           {selectedHint.node}
-          <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          {heldTurn === undefined ? (
+            <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          ) : (
+            <Image source={HELD_STOCK_ART()} style={[ART_FILL, { filter: `brightness(${heldLight(Math.abs(heldTurn)).toFixed(3)})` }]} resizeMode="stretch" {...a11yHidden()} />
+          )}
           {!compact && COURT_RANKS.has(card.rank) && <CourtArt card={card} w={w} h={h} />}
           {card.isJoker && <JokerArt card={card} w={w} h={h} />}
           <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
@@ -458,6 +470,8 @@ const styles = StyleSheet.create({
   },
   // A solid view under the card rather than a shadow layer: nothing to mask, on the felt or off it.
   stock: { zIndex: Layer.table },
+  /** Its edge is in the picture. */
+  heldStock: { borderWidth: 0 },
   courtArt: {
     position: "absolute",
   },

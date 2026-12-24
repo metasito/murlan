@@ -80,11 +80,9 @@ export interface TableFrame extends ScreenPads {
   fieldRoomW: number;
 }
 
-/** What a side hand stands further out by at the height of a beat (`handBeats.ts`). */
-const SIDE_BEAT = 5;
-/** What a side seat takes from its table edge: its medal and the fan on the cloth beside it. */
+/** What a side seat takes from its table edge: its medal and the hand held before it. */
 function sideColumnW(scale: number): number {
-  return (SIDE_SEAT_IN + SIDE_BEAT) * keyScale(scale) + drawnFanBounds(scale).sideReach;
+  return SIDE_SEAT_IN * keyScale(scale) + drawnFanBounds(scale).sideReach;
 }
 
 /**
