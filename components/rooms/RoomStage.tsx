@@ -9,6 +9,7 @@ import { beatAt, type Flight } from "@/components/parts/camera";
 import { GoldButton, GoldText } from "@/components/parts/GoldButton";
 import { Room } from "@/components/parts/Room";
 import { SlabKey } from "@/components/parts/Slab";
+import { useClearOfBanner } from "@/components/bannerSpace";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
 import { LeavingProvider, useLeft } from "@/components/rooms/leaving";
@@ -184,12 +185,14 @@ export function RoomStage({
 }) {
   const { t } = useTranslation();
   const { k, back } = layout;
+  const clear = useClearOfBanner(back.y);
   return (
     <RoomModeProvider mode={mode}>
       <FlightProvider value={flight}>
         <LeavingProvider mode={mode} stands={!flight}>
         <View style={styles.wholeRoom}>
           <Inside mode={mode} flight={flight} />
+          <Animated.View testID="room-things" pointerEvents="box-none" style={[StyleSheet.absoluteFill, clear]}>
           <Arriving beat="back" x={back.x} y={back.y} door style={{ width: back.w, height: back.h }}>
             <SlabKey k={k} label={backLabel ?? t("common.back")} onPress={onBack} style={styles.fill}>
               <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
@@ -198,6 +201,7 @@ export function RoomStage({
           {children}
           <Title text={title} was={titleWas} under={under} flight={flight} room={layout} />
           {action && <Action action={action} was={was} flight={flight} room={layout} />}
+          </Animated.View>
         </View>
         </LeavingProvider>
       </FlightProvider>

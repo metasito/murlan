@@ -22,6 +22,7 @@ import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
 import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
+import { useClearOfBanner } from "@/components/bannerSpace";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
@@ -244,6 +245,7 @@ export default function HomeScreen() {
       transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, { scale: 1 + LOGO_OUT.grow * e }],
     };
   });
+  const clear = useClearOfBanner(layout.logo.y);
   const linksGone = useAnimatedStyle(() => ({
     transform: [{ translateY: beatAt("home", flight.clock.get(), flight.heading.get()) * (height - layout.links.y + LINKS_CLEAR) }],
   }));
@@ -343,6 +345,7 @@ export default function HomeScreen() {
   return (
     <View role="main" style={styles.container}>
       <HomeBackdrop mode={menu.front} flight={flight} />
+      <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, clear]}>
       <HomeCards
         cards={cards}
         front={front}
@@ -355,7 +358,8 @@ export default function HomeScreen() {
         onChoose={(mode) => whenHome(() => setChosen(mode))}
         onPlay={() => whenHome(act)}
       />
-      <View testID="home-brand" style={styles.over}>
+      </Animated.View>
+      <Animated.View testID="home-brand" style={[styles.over, clear]}>
         <Animated.View style={[{ position: "absolute", left: layout.logo.x, top: layout.logo.y }, logoGone]}>
           <Wordmark width={layout.logo.w} />
           {__DEV__ && (
@@ -383,7 +387,7 @@ export default function HomeScreen() {
             />
           </Animated.View>
         </Animated.View>
-      </View>
+      </Animated.View>
       {behind && rooms ? (
         <rooms.FlyingRoom
           key={behind}

@@ -3,7 +3,7 @@ import {
   View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
 import Animated, {
-  cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming,
+  Easing, useAnimatedStyle, withTiming,
 } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,49 +13,18 @@ import { Colors, Enamel, Motion, Radius, Spacing, withAlpha } from '@/lib/theme'
 import { comesFromARoom } from '@/components/HomeBackdrop';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { usePrefersReducedMotion } from '@/lib/accessibility';
-import { useBannerBottom } from '@/context/NotificationContext';
 import { BackdropFade } from '@/components/BackdropFade';
 import { CONTENT_H_PAD, MENU_MAX_W, useAside, WIDE_FOOT, WIDE_MARGIN, WIDE_TOP } from '@/components/pageFrame';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { RoomBackdrop } from '@/components/RoomBackdrop';
 import { NEUTRAL_ROOM, RoomModeProvider } from '@/components/roomMode';
-import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
+import { useBannerPadTop } from '@/components/bannerSpace';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
 const MORE_BELOW_H = 24;
 /** Gone before the slab's edge, so nothing is cut by it. */
 const MORE_BELOW_STOPS = [0, 0.85] as const;
-
-/**
- * A style whose `paddingTop` is `base + target`, reached over `duration` rather
- * than in a single frame.
- *
- * The base is inside the worklet rather than in a static style underneath it:
- * a padding written from the UI thread wins over the one React rendered, so a
- * static `paddingTop` sibling would be whatever the first frame overwrites.
- *
- * A layout transition is not the answer here — reanimated implements one on web
- * as a FLIP, scaling the whole subtree for its duration.
- *
- * Starts settled: a screen mounted while a banner is already up has nothing to
- * animate, and sliding its content down on arrival would be a second movement
- * nobody asked for.
- */
-export function useEasedPadTop(base: number, target: number, fullDuration: number) {
-  const reserved = useSharedValue(target);
-  const reduceMotion = usePrefersReducedMotion();
-  const duration = reduceMotion ? 0 : fullDuration;
-
-  React.useEffect(() => {
-    reserved.value = withTiming(target, { duration, easing: Easing.out(Easing.cubic) });
-    // A screen left mid-slide otherwise keeps ticking on the UI thread against
-    // a shared value whose view is already gone.
-    return () => cancelAnimation(reserved);
-  }, [target, duration, reserved]);
-
-  return useAnimatedStyle(() => ({ paddingTop: base + reserved.value }));
-}
 
 /** The few steps into the room a screen is opened with: the room comes nearer, and what stands in it comes up to meet the player. */
 function useWalkIn() {
@@ -104,7 +73,6 @@ interface MenuLayoutProps extends MenuFrameProps {
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
 export function MenuFrame({ children, header, aside, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
   const insets = useSafeAreaInsets();
-  const bannerBottom = useBannerBottom();
   const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
   const { lying, w: asideW } = useAside();
   const beside = lying && !!aside;
@@ -119,11 +87,7 @@ export function MenuFrame({ children, header, aside, head, scrollable = true, ce
   // is told it is there and the screen would otherwise lay itself out under it.
   // Eased on the banner's own step, so the content moves with it rather than
   // jumping clear a third of a second before it arrives.
-  const padTopStyle = useEasedPadTop(
-    paddingTop,
-    Math.max(0, bannerBottom + TOP_GAP - paddingTop),
-    SLIDE_DURATION
-  );
+  const padTopStyle = useBannerPadTop(paddingTop);
 
   const inner = [centered && styles.centered, header && scrollable ? styles.onSlab : styles.bounded, style];
   const scrolling = scrollable ? (
