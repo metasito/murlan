@@ -456,7 +456,8 @@ test("the votes grow their own box to the floor rather than borrow hitSlop", () 
   const source = read("components/table/notices/netNotes.tsx");
   assert.doesNotMatch(source, /hitSlop=/,"react-native-web ignores hitSlop on a Pressable");
   assert.match(source, /style=\{pressDim\(reach\("roundVote", scale\)\)\}/);
-  assert.match(source, /style=\{pressDim\(reach\("endMatchVote", scale\)\)\}/);
+  assert.match(source, /style=\{pressDim\(styles\.endMatchVote\)\}/);
+  assert.match(source, /endMatchVote: \{ minHeight: TOUCH_TARGET_MIN,/);
 });
 
 test("an invite row is a touch target", () => {

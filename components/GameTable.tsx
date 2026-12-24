@@ -36,6 +36,7 @@ import {
   viewerOwnsSeat,
   type OpponentSide,
   seatDirection,
+  topRowTouch,
 } from "@/components/seatLayout";
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
@@ -69,7 +70,7 @@ import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, useTableSi
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { roundRowScale } from "@/components/table/noticeWidth";
-import { pillAround, pillFit, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
+import { pillAround, pillFit, pricedWords, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
 import { matchBoardFor, pillRace, pillRowName, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { PileNote, WindowTurnChip } from "@/components/table/notices/hud";
@@ -145,7 +146,6 @@ import {
   Motion,
   TableLook,
   TablePlain,
-  TOUCH_TARGET_MIN,
 } from "@/lib/theme";
 import { useTableChoices } from "@/context/SettingsContext";
 import { A11yStatus, A11yVeil, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
@@ -608,7 +608,7 @@ export function GameTable({
     return pillAround(layout.pill, { ...priced, ...scoreWidths });
   }, [layout, scoreWidths, pillDrawn, total, target, place, locale, t, fontScale]);
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const liveFit = pillFit(scoreAtRest, layout.standings.left, layout.standings.foot, pillRows);
+  const liveFit = pillFit(scoreAtRest, layout.standings.right, layout.standings.foot, pillRows);
   const pillAnchor = { ...scoreAtRest, rows: pillRows };
 
   const arrival = useArrival();
@@ -846,7 +846,7 @@ export function GameTable({
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
     if (scoreOpen) {
-      const hit = scorePillHitBox(1, { ...pillAnchor, fit: panelFit.get() }, TOUCH_TARGET_MIN);
+      const hit = scorePillHitBox(1, { ...pillAnchor, fit: panelFit.get() }, topRowTouch(furniture));
       const { pageX: x, pageY: y } = e.nativeEvent;
       if (x < hit.x || x > hit.x + hit.w || y < hit.y || y > hit.y + hit.h) setScoreOpen(false);
     }
@@ -1021,8 +1021,7 @@ export function GameTable({
     exchangeLit,
     exchangeShift,
   };
-  const scoreLeft = pillDrawn ? scorePillBox(0, scoreAtRest).x : layout.pill.right;
-  const seatWords = { top: seatLines(layout, "top", scoreLeft), left: seatLines(layout, "left", scoreLeft), right: seatLines(layout, "right", scoreLeft) };
+  const seatWords = { top: seatLines(layout, "top"), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
     return (
@@ -1036,7 +1035,6 @@ export function GameTable({
           at={layout.seats[place]}
           nameLine={seatWords[place].name}
           markLine={seatWords[place].mark}
-          hushed={place === "top" && pillDrawn && (scoreOpen || gameState.roundOver)}
           scale={scale}
           countdown={turn.clockSeat === opponent.seat ? countdown : undefined}
           focusMode={focusMode}
@@ -1111,8 +1109,8 @@ export function GameTable({
           pointerEvents={stackFocused ? "none" : "box-none"}
           {...clockVeil}
           style={[
-            styles.hudLeft,
-            { left: layout.bar.x, top: layout.bar.y, width: layout.bar.w },
+            styles.sentence,
+            { left: layout.sentence.x, top: layout.sentence.y, width: layout.sentence.w },
             (holdingForStart || (darkenStyle && linkGreyed)) && HELD_CLOCK_Z,
             stackFadeStyle,
           ]}
@@ -1121,7 +1119,7 @@ export function GameTable({
             <View testID={choiceOpen && exchangePrompt === null ? "exchange-prompt" : undefined}>
               <WindowTurnChip
                 scale={furniture}
-                room={layout.bar.w}
+                room={layout.sentence.w}
                 chipText={turn.chip.text}
                 spokenSeat={turn.chip.spoken}
                 countdown={countdown}
@@ -1182,11 +1180,11 @@ export function GameTable({
             pointerEvents="box-none"
             style={[
               styles.voteSpot,
-              { right: layout.votes.right, top: layout.votes.top },
+              { left: layout.votes.x, top: layout.votes.y, width: layout.votes.w },
             ]}
           >
             <A11yVeil veil={behindVeil}>
-              <EndMatchVote {...endMatchVote} scale={furniture} room={layout.votes.room} />
+              <EndMatchVote {...endMatchVote} scale={furniture} room={layout.votes.w} />
             </A11yVeil>
           </View>
         )}
@@ -1548,7 +1546,7 @@ const styles = StyleSheet.create({
   resultSpot: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },
   seatLostSpot: { alignItems: "center", justifyContent: "center" },
 
-  hudLeft: { position: "absolute", zIndex: Layer.moment },
+  sentence: { position: "absolute", zIndex: Layer.moment },
   pileSaid: { position: "absolute", zIndex: Layer.moment },
   pileNote: { position: "absolute", alignItems: "center", zIndex: Layer.moment },
   pillLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: Layer.moment },

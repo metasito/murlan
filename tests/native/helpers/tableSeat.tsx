@@ -10,6 +10,6 @@ type SeatProps = React.ComponentProps<typeof Seat>;
 
 /** A seat at the place that table gives it. */
 export function OpponentSeat(props: Omit<SeatProps, 'at' | 'nameLine' | 'markLine' | 'look'>) {
-  const lines = seatLines(LAYOUT, props.place, LAYOUT.pill.right - LAYOUT.pill.restW * LAYOUT.pill.scale);
+  const lines = seatLines(LAYOUT, props.place);
   return <Seat scale={LAYOUT.scale} {...props} look={figureOf(props.player.name)} at={LAYOUT.seats[props.place]} nameLine={lines.name} markLine={lines.mark} />;
 }

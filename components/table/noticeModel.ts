@@ -1,7 +1,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { Font, Hold, type IconStep, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
 import { cardScale, tableFontSize } from "../cardFaceModel.ts";
-import { CHIP_H, SEAT_LINE, TOP_ROW_H, TOP_ROW_RADIUS } from "../seatLayout.ts";
+import { CHIP_H, SEAT_LINE, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
@@ -34,10 +34,10 @@ const MOCKUP = {
 } as const;
 export type NoticeSelector = keyof typeof MOCKUP;
 
-/** The bar and the line under a seat's name, in points at scale 1. */
+/** The table's sentence and the line under a seat's name, in points at scale 1. */
 const LINES = {
-  turn: { height: TOP_ROW_H, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true, lines: 2 },
-  seat: { height: SEAT_LINE.markH, padX: 7, gapX: 0, radius: 5, font: 12, strongFont: 12, bold: false, lines: 1 },
+  turn: { height: 36, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true, lines: 2, leading: 1.1 },
+  seat: { height: SEAT_LINE.markH, padX: 7, gapX: 0, radius: 5, font: 12, strongFont: 12, bold: false, lines: 1, leading: undefined },
 } as const;
 
 /** The turn pill's Riprova key, `#turn u` in the mockup's px. */
@@ -148,10 +148,14 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
   };
 }
 
+/** Under this much room, in points, the table's sentence takes a third line. */
+const SENTENCE_NARROW = 108;
+
 /** `room` is the width the table gives the plate, which it is held to whatever it holds. */
 export function noticeBox(kind: NoticeKind, scale: number, room?: number): NoticeBox {
   const fitted = onStrip(NOTICES[kind], asLine(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale), scale);
   const box = room === undefined ? fitted : { ...fitted, maxWidth: Math.min(room, fitted.maxWidth ?? room) };
+  if (kind === "turn" && room !== undefined && room < SENTENCE_NARROW) Object.assign(box, { lines: 3, height: LINES.turn.height * 1.5 * scale });
   const runtime: NoticeBox["runtime"] = {};
   for (const [role, bound] of Object.entries(RUNTIME[kind] ?? {}) as [NoticeRole, RuntimePx][]) {
     if (bound !== "plate") runtime[role] = bound;
@@ -160,6 +164,10 @@ export function noticeBox(kind: NoticeKind, scale: number, room?: number): Notic
   }
   return { ...box, runtime };
 }
+
+/** A plate with its action's key under its words, in heights of the plate: with its words on one line, and what one more takes. */
+const STACKED = { height: 1.45, line: 0.45 };
+export const stackedHeight = (scale: number, lines: number) => LINES.turn.height * scale * (STACKED.height + (lines - 1) * STACKED.line);
 
 /** The table note's shape for a strip `stripH` tall: its title over words of up to two lines, or one row where those would not fit. */
 export function tableNoteKind(stripH: number, scale: number): "tableNote" | "tableNoteRow" {
@@ -196,14 +204,16 @@ function onStrip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
 function asLine(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
   if (!spec.line) return box;
   const px = LINES[spec.line];
+  const fontSize = tableFontSize(px.font, scale);
   return {
     ...box,
     height: px.height * scale,
     lines: px.lines,
+    lineHeight: px.leading && fontSize * px.leading,
     padX: px.padX * scale,
     gap: px.gapX * scale,
     radius: px.radius * scale,
-    fontSize: tableFontSize(px.font, scale),
+    fontSize,
     strongFontSize: tableFontSize(px.strongFont, scale),
     bold: px.bold,
     tracking: 0,

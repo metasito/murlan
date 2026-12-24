@@ -80,11 +80,11 @@ for (const phone of PHONES)
 
       if (seats === 4) {
         if (!b.scorePill) throw new Error("a match's table drew no score pill");
-        expect(b.scorePill.x, "the score pill stands right of centre").toBeGreaterThan(phone.width / 2);
-        if (!b.menu || !b.topName) throw new Error("the table drew no menu button or no top seat");
-        expect(b.scorePill.x, "the score pill starts right of the top seat's name").toBeGreaterThan(b.topName.x + b.topName.w);
+        if (!b.menu || !b.topName || !b.topMedal) throw new Error("the table drew no menu button or no top seat");
+        expect(b.scorePill.x, "the score pill starts right of the menu key").toBeGreaterThan(b.menu.x + b.menu.w);
+        expect(b.scorePill.x + b.scorePill.w, "the score pill ends short of the top seat").toBeLessThan(b.topMedal.x);
+        expect(b.scorePill.y + b.scorePill.h / 2, "the score pill stands level with the menu key").toBeCloseTo(b.menu.y + b.menu.h / 2, SUB_PIXEL);
         expect(b.topName.y, "the top seat stands level with the score, not under it").toBeLessThan(b.scorePill.y + b.scorePill.h);
-        if (!b.topMedal) throw new Error("the top seat drew no medal");
         expect(b.topMedal.x + b.topMedal.w / 2, "the top seat's medal is centred over the pile").toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
         expect(b.scorePill.y + b.scorePill.h, "the score pill sits above the pile").toBeLessThan(b.pile.y);
       }

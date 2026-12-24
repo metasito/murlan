@@ -36,7 +36,6 @@ import {
   TeamColor,
   TEAM_RING,
   type Team,
-  TOUCH_TARGET_MIN,
   withAlpha,
 } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -46,6 +45,7 @@ import { useTraceSource } from "@/lib/e2eTrace";
 import { positionLabel } from "@/lib/placement";
 import { pillRace, pillRowName, type PillRow, type PillStandings } from "@/lib/game/scorePill";
 import { tableFontSize } from "@/components/cardFaceModel";
+import { topRowTouch } from "@/components/seatLayout";
 import {
   PILL_BORDER,
   PILL_FACE,
@@ -63,8 +63,7 @@ import {
 
 // ─── Score pill ───────────────────────────────────────────────────────────────
 //
-// Your place and your points toward the target, at the right end of the table's top row; a tap springs
-// it open into the standings.
+// Your place and your points toward the target, beside the menu key; a tap springs it open into the standings.
 
 const OPEN_EASING = Easing.out(Easing.back(1.70158));
 const CLOSE_EASING = Easing.out(Easing.cubic);
@@ -74,6 +73,8 @@ const GLOW_BLUR = 18;
 const GAIN_FROM_SCALE = 0.5;
 /** No window's centre line: the open panel has seen its window change. */
 const MOVED = -1;
+/** The closed pill's words are laid out in this much, past the pill's own edge: in its width, which follows them, new words would wrap until it had grown. */
+const WORDS_ROOM = 400;
 /** The solid side a slab shows under it. */
 const SLAB_SIDE = 3;
 
@@ -110,7 +111,7 @@ export function ScorePill({
   figures,
   away = false,
 }: {
-  /** `pillFit` beside the turn chip as it is now. */
+  /** `pillFit` as the table is now. */
   liveFit: number;
   /** `liveFit` as it stood when the panel last started to open: an open panel keeps its size, short of a window change. */
   fit: SharedValue<number>;
@@ -148,6 +149,7 @@ export function ScorePill({
   const held = useDerivedValue(() => ({ ...anchor, fit: fit.value }));
   const [down, setDown] = useState(false);
   const u = anchor.unit;
+  const touch = topRowTouch(anchor.scale);
   const mineRow = standings.rows.find((r) => r.mine);
   const glows = (mineRow?.gain ?? 0) > 0;
 
@@ -183,12 +185,12 @@ export function ScorePill({
   useTraceSource("scorePill", traceRead);
 
   const hitStyle = useAnimatedStyle(() => {
-    const hit = scorePillHitBox(shownOpen.value, held.value, TOUCH_TARGET_MIN);
+    const hit = scorePillHitBox(shownOpen.value, held.value, touch);
     return { left: hit.x, top: hit.y, width: hit.w, height: hit.h };
   });
   const pillStyle = useAnimatedStyle(() => {
     const box = scorePillBox(shownOpen.value, held.value);
-    const hit = scorePillHitBox(shownOpen.value, held.value, TOUCH_TARGET_MIN);
+    const hit = scorePillHitBox(shownOpen.value, held.value, touch);
     return { top: box.y - hit.y, width: box.w, height: box.h, borderRadius: box.radius };
   });
   const liftStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, shownOpen.value) }));
@@ -197,7 +199,7 @@ export function ScorePill({
     boxShadow: `0px ${SLAB_SIDE * anchor.scale}px 0px ${Enamel.slab.side}, 0px ${offsetY * u}px ${blur * u}px ${PILL_SHADOW.spread * u}px ${SHADOW}`,
   });
   const chipStyle = useAnimatedStyle(() => ({ opacity: scorePillFades(shownOpen.value).chip }));
-  // Transparent is not enough: the rows would still be laid out past the pill, off the screen's right edge.
+  // Transparent is not enough: the rows would still be laid out past the pill, over the seat beside it.
   const panelStyle = useAnimatedStyle(() => {
     const panel = scorePillFades(shownOpen.value).panel;
     return { opacity: panel, display: panel > 0 ? "flex" : "none" };
@@ -238,7 +240,7 @@ export function ScorePill({
         <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
         <Animated.View
           {...a11yHidden()}
-          style={[styles.chip, { height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown ? PILL_FACE.padL : PILL_FACE.padR) * k, paddingRight: PILL_FACE.padR * k, gap: PILL_FACE.gap * k }, chipStyle]}
+          style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
         >
           {typeof says !== "string" ? (
             <>
@@ -354,16 +356,16 @@ function Chevron({ unit }: { unit: number }) {
 
 const styles = StyleSheet.create({
   hit: { position: "absolute", zIndex: Layer.moment },
-  shadow: { position: "absolute", right: 0 },
+  shadow: { position: "absolute", left: 0 },
   pill: {
     position: "absolute",
-    right: 0,
+    left: 0,
     overflow: "hidden",
     borderWidth: PILL_BORDER,
     borderColor: Enamel.slab.edge,
     borderTopColor: Enamel.slab.lip,
   },
-  chip: { position: "absolute", left: 0, top: 0, right: 0, flexDirection: "row", alignItems: "center" },
+  chip: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
   title: { fontFamily: Font.tableBold, color: TableLook.ivory },
   total: { fontFamily: Font.tableBold, color: TableLook.ivory, fontVariant: ["tabular-nums"] },
   of: { fontFamily: Font.tableSmall, color: TableLook.quiet },

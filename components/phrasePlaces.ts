@@ -57,13 +57,15 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
   const { sideReach, topW } = drawnFanBounds(scale);
   const seatIn = Math.max(sideReach, FIGURE_IN * seats.left.w) + gap;
   const handHalf = topW / 2 + gap;
-  const over = { y: layout.bar.y + layout.bar.h + gap, foot: (stage === "result" ? layout.result.y : anchors.pile.y - CARD_H(scale * FIELD_SCALE) / 2 - PILE_TILT_OUT * scale) - gap };
+  const over = { y: layout.topRow.y + layout.topRow.h + gap, foot: (stage === "result" ? layout.result.y : anchors.pile.y - CARD_H(scale * FIELD_SCALE) / 2 - PILE_TILT_OUT * scale) - gap };
   const rowH = (over.foot - over.y - gap) / 2;
   const left = dir === "left";
   if (dir !== "bottom") {
     const [x0, x1] = dir === "right" ? [anchors.top.x + handHalf, anchors.right.x - seatIn] : [anchors.left.x + seatIn, anchors.top.x - handHalf];
     const top = dir === "top";
-    return { room: { x: x0, y: top ? over.y : over.foot - rowH, w: x1 - x0, h: rowH }, across: left ? "flex-start" : "flex-end", down: top ? "flex-start" : "flex-end", named: false };
+    const under = dir === "right" ? layout.sentence.y + layout.sentence.h + gap : over.y;
+    const y = top ? over.y : Math.max(over.foot - rowH, under);
+    return { room: { x: x0, y, w: x1 - x0, h: top ? rowH : over.foot - y }, across: left ? "flex-start" : "flex-end", down: top ? "flex-start" : "flex-end", named: false };
   }
 
   const edges = { left: frame.leftPad + gap, right: window.width - frame.rightPad - gap };

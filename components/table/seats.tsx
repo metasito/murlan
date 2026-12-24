@@ -3,7 +3,7 @@ import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "re
 import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
-import { seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
+import { roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
 import { keyScale, SEAT_COUNT, SEAT_RING, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
@@ -460,7 +460,6 @@ export const OpponentSeat = memo(function OpponentSeat({
   at,
   nameLine,
   markLine,
-  hushed = false,
   player,
   look,
   isActive,
@@ -486,8 +485,6 @@ export const OpponentSeat = memo(function OpponentSeat({
   at: Rect;
   nameLine: SeatLine;
   markLine: SeatLine;
-  /** Its words give way to the standings, open over them and naming the seat themselves. */
-  hushed?: boolean;
   player: Player;
   /** Who they are at this table (`figuresAt`). */
   look: FigureOf;
@@ -524,10 +521,11 @@ export const OpponentSeat = memo(function OpponentSeat({
   const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
-  const row = seatNameRow(nameLine, player.name, counts ? held : null, scale, locale, osFontScale).rect;
   // The clock ticks inside the mark, whose room is priced at the grace's widest seconds.
   const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
+  const row = seatNameRow(roomBeside(nameLine, player.name, says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale).rect;
   const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
+  const markRoom = markLine.right - (place === "top" && under ? under.x : markLine.left);
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   const come = useSeatComing(coming, at);
   return (
@@ -551,7 +549,7 @@ export const OpponentSeat = memo(function OpponentSeat({
         <View
           testID="seat-line"
           pointerEvents="none"
-          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, hushed && seatStyles.hushed]}
+          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }]}
         >
           <TableText
             testID="seat-name"
@@ -569,13 +567,13 @@ export const OpponentSeat = memo(function OpponentSeat({
         </View>
       )}
       {!focusMode && says && under && (
-        <View pointerEvents="none" style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }, hushed && seatStyles.hushed]}>
+        <View pointerEvents="none" style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }]}>
           {says.kind === "passed" ? (
             <PassedMark scale={u} />
           ) : reconnecting ? (
-            <ReconnectingMark seconds={reconnecting.seconds} resetKey={reconnecting.resetKey} scale={u} room={markLine.right - markLine.left} />
+            <ReconnectingMark seconds={reconnecting.seconds} resetKey={reconnecting.resetKey} scale={u} room={markRoom} />
           ) : (
-            <VacatedMark username={player.name} scale={u} room={markLine.right - markLine.left} />
+            <VacatedMark username={player.name} scale={u} room={markRoom} />
           )}
         </View>
       )}
@@ -598,7 +596,6 @@ const seatStyles = StyleSheet.create({
   // Not far enough to cost the card count its legibility — that is the most
   // important thing on the seat.
   seatDim: { opacity: SEAT_DIM_OPACITY },
-  hushed: { opacity: 0 },
   words: { position: "absolute", flexDirection: "row", alignItems: "center" },
   name: { color: TableLook.ivory, flexShrink: 1 },
   ring: { position: "absolute", top: 0 },

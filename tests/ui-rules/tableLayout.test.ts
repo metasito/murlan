@@ -9,25 +9,31 @@ import type { CardFrom } from "../../components/flightPose.ts";
 import {
   arrangeOpponents,
   CHIP_H,
+  HAT_REACH,
   HAND_ZONE_GAP,
   HAND_ZONE_H,
   handVisibleH,
   KEY_ASPECT,
+  SEAT_LINE,
   SEAT_RING,
+  topRowTouch,
   type FlyDirection,
   type OpponentSide,
 } from "../../components/seatLayout.ts";
 import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { topBandHeight } from "../../components/tableFrame.ts";
-import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
-import { noticeWidth, type NoticeContent } from "../../components/table/noticeWidth.ts";
-import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
+import { noticeBox, stackedHeight, tableNoteKind } from "../../components/table/noticeModel.ts";
+import { linkLines, noticeWidth, type NoticeContent } from "../../components/table/noticeWidth.ts";
+import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
+import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, seatLines, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
+import { intersects } from "../../components/tableRects.ts";
 import { phoneTable } from "../helpers/phoneTable.ts";
+import { LINK_SCENES } from "../helpers/tableScenes.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
 const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -52,12 +58,11 @@ describe("the design's table, on its own window", () => {
     assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 66, 66]);
   });
 
-  test("the bar, the corner keys and the score share one row and one margin", () => {
-    near(l.corners.menu.x + l.corners.menu.w / 2, 47 + 20, "menu key");
-    near(l.bar.x, 97, "bar left");
-    assert.ok(l.bar.x + l.bar.w <= 385, `the bar runs to ${l.bar.x + l.bar.w}, past 385`);
-    near(l.pill.right, 844 - 47, "score right");
-    for (const y of [l.bar.y, l.pill.top]) near(y, 14, "row top");
+  test("the menu key and the score share one row at the left, 44 tall, 10 apart and on the margin", () => {
+    near(l.corners.menu.x + l.corners.menu.w / 2, 47 + 22, "menu key");
+    near(l.pill.left, 47 + 44 + 10, "score left");
+    assert.deepEqual([l.topRow.h, l.pill.restH], [44, 44]);
+    for (const y of [l.topRow.y, l.pill.top]) near(y, 12, "row top");
   });
 
   test("the keys are 78 by 64, on the margin and 20 over the foot", () => {
@@ -119,16 +124,18 @@ test("seats and the side hands stand outside the rim, and the top hand over its 
     }
 });
 
-test("a seat's two lines keep to the window, and the top seat's end short of the score", () => {
+test("a seat's two lines keep to the window, and the top seat's run to the reactions key or the margin", () => {
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
-      const l = phoneTable(width, height, insets);
-      const score = l.pill.right - 190 * l.pill.scale;
-      for (const dir of SIDES) {
-        const { name: who, mark } = seatLines(l, dir, score);
-        assert.ok(mark.y > who.y, `${dir}: the mark stands under the name`);
-        for (const line of [who, mark]) assert.ok(line.left >= 0 && line.right <= width && line.right > line.left, `${width}×${height} at ${name}, ${dir}: ${line.left} to ${line.right}`);
-        if (dir === "top") for (const line of [who, mark]) assert.ok(line.right <= score, `${width}×${height} at ${name}: the top seat's words reach the score`);
+      for (const reactions of [false, true]) {
+        const l = tableLayout({ width, height, insets, reactions });
+        for (const dir of SIDES) {
+          const { name: who, mark } = seatLines(l, dir);
+          assert.ok(dir === "top" ? mark.y === who.y : mark.y > who.y, `${dir}: the mark stands under the name, the top seat's beside it`);
+          for (const line of [who, mark]) assert.ok(line.left >= 0 && line.right <= width && line.right > line.left, `${width}×${height} at ${name}, ${dir}: ${line.left} to ${line.right}`);
+          const corner = l.corners.reactions?.x ?? width - l.frame.tableRight;
+          if (dir === "top") for (const line of [who, mark]) assert.ok(line.right <= corner && line.right > corner - 24 * l.furniture, `${width}×${height} at ${name}: the top seat's words end at ${line.right} beside a corner at ${corner}`);
+        }
       }
     }
 });
@@ -151,21 +158,47 @@ describe("the table's box and its chip row", () => {
           [l.tableBox.left, l.tableBox.top, l.tableBox.right],
           [l.frame.tableLeft, l.frame.tableTop, l.frame.tableRight]
         );
-        assert.equal(l.chipsBottom, l.bar.y + l.bar.h + l.frame.pad);
+        assert.equal(l.chipsBottom, l.topRow.y + l.topRow.h + l.frame.pad);
       });
     }
   }
 });
 
-test("the table's sentences stand between the menu key and the top seat", () => {
-  for (const { width, height } of WINDOWS) {
+const LEAST_TOUCH = 48;
+const LEAST_APART = 8;
+const TOP_WINDOWS = [...WINDOWS, { width: 568, height: 320 }, { width: 667, height: 375 }, { width: 1024, height: 768 }, { width: 1366, height: 1024 }];
+
+test("the menu key, the score and the reactions key each take a 48 point touch, 8 or more apart, wherever the notch and the hand are", () => {
+  for (const { width, height } of TOP_WINDOWS)
+    for (const [name, insets] of Object.entries(INSETS))
+      for (const playOnLeft of [false, true])
+        for (const reactions of [false, true]) {
+          const l = tableLayout({ width, height, insets, playOnLeft, reactions });
+          const what = `${width}×${height} at ${name}`;
+          const score = scorePillHitBox(0, l.pill, topRowTouch(l.furniture));
+          const row = [l.corners.menu, score, ...(l.corners.reactions ? [l.corners.reactions] : [])];
+          for (const r of row) assert.ok(r.w >= LEAST_TOUCH && r.h >= LEAST_TOUCH, `${what}: ${r.w} by ${r.h}`);
+          row.slice(1).forEach((r, i) => assert.ok(r.x - (row[i].x + row[i].w) >= LEAST_APART - 1e-6, `${what}: ${r.x - row[i].x - row[i].w} apart`));
+          assert.ok(score.x + score.w <= l.seats.top.x - SEAT_RING * l.furniture, `${what}: the score reaches the top seat's ring`);
+          assert.equal(l.corners.reactions === null, !reactions);
+        }
+});
+
+test("under the row a vote stands at the left and the table's sentence at the right, between the top seat's hand and a side seat's hat, over the pile", () => {
+  for (const { width, height } of TOP_WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
-      const l = phoneTable(width, height, insets);
+      const l = tableLayout({ width, height, insets, reactions: true });
       const what = `${width}×${height} at ${name}`;
-      assert.ok(l.bar.x >= l.corners.menu.x + l.corners.menu.w, `${what}: the bar meets the menu key`);
-      assert.ok(l.bar.x + l.bar.w <= l.seats.top.x - SEAT_RING * l.furniture + 1e-6, `${what}: the bar reaches the top seat's ring`);
+      const half = drawnFanBounds(l.scale).topW / 2;
+      const [left, right] = [l.votes, l.sentence];
+      assert.ok(left.x >= l.anchors.left.x + HAT_REACH * l.seats.left.w && left.x + left.w <= l.anchors.top.x - half, `${what}: the vote`);
+      assert.equal(intersects(right, l.corners.reactions!), false, `${what}: the sentence meets the reactions key`);
+      assert.ok(right.x >= l.anchors.top.x + half && right.x + right.w <= l.anchors.right.x - HAT_REACH * l.seats.right.w, `${what}: the sentence`);
+      const pileTop = l.anchors.pile.y - CARD_H(l.scale * FIELD_SCALE) / 2;
+      const lost = right.y + stackedHeight(l.furniture, 1);
+      assert.ok(right.y >= l.anchors.top.y + (SEAT_LINE.top.name + SEAT_LINE.nameH / 2) * l.furniture && lost <= pileTop, `${what}: a lost link's plate ends at ${lost}, over a pile from ${pileTop}`);
+      assert.ok(left.y >= l.topRow.y + l.topRow.h && left.y + left.h <= pileTop, `${what}: the vote's touch`);
     }
-  }
 });
 
 test("the pile stands halfway between the top hand's foot and the viewer's own, or a little higher for a lifted card", () => {
@@ -519,19 +552,24 @@ test("at every table, a note at the round's result has room for its own height b
 
 describe("the table's sentence has room for every state it can carry", () => {
   const SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const;
-  const said = (run: string) => ({ runs: [{ run }] }) as NoticeContent[number];
+  const key: NoticeContent = [{ runs: [{ run: "key:common.retry" }] }];
   for (const locale of SUPPORTED_LOCALES)
-    test(`the viewer's own link, on one line, Retry on its own under it: ${locale}`, () => {
+    test(`the viewer's own link on one line, and a lost one's on two at most with Retry whole under it, over the pile: ${locale}`, () => {
       for (const [width, height] of SIZES)
-        // No phone under 812 points long has a notch.
-        for (const insets of width < 812 ? [INSETS["0/0"]] : [INSETS["0/0"], INSETS["62/21/62"]]) {
+        // No phone under 812 points long has a notch, and no tablet a cutout.
+        for (const insets of width < 812 || height > 500 ? [INSETS["0/0"]] : [INSETS["0/0"], INSETS["62/21/62"]]) {
           const layout = tableLayout({ width, height, insets });
-          const s = layout.furniture;
-          const room = layout.bar.w - noticeWidth("turn", locale, s, [{ dot: true }]) - noticeBox("turn", s).gap;
-          const words = (run: string) => noticeWidth("turn", locale, s, [said(run)]) - noticeWidth("turn", locale, s, []);
+          const { furniture: u, sentence: { w: room, y } } = layout;
           const where = `${width}x${height} ${insets.left}`;
-          for (const run of ["text:offlineBanner.text", "text:onlineGame.reconnecting", "text:onlineGame.backOnline", "text:onlineGame.connectionLost", "key:common.retry"])
-            assert.ok(words(run) <= room, `${where}: ${run} is ${words(run)} in ${room}`);
+          for (const { name, turn } of LINK_SCENES.filter((s) => s.name !== "onlineGame.connectionLost")) assert.ok(noticeWidth("turn", locale, u, turn) <= room, `${where}: ${name} in ${room}`);
+          assert.ok(noticeWidth("turn", locale, u, key) <= room, `${where}: Retry is ${noticeWidth("turn", locale, u, key)} in ${room}`);
+          const words = translate(locale, "onlineGame.connectionLost");
+          const lines = linkLines(locale, u, words, room);
+          const longest = words.split(" ").reduce((a, b) => (b.length > a.length ? b : a));
+          assert.equal(linkLines(locale, u, longest, room), 1, `${where}: ${longest} is broken`);
+          const foot = y + stackedHeight(u, lines);
+          const pile = layout.anchors.pile.y - CARD_H(layout.scale * FIELD_SCALE) / 2;
+          assert.ok(foot <= pile, `${where}: a plate to ${foot} over a pile from ${pile}`);
         }
     });
 });
