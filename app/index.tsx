@@ -15,7 +15,6 @@ import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
 import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
-import { warmFelt } from "@/components/table/warmFelt";
 import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
 import { useNotification } from "@/context/NotificationContext";
@@ -176,10 +175,6 @@ export default function HomeScreen() {
       cancelled = true;
     };
   }, [homeFocused, user]);
-
-  useEffect(() => {
-    warmFelt();
-  }, []);
 
   // First-launch onboarding: offer the interactive tutorial automatically, once
   // ever. This runs on every mount of the title screen, and every
