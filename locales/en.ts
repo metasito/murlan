@@ -402,6 +402,10 @@ export const en = {
 
   // ------------------------------------------------------------- gameShared.*
   "gameShared.emptyHand": "Hand empty",
+  "gameShared.opens": "{{name}} starts",
+  "gameShared.opensYou": "You start",
+  "gameShared.opensAfterLoss": "After losing the round",
+  "gameShared.opensAfterWin": "After winning the round, no exchange",
   "gameShared.startReasonCard": "{{name}} starts – holds the {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(the 3♠ was not dealt)",
   "gameShared.startReasonOneWaySub": "{{name}} had nothing from 3 to 10 to give back",

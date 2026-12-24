@@ -146,17 +146,17 @@ describe('a one-way exchange on the table', () => {
     expect(await lead(true, DEAL_END + oneWayEndsAt(false) - 160)).not.toHaveBeenCalled();
   });
 
-  it("says why the loser leads in the who-starts panel's sub-line, for a table that rejoins or restores", async () => {
+  it("says why the loser leads under who starts, for a table that rejoins or restores", async () => {
     const r = await render(table(oneWay(), { viewerSeat: 2, visible: false }));
     await step(DEAL_END + 96);
-    expect(words('notice-whoStarts', t('gameShared.startReasonOneWaySub', { name: WINNER }))).toBeGreaterThan(0);
+    expect(words('who-starts', t('gameShared.startReasonOneWaySub', { name: WINNER }))).toBeGreaterThan(0);
     await r.unmount();
   });
 
   it('says it to the winner in the second person', async () => {
     const r = await render(table(oneWay(), { viewerSeat: 0, visible: false }));
     await step(DEAL_END + 96);
-    expect(words('notice-whoStarts', t('gameShared.startReasonOneWaySubYou'))).toBeGreaterThan(0);
+    expect(words('who-starts', t('gameShared.startReasonOneWaySubYou'))).toBeGreaterThan(0);
     await r.unmount();
   });
 });

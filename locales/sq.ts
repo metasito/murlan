@@ -402,6 +402,10 @@ export const sq: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------- gameShared.*
   "gameShared.emptyHand": "Letrat mbaruan",
+  "gameShared.opens": "{{name}} fillon",
+  "gameShared.opensYou": "Fillon ti",
+  "gameShared.opensAfterLoss": "Pas raundit të humbur",
+  "gameShared.opensAfterWin": "Pas raundit të fituar, pa shkëmbim",
   "gameShared.startReasonCard": "{{name}} fillon – ka {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(3♠ nuk u nda)",
   "gameShared.startReasonOneWaySub": "{{name}} nuk kishte letër nga 3 në 10 për ta kthyer",

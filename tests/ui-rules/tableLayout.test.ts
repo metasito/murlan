@@ -327,7 +327,7 @@ describe("throws and exchange legs start from the layout's seat points", () => {
   const own = new Map<string, CardFrom>([["x", { x: -40, y: -6, rot: 4, scale: 1.1 }]]);
   const fanFrom = (dir: "top" | "left" | "right", seatIdx: number) => ({
     ...fanPoint(POINTS[dir], dir, odd.scale, players[seatIdx].hand.length),
-    scale: heldFan(dir, 13, odd.scale).backs[0]!.h / CARD_H(odd.scale),
+    scale: heldFan(dir, 13, odd.scale).backs[0]!.h / CARD_H(odd.scale * FIELD_SCALE),
   });
 
   test("a throw", () => {

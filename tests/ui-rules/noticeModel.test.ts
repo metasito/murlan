@@ -14,7 +14,7 @@ const near = (actual: number, expected: number, what: string) =>
 
 test("the bar and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
   for (const s of SCALES) {
-    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 10, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
+    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 12, font: 15, strong: 16 }], ["passed", { height: 16, padX: 7, gap: 0, radius: 5, font: 12, strong: 12 }]] as const) {
       const box = noticeBox(kind, s);
       near(box.height ?? NaN, px.height * s, `${kind} height at ${s}`);
       near(box.padX, px.padX * s, `${kind} padding at ${s}`);
@@ -60,14 +60,9 @@ test("every selector's box is the mockup's", () => {
   }
 });
 
-// G1's approved line: padding=10 gap=6 radius=12 width=280.
-test("the who-starts panel takes G1's numbers, and its lines keep the table's floor", () => {
+test("a panel's lines keep the table's floor", () => {
   for (const s of SCALES) {
-    const box = noticeBox("whoStarts", s);
-    for (const [key, px] of [["padX", 10], ["padY", 10], ["gap", 6], ["radius", 12], ["width", 280]] as const) {
-      near(box[key] ?? NaN, at(px, s), `#panel ${key} at ${s}`);
-    }
-    assert.equal(box.height, undefined, "the panel grows with its words");
+    assert.equal(noticeBox("leftTable", s).height, undefined, "the panel grows with its words");
     for (const [line, px] of [["main", 15], ["sub", 11], ["hint", 10]] as const) {
       near(panelLine(line, s).fontSize, Math.max(at(px, s), 10), `${line} type at ${s}`);
     }

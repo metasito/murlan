@@ -297,6 +297,39 @@ describe('a match the table agreed to end', () => {
   });
 });
 
+describe("the viewer's own win", () => {
+  const won = async () => {
+    const round = roundOver(ENDED, ROUND, { totals: { ...SCORES, player_0: 23 }, roundsPlayed: 6, matchOver: true, matchWinnerIds: ['player_0'], matchContinues: true });
+    const view = await mount('online', { round });
+    await advance(settled + 100);
+    return view;
+  };
+
+  it('stamps its moulded words, keeps them spoken, and glints across the frame', async () => {
+    const view = await won();
+    expect(screen.getByTestId('match-won-word', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('match-title', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('match-said', HIDDEN).props.accessibilityLabel).toContain(t('matchBoard.youWon'));
+    expect(screen.getByTestId('winner-glint', HIDDEN)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('says them plainly where their picture cannot be had', async () => {
+    const view = await won();
+    await act(async () => void fireEvent(screen.getByTestId('match-won-word', HIDDEN), 'error'));
+    expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent(t('matchBoard.youWon'));
+    await view.unmount();
+  });
+
+  it("has no glint on somebody else's", async () => {
+    const view = await mount('online');
+    await advance(settled + 100);
+    expect(screen.queryByTestId('winner-glint', HIDDEN)).toBeNull();
+    expect(screen.queryByTestId('match-won-word', HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+});
+
 describe('the viewer rating under the winner', () => {
   const settle = async (where: Screen, round?: ReturnType<typeof lastRound>, served?: boolean) => {
     const view = await mount(where, { round, served });

@@ -390,6 +390,10 @@ export const it: Record<keyof typeof en, string> = {
 
   // ------------------------------------------------------------- gameShared.*
   "gameShared.emptyHand": "Carte finite",
+  "gameShared.opens": "{{name}} inizia",
+  "gameShared.opensYou": "Inizi tu",
+  "gameShared.opensAfterLoss": "Per la smazzata persa",
+  "gameShared.opensAfterWin": "Per la smazzata vinta, nessuno scambio",
   "gameShared.startReasonCard": "{{name}} inizia – ha il {{rank}}{{suit}}",
   "gameShared.startReasonCardSub": "(il 3♠ non è stato distribuito)",
   "gameShared.startReasonOneWaySub": "{{name}} non aveva carte da 3 a 10 da restituire",

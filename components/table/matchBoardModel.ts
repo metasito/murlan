@@ -17,6 +17,8 @@ export const BOARD = {
   apart: 26,
   right: 360,
   title: { h: 44, text: 36 },
+  /** A win's moulded words, which stand up out of the title's line. */
+  won: { h: 60, over: 4 },
   sub: { h: 24, text: 19, under: 8 },
   list: { pad: 5, row: 36, rowRadius: 10, padX: 12, between: 10, place: 14, figure: 24, text: 16, total: 18 },
   keys: { h: 44, over: 12, between: 12, text: 17, padX: 16, mark: 6 },

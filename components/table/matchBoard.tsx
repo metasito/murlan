@@ -9,21 +9,23 @@ import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { framePictures } from "@/components/parts/Frame";
 import { KeyFace, KEY_TRAVEL } from "@/components/parts/GoldButton";
-import { Portrait, portraitPictures } from "@/components/parts/Portrait";
+import { FIGURE_AT, Portrait, portraitPictures } from "@/components/parts/Portrait";
 import { useSink } from "@/components/parts/press";
 import { Room, warmInsides } from "@/components/parts/Room";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
 import { Colors, Enamel, Font, Layer, LastCard, TableLook, TeamColor, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { MATCH_STEPS, matchActions, matchFrame, matchRoom, matchRow, matchTitle } from "@/lib/timeline/matchEnding";
+import { MATCH_STEPS, matchActions, matchCheer, matchFrame, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
 import { roundRowTotal } from "@/lib/timeline/roundEnding";
-import { tn, useTranslation } from "@/lib/i18n";
+import { tn, useTranslation, type Locale } from "@/lib/i18n";
 import { a11yGroup, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { positionLabel } from "@/lib/placement";
 import { tableFontSize } from "@/components/cardFaceModel";
+import { stampedWord } from "@/components/impact";
 import { useVoteTallyCues } from "./useVoteTallyCues";
 import { VOTED_INK, VoteCheck } from "./voteLook";
 import { BOARD, type MatchBoardPlace } from "./matchBoardModel";
@@ -96,12 +98,19 @@ function winnerLabel(winner: MatchWinner, t: ReturnType<typeof useTranslation>["
 /** Whether the kicker already carries the winner's name, so the name line is not drawn again. */
 const foldsName = (winner: MatchWinner) => !!winner.name && !winner.draw && !winner.mine;
 
+/** `matchBoard.youWon` moulded in each language, and its width in shares of its height. */
+const WON: Record<Locale, { art: () => number; aspect: number }> = {
+  it: { art: () => require("../../assets/images/table/won_it.webp") as number, aspect: 583 / 160 },
+  en: { art: () => require("../../assets/images/table/won_en.webp") as number, aspect: 546 / 160 },
+  sq: { art: () => require("../../assets/images/table/won_sq.webp") as number, aspect: 408 / 160 },
+};
+
 /** What the end of a match is drawn from, fetched while the last cards are still being played. */
-export function warmMatchBoard(mode: HomeMode, window: { width: number; height: number }): void {
+export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: number; height: number }): void {
   // A phone's app holds its pictures.
   if (Platform.OS !== "web") return;
   warmInsides([mode], window);
-  for (const picture of [...framePictures(), ...portraitPictures()]) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
+  for (const picture of [...framePictures(), ...portraitPictures(), WON[locale].art()]) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
 }
 
 /** The room of the way being played, closing in front of the table as the match ends. */
@@ -166,6 +175,78 @@ function MatchRatingLines({ rating, unit: u }: { rating: MatchRating; unit: numb
   );
 }
 
+/** How high the winner hops and how far they lean on the way, in frame widths and degrees. */
+const HOP = { crouch: 0.2, down: 0.72, high: 0.1, squash: 0.07, stretch: 0.05, lean: 5 };
+
+/** The figure in its frame at `k` of its one hop: it crouches, leaps, lands with its weight and stands again. */
+function hopPose(k: number, w: number) {
+  "worklet";
+  const { crouch, down } = HOP;
+  const arc = (from: number, to: number) => (k <= from || k >= to ? 0 : Math.sin((Math.PI * (k - from)) / (to - from)));
+  const tall = 1 - HOP.squash * (arc(0, crouch) + arc(down, 1)) + HOP.stretch * arc(crouch, down);
+  const { scale, y } = FIGURE_AT;
+  const foot = ((1 - tall) * scale * BOARD.frameTall) / 2;
+  return {
+    transform: [
+      { translateY: (y + foot - HOP.high * arc(crouch, down)) * w },
+      { rotate: `${HOP.lean * Math.sin(2 * Math.PI * k) * (1 - k)}deg` },
+      { scaleX: scale * (2 - tall) },
+      { scaleY: scale * tall },
+    ],
+  };
+}
+
+/** The frame's metal, in frame widths, and the glint that crosses it. */
+const METAL = 0.05;
+const GLINT = { w: 0.6, h: 2.2, lean: 24, from: -0.6, to: 1.3, strength: 1 };
+
+/** A glint once across the metal of the winner's frame as they hop. */
+function Glint({ w, ending }: { w: number; ending: SharedValue<number> }) {
+  const tall = w * BOARD.frameTall;
+  const metal = w * METAL;
+  const across = useAnimatedStyle(() => {
+    const k = matchCheer(ending.value);
+    return { opacity: GLINT.strength * Math.sin(Math.PI * k), transform: [{ translateX: (GLINT.from + (GLINT.to - GLINT.from) * k) * w }, { rotate: `${GLINT.lean}deg` }] };
+  });
+  const sides = [
+    { left: 0, top: 0, width: w, height: metal },
+    { left: 0, top: tall - metal, width: w, height: metal },
+    { left: 0, top: metal, width: metal, height: tall - 2 * metal },
+    { left: w - metal, top: metal, width: metal, height: tall - 2 * metal },
+  ];
+  return (
+    <View testID="winner-glint" pointerEvents="none" style={[styles.glint, { width: w, height: tall, borderRadius: metal * 2 }]}>
+      {sides.map((side, i) => (
+        <View key={i} style={[styles.side, side]}>
+          <Animated.View style={[styles.side, { left: -side.left, top: ((1 - GLINT.h) * tall) / 2 - side.top, width: GLINT.w * w, height: GLINT.h * tall }, across]}>
+            <LinearGradient colors={GLINT_LIGHT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+          </Animated.View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const GLINT_LIGHT = [withAlpha(TableLook.ivory, 0), TableLook.ivory, TableLook.ivory, withAlpha(TableLook.ivory, 0)] as const;
+
+/** A win's words, stamped into the title's place; plain ones where their picture cannot be had. */
+function WonWord({ unit: u, ending, instead }: { unit: number; ending: SharedValue<number>; instead: ReactNode }) {
+  const { locale } = useTranslation();
+  const [missing, setMissing] = useState(false);
+  const stamped = useAnimatedStyle(() => {
+    const { opacity, scale } = stampedWord(matchStamp(ending.value));
+    return { opacity, transform: [{ scale }] };
+  });
+  if (missing) return instead;
+  const { art, aspect } = WON[locale];
+  const h = BOARD.won.h * u;
+  return (
+    <View style={{ height: BOARD.title.h * u, paddingBottom: BOARD.won.over * u, justifyContent: "flex-end" }}>
+      <Animated.Image testID="match-won-word" source={art()} resizeMode="stretch" fadeDuration={0} onError={() => setMissing(true)} style={[{ width: h * aspect, height: h }, stamped]} />
+    </View>
+  );
+}
+
 /** The winner in the metal frame of the menu's cards, or everyone who shares the win, dropped in from above, with their name and points. */
 function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: MatchWinner; seated: readonly Seated[]; unit: number; from: number; ending: SharedValue<number> }) {
   const shown = seated.slice(0, BOARD.frame.length);
@@ -176,6 +257,7 @@ function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: Match
     return { transform: [{ translateY: (k - 1) * from }, { rotate: `${(1 - k) * DROP_TILT}deg` }] };
   });
   const named = useAnimatedStyle(() => ({ opacity: matchTitle(ending.value) }));
+  const hopping = useAnimatedStyle(() => hopPose(matchCheer(ending.value), w));
   const { name: px, plate } = BOARD;
   const size = tableFontSize(px.text, u);
   const points = tableFontSize(px.total, u);
@@ -183,7 +265,10 @@ function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: Match
     <View testID="match-winner" style={[styles.column, { width: BOARD.column * u }]}>
       <Animated.View style={[styles.frames, { width: across, gap: BOARD.framesApart * u, height: BOARD.frame[0] * BOARD.frameTall * u }, drop]}>
         {shown.map((who, at) => (
-          <Portrait key={at} name={who.name} look={who.look} difficulty={who.difficulty} w={w} />
+          <View key={at}>
+            <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={w} figureStyle={hopping} />
+            {winner.mine && <Glint w={w} ending={ending} />}
+          </View>
         ))}
       </Animated.View>
       <Animated.View style={[styles.column, { width: BOARD.column * u, marginTop: plate.below * u }, named]}>
@@ -305,6 +390,11 @@ export function MatchBoard({
   });
   const { title, sub, list, keys } = BOARD;
   const winners = winnerKeys.flatMap((key) => figures[key] ?? []);
+  const plainTitle = (
+    <Animated.View style={[styles.heading, titled]}>
+      <TableText testID="match-title" numberOfLines={1} style={[styles.title, { height: title.h * u, lineHeight: title.h * u, fontSize: title.text * u }]}>{matchTitleText(winner, t)}</TableText>
+    </Animated.View>
+  );
   return (
     <View testID="match-board" pointerEvents="box-none" style={[styles.board, { left: box.x, top: box.y, width: box.w, height: box.h, gap: BOARD.apart * u }]}>
       <View {...a11yGroup([matchWinnerSpoken(winner, t), spoken].join(" "))} testID="match-said" pointerEvents="none" style={StyleSheet.absoluteFill} />
@@ -315,8 +405,8 @@ export function MatchBoard({
       )}
       <View pointerEvents="box-none" style={{ width: BOARD.right * u }}>
         <View {...a11yHidden()} pointerEvents="none">
-          <Animated.View style={[styles.heading, titled]}>
-            <TableText testID="match-title" numberOfLines={1} style={[styles.title, { height: title.h * u, lineHeight: title.h * u, fontSize: title.text * u }]}>{matchTitleText(winner, t)}</TableText>
+          {winner.mine ? <WonWord unit={u} ending={ending} instead={plainTitle} /> : plainTitle}
+          <Animated.View style={titled}>
             <TableText numberOfLines={1} style={[styles.sub, { height: sub.h * u, lineHeight: sub.h * u, marginBottom: sub.under * u, fontSize: tableFontSize(sub.text, u) }]}>
               {winner.finish ? t("reactionLayer.phrase.goodGame") : race}
             </TableText>
@@ -455,6 +545,8 @@ function SlabFace({ unit: u, height, sunk, children }: { unit: number; height: n
 
 const styles = StyleSheet.create({
   room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces },
+  glint: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
+  side: { position: "absolute", overflow: "hidden" },
   board: { position: "absolute", flexDirection: "row", justifyContent: "center" },
   column: { alignItems: "center" },
   frames: { flexDirection: "row", alignItems: "center", justifyContent: "center" },

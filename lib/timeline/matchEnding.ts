@@ -24,7 +24,7 @@ export function matchEndingOnsets(rows: number): MatchOnsets {
     room: P.room,
     landed: P.frame + P.frameFor,
     live: P.actions + P.actionsFor,
-    settled: Math.max(P.actions + P.actionsFor, P.gain + (rows - 1) * P.gainStep + P.countFor),
+    settled: Math.max(P.cheer + P.cheerFor, P.gain + (rows - 1) * P.gainStep + P.countFor),
   };
 }
 
@@ -54,6 +54,18 @@ export function matchTitle(e: number): number {
 export function matchRow(e: number, at: number): number {
   "worklet";
   return settling(clamp01((e - P.row - at * P.rowStep) / P.rowFor));
+}
+
+/** Milliseconds since a win's words began to fall, negative before. */
+export function matchStamp(e: number): number {
+  "worklet";
+  return e - P.stamp;
+}
+
+/** The winner's hop, 0 before it and 1 once they stand again. */
+export function matchCheer(e: number): number {
+  "worklet";
+  return clamp01((e - P.cheer) / P.cheerFor);
 }
 
 /** The keys, which take a press only at 1. */

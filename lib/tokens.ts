@@ -915,6 +915,8 @@ export const MatchEnding = {
   over: 1.25,
   title: 760,
   titleFor: 200,
+  /** A win's moulded words are stamped down once the frame has landed. */
+  stamp: 990,
   row: 660,
   rowStep: 50,
   rowFor: 280,
@@ -923,6 +925,9 @@ export const MatchEnding = {
   countFor: 350,
   actions: 940,
   actionsFor: 180,
+  /** The winner's one hop, and the glint that crosses their frame with it. */
+  cheer: 1130,
+  cheerFor: 560,
 } as const;
 
 /**

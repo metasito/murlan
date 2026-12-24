@@ -136,7 +136,7 @@ test.describe("a match won on the felt", () => {
     await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/game/);
     await expect(page.getByTestId("match-winner-name")).toHaveText(playerLabel(true, "Ana", (key) => copy[key]));
-    await expect(page.getByText("Hai vinto")).toBeVisible();
+    await expect(page.getByTestId("match-won-word")).toBeVisible();
 
     await test.info().attach("match-board.png", {
       body: await page.screenshot(),

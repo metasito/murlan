@@ -176,8 +176,10 @@ describe('the start-card banner names the real fallback card', () => {
   it('the viewer opens: banner names the actual card, not the 3♠', async () => {
     const r = await render(table(state({ openingCard: FIVE_H, currentTurnIndex: 0 })));
 
-    const panel = within(screen.getByTestId('notice-whoStarts', { includeHiddenElements: true }));
-    expect(panel.getByText('You start – you hold the 5♥', { includeHiddenElements: true })).toBeTruthy();
+    const words = within(screen.getByTestId('who-starts', { includeHiddenElements: true }));
+    expect(words.getByText('You start', { includeHiddenElements: true })).toBeTruthy();
+    expect(words.getByText(' · 5♥', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('who-starts-status').props.accessibilityLabel).toContain('You start – you hold the 5♥');
     expect(screen.queryByText('♠')).toBeNull();
 
     await r.unmount();
@@ -186,8 +188,10 @@ describe('the start-card banner names the real fallback card', () => {
   it('another seat opens: banner names the actual card, not the 3♠', async () => {
     const r = await render(table(state({ openingCard: FIVE_H, currentTurnIndex: 1 })));
 
-    const panel = within(screen.getByTestId('notice-whoStarts', { includeHiddenElements: true }));
-    expect(panel.getByText('Besi starts – holds the 5♥', { includeHiddenElements: true })).toBeTruthy();
+    const words = within(screen.getByTestId('who-starts', { includeHiddenElements: true }));
+    expect(words.getByText('Besi', { includeHiddenElements: true })).toBeTruthy();
+    expect(words.getByText(' starts · 5♥', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('who-starts-status').props.accessibilityLabel).toContain('Besi starts – holds the 5♥');
     expect(screen.queryByText('♠')).toBeNull();
 
     await r.unmount();
