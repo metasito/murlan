@@ -30,6 +30,7 @@ import {
   handRaised,
   keyScale,
   handVisibleH,
+  keyFoot,
   HAND_ZONE_ALIGN,
   arrangeOpponents,
   viewerOwnsSeat,
@@ -55,7 +56,7 @@ import {
   type LeftTableNote,
   type RoundVoteNote,
 } from "@/components/table/notices/netNotes";
-import { WaitingLine } from "@/components/table/notices/tableLines";
+import { FinishStand } from "@/components/table/finishStand";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
@@ -457,6 +458,8 @@ export function GameTable({
   const isFinished = viewer?.finishPosition !== undefined;
   // The round's end places the last player too, still holding cards: they keep their hand, untold.
   const wentOut = viewer?.finishPosition !== undefined && handCountOf(viewer) === 0;
+  const [resumedOut, setResumedOut] = useState(wentOut);
+  if (resumedOut && !wentOut) setResumedOut(false);
   const isNewTrick = gameState.lastPlayedCombination === null;
 
   // A spectator receives every hand blanked, so the bottom seat's cards come
@@ -1450,7 +1453,7 @@ export function GameTable({
               <A11yVeil veil={handVeil}>
               {wentOut ? (
                 <View style={[styles.finishedRow, { height: dock ? layout.handZone.y + layout.handZone.h - layout.dock.y - layout.dock.h : handVisibleH(handCardH) }]}>
-                  {!gameState.roundOver && <WaitingLine scale={scale} />}
+                  <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
                 </View>
               ) : (
                 <HandRow
@@ -1555,6 +1558,6 @@ const styles = StyleSheet.create({
   handButton: { position: "absolute" },
 
 
-  finishedRow: { alignItems: "center", justifyContent: "center" },
+  finishedRow: { alignItems: "center", justifyContent: "flex-end" },
 
 });

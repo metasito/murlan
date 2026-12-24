@@ -456,7 +456,7 @@ export const en = {
   "gameTable.playA11ySpokenWrongLength": "it must have the same number of cards as the one on the table",
   "gameTable.playA11yValid": "Play the selected cards",
   "gameTable.playA11yUnavailable": "Play – unavailable: {{reason}}",
-  "gameTable.waitingOthers": "You're out. Waiting for the others…",
+  "gameTable.waitingOthers": "Waiting for the others…",
   "gameTable.moveCardLeft": "Move this card left",
   "gameTable.moveCardRight": "Move this card right",
   "gameTable.startCardBannerSelf": "You start – you hold the {{rank}}{{suit}}",

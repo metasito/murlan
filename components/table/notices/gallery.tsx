@@ -3,7 +3,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
 import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
-import { EmptyHandLine, WaitingLine } from "./tableLines";
+import { EmptyHandLine } from "./tableLines";
 import { OfflinePill, PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable, RoundVote } from "./netNotes";
 import { RoundResultNote } from "./panels";
@@ -129,7 +129,6 @@ export const NOTICE_GALLERY = {
       render: (scale) => <TableNoteFloat note={{ type: "game_error", title: "Errore", hold: 4000 }} text="La mossa non è arrivata" scale={scale} strip={SHORT} />,
     },
   ],
-  waitingOthers: [{ name: "you went out", tone: "gold", render: (scale) => <WaitingLine scale={scale} /> }],
   emptyHand: [{ name: "your hand played out", tone: "gold", render: (scale) => <EmptyHandLine scale={scale} /> }],
   endMatchVote: [
     { name: "a seat left, no votes", tone: "neutral", render: (scale) => <EndMatchVote {...vote(false, 0)} scale={scale} /> },

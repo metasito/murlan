@@ -504,7 +504,7 @@ export const TablePlain = {
   verde:    { room: '#1C513A', cloth: '#1E6241', dust: '#C4E8CE' },
   blu:      { room: '#1D2779', cloth: '#1D39B9', dust: '#C6D4FA' },
   bordeaux: { room: '#5D1E31', cloth: '#9A1A3F', dust: '#F0CCD4' },
-  rosso:    { room: '#6C1F1B', cloth: '#9E2111', dust: '#F6D2BE' },
+  rosso:    { room: '#731608', cloth: '#9E2111', dust: '#F6D2BE' },
   notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
   petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF' },
 } as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;

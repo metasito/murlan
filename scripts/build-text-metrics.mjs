@@ -58,7 +58,6 @@ export const TABLE_TEXT = {
   reconnecting: { text: ["gameTable.seatReconnecting"] },
   vacated: { text: ["game.seatLeft"] },
   passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle", "exchange.chipGive"] },
-  waitingOthers: { text: ["gameTable.waitingOthers"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
   roundVote: { text: ["result.nextRound", "roundOverOverlay.nextRoundWaiting"] },
   endMatchVote: { text: ["game.endMatchVoteShort"] },

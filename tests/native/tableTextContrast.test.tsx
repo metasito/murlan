@@ -495,6 +495,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/clothWord.tsx:styles.mine": CLOTHS,
   "components/table/clothWord.tsx:styles.theirs": CLOTHS,
   "components/table/whoStarts.tsx:styles.under": CLOTHS,
+  "components/table/finishStand.tsx:styles.under": CLOTHS,
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,
