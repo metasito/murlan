@@ -11,7 +11,7 @@ import { loadFont, shapeRun } from "../../scripts/build-text-metrics.mjs";
 import { SUPPORTED_LOCALES, catalogs, translate, type Locale, type TranslationKey } from "../../shared/i18n.ts";
 import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { keyScale } from "../../components/seatLayout.ts";
-import { PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";
+import { OPEN_W, PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { BOARD, matchBoardPlace, winnerFrame } from "../../components/table/matchBoardModel.ts";
 import { pillRace } from "../../lib/game/scorePill.ts";
@@ -106,7 +106,7 @@ for (const locale of SUPPORTED_LOCALES) {
   test(`${locale}: the header's race label and chevron fit the open panel at every table scale`, () => {
     const t = says(locale);
     for (const u of UNITS) {
-      const room = PILL_HEADER.w * u;
+      const room = (OPEN_W - 2 * PILL_HEADER.x) * u;
       for (const target of TARGETS) {
         const used = width("semi", pillRace({ target }, t), PANEL_SMALL, u) + (PILL_HEADER.between + PILL_HEADER.chevW) * u;
         assert.ok(used <= room, `${locale} u=${u.toFixed(2)} ${target}: ${used.toFixed(1)} of ${room.toFixed(1)}`);

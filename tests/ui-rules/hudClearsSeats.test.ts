@@ -7,7 +7,7 @@ import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
 import { HAT_REACH, handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
 import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
-import { pillAround, pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
+import { pillAround, pillFit, pillOpen, scorePillBox } from "../../components/table/scorePillModel.ts";
 import { scoreWords } from "../helpers/tableScenes.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
@@ -52,7 +52,8 @@ test("the standings, open on four seats, stop short of the menu key, the top sea
     for (const score of scores) {
       const atRest = pillAround(layout.pill, score);
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...atRest, rows, fit: pillFit(atRest, layout.standings.right, layout.standings.foot, rows) };
+        const fitted = { ...atRest, rows, fit: pillFit(atRest, layout.standings.right, layout.standings.foot, rows) };
+        const pill = pillOpen(fitted, layout.standings.right, { name: Infinity, figures: 1, gains: true });
         for (const open of [1, 1.1]) {
           const box = scorePillBox(open, pill);
           const end = box.x + box.w;

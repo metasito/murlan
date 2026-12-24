@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PILL_BORDER, PILL_FACE, PILL_HEADER, PILL_ROW, PILL_ROW_SET, REST_W, pillAround, pillFit, pricedWords, rowNameRoom, scorePillBox, scorePillFades, scorePillHitBox, scorePillRow } from "../../components/table/scorePillModel.ts";
+import { OPEN_W, PILL_BORDER, PILL_FACE, PILL_ROW, PILL_ROW_SET, REST_W, pillAround, pillFit, pillOpen, pricedWords, rowNameNeed, rowNameRoom, rowNameSize, scorePillBox, scorePillFades, scorePillHitBox, scorePillRow } from "../../components/table/scorePillModel.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
+import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 
-const PILL = { left: 101, openLeft: 162, top: 13.4, restH: 23.7, restW: 124, centreX: 457, unit: 1, rows: 4, fit: 1, scale: 1, brief: false };
+const PILL = { left: 101, openLeft: 162, top: 13.4, restH: 23.7, restW: 124, centreX: 457, unit: 1, rows: 4, openW: OPEN_W, fit: 1, scale: 1, brief: false };
 const says = (total: number, target = 21) => ({ place: translate("en", "scorePill.place", { position: "2nd" }), total, of: translate("en", "scorePill.of", { target }) });
 
 const close = <T extends object>(actual: T, expected: Partial<Record<keyof T, number>>) => {
@@ -95,7 +96,7 @@ test("a team's name stands whole beside its two players, in every language", () 
     for (const team of ["A", "B"]) {
       const name = translate(locale, "lobby.team", { team });
       const width = faceWordsWidth("bold", { size: PILL_ROW_SET.text, tracking: 0, upper: false }, locale, name);
-      assert.ok(width <= rowNameRoom(2), `${name}: ${width} in ${rowNameRoom(2)}`);
+      assert.ok(width <= rowNameRoom(2, true), `${name}: ${width} in ${rowNameRoom(2, true)}`);
     }
 });
 
@@ -127,6 +128,27 @@ test("over the pile the whole panel is drawn small enough to end above it", () =
   close({ foot: y + h }, { foot });
 });
 
-test("the header ends as far inside the panel's right edge as it starts inside its left", () => {
-  close({ right: PILL_HEADER.x + PILL_HEADER.w }, { right: scorePillBox(1, PILL).w - PILL_HEADER.x });
+test("the panel grows until its longest name stands whole, never past its room, and sets a name smaller before it cuts it", () => {
+  const openTo = (right: number, name: number, gains = false) => pillOpen(PILL, right, { name, figures: 1, gains }).openW;
+  assert.equal(openTo(600, 20), OPEN_W, "a short name leaves the panel as it is");
+  for (const gains of [false, true]) close({ room: rowNameRoom(1, gains, openTo(600, 140, gains)) }, { room: 140 });
+  const { x, w } = scorePillBox(1.1, pillOpen(PILL, 380, { name: 400, figures: 1, gains: false }));
+  close({ end: x + w }, { end: 380 - 2 });
+  assert.equal(rowNameSize(100, 120), PILL_ROW_SET.text);
+  close({ size: rowNameSize(100, 90) }, { size: PILL_ROW_SET.text * 0.9 });
+  close({ size: rowNameSize(100, 10) }, { size: PILL_ROW_SET.text * 0.8 });
+});
+
+test("a name of twenty letters stands whole in the open standings of a phone 844 wide, clear of the top seat's hand", () => {
+  for (const insets of [{ top: 0, bottom: 0, left: 0, right: 0 }, { top: 0, bottom: 21, left: 47, right: 47 }]) {
+    const layout = tableLayout({ width: 844, height: 390, insets, reactions: true });
+    const { right, foot } = layout.standings;
+    for (const name of ["Massimiliano_Ferrari", "alessandro_bianchi90"]) {
+      const need = rowNameNeed(name, "it");
+      const pill = pillOpen({ ...layout.pill, fit: pillFit(layout.pill, right, foot, 4) }, right, { name: need, figures: 1, gains: false });
+      assert.ok(rowNameSize(need, rowNameRoom(1, false, pill.openW)) * need / PILL_ROW_SET.text <= rowNameRoom(1, false, pill.openW) + 1e-6, `${name} is cut`);
+      const { x, w } = scorePillBox(1.1, pill);
+      assert.ok(x + w <= right, `${name}: the panel ends at ${x + w}, past ${right}`);
+    }
+  }
 });
