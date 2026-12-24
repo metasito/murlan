@@ -51,7 +51,7 @@ export const TABLE_TEXT = {
   leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
   roundResult: {
     main: ["gameTable.roundFinished", "result.position1", "result.position2", "result.position3", "result.position4"],
-    hint: ["gameShared.startReasonDismiss", "gameTable.roundPoints", "gameTable.roundTotal"],
+    hint: ["gameShared.startReasonDismiss"],
   },
   passed: { text: ["gameShared.passedLabel"] },
   trickWinner: { text: ["gameShared.you"] },

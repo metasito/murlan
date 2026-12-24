@@ -32,6 +32,7 @@ import {
   ReactionPanel,
   ReactionTrigger,
 } from "@/components/ReactionLayer";
+import { trayPlace } from "@/components/trayPlace";
 import { MenuButton } from "@/components/MenuButton";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { RoomModeProvider } from "@/components/roomMode";
@@ -297,7 +298,7 @@ export default function OnlineGameScreen() {
             }
           : null
       }
-      overlays={(veiled, layout, stage, tray) => (
+      overlays={(veiled, layout, stage, tray, stands) => (
         <>
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
@@ -319,12 +320,12 @@ export default function OnlineGameScreen() {
               watching={isSpectator}
               layout={layout}
               stage={stage}
+              stands={stands}
             />
 
             {tray.open && (
               <ReactionPanel
-                right={layout.frame.tableRight}
-                top={layout.chipsBottom}
+                {...trayPlace(layout)}
                 onSelect={(emoji) => {
                   uiFeedback("light");
                   sendReaction(emoji);

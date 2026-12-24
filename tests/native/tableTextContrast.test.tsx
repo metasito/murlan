@@ -482,9 +482,10 @@ const ROOMS = { gradient: Object.values(RoomGround).map(([lit]) => lit) };
 const ONLINE_ROOMS = { gradient: [RoomGround.online[0], RoomGround.friends[0]] };
 const CLOTHS = { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) };
 const ON_TABLE: Record<string, Backdrop> = {
-  "components/ReactionLayer.tsx:styles.phraseName": { gradient: SHEET },
-  "components/ReactionLayer.tsx:styles.phraseWords": { gradient: SHEET },
-  "components/ReactionLayer.tsx:styles.phraseBtnText": { gradient: SHEET, plate: ["styles.phraseBtn", "styles.emojiBtnPressed"] },
+  "components/ReactionLayer.tsx:styles.phraseName": IVORY,
+  "components/ReactionLayer.tsx:styles.phraseWords": IVORY,
+  "components/ReactionLayer.tsx:styles.sender": CLOTHS,
+  "components/ReactionLayer.tsx:styles.phraseBtnText": SCORE_PILL,
   "components/table/actions.tsx:styles.goldLabel": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/actions.tsx:styles.redLabel": { gradient: [Colors.danger, Colors.danger] },
   "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
@@ -493,9 +494,14 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/keyClock.tsx:styles.count": { plate: "styles.bead" },
   "components/table/clothWord.tsx:styles.mine": CLOTHS,
+  "components/table/medal.tsx:styles.place": { plate: "styles.plain" },
   "components/table/clothWord.tsx:styles.theirs": CLOTHS,
   "components/table/whoStarts.tsx:styles.under": CLOTHS,
   "components/table/finishStand.tsx:styles.under": CLOTHS,
+  "components/table/TableNotice.tsx:styles.hint": CLOTHS,
+  "components/table/roundPodium.tsx:styles.ink": CLOTHS,
+  "components/table/roundPodium.tsx:styles.gain": CLOTHS,
+  "components/table/roundPodium.tsx:styles.mineInk": IVORY,
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,

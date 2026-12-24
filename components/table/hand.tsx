@@ -282,11 +282,12 @@ function CardItemBase({
   useEffect(() => {
     if (!received) return;
     const edge = Motion.duration.tap;
+    const to = (value: number, duration: number) => withTiming(value, { duration, reduceMotion: ReduceMotion.Never });
     halo.value = withSequence(
       ReduceMotion.Never,
-      withTiming(1, { duration: edge }),
-      withTiming(1, { duration: Motion.exchange.highlight - 2 * edge }),
-      withTiming(0, { duration: edge })
+      to(1, edge),
+      to(1, Motion.exchange.highlight - 2 * edge),
+      to(0, edge)
     );
     return () => cancelAnimation(halo);
   }, [received, halo]);

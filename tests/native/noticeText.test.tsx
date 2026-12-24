@@ -69,7 +69,6 @@ jest.mock('@/components/table/TableNotice', () => {
     ...actual,
     TableNotice: mark('TableNotice', (p) => ({ notice: p.kind })),
     NoticeGlyph: mark('NoticeGlyph', () => ({ icon: true })),
-    NoticeMedal: mark('NoticeMedal', () => ({ icon: true })),
     NoticeText: mark('NoticeText', (p) => ({ noticeRole: p.strong ? 'strong' : 'text' })),
     NoticeKey: mark('NoticeKey', () => ({ noticeRole: 'key' })),
     NoticeBadge: mark('NoticeBadge', () => ({ noticeRole: 'badge' })),

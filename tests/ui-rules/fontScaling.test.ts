@@ -49,7 +49,7 @@ test("the cap is written in one component, not copied onto each Text", () => {
 test("TableText caps after the spread, so a caller cannot pass a larger multiplier", () => {
   const source = readFileSync(path.join(repoRoot, CAP), "utf8");
   for (const m of source.matchAll(/\{\.\.\.props\}([^>]*)/g)) {
-    assert.match(m[1], /maxFontSizeMultiplier=\{TABLE_FONT_SCALE_MAX\}/);
+    assert.match(m[1], /maxFontSizeMultiplier=\{Math\.min\(grows, TABLE_FONT_SCALE_MAX\)\}/);
   }
   // The loop above is vacuous if the spread is ever renamed away, so the count is what proves
   // it ran against something. One component, one spread.

@@ -242,4 +242,45 @@ test.describe("arranging your own hand", () => {
     ).toHaveCount(0);
   });
 
+  // Whatever takes the finger away in the middle of a drag, the hand is whole again and can be dragged again.
+  for (const [what, interrupt] of [
+    ["the window turning", async (page: Page) => page.setViewportSize({ width: 740, height: 360 })],
+    [
+      "a hidden tab that never hears the release",
+      async (page: Page) =>
+        page.evaluate(() => {
+          for (const type of ["pointerup", "mouseup"]) window.addEventListener(type, (e) => e.stopImmediatePropagation(), { capture: true, once: true });
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+          document.dispatchEvent(new Event("visibilitychange"));
+        }),
+    ],
+  ] as const) {
+    test(`a drag cut short by ${what} loses no card, and the next drag works`, async ({ page, baseURL }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize(VIEWPORT);
+      await openSeededGame(page, baseURL!, 2);
+      await page.locator(TABLE).waitFor({ timeout: 30_000 });
+      await atRest(page, HAND);
+      const before = await handRow(page);
+      const target = before[1];
+      await page.mouse.move(target.x, target.y);
+      await page.mouse.down();
+      await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
+      await page.mouse.move(target.x + 160, target.y - 20, { steps: 10 });
+      await rowAtRest(page, before.length - 1);
+
+      await interrupt(page);
+      await page.mouse.up();
+      await page.evaluate(() => {
+        Reflect.deleteProperty(document, "visibilityState");
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await rowAtRest(page, before.length);
+      const after = await handRow(page);
+      expect(labels(after).toSorted(), "the hand holds other cards than it did").toEqual(labels(before).toSorted());
+
+      await dragCard(page, after, after[0], after.at(-1)!.x + 40);
+      expect(labels(await handRow(page)).at(-1), "the hand does not answer a drag any more").toBe(after[0].label);
+    });
+  }
 });

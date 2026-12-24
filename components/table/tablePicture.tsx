@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
+import { clothOf, RIM_ART } from "./clothRect";
 import { landingLight, type ImpactTier } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -16,15 +17,8 @@ import { CLOTH_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingClock } from "./useLandingReaction";
 
-/** The picture's size, and in it the rim's left and top edges, width and corner, its cloth's inset, and the carved suit's middle and size, all in the picture's own units. */
-const ART = { w: 1000, h: 880, rimX: 212, rimY: 128, rimW: 576, corner: 102, rim: 14, suitY: 136, suitW: 185, suitH: 199 };
-
-/** The cloth inside its rim, in the window, with the corner of its top two. */
-export function clothOf(rim: Rect): Rect & { corner: number } {
-  const unit = rim.w / ART.rimW;
-  const inset = ART.rim * unit;
-  return { x: rim.x + inset, y: rim.y + inset, w: rim.w - 2 * inset, h: rim.h - inset, corner: (ART.corner - ART.rim) * unit };
-}
+/** The picture's size, and in it the rim, its left and top edges, and the carved suit's middle and size, all in the picture's own units. */
+const ART = { ...RIM_ART, w: 1000, h: 880, rimX: 212, rimY: 128, suitY: 136, suitW: 185, suitH: 199 };
 
 /** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
 export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect; /** While it comes up from under a room. */ rise?: object; /** Shown whatever the player chose. */ cloth?: TableFeltId; children?: ReactNode }) {

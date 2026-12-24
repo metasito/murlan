@@ -46,6 +46,7 @@ const screenNow = () => (
   </SafeAreaProvider>
 );
 const advance = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+const podiumUp = () => screen.queryByTestId('round-podium', HIDDEN) !== null;
 const pillOpen = () => getAnimatedStyle(screen.getByTestId('score-pill-panel', HIDDEN)).display === 'flex';
 const voteShown = () => getAnimatedStyle(screen.getByTestId('round-vote', HIDDEN)).display === 'flex';
 const voteButton = () => screen.queryByRole('button', { name: t('roundOverOverlay.nextRoundA11yLabel'), ...HIDDEN });
@@ -75,11 +76,12 @@ const mount = async (ui: React.ReactElement, { ended = ENDED, points = POINTS as
 };
 
 describe('a round ending online', () => {
-  it('holds the pill open with the vote at its foot, no overlay, until the next deal', async () => {
+  it('holds the players on the podium with the vote under them, no overlay, until the next deal', async () => {
     const view = await mount(screenNow());
     await advance(close + settled);
     expect(overlayLeave()).toBeNull();
-    expect(pillOpen()).toBe(true);
+    expect(podiumUp()).toBe(true);
+    expect(pillOpen()).toBe(false);
     expect(voteShown()).toBe(true);
     expect(within(screen.getByTestId('round-vote', HIDDEN)).getAllByText('0/4', HIDDEN).length).toBe(1);
 
@@ -88,36 +90,36 @@ describe('a round ending online', () => {
 
     await view.socket().deliver('game:vote_state', { votes: ['alice'], total: 4 });
     expect(screen.getAllByText(t('roundOverOverlay.nextRoundWaiting', { count: 1, total: 4 }), HIDDEN).length).toBeGreaterThan(0);
-    expect(pillOpen()).toBe(true);
+    expect(podiumUp()).toBe(true);
 
     await sends(view, DEALT);
     await advance(settled);
-    expect(pillOpen()).toBe(false);
+    expect(podiumUp()).toBe(false);
     expect(screen.queryByTestId('round-vote', HIDDEN)).toBeNull();
     await view.unmount();
   });
 
-  it('under reduced motion, the next deal closes the held pill at once', async () => {
+  it('under reduced motion, the next deal clears the held podium at once', async () => {
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ motion: 'on' }));
     const view = await mount(screenNow());
     await advance(close + settled);
-    expect(pillOpen()).toBe(true);
+    expect(podiumUp()).toBe(true);
 
     await sends(view, DEALT);
     await advance(16);
-    expect(pillOpen()).toBe(false);
+    expect(podiumUp()).toBe(false);
     await view.unmount();
   });
 
-  it("waits for this round's placement points before the pill opens", async () => {
+  it("waits for this round's placement points before anybody leaves their seat", async () => {
     const view = await mount(screenNow(), { points: null });
     await advance(close + settled);
     expect(overlayLeave()).toBeNull();
-    expect(pillOpen()).toBe(false);
+    expect(podiumUp()).toBe(false);
 
     await scores(view, ENDED, POINTS);
     await advance(close);
-    expect(pillOpen()).toBe(true);
+    expect(podiumUp()).toBe(true);
     await view.unmount();
   });
 

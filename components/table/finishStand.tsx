@@ -4,7 +4,7 @@ import Animated, { Easing, ReduceMotion, useAnimatedStyle, withDelay, withTiming
 import { tableFontSize } from "@/components/cardFaceModel";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
-import { a11yHidden, A11yStatus } from "@/lib/a11y";
+import { a11yHidden, A11yArriving } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
@@ -53,13 +53,13 @@ export function FinishStand({ place, seats, name, look, height, foot, scale: u, 
   const waiting = t("gameTable.waitingOthers");
   return (
     <>
-      {!over && <A11yStatus label={`${title}. ${waiting}`} />}
+      <A11yArriving label={over ? "" : `${title}. ${waiting}`} />
       <Animated.View testID="finish-stand" pointerEvents="none" {...a11yHidden()} style={[styles.stand, { gap: BETWEEN * u, paddingTop: size * FIGURE_OVER_MEDAL, marginBottom: foot - medalOut }, standing]}>
         <View>
           <Figure name={name} look={look} size={size} />
           {metal && (
             <View style={[styles.medal, { right: medalOut, bottom: medalOut }]}>
-              <SeatMedal place={place} metal={metal} scale={u} arrives={arrives} />
+              <SeatMedal place={place} seats={seats} scale={u} arrives={arrives} />
             </View>
           )}
         </View>

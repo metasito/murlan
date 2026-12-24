@@ -5,8 +5,9 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
-import { PodiumMetal, TeamColor } from '@/lib/theme';
+import { act, render, screen, within } from '@testing-library/react-native';
+import { medalPicture } from '@/components/table/medal';
+import { TeamColor } from '@/lib/theme';
 
 import { t } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
@@ -32,10 +33,11 @@ describe('the finished-seat trophy', () => {
     await r.unmount();
   });
 
-  it.each([[1, PodiumMetal.gold], [2, PodiumMetal.silver], [3, PodiumMetal.bronze]] as const)('strikes place %i in its own metal', async (place, metal) => {
+  it.each([1, 2, 3])('strikes place %i in its own metal, not the dark one of a last place', async (place) => {
     const r = await render(<OpponentSeat place="left" player={player(place)} isActive={false} cardCount={0} />);
     const trophy = screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true });
-    expect(StyleSheet.flatten(trophy.props.style).color).toBe(metal.ink);
+    expect(trophy.props.source).toBe(medalPicture(place, 4));
+    expect(medalPicture(place, 4)).not.toBe(medalPicture(place, place));
     expect(screen.queryByTestId('seat-card-count', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByLabelText(t('seat.finishedA11yLabel', { position: positionLabel(place, t) }))).toBeTruthy();
     await r.unmount();
@@ -53,6 +55,14 @@ describe('the finished-seat trophy', () => {
     const r = await render(<OpponentSeat place="left" player={player(4)} isActive={false} cardCount={0} />);
     expect(screen.queryByTestId('seat-finish-trophy', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByTestId('seat-finish-place', { includeHiddenElements: true }).props.children).toBe(t('result.position4'));
+    await r.unmount();
+  });
+
+  it('writes the place where the medal cannot be fetched', async () => {
+    const r = await render(<OpponentSeat place="left" player={player(2)} isActive={false} cardCount={0} />);
+    const trophy = () => screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true });
+    await act(async () => trophy().props.onError());
+    expect(within(trophy()).getByText('2', { includeHiddenElements: true })).toBeTruthy();
     await r.unmount();
   });
 

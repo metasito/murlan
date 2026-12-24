@@ -261,6 +261,16 @@ export function useFocusTrap(testIDs: string[]) {
   }, [within]);
 }
 
+/** An `A11yStatus` for what comes with its words in it: the region stands empty for a task first, for one that mounts already saying something announces nothing. */
+export function A11yArriving({ label, ...status }: React.ComponentProps<typeof A11yStatus>) {
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setSaid(label), 0);
+    return () => clearTimeout(id);
+  }, [label]);
+  return <A11yStatus {...status} label={said} />;
+}
+
 /**
  * A live status sentence for a container that cannot be `accessible` itself
  * without collapsing its controls into one unreachable leaf. Its *text* names

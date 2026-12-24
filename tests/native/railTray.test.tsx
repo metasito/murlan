@@ -148,6 +148,14 @@ describe('a player this one has blocked', () => {
     await view.socket().deliver('game:phrase', { phrase: 'hello', ...CARL });
     await view.socket().deliver('game:reaction', { emoji: '🔥', ...CARL });
   };
+  /** One after the other in the one place a seat has, the phrase again at the end. */
+  const heard = async () => {
+    await says();
+    await waitFor(() => expect(emoji()).toBeTruthy());
+    await view.socket().deliver('game:phrase', { phrase: 'hello', ...CARL });
+    await waitFor(() => expect(bubble()).toBeTruthy());
+    expect(emoji()).toBeNull();
+  };
   const bubble = () => screen.queryByTestId('phrase-from-1', hidden);
   const emoji = () => screen.queryAllByTestId('reaction-from-1', hidden).at(-1) ?? null;
   const spoken = () => screen.queryAllByTestId('phrase-status', hidden);
@@ -178,9 +186,7 @@ describe('a player this one has blocked', () => {
     });
     await mount(<PlayerMenu player={{ id: 'carl', username: 'Carl' }} />);
     await waitFor(() => expect(queryClient.getQueryData(['/api/blocks'])).toEqual([]));
-    await says();
-    await waitFor(() => expect(bubble()).toBeTruthy());
-    expect(emoji()).toBeTruthy();
+    await heard();
 
     await fireEvent.press(screen.getByTestId('player-menu', hidden));
     await fireEvent.press(screen.getByLabelText('Block Carl'));
@@ -193,8 +199,6 @@ describe('a player this one has blocked', () => {
 
     blocks = () => ({ body: [] });
     await act(async () => void queryClient.setQueryData(['/api/blocks'], []));
-    await says();
-    await waitFor(() => expect(bubble()).toBeTruthy());
-    expect(emoji()).toBeTruthy();
+    await heard();
   });
 });

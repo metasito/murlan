@@ -73,7 +73,7 @@ test("the last card is held apart: larger than a hand's, and nearly upright", ()
   }
 });
 
-/** `clothOf`'s, which components/table/tablePicture.tsx keeps beside the picture it measures. */
+/** `clothOf`'s, of components/table/clothRect.ts. */
 const CLOTH = { rimW: 576, rim: 14, corner: 88 };
 
 test("no card of a side hand touches the table's rim", () => {
