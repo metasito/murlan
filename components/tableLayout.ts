@@ -6,7 +6,7 @@
 
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
-import { pileReachBelow, type CardFrom } from "./flightPose.ts";
+import { fieldReachAbove, pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
@@ -75,10 +75,10 @@ export interface TableLayout {
   seatPoint(dir: FlyDirection): Delta;
   /** The float slot's top edge: `.floatchip`, above the hand row's floor. */
   floatTop: number;
-  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, a gap above the pile note and the pile's foot, which no picked card's lift reaches. */
-  givePromptBottom: number;
-  /** The band a refused play's float stands in beside GIOCA: GIOCA's top as a distance from the window's bottom, and the table's side margins. */
-  floatBeside: { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
+  /** The keys' top as a distance from the window's bottom. */
+  keysTop: number;
+  /** Where a refused move says why, clear of the chosen cards it leaves up: with nothing on the pile where the turn is called; over a play in the sentence's place, down to the widest pile, for between the pile and the hand there is no room. */
+  refusal: { open: Rect; under: Rect };
   /** Bottom edge of the top row: the banner band's top, and the notification banner's in landscape. */
   chipsBottom: number;
   /** The banner band's sides, a pad inside the table's, as distances from the window's edges; its top is `chipsBottom`. */
@@ -101,7 +101,7 @@ export interface TableLayout {
   turnLight: Record<FlyDirection, Rect>;
   /** The bomb's word, between the pile and the hand at its highest rest. */
   bombWord: WordPlace;
-  /** Where the turn is called: with nothing on the pile, in its place, over every chosen card; else `under` it, where a chosen card reaches, so the words make way for one. */
+  /** Where the viewer is called to act, their turn or the card they give: with nothing on the pile, in its place, over every chosen card; else `under` it, where a chosen card reaches, so the words make way for one. */
   turnWord: { open: WordPlace; under: WordPlace };
   /** The row the menu key, the score and the reactions key are drawn in, margin to margin. */
   topRow: Rect;
@@ -185,8 +185,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)), size, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }).reach;
   const handReach = reachOf(lifted);
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
+  const pileOver = fieldReachAbove(WIDEST_DEAL, CARD_W(scale * FIELD_SCALE), 2 * pileHalfH, frame.fieldRoomW);
   const handGap = PILE_HAND_GAP * scale;
-  const liftClear = handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH;
+  const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
+  const liftClear = chosenTop - handGap - pileHalfH;
   const handTop = handFloor - handVisibleH(handCardH);
   const backsTop = handFloor - reachOf(handCardSize(scale, false, true));
   const rim = rimOf(frame, width, height, scale);
@@ -195,7 +197,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pileY = Math.max(highest, Math.min(halfway, liftClear));
   const btn = actionBtnSize(scale);
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
-  const { topW } = drawnFanBounds(scale);
+  const { topW, topReach } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
   const resultH = resultRowH(scale);
   const resultY = handTop - handGap - resultH;
@@ -258,6 +260,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     board: { ...strip, y: gioca.y, h: gioca.h },
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
+  const refusedHalf = Math.min(pileY - anchors.top.y - topReach, chosenTop - pileY) - CLEAR.apart;
   const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };
   const wordH = Math.min(BOMB_WORD_H * u, wordRoom.h);
   const bombWord = { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH };
@@ -272,8 +275,11 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
     floatTop: handFloor - handReach - FLOAT_OVER_HAND * scale - CHIP_H(scale),
-    givePromptBottom: height - (Math.min(pileFoot, note.top) - handGap),
-    floatBeside: { giocaTopFromBottom: height - gioca.y, left: onCloth.x, right: onCloth.x, mirrored: playOnLeft },
+    keysTop: height - gioca.y,
+    refusal: {
+      open: { ...onCloth, y: pileY - refusedHalf, h: 2 * refusedHalf },
+      under: { x: sentence.x, y: sentence.y, w: sentence.w, h: pileY - pileOver - CLEAR.apart - sentence.y },
+    },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     votes: { x: beside.from, y: rowFoot + frame.pad / 2, w: besideW, h: knob },

@@ -99,6 +99,15 @@ export function fieldSlots(n: number, dir: FlyDirection, cardW: number, cardH: n
   return { slots, reach: (slots[n - 1].x - slots[0].x + cardW) / 2 };
 }
 
+/** How far over the pile's middle a play of `n` cards reaches, whichever side it was thrown from. */
+export function fieldReachAbove(n: number, cardW: number, cardH: number, roomW: number): number {
+  const over = ({ y, rot }: CardSlot) => {
+    const turn = (Math.abs(rot) * Math.PI) / 180;
+    return (cardH * Math.cos(turn) + cardW * Math.sin(turn)) / 2 - y;
+  };
+  return Math.max(...(["left", "right"] as const).flatMap((dir) => fieldSlots(n, dir, cardW, cardH, roomW).slots.map(over)));
+}
+
 /** The beaten play's place beside the one that beat it, in shares of a card, and what a hard landing adds to it: out to the left and never up, where the top seat's hand hangs. */
 const BEATEN = { x: 0.3, y: 0.02, deg: 4 };
 const KNOCKED = { x: 0.6, y: 0.05, deg: 8 };

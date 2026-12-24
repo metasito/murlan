@@ -58,7 +58,7 @@ describe("under the app's reduced motion, an animation that answers it plays its
   });
 
   it("the ask to give a card dims twice when a wrong card is tapped", async () => {
-    const ask = (pulse: number) => underReducedRoot(<GivePrompt scale={1} text="Give a card" x={400} bottom={100} veiled={false} pulse={pulse} />);
+    const ask = (pulse: number) => underReducedRoot(<GivePrompt scale={1} text="Give a card" at={{ centreX: 400, y: 100, h: 39 }} room={400} veiled={false} pulse={pulse} />);
     const view = await render(ask(0));
     await view.rerender(ask(1));
     const seen: number[] = [];

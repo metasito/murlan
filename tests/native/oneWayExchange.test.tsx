@@ -99,7 +99,8 @@ describe('a one-way exchange on the table', () => {
     const r = await render(table(oneWay(), { viewerSeat: 2 }));
     await step(DEAL_END + Motion.exchange.beat + LEG.rest + 96);
     expect(pileNote(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
-    expect(turnPill(t('exchange.chipTitle'))).toBeGreaterThan(0);
+    expect(turnPill(t('exchange.chipTitle'))).toBe(0);
+    expect(screen.getByLabelText(t('exchange.chipTitle'))).toBeTruthy();
     await r.unmount();
   });
 

@@ -20,7 +20,7 @@ jest.mock('expo-router', () => {
   Stack.Protected = function StackProtected({ children }: { children?: unknown }) {
     return children ?? null;
   };
-  return { Stack, usePathname: () => '/', router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() } };
+  return { Stack, usePathname: () => '/', useSegments: () => [], router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() } };
 });
 import { NotificationProvider } from '@/context/NotificationContext';
 import { RootLayoutNav } from '@/app/_layout';

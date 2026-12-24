@@ -18,7 +18,7 @@ const SAID = () => withTiming(TURN_WORD_MS, { duration: TURN_WORD_MS, easing: Ea
  * "Your turn" on the cloth between the pile and the hand as the turn comes, gone after a second, and
  * once more where half the clock passes untouched. It lies under every card, and is gone while a chosen one would cover it.
  */
-export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched, chosen }: {
+export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched, chosen, refused }: {
   at: WordPlace;
   scale: number;
   /** Names the viewer's turn, null while it is not theirs to play. */
@@ -31,6 +31,8 @@ export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched, chos
   touched: RefObject<string | null>;
   /** The viewer's chosen cards, where one would reach the words; null where none does. */
   chosen: DerivedValue<string[]> | null;
+  /** Why a move was refused is being said in their place. */
+  refused: boolean;
 }) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
@@ -62,7 +64,7 @@ export function YourTurn({ at, scale, turn, afterMs, clock, timed, touched, chos
   }, [turn, timed, counting, seconds, elapsedMs, touched, elapsed]);
   const makesWay = motionMs("tap", reduceMotion);
   const shown = useDerivedValue(() => {
-    const covered = chosen !== null && chosen.value.length > 0;
+    const covered = refused || (chosen !== null && chosen.value.length > 0);
     return withTiming(covered ? 0 : 1, { duration: makesWay, reduceMotion: ReduceMotion.Never });
   });
   const style = useAnimatedStyle(() => {

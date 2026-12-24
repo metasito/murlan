@@ -46,7 +46,6 @@ describe('the notification context', () => {
 
     await act(async () => commands().showNotification({ type: 'game_info', title: 'A', message: 'one' }));
     expect(banner().notification?.message).toBe('one');
-    await act(async () => banner().reportBannerBottom(80));
     await act(async () => commands().notifyError('two'));
     await act(async () => banner().dismissNotification());
     await act(async () => banner().dismissNotification());

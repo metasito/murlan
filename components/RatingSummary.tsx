@@ -28,7 +28,7 @@ export function RatingSummary({ rating, style }: { rating: RatingDto; style?: St
 }
 
 /** What the words need to stand beside the number. */
-const WORDS_MIN = 118;
+const WORDS_MIN = 104;
 
 const styles = StyleSheet.create({
   block: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: Spacing.sm, rowGap: Spacing.xxs },

@@ -142,7 +142,7 @@ node, and on a `Pressable` that's the `View`, whose `props.onPress` is `undefine
 
 A `useAnimatedStyle` entry is frozen at the render that mounted it, so flattening `props.style` in
 a test reads the mount-time value, never the live one. Read it live with reanimated's own
-`getAnimatedStyle(node)` (`tests/native/bannerMakesRoom.test.tsx`) rather than mirroring it into
+`getAnimatedStyle(node)` (`tests/native/roomSeatFill.test.tsx`) rather than mirroring it into
 React state, which costs a render of the whole subtree per frame (what #589 shipped and removing
 it recovered). No child, and no JS-side code, can read an animated entry.
 

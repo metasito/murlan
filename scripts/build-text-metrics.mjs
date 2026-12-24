@@ -34,7 +34,6 @@ export const TABLE_TEXT = {
   turn: {
     text: [
       "gameShared.roundOver",
-      "exchange.chipTitle",
       "exchange.chipOneWay",
       "exchange.chipOneWayYou",
       "exchange.waitingForYou",
@@ -57,7 +56,7 @@ export const TABLE_TEXT = {
   trickWinner: { text: ["gameShared.you"] },
   reconnecting: { text: ["gameTable.seatReconnecting"] },
   vacated: { text: ["game.seatLeft"] },
-  passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle", "exchange.chipGive"] },
+  passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
   roundVote: { text: ["result.nextRound", "roundOverOverlay.nextRoundWaiting"] },
   endMatchVote: { text: ["game.endMatchVoteShort"] },

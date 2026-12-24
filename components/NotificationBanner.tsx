@@ -2,7 +2,8 @@ import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { IconButton } from "@/components/IconButton";
 import { MENU_MAX_W } from "@/components/pageFrame";
-import { useOrientedWindow, windowZoom, zoomed } from "@/lib/device/orientation";
+import { useBannerPlace, type BannerOver } from "@/components/bannerPlace";
+import { zoomed } from "@/lib/device/orientation";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -11,9 +12,6 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { bannerTop } from "@/components/tableFrame";
-import { tableLayout } from "@/components/tableLayout";
 import { Colors, IconSize, Spacing, Radius, Type, Enamel, Surface, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
@@ -27,17 +25,8 @@ export type { NotificationType, NotificationData };
 interface Props {
   notification: NotificationData | null;
   onDismiss: () => void;
-  /**
-   * Reports the window y this banner reaches down to, so a screen underneath
-   * can make room for it. Passed only by the root copy — the one inside a
-   * Modal shows the same notification, and two reporters would fight over one
-   * number.
-   */
-  onMeasure?: (bottom: number) => void;
-  /** Whether the game table is under this banner, and so its chips to step below in landscape. */
-  onTable?: boolean;
+  over: BannerOver;
 }
-
 
 const COLOR_MAP: Record<NotificationType, string> = {
   friend_request: Colors.accentText,
@@ -55,9 +44,6 @@ const COLOR_MAP: Record<NotificationType, string> = {
 // slide-in before it finishes). Not a lib/theme.ts Motion value because no
 // entry there matches 320ms and this exact number is the contract, not a
 // generic transition duration.
-// Exported because a screen making room for this banner has to move over the
-// same span: two numbers here would be a way for the two halves of one movement
-// to drift apart.
 export const SLIDE_DURATION = 320;
 
 /**
@@ -67,15 +53,14 @@ export const SLIDE_DURATION = 320;
  * and it must never be the thing that dismisses a banner that is behaving.
  */
 const FLOOR_GRACE_MS = 1000;
-// Clearance between whatever the banner sits under and the banner itself, and
-// again between the banner and whatever the screen puts below it.
-export const TOP_GAP = 8;
 /** How far over its place it waits, unseen, past the height it hangs at: off the window whatever stands above it. */
-const AWAY = 120;
-/** Long enough that the longest notice (sq's away-summary body, on a 375 pt phone) wraps whole. */
-const MESSAGE_LINES_MAX = 4;
+const AWAY = 160;
+/** Long enough that the longest notice (sq's away-summary body, over home's logo on a phone) wraps whole. */
+const MESSAGE_LINES_MAX = 6;
+/** Narrower than this it is all words. */
+const GLYPH_FROM = 300;
 
-export default function NotificationBanner({ notification, onDismiss, onMeasure, onTable = true }: Props) {
+export default function NotificationBanner({ notification, onDismiss, over }: Props) {
   const { t } = useTranslation();
   // Pressing the body runs the notification's own action before it dismisses,
   // and every caller that supplies one navigates away.
@@ -83,15 +68,11 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
     t(notification?.onPress ? "notificationBanner.openA11yHint" : "notificationBanner.dismissA11yHint")
   );
   const [pressed, setPressed] = useState(false);
-  const [measuredHeight, setMeasuredHeight] = useState(0);
-  const insets = useSafeAreaInsets();
-  const { width, height } = useOrientedWindow();
-  const isLandscape = width > height;
+  const { left, top, width, zoom } = useBannerPlace(over);
   const away = useSharedValue(1);
   const opacity = useSharedValue(0);
   const reduceMotion = usePrefersReducedMotion();
 
-  const topOffset = bannerTop(isLandscape && onTable ? tableLayout({ width, height, insets }) : null, insets.top);
   // Reduced motion: keep the exact same callback chain (still a single,
   // sequential path to onDismiss) but collapse every leg to ~0ms so nothing
   // visibly slides.
@@ -144,16 +125,8 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
     }
   }, [notification, opacity, slideDur, onDismiss, away]);
 
-  // The resting box, not the animated one — the slide never moves it, and
-  // that box is what a screen below has to make room for. Derived from
-  // `topOffset` rather than from the layout event so that a screen re-reserves
-  // when the offset alone changes; only the height needs measuring.
-  useEffect(() => {
-    if (measuredHeight > 0) onMeasure?.(topOffset + TOP_GAP + measuredHeight);
-  }, [measuredHeight, onMeasure, topOffset]);
-
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -away.value * (AWAY + topOffset) }],
+    transform: [{ translateY: -away.value * (AWAY + top) }],
     opacity: opacity.value,
   }));
 
@@ -168,18 +141,13 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
     <Animated.View
       testID="notification-banner"
       pointerEvents={notification ? "box-none" : "none"}
-      style={[styles.container, { top: topOffset + TOP_GAP }, animStyle]}
-      // Height only. `onLayout` is a ResizeObserver on web, which reports a
-      // change of size and not one of position, so the `y` it carries is
-      // whatever `topOffset` was when the box was last resized — stale from
-      // the moment the offset moves under a box that kept its height.
-      onLayout={(e) => setMeasuredHeight(e.nativeEvent.layout.height)}
+      style={[styles.container, { left, top, width }, animStyle]}
       // The banner never unmounts, so with nothing to announce its close button
       // is an invisible control a screen reader still finds. `pointerEvents`
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <View style={[styles.banner, pressed && styles.bannerPressed, zoomed(windowZoom({ width, height }))]}>
+      <View style={[styles.banner, pressed && styles.bannerPressed, zoomed(zoom)]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -193,9 +161,9 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
           {...dismissHint.props}
         >
           {dismissHint.node}
-          <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.l} color={color} {...a11yHidden()} />
+          {width / zoom >= GLYPH_FROM && <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.l} color={color} {...a11yHidden()} />}
           <View style={styles.textGroup} {...a11yHidden()}>
-            <Text style={styles.title} numberOfLines={1}>{notification?.title ?? ""}</Text>
+            <Text style={styles.title} numberOfLines={2}>{notification?.title ?? ""}</Text>
             <Text style={styles.message} numberOfLines={MESSAGE_LINES_MAX}>{notification?.message ?? ""}</Text>
           </View>
         </Pressable>
@@ -215,8 +183,6 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    left: Spacing.sm + 4,
-    right: Spacing.sm + 4,
     zIndex: Layer.banner,
   },
   banner: {
@@ -227,7 +193,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     ...Surface.key,
     borderRadius: Radius.lg,
-    paddingVertical: Spacing.cosy,
+    paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.wide,
     gap: Spacing.cosy,
   },
@@ -252,7 +218,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   closeBtn: {
-    marginVertical: -Spacing.cosy,
+    marginVertical: -Spacing.sm,
     marginRight: -Spacing.sm,
     alignItems: "center",
     justifyContent: "center",

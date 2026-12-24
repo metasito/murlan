@@ -93,11 +93,11 @@ export const NOTICE_GALLERY = {
   vacated: [{ name: "a seat left", tone: "quiet", render: (scale) => <VacatedMark username="Besnik" scale={scale} /> }],
   passFloat: [{ name: "your own pass", tone: "neutral", render: (scale) => <PassFloat text="Passo" scale={scale} /> }],
   rejectFloat: [
-    { name: "a play too low", tone: "bad", render: (scale) => <RejectFloat text="carta troppo bassa" scale={scale} /> },
+    { name: "a play too low", tone: "bad", render: (scale) => <RejectFloat text="carta troppo bassa" scale={scale} room={ROOMY.w} /> },
     {
-      name: "the longest reason, mirrored",
+      name: "the longest reason",
       tone: "bad",
-      render: (scale) => <RejectFloat text="deve avere lo stesso numero di carte di quella sul tavolo" scale={scale} mirrored />,
+      render: (scale) => <RejectFloat text="Devi rispondere con lo stesso tipo di combinazione, oppure passare" scale={scale} room={ROOMY.w} />,
     },
   ],
   errorToast: [{ name: "the server refuses a pass", tone: "bad", render: (scale) => <ErrorToast text="Non puoi passare" scale={scale} /> }],

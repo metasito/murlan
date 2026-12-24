@@ -20,7 +20,6 @@ import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { RoomBackdrop } from '@/components/RoomBackdrop';
 import { NEUTRAL_ROOM, RoomModeProvider } from '@/components/roomMode';
-import { useBannerPadTop } from '@/components/bannerSpace';
 import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
@@ -52,13 +51,6 @@ interface MenuFrameProps {
   head?: React.ReactNode;
   scrollable?: boolean;
   centered?: boolean;
-  /**
-   * The top pad is not a caller's to set: it carries the banner reservation and
-   * is written from the UI thread, so a value here would be dropped on the first
-   * frame with nothing to say so. Stated as a type rather than in a comment,
-   * because the `paddingBottom: 0` three screens already pass is exactly the
-   * gesture someone copies upward.
-   */
   style?: Omit<ViewStyle, 'padding' | 'paddingVertical' | 'paddingTop'>;
   /**
    * `false` for a screen whose only text field lives in a `<Modal>`: the modal
@@ -90,12 +82,6 @@ export function MenuFrame({ children, header, aside: thing, head, scrollable = t
 
   const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
   const paddingBottom = Math.max(insets.bottom, header && lying ? WIDE_FOOT : CONTENT_H_PAD);
-
-  // A banner floats over the navigator at a z-index above it, so nothing here
-  // is told it is there and the screen would otherwise lay itself out under it.
-  // Eased on the banner's own step, so the content moves with it rather than
-  // jumping clear a third of a second before it arrives.
-  const padTopStyle = useBannerPadTop(paddingTop);
 
   const inner = [centered && styles.centered, header && scrollable ? styles.onSlab : styles.bounded, style];
   const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
@@ -148,8 +134,7 @@ export function MenuFrame({ children, header, aside: thing, head, scrollable = t
       pointerEvents="box-none"
       behavior={avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
     >
-      {/* `padTopStyle` last: no caller's style reaches it, by its type. */}
-      <Animated.View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingBottom, paddingLeft: page.left, paddingRight: page.right }, padTopStyle]}>
+      <View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingTop, paddingBottom, paddingLeft: page.left, paddingRight: page.right }]}>
         {header}
         {offline && !lying && <View style={styles.underPill} />}
         {header && scrollable ? (
@@ -163,7 +148,7 @@ export function MenuFrame({ children, header, aside: thing, head, scrollable = t
             {goesOn}
           </>
         )}
-      </Animated.View>
+      </View>
     </KeyboardAvoidingView>
   );
 }

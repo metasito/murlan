@@ -407,6 +407,8 @@ export const it: Record<keyof typeof en, string> = {
   // online the server announces its own.
   "game.moveNotDelivered": "La tua mossa non è arrivata al tavolo. Controlla la connessione e riprova.",
   "game.autoPassTitle": "Passaggio automatico",
+  "game.autoPlayTitle": "Giocata automatica",
+  "game.autoPlayed": "{{username}} non risponde – carta giocata automaticamente",
   "game.seatLeft": "{{username}} – via",
   "game.endMatchVoteButton": "Vota per terminare la partita",
   "game.endMatchVoteShort": "Vota per terminare",
@@ -906,7 +908,7 @@ export const it: Record<keyof typeof en, string> = {
   "room.leaveConfirmConfirm": "Lascia",
   "room.shareMessage": "Entra nella mia stanza di Murlan Royale. Codice: {{code}} {{link}}",
   "room.fillWithBotsLabel": "Riempi con bot",
-  "room.botsComingIn": "Puoi aggiungere i bot tra {{seconds}}s",
+  "room.botsComingIn": "Bot disponibili tra {{seconds}}s",
   "room.botsUnrecordedNote": "Troppi bot: il risultato non verrà registrato.",
   "room.fillWithBotsA11yLabel": "Riempi i posti liberi con bot",
   "room.fillWithBotsA11yHint": "Attiva per far occupare ai bot i posti liberi quando la partita inizia",

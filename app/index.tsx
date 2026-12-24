@@ -23,7 +23,6 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
 import { TallRoom, useTextRoom } from "@/components/textRoom";
 import { tallHome } from "@/components/textRoomModel";
-import { useClearOfBanner } from "@/components/bannerSpace";
 import { useNotification } from "@/context/NotificationContext";
 import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
@@ -248,7 +247,6 @@ export default function HomeScreen() {
       transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, { scale: 1 + LOGO_OUT.grow * e }],
     };
   });
-  const clear = useClearOfBanner(layout.logo.y);
   const linksGone = useAnimatedStyle(() => ({
     transform: [{ translateY: beatAt("home", flight.clock.get(), flight.heading.get()) * (height - layout.links.y + LINKS_CLEAR) }],
   }));
@@ -348,7 +346,7 @@ export default function HomeScreen() {
   return (
     <View role="main" style={styles.container}>
       <HomeBackdrop mode={menu.front} flight={flight} />
-      <Animated.View testID="home-things" pointerEvents="box-none" style={[StyleSheet.absoluteFill, clear]}>
+      <View testID="home-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <TallRoom by={tall} height={layout.links.y + linksTall + insets.bottom}>
       <HomeCards
         cards={cards}
@@ -395,7 +393,7 @@ export default function HomeScreen() {
         </Animated.View>
       </View>
       </TallRoom>
-      </Animated.View>
+      </View>
       {behind && rooms ? (
         <rooms.FlyingRoom
           key={behind}

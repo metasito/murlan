@@ -174,6 +174,7 @@ const SEEN: Partial<Record<DrawnName | "cloth", string>> = {
   reactionsKey: '[data-testid="reaction-trigger"] > *',
   score: '[data-testid="score-pill-plate"]',
   sentence: '[data-testid="notice-turn"]',
+  refusal: '[data-testid="notice-rejectFloat"]',
   passaKey: '[data-testid="btn-passa-box"]',
   giocaKey: ':is([data-testid="btn-gioca-box"], [data-testid="key-clock"])',
   giocaCount: '[data-testid="key-clock-count"]',

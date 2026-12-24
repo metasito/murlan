@@ -35,7 +35,7 @@ const PLANTS: Record<string, string> = {
   "import-x/export": "export const a = 1;\nexport { a };\n",
   "import-x/no-named-as-default": 'import z from "zod";\nexport default z;\n',
   "import-x/no-named-as-default-member":
-    'import NotificationBanner from "@/components/NotificationBanner";\nexport const s = NotificationBanner.TOP_GAP;\n',
+    'import NotificationBanner from "@/components/NotificationBanner";\nexport const s = NotificationBanner.SLIDE_DURATION;\n',
   "import-x/no-duplicates": 'import { Colors } from "@/lib/theme";\nimport { Spacing } from "@/lib/theme";\nexport { Colors, Spacing };\n',
   "import-x/first": 'export const a = 1;\nimport { Colors } from "@/lib/theme";\nexport { Colors };\n',
   "expo/use-dom-exports": '"use dom";\nexport const a = 1;\nexport default function A() { return null; }\n',

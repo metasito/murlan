@@ -21,6 +21,7 @@ import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { MATCH_STEPS, matchActions, matchCheer, matchFrame, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
 import { roundRowTotal } from "@/lib/timeline/roundEnding";
 import { tn, useTranslation, type Locale } from "@/lib/i18n";
+import { nameFit } from "@/components/nameFit";
 import { a11yGroup, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { fetchPictures, usePicture } from "@/lib/pictures";
@@ -231,10 +232,11 @@ function WonWord({ unit: u, ending, instead }: { unit: number; ending: SharedVal
   );
 }
 
-/** The winner in the metal frame of the menu's cards, or everyone who shares the win, dropped in from above; under them what the match did to the viewer's rating. */
+/** The winner in the metal frame of the menu's cards, or everyone who shares the win, dropped in from above, by name where it is not the viewer; under them what the match did to the viewer's rating. */
 function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: MatchWinner; seated: readonly Seated[]; unit: number; from: number; ending: SharedValue<number> }) {
   const shown = seated.slice(0, BOARD.frame.length);
-  const w = winnerFrame(shown.length, winner.rating !== undefined) * u;
+  const named = !winner.mine;
+  const w = winnerFrame(shown.length, winner.rating !== undefined, named) * u;
   const across = shown.length * w + (shown.length - 1) * BOARD.framesApart * u;
   const drop = useAnimatedStyle(() => {
     const k = matchFrame(ending.value);
@@ -242,7 +244,7 @@ function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: Match
   });
   const rated = useAnimatedStyle(() => ({ opacity: matchTitle(ending.value) }));
   const hopping = useAnimatedStyle(() => hopPose(matchCheer(ending.value), w));
-  const { plate } = BOARD;
+  const { name, plate } = BOARD;
   return (
     <View testID="match-winner" style={[styles.column, { width: BOARD.column * u }]}>
       <Animated.View style={[styles.frames, { width: across, gap: BOARD.framesApart * u }, drop]}>
@@ -250,6 +252,13 @@ function WinnerColumn({ winner, seated, unit: u, from, ending }: { winner: Match
           <View key={at}>
             <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={w} figureStyle={hopping} />
             {winner.mine && <Glint w={w} ending={ending} />}
+            {named && (
+              <Slab k={u} corner={plate.radius} style={{ marginTop: name.over * u, width: w, height: name.h * u, paddingHorizontal: name.padX * u, justifyContent: "center" }}>
+                <TableText testID="match-frame-name" numberOfLines={1} style={[styles.frameName, { fontSize: nameFit(who.name, w - 2 * name.padX * u, tableFontSize(name.text, u)) }]}>
+                  {who.name}
+                </TableText>
+              </Slab>
+            )}
           </View>
         ))}
       </Animated.View>
@@ -521,6 +530,7 @@ const styles = StyleSheet.create({
   column: { flex: 1, alignItems: "center", justifyContent: "center" },
   frames: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   rating: { alignItems: "center", alignSelf: "stretch" },
+  frameName: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center" },
   ratingRow: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   ratingLine: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center", fontVariant: ["tabular-nums"] },
   ratingGain: { color: Colors.accentText },

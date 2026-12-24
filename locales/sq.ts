@@ -414,6 +414,8 @@ export const sq: Record<keyof typeof en, string> = {
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Lëvizja jote nuk arriti në tavolinë. Kontrollo lidhjen dhe provo sërish.",
   "game.autoPassTitle": "Kalim automatik",
+  "game.autoPlayTitle": "Lojë automatike",
+  "game.autoPlayed": "{{username}} nuk përgjigjet – letra u luajt automatikisht",
   "game.seatLeft": "{{username}} – u largua",
   "game.endMatchVoteButton": "Voto për të përfunduar ndeshjen",
   "game.endMatchVoteShort": "Voto për përfundimin",
@@ -913,7 +915,7 @@ export const sq: Record<keyof typeof en, string> = {
   "room.leaveConfirmConfirm": "Largohu",
   "room.shareMessage": "Bashkohu në dhomën time të Murlan Royale. Kodi: {{code}} {{link}}",
   "room.fillWithBotsLabel": "Plotëso me bot-ë",
-  "room.botsComingIn": "Mund të shtosh bot-ë pas {{seconds}}s",
+  "room.botsComingIn": "Bot-ët lejohen pas {{seconds}}s",
   "room.botsUnrecordedNote": "Shumë bot-ë: rezultati nuk do të regjistrohet.",
   "room.fillWithBotsA11yLabel": "Plotëso vendet e lira me bot-ë",
   "room.fillWithBotsA11yHint": "Aktivizoje që bot-ët të zënë vendet e lira kur fillon ndeshja",

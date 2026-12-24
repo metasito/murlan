@@ -414,6 +414,8 @@ export const en = {
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Your move did not reach the table. Check your connection and try again.",
   "game.autoPassTitle": "Auto-pass",
+  "game.autoPlayTitle": "Auto-play",
+  "game.autoPlayed": "{{username}} is inactive – a card was played automatically",
   "game.seatLeft": "{{username}} – left",
   "game.endMatchVoteButton": "Vote to end match",
   "game.endMatchVoteShort": "Vote to end",
@@ -913,7 +915,7 @@ export const en = {
   "room.leaveConfirmConfirm": "Leave",
   "room.shareMessage": "Join my Murlan Royale room. Code: {{code}} {{link}}",
   "room.fillWithBotsLabel": "Fill with bots",
-  "room.botsComingIn": "You can add bots in {{seconds}}s",
+  "room.botsComingIn": "Bots available in {{seconds}}s",
   "room.botsUnrecordedNote": "Too many bots: the result won't be recorded.",
   "room.fillWithBotsA11yLabel": "Fill empty seats with bots",
   "room.fillWithBotsA11yHint": "Turn on to have bots take the empty seats when the match starts",

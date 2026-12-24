@@ -7,8 +7,10 @@ import { SEATS_MAX } from "../../shared/seats.ts";
 export const BOARD = {
   /** The winner's frame, as tall as the board, and the narrower ones two winners or more stand in side by side. */
   frame: [204, 104, 62, 46],
-  /** The widest a frame stands over the viewer's rating. */
-  frameOverRating: 150,
+  /** The widest a frame stands over the viewer's rating, over the winner's name, and over both. */
+  frameOver: { rating: 150, name: 178, both: 124 },
+  /** The name under a winner's frame where the viewer is not the winner. */
+  name: { over: 6, h: 28, padX: 8, text: 17 },
   framesApart: 14,
   /** The frame's own height over its width. */
   frameTall: 1.4,
@@ -50,7 +52,8 @@ export function matchBoardPlace(safe: Rect, key: Rect, furniture: number): Match
 }
 
 /** How wide each of `winners` frames stands, in points of the board. */
-export function winnerFrame(winners: number, rated: boolean): number {
+export function winnerFrame(winners: number, rated: boolean, named: boolean): number {
   const w = BOARD.frame[Math.min(Math.max(winners, 1), BOARD.frame.length) - 1];
-  return rated ? Math.min(w, BOARD.frameOverRating) : w;
+  const { both, name, rating } = BOARD.frameOver;
+  return Math.min(w, named ? (rated ? both : name) : rated ? rating : w);
 }

@@ -1,4 +1,4 @@
-// tests/e2e/bannerDisplaces.spec.ts — a banner must not sit on top of a control.
+// tests/e2e/bannerDisplaces.spec.ts — a banner floats, moves nothing and sits on top of no control.
 //
 // A notification is an interruption, not a lid: the audit found a rate-limit
 // banner on the online hub covering the mode selector outright, which is the
@@ -10,7 +10,7 @@
 // Only a browser can answer it. `react-test-renderer` never runs flexbox, so a
 // native test can assert the banner's declared `top` and learn nothing about
 // what is underneath it.
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, WebSocketRoute } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { tapPoint } from "./helpers/press";
@@ -84,7 +84,7 @@ async function raiseBanner(page: Page, target: string): Promise<void> {
   });
 }
 
-test("a banner displaces the controls under it rather than covering them", async ({
+test("a banner covers no control on the page that raised it", async ({
   browser,
   baseURL,
   request,
@@ -115,21 +115,7 @@ test("a banner displaces the controls under it rather than covering them", async
       await settled(page, 2_000);
 
       await raiseBanner(page, targets[i]);
-      // Both boxes this compares move, and not together: `MenuLayout` eases the
-      // controls out of the way off the banner's measured height, so their
-      // movement begins after the slide it is reacting to. The scoped wait
-      // covers the banner; the default reading covers the controls.
-      await settled(page, STILL_MS, BANNER);
-      await settled(page, STILL_MS);
-      const bannerBox = (await page.locator(BANNER).boundingBox())!;
-      const covered = (await controls(page)).filter((c) => overlaps(c.box, bannerBox));
-
-      expect(
-        covered.map((c) => `${c.label} @ y=${Math.round(c.box.y)}`),
-        `at ${viewport.name} (${viewport.width}x${viewport.height}) the banner ` +
-          `(y=${Math.round(bannerBox.y)}…${Math.round(bannerBox.y + bannerBox.height)}) covers ` +
-          `${covered.length} control(s) the player can no longer reach`
-      ).toEqual([]);
+      expect(await coveredControls(page), `at ${viewport.name}`).toEqual([]);
 
       // Back to a screen that can reach /friends again for the next viewport.
       await page.goBack();
@@ -138,6 +124,62 @@ test("a banner displaces the controls under it rather than covering them", async
   } finally {
     await context.close();
   }
+});
+
+/** What a landed banner lies over. */
+async function coveredControls(page: Page): Promise<string[]> {
+  await settled(page, STILL_MS, BANNER);
+  await settled(page, STILL_MS);
+  const banner = (await page.locator(BANNER).boundingBox())!;
+  const covered = (await controls(page)).filter((c) => overlaps(c.box, banner));
+  return covered.map((c) => `${c.label} @ y=${Math.round(c.box.y)}, under the banner at y=${Math.round(banner.y)}…${Math.round(banner.y + banner.height)}`);
+}
+
+const boxesOf = async (page: Page) => (await controls(page)).map(({ label, box }) => `${label} ${[box.x, box.y, box.width, box.height].map(Math.round)}`);
+
+const ELSEWHERE: { name: string; open: (page: Page) => Promise<unknown> }[] = [
+  { name: "home", open: (page) => page.goto("/") },
+  { name: "the friends' room", open: (page) => page.goto("/(online)") },
+  { name: "a page", open: (page) => page.goto("/leaderboard") },
+  {
+    name: "the waiting room",
+    open: async (page) => {
+      await page.goto("/(online)");
+      await page.getByRole("button", { name: copy["onlineLobby.createRoom"], exact: true }).click();
+      await page.getByTestId("room-code").waitFor();
+    },
+  },
+];
+
+test("a banner that comes to home, a room or a page covers no control and moves none", async ({ page, baseURL }) => {
+  test.setTimeout(4 * 60_000);
+  // The server's own frame, from the server's side of the socket: a real request per window would run into its limits.
+  const sockets: { live?: WebSocketRoute } = {};
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    ws.connectToServer();
+    sockets.live = ws;
+  });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("e2ebanrcv"));
+  const failures: string[] = [];
+  for (const { name, open } of ELSEWHERE) {
+    for (const [i, viewport] of VIEWPORTS.entries()) {
+      const from = `Teuta${i}`;
+      await page.setViewportSize(viewport);
+      if (i === 0) await open(page);
+      await settled(page, 2_000);
+      const before = await boxesOf(page);
+      sockets.live!.send(`42${JSON.stringify(["friend:request_incoming", { from }])}`);
+      await expect(page.locator(BANNER)).toContainText(from, { timeout: 15_000 });
+      const where = `${name}, ${viewport.name}`;
+      failures.push(...(await coveredControls(page)).map((c) => `${where}: ${c}`));
+      const after = await boxesOf(page);
+      // The friends key takes the number of what waits into its name.
+      const place = (box: string) => box.slice(box.lastIndexOf(" "));
+      if (before.map(place).join() !== after.map(place).join()) failures.push(`${where}: moved ${before.filter((b, i) => place(b) !== place(after[i] ?? "")).join("; ")}`);
+    }
+  }
+  expect(failures).toEqual([]);
 });
 
 test("a banner closes at a click and at a touch, on its words and on its cross, and takes no press outside its card", async ({

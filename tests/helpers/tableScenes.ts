@@ -59,7 +59,7 @@ export function voteScene(): { name: string; turn: NoticeContent } {
     dealing: false,
     shownTurnIsMine: false,
     onMoveName: "",
-    exchange: { chip: null, open: false, winnerSeat: null },
+    exchange: { chip: null, spoken: null, open: false, winnerSeat: null },
     shownTurnSeat: null,
     isBot: () => false,
     vote: { seconds: 30, resetKey: "", voted: false },
@@ -123,10 +123,10 @@ export function exchangeScenes(name: string, cards: { received: Card; given?: Ca
         { label: "choice", stages: { key: "", receive: "landed", give: "waiting", ready: true }, live: view },
       ] as const) {
         const { chip, pillNote } = exchangeNotes({ shown, stages, live: shown.twoJokers ? CLOSED : live, players, viewerSeat: 0, spectating: false, t });
-        if (chip === null) continue;
+        if (chip === null && pillNote === null) continue;
         out.push({
           name: `${shape} as ${seat}, ${label}`,
-          turn: [runsOf(chip, "text")],
+          turn: chip === null ? [] : [runsOf(chip, "text")],
           note: pillNote ? (pillNote.joker ? [ICON, runsOf(pillNote.text, "text")] : [runsOf(pillNote.text, "text")]) : null,
         });
       }

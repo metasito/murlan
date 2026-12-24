@@ -29,7 +29,7 @@ describe('pressing the banner while it slides in', () => {
     let view: Awaited<ReturnType<typeof render>> | undefined;
     const tree = (notification: NotificationData | null) => (
       <SafeAreaProvider initialMetrics={METRICS}>
-        <NotificationBanner notification={notification} onDismiss={onDismiss} />
+        <NotificationBanner over="table" notification={notification} onDismiss={onDismiss} />
       </SafeAreaProvider>
     );
     const onDismiss = jest.fn(() => view?.rerender(tree(null)));

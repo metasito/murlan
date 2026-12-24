@@ -3,6 +3,8 @@ import React from 'react';
 import { bannerLog } from './harness/bannerLog';
 import { renderAppHook } from './harness/renderApp';
 
+import { t } from '@/lib/i18n';
+import type { GameState } from '@/lib/game/gameEngine';
 import type { WireGameState } from '@/shared/protocol';
 import { useOnlineTable } from '@/context/onlineGameHooks';
 import { aThreePlayed } from '../support/game';
@@ -74,6 +76,21 @@ describe('the server auto-passing', () => {
     await view.socket().deliver('game:notification', afk('Ana', 'PLAYER_AFK_AUTO_EXCHANGE'));
     expect(view.result.current.autoPassed).toBe(before);
     expect(shown).toHaveLength(2);
+    await view.unmount();
+  });
+
+  it('another seat: the words name what was done for it, a card played, a pass or an exchange', async () => {
+    const view = await mount();
+    const said = async (lastMove: GameState['lastMove'], code?: string) => {
+      shown.length = 0;
+      await view.socket().deliver('game:state', { ...DEALT, lastMove }, () => {});
+      await view.socket().deliver('game:notification', afk('Besi', code));
+      return shown.map(({ title, message }) => [title, message]);
+    };
+    expect(await said({ seq: 1, kind: 'play', seat: 1 })).toEqual([[t('game.autoPlayTitle'), t('game.autoPlayed', { username: 'Besi' })]]);
+    expect(await said({ seq: 2, kind: 'pass', seat: 1, closedTrick: false })).toEqual([[t('game.autoPassTitle'), t('server.PLAYER_AFK_AUTO_PASS', { username: 'Besi' })]]);
+    expect(await said({ seq: 3, kind: 'play', seat: 0 })).toEqual([[t('game.autoPassTitle'), t('server.PLAYER_AFK_AUTO_PASS', { username: 'Besi' })]]);
+    expect(await said({ seq: 4, kind: 'giveback', seat: 1 }, 'PLAYER_AFK_AUTO_EXCHANGE')).toEqual([[t('exchange.chipTitle'), t('server.PLAYER_AFK_AUTO_EXCHANGE', { username: 'Besi' })]]);
     await view.unmount();
   });
 });
