@@ -10,7 +10,7 @@ import { fitSize } from "@/components/nameFit";
 import type { Page } from "@/components/pageFrame";
 import { useCloth } from "@/components/table/cloth";
 import { CLOTH_ART } from "@/components/table/tableArt";
-import { TablePicture } from "@/components/table/tablePicture";
+import { rimWideFor, TablePicture } from "@/components/table/tablePicture";
 import { useTextRoom } from "@/components/textRoom";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
@@ -23,7 +23,7 @@ import { fetchPictures } from "@/lib/pictures";
 import { Font, Menu, Motion, motionMs, Type } from "@/lib/theme";
 import { clamp01, eased, mix } from "@/lib/timeline/easing";
 
-/** How far the table reaches past the window at either side, in shares of it, and up behind the foot of the title row. */
+/** How far the table reaches past the window at either side at the least, in shares of it, and up behind the foot of the title row. */
 const PAST = 0.18;
 const BEHIND_TITLE = 12;
 /** The light the chosen back lies in, in shares of that back. */
@@ -67,8 +67,10 @@ function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null;
   const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [{ scale: mix(SPOT, 1, come.get()) }] }));
   const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [{ scale: 1 / mix(SPOT, 1, come.get()) }] }));
   const light = { w: chosen.w * LIGHT.w, h: chosen.h * LIGHT.h };
+  const top = page.top - BEHIND_TITLE;
+  const across = Math.max(width * (1 + 2 * PAST), rimWideFor(height - top));
   const table = (
-    <TablePicture cloth={cloth} rim={{ x: -width * PAST, y: page.top - BEHIND_TITLE, w: width * (1 + 2 * PAST), h: height }}>
+    <TablePicture cloth={cloth} rim={{ x: (width - across) / 2, y: top, w: across, h: height }}>
       <Image
         source={CLOTH_ART[cloth].seat()}
         resizeMode="stretch"

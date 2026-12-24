@@ -596,7 +596,7 @@ export const en = {
   "cosmetics.back.rubino": "Ruby",
   "cosmetics.back.zaffiro": "Sapphire",
   "cosmetics.back.inchiostro": "Ink",
-  "cosmetics.felt.byMode": "By mode",
+  "cosmetics.felt.byMode": "Automatic",
   "cosmetics.felt.verde": "Green",
   "cosmetics.felt.blu": "Royal blue",
   "cosmetics.felt.bordeaux": "Burgundy",

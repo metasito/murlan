@@ -23,8 +23,8 @@ const KEY_H = 46;
 const GRID_H = { least: 62, most: 96 };
 const WORDS = 15;
 const FINAL_W = 190;
-/** Over the key that stands apart, at the least. */
-const LAST_GAP = 16;
+/** Over the key that stands apart. */
+const LAST_GAP = { least: 16, most: 40 };
 
 function ActionKey({ action, style }: { action: SettingsAction; style: object }) {
   const { icon, word, label = word, hint, onPress, busy, final, testID } = action;
@@ -43,10 +43,11 @@ export function SettingsKeys({ actions, columns, h, foot }: { actions: readonly 
   const text = useTextRoom();
   const common = actions.filter(({ final }) => !final);
   const last = actions.find(({ final }) => final);
-  const keyH = Math.max(GRID_H.least, Math.min(GRID_H.most, (h - KEY_H - LAST_GAP) / Math.ceil(common.length / columns) - Spacing.sm));
+  const keyH = Math.max(GRID_H.least, Math.min(GRID_H.most, (h - KEY_H - LAST_GAP.least) / Math.ceil(common.length / columns) - Spacing.sm));
   const rows = Array.from({ length: Math.ceil(common.length / columns) }, (_, i) => common.slice(i * columns, (i + 1) * columns));
+  const together = rows.length * (keyH * text + Spacing.sm) + LAST_GAP.most + KEY_H * text;
   return (
-    <View style={styles.grid}>
+    <View style={[styles.grid, { maxHeight: together }]}>
       {rows.map((row) => (
         <View key={row[0].word} style={styles.gridRow}>
           {row.map((action) => (
@@ -65,7 +66,7 @@ export function SettingsKeys({ actions, columns, h, foot }: { actions: readonly 
 const styles = StyleSheet.create({
   words: { flex: 1, alignItems: "center", justifyContent: "center", gap: Spacing.xs, paddingHorizontal: Spacing.xs },
   beside: { flexDirection: "row", gap: Spacing.sm },
-  grid: { flexGrow: 1, gap: Spacing.sm },
+  grid: { flexGrow: 1, gap: Spacing.sm, marginVertical: "auto" },
   gridRow: { flexDirection: "row", gap: Spacing.sm },
   cell: { flex: 1 },
   last: { flexDirection: "row", alignItems: "center", marginTop: "auto", paddingTop: Spacing.sm },

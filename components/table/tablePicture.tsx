@@ -21,6 +21,9 @@ import { boxStyle } from "@/components/boxStyle";
 /** The picture's size, and in it the rim, its left and top edges, and the carved suit's middle and size, all in the picture's own units. */
 const ART = { ...RIM_ART, w: 1000, h: 880, rimX: 212, rimY: 128, suitY: 136, suitW: 185, suitH: 199 };
 
+/** How wide the rim is of a table whose picture reaches `h` down from it. */
+export const rimWideFor = (h: number) => (h / (ART.h - ART.rimY)) * ART.rimW;
+
 /** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
 export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect; /** While it comes up from under a room. */ rise?: object; /** Shown whatever the player chose. */ cloth?: TableFeltId; children?: ReactNode }) {
   const chosen = useCloth();

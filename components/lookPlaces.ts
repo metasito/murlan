@@ -36,6 +36,8 @@ const CHOSEN = { most: 190, least: 88, aside: 0.13 };
 const CLOTH = { w: 68, h: { least: 36, most: 58 }, name: 32, between: Spacing.sm, across: 2 };
 const GAP = { columns: 28, rows: 14 };
 const NAME_H = 74;
+/** Between the table's rim and the chosen back's upper corner. */
+const UNDER_RIM = 8;
 
 interface Room {
   w: number;
@@ -73,14 +75,14 @@ export function lookPlaces({ w, h, foot, lying, backs, cloths, text = 1 }: Room)
     const all = Math.max(h, gridH(CLOTH.h.least));
     const swatch = Math.min(CLOTH.h.most, (all - (rows - 1) * CLOTH.between) / rows - nameH);
     const room = all + foot - stands;
-    const ch = Math.min(CHOSEN.most * TALL, room / LEANT);
+    const ch = Math.min(CHOSEN.most * TALL, (room - UNDER_RIM) / LEANT);
     const cw = ch / TALL;
     const x = deckW * (1 - CHOSEN.aside) - cw;
     const grid = gridH(swatch);
     return {
       h: all,
       name: { x: 0, y: (room - NAME_H * text) / 2, w: x - GAP.columns, h: NAME_H * text },
-      chosen: { x, y: (room - ch) / 2, w: cw, h: ch },
+      chosen: { x, y: (room + UNDER_RIM - ch) / 2, w: cw, h: ch },
       deck: deckAt(all),
       cloths: gridOf(cloths, across, { x: w - clothsW, y: (all - grid) / 2, w: clothsW, h: grid }, CLOTH.between),
       swatch,

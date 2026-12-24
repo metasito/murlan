@@ -26,6 +26,8 @@ const TRACK_H = 48;
 const CLOCK_H = 58;
 const PIT_CORNER = 15;
 const SWITCH = { least: 46, most: 64 };
+/** The most between two of a side's controls: past that they stand together in the middle of the room. */
+const APART = 40;
 /** Between the two sides of the console. */
 const COLUMNS_GAP = 24;
 const WORDS = 15;
@@ -144,7 +146,9 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
   const box = [styles.box, { minHeight: SWITCH.least * text, maxHeight: SWITCH.most * k * text }];
   /** Lying and with two of them, each switch stands beside a track of the other side, as low as it. */
   const paired = lying && !vibration;
-  const under = { marginTop: paired ? Math.max(NAME.least, NAME.least * k) * NAME.leading * text + Spacing.xs : 0 };
+  const nameH = Math.max(NAME.least, NAME.least * k) * NAME.leading * text + Spacing.xs;
+  const under = { marginTop: paired ? nameH : 0 };
+  const together = 3 * nameH + 2 * track + CLOCK_H * k * text + 2 * APART;
   const beside = (h: number) => (paired ? [under, { height: h }] : box);
   const switches = (
     <>
@@ -160,7 +164,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
     </>
   );
   return (
-    <View style={[styles.console, lying && styles.lying]}>
+    <View style={[styles.console, lying && [styles.lying, { maxHeight: together }]]}>
       <View style={[styles.column, lying && styles.side]}>
         <Named label={t("settings.language")} k={k}>
           <Track k={k} height={track} options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={(next) => handleLocale(setLocale, next)} a11yLabel={t("settings.language")} />
@@ -185,7 +189,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
 
 const styles = StyleSheet.create({
   console: { gap: Spacing.md },
-  lying: { flexGrow: 1, flexDirection: "row", gap: COLUMNS_GAP },
+  lying: { flexGrow: 1, flexDirection: "row", gap: COLUMNS_GAP, marginVertical: "auto" },
   column: { gap: Spacing.md },
   side: { flex: 1, gap: Spacing.sm, justifyContent: "space-between" },
   name: { flexDirection: "row", alignItems: "baseline", gap: Spacing.sm, marginBottom: Spacing.xs },
