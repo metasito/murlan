@@ -28,6 +28,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { Colors, Enamel, Font, IconSize, Motion, Spacing, Type } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
 import { boxStyle } from "@/components/boxStyle";
+import { fitSize } from "@/components/nameFit";
 
 const DEA: Player = { id: "dea", name: "Dea", hand: [], type: "bot" };
 const DEA_LOOK = figureOf(DEA.name);
@@ -140,7 +141,7 @@ function Words({ said, layout: { words, k } }: { said: Said; layout: StageLayout
 }
 
 function StageButton({ box, k, action, children }: { box: Rect; k: number; action: StageKey; children?: ReactNode }) {
-  const size = Math.max(KEY_WORD_LEAST, Math.min(KEY_WORD * k, (box.w - KEY_PAD * k) / (action.text.length * LETTER)));
+  const size = fitSize(action.text.length, box.w - KEY_PAD * k, { letter: LETTER, least: KEY_WORD_LEAST, full: KEY_WORD * k });
   return (
     <View style={[styles.at, boxStyle(box)]}>
       {children}

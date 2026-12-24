@@ -5,7 +5,7 @@ import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";
-import { nameFit } from "@/components/nameFit";
+import { fitSize, nameFit } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { FIGURE_AT, Portrait } from "@/components/parts/Portrait";
@@ -81,14 +81,11 @@ const NAME_APART = 2;
 const nameRoom = ({ w, gap }: SeatsBox) => w + Math.min(gap - NAME_APART, w * 0.2);
 
 function wordsIn({ w }: SeatsBox, k: number, levels: readonly string[]): SeatWords {
-  const fits = (room: number) => room / (Math.max(1, ...levels.map((level) => level.length)) * LEVEL_LETTER);
+  const letters = Math.max(...levels.map((level) => level.length));
   const large = Math.max(1, k);
-  const beside = fits(w - PIPS_WIDE * large - KEY_PAD);
-  const pips = beside >= LEVEL.floor;
-  return {
-    level: Math.max(LEVEL.floor, Math.min(LEVEL.size * large, pips ? beside : fits(w - KEY_PAD))),
-    pips,
-  };
+  const beside = w - PIPS_WIDE * large - KEY_PAD;
+  const pips = beside >= letters * LEVEL_LETTER * LEVEL.floor;
+  return { level: fitSize(letters, pips ? beside : w - KEY_PAD, { letter: LEVEL_LETTER, least: LEVEL.floor, full: LEVEL.size * large }), pips };
 }
 
 /** Which seat home's figure flies to and from: the bot in its hat, if there is one. */
