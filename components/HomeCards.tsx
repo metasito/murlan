@@ -91,9 +91,9 @@ const SHORT_FROM = 0.5;
 const DRAG_SLOP = 7;
 /** A finger's travel that turns the hand by one card, in card widths. */
 const DRAG_PER_CARD = 0.85;
-/** How far ahead a flick is read, in seconds, and how many cards it may pass. */
+/** How far ahead a flick is read, in seconds, and its most, in cards: under a half, so a quick swipe turns one card and not two. */
 const FLICK_S = 0.16;
-const FLICK_MAX = 1.2;
+const FLICK_MAX = 0.45;
 const DRAG_MAX = 2;
 /** Where a card is dealt from after the opening, in card widths from its place, and how it is turned there. */
 const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
