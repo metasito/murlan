@@ -292,24 +292,6 @@ export const TEXT_METRICS = {
   "runs": {
     "it": {
       "hudCombo": {
-        "text:gameShared.emptyTable": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4970,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.you": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 918,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
         "strong:term.combo.single": {
           "face": "bold",
           "upper": false,
@@ -435,66 +417,66 @@ export const TEXT_METRICS = {
       },
       "turn": {
         "text:gameShared.matchOver": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4526,
+          "units": 5020,
           "chars": 12,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.roundOver": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5542,
+          "units": 6120,
           "chars": 13,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.dealing": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5244,
+          "units": 5830,
           "chars": 13,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.yourTurn": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4311,
-          "chars": 12,
+          "units": 4307,
+          "chars": 10,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.turnOf": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3332,
-          "chars": 9,
+          "units": 0,
+          "chars": 0,
           "fallback": [],
           "slots": [
             "name"
           ]
         },
         "text:exchange.chipTitle": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3422,
+          "units": 3788,
           "chars": 7,
           "fallback": [],
           "slots": []
         },
         "text:exchange.chipOneWay": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 7144,
+          "units": 7894,
           "chars": 19,
           "fallback": [],
           "slots": [
@@ -502,19 +484,19 @@ export const TEXT_METRICS = {
           ]
         },
         "text:exchange.chipOneWayYou": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 7276,
+          "units": 8076,
           "chars": 19,
           "fallback": [],
           "slots": []
         },
         "text:exchange.waitingForYou": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5412,
+          "units": 5962,
           "chars": 15,
           "fallback": [],
           "slots": [
@@ -522,10 +504,10 @@ export const TEXT_METRICS = {
           ]
         },
         "text:exchange.watching": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4609,
+          "units": 5067,
           "chars": 13,
           "fallback": [],
           "slots": [
@@ -534,46 +516,46 @@ export const TEXT_METRICS = {
           ]
         },
         "text:offlineBanner.text": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5719,
+          "units": 6333,
           "chars": 14,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.connectionLost": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 7448,
+          "units": 8222,
           "chars": 17,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.backOnline": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5958,
+          "units": 6561,
           "chars": 15,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.reconnecting": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 6424,
+          "units": 7118,
           "chars": 14,
           "fallback": [],
           "slots": []
         },
         "text:server.PLAYER_RECONNECTED": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5738,
+          "units": 6303,
           "chars": 16,
           "fallback": [],
           "slots": [
@@ -797,10 +779,10 @@ export const TEXT_METRICS = {
       },
       "passed": {
         "text:gameShared.passedLabel": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 3049,
+          "units": 2346,
           "chars": 5,
           "fallback": [],
           "slots": []
@@ -819,11 +801,11 @@ export const TEXT_METRICS = {
       },
       "reconnecting": {
         "text:gameTable.seatReconnecting": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 7750,
-          "chars": 16,
+          "units": 4143,
+          "chars": 10,
           "fallback": [],
           "slots": [
             "seconds"
@@ -832,10 +814,10 @@ export const TEXT_METRICS = {
       },
       "vacated": {
         "text:game.seatLeft": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 2135,
+          "units": 1956,
           "chars": 6,
           "fallback": [],
           "slots": [
@@ -848,7 +830,7 @@ export const TEXT_METRICS = {
           "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 2708,
+          "units": 2346,
           "chars": 5,
           "fallback": [],
           "slots": []
@@ -933,24 +915,6 @@ export const TEXT_METRICS = {
     },
     "en": {
       "hudCombo": {
-        "text:gameShared.emptyTable": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4241,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.you": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 1441,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
         "strong:term.combo.single": {
           "face": "bold",
           "upper": false,
@@ -1076,66 +1040,66 @@ export const TEXT_METRICS = {
       },
       "turn": {
         "text:gameShared.matchOver": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4406,
+          "units": 4867,
           "chars": 10,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.roundOver": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4440,
+          "units": 4894,
           "chars": 10,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.dealing": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 2959,
+          "units": 3276,
           "chars": 7,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.yourTurn": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3616,
+          "units": 4014,
           "chars": 9,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.turnOf": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 2411,
-          "chars": 7,
+          "units": 0,
+          "chars": 0,
           "fallback": [],
           "slots": [
             "name"
           ]
         },
         "text:exchange.chipTitle": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3787,
+          "units": 4165,
           "chars": 8,
           "fallback": [],
           "slots": []
         },
         "text:exchange.chipOneWay": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5968,
+          "units": 6573,
           "chars": 16,
           "fallback": [],
           "slots": [
@@ -1143,19 +1107,19 @@ export const TEXT_METRICS = {
           ]
         },
         "text:exchange.chipOneWayYou": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 7409,
+          "units": 8172,
           "chars": 19,
           "fallback": [],
           "slots": []
         },
         "text:exchange.waitingForYou": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5127,
+          "units": 5659,
           "chars": 14,
           "fallback": [],
           "slots": [
@@ -1163,10 +1127,10 @@ export const TEXT_METRICS = {
           ]
         },
         "text:exchange.watching": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3726,
+          "units": 4117,
           "chars": 11,
           "fallback": [],
           "slots": [
@@ -1175,46 +1139,46 @@ export const TEXT_METRICS = {
           ]
         },
         "text:offlineBanner.text": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4404,
+          "units": 4887,
           "chars": 11,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.connectionLost": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 6207,
+          "units": 6864,
           "chars": 15,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.backOnline": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4527,
+          "units": 5002,
           "chars": 11,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.reconnecting": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 6127,
+          "units": 6782,
           "chars": 13,
           "fallback": [],
           "slots": []
         },
         "text:server.PLAYER_RECONNECTED": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3118,
+          "units": 3445,
           "chars": 9,
           "fallback": [],
           "slots": [
@@ -1438,10 +1402,10 @@ export const TEXT_METRICS = {
       },
       "passed": {
         "text:gameShared.passedLabel": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 3559,
+          "units": 2829,
           "chars": 6,
           "fallback": [],
           "slots": []
@@ -1460,11 +1424,11 @@ export const TEXT_METRICS = {
       },
       "reconnecting": {
         "text:gameTable.seatReconnecting": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 7414,
-          "chars": 15,
+          "units": 4927,
+          "chars": 12,
           "fallback": [],
           "slots": [
             "seconds"
@@ -1473,10 +1437,10 @@ export const TEXT_METRICS = {
       },
       "vacated": {
         "text:game.seatLeft": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 2375,
+          "units": 2161,
           "chars": 7,
           "fallback": [],
           "slots": [
@@ -1489,7 +1453,7 @@ export const TEXT_METRICS = {
           "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 3172,
+          "units": 2829,
           "chars": 6,
           "fallback": [],
           "slots": []
@@ -1574,24 +1538,6 @@ export const TEXT_METRICS = {
     },
     "sq": {
       "hudCombo": {
-        "text:gameShared.emptyTable": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5333,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.you": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 733,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
         "strong:term.combo.single": {
           "face": "bold",
           "upper": false,
@@ -1717,66 +1663,66 @@ export const TEXT_METRICS = {
       },
       "turn": {
         "text:gameShared.matchOver": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 6092,
+          "units": 6744,
           "chars": 14,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.roundOver": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5656,
+          "units": 6250,
           "chars": 13,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.dealing": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4857,
+          "units": 5388,
           "chars": 11,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.yourTurn": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4166,
+          "units": 4601,
           "chars": 10,
           "fallback": [],
           "slots": []
         },
         "text:gameShared.turnOf": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3290,
-          "chars": 8,
+          "units": 0,
+          "chars": 0,
           "fallback": [],
           "slots": [
             "name"
           ]
         },
         "text:exchange.chipTitle": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4132,
+          "units": 4576,
           "chars": 8,
           "fallback": [],
           "slots": []
         },
         "text:exchange.chipOneWay": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5860,
+          "units": 6482,
           "chars": 17,
           "fallback": [],
           "slots": [
@@ -1784,19 +1730,19 @@ export const TEXT_METRICS = {
           ]
         },
         "text:exchange.chipOneWayYou": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 6049,
+          "units": 6703,
           "chars": 16,
           "fallback": [],
           "slots": []
         },
         "text:exchange.waitingForYou": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5257,
+          "units": 5794,
           "chars": 14,
           "fallback": [],
           "slots": [
@@ -1804,10 +1750,10 @@ export const TEXT_METRICS = {
           ]
         },
         "text:exchange.watching": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4462,
+          "units": 4908,
           "chars": 12,
           "fallback": [],
           "slots": [
@@ -1816,46 +1762,46 @@ export const TEXT_METRICS = {
           ]
         },
         "text:offlineBanner.text": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4330,
+          "units": 4795,
           "chars": 11,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.connectionLost": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5432,
+          "units": 5972,
           "chars": 13,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.backOnline": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 5072,
+          "units": 5614,
           "chars": 13,
           "fallback": [],
           "slots": []
         },
         "text:onlineGame.reconnecting": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 4709,
+          "units": 5255,
           "chars": 12,
           "fallback": [],
           "slots": []
         },
         "text:server.PLAYER_RECONNECTED": {
-          "face": "regular",
+          "face": "bold",
           "upper": false,
           "tabular": false,
-          "units": 3243,
+          "units": 3578,
           "chars": 9,
           "fallback": [],
           "slots": [
@@ -2079,10 +2025,10 @@ export const TEXT_METRICS = {
       },
       "passed": {
         "text:gameShared.passedLabel": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 2714,
+          "units": 1953,
           "chars": 5,
           "fallback": [],
           "slots": []
@@ -2101,11 +2047,11 @@ export const TEXT_METRICS = {
       },
       "reconnecting": {
         "text:gameTable.seatReconnecting": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 5887,
-          "chars": 14,
+          "units": 4387,
+          "chars": 10,
           "fallback": [],
           "slots": [
             "seconds"
@@ -2114,10 +2060,10 @@ export const TEXT_METRICS = {
       },
       "vacated": {
         "text:game.seatLeft": {
-          "face": "bold",
+          "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 4331,
+          "units": 3953,
           "chars": 11,
           "fallback": [],
           "slots": [
@@ -2130,7 +2076,7 @@ export const TEXT_METRICS = {
           "face": "regular",
           "upper": false,
           "tabular": false,
-          "units": 2400,
+          "units": 1953,
           "chars": 5,
           "fallback": [],
           "slots": []
@@ -2215,18 +2161,6 @@ export const TEXT_METRICS = {
     }
   },
   "dynamic": {
-    "hudCombo": {
-      "text": {
-        "face": "regular",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "maxWidth": 88,
-          "lines": 1,
-          "on": "run"
-        }
-      }
-    },
     "turn": {
       "strong": {
         "face": "bold",

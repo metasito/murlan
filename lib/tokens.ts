@@ -235,6 +235,31 @@ export const Colors = {
 
 export const Pewter = PEWTER;
 
+/** The rounded table's own colours: its top row, seats, keys, and the light that says whose turn it is. */
+export const TableLook = {
+  ink: '#12131B',
+  inkEdge: 'rgba(255,255,255,0.13)',
+  ivory: '#F6F2EC',
+  onIvory: '#0C0C10',
+  gold: '#FFD21E',
+  goldSide: '#B98600',
+  red: '#EE2A1F',
+  /** `red` under words of body size, which white clears only on a deeper one. */
+  alarm: '#DB241A',
+  redSide: '#8C0F0A',
+  /** Words beside the main ones: a pass, the points' target. */
+  quiet: '#C9D4F5',
+  track: { dark: 'rgba(255,255,255,0.14)', gold: 'rgba(12,12,16,0.2)' },
+  /** A key with nothing to play, drawn as an outline. */
+  off: { face: '#14151C', side: '#0A0B10', edge: 'rgba(255,210,30,0.55)', ink: 'rgba(255,210,30,0.72)' },
+  keyLip: 'rgba(255,255,255,0.45)',
+  medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
+  shade: 'rgba(0,2,20,0.35)',
+  turnLight: ['rgba(170,203,255,0.7)', 'rgba(118,164,255,0.3)', 'rgba(90,140,255,0)'],
+  handLight: ['rgba(255,243,218,0.95)', 'rgba(236,226,232,0.55)', 'rgba(150,170,255,0)'],
+  suitLight: '#CFE0FF',
+} as const;
+
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
 export const PodiumMetal = {
   gold: { light: '#FFF1BF', mid: Colors.podiumGold, deep: '#8F6A1E', edge: '#6B4C12', ink: '#3A2705' },
@@ -441,6 +466,14 @@ export const NoticePalette = {
     solid: { fill: Colors.danger, edge: Colors.danger, ink: Colors.white, strong: Colors.white },
     gold: { fill: Colors.chipFill, edge: Colors.goldStrong, ink: Colors.goldLit, strong: Colors.goldLit },
   },
+  bar: {
+    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.ivory, warn: TableLook.gold, dot: { color: TableLook.quiet } },
+    lit: { fill: TableLook.gold, edge: TableLook.gold, ink: TableLook.ink, strong: TableLook.ink, warn: TableLook.ink, drain: { track: TableLook.track.gold, run: TableLook.ink } },
+    urgent: { fill: TableLook.alarm, edge: TableLook.alarm, ink: Colors.white, strong: Colors.white, warn: Colors.white, drain: { track: TableLook.track.gold, run: Colors.white } },
+    ok: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
+    bad: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
+    quiet: { fill: Colors.bgClear, edge: Colors.bgClear, ink: TableLook.quiet, strong: TableLook.quiet },
+  },
   chip: {
     neutral: { fill: 'rgba(3,14,9,0.85)', edge: Colors.goldBorder, ink: Colors.textSecondary, strong: Colors.textSecondary },
     lit: { fill: Scrim.heavy, edge: Colors.goldStrong, ink: Colors.gold, strong: Colors.gold },
@@ -503,6 +536,14 @@ export const FeltGradients = {
   bordeaux: ['#9A3A5E', '#80304E', '#66263F', '#4C1C2F', '#331320'],
   notte:    ['#566878', '#475765', '#394652', '#2B353F', '#1E252C'],
 } as const;
+
+/** Under the table's picture while it loads: its room and its cloth in the flat, per felt. */
+export const TablePlain = {
+  verde:    { room: '#1C402D', cloth: '#1E6139' },
+  blu:      { room: '#1C3F4A', cloth: '#1E6573' },
+  bordeaux: { room: '#411E27', cloth: '#732641' },
+  notte:    { room: '#212940', cloth: '#37455B' },
+} as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string }>;
 
 /** The default felt. Anything not themed by the player's choice uses this. */
 export const FeltGradient = FeltGradients.verde;
@@ -768,7 +809,7 @@ export const Motion = {
     deal: 42,
   },
   /** The lantern mockup's `dealRun`: the first card's lead, each opponent slot's gap, the felt's breath, the tail past the last round. */
-  deal: { lead: 40, seat: 10, breath: 80, tail: 320 },
+  deal: { lead: 40, seat: 10, tail: 320 },
   /** The lantern mockup's `play()` (ADR-0008): per card, and between cards; catch-up is its reconnect replay. */
   throw: { card: 380, stagger: 45, catchUpCard: 200, catchUpStagger: 20 },
   /**

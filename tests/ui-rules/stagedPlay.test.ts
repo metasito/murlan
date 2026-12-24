@@ -18,7 +18,7 @@ import { COMBO_NAME_KEYS, comboName } from "../../lib/comboName.ts";
 import { catalogs, SUPPORTED_LOCALES } from "../../shared/i18n.ts";
 import type { TFn, TranslationKey } from "../../lib/i18n.ts";
 import { tableFontSize } from "../../components/cardFaceModel.ts";
-import { actionBtnSize, KEY_BORDER, KEY_SUB_FS } from "../../components/seatLayout.ts";
+import { actionBtnSize, KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { faceWordsWidth, keySub } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
@@ -277,7 +277,7 @@ describe("GIOCA's sub-label", () => {
   test("names a combination only in the key's two lines, and names every one from the iPhone 12 up, in every language", () => {
     for (const { name, width, height } of [...PHONES, { name: "iPhone SE (2nd gen)", width: 667, height: 375 }]) {
       const { scale } = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
-      const room = actionBtnSize(scale) - 2 * KEY_BORDER;
+      const room = actionBtnSize(scale) * KEY_ASPECT - 2 * KEY_BORDER;
       const set = { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: true };
       for (const locale of SUPPORTED_LOCALES) {
         const tr = ((key: TranslationKey) => catalogs[locale][key]) as TFn;

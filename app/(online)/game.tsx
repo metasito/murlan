@@ -248,7 +248,7 @@ export default function OnlineGameScreen() {
         data: exchangeAnnounceData,
         onDismiss: acknowledgeExchange,
       }}
-      railExtra={isSpectator ? undefined : (size, tray) => <ReactionTrigger tray={tray} size={size} />}
+      railExtra={isSpectator ? undefined : (knob, tray) => <ReactionTrigger tray={tray} {...knob} />}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}
@@ -321,8 +321,8 @@ export default function OnlineGameScreen() {
 
             {tray.open && (
               <ReactionPanel
-                left={layout.rail.width + Spacing.sm}
-                bottom={insets.bottom + Spacing.sm}
+                right={layout.frame.tableRight}
+                top={layout.chipsBottom}
                 onSelect={(emoji) => {
                   uiFeedback("light");
                   sendReaction(emoji);

@@ -23,9 +23,10 @@ export interface CardTable {
   seats: Record<OpponentSide, Point>;
   /** Where each seat's hand reports the pose it is drawn in, for a throw to leave from. */
   poses?: HandPoses;
-  glossLight: SharedValue<GlossLight>;
+  /** The lamp, on a table lit by one. */
+  glossLight?: SharedValue<GlossLight>;
   /** The lamp's level alone, which a card's shade reads (`LevelShade`). */
-  shadeLevel: SharedValue<number>;
+  shadeLevel?: SharedValue<number>;
 }
 
 /** Each seat's hand as it stands now, or as it stood when its last card left, read on JS; a seat that has held none has no entry. */
@@ -43,7 +44,7 @@ export function useCardTable(): CardTable | null {
 
 type Places = Pick<CardTable, "pile" | "hand" | "handWindow" | "seats" | "felt">;
 
-export function useCardTableValue(places: Places, motion: SharedValue<TableMotion>, glossLight: SharedValue<GlossLight>, shadeLevel: SharedValue<number>, poses?: HandPoses): CardTable {
+export function useCardTableValue(places: Places, motion: SharedValue<TableMotion>, poses?: HandPoses): CardTable {
   const rects = useSharedValue<CardRects>({});
   const key = JSON.stringify(places);
   useEffect(() => {
@@ -61,7 +62,7 @@ export function useCardTableValue(places: Places, motion: SharedValue<TableMotio
       if (e2e.murlanCardPile === pile) delete e2e.murlanCardPile;
     };
   }, [rects, key]);
-  return useMemo(() => ({ ...(JSON.parse(key) as Places), poses, rects, motion, glossLight, shadeLevel }), [key, poses, rects, motion, glossLight, shadeLevel]);
+  return useMemo(() => ({ ...(JSON.parse(key) as Places), poses, rects, motion }), [key, poses, rects, motion]);
 }
 
 function forget(rects: SharedValue<CardRects>, key: string, prefix: boolean) {

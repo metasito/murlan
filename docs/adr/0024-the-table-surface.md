@@ -1,28 +1,27 @@
-# 0024. The table is one plain surface
+# 0024. The table is a still picture
 
 **Status:** Accepted
 **Date:** 2026-12-24
 
 ## Context
 
-The table was a woven cloth inside a wooden rim, on a black room. The owner's ruling, verbatim:
-"Let's keep one simple adaptable table for now (not the one with signs that illuminate) then will
-do more work later."
+The table was a shader: a woven cloth in a wooden rim under a moving lamp, drawn every frame. The
+owner asked for one simple table that adapts to every screen.
 
 ## Decision
 
-1. The table is one smooth surface in the player's chosen colour, softly lit from the centre and
-   dark at its edges. It fills the window, whatever its shape: no rim, no weave, no room round it.
-2. The turn still reads from the pool of light over the seat on move, and from that seat's ring
-   and name.
-3. A suit is carved into it: one still picture, `assets/images/table_relief.webp`, holding shade and
-   light alone in its alpha, laid over the felt so it takes whichever colour the player chose.
-   It dims with the lamp and never moves.
-4. One shader body, `FELT_BODY` in `components/table/feltShader.ts`, draws it on Skia and on the
-   web fallback. A later look replaces that body; the lamp and its bakes stay as they are.
+1. The table is a rounded table in a dark room, seen from above: a metal rim, the cloth in the
+   player's chosen colour, one carved suit. One still picture per colour,
+   `assets/images/table/cloth_*.webp`, loaded when that colour is on screen.
+2. `components/table/tablePicture.tsx` lays the room and the rounded cloth in plain colour under
+   the picture, so the table stands before it loads and without it.
+3. `tableLayout`'s `rim` places it. The seats stand outside the rim, their hands on the cloth, and
+   the rim runs off the window's foot.
+4. Nothing on it moves at rest: no lamp, no particles, no loop. The seat on move is told by its
+   ring, its light and the bar.
 
 ## Consequences
 
-- Where ADR-0020 names the weave and the rail among the looks to keep, this record holds instead,
-  and its refusal of a felt DPR cap no longer rests on the weave.
-- `tests/ui-rules/feltSurface.test.ts` holds the surface smooth, opaque and dark at every edge.
+- The Skia felt, the web felt and the lamp rig are no longer mounted by the table.
+- Where ADR-0020 names the weave, the rail and the lamp among the looks to keep, this record holds
+  instead.

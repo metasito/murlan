@@ -41,20 +41,19 @@ const covered = (panel: Rect, rects: ReturnType<typeof table>["rects"]) =>
     return r !== null && intersects(panel, r);
   });
 
-test("the standings, open on four seats, stop short of the top seat's name and the turn pill, at the opening's overshoot too", () => {
+test("the standings, open on four seats, stop short of the top seat's medal and the bar, at the opening's overshoot too", () => {
   for (const [w, h] of WINDOWS) {
     const { layout } = table(w, h);
     const scores = [{}, scoreWords("en", { width: w, height: h }, { total: 100, target: 101, place: 2 })];
-    const turn = layout.turnPill("sentence");
-    const topNameEnd = layout.topName.left + layout.topName.w;
+    const { top } = layout.seats;
     for (const score of scores) {
       const atRest = pillAround(layout.pill, score);
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...atRest, rows, fit: pillFit(atRest, layout.topName) };
+        const pill = { ...atRest, rows, fit: pillFit(atRest, top.x + top.w) };
         for (const open of [1, 1.1]) {
           const box = scorePillBox(open, 0, pill);
-          assert.ok(box.x > topNameEnd, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top name's ${topNameEnd}`);
-          assert.ok(box.x > turn.x + turn.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the pill's ${turn.x + turn.w}`);
+          assert.ok(box.x > top.x + top.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top medal's ${top.x + top.w}`);
+          assert.ok(box.x > layout.bar.x + layout.bar.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the bar`);
         }
       }
     }

@@ -2,7 +2,6 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { Spacing } from "../lib/tokens.ts";
 import { tableFontSize } from "./cardFaceModel.ts";
 import type { Align } from "./flexAlign.ts";
 import type { NoticeRun } from "./table/noticeModel.ts";
@@ -11,20 +10,19 @@ import type { NoticeRun } from "./table/noticeModel.ts";
 //
 // Both game screens are laid out around these, and changing one without the
 // other silently breaks a screen — `tests/ui-rules/layoutConstantsPinned.test.ts` is what
-// pins their values, except `SEAT_DISC`, which
-// `tests/ui-rules/tableLayout.test.ts` pins against the throw origin it also decides.
+// pins their values.
 // The card dimensions belong to cardFaceModel.ts, which draws the
 // card; the rest are defined here rather than in the components/table/ files
 // that read them, so one module owns the number and the frame maths in
 // tableFrame.ts can use it directly.
 
-// The column a side seat's ring and label stand in. The prototype's own side
-// seat measures 92 at scale 1; the fan leans out of the column by design.
-export const SIDE_SECTION_W = 96;
+/** A side seat's centre and the table's rim, in from the side margin, in points of the table's furniture (`keyScale`). */
+export const SIDE_SEAT_IN = 43;
+export const RIM_IN = 87;
 
-// PASSA and GIOCA are square: they read as two keys either side of the hand
-// rather than as two columns of it, which is what a card-height button was.
 const ACTION_BTN = 64;
+/** PASSA and GIOCA's width for their height. */
+export const KEY_ASPECT = 78 / 64;
 /** Just past the largest phone's scale: from here on a control grows slower than the cards, which need the width. */
 const CONTROL_FULL_SCALE = 1.2;
 const CONTROL_GROWTH_PAST = 0.5;
@@ -34,14 +32,13 @@ export const KEY_SUB_FS = 10;
 export const KEY_BORDER = 1;
 /** A comfortable thumb, in physical points — never `48 * scale`. */
 export const ACTION_BTN_FLOOR = 48;
-/** The least air under PASSA and GIOCA, in physical points: on a phone with no bottom inset they would sit on the glass. */
-const KEY_EDGE_FLOOR = Spacing.sm;
-/** How far above the window's foot the keys stand: the safe line, or the floor where the device reports none. */
-export function keyFoot(bottomPad: number): number {
-  return Math.max(bottomPad, KEY_EDGE_FLOOR);
+const KEY_FOOT = 20;
+/** How far above the window's foot the keys stand. */
+export function keyFoot(bottomPad: number, scale: number): number {
+  return Math.max(bottomPad, KEY_FOOT * keyScale(scale));
 }
 /** Hand to button, and button to the edge of the play area. */
-export const HAND_ZONE_GAP = 26;
+export const HAND_ZONE_GAP = 22;
 /** The hand zone is lit while the viewer has something to do with it: a turn to play, or a giveback to choose. */
 export function handRaised(i: { turnShown: boolean; isFinished: boolean; exchangeOpen: boolean; exchangeIsMine: boolean }): boolean {
   return (i.turnShown && !i.isFinished && !i.exchangeOpen) || i.exchangeIsMine;
@@ -56,7 +53,7 @@ export function handRaised(i: { turnShown: boolean; isFinished: boolean; exchang
  */
 export const HAND_ZONE_ALIGN: Align = "flex-end";
 
-/** The scale PASSA, GIOCA and the rail's knobs are drawn at: box, label, radius and ring all follow it, so none outgrows the box. */
+/** The scale the table's furniture is drawn at: its rim, seats, fans, top row, keys and margins. The cards of the hand and the pile keep the table's own. */
 export function keyScale(scale: number): number {
   return scale <= CONTROL_FULL_SCALE ? scale : CONTROL_FULL_SCALE + (scale - CONTROL_FULL_SCALE) * CONTROL_GROWTH_PAST;
 }
@@ -70,10 +67,14 @@ export function actionBtnSize(scale: number): number {
   return Math.max(ACTION_BTN_FLOOR, ACTION_BTN * keyScale(scale));
 }
 
-/** A HUD chip's own height. */
+/** A floating chip's own height. */
 export function CHIP_H(scale: number): number {
   return 23 * scale;
 }
+
+/** The menu key, the bar, the score and the reactions key: one row, one height. */
+export const TOP_ROW_H = 40;
+export const TOP_ROW_RADIUS = 10;
 /**
  * The band the hand zone keeps above its row: what a chosen card rises into before it leaves the
  * zone. It is layout, not the lift: `chosenLift` (`handLayout.ts`) goes past it, into the room
@@ -226,117 +227,42 @@ export function arrangeOpponents<T>(
   return out;
 }
 
-/** The seat disc's diameter at scale 1 (components/table/seats.tsx `SeatRing`). */
-export const SEAT_DISC = 33;
-export function drawnDisc(scale: number): number {
-  return SEAT_DISC * scale;
-}
-/**
- * Ring to fan, the same on every seat (components/table/seats.tsx `SeatWho`).
- * A share of the table, like the ring and the fan it separates — a flat gap is
- * a tenth of the seat column on a phone and a twentieth of it on a tablet.
- */
-export function seatGap(scale: number): number {
-  return Spacing.slim * scale;
-}
-export const SEAT_NAME_LINE = 17;
-
-/** The count badge's own diameter at scale 1. */
-export const SEAT_COUNT = 18;
-/** How far a seat's count badge, `height` tall, stands above its disc's foot: on the foot's outer corner at a side seat, on the rim halfway up at the top one, whose hand hangs from the foot. */
-export function seatCountRise(place: OpponentSide, scale: number, height: number): number {
-  return place === "top" ? (drawnDisc(scale) - height) / 2 : -height / 2;
+/** A side seat's medal, and the top seat's, which shares its row with the bar and the score. */
+const SEAT_DISC = { side: 64, top: 46 };
+/** How far off the medal the ring of a turn's clock stands. */
+export const SEAT_RING = 5;
+export function seatDisc(scale: number, place: OpponentSide): number {
+  return SEAT_DISC[place === "top" ? "top" : "side"] * keyScale(scale);
 }
 
 /**
- * The band the top seat's label needs above its ring: the name's own line and
- * the gaps round it (`whoLabel`, components/table/seats.tsx). Its badges stand
- * beside the ring (`seatBadgeSlot`), and no HUD chip stands over it.
+ * A seat's two lines in points of the furniture, from its own middle: `name` with the count beside it, `mark` for a pass,
+ * a reconnect or a seat left. A side seat's reach `nameIn` and `markIn` inboard, short of its hand and under it.
  */
-const SEAT_LABEL_GAP = Spacing.xxs;
-const SEAT_LABEL_PAD = Spacing.xs;
-export function seatLabelH(scale: number): number {
-  return (SEAT_NAME_LINE + SEAT_LABEL_GAP + SEAT_LABEL_PAD) * scale;
-}
+export const SEAT_LINE = {
+  top: { x: 40, name: 0, mark: 18 },
+  side: { name: 55, mark: 73, nameIn: 58, markIn: 84, edge: 6 },
+  nameH: 20,
+  markH: 16,
+} as const;
+/** The count beside a seat's name. */
+const SEAT_COUNT_GAP = 6;
+export const SEAT_COUNT = { w: 23, h: 20, gap: SEAT_COUNT_GAP } as const;
+const SEAT_NAME_FS = 15;
 
-/**
- * How far above the disc's top a seat's label holds the bottom of its name. A side seat's badge row
- * stands between the name and the disc, `height` tall, 0 when it shows none, so the name is lifted
- * clear of it; the top seat's name is already at the table's top, so its badge stands beside the
- * disc (`seatBadgeSlot`) and the name stays. `rise` lifts both clear of a fan taller than the ring
- * (`seatLabelRise`).
- */
-export function seatNameRise(place: OpponentSide, scale: number, height: number, rise: number): number {
-  const base = SEAT_LABEL_PAD * scale + rise;
-  return place !== "top" && height > 0 ? base + height + SEAT_LABEL_GAP * scale : base;
-}
-
-/**
- * The strip a seat's badge row is laid out in: `left` off the disc's left edge, `top` off the disc's
- * top edge (negative above it), `width` wider than any badge so the badge is never cut, and `align`
- * where in the strip it holds. `width` is the most the table leaves it inboard (`badgeRoom`), at most the strip. A side seat's runs inward from the disc under its name; the top
- * seat's stands to the disc's right, past its count badge, centred on its height.
- */
-export function seatBadgeSlot(place: OpponentSide, scale: number, height: number, rise: number, width: number): { left: number; top: number; width: number; align: Align } {
-  const disc = drawnDisc(scale);
-  const strip = Math.min(SEAT_BADGE_SLOT_W * scale, width);
-  if (place === "top") return { left: disc + (SEAT_COUNT / 2) * scale + seatGap(scale), top: (disc - height) / 2, width: strip, align: "flex-start" };
-  const anchor = seatAnchor(place);
-  return { left: stripLeft(anchor, scale, strip), top: -(SEAT_LABEL_PAD * scale + rise + height), width: strip, align: SEAT_LABEL_ALIGN[anchor] };
-}
-
-/** Wider than the widest badge in any locale at scale 1: `tests/ui-rules/tableRects.test.ts` holds each inside it. */
-export const SEAT_BADGE_SLOT_W = 169;
-
-/** A seat name's size at scale 1, before `tableFontSize`'s floor. */
-const SEAT_NAME_FS = 11;
-
-/** How a seat's name is set: the face, size, letter-spacing in points and case the label draws it in. */
+/** How a seat's name is set. */
 export function seatNameSet(scale: number): { face: NoticeRun["face"]; size: number; tracking: number; upper: false } {
-  return { face: "regular", size: tableFontSize(SEAT_NAME_FS, scale), tracking: 1.5, upper: false };
+  return { face: "bold", size: tableFontSize(SEAT_NAME_FS, keyScale(scale)), tracking: 0, upper: false };
 }
 
-/**
- * Wide enough for a name the length of the longest the lobby deals in, at
- * `SEAT_NAME_FS` with its own tracking and the plate's padding either side.
- * At 70 the plate ellipsised "Besnik" to "BE…", which reads as a bug rather
- * than as a long name being trimmed.
- */
-export const OPP_LABEL_MAX_W = 104 + Spacing.xs * 2;
-/**
- * …and what a side seat gets, in points on every phone and grown by `pastPhone` on a larger table.
- *
- * Wider than `SIDE_SECTION_W`, and not derived from it. The plate leans inward
- * over the felt the way the fan does (`SEAT_LABEL_ALIGN`), so the column is not its
- * bound — while the floor above is real: at 80 this ellipsises "Besnik".
- */
-const SIDE_LABEL_MAX_W = 114;
-
-/** Which way a seat's label hangs from its disc: the top seat's centres, a side seat's is pinned to its disc's outer edge. */
-export type SeatAnchor = "centre" | "left" | "right";
-
-export function seatAnchor(side: OpponentSide): SeatAnchor {
-  return side === "top" ? "centre" : side;
+/** The room a line of a seat's words has in window points, its middle at `y`. */
+export interface SeatLine {
+  left: number;
+  right: number;
+  /** The seat's own middle; null for the top seat, whose words start beside it. */
+  centre: number | null;
+  y: number;
 }
-
-/** Where a seat's label holds its name and badges: a side seat's run inwards from its disc, into the felt, not outwards past its own edge. */
-export const SEAT_LABEL_ALIGN: Record<SeatAnchor, Align> = { centre: "center", left: "flex-start", right: "flex-end" };
-
-/** The width of a seat's floating label, which caps its name. */
-export function seatLabelW(anchor: SeatAnchor, scale: number): number {
-  return anchor === "centre" ? OPP_LABEL_MAX_W * scale : SIDE_LABEL_MAX_W * pastPhone(scale);
-}
-
-/** The label's left edge from its disc's: centred on the disc, or flush with the edge `anchor` names. */
-export function seatLabelLeft(anchor: SeatAnchor, scale: number): number {
-  return stripLeft(anchor, scale, seatLabelW(anchor, scale));
-}
-
-function stripLeft(anchor: SeatAnchor, scale: number, labelW: number): number {
-  const disc = drawnDisc(scale);
-  return anchor === "centre" ? (disc - labelW) / 2 : anchor === "left" ? 0 : disc - labelW;
-}
-
 /**
  * A watcher is handed a seat so the table has a bottom to draw from, but that
  * seat is a real player they are not, so every question of identity answers no

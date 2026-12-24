@@ -24,8 +24,8 @@ import Animated, {
   type DerivedValue,
   type SharedValue,
 } from "react-native-reanimated";
-import { CardView, FallbackGlow, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
-import { CardGlow, Colors, Layer, LONG_PRESS_MS, Motion, motionMs, Scrim, Shadow, Spacing } from "@/lib/theme";
+import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
+import { Colors, Layer, LONG_PRESS_MS, Motion, motionMs, Scrim, Spacing, TableLook } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
@@ -158,6 +158,8 @@ const VEIL_Z = Layer.table + 1;
 const GIVEABLE_HALO_Z = Layer.felt;
 /** How far past the card's own edge the halo's rim shows. */
 const GIVEABLE_HALO_PAD = 2;
+/** The gold edge round a chosen card, in points at the card's scale. */
+const CHOSEN_EDGE = 2.5;
 
 /**
  * Past every card's own `zIndex`, which is its index in a hand of at most 18.
@@ -438,7 +440,7 @@ function CardItemBase({
     const card = { left, bottom, w: cardW, h: cardH, tx: p.tx, ty: p.ty, rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow / selectLift, glow: glowNow };
     return designRect(handCard(registryPlace, card, panShown(panNow, registryPlace.panLimit)), registryPlace.felt, motionNow);
   };
-  const ownRects = useCardRect(
+  useCardRect(
     rects?.table ?? null,
     `hand:${cardId}`,
     true,
@@ -490,7 +492,11 @@ function CardItemBase({
         giveable === false && UNGIVEABLE_FILTER,
       ]}
     >
-      <FallbackGlow style={[handStyles.cardGlow, { borderRadius: cardRadius(cardW) }, glowStyle]} />
+      <Animated.View
+        testID="hand-chosen-edge"
+        pointerEvents="none"
+        style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
+      />
       {giveable === true && (
         <Animated.View
           pointerEvents="none"
@@ -516,8 +522,6 @@ function CardItemBase({
         disabled={disabled}
         faceDown={faceDown}
         scale={size.scale}
-        rectKey={`hand:${cardId}`}
-        rects={ownRects}
         hitWidth={hitW}
         testID={isStartCard ? "card-start" : undefined}
         hint={hint}
@@ -932,7 +936,7 @@ export const StraightHand = React.memo(function StraightHand({
     return { table: cardTable, place: { felt, x: hand.x + rowLeft, y: hand.y + rowBase, clip: scrollable ? handWindow : null, pan, panLimit, motion } };
   }, [cardTable, rowLeft, rowBase, scrollable, pan, panLimit]);
   const heldPlace = handRow?.place;
-  const heldRects = useCardRect(
+  useCardRect(
     cardTable,
     `hand:${heldId ?? ""}`,
     heldId !== null,
@@ -1283,8 +1287,6 @@ export const StraightHand = React.memo(function StraightHand({
             selected={heldSelected}
             faceDown={faceDown}
             scale={size.scale}
-            rectKey={`hand:${heldCard.id}`}
-            rects={heldRects}
             decorative
           />
         </Animated.View>
@@ -1358,13 +1360,7 @@ const handStyles = StyleSheet.create({
   // The three layers of a card, in the order they paint. Stated on all of them,
   // because the iOS renderer does not promise the order they are written in
   // (#209) and two of these resolve opposite ways around the card.
-  cardGlow: {
-    position: "absolute",
-    top: 2, left: 2, right: 2, bottom: 2,
-    zIndex: Layer.felt,
-    backgroundColor: CardGlow.color,
-    ...Shadow.cardGlow,
-  },
+  chosenEdge: { position: "absolute", zIndex: Layer.felt, backgroundColor: TableLook.gold },
   cardLayer: { zIndex: Layer.table },
   handRow: {
     position: "relative",

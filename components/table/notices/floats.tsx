@@ -103,8 +103,8 @@ export function TableNoteFloat({
     return (
       <TableNotice kind="tableNoteRow" tone={tone} scale={scale} hold={note.hold} room={strip.w} onGone={onGone}>
         {glyph}
-        <NoticeText runtime>
-          <NoticeText strong runtime>{note.title}</NoticeText>
+        <NoticeText>
+          <NoticeText strong>{note.title}</NoticeText>
           {`  ${text}`}
         </NoticeText>
       </TableNotice>
@@ -113,8 +113,8 @@ export function TableNoteFloat({
     <TableNotice kind="tableNote" tone={tone} scale={scale} hold={note.hold} onGone={onGone}>
       {glyph}
       <View style={styles.lines}>
-        <NoticeText strong runtime>{note.title}</NoticeText>
-        <NoticeText runtime>{text}</NoticeText>
+        <NoticeText strong>{note.title}</NoticeText>
+        <NoticeText>{text}</NoticeText>
       </View>
     </TableNotice>
   );

@@ -1,7 +1,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { Font, Hold, type IconStep, Motion, motionMs, Radius, Spacing, type NoticePalette } from "../../lib/tokens.ts";
+import { Font, Hold, type IconStep, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
 import { cardScale, tableFontSize } from "../cardFaceModel.ts";
-import { CHIP_H } from "../seatLayout.ts";
+import { CHIP_H, SEAT_LINE, TOP_ROW_H, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
@@ -9,8 +9,8 @@ import { createDeck, getCardDisplayRank, type Combination } from "../../lib/game
 import { comboName } from "../../lib/comboName.ts";
 import type { TFn } from "../../lib/i18n.ts";
 
-export type NoticeShape = "pill" | "chip" | "float" | "panel";
-export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" | "gold";
+export type NoticeShape = "pill" | "bar" | "chip" | "float" | "panel";
+export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" | "gold" | "quiet";
 type ToneOf<S extends NoticeShape> = keyof (typeof NoticePalette)[S] & NoticeTone;
 
 const FULL = "full";
@@ -21,10 +21,8 @@ const TOAST = { ...EXTRA_PILL, maxWidth: 420 } as const;
 
 const MOCKUP = {
   ".chip": CHIP,
-  "#turn": { ...CHIP, padX: 13, gapX: 7, strongFont: 12 },
   ".floatchip": CHIP,
   // content-box: 15 px and its two 1 px edges
-  ".passo": { height: 17, padX: 7, gapX: 0, radius: 8, font: 8, weight: 700, tracking: 0.4 },
   ".cchip": { height: 15, padX: 9, gapX: 0, radius: FULL, font: 9, weight: 700, tracking: 1.5 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
@@ -40,8 +38,12 @@ const MOCKUP = {
 } as const;
 export type NoticeSelector = keyof typeof MOCKUP;
 
-/** The last play's line under the turn pill, in points at scale 1. */
-const CAPTION = { height: 15, gapX: 7, font: 9, tracking: 1.5, strongTracking: 0.6 } as const;
+/** The bar's halves and the line under a seat's name, in points at scale 1. */
+const LINES = {
+  turn: { height: TOP_ROW_H, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true },
+  lastPlay: { height: TOP_ROW_H, padX: 10, gapX: 8, radius: TOP_ROW_RADIUS, font: 15, strongFont: 15, bold: true },
+  seat: { height: SEAT_LINE.markH, padX: 0, gapX: 0, radius: 0, font: 13, strongFont: 13, bold: false },
+} as const;
 
 /** The turn pill's Riprova key, `#turn u` in the mockup's px. */
 export const NOTICE_KEY = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
@@ -54,24 +56,23 @@ type Spec<S extends NoticeShape> = {
   shape: S;
   selector: NoticeSelector;
   tones: readonly ToneOf<S>[];
-  /** Words set straight on the table, with no plate behind them. */
-  caption?: true;
+  /** Sized in the table's own points (`LINES`), with no plate border of its own. */
+  line?: keyof typeof LINES;
   /** One row, as wide as its words, in place of the panel's stack. */
   strip?: true;
-  keepsEmber?: true;
 };
 export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
 
 export const NOTICES = {
-  hudCombo: { shape: "pill", selector: ".chip", tones: ["neutral"], caption: true },
-  turn: { shape: "pill", selector: "#turn", tones: ["neutral", "lit", "urgent", "ok", "bad"], keepsEmber: true },
+  hudCombo: { shape: "bar", selector: ".chip", tones: ["neutral"], line: "lastPlay" },
+  turn: { shape: "bar", selector: ".chip", tones: ["neutral", "lit", "urgent", "ok", "bad"], line: "turn" },
   offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
   whoStarts: { shape: "panel", selector: "#panel", tones: ["neutral"] },
   leftTable: { shape: "panel", selector: "#panel", tones: ["neutral"] },
   roundResult: { shape: "panel", selector: "#panel", tones: ["neutral"], strip: true },
-  passed: { shape: "chip", selector: ".passo", tones: ["neutral"] },
-  reconnecting: { shape: "chip", selector: ".passo", tones: ["neutral"] },
-  vacated: { shape: "chip", selector: ".passo", tones: ["neutral"] },
+  passed: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
+  reconnecting: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
+  vacated: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
   trickWinner: { shape: "chip", selector: ".cchip", tones: ["lit"] },
   pileNote: { shape: "chip", selector: ".cchip", tones: ["lit"] },
   passFloat: { shape: "float", selector: ".floatchip", tones: ["neutral"] },
@@ -110,12 +111,10 @@ export type NoticeBox = {
   runtime: Partial<Record<NoticeRole, RuntimeBound>>;
 };
 
-/** What bounds a run whose words only render time knows: its length, or the width it is clipped to on the run itself or on the plate. */
-export type RuntimeBound = { chars: number } | { maxWidth: number; lines: number; on: "run" | "plate" };
-type RuntimePx = { chars: number } | { runMaxWidth: number } | "plate";
+/** What bounds a run whose words only render time knows: its length, or the width the plate clips it to. */
+export type RuntimeBound = { chars: number } | { maxWidth: number; lines: number; on: "plate" };
+type RuntimePx = { chars: number } | "plate";
 
-/** The HUD combination pill's name run, in points at scale 1, so a long username ellipsizes rather than pushing the band wider than the felt has room for. */
-const HUD_NAME_MAX_W = 88;
 const CLOCK_CHARS = clockDigits(CLOCK_CEILING_MS);
 /** Only a suited card draws a tile. */
 const RANK_CHARS = Math.max(...createDeck().filter((card) => card.suit !== null).map((card) => getCardDisplayRank(card.rank).length));
@@ -123,7 +122,6 @@ const POINTS_CHARS = 3;
 const TALLY_CHARS = `${SEATS_MAX}/${SEATS_MAX}`.length;
 
 const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = {
-  hudCombo: { text: { runMaxWidth: HUD_NAME_MAX_W } },
   turn: { strong: { chars: CLOCK_CHARS } },
   whoStarts: { name: { chars: USERNAME_MAX }, initial: { chars: 1 }, tile: { chars: RANK_CHARS } },
   trickWinner: { text: { chars: USERNAME_MAX } },
@@ -152,7 +150,7 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
     gap: at(px.gapX, scale),
     radius: px.radius === FULL ? Radius.full : at(px.radius, scale),
     fontSize,
-    strongFontSize: tableFontSize(at("strongFont" in px ? px.strongFont : px.font, 1), scale),
+    strongFontSize: tableFontSize(at(px.font, 1), scale),
     bold: px.weight === 700,
     tracking: at(px.tracking, scale),
     strongTracking: at(px.tracking, scale),
@@ -163,11 +161,11 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
 
 /** `room` is the width the table gives the plate, which it is held to whatever it holds. */
 export function noticeBox(kind: NoticeKind, scale: number, room?: number): NoticeBox {
-  const fitted = onStrip(NOTICES[kind], asCaption(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale), scale);
+  const fitted = onStrip(NOTICES[kind], asLine(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale), scale);
   const box = room === undefined ? fitted : { ...fitted, maxWidth: Math.min(room, fitted.maxWidth ?? room) };
   const runtime: NoticeBox["runtime"] = {};
   for (const [role, bound] of Object.entries(RUNTIME[kind] ?? {}) as [NoticeRole, RuntimePx][]) {
-    if (bound !== "plate") runtime[role] = "chars" in bound ? bound : { maxWidth: bound.runMaxWidth * scale, lines: box.lines, on: "run" };
+    if (bound !== "plate") runtime[role] = bound;
     else if (box.maxWidth === undefined) throw new Error(`${kind} bounds its ${role} run by a plate with no maxWidth`);
     else runtime[role] = { maxWidth: box.maxWidth, lines: box.lines, on: "plate" };
   }
@@ -199,38 +197,25 @@ function onStrip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
   return { ...box, width: undefined, padX: at(STRIP.padX, scale), padY: at(STRIP.padY, scale), gap: at(STRIP.gapX, scale) };
 }
 
-function asCaption(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
-  if (!spec.caption) return box;
+function asLine(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
+  if (!spec.line) return box;
+  const px = LINES[spec.line];
   return {
     ...box,
-    height: CAPTION.height * scale,
-    padX: 0,
-    gap: CAPTION.gapX * scale,
-    radius: 0,
-    fontSize: tableFontSize(CAPTION.font, scale),
-    strongFontSize: tableFontSize(CAPTION.font, scale),
-    tracking: CAPTION.tracking * scale,
-    strongTracking: CAPTION.strongTracking * scale,
+    height: px.height * scale,
+    padX: px.padX * scale,
+    gap: px.gapX * scale,
+    radius: px.radius * scale,
+    fontSize: tableFontSize(px.font, scale),
+    strongFontSize: tableFontSize(px.strongFont, scale),
+    bold: px.bold,
+    tracking: 0,
+    strongTracking: 0,
   };
 }
 
-const TURN_PILL = { width: 166, leastWidth: 150 } as const;
-
-/**
- * The turn pill's box, by what kind of thing it says and never by the words: one line, or for a
- * sentence or words over a key two, over the last play's line as well.
- */
-export function turnPill(says: TurnPillSays, scale: number, room: number): { w: number; h: number; lines: number } {
-  const w = Math.min(room, Math.max(TURN_PILL.leastWidth, TURN_PILL.width * scale));
-  if (says === "turn") return { w, h: CHIP_H(scale), lines: 1 };
-  return { w, h: CHIP_H(scale) + CAPTION_GAP * scale + CAPTION.height * scale, lines: 2 };
-}
+/** What the bar's left says: whose turn it is, in its own half, or a sentence over the whole bar. */
 export type TurnPillSays = "turn" | "sentence";
-/** Between the turn pill and the last play's line, at scale 1. */
-export const CAPTION_GAP = Spacing.xxs;
-
-/** From the top disc's centre out to the far edge of the widest mark beside it, at scale 1. */
-export const TOP_MARK_REACH = 90;
 
 export const NOTICE_FACES = {
   regular: { fontFamily: Font.tableSmall },
@@ -253,26 +238,8 @@ export function noticeRun(box: NoticeBox, role: NoticeRole): NoticeRun {
   return { face: PANEL_LINES[role].weight === 700 ? "bold" : "regular", upper: false, tabular: false };
 }
 
-const MARK_AT = { top: { x: -60, y: -8 }, side: { x: 0, y: 27 } } as const;
-
-/** `.seat[data-side] .passo`: the mark's centre x and top edge, off the disc's centre. */
-export function markAt(side: keyof typeof MARK_AT, scale: number): { x: number; y: number } {
-  return { x: at(MARK_AT[side].x, scale), y: at(MARK_AT[side].y, scale) };
-}
-
 const FLOAT_TOP = 300;
 const PILE_NOTE_BELOW = 57;
-
-/** What a seat's badge row shows under its name. */
-export type SeatBadge = "reconnecting" | "vacated";
-
-/** The height of a seat's badge row, 0 when it shows none. */
-export function seatBadgeH(badge: SeatBadge | undefined, scale: number): number {
-  if (!badge) return 0;
-  const { height } = noticeBox(badge, scale);
-  if (height === undefined) throw new Error(`${badge} is a chip with no height`);
-  return height;
-}
 
 /** The exchange's label: `#xcchip`'s centre, down from the pile's, in tests/e2e/fixtures/exchange-legs (`.cchip` at 282 under `PILE` at 222), 3 px higher: at 60 the label meets a raised hand on a phone with a home indicator. */
 export function pileNoteBelowPile(scale: number): number {
@@ -282,6 +249,30 @@ export function pileNoteBelowPile(scale: number): number {
 /** `.floatchip`'s top edge, up from the foot of the stage. */
 export function floatAboveFoot(scale: number): number {
   return at(MOCKUP_STAGE_H - FLOAT_TOP, scale);
+}
+
+/** The last play's cards in the bar, in points at scale 1. */
+const BAR_CARD_GAP = 3;
+const BAR_CARD = { w: 19, h: 28, radius: 3, gap: BAR_CARD_GAP, font: 14, suit: 10 } as const;
+export function barCard(scale: number) {
+  const c = BAR_CARD;
+  return { w: c.w * scale, h: c.h * scale, radius: c.radius * scale, gap: c.gap * scale, font: tableFontSize(c.font, scale), suit: c.suit * scale };
+}
+/** Past this many cards, or where they do not fit, a play is drawn as its first and its last with a dash between. */
+const BAR_CARDS_MOST = 4;
+/** How wide `count` cards of a play stand in the bar: every one, or its two ends around a dash as wide as a card's half. */
+export function barCards(count: number, scale: number, room: number): { ends: boolean; w: number } {
+  const { w, gap } = barCard(scale);
+  const whole = count * w + (count - 1) * gap;
+  if (count <= BAR_CARDS_MOST && whole <= room) return { ends: false, w: whole };
+  return { ends: true, w: 2 * w + 2 * gap + w / 2 };
+}
+
+/** What the last play's name leaves its cards in a half `room` wide: never less than the two ends take. */
+const LAST_PLAY_NAME_LEAST = 48;
+export function lastPlayCardsRoom(room: number, scale: number): number {
+  const { padX, gap } = noticeBox("hudCombo", scale);
+  return room - 2 * padX - gap - LAST_PLAY_NAME_LEAST * scale;
 }
 
 const PANEL_LINES = {
@@ -314,11 +305,8 @@ export function panelParts(scale: number) {
 
 type Glow = { plate: number; dot: number };
 const GLOW: Partial<Record<NoticeSelector, Partial<Record<NoticeTone, Glow>>>> = {
-  "#turn": { lit: { plate: 20.6, dot: DOT }, urgent: { plate: 18, dot: DOT } },
   "#n-vote": { lit: { plate: 20.6, dot: 0 } },
 };
-/** #1265's ember, in points at scale 1: plan 5 changes no ember value, so it stands over `#turn.urgent`'s. */
-const EMBER: Glow = { plate: 18, dot: 9 };
 
 export function selectorGlow(selector: NoticeSelector, tone: NoticeTone, scale: number): Glow {
   const px = GLOW[selector]?.[tone];
@@ -326,9 +314,7 @@ export function selectorGlow(selector: NoticeSelector, tone: NoticeTone, scale: 
 }
 
 export function noticeGlow(kind: NoticeKind, tone: NoticeTone, scale: number): Glow {
-  const spec: NoticeSpec = NOTICES[kind];
-  if (spec.keepsEmber && tone === "urgent") return { plate: EMBER.plate * scale, dot: EMBER.dot * scale };
-  return selectorGlow(spec.selector, tone, scale);
+  return selectorGlow(NOTICES[kind].selector, tone, scale);
 }
 
 export function noticeRise(scale: number, reduceMotion: boolean): number {
@@ -346,7 +332,7 @@ export function noticeTiming(
   reduceMotion: boolean,
 ): { enter: number; hold: number | null; exit: number } {
   const fade: { enter: number; exit: number } = (reduceMotion ? Motion.reduced.mark : null) ?? Motion.mark;
-  if (shape === "chip" || shape === "float") return { enter: fade.enter, hold: Hold.mark, exit: fade.exit };
+  if (shape === "chip" || shape === "float" || shape === "bar") return { enter: fade.enter, hold: Hold.mark, exit: fade.exit };
   const ms = motionMs("notice", reduceMotion);
   return { enter: ms, hold: null, exit: ms };
 }

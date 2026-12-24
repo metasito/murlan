@@ -10,7 +10,6 @@ import {
   actionBtnSize,
   HAND_ZONE_GAP,
   CHIP_H,
-  SIDE_SECTION_W,
   HAND_CROP,
   HAND_ZONE_H,
   handVisibleH,
@@ -51,9 +50,8 @@ describe("layout constants (pinned here; this test is the authority)", () => {
     assert.equal(CARD_W(1), 64);
     assert.equal(CARD_H(1), 90);
     assert.equal(actionBtnSize(1), 64);
-    assert.equal(HAND_ZONE_GAP, 26);
+    assert.equal(HAND_ZONE_GAP, 22);
     assert.equal(CHIP_H(1), 23);
-    assert.equal(SIDE_SECTION_W, 96);
   });
 
   test("CARD_W/CARD_H scale linearly with the short edge, no breakpoints", () => {

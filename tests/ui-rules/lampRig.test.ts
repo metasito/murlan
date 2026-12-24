@@ -27,9 +27,9 @@ import {
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { OFFLINE_CLOCKS, offlineTurnSeconds } from "../../lib/game/turnSchedule.ts";
 import { endsCarry, isRested } from "../../components/table/restEnds.ts";
-import { CHIP_H, seatDirection, type FlyDirection } from "../../components/seatLayout.ts";
+import { seatDirection, type FlyDirection } from "../../components/seatLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { INSETS, NO_INSETS, phoneTable } from "../helpers/phoneTable.ts";
+import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { fixtureBlock, fixtureLine, runFixture } from "../helpers/lanternFixture.ts";
 import { blankCommentsAndStrings, sourcesUnder } from "../helpers/sourceScan.ts";
 
@@ -126,15 +126,6 @@ describe("the lamp rig", () => {
     }
   });
 
-  test("his page reproduces: your light 7 points inside the hand, at [437, 380] and reach 1", () => {
-    const { anchors, scale } = phoneTable(874, 402, INSETS["62/21/62"]);
-    // On his page the turn pill stood over the top seat, which sat that much lower.
-    const pools = lampPools({ ...anchors, top: { ...anchors.top, y: anchors.top.y + CHIP_H(scale) } }, 874, 402);
-    const [x, y, reach] = pools.bottom;
-    assert.deepEqual([Math.round(x), Math.round(y)], [437, 380], `the hand's pool at ${x}, ${y}`);
-    assert.ok(Math.abs(reach - 1) < 1e-3, `the hand's reach ${reach}`);
-  });
-
   test("every seat's light sits the same way round it: straight in, the sides mirrored, as far in per unit of reach", () => {
     for (const { name: phone, width, height } of PHONES) {
       for (const [insets, edges] of Object.entries(INSETS)) {
@@ -192,18 +183,6 @@ describe("the lamp rig", () => {
         const [x, y] = pools[dir];
         const lean = dir === "top" || dir === "bottom" ? x - anchors[dir].x : y - LIGHT_ABOVE - anchors[dir].y;
         assert.ok(Math.abs(lean) < 1e-9, `${players} players: the ${dir} light leans ${lean.toFixed(2)} off its seat`);
-      }
-    }
-  });
-
-  test("the mockup's seats are within 1.2 points of where the app lays them out at its size, its top seat a chip's height lower", () => {
-    const disc = runFixture([fixtureLine("const DISC=")]).DISC as Record<string, [number, number]>;
-    const { anchors, scale } = phoneTable(874, 402, NO_INSETS);
-    for (const [seat, dir] of Object.entries(SEAT).filter(([, d]) => d !== "bottom")) {
-      for (const [k, axis] of (["x", "y"] as const).entries()) {
-        const lifted = dir === "top" && axis === "y" ? CHIP_H(scale) : 0;
-        const off = Math.abs(anchors[dir][axis] + lifted - disc[seat][k]);
-        assert.ok(off <= 1.2, `${seat}'s disc is ${off.toFixed(2)} pt off the app's ${dir} ring in ${axis}`);
       }
     }
   });

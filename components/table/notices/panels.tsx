@@ -144,7 +144,7 @@ function ResultCell({ caption, testID, pop, children }: { caption: string; testI
   return (
     <View style={styles.cell}>
       <Animated.View style={pop}>
-        <NoticeText strong runtime testID={testID}>
+        <NoticeText strong testID={testID}>
           {children}
         </NoticeText>
       </Animated.View>

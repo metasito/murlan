@@ -70,6 +70,8 @@ const FLOOR_GRACE_MS = 1000;
 // Clearance between whatever the banner sits under and the banner itself, and
 // again between the banner and whatever the screen puts below it.
 export const TOP_GAP = 8;
+/** How far over its place it waits, unseen, past the height it hangs at: off the window whatever stands above it. */
+const AWAY = 120;
 /** Long enough that the longest notice (sq's away-summary body, on a 375 pt phone) wraps whole. */
 const MESSAGE_LINES_MAX = 4;
 
@@ -85,7 +87,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
   const insets = useSafeAreaInsets();
   const { width, height } = useOrientedWindow();
   const isLandscape = width > height;
-  const translateY = useSharedValue(-120);
+  const away = useSharedValue(1);
   const opacity = useSharedValue(0);
   const reduceMotion = usePrefersReducedMotion();
 
@@ -97,7 +99,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
 
   // Must precede the effect that reads them — the React Compiler skips any component that mutates a value an effect captured.
   function handlePress() {
-    translateY.value = withTiming(-120, { duration: slideDur });
+    away.value = withTiming(1, { duration: slideDur });
     opacity.value = withTiming(0, { duration: slideDur * 0.75 }, (finished) => {
       if (finished) scheduleOnRN(onDismiss);
     });
@@ -110,11 +112,11 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
       const sticky = notification.sticky === true;
       // The hold is reading time, not motion: under the system's reduced motion
       // Reanimated skips a delay not marked `Never`, and the banner flashes.
-      translateY.value = withTiming(0, { duration: slideDur }, (finished) => {
+      away.value = withTiming(0, { duration: slideDur }, (finished) => {
         if (!finished || sticky) return;
-        translateY.value = withDelay(
+        away.value = withDelay(
           visibleDuration,
-          withTiming(-120, { duration: slideDur }, (finished) => {
+          withTiming(1, { duration: slideDur }, (finished) => {
             if (finished) scheduleOnRN(onDismiss);
           }),
           ReduceMotion.Never
@@ -137,12 +139,12 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
       return () => clearTimeout(floor);
     } else {
       // Instantly reset when dismissed programmatically
-      translateY.value = withTiming(-120, { duration: slideDur });
+      away.value = withTiming(1, { duration: slideDur });
       opacity.value = withTiming(0, { duration: slideDur });
     }
-  }, [notification, opacity, slideDur, onDismiss, translateY]);
+  }, [notification, opacity, slideDur, onDismiss, away]);
 
-  // The resting box, not the animated one — `translateY` never moves it, and
+  // The resting box, not the animated one — the slide never moves it, and
   // that box is what a screen below has to make room for. Derived from
   // `topOffset` rather than from the layout event so that a screen re-reserves
   // when the offset alone changes; only the height needs measuring.
@@ -151,7 +153,7 @@ export default function NotificationBanner({ notification, onDismiss, onMeasure,
   }, [measuredHeight, onMeasure, topOffset]);
 
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
+    transform: [{ translateY: -away.value * (AWAY + topOffset) }],
     opacity: opacity.value,
   }));
 

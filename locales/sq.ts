@@ -405,13 +405,12 @@ export const sq: Record<keyof typeof en, string> = {
   "gameShared.startReasonWonNoExchange": "{{name}} fillon – fitoi (pa shkëmbim)",
   "gameShared.startReasonDismiss": "Prek për të vazhduar",
   "gameShared.you": "Ti",
-  "gameShared.emptyTable": "Tavolinë bosh",
   "gameShared.yourTurn": "Radha jote",
   "gameShared.dealing": "Shpërndarja",
-  "gameShared.turnOf": "Radha e {{name}}",
+  "gameShared.turnOf": "{{name}}",
   "gameShared.roundOver": "Raundi mbaroi",
   "gameShared.matchOver": "Ndeshja mbaroi",
-  "gameShared.passedLabel": "KALOI",
+  "gameShared.passedLabel": "Kaloi",
 
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Lëvizja jote nuk arriti në tavolinë. Kontrollo lidhjen dhe provo sërish.",
@@ -427,7 +426,7 @@ export const sq: Record<keyof typeof en, string> = {
   "game.endMatchVoteTallyVoted": "{{votes}} nga {{total}} u pajtuan. Prek për të tërhequr votën tënde.",
 
   // -------------------------------------------------------------- gameTable.*
-  "gameTable.seatReconnecting": "Po rilidhet… {{seconds}}s",
+  "gameTable.seatReconnecting": "Kthehet… {{seconds}}s",
   "gameTable.rotateTitle": "Ktheje pajisjen anash",
   "gameTable.rotateBody": "Tavolina ka nevojë për anën e gjatë.",
   "gameTable.rotateUnlockBody": "Nëse mbetet drejt, çaktivizo bllokimin e rrotullimit në telefon.",
@@ -487,7 +486,8 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.a11yCardMoved": "{{card}} u zhvendos në pozicionin {{position}} nga {{total}}.",
   "gameTable.a11yHandSelected_one": "{{count}} e zgjedhur.",
   "gameTable.a11yHandSelected_other": "{{count}} të zgjedhura.",
-  "scorePill.you": "Ti",
+  "scorePill.place": "vendi {{position}}",
+  "scorePill.of": "/{{target}} pikë",
   "scorePill.standings": "Renditja",
   "scorePill.race": "Deri në {{target}} pikë",
   "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",

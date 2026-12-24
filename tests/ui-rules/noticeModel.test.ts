@@ -2,8 +2,8 @@
 // tests/e2e/fixtures/lantern-table/index.html by selector, never back from the module.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Colors, NoticePalette } from "../../lib/tokens.ts";
-import { markAt, NOTICES, noticeBlink, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, selectorGlow, type NoticeKind } from "../../components/table/noticeModel.ts";
+import { Colors, NoticePalette, TableLook } from "../../lib/tokens.ts";
+import { NOTICES, noticeBlink, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
 
 const STAGE = 402 / 390;
 const at = (px: number, scale: number) => (px / STAGE) * scale;
@@ -11,26 +11,35 @@ const SCALES = [0.82, 1, 402 / 390, 1.13, 2];
 const near = (actual: number, expected: number, what: string) =>
   assert.ok(Math.abs(actual - expected) < 0.05, `${what}: ${actual} is not the mockup's ${expected}`);
 
-test("the last play's line is a caption with no plate, at every scale, 412- and 430-pt phones included", () => {
-  for (const s of [...SCALES, 1.07]) {
-    const box = noticeBox("hudCombo", s);
-    near(box.height ?? NaN, 15 * s, `height at ${s}`);
-    assert.equal(box.padX, 0, `padding at ${s}`);
-    near(box.gap, 7 * s, `gap at ${s}`);
-    near(box.fontSize, Math.max(9 * s, 10), `type at ${s}`);
-    near(box.tracking, 1.5 * s, `tracking at ${s}`);
-    near(box.strongTracking, 0.6 * s, `strong tracking at ${s}`);
-    assert.equal(box.bold, false);
+test("the bar's two halves and a seat's mark are set in the furniture's own points, with nothing tracked", () => {
+  for (const s of SCALES) {
+    for (const [kind, px] of [["turn", { height: 40, padX: 12, gap: 7, radius: 10, font: 15, strong: 16 }], ["hudCombo", { height: 40, padX: 10, gap: 8, radius: 10, font: 15, strong: 15 }], ["passed", { height: 16, padX: 0, gap: 0, radius: 0, font: 13, strong: 13 }]] as const) {
+      const box = noticeBox(kind, s);
+      near(box.height ?? NaN, px.height * s, `${kind} height at ${s}`);
+      near(box.padX, px.padX * s, `${kind} padding at ${s}`);
+      near(box.gap, px.gap * s, `${kind} gap at ${s}`);
+      near(box.radius, px.radius * s, `${kind} radius at ${s}`);
+      near(box.fontSize, Math.max(px.font * s, 10), `${kind} type at ${s}`);
+      near(box.strongFontSize, Math.max(px.strong * s, 10), `${kind} strong type at ${s}`);
+      assert.deepEqual([box.tracking, box.strongTracking], [0, 0], kind);
+    }
   }
-  assert.equal(noticeBox("hudCombo", 1.07).fontSize, 10);
+  assert.deepEqual(noticeBox("turn", 1).runtime, { strong: { chars: 2 } });
+  assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "lit", "neutral", "ok", "urgent"]);
+});
+
+test("the bar is ink, solid gold on the viewer's move, and a seat's marks have no plate", () => {
+  const { neutral, lit, quiet } = NoticePalette.bar;
+  assert.deepEqual([neutral.fill, neutral.ink], [TableLook.ink, TableLook.ivory]);
+  assert.deepEqual([lit.fill, lit.ink], ["#FFD21E", "#12131B"]);
+  assert.equal(quiet.fill, Colors.bgClear);
+  for (const kind of ["passed", "reconnecting", "vacated"] as const) assert.deepEqual([NOTICES[kind].shape, NOTICES[kind].tones], ["bar", ["quiet"]], kind);
 });
 
 test("every selector's box is the mockup's", () => {
   const MOCKUP = {
     ".chip": { height: 23.7, padX: 12, gap: 6, font: 10, tracking: 1.55, bold: false },
-    "#turn": { height: 23.7, padX: 13, gap: 7, font: 10, strongFont: 12, tracking: 1.55, bold: false },
     ".floatchip": { height: 23.7, padX: 12, gap: 6, font: 10, tracking: 1.55, bold: false },
-    ".passo": { height: 17, padX: 7, gap: 0, font: 8, tracking: 0.4, radius: 8, bold: true },
     ".cchip": { height: 15, padX: 9, gap: 0, font: 9, tracking: 1.5, bold: true },
     "#score": { padX: 10, gap: 6, font: 9.5, tracking: 2, radius: 12, bold: true },
   } as const;
@@ -45,8 +54,8 @@ test("every selector's box is the mockup's", () => {
       near(box.strongTracking, at(px.tracking, s), `${selector} strong tracking at ${s}`);
       assert.equal(box.bold, px.bold, `${selector} weight`);
       near(box.fontSize, Math.max(at(px.font, s), 10), `${selector} type at ${s}`);
-      near(box.strongFontSize, Math.max(at("strongFont" in px ? px.strongFont : px.font, s), 10), `${selector} b at ${s}`);
-      if ("radius" in px) near(box.radius, at(px.radius, s), `${selector} radius at ${s}`);
+      near(box.strongFontSize, Math.max(at(px.font, s), 10), `${selector} b at ${s}`);
+      if ("radius" in px) near(box.radius, at(Number(px.radius), s), `${selector} radius at ${s}`);
     }
   }
 });
@@ -65,50 +74,10 @@ test("the who-starts panel takes G1's numbers, and its lines keep the table's fl
   }
 });
 
-// `.passo` is content-box: 15 px and its two 1 px edges. `.seat[data-side] .passo` is centred by translateX(-50%).
-test("a seat mark is a .passo at the mockup's place: 60 left of the top disc, 27 under a side disc", () => {
-  for (const kind of ["passed", "reconnecting", "vacated"] as const) {
-    assert.deepEqual({ shape: NOTICES[kind].shape, selector: NOTICES[kind].selector }, { shape: "chip", selector: ".passo" }, kind);
-  }
-  for (const s of SCALES) {
-    near(markAt("top", s).x, at(-60, s), `top x at ${s}`);
-    near(markAt("top", s).y, at(-8, s), `top y at ${s}`);
-    near(markAt("side", s).x, 0, `side x at ${s}`);
-    near(markAt("side", s).y, at(27, s), `side y at ${s}`);
-  }
-});
-
-test("the lit and urgent pills glow as #turn.lit and #turn.urgent do, and no other selector glows", () => {
-  for (const s of SCALES) {
-    near(selectorGlow("#turn", "lit", s).plate, at(20.6, s), `lit glow at ${s}`);
-    near(selectorGlow("#turn", "lit", s).dot, at(6, s), `#turn.lit .dot glow at ${s}`);
-    near(selectorGlow("#turn", "urgent", s).plate, at(18, s), `urgent glow at ${s}`);
-    assert.deepEqual(selectorGlow("#turn", "neutral", s), { plate: 0, dot: 0 });
-    near(selectorBox("#turn", s).dot, at(6, s), `#turn .dot at ${s}`);
-    for (const selector of [".chip", ".floatchip", ".passo", ".cchip", "#score", "#panel"] as const) {
-      assert.deepEqual(selectorGlow(selector, "lit", s), { plate: 0, dot: 0 }, `${selector} lit`);
-      assert.deepEqual(selectorGlow(selector, "urgent", s), { plate: 0, dot: 0 }, `${selector} urgent`);
-    }
-  }
-});
-
-// #1265's ember (the turn chip on main before plan 5): the dot glowing 9 pt, the plate 18 pt.
-test("the ember pill keeps #1265's glow at every scale", () => {
-  for (const s of [...SCALES, 1.07]) {
-    near(noticeGlow("turn", "urgent", s).plate, 18 * s, `ember glow at ${s}`);
-    near(noticeGlow("turn", "urgent", s).dot, 9 * s, `ember dot glow at ${s}`);
-    assert.deepEqual(noticeGlow("turn", "lit", s), selectorGlow("#turn", "lit", s));
-  }
-});
-
-test("the turn pill is #turn's box at every scale, its count #turn b's 12 px", () => {
-  for (const s of [...SCALES, 1.07]) {
-    const { runtime, ...box } = noticeBox("turn", s);
-    assert.deepEqual({ ...box, runtime: {} }, selectorBox("#turn", s));
-    assert.deepEqual(runtime, { strong: { chars: 2 } });
-    near(noticeBox("turn", s).strongFontSize, Math.max(at(12, s), 10), `#turn b at ${s}`);
-  }
-  assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "lit", "neutral", "ok", "urgent"]);
+test("a vote still to answer is the one notice that glows", () => {
+  for (const s of SCALES)
+    for (const kind of Object.keys(NOTICES) as NoticeKind[]) for (const tone of ["lit", "urgent", "neutral"] as const)
+      assert.equal(noticeGlow(kind, tone, s).plate > 0, NOTICES[kind].selector === "#n-vote" && tone === "lit", `${kind} ${tone}`);
 });
 
 test("the connection tones are #turn.ok and #turn.bad; the dot blinks as .net's 0.9 s, still under reduced motion", () => {
@@ -159,9 +128,9 @@ test("pills and panels take 160 ms; marks and floats 100 in, a 1000 hold, 100 ou
 
 test("mark text never renders under the table's floor of 10 (Q3)", () => {
   for (const s of SCALES) {
-    for (const mark of [".passo", ".cchip"] as const) assert.ok(selectorBox(mark, s).fontSize >= 10, `${mark} at ${s}`);
+    assert.ok(selectorBox(".cchip", s).fontSize >= 10, `.cchip at ${s}`);
+    assert.ok(noticeBox("passed", s).fontSize >= 10, `a seat's mark at ${s}`);
   }
-  assert.equal(selectorBox(".passo", 1).fontSize, 10);
   assert.equal(selectorBox(".cchip", 1).fontSize, 10);
 });
 

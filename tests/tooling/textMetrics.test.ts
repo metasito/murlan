@@ -62,7 +62,10 @@ test("every locale is measured for every key the spec names, and the spec is not
   for (const locale of SUPPORTED_LOCALES) {
     const runs = runsOf(TEXT_METRICS, locale);
     assert.equal(runs.length, specKeys.length, `${locale} measures ${runs.length} of ${specKeys.length} runs`);
-    for (const [key, run] of runs) assert.ok(run.units > 0, `${locale} ${key} shaped to no width`);
+    for (const [key, run] of runs) {
+      const words = (catalogs[locale] as Record<string, string>)[key.slice(key.indexOf(":") + 1)]!.replace(/\{\{\w+\}\}/g, "").trim();
+      assert.equal(run.units > 0, words !== "", `${locale} ${key} shaped to ${run.units}`);
+    }
   }
   for (const [name, face] of Object.entries(TEXT_METRICS.faces)) assert.ok(face.widestGlyph > 0, `${name} has no glyph`);
 });
@@ -130,7 +133,6 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "components/CardView.tsx": { why: "a card's spoken hint", keys: ["cardView.selectedA11yHint"], opaque: [] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat", "cards.rankNumberPlural"], opaque: ["rankSpokenName: t(key)", "rankSpokenPlural: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
-  "components/table/scorePillModel.ts": { why: "the score pill's words, priced glyph by glyph; the pill is no notice kind", keys: ["scorePill.standings", "scorePill.you"], opaque: [] },
   "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint"], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
   "components/table/hand.tsx": { why: "the hand's spoken name and move actions", keys: ["gameTable.moveCardLeft", "gameTable.moveCardRight", "tutorial.yourHand"], opaque: [] },
   "context/NotificationContext.tsx": { why: "a notification's words, which the table note draws as a runtime run bounded by noticeBox", keys: ["common.error"], opaque: [] },
@@ -364,9 +366,9 @@ test("a file that hands a notice its words as a prop is scanned, .tsx included",
   const seats = "components/table/seats.tsx";
   const real = noticeSources();
   for (const file of [seats, "components/GameTable.tsx", "components/table/hand.tsx", "components/table/pile.tsx"]) assert.ok(file in real, `${file} imports a notice and is not scanned`);
-  const mark = 'scale={scale} />}';
-  assert.ok(read(seats).includes(`<PassedMark side={place === "top" ? "top" : "side"} disc={disc} ${mark}`), "the plant found no PassedMark");
-  const planted = noticeSources({ [seats]: read(seats).replace(`disc={disc} ${mark}`, `disc={disc} label={t("game.passedShort")} ${mark}`) });
+  const mark = "<PassedMark scale={u} />";
+  assert.ok(read(seats).includes(mark), "the plant found no PassedMark");
+  const planted = noticeSources({ [seats]: read(seats).replace(mark, '<PassedMark label={t("game.passedShort")} scale={u} />') });
   assert.deepEqual(unmeasured(planted), [`${seats}: t("game.passedShort") is not measured`]);
 });
 

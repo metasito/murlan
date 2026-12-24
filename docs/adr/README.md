@@ -30,7 +30,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0021](0021-suits-in-text-fall-back-to-the-system-symbol-face.md) | Suits and a few marks in text fall back to the system symbol face | Accepted | Card art is vector; suits in copy use the platform symbol face. |
 | [0022](0022-the-approved-look-is-pictures-of-the-game.md) | The approved look is pictures of the game, not a mockup | Accepted | `tests/e2e/look.spec.ts` compares the game with committed pictures; the change that moves one re-records it for the owner to approve. |
 | [0023](0023-the-server-tells-a-rejoin-run-its-grace.md) | The server tells a rejoin run its grace, not its deadline | Accepted | `game:rejoin_failed` carries `graceMs`, a duration the client counts from its first ask. |
-| [0024](0024-the-table-surface.md) | The table is one plain surface | Accepted | Edge to edge. |
+| [0024](0024-the-table-surface.md) | The table is a still picture | Accepted | One picture per colour. |
 
 ## Writing one
 

@@ -198,9 +198,6 @@ describe("a chosen card on your own turn", () => {
   }
 });
 
-/** The rise before it grew with the room: a fixed 16/90 of the card. */
-const OLD_LIFT_SHARE = 16 / 90;
-
 describe("how far a chosen card rises", () => {
   const SIZES = [...PHONES, SE_SECOND_GEN, { name: "iPhone 15 Pro Max", width: 932, height: 430 }, { name: "iPad", width: 1024, height: 768 }];
   const rowAt = (width: number, height: number, n: number, ceiling?: number) => {
@@ -217,9 +214,12 @@ describe("how far a chosen card rises", () => {
     return { row, size, table };
   };
   for (const phone of SIZES) {
-    test(`${phone.name} ${phone.width}x${phone.height}: a lone card rises well past the old headroom`, () => {
-      const { row, size } = rowAt(phone.width, phone.height, 1);
-      assert.ok(row.lift > size.h * OLD_LIFT_SHARE * 1.5, `lift ${row.lift.toFixed(1)}`);
+    test(`${phone.name} ${phone.width}x${phone.height}: a chosen card rises its whole share, and its foot stays under the glass`, () => {
+      for (const n of [1, 13]) {
+        const { row, size } = rowAt(phone.width, phone.height, n);
+        assert.ok(Math.abs(row.lift - size.h * LIFT_SHARE) < 0.25, `${n} cards: lift ${row.lift.toFixed(1)}`);
+        for (const c of row.cards) assert.ok(row.lift <= -c.bottom + 1e-6, `${n} cards: a card's foot, ${-c.bottom} under the glass, shows at a lift of ${row.lift}`);
+      }
     });
     test(`${phone.name} ${phone.width}x${phone.height}: the rise never shrinks as the room grows`, () => {
       let last = -Infinity;
@@ -228,12 +228,6 @@ describe("how far a chosen card rises", () => {
         assert.ok(row.lift >= last - 1e-9 && row.lift >= 0, `ceiling ${ceiling}: ${row.lift} after ${last}`);
         last = row.lift;
       }
-    });
-  }
-  for (const phone of [PHONES[0], SE_SECOND_GEN, { name: "iPad", width: 1024, height: 768 }]) {
-    test(`${phone.name}: a full four-seat hand rises more than the old headroom`, () => {
-      const { row, size } = rowAt(phone.width, phone.height, 13);
-      assert.ok(row.lift > size.h * OLD_LIFT_SHARE * 1.2, `lift ${row.lift.toFixed(1)}`);
     });
   }
 });

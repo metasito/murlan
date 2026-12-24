@@ -7,10 +7,12 @@ import { useTranslation } from "@/lib/i18n";
 import { clockRunningOut, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
 import { chipConnection, type ConnectionNote } from "../connectionNote";
-import { chipDrawsSeconds, urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
-import { NoticeDot, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
+import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
+import { NoticeCards, NoticeDot, NoticeDrain, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
-import { noticeBox } from "../noticeModel";
+import { lastPlayCardsRoom, noticeBox } from "../noticeModel";
+import { useClockDrain } from "../useClockDrain";
+import type { Card } from "@/lib/game/gameEngine";
 import { useClockFade } from "../useClockFade";
 import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from "../countdown";
 
@@ -26,7 +28,7 @@ export function OfflinePill({ scale, shown = true }: { scale: number; shown?: bo
   );
 }
 
-/** The last play, or the empty table, in one quiet line under the turn pill. */
+/** The last play in the bar's right half: its cards, small, and what it is called. */
 export function HudComboPill({
   scale,
   room,
@@ -34,22 +36,14 @@ export function HudComboPill({
   shown = true,
 }: {
   scale: number;
-  room?: number;
+  room: number;
   shown?: boolean;
-  play: { name: string; combo: string; mark?: "bomb" | "royal" | null } | null;
+  play: { cards: readonly Card[]; combo: string };
 }) {
-  const { t } = useTranslation();
   return (
-    <TableNotice kind="hudCombo" tone="neutral" scale={scale} room={room} shown={shown}>
-      {play === null ? (
-        <NoticeText>{t("gameShared.emptyTable")}</NoticeText>
-      ) : (
-        <>
-          <NoticeText runtime>{play.name}</NoticeText>
-          {play.mark && <NoticeIcon name={play.mark === "bomb" ? "flame" : "star"} testID="hud-combo-mark" />}
-          <NoticeText strong>{play.combo}</NoticeText>
-        </>
-      )}
+    <TableNotice kind="hudCombo" tone="neutral" scale={scale} room={room} shown={shown} joins="left">
+      <NoticeCards cards={play.cards} room={lastPlayCardsRoom(room, scale)} />
+      <NoticeText strong>{play.combo}</NoticeText>
     </TableNotice>
   );
 }
@@ -68,8 +62,8 @@ type TurnChipProps = {
   active: boolean;
   /** False keeps an active clock counting toward its deadline without drawing it: the table has not shown the turn yet. */
   revealed?: boolean;
-  /** True while PASSA and GIOCA carry the deadline: the chip leaves them the seconds they draw (`chipDrawsSeconds`). */
-  keyClock?: boolean;
+  /** The last play stands against its right side. */
+  joined?: boolean;
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
@@ -117,7 +111,7 @@ export function WindowTurnChip({
   spokenSeat,
   connection: carried = null,
   revealed = true,
-  keyClock = false,
+  joined = false,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
@@ -146,7 +140,8 @@ export function WindowTurnChip({
   }, [runningOut, countdown.key]);
 
   const muted = connection?.state === "reconnecting" || connection?.state === "lost" || connection?.state === "offline";
-  const count = useClockFade(active && chipDrawsSeconds({ revealed, keyClock }, timeLeft, seconds) && (!connection || muted) ? timeLeft : null, String);
+  const count = useClockFade(active && revealed && (!connection || muted) ? timeLeft : null, String);
+  const drain = useClockDrain(countdown, active && revealed && !connection);
   const countFade = useAnimatedStyle(() => ({ opacity: count.opacity.value }));
   const threshold = urgentThresholdSeconds(seconds);
   const ember = lit && active && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
@@ -174,13 +169,13 @@ export function WindowTurnChip({
   // The plate draws the words the group's name, or the button's, already says.
   const plate = (
     <View {...a11yHidden()}>
-      <TableNotice kind="turn" tone={tone} scale={scale} size={size}>
-        <NoticeDot testID="turn-chip-dot" blink={connection?.state === "reconnecting"} />
+      <TableNotice kind="turn" tone={tone} scale={scale} size={size} joins={joined ? "right" : undefined}>
+        {connection && <NoticeDot testID="turn-chip-dot" />}
         {action ? (
-          <View style={styles.overKey}>
+          <>
             <NoticeText>{connection.text}</NoticeText>
             <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>
-          </View>
+          </>
         ) : (
           <NoticeText>{connection ? connection.text : chipText}</NoticeText>
         )}
@@ -191,6 +186,7 @@ export function WindowTurnChip({
             </NoticeText>
           </Animated.View>
         )}
+        {active && revealed && !connection && <NoticeDrain left={drain} />}
       </TableNotice>
     </View>
   );
@@ -219,6 +215,5 @@ export function WindowTurnChip({
 
 const styles = StyleSheet.create({
   clock: { marginLeft: "auto" },
-  overKey: { flexShrink: 1, alignItems: "flex-start" },
   target: { minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

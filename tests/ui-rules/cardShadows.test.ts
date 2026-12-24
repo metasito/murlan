@@ -22,10 +22,9 @@ describe("the card shadows are the owner's ruling, not the mockup's", () => {
   test("a face's or back's contact is its own view's, which reads no lamp; no canvas draws a card on a card", () => {
     const src = (file: string) => fs.readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), "utf8");
     const view = src("components/CardView.tsx");
-    assert.match(view, /cardContacts\(\)\.view\(shadowKind\(rectKey, \{ back: faceDown \}\)\)/);
     assert.match(src("components/table/feltCanvas.tsx"), /cardContacts\(\)\.felt/);
     for (const file of ["components/CardView.tsx", "components/table/feltCanvas.tsx"]) assert.doesNotMatch(src(file), /drawsBoxShadow|viewContact\(|feltContactPaths\(/, file);
-    assert.match(view, /cardContact\(/);
+    assert.match(view, /cardShadow\(/);
     assert.doesNotMatch(src("lib/theme.ts").match(/export function cardContact[\s\S]*?\n}/)![0], /fall|cast|TABLE_CAST/);
     assert.deepEqual(fs.readdirSync(fileURLToPath(new URL("../../components/table/", import.meta.url))).filter((f) => /^handShade/.test(f)), []);
   });

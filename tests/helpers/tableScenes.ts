@@ -4,7 +4,6 @@
 import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
 import { CHIP_KEYS, turnPresentation } from "../../components/turnTimerUi.ts";
 import { comboLabel } from "../../components/table/noticeModel.ts";
-import { comboMark } from "../../lib/comboName.ts";
 import { exchangeNotes, type ExchangeView } from "../../components/table/exchangeModel.ts";
 import type { ExchangeAnnounceData } from "../../lib/game/sharedGameFlow.ts";
 import { createDeck, type Card, type Combination, type GameState } from "../../lib/game/gameEngine.ts";
@@ -13,13 +12,16 @@ import { CAPTURE_VIEWER_SEAT, captureGameState, type CaptureState } from "../../
 import { seatDirection, type OpponentSide } from "../../components/seatLayout.ts";
 import type { TableState } from "../../components/tableRects.ts";
 import { catalogs, templateParts, translate, type Locale } from "../../shared/i18n.ts";
-import { tableScale } from "../../components/cardFaceModel.ts";
-import { pillUnit, pricedWords, type PillWords } from "../../components/table/scorePillModel.ts";
+import { tableLayout } from "../../components/tableLayout.ts";
+import type { EdgeInsets } from "../../components/tableFrame.ts";
+import { pricedWords, type PillWords } from "../../components/table/scorePillModel.ts";
 
 /** The score pill's words for `total` of `target` at `place`, priced as the pill sets them on this window's table. */
-export function scoreWords(locale: Locale, window: { width: number; height: number }, { total, target, place }: { total: number; target: number; place: 1 | 2 | 3 | 4 }): PillWords {
-  const t = (key: TranslationKey) => translate(locale, key);
-  return pricedWords(pillUnit(tableScale(window)), locale, t, { total, target, place: t(`result.position${place}`) }, 1, "snapped");
+export function scoreWords(locale: Locale, window: { width: number; height: number; insets?: EdgeInsets; reactions?: boolean }, { total, target, place }: { total: number; target: number; place: 1 | 2 | 3 | 4 }): PillWords {
+  const layout = tableLayout({ insets: { top: 0, bottom: 0, left: 0, right: 0 }, ...window });
+  const position = translate(locale, `result.position${place}`);
+  const says = layout.pill.brief ? { place: position, of: `/${target}` } : { place: translate(locale, "scorePill.place", { position }), of: translate(locale, "scorePill.of", { target }) };
+  return pricedWords(layout.furniture, locale, { ...says, total }, 1, "snapped");
 }
 
 export const tagged = ((key: TranslationKey, params?: Record<string, string | number>) =>
@@ -81,12 +83,10 @@ export function turnScenes(name: string): { name: string; turn: NoticeContent }[
   return states.map((s) => ({ name: say(s), turn: [DOT, runsOf(say(s), "text"), CLOCK] }));
 }
 
-/** The pill for a play on top of the pile: who played it, and what. */
-export function comboScene(combo: Combination | null, by: { you: boolean; name: string }): NoticeContent {
+/** The bar's right half for a play on top of the pile: its cards and what it is called. */
+export function comboScene(combo: Combination | null): NoticeContent {
   const label = comboLabel(combo, tagged);
-  if (label === null) return [runsOf(tagged("gameShared.emptyTable"), "text")];
-  const who: NoticePart = by.you ? runsOf(tagged("gameShared.you"), "text") : { runtime: "text", text: by.name };
-  return comboMark(combo?.type) === null ? [who, runsOf(label, "strong")] : [who, ICON, runsOf(label, "strong")];
+  return label === null || combo === null ? [] : [{ cards: combo.cards.length }, runsOf(label, "strong")];
 }
 
 /** Each chair's view of an open exchange between two players called `name`. */
@@ -181,7 +181,7 @@ export function gameTable(game: GameState): DrawnTable {
 export function wordsOf(content: NoticeContent, locale: Locale): string {
   return content
     .map((part) => {
-      if ("dot" in part || "icon" in part) return "";
+      if (!("runtime" in part || "runs" in part)) return "";
       if ("runtime" in part) return part.text ?? "";
       return part.runs
         .map(({ run, slots }) => {
@@ -208,7 +208,7 @@ export function drawnChips(
 ): { combo: NoticeContent | null; turn: NoticeContent | null; note: NoticeContent | null } {
   const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards, locale);
   const combos = [
-    comboScene(table.game.lastPlayedCombination, { you: table.game.lastPlayedBy === CAPTURE_VIEWER_SEAT, name: table.lastBy ?? "" }),
+    comboScene(table.game.lastPlayedCombination),
     ...exchange.map((s) => s.combo),
   ];
   const digits = read.turn.match(/\d+$/)?.[0];

@@ -405,13 +405,12 @@ export const en = {
   "gameShared.startReasonWonNoExchange": "{{name}} starts – won (no exchange)",
   "gameShared.startReasonDismiss": "Tap to continue",
   "gameShared.you": "You",
-  "gameShared.emptyTable": "Table clear",
   "gameShared.yourTurn": "Your turn",
   "gameShared.dealing": "Dealing",
-  "gameShared.turnOf": "{{name}}'s turn",
+  "gameShared.turnOf": "{{name}}",
   "gameShared.roundOver": "Round over",
   "gameShared.matchOver": "Match over",
-  "gameShared.passedLabel": "PASSED",
+  "gameShared.passedLabel": "Passed",
 
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Your move did not reach the table. Check your connection and try again.",
@@ -427,7 +426,7 @@ export const en = {
   "game.endMatchVoteTallyVoted": "{{votes}} of {{total}} agreed. Tap to withdraw your vote.",
 
   // -------------------------------------------------------------- gameTable.*
-  "gameTable.seatReconnecting": "Reconnecting… {{seconds}}s",
+  "gameTable.seatReconnecting": "Rejoining… {{seconds}}s",
   "gameTable.rotateTitle": "Turn your device sideways",
   "gameTable.rotateBody": "The table needs the long edge.",
   "gameTable.rotateUnlockBody": "If it stays upright, switch off your phone's rotation lock.",
@@ -487,7 +486,8 @@ export const en = {
   "gameTable.a11yCardMoved": "{{card}} moved to position {{position}} of {{total}}.",
   "gameTable.a11yHandSelected_one": "{{count}} selected.",
   "gameTable.a11yHandSelected_other": "{{count}} selected.",
-  "scorePill.you": "You",
+  "scorePill.place": "{{position}} place",
+  "scorePill.of": "/{{target}} points",
   "scorePill.standings": "Standings",
   "scorePill.race": "Match to {{target}} points",
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, {{position}} place.",

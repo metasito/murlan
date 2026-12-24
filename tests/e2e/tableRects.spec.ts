@@ -8,7 +8,7 @@ import { installVirtualClock, stepUntil } from "./helpers/virtualClock";
 import { openOnlineTable } from "./helpers/onlineTable";
 import { PHONES } from "./helpers/phones";
 import { INSETS } from "../helpers/phoneTable";
-import { misfits, RAIL, settled } from "./helpers/drawnRects";
+import { CORNER_KEYS, misfits, settled } from "./helpers/drawnRects";
 import { check, open } from "./helpers/tableRectsCheck";
 import { tableRects } from "../../components/tableRects";
 import { captureGameState, captureStateById, type CaptureState } from "../../lib/captureStates";
@@ -135,13 +135,13 @@ test.describe("the side seats and the hand are drawn in the solver's rects, and 
     });
 });
 
-test("the rail's knobs are drawn in the solver's rects: online", async ({ browser, baseURL }) => {
+test("the corner keys are drawn in the solver's rects: online", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
   const table = await openOnlineTable(browser, baseURL!, { playerCount: 2, gameMode: "free_for_all", viewport: { width: SIXTEEN.width, height: SIXTEEN.height } });
   try {
-    const got = await settled(table.page, RAIL);
-    const solved = tableRects({ width: SIXTEEN.width, height: SIXTEEN.height, insets: INSETS["0/0"], locale: "it", state: { seats: { top: null, left: null, right: null }, hand: { cards: 0, onTurn: false, faceDown: false }, pile: 0, chips: { combo: [], turn: [] } } });
-    expect(misfits(got, solved, RAIL), "iPhone 16 Pro, online").toEqual([]);
+    const got = await settled(table.page, CORNER_KEYS);
+    const solved = tableRects({ width: SIXTEEN.width, height: SIXTEEN.height, insets: INSETS["0/0"], locale: "it", reactions: true, state: { seats: { top: null, left: null, right: null }, hand: { cards: 0, onTurn: false, faceDown: false }, pile: 0, chips: { combo: [], turn: [] } } });
+    expect(misfits(got, solved, CORNER_KEYS), "iPhone 16 Pro, online").toEqual([]);
   } finally {
     await table.close();
   }

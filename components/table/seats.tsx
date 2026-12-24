@@ -1,24 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, View, StyleSheet, type TextProps, type TextStyle, type ViewProps } from "react-native";
+import { Image, PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "react-native";
 import { TableText } from "./TableText";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
-import { mockupPx, NOTICE_FACES, seatBadgeH, type SeatBadge } from "./noticeModel";
-import {
-  drawnDisc,
-  seatLabelH,
-  seatBadgeSlot,
-  SEAT_COUNT,
-  seatCountRise,
-  seatNameRise,
-  SEAT_LABEL_ALIGN,
-  seatAnchor,
-  seatLabelLeft,
-  seatLabelW,
-  seatNameSet,
-  OPP_LABEL_MAX_W,
-  type OpponentSide,
-} from "@/components/seatLayout";
-import { seatLabelRise } from "@/components/fanGeometry";
+import { NOTICE_FACES } from "./noticeModel";
+import { seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
+import { keyScale, SEAT_COUNT, SEAT_RING, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
+import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
 import { passedSeats } from "@/components/passes";
 import { handCountOf } from "@/shared/protocol";
@@ -44,14 +31,13 @@ import { LinearGradient } from "expo-linear-gradient";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, LastCard, makeShadow, Motion, motionMs, Spacing, TEAM_RING, TeamColor, Tracking, withAlpha, type Team } from "@/lib/theme";
-import { nameInitial } from "@/lib/game/initials";
+import { Font, LastCard, Motion, motionMs, TableLook, TeamColor, type Team } from "@/lib/theme";
 import { placementMetal, positionLabel } from "@/lib/placement";
 import { SEATS_MAX } from "@/shared/seats";
 import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { repeatTimes, thereAndBack, useAmbient } from "@/lib/motion";
+import { repeatTimes } from "@/lib/motion";
 import type { Combination, Player } from "@/lib/game/gameEngine";
 import { useRingProbe } from "@/lib/diagnostics";
 import { webDeps } from "@/lib/platform";
@@ -125,19 +111,11 @@ function useArrivedCount(arrivals: DealArrivals | undefined): number {
 
 // ─── SeatRing ─────────────────────────────────────────────────────────────────
 //
-// A seat is one dark disc with a gold rule around it: a chip on the cloth, not
-// a photo. Everything the seat has to say rides on it — the initials in the
-// middle, the cards left in a badge at its foot, and, while the seat is on
-// move, the turn's own clock sweeping the rim.
+// A seat is a medal off the table's rim, its player's figure standing out of it. While the seat is on
+// move a gold ring stands round the medal and drains with the turn's own clock.
 
-/** How far the countdown ring stands off the disc, and how thick it is drawn. */
-const RING_GAP = 4;
-const RING_STROKE = 2;
-/**
- * A turn signal the prototype has no equivalent for — deliberate, not an
- * unswept leftover of the port.
- */
-const RING_PING_SCALE = 1.45;
+const RING_STROKE = 4;
+const RING_PING_SCALE = 1.25;
 const RING_PULSE_LOW = 0.6;
 
 /** A hold stops the sweep where it stands, and it runs on from there once released. */
@@ -165,7 +143,7 @@ export function CountdownRing({
   fade: SharedValue<number>;
 }) {
   const stroke = RING_STROKE * scale;
-  const box = size + RING_GAP * 2 * scale;
+  const box = size + 2 * SEAT_RING * scale;
   const r = (box - stroke) / 2;
   const swept = useSharedValue(0);
   const urgent = useSharedValue(0);
@@ -234,9 +212,9 @@ export function CountdownRing({
   // sweep is a transform: opacity composites, an animated stroke re-rasterises.
   const half = (d: string, gold: typeof rightGold, red: typeof rightRed, testID: string) => (
     <>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, gold]}>{arc(d, Colors.goldLit)}</Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, gold]}>{arc(d, TableLook.gold)}</Animated.View>
       <Animated.View testID={testID} pointerEvents="none" style={[StyleSheet.absoluteFill, red]}>
-        {arc(d, Colors.danger)}
+        {arc(d, TableLook.red)}
       </Animated.View>
     </>
   );
@@ -247,7 +225,7 @@ export function CountdownRing({
       pointerEvents="none"
       style={[
         seatStyles.ring,
-        { top: -RING_GAP * scale, left: -RING_GAP * scale, width: box, height: box },
+        { top: -SEAT_RING * scale, left: -SEAT_RING * scale, width: box, height: box },
         pulseStyle,
       ]}
     >
@@ -271,22 +249,26 @@ export function CountdownRing({
   );
 }
 
-/** One full brighten-and-fade cycle of the focus-mode breathing ring. */
-const BREATHE_MS = 3400;
-const BREATHE = thereAndBack({ opacity: 0.35 }, { opacity: 1 });
-const BREATHE_RESTING = { opacity: 0.35 };
-const BREATHE_OFF = { opacity: 0 };
-const BREATHE_GLOW = 30;
+const BUST: Record<OpponentSide, () => number> = {
+  right: () => require("../../assets/images/table/bust_right.webp") as number,
+  top: () => require("../../assets/images/table/bust_top.webp") as number,
+  left: () => require("../../assets/images/table/bust_left.webp") as number,
+};
+/** The figure's picture in medals: its size, and where the medal's middle falls in it. */
+const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
+/** The medal's dark rim and the light line round it, as spreads off its face, in points of the furniture. */
+const MEDAL_RIM = 2.5;
+const MEDAL_EDGE = 4;
+const MEDAL_SHADE = { y: 6, blur: 12 };
+const TEAM_RING_WIDTH = 3;
 
 function SeatRing({
   name,
   isActive,
-  cardCount,
-  held,
+  passed,
   finishPos,
   scale,
   countdown,
-  focusMode = false,
   mark,
   side,
   team,
@@ -297,18 +279,14 @@ function SeatRing({
   seats: number;
   name: string;
   isActive: boolean;
+  passed: boolean;
   side: OpponentSide;
-  /** In teams mode, the seat's team: a ring inside the disc in its colour, the disc its plate. */
+  /** In teams mode, the seat's team: a ring round the medal's face in its colour. */
   team?: Team;
-  cardCount: number;
-  /** The seat's real hand, where `cardCount` is only what a running deal has landed so far. */
-  held: number;
   finishPos?: number;
   scale: number;
   /** The turn window, on the seat that is on move. Absent on every other seat. */
   countdown?: SeatCountdown;
-  /** The felt and this ring are what carry the turn — everything else on the seat is quiet. */
-  focusMode?: boolean;
   mark?: SeatMark;
 }) {
   // One shot when the seat takes the turn: the ring itself says who is on move
@@ -353,147 +331,66 @@ function SeatRing({
     transform: [{ scale: pingScale.value }],
   }));
 
-  // Focus mode strips every other turn signal off the felt, so the ring on
-  // move has to carry that on its own — a slow breathe, on a loop for as
-  // long as the turn lasts, not a one-shot like the ping above.
-  const breathing = isActive && focusMode;
-  const breatheStyle = useAmbient(breathing ? { keyframes: BREATHE, duration: BREATHE_MS } : null);
-
   const { t } = useTranslation();
-  const size = drawnDisc(scale);
-  const lastCard = finishPos === undefined && held === 1;
-  const badge = SEAT_COUNT * (lastCard ? LAST_CARD_BADGE : 1) * scale;
+  const u = keyScale(scale);
+  const size = seatDisc(scale, side);
+  const ringBox = size + 2 * SEAT_RING * u;
+  const ringAt = { top: -SEAT_RING * u, left: -SEAT_RING * u, width: ringBox, height: ringBox, borderRadius: ringBox / 2, borderWidth: RING_STROKE * u };
   const metal = finishPos === undefined ? null : placementMetal(finishPos, seats);
-  const showCount = !metal && (finishPos !== undefined || (!focusMode && cardCount > 0));
-  const outer = side === "left" ? { left: -badge / 2 } : { right: -badge / 2 };
   // A seat drawn already out keeps its medal still; one that holds cards again has its next medal struck.
   const [restored, setRestored] = useState(finishPos !== undefined);
   if (restored && finishPos === undefined) setRestored(false);
-  const medalReach = (-SEAT_MEDAL * scale) / 2;
+  const medalReach = (-SEAT_MEDAL * u) / 2;
   return (
     <View ref={probe} testID="seat-ring" {...({ dataSet: { seatLit: String(lit) } } as ViewProps)} style={{ width: size, height: size }}>
-      <Animated.View
-        testID="seat-ring-ping"
-        pointerEvents="none"
-        style={[
-          seatStyles.ringPing,
-          { width: size, height: size, borderRadius: size / 2, borderWidth: RING_STROKE * scale },
-          pingStyle,
-        ]}
-      />
-      <Animated.View
-        testID="seat-ring-breathe"
-        pointerEvents="none"
-        style={[
-          { position: "absolute", width: size, height: size, borderRadius: size / 2 },
-          makeShadow(Colors.goldLit, 0, 0, 0.6, BREATHE_GLOW * scale, 0),
-          breathing ? BREATHE_RESTING : BREATHE_OFF,
-          breatheStyle,
-        ]}
-      />
-      <LinearGradient
-        // The lamp is overhead and to the left of everything on this table.
-        start={{ x: 0.3, y: 0.25 }}
-        end={{ x: 1, y: 1 }}
-        colors={SEAT_DISC_FILL}
-        testID="seat-disc"
-        style={[
-          seatStyles.disc,
-          lit && seatStyles.discActive,
-          { width: size, height: size, borderRadius: size / 2 },
-          lit
-            ? makeShadow(Colors.goldLit, 0, 0, SEAT_GLOW.opacity, mockupPx(SEAT_GLOW.blur, scale), 0)
-            : makeShadow(Colors.shadow, 0, SEAT_SHADOW_Y * scale, 0.62, SEAT_SHADOW * scale, 0),
-        ]}
-      >
-        {team && (
-          <View
-            testID="seat-team-ring"
-            pointerEvents="none"
-            style={[
-              seatStyles.teamRing,
-              { top: TEAM_RING_INSET * scale, right: TEAM_RING_INSET * scale, bottom: TEAM_RING_INSET * scale, left: TEAM_RING_INSET * scale, borderRadius: size / 2, borderWidth: TEAM_RING * scale, borderColor: TeamColor[team] },
-            ]}
+      <Animated.View testID="seat-ring-ping" pointerEvents="none" style={[seatStyles.goldRing, ringAt, pingStyle]} />
+      <View testID="seat-figure" style={[StyleSheet.absoluteFill, passed && seatStyles.seatOut]}>
+        <LinearGradient
+          colors={TableLook.medal[side]}
+          testID="seat-disc"
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            boxShadow: `0px 0px 0px ${MEDAL_RIM * u}px ${TableLook.medal.rim}, 0px 0px 0px ${MEDAL_EDGE * u}px ${TableLook.medal.edge}, 0px ${MEDAL_SHADE.y * u}px ${MEDAL_SHADE.blur * u}px ${TableLook.shade}`,
+          }}
+        >
+          {team && (
+            <View
+              testID="seat-team-ring"
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFill, { borderRadius: size / 2, borderWidth: TEAM_RING_WIDTH * u, borderColor: TeamColor[team] }]}
+            />
+          )}
+        </LinearGradient>
+        {lit && !clock.shown && <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.goldRing, ringAt]} />}
+        {clock.shown && (
+          <CountdownRing
+            size={size}
+            clock={clock.shown}
+            leaving={!countdown}
+            scale={u}
+            fade={clock.opacity}
           />
         )}
-        <TableText style={[seatStyles.discInitials, { fontSize: tableFontSize(SEAT_INITIAL_FS, scale) }]}>
-          {nameInitial(name)}
-        </TableText>
-      </LinearGradient>
-      {clock.shown && (
-        <CountdownRing
-          size={size}
-          clock={clock.shown}
-          leaving={!countdown}
-          scale={scale}
-          fade={clock.opacity}
+        <Image
+          source={BUST[side]()}
+          resizeMode="stretch"
+          style={[
+            seatStyles.bust,
+            { left: size * (0.5 - BUST_IN_MEDALS.x), top: size * (0.5 - BUST_IN_MEDALS.y), width: size * BUST_IN_MEDALS.w, height: size * BUST_IN_MEDALS.h },
+          ]}
+          {...a11yHidden()}
         />
-      )}
+      </View>
       {metal && finishPos !== undefined && (
         <View
           testID="seat-medal"
           {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(finishPos, t) }))}
           style={[seatStyles.medal, { bottom: medalReach }, side === "left" ? { left: medalReach } : { right: medalReach }]}
         >
-          <SeatMedal place={finishPos} metal={metal} scale={scale} arrives={!restored} ending={ending} />
+          <SeatMedal place={finishPos} metal={metal} scale={u} arrives={!restored} ending={ending} />
         </View>
-      )}
-      {showCount && (
-        <View
-          testID="seat-card-count"
-          style={[
-            seatStyles.countBubble,
-            finishPos !== undefined && seatStyles.countBubbleFinished,
-            lastCard && seatStyles.countBubbleLast,
-            { minWidth: badge, height: badge, borderRadius: badge / 2, bottom: seatCountRise(side, scale, badge) },
-            outer,
-            lastCard && makeShadow(LastCard.glow, 0, 0, LAST_CARD_GLOW.opacity, mockupPx(LAST_CARD_GLOW.blur, scale) * LAST_CARD_BADGE, 0),
-          ]}
-        >
-          {finishPos !== undefined ? (
-            <View {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(finishPos, t) }))}>
-              <TableText testID="seat-finish-place" {...a11yHidden()} style={[seatStyles.countBubbleText, { fontSize: tableFontSize(SEAT_BADGE_FS, scale) }]}>
-                {positionLabel(finishPos, t)}
-              </TableText>
-            </View>
-          ) : (
-            <TableText
-              style={[
-                seatStyles.countBubbleText,
-                lastCard && seatStyles.countBubbleTextLast,
-                { fontSize: tableFontSize(SEAT_BADGE_FS, scale) },
-              ]}
-            >
-              {cardCount}
-            </TableText>
-          )}
-        </View>
-      )}
-    </View>
-  );
-}
-
-// ─── SeatBadges ───────────────────────────────────────────────────────────────
-
-function SeatBadges({
-  badge,
-  reconnecting,
-  name,
-  scale,
-  room,
-}: {
-  badge: SeatBadge;
-  reconnecting?: { seconds: number; resetKey: string };
-  name: string;
-  scale: number;
-  room: number;
-}) {
-  return (
-    <View style={seatStyles.seatBadgeRow}>
-      {badge === "reconnecting" && reconnecting ? (
-        <ReconnectingMark seconds={reconnecting.seconds} resetKey={reconnecting.resetKey} scale={scale} room={room} />
-      ) : (
-        <VacatedMark username={name} scale={scale} room={room} />
       )}
     </View>
   );
@@ -501,8 +398,35 @@ function SeatBadges({
 
 // ─── OpponentSeat ─────────────────────────────────────────────────────────────
 
+/** The count beside a name: the cards held, red on the last one, or the place of a seat that went out without a medal. */
+function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean; place?: number; scale: number }) {
+  const { t } = useTranslation();
+  const u = keyScale(scale);
+  const text = { fontSize: tableFontSize(COUNT_FS, u) };
+  return (
+    <View
+      testID="seat-card-count"
+      style={[seatStyles.count, last && seatStyles.countLast, { minWidth: SEAT_COUNT.w * u, height: SEAT_COUNT.h * u, borderRadius: COUNT_RADIUS * u, marginLeft: SEAT_COUNT.gap * u }]}
+    >
+      {place !== undefined ? (
+        <View {...a11yGroup(t("seat.finishedA11yLabel", { position: positionLabel(place, t) }))}>
+          <TableText testID="seat-finish-place" {...a11yHidden()} style={[seatStyles.countText, text]}>
+            {positionLabel(place, t)}
+          </TableText>
+        </View>
+      ) : (
+        <TableText style={[seatStyles.countText, last && seatStyles.countTextLast, text]}>{cards}</TableText>
+      )}
+    </View>
+  );
+}
+
 export const OpponentSeat = memo(function OpponentSeat({
   place,
+  at,
+  nameLine,
+  markLine,
+  hushed = false,
   player,
   isActive,
   cardCount,
@@ -513,7 +437,6 @@ export const OpponentSeat = memo(function OpponentSeat({
   countdown,
   focusMode = false,
   dealArrivals,
-  badgeRoom = Infinity,
   ending,
   seats = SEATS_MAX,
   ...marking
@@ -523,6 +446,12 @@ export const OpponentSeat = memo(function OpponentSeat({
   /** How many sit at the table: its last place wins no medal. */
   seats?: number;
   place: OpponentSide;
+  /** The medal's box, and the rooms of the seat's two lines (`seatLines`), in window points. */
+  at: Rect;
+  nameLine: SeatLine;
+  markLine: SeatLine;
+  /** Its words give way to the standings, open over them and naming the seat themselves. */
+  hushed?: boolean;
   player: Player;
   isActive: boolean;
   cardCount?: number;
@@ -536,269 +465,101 @@ export const OpponentSeat = memo(function OpponentSeat({
   scale?: number;
   /** The turn window, given to the seat on the clock only, which sweeps its own rim. */
   countdown?: SeatCountdown;
-  /** Cards only: the name, the badges and the card count fall away. */
+  /** Cards only: the name, the marks and the card count fall away. */
   focusMode?: boolean;
   /** While a deal runs, when each of this seat's cards lands — see useArrivedCount. */
   dealArrivals?: DealArrivals;
-  /** How wide the seat's badge may run (`layout.badgeRoom`). */
-  badgeRoom?: number;
 }) {
+  const { locale } = useTranslation();
   const arrived = useArrivedCount(dealArrivals);
   const held = cardCount ?? player.hand.length;
-  const displayed = Math.min(held, arrived);
-  const wentOut = wentOutAt(player, held);
+  const cards = Math.min(held, arrived);
+  const finishPos = wentOutAt(player, held);
   const mark = markOf(marking);
-  const top = place === "top";
-  return (
-    <View
-      testID={top ? "top-seat" : `side-seat-${place}`}
-      style={[
-        top
-          ? [seatStyles.topOppSlot, { paddingTop: seatLabelH(scale) }]
-          : [seatStyles.sideOppSlot, place === "left" ? seatStyles.sideLeft : seatStyles.sideRight],
-        !!reconnecting && seatStyles.seatDim,
-      ]}
-    >
-      <SeatWho
-        name={player.name}
-        team={player.team}
-        isActive={isActive}
-        count={displayed}
-        held={held}
-        finishPos={wentOut}
-        passed={passed}
-        vacated={vacated}
-        reconnecting={reconnecting}
-        scale={scale}
-        countdown={countdown}
-        place={place}
-        badgeRoom={badgeRoom}
-        focusMode={focusMode}
-        mark={mark}
-        ending={ending}
-        seats={seats}
-        hand={wentOut === undefined && displayed > 0 ? displayed : 0}
-      />
-    </View>
-  );
-});
-
-// ─── SeatWho ──────────────────────────────────────────────────────────────────
-
-/**
- * A seat's avatar with its name and badges floating above it, out of flow.
- * Out of flow is the point: the label is the only part of a seat whose height
- * varies, and in flow it would push the fan a different distance from the ring
- * on the seat that happens to carry a bot badge — so the ring-to-fan gap has
- * to be the same number on all three seats, or it is guesswork.
- */
-function SeatWho({
-  name,
-  team,
-  isActive,
-  count,
-  held,
-  finishPos,
-  passed,
-  vacated = false,
-  reconnecting,
-  scale,
-  countdown,
-  place,
-  badgeRoom = Infinity,
-  focusMode = false,
-  mark,
-  ending,
-  seats,
-  hand,
-}: {
-  ending?: SharedValue<number>;
-  seats: number;
-  /** The backs the seat's hand draws, from the ring's centre. */
-  hand: number;
-  name: string;
-  team?: Team;
-  isActive: boolean;
-  mark?: SeatMark;
-  count: number;
-  held: number;
-  finishPos?: number;
-  passed: boolean;
-  /** The seat is a human's that left, played on by the engine. */
-  vacated?: boolean;
-  /** The seat's own disconnect countdown, for the whole grace. */
-  reconnecting?: { seconds: number; resetKey: string };
-  scale: number;
-  countdown?: SeatCountdown;
-  /** Which seat this is. Its label's edge pins to the disc by `seatAnchor`: the top seat centres, a side seat sits flush against its own column. */
-  place: OpponentSide;
-  /** How wide the seat's badge may run (`layout.badgeRoom`). */
-  badgeRoom?: number;
-  focusMode?: boolean;
-}) {
-  const anchor = seatAnchor(place);
-  const disc = drawnDisc(scale);
   const lit = seatLit(isActive, mark);
-  const labelW = seatLabelW(anchor, scale);
-  const labelLeft = seatLabelLeft(anchor, scale);
+  const hand = finishPos === undefined ? cards : 0;
+  const u = keyScale(scale);
+
+  const counts = finishPos === undefined ? cards > 0 : placementMetal(finishPos, seats) === null;
+  const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
-  const badge: SeatBadge | undefined = reconnecting ? "reconnecting" : vacated ? "vacated" : undefined;
-  const badgeH = seatBadgeH(badge, scale);
-  const rise = seatLabelRise(place, scale);
-  const slot = seatBadgeSlot(place, scale, badgeH, rise, badgeRoom);
+  const row = seatNameRow(nameLine, player.name, counts, scale, locale, osFontScale).rect;
+  // The clock ticks inside the mark, whose room is priced at the grace's widest seconds.
+  const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
+  const under = says && seatMarkRow(markLine, player.name, says, scale, locale, osFontScale).rect;
+  const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   return (
-    <View style={seatStyles.who}>
+    <View testID={place === "top" ? "top-seat" : `side-seat-${place}`} style={!!reconnecting && seatStyles.seatDim}>
       {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
-      {!focusMode && (
-        <View style={[seatStyles.whoLabel, { width: labelW, left: labelLeft, bottom: disc + seatNameRise(place, scale, badgeH, rise), alignItems: SEAT_LABEL_ALIGN[anchor] }]} pointerEvents="none">
-          <TableText
-            testID="seat-name"
-            {...({ dataSet: { lit: String(lit) } } as TextProps)}
-            style={[
-              seatStyles.oppName,
-              NOTICE_FACES[nameSet.face],
-              // The cap rides the scale the glyphs do; fixed, it ellipsises
-              // every name above a phone's own scale.
-              {
-                fontSize: nameSet.size,
-                letterSpacing: nameSet.tracking,
-                maxWidth: labelW,
-              },
-              lit && seatStyles.oppNameActive,
-            ]}
-            numberOfLines={1}
-          >
-            {name}
-          </TableText>
-        </View>
-      )}
-      {!focusMode && badge && (
-        <View style={[seatStyles.whoLabel, { width: slot.width, left: slot.left, bottom: disc - slot.top - badgeH, alignItems: slot.align }]} pointerEvents="none">
-          <SeatBadges badge={badge} reconnecting={reconnecting} name={name} scale={scale} room={slot.width} />
-        </View>
-      )}
       <SeatRing
-        name={name}
+        name={player.name}
         isActive={isActive}
-        cardCount={count}
-        held={held}
+        passed={passed}
         finishPos={finishPos}
         scale={scale}
         countdown={countdown}
-        focusMode={focusMode}
         mark={mark}
         side={place}
-        team={team}
+        team={player.team}
         ending={ending}
         seats={seats}
       />
-      {passed && !focusMode && <PassedMark side={place === "top" ? "top" : "side"} disc={disc} scale={scale} />}
+      {!focusMode && (
+        <View
+          testID="seat-line"
+          pointerEvents="none"
+          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, hushed && seatStyles.hushed]}
+        >
+          <TableText
+            testID="seat-name"
+            {...({ dataSet: { lit: String(lit) } } as TextProps)}
+            style={[seatStyles.name, NOTICE_FACES[nameSet.face], { fontSize: nameSet.size }]}
+            numberOfLines={1}
+          >
+            {player.name}
+          </TableText>
+          {counts && <SeatCount cards={cards} last={finishPos === undefined && held === 1} place={finishPos} scale={scale} />}
+        </View>
+      )}
+      {!focusMode && says && under && (
+        <View pointerEvents="none" style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }, hushed && seatStyles.hushed]}>
+          {says.kind === "passed" ? (
+            <PassedMark scale={u} />
+          ) : reconnecting ? (
+            <ReconnectingMark seconds={reconnecting.seconds} resetKey={reconnecting.resetKey} scale={u} room={markLine.right - markLine.left} />
+          ) : (
+            <VacatedMark username={player.name} scale={u} room={markLine.right - markLine.left} />
+          )}
+        </View>
+      )}
     </View>
   );
-}
+});
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 /** How far a seat recedes while its player is reconnecting. */
 const SEAT_DIM_OPACITY = 0.62;
-/** The digit inside the count badge, at scale 1. */
-const SEAT_BADGE_FS = 11;
-const LAST_CARD_BADGE = 1.25;
-/** `.badge.last`'s glow in mockup px, before the badge's own growth. */
-const LAST_CARD_GLOW = { blur: 10, opacity: 0.6 } as const;
-// A text shadow does not stack, and the lit name's glyphs are too thin for one to darken the felt
-// between them: the web repeats the layer, native keeps the one.
-const HALO_BLUR = 4;
-const HALO_ALPHA = 0.6;
-const HALO_LAYERS = 8;
-const SEAT_NAME_HALO: TextStyle =
-  Platform.OS === "web"
-    ? ({ textShadow: Array(HALO_LAYERS).fill(`0 0 ${HALO_BLUR}px ${withAlpha(Colors.shadow, HALO_ALPHA)}`).join(", ") } as TextStyle)
-    : { textShadowColor: withAlpha(Colors.shadow, HALO_ALPHA), textShadowOffset: { width: 0, height: 0 }, textShadowRadius: HALO_BLUR };
-/** The disc's seated shadow, and the glow that replaces it on the seat on move. */
-const SEAT_SHADOW = 9;
-const SEAT_SHADOW_Y = 3;
-const SEAT_GLOW = { blur: 14, opacity: 0.35 } as const;
-/** The initial in the middle of the disc. */
-const SEAT_INITIAL_FS = 13;
-const SEAT_DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
-/** The team ring, inside the disc's rim so the gold rim and the turn's sweep outside it stay the turn's alone. */
-const TEAM_RING_INSET = 2.5;
+/** …and its medal while it is out of the trick. */
+const SEAT_OUT_OPACITY = 0.5;
+const COUNT_FS = 14;
+const COUNT_RADIUS = 5;
 
 const seatStyles = StyleSheet.create({
-  topOppSlot: {
-    alignItems: "center",
-    justifyContent: "flex-start",
-  },
-  sideOppSlot: { alignItems: "center", justifyContent: "center" },
-  sideLeft: { flexDirection: "row" },
-  sideRight: { flexDirection: "row-reverse" },
   // Not far enough to cost the card count its legibility — that is the most
   // important thing on the seat.
   seatDim: { opacity: SEAT_DIM_OPACITY },
-
-  who: { alignItems: "center", justifyContent: "center" },
-  // Out of flow, so a badge cannot lengthen the column and move the fan. The
-  // caller supplies width and both insets in points, worked out from the disc
-  // it hangs over — centring it on a percentage translate instead leaves the
-  // label beside the disc on any renderer that does not resolve one.
-  // The rows come from `seatNameRise` and `seatBadgeSlot`, which `tableRects` reads too.
-  whoLabel: { position: "absolute" },
-
-  // Bare on the felt, as the mockup's `.nm`: unlit, its ink is held to 4.5:1 over
-  // the felt behind it by tests/e2e/seatNameContrast.spec.ts.
-  oppName: {
-    color: withAlpha(Colors.text, 0.75),
-    maxWidth: OPP_LABEL_MAX_W,
-    textAlign: "center",
-  },
-  oppNameActive: { color: Colors.goldLit, ...SEAT_NAME_HALO },
-
-  seatBadgeRow: { flexDirection: "row" },
-
-  disc: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.goldSoft,
-  },
-  discActive: { borderColor: Colors.goldLitDisc },
-  teamRing: { position: "absolute" },
-  discInitials: {
-    fontFamily: Font.tableBold,
-    color: Colors.text,
-    letterSpacing: Tracking.title,
-  },
+  seatOut: { opacity: SEAT_OUT_OPACITY },
+  hushed: { opacity: 0 },
+  words: { position: "absolute", flexDirection: "row", alignItems: "center" },
+  name: { color: TableLook.ivory, flexShrink: 1 },
   ring: { position: "absolute", top: 0 },
   ringClip: { position: "absolute", top: 0, overflow: "hidden" },
-  ringPing: {
-    position: "absolute",
-    borderColor: Colors.goldStrong,
-  },
+  goldRing: { position: "absolute", borderColor: TableLook.gold },
+  bust: { position: "absolute" },
   medal: { position: "absolute" },
-  countBubble: {
-    position: "absolute",
-    backgroundColor: Colors.seatBadge,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xxs,
-    borderWidth: 1,
-    borderColor: Colors.goldStrong,
-  },
-  countBubbleFinished: {
-    backgroundColor: Colors.goldMuted,
-    borderColor: Colors.gold,
-  },
-  countBubbleText: {
-    fontFamily: Font.tableBold,
-    color: Colors.gold,
-    fontVariant: ["tabular-nums"],
-  },
-  countBubbleLast: {
-    backgroundColor: LastCard.fill,
-    borderColor: LastCard.edge,
-  },
-  countBubbleTextLast: {
-    color: LastCard.ink,
-  },
+  count: { flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TableLook.ivory },
+  countLast: { backgroundColor: LastCard.fill },
+  countText: { fontFamily: Font.tableBold, color: TableLook.onIvory, fontVariant: ["tabular-nums"] },
+  countTextLast: { color: LastCard.ink },
 });

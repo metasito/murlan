@@ -15,16 +15,18 @@ import { scheduleOnRN } from "react-native-worklets";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg from "react-native-svg";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, type IconStep, Layer, makeShadow, NoticePalette, Scrim, Type, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, type IconStep, Layer, makeShadow, NoticePalette, Scrim, TableLook, Type, withAlpha } from "@/lib/theme";
 import { nameInitial } from "@/lib/game/initials";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
-import type { Suit } from "@/lib/game/gameEngine";
+import { getCardDisplayRank, type Card, type Suit } from "@/lib/game/gameEngine";
 import { clocked } from "./noticeClock";
 import { SuitShape, useSuitColors } from "@/components/CardView";
 import { TableText } from "./TableText";
 import {
+  barCard,
+  barCards,
   NOTICES,
   noticeBlink,
   BADGE,
@@ -47,7 +49,7 @@ import {
 } from "./noticeModel";
 import { PLATE_BORDER } from "./noticeWidth";
 import { ResultMedal, type Metal } from "./medal";
-import { PILL_PLATE_STOPS, PILL_SHADOW } from "./scorePillModel";
+import { PILL_SHADOW } from "./scorePillModel";
 
 type Paint = {
   fill: string;
@@ -60,13 +62,19 @@ type Paint = {
   top?: string;
   quiet?: string;
   hairline?: string;
+  drain?: { track: string; run: string };
 };
 
 const CARD_FACE = [Colors.cardPaper, Colors.cardPaperMid, Colors.cardPaperEdge] as const;
 const CARD_FACE_STOPS = [0, 0.55, 1] as const;
 const DISC_FILL = [Colors.seatDisc, Colors.seatDiscDeep] as const;
 const PLATE_SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
+const PILL_PLATE_STOPS = [0, 0.6, 1] as const;
 const DISC_GLOW = 10;
+const BAR_SHADE = { y: 3, blur: 7 };
+const DRAIN_H = 4;
+/** A rank stands this close over its suit, in shares of its own size. */
+const BAR_RANK_LINE = 0.95;
 const TILE_SHADOW = 3;
 const TILE_CAST = withAlpha(Colors.shadow, 0.5);
 const SUIT_BOX = "-5.2 -5.2 10.4 10.4";
@@ -107,6 +115,7 @@ export function TableNotice<K extends NoticeKind>({
   size,
   shown = true,
   still = false,
+  joins,
   hold: readFor,
   onGone,
   children,
@@ -121,6 +130,8 @@ export function TableNotice<K extends NoticeKind>({
   shown?: boolean;
   /** Shown on the frame it mounts and gone on the frame it hides: for a notice another clock times. */
   still?: boolean;
+  /** The side a half of the bar meets the other on, drawn square. */
+  joins?: "left" | "right";
   /** A float held as long as its words take to read, in place of a mark's glance. */
   hold?: number;
   /** Told on the JS thread once a held float has faded out, never if it is cut short. */
@@ -197,6 +208,7 @@ export function TableNotice<K extends NoticeKind>({
 
   const ink = useMemo(() => ({ kind, paint, box, dotGlow: glow.dot, scale }), [kind, paint, box, glow.dot, scale]);
   const panel = shape === "panel";
+  const plated = shape === "bar" && box.radius > 0;
   const unit = mockupPx(1, scale);
   const { offsetY, blur } = PILL_SHADOW.lifted;
   return (
@@ -217,7 +229,10 @@ export function TableNotice<K extends NoticeKind>({
         box.minHeight !== undefined && { minHeight: box.minHeight },
         box.maxWidth !== undefined && { maxWidth: box.maxWidth },
         box.width !== undefined && { width: box.width },
-        "caption" in NOTICES[kind] && styles.caption,
+        shape === "bar" && styles.bare,
+        plated && { boxShadow: `inset 0px 0px 0px ${PLATE_BORDER}px ${paint.edge}, 0px ${BAR_SHADE.y * scale}px ${BAR_SHADE.blur * scale}px ${TableLook.shade}` },
+        joins === "left" && styles.joinsLeft,
+        joins === "right" && styles.joinsRight,
         paint.glow && makeShadow(paint.glow.color, 0, 0, paint.glow.opacity, glow.plate, 0),
         panel && {
           boxShadow: `${paint.hairline ? `inset 0px ${unit}px 0px ${paint.hairline}, ` : ""}0px ${offsetY * unit}px ${blur * unit}px ${PILL_SHADOW.spread * unit}px ${PLATE_SHADOW}`,
@@ -357,6 +372,56 @@ export function NoticeTile({ rank, suit }: { rank: string; suit: Suit }) {
   );
 }
 
+/** A play's cards in the bar, small: each its rank over its suit, or its first and last around a dash. */
+export function NoticeCards({ cards, room }: { cards: readonly Card[]; room: number }) {
+  const { paint, scale } = useInk("NoticeCards");
+  const inks = useSuitColors();
+  const at = barCard(scale);
+  const { ends } = barCards(cards.length, scale, room);
+  const card = (c: Card) => {
+    const ink = c.suit ? inks[c.suit] : c.rank === "joker_colored" ? Colors.heart : Colors.spade;
+    return (
+      <View key={c.id} testID="notice-card" style={[styles.card, { width: at.w, height: at.h, borderRadius: at.radius }]}>
+        {c.suit ? (
+          <>
+            <TableText style={[NOTICE_FACES.regular, { color: ink, fontSize: at.font, lineHeight: at.font * BAR_RANK_LINE }]}>{getCardDisplayRank(c.rank)}</TableText>
+            <Svg width={at.suit} height={at.suit} viewBox={SUIT_BOX} preserveAspectRatio="xMidYMid meet">
+              <SuitShape suit={c.suit} color={ink} />
+            </Svg>
+          </>
+        ) : (
+          <Ionicons name="star" size={mockupPx(IconSize.s, scale)} color={ink} {...a11yHidden()} />
+        )}
+      </View>
+    );
+  };
+  return (
+    <View style={[styles.cards, { gap: at.gap }]}>
+      {ends ? (
+        <>
+          {card(cards[0])}
+          <TableText style={[styles.cardsDash, NOTICE_FACES.bold, { color: paint.ink, fontSize: at.font, width: at.w / 2 }]}>–</TableText>
+          {card(cards[cards.length - 1])}
+        </>
+      ) : (
+        cards.map(card)
+      )}
+    </View>
+  );
+}
+
+/** The turn's clock along the plate's foot: `left` is the share of it still to run. */
+export function NoticeDrain({ left }: { left: SharedValue<number> }) {
+  const { paint, scale } = useInk("NoticeDrain");
+  const run = useAnimatedStyle(() => ({ transform: [{ scaleX: left.value }] }));
+  const onPlate = paint.drain ?? { track: TableLook.track.dark, run: TableLook.quiet };
+  return (
+    <View testID="turn-chip-drain" style={[styles.drain, { height: DRAIN_H * scale, backgroundColor: onPlate.track }]}>
+      <Animated.View style={[styles.drained, { backgroundColor: onPlate.run }, run]} />
+    </View>
+  );
+}
+
 /** A word, or a name's `initial`, which it draws as the name's first letter. */
 export function NoticeDisc({ children, initial }: { children?: ReactNode; initial?: string }) {
   const { paint, box, scale } = useInk("a panel part");
@@ -384,15 +449,12 @@ export function NoticeDisc({ children, initial }: { children?: ReactNode; initia
 export function NoticeText({
   strong = false,
   warn = false,
-  runtime = false,
   align,
   testID,
   children,
 }: {
   strong?: boolean;
   warn?: boolean;
-  /** Its words exist only at runtime: the kind's `runtime` bound for the role clips it. */
-  runtime?: boolean;
   align?: "left" | "right";
   testID?: string;
   children: ReactNode;
@@ -400,7 +462,6 @@ export function NoticeText({
   const { paint, box } = useInk("NoticeText");
   const role = strong ? "strong" : "text";
   const run = noticeRun(box, role);
-  const bound = runtime ? box.runtime[role] : undefined;
   return (
     <TableText
       numberOfLines={box.lines}
@@ -416,7 +477,6 @@ export function NoticeText({
           lineHeight: box.lineHeight,
           textAlign: align,
         },
-        bound && "on" in bound && bound.on === "run" && { maxWidth: bound.maxWidth },
       ]}
     >
       {children}
@@ -486,7 +546,14 @@ const styles = StyleSheet.create({
     borderWidth: PLATE_BORDER,
   },
   panel: { borderWidth: PLATE_BORDER },
-  caption: { backgroundColor: Colors.bgClear, borderWidth: 0 },
+  bare: { borderWidth: 0 },
+  joinsLeft: { borderTopLeftRadius: 0, borderBottomLeftRadius: 0 },
+  joinsRight: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
+  cards: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
+  card: { alignItems: "center", justifyContent: "center", backgroundColor: TableLook.ivory },
+  cardsDash: { textAlign: "center" },
+  drain: { position: "absolute", left: 0, right: 0, bottom: 0, overflow: "hidden" },
+  drained: { flex: 1, transformOrigin: "left center" },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: Scrim.medium, zIndex: DIM_Z },
   line: { ...NOTICE_FACES.regular },
   hint: { textAlign: "center" },

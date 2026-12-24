@@ -4,7 +4,7 @@
 
 import type { Pixels, Ring } from "../../lib/diagnostics/lampLegibility.ts";
 import { tableScale } from "../cardFaceModel.ts";
-import { drawnDisc } from "../seatLayout.ts";
+import { seatDisc } from "../seatLayout.ts";
 import { designScale } from "./lampRig.ts";
 
 /** The research model's outer edge, `zoneMean(…, 17, 45)` in murlan-plans/2026-09-28-1259-lantern-review/scripts/lamp3.mjs. */
@@ -12,11 +12,11 @@ export const ANNULUS_OUTER = 45;
 
 type Viewport = { width: number; height: number };
 
-/** From the drawn disc's edge to 45 design pt of the table stretched to `viewport`. */
+/** From a side seat's medal to 45 design pt of the table stretched to `viewport`. */
 export function legibilityRing(viewport: Viewport): Ring {
   const { sx, sy } = designScale(viewport.width, viewport.height);
   return {
-    inner: drawnDisc(tableScale(viewport)) / 2,
+    inner: seatDisc(tableScale(viewport), "left") / 2,
     outerX: ANNULUS_OUTER * sx,
     outerY: ANNULUS_OUTER * sy,
   };

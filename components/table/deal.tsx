@@ -10,7 +10,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
 import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W } from "@/components/cardFaceModel";
-import { Layer, Motion } from "@/lib/theme";
+import { Layer } from "@/lib/theme";
 import { withdraw } from "@/lib/device/feedback";
 import { useDuring } from "@/lib/motion";
 import { handCountOf } from "@/shared/protocol";
@@ -19,8 +19,7 @@ import type { HandDeal } from "@/components/table/hand";
 import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs } from "@/lib/timeline/dealTimeline";
 import { armGateWatchdog, gateForced } from "@/components/table/gateForced";
 import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/components/table/dealSlots";
-import { dealBreath, dealFlight, dealPose } from "@/components/table/dealPose";
-import { useTraceSource } from "@/lib/e2eTrace";
+import { dealFlight, dealPose } from "@/components/table/dealPose";
 import { dealBack, designRect } from "@/components/table/cardRects";
 import { useCardRect, useCardTable } from "@/components/table/useCardRects";
 
@@ -120,19 +119,6 @@ export function useDeal({
   };
 }
 
-/** The felt's one breath at the deal's onset, `offsetMs` on its clock. */
-export function useDealBreath(deal: { offsetMs: number; clock: SharedValue<number> } | undefined) {
-  const clock = deal?.clock;
-  const onset = deal?.offsetMs ?? 0;
-  const scale = useCallback(() => {
-    "worklet";
-    return clock ? dealBreath(clock.value - onset, Motion.deal.breath) : 1;
-  }, [clock, onset]);
-  useTraceSource("breath", scale);
-  // Read here, not through `scale()`: a mapper follows only the shared values in its own closure.
-  return useAnimatedStyle(() => ({ transform: [{ scale: clock ? dealBreath(clock.value - onset, Motion.deal.breath) : 1 }] }));
-}
-
 function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: number; clock: SharedValue<number> }) {
   const style = useAnimatedStyle(() => dealPose(legAt(legs, clock.value), clock.value));
   const table = useCardTable();
@@ -141,7 +127,7 @@ function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: nu
   const pile = table?.pile;
   const felt = table?.felt;
   const motion = table?.motion;
-  const ownRects = useCardRect(
+  useCardRect(
     table,
     `deal:${legs[0].key}`,
     true,
@@ -154,7 +140,7 @@ function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: nu
   );
   return (
     <Animated.View testID="dealt-back" nativeID={`card-deal:${legs[0].key}`} style={[dealStyles.back, style]}>
-      <CardView card={{ id: "bk", suit: null, rank: "3", isJoker: false }} faceDown scale={scale * BACK_SCALE} rectKey={`deal:${legs[0].key}`} rects={ownRects} />
+      <CardView card={{ id: "bk", suit: null, rank: "3", isJoker: false }} faceDown scale={scale * BACK_SCALE} />
     </Animated.View>
   );
 }

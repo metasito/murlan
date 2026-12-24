@@ -44,6 +44,8 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/GameTable.tsx", 3, "the game itself at Layer.table, over the felt it is dealt on — the whole table rather than a layer across it, and the one thing a landing displaces; the score pill's box-none layer, which takes no touch and holds only the pill; and the rail's box-none layer, which takes no touch and holds only the rail, greyed with the table"],
   ["components/table/scorePill.tsx", 4, "the pill's press target, its open panel, the board's winner box and a standing bar's fill, each absolute within its own box, never the table"],
   ["components/table/chrome.tsx", 1, "the rail is a fixed-width strip down one edge: full-height, never full-screen, and the table is laid out beside it"],
+  ["components/table/seats.tsx", 1, "a seat's medal and figure, absolute within that seat's own box: it takes no touch, and the seat is what a tap reaches"],
+  ["components/table/tablePicture.tsx", 1, "the room and the cloth, under everything on the table: there is nothing beneath it to withdraw"],
   ["app/index.tsx", 1, "the face of one animated card, absolute within that card's own view"],
   ["components/table/ExchangeLegs.tsx", 4, "a exchanged card's face and back, each absolute within that card's own box; the pointer-transparent layer the cards and tags ride on; and the overlay's root, which takes no touch except in a device e2e build, where it takes the one tap exchange-phase.yaml releases it with"],
   ["components/table/settingsSheet.tsx", 1, "the sheet's clip, a box-none layer from the rail's edge that takes no touch and holds only the sheet, so its slide never passes over the knob"],

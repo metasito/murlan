@@ -7,21 +7,21 @@ import { CardBacks, CardGloss, withAlpha } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 import type { CardBackId } from "@/lib/cosmetics";
 import { bandBox, foilGlint, foilGlintColor } from "./cardGloss";
-import { FOIL_ART, type GlossProps } from "./LampGloss";
-import { useCardTable, type CardTable, type OwnedRects } from "./useCardRects";
+import { FOIL_ART, type GlossProps, type LitTable } from "./LampGloss";
+import { useCardTable, type OwnedRects } from "./useCardRects";
 
 /** A back's foil glint: the lamp's band over the back's foil ink alone. */
 export function FoilGlint({ backKey, ...props }: GlossProps & { backKey: CardBackId }) {
   const table = useCardTable();
-  if (!table || !props.rectKey || !props.rects) return null;
+  if (!table?.glossLight || !props.rectKey || !props.rects) return null;
   return (
     <View testID="card-foil-glint" pointerEvents="none" style={[StyleSheet.absoluteFill, cssMask(FOIL_ART[backKey]())]} {...a11yHidden()}>
-      <Glint table={table} rectKey={props.rectKey} rects={props.rects} width={props.width} height={props.height} color={foilGlintColor(CardBacks[backKey].ink)} />
+      <Glint table={{ ...table, glossLight: table.glossLight }} rectKey={props.rectKey} rects={props.rects} width={props.width} height={props.height} color={foilGlintColor(CardBacks[backKey].ink)} />
     </View>
   );
 }
 
-function Glint({ table, rectKey, rects, width, height, color }: Omit<GlossProps, "rectKey" | "rects"> & { table: CardTable; rectKey: string; rects: OwnedRects; color: string }) {
+function Glint({ table, rectKey, rects, width, height, color }: Omit<GlossProps, "rectKey" | "rects"> & { table: LitTable; rectKey: string; rects: OwnedRects; color: string }) {
   const { felt } = table;
   const light = table.glossLight;
   const s = felt.s;

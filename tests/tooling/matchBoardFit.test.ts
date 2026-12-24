@@ -52,7 +52,8 @@ const MEASURED = [
   "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.ratingLabel", "matchBoard.provisional",
 ];
 /** Drawn, and held by a length check rather than a width one: the resting pill's chip. */
-const LENGTH_CHECKED = ["scorePill.you"];
+/** The resting pill's words, which `tests/ui-rules/scorePillGeometry.test.ts` prices against its width in every language. */
+const PRICED_AT_REST = ["scorePill.place", "scorePill.of"];
 const SPOKEN_ONLY = [
   "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
   "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
@@ -168,10 +169,6 @@ for (const locale of SUPPORTED_LOCALES) {
     const air = (BOARD_H * u - ratedStack(locale, u)) / 2;
     assert.ok(air >= AIR_FLOOR * u, `${locale}: ${air.toFixed(1)}pt under the stack, floor ${(AIR_FLOOR * u).toFixed(1)}`);
   });
-
-  test(`${locale}: the resting pill's "you" is the three letters its chip is sized for`, () => {
-    assert.ok([...translate(locale, "scorePill.you")].length <= 3);
-  });
 }
 
 test("a word is shaped to a real width: the served font is loaded", () => {
@@ -192,7 +189,7 @@ test("every word the board and the pill draw is named by a fit check, or only sp
   );
   assert.ok(named.size >= 15, `the scan found ${named.size} keys: it no longer reads the board's and the pill's words`);
   for (const k of ["matchBoard.youWon", "scorePill.standings", "result.newMatch", "matchBoard.finished"]) assert.ok(named.has(k), `the scan misses ${k}`);
-  const known = new Set([...MEASURED, ...LENGTH_CHECKED, ...SPOKEN_ONLY]);
+  const known = new Set([...MEASURED, ...PRICED_AT_REST, ...SPOKEN_ONLY]);
   assert.deepEqual([...named].filter((k) => !known.has(k)).sort(), [], "a word the board or pill draws that no fit check names: measure it, or list it as spoken only");
   for (const k of known) assert.ok(k in catalogs.en || `${k}_other` in catalogs.en, `${k} is not a catalogue key`);
 });

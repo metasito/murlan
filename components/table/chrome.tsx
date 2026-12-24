@@ -10,15 +10,18 @@ import {
   Font,
   FontSize,
   Motion,
+  pressDim,
   Spacing,
   Layer,
+  TableLook,
   Tracking,
 } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
-import { RAIL_KNOB_ALIGN, type Rect } from "@/components/tableLayout";
+import { keyScale, TOP_ROW_H, TOP_ROW_RADIUS } from "@/components/seatLayout";
+import type { Rect } from "@/components/tableLayout";
 import type { Channel } from "@/lib/harnessChannels";
 import { scheduleOnRN } from "react-native-worklets";
 
@@ -30,76 +33,65 @@ export const harnessState = <S extends Partial<Record<Channel, string>>>(
   state: S & Record<Exclude<keyof S, Channel>, never>,
 ) => ({ dataSet: state }) as ViewProps;
 
-// ─── Control rail ─────────────────────────────────────────────────────────────
+// ─── Corner keys ─────────────────────────────────────────────────────────────
 
-/**
- * The table's control column, always against the left edge: `top` at the
- * head, `bottom` at the foot, and a cutout on that edge in the gap between
- * them. Its width comes from `railWidth` (components/tableFrame.ts),
- * which floors it well above a 44pt knob so a phone with no cutout lays out
- * exactly like one with a Dynamic Island.
- */
-/** The rail stays reachable behind a layer that traps focus (lib/a11y.tsx). */
+/** The corner keys stay reachable behind a layer that traps focus (lib/a11y.tsx). */
 export const RAIL_TESTID = "control-rail";
 
+/** The table's own keys, at the two ends of its top row: `menu` at the left, `extra` at the right where the table has one. */
 export function ControlRail({
-  width,
-  height,
+  corners,
   menu,
-  foot,
-  top,
-  bottom,
+  extra,
   veiled,
 }: {
-  width: number;
-  height: number;
-  /** `tableLayout`'s knob slots: `top` hangs from the menu's, `bottom` stands on the foot's. */
-  menu: Rect;
-  foot: Rect;
-  top?: ReactNode;
-  bottom?: ReactNode;
+  /** `tableLayout`'s own, each a full touch target. */
+  corners: { menu: Rect; reactions: Rect | null };
+  menu: ReactNode;
+  extra?: ReactNode;
   /**
-   * The rail answers to a cover that paints over it, and deliberately not to
-   * the settings sheet — the sheet is closed by the knob on this rail, so
+   * The keys answer to a cover that paints over them, and deliberately not to
+   * the settings sheet — the sheet is closed by the menu key, so
    * veiling it there would shut the reader inside with no way out.
    */
   veiled?: AccessibilityProps;
 }) {
+  const slot = ({ x, y, w, h }: Rect) => [railStyles.slot, { left: x, top: y, width: w, height: h }];
   return (
-    <View
-      testID={RAIL_TESTID}
-      style={[railStyles.rail, { width }]}
-      {...veiled}
-    >
-      <View style={[railStyles.slot, { width, top: menu.y }]}>{top}</View>
-      <View style={[railStyles.slot, { width, bottom: height - foot.y - foot.h }]}>{bottom}</View>
+    <View testID={RAIL_TESTID} style={railStyles.rail} {...veiled}>
+      <View style={slot(corners.menu)}>{menu}</View>
+      {corners.reactions && <View style={slot(corners.reactions)}>{extra}</View>}
     </View>
   );
 }
 
-/**
- * One knob on the rail. `size` is `physicalTouchTarget(scale)`
- * (components/cardFaceModel.ts) — a touch target's floor is physical size, so
- * it grows with the table's scale but never shrinks below 44pt.
- */
+/** What a corner key is drawn at: its touch target, and the table's scale its plate follows. */
+export interface KnobSize {
+  size: number;
+  scale: number;
+}
+
+/** One corner key: a plate as tall as the top row, in the middle of a touch target never under 44pt. */
 export function RailKnob({
   onPress,
   a11yLabel,
   size,
+  scale,
   expanded,
   disabled,
   testID,
   children,
-}: {
+}: KnobSize & {
   onPress: () => void;
   a11yLabel: string;
-  size: number;
   /** Set on a knob that opens something beside it — the settings sheet. */
   expanded?: boolean;
   disabled?: boolean;
   testID?: string;
   children: ReactNode;
 }) {
+  const u = keyScale(scale);
+  const plate = TOP_ROW_H * u;
   return (
     <Pressable
       testID={testID}
@@ -110,38 +102,30 @@ export function RailKnob({
       }}
       accessibilityLabel={a11yLabel}
       {...a11yState({ role: "button", expanded, disabled })}
-      style={({ pressed }) => [
-        railStyles.knob,
-        { width: size, height: size, borderRadius: size / 2 },
-        pressed && railStyles.knobPressed,
-      ]}
+      style={pressDim([railStyles.target, { width: size, height: size }])}
     >
-      {children}
+      <View style={[railStyles.knob, { width: plate, height: plate, borderRadius: TOP_ROW_RADIUS * u, boxShadow: `0px ${KNOB_SHADE.y * u}px ${KNOB_SHADE.blur * u}px ${TableLook.shade}` }]}>
+        {children}
+      </View>
     </Pressable>
   );
 }
 
+const KNOB_SHADE = { y: 3, blur: 7 };
 /** Over the felt and the seats, under the banners and the overlays. */
 const RAIL_Z = Layer.rail;
 
 const railStyles = StyleSheet.create({
-  rail: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    bottom: 0,
-    zIndex: RAIL_Z,
-    pointerEvents: "box-none",
-  },
-  slot: { position: "absolute", left: 0, alignItems: RAIL_KNOB_ALIGN },
+  rail: { ...StyleSheet.absoluteFill, zIndex: RAIL_Z, pointerEvents: "box-none" },
+  slot: { position: "absolute" },
+  target: { alignItems: "center", justifyContent: "center" },
   knob: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: Colors.chipFill,
+    backgroundColor: TableLook.ink,
     borderWidth: 1,
-    borderColor: Colors.goldBorder,
+    borderColor: TableLook.inkEdge,
   },
-  knobPressed: { borderColor: Colors.goldStrong, backgroundColor: Colors.goldMuted },
 });
 
 // ─── Portrait overlay ─────────────────────────────────────────────────────────
@@ -181,16 +165,9 @@ export const sharedTableStyles = StyleSheet.create({
     overflow: "visible",
   },
   tableContent: { flex: 1 },
-  topSection: { position: "absolute", alignItems: "center" },
+  topSection: { position: "absolute" },
   midSection: { position: "absolute" },
-  // A side seat's fan is wider than its slot and is meant to be: it leans in
-  // over the felt, the way a real player's hand does. Standing each seat
-  // against the table's outer edge is what keeps that overflow pointing
-  // inward — centred, half of it lands off the side of the screen and takes
-  // the avatar with it.
-  sideSection: { position: "absolute", justifyContent: "center" },
-  sideSectionLeft: { alignItems: "flex-start" },
-  sideSectionRight: { alignItems: "flex-end" },
+  seat: { position: "absolute" },
   // Above both side seats: a combination thrown from a side seat crosses that
   // seat's own column on its way in, and the flight is drawn in here so that it
   // lands on the pile's centre rather than the screen's.

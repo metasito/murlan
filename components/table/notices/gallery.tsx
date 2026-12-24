@@ -1,9 +1,7 @@
 import type { ReactElement } from "react";
-import { View } from "react-native";
 import { useSharedValue } from "react-native-reanimated";
-import { drawnDisc } from "@/components/seatLayout";
 import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
-import { START_CARD } from "@/lib/game/gameEngine";
+import { START_CARD, type Card } from "@/lib/game/gameEngine";
 import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
 import { EmptyHandLine, WaitingLine } from "./tableLines";
@@ -26,14 +24,10 @@ function SettledResult({ place, scale, onContinue }: { place: number; scale: num
   return <RoundResultNote place={place} seats={PODIUM_ROWS.length} scale={scale} onContinue={onContinue} rows={[PODIUM_ROWS[place - 1]]} ending={ending} />;
 }
 
-const underDisc = (scale: number) => {
-  const disc = drawnDisc(scale);
-  return (
-    <View style={{ width: disc, height: disc }}>
-      <PassedMark side="side" disc={disc} scale={scale} />
-    </View>
-  );
-};
+const card = (rank: Card["rank"], suit: Card["suit"]): Card => ({ id: `${rank}_${suit}`, rank, suit, isJoker: false });
+const PAIR = [card("9", "hearts"), card("9", "clubs")];
+const RUN = [card("5", "hearts"), card("6", "clubs"), card("7", "spades"), card("8", "diamonds"), card("9", "clubs")];
+const HALF = 168;
 
 const turn = (scale: number, lit: boolean, seconds: number) => ({
   scale,
@@ -56,8 +50,8 @@ export type NoticeFixture<K extends NoticeKind = NoticeKind> = {
 
 export const NOTICE_GALLERY = {
   hudCombo: [
-    { name: "table clear", tone: "neutral", render: (scale) => <HudComboPill scale={scale} play={null} /> },
-    { name: "a pair", tone: "neutral", render: (scale) => <HudComboPill scale={scale} play={{ name: "Besnik", combo: "Coppia" }} /> },
+    { name: "a pair", tone: "neutral", render: (scale) => <HudComboPill scale={scale} room={HALF * scale} play={{ cards: PAIR, combo: "Coppia" }} /> },
+    { name: "a run, by its ends", tone: "neutral", render: (scale) => <HudComboPill scale={scale} room={HALF * scale} play={{ cards: RUN, combo: "Scala" }} /> },
   ],
   pileNote: [
     { name: "an exchange's card resting on the pile", tone: "lit", render: (scale) => <PileNote scale={scale} note={{ text: "Luan dà 2♥ a Ana", testID: "exchange-pill-note" }} /> },
@@ -139,11 +133,11 @@ export const NOTICE_GALLERY = {
     },
   ],
   trickWinner: [{ name: "a seat took the round", tone: "lit", render: (scale) => <TrickWinnerMark scale={scale} name="Besnik" /> }],
-  passed: [{ name: "a seat passed", tone: "neutral", render: underDisc }],
+  passed: [{ name: "a seat passed", tone: "quiet", render: (scale) => <PassedMark scale={scale} /> }],
   reconnecting: [
-    { name: "a seat reconnecting", tone: "neutral", render: (scale) => <ReconnectingMark seconds={25} resetKey="gallery" scale={scale} /> },
+    { name: "a seat reconnecting", tone: "quiet", render: (scale) => <ReconnectingMark seconds={25} resetKey="gallery" scale={scale} /> },
   ],
-  vacated: [{ name: "a seat left", tone: "neutral", render: (scale) => <VacatedMark username="Besnik" scale={scale} /> }],
+  vacated: [{ name: "a seat left", tone: "quiet", render: (scale) => <VacatedMark username="Besnik" scale={scale} /> }],
   passFloat: [{ name: "your own pass", tone: "neutral", render: (scale) => <PassFloat text="Passo" scale={scale} /> }],
   rejectFloat: [
     { name: "a play too low", tone: "bad", render: (scale) => <RejectFloat text="carta troppo bassa" scale={scale} /> },

@@ -1,13 +1,9 @@
 // tests/ui-rules/tableProportions.test.ts — the table keeps its proportions from the
 // smallest phone to the largest tablet, rather than growing one gap (#586).
 //
-// The band between the seat plates and the hand is a *leftover*: whatever the
-// window has after the top seat's column and the hand zone have taken theirs.
-// So it grows whenever anything above or below it fails to grow with the rest,
-// and the layout used to mix two kinds of length — multiples of `cardScale`,
-// and flat numbers chosen at phone scale. At scale 0.82 a flat 16 is a real
-// share of the stack; at 2.14 it is noise, and every pixel of that difference
-// landed here.
+// The band between the top hand and the viewer's is a *leftover*: whatever the window has after both have taken theirs.
+// So it grows whenever anything above or below it fails to grow with the rest. The seats and the rim are the table's
+// furniture, which `keyScale` lets a tablet outgrow by less than its cards, so a tablet's band is wider by that and no more.
 //
 // Pure geometry, so this runs under `node --test` in milliseconds and covers
 // sizes nobody photographs. It cannot see a layout bug — only the browser can —
@@ -15,7 +11,7 @@
 // browser is the most expensive possible way to check.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { actionBtnSize, HAND_ZONE_H, keyScale } from "../../components/seatLayout.ts";
+import { actionBtnSize, HAND_ZONE_H, keyScale, RIM_IN } from "../../components/seatLayout.ts";
 import { computeTableFrame, surplusHeight, topBandHeight } from "../../components/tableFrame.ts";
 import { CARD_H, CARD_W, HAND_SCALE, HAND_SCALE_ON_TURN, INDEX_TEXT_W, tableScale } from "../../components/cardFaceModel.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
@@ -55,22 +51,12 @@ function band(width: number, height: number) {
 }
 
 describe("the table keeps its proportions from phone to tablet", () => {
-  // The whole ticket in one assertion. Before the fix these ran 53.4%, 54.9%,
-  // 55.6%, 58.4%, 63.7% — a monotonic climb of more than ten points.
-  test("the band between the seats and the hand is the same share at every size", () => {
+  test("the band between the seats and the hand is the same share on every phone, and on a tablet wider by what its furniture saves", () => {
     const shares = VIEWPORTS.map((vp) => ({ ...vp, ...band(vp.width, vp.height) }));
-    const smallest = Math.min(...shares.map((s) => s.share));
-    const largest = Math.max(...shares.map((s) => s.share));
-
-    assert.ok(
-      largest - smallest < 0.015,
-      `the band must hold its share of the height at every size, and spans ${(
-        (largest - smallest) * 100
-      ).toFixed(1)} points:\n` +
-        shares
-          .map((s) => `  ${s.name.padEnd(26)} ${(s.share * 100).toFixed(1)}%`)
-          .join("\n")
-    );
+    const said = shares.map((s) => `  ${s.name.padEnd(26)} ${(s.share * 100).toFixed(1)}%`).join("\n");
+    const phones = shares.slice(0, 3).map((s) => s.share);
+    assert.ok(Math.max(...phones) - Math.min(...phones) < 0.015, `the phones' bands differ:\n${said}`);
+    for (const s of shares.slice(3)) assert.ok(s.share >= phones[0]! && s.share < phones[0]! + 0.1, `a tablet's band is out of its share:\n${said}`);
   });
 
   // The floor. A band that is a constant share of *nothing* would satisfy the
@@ -123,28 +109,15 @@ describe("the table keeps its proportions from phone to tablet", () => {
 });
 
 describe("the width the table does not use", () => {
-  // #586 reports 148px of unused width at 1112x834 and asks for it to be used
-  // or shown deliberate. It is the rail plus the far margin, and the rail is
-  // sized to hold a knob that scales with the table — so it is holding
-  // something. This pins that it stays that way: a rail that grew past what it
-  // carries would be the defect the ticket suspected.
+  // #586: the room beside the table holds the side seats, whose medals stand between the glass and the rim.
   const KNOB = (scale: number) => Math.max(44, 44 * keyScale(scale));
 
-  test("the rail is wide enough for its knob, and not much wider, at every size", () => {
+  test("the margin and the medal are what stands beside the table, and not much more, at every size", () => {
     for (const vp of VIEWPORTS) {
       const scale = tableScale(vp);
-      const { rail } = computeTableFrame({
-        width: vp.width,
-        height: vp.height,
-        insets: NO_INSETS,
-        scale,
-      });
-      const knob = KNOB(scale);
-      assert.ok(rail >= knob, `${vp.name}: rail ${rail} cannot hold a ${knob} knob`);
-      assert.ok(
-        rail <= knob * 1.4,
-        `${vp.name}: rail ${rail} is more than a knob (${knob}) plus air — it is margin pretending to be chrome`
-      );
+      const { tableLeft } = computeTableFrame({ width: vp.width, height: vp.height, insets: NO_INSETS, scale });
+      const beside = (tableLeft + RIM_IN * keyScale(scale)) / vp.width;
+      assert.ok(beside > 0.1 && beside < 0.18, `${vp.name}: ${(beside * 100).toFixed(1)}% of the width stands beside the rim`);
     }
   });
 

@@ -3,12 +3,12 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
+import { BADGE, barCards, lastPlayCardsRoom, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
-import { actionBtnSize, KEY_BORDER, KEY_SUB_FS } from "../seatLayout.ts";
+import { actionBtnSize, KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "../seatLayout.ts";
 
 export type NoticeLocale = keyof typeof TEXT_METRICS.runs;
 
@@ -23,7 +23,9 @@ export type NoticePart =
   | { runs: readonly CatalogueRun[] }
   | { runtime: NoticeRole; text?: string }
   | { dot: true }
-  | { icon: true };
+  | { icon: true }
+  /** `NoticeCards`, for a play of this many. */
+  | { cards: number };
 
 export type NoticeContent = readonly NoticePart[];
 
@@ -88,7 +90,7 @@ export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { siz
 
 /** GIOCA's sub-label as the key sets it: the words in at most two lines of the key's width, or null where they would be clipped. */
 export function keySub(words: string, scale: number, locale: NoticeLocale): string | null {
-  const room = actionBtnSize(scale) - 2 * KEY_BORDER;
+  const room = actionBtnSize(scale) * KEY_ASPECT - 2 * KEY_BORDER;
   const width = (s: string) => faceWordsWidth("regular", { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: true }, locale, s);
   let lines = 1;
   let line = "";
@@ -144,12 +146,14 @@ export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: numbe
       ? box.dot
       : "icon" in part
         ? advance(pricing)(box.fontSize) + box.tracking
-        : "runs" in part
+        : "cards" in part
+          ? barCards(part.cards, scale, lastPlayCardsRoom(room ?? Infinity, scale)).w
+          : "runs" in part
           ? part.runs.reduce((sum, r) => sum + runWidth(kind, locale, box, r.run, r.slots ?? [], scale, pricing), 0)
           : runtimeWidth(kind, locale, box, part.runtime, scale, part.text, pricing)
   );
   const inner = widths.reduce((sum, w) => sum + w, 0) + box.gap * Math.max(0, widths.length - 1);
-  const wide = 2 * (box.padX + ("caption" in NOTICES[kind] ? 0 : PLATE_BORDER)) + inner;
+  const wide = 2 * (box.padX + ("line" in NOTICES[kind] ? 0 : PLATE_BORDER)) + inner;
   return box.maxWidth === undefined ? wide : Math.min(wide, box.maxWidth);
 }
 

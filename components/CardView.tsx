@@ -1,25 +1,16 @@
-import React, { useContext } from "react";
-import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent, type StyleProp, type ViewStyle } from "react-native";
+import React from "react";
+import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent } from "react-native";
 import { TableText } from "@/components/table/TableText";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import type { Felt } from "@/components/table/cardRects";
 import { Asset } from "expo-asset";
 import Svg, { Path, G } from "react-native-svg";
 import { Card, Suit, getCardDisplayRank } from "@/lib/game/gameEngine";
 import {
-  cardContact,
   cardShadow,
   Colors,
   Font,
   Layer,
   withAlpha,
 } from "@/lib/theme";
-import { CardCastContext, cardContacts, useCardShadowsOn } from "@/components/table/feltReady";
-import { contactPose, shadowKind } from "@/components/table/cardShadows";
-import { useCardTable } from "@/components/table/useCardRects";
-import { FOIL_ART, GLINT_ART, GLOSS_SPOT_ART, LampGloss, LevelShade } from "@/components/table/LampGloss";
-import { FoilGlint } from "@/components/table/FoilGlint";
-import type { OwnedRects } from "@/components/table/useCardRects";
 import { cardBackId, getCardBack, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
 import { useTableChoices } from "@/context/SettingsContext";
@@ -173,7 +164,7 @@ let cardArtWarmed: Promise<void> | null = null;
  */
 export function warmCardArt(): void {
   if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), ...Object.values(Platform.OS === "web" ? FOIL_ART : GLINT_ART), STOCK_ART, GLOSS_SPOT_ART];
+  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), STOCK_ART];
   cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
     .then(() => undefined)
     .catch(() => undefined);
@@ -217,14 +208,6 @@ export const BACK_ART: Record<CardBackId, () => number> = {
 };
 
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
-
-/**
- * The gold glow under a selected or catching card, until the felt draws it. Its own component: a
- * card that read the cast would re-render as the lamp moves and restart its rectangle's mapper.
- */
-export function FallbackGlow({ style }: { style: React.ComponentProps<typeof Animated.View>["style"] }) {
-  return useContext(CardCastContext) === "felt" ? null : <Animated.View pointerEvents="none" style={style} />;
-}
 
 // ─── CardView ─────────────────────────────────────────────────────────────────
 
@@ -281,9 +264,6 @@ interface CardViewProps {
    * `accessibilityState.selected` already carries the selection.
    */
   hint?: string;
-  /** The key this view is drawn as in `rects`, its publisher's own: the lamp's gloss reads its centre there. */
-  rectKey?: string;
-  rects?: OwnedRects;
   /**
    * Discrete equivalents of a gesture this card also answers, for assistive
    * technology only (WCAG 2.5.7). They cost no pixels and appear to nobody
@@ -300,27 +280,6 @@ interface CardViewProps {
   tabStop?: boolean;
 }
 
-/** Outside the card's box, which clips to its corners; an outset shadow paints nothing under the card it is cast by. */
-const CardContact = React.memo(function CardContact({ kind, rectKey, rects, width, height }: { kind: "face" | "back"; rectKey: string; rects: OwnedRects | undefined; width: number; height: number }) {
-  const table = useCardTable();
-  const shadowsOn = useCardShadowsOn();
-  const contact = table && shadowsOn ? cardContact(kind, table.felt.s) : null;
-  if (!table || !contact) return null;
-  return <RestingContact felt={table.felt} rectKey={rectKey} rects={rects} style={[styles.contact, { width, height, borderRadius: cardRadius(width) }, contact]} width={width} />;
-});
-
-// One array for every run that leaves the contact under its card: an equal style writes nothing.
-const UNDER_CARD = [{ translateX: 0 }, { translateY: 0 }, { rotate: "0deg" }, { scale: 1 }];
-
-/** At the card's rest pose while its landing wobbles it (`rect.shadow`), where the felt draws its contact. */
-function RestingContact({ felt, rectKey, rects, style, width }: { felt: Felt; rectKey: string; rects: OwnedRects | undefined; style: StyleProp<ViewStyle>; width: number }) {
-  const pose = useAnimatedStyle(() => {
-    const p = contactPose(rects?.value[rectKey], felt, width);
-    return { transform: p ? [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, { scale: p.scale }] : UNDER_CARD };
-  });
-  return <Animated.View testID="card-contact" pointerEvents="none" style={[style, pose]} {...a11yHidden()} />;
-}
-
 function CardViewBase({
   card,
   selected = false,
@@ -332,8 +291,6 @@ function CardViewBase({
   disabled = false,
   style,
   decorative = false,
-  rectKey,
-  rects,
   hitWidth,
   testID,
   hint,
@@ -357,10 +314,7 @@ function CardViewBase({
 
   const w = faceDown ? CARD_BACK_W(scale) : CARD_W(scale);
   const h = faceDown ? CARD_BACK_H(scale) : CARD_H(scale);
-  const cast = useContext(CardCastContext);
-  const shadow = cast === "felt" ? null : cardShadow(faceDown ? "back" : selected ? "lifted" : "face", cast);
-  const contactKind = cast === "felt" && rectKey ? cardContacts().view(shadowKind(rectKey, { back: faceDown })) : null;
-  const contact = contactKind && <CardContact kind={contactKind} rectKey={rectKey as string} rects={rects} width={w} height={h} />;
+  const shadow = cardShadow(faceDown ? "back" : selected ? "lifted" : "face");
 
   if (faceDown) {
     const backStyle = {
@@ -370,16 +324,12 @@ function CardViewBase({
     };
     return (
       <View style={style}>
-        {contact}
         <View
           testID="card-box-back"
           style={[styles.card, { width: w, height: h }, styles.cardBack, backStyle]}
         >
           <Image source={BACK_ART[backKey]()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
-          <LampGloss rectKey={rectKey} rects={rects} width={w} height={h} />
-          <FoilGlint backKey={backKey} rectKey={rectKey} rects={rects} width={w} height={h} />
         </View>
-        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} />
       </View>
     );
   }
@@ -424,7 +374,6 @@ function CardViewBase({
   };
   const drawn = (
     <>
-        {contact}
         {/* Named because it is not the same box as the pressable around it: in
             a hand, that one is only the strip this card exposes. Anything
             measuring what the player *sees* has to measure this.
@@ -467,7 +416,6 @@ function CardViewBase({
             {rankText}
           </TableText>
         </View>
-        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} />
     </>
   );
 
@@ -545,7 +493,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     zIndex: Layer.table,
   },
-  contact: { position: "absolute", left: 0, top: 0, zIndex: Layer.felt },
   // A solid view under the card rather than a shadow layer: nothing to mask, on the felt or off it.
   stock: { zIndex: Layer.table },
   // The index characters sit in the drawn index column: the suit mark below

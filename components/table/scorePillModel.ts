@@ -4,15 +4,16 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { drawnShortEdge, tableFontSize } from "../cardFaceModel.ts";
-import { CHIP_H } from "../seatLayout.ts";
-import type { TableFrame } from "../tableFrame.ts";
+import { TOP_ROW_H, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { MOCKUP_STAGE_H, mockupPx } from "./noticeModel.ts";
 import { faceWordsWidth, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
-import { FontSize, TABLE_FONT_SCALE_MAX, Tracking } from "../../lib/tokens.ts";
+import { FontSize, Spacing, TABLE_FONT_SCALE_MAX, Tracking } from "../../lib/tokens.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
-import type { TranslationKey } from "../../shared/i18n.ts";
 
-const REST_W = 124;
+/** The closed pill in points of the furniture, with its words and without: the widest any language needs (`tests/ui-rules/scorePillGeometry.test.ts`). */
+export const REST_W = { full: 190, brief: 124 };
+/** The closed pill's parts, in points of the furniture. */
+export const PILL_FACE = { padL: 6, padR: 13, gap: Spacing.sm, chipH: 28, chipPadH: 8, chipRadius: 6, place: 14, total: 16, of: 13 };
 /** Added to a grown pill, whose three words are each taken to a whole point: react-native-web measures them so. */
 const MEASURE_ROUNDING = 1.5;
 const OPEN_W = 236;
@@ -39,8 +40,7 @@ export const BOARD_PX = {
 /** The board's buttons: from the rows' left edge, the air under them the board's own bottom margin. */
 export const BOARD_ACTIONS_AT = { x: BOARD_ROW.x, y: BOARD_H - BOARD_PX.btnH - 12 };
 
-export const HEADER_PX = { between: 6, chevW: 7 };
-export const CHIP_PX = { padH: 10, icon: 11, tracking: FontSize.xs * Tracking.caps, badgePadH: 4 };
+export const HEADER_PX = { between: 6, chevW: 7, tracking: FontSize.xs * Tracking.caps };
 export const PILL_BORDER = 1;
 
 export const PILL_HEADER = { x: 12, y: 8, boardX: 164, boardY: 18 };
@@ -50,71 +50,76 @@ export interface PillAnchor {
   right: number;
   top: number;
   restH: number;
-  /** The pill's width at rest, in the mockup's px: its own, or more around longer words (`pillAround`). */
+  /** The pill's width at rest, in the mockup's px: the most it may need, or what its words do (`pillAround`). */
   restW: number;
+  /** The furniture's scale, which the closed pill is drawn at. */
+  scale: number;
   /** The felt's centre line, which the turn chip and the board are both centred on. */
   centreX: number;
   unit: number;
   /** The standings' rows, which the open panel is as tall as. */
   rows: number;
-  /** The share of its size the open panel is drawn at: below 1 only where the turn chip leaves it less room (`pillFit`). */
+  /** The share of its size the open panel is drawn at: below 1 only where the top seat's medal leaves it less room (`pillFit`). */
   fit: number;
+  /** The closed pill says the place and the points without their words. */
+  brief: boolean;
 }
 
 /** How many points one of the mockup's px is, at the table's `scale`. */
 export const pillUnit = (scale: number) => drawnShortEdge(scale) / MOCKUP_STAGE_H;
 
-/** The pill at rest at the table's top right, on the felt's centre line, sized for a full table's rows. */
-export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: number): PillAnchor {
+/** The pill at rest at the table's top right, sized for a full table's rows. `room` is what the top seat's name leaves it. */
+export function pillAnchorFor(at: { right: number; top: number; centreX: number; room: number }, scale: number): PillAnchor {
+  const unit = pillUnit(scale);
+  const brief = at.room < REST_W.full * scale;
   return {
-    right: windowWidth - frame.tableRight - frame.pad,
-    top: frame.tableTop,
-    restH: CHIP_H(scale),
-    restW: REST_W,
-    centreX: (frame.tableLeft + windowWidth - frame.tableRight) / 2,
-    unit: pillUnit(scale),
+    right: at.right,
+    top: at.top,
+    restH: TOP_ROW_H * scale,
+    restW: ((brief ? REST_W.brief : REST_W.full) * scale) / unit,
+    scale,
+    centreX: at.centreX,
+    unit,
     rows: SEATS_MAX,
     fit: 1,
+    brief,
   };
 }
 
-/** How wide the closed pill's words are drawn, in points: a score's three, or the title where the viewer holds no seat. */
-export type PillWords = Partial<Record<"you" | "total" | "place" | "title", number>>;
+/** How wide the closed pill's words are drawn, in points: the place and the points, or the title where the viewer holds no seat. */
+export type PillWords = Partial<Record<"place" | "total" | "title", number>>;
 
-/** The closed pill's words priced before they are drawn, in a table of `unit` under this OS font scale; `score` is null where the viewer holds no seat. */
+/** The closed pill's words priced before they are drawn, at the furniture's `scale` under this OS font scale; a string where the viewer holds no seat, its title. */
 export function pricedWords(
-  unit: number,
+  scale: number,
   locale: NoticeLocale,
-  t: (key: TranslationKey) => string,
-  score: { total: number; target: number; place: string } | null,
+  says: { place: string; total: number; of: string } | string,
   osFontScale = 1,
   pricing: Pricing = "linear"
 ): PillWords {
   const grown = Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
-  const width = (face: "regular" | "bold", size: number, words: string, tracking = 0, tabular = false) =>
-    faceWordsWidth(face, { size: tableFontSize(size, unit) * grown, tracking: tracking * unit * grown, upper: false, tabular }, locale, words, pricing);
-  if (score === null) return { title: width("regular", FontSize.xs, t("scorePill.standings"), CHIP_PX.tracking) };
+  const width = (face: "regular" | "bold", size: number, words: string, tabular = false) =>
+    faceWordsWidth(face, { size: tableFontSize(size, scale) * grown, tracking: 0, upper: false, tabular }, locale, words, pricing);
+  if (typeof says === "string") return { title: width("bold", PILL_FACE.of, says) };
   return {
-    you: width("regular", FontSize.xs, t("scorePill.you"), CHIP_PX.tracking),
-    total: width("bold", FontSize.sm, String(score.total), 0, true) + width("regular", FontSize.xs, `/${score.target}`, 0, true),
-    place: width("bold", FontSize.xs, score.place) + 2 * CHIP_PX.badgePadH * unit,
+    place: width("bold", PILL_FACE.place, says.place),
+    total: width("bold", PILL_FACE.total, String(says.total), true) + width("regular", PILL_FACE.of, says.of, true),
   };
 }
 
-/** The pill at rest around its words: the mockup's width until they need more. */
+/** The pill at rest around its words. */
 export function pillAround(pill: PillAnchor, drawn: PillWords): PillAnchor {
-  const words = Object.values(drawn).map(Math.round);
-  const { padH, icon } = CHIP_PX;
-  const { between, chevW } = HEADER_PX;
-  const rules = drawn.title === undefined ? 1 : 0;
-  const fixed = 2 * padH + icon + chevW + between * (words.length + rules + 1);
-  const need = fixed + words.reduce((a, b) => a + b, rules + 2 * PILL_BORDER) / pill.unit;
-  return need > REST_W ? { ...pill, restW: need + MEASURE_ROUNDING / pill.unit } : pill;
+  const words = Object.values(drawn).map(Math.ceil);
+  if (words.length === 0) return pill;
+  const { padL, padR, gap, chipPadH } = PILL_FACE;
+  const around = drawn.title === undefined ? padL + padR + 2 * chipPadH + gap * (words.length - 1) : 2 * padR;
+  const need = around * pill.scale + words.reduce((a, b) => a + b, 2 * PILL_BORDER);
+  return { ...pill, restW: (need + MEASURE_ROUNDING) / pill.unit };
 }
 
-/** The open panel's `fit` beside this turn chip: a tablet's and an iPhone SE's is narrower than the mockup's. */
-export function pillFit(pill: PillAnchor, turn: { left: number; w: number }): number {
-  const room = (pill.right - turn.left - turn.w) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
+/** The open panel's `fit` in the room it has from `left`, the top seat's medal, to its own right edge. */
+export function pillFit(pill: PillAnchor, left: number): number {
+  const room = (pill.right - left) / pill.unit - OPEN_AIR + OPEN_OVERSHOOT * pill.restW;
   return Math.min(1, room / ((1 + OPEN_OVERSHOOT) * OPEN_W));
 }
 
@@ -164,7 +169,7 @@ export function scorePillBox(open: number, board: number, a: PillAnchor): PillBo
     y: a.top,
     w,
     h: lerp(a.restH, openH * u, open),
-    radius: lerp(a.restH / 2, OPEN_RADIUS * u, clamp01(open)),
+    radius: lerp(TOP_ROW_RADIUS * a.scale, OPEN_RADIUS * u, clamp01(open)),
   };
 }
 
@@ -227,9 +232,6 @@ export function scorePillHeader(board: number, unit: number, fit: number): { x: 
 }
 
 export const PILL_SHADOW = { rest: { offsetY: 4, blur: 10 }, lifted: { offsetY: 18, blur: 36 }, spread: -8, alpha: 0.85 };
-
-/** Where `scorePillTop` gives way to `scorePillFoot` down the plate. */
-export const PILL_PLATE_STOPS = [0, 0.6, 1] as const;
 
 /** How far the lifted shadow has faded in over the resting one. */
 export function scorePillLift(open: number, board: number): number {

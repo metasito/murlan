@@ -31,16 +31,16 @@ import {
   type MatchWinner,
 } from "./matchBoard";
 import { LinearGradient } from "expo-linear-gradient";
-import Svg, { Path, Rect } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { TableText } from "./TableText";
 import {
   Colors,
   Font,
   FontSize,
-  Gradient,
   Layer,
   motionMs,
   Opacity,
+  TableLook,
   TeamColor,
   TEAM_RING,
   type Team,
@@ -58,10 +58,9 @@ import { tableFontSize } from "@/components/cardFaceModel";
 import {
   BOARD_ACTIONS_AT,
   BOARD_H,
-  CHIP_PX,
   HEADER_PX,
   PILL_BORDER,
-  PILL_PLATE_STOPS,
+  PILL_FACE,
   PILL_ROW,
   PILL_SHADOW,
   scorePillBox,
@@ -78,9 +77,8 @@ import {
 
 // ─── Score pill ───────────────────────────────────────────────────────────────
 //
-// Your points toward the target and your place, at the top right; a tap springs it open into
-// the standings. Drawn 23.7 pt tall, pressed through a box at least TOUCH_TARGET_MIN tall
-// around it. The mockup's `#score` is the specification (#1265).
+// Your place and your points toward the target, at the right end of the table's top row; a tap springs
+// it open into the standings, drawn as the mockup's `#score` (#1265).
 
 const OPEN_EASING = Easing.out(Easing.back(1.70158));
 const CLOSE_EASING = Easing.out(Easing.cubic);
@@ -94,21 +92,11 @@ const DISC_GLOW = withAlpha(Colors.goldLit, 0.6);
 
 // The mockup's px, multiplied by `anchor.unit`.
 const PX = {
-  padH: CHIP_PX.padH,
   between: HEADER_PX.between,
-  icon: CHIP_PX.icon,
-  youTracking: CHIP_PX.tracking,
-  sepH: 11,
-  badgeRadius: 4,
-  badgePadH: CHIP_PX.badgePadH,
-  badgePadV: 2,
   chevW: HEADER_PX.chevW,
   chevH: 5,
-  progInset: 11,
-  progBottom: 2.5,
-  progH: 1.5,
-  headTracking: CHIP_PX.tracking,
-  subTracking: CHIP_PX.tracking,
+  headTracking: HEADER_PX.tracking,
+  subTracking: HEADER_PX.tracking,
   /** Under the header: the open panel's first row starts right below it, the board's lower. */
   headRule: { open: 2, board: 7 },
   rowRadius: 6,
@@ -123,6 +111,13 @@ const PX = {
   cell: 20,
   meBar: 2,
 };
+
+/** The closed pill's words: the viewer's place, points and what they race to, or its title where they hold no seat. */
+export function pillSays(mine: { place: number; total: number; target: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string; total: number; of: string } | string {
+  if (!mine) return t("scorePill.standings");
+  const position = positionLabel(mine.place, t);
+  return { place: brief ? position : t("scorePill.place", { position }), total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
+}
 
 export function ScorePill({
   liveFit,
@@ -273,7 +268,8 @@ export function ScorePill({
   ].join(" ");
 
   const small = tableFontSize(FontSize.xs, u);
-  const progress01 = (total: number) => `${(Math.min(total, target) / target) * 100}%` as const;
+  const k = anchor.scale;
+  const says = pillSays(mineShown ? { ...mineShown, target } : undefined, anchor.brief, t);
 
   return (
     <Animated.View style={[styles.hit, hitStyle]}>
@@ -292,70 +288,28 @@ export function ScorePill({
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.lifted), pillStyle, liftStyle]} />
       <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle, down && !boarding && { opacity: Opacity.pressed }]}>
         <Animated.View testID="score-pill-board-floor" style={[StyleSheet.absoluteFill, styles.boardFloor, boardFloorStyle]} />
-        <LinearGradient
-          colors={[Colors.scorePillTop, Colors.scorePillFoot, Colors.scorePillFoot]}
-          locations={PILL_PLATE_STOPS}
-          style={StyleSheet.absoluteFill}
-        />
         <Animated.View
           {...a11yHidden()}
-          style={[styles.chip, { height: anchor.restH - 2, paddingHorizontal: PX.padH * u, gap: PX.between * u }, chipStyle]}
+          style={[styles.chip, { height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown ? PILL_FACE.padL : PILL_FACE.padR) * k, paddingRight: PILL_FACE.padR * k, gap: PILL_FACE.gap * k }, chipStyle]}
         >
-          <Svg width={PX.icon * u} height={PX.icon * u} viewBox="0 0 11 11" preserveAspectRatio="xMidYMid meet" fill={Colors.gold}>
-            <Rect x={0} y={5} width={3} height={6} rx={0.6} />
-            <Rect x={4} y={1.5} width={3} height={9.5} rx={0.6} />
-            <Rect x={8} y={3.5} width={3} height={7.5} rx={0.6} opacity={0.7} />
-          </Svg>
-          {mineShown ? (
+          {typeof says !== "string" ? (
             <>
-              <TableText onLayout={measured("you")} style={[styles.you, { fontSize: small, letterSpacing: PX.youTracking * u }]}>
-                {t("scorePill.you")}
-              </TableText>
-              <TableText testID="score-pill-total" onLayout={measured("total")} style={[styles.total, { fontSize: tableFontSize(FontSize.sm, u) }]}>
-                {mineShown.total}
-                <TableText style={[styles.of, { fontSize: small }]}>/{target}</TableText>
-              </TableText>
-              <View style={[styles.sep, { height: PX.sepH * u }]} />
-              <View onLayout={measured("place")} style={[styles.badge, { borderRadius: PX.badgeRadius * u }]}>
-                <LinearGradient
-                  colors={Gradient.playButton}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                />
-                <TableText
-                  style={[
-                    styles.badgeText,
-                    { fontSize: small, paddingHorizontal: PX.badgePadH * u, paddingVertical: PX.badgePadV * u },
-                  ]}
-                >
-                  {positionLabel(mineShown.place, t)}
+              <View style={[styles.badge, { height: PILL_FACE.chipH * k, paddingHorizontal: PILL_FACE.chipPadH * k, borderRadius: PILL_FACE.chipRadius * k }]}>
+                <TableText onLayout={measured("place")} style={[styles.badgeText, { fontSize: tableFontSize(PILL_FACE.place, k) }]}>
+                  {says.place}
                 </TableText>
               </View>
+              <TableText testID="score-pill-total" onLayout={measured("total")} style={[styles.total, { fontSize: tableFontSize(PILL_FACE.total, k) }]}>
+                {says.total}
+                <TableText style={[styles.of, { fontSize: tableFontSize(PILL_FACE.of, k) }]}>{says.of}</TableText>
+              </TableText>
             </>
           ) : (
-            <TableText onLayout={measured("title")} style={[styles.you, { fontSize: small, letterSpacing: PX.youTracking * u }]}>
-              {t("scorePill.standings")}
+            <TableText onLayout={measured("title")} style={[styles.title, { fontSize: tableFontSize(PILL_FACE.of, k) }]}>
+              {says}
             </TableText>
           )}
-          <Chevron up={false} unit={u} />
         </Animated.View>
-        {mineShown && (
-          <Animated.View
-            style={[
-              styles.track,
-              { left: PX.progInset * u, right: PX.progInset * u, bottom: PX.progBottom * u, height: PX.progH * u },
-              chipStyle,
-            ]}
-          >
-            <LinearGradient
-              colors={[Colors.goldDark, Colors.goldLit]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.trackFill, { width: progress01(mineShown.total) }]}
-            />
-          </Animated.View>
-        )}
         <Animated.View
           testID="score-pill-panel"
           {...(open || boarding ? a11yGroup(spokenStandings) : a11yHidden())}
@@ -551,19 +505,16 @@ const styles = StyleSheet.create({
     right: 0,
     overflow: "hidden",
     borderWidth: PILL_BORDER,
-    borderColor: Colors.goldStrong,
+    borderColor: TableLook.inkEdge,
+    backgroundColor: TableLook.ink,
   },
-  // The plate's own fill lets the felt through; the board covers the pile, which must not show.
   boardFloor: { backgroundColor: Colors.bg },
   chip: { position: "absolute", left: 0, top: 0, right: 0, flexDirection: "row", alignItems: "center" },
-  you: { fontFamily: Font.tableSmall, color: Colors.textMuted },
-  total: { fontFamily: Font.tableBold, color: Colors.goldLit, fontVariant: ["tabular-nums"] },
-  of: { fontFamily: Font.tableSmall, color: Colors.textMuted },
-  sep: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.goldBorder },
-  badge: { overflow: "hidden" },
-  badgeText: { fontFamily: Font.tableBold, color: Colors.badgeInk },
-  track: { position: "absolute", backgroundColor: Colors.track, overflow: "hidden" },
-  trackFill: { position: "absolute", left: 0, top: 0, bottom: 0 },
+  title: { fontFamily: Font.tableBold, color: TableLook.ivory },
+  total: { fontFamily: Font.tableBold, color: TableLook.ivory, fontVariant: ["tabular-nums"] },
+  of: { fontFamily: Font.tableSmall, color: TableLook.quiet },
+  badge: { justifyContent: "center", backgroundColor: TableLook.ivory },
+  badgeText: { fontFamily: Font.tableBold, color: TableLook.onIvory },
   header: { position: "absolute", left: 0, top: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   head: { ...Type.sectionLabel },
   headSub: { flexDirection: "row", alignItems: "center", flexShrink: 1 },

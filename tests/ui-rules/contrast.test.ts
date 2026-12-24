@@ -8,7 +8,7 @@
 //
 // Imports lib/tokens — the same palette — not lib/theme, whose Shadow helper pulls
 // react-native in; that and the extension — docs/agents/checks.md, "Node's TypeScript loader".
-import { Colors, Garnet, Gradient, FeltGradients, NoticePalette, Selected } from "../../lib/tokens.ts";
+import { Colors, Garnet, Gradient, FeltGradients, NoticePalette, Selected, TablePlain } from "../../lib/tokens.ts";
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ const SURFACES = {
 } as const;
 
 test("the notice palette holds every shape, each with a tone", () => {
-  assert.deepEqual(Object.keys(NoticePalette).sort(), ["chip", "float", "panel", "pill"]);
+  assert.deepEqual(Object.keys(NoticePalette).sort(), ["bar", "chip", "float", "panel", "pill"]);
   for (const tones of Object.values(NoticePalette)) assert.ok(Object.keys(tones).length > 0);
 });
 
@@ -49,7 +49,9 @@ for (const [shape, tones] of Object.entries(NoticePalette)) {
     test(`a ${tone} notice ${shape}'s every ink clears body contrast on every felt stop`, () => {
       const inks = Object.entries({ ink: paint.ink, strong: paint.strong, warn: paint.warn, quiet: paint.quiet }).filter(([, ink]) => ink !== undefined);
       for (const [felt, gradient] of Object.entries(FeltGradients)) {
-        for (const stop of gradient) {
+        // A mark with no plate is a seat's, which stands in the room.
+        const under = paint.fill === Colors.bgClear ? [TablePlain[felt as keyof typeof TablePlain].room] : gradient;
+        for (const stop of under) {
           for (const surface of [paint.fill, paint.top ?? paint.fill].map((fill) => resolve(fill, stop))) {
             for (const [which, ink] of inks as [string, string][]) {
               const ratio = contrastRatio(resolve(ink, surface), surface);

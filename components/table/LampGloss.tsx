@@ -15,6 +15,8 @@ export const GLOSS_SPOT_ART = () => require("../../assets/images/cards/gloss_spo
 
 const STREAK = [withAlpha(CardGloss.streak.color, 0), CardGloss.streak.color, withAlpha(CardGloss.streak.color, 0)] as const;
 
+export type LitTable = CardTable & Pick<Required<CardTable>, "glossLight">;
+
 export interface GlossProps {
   /** The card's key in its publisher's own rects (`useCardRect`); either missing draws nothing, as off the table. */
   rectKey: string | undefined;
@@ -26,11 +28,11 @@ export interface GlossProps {
 /** The lamp's spot and streak on one card, read from its own rect and the lamp on the UI thread: the card never re-renders for it. */
 export function LampGloss({ rectKey, rects, width, height }: GlossProps) {
   const table = useCardTable();
-  if (!table || !rectKey || !rects) return null;
-  return <Lit table={table} rectKey={rectKey} rects={rects} width={width} height={height} />;
+  if (!table?.glossLight || !rectKey || !rects) return null;
+  return <Lit table={{ ...table, glossLight: table.glossLight }} rectKey={rectKey} rects={rects} width={width} height={height} />;
 }
 
-function Lit({ table, rectKey, rects, width, height }: GlossProps & { table: CardTable; rectKey: string; rects: OwnedRects }) {
+function Lit({ table, rectKey, rects, width, height }: GlossProps & { table: LitTable; rectKey: string; rects: OwnedRects }) {
   const { felt, glossLight: light } = table;
   const s = felt.s;
   const radius = CardGloss.spot.radius * s;
@@ -86,7 +88,7 @@ const LIT_SCOPES: readonly CardScope[] = ["hand", "pile"];
 /** The lamp's level over a hand or pile card, a play still flying to the pile included; a deal or exchange flight (`deal`, `leg`) stays bright, as the mockup's `#fly` above its `#shade`. */
 export function LevelShade({ rectKey, rects, width, height }: GlossProps) {
   const table = useCardTable();
-  if (!table || !rectKey || !rects || !LIT_SCOPES.includes(scopeOf(rectKey))) return null;
+  if (!table?.shadeLevel || !rectKey || !rects || !LIT_SCOPES.includes(scopeOf(rectKey))) return null;
   return <Shade level={table.shadeLevel} width={width} height={height} />;
 }
 

@@ -19,9 +19,9 @@ Verify against source before changing any.
   `LandingSignal` on the contact frame, sounds and state read `landsAt` (`tableTimeline.ts`).
   `tests/ui-rules/oneClock.test.ts` refuses a timer that waits out a motion token.
 - **The table's scale comes from the window** (`tableScale`), never that minus the safe-area
-  insets. The safe area is the layout's job — the rail absorbs the cutout, the hand zone carries
-  the home indicator.
-- **The lamp aims at laid-out places**, not a design constant
+  insets. The safe area is the layout's: its margin absorbs the cutout, the hand zone the home
+  indicator.
+- **The turn's light aims at laid-out places**, not a design constant
   (`tests/e2e/lampSeats.spec.ts`, `tests/e2e/startAnnouncement.spec.ts`).
 - **No seat place takes a card count**; `fanGeometry.ts` imports `seatLayout.ts`, never the
   reverse (`tests/ui-rules/seatLayoutTakesNoCount.test.ts`).

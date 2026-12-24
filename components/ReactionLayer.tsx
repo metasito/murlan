@@ -1,7 +1,7 @@
 // Emoji reactions and ready-made phrases for the online table.
 //
 // Split into three pieces because they render in three different places: the
-// trigger is the control rail's lower knob, the tray opens beside it, and the
+// trigger is the key at the table's top right, the tray opens under it, and the
 // emojis and phrases themselves show by their sender's seat. The <GameTable> slots (`railExtra`,
 // `overlays`) keep each one where it belongs.
 
@@ -16,9 +16,9 @@ import Animated, {
   withSpring,
   Easing,
   ReduceMotion,
-  SlideInLeft,
+  SlideInRight,
 } from "react-native-reanimated";
-import { Colors, Font, FontSize, Layer, Motion, motionMs, Radius, Reading, Scrim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, FontSize, Layer, Motion, motionMs, Radius, Reading, Scrim, Spacing, TableLook, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { phrasePlace, phraseSet } from "@/components/phrasePlaces";
@@ -29,7 +29,7 @@ import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { a11yDialog, a11yHidden, A11yStatus } from "@/lib/a11y";
 import { byTestId, enterFocus, onFocusLeft, restoreFocus } from "@/lib/focus";
 import type { RailTray } from "@/components/GameTable";
-import { RailKnob } from "@/components/table/chrome";
+import { RailKnob, type KnobSize } from "@/components/table/chrome";
 import { TableText } from "@/components/table/TableText";
 import { useBackToClose, useEscapeToClose } from "@/components/table/useDismissKeys";
 import { HAND_STOP } from "@/components/table/useTableKeys";
@@ -215,11 +215,11 @@ const TRIGGER_TESTID = "reaction-trigger";
 const PANEL_TESTID = "reaction-panel";
 const reactionTestID = (glyph: Reaction) => `reaction-${LABEL_KEYS[glyph].split(".").at(-1)}`;
 
-export function ReactionTrigger({ tray, size }: { tray: RailTray; size: number }) {
+export function ReactionTrigger({ tray, size, scale }: { tray: RailTray } & KnobSize) {
   const { t } = useTranslation();
   return (
-    <RailKnob testID={TRIGGER_TESTID} expanded={tray.open} disabled={tray.blocked} onPress={tray.toggle} a11yLabel={t("reactionLayer.triggerA11yLabel")} size={size}>
-      <KnobGlyph name="chatbubble-ellipses-outline" knob={size} color={Colors.controlInk} />
+    <RailKnob testID={TRIGGER_TESTID} expanded={tray.open} disabled={tray.blocked} onPress={tray.toggle} a11yLabel={t("reactionLayer.triggerA11yLabel")} size={size} scale={scale}>
+      <KnobGlyph name="chatbubble-ellipses-outline" knob={size} color={TableLook.ivory} />
     </RailKnob>
   );
 }
@@ -247,15 +247,15 @@ export function ReactionPanel({
   onSelect,
   onSay,
   onClose,
-  left,
-  bottom,
+  right,
+  top,
 }: {
   onSelect: (emoji: Reaction) => void;
   onSay: (phrase: Phrase) => void;
   onClose: () => void;
-  /** Beside the rail's lower knob — the trigger this tray belongs to. */
-  left: number;
-  bottom: number;
+  /** Under the trigger this tray belongs to: distances from the window's right and top edges. */
+  right: number;
+  top: number;
 }) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
@@ -292,8 +292,8 @@ export function ReactionPanel({
   return (
     <Animated.View
       testID={PANEL_TESTID}
-      entering={reduceMotion ? undefined : SlideInLeft.duration(Motion.duration.shift)}
-      style={[styles.panel, { left, bottom }]}
+      entering={reduceMotion ? undefined : SlideInRight.duration(Motion.duration.shift)}
+      style={[styles.panel, { right, top }]}
       {...a11yDialog(t("reactionLayer.triggerA11yLabel"))}
     >
       {emojis}
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     // The emojis come first to a reader and a keyboard, and stand nearest the knob.
-    flexDirection: "column-reverse",
+    flexDirection: "column",
     padding: Spacing.sm,
     gap: Spacing.xs,
     width: REACTIONS.length * TOUCH_TARGET_MIN + (REACTIONS.length - 1) * Spacing.xxs + 2 * Spacing.sm + 2,

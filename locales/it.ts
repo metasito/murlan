@@ -393,16 +393,15 @@ export const it: Record<keyof typeof en, string> = {
   "gameShared.startReasonWonNoExchange": "{{name}} inizia – ha vinto (nessuno scambio)",
   "gameShared.startReasonDismiss": "Tocca per continuare",
   "gameShared.you": "Tu",
-  "gameShared.emptyTable": "Tavolo libero",
-  "gameShared.yourTurn": "Il tuo turno",
+  "gameShared.yourTurn": "Tocca a te",
   "gameShared.dealing": "Distribuzione",
-  "gameShared.turnOf": "Turno di {{name}}",
+  "gameShared.turnOf": "{{name}}",
   "gameShared.roundOver": "Fine smazzata",
   "gameShared.matchOver": "Fine partita",
   // Sul posto di un avversario: quel posto ha già risposto al giro in corso.
   // È la dichiarazione del giocatore, non il pulsante ("PASSA") che il
   // giocatore preme, e non concorda con il genere di chi la pronuncia.
-  "gameShared.passedLabel": "PASSO",
+  "gameShared.passedLabel": "Passo",
 
   // -------------------------------------------------------------- game.*
   // Shared by both modes: offline the client enforces the response deadline,
@@ -420,7 +419,7 @@ export const it: Record<keyof typeof en, string> = {
   "game.endMatchVoteTallyVoted": "{{votes}} di {{total}} d'accordo. Tocca per ritirare il tuo voto.",
 
   // -------------------------------------------------------------- gameTable.*
-  "gameTable.seatReconnecting": "Riconnessione… {{seconds}}s",
+  "gameTable.seatReconnecting": "Rientra… {{seconds}}s",
   "gameTable.rotateTitle": "Gira il dispositivo di lato",
   "gameTable.rotateBody": "Il tavolo ha bisogno del lato lungo.",
   "gameTable.rotateUnlockBody": "Se resta dritto, disattiva il blocco rotazione del telefono.",
@@ -480,7 +479,8 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.a11yCardMoved": "{{card}} spostata in posizione {{position}} di {{total}}.",
   "gameTable.a11yHandSelected_one": "{{count}} selezionata.",
   "gameTable.a11yHandSelected_other": "{{count}} selezionate.",
-  "scorePill.you": "Tu",
+  "scorePill.place": "{{position}} posto",
+  "scorePill.of": "/{{target}} punti",
   "scorePill.standings": "Classifica",
   "scorePill.race": "Partita a {{target}} punti",
   "scorePill.a11yLabel_one": "Hai {{count}} punto su {{target}}, {{position}} posto.",

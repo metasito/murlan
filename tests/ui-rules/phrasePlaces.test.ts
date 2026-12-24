@@ -7,9 +7,9 @@ import { phrasePlace, phraseSet } from "../../components/phrasePlaces.ts";
 import { aligned } from "../../components/flexAlign.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
-import { markAt, noticeBox, panelLine } from "../../components/table/noticeModel.ts";
+import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
 import { scorePillBox } from "../../components/table/scorePillModel.ts";
-import { faceWordsWidth, noticeWidth, roundRowScale, roundRowWidth } from "../../components/table/noticeWidth.ts";
+import { faceWordsWidth, roundRowScale, roundRowWidth } from "../../components/table/noticeWidth.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
 import { tableLayout, type TableStage } from "../../components/tableLayout.ts";
 import { SUPPORTED_LOCALES, translate, type Locale } from "../../shared/i18n.ts";
@@ -18,7 +18,7 @@ import { USERNAME_MAX } from "../../shared/username.ts";
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
-import { comboScene, scoreWords, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
+import { scoreWords, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
 
 const DIRECTIONS: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 const VIEWPORTS = [...WINDOWS, ...PHONES, ...TABLETS, { width: 1280, height: 800 }];
@@ -63,7 +63,7 @@ function bubble(c: Case, dir: FlyDirection, stage: TableStage, words: string, te
 
 const bubbles = (c: Case, dir: FlyDirection, stage: TableStage, text: "drawn" | "largest") => PHRASES.map((p) => bubble(c, dir, stage, translate(c.locale, `reactionLayer.phrase.${p}`), text));
 
-/** The table at its fullest, and what `tableRects` does not name: the pass marks, and the band a chosen card rises through. */
+/** The table at its fullest, and what `tableRects` does not name: the band a chosen card rises through. */
 function covered(c: Case, stage: TableStage): [string, Rect][] {
   const full = { name: NAME, cards: 13, badge: { kind: "reconnecting", seconds: 60 } } as const;
   const state: TableState = {
@@ -71,7 +71,7 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
     hand: { cards: 18, onTurn: true, faceDown: false },
     pile: 13,
     chips: {
-      combo: comboScene(null, { you: false, name: NAME }),
+      combo: [],
       turn: turnScenes(NAME).find((s) => s.name.includes("turnOf"))!.turn,
       score: scoreWords(c.locale, c, { total: 100, target: 101, place: 2 }),
     },
@@ -79,20 +79,14 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
   const { rects, layout } = tableRects({ ...c, state });
   // A round's result stands on a swept table, with no key to press and no card to choose.
   const gone: readonly RectName[] = stage === "play" ? [] : ["passa", "gioca", "pile"];
-  const named = Object.entries(rects).filter(([name, r]) => r && !["window", "rail", "handZone", ...gone].includes(name)) as [string, Rect][];
-  const mark = noticeBox("passed", layout.scale);
-  const passed = (["top", "left", "right"] as const).map((dir): [string, Rect] => {
-    const at = markAt(dir === "top" ? "top" : "side", layout.scale);
-    const w = noticeWidth("passed", c.locale, layout.scale, [{ runs: [{ run: "text:gameShared.passedLabel" }] }]);
-    return [`${dir}'s pass mark`, { x: layout.anchors[dir].x + at.x - w / 2, y: layout.anchors[dir].y + at.y, w, h: mark.height! }];
-  });
+  const named = Object.entries(rects).filter(([name, r]) => r && !["window", "handZone", ...gone].includes(name)) as [string, Rect][];
   const hand = rects.hand!;
   const { result } = layout;
-  if (stage === "play") return [...named, ...passed, ["a chosen card", { x: hand.x, y: result.y, w: hand.w, h: hand.y + hand.h - result.y }]];
+  if (stage === "play") return [...named, ["a chosen card", { x: hand.x, y: result.y, w: hand.w, h: hand.y + hand.h - result.y }]];
   const rowScale = roundRowScale(c.locale, layout.scale, result.w, true);
   const rowW = roundRowWidth(c.locale, rowScale, true);
   const rowH = 2 * noticeBox("roundResult", rowScale).padY + 2 + (panelLine("main", rowScale).fontSize + panelLine("hint", rowScale).fontSize) * ROW_LINE;
-  return [...named, ...passed, ["the round's result", { x: result.x + (result.w - rowW) / 2, y: result.y + result.h - rowH, w: rowW, h: rowH }]];
+  return [...named, ["the round's result", { x: result.x + (result.w - rowW) / 2, y: result.y + result.h - rowH, w: rowW, h: rowH }]];
 }
 
 describe("a phrase on the table", () => {
@@ -146,7 +140,7 @@ describe("a phrase on the table", () => {
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
-  test("under the match board the four seats share one row, each with its name, clear of the board, the rail and the glass's edge", () => {
+  test("under the match board the four seats share one row, each with its name, clear of the board, the menu key and the glass's edge", () => {
     const broken: string[] = [];
     for (const c of cases()) {
       const layout = tableLayout(c);
@@ -155,7 +149,7 @@ describe("a phrase on the table", () => {
       const rooms = places.map((p) => p.room);
       rooms.forEach((a, i) => rooms.slice(i + 1).forEach((b) => assert.equal(intersects(a, b), false, c.label)));
       for (const r of rooms) {
-        for (const [name, rect] of [["board", scorePillBox(0, 1, layout.pill)], ["knob", layout.rail.foot]] as const) if (intersects(r, rect)) broken.push(`${c.label}: ${name}`);
+        for (const [name, rect] of [["board", scorePillBox(0, 1, layout.pill)], ["menu", layout.corners.menu]] as const) if (intersects(r, rect)) broken.push(`${c.label}: ${name}`);
         if (r.x < c.insets.left || r.x + r.w > c.width - c.insets.right || r.y + r.h > c.height - c.insets.bottom) broken.push(`${c.label}: the glass`);
       }
     }

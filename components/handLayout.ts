@@ -126,7 +126,7 @@ export function slotForCard(i: number, arrivingIndex: number | undefined): numbe
 export const SELECT_TILT = -3;
 
 /** The most a chosen card rises, as a share of its own height, where the table has room for it. */
-export const LIFT_SHARE = 0.3;
+export const LIFT_SHARE = 0.188;
 
 /** How far a chosen card rises: `LIFT_SHARE` of its height, cut to the `room` the pile leaves above the row, and never negative. */
 export function chosenLift(cardH: number, room: number): number {

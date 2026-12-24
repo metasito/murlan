@@ -15,7 +15,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CardView, FallbackGlow } from "@/components/CardView";
+import { CardView } from "@/components/CardView";
 import { Beaten, BombFx, CardGlow, Colors, RoundMoment, Motion, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -290,7 +290,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned
   const pile = table?.pile;
   const felt = table?.felt;
   const motion = table?.motion;
-  const ownRects = useCardRect(
+  useCardRect(
     table,
     `pile:${card.id}`,
     !out,
@@ -338,10 +338,10 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, turned
   return (
     <Animated.View testID={flying ? "flying-card" : undefined} nativeID={`card-pile:${card.id}`} style={[box, { zIndex: i }, style]}>
       <Animated.View style={lift}>
-        {catching && <FallbackGlow style={[pileStyles.catchGlow, { borderRadius: cardRadius(CARD_W(cardScale)) }, glow]} />}
+        {catching && <Animated.View pointerEvents="none" style={[pileStyles.catchGlow, { borderRadius: cardRadius(CARD_W(cardScale)) }, glow]} />}
         {lit && <View testID="pile-card-lit" pointerEvents="none" style={[pileStyles.litRing, { borderRadius: cardRadius(CARD_W(cardScale)) + RoundMoment.litRingPt }]} />}
         <View style={pileStyles.caughtCard}>
-          <CardView testID="pile-card" card={card} scale={cardScale} rectKey={`pile:${card.id}`} rects={ownRects} />
+          <CardView testID="pile-card" card={card} scale={cardScale} />
         </View>
         <Animated.View testID="beaten-shade" pointerEvents="none" style={[pileStyles.beatenShade, { borderRadius: cardRadius(CARD_W(cardScale)) }, shade]} />
       </Animated.View>

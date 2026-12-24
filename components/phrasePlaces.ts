@@ -4,13 +4,12 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import { tableFontSize } from "./cardFaceModel.ts";
-import { fanRoom, seatLabelRise } from "./fanGeometry.ts";
+import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
-import { drawnDisc, SEAT_NAME_LINE, seatNameRise, type FlyDirection } from "./seatLayout.ts";
+import { SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
-import { markAt, noticeBox, seatBadgeH } from "./table/noticeModel.ts";
 import { scorePillBox } from "./table/scorePillModel.ts";
-import { Spacing } from "../lib/tokens.ts";
+import { Spacing, TABLE_FONT_SCALE_MAX } from "../lib/tokens.ts";
 
 export interface PhrasePlace {
   room: Rect;
@@ -22,8 +21,10 @@ export interface PhrasePlace {
 
 const PHRASE_FS = 11.5;
 const LINE = 1.2;
-/** Half the top seat's pass mark in the widest language, at scale 1. */
-const PASS_MARK_HALF_W = 30;
+/** How far a side seat's hat reaches over its middle, in shares of its medal. */
+const HAT_RISE = 48 / 64;
+/** How much of the room over a side seat's hand the top seat's phrase has. */
+const OVER_FAN = 26;
 /** How far the hand's tilted end cards reach past its window, at scale 1. */
 const HAND_TILT_OUT = 5;
 
@@ -33,37 +34,40 @@ export function phraseSet(scale: number): { fontSize: number; lineHeight: number
   return { fontSize, lineHeight: fontSize * LINE, padX: Spacing.slim, padY: Spacing.xs };
 }
 
+/** The room two lines at the largest text take between a seat's marks and a key, its air included. */
+export function phraseRoomH(scale: number): number {
+  const { lineHeight, padY } = phraseSet(scale);
+  return 2 * (lineHeight * TABLE_FONT_SCALE_MAX + padY) + Spacing.xxs + Spacing.xs;
+}
+
 const BOARD_ORDER: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 
 export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: TableStage, watching: boolean): PhrasePlace {
-  const { scale, window, frame, anchors, handWindow, rail } = layout;
+  const { scale, window, frame, anchors, handWindow, seats, furniture: u } = layout;
   const gap = Spacing.xs;
 
   if (stage === "board") {
     const board = scorePillBox(0, 1, layout.pill);
-    const x = rail.foot.x + rail.foot.w + gap;
+    const x = frame.leftPad + gap;
     const y = board.y + board.h + gap;
     const column = (window.width - frame.rightPad - gap - x) / BOARD_ORDER.length;
     return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h: window.height - frame.bottomPad - y }, across: "center", down: "center", named: true };
   }
 
-  const passedH = noticeBox("passed", scale).height ?? 0;
+  const { sideH, sideReach, topW } = drawnFanBounds(scale);
 
+  const handsTop = anchors.left.y - sideH / 2 - gap;
   if (dir === "top") {
-    const mark = markAt("top", scale);
-    const right = anchors.top.x + mark.x - PASS_MARK_HALF_W * scale - gap;
-    const x = frame.tableLeft + frame.pad;
-    const y = layout.chipsBottom - frame.pad + gap;
-    const nameTop = anchors.left.y - drawnDisc(scale) / 2 - seatNameRise("left", scale, seatBadgeH("reconnecting", scale), seatLabelRise("left", scale)) - SEAT_NAME_LINE * scale;
-    return { room: { x, y, w: right - x, h: nameTop - y }, across: "flex-end", down: "flex-start", named: false };
+    const x = anchors.left.x + sideReach - OVER_FAN * u + gap;
+    const y = layout.bar.y + layout.bar.h + gap;
+    return { room: { x, y, w: anchors.top.x - topW / 2 - gap - x, h: handsTop - y }, across: "flex-end", down: "flex-start", named: false };
   }
 
   const edges = { left: frame.leftPad + gap, right: window.width - frame.rightPad - gap };
   const clear = HAND_TILT_OUT * scale + Spacing.xxs;
   const handEdge = { left: handWindow.x - clear, right: handWindow.x + handWindow.w + clear };
   const { passa, gioca } = layout.buttons;
-  // A large screen's rail knob reaches above the keys.
-  const foot = Math.min(passa.y, rail.foot.y) - gap;
+  const foot = passa.y - gap;
 
   if (dir === "bottom") {
     if (stage === "result") {
@@ -71,20 +75,19 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     }
     const onLeft = passa.x < anchors.pile.x;
     const [x0, x1] = onLeft ? [edges.left, handEdge.left] : [handEdge.right, edges.right];
-    return { room: { x: x0, y: layout.result.y, w: x1 - x0, h: foot - layout.result.y }, across: onLeft ? "flex-start" : "flex-end", down: "flex-end", named: watching };
+    const y = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + Spacing.xxs;
+    return { room: { x: x0, y, w: x1 - x0, h: foot - y }, across: onLeft ? "flex-start" : "flex-end", down: "flex-end", named: watching };
   }
 
-  const { sideH, sideReach } = fanRoom(scale);
-  const markFoot = anchors[dir].y + markAt("side", scale).y + passedH;
-  const y = Math.max(anchors[dir].y + sideH / 2, markFoot) + (stage === "result" ? Spacing.xxs : gap);
   const left = dir === "left";
-  // The result's row crosses under the seats with one line's room above it, and by then the pile beside that line is gone.
+  // By the result the pile is gone and its place is free; the vote takes the corner a phrase in play has over its seat.
   if (stage === "result") {
-    const [x0, x1] = left ? [edges.left, anchors.pile.x] : [anchors.pile.x, edges.right];
-    return { room: { x: x0, y, w: x1 - x0, h: foot - y }, across: left ? "flex-start" : "flex-end", down: "flex-start", named: false };
+    const y = Math.max(layout.midBand.y, handsTop) + gap;
+    const inner = anchors.pile.x - anchors.left.x - sideReach - 2 * gap;
+    return { room: { x: left ? anchors.pile.x - gap - inner : anchors.pile.x + gap, y, w: inner, h: layout.result.y - y }, across: left ? "flex-start" : "flex-end", down: "center", named: false };
   }
-  const [x0, x1] = left
-    ? [edges.left, Math.min(anchors.left.x + sideReach, handEdge.left)]
-    : [Math.max(anchors.right.x - sideReach, handEdge.right), edges.right];
-  return { room: { x: x0, y, w: x1 - x0, h: foot - y }, across: left ? "flex-end" : "flex-start", down: "flex-start", named: false };
+  const hat = anchors[dir].y - HAT_RISE * seats[dir].h;
+  const y = layout.corners.menu.y + layout.corners.menu.h + gap;
+  const [x0, x1] = left ? [edges.left, anchors.left.x + sideReach - OVER_FAN * u] : [anchors.right.x - sideReach + OVER_FAN * u, edges.right];
+  return { room: { x: x0, y, w: x1 - x0, h: Math.min(hat, handsTop) - gap - y }, across: left ? "flex-start" : "flex-end", down: "flex-end", named: false };
 }

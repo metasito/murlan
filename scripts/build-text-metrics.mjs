@@ -31,7 +31,6 @@ export const OUT = path.join(ROOT, "components", "table", "textMetrics.generated
 /** The catalogue keys each notice kind draws, by the `noticeRun` role that sets them. */
 export const TABLE_TEXT = {
   hudCombo: {
-    text: ["gameShared.emptyTable", "gameShared.you"],
     strong: [...Object.values(COMBO_NAME_KEYS), "gameShared.comboMultiplier"],
   },
   pileNote: {

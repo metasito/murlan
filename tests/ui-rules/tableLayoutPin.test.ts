@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { cardScale, chipScale } from "../../components/cardFaceModel.ts";
-import { seatBadgeH } from "../../components/table/noticeModel.ts";
+import { cardScale } from "../../components/cardFaceModel.ts";
 import { voteTop } from "../../components/table/scorePillModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
-import { seatGap, seatLabelW } from "../../components/seatLayout.ts";
+import { SEAT_LINE } from "../../components/seatLayout.ts";
+import { drawnFanBounds } from "../../components/fanGeometry.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
 
@@ -60,7 +60,7 @@ function current(c: { viewport: string; insets: string }) {
 function derived(c: { viewport: string; insets: string }) {
   const at = place(c);
   const layout = tableLayout(at);
-  const { pill, frame, buttons } = layout;
+  const { pill, frame, buttons, furniture: u } = layout;
   return {
     actual: {
       votes: layout.votes,
@@ -71,8 +71,8 @@ function derived(c: { viewport: string; insets: string }) {
     expected: {
       votes: {
         right: at.width - pill.right,
-        top: Math.max(voteTop(pill, chipScale(at.scale, at.width)), layout.anchors.top.y + seatBadgeH("reconnecting", at.scale) / 2 + seatGap(at.scale)),
-        room: pill.right - (layout.anchors.top.x + seatLabelW("centre", at.scale) / 2 + frame.pad),
+        top: Math.max(voteTop(pill, u), layout.anchors.top.y + (SEAT_LINE.top.mark + SEAT_LINE.markH / 2) * u + frame.pad / 2),
+        room: pill.right - (layout.anchors.top.x + drawnFanBounds(at.scale).topW / 2 + frame.pad),
       },
       floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },
       bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },

@@ -11,7 +11,6 @@ import {
   type Ring,
   type Pixels,
 } from "../../lib/diagnostics/lampLegibility.ts";
-import { drawnDisc, SEAT_DISC } from "../../components/seatLayout.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import { designScale } from "../../components/table/lampRig.ts";
 import { ANNULUS_OUTER, feltOnly, legibilityRing } from "../../components/table/legibilityRing.ts";
@@ -37,7 +36,8 @@ const DISC = RING.inner;
 const PER_PT = 2;
 const INSETS = { top: 8, bottom: 8, left: 40, right: 40 };
 const anchors = phoneTable(PHONE.width, PHONE.height, INSETS).anchors;
-const SEATS = (["bottom", "right", "top", "left"] as FlyDirection[]).map((dir) => ({ dir, at: anchors[dir] }));
+/** The top seat stands too near the glass's edge for a whole ring. */
+const SEATS = (["bottom", "right", "left"] as FlyDirection[]).map((dir) => ({ dir, at: anchors[dir] }));
 const RIGHT = anchors.right;
 
 function paint(at: Point, colour: (w: Where) => Rgba, perPt = PER_PT, scale = SCALE): Pixels {
@@ -96,8 +96,8 @@ describe("annulusLuminance", () => {
   test("the outer edge is 45 design pt, the research model's zoneMean(…, 17, 45) in lamp3.mjs", () => {
     assert.equal(ANNULUS_OUTER, OUTER);
     for (const [phone, inner, outerX, outerY] of [
-      ["iPhone SE", 13.5385, 29.2563, 35.8209],
-      ["iPhone 17 Pro Max", 18.6154, 49.2, 49.2],
+      ["iPhone SE", 26.2564, 29.2563, 35.8209],
+      ["iPhone 17 Pro Max", 36.1026, 49.2, 49.2],
     ] as const) {
       const p = PHONES.find((q) => q.name === phone)!;
       const r = legibilityRing(p);
@@ -117,9 +117,8 @@ describe("annulusLuminance", () => {
     }
   });
 
-  test("the ring starts at the drawn disc's edge, which scales with the card and not the table", () => {
-    assert.equal(drawnDisc(tableLayout({ ...PHONE, insets: INSETS }).scale) / 2, DISC);
-    near(DISC, 13.5, 0.1);
+  test("the ring starts at a side seat's medal's edge", () => {
+    assert.equal(tableLayout({ ...PHONE, insets: INSETS }).seats.left.w / 2, DISC);
     const discWhite = (w: Where) => (w.pt < DISC ? WHITE : GREY);
     for (const { at } of SEATS) near(read(paint(at, discWhite), at), GREY_LINEAR, 0.001);
   });
@@ -209,7 +208,7 @@ describe("the two ratios", () => {
   });
 
   test("the bounds are Q3's", () => {
-    assert.ok(OUTER > SEAT_DISC / 2);
+    assert.ok(OUTER > DISC);
     assert.ok(RING_ON_IMAGE >= 0.9 && RING_ON_IMAGE < 1);
     assert.equal(FELT_SHARE, 0.4);
     assert.equal(LAMP_SYMMETRY, 0.8);
