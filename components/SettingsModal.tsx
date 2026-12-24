@@ -24,9 +24,10 @@ import { ChoiceChips } from "@/components/ChoiceChips";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { api } from "@/lib/query-client";
 import { reportablePlatform } from "@/lib/errorReporting";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { hapticsAvailable } from "@/lib/platform";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, IconSize, Menu, Spacing, Radius, FontSize, Opacity, Type } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type } from "@/lib/theme";
 import { SettingsRow } from "@/components/SettingsRow";
 import { MenuButton } from "@/components/MenuButton";
 import { keyboardBehavior } from "@/lib/device/keyboard";
@@ -52,22 +53,11 @@ interface Props {
 /** Room for a couple of sentences without the send button leaving the screen. */
 const BUG_INPUT_MIN_H = 96;
 const CARD_MAX_W = 400;
+/** Two columns beside each other, wherever a window has the width for both. */
+const CARD_WIDE_W = 720;
+const WIDE_FROM = 640;
 const ROW_H = 52;
 const ICON_W = 22;
-
-/** Rows that belong together, on one inset surface with a hairline between each. */
-function Group({ children }: { children: React.ReactNode }) {
-  const rows = React.Children.toArray(children).filter(Boolean);
-  return (
-    <View style={styles.group}>
-      {rows.map((row, i) => (
-        <React.Fragment key={i}>
-          {row}
-        </React.Fragment>
-      ))}
-    </View>
-  );
-}
 
 /** A one-tap action: its label, busy while it runs, and where it leads. */
 function ActionRow({
@@ -137,6 +127,8 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
     setScreenShake,
     setMotion,
   } = useSettings();
+  const { width: windowW } = useOrientedWindow();
+  const wide = windowW >= WIDE_FROM;
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
   const appVersion = Constants.expoConfig?.version;
@@ -277,205 +269,214 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
       {/* A Modal renders in its own native window, outside the root view the
           gesture handler attaches to, so the volume sliders need their own. */}
       <GestureHandlerRootView style={styles.backdrop} pointerEvents="box-none">
-        <DialogCard title={t("settings.title")} close={{ label: t("settings.closeA11yLabel"), onPress: onClose }} style={styles.card}>
+        <DialogCard title={t("settings.title")} close={{ label: t("settings.closeA11yLabel"), onPress: onClose }} style={wide ? styles.cardWide : styles.card}>
           <ScrollView
             testID="settings-scroll"
             style={styles.body}
             contentContainerStyle={styles.bodyContent}
             showsVerticalScrollIndicator
           >
-            <Group>
-              <SettingsRow
-                icon={soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline"}
-                label={t("settings.sounds")}
-                hint={t("settings.soundsSubtitle")}
-                stacked
-              >
-                <Slider
-                  value={soundVolume}
-                  onValueChange={setSoundVolume}
-                  a11yLabel={t("settings.volumeA11yLabel")}
-                  valueText={volumeText(t, soundVolume)}
-                />
-              </SettingsRow>
-              <SettingsRow icon="musical-notes-outline" label={t("settings.music")} hint={t("settings.musicSubtitle")} stacked>
-                <Slider
-                  value={musicVolume}
-                  onValueChange={setMusicVolume}
-                  a11yLabel={t("settings.musicVolumeA11yLabel")}
-                  valueText={volumeText(t, musicVolume)}
-                />
-              </SettingsRow>
-            </Group>
-
-            <Group>
-              {hapticsAvailable && (
-                <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")} hint={t("settings.hapticsSubtitle")}>
-                  <Toggle
-                    value={hapticsEnabled}
-                    onValueChange={setHapticsEnabled}
-                    a11yLabel={t("settings.hapticsA11yLabel")}
-                    a11yHint={t("settings.hapticsA11yHint")}
-                  />
-                </SettingsRow>
-              )}
-              <SettingsRow icon="pulse-outline" label={t("settings.screenShake")} hint={t("settings.screenShakeSubtitle")}>
-                <Toggle
-                  value={screenShake}
-                  onValueChange={setScreenShake}
-                  a11yLabel={t("settings.screenShakeA11yLabel")}
-                  a11yHint={t("settings.screenShakeA11yHint")}
-                />
-              </SettingsRow>
-              <SettingsRow icon="film-outline" label={t("settings.motion")} hint={t("settings.motionSubtitle")} stacked>
-                <ChoiceChips
-                  choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
-                  fill={false}
-                  value={motion}
-                  onChange={setMotion}
-                  weight="caption"
-                  a11yLabel={t("settings.motionA11yLabel")}
-                />
-              </SettingsRow>
-              <TurnClockRow />
-              <SettingsRow icon="color-palette-outline" label={t("settings.fourColourSuits")} hint={t("settings.fourColourSuitsSubtitle")}>
-                <Toggle
-                  value={fourColourSuits}
-                  onValueChange={setFourColourSuits}
-                  a11yLabel={t("settings.fourColourSuits")}
-                  a11yHint={t("settings.fourColourSuitsA11yHint")}
-                />
-              </SettingsRow>
-              <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>
-                <ChoiceChips
-                  choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}
-                  value={locale}
-                  onChange={handleSelectLocale}
-                  weight="caption"
-                />
-              </SettingsRow>
-            </Group>
-
-            <Group>
-              {onRules ? <ActionRow testID="home-how-to-play" icon="book-outline" label={t("home.howToPlay")} onPress={onRules} /> : null}
-              {/* Opened in place rather than in a Modal of its own: this screen
-                  is already a Modal, and a second one over it is unreliable on
-                  iOS. One tap either way. */}
-              <View>
-                <Pressable
-                  onPress={() => {
-                    uiFeedback("selection");
-                    setBugOpen((open) => !open);
-                  }}
-                  accessibilityLabel={t("settings.reportBug")}
-                  {...bugHint.props}
-                  {...a11yState({ role: "button", expanded: bugOpen })}
-                  style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
-                >
-                  {bugHint.node}
-                  <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
-                  <Text style={styles.actionLabel} {...a11yHidden()}>{t("settings.reportBug")}</Text>
-                  <Ionicons
-                    name={bugOpen ? "chevron-up-outline" : "chevron-down-outline"}
-                    size={IconSize.m}
-                    color={Colors.textMuted}
-                    {...a11yHidden()}
-                  />
-                </Pressable>
-
-                {bugOpen && (
-                  <KeyboardAvoidingView
-                    behavior={keyboardBehavior({ contentAdjustsInsets: false })}
-                    style={styles.bugForm}
+            <View style={wide && styles.columns}>
+              <View style={wide && styles.column}>
+                <View style={styles.group}>
+                  <SettingsRow
+                    icon={soundVolume === 0 ? "volume-mute-outline" : "volume-high-outline"}
+                    label={t("settings.sounds")}
+                    hint={t("settings.soundsSubtitle")}
+                    stacked
                   >
-                    <Text style={styles.bugHint}>{t("settings.reportBugPrompt")}</Text>
-                    <TextInput
-                      value={bugText}
-                      onChangeText={setBugText}
-                      multiline
-                      editable={!sendingBug}
-                      placeholder={t("settings.reportBugPlaceholder")}
-                      placeholderTextColor={Colors.textMuted}
-                      accessibilityLabel={t("settings.reportBugFieldA11yLabel")}
-                      style={styles.bugInput}
+                    <Slider
+                      value={soundVolume}
+                      onValueChange={setSoundVolume}
+                      a11yLabel={t("settings.volumeA11yLabel")}
+                      valueText={volumeText(t, soundVolume)}
                     />
-                    <MenuButton
-                      label={sendingBug ? t("settings.reportBugSending") : t("settings.reportBugSend")}
-                      accessibilityLabel={t("settings.reportBugSend")}
-                      onPress={handleSendBugReport}
-                      disabled={sendingBug || bugText.trim().length === 0}
-                      size="sm"
+                  </SettingsRow>
+                  <SettingsRow icon="musical-notes-outline" label={t("settings.music")} hint={t("settings.musicSubtitle")} stacked>
+                    <Slider
+                      value={musicVolume}
+                      onValueChange={setMusicVolume}
+                      a11yLabel={t("settings.musicVolumeA11yLabel")}
+                      valueText={volumeText(t, musicVolume)}
                     />
-                  </KeyboardAvoidingView>
-                )}
+                  </SettingsRow>
+                </View>
+
+                <View style={styles.group}>
+                  {hapticsAvailable && (
+                    <SettingsRow icon="phone-portrait-outline" label={t("settings.haptics")} hint={t("settings.hapticsSubtitle")}>
+                      <Toggle
+                        value={hapticsEnabled}
+                        onValueChange={setHapticsEnabled}
+                        a11yLabel={t("settings.hapticsA11yLabel")}
+                        a11yHint={t("settings.hapticsA11yHint")}
+                      />
+                    </SettingsRow>
+                  )}
+                  <SettingsRow icon="pulse-outline" label={t("settings.screenShake")} hint={t("settings.screenShakeSubtitle")}>
+                    <Toggle
+                      value={screenShake}
+                      onValueChange={setScreenShake}
+                      a11yLabel={t("settings.screenShakeA11yLabel")}
+                      a11yHint={t("settings.screenShakeA11yHint")}
+                    />
+                  </SettingsRow>
+                  <SettingsRow icon="film-outline" label={t("settings.motion")} hint={t("settings.motionSubtitle")} stacked>
+                    <ChoiceChips
+                      choices={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))}
+                      fill={false}
+                      value={motion}
+                      onChange={setMotion}
+                      weight="caption"
+                      a11yLabel={t("settings.motionA11yLabel")}
+                    />
+                  </SettingsRow>
+                </View>
+
               </View>
-              {user && (
-                <ActionRow
-                  icon="download-outline"
-                  label={t("settings.exportData")}
-                  hint={t("settings.exportDataA11yHint")}
-                  onPress={handleExport}
-                  busy={exporting}
-                  busyLabel={t("settings.exporting")}
-                />
-              )}
-              <ActionRow
-                icon="shield-outline"
-                label={t("legal.privacyPolicy")}
-                hint={t("legal.opensInBrowserA11yHint")}
-                onPress={() => showLegalPage("privacy")}
-                leaves
-              />
-              <ActionRow
-                icon="document-text-outline"
-                label={t("legal.terms")}
-                hint={t("legal.opensInBrowserA11yHint")}
-                onPress={() => showLegalPage("terms")}
-                leaves
-              />
-            </Group>
+              <View style={wide && styles.column}>
+                <View style={styles.group}>
+                  <TurnClockRow />
+                  <SettingsRow icon="color-palette-outline" label={t("settings.fourColourSuits")} hint={t("settings.fourColourSuitsSubtitle")}>
+                    <Toggle
+                      value={fourColourSuits}
+                      onValueChange={setFourColourSuits}
+                      a11yLabel={t("settings.fourColourSuits")}
+                      a11yHint={t("settings.fourColourSuitsA11yHint")}
+                    />
+                  </SettingsRow>
+                  <SettingsRow icon="globe-outline" label={t("settings.language")} hint={t("settings.languageSubtitle")} stacked>
+                    <ChoiceChips
+                      choices={locales.map((code) => ({ value: code, label: localeLabels[code] }))}
+                      value={locale}
+                      onChange={handleSelectLocale}
+                      weight="caption"
+                    />
+                  </SettingsRow>
+                </View>
 
-            {user && (
-              <Group>
-                <Pressable
-                  onPress={confirmLogout}
-                  disabled={loggingOut}
-                  accessibilityLabel={t("settings.logoutA11yLabel")}
-                  {...a11yState({ role: "button", disabled: loggingOut, busy: loggingOut })}
-                  style={({ pressed }) => [
-                    styles.actionRow,
-                    pressed && !loggingOut && styles.rowPressed,
-                    loggingOut && styles.rowBusy,
-                  ]}
-                >
-                  <Ionicons name="log-out-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
-                  <Text style={styles.logoutLabel} {...a11yHidden()}>
-                    {t("settings.logout")}
-                  </Text>
-                </Pressable>
+                <View style={styles.group}>
+                  {onRules ? <ActionRow testID="home-how-to-play" icon="book-outline" label={t("home.howToPlay")} onPress={onRules} /> : null}
+                  {/* Opened in place rather than in a Modal of its own: this screen
+                      is already a Modal, and a second one over it is unreliable on
+                      iOS. One tap either way. */}
+                  <View>
+                    <Pressable
+                      onPress={() => {
+                        uiFeedback("selection");
+                        setBugOpen((open) => !open);
+                      }}
+                      accessibilityLabel={t("settings.reportBug")}
+                      {...bugHint.props}
+                      {...a11yState({ role: "button", expanded: bugOpen })}
+                      style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
+                    >
+                      {bugHint.node}
+                      <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+                      <Text style={styles.actionLabel} {...a11yHidden()}>{t("settings.reportBug")}</Text>
+                      <Ionicons
+                        name={bugOpen ? "chevron-up-outline" : "chevron-down-outline"}
+                        size={IconSize.m}
+                        color={Colors.textMuted}
+                        {...a11yHidden()}
+                      />
+                    </Pressable>
 
-                <Pressable
-                  onPress={confirmDelete}
-                  disabled={deleting}
-                  accessibilityLabel={t("settings.deleteAccount")}
-                  {...deleteHint.props}
-                  {...a11yState({ role: "button", disabled: deleting, busy: deleting })}
-                  style={({ pressed }) => [
-                    styles.actionRow,
-                    pressed && !deleting && styles.deletePressed,
-                    deleting && styles.rowBusy,
-                  ]}
-                >
-                  {deleteHint.node}
-                  <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
-                  <Text style={styles.deleteLabel} {...a11yHidden()}>
-                    {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
-                  </Text>
-                </Pressable>
-              </Group>
-            )}
+                    {bugOpen && (
+                      <KeyboardAvoidingView
+                        behavior={keyboardBehavior({ contentAdjustsInsets: false })}
+                        style={styles.bugForm}
+                      >
+                        <Text style={styles.bugHint}>{t("settings.reportBugPrompt")}</Text>
+                        <TextInput
+                          value={bugText}
+                          onChangeText={setBugText}
+                          multiline
+                          editable={!sendingBug}
+                          placeholder={t("settings.reportBugPlaceholder")}
+                          placeholderTextColor={Colors.textMuted}
+                          accessibilityLabel={t("settings.reportBugFieldA11yLabel")}
+                          style={styles.bugInput}
+                        />
+                        <MenuButton
+                          label={sendingBug ? t("settings.reportBugSending") : t("settings.reportBugSend")}
+                          accessibilityLabel={t("settings.reportBugSend")}
+                          onPress={handleSendBugReport}
+                          disabled={sendingBug || bugText.trim().length === 0}
+                          size="sm"
+                        />
+                      </KeyboardAvoidingView>
+                    )}
+                  </View>
+                  {user && (
+                    <ActionRow
+                      icon="download-outline"
+                      label={t("settings.exportData")}
+                      hint={t("settings.exportDataA11yHint")}
+                      onPress={handleExport}
+                      busy={exporting}
+                      busyLabel={t("settings.exporting")}
+                    />
+                  )}
+                  <ActionRow
+                    icon="shield-outline"
+                    label={t("legal.privacyPolicy")}
+                    hint={t("legal.opensInBrowserA11yHint")}
+                    onPress={() => showLegalPage("privacy")}
+                    leaves
+                  />
+                  <ActionRow
+                    icon="document-text-outline"
+                    label={t("legal.terms")}
+                    hint={t("legal.opensInBrowserA11yHint")}
+                    onPress={() => showLegalPage("terms")}
+                    leaves
+                  />
+                </View>
 
-            {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
+                {user && (
+                  <View style={styles.group}>
+                    <Pressable
+                      onPress={confirmLogout}
+                      disabled={loggingOut}
+                      accessibilityLabel={t("settings.logoutA11yLabel")}
+                      {...a11yState({ role: "button", disabled: loggingOut, busy: loggingOut })}
+                      style={({ pressed }) => [
+                        styles.actionRow,
+                        pressed && !loggingOut && styles.rowPressed,
+                        loggingOut && styles.rowBusy,
+                      ]}
+                    >
+                      <Ionicons name="log-out-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
+                      <Text style={styles.logoutLabel} {...a11yHidden()}>
+                        {t("settings.logout")}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={confirmDelete}
+                      disabled={deleting}
+                      accessibilityLabel={t("settings.deleteAccount")}
+                      {...deleteHint.props}
+                      {...a11yState({ role: "button", disabled: deleting, busy: deleting })}
+                      style={({ pressed }) => [
+                        styles.actionRow,
+                        pressed && !deleting && styles.deletePressed,
+                        deleting && styles.rowBusy,
+                      ]}
+                    >
+                      {deleteHint.node}
+                      <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
+                      <Text style={styles.deleteLabel} {...a11yHidden()}>
+                        {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+
+                {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
+              </View>
+            </View>
           </ScrollView>
         </DialogCard>
         {/* A Modal is its own stacking context, so the root banners cannot
@@ -491,13 +492,13 @@ export function SettingsModal({ visible, onClose, onRules }: Props) {
 const styles = StyleSheet.create({
   backdrop: { ...dialogBackdrop, padding: Spacing.md },
   card: { maxWidth: CARD_MAX_W, maxHeight: "96%", paddingBottom: 0, gap: Spacing.sm },
+  cardWide: { maxWidth: CARD_WIDE_W, maxHeight: "96%", paddingBottom: 0, gap: Spacing.sm },
+  columns: { flexDirection: "row", gap: Spacing.lg },
+  column: { flex: 1 },
   body: { flexShrink: 1 },
   bodyContent: { gap: Spacing.cosy, paddingBottom: Spacing.lg },
   group: {
-    backgroundColor: Menu.well,
-    borderRadius: Radius.md,
     paddingHorizontal: Spacing.cosy,
-    overflow: "hidden",
   },
   icon: { width: ICON_W, textAlign: "center" },
   actionRow: {
@@ -521,9 +522,7 @@ const styles = StyleSheet.create({
     minHeight: BUG_INPUT_MIN_H,
     padding: Spacing.cosy,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Menu.wellEdge,
-    backgroundColor: Menu.well,
+    ...Surface.sunk,
     textAlignVertical: "top",
   },
   // Leaving is reversible and deleting is not, so only one of the two is

@@ -14,9 +14,10 @@ import { pastPhone } from "@/components/seatLayout";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
-import { Colors, Enamel, Font, FontSize, IconSize, Layer, PanelEdge, pressDim, Radius, Scrim, Spacing, TOUCH_TARGET_MIN, withAlpha } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
 import { SettingsRow } from "@/components/SettingsRow";
+import { SlabKey } from "@/components/parts/Slab";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { Slider } from "@/components/Slider";
 import { volumeText } from "@/lib/audioLevel";
@@ -35,15 +36,12 @@ const SWITCH_SCALE = 34 / 52;
 const SHEET_W = 228;
 const TITLE_LEADING = 1.25;
 const FOOT_LEADING = 1.35;
-const EXIT_EDGE = 1.5;
+const CLOSE_PLATE = 36;
+const EXIT_SIDE = 3;
+const EXIT_SINK = 2;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
-
-// Leaving is reversible behind its confirmation, so it reads as a warning
-// rather than the solid alarm of a delete.
-const EXIT_EDGE_COLOR = withAlpha(Colors.danger, 0.6);
-const EXIT_FILL = withAlpha(Colors.danger, 0.08);
 
 export interface GameSettingsSheetProps {
   /** The rail's own width — the sheet and its veil both start at its outer edge. */
@@ -92,7 +90,7 @@ export function GameSettingsSheet({
   // The veil covers pixels and nothing else, so without this the hand, PASSA
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
-  const [surface, group] = [Enamel.slab.foot, Enamel.track.foot];
+  const group = Enamel.track.foot;
   const [rowsH, setRowsH] = useState(0);
   const [contentH, setContentH] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -163,23 +161,21 @@ export function GameSettingsSheet({
             },
           ]}
         >
-          <View style={[sheetStyles.sheet, { backgroundColor: surface, borderRadius: Radius.lg * scale, paddingHorizontal: Spacing.md * scale, paddingTop: Spacing.xs * scale, paddingBottom: Spacing.cosy * scale, gap: Spacing.sm * scale }]}>
+          <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, paddingHorizontal: Spacing.md * scale, paddingTop: Spacing.xs * scale, paddingBottom: Spacing.cosy * scale, gap: Spacing.sm * scale }]}>
             <View style={[sheetStyles.titleRow, { minHeight: target }]}>
               <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
                 {t("gameSettingsSheet.title")}
               </TableText>
-              <Pressable
+              <SlabKey
+                k={scale}
                 testID="settings-close"
-                onPress={() => {
-                  uiFeedback("light");
-                  onClose();
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t("settings.closeA11yLabel")}
-                style={pressDim([sheetStyles.close, { width: target, height: target, marginRight: -Spacing.sm * scale }])}
+                label={t("settings.closeA11yLabel")}
+                onPress={onClose}
+                plate={CLOSE_PLATE * scale}
+                style={{ width: target, height: target, marginRight: -Spacing.xs * scale }}
               >
-                <Ionicons name="close-outline" size={tableFontSize(IconSize.l, scale)} color={Colors.text} {...a11yHidden()} />
-              </Pressable>
+                <Ionicons name="close-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.slab.ink} {...a11yHidden()} />
+              </SlabKey>
             </View>
 
             {/* Sized to its rows and free to shrink: the sheet's own height is
@@ -229,7 +225,7 @@ export function GameSettingsSheet({
                 pressed && sheetStyles.exitPressed,
               ]}
             >
-              <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Colors.dangerDim} {...a11yHidden()} />
+              <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.red.ink} {...a11yHidden()} />
               <TableText
                 {...a11yHidden()}
                 numberOfLines={2}
@@ -262,10 +258,9 @@ const sheetStyles = StyleSheet.create({
   },
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
   sheetPos: { position: "absolute", left: 0 },
-  sheet: { flex: 1, boxShadow: PanelEdge },
+  sheet: { flex: 1, ...Surface.ground },
   titleRow: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
   title: { flex: 1, fontFamily: Font.title, color: Colors.text },
-  close: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
   group: {
     flexShrink: 1,
     minHeight: 0,
@@ -280,11 +275,10 @@ const sheetStyles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: Radius.key,
-    borderWidth: EXIT_EDGE,
-    borderColor: EXIT_EDGE_COLOR,
-    backgroundColor: EXIT_FILL,
+    backgroundColor: Enamel.red.face,
+    boxShadow: `inset 0px 1px 0px ${Enamel.red.lip}, 0px ${EXIT_SIDE}px 0px ${Enamel.red.side}`,
   },
-  exitPressed: { backgroundColor: Colors.redMuted },
-  exitLabel: { fontFamily: Font.tableBold, color: Colors.dangerDim, flexShrink: 1 },
+  exitPressed: { transform: [{ translateY: EXIT_SINK }], boxShadow: `inset 0px 1px 0px ${Enamel.red.lip}, 0px ${EXIT_SIDE - EXIT_SINK}px 0px ${Enamel.red.side}` },
+  exitLabel: { fontFamily: Font.tableBold, color: Enamel.red.ink, flexShrink: 1 },
   foot: { fontFamily: Font.tableText, color: Colors.textMuted, textAlign: "center", flexShrink: 0 },
 });

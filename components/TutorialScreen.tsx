@@ -5,7 +5,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { uiFeedback } from "@/lib/device/feedback";
 import { leaveScreen, ScreenHeader } from "@/components/ScreenHeader";
-import { Colors, IconSize, Spacing, Radius, FontSize, Type, Motion } from "@/lib/theme";
+import { Colors, IconSize, Spacing, Radius, FontSize, Surface, Type, Motion } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
@@ -266,7 +266,7 @@ export function TutorialScreen() {
     const cardScale = isLandscape ? HAND_SCALE_LANDSCAPE : undefined;
     const cardPadding = isLandscape ? "sm" : "md";
     const told = (
-      <MenuCard padding={isLandscape ? "sm" : "lg"}>
+      <MenuCard padding={isLandscape ? "sm" : "lg"} contentStyle={isLandscape ? styles.told : undefined}>
         <BeatTitle title={beat.title} />
         <Text style={styles.instruction}>{beat.instruction}</Text>
         {beat.tip && !isLandscape && <Tip text={beat.tip} />}
@@ -440,13 +440,13 @@ export function TutorialScreen() {
 }
 
 const styles = StyleSheet.create({
+  told: { paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
   progressWrap: { alignSelf: "stretch", alignItems: "center", gap: Spacing.xxs, paddingHorizontal: Spacing.sm },
   progressTrack: {
     width: "100%",
-    height: 4,
+    height: 8,
     borderRadius: Radius.full,
-    backgroundColor: Colors.border,
-    overflow: "hidden",
+    ...Surface.sunk,
   },
   progressFill: {
     height: "100%",
@@ -509,11 +509,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     padding: Spacing.md,
     marginBottom: Spacing.md,
-    borderWidth: 1,
   },
   feedbackTight: { padding: Spacing.sm },
-  feedbackOk: { backgroundColor: Colors.successMuted, borderColor: Colors.success },
-  feedbackError: { backgroundColor: Colors.dangerFill, borderColor: Colors.dangerDim },
+  feedbackOk: { backgroundColor: Colors.successMuted },
+  feedbackError: { backgroundColor: Colors.dangerFill },
   feedbackText: { ...Type.body, flex: 1, lineHeight: 18 },
 
   postCompleteRow: { gap: Spacing.xs, marginTop: Spacing.sm },

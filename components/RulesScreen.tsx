@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Pressable,
   type LayoutChangeEvent,
+  type ViewStyle,
 } from "react-native";
 import { router } from "expo-router";
 import Animated, {
@@ -20,7 +21,7 @@ import { MenuLayout } from "@/components/MenuLayout";
 import { MenuCard } from "@/components/MenuCard";
 import { MenuButton } from "@/components/MenuButton";
 import { CardView } from "@/components/CardView";
-import { CARD_H } from "@/components/cardFaceModel";
+import { CARD_H, CARD_W } from "@/components/cardFaceModel";
 import { hasFinePointer, usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
@@ -52,10 +53,13 @@ const WORDMARK_W_LANDSCAPE = 147;
 const CTA_MAX_W = 360;
 const STRENGTH_SCALE = 0.62;
 const STRENGTH_ITEM_W = 56;
-const COMBO_SCALE = 0.5;
-/** How much of each card the next one in a combo fan covers; the corner index stays clear. */
-const FAN_OVERLAP = -18;
-const FAN_W = 88;
+const COMBO_SCALE = 0.72;
+/** A combination as it is held: how far each card's corner shows, how much it leans, and how much lower the outer ones hang. */
+const FAN_STEP = 19;
+const FAN_LEAN = 5;
+const FAN_SAG = 1.6;
+const FAN_DROP = 6;
+const FAN_W = CARD_W(COMBO_SCALE) + 4 * FAN_STEP;
 const FAQ_LINE = 20;
 
 function useFaqs(): FAQ[] {
@@ -84,7 +88,7 @@ function useFaqs(): FAQ[] {
   }, [t]);
 }
 
-function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: number }) {
+function FAQItem({ item, index }: { item: FAQ; index: number }) {
   const reduceMotion = usePrefersReducedMotion();
   const [open, setOpen] = useState(false);
   const height = useSharedValue(0);
@@ -110,7 +114,7 @@ function FAQItem({ item, isLast, index }: { item: FAQ; isLast: boolean; index: n
   }));
 
   return (
-    <View style={[styles.faqItem, isLast && styles.faqItemLast]}>
+    <View style={styles.faqItem}>
       <Pressable
         onPress={toggleOpen}
         style={pressDim(styles.faqQuestion)}
@@ -186,7 +190,7 @@ export function RulesScreen() {
         </View>
 
         <MenuCard title={t("rules.strengthSectionLabel")} padding="sm" style={styles.section}>
-          <View style={styles.strengthRow}>
+          <View style={[styles.strengthRow, isLandscape && styles.strengthLine]}>
             {strength.map((item) => (
               <StrengthCard key={item.card.id} {...item} />
             ))}
@@ -198,15 +202,17 @@ export function RulesScreen() {
         </MenuCard>
 
         <MenuCard title={t("rules.combosSectionLabel")} padding="sm" style={styles.section}>
-          {combos.map((c, i) => (
-            <View key={c.type} style={[styles.comboRow, i < combos.length - 1 && styles.divided]}>
-              <ComboFan cards={COMBO_CARDS[c.type]} />
-              <View style={styles.comboCopy}>
-                <Text style={styles.comboName}>{comboName(c.type, t)}</Text>
-                <Text style={styles.comboDesc}>{c.desc}</Text>
+          <View style={styles.combos}>
+            {combos.map((c) => (
+              <View key={c.type} style={[styles.combo, isLandscape && styles.comboHalf]}>
+                <ComboFan cards={COMBO_CARDS[c.type]} />
+                <View style={styles.comboCopy}>
+                  <Text style={styles.comboName}>{comboName(c.type, t)}</Text>
+                  <Text style={styles.comboDesc}>{c.desc}</Text>
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
+          </View>
         </MenuCard>
 
         {hasFinePointer() && (
@@ -217,7 +223,7 @@ export function RulesScreen() {
 
         <MenuCard title={t("rules.faqSectionLabel")} padding="sm" style={styles.section}>
           {faqs.map((item, i) => (
-            <FAQItem key={i} item={item} isLast={i === faqs.length - 1} index={i} />
+            <FAQItem key={i} item={item} index={i} />
           ))}
         </MenuCard>
       </View>
@@ -250,11 +256,18 @@ function StrengthCard({ card: c, label }: { card: Card; label: string }) {
   );
 }
 
+const held = (i: number, count: number): ViewStyle => {
+  const off = i - (count - 1) / 2;
+  return { left: (FAN_W - CARD_W(COMBO_SCALE)) / 2 + off * FAN_STEP, transform: [{ translateY: off * off * FAN_SAG }, { rotate: `${off * FAN_LEAN}deg` }] };
+};
+
 function ComboFan({ cards }: { cards: Card[] }) {
   return (
     <View style={styles.fan} {...a11yHidden()}>
       {cards.map((c, i) => (
-        <CardView key={c.id} card={c} scale={COMBO_SCALE} compact decorative style={i > 0 ? styles.fanOverlap : undefined} />
+        <View key={c.id} style={[styles.fanned, held(i, cards.length)]}>
+          <CardView card={c} scale={COMBO_SCALE} compact decorative />
+        </View>
       ))}
     </View>
   );
@@ -286,20 +299,16 @@ const styles = StyleSheet.create({
     rowGap: Spacing.sm,
     padding: Spacing.xs,
   },
-  strengthItem: { width: STRENGTH_ITEM_W, alignItems: "center", gap: Spacing.slim },
-  strengthGap: { width: STRENGTH_ITEM_W, height: CARD_H(STRENGTH_SCALE), alignItems: "center", justifyContent: "center" },
+  strengthLine: { flexWrap: "nowrap" },
+  strengthItem: { flexShrink: 1, width: STRENGTH_ITEM_W, alignItems: "center", gap: Spacing.slim },
+  strengthGap: { flexShrink: 1, width: STRENGTH_ITEM_W, height: CARD_H(STRENGTH_SCALE), alignItems: "center", justifyContent: "center" },
   strengthLabel: { ...Type.caption, color: Colors.textSecondary, textAlign: "center" },
 
-  comboRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    paddingVertical: Spacing.cosy,
-    paddingHorizontal: Spacing.sm,
-  },
-  divided: { borderBottomWidth: 1, borderBottomColor: Colors.border },
-  fan: { width: FAN_W, flexDirection: "row" },
-  fanOverlap: { marginLeft: FAN_OVERLAP },
+  combos: { flexDirection: "row", flexWrap: "wrap", rowGap: Spacing.md, paddingVertical: Spacing.sm },
+  combo: { width: "100%", flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingHorizontal: Spacing.sm },
+  comboHalf: { width: "50%" },
+  fan: { width: FAN_W, height: CARD_H(COMBO_SCALE) + FAN_DROP * 2 },
+  fanned: { position: "absolute", top: FAN_DROP },
   comboCopy: { flex: 1, gap: Spacing.xxs },
   comboName: {
     fontFamily: Font.title,
@@ -310,19 +319,11 @@ const styles = StyleSheet.create({
 
   keyboardHelp: { ...Type.body, lineHeight: FAQ_LINE, padding: Spacing.sm },
 
-  faqItem: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingHorizontal: Spacing.sm,
-  },
-  faqItemLast: {
-    borderBottomWidth: 0,
-  },
+  faqItem: { paddingHorizontal: Spacing.sm },
   faqQuestion: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: Spacing.wide,
     minHeight: TOUCH_TARGET_MIN,
     gap: Spacing.cosy,
   },
