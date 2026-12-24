@@ -26,6 +26,7 @@ import {
   exchangeHand,
   playEnabled,
   stagedLine,
+  type Beat,
   type CompleteBeat,
   type ExchangeBeat,
   type InfoBeat,
@@ -40,6 +41,12 @@ const RANKED = 0.86;
 /** Lower than this, what stands beside the thing is set closer. */
 const LOW = 300;
 const RANKED_NARROW = 0.66;
+
+const DEALT = 18;
+/** What the opponent still holds at a step: every play of theirs up to it is gone, and an exchange opens a new round. */
+function heldThrough(beats: readonly Beat[], step: number): number {
+  return beats.slice(0, step + 1).reduce((held, beat) => (beat.kind === "exchange" ? DEALT : beat.kind === "play" ? held - (beat.demand.toBeat?.cards.length ?? 0) : held), DEALT);
+}
 
 export function TutorialScreen() {
   const { t } = useTranslation();
@@ -96,6 +103,7 @@ export function TutorialScreen() {
   if (!loaded) return null;
 
   const beat = BEATS[stepIndex];
+  const held = heldThrough(BEATS, stepIndex);
   const isLast = stepIndex === BEATS.length - 1;
 
   async function handleSkip() {
@@ -176,6 +184,8 @@ export function TutorialScreen() {
           header={header}
           said={{ text: beat.body.join(" "), tone: "asks" }}
           spoken={{ text: "", alert: false }}
+          held={held}
+          passed={false}
           clockSeconds={beat.clockSeconds}
           play={{ text: beat.cta, label: beat.cta, onPress: goNext }}
         />
@@ -199,11 +209,13 @@ export function TutorialScreen() {
           header={header}
           said={answered ?? (staged === null ? asks : { text: staged, tone: canPlay ? "staged" : "blocked" })}
           spoken={{ text: feedback?.text ?? staged ?? "", alert: refused }}
+          held={held}
+          passed={beatDone && !beat.passes}
           pile={beat.demand.toBeat ? { cards: beat.demand.toBeat.cards, label: beat.opponentLabel ?? t("tutorial.onTable") } : undefined}
           played={beatDone && chosen.length > 0 ? chosen : undefined}
           hand={{ cards: beat.handCards, selected: selectedIds, label: t("tutorial.yourHand"), marked: beat.highlightIds, locked: beatDone, onPress: (card) => toggleCard(card, false) }}
           play={beatDone ? goOn : { text: t("gameTable.playLabelGioca"), label: t("tutorial.playCombination"), onPress: () => submitPlay(beat), disabled: !canPlay, silent: true }}
-          pass={beat.passes && !beatDone ? { text: t("tutorial.pass"), label: t("tutorial.pass"), onPress: () => submitPass(beat), silent: true } : undefined}
+          pass={beat.passes && !beatDone ? { text: t("tutorial.pass"), label: t("tutorial.pass"), onPress: () => submitPass(beat) } : { text: t("tutorial.pass"), label: t("gameTable.passA11yLabel"), onPress: () => {}, disabled: true }}
         />
       );
     }
@@ -215,6 +227,8 @@ export function TutorialScreen() {
         header={header}
         said={answered ?? asks}
         spoken={{ text: feedback?.text ?? "", alert: refused }}
+        held={beatDone ? held : held - 1}
+        passed={false}
         given={beatDone ? picked(hand)[0] : undefined}
         hand={{ cards: hand, selected: selectedIds, label: t("tutorial.yourHandAfterReceiving"), receivedId, locked: beatDone, onPress: (card) => toggleCard(card, true) }}
         play={beatDone ? goOn : { text: t("exchange.confirm"), label: t("tutorial.giveback"), onPress: () => submitExchange(beat), disabled: selectedIds.size === 0, silent: true }}
