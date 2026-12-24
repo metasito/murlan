@@ -1,5 +1,5 @@
 // One figure per player: the same on every screen, and apart from its neighbours wherever the app itself does the naming.
-import { figureOf } from "../../components/figureModel.ts";
+import { figureOf } from "../../components/parts/figureModel.ts";
 import { BOT_PERSONALITIES, botSeatNames } from "../../lib/game/botPersonalities.ts";
 import { FigureMedals } from "../../lib/tokens.ts";
 import { en } from "../../locales/en.ts";

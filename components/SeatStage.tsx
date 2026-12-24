@@ -1,7 +1,7 @@
 import React, { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/Figure";
+import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow } from "@/lib/device/orientation";

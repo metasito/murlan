@@ -609,6 +609,26 @@ export const Menu = {
   },
 } as const;
 
+/** What every object on a screen is made of (components/parts), each lit from above. */
+export const Enamel = {
+  slab:  { lit: '#24252B', foot: '#141519', lip: '#5A5B66', edge: '#2B2C33', side: '#060608', ink: '#FFFFFF' },
+  track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
+  ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
+  gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
+  red:   { face: Colors.mark, side: '#8F120B', lip: '#FF9A8F', ink: '#FFFFFF' },
+  off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)' },
+  /** A figure's eyes: a bot's light through its visor, a person's are ink. */
+  eyes:  { bot: '#FFF1D6', person: '#17171C' },
+} as const;
+
+/** The inside of each way to play's card, from its light to its far corner: what stands under its picture. */
+export const RoomGround = {
+  online:      ['#2350EE', '#08207E'],
+  friends:     ['#D4215F', '#6A0631'],
+  offline:     ['#C62A07', '#5E0B01'],
+  passAndPlay: ['#0E8872', '#05483D'],
+} as const;
+
 /**
  * Which band a view paints in.
  *
@@ -798,6 +818,12 @@ export const Motion = {
     // damping ratio near 0.65 overshoots about 7% once; the second bounce is
     // half a percent, which is to say invisible.
     land:     { damping: 21, stiffness: 260 },
+    /** The ivory key on its way along its track: no wobble. */
+    key:      { damping: 32, stiffness: 260 },
+    /** A pressed thing coming back up. */
+    release:  { damping: 24, stiffness: 520 },
+    /** A portrait dealt to its place, or making room for another. */
+    dealt:    { damping: 22, stiffness: 210 },
   },
   // Gap between consecutive items in a run that should read as one gesture
   // (a hand being dealt) rather than as simultaneous appearance.

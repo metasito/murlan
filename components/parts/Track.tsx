@@ -1,0 +1,184 @@
+import React, { useEffect, useRef } from "react";
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, { interpolateColor, useAnimatedStyle, withSpring, type SharedValue } from "react-native-reanimated";
+import { useSink } from "@/components/parts/press";
+import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { uiFeedback } from "@/lib/device/feedback";
+import { useOwnedValue } from "@/lib/motion";
+import { Enamel, Font, Motion, TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "@/lib/theme";
+
+export interface TrackOption<T> {
+  value: T;
+  label: string;
+  /** A quieter line under the label. */
+  detail?: string;
+  /** Spoken instead of the label, where the label alone says too little. */
+  a11yLabel?: string;
+}
+
+const CORNER = 15;
+const KEY_CORNER = 12;
+const PAD = 4;
+const KEY_SIDE = 3;
+/** The longest word decides how much more than an equal share an option gets: this much of the difference. */
+const BY_WORDS = 0.62;
+/** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
+const LETTER = { word: 0.56, line: 0.43, detail: 0.46 };
+const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
+const LEADING = 1.08;
+const DETAIL_GAP = 3;
+
+/** Shorter than this is a number, set larger. */
+const DIGITS = 3;
+
+const longestWord = (text: string) => Math.max(...text.split(" ").map((word) => word.length));
+
+/** Label and detail as large as all the options can have them; either goes over two lines only where it would be too small on one. */
+function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly number[], inside: number, k: number) {
+  const large = Math.max(1, k);
+  const detail = Math.min(SIZE.detail * large, ...options.map(({ detail }, i) => (detail ? (widths[i] - 4 * k) / (detail.length * LETTER.detail) : Infinity)));
+  const twoLines = detail < SIZE.detailFloor;
+  const label = options.map(({ label, detail }, i) => {
+    if (label.length < DIGITS) return Math.max(SIZE.digitFloor, SIZE.digit * k);
+    const line = (widths[i] - 10 * k) / (label.length * LETTER.line);
+    if (line >= (detail ? SIZE.overDetail * large : SIZE.lineFloor)) return Math.min(SIZE.word * large, line);
+    return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), detail ? Infinity : inside / (2 * LEADING));
+  });
+  return { label: Math.min(twoLines ? SIZE.wrapped : Infinity, ...label), detail: twoLines ? SIZE.detailFloor : detail, detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
+}
+
+/** Where each option starts and ends along the track, in shares of it. */
+function cutsOf(options: readonly TrackOption<unknown>[]): number[] {
+  const wants = options.map(({ label, detail }) => Math.max(longestWord(label) * 1.3, (detail?.length ?? 0) * 0.72));
+  const all = wants.reduce((sum, want) => sum + want, 0);
+  let at = 0;
+  return [0, ...wants.map((want) => (at += (1 - BY_WORDS) / options.length + (BY_WORDS * want) / all))];
+}
+
+function Option({ x, w, at, children }: { x: number; w: number; at: SharedValue<number>; children: (ink: object) => React.ReactNode }) {
+  const ink = useAnimatedStyle(() => ({
+    color: interpolateColor(Math.min(1, Math.abs(at.get() - x) / (w * 0.6)), [0, 1], [Enamel.ivory.ink, Enamel.track.ink]),
+  }));
+  return <View style={[styles.words, { maxWidth: w }]}>{children(ink)}</View>;
+}
+
+/** The hollow itself, as large as what holds it. */
+export function Sunk({ corner }: { corner: number }) {
+  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner, boxShadow: SUNK }]} />;
+}
+
+/** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */
+export function Track<T extends string | number>({
+  options,
+  value,
+  onChange,
+  width,
+  height,
+  k = 1,
+  a11yLabel,
+  testID,
+  style,
+}: {
+  options: readonly TrackOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  width: number;
+  height: number;
+  /** How large the design is drawn here. */
+  k?: number;
+  a11yLabel?: string;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const reduceMotion = usePrefersReducedMotion();
+  const cuts = cutsOf(options);
+  const pad = PAD * k;
+  const chosen = Math.max(0, options.findIndex((option) => option.value === value));
+  const boxOf = (i: number) => ({ x: cuts[i] * width + pad, w: (cuts[i + 1] - cuts[i]) * width - 2 * pad });
+  const to = boxOf(chosen);
+  const x = useOwnedValue(to.x);
+  const w = useOwnedValue(to.w);
+  const { sunk, sink } = useSink(2 * k);
+  const seated = useRef({ width, value });
+  useEffect(() => {
+    // A window that changes size moves the key with its track; only a choice makes it slide.
+    const slides = seated.current.width === width && seated.current.value !== value && !reduceMotion;
+    seated.current = { width, value };
+    x.set(slides ? withSpring(to.x, Motion.spring.key) : to.x);
+    w.set(slides ? withSpring(to.w, Motion.spring.key) : to.w);
+  }, [reduceMotion, to.w, to.x, value, w, width, x]);
+  const key = useAnimatedStyle(() => ({ width: w.get(), transform: [{ translateX: x.get() }] }));
+  const keyH = height - 2 * pad - KEY_SIDE * k;
+  const size = sizesOf(options, options.map((_, i) => boxOf(i).w), keyH, k);
+
+  return (
+    <View testID={testID} style={[{ width, height }, style]} accessibilityRole="radiogroup" accessibilityLabel={a11yLabel}>
+      <Sunk corner={CORNER * k} />
+      <Animated.View pointerEvents="none" style={[styles.key, { top: pad, height: keyH }, key]}>
+        <Animated.View style={[styles.fill, sunk]}>
+          <LinearGradient colors={[Enamel.ivory.lit, Enamel.ivory.foot]} style={[styles.fill, { borderRadius: KEY_CORNER * k, boxShadow: raised(k) }]} />
+        </Animated.View>
+      </Animated.View>
+      {options.map((option, i) => {
+        const box = boxOf(i);
+        return (
+          <Pressable
+            key={String(option.value)}
+            onPressIn={i === chosen ? sink.onPressIn : undefined}
+            onPressOut={i === chosen ? sink.onPressOut : undefined}
+            onPress={() => {
+              uiFeedback("selection");
+              onChange(option.value);
+            }}
+            accessibilityLabel={option.a11yLabel ?? option.label}
+            {...a11yState({ role: "radio", selected: i === chosen })}
+            {...a11yRoving(i === chosen)}
+            style={[styles.option, { left: cuts[i] * width, width: (cuts[i + 1] - cuts[i]) * width, height }]}
+          >
+            <Option x={box.x} w={box.w} at={x}>
+              {(ink) => (
+                <>
+                  <Animated.Text {...a11yHidden()} numberOfLines={2} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.label, { fontSize: size.label, lineHeight: size.label * LEADING }, ink]}>
+                    {option.label}
+                  </Animated.Text>
+                  {option.detail ? (
+                    <Animated.Text {...a11yHidden()} numberOfLines={size.detailLines} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k }, ink]}>
+                      {option.detail}
+                    </Animated.Text>
+                  ) : null}
+                </>
+              )}
+            </Option>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const SUNK = `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}`;
+const raised = (k: number) => `0px ${KEY_SIDE * k}px 0px ${Enamel.ivory.side}, 0px ${7 * k}px ${10 * k}px rgba(0,0,0,0.55)`;
+
+/** What stands over a track, or over anything else that needs a name in a room. */
+export function TrackLabel({ k = 1, style, children }: { k?: number; style?: StyleProp<ViewStyle>; children: string }) {
+  const size = Math.max(14, 14 * k);
+  return (
+    <View style={style}>
+      <Text numberOfLines={1} maxFontSizeMultiplier={TABLE_FONT_SCALE_MAX} style={[styles.name, { fontSize: size, lineHeight: size * LEADING }]}>
+        {children}
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  key: { position: "absolute", left: 0 },
+  option: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, position: "absolute", top: 0, alignItems: "center", justifyContent: "center" },
+  words: { alignItems: "center", justifyContent: "center" },
+  label: { fontFamily: Font.title, textAlign: "center" },
+  detail: { fontFamily: Font.text, textAlign: "center" },
+  name: { fontFamily: Font.small, color: Enamel.slab.ink },
+});

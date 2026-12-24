@@ -3,8 +3,8 @@
 import React from "react";
 import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Figure, FIGURE_OVER_MEDAL } from "@/components/Figure";
-import { JESTER } from "@/components/figureModel";
+import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
+import { JESTER } from "@/components/parts/figureModel";
 import { MenuButton } from "@/components/MenuButton";
 import { Colors, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";

@@ -5,7 +5,7 @@ import { View, StyleSheet } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 import { Colors } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
-import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/Figure";
+import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 
 export type AvatarSize = "sm" | "md" | "lg" | "xl";
 

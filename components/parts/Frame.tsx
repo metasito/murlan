@@ -1,0 +1,55 @@
+import React, { type ReactNode } from "react";
+import { Image, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+
+/** Everything here in frame widths, from the frame's top left corner. */
+export const FRAME_TALL = 1.4;
+const METAL = { x: -0.04, y: -0.04, w: 1.08, h: 1.48 };
+const SHADE = { x: -0.212, y: -0.2268, w: 1.484, h: 1.9936 };
+const CORNER = 0.092;
+/** The metal's thickness, and the corner of the window it leaves. */
+export const FRAME_WINDOW = { inset: 0.045, corner: 0.052 };
+const SHADE_OPACITY = 0.8;
+/** Of the openings behind one another, so that the colour they are drawn over stays a colour. */
+const DEPTH_OPACITY = 0.72;
+
+const box = (w: number, { x, y, w: wide, h }: typeof METAL) => ({ position: "absolute" as const, left: x * w, top: y * w, width: wide * w, height: h * w });
+
+const METAL_PICTURE = () => require("../../assets/images/room/frame.webp") as number;
+const DEPTH_PICTURE = () => require("../../assets/images/room/depth.webp") as number;
+const SHADE_PICTURE = () => require("../../assets/images/home/shadow.webp") as number;
+
+/** What a frame is drawn from, to fetch before one is shown. */
+export const framePictures = (): number[] => [METAL_PICTURE(), DEPTH_PICTURE(), SHADE_PICTURE()];
+
+/**
+ * The enamel frame of the menu's cards, `w` wide, round openings that go away from the eye in `lit`'s
+ * colour. What it is given stands in front of the metal and may rise out of it.
+ */
+export function Frame({ w, lit, children }: { w: number; lit: readonly [string, string]; children?: ReactNode }) {
+  const inner = w * (1 - 2 * FRAME_WINDOW.inset);
+  return (
+    <View style={{ width: w, height: w * FRAME_TALL }}>
+      <Image source={SHADE_PICTURE()} resizeMode="stretch" fadeDuration={0} style={[box(w, SHADE), styles.shade]} />
+      <LinearGradient
+        colors={lit}
+        style={{
+          position: "absolute",
+          left: w * FRAME_WINDOW.inset,
+          top: w * FRAME_WINDOW.inset,
+          width: inner,
+          height: w * (FRAME_TALL - 2 * FRAME_WINDOW.inset),
+          borderRadius: w * FRAME_WINDOW.corner,
+        }}
+      />
+      <Image source={DEPTH_PICTURE()} resizeMode="stretch" fadeDuration={0} style={[styles.depth, { borderRadius: w * CORNER, width: w, height: w * FRAME_TALL }]} />
+      <Image source={METAL_PICTURE()} resizeMode="stretch" fadeDuration={0} style={box(w, METAL)} />
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  shade: { opacity: SHADE_OPACITY },
+  depth: { position: "absolute", left: 0, top: 0, opacity: DEPTH_OPACITY },
+});

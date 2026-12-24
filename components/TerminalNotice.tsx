@@ -1,8 +1,8 @@
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Figure, FIGURE_OVER_MEDAL } from "@/components/Figure";
-import { JESTER } from "@/components/figureModel";
+import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
+import { JESTER } from "@/components/parts/figureModel";
 import { MenuButton } from "@/components/MenuButton";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { Colors, Menu, Spacing, Type, withAlpha } from "@/lib/theme";

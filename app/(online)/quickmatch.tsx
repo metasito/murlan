@@ -16,7 +16,7 @@ import { Colors, Font, FontSize, Motion, pressDim, Radius, Spacing, TeamColor, T
 import { Panel } from "@/components/Panel";
 import { ModeObject } from "@/components/ModeObject";
 import { ModeIcon } from "@/components/lobbyPickers";
-import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/Figure";
+import { EmptyMedal, Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import { useAuth } from "@/context/AuthContext";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { CONTENT_H_PAD, MENU_MAX_W, MenuLayout, WIDE_MARGIN } from "@/components/MenuLayout";
