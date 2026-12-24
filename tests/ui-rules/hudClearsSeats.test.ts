@@ -1,4 +1,4 @@
-// The HUD's end-of-round panels: the round's result covers no seat, the open standings no turn chip.
+// The HUD's end-of-round panels: the round's result covers no seat, the open standings no top seat and no turn pill.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
@@ -7,7 +7,7 @@ import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
 import { handVisibleH } from "../../components/seatLayout.ts";
 import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
 import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
-import { pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
+import { pillAround, pillFit, scorePillBox } from "../../components/table/scorePillModel.ts";
 import { scoreWords } from "../helpers/tableScenes.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
@@ -41,18 +41,20 @@ const covered = (panel: Rect, rects: ReturnType<typeof table>["rects"]) =>
     return r !== null && intersects(panel, r);
   });
 
-test("the standings, open on four seats, stop short of the turn chip, at the opening's overshoot too", () => {
-  const phrase = { it: 119, long: 190 };
+test("the standings, open on four seats, stop short of the top seat's name and the turn pill, at the opening's overshoot too", () => {
   for (const [w, h] of WINDOWS) {
     const { layout } = table(w, h);
     const scores = [{}, scoreWords("en", { width: w, height: h }, { total: 100, target: 101, place: 2 })];
-    for (const [atScaleOne, score] of Object.values(phrase).flatMap((words) => scores.map((s) => [words, s] as const))) {
-      const { turn, score: atRest } = layout.chipRow({ combo: 0, turn: atScaleOne * layout.chips, score });
+    const turn = layout.turnPill("sentence");
+    const topNameEnd = layout.topName.left + layout.topName.w;
+    for (const score of scores) {
+      const atRest = pillAround(layout.pill, score);
       for (const rows of [2, SEATS_MAX]) {
-        const pill = { ...atRest, rows, fit: pillFit(atRest, turn) };
+        const pill = { ...atRest, rows, fit: pillFit(atRest, layout.topName) };
         for (const open of [1, 1.1]) {
           const box = scorePillBox(open, 0, pill);
-          assert.ok(box.x > turn.left + turn.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the chip's ${turn.left + turn.w}`);
+          assert.ok(box.x > topNameEnd, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the top name's ${topNameEnd}`);
+          assert.ok(box.x > turn.x + turn.w, `${w}×${h}, ${rows} rows, open ${open}: the panel from ${box.x} reaches the pill's ${turn.x + turn.w}`);
         }
       }
     }

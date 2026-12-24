@@ -3,7 +3,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Colors, NoticePalette } from "../../lib/tokens.ts";
-import { CHIP_H } from "../../components/seatLayout.ts";
 import { markAt, NOTICES, noticeBlink, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, selectorGlow, type NoticeKind } from "../../components/table/noticeModel.ts";
 
 const STAGE = 402 / 390;
@@ -12,13 +11,11 @@ const SCALES = [0.82, 1, 402 / 390, 1.13, 2];
 const near = (actual: number, expected: number, what: string) =>
   assert.ok(Math.abs(actual - expected) < 0.05, `${what}: ${actual} is not the mockup's ${expected}`);
 
-// The HUD chip before plan 5 (chrome.tsx's deleted TableChip): 11/7 pt, FontSize.xxs, .15em/.06em.
-test("the HUD combination pill keeps today's box at every scale, 412- and 430-pt phones included", () => {
+test("the last play's line is a caption with no plate, at every scale, 412- and 430-pt phones included", () => {
   for (const s of [...SCALES, 1.07]) {
     const box = noticeBox("hudCombo", s);
-    assert.equal(box.height, CHIP_H(s), "the HUD bands are laid out against CHIP_H");
-    near(box.height ?? NaN, at(23.7, s), `.chip height at ${s}`);
-    near(box.padX, 11 * s, `padding at ${s}`);
+    near(box.height ?? NaN, 15 * s, `height at ${s}`);
+    assert.equal(box.padX, 0, `padding at ${s}`);
     near(box.gap, 7 * s, `gap at ${s}`);
     near(box.fontSize, Math.max(9 * s, 10), `type at ${s}`);
     near(box.tracking, 1.5 * s, `tracking at ${s}`);

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   DESIGN,
   DWELL,
-  GLIDE,
+  LAMP_SETTLE,
   LIGHT_ABOVE,
   lampOval,
   designScale,
@@ -27,7 +27,7 @@ import {
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
 import { OFFLINE_CLOCKS, offlineTurnSeconds } from "../../lib/game/turnSchedule.ts";
 import { endsCarry, isRested } from "../../components/table/restEnds.ts";
-import { seatDirection, type FlyDirection } from "../../components/seatLayout.ts";
+import { CHIP_H, seatDirection, type FlyDirection } from "../../components/seatLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS, NO_INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { fixtureBlock, fixtureLine, runFixture } from "../helpers/lanternFixture.ts";
@@ -194,12 +194,13 @@ describe("the lamp rig", () => {
     }
   });
 
-  test("the mockup's seats are within 1.2 points of where the app lays them out at its size", () => {
+  test("the mockup's seats are within 1.2 points of where the app lays them out at its size, its top seat a chip's height lower", () => {
     const disc = runFixture([fixtureLine("const DISC=")]).DISC as Record<string, [number, number]>;
-    const anchors = phoneTable(874, 402, NO_INSETS).anchors;
+    const { anchors, scale } = phoneTable(874, 402, NO_INSETS);
     for (const [seat, dir] of Object.entries(SEAT).filter(([, d]) => d !== "bottom")) {
       for (const [k, axis] of (["x", "y"] as const).entries()) {
-        const off = Math.abs(anchors[dir][axis] - disc[seat][k]);
+        const lifted = dir === "top" && axis === "y" ? CHIP_H(scale) : 0;
+        const off = Math.abs(anchors[dir][axis] + lifted - disc[seat][k]);
         assert.ok(off <= 1.2, `${seat}'s disc is ${off.toFixed(2)} pt off the app's ${dir} ring in ${axis}`);
       }
     }
@@ -464,12 +465,12 @@ describe("a lamp that waits at a turn and goes round", () => {
     }
   });
 
-  test("half way round is within 5% of the way inside LAMP_SETTLE_MS's three glide constants", () => {
+  test("half way round is within 5% of the way inside LAMP_SETTLE", () => {
     const s = restingLamp(pools.bottom);
     lampControls.setTarget(s, pools.top, false, { oval });
     const from = Math.hypot(pools.top[0] - s.x, pools.top[1] - s.y);
-    steps(s, Math.floor((3 / GLIDE) / DT));
-    assert.ok(Math.hypot(pools.top[0] - s.x, pools.top[1] - s.y) < 0.05 * from, "the orbit outlasts LAMP_SETTLE_MS");
+    steps(s, Math.floor(LAMP_SETTLE / DT));
+    assert.ok(Math.hypot(pools.top[0] - s.x, pools.top[1] - s.y) < 0.05 * from, "the orbit outlasts LAMP_SETTLE");
   });
 
   test("a span carried at once lands where frames would", () => {

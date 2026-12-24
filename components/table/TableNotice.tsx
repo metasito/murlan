@@ -104,6 +104,7 @@ export function TableNotice<K extends NoticeKind>({
   tone,
   scale,
   room,
+  size,
   shown = true,
   still = false,
   hold: readFor,
@@ -115,6 +116,8 @@ export function TableNotice<K extends NoticeKind>({
   scale: number;
   /** The widest the table lets the plate be; its words give way to the clock and the dot. */
   room?: number;
+  /** The plate's own box, whatever it holds. */
+  size?: { w: number; h: number; lines: number };
   shown?: boolean;
   /** Shown on the frame it mounts and gone on the frame it hides: for a notice another clock times. */
   still?: boolean;
@@ -126,7 +129,11 @@ export function TableNotice<K extends NoticeKind>({
 }) {
   const shape: NoticeShape = NOTICES[kind].shape;
   const paint = (NoticePalette[shape] as Record<string, Paint>)[tone];
-  const box = useMemo(() => noticeBox(kind, scale, room), [kind, scale, room]);
+  const { w, h, lines } = size ?? {};
+  const box = useMemo(() => {
+    const own = noticeBox(kind, scale, room);
+    return { ...own, width: w ?? own.width, height: h ?? own.height, lines: lines ?? own.lines };
+  }, [kind, scale, room, w, h, lines]);
   const glow = noticeGlow(kind, tone, scale);
   const reduceMotion = usePrefersReducedMotion();
   const { enter, hold, exit } = noticeTiming(shape, reduceMotion);
@@ -209,9 +216,10 @@ export function TableNotice<K extends NoticeKind>({
         },
         box.minHeight !== undefined && { minHeight: box.minHeight },
         box.maxWidth !== undefined && { maxWidth: box.maxWidth },
+        box.width !== undefined && { width: box.width },
+        "caption" in NOTICES[kind] && styles.caption,
         paint.glow && makeShadow(paint.glow.color, 0, 0, paint.glow.opacity, glow.plate, 0),
         panel && {
-          width: box.width,
           boxShadow: `${paint.hairline ? `inset 0px ${unit}px 0px ${paint.hairline}, ` : ""}0px ${offsetY * unit}px ${blur * unit}px ${PILL_SHADOW.spread * unit}px ${PLATE_SHADOW}`,
         },
         motion,
@@ -478,6 +486,7 @@ const styles = StyleSheet.create({
     borderWidth: PLATE_BORDER,
   },
   panel: { borderWidth: PLATE_BORDER },
+  caption: { backgroundColor: Colors.bgClear, borderWidth: 0 },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: Scrim.medium, zIndex: DIM_Z },
   line: { ...NOTICE_FACES.regular },
   hint: { textAlign: "center" },

@@ -7,9 +7,10 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { cardScale, chipScale } from "../../components/cardFaceModel.ts";
+import { seatBadgeH } from "../../components/table/noticeModel.ts";
 import { voteTop } from "../../components/table/scorePillModel.ts";
 import { bannerTop, type EdgeInsets } from "../../components/tableFrame.ts";
-import { seatLabelW } from "../../components/seatLayout.ts";
+import { seatGap, seatLabelW } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 import { TABLETS } from "../helpers/tableScenes.ts";
 
@@ -70,7 +71,7 @@ function derived(c: { viewport: string; insets: string }) {
     expected: {
       votes: {
         right: at.width - pill.right,
-        top: voteTop(pill, chipScale(at.scale, at.width)),
+        top: Math.max(voteTop(pill, chipScale(at.scale, at.width)), layout.anchors.top.y + seatBadgeH("reconnecting", at.scale) / 2 + seatGap(at.scale)),
         room: pill.right - (layout.anchors.top.x + seatLabelW("centre", at.scale) / 2 + frame.pad),
       },
       floatBeside: { giocaTopFromBottom: at.height - buttons.gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: false },

@@ -64,7 +64,7 @@ export interface PillAnchor {
 /** How many points one of the mockup's px is, at the table's `scale`. */
 export const pillUnit = (scale: number) => drawnShortEdge(scale) / MOCKUP_STAGE_H;
 
-/** The pill at rest in the chip row's right end, on the felt's centre line, sized for a full table's rows. */
+/** The pill at rest at the table's top right, on the felt's centre line, sized for a full table's rows. */
 export function pillAnchorFor(frame: TableFrame, windowWidth: number, scale: number): PillAnchor {
   return {
     right: windowWidth - frame.tableRight - frame.pad,

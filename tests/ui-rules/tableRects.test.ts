@@ -185,22 +185,22 @@ describe("the rules see what they are for", () => {
     assert.equal(intersects(a, { x: 9.9, y: 0, w: 10, h: 10 }), true);
   });
 
-  test("a chip too wide for its row is an overlap, and a note cut is named", () => {
+  test("the turn pill keeps its box whatever it holds, words cut are named, and a caption under it is no overlap until it meets it", () => {
     const sentence = { runs: [{ run: "text:exchange.pileGives", slots: ["w".repeat(30), "w".repeat(30), "w".repeat(30)] }] };
     const empty = { runs: [{ run: "text:gameShared.emptyTable" }] };
-    const choice = { runs: [{ run: "text:exchange.watching", slots: ["w".repeat(30), "w".repeat(30)] }] };
+    const oneWay = { runs: [{ run: "text:exchange.chipOneWay", slots: ["w".repeat(30)] }] };
     const long = turnScenes("w".repeat(30)).find((s) => s.name.includes("turnOf"))!.turn;
     const named = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: long } } });
-    assert.deepEqual(brokenRules(named), [], "a turn chip is held to its band whatever it holds");
+    assert.deepEqual(brokenRules(named), [], "a turn pill is held to its box whatever it holds");
+    assert.deepEqual(named.rects.hudTurn, solved().rects.hudTurn, "a long name moves the pill's box");
     const cut = tableRects({ ...tablet, state: { ...state, chips: { combo: Array(40).fill(empty), turn: [] } } });
     assert.ok(brokenRules(cut).includes("hudCombo cuts its words"), brokenRules(cut).join("; "));
     const noteCut = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: [], note: [sentence, sentence, sentence, sentence] } } });
     assert.ok(brokenRules(noteCut).includes("pileNote cuts its words"), brokenRules(noteCut).join("; "));
-    const asked = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: [{ dot: true }, choice, choice, { runtime: "strong" }] } } });
+    const asked = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: [{ dot: true }, oneWay, oneWay] } } });
     assert.ok(brokenRules(asked).includes("hudTurn cuts its words"), brokenRules(asked).join("; "));
     const t = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: long } } });
-    const combo = t.rects.hudCombo ?? { x: 0, y: t.rects.hudTurn!.y, w: 0, h: t.rects.hudTurn!.h };
-    t.rects.hudCombo = { ...combo, w: t.rects.hudTurn!.x + 1 - combo.x };
+    t.rects.hudCombo = { ...t.rects.hudTurn!, y: t.rects.hudTurn!.y + t.rects.hudTurn!.h - 1 };
     assert.ok(brokenRules(t).some((m) => m.startsWith("hudCombo overlaps")), brokenRules(t).join("; "));
   });
 });

@@ -47,7 +47,7 @@ async function clearOfSeats(page: Page, what: string, selector: string, where: s
   expect(hit, `${where}: ${what} at ${JSON.stringify(panel)} covers ${JSON.stringify(hit)}`).toEqual([]);
 }
 
-test("the open standings keep the closed pill's right edge and top, and stop short of the turn chip — 844, 667 and 1180", async ({ page, baseURL }) => {
+test("the open standings keep the closed pill's right edge and top, and stop short of the top seat's name — 844, 667 and 1180", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: 8, scores: { player_0: 3, player_1: 2, player_2: 1 } }), { holdTurn: true });
   for (const vp of [...PHONES, { width: 1180, height: 820 }]) {
@@ -59,6 +59,8 @@ test("the open standings keep the closed pill's right edge and top, and stop sho
     const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
     const [chip] = await boxes(page, '[data-testid="notice-turn"]');
     expect(panel.x, `${vp.width}×${vp.height}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
+    const [name] = await boxes(page, '[data-testid="top-seat"] [data-testid="seat-name"]');
+    expect(panel.x, `${vp.width}×${vp.height}: the standings reach the top seat's name`).toBeGreaterThan(name.x + name.width);
     inPlace(panel, rest, `${vp.width}×${vp.height}`);
     if (vp.width === 1180) {
       await page.setViewportSize(PHONES[1]);

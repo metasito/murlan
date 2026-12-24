@@ -70,7 +70,7 @@ export function actionBtnSize(scale: number): number {
   return Math.max(ACTION_BTN_FLOOR, ACTION_BTN * keyScale(scale));
 }
 
-/** A HUD chip's own height. The chrome over the felt is two of these. */
+/** A HUD chip's own height. */
 export function CHIP_H(scale: number): number {
   return 23 * scale;
 }
@@ -249,24 +249,20 @@ export function seatCountRise(place: OpponentSide, scale: number, height: number
 }
 
 /**
- * The band a seat's floating label needs above its ring: the name's own line,
- * the gap under it and the badge row, all four of `whoLabel`'s own lengths
- * (components/table/seats.tsx). A side seat's label runs inward rather than
- * upward and does not need this, but the top seat's does — drawn off the top
- * of the screen otherwise. The badge row keeps a HUD chip's height though its
- * marks are the shorter `.passo`: shrinking it would lift the top ring, which
- * the mockup specs measure.
+ * The band the top seat's label needs above its ring: the name's own line and
+ * the gaps round it (`whoLabel`, components/table/seats.tsx). Its badges stand
+ * beside the ring (`seatBadgeSlot`), and no HUD chip stands over it.
  */
 const SEAT_LABEL_GAP = Spacing.xxs;
 const SEAT_LABEL_PAD = Spacing.xs;
 export function seatLabelH(scale: number): number {
-  return (SEAT_NAME_LINE + SEAT_LABEL_GAP + SEAT_LABEL_PAD) * scale + CHIP_H(scale);
+  return (SEAT_NAME_LINE + SEAT_LABEL_GAP + SEAT_LABEL_PAD) * scale;
 }
 
 /**
  * How far above the disc's top a seat's label holds the bottom of its name. A side seat's badge row
  * stands between the name and the disc, `height` tall, 0 when it shows none, so the name is lifted
- * clear of it; the top seat's name is already under the turn chip, so its badge stands beside the
+ * clear of it; the top seat's name is already at the table's top, so its badge stands beside the
  * disc (`seatBadgeSlot`) and the name stays. `rise` lifts both clear of a fan taller than the ring
  * (`seatLabelRise`).
  */

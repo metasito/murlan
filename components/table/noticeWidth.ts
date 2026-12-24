@@ -3,7 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
+import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
@@ -148,7 +148,7 @@ export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: numbe
           : runtimeWidth(kind, locale, box, part.runtime, scale, part.text, pricing)
   );
   const inner = widths.reduce((sum, w) => sum + w, 0) + box.gap * Math.max(0, widths.length - 1);
-  const wide = 2 * (box.padX + PLATE_BORDER) + inner;
+  const wide = 2 * (box.padX + ("caption" in NOTICES[kind] ? 0 : PLATE_BORDER)) + inner;
   return box.maxWidth === undefined ? wide : Math.min(wide, box.maxWidth);
 }
 

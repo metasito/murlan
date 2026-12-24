@@ -1,5 +1,5 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { Font, Hold, type IconStep, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
+import { Font, Hold, type IconStep, Motion, motionMs, Radius, Spacing, type NoticePalette } from "../../lib/tokens.ts";
 import { cardScale, tableFontSize } from "../cardFaceModel.ts";
 import { CHIP_H } from "../seatLayout.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
@@ -40,8 +40,8 @@ const MOCKUP = {
 } as const;
 export type NoticeSelector = keyof typeof MOCKUP;
 
-/** The HUD combination pill's box before plan 5, in points at scale 1, until its task moves it to the mockup. */
-const TABLE_CHIP = { padX: 11, gapX: 7, font: 9, tracking: 1.5, strongTracking: 0.6 } as const;
+/** The last play's line under the turn pill, in points at scale 1. */
+const CAPTION = { height: 15, gapX: 7, font: 9, tracking: 1.5, strongTracking: 0.6 } as const;
 
 /** The turn pill's Riprova key, `#turn u` in the mockup's px. */
 export const NOTICE_KEY = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
@@ -54,7 +54,8 @@ type Spec<S extends NoticeShape> = {
   shape: S;
   selector: NoticeSelector;
   tones: readonly ToneOf<S>[];
-  tableChip?: true;
+  /** Words set straight on the table, with no plate behind them. */
+  caption?: true;
   /** One row, as wide as its words, in place of the panel's stack. */
   strip?: true;
   keepsEmber?: true;
@@ -62,7 +63,7 @@ type Spec<S extends NoticeShape> = {
 export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
 
 export const NOTICES = {
-  hudCombo: { shape: "pill", selector: ".chip", tones: ["neutral"], tableChip: true },
+  hudCombo: { shape: "pill", selector: ".chip", tones: ["neutral"], caption: true },
   turn: { shape: "pill", selector: "#turn", tones: ["neutral", "lit", "urgent", "ok", "bad"], keepsEmber: true },
   offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
   whoStarts: { shape: "panel", selector: "#panel", tones: ["neutral"] },
@@ -162,7 +163,7 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
 
 /** `room` is the width the table gives the plate, which it is held to whatever it holds. */
 export function noticeBox(kind: NoticeKind, scale: number, room?: number): NoticeBox {
-  const fitted = onStrip(NOTICES[kind], onTableChip(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale), scale);
+  const fitted = onStrip(NOTICES[kind], asCaption(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale), scale);
   const box = room === undefined ? fitted : { ...fitted, maxWidth: Math.min(room, fitted.maxWidth ?? room) };
   const runtime: NoticeBox["runtime"] = {};
   for (const [role, bound] of Object.entries(RUNTIME[kind] ?? {}) as [NoticeRole, RuntimePx][]) {
@@ -180,6 +181,12 @@ export function tableNoteKind(stripH: number, scale: number): "tableNote" | "tab
   return stacked <= stripH ? "tableNote" : "tableNoteRow";
 }
 
+/** The least height a table note is drawn in: its one row. */
+export function tableNoteRowH(scale: number): number {
+  const box = noticeBox("tableNoteRow", scale);
+  return 2 * box.padY + (box.lineHeight ?? box.fontSize);
+}
+
 /** A count on gold at a plate's end and the result's medal, in the mockup's px; the vote's glyph is one icon step. */
 export const BADGE = { padX: 7, padY: 3, radius: 8, tracking: 1 } as const;
 export const VOTE_GLYPH: IconStep = "s";
@@ -192,18 +199,38 @@ function onStrip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
   return { ...box, width: undefined, padX: at(STRIP.padX, scale), padY: at(STRIP.padY, scale), gap: at(STRIP.gapX, scale) };
 }
 
-function onTableChip(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
-  if (!spec.tableChip) return box;
+function asCaption(spec: NoticeSpec, box: NoticeBox, scale: number): NoticeBox {
+  if (!spec.caption) return box;
   return {
     ...box,
-    padX: TABLE_CHIP.padX * scale,
-    gap: TABLE_CHIP.gapX * scale,
-    fontSize: tableFontSize(TABLE_CHIP.font, scale),
-    strongFontSize: tableFontSize(TABLE_CHIP.font, scale),
-    tracking: TABLE_CHIP.tracking * scale,
-    strongTracking: TABLE_CHIP.strongTracking * scale,
+    height: CAPTION.height * scale,
+    padX: 0,
+    gap: CAPTION.gapX * scale,
+    radius: 0,
+    fontSize: tableFontSize(CAPTION.font, scale),
+    strongFontSize: tableFontSize(CAPTION.font, scale),
+    tracking: CAPTION.tracking * scale,
+    strongTracking: CAPTION.strongTracking * scale,
   };
 }
+
+const TURN_PILL = { width: 166, leastWidth: 150 } as const;
+
+/**
+ * The turn pill's box, by what kind of thing it says and never by the words: one line, or for a
+ * sentence or words over a key two, over the last play's line as well.
+ */
+export function turnPill(says: TurnPillSays, scale: number, room: number): { w: number; h: number; lines: number } {
+  const w = Math.min(room, Math.max(TURN_PILL.leastWidth, TURN_PILL.width * scale));
+  if (says === "turn") return { w, h: CHIP_H(scale), lines: 1 };
+  return { w, h: CHIP_H(scale) + CAPTION_GAP * scale + CAPTION.height * scale, lines: 2 };
+}
+export type TurnPillSays = "turn" | "sentence";
+/** Between the turn pill and the last play's line, at scale 1. */
+export const CAPTION_GAP = Spacing.xxs;
+
+/** From the top disc's centre out to the far edge of the widest mark beside it, at scale 1. */
+export const TOP_MARK_REACH = 90;
 
 export const NOTICE_FACES = {
   regular: { fontFamily: Font.rajdhaniSemiBold },

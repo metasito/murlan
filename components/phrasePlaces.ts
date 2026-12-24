@@ -54,10 +54,8 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
     const right = anchors.top.x + mark.x - PASS_MARK_HALF_W * scale - gap;
     const x = frame.tableLeft + frame.pad;
     const y = layout.chipsBottom - frame.pad + gap;
-    // Level with the pass mark, or higher where the left seat's name, lifted by its badge, would meet the bubble.
     const nameTop = anchors.left.y - drawnDisc(scale) / 2 - seatNameRise("left", scale, seatBadgeH("reconnecting", scale), seatLabelRise("left", scale)) - SEAT_NAME_LINE * scale;
-    const foot = Math.min(2 * (anchors.top.y + mark.y + passedH / 2) - y, nameTop);
-    return { room: { x, y, w: right - x, h: foot - y }, across: "flex-end", down: "center", named: true };
+    return { room: { x, y, w: right - x, h: nameTop - y }, across: "flex-end", down: "flex-start", named: false };
   }
 
   const edges = { left: frame.leftPad + gap, right: window.width - frame.rightPad - gap };

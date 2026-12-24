@@ -39,7 +39,7 @@ import {
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
-import { tableLayout, type ChipWidths, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
+import { tableLayout, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
 import { useTableExchange } from "@/components/table/useTableExchange";
 import { FloatSlot, GivePrompt } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
@@ -65,11 +65,11 @@ import type { MatchBoardActions, MatchRating } from "@/components/table/matchBoa
 import { matchDim } from "@/lib/timeline/matchEnding";
 import { positionLabel } from "@/lib/placement";
 import { roundRowScale } from "@/components/table/noticeWidth";
-import { pillFit, pricedWords, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
+import { pillAround, pillFit, pricedWords, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
 import { matchBoardFor, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { HudComboPill, PileNote, WindowTurnChip } from "@/components/table/notices/hud";
-import { tableConnection, type ConnectionNote } from "@/components/table/connectionNote";
+import { chipConnection, tableConnection, turnPillSays, type ConnectionNote } from "@/components/table/connectionNote";
 import { useCountdown } from "@/components/table/countdown";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import {
@@ -374,8 +374,8 @@ export function GameTable({
   );
   const { scale } = layout;
   const { chips, rail, buttons } = layout;
-  const [chipWidths, setChipWidths] = useState<ChipWidths>({ combo: 0, turn: 0, score: {} });
-  const measureScore = useCallback((word: keyof PillWords, width: number) => setChipWidths((w) => (w.score[word] === width ? w : { ...w, score: { ...w.score, [word]: width } })), []);
+  const [scoreWidths, setScoreWidths] = useState<PillWords>({});
+  const measureScore = useCallback((word: keyof PillWords, width: number) => setScoreWidths((w) => (w[word] === width ? w : { ...w, [word]: width })), []);
   // What the player sees of a hand card, and how tall PASSA and GIOCA are —
   // the row reads as one band even though only the cards are cropped.
   const actionBtn = buttons.gioca.w;
@@ -576,14 +576,14 @@ export function GameTable({
   const { total, place } = pillStandings?.mine ?? {};
   const target = matchScore?.target;
   const fontScale = PixelRatio.getFontScale();
-  const hud = React.useMemo(() => {
+  const scoreAtRest = React.useMemo(() => {
     const score = total === undefined || place === undefined || target === undefined ? null : { total, target, place: positionLabel(place, t) };
     const priced = pillDrawn ? pricedWords(layout.pill.unit, locale, t, score, fontScale) : {};
-    return layout.chipRow({ ...chipWidths, score: { ...priced, ...chipWidths.score } });
-  }, [layout, chipWidths, pillDrawn, total, target, place, locale, t, fontScale]);
-  const liveFit = pillFit(hud.score, hud.turn);
+    return pillAround(layout.pill, { ...priced, ...scoreWidths });
+  }, [layout, scoreWidths, pillDrawn, total, target, place, locale, t, fontScale]);
+  const liveFit = pillFit(scoreAtRest, layout.topName);
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
-  const pillAnchor = { ...hud.score, rows: pillRows };
+  const pillAnchor = { ...scoreAtRest, rows: pillRows };
 
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
@@ -982,6 +982,8 @@ export function GameTable({
     turnToken: turnOf(gameState),
     t,
   });
+  const link = chipConnection(connectionNote, turn.clock.active || choiceOpen);
+  const turnPill = layout.turnPill(turnPillSays(link, shownExchange?.oneWay === true));
   const countdown = useCountdown(turn.window);
   // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
   useTurnLag(countdown, turn.clockSeat === gameState.currentTurnIndex ? players[turn.clockSeat]?.name : undefined);
@@ -1066,21 +1068,19 @@ export function GameTable({
         </Animated.View>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
         <A11yStatus testID="table-summary" live="off" label={tableA11yLabel} veiled={tableWithdrawn} />
-        {/* Chips over the felt where the cards never reach — the combination in
-            play at the head of the field, whose turn it is at the top centre, the
-            score at the far corner. Anything wider would be chrome drawn where a card lands. */}
+        {/* Over the felt where the cards never reach: whose turn it is and the last play under it in one
+            corner, the score in the other. Anything between would stand over the top seat. */}
         <Animated.View
           testID="game-top-bar"
           {...a11yGroup(topBarA11yLabel)}
           pointerEvents={focusMode ? "none" : undefined}
           {...behindVeil}
-          onLayout={(e) => setChipWidths((w) => (w.combo === e.nativeEvent.layout.width ? w : { ...w, combo: e.nativeEvent.layout.width }))}
-          style={[styles.hudLeft, { left: hud.combo.left, top: hud.combo.top }, focusFadeStyle, greyStyle]}
+          style={[styles.hudLeft, { left: layout.lastPlay.left, top: layout.lastPlay.top }, focusFadeStyle, greyStyle]}
         >
           {/* The chip draws the words the group's label already says. */}
           {exchangeChip === null && (
             <View {...a11yHidden()}>
-              <HudComboPill scale={chips} room={hud.combo.room} shown={!gameState.roundOver} play={comboLabel === null ? null : { name: lastPlayName, combo: comboLabel, mark: comboMark(onTop?.type) }} />
+              <HudComboPill scale={chips} room={layout.lastPlay.room} shown={!gameState.roundOver && turnPill.lines === 1} play={comboLabel === null ? null : { name: lastPlayName, combo: comboLabel, mark: comboMark(onTop?.type) }} />
             </View>
           )}
         </Animated.View>
@@ -1101,19 +1101,17 @@ export function GameTable({
           pointerEvents={stackFocused ? "none" : "box-none"}
           {...clockVeil}
           style={[
-            styles.hudCentre,
-            hud.turn.centred
-              ? { left: hud.turn.centred.left, width: hud.turn.centred.width, top: hud.turn.top, alignItems: "center" }
-              : { left: hud.turn.left, top: hud.turn.top },
+            styles.hudLeft,
+            { left: turnPill.x, top: turnPill.y },
             (holdingForStart || (darkenStyle && linkGreyed)) && HELD_CLOCK_Z,
             stackFadeStyle,
           ]}
         >
           <A11yVeil veil={clockVeil}>
-            <View testID={choiceOpen && exchangePrompt === null ? "exchange-prompt" : undefined} onLayout={(e) => setChipWidths((w) => (w.turn === e.nativeEvent.layout.width ? w : { ...w, turn: e.nativeEvent.layout.width }))}>
+            <View testID={choiceOpen && exchangePrompt === null ? "exchange-prompt" : undefined}>
               <WindowTurnChip
                 scale={chips}
-                room={hud.turn.room}
+                size={turnPill}
                 lit={turn.chip.lit}
                 chipText={turn.chip.text}
                 spokenSeat={turn.chip.spoken}
@@ -1122,7 +1120,7 @@ export function GameTable({
                 revealed={turn.clock.revealed}
                 keyClock={turn.keyClock}
                 warns={turn.clock.warns}
-                connection={choiceOpen && connectionNote?.state === "reconnected" ? null : connectionNote}
+                connection={link}
               />
             </View>
           </A11yVeil>
@@ -1543,7 +1541,6 @@ const styles = StyleSheet.create({
   seatLostSpot: { alignItems: "center", justifyContent: "center" },
 
   hudLeft: { position: "absolute", zIndex: Layer.moment },
-  hudCentre: { position: "absolute", zIndex: Layer.moment },
   pileNote: { position: "absolute", alignItems: "center", zIndex: Layer.moment },
   pillLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: Layer.moment },
   greyScrim: { ...StyleSheet.absoluteFill, zIndex: Layer.greyScrim, backgroundColor: Colors.shadow },

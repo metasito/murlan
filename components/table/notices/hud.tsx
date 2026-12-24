@@ -6,7 +6,7 @@ import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { clockRunningOut, silence } from "@/lib/device/feedback";
 import type { PillNote } from "../exchangeModel";
-import type { ConnectionNote } from "../connectionNote";
+import { chipConnection, type ConnectionNote } from "../connectionNote";
 import { chipDrawsSeconds, urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
 import { NoticeDot, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
@@ -26,7 +26,7 @@ export function OfflinePill({ scale, shown = true }: { scale: number; shown?: bo
   );
 }
 
-/** The last play, or the empty table. */
+/** The last play, or the empty table, in one quiet line under the turn pill. */
 export function HudComboPill({
   scale,
   room,
@@ -73,14 +73,14 @@ type TurnChipProps = {
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
-  /** The widest the chip may be drawn: the seat state's words ellipsize, the clock stays. */
-  room?: number;
+  /** The chip's own box (`layout.turnPill`): its words wrap or ellipsize in it, the clock stays. */
+  size?: { w: number; h: number; lines: number };
   lit: boolean;
   /** The seat state as the chip draws it: short, glanceable. */
   chipText: string;
   /** The same state as a sentence, which is what the group's name opens with. */
   spokenSeat: string;
-  /** Outranks the seat state; `reconnected` gives way to the viewer's own running clock. */
+  /** Outranks the seat state (`chipConnection`). */
   connection?: ConnectionNote | null;
 };
 
@@ -111,7 +111,7 @@ export function WindowTurnChip({
   countdown,
   active,
   scale,
-  room,
+  size,
   lit,
   chipText,
   spokenSeat,
@@ -121,7 +121,7 @@ export function WindowTurnChip({
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn } = useTranslation();
-  const connection = carried?.state === "reconnected" && active ? null : carried;
+  const connection = chipConnection(carried, active);
   const seconds = countdown.seconds;
   const timeLeft = useSecondsLeft(countdown, active);
   const runningOut = active && warns && countdown.counting && timeLeft > 0 && timeLeft <= CLOCK_RUNNING_OUT_SECONDS;
@@ -170,16 +170,22 @@ export function WindowTurnChip({
       : spokenSeat;
   const tone = connection ? CONNECTION_TONE[connection.state] : ember ? "urgent" : lit ? "lit" : "neutral";
   const action = connection?.action;
-  const slop = Math.max(0, (TOUCH_TARGET_MIN - (noticeBox("turn", scale).height ?? 0)) / 2);
+  const slop = Math.max(0, (TOUCH_TARGET_MIN - (size?.h ?? noticeBox("turn", scale).height ?? 0)) / 2);
   // The plate draws the words the group's name, or the button's, already says.
   const plate = (
     <View {...a11yHidden()}>
-      <TableNotice kind="turn" tone={tone} scale={scale} room={room}>
+      <TableNotice kind="turn" tone={tone} scale={scale} size={size}>
         <NoticeDot testID="turn-chip-dot" blink={connection?.state === "reconnecting"} />
-        <NoticeText>{connection ? connection.text : chipText}</NoticeText>
-        {action && <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>}
+        {action ? (
+          <View style={styles.overKey}>
+            <NoticeText>{connection.text}</NoticeText>
+            <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>
+          </View>
+        ) : (
+          <NoticeText>{connection ? connection.text : chipText}</NoticeText>
+        )}
         {count.shown !== null && (
-          <Animated.View testID="turn-chip-clock" style={countFade}>
+          <Animated.View testID="turn-chip-clock" style={[styles.clock, countFade]}>
             <NoticeText strong={!muted} warn={!muted && count.shown <= threshold} testID="turn-chip-count">
               {count.shown}
             </NoticeText>
@@ -212,5 +218,7 @@ export function WindowTurnChip({
 }
 
 const styles = StyleSheet.create({
+  clock: { marginLeft: "auto" },
+  overKey: { flexShrink: 1, alignItems: "flex-start" },
   target: { minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

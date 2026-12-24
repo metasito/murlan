@@ -6,7 +6,7 @@ import { useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
 import { AppState, Platform } from "react-native";
 import { flareKindFor } from "@/components/impact";
-import { createLampHold, designScale, GLIDE, lampControls, lampMoved, lampSettled, restingLamp, resumeLamp, stepLamp, untilFeltStep, untilRestPause, steppedLamp, type Lamp, type LampHold, type LampNow, type LampTarget, type LevelOwner, type Oval, type Pool } from "./lampRig";
+import { createLampHold, designScale, LAMP_SETTLE, lampControls, lampMoved, lampSettled, restingLamp, resumeLamp, stepLamp, untilFeltStep, untilRestPause, steppedLamp, type Lamp, type LampHold, type LampNow, type LampTarget, type LevelOwner, type Oval, type Pool } from "./lampRig";
 import { createGlossTracks, type GlossTracks } from "./glossTrackStore";
 import { endsCarry, isRested } from "./restEnds";
 import { glossLightOf, nextGlossLight, nextShadeLevel, nextStillLight, type GlossLight } from "./cardGloss";
@@ -18,8 +18,7 @@ import type { LandingSignal } from "./useFlightClock";
 const BREATH_FROM = 0.75;
 const BREATH_RATE = 2.2;
 
-/** How long after its target moves the lamp has glided to within 5% of it: three of the glide's time constants. */
-export const LAMP_SETTLE_MS = (3 / GLIDE) * 1000;
+export const LAMP_SETTLE_MS = LAMP_SETTLE * 1000;
 
 /** The controls keep their identities while the size changes, so an effect firing one can depend on them. */
 export interface LampRig extends LampNow {

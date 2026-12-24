@@ -8,12 +8,12 @@ import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
 import { pileSlots } from "./flightPose.ts";
 import { fanCorners, seatLabelRise } from "./fanGeometry.ts";
 import { layoutHandRow } from "./handLayout.ts";
-import { CHIP_H, drawnDisc, SEAT_LABEL_ALIGN, SEAT_NAME_LINE, seatAnchor, seatLabelLeft, seatBadgeSlot, seatLabelW, seatNameRise, seatNameSet } from "./seatLayout.ts";
+import { drawnDisc, SEAT_LABEL_ALIGN, SEAT_NAME_LINE, seatAnchor, seatLabelLeft, seatBadgeSlot, seatLabelW, seatNameRise, seatNameSet } from "./seatLayout.ts";
 import type { OpponentSide } from "./seatLayout.ts";
 import { aligned, type Align } from "./flexAlign.ts";
 import { faceWordsWidth, noticeWidth, vacatedName, widestDigits, type NoticeContent, type NoticeLocale, type Pricing } from "./table/noticeWidth.ts";
-import { seatBadgeH } from "./table/noticeModel.ts";
-import { scorePillBox, type PillWords } from "./table/scorePillModel.ts";
+import { noticeBox, seatBadgeH } from "./table/noticeModel.ts";
+import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
 import { tableLayout, type Rect, type TableLayout } from "./tableLayout.ts";
 
@@ -80,9 +80,18 @@ export interface TableRects {
   cut: Partial<Record<RectName, boolean>>;
 }
 
-/** The turn chip is saying the exchange's instruction, which is no use cut: a name or a clock may be, a sentence of the catalogue may not. */
-const isExchangeWords = (turn: NoticeContent) =>
-  turn.some((part) => "runs" in part && part.runs.some((r) => r.run.startsWith("text:exchange.")));
+/** The turn pill says an exchange goes one way, which is no use cut: a name may be, a sentence of the catalogue may not. */
+const cantGiveBack = (turn: NoticeContent) =>
+  turn.some((part) => "runs" in part && part.runs.some((r) => r.run.startsWith("text:exchange.chipOneWay")));
+
+/** The share of its lines a sentence can count on once its words have wrapped. */
+const WRAPPED_SHARE = 0.8;
+function sentenceCut(locale: NoticeLocale, scale: number, content: NoticeContent, plate: { w: number; lines: number }): boolean {
+  const words = content.filter((part) => "runs" in part);
+  const box = noticeBox("turn", scale);
+  const textW = noticeWidth("turn", locale, scale, words) - noticeWidth("turn", locale, scale, []);
+  return textW > (plate.w - noticeWidth("turn", locale, scale, [{ dot: true }]) - box.gap) * plate.lines * WRAPPED_SHARE;
+}
 
 const box = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
 const centred = (cx: number, cy: number, w: number, h: number): Rect => box(cx - w / 2, cy - h / 2, w, h);
@@ -119,22 +128,16 @@ export function tableRects(input: {
   const layout = tableLayout({ width, height, insets, playOnLeft });
   const { scale, frame, anchors, chips, rail, handZone, buttons } = layout;
 
-  const score = state.chips.score ?? {};
-  const comboRoom = layout.chipRow({ combo: 0, turn: 0, score }).combo.room;
+  const comboRoom = layout.lastPlay.room;
   const comboShown = state.chips.combo.length > 0;
   const comboW = comboShown ? noticeWidth("hudCombo", locale, chips, state.chips.combo, "snapped", comboRoom) : 0;
-  const turnRoom = layout.chipRow({ combo: comboW, turn: 0, score }).turn.room;
-  const turnW = noticeWidth("turn", locale, chips, state.chips.turn, "snapped", turnRoom);
-  const hud = layout.chipRow({ combo: comboW, turn: turnW, score });
+  const oneWay = cantGiveBack(state.chips.turn);
+  const turn = layout.turnPill(oneWay ? "sentence" : "turn");
   const overcount: TableRects["overcount"] = {
     hudCombo: comboShown ? comboW - noticeWidth("hudCombo", locale, chips, state.chips.combo, "linear", comboRoom) : 0,
-    hudTurn: turnW - noticeWidth("turn", locale, chips, state.chips.turn, "linear", turnRoom),
   };
-  const turnCentred = layout.pill.centreX - turnW / 2;
-  const turnAlign: Align = Math.abs(hud.turn.left - turnCentred) < EPS ? "center" : hud.turn.left > turnCentred ? "flex-start" : "flex-end";
   const capped: TableRects["capped"] = {
     hudCombo: comboShown && noticeWidth("hudCombo", locale, chips, state.chips.combo) > comboRoom + EPS,
-    hudTurn: noticeWidth("turn", locale, chips, state.chips.turn) > turnRoom + EPS,
   };
   const note = state.chips.note;
   const noteRoom = layout.pileNote.room;
@@ -147,10 +150,9 @@ export function tableRects(input: {
   const cut: TableRects["cut"] = {
     hudCombo: comboShown && whole(state.chips.combo) && capped.hudCombo,
     pileNote: note !== undefined && whole(note) && capped.pileNote,
-    hudTurn: isExchangeWords(state.chips.turn) && capped.hudTurn,
+    hudTurn: oneWay && sentenceCut(locale, chips, state.chips.turn, turn),
   };
-  const pill = scorePillBox(0, 0, hud.score);
-  const chipH = CHIP_H(chips);
+  const pill = scorePillBox(0, 0, pillAround(layout.pill, state.chips.score ?? {}));
 
   const ring = drawnDisc(scale);
   const seat = (dir: OpponentSide) => centred(anchors[dir].x, anchors[dir].y, ring, ring);
@@ -228,8 +230,8 @@ export function tableRects(input: {
       rail: box(0, 0, rail.width, height),
       railMenu: rail.menu,
       railFoot: rail.foot,
-      hudCombo: comboShown ? box(hud.combo.left, hud.combo.top, comboW, chipH) : null,
-      hudTurn: box(hud.turn.left, hud.turn.top, turnW, chipH),
+      hudCombo: comboShown ? box(layout.lastPlay.left, layout.lastPlay.top, comboW, noticeBox("hudCombo", chips).height ?? 0) : null,
+      hudTurn: box(turn.x, turn.y, turn.w, turn.h),
       pileNote: note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
       seatTop: state.seats.top && seat("top"),
@@ -254,7 +256,6 @@ export function tableRects(input: {
     bleed: { hand: { bottom: row.crop + row.tiltOverhang } },
     aligns: {
       hudCombo: "flex-start",
-      hudTurn: turnAlign,
       pileNote: "center",
       nameTop: SEAT_LABEL_ALIGN[seatAnchor("top")],
       nameLeft: SEAT_LABEL_ALIGN[seatAnchor("left")],

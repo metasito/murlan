@@ -1,7 +1,8 @@
 // tests/e2e/tableProportions.spec.ts — the table on each phone, at each seat count, is drawn where
 // `tableRects` solved it and the solved table keeps its rules; beside that, what the solver's rects
 // do not name, measured on the page: the seat count badges and the HUD stack off the cards, a side
-// seat above the pile's middle, the turn chip centred over the pile, and no seat name ellipsised.
+// seat above the pile's middle, the turn pill at the top left with nothing between the two pills but the top
+// seat, the pile between the two hands, and no seat name ellipsised.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { DEAL_SIZE, offlineSave } from "./helpers/offlineSeed";
@@ -13,6 +14,8 @@ import { gameTable } from "../helpers/tableScenes";
 
 /** `toBeCloseTo` precision: 0 admits half a point, which is sub-pixel rounding. */
 const SUB_PIXEL = 0;
+/** How far off halfway, as a share of the height, the pile may stand to leave a chosen card its lift. */
+const PILE_OFF = 0.03;
 
 interface Box { x: number; y: number; w: number; h: number }
 
@@ -36,6 +39,10 @@ async function boxes(page: Page) {
         const b = document.querySelector('[data-testid="turn-chip-dot"]')?.parentElement?.getBoundingClientRect();
         return b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null;
       })(),
+      menu: one('[data-testid="control-rail"] > div:first-child [role="button"]'),
+      topName: one('[data-testid="top-seat"] [data-testid="seat-name"]'),
+      topBacks: many('[data-testid="top-seat"] [data-testid="seat-back"]'),
+      ownCards: many('[data-testid="hand-row"] [data-testid="card-box"]'),
       pile: one('[data-testid="pile-area"]'),
       hand: one(handZone),
       sideSeats: [
@@ -78,9 +85,16 @@ for (const phone of PHONES)
         if (!b.scorePill) throw new Error("a match's table drew no score pill");
         expect(b.scorePill.x, "the score pill stands right of centre").toBeGreaterThan(phone.width / 2);
         if (!b.turnChip) throw new Error("the table drew no turn chip");
-        expect(b.turnChip.x + b.turnChip.w / 2, "the turn chip is centred over the pile").toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
-        expect(b.turnChip.y + b.turnChip.h, "the turn chip sits above the pile").toBeLessThan(b.pile.y);
+        if (!b.menu || !b.topName) throw new Error("the table drew no menu button or no top seat");
+        expect(b.turnChip.x, "the turn pill starts right of the menu button").toBeGreaterThan(b.menu.x + b.menu.w);
+        expect(b.turnChip.x + b.turnChip.w, "the turn pill ends left of the top seat's name").toBeLessThan(b.topName.x);
+        expect(b.scorePill.x, "the score pill starts right of the top seat's name").toBeGreaterThan(b.topName.x + b.topName.w);
+        expect(b.topName.y, "the top seat stands level with the pills, not under them").toBeLessThan(b.turnChip.y + b.turnChip.h);
+        expect(b.topName.x + b.topName.w / 2, "the top seat is centred over the pile").toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
+        expect(b.turnChip.y + b.turnChip.h, "the turn pill sits above the pile").toBeLessThan(b.pile.y);
       }
+      const between = (Math.max(...b.topBacks.map((r) => r.y + r.h)) + Math.min(...b.ownCards.map((r) => r.y))) / 2;
+      expect(Math.abs(b.pile.y + b.pile.h / 2 - between), "the pile's middle stands halfway between the top hand and the viewer's").toBeLessThanOrEqual(PILE_OFF * phone.height);
 
       // A side seat that spans the pile's own centre line is a ring drawn beside the played cards.
       const pileMiddle = b.pile.y + b.pile.h / 2;

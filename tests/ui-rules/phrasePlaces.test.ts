@@ -165,7 +165,7 @@ describe("a phrase on the table", () => {
   test("the seat a watcher sits over says its name, and a seat with its name beside it does not", () => {
     const layout = tableLayout({ width: 844, height: 390, insets: INSETS["0/0"] });
     const named = (watching: boolean) => DIRECTIONS.filter((dir) => phrasePlace(layout, dir, "play", watching).named);
-    assert.deepEqual(named(false), ["top"]);
-    assert.deepEqual(named(true), ["bottom", "top"]);
+    assert.deepEqual(named(false), []);
+    assert.deepEqual(named(true), ["bottom"]);
   });
 });
