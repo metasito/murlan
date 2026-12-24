@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { Avatar } from "@/components/Avatar";
-import type { HomeLayout } from "@/components/homeCardField";
+import { linkTall, type HomeLayout } from "@/components/homeCardField";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
@@ -52,8 +52,6 @@ const BADGE = 18;
 const BADGE_MAX = 9;
 const TEXT_MIN = 14;
 const TEXT = 15;
-const GLYPH_MIN = 18;
-const GLYPH = 20;
 /** Upright, every link is a glyph over its word. */
 const UPRIGHT_TEXT = 12;
 const UPRIGHT_GLYPH = 20;
@@ -77,7 +75,7 @@ interface LinkProps {
 function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReason, strong = false, onPress, layout }: LinkProps & { layout: HomeLayout }) {
   const { landscape, k } = layout;
   const off = offReason !== undefined;
-  const size = landscape ? Math.max(GLYPH_MIN, GLYPH * k) : UPRIGHT_GLYPH;
+  const size = landscape ? linkTall(k) : UPRIGHT_GLYPH;
   return (
     <Pressable
       testID={testID}
