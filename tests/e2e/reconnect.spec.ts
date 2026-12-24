@@ -22,7 +22,7 @@ import { driveSeats, toggle } from "./helpers/bot";
 import { PAST_HOLD_MS, tap } from "./helpers/press";
 import { GIVEBACK_RANK_WORDS } from "./helpers/labels";
 import { HAND_CARDS } from "./helpers/selectors";
-import { settled } from "./helpers/settle";
+import { atRest, settled } from "./helpers/settle";
 import { Reconnect } from "../../lib/tokens";
 import { en } from "../../locales/en";
 import { it } from "../../locales/it";
@@ -276,6 +276,18 @@ async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; mend: (
 const handOf = (page: Page) => page.locator(HAND_CARDS).evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label")!, box: el.getBoundingClientRect() })).sort((a, b) => a.box.x - b.box.x).map(({ name, box }) => ({ name, x: box.x + box.width / 2, y: box.y + box.height / 2 })));
 const names = async (page: Page) => (await handOf(page)).map((c) => c.name);
 
+/** Held still over the row, as a finger that has not let go. */
+async function pickUpFrom(page: Page, at: number, dx: number, dy: number) {
+  await dismissStartAnnouncement(page);
+  const card = (await handOf(page))[at];
+  await page.mouse.move(card.x, card.y);
+  await page.mouse.down();
+  await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
+  await page.mouse.move(card.x + dx, card.y + dy, { steps: 12 });
+  await expect(page.getByTestId("held-shadow"), "the card is up").toHaveCount(1);
+  return card.name;
+}
+
 test("a link lost in the middle of a drag loses no card, plays none twice, and the hand answers again", async ({ browser, baseURL }) => {
   test.setTimeout(4 * 60_000);
   const links = new Map<Page, Awaited<ReturnType<typeof cuttable>>>();
@@ -289,14 +301,7 @@ test("a link lost in the middle of a drag loses no card, plays none twice, and t
   try {
     const { page, others } = table;
     const link = links.get(page)!;
-    const pickUp = async (at: number, dx: number, dy: number) => {
-      const card = (await handOf(page))[at];
-      await page.mouse.move(card.x, card.y);
-      await page.mouse.down();
-      await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
-      await page.mouse.move(card.x + dx, card.y + dy, { steps: 12 });
-      return card.name;
-    };
+    const pickUp = (at: number, dx: number, dy: number) => pickUpFrom(page, at, dx, dy);
     const before = await names(page);
 
     // Put back into the hand while the link is down.
@@ -393,6 +398,115 @@ test("a link lost at the round's end and in the middle of an exchange comes back
     await expect.poll(() => names(taker), { message: "the card given while they were away is in their hand", timeout: 20_000 }).toContain(low);
     await expect.poll(async () => [(await names(giver)).length, (await names(taker)).length], "both hands are whole").toEqual([held.length - 1, held.length - 1]);
     await finishRound();
+    expect(table.errors.filter((e) => !/WebSocket/i.test(String(e))), "no console errors").toEqual([]);
+  } finally {
+    await table.close();
+  }
+});
+
+const handAnswers = async (page: Page) => {
+  const row = await names(page);
+  const card = await pickUpFrom(page, 0, 520, -10);
+  await page.mouse.up();
+  await expect.poll(() => names(page).then((n) => n.indexOf(card)), "the hand answers a drag").toBeGreaterThan((row.length - 1) / 2);
+};
+const nextRound = (page: Page) => page.getByRole("button", { name: it["roundOverOverlay.nextRoundA11yLabel"], exact: true });
+const loadedAgain = async (page: Page) => {
+  await page.reload();
+  await page.getByRole("button", { name: it["home.returnToTable"] }).click({ timeout: 15_000 });
+  await page.getByTestId("game-table").waitFor({ timeout: 30_000 });
+};
+
+test("a page loaded again in the middle of a drag and of a deal, and a link lost during the deal, come back to a whole hand", async ({ browser, baseURL }) => {
+  test.setTimeout(8 * 60_000);
+  const links = new Map<Page, Awaited<ReturnType<typeof cuttable>>>();
+  const table = await openOnlineTable(browser, baseURL!, {
+    playerCount: 2,
+    gameMode: "free_for_all",
+    viewport: { width: 844, height: 390 },
+    motion: true,
+    prepare: async (page) => void links.set(page, await cuttable(page)),
+  });
+  try {
+    const pages = [table.page, ...table.others];
+    const [cutOne, loadedOne] = pages;
+    const before = (await names(cutOne)).toSorted();
+    await pickUpFrom(cutOne, 1, 200, -120);
+    await loadedAgain(cutOne);
+    await cutOne.mouse.up();
+    await cutOne.getByTestId("start-reason-gate").waitFor({ timeout: 10_000 });
+    await dismissStartAnnouncement(cutOne);
+    await atRest(cutOne, HAND_CARDS);
+    await expect.poll(async () => (await names(cutOne)).toSorted(), { message: "the hand it had, after a page loaded again mid-drag", timeout: 15_000 }).toEqual(before);
+    await handAnswers(cutOne);
+
+    await Promise.all(pages.map((page) => page.emulateMedia({ reducedMotion: "reduce" })));
+    await driveSeats(pages, { isFinished: (page) => nextRound(page).isVisible() });
+    await Promise.all(pages.map((page) => page.emulateMedia({ reducedMotion: "no-preference" })));
+    for (const page of pages) await nextRound(page).click();
+    await Promise.all(pages.map((page) => page.locator(HAND_CARDS).first().waitFor({ timeout: 25_000 })));
+    await Promise.all([links.get(cutOne)!.cut(), loadedAgain(loadedOne)]);
+    await links.get(cutOne)!.mend();
+    // An exchange may already have moved a card from one hand to the other.
+    await expect.poll(async () => (await Promise.all(pages.map(names))).flat().length, { message: "every card dealt is in one of the two hands", timeout: 20_000 }).toBe(2 * before.length);
+    const dealt = (await Promise.all(pages.map(names))).flat();
+    expect(new Set(dealt).size, "and none of them twice").toBe(dealt.length);
+    await Promise.all(pages.map((page) => page.emulateMedia({ reducedMotion: "reduce" })));
+    await driveSeats(pages, { isFinished: (page) => nextRound(page).isVisible() });
+    expect(table.errors.filter((e) => !/WebSocket/i.test(String(e))), "no console errors").toEqual([]);
+  } finally {
+    await table.close();
+  }
+});
+
+test("a bot takes a seat and gives it back, in the middle of a drag and at the podium", async ({ browser, baseURL }) => {
+  test.setTimeout(8 * 60_000);
+  const links = new Map<Page, Awaited<ReturnType<typeof cuttable>>>();
+  const table = await openOnlineTable(browser, baseURL!, {
+    playerCount: 3,
+    gameMode: "free_for_all",
+    viewport: { width: 844, height: 390 },
+    prepare: async (page) => void links.set(page, await cuttable(page)),
+  });
+  try {
+    const [away, ...others] = [table.page, ...table.others];
+    const [stays] = others;
+    const link = links.get(away)!;
+    const vacated = stays.getByTestId("seat-vacated-chip");
+    const takenBack = async () => {
+      await link.mend();
+      const reclaim = away.getByRole("button", { name: it["onlineGame.leftTableReclaim"], exact: true });
+      if (await reclaim.isVisible()) await reclaim.click();
+      await expect(vacated, "the seat is its player's again").toHaveCount(0, { timeout: 20_000 });
+    };
+
+    const held = await names(away);
+    const both = await names(stays);
+    await pickUpFrom(away, 2, 160, -120);
+    const card = await pickUpFrom(stays, 0, 520, -10);
+    await link.cut();
+    await expect(vacated, "a bot has the seat").toHaveCount(1, { timeout: 60_000 });
+    await stays.mouse.up();
+    await expect.poll(() => names(stays).then((n) => [n.length, n.indexOf(card) > n.length / 2]), "a card held while a seat changes hands goes where it is let go").toEqual([both.length, true]);
+    await away.mouse.up();
+    await takenBack();
+    await expect
+      .poll(async () => {
+        const now = await names(away);
+        return now.length > 0 && now.every((name) => held.includes(name)) && new Set(now).size === now.length;
+      }, { message: "what is left of the hand they held, no card twice", timeout: 15_000 })
+      .toBe(true);
+    await handAnswers(away);
+
+    await link.cut();
+    await expect(vacated).toHaveCount(1, { timeout: 60_000 });
+    await driveSeats(others, { isFinished: (page) => nextRound(page).isVisible() });
+    await expect(stays.getByTestId("round-podium")).toBeVisible();
+    await expect(stays.getByTestId("round-podium").getByTestId("seat-vacated-chip"), "the podium says whose seat a bot has").toHaveCount(1);
+    await takenBack();
+    await expect(away.getByTestId("round-podium"), "who sees the same podium").toBeVisible();
+    for (const page of [away, ...others]) await nextRound(page).click();
+    for (const page of [away, ...others]) await expect.poll(() => names(page).then((n) => n.length), { message: "a hand in the next round", timeout: 30_000 }).toBeGreaterThan(0);
     expect(table.errors.filter((e) => !/WebSocket/i.test(String(e))), "no console errors").toEqual([]);
   } finally {
     await table.close();
