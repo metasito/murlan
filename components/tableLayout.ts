@@ -5,11 +5,11 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
+import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
 import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { actionBtnSize, HAT_RISE, handVisibleH, HAND_ZONE_ALIGN, HAND_ZONE_H, KEY_ASPECT, keyFoot, keyScale, SEAT_LINE, SEAT_RING, seatDisc, SIDE_SEAT_IN, TOP_ROW_H, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { aligned } from "./flexAlign.ts";
-import { drawnFanBounds } from "./fanGeometry.ts";
+import { drawnFanBounds, FAN } from "./fanGeometry.ts";
 import { phraseRoomH } from "./phrasePlaces.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { pillAnchorFor, voteTop, type PillAnchor } from "./table/scorePillModel.ts";
@@ -172,20 +172,15 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const midBand = { x: frame.tableLeft, y: midTop, w: tableW, h: midH };
   const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h };
   const lifted = handCardSize(scale, true, false);
-  const handReach = layoutHandRow({
-    ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)),
-    size: lifted,
-    roomW: frame.handRoomW,
-    availW: handWindow.w,
-    ceiling: Infinity,
-  }).reach;
+  const reachOf = (size: HandCardSize) =>
+    layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)), size, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }).reach;
+  const handReach = reachOf(lifted);
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
   const handGap = PILE_HAND_GAP * scale;
   const handFloor = handWindow.y + handWindow.h;
   const liftClear = handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH;
   const handTop = handFloor - handVisibleH(handCardH);
-  const backs = handCardSize(scale, false, true);
-  const backsTop = handFloor - (backs.h - (backs.restH - handVisibleH(backs.restH)) - backs.drop);
+  const backsTop = handFloor - reachOf(handCardSize(scale, false, true));
   const rim = rimOf(frame, width, height, scale);
   const halfway = (midTop + handTop) / 2;
   const onSuit = Math.min(halfway, Math.max(rim.y + SUIT_IN * u, halfway - PILE_RISE * u));
@@ -194,7 +189,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - keyFoot(frame.bottomPad, scale), btn);
   const { sideReach, sideH, topW } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
-  const sideY = Math.max(rim.y + frame.pad + sideH / 2, Math.min(pileY - SIDES_ABOVE_PILE * u, btnY - phraseRoomH(scale) - seatFoot));
+  const sideAim = Math.max(rim.y + frame.pad + sideH / 2, Math.min(pileY - SIDES_ABOVE_PILE * u, btnY - phraseRoomH(scale) - seatFoot));
+  // The middle back of a full side hand lies square to the screen, and a renderer snaps a square edge to its own pixels.
+  const halfBack = (FAN.cardW * u) / 2;
+  const sideY = Math.floor(sideAim + halfBack) - halfBack;
   const sideColumn = SIDE_SEAT_IN * u + sideReach;
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };

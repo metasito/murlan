@@ -87,6 +87,9 @@ async function expectTransportClear(page: Page) {
   const cards = page.getByTestId("pile-card");
   expect(await cards.count(), "a move is on the pile").toBeGreaterThan(0);
   for (let n = 0; n < (await cards.count()); n++) boxes.push([`pile card ${n}`, (await cards.nth(n).boundingBox())!]);
+  const watched = page.getByTestId("hand-slot").getByTestId("card-box-back");
+  expect(await watched.count(), "the watched hand is drawn").toBeGreaterThan(0);
+  for (let n = 0; n < (await watched.count()); n++) boxes.push([`watched card ${n}`, (await watched.nth(n).boundingBox())!]);
   for (const [name, box] of boxes) {
     const apart = dock!.y >= box.y + box.height || dock!.y + dock!.height <= box.y || dock!.x >= box.x + box.width || dock!.x + dock!.width <= box.x;
     expect(apart, `the replay transport overlaps ${name}`).toBe(true);
