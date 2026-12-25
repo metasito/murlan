@@ -23,7 +23,8 @@ function screenSources(): [string, string][] {
 
 const MENU_LAYOUT = "components/MenuLayout.tsx";
 const ACCOUNT_PAGE = "components/AccountPage.tsx";
-const FORM_FIELD = "components/FormField.tsx";
+/** Parts that hold a text field and are no screen. */
+const FIELD_PARTS = ["components/FormField.tsx", "components/FriendSearch.tsx"];
 
 const openingTags = (src: string) => jsxTags(blankComments(src)).filter((t) => !t.isClose);
 const renders = (src: string, name: string) => openingTags(src).some((t) => t.name === name);
@@ -48,19 +49,19 @@ function trustedWrappers(sources: [string, string][]): string[] {
   return ["KeyboardAvoidingView", "MenuLayout", "MenuFrame", ...(accountPage && renders(accountPage[1], "MenuLayout") ? ["AccountPage"] : [])];
 }
 
-/** What a TextInput is called where a form puts one: itself, and every part of FormField.tsx that renders one. */
+/** What a TextInput is called where a form puts one: itself, and every part that renders one. */
 function textInputs(sources: [string, string][]): string[] {
-  const parts = sources.find(([file]) => file === FORM_FIELD)?.[1].split(/^export (?=function )/m).slice(1) ?? [];
+  const parts = sources.filter(([file]) => FIELD_PARTS.includes(file)).flatMap(([, src]) => src.split(/^export (?=function )/m).slice(1));
   return ["TextInput", ...parts.filter((part) => renders(part, "TextInput")).map((part) => /^function (\w+)/.exec(part)![1])];
 }
 
 /**
- * Files rendering a text field, by tag name, so a <TextInputFoo> is not one. FormField.tsx is a
- * part and no screen: whoever renders one of its fields is judged in its place.
+ * Files rendering a text field, by tag name, so a <TextInputFoo> is not one. Whoever renders
+ * a part's field is judged in the part's place.
  */
 function filesWithTextInput(sources: [string, string][]): [string, string][] {
   const fields = textInputs(sources);
-  return sources.filter(([file, src]) => file !== FORM_FIELD && fields.some((field) => renders(src, field)));
+  return sources.filter(([file, src]) => !FIELD_PARTS.includes(file) && fields.some((field) => renders(src, field)));
 }
 
 function uncovered(sources: [string, string][]): string[] {
@@ -106,7 +107,7 @@ describe("no text field is left under the keyboard", () => {
 
   test("a field out of FormField.tsx is judged where it is rendered", () => {
     const layout: [string, string] = [MENU_LAYOUT, "<KeyboardAvoidingView><ScrollView automaticallyAdjustKeyboardInsets /></KeyboardAvoidingView>"];
-    const parts: [string, string] = [FORM_FIELD, "export function Label() {\n  return <Text />;\n}\nexport function Mail() {\n  return <TextInput />;\n}\n"];
+    const parts: [string, string] = [FIELD_PARTS[0], "export function Label() {\n  return <Text />;\n}\nexport function Mail() {\n  return <TextInput />;\n}\n"];
     const plant = (body: string): [string, string] => ["app/plant.tsx", `export default () => ${body};`];
     assert.deepEqual(uncovered([layout, parts, plant("<View><Mail /></View>")]), ["app/plant.tsx"]);
     assert.deepEqual(uncovered([layout, parts, plant("<MenuLayout><Mail /></MenuLayout>")]), []);

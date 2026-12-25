@@ -15,8 +15,8 @@ import { Enamel, Font, FontSize, Spacing } from "@/lib/theme";
 import type { FriendInfo } from "@/shared/http";
 
 const SHEET_W = 560;
-/** Of the window's height, for the friends: the title and the switch keep the rest. */
-const FRIENDS_SHARE = 0.5;
+/** Of the window's height, for the title and the switch: the friends have the rest. */
+const BESIDE_FRIENDS = 164;
 const FIGURE_W = 104;
 
 function OnlineFriends({
@@ -119,7 +119,7 @@ export function InviteSheet({
       <View style={dialogBackdrop} pointerEvents="box-none">
         {open && (
           <DialogCard title={title} close={{ label: t("common.close"), onPress: onClose }} style={styles.card}>
-            <OnlineFriends w={Math.min(FIGURE_W, figureWidth(height * FRIENDS_SHARE))} roomCode={roomCode} playerUserIds={playerUserIds} />
+            <OnlineFriends w={Math.min(FIGURE_W, figureWidth(height - BESIDE_FRIENDS, false))} roomCode={roomCode} playerUserIds={playerUserIds} />
             {matchmaking && (
               <View style={styles.row}>
                 <View style={styles.words}>

@@ -452,7 +452,7 @@ test("the vote grows its own box to the floor rather than borrow hitSlop", () =>
   assert.match(source, /testID="end-match-vote"[^>]*style=\{\{ height: physicalTouchTarget\(s\) \}\}/);
 });
 
-test("the key on a friend's frame is a touch target", () => {
+test("the key under a friend's figure is a touch target", () => {
   const source = read("components/FriendFigure.tsx");
   assert.match(source, /<SlabKey [^>]*style=\{\[styles\.key, /);
   assert.match(read("components/parts/Slab.tsx"), /key: \{ minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN \}/);

@@ -6,7 +6,7 @@ import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { PagedRow } from "@/components/PagedRow";
 import { FRAME_TALL } from "@/components/parts/Frame";
-import { FIGURE_APART, FigurePlace, figureWidth, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
+import { FIGURE_APART, FigurePlace, figureWidth, lineOf, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
 import { AddPlace, FriendSearch } from "@/components/FriendSearch";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
@@ -46,7 +46,7 @@ const ROW = { w: 114, gives: 0.94 };
 /** Upright, how many are drawn at first and added near the end. */
 const DRAWN = 24;
 const ONLINE_DOT = 8;
-/** Under a title row, for one line that is not always there, and what it takes with a key in it. */
+/** Under a title row, where one line may come, and what it takes with a key in it. */
 const LINE_H = 24;
 const KEY_LINE_H = TOUCH_TARGET_MIN;
 
@@ -57,7 +57,7 @@ function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text
   const least = row ? most * ROW.gives : across > W.wide ? W.most : W.least;
   const abreast = Math.max(row ? PLACES : 2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
   const w = Math.min(row ? figureWidth(h - line) : most, (across - FIGURE_APART * (abreast - 1)) / abreast);
-  return { row, abreast, w, places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
+  return { row, abreast, w: Math.max(TOUCH_TARGET_MIN, w), places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
 }
 
 export function FriendsScreen() {
@@ -313,8 +313,9 @@ export function FriendsScreen() {
   // Without a connection the title says so, and pressing "again" would change nothing.
   const failed = offline && count > 0 ? [] : lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
+  const lineH = failed.length > 0 && !loading ? KEY_LINE_H : gameInvites.length > 0 || acceptedInvite !== null ? LINE_H : 0;
   const online = others.filter((friend) => onlineIds.has(friend.id));
-  const { row, w, places, abreast } = figureSize(page, text, count + 1, failed.length > 0 && !loading ? KEY_LINE_H : LINE_H);
+  const { row, w, places, abreast } = figureSize(page, text, count + 1, lineH);
   const nobody = !loading && count === 0;
   const field = adding || (nobody && failed.length === 0);
 
@@ -331,6 +332,8 @@ export function FriendsScreen() {
     />
   );
 
+  // One line in a row, where every key stands in line; columns have the height for two.
+  const said = (whole: string, short: string) => (row ? lineOf(w, whole, short) : whole);
   const statusOf = (friend: (typeof friends)[number]) => (onlineIds.has(friend.id) ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) }));
   const recordOf = (friend: (typeof friends)[number]) => ({ label: t("friendRecord.openA11yLabel", { username: friend.username, status: statusOf(friend) }), testID: "friend-row", onPress: () => show(friend, "record") });
 
@@ -340,15 +343,15 @@ export function FriendsScreen() {
       {gameInvites.map((invite, i) => {
         const friend = friendNamed.get(invite.from);
         return (
-          <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })} open={friend && recordOf(friend)} refuse={{ label: t("friends.dismissInviteA11yLabel", { username: invite.from }), onPress: () => dismissGameInvite(invite.roomCode) }}>
-            <FrameKey tone={i === 0 ? "gold" : "ivory"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
+          <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={said(t("friends.roomLabel", { code: invite.roomCode }), invite.roomCode)} open={friend && recordOf(friend)} refuse={{ label: t("friends.dismissInviteA11yLabel", { username: invite.from }), onPress: () => dismissGameInvite(invite.roomCode) }}>
+            <FrameKey within={w} tone={i === 0 ? "gold" : "ivory"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
           </FriendFigure>
         );
       })}
       {requests.map((r) => (
         <View key={r.id} testID="incoming-request">
-          <FriendFigure name={r.username} w={w} words={t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })} refuse={{ label: t("friends.declineRequestA11yLabel", { username: r.username }), onPress: () => handleDecline(r) }}>
-            <FrameKey label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
+          <FriendFigure name={r.username} w={w} words={said(t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) }), relativeTimeLine(r.createdAt, t, tn))} refuse={{ label: t("friends.declineRequestA11yLabel", { username: r.username }), onPress: () => handleDecline(r) }}>
+            <FrameKey within={w} label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
           </FriendFigure>
         </View>
       ))}
@@ -369,7 +372,7 @@ export function FriendsScreen() {
         );
       })}
       {sentRequests.map((r) => (
-        <FriendFigure key={r.id} name={r.username} w={w} away words={t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn).replaceAll(" ", "\u00a0") })}>
+        <FriendFigure key={r.id} name={r.username} w={w} away words={said(t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) }), relativeTimeLine(r.createdAt, t, tn))}>
           <FrameKey tone="dark" label={t("friends.cancelRequestA11yLabel", { username: r.username })} words={t("common.cancel")} onPress={() => cancelMutation.mutate(r.id)} />
         </FriendFigure>
       ))}
@@ -416,12 +419,12 @@ export function FriendsScreen() {
     : null;
 
   return (
-    <MenuLayout room="friends" open scrollable={!row || field} onNear={() => setDrawn((n) => Math.min(count, n + DRAWN))} header={<ScreenHeader title={t("friends.title")} right={blockedKey} />}>
+    <MenuLayout room="friends" open scrollable={!row || field} onNear={() => setDrawn((n) => (n < count + 1 ? n + DRAWN : n))} header={<ScreenHeader title={t("friends.title")} right={blockedKey} />}>
       <A11yStatus
         nonce={searchNonce}
         label={!searchDone ? "" : searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : (searchError ?? "")}
       />
-      <View style={styles.line}>{line}</View>
+      <View style={[styles.line, { minHeight: lineH }]}>{line}</View>
       {loading && count === 0 ? (
         <LoadingBlock label={t("common.loading")}>
           <View style={styles.places}>{Array.from({ length: PLACES }, (_, seat) => <SunkPlace key={seat} w={w} />)}</View>
@@ -435,7 +438,7 @@ export function FriendsScreen() {
           {count + 1 > abreast ? <PagedRow w={w} abreast={abreast} middle={w * (HAT + FRAME_TALL / 2)}>{figures}</PagedRow> : <View style={styles.places}>{figures}</View>}
         </View>
       ) : (
-        <View style={[styles.places, styles.columns]}>{React.Children.toArray(figures.props.children).slice(0, count > drawn ? drawn : undefined)}</View>
+        <View style={[styles.places, styles.columns]}>{React.Children.toArray(figures.props.children).slice(0, count + 1 > drawn ? drawn : undefined)}</View>
       )}
       {about && (
         <PlayerSheet
@@ -467,7 +470,7 @@ export function FriendsScreen() {
 }
 
 const styles = StyleSheet.create({
-  line: { minHeight: LINE_H, alignItems: "center", justifyContent: "center" },
+  line: { alignItems: "center", justifyContent: "center" },
   middle: { flex: 1, justifyContent: "center" },
   places: { flexGrow: 1, flexDirection: "row", gap: FIGURE_APART },
   columns: { flexWrap: "wrap", rowGap: Spacing.lg },

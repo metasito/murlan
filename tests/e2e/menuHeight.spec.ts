@@ -149,8 +149,8 @@ test("the online lobby keeps both its ways on in the shortest window", async ({ 
 
 /** Home is a picture of its own; the tutorial's steps and the sheets stand on a table and in a window. */
 const OFF_THE_PAGE = /^home|^tutorial, |sheet$/;
-/** What stands past the page's own lines on purpose. */
-const PAST: Record<string, RegExp> = {
+/** What stands past the page's own sides on purpose; its head and its foot nothing does. */
+const PAST_SIDES: Record<string, RegExp> = {
   // The keys that turn a long row stand in the margins the row leaves free, and a long name is centred under a frame it is wider than.
   friends: /^(Altri amici|Amici precedenti|Wilhelmina_Mammola_)/,
   ranking: /^Altro per Wilhelmina_Mammola_/,
@@ -201,13 +201,13 @@ test("every page and every room lying down stands on the same lines: the way bac
       await page.setViewportSize(size);
       await settled(page, SETTLE_CEILING_MS);
       const { x, span, back, first, last } = stageChrome(size, { top: 0, bottom: 0, left: 0, right: 0 });
-      const things = (await drawn(page)).filter(({ what }) => !PAST[place]?.test(what));
+      const things = await drawn(page);
       const under = things.filter(({ top, bottom }) => (top + bottom) / 2 > back.y + back.h);
       const way = things.filter(({ key }) => key).sort((a, b) => a.left + a.top - b.left - b.top)[0];
       const near = (is: number, line: number) => Math.abs(is - line) <= 1.5;
       const say = (name: string, thing: (typeof things)[number], is: number, line: number) => off.push(`${place} ${size.width}: ${name} of "${thing.what}" is ${Math.round(is)}, not ${Math.round(line)}`);
       if (!near(way.left, x) || !near(way.top, back.y) || !near(way.right - way.left, back.w)) say("the way back", way, way.left, x);
-      for (const thing of things) {
+      for (const thing of things.filter(({ what }) => !PAST_SIDES[place]?.test(what))) {
         if (thing.left < x - 1.5) say("the left", thing, thing.left, x);
         if (thing.right > x + span + 1.5) say("the right", thing, thing.right, x + span);
       }

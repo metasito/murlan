@@ -29,9 +29,6 @@ const ONE_THING = [
 export async function drawnOverlaps(page: Page, under = "body"): Promise<string[]> {
   return page.evaluate(
     async ({ ONE_THING, under }) => {
-      // Somebody's figure: the keys about them stand on the lower edge of its frame. What is under the frame they may not touch.
-      const FIGURE = '[data-testid="friend-figure"]';
-      const framed = (el: Element) => el.closest('[data-testid="portrait"], [data-testid="frame-dark"]') !== null;
       const AIR = 1;
       const CARD = '[data-testid="card-box"], [data-testid^="tutorial-card-"]';
       /** Fainter than this a pixel is a shadow. */
@@ -133,8 +130,6 @@ export async function drawnOverlaps(page: Page, under = "body"): Promise<string[
           if (a.owner === b.owner || a.owner.contains(b.owner) || b.owner.contains(a.owner) || a.el.contains(b.el) || b.el.contains(a.el)) continue;
           // Cards held or laid together lie over one another; what else touches one is told.
           if (a.owner.matches(CARD) && b.owner.matches(CARD)) continue;
-          const figure = a.el.closest(FIGURE);
-          if (figure && figure === b.el.closest(FIGURE) && (framed(a.el) || framed(b.el))) continue;
           if (!a.solid && a.name.endsWith("face") && holds(a.box, b.box)) continue;
           const at = cut({ l: a.box.l - AIR, t: a.box.t - AIR, r: a.box.r + AIR, b: a.box.b + AIR }, b.box);
           if (at.r <= at.l || at.b <= at.t) continue;
