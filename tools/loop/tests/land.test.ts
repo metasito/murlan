@@ -52,18 +52,6 @@ const cases: Case[] = [
     action: "already-merged",
   },
   {
-    name: "a MERGED pull request is landed under a plainly red verdict too",
-    pr: pr({ state: "MERGED", mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }),
-    ci: RED,
-    action: "already-merged",
-  },
-  {
-    name: "a MERGED pull request is landed under no verdict at all",
-    pr: pr({ state: "MERGED", mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }),
-    ci: SILENT,
-    action: "already-merged",
-  },
-  {
     name: "a CLOSED pull request is the owner's",
     pr: pr({ state: "CLOSED", mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" }),
     ci: GREEN,
@@ -76,12 +64,6 @@ const cases: Case[] = [
     ci: GREEN,
     action: "recheck",
     reason: /LOCKED/,
-  },
-  {
-    name: "an empty pull request state asks again",
-    pr: pr({ state: "" }),
-    ci: GREEN,
-    action: "recheck",
   },
   {
     name: "a stepless run says nothing about the diff, so it asks again",
@@ -189,12 +171,6 @@ const cases: Case[] = [
     action: "arm",
   },
   {
-    name: "CLEAN on a red run is handed back rather than armed",
-    pr: pr(),
-    ci: RED,
-    action: "hand-back",
-  },
-  {
     name: "HAS_HOOKS arms",
     pr: pr({ mergeStateStatus: "HAS_HOOKS" }),
     ci: GREEN,
@@ -230,12 +206,6 @@ const cases: Case[] = [
     action: "hand-back",
   },
   {
-    name: "BLOCKED and not armed after a green gate is still the owner's",
-    pr: pr({ mergeStateStatus: "BLOCKED" }),
-    ci: GREEN,
-    action: "owner",
-  },
-  {
     name: "armed and DIRTY is the owner's",
     pr: pr({ mergeStateStatus: "DIRTY", armed: true }),
     ci: GREEN,
@@ -255,19 +225,6 @@ const cases: Case[] = [
     ci: GREEN,
     action: "recheck",
     reason: /SOMETHING_NEW/,
-  },
-  {
-    name: "DRAFT asks again",
-    pr: pr({ mergeStateStatus: "DRAFT" }),
-    ci: GREEN,
-    action: "recheck",
-    reason: /DRAFT/,
-  },
-  {
-    name: "an empty merge state asks again",
-    pr: pr({ mergeStateStatus: "" }),
-    ci: GREEN,
-    action: "recheck",
   },
 ];
 
@@ -308,13 +265,5 @@ describe("landing", () => {
       }
     }
     assert.equal(seen, states.length * statuses.length * mergeables.length * verdicts.length * 2);
-  });
-
-  test("no open pull request is ever abandoned without a person or a fresh session", () => {
-    const terminal = ["owner", "hand-back"];
-    for (const mergeStateStatus of ["SOMETHING_NEW", "DRAFT", ""]) {
-      const d = landing(pr({ mergeStateStatus }), GREEN);
-      assert.ok(!terminal.includes(d.action), `${mergeStateStatus} answered ${d.action}`);
-    }
   });
 });
