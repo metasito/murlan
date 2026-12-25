@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import { Opening } from '@/components/Opening';
 import { setOpeningStage } from '@/components/openingStage';
-import { PAGE_MS } from '@/components/parts/camera';
+import { FLOWN_MS } from '@/components/parts/camera';
 import { useCamera } from '@/components/rooms/useCamera';
 import { OnwardKey } from '@/components/table/actions';
 import { TurnChip } from '@/components/table/notices/hud';
@@ -118,7 +118,7 @@ const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]
       const before = sounds().length;
       const camera = await renderHook(() => useCamera(true, true, noop));
       await act(async () => camera.result.current.dive('offline', noop));
-      await settle(PAGE_MS.in + 200);
+      await settle(FLOWN_MS.table + 200);
       await camera.unmount();
       return heardIds(before);
     },

@@ -4,7 +4,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { HomeMode } from "@/components/homeMenuModel";
 import { along, eased, mix } from "../../lib/timeline/easing.ts";
-import { CAMERA_MS } from "../parts/camera.ts";
+import { CAMERA_MS, FLOWN_MS } from "../parts/camera.ts";
 
 /** A portrait's place in the room, in window points: its frame's top left corner and its width. */
 export interface PortraitPlace {
@@ -36,6 +36,8 @@ export function takeArrival(): TableArrival | null {
 }
 
 export const ARRIVAL_FOR = CAMERA_MS.in;
+/** How much of that goes by in one millisecond: the way down is flown as fast as the way in. */
+export const ARRIVAL_PACE = CAMERA_MS.in / FLOWN_MS.in;
 
 const LOOK_DOWN = { from: 0, to: 520 };
 /** The room leaves upwards by this share of the window and grows, the table comes from below by that one, leaning away. */
