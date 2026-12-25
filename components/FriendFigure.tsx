@@ -17,6 +17,9 @@ const CORNER = 0.092;
 const WORDS_H = 52;
 const UNDER_KEY = 26;
 const KEY_FACE = 36;
+/** The side of the key that says no, and how far its target stands out of the frame. */
+const NO = 30;
+const NO_OUT = 12;
 /** What is left of a frame's light where its player is not here. */
 const AWAY = 0.45;
 export const FIGURE_APART = 14;
@@ -55,6 +58,7 @@ export function FriendFigure({
   words,
   mark,
   open,
+  refuse,
   children,
 }: {
   name: string;
@@ -66,6 +70,8 @@ export function FriendFigure({
   mark?: ReactNode;
   /** A press on the figure. */
   open?: { label: string; testID?: string; onPress: () => void };
+  /** The way to say no to what they ask, in the corner of the frame. */
+  refuse?: { label: string; onPress: () => void };
   children?: ReactNode;
 }) {
   const room = w + FIGURE_APART - Spacing.xs;
@@ -94,6 +100,11 @@ export function FriendFigure({
       ) : (
         <View style={box}>{figure}</View>
       )}
+      {refuse && (
+        <SlabKey label={refuse.label} onPress={refuse.onPress} plate={NO} style={[styles.corner, { top: w * HAT - NO_OUT, right: -NO_OUT }]}>
+          <Ionicons name="close-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
+        </SlabKey>
+      )}
       {children && (
         <View pointerEvents="box-none" style={[styles.edge, { top: edgeAt(w) }]}>
           {children}
@@ -110,6 +121,7 @@ const styles = StyleSheet.create({
   words: { alignItems: "center", minHeight: WORDS_H },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, color: Enamel.track.ink },
+  corner: { position: "absolute" },
   edge: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
   key: { flexGrow: 1, flexBasis: 0, marginHorizontal: Spacing.slim },
   wide: { marginHorizontal: 0 },

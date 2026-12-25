@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Image, Platform, StyleSheet, View } from "react-native";
-import { usePathname } from "expo-router";
+import { usePathname, useSegments } from "expo-router";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
@@ -27,7 +27,10 @@ const WORD = { uri: "/word.webp" };
 function OpeningStageView() {
   const size = useOrientedWindow();
   const layout = homeLayout(size, useSafeAreaInsets());
-  const home = usePathname() === "/";
+  // The online group's lobby answers to "/" as well.
+  const path = usePathname();
+  const [group] = useSegments();
+  const home = path === "/" && group === undefined;
   const reduceMotion = usePrefersReducedMotion();
   const { stage, room } = useOpening();
   const [film, setFilm] = useState<{ Film: Film; whole: boolean } | null>(null);

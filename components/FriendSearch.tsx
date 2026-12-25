@@ -1,6 +1,5 @@
 import React, { type ComponentProps, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { FormField, fieldStyles } from "@/components/FormField";
 import { FigurePlace, FrameKey } from "@/components/FriendFigure";
 import { IconButton } from "@/components/IconButton";
@@ -8,10 +7,12 @@ import { usePage } from "@/components/pageFrame";
 import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
 import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Enamel, Font, FontSize, IconSize, Menu, Spacing, Type } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, Menu, Spacing, Type } from "@/lib/theme";
 
+/** Of the place's width. */
+const PLUS = { long: 0.34, thick: 0.085 };
 /** Narrower than this a key has no room for whom it adds. */
-const KEY_SAYS_WHOM = 90;
+const KEY_SAYS_WHOM = 108;
 const WORDS_MOST = 480;
 /** Two lines, kept where there are none so that the field stays under the finger. */
 const SAID_H = 48;
@@ -24,7 +25,9 @@ export function AddPlace({ w, onPress }: { w: number; onPress: () => void }) {
     <FigurePlace w={w} stands={<FrameKey wide label={label} words={w < KEY_SAYS_WHOM ? t("friends.add") : label} onPress={onPress} />}>
       <Pressable onPress={onPress} focusable={false} {...a11yHidden()}>
         <SunkPlace w={w}>
-          <Ionicons name="add" size={IconSize.xl} color={Enamel.ivory.foot} />
+          {[0, 90].map((turn) => (
+            <View key={turn} style={[styles.bar, { width: w * PLUS.long, height: w * PLUS.thick, borderRadius: w * PLUS.thick, transform: [{ rotate: `${turn}deg` }] }]} />
+          ))}
         </SunkPlace>
       </Pressable>
     </FigurePlace>
@@ -112,6 +115,7 @@ export function FriendSearch({
 }
 
 const styles = StyleSheet.create({
+  bar: { position: "absolute", backgroundColor: Enamel.ivory.foot },
   search: { alignSelf: "center", alignItems: "center", width: "100%", maxWidth: WORDS_MOST, gap: Spacing.md },
   beside: { flexDirection: "row", maxWidth: undefined, justifyContent: "center", gap: Spacing.xl },
   words: { alignSelf: "stretch", justifyContent: "center", gap: Spacing.sm },

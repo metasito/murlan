@@ -41,8 +41,8 @@ interface SearchResult { id: string; username: string }
 /** How many places the room has where fewer friends are in it. */
 const PLACES = 4;
 const W = { least: 100, most: 150, wide: 600 };
-/** In one row a figure is as wide as at a table, and gives up this much for one more beside it. */
-const ROW = { w: 96, gives: 0.94 };
+/** In one row a figure is as wide as the longest words on a key need, and gives up this much for one more beside it. */
+const ROW = { w: 114, gives: 0.94 };
 /** Upright, how many are drawn at first and added near the end. */
 const DRAWN = 24;
 const ONLINE_DOT = 8;
@@ -56,7 +56,7 @@ function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text
   const most = row ? Math.min(ROW.w * Math.max(1, head.k), figureWidth(h - line)) : W.most;
   const least = row ? most * ROW.gives : across > W.wide ? W.most : W.least;
   const abreast = Math.max(row ? PLACES : 2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
-  const w = Math.min(most, (across - FIGURE_APART * (abreast - 1)) / abreast);
+  const w = Math.min(row ? figureWidth(h - line) : most, (across - FIGURE_APART * (abreast - 1)) / abreast);
   return { row, abreast, w, places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
 }
 
@@ -340,16 +340,14 @@ export function FriendsScreen() {
       {gameInvites.map((invite, i) => {
         const friend = friendNamed.get(invite.from);
         return (
-          <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })} open={friend && recordOf(friend)}>
-            <IconButton name="close-outline" label={t("friends.dismissInviteA11yLabel", { username: invite.from })} onPress={() => dismissGameInvite(invite.roomCode)} />
+          <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })} open={friend && recordOf(friend)} refuse={{ label: t("friends.dismissInviteA11yLabel", { username: invite.from }), onPress: () => dismissGameInvite(invite.roomCode) }}>
             <FrameKey tone={i === 0 ? "gold" : "ivory"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
           </FriendFigure>
         );
       })}
       {requests.map((r) => (
         <View key={r.id} testID="incoming-request">
-          <FriendFigure name={r.username} w={w} words={t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}>
-            <IconButton name="close-outline" label={t("friends.declineRequestA11yLabel", { username: r.username })} onPress={() => handleDecline(r)} />
+          <FriendFigure name={r.username} w={w} words={t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })} refuse={{ label: t("friends.declineRequestA11yLabel", { username: r.username }), onPress: () => handleDecline(r) }}>
             <FrameKey label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
           </FriendFigure>
         </View>
