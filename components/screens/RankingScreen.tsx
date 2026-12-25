@@ -75,6 +75,7 @@ function podiumSize(w: number, h: number, text: number): { column: number; face:
 function Podium({ entries, selfId, size: { column, face } }: { entries: readonly Entry[]; selfId?: string; size: ReturnType<typeof podiumSize> }) {
   const { t } = useTranslation();
   const text = useTextRoom();
+  const nameW = column + 2 * NAME_OUT;
   return (
     <View testID="ladder-podium" style={styles.podium}>
       {STAND.map((place) => {
@@ -84,7 +85,7 @@ function Podium({ entries, selfId, size: { column, face } }: { entries: readonly
         const portrait = entry && (
           <View style={[styles.framed, { width: column }]}>
             <Portrait name={entry.username} w={face} />
-            <Text numberOfLines={1} style={[styles.podiumName, { height: NAME_H * text, fontSize: nameFit(entry.username, column + 2 * NAME_OUT, FontSize.md, PODIUM_NAME_LEAST) }, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
+            <Text numberOfLines={1} style={[styles.podiumName, { width: nameW, maxWidth: nameW, height: NAME_H * text, fontSize: nameFit(entry.username, nameW, FontSize.md, PODIUM_NAME_LEAST) }, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
           </View>
         );
         return (
@@ -255,7 +256,7 @@ const styles = StyleSheet.create({
   fills: { flexShrink: 1 },
   podium: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.sm },
   framed: { alignItems: "center" },
-  podiumName: { ...Type.bodyStrong, alignSelf: "stretch", marginHorizontal: -NAME_OUT, textAlign: "center", textAlignVertical: "center", lineHeight: NAME_H },
+  podiumName: { ...Type.bodyStrong, marginHorizontal: -NAME_OUT, textAlign: "center", textAlignVertical: "center", lineHeight: NAME_H },
   step: { justifyContent: "center", borderBottomLeftRadius: Radius.sm, borderBottomRightRadius: Radius.sm },
   podiumRating: { fontSize: FontSize.lg, minWidth: 0, textAlign: "center" },
   strip: { paddingRight: Spacing.xs, gap: Spacing.xs },
