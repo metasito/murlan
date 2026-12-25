@@ -8,7 +8,7 @@ import { test, expect } from "./fixtures";
 import { DEAL_SIZE, offlineSave } from "./helpers/offlineSeed";
 import { HAND_ZONE } from "./helpers/selectors";
 import { PHONES } from "./helpers/phones";
-import { check, open } from "./helpers/tableRectsCheck";
+import { check, open, turnTo } from "./helpers/tableRectsCheck";
 import { INSETS } from "../helpers/phoneTable";
 import { gameTable } from "../helpers/tableScenes";
 
@@ -63,46 +63,52 @@ async function boxes(page: Page) {
   }, HAND_ZONE);
 }
 
-for (const phone of PHONES)
-  for (const seats of [4, 3, 2] as const)
-    test(`the table is drawn in the solver's rects and keeps clear of the cards — ${phone.name}, ${seats} players`, async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
-      const insets = INSETS["0/0"];
-      await page.setViewportSize({ width: phone.width, height: phone.height });
-      const save = offlineSave({ seats, hand: DEAL_SIZE[seats] });
-      await open(page, baseURL!, save, "it", insets);
-      await check(page, `${phone.name}, ${seats} players`, phone, insets, "it", gameTable(save.gameState), { keepsRules: true });
+/** One failure leaves the other phones of its table still judged. */
+const soft = expect.configure({ soft: true });
+
+for (const seats of [4, 3, 2] as const)
+  test(`the table is drawn in the solver's rects and keeps clear of the cards, on every phone — ${seats} players`, async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    const insets = INSETS["0/0"];
+    const save = offlineSave({ seats, hand: DEAL_SIZE[seats] });
+    await page.setViewportSize({ width: PHONES[0].width, height: PHONES[0].height });
+    await open(page, baseURL!, save, "it", insets);
+    for (const phone of PHONES) {
+      const where = `${phone.name}, ${seats} players`;
+      await turnTo(page, phone, insets);
+      await check(page, where, phone, insets, "it", gameTable(save.gameState), { keepsRules: true });
 
       const b = await boxes(page);
-      if (!b.pile || !b.hand) throw new Error("the table never rendered");
-      expect(b.sideSeats.length, "the wrong number of side seats rendered").toBe(seats === 4 ? 2 : seats === 3 ? 1 : 0);
-      expect(b.clippedNames, `these seat names are ellipsised at their own plate's width: ${b.clippedNames.join(", ")}`).toEqual([]);
+      if (!b.pile || !b.hand) throw new Error(`${where}: the table never rendered`);
+      soft(b.sideSeats.length, `${where}: the wrong number of side seats rendered`).toBe(seats === 4 ? 2 : seats === 3 ? 1 : 0);
+      soft(b.clippedNames, `${where}: these seat names are ellipsised at their own plate's width: ${b.clippedNames.join(", ")}`).toEqual([]);
 
       if (seats === 4) {
-        if (!b.scorePill) throw new Error("a match's table drew no score pill");
-        if (!b.menu || !b.topName || !b.topMedal) throw new Error("the table drew no menu button or no top seat");
-        expect(b.scorePill.x, "the score pill starts right of the menu key").toBeGreaterThan(b.menu.x + b.menu.w);
-        expect(b.scorePill.x + b.scorePill.w, "the score pill ends short of the top seat").toBeLessThan(b.topMedal.x);
-        expect(b.scorePill.y + b.scorePill.h / 2, "the score pill stands level with the menu key").toBeCloseTo(b.menu.y + b.menu.h / 2, SUB_PIXEL);
-        expect(b.topName.y, "the top seat stands level with the score, not under it").toBeLessThan(b.scorePill.y + b.scorePill.h);
-        expect(b.topMedal.x + b.topMedal.w / 2, "the top seat's medal is centred over the pile").toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
-        expect(b.scorePill.y + b.scorePill.h, "the score pill sits above the pile").toBeLessThan(b.pile.y);
+        if (!b.scorePill) throw new Error(`${where}: a match's table drew no score pill`);
+        if (!b.menu || !b.topName || !b.topMedal) throw new Error(`${where}: the table drew no menu button or no top seat`);
+        soft(b.scorePill.x, `${where}: the score pill starts right of the menu key`).toBeGreaterThan(b.menu.x + b.menu.w);
+        soft(b.scorePill.x + b.scorePill.w, `${where}: the score pill ends short of the top seat`).toBeLessThan(b.topMedal.x);
+        soft(b.scorePill.y + b.scorePill.h / 2, `${where}: the score pill stands level with the menu key`).toBeCloseTo(b.menu.y + b.menu.h / 2, SUB_PIXEL);
+        soft(b.topName.y, `${where}: the top seat stands level with the score, not under it`).toBeLessThan(b.scorePill.y + b.scorePill.h);
+        soft(b.topMedal.x + b.topMedal.w / 2, `${where}: the top seat's medal is centred over the pile`).toBeCloseTo(b.pile.x + b.pile.w / 2, SUB_PIXEL);
+        soft(b.scorePill.y + b.scorePill.h, `${where}: the score pill sits above the pile`).toBeLessThan(b.pile.y);
       }
       const between = (Math.max(...b.topBacks.map((r) => r.y + r.h)) + Math.min(...b.ownCards.map((r) => r.y))) / 2;
       const off = b.pile.y + b.pile.h / 2 - between;
-      expect(off, "the pile's middle stands under halfway between the top hand and the viewer's").toBeLessThanOrEqual(PILE_OFF.down * phone.height);
-      expect(-off, "the pile's middle stands far over halfway between the top hand and the viewer's").toBeLessThanOrEqual(PILE_OFF.up * phone.height);
+      soft(off, `${where}: the pile's middle stands under halfway between the top hand and the viewer's`).toBeLessThanOrEqual(PILE_OFF.down * phone.height);
+      soft(-off, `${where}: the pile's middle stands far over halfway between the top hand and the viewer's`).toBeLessThanOrEqual(PILE_OFF.up * phone.height);
 
-      if (!b.cloth) throw new Error("the table drew no cloth");
+      if (!b.cloth) throw new Error(`${where}: the table drew no cloth`);
       for (const seat of b.sideSeats) {
-        expect(seat.y + seat.h / 2, "a side seat's middle stands under the pile's").toBeLessThan(b.pile.y + b.pile.h / 2);
-        expect(Math.min(b.cloth.x + b.cloth.w, seat.x + seat.w) - Math.max(b.cloth.x, seat.x), "a side seat's medal stands on the table, not outside its rim").toBeLessThanOrEqual(1);
+        soft(seat.y + seat.h / 2, `${where}: a side seat's middle stands under the pile's`).toBeLessThan(b.pile.y + b.pile.h / 2);
+        soft(Math.min(b.cloth.x + b.cloth.w, seat.x + seat.w) - Math.max(b.cloth.x, seat.x), `${where}: a side seat's medal stands on the table, not outside its rim`).toBeLessThanOrEqual(1);
       }
 
       const hits = (target: Box) =>
         b.chrome
           .filter((c) => c.r.x < target.x + target.w && target.x < c.r.x + c.r.w && c.r.y < target.y + target.h && target.y < c.r.y + c.r.h)
           .map((c) => c.what);
-      expect(hits(b.pile), `these are drawn over the played cards: ${hits(b.pile).join(", ")}`).toEqual([]);
-      expect(hits(b.hand), `these are drawn over the viewer's hand: ${hits(b.hand).join(", ")}`).toEqual([]);
-    });
+      soft(hits(b.pile), `${where}: these are drawn over the played cards: ${hits(b.pile).join(", ")}`).toEqual([]);
+      soft(hits(b.hand), `${where}: these are drawn over the viewer's hand: ${hits(b.hand).join(", ")}`).toEqual([]);
+    }
+  });
