@@ -30,7 +30,6 @@ test("the bar and a seat's mark are set in the furniture's own points, with noth
     const box = noticeBox("turn", s, room);
     assert.ok(box.lines * box.lineHeight! <= box.height!, `the sentence's ${box.lines} lines stand inside its plate at ${s}`);
   }
-  assert.deepEqual(noticeBox("turn", 1).runtime, { strong: { chars: 2 } });
   assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "neutral", "ok"]);
 });
 
@@ -68,7 +67,7 @@ test("every selector's box is the mockup's, its words a size larger", () => {
 test("a panel's lines keep the table's floor", () => {
   for (const s of SCALES) {
     assert.equal(noticeBox("leftTable", s).height, undefined, "the panel grows with its words");
-    for (const [line, px] of [["main", 17], ["sub", 13], ["hint", 14]] as const) {
+    for (const [line, px] of [["main", 17], ["sub", 13]] as const) {
       near(panelLine(line, s).fontSize, Math.max(at(px, s), 10), `${line} type at ${s}`);
     }
   }

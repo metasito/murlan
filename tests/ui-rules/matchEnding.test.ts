@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { dealtAt } from "../../components/table/matchBoardModel.ts";
 import { MatchEnding } from "../../lib/tokens.ts";
 import { ROUND_IDLE, roundRowCount, roundRowTotal } from "../../lib/timeline/roundEnding.ts";
-import { MATCH_STEPS, matchActions, matchCheer, matchEndingOnsets, matchFrame, matchRoom, matchRow, matchStamp, matchTitle } from "../../lib/timeline/matchEnding.ts";
+import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchEndingOnsets, matchFrame, matchGain, matchMedal, matchRoom, matchRow, matchStamp, matchTitle } from "../../lib/timeline/matchEnding.ts";
 
 const SEATS = [0, 1, 2, 3];
 /** The last play is read for this long before anything covers it, and the keys take a press by this. */
@@ -35,11 +36,13 @@ test("the winner's frame drops for 450 ms, goes a little past its place and sett
   assert.ok(Math.abs(matchFrame(landed) - 1) < 1e-9);
 });
 
-test("the rows are dealt one after another, best first", () => {
+test("the rows are dealt one after another, from the last place up and the viewer's own at the end", () => {
   const at = MatchEnding.row + 120;
   const dealt = SEATS.map((i) => matchRow(at, i));
   assert.deepEqual([...dealt].sort((a, b) => b - a), dealt);
   assert.ok(dealt[0] > dealt[3]);
+  const rows = (own: number) => SEATS.map((i) => ({ mine: i === own }));
+  assert.deepEqual([-1, 0, 1, 3].map((own) => dealtAt(rows(own))), [[3, 2, 1, 0], [3, 2, 1, 0], [2, 3, 1, 0], [2, 1, 0, 3]]);
 });
 
 test("the points count in one player after another, and each stands at its total once the board has settled", () => {
@@ -54,6 +57,14 @@ test("the winner hops once, after the frame has landed and the words are down, a
   assert.ok(matchStamp(landed) <= 0 && matchStamp(MatchEnding.cheer) > 120);
   assert.equal(matchCheer(MatchEnding.cheer), 0);
   assert.equal(matchCheer(settled), 1);
+});
+
+test("the gold medal is pressed on after the frame has landed, and the viewer who lost is beside it, by the time the board settles", () => {
+  const { landed, settled } = matchEndingOnsets(4);
+  assert.ok(MatchEnding.medal > landed && matchMedal(settled) >= 300, `${matchMedal(settled)} ms of the medal's stamp`);
+  assert.equal(matchBeside(MatchEnding.beside), 0);
+  assert.equal(matchBeside(settled), 1);
+  assert.equal(matchGain(settled, 3), 1);
 });
 
 test("with no ending running there is no room, no frame, no word and nothing to press", () => {

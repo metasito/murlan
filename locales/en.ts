@@ -393,7 +393,7 @@ export const en = {
   "result.position3": "3rd",
   "result.position4": "4th",
   "roundOverOverlay.nextRoundWaiting": "{{count}}/{{total}} ready",
-  "roundOverOverlay.nextRoundA11yLabel": "Ready for the next round",
+  "roundOverOverlay.nextRoundA11yLabel": "Next round: ready",
   "roundOverOverlay.waitingA11yLabel": "Waiting for the others: {{count}} of {{total}} ready",
   "roundOverOverlay.newMatchA11yLabel": "Start a new match",
 
@@ -417,7 +417,6 @@ export const en = {
   "gameShared.startReasonDismiss": "Tap to continue",
   "gameShared.you": "You",
   "gameShared.yourTurn": "Your turn",
-  "gameShared.roundOver": "Round over",
   "gameShared.passedLabel": "Passed",
 
   // -------------------------------------------------------------- game.*
@@ -479,6 +478,8 @@ export const en = {
   "gameTable.a11yDealing": "The cards are being dealt.",
   "gameTable.a11yTurnOf": "{{name}}'s turn.",
   "gameTable.a11yRoundOver": "The round is over.",
+  "result.nextRound": "Next",
+  "gameTable.roundFinishedNamed": "{{name}} finishes {{position}}",
   "gameTable.roundFinished": "You finished {{position}}",
   "gameTable.roundPointsA11yLabel_one": "{{count}} point this round, {{total}} in all",
   "gameTable.roundPointsA11yLabel_other": "{{count}} points this round, {{total}} in all",
@@ -787,7 +788,6 @@ export const en = {
   "result.matchDrawTitle": "Match drawn",
   "result.singleRoundFormat": "Single round",
   "result.home": "Menu",
-  "result.nextRound": "Next round",
   "result.newMatch": "New match",
   "result.tableStops": "The table stops here",
 

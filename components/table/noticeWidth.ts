@@ -3,11 +3,10 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, panelParts, VOTE_GLYPH, stackedHeight, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
+import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, VOTE_GLYPH, stackedHeight, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { IconSize } from "../../lib/tokens.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
-import { SEATS_MAX } from "../../shared/seats.ts";
 import { actionBtnSize, KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "../seatLayout.ts";
 
 export type NoticeLocale = keyof typeof TEXT_METRICS.runs;
@@ -38,7 +37,7 @@ function glyphs(box: NoticeBox, role: NoticeRole, scale: number) {
   const run = noticeRun(box, role);
   const face = TEXT_METRICS.faces[run.face];
   const strong = role === "strong";
-  const line = role === "main" || role === "sub" || role === "hint" ? panelLine(role, scale) : null;
+  const line = role === "main" || role === "sub" ? panelLine(role, scale) : null;
   const size = line ? line.fontSize : strong ? box.strongFontSize : box.fontSize;
   const tracking = line ? line.tracking : role === "badge" ? mockupPx(BADGE.tracking, scale) : role === "key" ? mockupPx(NOTICE_KEY.tracking, scale) : strong ? box.strongTracking : box.tracking;
   const advances: Readonly<Record<string, number>> = face.advances;
@@ -178,25 +177,6 @@ export function sentencePlate(locale: NoticeLocale, scale: number, content: Noti
 /** `TableNotice`'s plate border, which `box-sizing` counts inside the width. */
 export const PLATE_BORDER = 1;
 
-/** The widest the round's result may be drawn, with its "tap to continue" where the viewer moves the table on. */
-function resultWidth(locale: NoticeLocale, scale: number, continues: boolean, pricing: Pricing): number {
-  const box = noticeBox("roundResult", scale);
-  const run = (id: string) => runWidth("roundResult", locale, box, id, [], scale, pricing);
-  const headline = run("main:gameTable.roundFinished") + Math.max(...[1, 2, 3, 4].map((n) => run(`main:result.position${n}`)));
-  const words = continues ? headline + box.gap + run("hint:gameShared.startReasonDismiss") : headline;
-  return 2 * box.padX + words;
-}
-
-/** The widest the next round's vote may be drawn, cast or not. */
-function voteWidth(locale: NoticeLocale, scale: number, pricing: Pricing): number {
-  const box = noticeBox("roundVote", scale);
-  const run = (id: string, slots: string[]) => runWidth("roundVote", locale, box, id, slots, scale, pricing);
-  const badge = runtimeWidth("roundVote", locale, box, "badge", scale, undefined, pricing) + 2 * mockupPx(BADGE.padX, scale);
-  const cast = run("text:roundOverOverlay.nextRoundWaiting", [`${SEATS_MAX}`, `${SEATS_MAX}`]);
-  const open = run("text:result.nextRound", []) + box.gap + badge;
-  return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + box.gap + Math.max(cast, open);
-}
-
 /** The widest the vote to end the match may be drawn, its flag and its count with it. */
 export function endMatchVoteWidth(locale: NoticeLocale, scale: number, pricing: Pricing = "snapped"): number {
   const box = noticeBox("endMatchVote", scale);
@@ -204,15 +184,16 @@ export function endMatchVoteWidth(locale: NoticeLocale, scale: number, pricing: 
   return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + 2 * box.gap + runWidth("endMatchVote", locale, box, "text:game.endMatchVoteShort", [], scale, pricing) + badge;
 }
 
-/** What a round's ending lays out under its podium: the result, then online the vote beside it. */
-export function roundRowWidth(locale: NoticeLocale, scale: number, vote: boolean, pricing: Pricing = "snapped"): number {
-  const result = resultWidth(locale, scale, !vote, pricing);
-  return vote ? result + panelParts(scale).rowGap + voteWidth(locale, scale, pricing) : result;
+/** The widest the round's result may be drawn, in any place. */
+export function roundRowWidth(locale: NoticeLocale, scale: number, name?: string): number {
+  const box = noticeBox("roundResult", scale);
+  const run = (id: string, slots: string[] = []) => runWidth("roundResult", locale, box, id, slots, scale, "snapped");
+  return 2 * box.padX + (name === undefined ? run("main:gameTable.roundFinished") : run("main:gameTable.roundFinishedNamed", [name])) + Math.max(...[1, 2, 3, 4].map((n) => run(`main:result.position${n}`)));
 }
 
-/** The scale that row is drawn at: the table's, or what fits its room. */
-export function roundRowScale(locale: NoticeLocale, scale: number, room: number, vote: boolean): number {
-  return scale * Math.min(1, room / roundRowWidth(locale, scale, vote));
+/** The scale it is drawn at: the table's, or what fits its room. */
+export function roundRowScale(locale: NoticeLocale, scale: number, room: number, name?: string): number {
+  return scale * Math.min(1, room / roundRowWidth(locale, scale, name));
 }
 
 /** The username a vacated badge names: whole where the badge fits `room` at snapped advances, else cut to fit, with an ellipsis. */

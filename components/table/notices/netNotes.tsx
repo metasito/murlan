@@ -3,9 +3,8 @@ import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
-import { useVoteTallyCues } from "../useVoteTallyCues";
 import { NoticeBadge, NoticeGlyph, NoticeLine, NoticeText, TableNotice } from "../TableNotice";
-import { mockupPx, noticeBox, panelParts, VOTE_GLYPH, type NoticeKind } from "../noticeModel";
+import { mockupPx, panelParts, VOTE_GLYPH } from "../noticeModel";
 import { endMatchVoteWidth } from "../noticeWidth";
 
 export type EndMatchVoteNote = { voted: boolean; votes: number; total: number; onPress: () => void };
@@ -55,42 +54,6 @@ export function LeftTable({
         />
       </View>
     </View>
-  );
-}
-
-/**
- * The pill's own box grown to the floor, its footprint unchanged: react-native-web ignores `hitSlop` on a Pressable.
- * `minHeight` holds the floor where the drawn pill comes out a fraction under its modelled height.
- */
-function reach(kind: NoticeKind, scale: number) {
-  const slop = Math.max(0, (TOUCH_TARGET_MIN - (noticeBox(kind, scale).height ?? 0)) / 2);
-  return { paddingVertical: slop, marginVertical: -slop, minHeight: TOUCH_TARGET_MIN, justifyContent: "center" as const };
-}
-
-/** The next-hand vote at the open pill's foot: the tally as a count, lit and spent once the viewer has voted. */
-export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote & { scale: number }) {
-  const { t } = useTranslation();
-  useVoteTallyCues({ votes, voted, total });
-  const waiting = t("roundOverOverlay.waitingA11yLabel", { count: votes, total });
-  return (
-    <>
-      <A11yStatus label={voted ? waiting : ""} />
-      <Pressable
-        style={pressDim(reach("roundVote", scale))}
-        {...a11yState({ role: "button", disabled: voted })}
-        accessibilityLabel={voted ? waiting : t("roundOverOverlay.nextRoundA11yLabel")}
-        disabled={voted}
-        onPress={onPress}
-      >
-        <View {...a11yHidden()}>
-          <TableNotice kind="roundVote" tone={voted ? "lit" : "neutral"} scale={scale}>
-            <NoticeGlyph name={voted ? "checkmark-circle" : "play-forward-outline"} step={VOTE_GLYPH} />
-            <NoticeText>{voted ? t("roundOverOverlay.nextRoundWaiting", { count: votes, total }) : t("result.nextRound")}</NoticeText>
-            {!voted && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
-          </TableNotice>
-        </View>
-      </Pressable>
-    </>
   );
 }
 

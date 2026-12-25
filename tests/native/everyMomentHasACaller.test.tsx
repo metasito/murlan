@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
-import { RoundVote } from '@/components/table/notices/netNotes';
+import { OnwardKey } from '@/components/table/actions';
 import { TurnChip } from '@/components/table/notices/hud';
 import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { cardSpokenName } from '@/lib/cardNames';
@@ -80,7 +80,7 @@ async function roundEnd(x: (last: GameState) => Extra): Promise<string[]> {
   });
 }
 
-const voteNote = (votes: number, voted: boolean) => <RoundVote scale={1} votes={votes} voted={voted} total={3} onPress={noop} />;
+const voteNote = (votes: number, voted: boolean) => <OnwardKey ready={{ votes, voted, total: 3 }} testID="next" a11yLabel="Next" size={50} width={100} scale={1} onPress={noop} />;
 
 let round: string[] | undefined;
 const botSounds = async () => (round ??= await botRoundSounds());

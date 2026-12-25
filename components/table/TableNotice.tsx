@@ -12,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, TableLook, Type, withAlpha } from "@/lib/theme";
+import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, Type, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
@@ -47,7 +47,6 @@ type Paint = {
   edge: string;
   ink: string;
   strong: string;
-  warn?: string;
   glow?: { color: string; opacity: number };
   dot?: { color: string; glow?: number };
   quiet?: string;
@@ -257,7 +256,6 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
         styles.line,
         NOTICE_FACES[run.face],
         { color: line === "sub" ? (paint.quiet ?? paint.ink) : paint.ink, fontSize: type.fontSize, letterSpacing: type.tracking },
-        line === "hint" && styles.hint,
       ]}
     >
       {children}
@@ -267,7 +265,6 @@ export function NoticeLine({ line, children }: { line: PanelLine; children: Reac
 
 export function NoticeText({
   strong = false,
-  warn = false,
   whole = false,
   align,
   testID,
@@ -276,7 +273,6 @@ export function NoticeText({
   strong?: boolean;
   /** Words that always fit. Clamped to a line, the web clips them at a whole pixel, which cuts the last letter of a word centred on a fraction of one. */
   whole?: boolean;
-  warn?: boolean;
   align?: "left" | "right";
   testID?: string;
   children: ReactNode;
@@ -293,7 +289,7 @@ export function NoticeText({
         NOTICE_FACES[run.face],
         run.tabular && styles.strong,
         {
-          color: warn ? (paint.warn ?? paint.strong) : strong ? paint.strong : paint.ink,
+          color: strong ? paint.strong : paint.ink,
           fontSize: strong ? box.strongFontSize : box.fontSize,
           letterSpacing: strong ? box.strongTracking : box.tracking,
           lineHeight: box.lineHeight,
@@ -360,8 +356,6 @@ export function NoticeBadge({ children }: { children: ReactNode }) {
   );
 }
 
-/** What the words beside a line's main ones are drawn at. */
-const UNDER = 0.88;
 
 const styles = StyleSheet.create({
   keyCase: { textTransform: Type.key.textTransform },
@@ -374,7 +368,6 @@ const styles = StyleSheet.create({
   panel: { borderWidth: PLATE_BORDER },
   bare: { borderWidth: 0 },
   line: { ...NOTICE_FACES.regular },
-  hint: { color: withAlpha(TableLook.ivory, UNDER) },
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,

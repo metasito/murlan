@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
@@ -12,7 +11,6 @@ import { NoticeDot, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
 import { noticeBox } from "../noticeModel";
 import { linkLines } from "../noticeWidth";
-import { useClockFade } from "../useClockFade";
 import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from "../countdown";
 
 const CONNECTION_TONE = { offline: "bad", reconnecting: "neutral", reconnected: "ok", back: "ok", lost: "bad" } as const;
@@ -31,8 +29,6 @@ type TurnChipProps = {
   active: boolean;
   /** False keeps an active clock counting toward its deadline without telling of it: the table has not shown the turn yet. */
   revealed?: boolean;
-  /** Whether the count stands beside the words, for a deadline no seat or key carries. */
-  counted?: boolean;
   /** False lets an active clock run out without the running-out alarm. */
   warns?: boolean;
   scale: number;
@@ -78,7 +74,6 @@ export function WindowTurnChip({
   spokenSeat,
   connection: carried = null,
   revealed = true,
-  counted = false,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
   const { tn, locale } = useTranslation();
@@ -106,9 +101,6 @@ export function WindowTurnChip({
     };
   }, [runningOut, countdown.key]);
 
-  const muted = connection?.state === "reconnecting" || connection?.state === "lost" || connection?.state === "offline";
-  const count = useClockFade(active && counted && (!connection || muted) ? timeLeft : null, String);
-  const countFade = useAnimatedStyle(() => ({ opacity: count.opacity.value }));
   const threshold = urgentThresholdSeconds(seconds);
   // A live region speaks every time its text changes, so seconds in its label
   // are an interruption a second for the length of the round. Two moments in a
@@ -142,13 +134,6 @@ export function WindowTurnChip({
           <NoticeText>{words}</NoticeText>
         </View>
         {action && <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>}
-        {count.shown !== null && (
-          <Animated.View testID="turn-chip-clock" style={countFade}>
-            <NoticeText strong={!muted} warn={!muted && count.shown <= threshold} testID="turn-chip-count">
-              {count.shown}
-            </NoticeText>
-          </Animated.View>
-        )}
       </TableNotice>
     </View>
   );

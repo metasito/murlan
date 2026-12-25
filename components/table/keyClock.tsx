@@ -63,8 +63,8 @@ function WholeRing({ testID, out, stroke, width, height, corner, colour, at }: {
   return <View testID={testID} style={[styles.ring, { left: at, top: at, width: width + 2 * out, height: height + 2 * out, borderRadius: corner + out, borderWidth: stroke, borderColor: colour }]} />;
 }
 
-/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end, which the last seconds say on the cloth instead (`LastSeconds`). Full and still on a turn without a deadline. */
-export function KeyClock({ clock, timed, fade, width, height, corner, scale, colour = TableLook.gold }: { clock: CountdownClock; timed: boolean; colour?: string; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
+/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end, which the last seconds say on the cloth instead (`LastSeconds`) unless this one `countsOut`. Full and still on a turn without a deadline. */
+export function KeyClock({ clock, timed, fade, width, height, corner, scale, colour = TableLook.gold, countsOut = false }: { clock: CountdownClock; timed: boolean; colour?: string; countsOut?: boolean; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
   const left = useSecondsLeft(clock, timed);
   const share = timed && clock.seconds > 0 ? Math.min(1, left / clock.seconds) : 1;
   const urgent = timed && left > 0 && left <= urgentThresholdSeconds(clock.seconds);
@@ -93,7 +93,7 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale, col
           fill="none"
         />
       </Svg>}
-      {urgent && left > CLOCK_RUNNING_OUT_SECONDS && (
+      {urgent && (countsOut || left > CLOCK_RUNNING_OUT_SECONDS) && (
         <View style={[styles.beadAt, { top: reach - out - (BEAD.h * scale) / 2 }]}>
           <ClockBead seconds={left} scale={scale} testID="key-clock-count" />
         </View>
