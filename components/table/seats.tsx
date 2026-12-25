@@ -195,21 +195,17 @@ export function CountdownRing({
     const leftMs = Math.max(seconds * 1000 - ranMs, 0);
     const urgentFor = urgentThresholdSeconds(seconds);
     const calmMs = Math.max(Math.max(seconds - urgentFor, 0) * 1000 - ranMs, 0);
-    // The delay is the clock itself, not motion: under the system's reduced
-    // motion Reanimated would skip it and turn the ring red at once.
-    urgent.value = withDelay(
-      calmMs,
-      withTiming(1, { duration: motionMs("shift", reduceMotion) }),
-      ReduceMotion.Never
-    );
-    if (!reduceMotion) {
-      swept.value = withTiming(1, { duration: leftMs, easing: Easing.linear });
+    if (!reduceMotion) swept.value = withTiming(1, { duration: leftMs, easing: Easing.linear });
+    // A timer and no `withDelay`, which writes its value, and so works out every style that reads it, each frame it waits.
+    const alarm = setTimeout(() => {
+      urgent.value = withTiming(1, { duration: motionMs("shift", reduceMotion) });
+      if (reduceMotion) return;
       const dim = { duration: RING_PULSE_MS / 2, easing: Easing.inOut(Easing.sin) };
-      const urgentMs = urgentFor * 1000;
-      const beats = repeatTimes(withSequence(withTiming(RING_PULSE_LOW, dim), withTiming(1, dim)), pulseRepeats(urgentMs, leftMs));
-      if (beats !== null) pulse.value = withDelay(calmMs, beats, ReduceMotion.Never);
-    }
+      const beats = repeatTimes(withSequence(withTiming(RING_PULSE_LOW, dim), withTiming(1, dim)), pulseRepeats(urgentFor * 1000, leftMs));
+      if (beats !== null) pulse.value = beats;
+    }, calmMs);
     return () => {
+      clearTimeout(alarm);
       cancelAnimation(swept);
       cancelAnimation(urgent);
       cancelAnimation(pulse);
@@ -219,8 +215,10 @@ export function CountdownRing({
 
   // Each part of the ring turns out of its own clip: a transform the compositor runs, where an animated
   // stroke prop re-rasterises the SVG every frame. Drawn clockwise and mirrored, so the time gives way to the left.
-  const firstTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(swept.value * RING_SPAN, RING_FIRST + RING_CAP)}deg` }] }));
-  const lastTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(swept.value * RING_SPAN - RING_FIRST, 0)}deg` }] }));
+  // It turns by half a pixel of the screen, so that most frames draw nothing.
+  const step = 180 / (Math.PI * box * PixelRatio.get());
+  const firstTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(Math.round((swept.value * RING_SPAN) / step) * step, RING_FIRST + RING_CAP)}deg` }] }));
+  const lastTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(Math.round((swept.value * RING_SPAN) / step) * step - RING_FIRST, 0)}deg` }] }));
   // One style per view: an animated style drives only one of the views it is given.
   const lastRed = useAnimatedStyle(() => ({ opacity: urgent.value }));
   const firstRed = useAnimatedStyle(() => ({ opacity: urgent.value }));

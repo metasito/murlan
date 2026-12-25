@@ -180,7 +180,7 @@ export interface TableLayout {
  * The bands are the drawn cap's (`topBandHeight`), never a count's, so no seat moves as a hand
  * shrinks. docs/adr/0002-a-play-leaves-the-seat-it-was-thrown-from.md §1.
  */
-export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean; reactions?: boolean }): TableLayout {
+export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean; reactions?: boolean; margin?: number }): TableLayout {
   const { width, height, playOnLeft = false, reactions = false } = i;
   const scale = tableScale(i);
   const frame = computeTableFrame({ ...i, scale });

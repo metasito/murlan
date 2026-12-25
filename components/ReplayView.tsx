@@ -62,7 +62,7 @@ export function ReplayView() {
   const playRequested = playAsked ?? !reduceMotion;
   const [speedIndex, setSpeedIndex] = useState(0);
   const [movesOpen, setMovesOpen] = useState(false);
-  const { h: barH, moves: movesPlace } = useTransportSize();
+  const { h: barH, margin, moves: movesPlace } = useTransportSize();
   const moves = movesOpen ? movesPlace : { w: 0, over: false };
 
   const { data, isError, isLoading, error, refetch } = useApi(queryKey("replays/:id", { id: id ?? "" }), {
@@ -189,7 +189,7 @@ export function ReplayView() {
       onQuit={leaveScreen}
       onExchangeGive={NOOP}
       banners={refreshFailure}
-      dock={{ h: barH, bar: (
+      dock={{ h: barH, margin, bar: (
         <ReplayTransport
           index={index}
           total={total}
@@ -202,7 +202,6 @@ export function ReplayView() {
           onStep={step}
           onTogglePlay={togglePlay}
           onCycleSpeed={() => setSpeedIndex((i) => (i + 1) % REPLAY_SPEEDS.length)}
-          onQuit={leaveScreen}
           onToggleMoves={() => setMovesOpen((open) => !open)}
           t={t}
         />

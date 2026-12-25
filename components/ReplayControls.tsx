@@ -28,7 +28,7 @@ import { a11yHidden, a11yValue } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import { suitMarksPath } from "@/components/cardFaceModel";
 import { useByKey } from "@/components/useByKey";
-import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { TFn } from "@/lib/i18n";
 import { comboMark, comboName } from "@/lib/comboName";
@@ -43,6 +43,7 @@ import { clamp01 } from "@/lib/timeline/easing";
 /** The bar on a phone: its line lies along its top edge, and is taken hold of over it. */
 const EDGE = 14;
 const EDGE_TO_KEYS = 12;
+const CORNER = 12;
 const SCRUB_TRACK_H = 6;
 const SCRUB_THUMB = 18;
 const SCRUB_THUMB_RING = 2;
@@ -168,8 +169,8 @@ function ScrubBar({ index, total, moments, k, onScrub, t }: { index: number; tot
 /** `transportSize` of this window. */
 export function useTransportSize(): ReturnType<typeof transportSize> {
   const { width, height } = useOrientedWindow();
-  const { bottom, right } = useSafeAreaInsets();
-  return transportSize({ width, height, bottom, right });
+  const { bottom, left, right } = useSafeAreaInsets();
+  return transportSize({ width, height, bottom, left, right });
 }
 
 /**
@@ -197,7 +198,6 @@ export function ReplayTransport({
   onTogglePlay,
   onCycleSpeed,
   onToggleMoves,
-  onQuit,
   t,
 }: {
   index: number;
@@ -212,18 +212,18 @@ export function ReplayTransport({
   onTogglePlay: () => void;
   onCycleSpeed: () => void;
   onToggleMoves: () => void;
-  onQuit: () => void;
   t: TFn;
 }) {
-  const { k, h } = useTransportSize();
-  const insets = useSafeAreaInsets();
+  const { k, bar, margin } = useTransportSize();
   const gap = Spacing.sm * k;
   const word = { height: TOUCH_TARGET_MIN * k };
   const speedWord = t("replay.speedValue", { n: speed });
   return (
-    <View testID="transport" style={[styles.transport, { height: h, paddingTop: EDGE_TO_KEYS * k, paddingBottom: insets.bottom, paddingLeft: insets.left + EDGE * k, paddingRight: insets.right + EDGE * k }]}>
+    <Slab testID="transport" k={k} corner={CORNER} style={[styles.transport, { height: bar, marginHorizontal: margin, paddingTop: EDGE_TO_KEYS * k, paddingHorizontal: EDGE * k }]}>
       <View style={styles.side}>
-        <TransportKey k={k} name="arrow-back-outline" label={t("common.back")} onPress={onQuit} />
+        <SlabKey k={k} label={t("replay.speedA11yLabel", { value: speedWord })} onPress={onCycleSpeed} feedback="selection" style={[word, { width: SPEED_W * k }]}>
+          <SlabText size={FontSize.sm * k}>{speedWord}</SlabText>
+        </SlabKey>
       </View>
       <View style={[styles.keys, { gap }]}>
         <TransportKey k={k} name="chevron-back-outline" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
@@ -236,10 +236,7 @@ export function ReplayTransport({
         />
         <TransportKey k={k} name="chevron-forward-outline" label={t("replay.nextA11yLabel")} onPress={() => onStep(1)} />
       </View>
-      <View style={[styles.side, styles.last, { gap }]}>
-        <SlabKey k={k} label={t("replay.speedA11yLabel", { value: speedWord })} onPress={onCycleSpeed} feedback="selection" style={[word, { width: SPEED_W * k }]}>
-          <SlabText size={FontSize.sm * k}>{speedWord}</SlabText>
-        </SlabKey>
+      <View style={[styles.side, styles.last]}>
         <SlabKey
           k={k}
           label={`${positionText(index, total, t)}. ${t(movesOpen ? "replay.moveListCloseA11yLabel" : "replay.movesToggleA11yLabel")}`}
@@ -252,7 +249,7 @@ export function ReplayTransport({
         </SlabKey>
       </View>
       <ScrubBar index={index} total={total} moments={moments} k={k} onScrub={onScrub} t={t} />
-    </View>
+    </Slab>
   );
 }
 
@@ -346,7 +343,7 @@ export function ReplayMoveList({
 }
 
 const styles = StyleSheet.create({
-  transport: { flexDirection: "row", alignItems: "flex-start", ...Surface.ground, borderWidth: 0, borderRadius: 0 },
+  transport: { flexDirection: "row", alignItems: "flex-start" },
   side: { flex: 1, flexDirection: "row" },
   last: { justifyContent: "flex-end" },
   keys: { flexDirection: "row" },

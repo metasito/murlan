@@ -305,7 +305,7 @@ export interface GameTableProps {
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
   /** What stands under the whole table, `h` high to the window's edge with the home bar's margin in it: the table is laid out over it, and beside `aside`, which has `side` of the window's right. */
-  dock?: { h: number; bar: React.ReactNode; side: number; aside: React.ReactNode };
+  dock?: { h: number; margin: number; bar: React.ReactNode; side: number; aside: React.ReactNode };
   /** The server's refusal, floated while it stands (online only). */
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
@@ -398,11 +398,12 @@ export function GameTable({
   // The dock and what stands beside the table keep those margins themselves.
   const rightInset = side ? 0 : insets.right;
   const bottomInset = dockH ? 0 : insets.bottom;
+  const margin = dockH > 0 ? dock!.margin : undefined;
   const { playOnLeft, focusMode } = useTableChoices();
   const reactions = railExtra !== undefined;
   const layout = React.useMemo(
-    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: bottomInset, left: insets.left, right: rightInset }, playOnLeft, reactions }),
-    [W, H, insets.top, bottomInset, insets.left, rightInset, playOnLeft, reactions]
+    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: bottomInset, left: insets.left, right: rightInset }, playOnLeft, reactions, margin }),
+    [W, H, insets.top, bottomInset, insets.left, rightInset, playOnLeft, reactions, margin]
   );
   const { scale, furniture, corners, buttons } = layout;
   const cloth = React.useMemo(() => clothOf(layout.rim), [layout.rim]);
@@ -817,12 +818,15 @@ export function GameTable({
   const landed = ending?.landedAt ?? null;
   const roundEnds = gameState.roundOver && !matchOver && (onRoundLanded !== undefined || roundVote !== null || leftTable !== null);
   const podiumUp = roundEnds && !leftTable;
+  const pointsWon = gameState.roundOver && pillStandings ? pillStandings.rows.find((row) => row.mine)?.gain || Math.max(0, ...pillStandings.rows.map((row) => row.gain)) : 0;
   const roundEnding = useRoundEnding({
     ended: roundEnds,
     clearsAt: podiumUp ? PODIUM_FROM : undefined,
     landed,
     hold: roundVote !== null || leftTable !== null || roundResult !== undefined,
     pileEmpty: trick.plays.length === 0,
+    points: pointsWon,
+    rows: pillStandings?.rows.length,
     onLanded: onRoundLanded,
   });
   const { now: podiumNow, shown: podium } = usePodium(
@@ -853,6 +857,7 @@ export function GameTable({
     landed,
     match: true,
     pileEmpty: trick.plays.length === 0,
+    points: pointsWon,
   });
   // The match may end with the round under way once somebody has gone out.
   const nearlyOver = matchActions !== undefined && gameState.finishingOrder.length > 0;
@@ -1318,7 +1323,11 @@ export function GameTable({
           <ControlRail
             veiled={behindCoverOnly}
             corners={corners}
-            menu={
+            menu={dock ? (
+              <RailKnob a11yLabel={t("common.back")} onPress={onQuit} {...knob}>
+                <KnobGlyph name="chevron-back-outline" knob={knob.size} color={TableLook.ivory} />
+              </RailKnob>
+            ) : (
               <RailKnob
                 onPress={() => setOffRail((at) => (at === "sheet" ? null : "sheet"))}
                 a11yLabel={t("gameTable.settingsA11yLabel")}
@@ -1328,7 +1337,7 @@ export function GameTable({
                 <KnobGlyph name={settingsOpen ? "close-outline" : "menu-outline"} knob={knob.size} color={TableLook.ivory} />
                 {endMatchVote && !endMatchVote.voted && !settingsOpen && <View testID="menu-dot" pointerEvents="none" style={[styles.menuDot, { width: MENU_DOT * furniture, height: MENU_DOT * furniture, borderRadius: (MENU_DOT * furniture) / 2 }]} />}
               </RailKnob>
-            }
+            )}
             extra={
               <Animated.View pointerEvents={focusMode ? "none" : undefined} style={focusFadeStyle}>
                 {railExtra?.(knob, tray)}

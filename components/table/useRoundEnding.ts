@@ -10,9 +10,10 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { event, withdraw } from "@/lib/device/feedback";
 import { ROUND_BACK, ROUND_IDLE, roundEndingOnsets } from "@/lib/timeline/roundEnding";
 import { MATCH_BACK, matchEndingOnsets } from "@/lib/timeline/matchEnding";
-import { RoundEnding } from "@/lib/theme";
+import { MatchEnding, RoundEnding } from "@/lib/theme";
 import { SEATS_MAX } from "@/shared/seats";
 
 const { close, settled: roundSettled, glowEnd, pileFade: pileFadeAt } = roundEndingOnsets(0);
@@ -40,6 +41,8 @@ export function useRoundEnding({
   match = false,
   clearsAt,
   pileEmpty,
+  points = 0,
+  rows = 1,
   onLanded,
 }: {
   ended: boolean;
@@ -52,6 +55,10 @@ export function useRoundEnding({
   /** When the pile gives way to what stands in its place, on the ending's clock; with the next deal, unless told. */
   clearsAt?: number;
   pileEmpty: boolean;
+  /** What counts in, which is heard: the viewer's own points, or the most of anybody. */
+  points?: number;
+  /** How many players' points count in, one after another. */
+  rows?: number;
   onLanded?: (landsAt: number) => void;
 }): RoundEndingClock {
   const reduceMotion = usePrefersReducedMotion();
@@ -62,6 +69,7 @@ export function useRoundEnding({
   const parked = useRef(false);
   const land = useEffectEvent((at: number) => onLanded?.(at));
   const settled = match ? matchSettled : roundSettled;
+  const countsFor = match ? MatchEnding.counted - MatchEnding.gain : (rows - 1) * RoundEnding.gainStep + RoundEnding.countFor;
   const end = match ? matchSettled : hold ? close : glowEnd;
 
   const runFrom = useCallback(
@@ -114,6 +122,16 @@ export function useRoundEnding({
     land(t0);
   }, [ended, end, settled, match, clearsAt, landed, reduceMotion, clock, pileOpacity, runFrom]);
 
+  // Online the points come a moment after the play that ends the round has landed.
+  const counted = useRef<number | null>(null);
+  useEffect(() => {
+    if (!ended) counted.current = null;
+    if (!ended || landed === null || points <= 0 || reduceMotion || counted.current === landed) return;
+    counted.current = landed;
+    const from = landed + (match ? MatchEnding : RoundEnding).gain;
+    if (performance.now() < from) event([{ kind: "count", ms: countsFor, points }], from + countsFor);
+  }, [ended, landed, points, match, reduceMotion, countsFor]);
+
   useEffect(() => {
     if (ended || !pileEmpty) return;
     cancelAnimation(pileOpacity);
@@ -124,6 +142,7 @@ export function useRoundEnding({
     const to = Math.min(settled, end);
     if (!started.current || clock.get() >= to) return false;
     runFrom(to, end);
+    withdraw("count");
     return true;
   }, [clock, end, settled, runFrom]);
 

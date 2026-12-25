@@ -687,7 +687,7 @@ export const StraightHand = React.memo(function StraightHand({
   availW,
   roomW,
   isMyTurn,
-  large = isMyTurn === true,
+  large: asLarge,
   lit = true,
   faceDown = false,
   scale = 1,
@@ -804,6 +804,7 @@ export const StraightHand = React.memo(function StraightHand({
     },
     [onRefused]
   );
+  const large = asLarge ?? isMyTurn === true;
   const full = useMemo(() => handCardSize(scale, large, faceDown), [scale, large, faceDown]);
   const pile = deal?.pile ?? NO_OFFSET;
   const drawnRef = useRef(new Map<string, DrawnCard>());

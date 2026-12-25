@@ -172,11 +172,11 @@ export function silence(id: "clockRunningOut"): boolean {
 }
 
 /** Takes back a cue sent ahead for `kind` that has yet to start; one already sounding plays out. Its haptics cannot be taken back. */
-export function withdraw(kind: "exchange" | "deal"): void {
+export function withdraw(kind: "exchange" | "deal" | "count"): void {
   const now = performance.now();
   const ahead = (at: number | undefined) => at !== undefined && at > now;
   pending = pending.filter((p) => !(ahead(p.at) && p.moments.every((m) => m.kind === kind)));
-  const id = cueFor({ kind }).sound;
+  const id = kind === "count" ? kind : cueFor({ kind }).sound;
   if (id && waiting(id, now)) takeBack(id, now);
 }
 

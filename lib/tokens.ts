@@ -787,22 +787,24 @@ export const MatchEnding = {
   row: 1060,
   rowStep: 30,
   rowFor: 280,
-  gain: 1140,
-  gainStep: 40,
-  countFor: 500,
+  gain: 1110,
+  gainStep: 30,
+  countFor: 400,
+  /** The last point of the list and of the viewer's rating is counted, and the medal is down. */
+  counted: 1600,
   actions: 1060,
   actionsFor: 140,
   /** The winner's one hop, and the glint that crosses their frame with it. */
   cheer: 1200,
   cheerFor: 560,
-  /** The gold medal is pressed onto their frame. */
-  medal: 1320,
+  /** The gold medal begins to be pressed onto their frame. */
+  medal: 1600 - Motion.landing.word.stamp,
   /** The viewer who lost settles beside them. */
   beside: 1020,
   besideFor: 400,
   /** The rating counts up to what the match made of it. */
-  rate: 1300,
-  rateFor: 700,
+  rate: 1110,
+  rateFor: 490,
 } as const;
 
 /**
