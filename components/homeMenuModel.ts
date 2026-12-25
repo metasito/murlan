@@ -48,6 +48,8 @@ const NEEDS_ACCOUNT: readonly HomeMode[] = ["friends", "online"];
 export function homeMenu(has: {
   savedGame: boolean;
   account: boolean;
+  /** The server has not said yet who is playing, so nothing is behind an account. */
+  unknown?: boolean;
   activeRoom?: boolean;
   offline?: boolean;
   /** A friend is asking this player to their room. */
@@ -55,18 +57,19 @@ export function homeMenu(has: {
   /** The card the player brought to the front, until then none. */
   chosen?: HomeMode | null;
 }): HomeMenu {
+  const locked = !has.account && !has.unknown;
   // The way back to a held table stays open with no network, as it is the table that reconnects.
   const cards = WAYS_TO_PLAY.map((mode) => ({
     mode,
-    locked: !has.account && NEEDS_ACCOUNT.includes(mode),
+    locked: locked && NEEDS_ACCOUNT.includes(mode),
     unreachable: !!has.offline && NEEDS_ACCOUNT.includes(mode) && !(mode === "online" && has.activeRoom),
   }));
   // A table still holding a seat outranks a save: it is the only one of the two where waiting does
-  // anything to the other players.
-  const first: HomeMode = has.activeRoom ? "online" : has.invited && !has.offline ? "friends" : has.savedGame || has.offline ? "offline" : "online";
+  // anything to the other players. Nobody meets a sign-in before a table: without an account the bots lead.
+  const first: HomeMode = has.activeRoom ? "online" : has.invited && !has.offline ? "friends" : has.savedGame || has.offline || !has.account ? "offline" : "online";
   const front = cards.find((card) => card.mode === has.chosen && !card.unreachable)?.mode ?? first;
   const action: HomeAction =
-    front === "online" && has.activeRoom ? "returnToTable" : front === "offline" && has.savedGame ? "resume" : front === "friends" && has.invited && has.account ? "join" : front;
+    front === "online" && has.activeRoom ? "returnToTable" : front === "offline" && has.savedGame ? "resume" : front === "friends" && has.invited && !locked ? "join" : front;
   return {
     front,
     action,

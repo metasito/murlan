@@ -212,11 +212,13 @@ export default function HomeScreen() {
     return () => shownHere(false);
   }, [saysInvites, shownHere]);
 
-  const has = { savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline, invited: !!invite };
+  const has = { savedGame: hasSavedGame, account: !!user, unknown, activeRoom, offline, invited: !!invite };
   const menu = homeMenu({ ...has, chosen });
   const front = menu.cards.findIndex((card) => card.mode === menu.front);
-  const turn = useOwnedValue(front);
   const { stage } = useOpening();
+  // What stood in front while nobody was known stays there as the answer lands.
+  if (unknown && stage === "done" && chosen === null) setChosen(menu.front);
+  const turn = useOwnedValue(front);
   const reduceMotion = usePrefersReducedMotion();
   useEffect(() => setOpeningRoom(menu.front), [menu.front]);
   const deal = useOwnedValue(stage === "done" ? 1 : 0);
@@ -432,7 +434,7 @@ export default function HomeScreen() {
             <HomeLinks
               layout={layout}
               username={user?.username}
-              unknown={unknown}
+              asks={!unknown && !menu.actionNeedsAccount}
               tall={tall > 1}
               onTall={setLinksTall}
               friendRequests={friendRequests}

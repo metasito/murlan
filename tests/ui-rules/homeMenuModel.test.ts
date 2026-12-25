@@ -26,7 +26,7 @@ test("the card in front is the one the player chose, unless it cannot be reached
     }
 });
 
-test("before the player chooses, a held table leads, then an invitation, then a save, then the bots with no network, then Online", () => {
+test("before the player chooses, a held table leads, then an invitation, then a save, then the bots with no network or no account, then Online", () => {
   const lead = (state: object) => homeMenu({ savedGame: false, account: true, ...state });
   assert.equal(lead({ activeRoom: true, savedGame: true, offline: true }).action, "returnToTable");
   assert.equal(lead({ activeRoom: true, invited: true }).action, "returnToTable");
@@ -34,6 +34,8 @@ test("before the player chooses, a held table leads, then an invitation, then a 
   assert.equal(lead({ savedGame: true, offline: true, invited: true }).action, "resume");
   assert.equal(lead({ offline: true }).action, "offline");
   assert.equal(lead({}).action, "online");
+  assert.equal(lead({ account: false }).action, "offline");
+  assert.equal(lead({ account: false, unknown: true }).action, "offline");
 });
 
 test("resume is the button only on the bots' card and only with something to resume, with a new match beside it", () => {
@@ -73,6 +75,13 @@ test("signed out, the account-only ways are locked and still offered; signed in,
   for (const state of STATES)
     for (const c of homeMenu(state).cards)
       assert.equal(c.locked, !state.account && (c.mode === "friends" || c.mode === "online"), `${describe(state)}: ${c.mode}`);
+});
+
+test("nothing is locked while nobody has said who is playing", () => {
+  for (const chosen of CHOICES) {
+    const menu = homeMenu({ savedGame: false, account: false, unknown: true, chosen });
+    assert.equal(menu.cards.some((c) => c.locked) || menu.actionNeedsAccount, false, String(chosen));
+  }
 });
 
 test("the button says it leads to signing in exactly when its way to play is locked", () => {
