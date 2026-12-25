@@ -14,8 +14,8 @@ MIDDLE = (260, 165, 740, 440)
 LUMA = np.array([0.2126, 0.7152, 0.0722], "f4")
 TABLE = {"px": 4, "x": 60, "y": 20, "w": 880, "h": 600}
 HEAD = {"px": 8, "x": 280, "y": 88, "w": 440, "h": 352}
-#: Begins a little over the table's render: the tallest phone held upright sees that far.
-TALL = {"x": 280, "y": 16, "w": 440, "h": 864}
+#: Begins at the whole picture's top edge, over the table's render: a phone held upright sees that far, the room there one colour.
+TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
 #: How far past the table's foot the light on the cloth still falls, in its pixels: as in the whole picture.
 FALLS_FOR = 57 * 4
 #: Where the render of the head begins; the strip above it is taken from the table's.

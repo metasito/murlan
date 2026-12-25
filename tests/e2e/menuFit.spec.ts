@@ -391,7 +391,7 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
   });
 });
 
-test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
+test("a cloth's sample, a back to choose and a phone's table behind them are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
   // The app picks its copies by the screen's density, so each is a screen of that density.
   for (const [density, windows] of [[3, [[568, 320], [844, 390], [390, 844]]], [2, [[1180, 820], [820, 1180], [1376, 1032], [1032, 1376]]]] as const) {
     const context = await browser.newContext({ deviceScaleFactor: density, locale: "it-IT" });
@@ -406,7 +406,8 @@ test("a cloth's sample and a back to choose are drawn from more pixels than the 
 async function drawnFromEnough(page: Page, width: number, height: number, density: number): Promise<void> {
   // Its own width and not its box's: a card lies turned.
   const pictures = () =>
-    page.locator('[data-testid="look-sample"], :is([data-testid="profile-look"], [data-testid="look-table"]) [data-testid="card-box-back"]').evaluateAll((all) => {
+    // The table behind the page has no copy fine enough for a 13-inch iPad yet (docs/research/2026-12-25-picture-resolution/REPORT.md).
+    page.locator(`${density === 3 ? '[data-testid="look-cloth"] [data-testid="table-picture"], ' : ""}[data-testid="look-sample"], :is([data-testid="profile-look"], [data-testid="look-table"]) [data-testid="card-box-back"]`).evaluateAll((all) => {
       const larger = (el: Element | null): number => {
         if (!el) return 1;
         const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
@@ -424,6 +425,7 @@ async function drawnFromEnough(page: Page, width: number, height: number, densit
   const drawn = await pictures();
   const many = (of: string) => drawn.filter((picture) => picture.of === of).length;
   expect(many("look-sample"), `${width}: samples`).toBeGreaterThan(TABLE_FELT_IDS.length);
+  if (density === 3) expect(many("table-picture"), `${width}: the table`).toBeGreaterThan(0);
   expect(many("card-box-back"), `${width}: every back, and the chosen one again`).toBe(CARD_BACK_IDS.length + 1);
   // A sharp one may still be on its way.
   await expect

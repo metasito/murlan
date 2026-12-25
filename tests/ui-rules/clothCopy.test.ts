@@ -30,13 +30,12 @@ test("the head of a table drawn past both sides of the window has a copy of its 
 });
 
 test("a table behind a page of a phone held upright is sharp from over its rail to the window's foot", () => {
-  // The page that chooses a cloth on an iPhone 17 Pro and Pro Max: the rail begins under the title row, and the table reaches past both sides.
-  for (const [width, height] of [[402, 874], [440, 956]] as const) {
-    const y = 110;
-    const w = ((height - y) / (TABLE_ART.h - TABLE_ART.rimY)) * RIM_ART.rimW;
+  // The page that chooses a cloth on an iPhone 17 Pro and Pro Max, `y` its rail's place in a browser and under the camera's cutout, as components/LookTable.tsx lays it out.
+  for (const [width, height, y] of [[402, 874, 130], [402, 874, 192], [440, 956, 130], [440, 956, 192]] as const) {
+    const w = Math.max(width * 1.36, ((height - y) / (TABLE_ART.h - TABLE_ART.rimY)) * RIM_ART.rimW);
     const rim = { x: (width - w) / 2, y, w, h: height };
     const copy = clothCopyFor(rim, { width, height }, 3);
-    assert.ok(CLOTH_COPIES[copy].px >= (w / RIM_ART.rimW) * 3, `${width}x${height} is drawn from ${copy}`);
+    assert.ok(CLOTH_COPIES[copy].px >= (w / RIM_ART.rimW) * 3, `${width}x${height}, its rail at ${y}, is drawn from ${copy}`);
   }
 });
 
