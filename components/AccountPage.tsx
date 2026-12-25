@@ -60,7 +60,7 @@ export function AccountPage({ title, tabs, room, name = "", mood, words, alert =
         ) : null}
         <Comes beat="board" style={[styles.column, { maxWidth: wide ? COLUMN.two : COLUMN.one }, !lying && styles.columnUpright]}>
           {lying ? said : (
-            <View style={large ? styles.over : styles.introduced}>
+            <View style={large ? styles.standing : styles.introduced}>
               <Face name={name} mood={mood} w={large ? over : FACE_UPRIGHT.beside} />
               {said}
             </View>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   column: { flexGrow: 1, flexShrink: 1, gap: Spacing.sm },
   columnUpright: { flexGrow: 0, width: "100%", alignSelf: "center" },
   introduced: { flexDirection: "row", alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
-  over: { alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
+  standing: { alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
   wordsUnder: { textAlign: "center" },
   words: { fontFamily: Font.title, fontSize: FontSize.lg, lineHeight: LINE_H, color: Menu.words },
   says: { justifyContent: "flex-end" },
