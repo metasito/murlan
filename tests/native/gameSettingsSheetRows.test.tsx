@@ -127,7 +127,7 @@ describe('in-game settings sheet rows', () => {
   it('flips the sound glyph when the volume reaches zero', async () => {
     const view = await mount();
     expect(glyphsOf(view)).toEqual(
-      charsFor(['volume-high-outline', 'musical-notes-outline', 'phone-portrait-outline', 'log-out-outline', 'hand-left-outline', 'eye-outline'])
+      charsFor(['log-out-outline', 'volume-high-outline', 'musical-notes-outline', 'phone-portrait-outline', 'hand-left-outline', 'eye-outline'])
     );
 
     await act(async () => settings.setSoundVolume(0));
