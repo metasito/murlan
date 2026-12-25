@@ -14,9 +14,8 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { setSafeArea } from "./helpers/safeArea";
-import { settledLight, tracedLamp } from "./helpers/tableTrace";
 import { RANK_SLOTS } from "../../lib/game/gameEngine";
-import { LIGHT_ABOVE } from "../../components/table/lampRig";
+import { DESIGN, LIGHT_ABOVE } from "../../components/table/lampRig";
 
 // The design size, so the trace's felt points are the rig's own.
 const VIEWPORT = { width: 874, height: 402 };
@@ -46,6 +45,37 @@ async function coveredByGate(page: Page, testId: string): Promise<boolean> {
   }, testId);
 }
 
+type Point = { x: number; y: number };
+
+/** The lamp as the trace's latest frame drew it, in the felt box's own points. */
+const tracedLamp = (page: Page): Promise<Point> =>
+  page.evaluate(async () => {
+    const trace = (window as unknown as { murlanTrace: { start(): void; frames: { lamp?: Point | null }[] } }).murlanTrace;
+    trace.start();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const lamp = trace.frames.at(-1)?.lamp;
+    if (!lamp) throw new Error("the trace has no lamp");
+    return { x: lamp.x, y: lamp.y };
+  });
+
+/** Where the lamp hangs for the hand's turn: 7 design points in from the unlifted hand zone per 269 between it and the top seat. */
+const lightOverTheHand = (page: Page): Promise<Point> =>
+  page.evaluate((design) => {
+    const middle = (sel: string) => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    };
+    const hand = middle('[data-testid="hand-zone"]');
+    for (let n = document.querySelector('[data-testid="hand-zone"]'); n; n = n.parentElement) {
+      const m = new DOMMatrix(getComputedStyle(n).transform);
+      hand.x -= m.e;
+      hand.y -= m.f;
+    }
+    const top = middle('[data-testid="top-seat"] [data-testid="seat-ring"]');
+    const [sx, sy] = [innerWidth / design.width, innerHeight / design.height];
+    return { x: hand.x, y: hand.y - ((7 * Math.hypot((top.x - hand.x) / sx, (top.y - hand.y) / sy)) / 269) * sy };
+  }, DESIGN);
+
 /** How far, in design points, the lamp's pool is from the centre of the announcement's words as laid out. */
 async function offTheWords(page: Page): Promise<number> {
   const [lamp, words] = await Promise.all([tracedLamp(page), page.getByTestId("notice-whoStarts").boundingBox()]);
@@ -55,7 +85,7 @@ async function offTheWords(page: Page): Promise<number> {
 
 /** How far, to the nearest point, the light is from where the table's own hand zone puts it. */
 async function offTheHand(page: Page): Promise<number> {
-  const [lamp, want] = await Promise.all([tracedLamp(page), settledLight(page, "bottom")]);
+  const [lamp, want] = await Promise.all([tracedLamp(page), lightOverTheHand(page)]);
   return Math.round(Math.max(Math.abs(lamp.x - want.x), Math.abs(lamp.y - want.y)));
 }
 

@@ -1,6 +1,6 @@
 // tests/e2e/tableCanvases.spec.ts — the Skia table holds one WebGL context, the felt's: each one more is
 // a full-viewport redraw a frame (#1988 item 8). No other canvas lies over the table to draw the cards'
-// contacts, under any name or renderer; which view draws each contact is `cardContact.ts`'s `contactOnFelt`.
+// contacts, under any name or renderer.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import type { TraceFrame } from "../../lib/e2eTrace";

@@ -81,11 +81,12 @@ test("the warm-up runs before the flows, at most twice, and red when both attemp
   assert.doesNotMatch(JSON.stringify(flows), /continue-on-error/);
   assert.equal(shards.filter((s) => s.felt).length, 1);
   assert.equal(step(flows, "Install the app on the simulator").id, "install");
-  const feltSteps = ["Photograph the felt", "The felt shows no black band and no black frame", "Upload the felt screenshots"];
+  const feltSteps = ["Photograph the felt", "Rotated card edges are anti-aliased", "Upload the felt screenshots"];
   for (const name of [...feltSteps, "Collect the capture states", "Upload the capture states"]) {
     assert.equal(step(flows, name).if, FELT_ONLY, name);
   }
   assert.match(run(flows, "Photograph the felt"), new RegExp(`test -e MAESTRO_APP_ID="\\$APP_ID" ${FELT}\\s*$`));
+  assert.match(run(flows, "Rotated card edges are anti-aliased"), /\|\| \{ echo "::error::.*exit 1; \}[\s\S]*\n\s*node tools\/ci\/edgePixels\.mjs "\$RUNNER_TEMP\/felt\/felt-settled\.png"\s*$/);
   assert.equal(step(flows, "Upload the capture states").with?.name, "ios-captures");
 });
 

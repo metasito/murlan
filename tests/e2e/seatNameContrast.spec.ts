@@ -1,32 +1,26 @@
-// tests/e2e/seatNameContrast.spec.ts — every bare seat name clears 4.5:1 over the brightest and the
-// darkest felt behind its glyphs, in every capture state at every phone (#1259 plan 5 task 13, Q9). The felt is
-// read alone: every other element hidden (the seat's ring, arc and glow with it, and the drifting motes), the rail masked by
-// `feltOnly`, under the glyphs grown by a pixel. The attachment carries every candidate ink's ratio.
+// tests/e2e/seatNameContrast.spec.ts — every seat name clears 4.5:1 over the brightest and the darkest
+// pixel drawn behind its glyphs, in every capture state at every phone (#1259 plan 5 task 13, Q9). The table is
+// read as it stands, whatever draws it: only the names' ink and the drifting air are hidden, and only the
+// canvas felt's wooden rail is left out.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openCaptureState } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
-import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
-import { feltOnly } from "../../components/table/legibilityRing";
+import { atRest } from "./helpers/settle";
+import { clothPainted, feltIsCanvas, skiaOnSoftware, startTrace, UNLIT_AIR } from "./helpers/tableTrace";
 import { CAPTURE_STATES } from "../../lib/captureStates";
-import { Colors } from "../../lib/tokens";
 import { contrastRatio, type Rgb } from "../../lib/contrast";
-import type { TraceFrame } from "../../lib/e2eTrace";
 
 const BODY_MIN = 4.5;
-// docs/GAME-RULES.md § Decisions, "The lit seat name's contrast", is the authority (tests/tooling/litFloor.test.ts).
+// A lit name in the halo of docs/GAME-RULES.md § Decisions, "The lit seat name's contrast", holds that row's floor (tests/tooling/litFloor.test.ts).
 const LIT_FLOOR = 3.1;
-const LAMP_UP = 1 - 1 / 512;
 const NAME = '[data-testid="seat-name"]';
-const CANDIDATES = { textMuted: Colors.textMuted, textSecondary: Colors.textSecondary, text: Colors.text, textPrimary: Colors.textPrimary, goldLit: Colors.goldLit };
 const PAD = 8;
 
 type Rgba = [number, number, number, number];
 type Rect = { x: number; y: number; w: number; h: number };
 
 const parse = (css: string): Rgba => {
-  const hex = /^#([0-9a-f]{6})$/i.exec(css);
-  if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)).concat(1) as Rgba;
   const [r, g, b, a = 1] = css.match(/[\d.]+/g)!.map(Number);
   return [r, g, b, a];
 };
@@ -56,10 +50,10 @@ async function grab(page: Page, key: string, clip: Rect): Promise<void> {
   }, [key, png] as const);
 }
 
-/** Per name, the brightest and the darkest pixel of each shot under the glyphs (white against clear, grown a pixel) that is felt. */
-function feltUnderGlyphs(page: Page, clip: Rect, boxes: Rect[], felt: number[], keys: string[]) {
+/** Per name, the brightest and the darkest pixel of each shot under the glyphs (white against clear, grown a pixel). `rail`: the canvas felt's wooden rail, redder than green, is not judged. */
+function behindGlyphs(page: Page, clip: Rect, boxes: Rect[], keys: string[], rail: boolean) {
   return page.evaluate(
-    ([clip, boxes, felt, keys]) => {
+    ([clip, boxes, keys, rail]) => {
       const shots = (window as unknown as { shots: Record<string, ImageData> }).shots;
       const { width, height } = shots.clear;
       const perPt = width / clip.w;
@@ -79,13 +73,14 @@ function feltUnderGlyphs(page: Page, clip: Rect, boxes: Rect[], felt: number[], 
             if (lum(shots.white.data, i) - bare >= 0.5 * (1 - bare)) glyph.add(y * width + x);
           }
         }
+        const wood = (p: number) => rail && shots.clear.data[p * 4] > shots.clear.data[p * 4 + 1];
         const grown = new Set<number>();
         for (const p of glyph) {
           const [x, y] = [p % width, Math.floor(p / width)];
           for (let dy = -1; dy <= 1; dy++) {
             for (let dx = -1; dx <= 1; dx++) {
               const [gx, gy] = [x + dx, y + dy];
-              if (gx >= 0 && gy >= 0 && gx < width && gy < height && felt[gy * width + gx]) grown.add(gy * width + gx);
+              if (gx >= 0 && gy >= 0 && gx < width && gy < height && !wood(gy * width + gx)) grown.add(gy * width + gx);
             }
           }
         }
@@ -109,7 +104,7 @@ function feltUnderGlyphs(page: Page, clip: Rect, boxes: Rect[], felt: number[], 
         };
       });
     },
-    [clip, boxes, felt, keys] as const
+    [clip, boxes, keys, rail] as const
   );
 }
 
@@ -124,115 +119,69 @@ async function names(page: Page): Promise<{ box: Rect; ink: string; shadow: stri
     }).filter((n) => n.box.w > 0), NAME);
 }
 
-/** The felt's cloth within `clip`, 1 per pixel, the rail and the room 0 (`feltOnly`'s geometry). */
-function clothIn(clip: Rect, felt: Rect, perPt: number): number[] {
-  const [fw, fh] = [Math.round(felt.w * perPt), Math.round(felt.h * perPt)];
-  const cloth = feltOnly({ width: fw, height: fh, data: new Uint8ClampedArray(fw * fh * 4).fill(255) }, { width: felt.w, height: felt.h }).data;
-  const [cw, ch] = [Math.round(clip.w * perPt), Math.round(clip.h * perPt)];
-  const out: number[] = [];
-  for (let y = 0; y < ch; y++) {
-    for (let x = 0; x < cw; x++) {
-      const [fx, fy] = [Math.floor(x + (clip.x - felt.x) * perPt), Math.floor(y + (clip.y - felt.y) * perPt)];
-      out.push(fx >= 0 && fy >= 0 && fx < fw && fy < fh && cloth[(fy * fw + fx) * 4 + 3] > 0 ? 1 : 0);
-    }
-  }
-  return out;
-}
+type Judged = { state: string; lit: boolean; haloed: boolean; pixels: number; ratios: { what: string; ratio: number }[] };
 
-type Judged = { state: string; lit: boolean; pixels: number; ratios: { what: string; ratio: number }[] };
-
-/** Every capture state's names on `phone`, each judged over the brightest and the darkest felt. */
-async function measure(page: Page, baseURL: string, phone: (typeof PHONES)[number]): Promise<{ judged: Judged[]; report: object[] }> {
+/** Every capture state's names on `phone`, each judged over the brightest and the darkest pixel behind it. */
+async function measure(page: Page, baseURL: string, phone: (typeof PHONES)[number]): Promise<Judged[]> {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: phone.width, height: phone.height });
   await skiaOnSoftware(page);
-  const report: object[] = [];
   const judged: Judged[] = [];
   for (const state of CAPTURE_STATES) {
     await openCaptureState(page, baseURL, state);
     await expect(page.locator(NAME).first()).toBeVisible({ timeout: 30_000 });
-    await untilSkiaFelt(page);
-    await expect
-      .poll(() => page.evaluate(() => (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.at(-1)?.lamp?.level ?? 0))
-      .toBeGreaterThan(LAMP_UP);
+    await startTrace(page);
+    await expect.poll(() => clothPainted(page), { message: `${state.id}: the cloth painted`, timeout: 60_000 }).toBe(true);
+    await atRest(page, '[data-testid="game-root"]');
     const shown = await names(page);
     expect(shown.length, `${state.id}: the three opponents are named`).toBe(3);
     const all = shown.map((n) => n.box);
     const x = Math.max(0, Math.min(...all.map((b) => b.x)) - PAD);
     const y = Math.max(0, Math.min(...all.map((b) => b.y)) - PAD);
     const clip = { x, y, w: Math.min(phone.width, Math.ceil(Math.max(...all.map((b) => b.x + b.w)) + PAD)) - x, h: Math.min(phone.height, Math.ceil(Math.max(...all.map((b) => b.y + b.h)) + PAD)) - y };
-    const feltBox = (await page.getByTestId("table-felt").boundingBox())!;
-    expect(feltBox, `${state.id}: the felt fills the viewport, the window feltOnly is laid out in`).toEqual({ x: 0, y: 0, width: phone.width, height: phone.height });
 
+    await page.addStyleTag({ content: UNLIT_AIR });
     await paint(page, "color: transparent !important; text-shadow: none !important;");
     await grab(page, "clear", clip);
     await paint(page, "color: #FFFFFF !important; text-shadow: none !important;");
     await grab(page, "white", clip);
-    await page.getByTestId("table-felt").evaluate((f, sel) => {
-      for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
-        if ((!f.contains(el) && !el.contains(f) && !el.matches(sel)) || el.matches('[data-testid="particles"], [data-testid="air"]')) el.style.visibility = "hidden";
-      }
-    }, NAME);
-    await paint(page, "visibility: visible !important; color: transparent !important; text-shadow: none !important;");
-    await grab(page, "bare", clip);
-    await paint(page, "visibility: visible !important; color: transparent !important;");
+    await paint(page, "color: transparent !important;");
     await grab(page, "own", clip);
-
-    const perPt = (await page.evaluate(() => (window as unknown as { shots: Record<string, ImageData> }).shots.clear.width)) / clip.w;
-    const keys = ["bare", "own"];
-    const measured = await feltUnderGlyphs(page, clip, all, clothIn(clip, { x: feltBox.x, y: feltBox.y, w: feltBox.width, h: feltBox.height }, perPt), keys);
+    const measured = await behindGlyphs(page, clip, all, ["own"], await feltIsCanvas(page));
 
     shown.forEach((name, i) => {
       const { pixels, brightest, darkest } = measured[i];
-      const inks = Object.entries(CANDIDATES);
-      report.push({
-        phone: phone.name,
-        state: state.id,
-        lit: name.lit,
-        bare: brightest.bare,
-        plain: Object.fromEntries(inks.map(([t, c]) => [t, +ratio(parse(c), brightest.bare).toFixed(2)])),
-      });
-      const key = name.shadow === "none" ? "bare" : "own";
       judged.push({
         state: state.id,
         lit: name.lit,
+        haloed: name.lit && name.shadow !== "none",
         pixels,
-        ratios: [brightest[key], darkest[key]].map((backdrop) => ({
-          what: `${state.id} ${JSON.stringify(name.box)}: ${name.ink} (shadow ${name.shadow}) over rgb(${backdrop})`,
-          ratio: ratio(parse(name.ink), backdrop),
+        ratios: [brightest.own, darkest.own].map((behind) => ({
+          what: `${state.id} ${JSON.stringify(name.box)}: ${name.ink} (shadow ${name.shadow}) over rgb(${behind})`,
+          ratio: ratio(parse(name.ink), behind),
         })),
       });
     });
   }
-  return { judged, report };
+  return judged;
 }
 
-const byPhone = new Map<string, Judged[]>();
-
-for (const phone of PHONES) test.describe(phone.name, () => {
-  // One measurement serves both tests: serial, so the lit test runs only after the first passed,
-  // in the same worker, and a retry measures again from the first.
-  test.describe.configure({ mode: "serial" });
-
-  test(`${phone.name}: every unlit seat name clears 4.5:1 over the felt behind it, and each lamp state's lit name is measured`, async ({ page, baseURL }, info) => {
+for (const phone of PHONES) {
+  test(`${phone.name}: every seat name clears its floor over what is drawn behind it`, async ({ page, baseURL }, info) => {
     test.setTimeout(300_000);
-    const { judged, report } = await measure(page, baseURL!, phone);
-    byPhone.set(phone.name, judged);
-    await info.attach(`seat-name-contrast-${phone.width}x${phone.height}.json`, { body: JSON.stringify(report, null, 1), contentType: "application/json" });
-    console.log(`${phone.name} seat-name-contrast ${JSON.stringify(report)}`);
-    for (const name of judged) expect(name.pixels, `${name.state}: ${name.ratios[0].what} has felt under its glyphs`).toBeGreaterThan(0);
+    const judged = await measure(page, baseURL!, phone);
+    await info.attach(`seat-name-contrast-${phone.width}x${phone.height}.json`, { body: JSON.stringify(judged, null, 1), contentType: "application/json" });
+    const least = (of: Judged[]) => Math.min(...of.flatMap((n) => n.ratios.map((r) => r.ratio))).toFixed(2);
+    console.log(`${phone.name} least seat-name contrast: unlit ${least(judged.filter((n) => !n.lit))}, lit ${least(judged.filter((n) => n.lit))}`);
+    expect(judged.length, "every name judged").toBe(CAPTURE_STATES.length * 3);
+    for (const name of judged) expect(name.pixels, `${name.state}: ${name.ratios[0].what} has pixels under its glyphs`).toBeGreaterThan(0);
     for (const state of CAPTURE_STATES) {
-      const lit = judged.filter((n) => n.state === state.id && n.lit).length;
-      expect(lit, `${state.id}: the lamp's seat alone is lit`).toBe(state.side === "bottom" ? 0 : 1);
+      const onMove = judged.filter((n) => n.state === state.id && n.lit).length;
+      expect(onMove, `${state.id}: the seat on move alone is lit`).toBe(state.side === "bottom" ? 0 : 1);
     }
-    const unlit = judged.filter((n) => !n.lit).flatMap((n) => n.ratios);
-    expect(unlit.length, "every unlit name judged twice").toBe((CAPTURE_STATES.length * 3 - CAPTURE_STATES.filter((s) => s.side !== "bottom").length) * 2);
-    for (const { what, ratio } of unlit) expect.soft(ratio, what).toBeGreaterThanOrEqual(BODY_MIN);
-  });
-
-  test(`${phone.name}: the lit seat name holds its floor over the lamp's pool`, () => {
-    const lit = byPhone.get(phone.name)!.filter((n) => n.lit).flatMap((n) => n.ratios);
-    expect(lit.length, "every lit name judged twice").toBe(CAPTURE_STATES.filter((s) => s.side !== "bottom").length * 2);
+    const bare = judged.filter((n) => !n.haloed).flatMap((n) => n.ratios);
+    for (const { what, ratio } of bare) expect.soft(ratio, what).toBeGreaterThanOrEqual(BODY_MIN);
+    const lit = judged.filter((n) => n.haloed).flatMap((n) => n.ratios);
     for (const { what, ratio } of lit) expect.soft(ratio, what).toBeGreaterThanOrEqual(LIT_FLOOR);
   });
-});
+}

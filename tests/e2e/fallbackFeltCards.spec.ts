@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import type { TraceFrame } from "../../lib/e2eTrace";
 import { offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { settled } from "./helpers/settle";
-import { shadowLayers } from "./helpers/cardContact";
+import { shadowLayers } from "./helpers/tableStage";
 import { countRenders, startRenderCounts, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
 import { OFFLINE_SAVE_KEY } from "../../lib/storageKeys";
 
