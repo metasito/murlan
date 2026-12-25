@@ -1,5 +1,6 @@
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { freshMemory } from "../../server/game/tableState.ts";
+import { midRound, seated } from "../support/game.ts";
 
 /**
  * A live table for a unit test, with nothing seated and nothing dealt. A test
@@ -33,4 +34,18 @@ export function onlineTable(
     ...freshMemory(),
     ...overrides,
   } as OnlineGameState;
+}
+
+/** Alice, Carl and Dee playing on beside the bot that has Drita's seat, 1, which is hers to reclaim. */
+export function tableDritaLeft(
+  overrides: Partial<OnlineGameState> & Pick<OnlineGameState, "roomId">
+): OnlineGameState {
+  const players = seated("Alice", "Drita", "Carl", "Dee");
+  players[1]!.type = "bot";
+  return onlineTable({
+    gameState: midRound({ players }),
+    playerMap: { 0: "alice", 2: "carl", 3: "dee" },
+    vacatedSeats: new Map([[1, { userId: "drita", username: "Drita", away: { rounds: 0, moves: 0 } }]]),
+    ...overrides,
+  });
 }

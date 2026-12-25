@@ -54,6 +54,16 @@ export function state(over: Partial<GameState> = {}): GameState {
   };
 }
 
+/** One empty-handed human seat per name, `p0` first. */
+export const seated = (...names: string[]): Player[] => names.map((name, i) => seat(i, [], { name }));
+
+/** A trick to lead in a round already played into, so nothing in it reads as the opening. */
+export const midRound = (over: Partial<GameState> = {}): GameState =>
+  state({ lastPlayedBy: -1, playedRanks: aThreePlayed(), ...over });
+
+export const finishedRound = (players: Player[], finishingOrder: string[], over: Partial<GameState> = {}): GameState =>
+  midRound({ players, finishingOrder, roundOver: true, ...over });
+
 /** `player` leading a new trick, reading nothing of the table beyond what `over` sets. */
 export function viewOf(player: Player, over: Partial<BotView> = {}): BotView {
   return {
