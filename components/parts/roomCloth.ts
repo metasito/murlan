@@ -7,16 +7,20 @@ interface Size { width: number; height: number }
 /** Each picture's own width over its height: the one nearest a window is stretched to it. */
 const SHAPES: Record<RoomShape, number> = { wide: 2.1, mid: 1.45, tall: 0.463 };
 
-/** The cloth between the innermost steps of the pictures that lie down, in shares of the window. */
-const CLOTH = { wide: { x: 0.119, y: 0.179, right: 0.88, foot: 0.833 }, mid: { x: 0.156, y: 0.2, right: 0.844, foot: 0.814 } } as const;
+/** The cloth inside the innermost step of each picture, in shares of the window. */
+const CLOTH: Record<RoomShape, { x: number; y: number; right: number; foot: number }> = {
+  wide: { x: 0.0403, y: 0.169, right: 0.9597, foot: 0.979 },
+  mid: { x: 0.0441, y: 0.1171, right: 0.9559, foot: 0.9829 },
+  tall: { x: 0.0256, y: 0.076, right: 0.9744, foot: 0.969 },
+};
 
 export function roomShape({ width, height }: Size): RoomShape {
   const off = (shape: RoomShape) => Math.abs(Math.log(width / height / SHAPES[shape]));
   return (Object.keys(SHAPES) as RoomShape[]).reduce((best, shape) => (off(shape) < off(best) ? shape : best));
 }
 
-/** The room's cloth in a window that lies down. */
+/** The room's cloth in this window: what stands in a room stands on it, clear of its steps. */
 export function roomCloth(window: Size): { x: number; y: number; w: number; h: number } {
-  const at = CLOTH[roomShape(window) === "wide" ? "wide" : "mid"];
+  const at = CLOTH[roomShape(window)];
   return { x: at.x * window.width, y: at.y * window.height, w: (at.right - at.x) * window.width, h: (at.foot - at.y) * window.height };
 }

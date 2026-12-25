@@ -151,8 +151,9 @@ test("the online lobby keeps both its ways on in the shortest window", async ({ 
 const OFF_THE_PAGE = /^home|^tutorial, |sheet$/;
 /** What stands past the page's own lines on purpose. */
 const PAST: Record<string, RegExp> = {
-  // The keys that turn a long row stand in the margins the row leaves free.
-  friends: /^(Altri amici|Amici precedenti)/,
+  // The keys that turn a long row stand in the margins the row leaves free, and a long name is centred under a frame it is wider than.
+  friends: /^(Altri amici|Amici precedenti|Wilhelmina_Mammola_)/,
+  ranking: /^Altro per Wilhelmina_Mammola_/,
   // The outer cards of a fan lean over the edge the fan stands on.
   "rules, combinations": /^card-box$/,
 };
