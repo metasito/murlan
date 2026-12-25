@@ -48,7 +48,7 @@ export function SettingsRow({
           {label}
         </TableText>
         {hint && (
-          <TableText numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
+          <TableText numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.sm, s) }]}>
             {hint}
           </TableText>
         )}

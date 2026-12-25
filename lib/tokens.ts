@@ -564,6 +564,7 @@ export const Radius = {
   sm: 8, md: 12, key: 14, lg: 20, xl: 32, full: 9999,
 };
 
+/** Nothing that is read is set smaller than `sm`; `xs` is for a mark that is seen, a count or a badge. */
 export const FontSize = {
   xs: 12, sm: 14, md: 15, lg: 18, xl: 22, xxl: 28, hero: 36,
 };
@@ -607,7 +608,6 @@ export const Type = {
   body:       { fontFamily: Font.text,       fontSize: FontSize.sm,   color: Colors.textSecondary },
   bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },
   label:      { fontFamily: Font.name,       fontSize: FontSize.sm,   color: Colors.textSecondary },
-  caption:    { fontFamily: Font.text,       fontSize: FontSize.xs,   color: Colors.textMuted },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
   key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;

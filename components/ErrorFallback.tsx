@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
   },
   errorText: {
-    fontSize: FontSize.xs,
+    fontSize: FontSize.sm,
     lineHeight: 18,
     width: "100%",
     color: Colors.text,

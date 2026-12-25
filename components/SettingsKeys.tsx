@@ -30,7 +30,7 @@ const KEY_H = 46;
 const ASKED_H = 56;
 /** The last key's own side, under the page's foot. */
 const SIDE = Spacing.xs;
-const WORDS = { asked: 17, rest: 15 };
+const WORDS = { asked: 17, rest: 15, narrow: FontSize.sm };
 const FINAL_W = 190;
 const COLUMNS = 2;
 /** A key narrower than this has less air beside its icon. */
@@ -45,7 +45,7 @@ function ActionKey({ action, large, w }: { action: SettingsAction; large: boolea
     <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={{ height: (large ? ASKED_H : KEY_H) * text, width: w }}>
       <View style={[styles.icon, w < NARROW && styles.close]} {...a11yHidden()}>{icon}</View>
       <View style={[styles.word, w < NARROW && styles.close]}>
-        <SlabText size={large ? WORDS.asked : WORDS.rest} lines={2} align="left" color={rank === "final" ? Colors.dangerDim : Colors.text}>{word}</SlabText>
+        <SlabText size={large ? WORDS.asked : w < NARROW ? WORDS.narrow : WORDS.rest} lines={2} align="left" color={rank === "final" ? Colors.dangerDim : Colors.text}>{word}</SlabText>
       </View>
     </SlabKey>
   );
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   plate: { justifyContent: "center", paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
   name: { fontFamily: Font.title, color: Menu.words, textAlign: "center" },
   wanted: { flex: 1, alignItems: "center", justifyContent: "center" },
-  state: { ...Type.caption, color: Colors.text, textAlign: "center" },
+  state: { ...Type.body, color: Colors.text, textAlign: "center" },
   keys: { gap: Spacing.sm },
   fills: { flexGrow: 1 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },

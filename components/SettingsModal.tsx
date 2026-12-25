@@ -35,8 +35,8 @@ type SettingsView = "game" | "help";
 interface Props {
   visible: boolean;
   onClose: () => void;
-  /** Given, a row leads to how the game is played: home's, which has no other way there. */
-  onRules?: () => void;
+  /** To how the game is played, once the settings are out of the way. */
+  onRules: () => void;
   /** Whose room it opens in. */
   room?: HomeMode;
   /** What it opens on: what a player sets, unless they come for their account. */
@@ -149,7 +149,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM, 
     </View>
   ) : null;
   const actions: SettingsAction[] = [
-    ...(onRules ? [{ icon: <Ionicons name="book-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked" as const, word: t("home.howToPlay"), onPress: onRules, testID: "home-how-to-play" }] : []),
+    { icon: <Ionicons name="book-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked", word: t("home.howToPlay"), onPress: onRules, testID: "home-how-to-play" },
     { icon: <Ionicons name="chatbubble-ellipses-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked", word: t("settings.reportBug"), hint: t("settings.reportBugA11yHint"), onPress: () => setBugOpen(true) },
     ...(user
       ? [
@@ -239,5 +239,5 @@ const styles = StyleSheet.create({
   /** The last thing on it has a side of its own under it. */
   body: { gap: Spacing.md, paddingBottom: Spacing.xs },
   version: { alignSelf: "flex-start", paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
-  versionWords: { ...Type.caption, color: Colors.text },
+  versionWords: { ...Type.body, color: Colors.text },
 });

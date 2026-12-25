@@ -69,5 +69,5 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   ahead: { color: Colors.accentText },
-  note: { ...Type.caption, textAlign: "center" },
+  note: { ...Type.body, textAlign: "center" },
 });

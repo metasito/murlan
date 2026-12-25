@@ -33,7 +33,7 @@ const BACK = { most: 96, ofCell: 0.86 };
 /** How much taller a leaning back is than one that stands straight. */
 const LEANT = 1.09;
 const CHOSEN = { most: 190, least: 88, aside: 0.13 };
-const CLOTH = { w: 68, h: { least: 36, most: 58 }, name: 32, between: Spacing.sm, across: 2 };
+const CLOTH = { w: 78, h: { least: 34, most: 58 }, name: 37, between: Spacing.sm, across: 2 };
 const GAP = { columns: 28, rows: 14 };
 const NAME_H = 74;
 /** Between the table's rim and the chosen back's upper corner. */

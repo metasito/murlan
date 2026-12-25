@@ -3,6 +3,7 @@
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { en as locale } from '@/locales/en';
 import { queryClient } from '@/lib/query-client';
@@ -63,6 +64,39 @@ describe("the viewer's own rating", () => {
 });
 
 describe('the ladder rows', () => {
+  const PROVISIONAL = { season: '2026-08', rating: 1000, rounds: 5, provisional: true };
+  const ladder = (names: string[]) => names.map((username, i) => ({ userId: username === 'Ana' ? 'u1' : `f${i}`, username, rank: i + 1, rating: 1500 - i }));
+
+  it("names the viewer once where their own row is in sight, on the podium or in the list", async () => {
+    route('GET', ME, { body: PROVISIONAL });
+    for (const names of [['Ana', 'Bora'], ['Bora', 'Drin', 'Era', 'Ana', 'Gent']]) {
+      queryClient.clear();
+      route('GET', '/api/ratings/leaderboard', { body: ladder(names) });
+      const view = await show();
+      await settled(view, '/api/ratings/leaderboard', locale['ladder.loadingA11yLabel']);
+      await settled(view, ME, locale['ladder.meLoadingA11yLabel']);
+      expect(view.getAllByText('Ana', { includeHiddenElements: true })).toHaveLength(1);
+      expect(view.getAllByLabelText(locale['ladder.whatCountsA11yLabel'])).toHaveLength(1);
+      await view.unmount();
+    }
+  });
+
+  it("keeps the viewer at the foot of a list they are far down in", async () => {
+    route('GET', ME, { body: PROVISIONAL });
+    route('GET', '/api/ratings/leaderboard', { body: ladder([...Array.from({ length: 30 }, (_, i) => `Player${i}`), 'Ana']) });
+    const view = await show();
+    await setWindow({ width: 390, height: 844, fontScale: 1 });
+    await settled(view, '/api/ratings/leaderboard', locale['ladder.loadingA11yLabel']);
+    await settled(view, ME, locale['ladder.meLoadingA11yLabel']);
+    expect(view.getAllByText('Ana', { includeHiddenElements: true })).toHaveLength(2);
+    const list = view.getByTestId('ladder-list');
+    const height = StyleSheet.flatten(list.props.style).maxHeight as number;
+    const all = (31 - 3) * 54;
+    await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: all - height }, contentSize: { width: 300, height: all }, layoutMeasurement: { width: 300, height } } });
+    expect(view.getAllByText('Ana', { includeHiddenElements: true })).toHaveLength(1);
+    await view.unmount();
+  });
+
   it("says which row is the viewer's own, in words", async () => {
     route('GET', ME, { status: 404 });
     route('GET', '/api/ratings/leaderboard', {
