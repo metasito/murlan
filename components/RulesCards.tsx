@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CARD_H, CARD_W } from "@/components/cardFaceModel";
@@ -7,8 +7,9 @@ import { CardView } from "@/components/CardView";
 import { MenuButton } from "@/components/MenuButton";
 import { fitSize } from "@/components/nameFit";
 import type { Page } from "@/components/pageFrame";
+import { CardFan } from "@/components/parts/CardFan";
 import { PictureChoice } from "@/components/parts/PictureChoice";
-import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import { a11yGroup } from "@/lib/a11y";
 import { comboName } from "@/lib/comboName";
 import { getCardDisplayRank, RANK_ORDER, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
@@ -86,29 +87,6 @@ const COMBOS: Record<CombinationType, { cards: Card[]; says: TranslationKey; bea
 };
 const TYPES = Object.keys(COMBOS) as CombinationType[];
 
-/** Cards as they are held, in shares of one: how far each one's corner shows, how much it leans, and how much lower the outer ones hang. */
-const FAN = { most: 5, step: 0.36, lean: 5, sag: 0.018, side: 0.1 };
-const FAN_WIDE = 1 + (FAN.most - 1) * FAN.step + 2 * FAN.side;
-const FAN_TALL = 1.16;
-
-function ComboFan({ cards, w, h, compact }: { cards: Card[]; w: number; h: number; compact?: boolean }) {
-  const scale = Math.min(w / (CARD_W(1) * FAN_WIDE), h / (CARD_H(1) * FAN_TALL));
-  const [cardW, cardH] = [CARD_W(scale), CARD_H(scale)];
-  const held = (i: number): ViewStyle => {
-    const off = i - (cards.length - 1) / 2;
-    return { left: (w - cardW) / 2 + off * FAN.step * cardW, top: (h - cardH * FAN_TALL) / 2 + off * off * FAN.sag * cardH, transform: [{ rotate: `${off * FAN.lean}deg` }] };
-  };
-  return (
-    <View style={{ width: w, height: h }} {...a11yHidden()}>
-      {cards.map((c, i) => (
-        <View key={c.id} style={[styles.at, held(i)]}>
-          <CardView card={c} scale={scale} compact={compact} decorative />
-        </View>
-      ))}
-    </View>
-  );
-}
-
 /** On the smallest phones the keys take more of the page, and a name more of its key. */
 const TIGHT_UNDER = 560;
 const GRID = { across: 3, share: { tight: 0.57, wide: 0.52 }, side: { tight: Spacing.xs, wide: Spacing.sm }, gap: Spacing.sm, pad: 8, ring: 3, name: 34, most: 170 };
@@ -142,7 +120,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
         {TYPES.map((type) => (
           <PictureChoice key={type} label={comboName(type, t)} selected={type === shown} onPress={() => setShown(type)} filled style={{ width: keyW, height: keyH }}>
             <View style={[styles.key, type === shown && styles.keyShown]}>
-              <ComboFan cards={COMBOS[type].cards} w={keyW - within} h={keyH - GRID.name - within} compact />
+              <CardFan cards={COMBOS[type].cards} w={keyW - within} h={keyH - GRID.name - within} compact />
               <View style={[styles.keyName, { marginHorizontal: side - GRID.pad - GRID.ring }]}>
                 <Text numberOfLines={2} style={[styles.keyWord, { fontSize: wordSize }]}>{comboName(type, t)}</Text>
               </View>
@@ -151,7 +129,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
         ))}
       </View>
       <View testID="rules-combo" style={[styles.shown, { width: largeW }]}>
-        <ComboFan key={shown} cards={cards} w={largeW} h={largeH - SHOWN.words[set]} />
+        <CardFan key={shown} cards={cards} w={largeW} h={largeH - SHOWN.words[set]} />
         <Text style={[styles.name, { fontSize: fitSize(name.length, largeW, SHOWN.name) }]}>{name}</Text>
         <Text style={styles.says}>{t(says)}</Text>
         <Text style={[styles.says, styles.beats]}>{t(beats)}</Text>

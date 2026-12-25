@@ -1,7 +1,7 @@
-import React, { useEffect, useState, type ReactNode, type Ref } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
+import React, { useEffect, useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { FormField, fieldStyles } from "@/components/FormField";
+import { FieldInput, FormField } from "@/components/FormField";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ASIDE_GAP, usePage, type Page } from "@/components/pageFrame";
@@ -85,7 +85,7 @@ export function AccountKeys({ children }: { children: ReactNode }) {
 }
 
 /** A password, unseen until its eye is pressed. */
-export function PasswordField({ label, hint, error, refused, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; refused?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
+export function PasswordField({ label, hint, error, refused, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; refused?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<ComponentProps<typeof FieldInput>, "style" | "secureTextEntry" | "accessibilityLabel">) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -96,12 +96,11 @@ export function PasswordField({ label, hint, error, refused, invalid, ref, onSee
   };
   return (
     <FormField label={label} icon="lock-closed-outline" error={error} refused={refused}>
-      <TextInput
+      <FieldInput
         autoCapitalize="none"
         returnKeyType="done"
         {...input}
         ref={ref}
-        style={fieldStyles.labelled}
         secureTextEntry={!shown}
         accessibilityLabel={label}
         {...spoken.props}

@@ -46,13 +46,14 @@ function Probe() {
 }
 
 const openHelp = () => fireEvent.press(screen.getByLabelText(locale['settings.viewHelp']));
+const openAccount = () => fireEvent.press(screen.getByLabelText(locale['settings.viewAccount']));
 
 async function mount() {
   await setWindow({ width: 568, height: 320 });
   return renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} onRules={() => {}} />
+      <SettingsModal visible onClose={() => {}} onLeave={() => {}} />
     </>,
     { user: { id: 'u1', username: 'Ana' } }
   );
@@ -96,7 +97,7 @@ describe('settings modal', () => {
 
   it('puts the delete-account control inside a scroll view', async () => {
     const view = await mount();
-    await openHelp();
+    await openAccount();
     const body = screen.getByTestId('settings-scroll');
     expect(
       within(body).getByLabelText(locale['settings.deleteAccount'])
@@ -253,7 +254,7 @@ describe('settings modal', () => {
 
     it('asks before it goes', async () => {
       const view = await mount();
-      await openHelp();
+      await openAccount();
       await pressLogout();
 
       expect(
@@ -265,7 +266,7 @@ describe('settings modal', () => {
 
     it('lands on the auth screen once confirmed', async () => {
       const view = await mount();
-      await openHelp();
+      await openAccount();
       await pressLogout();
       await act(async () => {
         fireEvent.press(screen.getByTestId('confirm-accept', { includeHiddenElements: true }));
@@ -278,7 +279,7 @@ describe('settings modal', () => {
 
     it('cancelling leaves the session alone', async () => {
       const view = await mount();
-      await openHelp();
+      await openAccount();
       await pressLogout();
       await act(async () => {
         fireEvent.press(screen.getByTestId('confirm-cancel', { includeHiddenElements: true }));
@@ -295,7 +296,7 @@ describe('settings modal', () => {
     it('says so when the server cannot be reached, and stays put', async () => {
       route('POST', '/api/auth/logout', unreachable);
       const view = await mount();
-      await openHelp();
+      await openAccount();
       await pressLogout();
       await act(async () => {
         fireEvent.press(screen.getByTestId('confirm-accept', { includeHiddenElements: true }));
@@ -310,7 +311,7 @@ describe('settings modal', () => {
 
     it('each account control is one node, and only one of them alarms', async () => {
       const view = await mount();
-      await openHelp();
+      await openAccount();
 
       for (const label of [
         locale['settings.logoutA11yLabel'],

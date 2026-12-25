@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
+import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
@@ -101,6 +102,7 @@ export function GoldButton({
       accessibilityLabel={label}
       {...hinted.props}
       {...a11yState({ role: "button", disabled })}
+      {...IS_KEY}
       style={[styles.key, style]}
     >
       <KeyFace tone={drawn} k={k} sunk={sunk} style={styles.fill}>

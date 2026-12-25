@@ -5,13 +5,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { stepDown } from "@/components/nameFit";
+import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, EnamelEdge, Font, FontSize, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, enamelEdge, Font, FontSize, Motion, sunkEdge, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 export interface TrackOption<T> {
   value: T;
@@ -99,7 +100,7 @@ function Words({ option, size, w, k, ink }: { option: TrackOption<unknown>; size
 
 /** The hollow itself, as large as what holds it. */
 export function Sunk({ corner }: { corner: number }) {
-  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner, boxShadow: EnamelEdge.sunk }]} />;
+  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner }, sunkEdge]} />;
 }
 
 /** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */
@@ -183,7 +184,7 @@ export function Track<T extends string | number>({
       <Sunk corner={CORNER * k} />
       <Animated.View pointerEvents="none" style={[styles.key, { top: pad, height: keyH }, key]}>
         <Animated.View style={[styles.fill, sunk]}>
-          <Slab of="ivory" k={k} corner={KEY_CORNER} style={[styles.fill, { boxShadow: raised(k) }]} />
+          <Slab of="ivory" k={k} corner={KEY_CORNER} style={[styles.fill, raised(k)]} />
         </Animated.View>
       </Animated.View>
       {options.map((option, i) => {
@@ -201,6 +202,7 @@ export function Track<T extends string | number>({
             accessibilityLabel={option.a11yLabel ?? option.label}
             {...a11yState({ role: views ? "tab" : "radio", selected: i === chosen })}
             {...a11yRoving(i === chosen)}
+            {...IS_KEY}
             style={[styles.option, { left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }]}
           >
             <View style={[styles.words, { maxWidth: box.w }]}>
@@ -227,7 +229,7 @@ export function Track<T extends string | number>({
   );
 }
 
-const raised = (k: number) => `${EnamelEdge.ivory(k)}, 0px ${7 * k}px ${10 * k}px rgba(0,0,0,0.55)`;
+const raised = (k: number) => enamelEdge("ivory", k, { cast: `0px ${7 * k}px ${10 * k}px rgba(0,0,0,0.55)` });
 
 /** What stands over a track, or over anything else that needs a name in a room. */
 export function TrackLabel({ k = 1, style, children }: { k?: number; style?: StyleProp<ViewStyle>; children: string }) {

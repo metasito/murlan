@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
-import { FormField, fieldStyles } from "@/components/FormField";
+import { FieldInput, FormField } from "@/components/FormField";
 import { IconButton } from "@/components/IconButton";
 import { LookGround, lookFits, LookStage } from "@/components/LookTable";
 import { MenuButton } from "@/components/MenuButton";
@@ -14,14 +14,16 @@ import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageF
 import { Panel } from "@/components/Panel";
 import { frameWidth } from "@/components/parts/Frame";
 import { OwnCard } from "@/components/parts/OwnCard";
-import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
 import { Placing } from "@/components/PlaceMedal";
+import { useSettingsDoor } from "@/components/useSettingsDoor";
 import { SettingsSlot } from "@/components/menuSlots";
 import { useRoomMode } from "@/components/roomMode";
 import { Strip } from "@/components/parts/Strip";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
-import { NoRounds, ProfileNumbers } from "@/components/profile/ProfileNumbers";
+import { MedalWall } from "@/components/profile/MedalWall";
+import { Figured, NoRounds, Statistics } from "@/components/profile/Statistics";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
@@ -37,10 +39,12 @@ import { markStale, queryKey, stale, useApi } from "@/lib/queries";
 import { ratingWords } from "@/lib/ratingWords";
 import { Colors, Font, FontSize, IconSize, Motion, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import type { RatingDto, RoundHistoryDto } from "@/shared/http";
+import type { RatingDto, RoundHistoryDto, UserStatsDto } from "@/shared/http";
 import { USERNAME_MAX } from "@/shared/username";
 
 type Shown = "me" | "earned" | "look";
+/** What the page is asked for as `view`: the numbers alone, over the profile that led there, so that every way back leads to it. */
+const NUMBERS = "numbers";
 
 /** Under the player's card: their name and the key beside it. */
 const NAME_H = 56;
@@ -52,24 +56,13 @@ const NAME_FACE = 0.85;
 const SIGN_IN = { w: 176, words: 14 };
 /** The three things beside the card, or under it upright. */
 const H = { rating: 60, figure: 84, form: 68 };
+const GROWN = 1.35;
 const BESIDE_H = H.rating + H.figure + H.form + 2 * Spacing.sm;
 /** The narrowest an upright window draws the card. */
 const CARD_LEAST = 84;
 const PLACING = 32;
 /** Narrower than this a rating has no room for its season. */
 const SEASON_FROM = 430;
-
-/** One of the three figures a player is known by. */
-function Known({ value, label, h }: { value: string; label: string; h: number }) {
-  return (
-    <View style={styles.known} {...a11yGroup(`${label}: ${value}`)}>
-      <Slab style={[styles.plate, { minHeight: h }]}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value} {...a11yHidden()}>{value}</Text>
-        <Text numberOfLines={2} style={[styles.label, styles.middle]} {...a11yHidden()}>{label}</Text>
-      </Slab>
-    </View>
-  );
-}
 
 const More = () => <Ionicons name="chevron-forward-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />;
 
@@ -80,12 +73,31 @@ function RatingKey({ rating, w, h }: { rating?: RatingDto; w: number; h: number 
   return (
     <SlabKey label={words ? `${t("ladder.open")}. ${words.spoken}` : t("ladder.open")} onPress={() => router.push("/(online)/leaderboard")} style={{ height: h }}>
       <View style={styles.key}>
-        <Ionicons name="trophy-outline" size={IconSize.l} color={Colors.accentText} {...a11yHidden()} />
+        <Ionicons name="trophy-outline" size={IconSize.l} color={Colors.text} {...a11yHidden()} />
         {rating && <Text style={styles.rating} {...a11yHidden()}>{rating.rating}</Text>}
         <View style={styles.words} {...a11yHidden()}>
           {!(words && w < SEASON_FROM) && <Text numberOfLines={1} style={styles.strong}>{words ? words.season : t("ladder.open")}</Text>}
           {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} style={[styles.label, styles.close]}>{words.rounds}</Text>}
         </View>
+        <More />
+      </View>
+    </SlabKey>
+  );
+}
+
+/** The three figures a player is known by, which open the rest of them. */
+function KnownKey({ stats, h }: { stats: UserStatsDto; h: number }) {
+  const { t } = useTranslation();
+  const { roundsPlayed, roundsWon, matchesWon, bombsPlayed } = stats;
+  const known = [
+    { value: `${Math.round((roundsWon / roundsPlayed) * 100)}%`, label: t("profile.statWinRate") },
+    { value: String(matchesWon), label: t("profile.statMatchesWon") },
+    { value: String(bombsPlayed), label: t("profile.statBombsPlayed") },
+  ];
+  return (
+    <SlabKey testID="profile-known" label={`${t("profile.statsOpenA11yLabel")}. ${known.map(({ value, label }) => `${label}: ${value}`).join(", ")}`} onPress={() => router.push({ pathname: "/profile", params: { view: NUMBERS } })} style={{ height: h }}>
+      <View style={styles.key}>
+        {known.map(({ value, label }) => <View key={label} style={styles.known}><Figured value={value} label={label} /></View>)}
         <More />
       </View>
     </SlabKey>
@@ -141,15 +153,13 @@ function Rename({ username, draft, tight, onDraft, onDone }: { username: string;
   return (
     <Panel style={[styles.rename, tight && styles.tight]}>
       <FormField label={t("auth.usernameLabel")} icon="person-outline" error={error ?? undefined}>
-        <TextInput
-          style={fieldStyles.labelled}
+        <FieldInput
           value={draft}
           onChangeText={(name) => {
             onDraft(name);
             setError(null);
           }}
           placeholder={t("profile.renamePlaceholder")}
-          placeholderTextColor={Colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           autoFocus
@@ -228,7 +238,28 @@ function Answered({ first, others, has, says, children }: { first: Asked; others
   );
 }
 
+/** What the player's rounds come to, on a page over their profile. */
+function NumbersPage() {
+  const { t } = useTranslation();
+  const page = usePage();
+  const statsQuery = useApi(queryKey("stats/me"));
+  const historyQuery = useApi(queryKey("stats/history"));
+  return (
+    <MenuLayout header={<ScreenHeader title={t("profile.statsTitle")} />} open>
+      <Answered first={statsQuery} others={[historyQuery]} has={statsQuery.data !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
+        {statsQuery.data && <Statistics page={page} stats={statsQuery.data} history={historyQuery.data ?? []} />}
+      </Answered>
+    </MenuLayout>
+  );
+}
+
 export function ProfileScreen() {
+  const { view } = useLocalSearchParams<{ view?: string }>();
+  const { user } = useAuth();
+  return user && view === NUMBERS ? <NumbersPage /> : <Profile />;
+}
+
+function Profile() {
   const { t } = useTranslation();
   // `loading` matters here in a way it never did inside the `(online)` group,
   // whose layout held a spinner until the session resolved. Outside it, `user`
@@ -240,7 +271,7 @@ export function ProfileScreen() {
   const page = usePage();
 
   const room = useRoomMode();
-  const [account, setAccount] = useState(false);
+  const settings = useSettingsDoor();
   /** What is still wanted of the player's e-mail address. */
   const unproved = user && (shouldShowVerifyEmailCard(user) ? t("profile.verifyEmailTitle") : shouldShowAddEmailCard(user) ? t("profile.addEmailTitle") : undefined);
 
@@ -263,7 +294,8 @@ export function ProfileScreen() {
   const laid = { ...page, top: page.top + tabsH, h: page.h - tabsH };
   const { lying, h } = laid;
   const w = lying ? page.slab : page.across;
-  const winRate = stats && stats.roundsPlayed > 0 ? Math.round((stats.roundsWon / stats.roundsPlayed) * 100) : 0;
+  // Beside the card the three have its height, as far as that suits them; what else stands there takes from it.
+  const grown = lying && !unproved ? Math.max(1, Math.min(GROWN, (h - 2 * Spacing.sm) / ((BESIDE_H - 2 * Spacing.sm) * text))) : 1;
   const entering = reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel);
 
   const views = [
@@ -280,17 +312,13 @@ export function ProfileScreen() {
 
   const standing = (
     <Answered first={statsQuery} others={[ratingQuery, historyQuery]} has={stats !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
-      {!(fresh && lying && h < RENAME_AIRY_H) && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text} />}
+      {!(fresh && lying && h < RENAME_AIRY_H) && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text * grown} />}
       {fresh ? (
         <NoRounds />
       ) : (
-        <View style={styles.knownBy}>
-          <Known value={`${winRate}%`} label={t("profile.statWinRate")} h={H.figure * text} />
-          <Known value={String(stats?.matchesWon)} label={t("profile.statMatchesWon")} h={H.figure * text} />
-          <Known value={String(stats?.bombsPlayed)} label={t("profile.statBombsPlayed")} h={H.figure * text} />
-        </View>
+        stats && <KnownKey stats={stats} h={H.figure * text * grown} />
       )}
-      {history.length > 0 && <FormKey history={history} w={w} h={H.form * text} />}
+      {history.length > 0 && <FormKey history={history} w={w} h={H.form * text * grown} />}
     </Answered>
   );
 
@@ -322,11 +350,11 @@ export function ProfileScreen() {
             // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
             <View style={[styles.board, lying && { width: w }]}>
               <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
-              <AccountKey word={t("profile.accountDoor")} onPress={() => setAccount(true)} />
+              <AccountKey word={t("profile.accountDoor")} onPress={settings.open} />
             </View>
           ) : (
             <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
-              {unproved && <AccountKey word={unproved} onPress={() => setAccount(true)} />}
+              {unproved && <AccountKey word={unproved} onPress={settings.open} />}
               {standing}
             </Animated.View>
           )}
@@ -334,20 +362,20 @@ export function ProfileScreen() {
       )}
       {user && view === "earned" && (
         <Animated.View entering={entering} style={[styles.earned, lying && { minHeight: h }]}>
-          <Answered first={achievementsQuery} others={[statsQuery, historyQuery]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
-            <ProfileNumbers page={laid} stats={stats} history={history} achievements={achievements} />
+          <Answered first={achievementsQuery} others={[]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
+            {achievements.length > 0 && <MedalWall page={laid} achievements={achievements} />}
           </Answered>
         </Animated.View>
       )}
-      {account && (
+      {settings.asked && (
         <SettingsSlot
-          visible
-          first="help"
+          visible={settings.visible}
+          first="account"
           room={room}
-          onClose={() => setAccount(false)}
-          onRules={() => {
-            setAccount(false);
-            router.push("/rules");
+          onClose={settings.shut}
+          onLeave={(to) => {
+            settings.leave();
+            router.push(to);
           }}
         />
       )}
@@ -368,17 +396,13 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   username: Type.heading,
   signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
-  knownBy: { flexDirection: "row", gap: Spacing.sm },
   known: { flex: 1 },
-  plate: { alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.xs, paddingVertical: Spacing.sm },
-  value: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
   label: { ...Type.body, color: Colors.text },
   close: { lineHeight: FontSize.sm * 1.2 },
-  middle: { textAlign: "center" },
   strong: { ...Type.bodyStrong, fontSize: FontSize.md },
   key: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy, paddingHorizontal: Spacing.wide },
   words: { flex: 1, alignItems: "flex-start", gap: Spacing.xxs },
-  rating: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.accentText, fontVariant: ["tabular-nums"] },
+  rating: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
   medals: { flexDirection: "row", gap: Spacing.xs },
   rename: { padding: Spacing.wide, gap: Spacing.sm },
   tight: { padding: Spacing.sm, gap: Spacing.slim },

@@ -128,7 +128,7 @@ export function TutorialScreen() {
     // effect above has not written it yet if the session is still being asked.
     void clearProgress();
     await markTutorialSeen(userId);
-    router.replace("/");
+    leaveScreen();
   }
 
   function goBack() {

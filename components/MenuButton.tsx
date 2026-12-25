@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated from 'react-native-reanimated';
 import { keyStep } from '@/components/nameFit';
 import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
+import { IS_KEY } from '@/components/parts/keyInput';
 import { useSink } from '@/components/parts/press';
 import { useFontScale } from '@/lib/device/orientation';
 import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
@@ -100,6 +101,7 @@ export function MenuButton({
       accessibilityLabel={accessibilityLabel ?? label}
       {...hintProps.props}
       {...a11yState({ role: "button", disabled: isDisabled, busy: !!loading || !!busy })}
+      {...IS_KEY}
       style={[styles.shell, fullWidth && styles.fullWidth, loading && styles.loading, style]}
     >
       {hintProps.node}

@@ -312,8 +312,7 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   const failures: string[] = [];
   for (const { width, height } of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize({ width, height });
-    await page.goto("/profile");
-    await page.getByRole("tab", { name: sq["profile.achievementsTitle"], exact: true }).click();
+    await page.goto("/profile?view=numbers");
     const grid = page.getByTestId("profile-stats");
     await grid.waitFor();
     await settled(page, SETTLE_CEILING_MS);
@@ -451,6 +450,7 @@ const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Pr
   ["friends", (page) => page.goto("/friends")],
   ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
+  ["profile, numbers", (page) => page.goto("/profile?view=numbers")],
   ["profile, goals", async (page, say) => { await page.goto("/profile"); await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
   ["history", (page) => page.goto("/history")],
   ["rules", (page) => page.goto("/rules")],
@@ -460,7 +460,8 @@ const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Pr
   ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "pair"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
   ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "exchange"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
-  ["settings, help and account", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
+  ["settings, account", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); await page.getByRole("tab", { name: say("settings.viewAccount") }).click(); }],
+  ["settings, help", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
   ["hub", (page) => page.goto("/(online)")],
   ["waiting room", async (page, say) => { await page.goto("/(online)"); await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
   ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],
@@ -526,12 +527,19 @@ for (const locale of ["it", "en", "sq"] as const) {
       await button(page, say("home.settingsA11yLabel")).click();
       await page.getByRole("tab", { name: say("settings.viewHelp") }).waitFor();
       await look(`${who}, settings`);
+      await page.getByRole("tab", { name: say("settings.viewAccount") }).click();
+      await look(`${who}, account`);
       await page.getByRole("tab", { name: say("settings.viewHelp") }).click();
-      await look(`${who}, help and account`);
+      await look(`${who}, help`);
       await button(page, say("settings.reportBug")).click();
       await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor();
       await look(`${who}, report`);
       await page.goto("/profile");
+      if (who === "signed in") {
+        await page.getByRole("tab", { name: say("profile.achievementsTitle") }).click();
+        await page.getByTestId("profile-achievements").waitFor();
+        await look(`${who}, medals`);
+      }
       if (who === "signed in") await page.getByRole("tab", { name: say("home.customize") }).click();
       await page.getByTestId("profile-look").waitFor();
       await look(`${who}, personalise`);
@@ -550,6 +558,23 @@ for (const locale of ["it", "en", "sq"] as const) {
     expect(told).toEqual([]);
   });
 }
+
+test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  await page.goto("/profile");
+  const coarse: string[] = [];
+  for (const [width, height, density] of [[568, 320, 3], [844, 390, 3], [390, 844, 3], [1180, 820, 2], [820, 1180, 2]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByTestId("look-sample").first().waitFor();
+    await settled(page, SETTLE_CEILING_MS);
+    const drawn = await page.locator('[data-testid="look-sample"], [data-testid="look-back"]').evaluateAll((all) =>
+      all.map((el) => ({ of: el.dataset.testid, has: el.querySelector("img")?.naturalWidth ?? 0, w: Math.hypot(...(({ width: a }) => [a])(el.getBoundingClientRect())) }))
+    );
+    expect(drawn.length, `${width}: samples and backs`).toBeGreaterThan(12);
+    for (const { of, has, w } of drawn) if (has < w * density) coarse.push(`${width}x${height}: ${of} is ${has} wide and drawn over ${Math.round(w * density)}`);
+  }
+  expect(coarse).toEqual([]);
+});
 
 test("a way to play cards has air on either side of its name, in Albanian", async ({ page, baseURL }) => {
   await page.setViewportSize(WINDOWS[2]);

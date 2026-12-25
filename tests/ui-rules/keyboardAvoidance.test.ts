@@ -51,7 +51,16 @@ function trustedWrappers(sources: [string, string][]): string[] {
 /** What a TextInput is called where a form puts one: itself, and every part of FormField.tsx that renders one. */
 function textInputs(sources: [string, string][]): string[] {
   const parts = sources.find(([file]) => file === FORM_FIELD)?.[1].split(/^export (?=function )/m).slice(1) ?? [];
-  return ["TextInput", ...parts.filter((part) => renders(part, "TextInput")).map((part) => /^function (\w+)/.exec(part)![1])];
+  const fields = ["TextInput"];
+  // A part can be made of another part, whichever stands first in the file.
+  for (let known = 0; known < fields.length; ) {
+    known = fields.length;
+    for (const part of parts) {
+      const [, name] = /^function (\w+)/.exec(part)!;
+      if (!fields.includes(name) && fields.some((field) => renders(part, field))) fields.push(name);
+    }
+  }
+  return fields;
 }
 
 /**
@@ -106,7 +115,7 @@ describe("no text field is left under the keyboard", () => {
 
   test("a field out of FormField.tsx is judged where it is rendered", () => {
     const layout: [string, string] = [MENU_LAYOUT, "<KeyboardAvoidingView><ScrollView automaticallyAdjustKeyboardInsets /></KeyboardAvoidingView>"];
-    const parts: [string, string] = [FORM_FIELD, "export function Label() {\n  return <Text />;\n}\nexport function Mail() {\n  return <TextInput />;\n}\n"];
+    const parts: [string, string] = [FORM_FIELD, "export function Label() {\n  return <Text />;\n}\nexport function Mail() {\n  return <Typed />;\n}\nexport function Typed() {\n  return <TextInput />;\n}\n"];
     const plant = (body: string): [string, string] => ["app/plant.tsx", `export default () => ${body};`];
     assert.deepEqual(uncovered([layout, parts, plant("<View><Mail /></View>")]), ["app/plant.tsx"]);
     assert.deepEqual(uncovered([layout, parts, plant("<MenuLayout><Mail /></MenuLayout>")]), []);

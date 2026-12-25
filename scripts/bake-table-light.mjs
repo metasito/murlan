@@ -1,14 +1,15 @@
 // Bakes the table's lights into assets/images/table/, each once per cloth and in the cloth's own light: the two that
-// say whose turn it is, and the carved suit's.
+// say whose turn it is, and the carved suit's; and the piece of every table a cloth is chosen by.
 //
 //   node scripts/bake-table-light.mjs
 import { createRequire } from "node:module";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FeltGradients, over, TableLook } from "../lib/tokens.ts";
 import { suitMarksPath } from "../components/cardFaceModel.ts";
 import { SUIT_GLOW } from "../components/table/clothRect.ts";
+import { SAMPLE } from "../components/lookPlaces.ts";
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "assets", "images", "table");
 const skiaRequire = createRequire(createRequire(import.meta.url).resolve("@shopify/react-native-skia/package.json"));
@@ -42,9 +43,22 @@ function bakeSuit(lit) {
   return surface.makeImageSnapshot();
 }
 
+/** Where a sample is cut out of the table's picture, in that picture's pixels: from over the rim to under the carved suit, the same on every cloth. */
+const PIECE = { x: 596, y: 214, w: 808 };
+
+function bakeSample(felt) {
+  const table = CK.MakeImageFromEncoded(readFileSync(path.join(OUT, `cloth_${felt}.webp`)));
+  const surface = CK.MakeSurface(SAMPLE.w, SAMPLE.h);
+  const { x, y, w } = PIECE;
+  const from = CK.XYWHRect(x, y, w, (w * SAMPLE.h) / SAMPLE.w);
+  surface.getCanvas().drawImageRectCubic(table, from, CK.XYWHRect(0, 0, SAMPLE.w, SAMPLE.h), 1 / 3, 1 / 3);
+  return surface.makeImageSnapshot();
+}
+
 const rgba = (hex, a) => CK.Color(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), a);
 
 for (const [felt, [lit]] of Object.entries(FeltGradients)) {
+  writeFileSync(path.join(OUT, `sample_${felt}.webp`), bakeSample(felt).encodeToBytes(CK.ImageFormat.WEBP, 92));
   writeFileSync(path.join(OUT, `light_suit_${felt}.webp`), bakeSuit(lit).encodeToBytes(CK.ImageFormat.WEBP, 88));
   for (const [name, { w, h, warm, strength, narrow }] of Object.entries(LIGHTS)) {
     const at = Array.from({ length: STOPS + 1 }, (_, i) => i / STOPS);

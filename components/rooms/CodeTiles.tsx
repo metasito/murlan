@@ -12,7 +12,7 @@ import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Colors, Enamel, EnamelEdge, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, EnamelEdge, enamelEdge, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 import { clamp01 } from "@/lib/timeline/easing";
@@ -53,7 +53,7 @@ function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: 
         of="ivory"
         k={k}
         corner={KEY_CORNER}
-        style={[styles.key, { width: w, height: h, boxShadow: `${EnamelEdge.ivory(k)}, 0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }]}
+        style={[styles.key, { width: w, height: h, ...enamelEdge("ivory", k, { cast: `0px ${6 * k}px ${8 * k}px rgba(0,0,0,0.5)` }) }]}
       >
         <Text style={[styles.letter, { fontSize: size, lineHeight: size * LEADING }]}>{text}</Text>
       </Slab>

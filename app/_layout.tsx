@@ -16,6 +16,7 @@ import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
 import { APP_FONTS } from "@/lib/device/fonts";
+import { installKeyStyles } from "@/components/parts/keyInput";
 import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporting";
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
 import type { TrackId } from "@/lib/device/musicTracks";
@@ -129,6 +130,7 @@ export default function RootLayout() {
   // A React error boundary sees render, lifecycle and commit errors and nothing
   // else. Rejected promises, socket callbacks and timers throw past it.
   useEffect(installGlobalErrorHandlers, []);
+  useEffect(installKeyStyles, []);
 
   useEffect(() => {
     if ((fontsLoaded || fontError) && localeReady) {

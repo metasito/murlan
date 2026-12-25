@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Slab } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Enamel, EnamelEdge, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, enamelEdge, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, withEdge } from "@/lib/theme";
 
 const DISC = 26;
 const GLYPH = { done: "checkmark", failed: "alert", wrong: "close" } as const;
@@ -50,8 +50,8 @@ export function Note({ of, children, onDismiss, lines, testID }: { of: "done" | 
 
 const styles = StyleSheet.create({
   disc: { width: DISC, height: DISC, borderRadius: Radius.full, alignItems: "center", justifyContent: "center" },
-  done: { backgroundColor: Enamel.gold.face, boxShadow: EnamelEdge.gold(0.5) },
-  failed: { backgroundColor: Enamel.red.face, boxShadow: `0px 1px 0px ${Enamel.red.side}` },
+  done: { backgroundColor: Enamel.gold.face, ...enamelEdge("gold", 0.5) },
+  failed: { backgroundColor: Enamel.red.face, ...withEdge(`0px 1px 0px ${Enamel.red.side}`, Enamel.red.side, 1) },
   news: { ...Surface.sunk },
   slab: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
   text: { flexShrink: 1, flexGrow: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.slab.ink },

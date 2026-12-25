@@ -125,15 +125,28 @@ export const EnamelEdge = {
   sunk: `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}`,
 } as const;
 
+/** What stands out of the wall or lies in it, with its shadow; where that is ignored, one plain line along its foot in its side's colour. */
+export const withEdge = (boxShadow: string, side: string, width: number = EDGE) =>
+  drawsBoxShadow() ? { boxShadow } : { borderBottomWidth: width, borderBottomColor: side };
+/** The same for a card on the cloth, whose edge is all that parts it from the next. */
+export const cardEdge = (boxShadow: string) => withEdge(boxShadow, withAlpha('#000000', 0.35), 1);
+
+/** A piece of enamel on its side, `k` times as large, over what it casts besides. */
+export const enamelEdge = (of: "slab" | "gold" | "ivory", k = 1, { side = EDGE, cast }: { side?: number; cast?: string } = {}) => {
+  const edge = of === "ivory" ? EnamelEdge.ivory(k, side) : EnamelEdge[of](k);
+  return withEdge(cast ? `${edge}, ${cast}` : edge, Enamel[of].side, side * k);
+};
+export const sunkEdge = withEdge(EnamelEdge.sunk, Enamel.track.under, 1);
+
 /**
  * What the menu's things are made of, for a box that cannot be one of `components/parts`: the wide slab
  * words stand on, the groove something is chosen or typed in, a key to press, and the ivory key that is chosen.
  */
 export const Surface = {
-  ground: { backgroundColor: Enamel.ground, boxShadow: `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 8px 18px ${withAlpha('#000000', 0.35)}` },
-  sunk:   { backgroundColor: Enamel.track.foot, boxShadow: EnamelEdge.sunk },
-  key:    { backgroundColor: Enamel.slab.lit, boxShadow: EnamelEdge.slab(1) },
-  ivory:  { backgroundColor: Enamel.ivory.lit, boxShadow: `${EnamelEdge.ivory(1)}, 0px 6px 10px ${withAlpha('#000000', 0.45)}` },
+  ground: { backgroundColor: Enamel.ground, ...withEdge(`inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 8px 18px ${withAlpha('#000000', 0.35)}`, Enamel.slab.side) },
+  sunk:   { backgroundColor: Enamel.track.foot, ...sunkEdge },
+  key:    { backgroundColor: Enamel.slab.lit, ...enamelEdge("slab") },
+  ivory:  { backgroundColor: Enamel.ivory.lit, ...enamelEdge("ivory", 1, { cast: `0px 6px 10px ${withAlpha('#000000', 0.45)}` }) },
 } as const;
 
 export const Shadow = {

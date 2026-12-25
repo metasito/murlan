@@ -1,15 +1,14 @@
 import React, { useRef, useState } from "react";
-import { TextInput, type TextInputInstance } from "react-native";
+import { type TextInputInstance } from "react-native";
 import { router } from "expo-router";
 import { AccountKeys, AccountPage, PasswordField } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
-import { EmailInput, FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { EmailInput, FieldInput, FormField, FormLink, FormNotice } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
 import { useFormErrors } from "@/lib/useFormErrors";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
-import { Colors } from "@/lib/theme";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 
 type Step = "request" | "reset";
@@ -75,7 +74,6 @@ export function RecoverScreen() {
               value={email}
               onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
               placeholder={t("recover.emailPlaceholder")}
-              placeholderTextColor={Colors.textMuted}
               autoComplete="email"
               textContentType="emailAddress"
               returnKeyType="done"
@@ -100,12 +98,10 @@ export function RecoverScreen() {
       ) : (
         <>
           <FormField label={t("recover.codeLabel")} icon="key-outline" error={errors.fields.token}>
-            <TextInput
-              style={fieldStyles.labelled}
+            <FieldInput
               value={code}
               onChangeText={(v) => { setCode(v); errors.dismiss(); }}
               placeholder={t("recover.codePlaceholder")}
-              placeholderTextColor={Colors.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
               {...codeReturn}

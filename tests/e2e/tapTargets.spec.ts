@@ -195,9 +195,11 @@ for (const size of SIZES) {
     await expect(page.getByRole("button", { name: "Chiudi impostazioni" })).toBeVisible();
     await settled(page, 1500);
     await sweepSizes(page, "settings", [], [copy["settings.closeA11yLabel"]]);
-    await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
-    await settled(page, 1500);
-    await sweepSizes(page, "settings, help and account", [], [copy["settings.closeA11yLabel"]]);
+    for (const view of [copy["settings.viewAccount"], copy["settings.viewHelp"]]) {
+      await page.getByRole("tab", { name: view }).click();
+      await settled(page, 1500);
+      await sweepSizes(page, `settings, ${view}`, [], [copy["settings.closeA11yLabel"]]);
+    }
     await page.getByRole("button", { name: "Chiudi impostazioni" }).click();
     await settled(page, 1500);
 
