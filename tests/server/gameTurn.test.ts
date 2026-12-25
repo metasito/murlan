@@ -468,4 +468,23 @@ describe("vacateSeat", () => {
     assert.deepEqual(events("game:seat_bot_takeover"), []);
     assert.equal(activeGames.has(ROOM), false);
   });
+
+  for (const [name, owed] of [["", false], [", though a card was still owed", true]] as const) {
+    test(`once a round has counted, that walkout sends the table its finished round before the scores${name}`, async () => {
+      const { rt, sent } = setup();
+      const state = afterOpening(dealt([0, 1], undefined, 2));
+      seat(owed ? { ...state, exchangePhase: { kind: "open", winnerIdx: 0, loserIdx: 1, cardFromLoser: state.players[0]!.hand[0]! } } : state, [0, 1], { roundsPlayed: 1 });
+
+      await vacateSeat(rt, ROOM, "ben");
+
+      const names = sent.map((e) => e.event);
+      const last = sent.findLast((e) => e.event === "game:state");
+      assert.ok(last, "the survivor was sent no state");
+      const table = last.payload as GameState;
+      assert.equal(table.roundOver, true);
+      assert.equal(table.exchangePhase, undefined);
+      assert.deepEqual(table.finishingOrder, ["player_0", "player_1"]);
+      assert.ok(names.lastIndexOf("game:state") < names.indexOf("game:round_over"), "the scores came first");
+    });
+  }
 });
