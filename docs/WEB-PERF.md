@@ -304,6 +304,8 @@ settled tables above sit at 1,020 to 1,363.
 - **First load:** 957.2 KB of gzipped JS in three files (Metro's runtime, a 1.5 KB common chunk, the
   entry; 951.1 KB when it was one file, before main's #2236), against `bundle-budget.mjs`'s 965 KB (7.8 KB
   headroom); deferred JS 159.9 KB in five files. § Zod in the client has what moved it.
+  With Italian and Albanian downloaded when chosen (`shared/catalogs.web.ts`), 916.9 KB against 951.4 KB
+  for the tree before it, and the ceiling 930 KB; whoever plays in one of the two downloads 19 KB more.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
