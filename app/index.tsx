@@ -70,19 +70,11 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
   const body = t("offlineBanner.homeBody");
   const text = NOTICE_TEXT * Math.max(1, layout.k);
   const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
-  const { h, title: titleSize } = layout.words;
-  // The waiting cards say it too, so a short window keeps the sentence.
-  const titled = h - titleSize * TITLE_LEADING >= NOTICE_LINES * size.lineHeight;
   return (
     <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.w }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
-      {titled && (
-        <Text style={[styles.noticeTitle, size]} {...a11yHidden()}>
-          {title}
-        </Text>
-      )}
       <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
-        {body}
+        <Text style={styles.noticeTitle}>{title}.</Text> {body}
       </Text>
     </View>
   );
@@ -360,7 +352,7 @@ export default function HomeScreen() {
       mode,
       name: nameLines(t(HOME_MODES[mode].title), layout.cards.name.lines),
       label: reason ? `${label[mode]}. ${reason}` : label[mode],
-      unreachable: unreachable ? lost : undefined,
+      unreachable,
       guest: mode === "friends" && !offline ? invite?.from : undefined,
     };
   });
@@ -397,7 +389,7 @@ export default function HomeScreen() {
         </Animated.View>
         <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arriving]}>
           <HomeWords words={words} front={front} turn={turn} layout={layout} flight={flight} />
-          <HomeActionButton set={actionSet(actionText, !plain, layout.k)} label={actionLabel} box={layout.action} k={layout.k} flight={flight} onPress={() => whenHome(act)} />
+          <HomeActionButton set={actionSet(actionText, layout.k)} label={actionLabel} box={layout.action} k={layout.k} flight={flight} onPress={() => whenHome(act)} />
           <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, linksGone]}>
             <HomeLinks
               layout={layout}
@@ -427,7 +419,7 @@ export default function HomeScreen() {
           flight={flight}
           shown={!!trip}
           leaving={trip?.way === "out"}
-          was={actionSet(actionText, !plain, layout.k)}
+          was={actionSet(actionText, layout.k)}
           {...pressed}
         />
       ) : null}
@@ -462,7 +454,6 @@ const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
 const NOTICE_TEXT = 13;
 const NOTICE_LEADING = 1.25;
-const NOTICE_LINES = 4;
 const WORD_KEY_H = 38;
 /** The invitation is never set smaller than this share of a title, and its spaces, in its own font size. */
 const INVITE_LEAST = 0.6;

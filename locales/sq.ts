@@ -312,7 +312,7 @@ export const sq: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------- offlineBanner.*
   "home.serverSilent": "Serveri nuk përgjigjet",
   "offlineBanner.text": "Pa internet",
-  "offlineBanner.homeBody": "Mund të luash kundër bot-ëve derisa të kthehet lidhja.",
+  "offlineBanner.homeBody": "Ndërkohë mund të luash kundër bot-ëve.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Seanca u hap diku tjetër",

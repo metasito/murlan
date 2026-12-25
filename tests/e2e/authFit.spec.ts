@@ -54,8 +54,8 @@ async function submitFits(page: Page, label: string, where: string) {
 }
 
 async function noteFits(page: Page, text: string, where: string) {
-  // The last: the input's spoken hint holds the same words, clipped to nothing, ahead of it.
-  const note = page.getByText(text, { exact: true }).last();
+  // The input's spoken hint holds the same words, clipped to nothing.
+  const note = page.getByText(text, { exact: true }).and(page.locator(":not([id])"));
   await note.scrollIntoViewIfNeeded();
   await expect(note, `${where} cannot be scrolled to`).toBeInViewport({ ratio: 1 });
   expect(await overflow(note, page.getByTestId("menu-content").last()), `${where} is cut`).toBeLessThanOrEqual(HALF_PT);
