@@ -62,14 +62,11 @@ CI compiles the Android and iOS projects on a pull request that changes `package
 a native build otherwise, request one: `gh workflow run ci.yml --ref agent/<n>-<slug> -f
 native=true`, then wait on it with `await-run.mjs`.
 
-One `ios.yml` shard also runs `.maestro/felt-opaque.yaml`: the felt's Metal layer is opaque only through
-`patches/@shopify+react-native-skia+2.14.0.patch`, and an opaque layer whose drawable misses its
-bounds shows black. `tools/ci/feltPixels.mjs` fails its two screenshots (the table as it appears and
-settled, both after the landscape lock resized the felt) on a black band along an edge or over 5 %
-black; they upload as `felt-ios`. They show no black, not that the layer is opaque: the bench's
-`feltOpaque` gate is that proof. `tools/ci/edgePixels.mjs` fails the settled one where the rotated
-cards' edges against the felt are a staircase rather than anti-aliased.
-`ci.yml`'s `ios-build` fails when the patch did not apply.
+One `ios.yml` shard also runs `.maestro/felt-opaque.yaml`: it photographs the table as it appears and
+settled, both after the landscape lock resized it, and uploads them as `felt-ios`.
+`tools/ci/edgePixels.mjs` fails the settled one where the rotated cards' edges against the cloth are a
+staircase rather than anti-aliased. Nothing reads them for a felt layer showing black (ADR-0025).
+`ci.yml`'s `ios-build` fails when `patches/@shopify+react-native-skia+2.14.0.patch` did not apply.
 
 A device job proves the flows still run and the app renders *something* — it does not replace
 looking at the device (rule 36); a green Chromium run closed #602 while the owner still saw the
@@ -79,7 +76,7 @@ same broken screen.
 
 States are `lib/captureStates.ts` — the contract `app/capture.tsx` (device) and
 the Chromium specs walk, so a photograph and a web run are of the same state; add a state there,
-not in a spec. `CAPTURE_STATES` puts the lamp on each seat (`tests/e2e/lampSeats.spec.ts`);
+not in a spec. `CAPTURE_STATES` puts the light on each seat (`tests/e2e/lampSeats.spec.ts`);
 `SEAT_COUNT_STATES` shrinks the hands and puts a seat out, the deal first
 (`tests/e2e/seatsDoNotMove.spec.ts`); `LINK_STATES` holds the online table with the viewer's link
 down; `MOMENT_STATES` lands a bomb as the link opens. The capture screen lists all four, in a development build or one built with

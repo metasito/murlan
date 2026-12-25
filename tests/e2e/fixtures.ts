@@ -10,7 +10,6 @@
 
 import type { BrowserContext, Page } from "@playwright/test";
 import { test as base, expect } from "@playwright/test";
-import { CANVASKIT_URL } from "../../lib/canvaskit";
 
 /**
  * The anonymous session probe (`GET /api/auth/me`) 401s by design for every
@@ -25,8 +24,6 @@ export function isExpectedNoise(text: string, url: string): boolean {
   return (
     (text.includes("401") && url.endsWith("/api/auth/me")) ||
     (text === UNAUTHORIZED && url.endsWith("/api/client-errors")) ||
-    (text === "Failed to load resource: net::ERR_FAILED" && !!URL.parse(url)?.pathname.startsWith(CANVASKIT_URL)) ||
-    CANVASKIT_UNREACHABLE.has(text) ||
     READBACK_NOISE.test(text) ||
     (NOT_FOUND.test(text) && url.endsWith(NO_SUCH_SCREEN)) ||
     text === OFFLINE_RESOURCE ||
@@ -40,15 +37,6 @@ const UNAUTHORIZED = "Failed to load resource: the server responded with a statu
 /** The one address a spec opens for the app's not-found screen; the server answers it 404, and Chrome logs that. */
 export const NO_SUCH_SCREEN = "/no-such-screen";
 const NOT_FOUND = /^Failed to load resource: the server responded with a status of 404/;
-
-// Emscripten's own, only when CanvasKit's wasm cannot be fetched: skiaFallback.nightly.spec.ts blocks it on purpose.
-const CANVASKIT_UNREACHABLE = new Set([
-  "wasm streaming compile failed: TypeError: Failed to fetch",
-  "falling back to ArrayBuffer instantiation",
-  "failed to asynchronously prepare wasm: both async and sync fetching of the wasm failed",
-  "Aborted(both async and sync fetching of the wasm failed)",
-  "Aborted(both async and sync fetching of the wasm failed). Build with -sASSERTIONS for more info.",
-]);
 
 // Only a context a spec set offline can raise these two: the reconnect specs drop the network on purpose.
 const OFFLINE_RESOURCE = "Failed to load resource: net::ERR_INTERNET_DISCONNECTED";

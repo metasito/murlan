@@ -326,7 +326,7 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
         run: maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/felt-opaque.yaml
 
-      - name: The felt shows no black band and no black frame
+      - name: Rotated card edges are anti-aliased
         if: ${{ !cancelled() && matrix.felt && steps.install.outcome == 'success' }}
         run: |
           mkdir -p "$RUNNER_TEMP/felt"
@@ -335,11 +335,7 @@ jobs:
             [ -n "$found" ] || { echo "::error::The felt flow wrote no $shot.png."; exit 1; }
             cp "$found" "$RUNNER_TEMP/felt/$shot.png"
           done
-          node tools/ci/feltPixels.mjs "$RUNNER_TEMP/felt/felt-first.png" "$RUNNER_TEMP/felt/felt-settled.png"
-
-      - name: Rotated card edges are anti-aliased
-        if: ${{ !cancelled() && matrix.felt && steps.install.outcome == 'success' }}
-        run: node tools/ci/edgePixels.mjs "$RUNNER_TEMP/felt/felt-settled.png"
+          node tools/ci/edgePixels.mjs "$RUNNER_TEMP/felt/felt-settled.png"
 
       - name: Upload the felt screenshots
         if: ${{ !cancelled() && matrix.felt && steps.install.outcome == 'success' }}
