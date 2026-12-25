@@ -12,7 +12,7 @@ import { useTextRoom } from "@/components/textRoom";
 import { tallRoom } from "@/components/textRoomModel";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
-import { teamForSeat, type GameMode } from "@/lib/game/gameEngine";
+import { TEAMS_PLAYER_COUNT, teamForSeat, type GameMode } from "@/lib/game/gameEngine";
 import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
@@ -137,7 +137,7 @@ export function RoomSeatList({
   const layout = tallRoom(waitingLayout(useOrientedWindow(), useSafeAreaInsets()), useTextRoom());
   const { k, places: at } = layout;
   const mode = gameMode as GameMode;
-  const teams = mode === "teams" && maxSeats === TEAM_SLOTS.length;
+  const teams = mode === "teams" && maxSeats === TEAMS_PLAYER_COUNT;
   const seated = Array.from({ length: maxSeats }, (_, seatIndex) => players.find((p) => p.seatIndex === seatIndex));
   const filling = bots ? botSeatNames(seated.filter((player) => !player).map(() => bots.personality)) : [];
   const names = seated.map((player) => player?.username ?? filling.shift());

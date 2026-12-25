@@ -30,6 +30,7 @@ export async function drawnOverlaps(page: Page, under = "body"): Promise<string[
   return page.evaluate(
     async ({ ONE_THING, under }) => {
       const AIR = 1;
+      const backs = (dark: Element, el: Element) => dark.matches('[data-testid="frame-dark"]') && el.closest('[data-testid="portrait"]')?.parentElement === dark.parentElement;
       const CARD = '[data-testid="card-box"], [data-testid^="tutorial-card-"]';
       /** Fainter than this a pixel is a shadow. */
       const SOLID = 110;
@@ -130,6 +131,8 @@ export async function drawnOverlaps(page: Page, under = "body"): Promise<string[
           if (a.owner === b.owner || a.owner.contains(b.owner) || b.owner.contains(a.owner) || a.el.contains(b.el) || b.el.contains(a.el)) continue;
           // Cards held or laid together lie over one another; what else touches one is told.
           if (a.owner.matches(CARD) && b.owner.matches(CARD)) continue;
+          // The dark behind an absent player's portrait is that portrait's own.
+          if (backs(a.el, b.el) || backs(b.el, a.el)) continue;
           if (!a.solid && a.name.endsWith("face") && holds(a.box, b.box)) continue;
           const at = cut({ l: a.box.l - AIR, t: a.box.t - AIR, r: a.box.r + AIR, b: a.box.b + AIR }, b.box);
           if (at.r <= at.l || at.b <= at.t) continue;
