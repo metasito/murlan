@@ -51,6 +51,7 @@ const friendAnswerLimiter = routeLimiter({
   name: "friend-answer",
   windowMs: 60 * 1000,
   defaultMax: 60,
+  keyBy: "session",
   message: payload("RATE_LIMITED"),
 });
 
