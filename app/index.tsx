@@ -256,7 +256,7 @@ export default function HomeScreen() {
       void fetchInTurn([of(first), rooms.roomPictures()], () => wanted).then(() => {
         if (!wanted) return;
         setOthers(true);
-        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale)], () => wanted);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale, { width, height })], () => wanted);
       });
     }, WARM_AFTER_MS);
     return () => {

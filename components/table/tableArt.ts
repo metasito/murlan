@@ -1,45 +1,68 @@
 import type { TableFeltId } from "@/lib/cosmetics";
 import type { Suit } from "@/lib/game/gameEngine";
 import type { Locale } from "@/lib/i18n";
+import type { ClothCopy } from "./clothRect";
 
-/** Per cloth: the table seen from above in its room, and the lights of a seat's turn, of the viewer's and of the carved suit (docs/adr/0024-the-table-surface.md). */
-export const CLOTH_ART: Record<TableFeltId, Record<"table" | "seat" | "hand" | "suit", () => number>> = {
+/** Per cloth, the table seen from above in its room, in each of its copies (`clothCopyFor`): the head of it is what the page that chooses a cloth shows. */
+export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> = {
   verde: {
-    table: () => require("../../assets/images/table/cloth_verde.webp") as number,
-    seat: () => require("../../assets/images/table/light_turn_verde.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_verde.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_verde.webp") as number,
+    whole: () => require("../../assets/images/table/cloth_verde.webp") as number,
+    table: () => require("../../assets/images/table/sharp/table_verde.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_verde.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_verde.webp") as number,
+    tall: () => require("../../assets/images/table/sharp/tall_verde.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_verde.webp") as number,
   },
   blu: {
-    table: () => require("../../assets/images/table/cloth_blu.webp") as number,
-    seat: () => require("../../assets/images/table/light_turn_blu.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_blu.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_blu.webp") as number,
+    whole: () => require("../../assets/images/table/cloth_blu.webp") as number,
+    table: () => require("../../assets/images/table/sharp/table_blu.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_blu.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_blu.webp") as number,
+    tall: () => require("../../assets/images/table/sharp/tall_blu.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_blu.webp") as number,
   },
   bordeaux: {
-    table: () => require("../../assets/images/table/cloth_bordeaux.webp") as number,
-    seat: () => require("../../assets/images/table/light_turn_bordeaux.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_bordeaux.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_bordeaux.webp") as number,
+    whole: () => require("../../assets/images/table/cloth_bordeaux.webp") as number,
+    table: () => require("../../assets/images/table/sharp/table_bordeaux.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_bordeaux.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_bordeaux.webp") as number,
+    tall: () => require("../../assets/images/table/sharp/tall_bordeaux.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_bordeaux.webp") as number,
   },
   rosso: {
-    table: () => require("../../assets/images/table/cloth_rosso.webp") as number,
-    seat: () => require("../../assets/images/table/light_turn_rosso.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_rosso.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_rosso.webp") as number,
+    whole: () => require("../../assets/images/table/cloth_rosso.webp") as number,
+    table: () => require("../../assets/images/table/sharp/table_rosso.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_rosso.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_rosso.webp") as number,
+    tall: () => require("../../assets/images/table/sharp/tall_rosso.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_rosso.webp") as number,
   },
   notte: {
-    table: () => require("../../assets/images/table/cloth_notte.webp") as number,
-    seat: () => require("../../assets/images/table/light_turn_notte.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_notte.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_notte.webp") as number,
+    whole: () => require("../../assets/images/table/cloth_notte.webp") as number,
+    table: () => require("../../assets/images/table/sharp/table_notte.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_notte.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_notte.webp") as number,
+    tall: () => require("../../assets/images/table/sharp/tall_notte.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_notte.webp") as number,
   },
   petrolio: {
-    table: () => require("../../assets/images/table/cloth_petrolio.webp") as number,
-    seat: () => require("../../assets/images/table/light_turn_petrolio.webp") as number,
-    hand: () => require("../../assets/images/table/light_hand_petrolio.webp") as number,
-    suit: () => require("../../assets/images/table/light_suit_petrolio.webp") as number,
+    whole: () => require("../../assets/images/table/cloth_petrolio.webp") as number,
+    table: () => require("../../assets/images/table/sharp/table_petrolio.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_petrolio.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_petrolio.webp") as number,
+    tall: () => require("../../assets/images/table/sharp/tall_petrolio.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_petrolio.webp") as number,
   },
+};
+
+/** The light of the carved suit, in each cloth's own. */
+export const SUIT_LIGHT_ART: Record<TableFeltId, () => number> = {
+  verde: () => require("../../assets/images/table/light_suit_verde.webp") as number,
+  blu: () => require("../../assets/images/table/light_suit_blu.webp") as number,
+  bordeaux: () => require("../../assets/images/table/light_suit_bordeaux.webp") as number,
+  rosso: () => require("../../assets/images/table/light_suit_rosso.webp") as number,
+  notte: () => require("../../assets/images/table/light_suit_notte.webp") as number,
+  petrolio: () => require("../../assets/images/table/light_suit_petrolio.webp") as number,
 };
 
 /** A royal straight's own suit: laid into the cloth in its colour, and its outline in gold; each picture as large as the carved suit's light. */
@@ -89,7 +112,7 @@ export const playPictures = (locale: Locale): number[] =>
 
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
-  ...cloths.flatMap((id) => Object.values(CLOTH_ART[id]).map((art) => art())),
+  ...cloths.flatMap((id) => [TABLE_COPIES[id].whole(), SUIT_LIGHT_ART[id]()]),
   GROOVE_ART(),
   BOMB_ART[locale].art(),
   ROYAL_ART[locale].art(),
