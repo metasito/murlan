@@ -9,7 +9,7 @@ import { JESTER } from "@/components/parts/figureModel";
 import { MenuButton } from "@/components/MenuButton";
 import { TurningCard } from "@/components/TurningCard";
 import { usePage } from "@/components/pageFrame";
-import { Colors, FontSize, IconSize, Motion, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, Menu, Motion, Radius, Spacing, Surface, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 
@@ -145,5 +145,5 @@ const styles = StyleSheet.create({
   turning: { position: "absolute", alignSelf: "center" },
   staleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs },
   title: { ...Type.heading, fontSize: FontSize.lg, textAlign: "center", maxWidth: BODY_MAX_W },
-  body: { ...Type.body, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },
+  body: { ...Type.body, color: Menu.line, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },
 });

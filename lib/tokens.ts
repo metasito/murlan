@@ -465,7 +465,8 @@ export const pressDim =
 export const Menu = {
   night:      Colors.backdropFoot,
   words:      '#FFFFFF',
-  line:       'rgba(255,255,255,0.88)',
+  /** Every small note that stands on a room's floor: any less than white falls under 4.5 on two of the four. */
+  line:       '#FFFFFF',
   shade:      '#040308',
   mark:       '#EE2A1F',
   /** Each way to play's room without its picture, from its lit corner to its dark one. */
@@ -479,6 +480,8 @@ export const Menu = {
   quiet: 0.3,
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
   foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#02201C' },
+  /** How much of that lies over the whole of its cloth, where white words need it. */
+  dimmed: { online: 0, friends: 0, offline: 0, passAndPlay: 0.06 },
   /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
   well: 'rgba(0,0,0,0.28)',
   wellEdge: 'rgba(255,255,255,0.16)',

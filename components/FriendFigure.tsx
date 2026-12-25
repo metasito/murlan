@@ -8,7 +8,7 @@ import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { wholeOnFocus } from "@/lib/platform";
-import { Enamel, Font, FontSize, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** How far a hat stands out over its frame, and a frame's corner, both of the frame's width. */
 export const HAT = 0.2;
@@ -17,9 +17,11 @@ const CORNER = 0.092;
 const NAME_H = UNDER_FRAME.name * UNDER_FRAME.leading;
 const WORDS_H = NAME_H + UNDER_FRAME.line * UNDER_FRAME.leading;
 const KEY_FACE = 36;
-/** The side of the key that says no, and what its target has free around it: that much of it stands out of the figure. */
-const NO = 30;
+/** What its target has free around the key that says no, as high as the yes beside it: that much of it stands out of the figure. */
+const NO = KEY_FACE;
 const NO_AIR = (TOUCH_TARGET_MIN - NO) / 2;
+/** Between the two faces. */
+const YES_NO = 10;
 /** What is left of a frame's light where its player is not here. */
 const AWAY = 0.45;
 export const FIGURE_APART = 14;
@@ -40,7 +42,7 @@ export const lineOf = (w: number, whole: string, short: string): string => (line
 export function FrameKey({ label, words, done = false, tone = "ivory", within, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** The figure's width, where a key that says no stands beside this: a yes too long for what is left is a tick. */ within?: number; disabled?: boolean; onPress: () => void }) {
   const of = done ? "dark" : tone;
   const ink = of === "dark" ? Enamel.slab.ink : Enamel[of].ink;
-  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > within + NO_AIR - TOUCH_TARGET_MIN);
+  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > within + 2 * NO_AIR - YES_NO - TOUCH_TARGET_MIN);
   return (
     <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={styles.key}>
       {ticks ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
@@ -109,7 +111,7 @@ export function FriendFigure({
         <View style={box}>{figure}</View>
       )}
       {children && (
-        <View style={[styles.foot, refuse && styles.asked]}>
+        <View style={[styles.foot, refuse && [styles.asked, { gap: Math.max(0, Math.min(YES_NO - NO_AIR, under(w) - 2 * TOUCH_TARGET_MIN)) }]]}>
           {children}
           {refuse && (
             <SlabKey label={refuse.label} onPress={refuse.onPress} plate={NO}>
@@ -128,7 +130,7 @@ const styles = StyleSheet.create({
   away: { opacity: AWAY },
   words: { alignItems: "center", marginTop: UNDER_FRAME.gap },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
-  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Enamel.track.ink },
+  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Menu.line },
   foot: { marginTop: "auto", minHeight: TOUCH_TARGET_MIN, flexDirection: "row", justifyContent: "center" },
   asked: { marginRight: -NO_AIR },
   key: { flexGrow: 1, flexBasis: 0 },

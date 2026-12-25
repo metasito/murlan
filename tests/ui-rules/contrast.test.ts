@@ -183,6 +183,14 @@ test("the keys' labels clear body text contrast on their faces", () => {
 const ROOMS = Object.keys(RoomGround) as (keyof typeof RoomGround)[];
 const ROOM_WORDS = { text: Colors.text, textSecondary: Colors.textSecondary, textMuted: Colors.textMuted, accentText: Colors.accentText };
 
+test("a small note standing on a room's own floor clears body contrast on all four", () => {
+  for (const room of ROOMS) {
+    const floor = over(RoomGround[room][0], Menu.foot[room], Menu.dimmed[room]);
+    const ratio = contrastRatio(resolve(Menu.line, floor), floor);
+    assert.ok(ratio >= BODY_MIN, `${room}: ${ratio.toFixed(2)}:1`);
+  }
+});
+
 for (const room of ROOMS) {
   const lit = over(RoomGround[room][0], Menu.shade, Menu.quiet);
   for (const [on, surface] of Object.entries({ room: lit, foot: Menu.foot[room], panel: resolve(Enamel.ground, lit) })) {

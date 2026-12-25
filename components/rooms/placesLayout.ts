@@ -45,12 +45,14 @@ export type RowLayout = Pick<PlacesLayout, "k" | "landscape" | "places">;
 
 const CARD_TALL = 1.4;
 /** What the choices of a row lying down take, and what is between any two of its things. */
-const ROW = { table: 248, format: 240, formatLeast: 190, gap: Spacing.md };
+const ROW = { table: 208, format: 312, formatLeast: 190, action: 200, gap: Spacing.md };
+/** What says no, what asks somebody in and what sets a bot are keys of one height. */
+const KEY_H = 36;
 
 function rowOf(x: number, span: number, y: number, h: number, k: number): Pick<PlacesLayout, "table" | "format" | "choices" | "action"> {
   const gap = ROW.gap * k;
   const table = Math.max(SEATS * TOUCH_TARGET_MIN, ROW.table * k);
-  const format = Math.max(ROW.formatLeast, ROW.format * k);
+  const format = Math.max(ROW.formatLeast, Math.min(ROW.format * k, span - table - 2 * gap - ROW.action * k));
   const choices = table + gap + format;
   return {
     table: { x, y, w: table, h },
@@ -61,7 +63,7 @@ function rowOf(x: number, span: number, y: number, h: number, k: number): Pick<P
 }
 
 function lying({ landscape, k, kv, at, x, span, back, title, first, last }: Chrome): PlacesLayout {
-  const keyH = 28 * Math.max(1, k);
+  const keyH = KEY_H * Math.max(1, k);
   // What the name and the key under it leave above the line, with the hollow of a pair around them, on a window where neither gets smaller.
   const w = Math.min(134 * k, (190 * kv - underFrame(0, 0, k).keyY - keyH) / CARD_TALL);
   const h = Math.max(48, 56 * kv);
@@ -71,7 +73,7 @@ function lying({ landscape, k, kv, at, x, span, back, title, first, last }: Chro
     back,
     title,
     places: { x, y: first, rowH: 0, span, w, gap: Math.min(44 * k, (span - SEATS * w) / (SEATS - 1)), ...underFrame(w, CARD_TALL, k), keyH },
-    line: { x, y: at(282), w: span, h: 20 * kv },
+    line: { x, y: at(278), w: span, h: 20 * kv },
     lineK: k,
     ...rowOf(x, span, last - h, h, k),
   };
@@ -93,8 +95,8 @@ function board({ landscape, k, kv: u, at, x, span, back, title, first, last }: C
 }
 
 function upright({ landscape, k, kv, at, x, span, back, title, last }: Chrome): PlacesLayout {
-  const keyH = 28 * Math.max(1, k);
-  const tall = Math.min(152 * kv, 190 * kv - underFrame(0, 0, k).keyY - keyH);
+  const keyH = KEY_H * Math.max(1, k);
+  const tall = Math.min(152 * kv, 196 * kv - underFrame(0, 0, k).keyY - keyH);
   const w = Math.min(span * 0.36, tall / CARD_TALL);
   const row = (y: number): Box => ({ x, y: at(y), w: span, h: Math.max(TOUCH_TARGET_MIN, 58 * kv) });
   const button = Math.max(48, 60 * kv);
@@ -147,6 +149,8 @@ export interface WaitingLayout extends PlacesLayout {
   code: Box;
   share: Box;
   bots: Box;
+  /** What is waited for, where there is nothing to press yet. */
+  status: Box;
 }
 
 const CODE_W = 214;
@@ -161,13 +165,15 @@ export function waitingLayout(window: { width: number; height: number }, insets:
     const code = CODE_W * k;
     const at = { y: back.y, h: back.h };
     const x = end - back.w - gap - code;
+    const bots = table.x + format.w + (format.x - table.x - table.w);
     return {
       ...layout,
       title: { ...title, w: x - 2 * gap - title.x },
       code: { ...at, x, w: code },
       share: { ...at, x: end - back.w, w: back.w },
       format: { ...format, x: table.x },
-      bots: { ...table, x: table.x + format.w + (format.x - table.x - table.w) },
+      bots: { ...table, x: bots },
+      status: { ...action, x: bots, w: end - bots },
     };
   }
   const share = Math.max(TOUCH_TARGET_MIN, table.h);
@@ -178,5 +184,6 @@ export function waitingLayout(window: { width: number; height: number }, insets:
     code: { ...table, w: code },
     share: { ...table, x: next, w: share },
     bots: { ...table, x: next + share + gap, w: table.x + table.w - next - share - gap },
+    status: action,
   };
 }
