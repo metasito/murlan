@@ -27,7 +27,7 @@ shadow, the size and the quality. Where a face puts its picture is `PICTURE_BOX`
 
 ## Large sheets (`large/`)
 
-The five backs at 770 × 1078 and the stock at 512 wide, for a card drawn past the table's own
+The five backs at 770 × 1078 and the stock at 704 wide, for a card drawn past the table's own
 size: the back chosen, the one behind a portrait, and every card at the table of a large window.
 `scripts/bake-card-art.mjs` bakes them with the table's, the backs from the logo's hat in
 `scripts/art/back_hat_large.webp`; `lib/sharp.ts` chooses by the size drawn and the screen's density.
