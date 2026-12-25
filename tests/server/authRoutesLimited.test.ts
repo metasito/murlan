@@ -33,6 +33,13 @@ const UNLIMITED_READS = [
   "GET /api/admin/version",
 ];
 
+test("every write under /api/friends names a limiter", () => {
+  const writes = allRouteCalls().filter((m) => /^(POST|PUT|PATCH|DELETE) \/api\/friends/.test(m.route));
+  assert.ok(writes.length >= 6, `only ${writes.length} friend writes were found`);
+  const unlimited = writes.filter((m) => !m.middleware.some((name) => /Limiter$/.test(name))).map((m) => m.route);
+  assert.deepEqual(unlimited, []);
+});
+
 test("every GET under /api names a limiter", () => {
   const gets = allRouteCalls().filter((m) => m.route.startsWith("GET /api/"));
   assert.ok(gets.length >= 17, `only ${gets.length} GET routes were found`);
