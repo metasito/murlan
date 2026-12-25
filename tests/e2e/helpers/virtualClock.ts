@@ -10,6 +10,7 @@ declare global {
     murlanStep(ms: number): Promise<void>;
     murlanJump(ms: number): Promise<void>;
     murlanTask(): Promise<void>;
+    murlanRealFrame(): Promise<void>;
   }
 }
 
@@ -74,6 +75,12 @@ export async function installVirtualClock(page: Page, seed: number): Promise<voi
         const ch = new MessageChannel();
         ch.port1.onmessage = () => resolve();
         ch.port2.postMessage(null);
+      });
+    window.murlanRealFrame = () =>
+      new Promise((resolve) => {
+        const real = (globalThis as unknown as { __pwClock?: { builtins?: { requestAnimationFrame?: typeof requestAnimationFrame } } }).__pwClock?.builtins?.requestAnimationFrame;
+        if (!real) throw new Error("Playwright's in-page clock no longer keeps the browser's own requestAnimationFrame");
+        real(() => resolve());
       });
     window.murlanStep = (ms) => ordered(ms, window.murlanStepAnimations, (ms) => controller().runFor(ms));
     // Playwright yields a real `setTimeout` after every timer it fires, which a browser clamps to 4 ms: a round of
@@ -255,6 +262,8 @@ export function waitOnHeldClock(page: Page): void {
         if (seen) return seen;
         if (waited >= ${timeout}) throw new Error("waitForFunction: not in ${timeout} ms on the held clock");
         await globalThis.murlanJump(${every});
+        // The browser sends a transition's end or a resize with a frame of its own, which jumps alone outrun.
+        await globalThis.murlanRealFrame();
       }
     })()`);
   }) as Page["waitForFunction"];
