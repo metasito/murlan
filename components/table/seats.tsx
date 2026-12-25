@@ -378,7 +378,7 @@ function SeatRing({
   const { style: acting, mood, play } = useFigureAct(side, u);
   useLandingReaction(landing, (l) => {
     "worklet";
-    if (isBombTier(l.tier) && !l.catchUp && l.by !== seat) play("recoil");
+    if ((isBombTier(l.tier) || l.tier === "royal_straight") && !l.catchUp) play(l.by === seat ? "gloat" : "recoil");
   });
   useEffect(() => standsIn(seat, play), [seat, play]);
   const before = useRef({ passed, won });
