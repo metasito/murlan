@@ -13,3 +13,6 @@ export const PHONES = [
 ] as const;
 
 export type Phone = (typeof PHONES)[number];
+
+/** How many times slower than this machine's a phone's processor is taken to be: Lighthouse's mobile preset. */
+export const PHONE_CPU_RATE = 4;
