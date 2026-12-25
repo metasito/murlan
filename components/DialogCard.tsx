@@ -6,15 +6,14 @@ import { SlabKey } from "@/components/parts/Slab";
 import { Lands } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { Colors, Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const CARD_MAX_W = 420;
 const CLOSE = 36;
 
-/** The dimming a dialog stands on, which lets the screen under it show. */
+/** Where a dialog stands, on the ground AppModal darkens under it. */
 export const dialogBackdrop: ViewStyle = {
   flex: 1,
-  backgroundColor: Colors.overlay,
   justifyContent: "center",
   alignItems: "center",
   padding: Spacing.lg,

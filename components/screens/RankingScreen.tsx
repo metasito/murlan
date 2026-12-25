@@ -20,7 +20,7 @@ import { Portrait } from "@/components/parts/Portrait";
 import { PlaceMedal } from "@/components/PlaceMedal";
 import { podiumMetal } from "@/lib/placement";
 import { Track } from "@/components/parts/Track";
-import { FreePlace } from "@/components/rooms/Places";
+import { FreePlace } from "@/components/rooms/SunkPlace";
 import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";

@@ -147,6 +147,16 @@ export function placeAt({ landscape, places: { x, y, rowH, span, w, gap } }: Row
   return { x: x + (span - all) / 2 + w / 2 + col * (w + near) + (col > 1 ? apart : 0), y: y + row * rowH };
 }
 
+const TRAY_IN = 8;
+
+/** The hollow the first two or the last two stand in, theirs together. */
+export function pairBox(layout: RowLayout, pair: number, count: number): Box {
+  const { k, places: { w, gap, keyY, keyH } } = layout;
+  const [from, to] = [placeAt(layout, pair * 2, count, true), placeAt(layout, pair * 2 + 1, count, true)];
+  const pad = Math.min(TRAY_IN * k, gap * 0.3);
+  return { x: from.x - w / 2 - pad, y: from.y - pad, w: to.x - from.x + w + 2 * pad, h: keyY + keyH + 2 * pad };
+}
+
 export interface WaitingLayout extends PlacesLayout {
   /** What belongs to the room: its code, sending it on, and the bots that can fill it. */
   code: Box;
@@ -163,7 +173,7 @@ export function waitingLayout(window: { width: number; height: number }, insets:
   const { landscape, k, left, action } = layout;
   const gap = 10 * k;
   const end = action.x + action.w;
-  const button = landscape ? Math.max(150, 216 * k) : action.w;
+  const button = landscape ? Math.max(168, 250 * k) : action.w;
   const row = landscape ? { ...left, w: end - button - 1.5 * gap - left.x } : left;
   if (landscape) {
     const h = Math.max(TOUCH_TARGET_MIN, row.h);

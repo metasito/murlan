@@ -20,6 +20,11 @@ export function FriendsLobbyScreen() {
   const [landing] = useState(() => takeQuickLanding("friends"));
   const [table, setTable] = useState(landing?.quick ?? FIRST_QUICK_MODE);
   const [code, setCode] = useState("");
+  const [tried, setTried] = useState(false);
+  if (room && code) {
+    setCode("");
+    setTried(false);
+  }
   const canJoin = roomCodeOf(code) !== null;
 
   // A tap on home's invite card is the player already saying yes, so asking
@@ -50,13 +55,20 @@ export function FriendsLobbyScreen() {
 
   const { submit: join, field } = useGuardedSubmit(async () => {
     if (!canJoin) return;
-    setCode("");
+    setTried(true);
     await joinRoom(code);
   });
   function watch() {
     if (!canJoin) return;
-    setCode("");
+    setTried(true);
     spectateRoom(code);
+  }
+  // Refused, a code stays where it was typed until it is touched.
+  const wrong = tried ? error?.text : undefined;
+  function type(next: string) {
+    setCode(next);
+    setTried(false);
+    if (wrong && error) clearError(error.seq);
   }
 
   const back = useRoomBack({ mode: "friends", quick: table }, landing !== null);
@@ -64,7 +76,7 @@ export function FriendsLobbyScreen() {
 
   const notice = joiningInvite ? (
     <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>
-  ) : error ? (
+  ) : error && !wrong ? (
     <Note of="failed" onDismiss={() => clearError(error.seq)} lines={2}>{error.text}</Note>
   ) : !connected ? (
     <Note of="waiting" lines={1}>{t("onlineLobby.connecting")}</Note>
@@ -72,7 +84,7 @@ export function FriendsLobbyScreen() {
 
   return (
     <RoomScreen>
-      <HubRoom table={table} onTable={setTable} code={code} onCode={setCode} notice={notice} onBack={back} onCreate={create} field={field} onJoin={() => void join()} onWatch={watch} />
+      <HubRoom table={table} onTable={setTable} code={code} onCode={type} wrong={wrong} notice={notice} onBack={back} onCreate={create} field={field} onJoin={() => void join()} onWatch={watch} />
     </RoomScreen>
   );
 }

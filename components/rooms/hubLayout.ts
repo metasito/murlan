@@ -31,18 +31,17 @@ export function hubLayout(window: { width: number; height: number }, insets: Ins
       create: { labelY: at(76), places: { x, y: at(108), w: span, h: 112 * kv }, track: box(238, 58) },
       action: box(312, 60),
       notice: box(384, 48),
-      join: { x, w: span, labelY: at(450), code: box(476, 84), hint: box(576, 60), watch: { ...box(576, 60), w: small }, enter: { ...box(576, 60), x: x + small + apart, w: span - small - apart } },
+      join: { x, w: span, labelY: at(450), code: box(480, 104), hint: box(598, 40), watch: { ...box(652, 60), w: small }, enter: { ...box(652, 60), x: x + small + apart, w: span - small - apart } },
     };
   }
   const tall = stage === "board";
   const w = span * 0.468;
   const right = x + span - w;
   const [label, thing, row, foot] = tall
-    ? [{ y: 172, h: 0 }, { y: 214, h: 190 }, { y: 446, h: 84 }, { y: 562, h: 84 }] as const
-    : [{ y: 74, h: 0 }, { y: 104, h: 104 }, { y: 226, h: 52 }, { y: 296, h: 56 }] as const;
+    ? [{ y: 166, h: 0 }, { y: 214, h: 190 }, { y: 446, h: 84 }, { y: 562, h: 84 }] as const
+    : [{ y: 72, h: 0 }, { y: 104, h: 104 }, { y: 226, h: 52 }, { y: 296, h: 56 }] as const;
   const box = (left: number, { y, h }: { y: number; h: number }): Box => ({ x: left, y: at(y), w, h: Math.max(TOUCH_TARGET_MIN, h * kv) });
-  // The other half is one group, in the middle of the first half's height.
-  const [said, code, keys] = tall ? [{ y: 278, h: 0 }, { y: 320, h: 124 }, { y: 472, h: 84 }] as const : [{ y: 122, h: 0 }, { y: 150, h: 70 }, { y: 238, h: 56 }] as const;
+  // Line for line beside the first half: its code where the places are, its keys where the button is.
   const small = w * WATCH_W;
   const apart = 12 * kv;
   return {
@@ -51,11 +50,11 @@ export function hubLayout(window: { width: number; height: number }, insets: Ins
     action: box(x, foot),
     notice: top,
     join: {
-      x: right, w, labelY: at(said.y),
-      code: { x: right, y: at(code.y), w, h: code.h * kv },
-      hint: box(right, keys),
-      watch: { ...box(right, keys), w: small },
-      enter: { ...box(right + small + apart, keys), w: w - small - apart },
+      x: right, w, labelY: at(label.y),
+      code: { x: right, y: at(thing.y), w, h: thing.h * kv },
+      hint: box(right, row),
+      watch: { ...box(right, foot), w: small },
+      enter: { ...box(right + small + apart, foot), w: w - small - apart },
     },
   };
 }

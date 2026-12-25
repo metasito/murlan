@@ -85,7 +85,7 @@ export function TableRoom({
         {row(1, t("lobby.modeLabel"), <Track options={GAME_MODES.map((value) => ({ value, label: modeLabel(value, t) }))} value={setup.gameMode} onChange={setup.setGameMode} {...at(1)} />)}
         {row(
           2,
-          t("lobby.playerCountLabel"),
+          t(setup.gameMode === "teams" ? "room.teamsNeedFour" : "lobby.playerCountLabel"),
           <Track
             options={COUNTS.map((n) => ({ value: n, label: String(n), a11yLabel: t("lobby.playerCountOptionA11yLabel", { n }) }))}
             value={count as (typeof COUNTS)[number]}
@@ -95,6 +95,7 @@ export function TableRoom({
         )}
       </View>
       <Seats
+        me={mode === "offline" && !user ? t("gameShared.you") : undefined}
         players={setup.players}
         gameMode={setup.gameMode}
         box={room.seats}

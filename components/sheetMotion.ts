@@ -11,6 +11,6 @@ export const SheetIn = {
 /** A dialog lands on the screen: from a little smaller and lower, and solid long before it rests. */
 export const Lands = new Keyframe({
   0: { opacity: 0, transform: [{ translateY: 14 }, { scale: 0.94 }] },
-  30: { opacity: 1, transform: [{ translateY: 6 }, { scale: 0.974 }], easing: Easing.out(Easing.quad) },
+  15: { opacity: 1, transform: [{ translateY: 9 }, { scale: 0.96 }], easing: Easing.out(Easing.quad) },
   100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: Easing.out(Easing.cubic) },
 }).duration(Motion.duration.shift);

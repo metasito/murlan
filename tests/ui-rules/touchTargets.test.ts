@@ -37,7 +37,7 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `BOARD.keys.h * u` face inside a box grown to the floor"],
   ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
-  ["components/rooms/InviteSheet.tsx", 1, "an invite row takes `{ height: ROW_H }` inline, and ROW_H is the token"],
+  ["components/FriendFigure.tsx", 1, "a friend's figure is as wide as its frame, which figureWidth and its callers' least hold over the floor"],
 ];
 
 /**
@@ -458,10 +458,10 @@ test("the votes grow their own box to the floor rather than borrow hitSlop", () 
   assert.match(source, /endMatchVote: \{ minHeight: TOUCH_TARGET_MIN,/);
 });
 
-test("an invite row is a touch target", () => {
-  const source = read("components/rooms/InviteSheet.tsx");
-  assert.match(source, /const ROW_H = TOUCH_TARGET_MIN;/);
-  assert.match(source, /inviteStyles\.row,\s*\{ minHeight: ROW_H \}/);
+test("the key on a friend's frame is a touch target", () => {
+  const source = read("components/FriendFigure.tsx");
+  assert.match(source, /<SlabKey [^>]*style=\{styles\.key\}/);
+  assert.match(read("components/parts/Slab.tsx"), /key: \{ minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN \}/);
 });
 
 // The settings sheet's exit, the rail's knobs and PASSA and GIOCA are rendered at their model's

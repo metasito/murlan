@@ -13,6 +13,8 @@ export interface TableDraft {
   players: PlayerSetupConfig[];
   gameMode: GameMode;
   matchLength: MatchLength;
+  /** How many sat here before they were made teams, who are four. */
+  before?: number;
 }
 
 const FIRST_COUNT: Record<LocalMode, number> = { offline: 4, passAndPlay: 2 };
@@ -59,9 +61,15 @@ export function useTableSetup(mode: LocalMode, carried?: TableDraft): TableSetup
   const atCount = (now: TableDraft, count: number) => seated(mode, count, me, t, now.players);
   return {
     ...draft,
-    setCount: (count) => setDraft((now) => ({ ...now, players: atCount(now, count), gameMode: modeFits(now.gameMode, count) ? now.gameMode : "free_for_all" })),
+    setCount: (count) => setDraft((now) => ({ ...now, players: atCount(now, count), gameMode: modeFits(now.gameMode, count) ? now.gameMode : "free_for_all", before: undefined })),
     setGameMode: (gameMode) =>
-      setDraft((now) => ({ ...now, gameMode, players: modeFits(gameMode, now.players.length) ? now.players : atCount(now, TEAMS_PLAYER_COUNT) })),
+      setDraft((now) => {
+        if (gameMode === now.gameMode) return now;
+        const count = now.players.length;
+        return gameMode === "teams"
+          ? { ...now, gameMode, before: count, players: atCount(now, TEAMS_PLAYER_COUNT) }
+          : { ...now, gameMode, before: undefined, players: atCount(now, now.before ?? count) };
+      }),
     setMatchLength: (matchLength) => setDraft((now) => ({ ...now, matchLength })),
     setPersonality: (seat, id) =>
       setDraft((now) => ({ ...now, players: now.players.map((p, i) => (i === seat ? botSeat(id, now.players.filter((other) => other !== p)) : p)) })),
