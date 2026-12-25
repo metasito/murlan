@@ -191,7 +191,12 @@ test("a banner that comes to home, a room or a page covers no control and moves 
     const before: string[][] = [];
     for (const [i, viewport] of VIEWPORTS.entries()) {
       await page.setViewportSize(viewport);
-      if (i === 0) await open(page);
+      if (i === 0) {
+        await open(page);
+        // What a page is still waiting for moves its controls as it comes, with or without a banner.
+        await page.getByRole("button").first().waitFor();
+        await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
+      }
       await settled(page, 2_000);
       before.push(await boxesOf(page));
     }

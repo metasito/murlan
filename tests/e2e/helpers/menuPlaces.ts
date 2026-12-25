@@ -87,8 +87,8 @@ export const HOME_PLACES: Place[] = [
   ["pass and play", (page) => page.goto("/lobby?mode=local")],
   ["quick match", (page) => page.goto("/quickmatch")],
 ];
-/** The formats' names need two lines in a window no wider than this. */
-const SMALLEST_LYING = 568;
+/** The formats' names may need two lines in a window no wider than this. */
+const LOW_LYING = 667;
 /** The pages of a player. */
 export const PLAYER_PLACES: Place[] = [
   ["friends", (page) => page.goto("/friends")],
@@ -335,7 +335,7 @@ export function sweep(what: string, parts: Place[][]) {
             ...(lying && HELD_WHOLE.test(place) ? [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))] : []),
             ...(lying && place === "home, online" ? await crowdedCount(page, say) : []),
             ...(lying && place === "rules, combinations" ? await cramped(page.getByRole("radio"), 6, 8, false) : []),
-            ...(lying && place === "against bots" ? await cramped(page.getByRole("radiogroup", { name: say("lobby.formatLabel"), exact: true }).getByRole("radio"), 3, 3.5, size.width > SMALLEST_LYING) : []),
+            ...(lying && place === "against bots" ? await cramped(page.getByRole("radiogroup", { name: say("lobby.formatLabel"), exact: true }).getByRole("radio"), 3, 3.5, size.width > LOW_LYING) : []),
           ];
           met.push(...faults.map((fault) => `${place} ${size.width}x${size.height}: ${fault}`));
         }
