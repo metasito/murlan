@@ -59,16 +59,17 @@ export function ScreenHeader({
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
   const [titled, setTitled] = useState(0);
+  const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
+  const fit = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
+  const size = fit < full ? stepDown(fit) : full;
   const named = useNamePlace(inFront && room > 0, {
     left: page.left + head.back + (object ? head.gap + OBJECT : 0) + head.gap,
     width: room,
     taken: subtitle ? undefined : Math.min(room, titled),
     k: head.k,
+    size,
     middle: head.y + head.back / 2,
   });
-  const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
-  const fit = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
-  const size = fit < full ? stepDown(fit) : full;
   const tall = useFontScale() > 1;
   const bar = (
     <View style={[styles.bar, { minHeight: head.back, marginBottom: page.top - head.y - head.back }]} testID="screen-header">
@@ -105,7 +106,7 @@ const styles = StyleSheet.create({
   tabs: { minHeight: HEADER_TABS_H },
   titleBlock: { flex: 1 },
   title: { alignSelf: "flex-start", maxWidth: "100%", fontFamily: Font.display, color: Menu.words },
-  subtitle: Type.body,
+  subtitle: { ...Type.body, color: Menu.line },
   // A control's own margin must not grow the bar past the back target.
   rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },
   /** Larger text makes the control taller than the back target, and the bar with it. */

@@ -13,7 +13,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
@@ -156,7 +156,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <Slab style={[styles.banner, over === "table" && styles.overTable, beside && styles.beside, crossed && styles.crossed, pressed && styles.bannerPressed, zoomed(zoom)]}>
+      <Slab style={[styles.banner, over === "table" && styles.overTable, beside && styles.beside, crossed && styles.crossed, narrow && styles.narrow, pressed && styles.bannerPressed, zoomed(zoom)]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -164,7 +164,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
           onPress={handlePress}
           onPressIn={() => setPressed(true)}
           onPressOut={() => setPressed(false)}
-          style={styles.body}
+          style={[styles.body, narrow && styles.low]}
           accessibilityRole="button"
           accessibilityLabel={a11yLabel}
           {...dismissHint.props}
@@ -177,9 +177,9 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
           )}
           {narrow ? (
             <Text style={[styles.words, styles.close]} numberOfLines={LINES_MAX} {...a11yHidden()}>
-              <Text style={styles.title}>{notification?.title ?? ""}</Text>
-              {"  "}
-              <Text>{notification?.message ?? ""}</Text>
+              {!notification?.brief && <Text style={styles.title}>{notification?.title ?? ""}</Text>}
+              {!notification?.brief && "  "}
+              <Text>{notification?.brief ?? notification?.message ?? ""}</Text>
             </Text>
           ) : (
             <View style={styles.said} {...a11yHidden()}>
@@ -195,7 +195,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
             onPress={close}
             size="m"
             color={Enamel.slab.ink}
-            style={styles.closeBtn}
+            style={[styles.closeBtn, narrow && styles.near]}
           />
         )}
       </Slab>
@@ -221,6 +221,9 @@ const styles = StyleSheet.create({
   overTable: { alignSelf: "center" },
   beside: { alignSelf: "flex-end" },
   crossed: { paddingRight: 0 },
+  /** The cross's own air is enough of a gap. */
+  narrow: { gap: 0, paddingLeft: Spacing.sm },
+  low: { minHeight: TOUCH_TARGET_MIN - Spacing.xxs, paddingVertical: Spacing.xxs },
   body: {
     flexShrink: 1,
     maxWidth: WIDEST,
@@ -235,5 +238,7 @@ const styles = StyleSheet.create({
   words: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: LINE_H, color: Enamel.slab.ink },
   title: { fontFamily: Font.name },
   close: { lineHeight: NARROW_LINE_H },
+  /** Its mark stands in the middle of a target wider than it, which may lie over the end of the words. */
+  near: { marginLeft: -Spacing.cosy },
   closeBtn: { alignItems: "center", justifyContent: "center" },
 });

@@ -97,7 +97,7 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
   useEffect(() => {
     if (user || !accountDeleted.current) return;
     accountDeleted.current = false;
-    showNotification({ type: "done", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
+    showNotification({ type: "done", title: t("settings.deletedTitle"), brief: t("settings.deletedTitle"), message: t("settings.deletedBody") });
     router.replace("/auth");
   }, [user, showNotification, router, t]);
 
