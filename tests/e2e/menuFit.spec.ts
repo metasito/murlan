@@ -20,6 +20,7 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { atRest, settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
+import { stageChrome } from "../../components/rooms/stageChrome.ts";
 import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../lib/storageKeys.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { en } from "../../locales/en.ts";
@@ -476,6 +477,79 @@ async function bring(page: Page, waiting: number): Promise<void> {
   for (let i = 0; i <= waiting; i++) await page.keyboard.press("ArrowRight");
   await atRest(page, '[data-testid="home-play"]');
 }
+
+/** Home is a picture of its own; the tutorial's steps and the sheets stand on a table and in a window. */
+const OFF_THE_PAGE = /^home|^tutorial, |sheet$/;
+/** What stands past the page's own lines on purpose. */
+const PAST: Record<string, RegExp> = {
+  // The keys that turn a long row stand in the margins the row leaves free.
+  friends: /^(Altri amici|Amici precedenti)/,
+};
+
+/** The page's own drawing: every key, field, word and plate that is seen, cut to what scrolls over it. */
+const drawn = (page: Page) =>
+  page.evaluate(() => {
+    const front = [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getBoundingClientRect().width > 0).at(-1) ?? document.body;
+    const out: { what: string; key: boolean; left: number; top: number; right: number; bottom: number }[] = [];
+    for (const el of front.querySelectorAll<HTMLElement>("*")) {
+      const key = el.matches('button, input, [role="button"], [role="radio"], [role="tab"], [role="switch"]');
+      const words = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+      const style = getComputedStyle(el);
+      const plate = style.boxShadow !== "none" && parseFloat(style.borderTopLeftRadius) > 0;
+      if (!(key || words || plate) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      let r: { left: number; top: number; right: number; bottom: number } = el.getBoundingClientRect();
+      if (words && !key) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        r = range.getBoundingClientRect();
+      }
+      let box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflow === "visible") continue;
+        const c = p.getBoundingClientRect();
+        box = { left: Math.max(box.left, c.left), top: Math.max(box.top, c.top), right: Math.min(box.right, c.right), bottom: Math.min(box.bottom, c.bottom) };
+      }
+      if (box.right - box.left < 2 || box.bottom - box.top < 2) continue;
+      out.push({ what: (el.getAttribute("aria-label") ?? el.getAttribute("data-testid") ?? el.textContent ?? "").slice(0, 40), key, ...box });
+    }
+    return out;
+  });
+
+test("every page and every room lying down stands on the same lines: the way back, both sides, the first line and the last", async ({ page, baseURL }) => {
+  test.setTimeout(400_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("lines"));
+  await page.route(/\/api\//, (route) => {
+    const hit = route.request().method() === "GET" && FULL.find(([url]) => url.test(route.request().url()));
+    return hit ? route.fulfill({ json: hit[1] }) : route.continue();
+  });
+  const off: string[] = [];
+  for (const [place, open] of PLACES) {
+    if (OFF_THE_PAGE.test(place)) continue;
+    await page.setViewportSize(WINDOWS[2]);
+    await open(page, (key) => it[key]);
+    for (const size of [WINDOWS[0], WINDOWS[2], WINDOWS[3]]) {
+      await page.setViewportSize(size);
+      await settled(page, SETTLE_CEILING_MS);
+      const { x, span, back, first, last } = stageChrome(size, { top: 0, bottom: 0, left: 0, right: 0 });
+      const things = (await drawn(page)).filter(({ what }) => !PAST[place]?.test(what));
+      const under = things.filter(({ top, bottom }) => (top + bottom) / 2 > back.y + back.h);
+      const way = things.filter(({ key }) => key).sort((a, b) => a.left + a.top - b.left - b.top)[0];
+      const near = (is: number, line: number) => Math.abs(is - line) <= 1.5;
+      const say = (name: string, thing: (typeof things)[number], is: number, line: number) => off.push(`${place} ${size.width}: ${name} of "${thing.what}" is ${Math.round(is)}, not ${Math.round(line)}`);
+      if (!near(way.left, x) || !near(way.top, back.y) || !near(way.right - way.left, back.w)) say("the way back", way, way.left, x);
+      for (const thing of things) {
+        if (thing.left < x - 1.5) say("the left", thing, thing.left, x);
+        if (thing.right > x + span + 1.5) say("the right", thing, thing.right, x + span);
+      }
+      for (const thing of under) {
+        if (thing.top < first - 1.5) say("the top", thing, thing.top, first);
+        if (thing.bottom > last + 1.5) say("the foot", thing, thing.bottom, last);
+      }
+    }
+  }
+  expect(off).toEqual([]);
+});
 
 async function overlapsOf(page: Page, places: typeof PLACES, locale: keyof typeof WORDS): Promise<string[]> {
   const met: string[] = [];
