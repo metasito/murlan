@@ -49,7 +49,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
   ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
-  ["components/PlayerMenu.tsx", 1, "a friend's row, the list's width up to its menu", "friends, a friend"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
   ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],

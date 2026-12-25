@@ -41,8 +41,8 @@ const CARD_TALL = 1.4;
 function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): PlacesLayout {
   const nameSize = Math.max(15, 17 * k);
   const keyH = 28 * Math.max(1, k);
-  // What the name and the key under it leave above the line, on a window where neither gets smaller.
-  const w = Math.min(134 * k, Math.min(146 * kv, 201 * kv - nameSize * 1.25 - keyH - 10 * k) / CARD_TALL);
+  // What the name and the key under it leave above the line, with the hollow of a pair around them, on a window where neither gets smaller.
+  const w = Math.min(134 * k, Math.min(146 * kv, 190 * kv - nameSize * 1.25 - keyH - 6 * k) / CARD_TALL);
   const nameY = Math.min(151 * kv, w * CARD_TALL + 6 * k);
   const left = span * 0.56;
   const between = 20 * k;
@@ -56,7 +56,7 @@ function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): Pl
     top: { x: safe + span * 0.52, y: back.y, w: span * 0.48, h: back.h },
     places: {
       x: safe,
-      y: at(80),
+      y: at(76),
       rowH: 0,
       span,
       w,
@@ -66,7 +66,7 @@ function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): Pl
       keyY: nameY + nameSize * 1.25,
       keyH,
     },
-    line: { x: safe, y: at(281), w: span, h: 20 * kv },
+    line: { x: safe, y: at(283), w: span, h: 20 * kv },
     left: { x: safe, y: barY, w: left - between, h: barH },
     action: { x: safe + left, y: barY, w: span - left, h: barH + 4 * k },
   };
@@ -102,7 +102,7 @@ function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): Place
 function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): PlacesLayout {
   const nameSize = Math.max(14, 17 * k);
   const keyH = 28 * Math.max(1, k);
-  const tall = Math.min(152 * kv, (214 - 8) * kv - nameSize * 1.25 - keyH);
+  const tall = Math.min(152 * kv, (214 - 28) * kv - nameSize * 1.25 - keyH);
   const w = Math.min(span * 0.36, tall / CARD_TALL);
   return {
     landscape,
@@ -122,7 +122,7 @@ function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): 
       keyY: tall + 4 * kv + nameSize * 1.25,
       keyH,
     },
-    line: { x: safe, y: at(506), w: span, h: 36 * kv },
+    line: { x: safe, y: at(494), w: span, h: 48 * kv },
     left: { x: safe, y: at(622), w: span, h: Math.max(TOUCH_TARGET_MIN, 58 * kv) },
     action: { x: safe, y: at(696), w: span, h: Math.max(48, 60 * kv) },
   };

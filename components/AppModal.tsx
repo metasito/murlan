@@ -87,7 +87,7 @@ export function AppModal({
     >
       <OrientationProvider testID="modal-orientation-root">
         {!page && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ground, fades && dark]} {...a11yHidden()} />}
-        <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && held]}>
+        <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && held]} {...a11yHidden(leaving)}>
         {/* A responder rather than a Pressable: react-native-web gives a Pressable a tab index, and
             its modal focuses the first element that takes focus, which would be this hidden one. */}
         {onBackdropPress && (

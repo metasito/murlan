@@ -21,19 +21,18 @@ const FACE = 76;
 /** A page lying down this tall has the figure over the words, and this tall beside them; on less the words and the key have it all. */
 const FIGURE = { over: 400, beside: 180 };
 
-/** One message in the room its page has: the figure over it, beside it, or on a low page not there, and what to do about it under the words. */
-function Said({ mood, title, body, spoken, children }: { mood: Mood; title: string; body?: string; /** All its words are said at once. */ spoken?: string; children?: React.ReactNode }) {
+/** One message in the room its page has: the figure over it, beside it, or on a low page not there, and what to do about it under the words, which are said as one: the key stays outside their group, which on iOS would seal it in. */
+function Said({ mood, title, body, children }: { mood: Mood; title: string; body?: string; children?: React.ReactNode }) {
   const { lying, h } = usePage();
   const over = !lying || h >= FIGURE.over;
   const beside = !over && h >= FIGURE.beside;
-  const hidden = spoken !== undefined && a11yHidden();
   return (
     <View style={[styles.block, !over && styles.low, beside && styles.beside]}>
       {(over || beside) && <Figure name={JESTER} size={FACE} mood={mood} style={styles.face} />}
       <View style={[styles.said, beside && styles.saidBeside]}>
-        <View style={[styles.words, beside && styles.saidBeside]} {...(spoken !== undefined && a11yGroup(spoken))}>
-          <Text style={[styles.title, beside && styles.start]} {...hidden}>{title}</Text>
-          {body !== undefined && <Text style={[styles.body, beside && styles.start]} {...hidden}>{body}</Text>}
+        <View style={[styles.words, beside && styles.saidBeside]} {...a11yGroup(body ? `${title}. ${body}` : title)}>
+          <Text style={[styles.title, beside && styles.start]} {...a11yHidden()}>{title}</Text>
+          {body !== undefined && <Text style={[styles.body, beside && styles.start]} {...a11yHidden()}>{body}</Text>}
         </View>
         {children}
       </View>
@@ -54,12 +53,7 @@ export function LoadingBlock({ label, children }: { label: string; children?: Re
   );
 }
 
-/**
- * A failure with a way out of it. Not grouped, unlike the other blocks in this
- * file: it holds a control, and a group holding a control seals that control
- * inside a leaf on iOS. Two shapes rather than one branching on `retry` — a
- * conditional group is a group the source scan cannot rule on.
- */
+/** A failure with a way out of it. */
 export function ErrorBlock({
   title,
   body,
@@ -108,7 +102,7 @@ export function ErrorBlock({
 
 /** A failure there is no way out of — a replay that will not parse. */
 export function TerminalErrorBlock({ title, body }: { title: string; body: string }) {
-  return <Said mood="sour" title={title} body={body} spoken={`${title}. ${body}`} />;
+  return <Said mood="sour" title={title} body={body} />;
 }
 
 /** Nothing here yet: the jester says so, and says what would fill it. The one thing to do about it stands under it, whole: the figure is what gives way. */
@@ -127,7 +121,7 @@ export function EmptyBlock({
   children?: React.ReactNode;
 }) {
   return (
-    <Said mood={mood} title={title} body={body} spoken={body ? `${title}. ${body}` : title}>
+    <Said mood={mood} title={title} body={body}>
       {action && <MenuButton label={action.label} onPress={action.onPress} variant="secondary" size="sm" fullWidth={false} />}
       {children && <View style={styles.keys}>{children}</View>}
     </Said>

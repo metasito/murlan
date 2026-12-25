@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   words: { alignItems: "center", minHeight: WORDS_H },
   name: { fontFamily: Font.title, color: Enamel.slab.ink, textAlign: "center" },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
-  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: FontSize.xs, color: Enamel.track.ink },
+  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.track.ink },
   edge: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
   key: { flexGrow: 1, flexBasis: 0, marginHorizontal: Spacing.slim },
 });

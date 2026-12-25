@@ -44,12 +44,14 @@ const ONLINE_DOT = 8;
 const LINE_H = 24;
 
 /** The figures' width: lying down as many as fit in one row, otherwise in columns. */
-function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number): { row: boolean; w: number } {
+/** `places`: how many there are to see at least, so that a row begun is whole. */
+function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number): { row: boolean; w: number; places: number } {
   const row = lying && text === 1 && figureWidth(h - LINE_H) < W.most;
   const cut = (n: number) => (across - FIGURE_APART * (n - 1)) / n;
-  if (row) return { row, w: Math.min(figureWidth(h - LINE_H), cut(Math.min(IN_VIEW, Math.max(PLACES, count)))) };
+  if (row) return { row, places: PLACES, w: Math.min(figureWidth(h - LINE_H), cut(Math.min(IN_VIEW, Math.max(PLACES, count)))) };
   const least = across > W.wide ? W.most : W.least;
-  return { row, w: Math.min(W.most, cut(Math.max(2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART))))) };
+  const abreast = Math.max(2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
+  return { row, places: Math.ceil(Math.max(PLACES, count) / abreast) * abreast, w: Math.min(W.most, cut(abreast)) };
 }
 
 export function FriendsScreen() {
@@ -292,7 +294,7 @@ export function FriendsScreen() {
   const loading = lists.some((list) => list.isLoading);
   const online = friends.filter((friend) => onlineIds.has(friend.id));
   const count = (searchResult ? 1 : 0) + gameInvites.length + requests.length + friends.length + sentRequests.length;
-  const { row, w } = figureSize(page, text, count);
+  const { row, w, places } = figureSize(page, text, count);
   // One failure for the page, whichever of its lists did not come.
   const failed = lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
@@ -376,7 +378,7 @@ export function FriendsScreen() {
           <FrameKey plain label={t("friends.cancelRequestA11yLabel", { username: r.username })} words={t("common.cancel")} onPress={() => cancelMutation.mutate(r.id)} />
         </FriendFigure>
       ))}
-      {Array.from({ length: Math.max(0, PLACES - count) }, (_, i) => (
+      {Array.from({ length: Math.max(0, places - count) }, (_, i) => (
         <View key={i} style={{ paddingTop: w * HAT }}>
           <FreePlace w={w} seat={(count + i) % PLACES} />
         </View>

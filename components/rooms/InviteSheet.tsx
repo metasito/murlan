@@ -75,7 +75,7 @@ function OnlineFriends({
       ) : isError && friendsData === undefined ? null : invitable.length === 0 ? (
         <EmptyBlock title={t(onlineFriends.length > 0 ? "room.friendsAllHere" : "room.noFriendsOnline")} />
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.friends}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.toEdges} contentContainerStyle={styles.friends}>
           {invitable.map((friend) => {
             const sent = sentIds.has(friend.id);
             return (
@@ -145,7 +145,8 @@ export function InviteSheet({
 
 const styles = StyleSheet.create({
   card: { maxWidth: SHEET_W },
-  friends: { gap: FIGURE_APART, paddingHorizontal: Spacing.sm },
+  toEdges: { marginHorizontal: -Spacing.lg },
+  friends: { gap: FIGURE_APART, paddingHorizontal: Spacing.lg },
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   words: { flex: 1, alignItems: "flex-start", gap: Spacing.xxs },
   label: { fontFamily: Font.title, fontSize: FontSize.md, color: Enamel.slab.ink },

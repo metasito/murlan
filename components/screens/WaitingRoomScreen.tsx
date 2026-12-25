@@ -318,7 +318,7 @@ export function WaitingRoomScreen() {
             </RoomLine>
           ) : null}
           <RoomLine box={layout.line}>
-            <View style={styles.said}>
+            <View style={[styles.said, !layout.landscape && styles.saidUpright]}>
               {said === "kind" || (dealsItself && said !== "connecting") ? <RoomWords k={k}>{formatText}</RoomWords> : null}
               {said === "connecting" ? (
                 <RoomWords k={k} role="alert">{t("onlineLobby.connecting")}</RoomWords>
@@ -388,6 +388,7 @@ const NARROW = 172;
 
 const styles = StyleSheet.create({
   said: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  saidUpright: { flexDirection: "column", gap: 0 },
   coming: { fontFamily: Font.textStrong },
   code: { flexDirection: "row", alignItems: "center" },
   copy: { flex: 1, alignItems: "center" },
