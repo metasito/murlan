@@ -67,6 +67,10 @@ report-only, and files a red run under `parity`. Locally,
 `npx playwright test --config tests/e2e/playwright.parity.config.ts` runs them all, or one file
 named after it (the default config ignores them, so rule 3's command finds no test).
 
+The same workflow then runs `menuFit` and `menuHeight` with `MENUS_IN_EVERY_WINDOW=1`: every menu page in every
+language and window. A pull request takes Albanian through every window, Italian and English through the shortest
+(`tests/e2e/helpers/menuWindows.ts`).
+
 ## The viewer's own connection
 
 The drop, the hold, give-up, the way back: `tests/ui-rules/ownLink.test.ts` and

@@ -30,7 +30,7 @@ async function drag(page: Page, cards: number) {
 test("a drag and the arrow keys each bring their card to the front and play nothing, and a press on one that waits goes into its room and comes back to it", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   await page.setViewportSize(LANDSCAPE);
-  await openApp(page, baseURL!);
+  await openApp(page, baseURL!, { flies: true });
   await front(page, copy["quickmatch.title"]);
 
   await page.locator(TILE).nth(1).click();
@@ -60,7 +60,7 @@ test("a drag and the arrow keys each bring their card to the front and play noth
 
 test("the pictures are out of the accessibility tree and each waiting card is one named button", async ({ page, baseURL }) => {
   await page.setViewportSize(LANDSCAPE);
-  await openApp(page, baseURL!);
+  await openApp(page, baseURL!, { flies: true });
   await expect(page.locator(TILE)).toHaveCount(3);
   for (const name of await page.locator(TILE).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))) expect(name).toBeTruthy();
   const exposed = await page.locator('[data-testid="home-play"] img').evaluateAll((els) => els.filter((el) => !el.closest('[aria-hidden="true"]')).length);
@@ -70,7 +70,7 @@ test("the pictures are out of the accessibility tree and each waiting card is on
 test("the bots' room is set, left by the way it was entered, and stands as it was set on the next visit", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize(LANDSCAPE);
-  await openApp(page, baseURL!);
+  await openApp(page, baseURL!, { flies: true });
   const two = page.getByRole("radio", { name: copy["quickmatch.mode2Label"] });
 
   await openWay(page, copy["lobby.titleVsBot"]);
@@ -97,7 +97,7 @@ test("the bots' room is set, left by the way it was entered, and stands as it wa
 test("a press on the way into the room is not lost: back turns round, start deals", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize(LANDSCAPE);
-  await openApp(page, baseURL!);
+  await openApp(page, baseURL!, { flies: true });
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await front(page, copy["lobby.titleVsBot"]);

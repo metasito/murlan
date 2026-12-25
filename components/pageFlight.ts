@@ -11,6 +11,7 @@ import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { event } from "@/lib/device/feedback";
+import { e2e } from "@/lib/e2eConfig";
 import { leaveScreen, leavesScreenWith } from "@/lib/goHome";
 import { useOwnedValue } from "@/lib/motion";
 import { useInFront } from "@/lib/useInFront";
@@ -105,7 +106,7 @@ function showUnder(navigation: Navigation | undefined, shown: boolean): void {
  * `through` says that what lies under it is still seen. `modal`: over its screen in a layer of its own.
  */
 export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
-  const reduceMotion = usePrefersReducedMotion();
+  const reduceMotion = usePrefersReducedMotion() || e2e.noFlight;
   const above = useContext(NavigationContext);
   const [navigation] = useState(() => above);
   const seen = useInFront();

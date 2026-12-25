@@ -7,6 +7,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { awaitReturn, backHome, diveToTable, keepDraft, keepWay, keptDraft, land, rises, takeRise, type Landing, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { event } from "@/lib/device/feedback";
+import { e2e } from "@/lib/e2eConfig";
 import { useOwnedValue } from "@/lib/motion";
 import { useSystemBack } from "@/lib/useBackGuard";
 
@@ -27,7 +28,7 @@ type Trip = { mode: HomeMode; way: "in"; taken: boolean } | { mode: HomeMode; wa
  * it goes through the card, and comes up out of the card of the one that was left: `onRise` brings that to the front.
  */
 export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeMode) => void, turn?: SharedValue<number>) {
-  const reduceMotion = usePrefersReducedMotion();
+  const reduceMotion = usePrefersReducedMotion() || e2e.noFlight;
   const clock = useOwnedValue(0);
   const [under] = useState(() => !reduceMotion && rises());
   const heading = useOwnedValue<1 | -1>(under ? -1 : 1);

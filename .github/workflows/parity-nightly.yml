@@ -1,4 +1,4 @@
-# The nightly pixel specs, off the pull request path: they report into the tracker and gate nothing
+# The nightly pixel specs, and the menus in every language and window, off the pull request path: they report into the tracker and gate nothing
 # (docs/agents/suites.md). Dispatched with `record`, it draws the approved look's pictures instead.
 name: Nightly pixel specs
 
@@ -24,7 +24,7 @@ jobs:
   parity:
     name: Nightly pixel specs
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
@@ -69,6 +69,14 @@ jobs:
         timeout-minutes: 50
         run: npx playwright test --config tests/e2e/playwright.parity.config.ts
 
+      # A pull request takes only Albanian through every window (tests/e2e/helpers/menuWindows.ts).
+      - name: The menus in every language and window
+        if: ${{ !cancelled() && !inputs.record }}
+        timeout-minutes: 15
+        env:
+          MENUS_IN_EVERY_WINDOW: "1"
+        run: npx playwright test --config tests/e2e/playwright.config.ts --reporter=list --output=tests/e2e/test-results/menus menuFit menuHeight
+
       - name: Keep the Playwright report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -94,6 +102,7 @@ jobs:
             echo "Locally:"
             echo '```'
             echo "npx playwright test --config tests/e2e/playwright.parity.config.ts"
+            echo "MENUS_IN_EVERY_WINDOW=1 npx playwright test --config tests/e2e/playwright.config.ts menuFit menuHeight"
             echo '```'
           } > parity-failure.md
           title="The nightly pixel specs failed"

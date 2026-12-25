@@ -5,7 +5,10 @@
 
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { ago, button, laidOut, SETTLE_CEILING_MS } from "./helpers/menuPlaces";
+import { LYING } from "./helpers/menuWindows";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 
 const FRIENDS_BUTTON = /^Amici/;
@@ -167,4 +170,56 @@ test("friends screen — an empty page keeps its words together on a tall window
 
   const lastCard = (await page.getByText(copy["friends.emptyFriendsTitle"]).boundingBox())!;
   expect(lastCard.y + lastCard.height).toBeLessThan(1100);
+});
+
+/** The figures lying down: every one that is in the window is there whole, and its words with it. */
+const cutFigures = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="friend-figure"]')].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.right <= 1 || r.left >= innerWidth - 1 || r.bottom <= 1 || r.top >= innerHeight - 1) return [];
+      const name = el.textContent!.slice(0, 24);
+      const boxes = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight }];
+      for (let p = el.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") boxes.push(p.getBoundingClientRect());
+      if (boxes.some((b) => r.right <= b.left + 1 || r.left >= b.right - 1)) return [];
+      const cut = boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1);
+      const words = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1));
+      const wide = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && d.getBoundingClientRect().width > r.width + 1);
+      return [...(cut ? [`${name}: cut by the edge`] : []), ...[...words, ...wide].map((d) => `${name}: "${d.textContent}" is wider than its card`)];
+    })
+  );
+
+test("friends lying down stand whole, however many there are, and the way to the rest is a key", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("many"));
+  const told: string[] = [];
+  for (const many of [5, 7, 13]) {
+    await page.unrouteAll();
+    await page.route(/\/api\/friends/, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const json = path.endsWith("/sent")
+        ? [{ id: "q2", userId: "u8", username: "Teuta", createdAt: new Date(Date.now() - 3 * 60_000).toISOString() }]
+        : path.endsWith("/friends") ? Array.from({ length: many - 1 }, (_, i) => ({ id: `f${i}`, username: `Amico ${i}`, lastSeen: ago(i * 5) })) : [];
+      return route.fulfill({ json });
+    });
+    await page.goto("/friends");
+    await page.getByTestId("friend-figure").first().waitFor();
+    await settled(page, SETTLE_CEILING_MS);
+    for (const size of LYING) {
+      await page.setViewportSize(size);
+      await laidOut(page);
+      const on = button(page, copy["friends.pageOnA11yLabel"]);
+      for (let turn = 0; turn < many; turn++) {
+        for (const fault of await cutFigures(page)) told.push(`${many} at ${size.width}x${size.height}, page ${turn + 1}: ${fault}`);
+        if ((await on.count()) === 0 || !(await on.isEnabled())) break;
+        await on.click();
+        await laidOut(page);
+      }
+      const last = page.getByTestId("friend-figure").filter({ hasText: "Teuta" });
+      if (!(await last.isVisible())) told.push(`${many} at ${size.width}x${size.height}: the last one cannot be come to`);
+    }
+  }
+  expect(told).toEqual([]);
 });

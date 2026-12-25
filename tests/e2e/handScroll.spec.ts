@@ -110,7 +110,7 @@ async function finger(
     });
 
   await send("touchStart", from);
-  if (holdMs > 0) await page.waitForTimeout(holdMs);
+  if (holdMs > 0) await page.waitForTimeout(holdMs); // fixed wait on purpose: the hold's length is what the app reads
   // In steps, not one jump: both the row's travel and the drop slot are read
   // from where the finger is, and one sample is one decision.
   // Paced: Chromium coalesces synthetic touch moves sent back to back, and a
@@ -118,9 +118,9 @@ async function finger(
   const steps = 12;
   for (let i = 1; i <= steps; i++) {
     await send("touchMove", from + ((to - from) * i) / steps, y + ((toY - y) * i) / steps);
-    await page.waitForTimeout(16);
+    await page.waitForTimeout(16); // fixed wait on purpose: a finger's pace, one move a frame
   }
-  await page.waitForTimeout(100);
+  await page.waitForTimeout(100); // fixed wait on purpose: a finger that rests before it lifts throws nothing
   await beforeEnd?.(async (x) => {
     for (let i = 1; i <= steps; i++) {
       await send("touchMove", to + ((x - to) * i) / steps, toY);
