@@ -26,8 +26,8 @@ const CORNER = 40;
 const CORNER_LEAST = 0.4;
 /** Larger text takes this much of what is over the hand. */
 const MOST = 0.62;
-/** The words and the pile under them stand this much lower than the table's own pile, where the hand leaves it: two lines are then clear of the rim. */
-const LOWER = 12;
+/** Between the words and the pile, lying down: two lines are then clear of the rim. */
+const OVER_PILE = 6;
 /** What a seat's hat takes over its medal. */
 const HAT = 42;
 
@@ -109,10 +109,9 @@ export function stageLayout(window: { width: number; height: number }, insets: {
     : { at: upright, nameLine: line(SEAT_LINE.side.name), markLine: line(SEAT_LINE.side.mark) };
   const cardOnFelt = CARD_H(k * pileScale(1));
   const pileH = lying ? cardOnFelt : Math.min(cardOnFelt, room / 2);
-  const lower = Math.max(0, Math.min(LOWER * Math.max(1, k), Math.min(...held(WIDEST).map(({ y }) => y)) - fan(ROW.most).lift - table.anchors.pile.y - pileH / 2));
-  const pile = lying ? { ...table.anchors.pile, y: table.anchors.pile.y + lower } : { x: width / 2, y: Math.max(seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u, table.anchors.pile.y - pileH) + pileH / 2 };
+  const pile = lying ? table.anchors.pile : { x: width / 2, y: Math.max(seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u, table.anchors.pile.y - pileH) + pileH / 2 };
   const said = lying
-    ? { foot: pile.y - pileH / 2 - APART * k, top: headerFoot + APART / 2 }
+    ? { foot: pile.y - pileH / 2 - OVER_PILE * k, top: headerFoot + APART / 2 }
     : { foot: bottom, top: bottom - Math.max(WORDS_H * Math.max(1, k), (bottom - headerFoot - APART * k) * MOST) };
   return {
     lying,

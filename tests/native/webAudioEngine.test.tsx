@@ -3,6 +3,9 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import { MockContext, audioApiState, buffer, type MockNode } from './mocks/audioApi';
 import { gainAt, hitAt, settle, slideThenHit } from './helpers/feedback';
 
+// Jest gives every asset the same id, and the engine keys what it has decoded by id.
+jest.mock('@/lib/device/musicTracks', () => ({ TRACKS: { menu: () => 101, hand: () => 102 } }));
+
 const OUTPUT_LATENCY_S = 0.04;
 const DECODED = 'decoded';
 
@@ -120,14 +123,24 @@ describe('the web audio engine', () => {
     expect(gainAt(menu.outputs[0], t + 0.59)).toBeLessThan(0.05);
   });
 
-  it('a track leaving after a long sting plays on until it has faded', async () => {
+  it('plays the old loop until the new one is decoded, and holds the two only while they cross', async () => {
     const engine = await engineAfterTap();
     engine.music('menu');
-    await settle(1000);
-    engine.music('hand', { at: performance.now() + 20_000 });
+    await settle(2000);
     const [menu] = started();
-    const end = Math.max(...started().filter((n) => n.outputs[0] === menu.outputs[0]).map((n) => n.startedAt! + n.buffer!.duration));
-    expect(end).toBeGreaterThanOrEqual(ctx!.currentTime + 20 + 0.6 - OUTPUT_LATENCY_S);
+    const playing = menu.outputs[0];
+    let arrive!: () => void;
+    ctx!.decodeAudioData = () => new Promise((done) => (arrive = () => done(buffer(DECODED, 48000))));
+    engine.music('hand');
+    await settle(3000);
+    expect(started().every((n) => n.outputs[0] === playing)).toBe(true);
+    expect(gainAt(playing, ctx!.currentTime)).toBeCloseTo(1, 2);
+    arrive();
+    await settle(100);
+    expect(started().some((n) => n.outputs[0] !== playing)).toBe(true);
+    expect(engine.engineStats().resident).toBe(2);
+    await settle(1000);
+    expect(engine.engineStats().resident).toBe(1);
   });
 
   it('what failed to load is asked for again at the next gesture, effects and music both', async () => {

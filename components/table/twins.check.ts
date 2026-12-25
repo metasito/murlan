@@ -2,6 +2,8 @@
 // satisfy its native module's type, or a caller compiles against an export web does not have.
 import type * as particleLayer from "./particleLayer";
 import * as particleLayerWeb from "./particleLayer.web";
+import type * as settingsSheetSlot from "./settingsSheetSlot";
+import * as settingsSheetSlotWeb from "./settingsSheetSlot.web";
 import type * as CaptureSlot from "../CaptureSlot";
 import * as CaptureSlotWeb from "../CaptureSlot.web";
 import type * as ReplaySlot from "../ReplaySlot";
@@ -11,4 +13,4 @@ import * as menuSlotsWeb from "../menuSlots.web";
 import type * as roomsSlot from "../rooms/roomsSlot";
 import * as roomsSlotWeb from "../rooms/roomsSlot.web";
 
-export const twins: [typeof CaptureSlot, typeof menuSlots, typeof particleLayer, typeof ReplaySlot, typeof roomsSlot] = [CaptureSlotWeb, menuSlotsWeb, particleLayerWeb, ReplaySlotWeb, roomsSlotWeb];
+export const twins: [typeof CaptureSlot, typeof menuSlots, typeof particleLayer, typeof ReplaySlot, typeof roomsSlot, typeof settingsSheetSlot] = [CaptureSlotWeb, menuSlotsWeb, particleLayerWeb, ReplaySlotWeb, roomsSlotWeb, settingsSheetSlotWeb];

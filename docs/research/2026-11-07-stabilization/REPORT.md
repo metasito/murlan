@@ -90,7 +90,7 @@ makes the owner the reviewer of the target. A target that moves with the code ho
 
 **Evidence.**
 
-- **The table never rests.** The lamp sways forever (`components/table/lampRig.ts`), so up to three
+- **The table never rests.** The lamp sways forever (`lampRig.ts`), so up to three
   full-screen canvases repaint at device resolution every frame. These are the felt, the hand shade
   and the particles.
 - **Every card is layered.** Each card carries 12–20 DOM nodes and 5–8 animated values. The 39

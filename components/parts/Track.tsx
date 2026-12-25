@@ -38,8 +38,8 @@ const VIEWS_TALL = 1.3;
 const KEY_SIDE = 3;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
 const LETTER = { word: 0.56, line: 0.53, detail: 0.46 };
-/** `lined`: the least where that alone keeps every label on one line. */
-const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, lined: 13, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.xs };
+/** `lined`: how much smaller than what is read a line may come out by the letters' shares, which are a little generous, where that alone keeps every label on one: it is set at what is read all the same. */
+const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, lined: 0.93 * FontSize.sm, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.xs };
 const LEADING = 1.2;
 const NEARLY = 0.9;
 /** How much of two lines a label's words can fill, breaking only between them. */
@@ -78,12 +78,12 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
   return { label: set(Math.min(twoLines ? SIZE.wrapped * large : Infinity, ...label)), detail: twoLines ? SIZE.detailFloor : set(detail), detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
 }
 
-function Words({ option, size, w, k, ink }: { option: TrackOption<unknown>; size: ReturnType<typeof sizesOf>; /** The key's. */ w: number; k: number; ink: string }) {
+function Words({ option, size, w, k, ink, oneLine }: { /** The key was cut to its label's one line. */ oneLine: boolean; option: TrackOption<unknown>; size: ReturnType<typeof sizesOf>; /** The key's. */ w: number; k: number; ink: string }) {
   const { label } = option;
-  const maxWidth = label.includes(" ") ? Math.max(w - 2 * AIR * k, longestWord(label) * LETTER.word * size.label) : undefined;
+  const maxWidth = !oneLine && label.includes(" ") ? Math.max(w - 2 * AIR * k, longestWord(label) * LETTER.word * size.label) : undefined;
   return (
     <>
-      <Text {...a11yHidden()} numberOfLines={2} adjustsFontSizeToFit style={[styles.label, { maxWidth, fontSize: size.label, lineHeight: size.label * LEADING, color: ink }]}>
+      <Text {...a11yHidden()} numberOfLines={oneLine ? 1 : 2} adjustsFontSizeToFit style={[styles.label, { maxWidth, fontSize: size.label, lineHeight: size.label * LEADING, color: ink }]}>
         {label}
       </Text>
       {option.detail ? (
@@ -149,7 +149,9 @@ export function Track<T extends string | number>({
   const lined = lineCutsOf(options, width, 2 * (pad + AIR * k));
   const breaks = !columns && !options.some(({ detail }) => detail) && !onOne(even, evenly) && !onOne(byWords, worded);
   const line = lined.letter / LETTER.line / text;
-  const [cuts, size] = breaks && line >= SIZE.lined * Math.max(1, k) ? [lined.cuts, { ...evenly, label: Math.min(SIZE.word * Math.max(1, k), Math.floor(line)) }] : equal ? [even, evenly] : [byWords, worded];
+  const oneLine = breaks && line >= SIZE.lined * Math.max(1, k);
+  const fits = Math.min(SIZE.word * Math.max(1, k), line);
+  const [cuts, size] = oneLine ? [lined.cuts, { ...evenly, label: text > 1 ? fits : Math.max(FontSize.sm, stepDown(fits)) }] : equal ? [even, evenly] : [byWords, worded];
   const chosen = Math.max(0, options.findIndex((option) => option.value === value));
   const boxOf = (i: number) => {
     const column = i % across;
@@ -207,7 +209,7 @@ export function Track<T extends string | number>({
             style={[styles.option, { left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }]}
           >
             <View style={[styles.words, { maxWidth: box.w }]}>
-              <Words option={option} size={size} w={box.w} k={k} ink={i === chosen && !sliding ? Enamel.ivory.ink : Enamel.track.ink} />
+              <Words option={option} size={size} w={box.w} k={k} oneLine={oneLine} ink={i === chosen && !sliding ? Enamel.ivory.ink : Enamel.track.ink} />
             </View>
           </Pressable>
         );
@@ -219,7 +221,7 @@ export function Track<T extends string | number>({
               const box = boxOf(i);
               return (
                 <View key={String(option.value)} style={[styles.printed, { left: box.x, top: box.y - pad, width: box.w, height: rowH }]}>
-                  <Words option={option} size={size} w={box.w} k={k} ink={Enamel.ivory.ink} />
+                  <Words option={option} size={size} w={box.w} k={k} oneLine={oneLine} ink={Enamel.ivory.ink} />
                 </View>
               );
             })}

@@ -19,7 +19,8 @@ export function PagedRow({ w, h, abreast, between, rows, apart, middle, children
   const page = rows * abreast;
   // On two rows a page is always whole, so that nobody is read twice.
   const across = rows === 1 ? figures.length : Math.ceil(figures.length / page) * abreast;
-  const stands = (column: number) => Array.from({ length: rows }, (_, row) => figures[Math.floor(column / abreast) * page + row * abreast + (column % abreast)]);
+  // What the row snaps to: a figure, or a whole page, which holds its rows one after the other as they are read.
+  const span = rows === 1 ? 1 : abreast;
   const last = Math.max(0, across - abreast);
   const here = Math.min(at, last);
   // A window that changes size keeps its place in the row, at the edge of a figure as before.
@@ -52,11 +53,18 @@ export function PagedRow({ w, h, abreast, between, rows, apart, middle, children
         style={[styles.row, { width: abreast * step, marginLeft: -between / 2 }]}
         testID="paged-row"
       >
-        {Array.from({ length: across }, (_, column) => {
-          const pair = stands(column);
+        {Array.from({ length: across / span }, (_, block) => {
+          const held = figures.slice(block * rows * span, (block + 1) * rows * span);
           return (
-            <View key={React.isValidElement(pair[0]) ? pair[0].key : column} style={{ width: step, paddingHorizontal: between / 2, gap: apart }}>
-              {column < upTo && pair.map((figure, i) => <View key={i} style={[styles.place, { height: h }]}>{figure}</View>)}
+            <View key={React.isValidElement(held[0]) ? held[0].key : block} style={{ width: span * step, gap: apart }}>
+              {block * span < upTo &&
+                Array.from({ length: rows }, (_, line) => (
+                  <View key={line} style={[styles.line, { height: h }]}>
+                    {held.slice(line * span, (line + 1) * span).map((figure, i) => (
+                      <View key={React.isValidElement(figure) ? figure.key : i} style={[styles.place, { width: step, paddingHorizontal: between / 2 }]}>{figure}</View>
+                    ))}
+                  </View>
+                ))}
             </View>
           );
         })}
@@ -71,6 +79,7 @@ const styles = StyleSheet.create({
   row: { flexGrow: 0, alignSelf: "flex-start" },
   // A row hands its height on, so a key at the foot stands in line with the rest.
   place: { flexDirection: "row" },
+  line: { flexDirection: "row" },
   key: { position: "absolute" },
   half: { top: "50%", marginTop: -TOUCH_TARGET_MIN / 2 },
 });

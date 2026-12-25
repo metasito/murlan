@@ -23,9 +23,6 @@ const table: BenchContext = {
   sleep: async () => {},
   frames: (on) => void log.push(`frames ${on}`),
   armFrames: async (on) => void log.push(`arm ${on}`),
-  feltSample: async () => {
-    throw new Error('unused');
-  },
   gallery: {},
   showNotice: () => {},
 };

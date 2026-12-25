@@ -29,7 +29,7 @@ const GAIN_JITTER = 0.08;
 const PITCH_JITTER = 0.04;
 const RAMP_TAUS = 3;
 const FADE_TAUS = 5;
-const UNTIL_TAU_S = 0.05;
+const UNTIL_FADE_S = 0.25;
 
 const ONSET_DB = -40;
 const HIT_DB = -14;
@@ -148,34 +148,35 @@ interface Voice {
 }
 
 /** Fades a playing voice out from `t`; returns when it stops. */
-export function fadeOut(voice: Voice, t: number): number {
-  glide(voice.gain.gain, 0, t, UNTIL_TAU_S);
-  const end = t + UNTIL_TAU_S * FADE_TAUS;
-  voice.source.stop(end);
-  return end;
+export function fadeOut(voice: Voice, t: number, fadeS = UNTIL_FADE_S): number {
+  fadeToSilence(voice.gain.gain, t, fadeS);
+  voice.source.stop(t + fadeS);
+  return t + fadeS;
 }
 
-interface Sent<S> { source: S; startsAt: number }
+interface Sent<V> { voice: V; startsAt: number }
 
 /** Every voice of a sound that a `cut` may stop, on the engine's own clock: those yet to start, or the last one sent if all have. */
-export class SentVoices<S extends { stop(t: number): unknown }> {
-  private readonly sent = new Map<SoundId, Sent<S>[]>();
+export class SentVoices<V extends Voice> {
+  private readonly sent = new Map<SoundId, Sent<V>[]>();
 
-  add(id: SoundId, source: S, startsAt: number, now: number): void {
-    this.sent.set(id, [...this.waiting(id, now), { source, startsAt }]);
+  add(id: SoundId, voice: V, startsAt: number, now: number): void {
+    this.sent.set(id, [...this.waiting(id, now), { voice, startsAt }]);
   }
 
-  cut(id: SoundId, now: number): void {
+  /** `fadeS` is for one already sounding; one yet to start has nothing to fade. */
+  cut(id: SoundId, now: number, fadeS = 0): void {
     const waiting = this.waiting(id, now);
-    for (const { source } of waiting.length > 0 ? waiting : (this.sent.get(id) ?? []).slice(-1)) {
+    for (const { voice } of waiting.length > 0 ? waiting : (this.sent.get(id) ?? []).slice(-1)) {
       try {
-        source.stop(now);
+        if (waiting.length > 0 || fadeS === 0) voice.source.stop(now);
+        else fadeOut(voice, now, fadeS);
       } catch {}
     }
     this.sent.delete(id);
   }
 
-  private waiting(id: SoundId, now: number): Sent<S>[] {
+  private waiting(id: SoundId, now: number): Sent<V>[] {
     return (this.sent.get(id) ?? []).filter((v) => v.startsAt > now);
   }
 }

@@ -223,9 +223,9 @@ test("doneScenarios names what finished cleanly on a Release bundle: not an erro
   const run = (session: string, name: string, error: string | null = null) => [start(session, name), end(session, name, error)];
   const rows = [
     { session: "a", ...release }, ...run("a", "idle"), ...run("a", "tapBurst", "Error: boom"), ...run("a", "soak", "interrupted: left the screen"),
-    start("a", "restCost"),
+    start("a", "dealBurst"),
     { session: "d", ...release, dev: true }, ...run("d", "pulseCost"),
-    { session: "b", ...release }, ...run("b", "feltOpaque"), ...run("b", "idle", "Error: later failure"),
+    { session: "b", ...release }, ...run("b", "sustained"), ...run("b", "idle", "Error: later failure"),
   ];
-  assert.deepEqual(doneScenarios(rows).sort(), ["feltOpaque"]);
+  assert.deepEqual(doneScenarios(rows).sort(), ["sustained"]);
 });

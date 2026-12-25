@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { LookBack } from "@/components/LookBack";
 import { boxStyle } from "@/components/boxStyle";
@@ -8,8 +8,10 @@ import { lean, lookPlaces, type LookPlaces } from "@/components/lookPlaces";
 import { fitSize } from "@/components/nameFit";
 import type { Page } from "@/components/pageFrame";
 import { useCloth } from "@/components/table/cloth";
-import { CLOTH_ART } from "@/components/table/tableArt";
+import { clothCopyFor } from "@/components/table/clothRect";
+import { TABLE_COPIES } from "@/components/table/tableArt";
 import { rimWideFor, TablePicture } from "@/components/table/tablePicture";
+import { turnGlow } from "@/components/table/turnGlow";
 import { useTextRoom } from "@/components/textRoom";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
@@ -18,7 +20,8 @@ import { CARD_BACK_IDS, cardBackNameKey, TABLE_FELT_IDS, type CardBackId, type T
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { fetchPictures } from "@/lib/pictures";
+import { fetchInTurn } from "@/lib/pictures";
+import { useDensity } from "@/lib/sharp";
 import { Font, Menu, Motion, motionMs, Type } from "@/lib/theme";
 import { clamp01, eased, mix } from "@/lib/timeline/easing";
 
@@ -42,6 +45,9 @@ const LIFT = 0.16;
 export const lookFits = (page: Page, text: number) => places(page, text).h <= page.h;
 
 const tableWide = ({ across, left, right, top, h, foot }: Page) => Math.max((across + left + right) * (1 + 2 * PAST), rimWideFor(h + foot + BEHIND_TITLE));
+
+/** The table's rim behind the page: past the window at either side. */
+const rimBehind = (page: Page, { width, height }: { width: number; height: number }) => ({ x: (width - tableWide(page)) / 2, y: page.top - BEHIND_TITLE, w: tableWide(page), h: height });
 
 const places = (page: Page, text: number) => lookPlaces({ w: page.across, h: page.h, foot: page.foot, lying: page.lying, rail: tableWide(page) * RAIL - BEHIND_TITLE, backs: CARD_BACK_IDS.length, cloths: CLOTHS.length, text });
 
@@ -70,14 +76,10 @@ function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null;
   const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [{ scale: mix(SPOT, 1, come.get()) }] }));
   const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [{ scale: 1 / mix(SPOT, 1, come.get()) }] }));
   const light = { w: chosen.w * LIGHT.w, h: chosen.h * LIGHT.h };
-  const top = page.top - BEHIND_TITLE;
-  const across = tableWide(page);
   const table = (
-    <TablePicture cloth={cloth} rim={{ x: (width - across) / 2, y: top, w: across, h: height }}>
-      <Image
-        source={CLOTH_ART[cloth].seat()}
-        resizeMode="stretch"
-        style={[styles.at, boxStyle({ x: left + chosen.x + (chosen.w - light.w) / 2, y: page.top + chosen.y + (chosen.h - light.h) / 2, ...light })]}
+    <TablePicture cloth={cloth} rim={rimBehind(page, { width, height })}>
+      <View
+        style={[turnGlow(cloth, "seat"), styles.at, boxStyle({ x: left + chosen.x + (chosen.w - light.w) / 2, y: page.top + chosen.y + (chosen.h - light.h) / 2, ...light })]}
         {...a11yHidden()}
       />
     </TablePicture>
@@ -98,7 +100,15 @@ export function LookGround({ page }: { page: Page }) {
   const { cloth } = useSettings();
   const layers = useLayers(useCloth());
   const pressed = CLOTHS.findIndex((id) => id === (cloth ?? BY_MODE));
-  useEffect(() => fetchPictures(TABLE_FELT_IDS.map((id) => CLOTH_ART[id].table())), []);
+  const window = useOrientedWindow();
+  const copy = clothCopyFor(rimBehind(page, window), window, useDensity());
+  useEffect(() => {
+    let wanted = true;
+    void fetchInTurn([TABLE_FELT_IDS.map((id) => TABLE_COPIES[id].whole()), ...TABLE_FELT_IDS.map((id) => [TABLE_COPIES[id][copy]()])], () => wanted);
+    return () => {
+      wanted = false;
+    };
+  }, [copy]);
   return (
     <View testID="look-cloth" style={styles.whole} {...a11yHidden()}>
       {layers.map(({ value, id }) => (

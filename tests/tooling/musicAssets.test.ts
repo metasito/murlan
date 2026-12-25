@@ -67,8 +67,8 @@ test("the STREAMINFO reader reads a planted header", () => {
   assert.deepEqual(streamInfo(b), { sampleRate: 48000, channels: 2, bits: 16, samples: 1315611 });
 });
 
-/** Thirty-two bars and forty: whole bars of one tempo, so a change of screen changes the arrangement and never the beat. */
-const SAMPLES: Record<string, number> = { menu: 3_840_000, hand: 4_800_000 };
+/** Sixteen bars and twenty-four: whole bars of one tempo, so a change of screen changes the arrangement and never the beat. */
+const SAMPLES: Record<string, number> = { menu: 1_920_000, hand: 2_880_000 };
 
 test("each FLAC is 48 kHz 16-bit stereo, the WebM's length, and not a silent stub", () => {
   for (const track of tracksFor("musicTracks.ts", "flac")) {

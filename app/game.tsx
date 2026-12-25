@@ -36,8 +36,8 @@ const HAND_OFF_W = 104;
 export default function GameScreen() {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
-  const { gameState, playCards, passTurn } = useLocalTable();
-  const { resetGame, restored } = useLocalSession();
+  const { gameState, restored, playCards, passTurn } = useLocalTable();
+  const { resetGame } = useLocalSession();
   const { exchangeAnnouncing, exchangeAnnounceData, chooseExchangeCard, acknowledgeExchange } = useLocalExchange();
   const { match, startNewMatch } = useLocalMatch();
   const driver = useOfflineDriver(confirming !== null);

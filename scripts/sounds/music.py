@@ -7,15 +7,14 @@ import glob, subprocess, sys, tempfile
 import numpy as np
 import soundfile as sf
 from scipy import signal
-import effects, webm
+import effects, thin, webm
 from band import R, Drums, comp, eq, insts, pan, rd, room
 from dsp import lufs
 from sources import ROOT, SR
 
 OUT = ROOT / "assets/music"
 KBPS = dict(menu=80, hand=64)
-# Where in the ring the file starts: moved until the encoded join is well under tests/e2e/musicLoops.spec.ts's limit.
-START = dict(menu=-480, hand=0)
+DEPTH = 17
 IN = insts()
 KIT = Drums()
 PAN = dict(
@@ -369,41 +368,28 @@ def ride(s, b0, n, fill=(), v=0.5):
 
 
 def menu(bpm=96, seed=3):
-    s = Song(bpm, 32, seed=seed)
-    full = A_CH + A2_CH + B_CH + A_CH
+    s = Song(bpm, 16, seed=seed)
+    full = A2_CH + B_CH
     bassline(s, 1, full)
     groove(s, 1, 8, "soft", (8,))
-    groove(s, 9, 8, "soft", (16,))
-    ride(s, 17, 8, (24,), 0.44)
-    groove(s, 25, 8, "soft", (32,))
-    for b in list(range(9, 17)) + list(range(25, 33)):  # the kit opens up in the second and the last eight, without more hats
+    ride(s, 9, 8, (16,), 0.44)
+    for b in range(1, 9):  # the kit opens up under the tune, without more hats
         for x in (2, 4):
             s.drum("snare/center", b, x, 0.3, late=0.008)
         s.drum("flatride/ride", b, 1, 0.22) if b % 2 else None
-    comping(s, 1, A_CH, 0.36)
-    comping(s, 9, A2_CH, 0.42)
-    comping(s, 17, B_CH, 0.32)
-    comping(s, 25, A_CH, 0.44)
-    keys(s, 1, A_CH, 0.24)
-    keys(s, 9, A2_CH, 0.28)
-    keys(s, 17, B_CH, 0.36)
-    keys(s, 25, A_CH, 0.3)
-    lead(s, 1, TUNE_A + END_D, 0.56, ("pizz", "lute"), 0)
-    lead(s, 1, TUNE_A[:7] + TUNE_A[13:20], 0.5, ("cello",), 0)
-    lead(s, 9, TUNE_A + END_F, 0.6, ("pizz", "lute", "clS"), 12)
-    lead(s, 17, TUNE_B, 0.56, ("cl",), 0)
-    lead(s, 25, TUNE_A + END_D, 0.66, ("pizz", "cello", "clS", "lute"), 12)
-    for b in (2, 10, 26):
-        bow(s, b, 0.5 if b == 2 else 0.6)
-    for b in (4, 12, 28):
-        bow(s, b, 0.5, ((2.5, 33), (3, 40), (3.5, 33)))
-    for b in (8, 32):
-        bow(s, b, 0.55, ((3, 38),))
-    trumpet(s, 18, ((3.5, 67, 0.4), (4, 64, 0.4), (4.5, 60, 0.45)), 0.45)
-    trumpet(s, 20, ((3.5, 65, 0.4), (4, 62, 0.4), (4.5, 57, 0.45)), 0.45)
-    trumpet(s, 22, ((3.5, 64, 0.4), (4, 60, 0.4), (4.5, 67, 0.45)), 0.45)
-    trumpet(s, 24, ((3, 61, 0.4), (3.5, 64, 0.4)), 0.45)
-    for b, x, m, v in ((16, 3, 41, 0.5), (16, 4, 36, 0.55), (24, 1, 33 + 12, 0.5), (32, 3, 38, 0.6), (32, 4, 33 + 12, 0.4), (32, 4.5, 33 + 12, 0.5)):
+    comping(s, 1, A2_CH, 0.42)
+    comping(s, 9, B_CH, 0.32)
+    keys(s, 1, A2_CH, 0.28)
+    keys(s, 9, B_CH, 0.36)
+    lead(s, 1, TUNE_A + END_F, 0.6, ("pizz", "lute", "clS"), 12)
+    lead(s, 9, TUNE_B, 0.56, ("cl",), 0)
+    bow(s, 2, 0.6)
+    bow(s, 4, 0.5, ((2.5, 33), (3, 40), (3.5, 33)))
+    trumpet(s, 10, ((3.5, 67, 0.4), (4, 64, 0.4), (4.5, 60, 0.45)), 0.45)
+    trumpet(s, 12, ((3.5, 65, 0.4), (4, 62, 0.4), (4.5, 57, 0.45)), 0.45)
+    trumpet(s, 14, ((3.5, 64, 0.4), (4, 60, 0.4), (4.5, 67, 0.45)), 0.45)
+    trumpet(s, 16, ((3, 61, 0.4), (3.5, 64, 0.4)), 0.45)
+    for b, x, m, v in ((8, 3, 41, 0.5), (8, 4, 36, 0.55), (16, 1, 33 + 12, 0.5)):
         s.timp(b, x, m, v)
     return s
 
@@ -412,18 +398,14 @@ MENU_LV = dict(kit=-22, bass=-20, lead=-20, lute=-25, wind=-23.5, comp=-26, rh=-
 
 
 def table(bpm=96, seed=11):
-    s = Song(bpm, 40, seed=seed)
-    full = A_CH + A2_CH + B_CH + A_CH + A2_CH[:6] + A_CH[6:]
+    s = Song(bpm, 24, seed=seed)
+    full = A_CH + A2_CH + B_CH
     bassline(s, 1, full, 0.5, 0.5)
-    groove(s, 1, 40, "table", (24,))
+    groove(s, 1, 24, "table", (24,))
     keys(s, 1, full, 0.26)
     comping(s, 1, A_CH, 0.26, "thin")
     comping(s, 17, B_CH, 0.28, "thin")
-    comping(s, 33, A_CH, 0.3, "pizz")
-    M = TUNE_A[:7]
-    lead(s, 9, M, 0.4, ("lute",), 0)
-    lead(s, 25, M, 0.36, ("cl",), 0)
-    lead(s, 37, [(b - 4, bt, m, l) for b, bt, m, l in TUNE_A if (b, bt) >= (4, 4) and (b, bt) < (5, 4)], 0.34, ("pizz",), 0)
+    lead(s, 9, TUNE_A[:7], 0.4, ("lute",), 0)
     for b, c in (
         (3, "F9"),
         (7, "A7b"),
@@ -431,15 +413,11 @@ def table(bpm=96, seed=11):
         (15, "C13"),
         (19, "Am7"),
         (23, "Eb"),
-        (29, "Bb"),
-        (31, "C13"),
     ):  # small spread chords from the plucked keyboard
         for j, m in enumerate(CH[c][1]):
             s.play("lute", b, 3 + j * 0.5, m, 1.2, 0.3, "lute", rel=0.3)
-    for b in (10, 26):
-        bow(s, b, 0.36, ((2.5, 38), (3, 41), (3.5, 38)), False)
+    bow(s, 10, 0.36, bsn=False)
     s.timp(24, 4, 33 + 12, 0.35)
-    s.timp(40, 3, 38, 0.3)
     return s
 
 
@@ -487,9 +465,10 @@ def main(only):
             effects.encode(effects.finish(x.mean(1), *effects.LEVELS["match_won"], 0.0105), effects.OUT / "match_won.mp3")
             continue
         with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
-            sf.write(wav.name, np.roll(x, -START[name], axis=0), SR, subtype="FLOAT")
+            sf.write(wav.name, x, SR, subtype="FLOAT")
             webm.make(wav.name, OUT / f"{name}.webm", KBPS[name])
-            flac = ["-map_metadata", "-1", "-c:a", "flac", "-compression_level", "12", "-sample_fmt", "s16"]
+            sf.write(wav.name, thin.thin(x, SR, DEPTH), SR, subtype="PCM_16")
+            flac = ["-map_metadata", "-1", "-c:a", "flac", "-compression_level", "12", "-frame_size", str(thin.BLOCK)]
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav.name, *flac, OUT / f"native/{name}.flac"], check=True)
 
 

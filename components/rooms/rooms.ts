@@ -1,8 +1,11 @@
 /** What home needs to fly into a room. On web it comes with the inner screens, after the first load: until then a room simply opens. */
+import { PixelRatio } from "react-native";
 import { framePictures } from "@/components/parts/Frame";
 import { portraitPictures } from "@/components/parts/Portrait";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
-import { tablePictures } from "@/components/table/tableArt";
+import { TABLE_COPIES, tablePictures } from "@/components/table/tableArt";
+import { clothCopyFor } from "@/components/table/clothRect";
+import { tableLayout } from "@/components/tableLayout";
 import type { TableFeltId } from "@/lib/cosmetics";
 import type { Locale } from "@/lib/i18n";
 import { linkPictures } from "./CodeTiles";
@@ -20,5 +23,10 @@ export const bringsObject = (draft: RoomDraft): boolean => !("table" in draft) |
 /** Every picture a room's things are drawn from. */
 export const roomPictures = (): number[] => [...framePictures(), ...portraitPictures(), ...suitPictures(), ...linkPictures()];
 
-/** Every picture a table out of any of the rooms opens with. */
-export const tableOfRooms = (chosen: TableFeltId | null, locale: Locale): number[] => tablePictures(chosen ? [chosen] : Object.values(CLOTH_OF_MODE), locale);
+/** Every picture a table out of any of the rooms opens with in this window, a browser's: its cloth sharp last. */
+export function tableOfRooms(chosen: TableFeltId | null, locale: Locale, window: { width: number; height: number }): number[] {
+  const cloths = chosen ? [chosen] : Object.values(CLOTH_OF_MODE);
+  const { rim } = tableLayout({ ...window, insets: { top: 0, right: 0, bottom: 0, left: 0 } });
+  const copy = clothCopyFor(rim, window, PixelRatio.get());
+  return [...tablePictures(cloths, locale), ...cloths.map((id) => TABLE_COPIES[id][copy]())];
+}

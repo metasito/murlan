@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, View, StyleSheet } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
@@ -677,25 +677,56 @@ function liveFrom(drawn: () => CardPose & { x: number; y: number }, scale: numbe
   };
 }
 
+/** The longest the row waits for a gap between frames. */
+const LAID_BY_MS = 100;
+
+/** What a move changes of the row, and all of its cards with it. */
+type LaidHand = Pick<React.ComponentProps<typeof StraightHand>, "cards" | "store" | "onActivate" | "isMyTurn" | "large" | "lit" | "onReorder" | "play">;
+
+/**
+ * The row as it is laid out. After a move the hand closes up and turns to the size it waits at, which draws
+ * every card anew: the table changes first, with the played cards gone, and the row follows in slices between
+ * frames, or whole once it is due: every other update of the table starts the slices again. `gone` is the
+ * cards already off a row still laid out with them. A row that must answer at once does.
+ */
+function useLaidHand(asked: LaidHand, atOnce: boolean): LaidHand & { gone: readonly string[] } {
+  const [laid, setLaid] = useState(asked);
+  const left = asked.cards.length > 0 && asked.cards.every((c) => laid.cards.some((was) => was.id === c.id));
+  const follows = laid !== asked && left && !atOnce;
+  if (laid !== asked && !follows) setLaid(asked);
+  const latest = useRef(asked);
+  useEffect(() => {
+    latest.current = asked;
+    if (follows) startTransition(() => setLaid(asked));
+  }, [follows, asked]);
+  useEffect(() => {
+    if (!follows) return;
+    const due = setTimeout(() => setLaid(latest.current), LAID_BY_MS);
+    return () => clearTimeout(due);
+  }, [follows]);
+  const gone = useMemo(() => (follows ? laid.cards.filter((was) => !asked.cards.some((c) => c.id === was.id)).map((c) => c.id) : []), [follows, laid, asked]);
+  return { ...(follows ? laid : asked), gone };
+}
+
 export const StraightHand = React.memo(function StraightHand({
-  cards,
-  store,
+  cards: askedCards,
+  store: askedStore,
   selection,
-  onActivate,
+  onActivate: askedActivate,
   onClear,
   disabled,
   availW,
   roomW,
-  isMyTurn,
-  large: asLarge,
-  lit = true,
+  isMyTurn: askedTurn,
+  large: askedLarge,
+  lit: askedLit = true,
   faceDown = false,
   scale = 1,
   giveableIds,
   giveHint,
   refuseHint,
-  onReorder,
-  play,
+  onReorder: askedReorder,
+  play: askedPlay,
   arrivingIndex,
   descendingId,
   receivedId,
@@ -790,11 +821,19 @@ export const StraightHand = React.memo(function StraightHand({
 }) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
-  const n = cards.length;
   // Declared here rather than in the reordering section below: the row parts
   // for an arriving card only when nothing is held, and the layout is solved
   // above that section.
   const [held, setHeld] = useState<Held | null>(null);
+  const asked = useMemo(
+    () => ({ cards: askedCards, store: askedStore, onActivate: askedActivate, isMyTurn: askedTurn, large: askedLarge, lit: askedLit, onReorder: askedReorder, play: askedPlay }),
+    [askedCards, askedStore, askedActivate, askedTurn, askedLarge, askedLit, askedReorder, askedPlay]
+  );
+  const { cards, store, onActivate, isMyTurn, large: asLarge, lit, onReorder, play, gone } = useLaidHand(
+    asked,
+    held !== null || disabled || faceDown || deal !== undefined || giveableIds !== undefined || arrivingIndex !== undefined || descendingId !== undefined
+  );
+  const n = cards.length;
   const onTurn = isMyTurn === true;
   const [nudge, setNudge] = useState<{ id: string; n: number } | null>(null);
   const refuse = useCallback(
@@ -1037,6 +1076,7 @@ export const StraightHand = React.memo(function StraightHand({
       ]}
     >
       {cards.map((card, slot) => {
+        if (gone.includes(card.id)) return null;
         const order = heldIds?.indexOf(card.id) ?? -1;
         const i = rest.indexOf(card);
         const descending = card.id === descendingId;

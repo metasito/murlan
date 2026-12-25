@@ -3,15 +3,7 @@ import { AppState } from 'react-native';
 import * as nativeEngine from '@/lib/device/audioEngine';
 import * as webEngine from '@/lib/device/audioEngine.web';
 import { SOUNDS, SOUND_FILES } from '@/lib/device/soundAssets';
-import type { TrackId } from '@/lib/device/musicTracks';
 import { api, appStateHandler, ctxTime, effects, fileOf, gainAt, hitAt, loops, settle, slideThenHit, soundOf, startsOf, voiceGain } from './helpers/feedback';
-
-// The app ships two tracks and keeps two decoded; eviction needs a third.
-jest.mock('@/lib/device/musicTracks', () => {
-  const actual = jest.requireActual<typeof import('@/lib/device/musicTracks')>('@/lib/device/musicTracks');
-  return { ...actual, TRACKS: { ...actual.TRACKS, spare: actual.TRACKS.hand } };
-});
-const SPARE = 'spare' as TrackId;
 
 const sameSurface: typeof nativeEngine = webEngine;
 const lastContext = () => api().contexts.at(-1)!;
@@ -45,14 +37,14 @@ describe('the audio engine', () => {
     expect(api().session).toEqual([{ iosCategory: 'playback', iosMode: 'default', iosOptions: ['mixWithOthers'] }]);
   }));
 
-  it('builds its context at 48 kHz and decodes every effect and the first two tracks from the files expo-asset wrote', isolated(async (engine) => {
+  it('builds its context at 48 kHz and decodes every effect and no loop from the files expo-asset wrote', isolated(async (engine) => {
     await engine.startAudio();
     const effectCount = Object.keys(SOUND_FILES).length;
-    const mine = api().decoded.slice(-(effectCount + 2));
-    expect(mine.map((b) => b.path)).toEqual(Array.from({ length: effectCount + 2 }, (_, i) => `file:///asset-${i}`));
+    const mine = api().decoded.slice(-effectCount);
+    expect(mine.map((b) => b.path)).toEqual(Array.from({ length: effectCount }, (_, i) => `file:///asset-${i}`));
     expect(lastContext().sampleRate).toBe(48000);
     expect(new Set(mine.map((b) => b.sampleRate))).toEqual(new Set([48000]));
-    expect(engine.engineStats().resident).toBe(2);
+    expect(engine.engineStats().resident).toBe(0);
   }));
 
   it('drops a play before start; after it, one source starts now, through its own gain, with no onEnded', isolated(async (engine) => {
@@ -205,33 +197,53 @@ describe('the audio engine', () => {
     expect(engine.audioState()).toBe('running');
   }));
 
-  it('a switch made while another track decodes still leaves two decoded', isolated(async (engine) => {
-    await engine.startAudio();
-    engine.music('hand');
-    await settle(1000);
-    engine.music(SPARE);
+  it('plays the old loop until the new one is decoded, and holds the two only while they cross', isolated(async (engine) => {
     engine.music('menu');
-    await settle();
-    await settle();
-    expect(fileOf(loops().at(-1)!)).toBe('menu');
+    await engine.startAudio();
+    await settle(1000);
+    expect(engine.engineStats().resident).toBe(1);
+    engine.music('hand');
+    expect(loops().map((n) => [fileOf(n), n.stoppedAt])).toEqual([['menu', undefined]]);
+    await settle(0);
+    const [menu, hand] = loops();
+    expect(menu.stoppedAt).toBeCloseTo(hand.startedAt! + 0.6, 3);
     expect(engine.engineStats().resident).toBe(2);
+    await settle(500);
+    expect(menu.buffer).not.toBeNull();
+    await settle(200);
+    expect(menu.buffer).toBeNull();
+    expect(engine.engineStats().resident).toBe(1);
   }));
 
-  it('keeps two tracks decoded, and decodes a third on demand, evicting the least recent', isolated(async (engine) => {
-    await engine.startAudio();
+  it('decodes a released loop again, and one asked for back mid-fade not at all', isolated(async (engine) => {
     engine.music('menu');
+    await engine.startAudio();
     await settle(1000);
     engine.music('hand');
     await settle(1000);
-    const decodedBefore = api().decoded.length;
-    engine.music(SPARE);
-    expect(loops().map(fileOf)).toEqual(['menu', 'hand']);
-    await settle();
-    await settle();
-    expect(api().decoded.length).toBe(decodedBefore + 1);
-    expect(loops()).toHaveLength(3);
-    expect(fileOf(loops()[2])).toBe(SPARE);
-    expect(engine.engineStats().resident).toBe(2);
+    const before = api().decoded.length;
+    engine.music('menu');
+    await settle(100);
+    expect(api().decoded.length).toBe(before + 1);
+    engine.music('hand');
+    await settle(1000);
+    expect(api().decoded.length).toBe(before + 1);
+    expect(fileOf(loops().at(-1)!)).toBe('hand');
+    expect(engine.engineStats().resident).toBe(1);
+  }));
+
+  it('lets go of a loop no longer wanted once decoded, and of the last one when the music is turned off', isolated(async (engine) => {
+    engine.music('menu');
+    await engine.startAudio();
+    await settle(1000);
+    engine.music('hand');
+    engine.music('menu');
+    await settle(0);
+    expect(loops().map(fileOf)).toEqual(['menu']);
+    expect(engine.engineStats().resident).toBe(1);
+    engine.music(null);
+    await settle(1000);
+    expect(engine.engineStats().resident).toBe(0);
   }));
 
   it('varies a repeated effect within ±4 % pitch and ±8 % gain, never past 1; a sting and a deselect stay fixed', isolated(async (engine) => {
@@ -265,6 +277,7 @@ describe('the audio engine', () => {
   it('music asked for before start begins once started, looped, from its track', isolated(async (engine) => {
     engine.music('menu');
     await engine.startAudio();
+    await settle(0);
     expect(loops().map(fileOf)).toEqual(['menu']);
   }));
 
@@ -274,6 +287,7 @@ describe('the audio engine', () => {
     await settle(1000);
     const t = ctxTime(performance.now());
     engine.music('hand');
+    await settle(0);
     const [menu, hand] = loops();
     const heard = (ms: number) => [menu, hand].map((n) => gainAt(n.outputs[0], t + ms / 1000));
     expect(heard(0)).toEqual([expect.closeTo(1, 2), 0]);
@@ -308,11 +322,11 @@ describe('the audio engine', () => {
     expect([menu.buffer, hand.buffer]).toEqual([null, null]);
   }));
 
-  it('a track replaced before it was due to start is never heard', isolated(async (engine) => {
+  it('a track replaced before it was decoded is never heard', isolated(async (engine) => {
     await engine.startAudio();
-    const at = performance.now() + 500;
-    engine.music('menu', { at });
-    engine.music('hand', { at });
+    engine.music('menu');
+    engine.music('hand');
+    await settle(0);
     expect(loops().map(fileOf)).toEqual(['hand']);
   }));
 
@@ -391,6 +405,7 @@ describe('the audio engine', () => {
     engine.setBusTrim('music', 0.5);
     await engine.startAudio();
     engine.music('menu');
+    await settle(0);
     const bus = loops()[0].outputs[0].outputs[0];
     expect(bus.outputs[0].gain.value).toBe(0.5);
   }));

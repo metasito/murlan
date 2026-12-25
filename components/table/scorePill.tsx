@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
+import { propsEqualExcept, sameData } from "@/lib/memo";
 import { PixelRatio, Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import Animated, {
   Easing,
@@ -121,7 +122,7 @@ export function standingsSpoken(standings: PillStandings, t: Translate["t"], tn:
   ].join(" ");
 }
 
-export function ScorePill({
+export const ScorePill = memo(function ScorePill({
   liveFit,
   fit,
   standings,
@@ -319,7 +320,7 @@ export function ScorePill({
       <Animated.View testID="score-pill-glow" pointerEvents="none" style={[styles.shadow, styles.glow, { boxShadow: `0px 0px ${GLOW_BLUR * u}px ${GLOW}` }, pillStyle, glowStyle]} />
     </Animated.View>
   );
-}
+}, propsEqualExcept({ standings: sameData, figures: sameData }));
 
 function StandingRowView({
   row,

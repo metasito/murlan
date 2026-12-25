@@ -24,38 +24,18 @@ import { cardLabel, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { HAND_CARDS, TABLE_STATE } from "./helpers/selectors";
 import { PAST_HOLD_MS } from "./helpers/press";
 import type { timeBotMoves } from "./helpers/botMoveTiming";
-import { skiaOnSoftware, untilSkiaFelt } from "./helpers/tableTrace";
 import { compositeFailures, traced } from "./helpers/restTrace";
 import { CAUSES, taskCauses, type Cause, type RawTraceEvent } from "./helpers/taskCauses";
-import { COUNTED, countRenders, startRenderCounts, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
-import type { TraceFrame } from "../../lib/e2eTrace";
+import { countRenders, startRenderCounts, type RenderCounts } from "./helpers/renderCounters";
 import { actingSeat, applyMove, dealCards, type GameState } from "../../lib/game/gameEngine.ts";
 import { offlineBotMove } from "../../lib/game/autoMove.ts";
 import { mulberry32, rng } from "../../lib/game/simulate.ts";
 const TABLE = '[data-testid="game-table"]';
 
-/** The Skia felt on this software rasteriser, which only an e2e build honours (`drawsOnGpu`, drawsOnGpu.ts). */
-const SKIA = process.env.PERF_SKIA === "1";
+/** Calibrated in docs/WEB-PERF.md § The drag floor on SwiftShader. */
+const DRAG_FRAMES_FLOOR = 20;
 
-/** Calibrated per renderer in docs/WEB-PERF.md § The drag floor on SwiftShader. */
-const DRAG_FRAMES_FLOOR = SKIA ? 12 : 20;
-
-/** Recorded under PERF_SKIA alone: its counters and trace cost the page they measure. */
-interface RenderReport {
-  /** Frames per second each canvas drew in, and style writes a second inside cards' views. */
-  feltFps: number;
-  particlesFps: number;
-  cardStylesPerS: number;
-  /** Animation-frame callbacks a second by caller, and the Reanimated frame callbacks active in the last frame. */
-  loopsPerS: Record<string, number>;
-  frameCallbacks: number;
-  /** Which felt the trace saw draw through the window. */
-  felts: TraceFrame["felt"][];
-  /** The k the Skia felt drew at through the window, as it reported it. */
-  feltKs: TraceFrame["feltK"][];
-}
-
-interface FrameReport extends Partial<RenderReport> {
+interface FrameReport {
   frames: number;
   /** Main-thread milliseconds a second, from CDP's `Performance.getMetrics`; of them, script, style recalculation and layout. */
   taskMsPerS: number;
@@ -78,9 +58,8 @@ interface FrameReport extends Partial<RenderReport> {
 }
 
 // A phone, not a desktop: the owner's table is an iPhone 16 Pro in landscape at 3x, and
-// every case runs with motion on because that is how it is played (#1965). Skia on SwiftShader at
-// 3x draws about four frames a second, under every window's floor, so PERF_SKIA records at 1x.
-test.use({ reducedMotion: "no-preference", deviceScaleFactor: SKIA ? 1 : 3 });
+// every case runs with motion on because that is how it is played (#1965).
+test.use({ reducedMotion: "no-preference", deviceScaleFactor: 3 });
 
 const PHONE_VIEWPORT = { width: 874, height: 402 };
 /** Lighthouse's mobile CPU preset. */
@@ -115,10 +94,6 @@ async function startRecording(page: Page): Promise<{ stop(): Promise<FrameReport
     const of = (name: string) => all.find((m) => m.name === name)?.value ?? 0;
     return { at: Date.now(), task: of("TaskDuration"), script: of("ScriptDuration"), style: of("RecalcStyleDuration"), layout: of("LayoutDuration") };
   };
-  if (SKIA) {
-    await startRenderCounts(page);
-    await page.evaluate(() => (window as unknown as { murlanTrace: { start(): void } }).murlanTrace.start());
-  }
   const from = await metrics();
   await page.evaluate(() => {
     const rec = { times: [] as number[], longTasks: 0, longTaskMs: 0, running: true };
@@ -148,7 +123,6 @@ async function startRecording(page: Page): Promise<{ stop(): Promise<FrameReport
       const perS = (n: number | undefined) => +((n ?? 0) / seconds).toFixed(1);
       const msPerS = (key: "task" | "script" | "style" | "layout") => perS((to[key] - from[key]) * 1000);
       const cost = { taskMsPerS: msPerS("task"), scriptMsPerS: msPerS("script"), styleMsPerS: msPerS("style"), layoutMsPerS: msPerS("layout") };
-      const render = SKIA ? await renderReport(page, perS) : {};
       const frames = await page.evaluate(() => {
         const rec = (window as unknown as {
           __perfRec: { times: number[]; longTasks: number; longTaskMs: number; running: boolean };
@@ -181,26 +155,8 @@ async function startRecording(page: Page): Promise<{ stop(): Promise<FrameReport
         };
       });
       await cdp.detach();
-      return { ...frames, ...cost, ...render };
+      return { ...frames, ...cost };
     },
-  };
-}
-
-async function renderReport(page: Page, perS: (n: number | undefined) => number): Promise<RenderReport> {
-  const counts = await page.evaluate<RenderCounts>(TAKE_RENDER_COUNTS);
-  const { felts, feltKs } = await page.evaluate(() => {
-    const trace = (window as unknown as { murlanTrace: { frames: TraceFrame[]; stop(): void } }).murlanTrace;
-    trace.stop();
-    return { felts: [...new Set(trace.frames.map((f) => f.felt))], feltKs: [...new Set(trace.frames.map((f) => f.feltK))] };
-  });
-  return {
-    feltFps: perS(counts.drewIn[COUNTED.felt]),
-    particlesFps: perS(counts.drewIn[COUNTED.particles]),
-    cardStylesPerS: perS(counts.styles.cards),
-    loopsPerS: Object.fromEntries(Object.entries(counts.loops).map(([caller, n]) => [caller, perS(n)])),
-    frameCallbacks: counts.frameCallbacks,
-    felts,
-    feltKs,
   };
 }
 
@@ -225,7 +181,7 @@ async function cardNodes(page: Page) {
   });
 }
 
-/** An element's type: the nearest `testID` that owns it, with the fans' gloss told apart from the gloss on a card. */
+/** An element's type: the nearest `testID` that owns it. */
 interface TypeCount {
   nodes: number;
   transformed: number;
@@ -235,7 +191,7 @@ interface TypeCount {
 }
 
 /** Types a played four-seat table always draws: a census that finds none of one has gone blind. */
-const ROUND_TYPES = ["card-box", "card-box-back", "card-gloss", "seat-back", "air-mote"] as const;
+const ROUND_TYPES = ["card-box", "card-box-back", "seat-back"] as const;
 
 /** One count of the document by type, run in the page. */
 const CENSUS = (): { ms: number; types: Record<string, TypeCount> } => {
@@ -243,8 +199,7 @@ const CENSUS = (): { ms: number; types: Record<string, TypeCount> } => {
   const typeOf = (el: Element): string => {
     const owner = el.closest("[data-testid]");
     if (!owner) return "(no testID)";
-    const id = owner.getAttribute("data-testid")!;
-    return id === "card-gloss" && !owner.closest('[data-testid^="card-box"]') ? "card-gloss@fan" : id;
+    return owner.getAttribute("data-testid")!;
   };
   const types: Record<string, TypeCount> = {};
   const of = (el: Element) => (types[typeOf(el)] ??= { nodes: 0, transformed: 0, animating: 0, tags: {} });
@@ -318,8 +273,6 @@ async function sampleCensus(
  */
 const HIDEABLE = {
   fans: '[data-testid="seat-back"]',
-  cardGloss: '[data-testid^="card-box"] [data-testid="card-gloss"]',
-  motes: '[data-testid="air-mote"]',
   /** Hides nothing: what the alternation reads with no suspect in it. */
   control: '[data-testid="perf-hides-nothing"]',
 } as const;
@@ -408,8 +361,7 @@ async function typeOfNode(cdp: CDPSession, backendNodeId: number): Promise<strin
         const el = this.nodeType === 1 ? this : this.parentElement;
         const owner = el && el.closest("[data-testid]");
         if (!owner) return el ? "(no testID) " + el.tagName.toLowerCase() : "(document)";
-        const id = owner.getAttribute("data-testid");
-        return id === "card-gloss" && !owner.closest('[data-testid^="card-box"]') ? "card-gloss@fan" : id;
+        return owner.getAttribute("data-testid");
       }`,
     });
     return String(result.value);
@@ -516,15 +468,6 @@ async function waitForViewerTurn(page: Page): Promise<void> {
   await page.waitForTimeout(1_000);
 }
 
-/** Under PERF_SKIA, waits for the Skia felt; a window it recorded must have drawn that felt alone. */
-async function skiaFelt(page: Page): Promise<void> {
-  if (SKIA) await untilSkiaFelt(page, 120_000);
-}
-
-function expectSkia(report: FrameReport, what: string): void {
-  if (SKIA) expect(report.felts, `the felts the trace saw through ${what}`).toEqual(["skia"]);
-}
-
 /**
  * One deal and one lead whose bot replies no draw of the bots' changes, so every run of the turn
  * cases records the same game. The save has no opening (no 3♠ gate, no start reason): the viewer
@@ -562,7 +505,7 @@ function botReplies(state: GameState, random: () => number): { moves: string[]; 
 
 /**
  * Pressed at a point rather than through `tap`: `tap` waits for two identical frames, and with motion
- * on, a selection keeps the hand and GIOCA moving for longer than its wait on SwiftShader's Skia. A
+ * on, a selection keeps the hand and GIOCA moving for longer than its wait. A
  * card is pressed near its left edge, the strip the fan leaves uncovered. Returns once the played
  * cards have left the hand.
  */
@@ -598,19 +541,11 @@ function perfLine(name: string, figures: object): void {
 }
 
 test.describe("web frame performance", () => {
-  test.beforeEach(async ({ page }) => {
-    if (!SKIA) return;
-    await countRenders(page);
-    await skiaOnSoftware(page);
-  });
-
   test("records a baseline through the deal and the first plays", async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
 
     await page.setViewportSize(PHONE_VIEWPORT);
-    const warm = SKIA ? page.waitForResponse((r) => r.url().endsWith("canvaskit.wasm"), { timeout: 30_000 }).catch(() => null) : null;
     await openApp(page, baseURL!);
-    await warm;
     // Recording starts on the click that begins the game, not after the table
     // has settled: the deal is the burst worth measuring, and waiting for the
     // table first is waiting for the burst to be over. An earlier draft of this
@@ -622,14 +557,12 @@ test.describe("web frame performance", () => {
     // Then a settled table, as the control. The difference between the two is
     // the cost of the animation rather than the cost of the page.
     await page.waitForTimeout(2_000);
-    await skiaFelt(page);
     const idle = await record(page, 2_000);
     const nodes = await cardNodes(page);
 
     perfLine("deal", deal);
     perfLine("idle", idle);
     perfLine("card-nodes", nodes);
-    expectSkia(idle, "the settled table");
     expect(nodes.face.count, "no face card was found to count").toBeGreaterThan(0);
     expect(nodes.back.count, "no card back was found to count").toBeGreaterThan(0);
 
@@ -653,7 +586,6 @@ test.describe("web frame performance", () => {
     await openSeededGame(page, baseURL!, 4);
     await page.locator(TABLE).waitFor({ timeout: 60_000 });
     await page.waitForTimeout(1_500);
-    await skiaFelt(page);
 
     const cards = await page.locator(HAND_CARDS).all();
     const boxes = (await Promise.all(cards.map((c) => c.boundingBox())))
@@ -715,8 +647,7 @@ test.describe("web frame performance", () => {
       after,
       `the pointer went down and up without moving a card, so the recording above is of an idle table: ${after.join(", ")}`
     ).not.toEqual(before);
-    expect(drag.frames, `the drag drew no more frames than ${SKIA ? "Skia's" : "the fallback's"} floor`).toBeGreaterThan(DRAG_FRAMES_FLOOR);
-    expectSkia(drag, "the drag");
+    expect(drag.frames, "the drag drew no more frames than its floor").toBeGreaterThan(DRAG_FRAMES_FLOOR);
     expect(drag.domNodes, "the table never rendered").toBeGreaterThan(100);
   });
 
@@ -735,15 +666,13 @@ test.describe("web frame performance", () => {
       await throttleCpu(page, PHONE_CPU_RATE);
       await resumeSaved(page, baseURL!, TURN_SAVE);
       await waitForViewerTurn(page);
-      await skiaFelt(page);
       const settled4x = await record(page, 4_000);
 
       perfLine("idle-4x", settled4x);
       expect(settled4x.frames, "no frames were observed on the throttled table").toBeGreaterThan(5);
       expect(settled4x.domNodes, "the table never rendered").toBeGreaterThan(100);
-      expectSkia(settled4x, "the settled table");
 
-      // The viewer's lead: the throw and its landing, the lamp's glide and the bots' replies behind
+      // The viewer's lead: the throw and its landing, the bots' replies behind
       // it. Selected at full speed: GIOCA's legal label is waited for, and a slow table outruns the wait.
       await throttleCpu(page, 1);
       await playCards(page, TURN_LEAD);
@@ -751,42 +680,8 @@ test.describe("web frame performance", () => {
       const turn4x = await record(page, 2_500);
       perfLine("turn-4x", turn4x);
       expect(turn4x.frames, "no frames were observed through the turn").toBeGreaterThan(5);
-      expectSkia(turn4x, "the turn");
 
       await expectSeededGame(page, seeded);
-    });
-
-    // The owner's 3x, the most pixels the felt draws on a phone. SwiftShader rasterises it on the CPU: its figures compare runs of this
-    // case with each other, never with a phone's GPU.
-    test.describe("at the owner's pixel ratio", () => {
-      test.use({ deviceScaleFactor: 3 });
-
-      test("records the Skia felt at 3x", async ({ page, baseURL }) => {
-        test.skip(!SKIA, "the Skia felt draws only under PERF_SKIA; without it every case already runs at 3x");
-        test.setTimeout(3 * 60_000);
-
-        await page.setViewportSize(PHONE_VIEWPORT);
-        await resumeSaved(page, baseURL!, TURN_SAVE);
-        await waitForViewerTurn(page);
-        await skiaFelt(page);
-
-        const idle = await record(page, 4_000);
-        perfLine("idle-dpr3", idle);
-        const ks = idle.feltKs ?? [];
-        expect(ks.length, `the felt reported no single k through the window: ${ks.join(", ")}`).toBe(1);
-        expect(ks[0], "the felt does not draw past 2x, so this records no more pixels than the other cases").toBeGreaterThan(2);
-        expectSkia(idle, "the settled table at 3x");
-        expect(idle.frames, "no frames were observed on the table at 3x").toBeGreaterThan(5);
-        expect(idle.domNodes, "the table never rendered").toBeGreaterThan(100);
-
-        await playCards(page, TURN_LEAD);
-        const turn = await record(page, 2_500);
-        perfLine("turn-dpr3", turn);
-        expectSkia(turn, "the turn at 3x");
-        expect(turn.feltFps, "the felt never drew through the turn, so nothing at 3x was measured").toBeGreaterThan(0);
-
-        await expectSeededGame(page, seeded);
-      });
     });
   });
 
@@ -981,7 +876,7 @@ test.describe("web frame performance", () => {
       playerCount: 2,
       gameMode: "free_for_all",
       viewport: { width: 844, height: 390 },
-      deviceScaleFactor: SKIA ? 1 : 3,
+      deviceScaleFactor: 3,
       motion: true,
       prepare: async (seat) => {
         const sizes: number[] = [];
@@ -989,14 +884,10 @@ test.describe("web frame performance", () => {
         seat.on("websocket", (ws) =>
           ws.on("framereceived", ({ payload }) => void (GAME_STATE_FRAME.test(String(payload)) && sizes.push(Buffer.byteLength(payload))))
         );
-        if (!SKIA) return;
-        await countRenders(seat);
-        await skiaOnSoftware(seat);
       },
     });
     try {
       await table.page.waitForTimeout(2_000);
-      await skiaFelt(table.page);
       const onlineIdle = await record(table.page, 2_000);
       perfLine("online-idle", onlineIdle);
       const sizes = stateFrames.get(table.page) ?? [];
@@ -1007,7 +898,6 @@ test.describe("web frame performance", () => {
         smallest: Math.min(...sizes),
         largest: Math.max(...sizes),
       });
-      expectSkia(onlineIdle, "the settled online table");
       expect(onlineIdle.frames, "no frames were observed on the online table").toBeGreaterThan(20);
       expect(onlineIdle.domNodes, "the table never rendered").toBeGreaterThan(100);
     } finally {
@@ -1022,7 +912,7 @@ test.describe("web frame performance", () => {
     test.setTimeout(3 * 60_000);
     // The counter wraps requestAnimationFrame when the app installs `murlanTrace`, which only an e2e build does.
     test.skip(!!process.env.PERF_URL, "a production export carries no trace for the counter to wrap");
-    if (!SKIA) await countRenders(page);
+    await countRenders(page);
     await page.setViewportSize(PHONE_VIEWPORT);
     await openApp(page, baseURL!);
     await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all" });
@@ -1131,33 +1021,15 @@ test.describe("web frame performance", () => {
   });
 });
 
-/** After the viewer's turn begins, the lamp has glided and its sway alone moves the light: 5 s is past the glide's own length. */
+/** Past the turn's own entrance. */
 const REST_AFTER_MS = 5_000;
 const REST_WINDOW_MS = 10_000;
-
-/** The ambient groups, each as the selector whose animation the bisect switches off. */
-const AMBIENT_GROUPS = {
-  motes: '[data-testid="air-mote"]',
-  moth: '[data-testid="air"] > div > div:not([data-testid])',
-  gloss: '[data-testid="card-gloss"] *',
-  endB: '*:has(> [data-testid="felt-end-b"])',
-} as const;
-
-/** The `performance` measures an e2e build records around each ambient rebuild (`e2eMeasure`), as durations by name. */
-function measuresNow(page: Page): Promise<Record<string, number[]>> {
-  return page.evaluate(() =>
-    Object.fromEntries(
-      [...new Set(performance.getEntriesByType("measure").map((e) => e.name))].map((name) => [name, performance.getEntriesByName(name, "measure").map((e) => +e.duration.toFixed(1))])
-    )
-  );
-}
 
 async function openRestingTable(page: Page, baseURL: string): Promise<void> {
   await page.setViewportSize(PHONE_VIEWPORT);
   await resumeSaved(page, baseURL, TURN_SAVE);
   await waitForViewerTurn(page);
-  await skiaFelt(page);
-  // fixed wait on purpose: the lamp's glide has to end before the table is at rest
+  // fixed wait on purpose: the turn's entrance has to end before the table is at rest
   await page.waitForTimeout(REST_AFTER_MS);
 }
 
@@ -1171,7 +1043,6 @@ test.describe("rest attribution", () => {
       const rest = await restCost(page, REST_WINDOW_MS);
       perfLine(`rest-dpr3-${rate}x`, rest);
       expect(rest.beginFramesPerS, "the trace saw no frames, so nothing was measured").toBeGreaterThan(1);
-      expect(rest.running, "no ambient animation was running at rest").toBeGreaterThan(10);
     });
   }
 
@@ -1189,26 +1060,6 @@ test.describe("rest attribution", () => {
     });
   });
 
-  test("bisect: switching an ambient group off one at a time", async ({ page, baseURL }) => {
-    await openRestingTable(page, baseURL!);
-    perfLine("bisect-none", await restCost(page, REST_WINDOW_MS));
-    const off = async (selector: string) => {
-      const tag = await page.addStyleTag({ content: `${selector} { animation: none !important; }` });
-      return async () => {
-        await tag.evaluate((el) => (el as Element).remove());
-      };
-    };
-    for (const [group, selector] of Object.entries(AMBIENT_GROUPS)) {
-      const found = await page.locator(selector).count();
-      const restore = await off(selector);
-      perfLine(`bisect-${group}-off`, { found, ...(await restCost(page, REST_WINDOW_MS)) });
-      await restore();
-    }
-    const restore = await off(Object.values(AMBIENT_GROUPS).join(", "));
-    perfLine("bisect-all-off", await restCost(page, REST_WINDOW_MS));
-    await restore();
-  });
-
   test("animation-frame owners at rest", async ({ page, baseURL }) => {
     await page.addInitScript(RAF_OWNERS);
     await openRestingTable(page, baseURL!);
@@ -1224,16 +1075,10 @@ test.describe("rest attribution", () => {
       const registry = (window as unknown as { _frameCallbackRegistry: { activeFrameCallbacks: Set<number>; frameCallbackRegistry: Map<number, { callback: object }> } })._frameCallbackRegistry;
       return [...registry.activeFrameCallbacks].map((id) => `${id}: ${String(registry.frameCallbackRegistry.get(id)?.callback).replace(/\s+/g, " ").slice(0, 400)}`);
     });
-    const renderer = await page.evaluate(() => {
-      const gl = document.createElement("canvas").getContext("webgl");
-      const info = gl?.getExtension("WEBGL_debug_renderer_info");
-      return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "no webgl";
-    });
-    perfLine("raf-owners", { renderer, felt: await page.locator('[data-testid="felt-end-b"]').count(), over3s: owners.slice(0, 12), awakeFrameCallbacks: awake });
+    perfLine("raf-owners", { over3s: owners.slice(0, 12), awakeFrameCallbacks: awake });
   });
 
   test("rebuild cost at phone speed", async ({ page, baseURL }) => {
-    test.skip(process.env.PERF_URL !== undefined, "the measures exist in an e2e build only");
     await page.addInitScript(() => {
       const w = window as unknown as { __long: number[] };
       w.__long = [];
@@ -1243,58 +1088,7 @@ test.describe("rest attribution", () => {
     for (let run = 0; run < 3; run++) {
       await openRestingTable(page, baseURL!);
       const long = await page.evaluate(() => (window as unknown as { __long: number[] }).__long.map((d) => +d.toFixed(0)));
-      perfLine(`rebuild-4x-${run}`, { longTasks: long.length, longTaskMs: long.reduce((a, b) => a + b, 0), measures: await measuresNow(page) });
+      perfLine(`rebuild-4x-${run}`, { longTasks: long.length, longTaskMs: long.reduce((a, b) => a + b, 0) });
     }
   });
-});
-
-/** GPU-process CPU seconds so far: on a real GPU the felt's draw cost, on SwiftShader its fill. */
-async function gpuSeconds(page: Page): Promise<number> {
-  const cdp = await page.context().browser()!.newBrowserCDPSession();
-  const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
-  await cdp.detach();
-  return processInfo.filter((p) => p.type === "GPU").reduce((n, p) => n + p.cpuTime, 0);
-}
-
-test.describe("felt frame attribution", () => {
-  test.use({ deviceScaleFactor: 3 });
-  test.beforeEach(async ({ page }) => {
-    if (!SKIA) return;
-    await countRenders(page);
-    await skiaOnSoftware(page);
-  });
-  const STATES = [
-    { name: "as-is", shadows: true, glow: true },
-    { name: "no-shadows", shadows: false, glow: true },
-    { name: "no-glow", shadows: true, glow: false },
-    { name: "neither", shadows: false, glow: false },
-  ];
-
-  for (const state of STATES) {
-    for (const run of [1, 2, 3]) {
-      test(`turn-dpr3 ${state.name} run ${run}: GPU milliseconds a felt frame`, async ({ page, baseURL }) => {
-        test.skip(!SKIA, "the felt's frame counter exists under PERF_SKIA only");
-        test.setTimeout(3 * 60_000);
-        await page.setViewportSize(PHONE_VIEWPORT);
-        await resumeSaved(page, baseURL!, TURN_SAVE);
-        await waitForViewerTurn(page);
-        await skiaFelt(page);
-        await page.evaluate(
-          ([shadows, glow]) => {
-            const e2e = globalThis as unknown as { murlanCardShadows(on: boolean): void; murlanCardGlow(on: boolean): void };
-            e2e.murlanCardShadows(shadows!);
-            e2e.murlanCardGlow(glow!);
-          },
-          [state.shadows, state.glow]
-        );
-        await playCards(page, TURN_LEAD);
-        const from = await gpuSeconds(page);
-        const turn = await record(page, 2_500);
-        const gpuMs = (await gpuSeconds(page)) - from;
-        const felt = (turn.feltFps ?? 0) * 2.5;
-        perfLine(`felt-${state.name}`, { feltFrames: felt, gpuMsPerFeltFrame: +(felt > 0 ? (gpuMs * 1000) / felt : 0).toFixed(2), gpuMs: +(gpuMs * 1000).toFixed(0), feltFps: turn.feltFps });
-        expect(felt, "the felt never drew through the turn").toBeGreaterThan(0);
-      });
-    }
-  }
 });

@@ -182,7 +182,8 @@ test("a banner that comes to home, a room or a page covers no control and moves 
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("e2ebanrcv"));
   const failures: string[] = [];
-  const up = () => bannerOn(page).evaluate((el) => getComputedStyle(el).opacity === "1").catch(() => false);
+  // It leaves its place before it fades.
+  const up = () => bannerOn(page).evaluate((el) => { const { opacity, transform } = getComputedStyle(el); return opacity === "1" && (transform === "none" || Math.abs(new DOMMatrix(transform).m42) < 0.5); }).catch(() => false);
   // The friends key takes the number of what waits into its name.
   const place = (box: string) => box.slice(box.lastIndexOf(" "));
   let sent = 0;
@@ -190,7 +191,12 @@ test("a banner that comes to home, a room or a page covers no control and moves 
     const before: string[][] = [];
     for (const [i, viewport] of VIEWPORTS.entries()) {
       await page.setViewportSize(viewport);
-      if (i === 0) await open(page);
+      if (i === 0) {
+        await open(page);
+        // What a page is still waiting for moves its controls as it comes, with or without a banner.
+        await page.getByRole("button").first().waitFor();
+        await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
+      }
       await settled(page, 2_000);
       before.push(await boxesOf(page));
     }

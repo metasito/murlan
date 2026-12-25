@@ -22,7 +22,7 @@ the mockup wins.
    compositor: CSS keyframes on web, Reanimated on native, declared only through `ambient()` in
    `lib/motion.ts`. This is the standard technique in games: bake what does not change, let the
    compositor move and blend the pictures.
-2. **The lamp rig stays the source of truth** (`components/table/lampRig.ts`), with the mockup's
+2. **The lamp rig stays the source of truth** (`lampRig.ts`), with the mockup's
    semantics. A track is baked from the rig's state when the lamp settles and rebaked at the next
    settle. The rig, the tracks and the trace source read one sway model (`swayTable.ts`),
    so there is one copy of the sway (rule 48).

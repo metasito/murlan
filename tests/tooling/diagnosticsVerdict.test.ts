@@ -455,17 +455,6 @@ test("hitches counts a frame that missed its refresh between steady neighbours, 
   assert.equal(hitches([...steady(20, 12.5), { k: "frame", dt: 50 }, ...steady(20, 12.5)]).count, 0);
 });
 
-test("a rest run whose lamp makes one frame in six late fails, though every second's median frame is on time", () => {
-  const half = (name: string, pair: number, t0: number, late: boolean) => [
-    { k: "half", t: t0, name, pair },
-    ...Array.from({ length: 1800 }, (_, i) => ({ k: "frame", t: t0 + 1 + i * 8.33, dt: late && i % 6 === 0 ? 25 : 8.33 })),
-    { k: "jsTicks", t: t0 + 1, n: 100 },
-  ];
-  const rows = (late: boolean) => run("restCost", [0, 1, 2, 3].flatMap((p) => [...half("frozen", p, p * 40000, false), ...half("swaying", p, p * 40000 + 20000, late)]));
-  assert.equal(verdict(rows(false), "restCost")?.pass, true);
-  assert.equal(verdict(rows(true), "restCost")?.pass, false);
-});
-
 test("a batch the PC never received fails the scenario it fell in, and batches that arrive out of order are put back before the bracket is cut", () => {
   const at = (seq: number, rows: object[]) => [{ session: "s", seq, k: "batch", n: rows.length, dropped: 0 }, ...rows.map((r) => ({ session: "s", seq, ...r }))];
   const send = (skip?: number, swap = false) => {

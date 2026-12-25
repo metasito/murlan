@@ -40,7 +40,7 @@ const DEA_LOOK = figuresAt([DEA])[0];
 const SIDE = "left";
 const UNLIT = { opacity: 0 };
 const WORDS = 16;
-const LEADING = 1.3;
+const LEADING = 1.2;
 const KEY_WORD = 19;
 /** A letter's share of its size, and what a key keeps clear at either side of its word. */
 const LETTER = 0.66;
@@ -120,7 +120,7 @@ function Words({ said, landing, layout: { words, k } }: { said: Said; landing: S
   const size = WORDS * Math.max(1, k);
   return (
     <Animated.View pointerEvents="box-none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }, shown]}>
-      <Slab k={k} style={[styles.plate, { gap: Spacing.sm * k, paddingHorizontal: Spacing.md * k, paddingVertical: Spacing.sm * k }]}>
+      <Slab k={k} style={[styles.plate, { gap: Spacing.sm * k, paddingHorizontal: Spacing.md * k, paddingVertical: Spacing.xs * k }]}>
         {said.tone === "right" && <Mark of="done" />}
         {said.tone === "wrong" && <Mark of="failed" />}
         <ScrollView testID={answer ? "tutorial-answer" : "tutorial-asks"} style={[styles.lines, { maxHeight: words.most }]} {...a11yHidden()}>
