@@ -260,12 +260,12 @@ test("quick match's tables and the room's places stand centred on a desktop wind
     const shares = cuts.slice(1).map((end, i) => end - cuts[i]!);
     return Math.max(...shares) / Math.min(...shares);
   };
-  // On a desktop each name stands on one line, in a key as wide as its letters ask.
+  // On a desktop and upright each name stands on one line, in a key as wide as its letters ask.
   const inWords = apart(cutsOf(named));
   const inLine = apart(lineCutsOf(named, 1, 0).cuts);
   for (const size of [DESKTOP, { width: 667, height: 375 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
-    await even(`the room at ${size.width}`, MATCH_LENGTHS.map((length) => chipName(it[MATCH_LENGTH_TITLE[length]])), (narrowest) => narrowest * (size === DESKTOP ? inLine : inWords) + 1);
+    await even(`the room at ${size.width}`, MATCH_LENGTHS.map((length) => chipName(it[MATCH_LENGTH_TITLE[length]])), (narrowest) => narrowest * (size.width === 667 ? inWords : inLine) + 1);
   }
 });
 

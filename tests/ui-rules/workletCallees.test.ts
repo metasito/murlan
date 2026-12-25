@@ -40,6 +40,7 @@ const EXCUSED: Record<string, string> = {
   "react-native-turbo-haptics: triggerHaptics": "a native host function, which its docs allow in a worklet",
   "components/table/particles.ts: rng": RANDOM,
   "components/table/seats.tsx: play": "`useFigureAct`'s `play`, a worklet",
+  "components/table/seats.tsx: react": CALLERS,
   "components/table/useHandDrag.ts: tapSelection": "`useSelection`'s `tap`, a worklet",
   "components/table/noticeClock.ts: inner": "a Reanimated animation, whose factory is a worklet",
   "components/table/particleLayer.tsx: wake": "the worklet `useDuring` returns",
