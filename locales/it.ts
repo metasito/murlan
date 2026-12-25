@@ -658,6 +658,7 @@ export const it: Record<keyof typeof en, string> = {
   "ladder.roundsLabel": "{{n}} smazzate classificate",
   "ladder.provisional_one": "Provvisorio – ancora 1 smazzata classificata",
   "ladder.provisional_other": "Provvisorio – ancora {{count}} smazzate classificate",
+  "ladder.provisionalShort": "Provvisorio",
   "ladder.open": "Vedi la classifica",
   "ladder.loadingA11yLabel": "Caricamento classifica",
   "ladder.errorTitle": "Classifica non disponibile",

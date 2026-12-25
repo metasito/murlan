@@ -665,6 +665,7 @@ export const sq: Record<keyof typeof en, string> = {
   "ladder.roundsLabel": "{{n}} raunde të klasifikuara",
   "ladder.provisional_one": "I përkohshëm – edhe 1 raund i klasifikuar",
   "ladder.provisional_other": "I përkohshëm – edhe {{count}} raunde të klasifikuara",
+  "ladder.provisionalShort": "I përkohshëm",
   "ladder.open": "Shiko renditjen",
   "ladder.loadingA11yLabel": "Duke ngarkuar renditjen",
   "ladder.errorTitle": "Renditja e padisponueshme",

@@ -665,6 +665,7 @@ export const en = {
   "ladder.roundsLabel": "{{n}} ranked rounds",
   "ladder.provisional_one": "Provisional – 1 more ranked round",
   "ladder.provisional_other": "Provisional – {{count}} more ranked rounds",
+  "ladder.provisionalShort": "Provisional",
   "ladder.open": "View the ranking",
   "ladder.loadingA11yLabel": "Loading the ranking",
   "ladder.errorTitle": "Ranking unavailable",
