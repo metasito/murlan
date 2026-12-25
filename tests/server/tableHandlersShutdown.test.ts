@@ -6,7 +6,7 @@ import { clearRoomTimers, pending, usersInLobbyGrace, seatKey } from "../../serv
 import type { TableAction } from "../../server/game/tableActions.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
-import { aThreePlayed, card, seat, state } from "../support/game.ts";
+import { card, midRound, seat } from "../support/game.ts";
 
 const ROOM = "table-handlers-shutdown-room";
 
@@ -17,11 +17,8 @@ test("a shutdown drops every socket, and a seat lost mid-round is not held or an
     onlineTable({
       roomId: ROOM,
       playerMap: { 0: "ana", 1: "besi" },
-      gameState: state({
+      gameState: midRound({
         players: [seat(0, [card("5", "spades")], { name: "Ana" }), seat(1, [card("6", "spades")], { name: "Besi" })],
-        lastPlayedBy: -1,
-        openingCard: null,
-        playedRanks: aThreePlayed(),
       }),
     })
   );

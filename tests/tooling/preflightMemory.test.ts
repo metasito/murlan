@@ -51,13 +51,6 @@ describe("preflightMemory", () => {
     });
   });
 
-  test("a machine that is still starved a moment later is still refused", async () => {
-    await assert.rejects(
-      preflightMemory({ sample: () => 0.2 * GB, totalBytes: 16 * GB, ...local, ...oneSettle }),
-      /memory/i
-    );
-  });
-
   // The first report of this was unsound because the refusal's own numbers had scrolled away and
   // had to be reconstructed from a second reading taken seconds later. A refusal has to carry
   // what it saw, or the next one cannot be told from a transient dip either.

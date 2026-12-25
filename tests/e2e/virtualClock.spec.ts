@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { EPOCH, animationPhase, installVirtualClock, step, stepThen, takeOver, STEP_MS } from "./helpers/virtualClock.ts";
+import { EPOCH, animationPhase, installVirtualClock, jump, jumpFrames, JUMP_MS, step, stepThen, takeOver, waitOnHeldClock, STEP_MS } from "./helpers/virtualClock.ts";
 
 const PAGE = `<!doctype html><style>
 @keyframes slide { from { transform: translateX(0) } to { transform: translateX(1000px) } }
@@ -39,6 +39,7 @@ const steppers: [string, (page: Page) => Promise<unknown>][] = [
   ["step", (page) => step(page)],
   ["stepThen", (page) => stepThen(page, STEP_MS, "0")],
   ["murlanStep, the in-page loops' step", (page) => page.evaluate((ms) => window.murlanStep(ms), STEP_MS)],
+  ["jump", (page) => jump(page, STEP_MS)],
 ];
 
 for (const [name, advance] of steppers) {
@@ -105,4 +106,34 @@ test("the virtual clock holds at its epoch however long the page waits between i
   });
   await installVirtualClock(page, 1);
   expect(await page.evaluate(() => Date.now())).toBe(EPOCH.getTime());
+});
+
+test("a page that waits on its held clock waits its own time out, no more and no less", async ({ page, baseURL }) => {
+  await start(page, baseURL!, "held");
+  waitOnHeldClock(page);
+  const now = () => page.evaluate(() => performance.now());
+  const from = await now();
+  // fixed wait on purpose: the held clock's own waitForTimeout is what is measured
+  await page.waitForTimeout(3 * JUMP_MS + 5);
+  expect((await now()) - from).toBe(3 * JUMP_MS + 5);
+  await page.evaluate(() => setTimeout(() => (document.title = "rung"), 1_000));
+  await expect(page.waitForFunction(() => document.title === "rung", null, { timeout: 500 })).rejects.toThrow(/500 ms on the held clock/);
+  await page.waitForFunction((title) => document.title === title, "rung", { timeout: 1_000 });
+  expect(await jumpFrames<number>(page, 5, "performance.now()", "out.length === 3"), "ended early").toHaveLength(3);
+});
+
+test("a wait on the held clock hears a transition the wait itself carries to its end", async ({ page, baseURL }) => {
+  await start(page, baseURL!, "held");
+  waitOnHeldClock(page);
+  for (let i = 1; i <= 10; i++) {
+    await page.evaluate((i) => {
+      const box = document.getElementById("box")!;
+      document.title = "";
+      box.style.transition = "padding 0.05s";
+      box.getBoundingClientRect();
+      box.addEventListener("transitionend", () => (document.title = "ended"), { once: true });
+      box.style.padding = `${i}px`;
+    }, i);
+    await page.waitForFunction(() => document.title === "ended", null, { timeout: 500 });
+  }
 });

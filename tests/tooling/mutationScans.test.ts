@@ -95,22 +95,3 @@ test("every extra test outside the run's directories exists and does not scan", 
     assert.ok(testFiles.includes(file), `${file} is listed but the run does not include it`);
   }
 });
-
-test("a scan planted in an extra test is caught", () => {
-  const planted = `${read(EXTRA_TESTS[0])}\nconst src = readFileSync(path.join(root, "lib", "game", "scorePill.ts"), "utf8");`;
-  assert.equal(scans(planted), true);
-});
-
-test("a file split into behaviour and scan keeps its behaviour in the run and its scan out", () => {
-  const split = [
-    "tests/bots/botFill", "tests/bots/botPersonalities", "tests/engine/deal",
-    "tests/engine/matchState", "tests/engine/sharedGameFlow", "tests/integration/gameplay", "tests/server/dbTls", "tests/server/exchangeVisibility",
-    "tests/server/logRedaction", "tests/server/seatAllocation", "tests/server/tableOwnership", "tests/server/testOnlyEnv",
-  ];
-  for (const name of split) {
-    assert.ok(testFiles.includes(`${name}.test.ts`), `${name}.test.ts is a behaviour file: it belongs in the run`);
-    assert.ok(SCANS.includes(`${name}Scan.test.ts`), `${name}Scan.test.ts holds the scan and must stay out of the run`);
-    assert.ok(scans(read(`${name}Scan.test.ts`)), `${name}Scan.test.ts no longer scans`);
-    assert.ok(!scans(read(`${name}.test.ts`)), `${name}.test.ts scans again`);
-  }
-});

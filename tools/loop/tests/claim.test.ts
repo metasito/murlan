@@ -8,6 +8,12 @@ import { join } from "node:path";
 import { slugOf, claimSteps, claim, failedClaim, baseOf } from "../claim.mjs";
 import { fakeTracker } from "../tracker.mjs";
 
+/** git where no branch exists yet, here or on origin, and every other command succeeds. */
+const noRef = (_file: string, args: string[]) => {
+  if (args[0] === "rev-parse") throw new Error("not a ref");
+  return "";
+};
+
 test("a slug is lowercase, hyphenated and short enough to be a branch", () => {
   assert.equal(slugOf("Fix the A11y veil's re-announce"), "fix-the-a11y-veil-s-re-announce");
   assert.ok(slugOf("x".repeat(200)).length <= 48);
@@ -26,10 +32,7 @@ test("a claim labels the issue and comments the branch in the shape a peer's cla
   const tracker = fakeTracker({ 42: { labels: ["ready-for-agent"] } });
   const posted: string[] = [];
   const reading = { ...tracker, comment: (n: number, file: string) => (posted.push(readFileSync(file, "utf8")), tracker.comment(n, file)) };
-  claim(42, "Some ticket", (_file: string, args: string[]) => {
-    if (args[0] === "rev-parse") throw new Error("not a ref");
-    return "";
-  }, reading);
+  claim(42, "Some ticket", noRef, reading);
   assert.deepEqual(tracker.held(42).labels, ["in-progress", "ready-for-agent"]);
   assert.deepEqual(posted, ["Claimed by `agent/42-some-ticket`.\n"]);
 });
@@ -47,11 +50,6 @@ describe("the claim note's tmp dir", () => {
     else process.env.TMPDIR = was;
     rmSync(tmp, { recursive: true, force: true });
   });
-  const noRef = (_file: string, args: string[]) => {
-    if (args[0] === "rev-parse") throw new Error("not a ref");
-    return "";
-  };
-
   test("is gone once the claim is won", () => {
     claim(42, "Some ticket", noRef, fakeTracker());
     assert.deepEqual(readdirSync(tmp), []);
@@ -78,8 +76,7 @@ test("no branch on origin cuts a fresh one from main", () => {
   const asked: string[][] = [];
   claim(44, "Fresh", (file: string, args: string[]) => {
     asked.push([file, ...args]);
-    if (args[0] === "rev-parse") throw new Error("not a ref");
-    return "";
+    return noRef(file, args);
   }, fakeTracker());
   const add = asked.find((a) => a[1] === "worktree");
   assert.deepEqual(add?.slice(0, 4), ["git", "worktree", "add", "-b"]);
@@ -175,10 +172,9 @@ describe("a local branch diverged from a rebased origin", () => {
 test("a branch git refuses to cut is an error, never a peer holding the worktree", () => {
   assert.throws(
     () =>
-      claim(42, "Some ticket", (_file: string, args: string[]) => {
-        if (args[0] === "rev-parse") throw new Error("not a ref");
+      claim(42, "Some ticket", (file: string, args: string[]) => {
         if (args[0] === "worktree") throw gitFailure(args, "fatal: a branch named 'agent/42-some-ticket' already exists");
-        return "";
+        return noRef(file, args);
       }, fakeTracker()),
     /a branch named/,
   );
@@ -190,10 +186,9 @@ test("a branch git refuses to cut is an error, never a peer holding the worktree
 // #1043 was parked because a comment-reading check could not tell them apart.
 test("a worktree already standing loses the ticket, and keeps the holder's label", () => {
   const tracker = fakeTracker({ 42: { labels: ["in-progress"] } });
-  const out = claim(42, "Some ticket", (_file: string, args: string[]) => {
+  const out = claim(42, "Some ticket", (file: string, args: string[]) => {
     if (args[0] === "worktree") throw gitFailure(args, "fatal: '.worktrees/agent-42' already exists");
-    if (args[0] === "rev-parse") throw new Error("not a ref");
-    return "";
+    return noRef(file, args);
   }, tracker);
   assert.equal(out.won, false);
   assert.match(String(out.why), /already standing/);

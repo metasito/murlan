@@ -2,7 +2,7 @@
 // card's play, and not on a later move of that round or on the lead of a round dealt from an exchange.
 import { test, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import type { GameSocket } from "../../server/socket/socketTypes.ts";
+import { fakeSocket } from "../helpers/fakeSocket.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { activeGames, socketRoomMap } from "../../server/game/gameRoom.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
@@ -43,22 +43,20 @@ function seatedTable(t: { mock: typeof import("node:test").mock }, gameState: Ga
   });
   const { rt } = recordingRuntime();
   activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: USERS, maxPlayers: 3, gameState }));
-  const sockets = Object.entries(USERS).map(([, userId]) => {
-    const handlers = new Map<string, (...args: unknown[]) => void>();
-    const socket = { id: userId, data: { userId }, on: (n: string, cb: (...a: unknown[]) => void) => handlers.set(n, cb), emit: () => {} };
+  const sockets = Object.values(USERS).map((userId) => {
+    const { socket, send } = fakeSocket(userId, userId);
     socketRoomMap.set(userId, ROOM);
-    registerGameplayHandlers({ rt, socket: socket as unknown as GameSocket, userId });
-    return handlers;
+    registerGameplayHandlers({ rt, socket, userId });
+    return send;
   });
   async function move(): Promise<void> {
     const state = activeGames.get(ROOM)!.gameState;
     const seat = actingSeat(state);
     const chosen = chooseMove(state, seat, "floor")!;
     const turn = turnOf(state);
-    const [event, body] =
+    const [event, body]: [string, object] =
       chosen.kind === "play" ? ["game:play", { cardIds: chosen.cardIds, turn }] : chosen.kind === "pass" ? ["game:pass", { turn }] : ["game:exchange_give_card", { cardId: chosen.cardId, turn }];
-    const reply = await new Promise((resolve) => sockets[seat].get(event as string)!(body, resolve));
-    assert.deepEqual(reply, { ok: true });
+    assert.deepEqual(await sockets[seat](event, body), { ok: true });
   }
   const firstMoves = async () => {
     await flushTelemetry();

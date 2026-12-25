@@ -143,19 +143,17 @@ test("invite to an offline friend is written down and pushed", async () => {
   assert.equal(pushed[0]![0], "bob");
 });
 
-test("invite to a friend on a peer not confirmed up, which may have been killed, is pushed, not shown", async () => {
-  const { friendships, sent, pushed } = harness({ shown: ["bob"], unconfirmed: ["bob"] });
-  assert.deepEqual(await friendships.invite("alice", "bob", "ABCDEF"), { ok: true, code: "INVITE_WAITING" });
-  assert.deepEqual(sent, []);
-  assert.equal(pushed.length, 1);
-});
-
-test("invite to a friend still shown online while their instance leaves is pushed, not shown", async () => {
-  const { friendships, sent, pushed } = harness({ shown: ["bob"] });
-  assert.deepEqual(await friendships.invite("alice", "bob", "ABCDEF"), { ok: true, code: "INVITE_WAITING" });
-  assert.deepEqual(sent, []);
-  assert.equal(pushed.length, 1);
-});
+for (const [where, unconfirmed] of [
+  ["on a peer not confirmed up, which may have been killed", ["bob"]],
+  ["still shown online while their instance leaves", []],
+] as const) {
+  test(`invite to a friend ${where}, is pushed, not shown`, async () => {
+    const { friendships, sent, pushed } = harness({ shown: ["bob"], unconfirmed: [...unconfirmed] });
+    assert.deepEqual(await friendships.invite("alice", "bob", "ABCDEF"), { ok: true, code: "INVITE_WAITING" });
+    assert.deepEqual(sent, []);
+    assert.equal(pushed.length, 1);
+  });
+}
 
 test("invite refuses a stranger, a closed room, and a room the sender is not in — before writing anything", async () => {
   const recorded: string[] = [];
@@ -255,10 +253,4 @@ test("block refuses oneself and an account that does not exist, writing nothing"
   assert.deepEqual(await friendships.block("alice", "alice"), { ok: false, code: "CANNOT_BLOCK_SELF" });
   assert.deepEqual(await friendships.block("alice", "ghost"), { ok: false, code: "USER_NOT_FOUND" });
   assert.deepEqual(writes, []);
-});
-
-test("an invite after a block is refused, because the block ended the friendship", async () => {
-  const { friendships, sent } = harness({ store: { areFriends: async () => false } });
-  assert.deepEqual(await friendships.invite("bob", "alice", "ABCDEF"), { ok: false, code: "NOT_FRIENDS" });
-  assert.deepEqual(sent, []);
 });

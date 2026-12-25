@@ -61,6 +61,22 @@ function ticketTree(repo: string, n: number, { detached = false } = {}) {
   return dir;
 }
 
+/** An install outside the repository, holding the file a followed link would delete. */
+function scratchInstall(root: string) {
+  const install = path.join(root, "install");
+  fs.mkdirSync(install);
+  fs.writeFileSync(path.join(install, "tsc"), "the install");
+  return install;
+}
+
+function linkInto(install: string, dir: string) {
+  try {
+    fs.symlinkSync(install, path.join(dir, LINK), "junction");
+  } catch {
+    // No link on this platform; the removal is still under test.
+  }
+}
+
 type Issue = { state: string; labels: string[] } | Error;
 
 /** `prs` is each branch's newest pull request state; a branch absent from it has none. */
@@ -114,32 +130,52 @@ describe("sweep: a leftover ticket worktree goes only by a removal that does not
     assert.match(row?.detail ?? "", /removed agent-7/);
   });
 
-  test("an open issue that lost its claim, with a pull request, is removed", () => {
+  test("an open issue that lost its claim is swept once its branch has a pull request or is merged", () => {
     const { repo } = scratchRepo();
-    const dir = ticketTree(repo, 8);
-    sweep({ git: spyGit(repo).git, gh: fakeGh({ 8: { state: "OPEN", labels: ["ready-for-human"] } }, { "agent/8-x": "CLOSED" }).gh });
-    assert.equal(fs.existsSync(dir), false);
-  });
-
-  test("an open issue that lost its claim, its branch merged into origin/main, is removed", () => {
-    const { repo } = scratchRepo();
-    const dir = ticketTree(repo, 24);
+    const [reviewed, merged] = [ticketTree(repo, 8), ticketTree(repo, 24)];
+    run(repo, "-C", reviewed, "commit", "--quiet", "--allow-empty", "-m", "unmerged work");
     run(repo, "update-ref", "refs/remotes/origin/main", "HEAD");
-    sweep({ git: spyGit(repo).git, gh: fakeGh({ 24: { state: "OPEN", labels: [] } }).gh });
-    assert.equal(fs.existsSync(dir), false);
+    const lost = { state: "OPEN", labels: ["ready-for-human"] };
+    sweep({ git: spyGit(repo).git, gh: fakeGh({ 8: lost, 24: lost }, { "agent/8-x": "CLOSED" }).gh });
+    assert.deepEqual([reviewed, merged].map((dir) => fs.existsSync(dir)), [false, false]);
   });
 
-  test("an open issue that lost its claim, unmerged and with no pull request, is kept and named", () => {
-    const { repo } = scratchRepo();
-    const dir = ticketTree(repo, 25);
-    run(repo, "-C", dir, "commit", "--quiet", "--allow-empty", "-m", "unmerged work");
-    run(repo, "update-ref", "refs/remotes/origin/main", "main");
-    const { git, removals } = spyGit(repo);
-    const row = sweep({ git, gh: fakeGh({ 25: { state: "OPEN", labels: ["ready-for-agent"] } }).gh });
-    assert.deepEqual(removals(), []);
-    assert.ok(fs.existsSync(dir));
-    assert.match(row?.note ?? "", /agent-25: kept — unmerged, no pull request found/);
-  });
+  /** One tree each, holding what only it holds: every one is still on disk after, with the reason said. */
+  const KEPT: [what: string, issue: Issue, hold: (repo: string, dir: string) => unknown, says: RegExp, detached?: boolean][] = [
+    [
+      "an open issue that lost its claim, unmerged and with no pull request",
+      { state: "OPEN", labels: ["ready-for-agent"] },
+      (repo, dir) => {
+        run(repo, "-C", dir, "commit", "--quiet", "--allow-empty", "-m", "unmerged work");
+        run(repo, "update-ref", "refs/remotes/origin/main", "main");
+      },
+      /agent-7: kept — unmerged, no pull request found/,
+    ],
+    ["uncommitted work", CLOSED, (_repo, dir) => fs.writeFileSync(path.join(dir, "notes.txt"), "unsaved"), /agent-7: kept — .*uncommitted/],
+    ["uncommitted work on a detached HEAD", CLOSED, (_repo, dir) => fs.writeFileSync(path.join(dir, "notes.txt"), "unsaved"), /agent-7: kept — .*uncommitted/, true],
+    ["commits only a detached HEAD reaches", CLOSED, (repo, dir) => run(repo, "-C", dir, "commit", "--quiet", "--allow-empty", "-m", "x"), /agent-7: kept — detached HEAD/, true],
+    ["a lock", CLOSED, (repo, dir) => run(repo, "worktree", "lock", dir), /agent-7: kept — .*locked/],
+    ["an issue that cannot be read", new Error("gh: connection reset"), () => {}, /agent-7.*connection reset/],
+  ];
+  for (const [what, issue, hold, says, detached] of KEPT) {
+    test(`kept, and named for a person, by a real run and a dry one: ${what}`, () => {
+      const { repo } = scratchRepo();
+      const dir = ticketTree(repo, 7, { detached });
+      hold(repo, dir);
+      const had = fs.readdirSync(dir);
+      const { git, removals } = spyGit(repo);
+      const { gh, asked } = fakeGh({ 7: issue });
+      for (const dryRun of [true, false]) {
+        const row = sweep({ dryRun, git, gh });
+        assert.equal(row?.state, "warned");
+        assert.match(row?.note ?? "", says);
+        assert.doesNotMatch(row?.detail ?? "", /would remove/);
+      }
+      assert.deepEqual(removals(), []);
+      assert.deepEqual(fs.readdirSync(dir), had);
+      if (detached) assert.deepEqual(asked, [], "a detached HEAD is not the tracker's to clear");
+    });
+  }
 
   test("a worktree git cannot read is kept with git's reason, and the sweep goes on to the next", () => {
     const { repo } = scratchRepo();
@@ -177,38 +213,6 @@ describe("sweep: a leftover ticket worktree goes only by a removal that does not
     assert.ok(fs.existsSync(dir));
   });
 
-  test("a detached HEAD is kept and named for a person, without asking the tracker", () => {
-    const { repo } = scratchRepo();
-    const dir = ticketTree(repo, 11, { detached: true });
-    run(repo, "-C", dir, "commit", "--quiet", "--allow-empty", "-m", "reachable only from this HEAD");
-    const { gh, asked } = fakeGh({ 11: CLOSED });
-    const { git, removals } = spyGit(repo);
-    const row = sweep({ git, gh });
-    assert.deepEqual(asked, []);
-    assert.deepEqual(removals(), []);
-    assert.ok(fs.existsSync(dir));
-    assert.equal(row?.state, "warned");
-    assert.match(row?.note ?? "", /agent-11: kept — detached HEAD/);
-  });
-
-  test("a detached HEAD holding uncommitted work is kept", () => {
-    const { repo } = scratchRepo();
-    const dir = ticketTree(repo, 28, { detached: true });
-    fs.writeFileSync(path.join(dir, "notes.txt"), "unsaved");
-    const row = sweep({ git: spyGit(repo).git, gh: fakeGh({}).gh });
-    assert.ok(fs.existsSync(dir));
-    assert.match(row?.note ?? "", /agent-28: kept — .*uncommitted/);
-  });
-
-  test("an issue that cannot be read keeps its worktree, and the row says so", () => {
-    const { repo } = scratchRepo();
-    const dir = ticketTree(repo, 12);
-    const row = sweep({ git: spyGit(repo).git, gh: fakeGh({ 12: new Error("gh: connection reset") }).gh });
-    assert.ok(fs.existsSync(dir));
-    assert.equal(row?.state, "warned");
-    assert.match(row?.note ?? "", /agent-12.*connection reset/);
-  });
-
   test("the tracker is asked with a bound, so a wedged gh cannot hold the pass", () => {
     const { repo } = scratchRepo();
     ticketTree(repo, 18);
@@ -222,32 +226,13 @@ describe("sweep: a leftover ticket worktree goes only by a removal that does not
     assert.ok(Number(bounds[0]) > 0 && Number(bounds[0]) <= 60_000, `unbounded: ${bounds[0]}`);
   });
 
-  test("uncommitted work is never removed, and the row says why", () => {
-    const { repo } = scratchRepo();
-    const dir = ticketTree(repo, 13);
-    fs.writeFileSync(path.join(dir, "notes.txt"), "unsaved");
-    const { git, removals } = spyGit(repo);
-    const row = sweep({ git, gh: fakeGh({ 13: CLOSED }).gh });
-    assert.deepEqual(removals(), []);
-    assert.equal(fs.readFileSync(path.join(dir, "notes.txt"), "utf8"), "unsaved");
-    assert.equal(row?.state, "warned");
-    assert.match(row?.note ?? "", /agent-13.*uncommitted/);
-  });
-
-  test("a locked worktree is kept, and its links stay attached", () => {
+  test("a locked worktree's links stay attached", () => {
     const { root, repo } = scratchRepo();
     const dir = ticketTree(repo, 15);
-    let linked = true;
-    try {
-      fs.symlinkSync(path.join(root, "install"), path.join(dir, LINK), "junction");
-    } catch {
-      linked = false;
-    }
+    linkInto(path.join(root, "install"), dir);
+    const linked = fs.readdirSync(dir).includes(LINK);
     run(repo, "worktree", "lock", dir);
-    const { git, removals } = spyGit(repo);
-    const row = sweep({ git, gh: fakeGh({ 15: CLOSED }).gh });
-    assert.deepEqual(removals(), []);
-    assert.match(row?.note ?? "", /agent-15.*locked/);
+    sweep({ git: spyGit(repo).git, gh: fakeGh({ 15: CLOSED }).gh });
     if (linked) assert.ok(fs.lstatSync(path.join(dir, LINK)).isSymbolicLink());
   });
 
@@ -263,15 +248,9 @@ describe("sweep: a leftover ticket worktree goes only by a removal that does not
 
   test("a closed ticket's install link is detached, never followed", () => {
     const { root, repo } = scratchRepo();
-    const install = path.join(root, "install");
-    fs.mkdirSync(install);
-    fs.writeFileSync(path.join(install, "tsc"), "the install");
+    const install = scratchInstall(root);
     const dir = ticketTree(repo, 19);
-    try {
-      fs.symlinkSync(install, path.join(dir, LINK), "junction");
-    } catch {
-      // No link on this platform; the removal is still under test.
-    }
+    linkInto(install, dir);
     sweep({ git: spyGit(repo).git, gh: fakeGh({ 19: CLOSED }).gh });
     assert.equal(fs.existsSync(dir), false);
     assert.equal(fs.readFileSync(path.join(install, "tsc"), "utf8"), "the install");
@@ -309,66 +288,35 @@ describe("sweep: a leftover ticket worktree goes only by a removal that does not
     assert.ok(fs.existsSync(dir));
     assert.match(row?.detail ?? "", /would remove agent-21/);
   });
-
-  test("--dry-run keeps what the real run would keep, and says why", () => {
-    const { repo } = scratchRepo();
-    const dirtyDir = ticketTree(repo, 29);
-    fs.writeFileSync(path.join(dirtyDir, "notes.txt"), "unsaved");
-    run(repo, "worktree", "lock", ticketTree(repo, 30));
-    const row = sweep({ dryRun: true, git: spyGit(repo).git, gh: fakeGh({ 29: CLOSED, 30: CLOSED }).gh });
-    assert.doesNotMatch(row?.detail ?? "", /would remove/);
-    assert.match(row?.note ?? "", /agent-29: kept — .*uncommitted/);
-    assert.match(row?.note ?? "", /agent-30: kept — .*locked/);
-  });
 });
 
 describe("sweep: a directory git no longer registers (#377)", () => {
   test("is detached and removed, and what it linked to survives", () => {
     const { root, repo } = scratchRepo();
-    const install = path.join(root, "install");
-    fs.mkdirSync(install);
-    fs.writeFileSync(path.join(install, "tsc"), "the install");
+    const install = scratchInstall(root);
     const orphan = path.join(repo, ".worktrees", "agent-17");
     fs.mkdirSync(orphan, { recursive: true });
     fs.writeFileSync(path.join(orphan, "left.txt"), "x");
-    try {
-      fs.symlinkSync(install, path.join(orphan, LINK), "junction");
-    } catch {
-      // No link on this platform; the removal is still under test.
-    }
+    linkInto(install, orphan);
     const row = sweep({ git: spyGit(repo).git, gh: fakeGh({}).gh });
     assert.equal(fs.existsSync(orphan), false);
     assert.equal(fs.readFileSync(path.join(install, "tsc"), "utf8"), "the install");
     assert.match(row?.note ?? "", /agent-17/);
   });
 
-  test("one still holding files after its delete is kept, with the reason", (t) => {
-    const { repo } = scratchRepo();
-    fs.mkdirSync(path.join(repo, ".worktrees", "agent-33"), { recursive: true });
-    const rm = t.mock.method(fs, "rmSync", (p: string) => {
-      throw Object.assign(new Error(`ENOTEMPTY: directory not empty, rmdir '${p}'`), { code: "ENOTEMPTY" });
-    });
-    const row = sweep({ git: spyGit(repo).git, gh: fakeGh({}).gh });
-    rm.mock.restore();
-    assert.equal(row?.state, "warned");
-    assert.doesNotMatch(row?.detail ?? "", /removed agent-33/);
-    assert.match(row?.detail ?? "", /kept agent-33/);
-    assert.match(row?.note ?? "", /agent-33: could not be removed — ENOTEMPTY/);
-  });
-
   test("one a process holds open is reported as going when it exits; any other failure keeps it", (t) => {
     const { repo } = scratchRepo();
-    for (const n of [31, 32]) fs.mkdirSync(path.join(repo, ".worktrees", `agent-${n}`), { recursive: true });
+    const codes: Record<string, string> = { "agent-31": "EBUSY", "agent-32": "EACCES", "agent-33": "ENOTEMPTY" };
+    for (const name of Object.keys(codes)) fs.mkdirSync(path.join(repo, ".worktrees", name), { recursive: true });
     const rm = t.mock.method(fs, "rmSync", (p: string) => {
-      throw Object.assign(new Error(`cannot remove ${p}`), { code: p.endsWith("agent-31") ? "EBUSY" : "EACCES" });
+      throw Object.assign(new Error(`cannot remove ${p}`), { code: codes[path.basename(p)] });
     });
     const row = sweep({ git: spyGit(repo).git, gh: fakeGh({}).gh });
     rm.mock.restore();
     assert.equal(row?.state, "warned");
-    assert.match(row?.detail ?? "", /removed agent-31/);
+    assert.equal(row?.detail, "removed agent-31 · kept agent-32, agent-33");
     assert.match(row?.note ?? "", /agent-31: unregistered, and held open by another process/);
-    assert.match(row?.detail ?? "", /kept agent-32/);
-    assert.match(row?.note ?? "", /agent-32: could not be removed — cannot remove/);
+    for (const name of ["agent-32", "agent-33"]) assert.match(row?.note ?? "", new RegExp(`${name}: could not be removed — cannot remove`));
   });
 });
 
@@ -480,13 +428,6 @@ describe("housekeeping", () => {
     assert.deepEqual(said.map((s) => s.label), ["reap"]);
     assert.match(said[0].note ?? "", /pid 7/);
     assert.deepEqual((await housekeeping(base(repo, { reap: async ({ say }: { say: (l: string) => void }) => (say("reap: e2e port 5199 is free"), SAW_NOTHING) }))).rows, []);
-  });
-
-  test("a kill reap refused for want of a table is a warning row", async () => {
-    const { repo } = scratchRepo();
-    const r = await housekeeping(base(repo, { reap: async () => ({ took: 1, blind: "refused to kill pid 7 — no process table shows this reaper" }) }));
-    const row = r.rows.at(-1) as Row;
-    assert.deepEqual([row.label, row.state], ["reap", "warned"]);
   });
 
   test("the real reap's refusal to kill without a table reaches the row as its blind reason", async () => {

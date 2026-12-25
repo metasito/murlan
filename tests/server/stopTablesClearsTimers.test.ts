@@ -7,15 +7,14 @@ import { arm, clear, pending, seatKey, TIMER_KINDS, type TimerKind } from "../..
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { tableWriters, stopTables } from "../../server/game/gamePersistence.ts";
 import type { TableStore } from "../../server/game/tableRuntime.ts";
-import { onlineTable } from "../helpers/onlineTable.ts";
+import { dealtTable } from "../helpers/onlineTable.ts";
 import { heldRoom } from "../helpers/heldRoom.ts";
 import { reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
-import { startRound } from "../../lib/game/gameEngine.ts";
+import { turns } from "../helpers/turns.ts";
 
 const ROOM = "stop-tables-room";
 const SEATED = "stop-tables-user";
-const SEATS = ["Ana", "B1"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
 
 const KEY_OF: Record<TimerKind, string> = {
   afk: seatKey(ROOM, SEATED),
@@ -27,11 +26,7 @@ const KEY_OF: Record<TimerKind, string> = {
 };
 
 test("stopping the tables waits for the row writes already queued, and leaves no timer of any kind armed", async (t) => {
-  const game = onlineTable({
-    roomId: ROOM,
-    playerMap: { 0: SEATED },
-    gameState: startRound(SEATS, "free_for_all"),
-  });
+  const game = dealtTable(ROOM, { playerMap: { 0: SEATED } });
   reopenOwnership({ onRoomLost: () => {}, rows: activeGameStore });
   await heldRoom(t, ROOM);
   activeGames.set(ROOM, game);
@@ -54,7 +49,7 @@ test("stopping the tables waits for the row writes already queued, and leaves no
 
   let stopped = false;
   const stopping = stopTables().then(() => (stopped = true));
-  for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+  await turns();
   assert.equal(stopped, false, "the tables stopped with a row write still in flight");
 
   landWrite();

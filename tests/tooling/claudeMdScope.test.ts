@@ -13,6 +13,8 @@ const BUDGET: Record<string, number> = {
   "CLAUDE.md": 1000,
   "components/CLAUDE.md": 700,
   "server/CLAUDE.md": 700,
+  "tests/CLAUDE.md": 400,
+  "docs/MAP.md": 600,
   ".claude/commands/queue.md": 2200,
 };
 

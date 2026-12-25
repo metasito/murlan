@@ -9,11 +9,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const read = (rel: string) => readFileSync(path.join(repoRoot, rel), "utf8");
 const gameContext = read("context/GameContext.tsx");
 
-test("only an E2E_FAST build on iOS reads the opener launch argument", () => {
-  // The gate itself is lib/e2eConfig.ts's opener(), whose floor tests/tooling/e2eConfig.test.ts holds.
-  assert.match(gameContext, /^import \{ opener \} from "@\/lib\/e2eConfig";$/m);
-});
-
+// The gate itself is lib/e2eConfig.ts's opener(), whose floor tests/tooling/e2eConfig.test.ts holds.
 test("setupGame, and nothing else, deals the opener to the viewer, and only behind the gate", () => {
   const calls = [...gameContext.matchAll(/initializeOpeningAt\(/g)];
   assert.equal(calls.length, 1, "initializeOpeningAt is called exactly once");

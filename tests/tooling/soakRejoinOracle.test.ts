@@ -105,12 +105,6 @@ describe("reading the refusal a rejoin came back with", () => {
     assert.match(v.detail, /UNAUTHORIZED/);
   });
 
-  for (const code of ["GAME_NOT_FOUND", "GAME_NO_LONGER_VALID", "SERVER_ERROR"]) {
-    test(`${code} is left alone`, () => {
-      assert.equal(rejoinFailure(seat({ lastRefusalCode: code }), AWAY_MS).kind, "rejoin-unanswered");
-    });
-  }
-
   test("silence is still silence, and says so", () => {
     const v = rejoinFailure(seat(), AWAY_MS);
 

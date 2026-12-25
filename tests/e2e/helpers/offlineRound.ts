@@ -8,7 +8,8 @@
 
 import { test, expect } from "../fixtures";
 import { openApp, startOfflineGame } from "./navigation";
-import { driveGameToCompletion } from "./bot";
+import { driveHeldGame } from "./heldGame";
+import { installVirtualClock, jumpingUnder, waitOnHeldClock } from "./virtualClock";
 
 export interface RoundConfig {
   name: string;
@@ -21,24 +22,16 @@ export function offlineRoundTests(configs: RoundConfig[]) {
   test.describe("offline vs bots — single round, reaches a result", () => {
     for (const config of configs) {
       test(config.name, async ({ page, baseURL, consoleErrors }) => {
-        // How long a round takes here is decided by the deal, not by the app:
-        // the bot never models card legality, it selects a candidate and reads
-        // the real GIOCA button to find out (helpers/bot.ts), so a move costs
-        // as many clicks as the deal makes it cost. Measured on one run each
-        // after that search learned to skip cards that cannot win: 2p 35s,
-        // 3p 34s, 4p free-for-all 29s, 4p teams 41s — and the same test has
-        // ranged from 49s to over four minutes across deals. Playwright's own
-        // budget is the last resort behind `stallMs`, so it sits far above the
-        // slow tail rather than at a multiple of the measurements.
+        // The deal decides how long a round takes, not the app: the driver selects a candidate and
+        // reads the real GIOCA button to find out whether it is legal (helpers/bot.ts). Playwright's own
+        // budget is the last resort behind `stallMs`, so it sits far above the slow tail.
         test.setTimeout(5 * 60_000);
-        await openApp(page, baseURL!);
-        await startOfflineGame(page, {
-          playerCount: config.playerCount,
-          gameMode: config.gameMode,
-          format: "single",
-        });
+        await installVirtualClock(page, 152);
+        await jumpingUnder(page, () => openApp(page, baseURL!), { navigates: true });
+        await jumpingUnder(page, () => startOfflineGame(page, { ...config, format: "single" }));
+        waitOnHeldClock(page);
 
-        await driveGameToCompletion(page, {
+        await driveHeldGame(page, {
           isFinished: (p) => p.getByTestId("btn-home").isVisible(),
           log: (line) => test.info().annotations.push({ type: "move", description: line }),
         });
@@ -47,8 +40,10 @@ export function offlineRoundTests(configs: RoundConfig[]) {
         // The board's core claim: someone won.
         await expect(page.getByTestId("match-winner-name")).toBeVisible();
 
-        await page.locator('[data-testid="btn-home"]').click();
-        await page.waitForURL((url) => url.pathname === "/" || url.pathname === "");
+        await jumpingUnder(page, async () => {
+          await page.getByTestId("btn-home").click();
+          await page.waitForURL((url) => url.pathname === "/" || url.pathname === "");
+        });
 
         expect(consoleErrors.entries, "no console errors/warnings during the game").toEqual([]);
       });

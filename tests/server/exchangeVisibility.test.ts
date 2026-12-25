@@ -6,7 +6,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { markExchangeSettled, visibleExchangePhase } from "../../server/game/onlineGameLogic.ts";
-import { packPersistedState, unpackPersistedState } from "../../shared/persistedEnvelope.ts";
+import { unpackPersistedState } from "../../shared/persistedEnvelope.ts";
+import { duelRow } from "../helpers/duelRow.ts";
 import { exchangeAnnounceMs } from "../../lib/timeline/exchangeTimeline.ts";
 import { stateAckTimeoutMs } from "../../server/game/gameTimers.ts";
 import type { ExchangePhase } from "../../lib/game/gameEngine.ts";
@@ -208,22 +209,8 @@ describe("visibleExchangePhase", () => {
       // new one, so a restart has to come back inside the window it left in —
       // an envelope that dropped it would silently reopen the exposure instead.
       test("the stamp survives the persisted envelope", () => {
-        const stored = packPersistedState(state({ exchangePhase: settled }), {}, 0, "ABC123", {
-          playerMap: { 0: "u" },
-          scores: { u: 0 },
-          endedByVote: false,
-          matchOver: false,
-          ladder: null,
-          gameMode: "free_for_all",
-          matchLength: "match",
-          roundsPlayed: 0,
-          matchTarget: 1,
-          maxPlayers: 4,
-          rematchVotes: [],
-        }, { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] });
-        const back = unpackPersistedState(
-          JSON.parse(JSON.stringify(stored))
-        );
+        const stored = duelRow({ players: state().players, exchangePhase: settled }, { maxPlayers: 4 });
+        const back = unpackPersistedState(JSON.parse(JSON.stringify(stored)));
         assert.ok(back.ok, back.ok ? "" : back.reason);
         assert.deepEqual(back.gameState.exchangePhase, settled);
       });

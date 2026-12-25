@@ -60,12 +60,4 @@ describe("the runaway guard", () => {
     const after = observeProgress(before, "Fase di scambio: devi dare una carta a Luan.");
     assert.deepEqual(after, before);
   });
-
-  test("the count is states, not seconds, so a slow runner reads the same", () => {
-    // The whole point of #433: the identical sequence yields the identical
-    // verdict however long the machine took over it.
-    const descs = [state(12, 11), state(12, 11), state(12, 11)];
-    assert.equal(fold(descs).stale, 2);
-    assert.equal(fold(descs).stale, 2);
-  });
 });

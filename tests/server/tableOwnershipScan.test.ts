@@ -3,8 +3,6 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { TAKEOVER } from "../../server/game/tableActions.ts";
-import type { TableActionKind } from "../../server/game/tableActions.ts";
 import ts from "typescript";
 import { blankComments } from "../helpers/sourceScan.ts";
 import { localPath } from "../helpers/specifiers.ts";
@@ -125,23 +123,5 @@ describe("a game enters memory in one place, under a claim", () => {
       /activeGames\.delete[\s\S]{0,200}releaseRoom/.test(source),
       "a game dropped from memory without releasing its room leaves it unclaimable"
     );
-  });
-});
-
-describe("TAKEOVER", () => {
-  /** Every `kind:` in the union, read from the source so a new one cannot hide. */
-  function everyKind(): TableActionKind[] {
-    const source = readFileSync(path.join(SERVER_DIR, "game", "tableActions.ts"), "utf8");
-    const union = source.slice(source.indexOf("export type TableAction ="));
-    return [...union.matchAll(/kind: "([a-zA-Z]+)"/g)].map((m) => m[1] as TableActionKind);
-  }
-
-  test("every action says what an instance may do with an ownerless room", () => {
-    const kinds = everyKind();
-    assert.ok(kinds.length >= 11, `expected the whole union, got ${kinds.length}`);
-    assert.deepEqual(Object.keys(TAKEOVER).sort(), [...kinds].sort());
-    for (const [kind, mode] of Object.entries(TAKEOVER)) {
-      assert.ok(["create", "restore", "forward"].includes(mode), `${kind} has no takeover mode`);
-    }
   });
 });

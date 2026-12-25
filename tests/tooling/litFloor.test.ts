@@ -14,7 +14,7 @@ const specFloor = (text: string) => {
 };
 const ruledFloor = (text: string) => {
   const rows = text.split("\n").filter((l) => l.startsWith(ROW));
-  assert.equal(rows.length, 1, `docs/GAME-RULES.md holds ${rows.length} rows "${ROW}"`);
+  assert.equal(rows.length, 1, `docs/GAME-DECISIONS.md holds ${rows.length} rows "${ROW}"`);
   const m = /regression floor of ([\d.]+):1/.exec(rows[0]!);
   assert.ok(m, `the row names no "regression floor of <n>:1": ${rows[0]}`);
   return Number(m[1]);
@@ -27,12 +27,12 @@ const unheld = (text: string) => {
 };
 const disagree = (spec: string, rules: string) => {
   const [held, ruled] = [specFloor(spec), ruledFloor(rules)];
-  return held === ruled ? null : `${SPEC} holds LIT_FLOOR ${held}, the ruling in docs/GAME-RULES.md § Decisions says ${ruled}`;
+  return held === ruled ? null : `${SPEC} holds LIT_FLOOR ${held}, the ruling in docs/GAME-DECISIONS.md says ${ruled}`;
 };
 
 describe("the lit seat name's floor is the one its ruling records", () => {
   const spec = readFileSync(path.join(root, SPEC), "utf8");
-  const rules = readFileSync(path.join(root, "docs/GAME-RULES.md"), "utf8");
+  const rules = readFileSync(path.join(root, "docs/GAME-DECISIONS.md"), "utf8");
 
   test("the spec's LIT_FLOOR equals the Decisions row's floor", () => assert.equal(disagree(spec, rules), null));
 
@@ -46,6 +46,6 @@ describe("the lit seat name's floor is the one its ruling records", () => {
   });
 
   test("a floor loosened in the spec alone disagrees", () => {
-    assert.equal(disagree(spec.replace(/^const LIT_FLOOR = [\d.]+;$/m, "const LIT_FLOOR = 1.0;"), rules), `${SPEC} holds LIT_FLOOR 1, the ruling in docs/GAME-RULES.md § Decisions says ${ruledFloor(rules)}`);
+    assert.equal(disagree(spec.replace(/^const LIT_FLOOR = [\d.]+;$/m, "const LIT_FLOOR = 1.0;"), rules), `${SPEC} holds LIT_FLOOR 1, the ruling in docs/GAME-DECISIONS.md says ${ruledFloor(rules)}`);
   });
 });

@@ -1,8 +1,8 @@
 // An instance picking up a table nobody holds: what it keeps, what it hands back, and what it tells the caller.
-// The lock is Postgres' advisory lock; its answers are scripted here the way ownershipReclaim.test.ts does.
 import { test, describe, beforeEach, afterEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "pg";
+import { duelRow } from "../helpers/duelRow.ts";
+import { scriptLock } from "../helpers/scriptedLock.ts";
 import { applyOrForward, inFlight } from "../../server/game/tableRouter.ts";
 import { resumeOrphanedTables } from "../../server/game/tableLifecycle.ts";
 import type { TableWriters } from "../../server/game/tableRuntime.ts";
@@ -11,40 +11,17 @@ import { clearAllTimersForUser, clearRoomTimers } from "../../server/game/gameTi
 import { claimRoom, closeOwnership, ownershipKey, ownsRoom, releaseRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
-import { packPersistedState } from "../../shared/persistedEnvelope.ts";
 import type { TableActionDraft } from "../../server/game/tableActions.ts";
-import type { GameState } from "../../lib/game/gameEngine.ts";
 import { eventually } from "../helpers/client.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { pendingEntry } from "../helpers/recordRound.ts";
 import { forwardedTo, ownedElsewhere, recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
-import { aThreePlayed } from "../support/game.ts";
 import { scraped } from "../helpers/scrape.ts";
+import { turns } from "../helpers/turns.ts";
 
 const ROOM = "table-takeover-room";
 const keyOf = ownershipKey(ROOM);
-
-/** The lock as Postgres answers it: `elsewhere` rooms are held by another instance; every ask is counted. */
-function scriptLock(t: TestContext) {
-  const lock = { elsewhere: new Set<string>(), asked: 0, unlocked: [] as string[] };
-  t.mock.method(Client.prototype, "connect", async () => {});
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async (sql: string, params?: string[]) => {
-    if (/pg_locks/.test(sql)) {
-      const [high, low] = params!.map(BigInt);
-      const key = BigInt.asIntN(64, (high! << 32n) | low!).toString();
-      return { rows: lock.elsewhere.has(key) ? [{ current: false, pid: 7, started: "1" }] : [] };
-    }
-    if (/pg_try_advisory_lock/.test(sql)) {
-      lock.asked++;
-      return { rows: [{ locked: !lock.elsewhere.has(params![0]!) }] };
-    }
-    if (/pg_advisory_unlock/.test(sql)) lock.unlocked.push(params![0]!);
-    return { rows: [] };
-  });
-  return lock;
-}
 
 beforeEach(() => reopenOwnership({ onRoomLost: () => {}, rows: activeGameStore }));
 
@@ -56,46 +33,20 @@ afterEach(async () => {
   await closeOwnership();
 });
 
-const state = (): GameState => ({
-  players: [
-    { id: "player_0", name: "Ana", hand: [], type: "human" },
-    { id: "player_1", name: "Besi", hand: [], type: "human" },
-  ],
-  currentTurnIndex: 0,
-  lastPlayedCombination: null,
-  lastPlayedBy: -1,
-  passCount: 0,
-  gameMode: "free_for_all",
-  roundOver: false,
-  finishingOrder: [],
-  openingCard: null,
-  playedRanks: aThreePlayed(),
-  lastMove: { seq: 0, kind: "deal" },
-});
+const row = (over: Record<string, unknown> = {}) => ({ ...duelRow(), ...over });
 
-const row = (over: Record<string, unknown> = {}) => ({
-  ...packPersistedState(
-    state(),
-    {},
-    0,
-    "AAAAAA",
-    {
-      playerMap: { 0: "ana", 1: "besi" },
-      scores: {},
-      gameMode: "free_for_all",
-      matchLength: "match",
-      matchTarget: 21,
-      maxPlayers: 2,
-      roundsPlayed: 0,
-      endedByVote: false,
-      matchOver: false,
-      ladder: null,
-      rematchVotes: [],
-    },
-    { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }
-  ),
-  ...over,
-});
+/** The router's own waits — an ask's 1.5 s, the 120 ms between tries — run at once and are recorded; any other timer is real. */
+function skipWaits(t: TestContext) {
+  const waits: number[] = [];
+  const real = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", (fn: () => void, ms?: number, ...rest: unknown[]) => {
+    if (ms !== 120 && ms !== 1_500) return real(fn, ms, ...rest);
+    waits.push(ms);
+    fn();
+    return 0 as unknown as NodeJS.Timeout;
+  });
+  return waits;
+}
 
 const resume = (userId = "ana"): TableActionDraft => ({ kind: "resume", roomId: ROOM, userId });
 const turnDeadlines = (sent: ReturnType<typeof recordingRuntime>["sent"]) =>
@@ -202,15 +153,11 @@ describe("an action for a table no instance holds, from a player who sat at it",
 describe("a table another instance takes while this one is restoring it", () => {
   /** The ownership session dies during the restore, and the room's lock is another instance's by the reclaim. */
   function loseMidRestore(t: TestContext, lock: ReturnType<typeof scriptLock>) {
-    const sessions: Client[] = [];
-    t.mock.method(Client.prototype, "connect", async function (this: Client) {
-      sessions.push(this);
-    });
     const claim = activeGameStore.claim;
     t.mock.method(activeGameStore, "claim", async (roomId: string) => {
       const claimed = await claim(roomId);
       lock.elsewhere.add(keyOf);
-      sessions.at(-1)!.emit("error", new Error("Connection terminated unexpectedly"));
+      lock.sessions.at(-1)!.emit("error", new Error("Connection terminated unexpectedly"));
       await eventually(() => !ownsRoom(ROOM), "the reclaim to find the room taken");
       return claimed;
     });
@@ -255,7 +202,7 @@ describe("the sweep settling a finished round still owed at a table no instance 
     const sweeping = resumeOrphanedTables(rt);
     await eventually(() => writes("applyPendingResults").length === 1, "the sweep to commit the round");
     const resumed = applyOrForward(rt, resume());
-    for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+    await turns();
     assert.equal(writes("applyPendingResults").length, 1, "the table was restored under the sweep's own claim");
 
     committed.resolve();
@@ -332,16 +279,7 @@ describe("a forwarded action nobody answers for", () => {
     lock.elsewhere.add(keyOf);
     const { peers, asks } = ownedElsewhere(() => "silent");
     const { rt } = recordingRuntime({ peers });
-    const pauses: unknown[] = [];
-    const real = globalThis.setTimeout;
-    t.mock.method(globalThis, "setTimeout", (fn: () => void, ms?: number, ...rest: unknown[]) => {
-      if (ms === 120 || ms === 1_500) {
-        pauses.push(ms);
-        fn();
-        return 0 as unknown as NodeJS.Timeout;
-      }
-      return real(fn, ms, ...rest);
-    });
+    const pauses = skipWaits(t);
     assert.deepEqual(await applyOrForward(rt, resume()), { ok: false, code: "TABLE_UNREACHABLE" });
     assert.equal(asks.length, 2);
     assert.deepEqual(pauses, [1_500, 120, 1_500]);
@@ -355,16 +293,7 @@ describe("a table whose owner was killed", () => {
     const { rt } = useInstance(t);
     const owner = ownedElsewhere(() => "silent");
     Object.assign(rt.peers, owner.peers, { up: async () => false });
-    const pauses: unknown[] = [];
-    const real = globalThis.setTimeout;
-    t.mock.method(globalThis, "setTimeout", (fn: () => void, ms?: number, ...rest: unknown[]) => {
-      if (ms === 120 || ms === 1_500) {
-        pauses.push(ms);
-        fn();
-        return 0 as unknown as NodeJS.Timeout;
-      }
-      return real(fn, ms, ...rest);
-    });
+    const pauses = skipWaits(t);
     assert.deepEqual(await applyOrForward(rt, resume()), { ok: true });
     assert.deepEqual(pauses, [1_500], "more than one try, or main's 5 s ack wait");
     assert.equal(ownsRoom(ROOM), true);
