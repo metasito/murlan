@@ -1,4 +1,4 @@
-import { describe, test, afterEach } from "node:test";
+import { describe, test, afterEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { activeGames, seatedVoters, voteStateOf, type OnlineGameState } from "../../server/game/gameRoom.ts";
 import { clearAllTimersForUser, clearRoomTimers } from "../../server/game/gameTimers.ts";
@@ -124,6 +124,11 @@ describe("the next-round vote at a table between rounds", () => {
     USERS.map((userId, seatIndex) => ({ userId, seatIndex, user: { id: userId, username: userId } as never })),
   ];
 
+  const useVotingRoom = (t: TestContext) => ({
+    ...useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] }),
+    ...recordingRuntime(),
+  });
+
   function overTable(overrides: Partial<OnlineGameState> = {}) {
     const game = onlineTable({
       roomId: ROOM,
@@ -141,23 +146,43 @@ describe("the next-round vote at a table between rounds", () => {
     return game;
   }
 
+  /** Runs `during` after the room is read and before its reader sees it. */
+  function whileRoomIsRead(t: TestContext, during: () => unknown) {
+    const read = roomStore.getRoomById;
+    t.mock.method(roomStore, "getRoomById", async (...args: Parameters<typeof read>) => {
+      const room = await read(...args);
+      await during();
+      return room;
+    });
+  }
+
+  function whileFirstSeatReleases(t: TestContext, during: () => unknown) {
+    const release = roomStore.releaseSeat;
+    let first = true;
+    t.mock.method(roomStore, "releaseSeat", async (...args: Parameters<typeof release>) => {
+      if (first) {
+        first = false;
+        await during();
+      }
+      return release(...args);
+    });
+  }
+
   const ballot = (userId: string, wants = true) => ({ id: `v-${userId}-${wants}`, kind: "rematchVote" as const, roomId: ROOM, userId, wants });
   const started = (sent: { event: string }[]) => sent.filter((e) => e.event === "game:started");
   const voteStates = (sent: { event: string; payload: unknown }[]) =>
     sent.filter((e) => e.event === "game:vote_state").map((e) => e.payload);
 
   test("a vote before any round has finished is refused and recorded nowhere", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
-    const game = overTable({ gameState: { ...startRound(SEATS, "free_for_all"), roundOver: false } });
+    const { rt, sent } = useVotingRoom(t);
+    const game = overTable({ gameState: startRound(SEATS, "free_for_all") });
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana")), { ok: false, code: "NO_LIVE_GAME" });
     assert.equal(game.rematchVotes.size, 0);
     assert.deepEqual(sent, []);
   });
 
   test("a vote from a user holding no seat is refused and recorded nowhere", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent } = useVotingRoom(t);
     const game = overTable();
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("stranger")), { ok: false, code: "NOT_SEATED" });
     assert.equal(game.rematchVotes.size, 0);
@@ -165,8 +190,7 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("every vote tells the room who has voted, out of the seats that can answer", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent } = useVotingRoom(t);
     const game = overTable();
     await rematchVoteAction(rt, game, ballot("ana"));
     await rematchVoteAction(rt, game, ballot("besi"));
@@ -179,8 +203,7 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("a vote, its withdrawal and the vote again each tell the room the tally, and deal nothing", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent } = useVotingRoom(t);
     const game = overTable();
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana")), { ok: true });
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
@@ -194,17 +217,15 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("a withdrawal once the next round is dealt changes nothing and tells nobody", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
-    const game = overTable({ gameState: { ...startRound(SEATS, "free_for_all"), roundOver: false } });
+    const { rt, sent } = useVotingRoom(t);
+    const game = overTable({ gameState: startRound(SEATS, "free_for_all") });
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
     assert.equal(game.rematchVotes.size, 0);
     assert.deepEqual(sent, []);
   });
 
   test("a withdrawal from a user holding no seat is refused and recorded nowhere", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent } = useVotingRoom(t);
     const game = overTable({ rematchVotes: new Set(["ana"]) });
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("stranger", false)), { ok: false, code: "NOT_SEATED" });
     assert.deepEqual([...game.rematchVotes], ["ana"]);
@@ -212,16 +233,14 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("a withdrawal on a match ended by the vote is not refused", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt } = recordingRuntime();
+    const { rt } = useVotingRoom(t);
     const game = overTable({ rematchVotes: new Set(["ana"]), endedByVote: true });
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
     assert.equal(game.rematchVotes.size, 0);
   });
 
   test("the last vote deals the next round once, clears the votes and keeps every seat", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent } = useVotingRoom(t);
     const game = overTable();
     await rematchVoteAction(rt, game, ballot("ana"));
     await rematchVoteAction(rt, game, ballot("besi"));
@@ -233,8 +252,7 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("the next round opens with the exchange between the last one's winner and loser", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt } = recordingRuntime();
+    const { rt } = useVotingRoom(t);
     const game = overTable({ rematchVotes: new Set(["ana", "besi"]) });
     game.gameState.finishingOrder = ["player_2", "player_0", "player_1"];
     await rematchVoteAction(rt, game, ballot("carl"));
@@ -270,8 +288,7 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("a round with fewer than two seats refuses the deal and keeps the votes", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent, writes } = recordingRuntime();
+    const { rt, sent, writes } = useVotingRoom(t);
     const game = overTable({
       playerMap: { 0: "ana" },
       gameState: { ...startRound(SEATS.slice(0, 1), "free_for_all"), roundOver: true, finishingOrder: ["player_0"] },
@@ -297,8 +314,7 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("a seat leaving after the others voted deals the next round", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent } = useVotingRoom(t);
     const game = overTable({
       playerMap: { 0: "ana", 1: "besi" },
       vacatedSeats: new Map([[2, { userId: "carl", username: "carl", away: { rounds: 0, moves: null } }]]),
@@ -313,7 +329,7 @@ describe("the next-round vote at a table between rounds", () => {
     const cases: [string, () => OnlineGameState | undefined][] = [
       ["no table at the room", () => undefined],
       ["the round is still being played", () => overTable({
-        gameState: { ...startRound(SEATS, "free_for_all"), roundOver: false },
+        gameState: startRound(SEATS, "free_for_all"),
         rematchVotes: new Set(USERS),
       })],
       ["a seated human has not voted", () => overTable({ rematchVotes: new Set(["ana", "besi"]) })],
@@ -322,8 +338,7 @@ describe("the next-round vote at a table between rounds", () => {
     ];
     for (const [name, build] of cases) {
       test(name, async (t) => {
-        useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-        const { rt, sent } = recordingRuntime();
+        const { rt, sent } = useVotingRoom(t);
         const game = build();
         assert.deepEqual(await dealIfSeatLeftGateClosed(rt, ROOM), { ok: true });
         assert.equal(started(sent).length, 0);
@@ -335,31 +350,19 @@ describe("the next-round vote at a table between rounds", () => {
 
   describe("two gate-closers racing for one deal", () => {
     test("the second finds the votes already cleared and deals nothing", async (t) => {
-      useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt, sent } = recordingRuntime();
+      const { rt, sent } = useVotingRoom(t);
       const game = overTable({ rematchVotes: new Set(["ana", "besi"]) });
-      const read = roomStore.getRoomById;
-      t.mock.method(roomStore, "getRoomById", async (...args: Parameters<typeof read>) => {
-        const room = await read(...args);
-        clearRematchVotes(game);
-        return room;
-      });
+      whileRoomIsRead(t, () => clearRematchVotes(game));
       assert.deepEqual(await rematchVoteAction(rt, game, ballot("carl")), { ok: true });
       assert.equal(started(sent).length, 0);
       assert.equal(game.gameState.roundOver, true);
     });
 
     test("a round restarted while the room was read is not dealt over", async (t) => {
-      useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt, sent } = recordingRuntime();
+      const { rt, sent } = useVotingRoom(t);
       const game = overTable({ rematchVotes: new Set(["ana", "besi"]) });
-      const restarted = { ...startRound(SEATS, "free_for_all"), roundOver: false };
-      const read = roomStore.getRoomById;
-      t.mock.method(roomStore, "getRoomById", async (...args: Parameters<typeof read>) => {
-        const room = await read(...args);
-        game.gameState = restarted;
-        return room;
-      });
+      const restarted = startRound(SEATS, "free_for_all");
+      whileRoomIsRead(t, () => void (game.gameState = restarted));
       assert.deepEqual(await rematchVoteAction(rt, game, ballot("carl")), { ok: true });
       assert.equal(started(sent).length, 0);
       assert.equal(game.gameState, restarted);
@@ -368,15 +371,9 @@ describe("the next-round vote at a table between rounds", () => {
   });
 
   test("a withdrawal landing while the closing vote reads the room keeps the round from being dealt", async (t) => {
-    useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-    const { rt, sent } = recordingRuntime();
+    const { rt, sent } = useVotingRoom(t);
     const game = overTable({ rematchVotes: new Set(["ana", "besi"]) });
-    const read = roomStore.getRoomById;
-    t.mock.method(roomStore, "getRoomById", async (...args: Parameters<typeof read>) => {
-      const room = await read(...args);
-      assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true });
-      return room;
-    });
+    whileRoomIsRead(t, async () => assert.deepEqual(await rematchVoteAction(rt, game, ballot("ana", false)), { ok: true }));
     assert.deepEqual(await rematchVoteAction(rt, game, ballot("carl")), { ok: true });
     assert.equal(started(sent).length, 0);
     assert.equal(game.gameState.roundOver, true);
@@ -386,8 +383,7 @@ describe("the next-round vote at a table between rounds", () => {
 
   describe("the vote deadline", () => {
     test("takes the seats that did not vote and deals for the rest", async (t) => {
-      const { seats } = useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt, sent } = recordingRuntime();
+      const { seats, rt, sent } = useVotingRoom(t);
       const restore = t.mock.method(roomStore, "restoreSeat", roomStore.restoreSeat);
       const game = overTable({ rematchVotes: new Set(["ana"]) });
       await expireVoteDeadline(rt, ROOM);
@@ -400,14 +396,13 @@ describe("the next-round vote at a table between rounds", () => {
     });
 
     const idle: [string, Partial<OnlineGameState>][] = [
-      ["the round is still being played", { gameState: { ...startRound(SEATS, "free_for_all"), roundOver: false } }],
+      ["the round is still being played", { gameState: startRound(SEATS, "free_for_all") }],
       ["the match is over", { matchOver: true }],
       ["the match was ended by the vote", { endedByVote: true }],
     ];
     for (const [name, overrides] of idle) {
       test(`takes nobody's seat when ${name}`, async (t) => {
-        useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-        const { rt, sent } = recordingRuntime();
+        const { rt, sent } = useVotingRoom(t);
         const game = overTable({ rematchVotes: new Set(["ana"]), ...overrides });
         await expireVoteDeadline(rt, ROOM);
         assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
@@ -417,60 +412,36 @@ describe("the next-round vote at a table between rounds", () => {
     }
 
     test("spares a seat whose vote lands while an earlier seat is being released", async (t) => {
-      useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt, sent } = recordingRuntime();
+      const { rt, sent } = useVotingRoom(t);
       const game = overTable();
-      const release = roomStore.releaseSeat;
-      let first = true;
-      t.mock.method(roomStore, "releaseSeat", async (...args: Parameters<typeof release>) => {
-        if (first) {
-          first = false;
-          await rematchVoteAction(rt, game, ballot("carl"));
-        }
-        return release(...args);
-      });
+      whileFirstSeatReleases(t, () => rematchVoteAction(rt, game, ballot("carl")));
       await expireVoteDeadline(rt, ROOM);
       assert.deepEqual(game.playerMap, { 2: "carl" });
       assert.equal(started(sent).length, 1, "carl alone is a unanimous table");
     });
 
     test("stops when the round restarts under it, leaving the late voter seated", async (t) => {
-      useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt, sent } = recordingRuntime();
+      const { rt, sent } = useVotingRoom(t);
       const game = overTable({ rematchVotes: new Set(["ana"]) });
-      const release = roomStore.releaseSeat;
-      let first = true;
-      t.mock.method(roomStore, "releaseSeat", async (...args: Parameters<typeof release>) => {
-        if (first) {
-          first = false;
-          await rematchVoteAction(rt, game, ballot("carl"));
-        }
-        return release(...args);
-      });
+      whileFirstSeatReleases(t, () => rematchVoteAction(rt, game, ballot("carl")));
       await expireVoteDeadline(rt, ROOM);
       assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
       assert.equal(started(sent).length, 1, "dealt once, by the vote that closed the gate");
     });
 
     test("stops when another table has taken the room under it", async (t) => {
-      useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt } = recordingRuntime();
+      const { rt } = useVotingRoom(t);
       const game = overTable({ rematchVotes: new Set(["ana"]) });
       const successor = overTable();
       activeGames.set(ROOM, game);
-      const release = roomStore.releaseSeat;
-      t.mock.method(roomStore, "releaseSeat", async (...args: Parameters<typeof release>) => {
-        activeGames.set(ROOM, successor);
-        return release(...args);
-      });
+      whileFirstSeatReleases(t, () => activeGames.set(ROOM, successor));
       await expireVoteDeadline(rt, ROOM);
       assert.deepEqual(successor.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
     });
 
     test("puts a reclaimed seat back as non-host when its release failed", async (t) => {
-      const { rooms } = useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt } = recordingRuntime();
+      const { rooms, rt } = useVotingRoom(t);
       const restore = t.mock.method(roomStore, "restoreSeat", roomStore.restoreSeat);
       const game = overTable({ rematchVotes: new Set(["ana", "carl"]) });
       t.mock.method(roomStore, "releaseSeat", async () => {
@@ -484,15 +455,10 @@ describe("the next-round vote at a table between rounds", () => {
     });
 
     test("puts a reclaimed host seat back as host", async (t) => {
-      const { rooms } = useMemoryTableStores(t, { rooms: [roomRow], seats: [seatRows] });
-      const { rt } = recordingRuntime();
+      const { rooms, rt } = useVotingRoom(t);
       const restore = t.mock.method(roomStore, "restoreSeat", roomStore.restoreSeat);
       const game = overTable({ rematchVotes: new Set(["besi", "carl"]) });
-      const release = roomStore.releaseSeat;
-      t.mock.method(roomStore, "releaseSeat", async (...args: Parameters<typeof release>) => {
-        await rt.route({ kind: "rejoin", roomId: ROOM, userId: "ana" });
-        return release(...args);
-      });
+      whileFirstSeatReleases(t, () => rt.route({ kind: "rejoin", roomId: ROOM, userId: "ana" }));
       await expireVoteDeadline(rt, ROOM);
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
       assert.deepEqual(restore.mock.calls.map((c) => c.arguments), [[ROOM, "ana", 0, true]]);

@@ -6,7 +6,8 @@
 // built from it — only a browser can measure that end to end.
 import { test, expect } from "./fixtures";
 import { DEAL_SIZE, openSeededGame } from "./helpers/offlineSeed";
-import { HAND_ZONE } from "./helpers/selectors.ts";
+import { HAND_ZONE, TABLE } from "./helpers/selectors.ts";
+import { atRest } from "./helpers/settle";
 
 // Landscape-locked, so the short edge is the viewport height. 375 is a small
 // phone; 834 is a tablet — the same spread tableFit.spec.ts exercises.
@@ -35,11 +36,12 @@ test.describe("card size follows the viewport's short edge", () => {
 
     await page.setViewportSize(SMALL);
     await openSeededGame(page, baseURL!, 4);
-    await page.waitForTimeout(1_000);
+    await atRest(page, HAND_ZONE);
     const small = await firstHandCardWidth(page);
 
     await page.setViewportSize(LARGE);
-    await page.waitForTimeout(1_000);
+    await expect.poll(() => firstHandCardWidth(page), { message: "the hand answers the bigger window" }).not.toBe(small);
+    await atRest(page, HAND_ZONE);
     const large = await firstHandCardWidth(page);
 
     expect(large, `card did not grow: ${small}px at ${SMALL.height}px short edge, ${large}px at ${LARGE.height}px`)
@@ -84,7 +86,7 @@ test("a card is bounded by its cut edge alone, face and back", async ({ page, ba
   // court panel is exactly the interior stroke this must not mistake for a
   // frame. The opponents' held hands are the only backs a table shows.
   await openSeededGame(page, baseURL!, 4, DEAL_SIZE[4]);
-  await page.waitForTimeout(1_500);
+  await atRest(page, TABLE);
 
   const cards = await page.evaluate((span: number) => {
     const out: { kind: string; card: string; frames: number }[] = [];

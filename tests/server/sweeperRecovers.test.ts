@@ -3,42 +3,33 @@
 // for a room this instance has no claim on is reported.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { SQL } from "drizzle-orm";
-import { db, openDatabase } from "../../server/store/db.ts";
+import { openDatabase } from "../../server/store/db.ts";
 import { startSweeper } from "../../server/game/gamePersistence.ts";
 import { sweepIntervalMs } from "../../server/game/gameTimers.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { logger } from "../../server/shared/logger.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
-import { startRound } from "../../lib/game/gameEngine.ts";
+import { emptyDatabase } from "../helpers/emptyDatabase.ts";
+import { turns } from "../helpers/turns.ts";
+import { finishedRound, seated } from "../support/game.ts";
 
 openDatabase();
 
-async function settle() {
-  for (let i = 0; i < 200; i++) await new Promise((resolve) => setImmediate(resolve));
-}
+const settle = () => turns(200);
 
 test("a sweep that throws leaves the next tick free to sweep, finished tables included", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
-  t.mock.method(db(), "execute", async (_q: SQL) => ({ rows: [], rowCount: 0 }));
+  emptyDatabase(t);
   const errors = t.mock.method(logger, "error", () => undefined);
   const reportedRooms = () =>
     errors.mock.calls.flatMap((c) => {
       const { rooms } = c.arguments[0] as { rooms?: string[] };
       return rooms ? [rooms] : [];
     });
-  const seats = ["Ana", "Besi"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
   const room = "sweeper-recovers-room";
-  activeGames.set(
-    room,
-    onlineTable({
-      roomId: room,
-      playerMap: { 0: "ana" },
-      matchOver: true,
-      gameState: { ...startRound(seats, "free_for_all"), roundOver: true },
-    })
-  );
+  const gameState = finishedRound(seated("Ana", "Besi"), []);
+  activeGames.set(room, onlineTable({ roomId: room, playerMap: { 0: "ana" }, matchOver: true, gameState }));
   t.after(() => activeGames.delete(room));
 
   let ticks = 0;

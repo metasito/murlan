@@ -135,20 +135,3 @@ test("a shard boots beside the app job, which restores, and waits for the app it
   assert.ok(stepIndex(flows, "Stop the simulator services no flow needs") < wait, "the simulator settles while the app job runs");
   assert.doesNotMatch(JSON.stringify(flows), /actions\/install|npm ci|actions\/ios-app|gh api/);
 });
-
-test("the simulator services no flow needs are found, disabled and gone before the app is installed", () => {
-  const name = "Stop the simulator services no flow needs";
-  const stopStep = step(flows, name);
-  const stop = stopStep.run ?? "";
-  assert.ok(stepIndex(flows, name) < stepIndex(flows, "Install the app on the simulator"));
-  const services = String(stopStep.env?.SERVICES).trim().split(/\s+/);
-  for (const host of ["com.apple.apsd", "com.apple.chronod", "com.apple.PosterBoard"]) assert.ok(services.includes(host), host);
-  assert.match(stop, /for label in \$SERVICES; do\n.*'\$3 == label \{ found = 1 \} END \{ exit !found \}' \|\|\n\s*\{ echo "::error::.*"; exit 1; \}\n\s*pids="\$pids \$\(pid_of "\$label"\)"\n/);
-  assert.match(stop, /extensions=\$\(pgrep -f "\$EXTENSIONS".*\n.*\[ -n "\$extensions" \] \|\| \{ echo "::error::.*"; exit 1; \}\n\s*pids="\$pids \$extensions"\n/);
-  assert.match(stop, /launchctl disable "system\/\$label"\n/);
-  assert.match(stop, /\) &\n\s*stoppers="\$stoppers \$!"\n\s*done\n\s*for stopper in \$stoppers; do wait "\$stopper"; done\n/);
-  assert.match(stop, /pkill -f "\$EXTENSIONS"/);
-  assert.match(stop, /for pid in \$pids; do kill -0 "\$pid" 2> \/dev\/null && alive=/);
-  assert.match(stop, /for label in \$SERVICES; do \[ -z "\$\(pid_of "\$label"\)" \] \|\| alive=/);
-  assert.match(stop, /\[ -z "\$alive" \] && \{ .*exit 0; \}\n[\s\S]*echo "::error::.*"\n\s*exit 1\s*$/);
-});

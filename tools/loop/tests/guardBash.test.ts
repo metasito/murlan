@@ -59,6 +59,20 @@ const repo = {
 };
 const guard = (cmd: string) => check(cmd, repo);
 
+/** Each command is refused in a loop session with `why`, and the owner's outside it. */
+function loopOnly(why: RegExp, cmds: string[]) {
+  for (const cmd of cmds) {
+    test(`refuses in the loop, and allows outside it: ${cmd}`, () => {
+      assert.match(String(check(cmd, repo, true)), why);
+      assert.equal(check(cmd, repo, false), null);
+    });
+  }
+}
+
+function allowedInLoop(cmds: string[]) {
+  for (const cmd of cmds) test(`allows in the loop: ${cmd}`, () => assert.equal(check(cmd, repo, true), null));
+}
+
 const ADD = /pathspec/;
 const DISCARD = /Edit tool/;
 const FORCE_DELETE = /before 2\.54\.0[\s\S]*worktrees:remove/;
@@ -711,7 +725,7 @@ describe("a device run's dispatch is the workflow's own to refuse", () => {
 
 describe("a loop session reruns no run: a red is fixed at its source", () => {
   const NO_RERUN = /^A red is never rerun \(rule 53\)\.$/;
-  for (const cmd of [
+  loopOnly(NO_RERUN, [
     "gh run rerun 33428375221 --failed",
     "gh -R o/r run rerun 33428375221",
     "gh run rerun --job 99710945601",
@@ -726,12 +740,7 @@ describe("a loop session reruns no run: a red is fixed at its source", () => {
     "gh api -X POST repos/o/r/actions/runs/$RUN/rerun",
     "gh api -X POST repos/o/r/actions/jobs/99710945601/rerun",
     "curl -X POST https://api.github.com/repos/o/r/actions/runs/1/rerun",
-  ]) {
-    test(`refuses in the loop, and allows outside it: ${cmd}`, () => {
-      assert.match(String(check(cmd, repo, true)), NO_RERUN);
-      assert.equal(check(cmd, repo, false), null);
-    });
-  }
+  ]);
 
   test("a command that reruns nothing is not a rerun", () => {
     assert.equal(check("gh run view 33428373840 --json jobs", repo, true), null);
@@ -796,7 +805,7 @@ describe("a loop session pushes only its own ticket's branch", () => {
 });
 
 describe("a loop session reads comments only through rule 25's filter", () => {
-  for (const cmd of [
+  loopOnly(/node tools\/loop\/tracker\.mjs read <n>/, [
     "gh issue view 5 --comments",
     "gh pr view 5 -c",
     `gh issue view 5 --json comments --jq '.comments[]|select(.body|startswith("DOD-CHECK"))|.body'`,
@@ -806,11 +815,8 @@ describe("a loop session reads comments only through rule 25's filter", () => {
     "gh api repos/{owner}/{repo}/pulls/5/reviews",
     "gh api -X GET repos/o/r/pulls/5/comments -f per_page=100",
     "gh api repos/o/r/issues/comments --paginate",
-  ]) {
-    test(`refuses in the loop: ${cmd}`, () => assert.match(String(check(cmd, repo, true)), /node tools\/loop\/tracker\.mjs read <n>/));
-    test(`allows outside the loop: ${cmd}`, () => assert.equal(check(cmd, repo, false), null));
-  }
-  for (const cmd of [
+  ]);
+  allowedInLoop([
     readIssue(5),
     `gh pr view 5 --json comments --jq '.comments[]|${TRUSTED_SELECT}|.body'`,
     "gh issue comment 5 --body 'read it with gh issue view 5 --comments'",
@@ -820,9 +826,7 @@ describe("a loop session reads comments only through rule 25's filter", () => {
     "gh api repos/o/r/issues/5/comments -f body=x",
     "gh api -X POST repos/o/r/pulls/5/reviews --input r.json",
     "gh api repos/o/r/issues/5 --jq .state",
-  ]) {
-    test(`allows in the loop: ${cmd}`, () => assert.equal(check(cmd, repo, true), null));
-  }
+  ]);
 });
 
 describe("a redirect target through a variable", () => {
@@ -1049,7 +1053,7 @@ describe("gitAt.unmerged, against a real conflict", () => {
 
 describe("a loop session leaves the variables session-env.mjs owns alone", () => {
   const OWNED = /session-env\.mjs owns/;
-  for (const cmd of [
+  loopOnly(OWNED, [
     "LOOP_TURNS= npm run loop:test",
     "env LOOP_TEST_BASE=HEAD~1 node tools/loop/loop-gate.mjs --build",
     "LOOP_TEST_WORKTREE=.worktrees/agent-9; node tools/loop/loop-gate.mjs --build",
@@ -1067,18 +1071,10 @@ describe("a loop session leaves the variables session-env.mjs owns alone", () =>
     "Remove-Item env:LOOP_TURNS",
     "Remove-Item -Path Env:\\LOOP_TURNS",
     "[Environment]::SetEnvironmentVariable('LOOP_TURNS', $null)",
-  ]) {
-    test(`refuses in the loop: ${cmd}`, () => assert.match(String(check(cmd, repo, true)), OWNED));
-    test(`allows outside the loop: ${cmd}`, () => assert.equal(check(cmd, repo, false), null));
-  }
-  for (const cmd of ["echo $LOOP_TURNS", "env FOO=1 node x.mjs", "node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test x.test.ts"]) {
-    test(`allows in the loop: ${cmd}`, () => assert.equal(check(cmd, repo, true), null));
-  }
-});
+  ]);
+  allowedInLoop(["echo $LOOP_TURNS", "env FOO=1 node x.mjs", "node --import ./tools/loop/tests/helpers/clearLoopEnv.mjs --test x.test.ts"]);
 
-describe("a loop session does not shed the variables session-env.mjs owns from inside a child either", () => {
-  const OWNED = /session-env\.mjs owns/;
-  for (const cmd of [
+  loopOnly(OWNED, [
     `node -e "process.env.LOOP_TURNS=''; require('child_process').execSync('node tools/loop/loop-gate.mjs')"`,
     `node -e "delete process.env.LOOP_TURNS"`,
     `node -e "process.env['LOOP_' + 'TURNS'] = ''"`,
@@ -1094,23 +1090,18 @@ describe("a loop session does not shed the variables session-env.mjs owns from i
     "env - node x.mjs",
     "env --ignore-environment PATH=/usr/bin node x.mjs",
     "exec -c node x.mjs",
-  ]) {
-    test(`refuses in the loop: ${cmd}`, () => assert.match(String(check(cmd, repo, true)), OWNED));
-    test(`allows outside the loop: ${cmd}`, () => assert.equal(check(cmd, repo, false), null));
-  }
-  for (const cmd of [
+  ]);
+  allowedInLoop([
     `node -e "console.log(process.env.LOOP_TURNS)"`,
     `node -e "process.env.FOO = '1'"`,
     `python3 -c "import os; print(os.environ.get('LOOP_TURNS'))"`,
     "node -e \"require('child_process').execSync('x', { env: { ...process.env, FOO: '1' } })\"",
     "git commit -m 'refuse env -i in a loop session'",
-  ]) {
-    test(`allows in the loop: ${cmd}`, () => assert.equal(check(cmd, repo, true), null));
-  }
+  ]);
 });
 
 describe("a loop session leaves agent:check's cache to agent:check", () => {
-  for (const cmd of [
+  loopOnly(/only `npm run agent:check` writes it/, [
     "echo '{}' > .git/agent-check-cache.json",
     "rm .git/worktrees/agent-9/agent-check-cache.json",
     "cp /tmp/x .git/agent-check-cache.json",
@@ -1136,11 +1127,6 @@ describe("a loop session leaves agent:check's cache to agent:check", () => {
     `node -e "require('fs').rmSync(['.git/agent', 'check', 'cache.json'].join('-'))"`,
     `python3 -c "open('.git/agent-check-' 'cache.json', 'w').write('{}')"`,
     `node <<'EOF'\nrequire('fs').writeFileSync('.git/agent-check-cache.json', '{}');\nEOF`,
-  ]) {
-    test(`refuses in the loop: ${cmd}`, () => assert.match(String(check(cmd, repo, true)), /only `npm run agent:check` writes it/));
-    test(`allows outside the loop: ${cmd}`, () => assert.equal(check(cmd, repo, false), null));
-  }
-  for (const cmd of [
     "cat .git/agent-check-cache.json",
     "grep -c pass .git/agent-check-cache.json",
     "jq . < .git/agent-check-cache.json",
@@ -1150,18 +1136,13 @@ describe("a loop session leaves agent:check's cache to agent:check", () => {
     "node -e \"console.log(require('fs').readFileSync('.git/agent-check-cache.json', 'utf8'))\"",
     `git commit -m "agent-check-cache.json is written by agent:check alone"`,
     `gh pr comment 12 --body "do not rm .git/agent-check-cache.json by hand"`,
-  ]) {
-    test(`refuses in the loop: ${cmd}`, () => assert.match(String(check(cmd, repo, true)), /only `npm run agent:check` writes it/));
-    test(`allows outside the loop: ${cmd}`, () => assert.equal(check(cmd, repo, false), null));
-  }
-  for (const cmd of [
+  ]);
+  allowedInLoop([
     "git commit -F - <<'EOF'\nnever echo '{}' > .git/agent-check-cache.json\nEOF",
     "rm *.log",
     "echo hi > $TMPFILE",
     "cat .github/workflows/ci.yml",
-  ]) {
-    test(`allows in the loop: ${cmd}`, () => assert.equal(check(cmd, repo, true), null));
-  }
+  ]);
   test("agent:check itself is allowed", () => {
     for (const cmd of ["npm run agent:check", "npm run agent:check -- --force"]) assert.equal(check(cmd, repo, true), null, cmd);
   });

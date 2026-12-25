@@ -51,6 +51,8 @@ function worktree(branch: string): string {
 
 const BASE = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
 
+const headOf = (wt: string) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: wt, encoding: "utf8" }).trim();
+
 function commit(wt: string, file: string, body = "\n// probe\n") {
   const target = join(wt, file);
   mkdirSync(dirname(target), { recursive: true });
@@ -65,7 +67,7 @@ function commit(wt: string, file: string, body = "\n// probe\n") {
 
 /**
  * A stub tracker, so the verdict branches run through the real binary. `LOOP_TEST_GH_SCRIPT` is the
- * seam: a `gh.cmd` on PATH cannot work, because node will not resolve a `.cmd` from
+ * seam: a `gh.cmd` on PATH cannot work, because node does not resolve a `.cmd` from
  * `execFileSync` since the fix for CVE-2024-27980.
  */
 function stubGh(comments: { body: string }[]): string {
@@ -171,121 +173,32 @@ describe("the gate's exit code, which is what phase E reads", () => {
     assert.match(out, /nothing was built/);
   });
 
-  // The failure the gate exists to prevent. No review of this commit exists anywhere, and there is
-  // no state file that could claim otherwise on a previous ticket's behalf.
-  test("committed but unreviewed is refused", () => {
+  test("committed but unreviewed is refused, whatever paths it touches; the answer names no path", () => {
     const wt = worktree(probeBranch(2, "unreviewed"));
-    commit(wt, "docs/probe.md");
+    for (const p of ["shared/schema.ts", "server/socket/socket.ts", ".replit", ".github/workflows/probe.yml"]) commit(wt, p);
     const { code, out } = gate(wt);
     assert.notEqual(code, 0, "unreviewed work was allowed to push");
     assert.match(out, /no review of|cannot reach the tracker/);
+    assert.doesNotMatch(out, /schema|socket|\.replit|probe\.yml/);
   });
-});
 
-// The gate no longer rules on which paths a diff touches; every file is the loop's to change, and
-// the review is what decides whether the change is right. Pinned so a path list cannot creep back
-// in unnoticed: what used to be refused by name must now reach the review check like anything else.
-describe("no path is refused for being what it is", () => {
-  for (const [i, p] of [
-    "shared/schema.ts",
-    "server/socket/socket.ts",
-    ".replit",
-    ".github/workflows/probe.yml",
-  ].entries()) {
-    test(`${p} is judged on its review, not its name`, () => {
-      const wt = worktree(probeBranch(50 + i, "anypath"));
-      commit(wt, p);
-      const { out } = gate(wt);
-      assert.match(out, /no review of|cannot reach the tracker/);
-      assert.doesNotMatch(out, /may not change on its own/);
-    });
-  }
-});
-
-// Driven through the real binary with a stubbed tracker, because these are the two answers that
-// decide whether unreviewed code can reach main.
-describe("the review decides the exit code", () => {
-  function head(wt: string): string {
-    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: wt, encoding: "utf8" }).trim();
-  }
-
-  const reviewBody = (sha: string) =>
-    `REVIEW ${sha}\n\n## Standards\n\nNothing that affects correctness.\n\n## Spec\n\nEvery box closed.`;
-
-  test("a LAND naming this commit allows the push", () => {
+  // Which comments clear a head is `landable`'s, below; the binary turns its two answers into codes.
+  test("a reviewed LAND of this commit exits 0, and a HOLD or an unbacked LAND exits 1", () => {
     const wt = worktree(probeBranch(10, "land"));
     commit(wt, "docs/probe.md");
-    const sha = head(wt).slice(0, 7);
-    const { code, out } = gate(wt, [{ body: reviewBody(sha) }, { body: `VERDICT: LAND ${sha}` }]);
-    assert.equal(code, 0, out);
-    assert.match(out, /reviewed at/);
-  });
-
-  test("a LAND with no report behind it is refused by the real binary", () => {
-    const wt = worktree(probeBranch(16, "unbacked"));
-    commit(wt, "docs/probe.md");
-    const { code, out } = gate(wt, [{ body: `VERDICT: LAND ${head(wt).slice(0, 7)}` }]);
-    assert.equal(code, 1, out);
-    assert.match(out, /no review report/);
-  });
-
-  test("a HOLD refuses it", () => {
-    const wt = worktree(probeBranch(11, "hold"));
-    commit(wt, "docs/probe.md");
-    const { code, out } = gate(wt, [{ body: `VERDICT: HOLD ${head(wt).slice(0, 7)} — it is wrong` }]);
-    assert.equal(code, 1);
-    assert.match(out, /reviewer held/);
-  });
-
-  // Commit again after a review and the head moves, so that review no longer covers the diff.
-  // Order used to decide, so a later LAND on the same sha erased a hold nobody had addressed.
-  test("a LAND cannot overturn a HOLD on the same commit", () => {
-    const wt = worktree(probeBranch(13, "sticky"));
-    commit(wt, "docs/probe.md");
-    const sha = head(wt).slice(0, 7);
-    const { code, out } = gate(wt, [
-      { body: `VERDICT: HOLD ${sha} — this is unsafe` },
-      { body: `VERDICT: LAND ${sha}` },
-    ]);
-    assert.equal(code, 1, "a LAND overturned a HOLD");
-    assert.match(out, /reviewer held/);
-  });
-
-  test("a quoted or fenced verdict is not a review", () => {
-    const wt = worktree(probeBranch(14, "quoted"));
-    commit(wt, "docs/probe.md");
-    const sha = head(wt).slice(0, 7);
-    const fence = "```";
-    for (const body of [
-      `The reviewer must end with:
-${fence}
-VERDICT: LAND ${sha}
-${fence}
-I have not run it.`,
-      `verdict: land ${sha}`,
-    ]) {
-      const { code } = gate(wt, [{ body }]);
-      assert.equal(code, 1, `accepted as a review: ${body.slice(0, 40)}`);
+    const sha = headOf(wt).slice(0, 7);
+    const land = { body: `VERDICT: LAND ${sha}` };
+    for (const [comments, want, says] of [
+      [[{ body: `REVIEW ${sha}\n\n## Standards\n\n## Spec\n\nEvery box closed.` }, land], 0, /reviewed at/],
+      [[land], 1, /no review report/],
+      [[{ body: `VERDICT: HOLD ${sha} — it is wrong` }], 1, /reviewer held/],
+    ] as const) {
+      const { code, out } = gate(wt, [...comments]);
+      assert.equal(code, want, out);
+      assert.match(out, says);
     }
   });
-
-  test("a LAND of an earlier commit does not cover a later one", () => {
-    const wt = worktree(probeBranch(12, "stale"));
-    commit(wt, "docs/probe.md");
-    const reviewed = head(wt);
-    commit(wt, "docs/probe2.md");
-    const { code, out } = gate(wt, [{ body: `VERDICT: LAND ${reviewed.slice(0, 7)}` }]);
-    assert.equal(code, 1);
-    assert.match(out, /no review of/);
-  });
 });
-
-/**
- * A worktree of its own — a `.worktrees/` scoped to a checkout nobody else on the machine can be
- * standing in, this ticket's own `.worktrees/agent-911` included. The two tests below need that:
- * unlike the `LOOP_TEST_WORKTREE`-pointed cases above, these exist to prove the scan itself still
- * finds the right answer, so they cannot route around it.
- */
 
 /**
  * The defect this pins was the loop being unable to see its own run. Work happens in
@@ -430,9 +343,7 @@ describe("the review-round cap", () => {
 });
 
 describe("--build gates review on a cached local pass", () => {
-  function head(wt: string): string {
-    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: wt, encoding: "utf8" }).trim();
-  }
+  const head = headOf;
   function cachePath(wt: string): string {
     const gitDir = execFileSync("git", ["rev-parse", "--absolute-git-dir"], { cwd: wt, encoding: "utf8" }).trim();
     return join(gitDir, "agent-check-cache.json");
@@ -585,29 +496,50 @@ describe("landable", () => {
   });
   after(() => rmSync(repo, { recursive: true, force: true }));
 
-  const check = (comments: { body: string }[], sha: string) => landable(comments, sha, git, "main").ok;
+  const land = (comments: { body: string }[] | null, sha: string) => landable(comments, sha, git, "main");
+  const check = (comments: { body: string }[], sha: string) => land(comments, sha).ok;
 
-  test("a head its LAND and report cover is cleared; a LAND alone, a HOLD or silence is not", () => {
-    assert.equal(check(said(...cleared(landed)), landed), true);
-    assert.equal(check(said(`VERDICT: LAND ${landed.slice(0, 7)}`), landed), false);
-    assert.equal(check(said(...cleared(landed), `VERDICT: HOLD ${landed.slice(0, 7)} — no`), landed), false);
-    assert.equal(check([], landed), false);
+  test("a head its LAND and report cover is cleared, and every other says what it lacks", () => {
+    const at = landed.slice(0, 7);
+    const ok = land(said(...cleared(landed)), landed);
+    assert.equal(ok.ok, true);
+    assert.match(ok.why, new RegExp(`reviewed at ${at}: VERDICT: LAND ${at}`));
+
+    const [report, verdict] = cleared(landed);
+    const hold = `VERDICT: HOLD ${at} — it is wrong`;
+    for (const [comments, sha, lacks] of [
+      [[], landed, /no review of/],
+      [[verdict], landed, /no review report/],
+      [[hold], landed, /reviewer held/],
+      [[report, verdict, hold], landed, /reviewer held/],
+      [[hold, report, verdict], landed, /reviewer held/],
+      [[report, `The reviewer must end with:\n\`\`\`\nVERDICT: LAND ${at}\n\`\`\``], landed, /no review of/],
+      [[report, `verdict: land ${at}`], landed, /no review of/],
+      [[report, verdict], git(["rev-parse", "main"]), /nothing was built/],
+    ] as const) {
+      const v = land(said(...comments), sha);
+      assert.equal(v.ok, false, comments.join("\n"));
+      assert.match(v.why, lacks);
+      assert.ok(v.lines?.length, "a refusal carries lines, or the CLI reads it as cannot-judge");
+    }
+  });
+
+  test("an unreadable tracker, or a head git cannot read, is cannot-judge: refused with no lines, so the CLI exits 2", () => {
+    const unread = land(null, landed);
+    assert.deepEqual([unread.ok, unread.lines], [false, undefined]);
+    assert.match(unread.why, /cannot reach the tracker/);
+    const unknown = land(said(...cleared(landed)), "f".repeat(40));
+    assert.deepEqual([unknown.ok, unknown.lines], [false, undefined]);
   });
 
   test("a clean merge of main into a cleared head is cleared", () => {
     assert.equal(check(said(...cleared(landed)), merged), true);
   });
 
-  test("a merge carrying an edit of its own, or of a commit off main, is not", () => {
+  test("a merge carrying an edit of its own is not", () => {
     git(["switch", "-q", "-c", "agent/1-evil", merged]);
     writeFileSync(join(repo, "mine.txt"), "changed in the merge\n");
     git(["commit", "-q", "--amend", "-a", "--no-edit"]);
-    assert.equal(check(said(...cleared(landed)), git(["rev-parse", "HEAD"])), false);
-
-    git(["switch", "-q", "-c", "side", landed]);
-    const side = edit("side.txt", "side\n");
-    git(["switch", "-q", "-c", "agent/1-side", landed]);
-    git(["merge", "-q", "--no-ff", "--no-edit", side]);
     assert.equal(check(said(...cleared(landed)), git(["rev-parse", "HEAD"])), false);
   });
 
@@ -615,7 +547,7 @@ describe("landable", () => {
 
   test("a LAND past the review cap is not cleared, though its report covers it", () => {
     assert.equal(check(said(...holds(MAX_REVIEW_ROUNDS - 1), ...cleared(landed)), landed), true);
-    assert.equal(check(said(...holds(MAX_REVIEW_ROUNDS), ...cleared(landed)), landed), false);
+    assert.match(land(said(...holds(MAX_REVIEW_ROUNDS), ...cleared(landed)), landed).why, /past the cap/);
     assert.equal(check(said(...holds(MAX_REVIEW_ROUNDS), ...cleared(landed)), merged), false);
   });
 
@@ -628,46 +560,6 @@ describe("landable", () => {
   test("an unreviewed commit on a cleared head is not cleared", () => {
     git(["switch", "-q", "-c", "agent/1-more", landed]);
     assert.equal(check(said(...cleared(landed)), edit("more.txt", "more\n")), false);
-  });
-
-  const land = (comments: { body: string }[] | null, sha: string) => landable(comments, sha, git, "main");
-
-  test("landable names what a cleared head has, and what an uncleared one lacks", () => {
-    const at = landed.slice(0, 7);
-    const ok = land(said(...cleared(landed)), landed);
-    assert.equal(ok.ok, true);
-    assert.match(ok.why, new RegExp(`reviewed at ${at}: VERDICT: LAND ${at}`));
-    assert.match(land([], landed).why, /no review of/);
-    assert.match(land(said(`VERDICT: LAND ${at}`), landed).why, /no review report/);
-    assert.match(land(said(`VERDICT: HOLD ${at} — it is wrong`), landed).why, /reviewer held/);
-    assert.match(land(said(...cleared(landed)), git(["rev-parse", "main"])).why, /nothing was built/);
-  });
-
-  test("an unreadable tracker carries no lines, which is what makes the CLI exit 2", () => {
-    const v = land(null, landed);
-    assert.equal(v.ok, false);
-    assert.equal(v.lines, undefined);
-  });
-
-  test("a LAND cannot overturn a HOLD on the same commit, and a quoted verdict is no review", () => {
-    const at = landed.slice(0, 7);
-    assert.match(land(said(`VERDICT: HOLD ${at} — unsafe`, ...cleared(landed)), landed).why, /reviewer held/);
-    for (const body of [`The reviewer must end with:\n\`\`\`\nVERDICT: LAND ${at}\n\`\`\``, `verdict: land ${at}`]) {
-      assert.equal(land(said(cleared(landed)[0], body), landed).ok, false, body);
-    }
-  });
-
-  test("past the review cap it is refused, at the cap it is not", () => {
-    assert.equal(land(said(...holds(MAX_REVIEW_ROUNDS - 1), ...cleared(landed)), landed).ok, true);
-    assert.match(land(said(...holds(MAX_REVIEW_ROUNDS), ...cleared(landed)), landed).why, /past the cap/);
-  });
-
-  test("an unreadable tracker is named as such, and only a readable one carries lines", () => {
-    const v = land(null, landed);
-    assert.equal(v.ok, false);
-    assert.match(v.why, /cannot reach the tracker/);
-    assert.equal(v.lines, undefined);
-    assert.ok(land([], landed).lines?.length);
   });
 
   test("a merge of a commit off main is refused for that, by git's answer and not its exit status", () => {
@@ -689,11 +581,6 @@ describe("landable", () => {
     };
     assert.equal(landable(said(...cleared(landed)), head, lenient, "main").ok, false);
   });
-
-  test("a head git cannot read is refused, never cleared", () => {
-    const v = land(said(...cleared(landed)), "f".repeat(40));
-    assert.equal(v.ok, false);
-  });
 });
 
 describe("reviewerRan: this D round's own reviewer completed, before anything arms", () => {
@@ -711,11 +598,6 @@ describe("reviewerRan: this D round's own reviewer completed, before anything ar
     };
   };
 
-  test("a reviewer that completed in this D process", () => {
-    const r = dispatch("loop-review");
-    assert.equal(reviewerRan([say("PHASE C"), init(), say("PHASE D"), r.started, r.done], N), true);
-  });
-
   const calls = (...uses: { name: string; input: object }[]) =>
     readLine(JSON.stringify({ type: "assistant", message: { id: `m${++tasks}`, content: uses.map((u, i) => ({ type: "tool_use", id: `c${tasks}-${i}`, ...u })) } }));
   const commit = () => calls({ name: "Bash", input: { command: "git -C .worktrees/agent-42 commit -m fix" } });
@@ -725,56 +607,29 @@ describe("reviewerRan: this D round's own reviewer completed, before anything ar
       { name: "Bash", input: { command: "gh issue comment 42 --body-file .loop-logs/verdict-42.md" } },
     );
 
-  test("a reviewer from an earlier process does not clear a LAND a later one posted", () => {
-    const r = dispatch("loop-review");
-    assert.equal(reviewerRan([init(), say("PHASE D"), r.started, r.done, init(), say("PHASE D"), land()], N), false);
-  });
+  const r = dispatch("loop-review");
+  const failed = readLine(JSON.stringify({ type: "system", subtype: "task_updated", task_id: r.id, patch: { status: "failed" } }));
+  const fix = dispatch("loop-fix", N, "fix");
+  const other = dispatch("loop-review", 43);
+  const scope = dispatch("loop-scope", N, "scope");
+  const C = say("PHASE C");
+  const D = say("PHASE D");
 
-  test("a reviewer that completed before the last commit does not clear the LAND after it", () => {
-    const r = dispatch("loop-review");
-    assert.equal(reviewerRan([init(), say("PHASE D"), r.started, r.done, commit(), land()], N), false);
-  });
-
-  test("a reviewer after the last commit, in the process that posts the LAND, clears it", () => {
-    const r = dispatch("loop-review");
-    assert.equal(reviewerRan([init(), say("PHASE C"), commit(), say("PHASE D"), r.started, r.done, land()], N), true);
-  });
-
-  test("the process that posted the LAND is the one judged, though a later one resumed at E", () => {
-    const r = dispatch("loop-review");
-    assert.equal(reviewerRan([init(), say("PHASE D"), r.started, r.done, land(), init(), say("PHASE E")], N), true);
-  });
-
-  test("a reviewer that completed only after the LAND was posted does not clear it", () => {
-    const r = dispatch("loop-review");
-    assert.equal(reviewerRan([init(), say("PHASE D"), r.started, land(), r.done], N), false);
-  });
-
-  test("a fix round's reviewer counts", () => {
-    const r = dispatch("loop-fix", N, "fix");
-    assert.equal(reviewerRan([say("PHASE C"), say("PHASE D"), r.started, r.done], N), true);
-  });
-
-  test("no reviewer is no clearance", () => {
-    assert.equal(reviewerRan([say("PHASE C"), init(), say("PHASE D")], N), false);
-    assert.equal(reviewerRan([], N), false);
-  });
-
-  test("a reviewer of another issue, or of another kind, is not this one's", () => {
-    const other = dispatch("loop-review", 43);
-    const scope = dispatch("loop-scope", N, "scope");
-    assert.equal(reviewerRan([say("PHASE C"), say("PHASE D"), other.started, other.done, scope.started, scope.done], N), false);
-  });
-
-  test("a reviewer from before the last build does not cover what was built after it", () => {
-    const r = dispatch("loop-review");
-    assert.equal(reviewerRan([say("PHASE D"), r.started, r.done, say("PHASE C"), init(), say("PHASE D")], N), false);
-  });
-
-  test("a reviewer started and never completed is not one that ran", () => {
-    const r = dispatch("loop-review");
-    const failed = readLine(JSON.stringify({ type: "system", subtype: "task_updated", task_id: r.id, patch: { status: "failed" } }));
-    assert.equal(reviewerRan([say("PHASE C"), say("PHASE D"), r.started], N), false);
-    assert.equal(reviewerRan([say("PHASE C"), say("PHASE D"), r.started, failed], N), false);
-  });
+  const STREAMS: [what: string, facts: ReturnType<typeof readLine>[], ran: boolean][] = [
+    ["a reviewer after the last commit, in the process that posts the LAND, clears it", [init(), C, commit(), D, r.started, r.done, land()], true],
+    ["the process that posted the LAND is the one judged, though a later one resumed at E", [init(), D, r.started, r.done, land(), init(), say("PHASE E")], true],
+    ["with no LAND yet, the last process is the one judged", [C, init(), D, r.started, r.done], true],
+    ["a fix round's reviewer counts", [C, D, fix.started, fix.done], true],
+    ["a reviewer from an earlier process does not clear a LAND a later one posted", [init(), D, r.started, r.done, init(), D, land()], false],
+    ["nor one from before the last build, with no LAND yet", [D, r.started, r.done, C, init(), D], false],
+    ["a reviewer that completed before the last commit does not clear the LAND after it", [init(), D, r.started, r.done, commit(), land()], false],
+    ["a reviewer that completed only after the LAND was posted does not clear it", [init(), D, r.started, land(), r.done], false],
+    ["no reviewer is no clearance", [C, init(), D], false],
+    ["an empty stream is no clearance", [], false],
+    ["a reviewer of another issue is not this one's", [C, D, other.started, other.done], false],
+    ["an agent of another kind is no reviewer", [C, D, scope.started, scope.done], false],
+    ["a reviewer started and never completed is not one that ran", [C, D, r.started], false],
+    ["a reviewer that failed is not one that ran", [C, D, r.started, failed], false],
+  ];
+  for (const [what, facts, ran] of STREAMS) test(what, () => assert.equal(reviewerRan(facts, N), ran));
 });

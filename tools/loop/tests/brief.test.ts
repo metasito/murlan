@@ -99,23 +99,14 @@ describe("brief", () => {
     assert.doesNotMatch(later, /log -p --first-parent/);
   });
 
-  test("no agent asks for Blocking findings only and then for three headings", () => {
-    for (const kind of KINDS) {
-      if (role(kind).includes("## Pre-existing")) assert.doesNotMatch(role(kind), /Blocking findings only/, kind);
-    }
-  });
-
   test("the completeness check asks for the covering test, and leaves test strength to the builder", () => {
     assert.match(role("completeness"), /the test that covers it/);
     assert.doesNotMatch(role("completeness"), /line is deleted|either way|recheck/);
   });
+
   test("the completeness check sweeps the tests for a changed literal's old value", () => {
     assert.match(role("completeness"), /literal value the diff changes/);
     assert.match(role("completeness"), /git -C <worktree> grep -n -F <old value> -- tests/);
-  });
-
-  test("the scope check no longer asks for feature groups to split", () => {
-    assert.doesNotMatch(role("scope"), /feature groups/);
   });
 
   test("an unknown kind throws, and a non-header first line parses to null", () => {

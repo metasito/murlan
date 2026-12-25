@@ -15,10 +15,11 @@
 // holds, and runs off the bottom edge — the crop is what buys the table its
 // height and takes the upside-down index at the card's foot out of the picture.
 import { test, expect } from "../fixtures";
-import { DEAL_SIZE, openSeededGame } from "./offlineSeed";
+import { DEAL_SIZE, offlineSave, resumeOnVirtualClock } from "./offlineSeed";
 import { PHONES, type Phone } from "./phones";
 import { HAND_ZONE, TABLE } from "./selectors";
 import { atRest } from "./settle";
+import { installVirtualClock, waitOnHeldClock } from "./virtualClock";
 import { HAND_NEAR_RATIO } from "../../../components/cardFaceModel";
 
 const HAND = `${TABLE} ${HAND_ZONE}`;
@@ -125,54 +126,56 @@ async function handGeometry(page: import("@playwright/test").Page): Promise<Hand
   });
 }
 
-/** Every seating and turn on `phones`; split across two spec files so neither sets a shard's length. */
+/** The hand of a `seats` table seat `turn` is on, past the deal: every card flies in from the middle of the table, so until the stagger has run the row is a pack rather than a hand. */
+async function handAt(page: import("@playwright/test").Page, baseURL: string, phone: Phone, seats: (typeof SEATS)[number], turn: (typeof TURNS)[number]): Promise<HandGeometry> {
+  await page.setViewportSize({ width: phone.width, height: phone.height });
+  await resumeOnVirtualClock(page, baseURL, offlineSave({ seats, hand: DEAL_SIZE[seats], turn: turn.seat }), undefined, { holdTurn: turn.hold });
+  await atRest(page, HAND);
+  return handGeometry(page);
+}
+
+/** Every seating and turn on `phones`, one test a phone, whose tables share one page so only the first pays for the bundle; split across two spec files so neither sets a shard's length. */
 export function handTests(phones: readonly Phone[]): void {
   for (const phone of phones) {
-    for (const seats of SEATS) {
-      const dealt = DEAL_SIZE[seats];
-      for (const turn of TURNS) {
-        test(`${phone.name}, ${seats} seats, ${dealt} cards, ${turn.what}`, async ({ page, baseURL }) => {
-          test.setTimeout(90_000);
-          await page.setViewportSize({ width: phone.width, height: phone.height });
-          await openSeededGame(page, baseURL!, seats, dealt, turn.seat, turn.hold);
-          // Past the deal: every card flies in from the middle of the table, so
-          // until the stagger has run the row is a pack rather than a hand.
-          await atRest(page, HAND);
+    test(`${phone.name}, every seating, on turn and off it`, async ({ page, baseURL }) => {
+      test.setTimeout(90_000);
+      await installVirtualClock(page, 344);
+      waitOnHeldClock(page);
+      for (const seats of SEATS) {
+        const dealt = DEAL_SIZE[seats];
+        for (const turn of TURNS) {
+          const at = `${phone.name}, ${seats} seats, ${dealt} cards, ${turn.what}`;
+          const hand = await handAt(page, baseURL!, phone, seats, turn);
 
-          const hand = await handGeometry(page);
-
-          expect(hand.cards, "every dealt card is laid out").toBe(dealt);
+          expect.soft(hand.cards, `${at}: every dealt card is laid out`).toBe(dealt);
 
           // Centred on the play area. The rail eats the left edge, so the exact
           // middle is a few points right of the screen's — the tolerance is that
           // offset, not slack.
-          expect(
+          expect.soft(
             Math.abs(hand.centre - hand.screenCentre),
-            `hand centred at ${hand.centre.toFixed(1)}, screen centre ${hand.screenCentre}`
+            `${at}: hand centred at ${hand.centre.toFixed(1)}, screen centre ${hand.screenCentre}`
           ).toBeLessThan(CENTRE_TOLERANCE);
 
           // A share of the screen, never all of it. The hand comes closer on
           // the viewer's turn and the fan opens with it, so this is the budget
           // that move is spending.
           const span = hand.visibleW / phone.width;
-          expect(
-            span,
-            `the hand spans ${(span * 100).toFixed(1)}% of the screen ${turn.what}`
-          ).toBeLessThan(MAX_SPAN_SHARE);
+          expect.soft(span, `${at}: the hand spans ${(span * 100).toFixed(1)}% of the screen`).toBeLessThan(MAX_SPAN_SHARE);
 
           // Cropped by the bottom edge, and not by so much that the rank goes
           // with it. A hand that sits entirely on screen is one the table has
           // given its own height away to.
-          expect(hand.crop, "the hand runs past the bottom edge").toBeGreaterThan(4);
-          expect(hand.top, "the hand stays in the bottom third").toBeGreaterThan(phone.height * 0.5);
+          expect.soft(hand.crop, `${at}: the hand runs past the bottom edge`).toBeGreaterThan(4);
+          expect.soft(hand.top, `${at}: the hand stays in the bottom third`).toBeGreaterThan(phone.height * 0.5);
 
           // Nothing laid out past either edge, and the page itself does not
           // scroll — a table wider than the window is one a tap can slide away.
-          expect(hand.offscreen, "nothing is laid out off the screen").toBe(0);
-          expect(hand.docScrollW, "the document does not scroll sideways").toBe(phone.width);
-        });
+          expect.soft(hand.offscreen, `${at}: nothing is laid out off the screen`).toBe(0);
+          expect.soft(hand.docScrollW, `${at}: the document does not scroll sideways`).toBe(phone.width);
+        }
       }
-    }
+    });
   }
 }
 
@@ -183,16 +186,11 @@ export function nearerOnOwnTurnTest(): void {
   // cannot be mistaken for the hand coming closer.
   test("the hand comes closer when the turn is the viewer's own", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
-    const phone = PHONES[2];
-    await page.setViewportSize({ width: phone.width, height: phone.height });
-
-    await openSeededGame(page, baseURL!, 4, DEAL_SIZE[4], 1, true);
-    await atRest(page, HAND);
-    const away = await handGeometry(page);
-
-    await openSeededGame(page, baseURL!, 4, DEAL_SIZE[4], 0);
-    await atRest(page, HAND);
-    const near = await handGeometry(page);
+    await installVirtualClock(page, 344);
+    waitOnHeldClock(page);
+    const [onTurn, offTurn] = TURNS;
+    const away = await handAt(page, baseURL!, PHONES[2], 4, offTurn);
+    const near = await handAt(page, baseURL!, PHONES[2], 4, onTurn);
 
     const grew = near.cardW / away.cardW;
     expect(

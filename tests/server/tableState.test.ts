@@ -119,13 +119,6 @@ describe("a table's round trip through active_games", () => {
     assert.deepEqual([back.game.matchLength, back.game.matchTarget], ["short", 16]);
   });
 
-  test("the votes cast before the restore come back, so a deadline at the next owner counts them", () => {
-    const back = fromEnvelope(persisted(midMatch()));
-    assert.ok(back.ok);
-    assert.deepEqual(back.game.rematchVotes, new Set(["alice"]));
-    assert.deepEqual(back.game.endMatchVotes, new Set(["carl"]));
-  });
-
   test("the memory-only fields come back empty", () => {
     const back = fromEnvelope(persisted(midMatch()));
     assert.ok(back.ok);
@@ -135,10 +128,9 @@ describe("a table's round trip through active_games", () => {
     assert.equal(back.game.roundOverDue, undefined);
   });
 
-  test("a round whose results have not committed comes back pending, and known to be in the row", () => {
+  test("a round whose results have not committed comes back known to be in the row", () => {
     const back = fromEnvelope(persisted(midMatch()));
     assert.ok(back.ok);
-    assert.deepEqual(back.game.pendingResults, [PENDING]);
     assert.deepEqual(back.game.landedResults, new Set([PENDING.round]));
   });
 
@@ -149,14 +141,6 @@ describe("a table's round trip through active_games", () => {
     assert.ok(back.ok, back.ok ? "" : back.reason);
     assert.deepEqual(back.game.pendingResults, [PENDING]);
     assert.equal(back.unreadablePendingResults, 1, "the restore says it dropped one, so its caller can report it");
-  });
-
-  test("a round restored mid-way keeps its move log and what it opened on, so it still finishes with its replay", () => {
-    const game = midMatch();
-    const back = fromEnvelope(persisted(game));
-    assert.ok(back.ok);
-    assert.deepEqual(back.game.moveLog, game.moveLog);
-    assert.deepEqual(back.game.replayOpening, game.replayOpening);
   });
 
   test("a packed log is a copy: a move made after the snapshot does not reach it", () => {

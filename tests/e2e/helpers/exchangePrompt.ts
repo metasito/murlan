@@ -2,7 +2,8 @@
 // rests to be read and lands, about 7 s, and only the specs about that flight have to see it.
 import { expect, type Page } from "@playwright/test";
 import type { OfflineSave } from "../../../lib/offlineSave.ts";
-import { resumeSaved } from "./offlineSeed.ts";
+import { resumeOnVirtualClock, resumeSaved } from "./offlineSeed.ts";
+import { installVirtualClock, jumpUntil, waitOnHeldClock } from "./virtualClock.ts";
 
 /** Less than one stage of the receive, so each jump arms the next stage's own timers, and far under the gates' watchdog. */
 const JUMP_MS = 400;
@@ -20,4 +21,12 @@ export async function resumeToExchangePrompt(page: Page, baseURL: string, save: 
   await page.clock.install();
   await resumeSaved(page, baseURL, save);
   await skipToExchangePrompt(page);
+}
+
+/** `resumeToExchangePrompt` for a spec that holds the clock to its end. */
+export async function heldAtExchangePrompt(page: Page, baseURL: string, save: OfflineSave): Promise<void> {
+  await installVirtualClock(page, 328);
+  waitOnHeldClock(page);
+  await resumeOnVirtualClock(page, baseURL, save);
+  await jumpUntil(page, () => page.getByTestId("exchange-prompt").isVisible(), "the exchange asks on the felt");
 }

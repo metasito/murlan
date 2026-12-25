@@ -11,8 +11,9 @@
 // uses and for the same reason.
 import { test, expect } from "./fixtures";
 import { exchangeSave } from "./helpers/offlineSeed";
-import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
+import { heldAtExchangePrompt } from "./helpers/exchangePrompt";
 import { tap } from "./helpers/press";
+import { jumpUntil } from "./helpers/virtualClock";
 
 /** Roles a reader lands on. An announcement must hold none of them. */
 const WIDGETS = new Set(["button", "radio", "link", "checkbox", "switch", "tab"]);
@@ -47,16 +48,15 @@ test("the exchange announcement speaks without becoming a control", async ({
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
+  await heldAtExchangePrompt(page, baseURL!, midExchangeSave());
   // The hand stays on the table and the table's own key is the confirm, so both
   // clicks land on controls that were already there.
   await tap(page, page.getByRole("button", { name: GIVEBACK_SPOKEN, exact: true }));
   await tap(page, page.getByTestId("btn-gioca"));
 
-  // The sentence is on screen before the tree is read; it clears itself on a
-  // timer, so an unwaited read races it.
+  // The sentence clears itself on a timer, which the held clock stops while the tree is read.
   const announcement = page.getByRole("alert", { name: /Dai .+ a Luan/ });
-  await expect(announcement).toBeVisible({ timeout: 15_000 });
+  await jumpUntil(page, () => announcement.isVisible(), "the announcement");
   const spoken = (await announcement.getAttribute("aria-label")) ?? "";
 
   const cdp = await page.context().newCDPSession(page);

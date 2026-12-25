@@ -39,11 +39,6 @@ describe("an issue opened from outside the repo", () => {
     assert.ok(out.includes("(opened from outside the repo, body not shown)"));
   });
 
-  test("a collaborator's issue is routed as before", () => {
-    assert.equal(routeOf(issue(1, [], "COLLABORATOR")), "triage");
-    assert.equal(routeOf(issue(1, ["ready-for-agent"], "COLLABORATOR")), "implement");
-  });
-
   test("the picker trusts exactly the authors the loop's marker reader trusts", () => {
     assert.deepEqual(TRUSTED_AUTHORS, ["OWNER", "COLLABORATOR"]);
     for (const association of TRUSTED_AUTHORS) assert.equal(routeOf(issue(1, [], association)), "triage", association);
@@ -51,29 +46,32 @@ describe("an issue opened from outside the repo", () => {
 });
 
 describe("classify's bucketing", () => {
-  test("an unlabelled issue routes to triage, not to the owner", () => {
-    const buckets = classify([issue(1, [])], noPrs);
+  // A release adds `ready-for-human` beside the `ready-for-agent` already there; routed as frontier
+  // work, such a ticket sorts first and is claimed and escalated by every run.
+  const ROUTED: [labels: string[], bucket: string | null][] = [
+    [[], "triage"],
+    [["needs-triage"], "triage"],
+    [["ready-for-agent", "size:S"], "frontier"],
+    [["wayfinder:task"], "wayfinder"],
+    [["wayfinder:map"], "owner"],
+    [["ready-for-human"], "owner"],
+    [["ready-for-agent", "ready-for-human", "size:M"], "owner"],
+    [["ready-for-agent", "needs-info"], "owner"],
+    [["ready-for-agent", "rejected"], "owner"],
+    [["ready-for-agent", "deferred"], "owner"],
+    [["in-progress"], null],
+    [["ready-for-agent", "blocked"], null],
+  ];
+  for (const [labels, bucket] of ROUTED) {
+    test(`${labels.join(" + ") || "no label"} goes to ${bucket ?? "no bucket"}`, () => {
+      const filled = Object.entries(classify([issue(1, labels)], noPrs)).filter(([, list]) => list.length > 0);
+      assert.deepEqual(filled.map(([name, list]) => [name, list.map((i) => i.number)]), bucket ? [[bucket, [1]]] : []);
+    });
+  }
 
-    assert.deepEqual(buckets.owner, []);
-    assert.equal(buckets.triage.length, 1);
-    assert.equal(buckets.triage[0].number, 1);
-  });
-
-  test("an explicit needs-triage label still routes to triage", () => {
-    const buckets = classify([issue(2, ["needs-triage"])], noPrs);
-
-    assert.equal(buckets.triage.length, 1);
-    assert.equal(buckets.triage[0].number, 2);
-  });
-
-  test("triage still precedes wayfinder when both have work", () => {
-    // Precedence is deliberate, not incidental — per the ordering comment
-    // above `classify`.
-    const buckets = classify([issue(3, []), issue(4, ["wayfinder:research"])], noPrs);
-
-    const route = pickRoute(buckets);
-    assert.equal(route.skill, "triage");
-    assert.equal(route.ticket.number, 3);
+  test("triage precedes wayfinder when both have work", () => {
+    const route = pickRoute(classify([issue(3, []), issue(4, ["wayfinder:research"])], noPrs));
+    assert.deepEqual([route.skill, route.ticket.number], ["triage", 3]);
   });
 
   test("a blocked wayfinder child is not routed", () => {
@@ -85,91 +83,20 @@ describe("classify's bucketing", () => {
     blocked.add(7);
     assert.equal(pickRoute(buckets, take).skill, "handoff");
   });
-
-  test("an owner-gated label still routes to owner", () => {
-    const buckets = classify([issue(5, ["ready-for-human"])], noPrs);
-
-    assert.equal(buckets.owner.length, 1);
-    assert.equal(buckets.owner[0].number, 5);
-  });
-
-  // The shape a release creates: `ready-for-human` is added beside the `ready-for-agent` that is
-  // already there. Routed as frontier work, #38 was claimed and escalated on two runs in a row and
-  // would have been on every run after, because it sorts to the same place each time.
-  test("an owner label beats ready-for-agent when a ticket carries both", () => {
-    const buckets = classify([issue(38, ["ready-for-agent", "ready-for-human", "size:M"])], noPrs);
-
-    assert.equal(buckets.frontier.length, 0, "an owner-gated ticket must never reach the frontier");
-    assert.equal(buckets.owner.length, 1);
-    assert.equal(buckets.owner[0].number, 38);
-  });
-
-  test("needs-info and rejected gate a ready-for-agent ticket the same way", () => {
-    for (const label of ["needs-info", "rejected"]) {
-      const buckets = classify([issue(39, ["ready-for-agent", label])], noPrs);
-      assert.equal(buckets.frontier.length, 0, `${label} must keep a ticket off the frontier`);
-      assert.equal(buckets.owner.length, 1, `${label} must land in owner`);
-    }
-  });
-
-  test("ready-for-agent still wins over an unlabelled issue", () => {
-    const buckets = classify([issue(6, ["ready-for-agent", "size:S"]), issue(7, [])], noPrs);
-
-    assert.equal(buckets.frontier.length, 1);
-    assert.equal(buckets.frontier[0].number, 6);
-    assert.equal(buckets.triage.length, 1);
-    assert.equal(buckets.triage[0].number, 7);
-  });
-
-  test("in-progress and blocked are still skipped regardless of other labels", () => {
-    const buckets = classify(
-      [issue(8, ["in-progress"]), issue(9, ["ready-for-agent", "blocked"])],
-      noPrs,
-    );
-
-    assert.equal(buckets.frontier.length, 0);
-    assert.equal(buckets.triage.length, 0);
-    assert.equal(buckets.wayfinder.length, 0);
-    assert.equal(buckets.owner.length, 0);
-  });
 });
 
 describe("the frontier's order", () => {
-  test("the oldest ticket comes first, whatever its size", () => {
-    const b = classify([issue(995, ["ready-for-agent", "size:S"]), issue(70, ["ready-for-agent", "size:L"])], noPrs);
-    assert.deepEqual(b.frontier.map((i) => i.number), [70, 995]);
-  });
-
-  test("a red main comes first, then the Launch milestone, then the rest, each oldest first", () => {
+  test("a red main or a CI flake first, then the Launch milestone, then the rest, each oldest first whatever its size", () => {
     const launch = (n: number) => ({ ...issue(n, ["ready-for-agent"]), milestone: { title: LAUNCH_MILESTONE } });
     const b = classify([
-      issue(10, ["ready-for-agent"]),
+      issue(10, ["ready-for-agent", "size:S"]),
       launch(900),
-      issue(1500, ["ready-for-agent", "main-red"]),
-      launch(300),
-      { ...issue(5, ["ready-for-agent"]), milestone: { title: "Later" } },
-    ], noPrs);
-    assert.deepEqual(b.frontier.map((i) => i.number), [1500, 300, 900, 5, 10]);
-  });
-
-  test("a CI flake ranks with a red main, ahead of older ordinary and Launch work", () => {
-    const b = classify([
-      issue(10, ["ready-for-agent"]),
-      { ...issue(300, ["ready-for-agent"]), milestone: { title: LAUNCH_MILESTONE } },
-      issue(1528, ["ready-for-agent", "ci-flake"]),
       issue(1600, ["ready-for-agent", "main-red"]),
+      issue(1528, ["ready-for-agent", "ci-flake"]),
+      launch(300),
+      { ...issue(5, ["ready-for-agent", "size:L"]), milestone: { title: "Later" } },
     ], noPrs);
-    assert.deepEqual(b.frontier.map((i) => i.number), [1528, 1600, 300, 10]);
-  });
-
-  test("with nothing takeable, the handoff names the owner's asks, the Launch milestone's first", () => {
-    const b = classify([
-      issue(44, ["ready-for-human"]),
-      { ...issue(1107, ["ready-for-human"]), milestone: { title: LAUNCH_MILESTONE } },
-      issue(60, ["deferred"]),
-    ], noPrs);
-    assert.equal(waitingOn(b.owner), "nothing agent-takeable; waiting on you: #1107, #44");
-    assert.equal(waitingOn([]), "nothing agent-takeable");
+    assert.deepEqual(b.frontier.map((i) => i.number), [1528, 1600, 300, 900, 5, 10]);
   });
 
   test("the handoff names live asks only, the Launch milestone's first and then the newest", () => {
@@ -181,6 +108,7 @@ describe("the frontier's order", () => {
       issue(1536, ["ready-for-human"]),
     ], noPrs);
     assert.equal(waitingOn(b.owner), "nothing agent-takeable; waiting on you: #1107, #1536, #1529, #44");
+    assert.equal(waitingOn([]), "nothing agent-takeable");
   });
 
   test("counts the Launch milestone's open issues whatever their labels, so an empty one is visible", () => {
@@ -196,37 +124,19 @@ describe("the frontier's order", () => {
     );
     assert.equal(launchOpen([issue(10, ["ready-for-agent"])]), 0);
   });
-
-  test("a deferred ticket is the owner's even when it is ready-for-agent", () => {
-    const b = classify([issue(61, ["ready-for-agent", "deferred"])], noPrs);
-    assert.deepEqual([b.frontier, b.owner.map((i) => i.number)], [[], [61]]);
-  });
 });
 
 describe("a ticket stranded between CI rounds", () => {
-  const inProgress = {
-    number: 1043,
-    title: "t",
-    labels: [{ name: "in-progress" }, { name: "ready-for-agent" }],
-  };
+  const inProgress = issue(1043, ["in-progress", "ready-for-agent"]);
 
-  test("an in-progress ticket with an open PR and no live worktree is stranded", () => {
-    assert.equal(stranded(inProgress, { openPr: true, liveWorktree: false }), true);
-  });
-
-  test("an in-progress ticket whose worktree is standing belongs to a live run", () => {
-    assert.equal(stranded(inProgress, { openPr: true, liveWorktree: true }), false);
-  });
-
-  test("an in-progress ticket that never pushed is mid-build, not stranded", () => {
-    assert.equal(stranded(inProgress, { openPr: false, liveWorktree: false }), false);
-  });
-
-  test("a ready-for-agent ticket whose own PR is open and whose worktree is gone is stranded without a claim", () => {
-    const released = issue(1100, ["ready-for-agent"]);
-    assert.equal(stranded(released, { openPr: true, liveWorktree: false }), true);
-    assert.equal(stranded(released, { openPr: true, liveWorktree: true }), false);
-    assert.equal(stranded(released, { openPr: false, liveWorktree: false }), false);
+  test("a claimed or a ready ticket is stranded only with its PR open and no worktree standing for it", () => {
+    for (const labels of [["in-progress"], ["ready-for-agent"]]) {
+      const on = (openPr: boolean, liveWorktree: boolean) => stranded(issue(1100, labels), { openPr, liveWorktree });
+      assert.equal(on(true, false), true, `${labels}`);
+      assert.equal(on(true, true), false, `${labels}: a live run's`);
+      assert.equal(on(false, false), false, `${labels}: never pushed`);
+    }
+    assert.equal(stranded(issue(1100, ["ready-for-human"]), { openPr: true, liveWorktree: false }), false, "a park waiting on the owner");
   });
 
   test("git is read only for a ticket that has an open PR", () => {
@@ -234,13 +144,9 @@ describe("a ticket stranded between CI rounds", () => {
     const io = { openPr: (n: number) => n === 1043, liveWorktrees: () => (gitReads++, new Set<number>()) };
     classify([issue(10, ["ready-for-agent"]), issue(11, ["ready-for-agent"]), issue(12, ["in-progress"])], io);
     assert.equal(gitReads, 0, "a frontier with no open PRs costs no git subprocess");
-    classify([issue(10, ["ready-for-agent"]), inProgress], io);
+    const { frontier } = classify([issue(10, ["ready-for-agent"]), inProgress], io);
     assert.equal(gitReads, 1);
-  });
-
-  test("a parked ticket still waiting on the owner is not stranded", () => {
-    const parked = issue(1100, ["ready-for-human"]);
-    assert.equal(stranded(parked, { openPr: true, liveWorktree: false }), false);
+    assert.deepEqual(frontier.map((i) => i.number), [1043, 10], "and the stranded ticket goes ahead of fresh work");
   });
 
   test("a park the owner sends back is stranded, ahead of an older plain ticket", () => {
@@ -271,35 +177,19 @@ describe("a ticket stranded between CI rounds", () => {
     assert.deepEqual(b.frontier.map((i) => i.number), [1438, 1200]);
   });
 
-  test("a stranded ticket reaches the frontier ahead of fresh work", () => {
-    const fresh = issue(1100, ["ready-for-agent"]);
-    const io ={ openPr: (n: number) => n === 1043, liveWorktrees: () => new Set<number>() };
-    assert.deepEqual(
-      classify([fresh, inProgress], io).frontier.map((i) => i.number),
-      [1043, 1100],
-    );
-  });
-
   test("git unreadable reads every claimed ticket as live, rather than as free", () => {
     const io = { openPr: () => true, liveWorktrees: () => null };
     assert.deepEqual(classify([inProgress], io).frontier, []);
   });
 });
 
-describe("claimedElsewhere", () => {
-  // The comment promised fail-open and the code had no try/catch, so an unreachable origin threw
-  // out of takeable(), out of the picker, and took the supervisor's for(;;) with it.
-  test("an unreachable tracker does not empty the queue", () => {
-    const threw = () => {
-      throw new Error("could not read from remote repository");
-    };
-    assert.equal(claimedElsewhere(42, threw), false);
-  });
-
-  test("a claim is live only while its pull request is open", () => {
-    assert.equal(claimedElsewhere(42, () => [{ number: 984, state: "OPEN" }]), true);
-    assert.equal(claimedElsewhere(42, () => []), false);
-  });
+test("a claim is live only while its pull request is open", () => {
+  assert.equal(claimedElsewhere(42, () => [{ number: 984, state: "OPEN" }]), true);
+  assert.equal(claimedElsewhere(42, () => []), false);
+  const unreachable = () => {
+    throw new Error("could not read from remote repository");
+  };
+  assert.equal(claimedElsewhere(42, unreachable), false, "an unreachable tracker does not empty the queue");
 });
 
 describe("a ticket's own takeability", () => {
@@ -359,21 +249,13 @@ describe("nextPick", () => {
   });
 });
 
-describe("sizeOf", () => {
-  test("reads the size label the spawn's turn bound is derived from", () => {
-    assert.equal(sizeOf(issue(1, ["ready-for-agent", "size:L"])), "size:L");
-    assert.equal(sizeOf(issue(2, ["ready-for-agent"])), null);
-  });
+test("sizeOf reads the size label the spawn's turn bound is derived from", () => {
+  assert.equal(sizeOf(issue(1, ["ready-for-agent", "size:L"])), "size:L");
+  assert.equal(sizeOf(issue(2, ["ready-for-agent"])), null);
 });
 
-describe("isInvokedDirectly", () => {
-  test("importing the module (not running it) never shells out to `gh`", () => {
-    const moduleUrl = new URL("../next-ticket.mjs", import.meta.url).href;
-
-    const { shelledOutTo } = importUnderShellGuard(moduleUrl);
-
-    assert.equal(shelledOutTo, null, "importing the module must not shell out to `gh`");
-  });
+test("importing the module never shells out to `gh`", () => {
+  assert.equal(importUnderShellGuard(new URL("../next-ticket.mjs", import.meta.url).href).shelledOutTo, null);
 });
 
 describe("printing a ticket", () => {

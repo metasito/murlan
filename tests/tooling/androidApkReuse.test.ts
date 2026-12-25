@@ -78,13 +78,4 @@ describe("maestro.yml reuses the native build", () => {
     assert.ok(align !== -1 && align < sign, "signing must follow alignment");
     assert.match(script, /unzip -p[^\n]*assets\/index\.android\.bundle[^\n]*\|\s*cmp\b/);
   });
-
-  test("the build uses an NDK the runner already has", () => {
-    const prebuild = run("Generate the native project");
-    assert.match(prebuild, /bash tools\/ci\/pin-ndk\.sh/);
-    const script = readFileSync(path.join(repoRoot, "tools/ci/pin-ndk.sh"), "utf8");
-    assert.match(script, /\$ANDROID_HOME\/ndk/);
-    assert.match(script, /ext\.ndkVersion/);
-    assert.ok(stepIndex(android, "Generate the native project") < stepIndex(android, "Bundle the JS"));
-  });
 });

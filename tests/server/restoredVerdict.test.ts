@@ -5,40 +5,19 @@ import { handleRoundOver } from "../../server/game/roundOver.ts";
 import { fromEnvelope, toEnvelope } from "../../server/game/tableState.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
-import type { GameMode, GameState, MatchLength, Player } from "../../lib/game/gameEngine.ts";
-import { card, aThreePlayed } from "../support/game.ts";
+import type { GameMode, GameState, MatchLength } from "../../lib/game/gameEngine.ts";
+import { card, finishedRound, seat } from "../support/game.ts";
 
 const ROOM = "room_verdict";
 const HELD = [card("3", "spades"), card("4", "spades"), card("5", "spades")];
 
 const { rt } = recordingRuntime();
 
-function seat(id: string, team: "A" | "B" | undefined, handSize: number): Player {
-  return {
-    id,
-    name: id,
-    hand: HELD.slice(0, handSize),
-    type: "human",
-    team,
-  };
-}
-
 /** Seats 0/2 are team A, 1/3 team B; finishing 0,1,2,3 scores 3/2/1/0. */
-function finishedRound(gameMode: GameMode): GameState {
-  const team = (t: "A" | "B") => (gameMode === "teams" ? t : undefined);
-  return {
-    players: [seat("p0", team("A"), 0), seat("p1", team("B"), 0), seat("p2", team("A"), 0), seat("p3", team("B"), 3)],
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: -1,
-    passCount: 0,
-    gameMode,
-    roundOver: true,
-    finishingOrder: ["p0", "p1", "p2", "p3"],
-    openingCard: null,
-    playedRanks: aThreePlayed(),
-    lastMove: { seq: 0, kind: "deal" },
-  };
+function finished(gameMode: GameMode): GameState {
+  const team = (i: number) => (gameMode === "teams" ? (i % 2 ? "B" : "A") : undefined);
+  const players = [[], [], [], HELD].map((hand, i) => seat(i, hand, { team: team(i) }));
+  return finishedRound(players, ["p0", "p1", "p2", "p3"], { gameMode });
 }
 
 async function foldAndRestore(spec: {
@@ -51,7 +30,7 @@ async function foldAndRestore(spec: {
 }) {
   const game = onlineTable({
     roomId: ROOM,
-    gameState: finishedRound(spec.gameMode),
+    gameState: finished(spec.gameMode),
     matchLength: spec.matchLength ?? "match",
     matchTarget: 21,
     playerMap: spec.playerMap,

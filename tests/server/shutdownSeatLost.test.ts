@@ -6,7 +6,7 @@ import { activeGames, __resetShutdown, beginShutdown } from "../../server/game/g
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
-import { seat, state } from "../support/game.ts";
+import { finishedRound, seated } from "../support/game.ts";
 
 const ROOM = "shutdown-seat-lost-room";
 
@@ -18,13 +18,7 @@ test("a shutdown keeps a between-hands seat, so the vote it held cannot deal wit
 
   const game = onlineTable({
     roomId: ROOM,
-    gameState: state({
-      players: [seat(0, [], { name: "Ana" }), seat(1, [], { name: "Besi" })],
-      lastPlayedBy: -1,
-      roundOver: true,
-      finishingOrder: ["p0", "p1"],
-      openingCard: null,
-    }),
+    gameState: finishedRound(seated("Ana", "Besi"), ["p0", "p1"]),
     playerMap: { 0: "ana", 1: "besi" },
     rematchVotes: new Set(["ana"]),
     maxPlayers: 2,

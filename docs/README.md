@@ -11,6 +11,7 @@ row is the condition that should send you to that file, not just its subject.
 |---|---|
 | [`BRIEF.md`](BRIEF.md) | You need what Murlan is, what's decided, and what's still open before proposing a change to scope. |
 | [`GAME-RULES.md`](GAME-RULES.md) | You're changing or questioning a rule of play — the canonical spec, sourced and cross-checked against the tradition. |
+| [`GAME-DECISIONS.md`](GAME-DECISIONS.md) | You need why a rule is the way it is, or you're recording a new decision about play. |
 | [`DISCONNECT-POLICY.md`](DISCONNECT-POLICY.md) | You're touching reconnect, seat vacancy or timeout behaviour — the owner-decided policy, clause by clause. |
 | [`LOCALE-GLOSSARY.md`](LOCALE-GLOSSARY.md) | You're writing or reviewing copy in Italian or Albanian — the one word per term in each language, its source, and the voice. |
 | [`FEEL-BAR.md`](FEEL-BAR.md) | You're judging whether a moment (a play, a win, a reconnect) feels good enough to ship — the bar it's judged against. |
@@ -34,7 +35,9 @@ row is the condition that should send you to that file, not just its subject.
 
 | Document | Read it when… |
 |---|---|
-| [`ARCHITECTURE.md`](ARCHITECTURE.md) | You need the layers, data flow, socket lifecycle or persistence model before changing how a system fits together. |
+| [`MAP.md`](MAP.md) | You need where something lives; it is already loaded with `CLAUDE.md`. |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | You need the layers, data flow, client state or the table's structure before changing how they fit together. |
+| [`ARCHITECTURE-ONLINE.md`](ARCHITECTURE-ONLINE.md) | You're changing sockets, table ownership, disconnects or what is stored. |
 | [`WEB-PERF.md`](WEB-PERF.md) | You're chasing a frame-rate or jank complaint on the web build, where no first-party profiler exists. |
 | [`research/2026-09-25-ci-speed.md`](research/2026-09-25-ci-speed.md) | CI got slower, or you're changing how the browser suite is split — where the time went, per job, step and spec, and what each fix bought. |
 | [`research/2026-11-02-latest-stable/REPORT.md`](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency, or adopting one of their features: the version table, the per-product feature surveys, and ADR-0015's evidence. Delete it when the tickets it lists have landed. |

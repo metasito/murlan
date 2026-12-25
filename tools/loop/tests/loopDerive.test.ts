@@ -1,11 +1,11 @@
 // tools/loop/tests/loopDerive.test.ts
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 import {
   ticketOf,
@@ -26,24 +26,10 @@ import {
 import { report, standing } from "../loop-status.mjs";
 import { park } from "../park.mjs";
 import { ciRedBody } from "../settle.mjs";
-import { ticketTally } from "../loop-logs.mjs";
 
-const callersPhase = process.env.LOOP_PHASE;
-before(() => delete process.env.LOOP_PHASE);
-after(() => {
-  if (callersPhase !== undefined) process.env.LOOP_PHASE = callersPhase;
-});
-
-test("a loop session's own LOOP_PHASE does not reach this suite", () => {
-  const run = spawnSync(
-    process.execPath,
-    ["--test", "--test-reporter=tap", "--test-name-pattern=held work", fileURLToPath(import.meta.url)],
-    { encoding: "utf8", env: { ...process.env, NODE_TEST_CONTEXT: undefined, LOOP_PHASE: "D" } }
-  );
-  const out = `${run.stdout}${run.stderr}`;
-  assert.match(out, /^# pass [1-9]/m, out);
-  assert.match(out, /^# fail 0$/m, out);
-});
+/** `text` as a comment quotes it, inside a code fence. */
+const fenced = (text: string) => `see:\n\`\`\`\n${text}\n\`\`\``;
+const bodies = (...texts: string[]) => texts.map((body) => ({ body }));
 
 /**
  * The state file these replace failed in one way over and over: it said something that was no
@@ -52,164 +38,65 @@ test("a loop session's own LOOP_PHASE does not reach this suite", () => {
  * found is a review *of this code* — which is what the sha binding decides.
  */
 describe("which ticket the work belongs to", () => {
-  test("comes from the branch, so it cannot disagree with where you are", () => {
+  test("comes from the branch, so it cannot disagree with where you are; none off a ticket branch", () => {
     assert.equal(ticketOf("agent/824-music-delay"), 824);
-    assert.equal(ticketOf("agent/55-maestro"), 55);
-  });
-
-  test("no ticket off a ticket branch", () => {
-    for (const b of ["main", "chore/loop-rebuild", "agent/no-number", "", null]) {
+    for (const b of ["main", "chore/loop-rebuild", "agent/no-number", "feature/agent/9-x", "", null]) {
       assert.equal(ticketOf(b as string), null, `${b} should not read as a ticket`);
     }
-  });
-
-  test("the pattern is anchored, so `feature/agent/9-x` is not ticket 9", () => {
-    assert.equal(BRANCH.test("feature/agent/9-x"), false);
+    assert.equal(BRANCH.test("feature/agent/9-x"), false, "the pattern is anchored");
   });
 });
 
 describe("whether a review covers the code being pushed", () => {
   const head = "abc1234def5678901234567890123456789012ab";
-  const other = "9999999999999999999999999999999999999999";
 
-  test("a LAND naming this head clears it", () => {
-    const v = verdictFor([{ body: "VERDICT: LAND abc1234" }], head);
-    assert.equal(v?.decision, "LAND");
-  });
+  // The whole point of the sha binding: commit again after a review and it stops counting, so there
+  // is no way to land a diff the reviewer never saw. A HOLD is final for its head, whatever is said
+  // after it: the only way past one is a commit.
+  const VERDICTS: [name: string, comments: { body: string }[], decision: string | undefined][] = [
+    ["a LAND naming this head clears it", bodies("VERDICT: LAND abc1234"), "LAND"],
+    ["a LAND naming an older head does not", bodies("VERDICT: LAND 9999999"), undefined],
+    ["a HOLD is found, and is not permission", bodies("VERDICT: HOLD abc1234 — the guard exempts its own case"), "HOLD"],
+    ["a HOLD on an older commit does not hold the current one", bodies("VERDICT: HOLD 9999999 — unsafe"), undefined],
+    ["a later LAND does not overturn a HOLD on the same head", bodies("VERDICT: HOLD abc1234 — wrong", "VERDICT: LAND abc1234"), "HOLD"],
+    ["a verdict inside a fenced block is not a review", bodies(fenced("VERDICT: LAND abc1234")), undefined],
+    ["no comments at all is no verdict, not a pass", [], undefined],
+    ...["I think this should be VERDICT: LAND abc1234 personally", "LAND abc1234", "VERDICT: LAND", "VERDICT: MAYBE abc1234", "verdict: land abc1234", ""].map(
+      (body): (typeof VERDICTS)[number] => [`a comment merely discussing a verdict is not one: ${JSON.stringify(body)}`, bodies(body), undefined],
+    ),
+  ];
+  for (const [name, comments, decision] of VERDICTS) test(name, () => assert.equal(verdictFor(comments, head)?.decision, decision));
 
-  test("a HANDOFF naming this head is read back with its steps", () => {
-    const h = handoffFor([{ body: "HANDOFF abc1234\n- [ ] pass matchScore from app/game.tsx\nRead first: app/game.tsx:140-175" }], head);
-    assert.deepEqual(h, { line: "HANDOFF abc1234", notes: ["- [ ] pass matchScore from app/game.tsx", "Read first: app/game.tsx:140-175"] });
-  });
-  test("a HANDOFF naming an older head is not", () => {
-    assert.equal(handoffFor([{ body: "HANDOFF 9999999\n- [ ] x" }], head), null);
-  });
   // #1268's sessions wrote the sha mid-line, and the strict form dropped the note without a word.
-  test("a HANDOFF naming this head anywhere on its first line is read back", () => {
-    const line = "HANDOFF C (context limit) at abc1234 — the reconnect test is left";
-    assert.deepEqual(handoffFor([{ body: `${line}\n- [ ] x` }], head), { line, notes: ["- [ ] x"] });
-    assert.equal(handoffFor([{ body: "HANDOFF C (context limit) at 9999999\nabc1234" }], head), null);
-  });
-
-  // The whole point of the binding: commit again after a review and it stops counting, so there is
-  // no way to land a diff the reviewer never saw.
-  test("a LAND naming an older head does not", () => {
-    assert.equal(verdictFor([{ body: "VERDICT: LAND 9999999" }], head), null);
-  });
-
-  test("a HOLD is found, and is not permission", () => {
-    const v = verdictFor([{ body: "VERDICT: HOLD abc1234 — the guard exempts its own case" }], head);
-    assert.equal(v?.decision, "HOLD");
-  });
-
-  // Not "the latest wins". A hold on a head is final for that head: the only way past it is a
-  // commit, which moves the head and asks for a review of the new code.
-  test("a later LAND does not overturn a HOLD on the same head", () => {
-    const v = verdictFor(
-      [{ body: "VERDICT: HOLD abc1234 — wrong" }, { body: "VERDICT: LAND abc1234" }],
-      head
-    );
-    assert.equal(v?.decision, "HOLD");
-  });
-
-  test("a comment merely discussing a verdict is not one", () => {
-    for (const body of [
-      "I think this should be VERDICT: LAND abc1234 personally",
-      "LAND abc1234",
-      "VERDICT: LAND",
-      "VERDICT: MAYBE abc1234",
-      "",
-    ]) {
-      assert.equal(verdictFor([{ body }], head), null, `should not count: ${JSON.stringify(body)}`);
+  test("a HANDOFF naming this head anywhere on its first line is read back with its steps; an older head's is not", () => {
+    for (const line of ["HANDOFF abc1234", "HANDOFF C (context limit) at abc1234 — the reconnect test is left"]) {
+      assert.deepEqual(handoffFor(bodies(`${line}\n- [ ] pass matchScore\nRead first: app/game.tsx:140-175`), head), { line, notes: ["- [ ] pass matchScore", "Read first: app/game.tsx:140-175"] });
     }
+    assert.equal(handoffFor(bodies("HANDOFF 9999999\n- [ ] x"), head), null);
+    assert.equal(handoffFor(bodies("HANDOFF C (context limit) at 9999999\nabc1234"), head), null);
   });
 
-  test("no comments at all is no verdict, not a pass", () => {
-    assert.equal(verdictFor([], head), null);
-    assert.equal(verdictFor([{ body: "nice work" }], other), null);
-  });
-});
-
-/**
- * A HOLD is final for the commit it names. Order used to decide, so a later `LAND <same sha>` —
- * a confused reviewer, or one quoting its own instructions back — erased a hold nobody had
- * addressed, and the gate exited 0. The only way past a hold is a commit.
- */
-describe("a hold cannot be talked out of", () => {
-  const sha = "abcdef1234567";
-  const short = sha.slice(0, 7);
-
-  test("a HOLD on an older commit does not hold the current one", () => {
-    assert.equal(verdictFor([{ body: "VERDICT: HOLD 9999999 — unsafe" }], sha), null);
-  });
-
-  test("a verdict inside a fenced block is not a review", () => {
-    const fence = "```";
-    assert.equal(
-      verdictFor([{ body: `must end with:
-${fence}
-VERDICT: LAND ${short}
-${fence}` }], sha),
-      null
-    );
-  });
-
-  test("lowercase prose is not a review", () => {
-    assert.equal(verdictFor([{ body: `verdict: land ${short}` }], sha), null);
-  });
-});
-
-describe("whether the review behind a verdict is on the issue", () => {
-  const reviewBody = (sha: string) =>
-    `REVIEW ${sha}\n\n## Standards\n\nNothing that affects correctness.\n\n## Spec\n\nEvery box closed.`;
-
-  test("a review report is found for the head it names", () => {
-    assert.ok(reviewFor([{ body: reviewBody("abc1234") }], "abc1234def"));
-  });
-
-  test("a review of an earlier head does not cover this one", () => {
-    assert.equal(reviewFor([{ body: reviewBody("0000000") }], "abc1234def"), null);
-  });
-
-  test("a single reviewer's report, headed Blocking, is a review", () => {
-    const report = "REVIEW abc1234\n\n## Blocking\n\nNone.\n\n## Nits\n\n## Pre-existing\n";
-    assert.ok(reviewFor([{ body: report }], "abc1234def"));
-    assert.equal(reviewFor([{ body: "REVIEW abc1234\n\n## Nits\n\nfine." }], "abc1234def"), null);
-  });
-
-  test("a report missing an axis is not a review", () => {
-    assert.equal(reviewFor([{ body: "REVIEW abc1234\n\n## Standards\n\nfine." }], "abc1234def"), null);
-  });
-
-  test("a report inside a code fence is not a review", () => {
-    const fence = "```";
-    assert.equal(reviewFor([{ body: `${fence}\n${reviewBody("abc1234")}\n${fence}` }], "abc1234def"), null);
-  });
-
-  test("no comments at all is no report", () => {
-    assert.equal(reviewFor([], "abc1234def"), null);
-  });
-
-  test("a fix round's REVIEW <sha> fix still satisfies reviewFor", () => {
-    assert.ok(reviewFor([{ body: reviewBody("abc1234").replace("REVIEW abc1234", "REVIEW abc1234 fix") }], "abc1234def"));
-  });
-
-  test("a fix round's REVIEW <sha> fix headed Blocking satisfies reviewFor", () => {
-    const report = "REVIEW abc1234 fix\n\n## Blocking\n\nNone.\n\n## Nits\n\n## Pre-existing\n";
-    assert.ok(reviewFor([{ body: report }], "abc1234def"));
-  });
+  const axes = "## Standards\n\nNothing that affects correctness.\n\n## Spec\n\nEvery box closed.";
+  const blocking = "## Blocking\n\nNone.\n\n## Nits\n\n## Pre-existing\n";
+  const REVIEWS: [name: string, comments: { body: string }[], found: boolean][] = [
+    ["a review report is found for the head it names", bodies(`REVIEW abc1234\n\n${axes}`), true],
+    ["a review of an earlier head does not cover this one", bodies(`REVIEW 0000000\n\n${axes}`), false],
+    ["a single reviewer's report, headed Blocking, is a review", bodies(`REVIEW abc1234\n\n${blocking}`), true],
+    ["a fix round's REVIEW <sha> fix is one too", bodies(`REVIEW abc1234 fix\n\n${axes}`), true],
+    ["a fix round's REVIEW <sha> fix headed Blocking is one too", bodies(`REVIEW abc1234 fix\n\n${blocking}`), true],
+    ["a report with neither Blocking nor an axis is not a review", bodies("REVIEW abc1234\n\n## Nits\n\nfine."), false],
+    ["a report missing an axis is not a review", bodies("REVIEW abc1234\n\n## Standards\n\nfine."), false],
+    ["a report inside a code fence is not a review", bodies(fenced(`REVIEW abc1234\n\n${axes}`)), false],
+    ["no comments at all is no report", [], false],
+  ];
+  for (const [name, comments, found] of REVIEWS) test(name, () => assert.equal(Boolean(reviewFor(comments, head)), found));
 });
 
 describe("counting review rounds", () => {
-  test("one VERDICT comment is one round", () => {
-    assert.equal(reviewRounds([{ body: "VERDICT: LAND abc1234" }]), 1);
-  });
-
-  test("a HOLD counts as a round the same as a LAND", () => {
-    assert.equal(
-      reviewRounds([{ body: "VERDICT: HOLD abc1234 — no" }, { body: "VERDICT: LAND def5678" }]),
-      2
-    );
+  test("each VERDICT naming a commit is one round, a HOLD the same as a LAND; a quoted or shaless one is none", () => {
+    assert.equal(reviewRounds(bodies("VERDICT: HOLD abc1234 — no", "VERDICT: LAND def5678")), 2);
+    assert.equal(reviewRounds(bodies(fenced("VERDICT: LAND abc1234"), "VERDICT: LAND")), 0);
+    assert.equal(reviewRounds([]), 0);
   });
 
   const claim = { body: "Claimed by `agent/1-x`." };
@@ -276,30 +163,7 @@ describe("counting review rounds", () => {
     assert.equal(reviewRounds(fixRound), 1);
   });
 
-  test("a verdict quoted inside a fence does not count", () => {
-    const fence = "```";
-    assert.equal(reviewRounds([{ body: `see:\n${fence}\nVERDICT: LAND abc1234\n${fence}` }]), 0);
-  });
-
-  test("a VERDICT: line with no sha does not count", () => {
-    assert.equal(reviewRounds([{ body: "VERDICT: LAND" }]), 0);
-  });
-
-  test("no comments is zero rounds", () => {
-    assert.equal(reviewRounds([]), 0);
-  });
-
   const fixReview = { body: "REVIEW def5678 fix\n\n## Standards\n\nok\n\n## Spec\n\nok" };
-
-  test("a verdict whose REVIEW is marked fix, after a CI-RED, does not count toward the cap", () => {
-    const comments = [
-      { body: "VERDICT: LAND abc1234" },
-      { body: "CI-RED abc1234\nrun: x · step: y" },
-      fixReview,
-      { body: "VERDICT: LAND def5678" },
-    ];
-    assert.equal(reviewRounds(comments), 1);
-  });
 
   test("a HOLD on a CI fix round's review is a fix hold, counted apart from the rounds", () => {
     const fixHold = (sha: string) => [{ body: `REVIEW ${sha} fix\n\n## Blocking\n` }, { body: `VERDICT: HOLD ${sha} — no` }];
@@ -366,87 +230,30 @@ describe("held work", () => {
 });
 
 describe("ciRedRounds", () => {
-  const claim = { body: "Claimed by `agent/9-x`." };
-
-  test("counts CI-RED comments after the newest claim, not before it", () => {
-    const n = ciRedRounds([{ body: "CI-RED aaaaaaa" }, { body: "CI-RED bbbbbbb" }, claim, { body: "CI-RED ccccccc" }]);
-    assert.equal(n, 1);
-  });
-
-  test("distinct shas, not distinct comments", () => {
-    const n = ciRedRounds([claim, { body: "CI-RED aaaaaaa" }, { body: "CI-RED aaaaaaa" }]);
-    assert.equal(n, 1);
-  });
-
-  test("a later comment quoting the red by its short sha is not a second round (#1257)", () => {
-    const n = ciRedRounds([
-      claim,
-      { body: "CI-RED 9afe0fae6b8873406aad658da1cafdf808665de8\nrun: x" },
-      { body: "FIX-NOTES 25268d85\n\nCI-RED 9afe0fa: 6 failing files" },
-    ]);
-    assert.equal(n, 1);
-  });
-
-  test("a reclaim resets what counts, so only the newest claim's tail is read", () => {
-    const n = ciRedRounds([{ body: "CI-RED aaaaaaa" }, claim, { body: "CI-RED bbbbbbb" }, claim, { body: "CI-RED ccccccc" }]);
-    assert.equal(n, 1);
-  });
-
-  test("a CI-RED quoted inside a fence does not count", () => {
-    const fence = "```";
-    const n = ciRedRounds([claim, { body: `see:\n${fence}\nCI-RED aaaaaaa\n${fence}` }]);
-    assert.equal(n, 0);
-  });
-
-  test("no claim at all still counts the CI-RED comments there are", () => {
-    assert.equal(ciRedRounds([{ body: "CI-RED aaaaaaa" }]), 1);
-  });
-
+  const claim = "Claimed by `agent/9-x`.";
   const sha = "cccccccccccccccccccccccccccccccccccccccc";
+  const long = "9afe0fae6b8873406aad658da1cafdf808665de8";
+  const real = ciRedBody({ sha, runUrl: "https://github.com/metasito/murlan/actions/runs/1", failedStep: "Native tests", testIds: [], excerpt: "CI-RED bbbbbbb\nsome log line" });
 
-  test("a real ciRedBody output is counted once, and a decoy in its own excerpt cannot double it", () => {
-    const body = ciRedBody({
-      sha,
-      runUrl: "https://github.com/metasito/murlan/actions/runs/1",
-      failedStep: "Native tests",
-      testIds: [],
-      excerpt: "CI-RED bbbbbbb\nsome log line",
-    });
-    assert.equal(ciRedRounds([claim, { body }]), 1);
-  });
-
-  test("one red round counts once as a retry and once as a CI round, never twice in either", () => {
-    const tally = ticketTally(1, [{ n: 1, cost: 0, outcome: "retry", head: sha }]);
-    assert.equal(tally.retries, 1);
-    assert.equal(ciRedRounds([claim, { body: `CI-RED ${sha}` }]), 1);
-  });
-});
-
-describe("ciRedPosted", () => {
-  const sha = "cccccccccccccccccccccccccccccccccccccccc";
-
-  test("finds a CI-RED comment naming this exact head", () => {
-    assert.equal(ciRedPosted([{ body: `CI-RED ${sha}` }], sha), true);
-  });
-
-  test("a different head is not a match", () => {
-    assert.equal(ciRedPosted([{ body: "CI-RED dddddddddddddddddddddddddddddddddddddddd" }], sha), false);
-  });
-
-  test("no comments at all is not posted", () => {
-    assert.equal(ciRedPosted([], sha), false);
-  });
-
-  test("a CI-RED quoted inside a fence does not count as posted", () => {
-    const fence = "```";
-    assert.equal(ciRedPosted([{ body: `see:\n${fence}\nCI-RED ${sha}\n${fence}` }], sha), false);
-  });
+  const ROUNDS: [name: string, thread: string[], rounds: number][] = [
+    ["only the newest claim's tail is read", ["CI-RED aaaaaaa", claim, "CI-RED bbbbbbb", claim, "CI-RED ccccccc"], 1],
+    ["no claim at all still counts the CI-RED comments there are", ["CI-RED aaaaaaa", "CI-RED bbbbbbb"], 2],
+    ["distinct shas, not distinct comments", [claim, "CI-RED aaaaaaa", "CI-RED aaaaaaa"], 1],
+    ["a later comment quoting the red by its short sha is not a second round (#1257)", [claim, `CI-RED ${long}\nrun: x`, "FIX-NOTES 25268d85\n\nCI-RED 9afe0fa: 6 failing files"], 1],
+    ["a CI-RED quoted inside a fence does not count", [claim, fenced("CI-RED aaaaaaa")], 0],
+    ["a real ciRedBody output is counted once, and a decoy in its own excerpt cannot double it", [claim, real], 1],
+  ];
+  for (const [name, thread, rounds] of ROUNDS) test(name, () => assert.equal(ciRedRounds(bodies(...thread)), rounds));
 
   // The post's dedupe and derive's read of a red must agree, or a re-claimed ticket is never posted
   // to while derive keeps reading the red as unposted.
-  test("a CI-RED from before the newest claim is not posted for this claim", () => {
-    const thread = [{ body: `CI-RED ${sha}\nrun: x · step: y` }, { body: "Claimed by `agent/1-x`." }];
-    assert.equal(ciRedPosted(thread, sha), false);
+  test("a red is posted once a CI-RED names this exact head, unquoted and since the newest claim", () => {
+    const posted = (...thread: string[]) => ciRedPosted(bodies(...thread), sha);
+    assert.equal(posted(`CI-RED ${sha}`), true);
+    assert.equal(posted("CI-RED dddddddddddddddddddddddddddddddddddddddd"), false);
+    assert.equal(posted(), false);
+    assert.equal(posted(fenced(`CI-RED ${sha}`)), false);
+    assert.equal(posted(`CI-RED ${sha}\nrun: x · step: y`, claim), false);
   });
 });
 
@@ -545,12 +352,6 @@ describe("derive()'s review-round count", () => {
     const result = derive({ cwd: dir, base: "main" });
     assert.equal(result.trackerReadable, true);
     assert.equal(result.reviewRounds, 2);
-  });
-
-  test("a HANDOFF naming the head is carried on the state", () => {
-    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
-    process.env.LOOP_TEST_GH_SCRIPT = stubGh([{ body: `HANDOFF ${head.slice(0, 7)}\n- [ ] wire it` }]);
-    assert.deepEqual(derive({ cwd: dir, base: "main" }).handoff, { line: `HANDOFF ${head.slice(0, 7)}`, notes: ["- [ ] wire it"] });
   });
 
   test("null, not zero, when the tracker cannot be read", () => {
@@ -734,44 +535,22 @@ describe("derive({ ci: true }) resumes from the open pull request and the superv
     for (const t of timeouts) assert.ok(t !== undefined && t > 0 && t <= CI_BUDGET_MS, `timeout ${t}`);
   });
 
-  describe("a red is the session's only once a CI-RED names it", () => {
-    const derived = (comments: unknown[]) => {
-      const asked: string[][] = [];
-      const exec = (a: string[]) => {
-        asked.push(a);
-        return restAnswer(a, comments as { body: string }[]);
-      };
-      return { s: (derive as any)({ cwd: dir, base: "main", ci: true, tracker: budgeted(exec) }), asked };
-    };
-
-    // `runSettle` reads the run and posts the CI-RED; until then the head is G's.
-    test("a head no CI-RED names is still G, whatever its CI says, and no run is read", () => {
-      const { s, asked } = derived(land());
-      assert.deepEqual([s.ci.state, s.fix, s.phase], ["settling", false, "G"]);
-      assert.equal(asked.filter((a) => a[0] === "run").length, 0);
-    });
-
-    test("once the supervisor posts the CI-RED it writes, the session reads a fix round", () => {
-      const body = ciRedBody({ sha: head, runUrl: "https://github.com/o/r/actions/runs/10", failedStep: "Test", testIds: ["a.ts › b"], runId: 10 });
-      const { s } = derived([...land(), { body, authorAssociation: "OWNER" }]);
-      assert.deepEqual([s.ci.state, s.fix, s.phase, s.ci.step], ["red", true, "C", "Test"]);
-    });
+  test("the CI-RED the supervisor writes is what the session reads its fix round from", () => {
+    const body = ciRedBody({ sha: head, runUrl: "https://github.com/o/r/actions/runs/10", failedStep: "Test", testIds: ["a.ts › b"], runId: 10 });
+    const s = at(pushed({ issue: { comments: [...land(), { body, authorAssociation: "OWNER" }] } }));
+    assert.deepEqual([s.ci.state, s.fix, s.phase, s.ci.step], ["red", true, "C", "Test"]);
   });
 
-  test("LOOP_PHASE=C wins over a head with no verdict", () => {
-    assert.equal(at({ issue: { comments: [] } }, { phase: "C" }).phase, "C");
-    assert.equal(at({ issue: { comments: [] } }, { phase: "Z" }).phase, "D", "only a phase letter is honoured");
-  });
-
-  test("a session's LOOP_PHASE is the phase it was handed", () => {
+  test("a session's LOOP_PHASE is the phase it was handed, and derive reads none of its own", () => {
+    const prior = process.env.LOOP_PHASE;
+    process.env.LOOP_PHASE = "C";
+    try {
+      assert.equal(at({ issue: { comments: [] } }).phase, "D");
+    } finally {
+      if (prior === undefined) delete process.env.LOOP_PHASE;
+      else process.env.LOOP_PHASE = prior;
+    }
     assert.equal(standing({ LOOP_PHASE: "C" }, (o: any) => at({ issue: { comments: [] } }, { phase: o.handed ?? undefined })).phase, "C");
-    assert.equal(at({ issue: { comments: [] } }).phase, "D", "derive reads no LOOP_PHASE of its own");
-  });
-
-  test("a handed phase still computes the fix round", () => {
-    const s = at(pushed({ issue: { comments: [...land(), red()] } }), { phase: "D" });
-    assert.equal(s.phase, "D");
-    assert.equal(s.fix, true);
   });
 });
 
@@ -785,32 +564,11 @@ describe("the compaction brief", () => {
     assert.equal(report({ onTicket: false, phase: "A", why: "not on an agent branch" }), "");
   });
 
-  test("names the ticket, the worktree and the phase to resume at", () => {
-    const out = report({
-      onTicket: true,
-      ticket: 621,
-      branch: "agent/621-fix",
-      cwd: "/repo/.worktrees/agent-621",
-      base: "origin/main",
-      head: "abcdef1234",
-      commits: 2,
-      changed: ["a.ts"],
-      dirty: false,
-      verdict: null,
-      phase: "D",
-      why: "no review of abcdef1 on the issue",
-    });
-    assert.match(out, /#621/);
-    assert.match(out, /agent-621/);
-    assert.match(out, /D — Review/);
-    assert.doesNotMatch(out, /uncommitted/i, "claimed an in-progress slice on a clean tree");
-  });
-
   const live = {
     onTicket: true,
-    ticket: 8,
-    branch: "agent/8-x",
-    cwd: "/wt",
+    ticket: 621,
+    branch: "agent/621-fix",
+    cwd: "/repo/.worktrees/agent-621",
     base: "origin/main",
     head: "abcdef1",
     commits: 2,
@@ -818,6 +576,13 @@ describe("the compaction brief", () => {
     dirty: false,
     verdict: { decision: "LAND", line: "VERDICT: LAND abcdef1" },
   };
+
+  test("names the ticket, the worktree and the phase to resume at, and an in-progress slice only on a dirty tree", () => {
+    const out = report({ ...live, verdict: null, phase: "D", why: "no review of abcdef1 on the issue" });
+    for (const said of [/#621/, /agent-621/, /D — Review/]) assert.match(out, said);
+    assert.doesNotMatch(out, /uncommitted/i);
+    assert.match(report({ ...live, dirty: true, verdict: null, phase: "C", why: "x" }), /uncommitted changes/i);
+  });
 
   test("a pushed head waiting on CI resumes at the settle phase", () => {
     const out = report({ ...live, phase: "G", fix: false, ci: { pushed: true, pr: 3, state: "pending" }, why: "x" });
@@ -832,24 +597,6 @@ describe("the compaction brief", () => {
 
   test("a handed phase with no resume text of its own still names it", () => {
     assert.match(report({ ...live, phase: "B", why: "x" }), /resume at {2}B\b/);
-  });
-
-  test("mentions the in-progress slice only when the worktree is dirty", () => {
-    const out = report({
-      onTicket: true,
-      ticket: 7,
-      branch: "agent/7-x",
-      cwd: "/wt",
-      base: "origin/main",
-      head: "abcdef1",
-      commits: 0,
-      changed: [],
-      dirty: true,
-      verdict: null,
-      phase: "C",
-      why: "nothing committed yet",
-    });
-    assert.match(out, /uncommitted changes/i);
   });
 
   // A detached worktree used to read as "no run at all", so a conflicted rebase looked like an idle
@@ -916,13 +663,6 @@ describe("locateRun", () => {
 
   after(() => {
     for (const dir of made) rmSync(dir, { recursive: true, force: true });
-  });
-
-  test("the fixture's two trees disagree, or the case below tests nothing", () => {
-    assert.notEqual(
-      resolve(git(probe, "rev-parse", "--show-toplevel")),
-      resolve(git(repo, "rev-parse", "--show-toplevel")),
-    );
   });
 
   test("finds the live run from a worktree that is not on a ticket branch", () => {

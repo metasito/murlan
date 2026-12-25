@@ -7,7 +7,7 @@ import { roomStore } from "../../server/store/roomStore.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
-import { seat, state } from "../support/game.ts";
+import { finishedRound, seated } from "../support/game.ts";
 
 const ROOM = "seat-lost-as-shutdown-begins-room";
 
@@ -28,13 +28,7 @@ test("a seat lost between hands as the shutdown begins is released, and the loss
     onlineTable({
       roomId: ROOM,
       playerMap: { 0: "ana", 1: "besi" },
-      gameState: state({
-        players: [seat(0, [], { name: "Ana" }), seat(1, [], { name: "Besi" })],
-        lastPlayedBy: -1,
-        roundOver: true,
-        finishingOrder: ["p0", "p1"],
-        openingCard: null,
-      }),
+      gameState: finishedRound(seated("Ana", "Besi"), ["p0", "p1"]),
     })
   );
   try {

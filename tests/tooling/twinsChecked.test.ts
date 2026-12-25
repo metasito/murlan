@@ -39,18 +39,12 @@ function importsOf(checkFile: string): { values: Set<string>; types: Set<string>
   return { values, types };
 }
 
-test("every check file exists", () => {
-  for (const f of CHECK_FILES) assert.ok(existsSync(path.join(repoRoot, f)), `${f} is missing`);
-});
-
 test(`at least ${MIN_TWINS} twins are found`, () => {
   assert.ok(twins.length >= MIN_TWINS, `found ${twins.length} twins: the scan reads less than the tree holds`);
 });
 
 test("every twin and its native module are imported by a check file", () => {
-  const checks = CHECK_FILES.map((f) => path.join(repoRoot, f))
-    .filter((f) => existsSync(f))
-    .map(importsOf);
+  const checks = CHECK_FILES.map((f) => importsOf(path.join(repoRoot, f)));
   const unlisted = twins.filter((web) => {
     const stem = web.replace(/\.web\.tsx?$/, "");
     return !checks.some((c) => c.values.has(`${stem}.web`) && c.types.has(stem));

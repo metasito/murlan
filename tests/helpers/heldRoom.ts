@@ -7,19 +7,11 @@ import { Client } from "pg";
 import { claimRoom, enterTable, ownsRoom, releaseRoom } from "../../server/game/gameOwnership.ts";
 import { rehydrateGame } from "../../server/game/tableLifecycle.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
-
-function scriptLock(t: TestContext): void {
-  if ((Client.prototype.query as { mock?: unknown }).mock) return;
-  t.mock.method(Client.prototype, "connect", async () => {});
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async (sql: string) =>
-    /pg_try_advisory_lock/.test(sql) ? { rows: [{ locked: true }] } : { rows: [] }
-  );
-}
+import { scriptLock } from "./scriptedLock.ts";
 
 /** Claimed, not entered: what `rehydrateGame` is handed. */
 export async function claimedRoom(t: TestContext, roomId: string): Promise<void> {
-  scriptLock(t);
+  if (!(Client.prototype.query as { mock?: unknown }).mock) scriptLock(t);
   assert.equal(await claimRoom(roomId), true, "the scripted lock refused the claim");
   t.after(() => releaseRoom(roomId));
 }

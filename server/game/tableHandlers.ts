@@ -11,7 +11,7 @@
 //
 // The socket's own work — joining a room, `socketRoomMap` — stays with the
 // socket, in the handler families. The play and disconnect chains through these
-// files: docs/ARCHITECTURE.md and docs/DISCONNECT-POLICY.md.
+// files: docs/ARCHITECTURE-ONLINE.md and docs/DISCONNECT-POLICY.md.
 import type { TableRuntime } from "./tableRuntime.ts";
 import { payload } from "../shared/payload.ts";
 import { OK, refuse, type Outcome } from "../shared/refusal.ts";

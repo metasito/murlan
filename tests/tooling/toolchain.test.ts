@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { marketplaces, missingPlugins, missingSkills, stampSkills, wantedPlugins } from "../../scripts/lib/claudeTools.mjs";
 import { readStore, toolchainFindings } from "../../scripts/toolchain.mjs";
 
 const wantedBrowsers = [{ name: "chromium", revision: "1248" }, { name: "chromium-headless-shell", revision: "1248" }, { name: "ffmpeg", revision: "1013" }];
@@ -77,6 +78,7 @@ test("--inform exits 0 and says so when the check itself cannot run, as with no 
     mkdirSync(path.join(dir, "deploy"));
     cpSync(new URL("../../scripts/toolchain.mjs", import.meta.url), path.join(dir, "scripts", "toolchain.mjs"));
     cpSync(new URL("../../scripts/lib/entry.mjs", import.meta.url), path.join(dir, "scripts", "lib", "entry.mjs"));
+    cpSync(new URL("../../scripts/lib/claudeTools.mjs", import.meta.url), path.join(dir, "scripts", "lib", "claudeTools.mjs"));
     cpSync(new URL("../../deploy/runtime.json", import.meta.url), path.join(dir, "deploy", "runtime.json"));
     const run = (...args: string[]) => spawnSync(process.execPath, [path.join(dir, "scripts", "toolchain.mjs"), ...args], { encoding: "utf8", cwd: dir, timeout: 30_000 });
     const informed = run("--inform");
@@ -86,4 +88,49 @@ test("--inform exits 0 and says so when the check itself cannot run, as with no 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a plugin counts as installed for the whole machine or for this checkout, never for another folder", () => {
+  const installed = { plugins: { "a@m": [{ scope: "user" }], "b@m": [{ scope: "project", projectPath: "/repo" }], "c@m": [{ scope: "project", projectPath: "/other" }] } };
+  const missing = missingPlugins(["a@m", "b@m", "c@m", "d@m"], installed, "/repo");
+  assert.deepEqual(missing, ["c@m", "d@m"]);
+  assert.match(toolchainFindings({ ...asPinned, claudeMissing: missing })[0]!.text, /c@m, d@m.*npm run setup -- --claude/);
+});
+
+const repoRoot = path.resolve(import.meta.dirname, "../..");
+
+test("a pinned skill counts as installed at the pinned hash, or in any version among the user's own", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "skills-"));
+  const own = path.join(dir, "own");
+  const here = path.join(dir, ".claude", "skills");
+  const pin = (hash: string) =>
+    writeFileSync(path.join(dir, "skills-lock.json"), JSON.stringify({ skills: { ours: { computedHash: hash }, theirs: { computedHash: "a" }, emptied: { computedHash: "a" } } }));
+  try {
+    for (const folder of [path.join(here, "ours"), path.join(here, "emptied"), path.join(own, "theirs")]) mkdirSync(folder, { recursive: true });
+    for (const folder of [path.join(here, "ours"), path.join(own, "theirs")]) writeFileSync(path.join(folder, "SKILL.md"), "");
+    pin("a");
+    assert.deepEqual(missingSkills(dir, own), ["ours", "emptied"], "a copy of unknown version is not the pinned one");
+    stampSkills(dir);
+    assert.deepEqual(missingSkills(dir, own), ["emptied"]);
+    pin("b");
+    assert.deepEqual(missingSkills(dir, own), ["ours", "emptied"], "the pin moved on");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("every pinned skill names the commit and the hash its install is checked against", () => {
+  const { skills } = JSON.parse(readFileSync(path.join(repoRoot, "skills-lock.json"), "utf8")) as { skills: Record<string, { commit?: string; computedHash?: string }> };
+  assert.ok(Object.keys(skills).length > 0, "no skill is pinned");
+  for (const [name, { commit, computedHash }] of Object.entries(skills)) {
+    assert.match(commit ?? "", /^[0-9a-f]{40}$/, name);
+    assert.match(computedHash ?? "", /^[0-9a-f]{64}$/, name);
+  }
+});
+
+test("setup knows a marketplace for every plugin the settings turn on", () => {
+  const known = marketplaces(repoRoot).map((repo) => repo.split("/")[1]);
+  const wanted = wantedPlugins(repoRoot);
+  assert.ok(wanted.length > 0, "the settings turn on no plugin");
+  assert.deepEqual(wanted.filter((id) => !known.includes(id.split("@")[1]!)), []);
 });
