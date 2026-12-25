@@ -7,6 +7,12 @@ import type { FlightSpec } from "./useFlightClock.ts";
 /** The seat a trick went to, and the how-manieth this is. */
 export interface TakenBy { seat: number; nth: number }
 
+/** Which trick of the table's this seat took last; 0 for none. */
+export function wonBy(taken: TakenBy | null, seat: number): number {
+  "worklet";
+  return taken?.seat === seat ? taken.nth : 0;
+}
+
 /** `dir`: the side of the table it was thrown from. */
 export interface TrickPlay { key: string; combo: Combination; playedBy: number; dir: FlyDirection; spec: FlightSpec }
 export interface Trick { plays: readonly TrickPlay[]; swept: { plays: readonly TrickPlay[]; to: { dx: number; dy: number } } | null }

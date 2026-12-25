@@ -77,8 +77,16 @@ type Cost = {
 const MOVES = 8;
 const ids = (play: GameState['lastPlayedCombination']) => play?.cards.map((c) => c.id).join() ?? '';
 
+/** A round in which the seat across takes a trick and leads the next inside the moves counted: the most a seat is ever told. */
+function roundWonAcross(): GameState[] {
+  for (;;) {
+    const round = botRound();
+    if (round.slice(1, MOVES).some((s) => s.lastPlayedCombination === null && s.currentTurnIndex === 2)) return round;
+  }
+}
+
 async function costPerMove(): Promise<Cost[]> {
-  const [dealt, ...moves] = botRound().map((s): GameState => JSON.parse(JSON.stringify(s)));
+  const [dealt, ...moves] = roundWonAcross().map((s): GameState => JSON.parse(JSON.stringify(s)));
   const view = await render(table(dealt));
   await settle(3000);
   const costs: Cost[] = [];

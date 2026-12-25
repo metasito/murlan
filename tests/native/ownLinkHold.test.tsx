@@ -10,12 +10,23 @@ import { FRAME_MS } from './helpers/frames';
 import { setMotion } from './harness/env';
 
 const mockSteps: ((frame: FrameInfo) => void)[] = [];
+const mockWakes: number[] = [];
 jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual<typeof import('react-native-reanimated')>('react-native-reanimated');
   return {
     ...actual,
     __esModule: true,
-    useFrameCallback: (cb: (frame: FrameInfo) => void, auto?: boolean) => (mockSteps.push(cb), actual.useFrameCallback(cb, auto)),
+    useFrameCallback: (cb: (frame: FrameInfo) => void, auto?: boolean) => {
+      mockSteps.push(cb);
+      const frames = actual.useFrameCallback(cb, auto);
+      return {
+        ...frames,
+        setActive: (on: boolean) => {
+          if (on) mockWakes.push(mockWakes.length);
+          frames.setActive(on);
+        },
+      };
+    },
   };
 });
 const mockReaders: Record<string, () => number> = {};
@@ -216,6 +227,19 @@ describe('the table holding its breath', () => {
     expect(mockReaders.grey()).toBeCloseTo(Reconnect.grey / 10, 6);
     frame(233);
     expect(mockReaders.grey()).toBeCloseTo((Reconnect.grey * 200) / Reconnect.greyIn, 6);
+    await view.unmount();
+  });
+
+  it('starts no frames when the player turns motion down or up with the link as it was', async () => {
+    const view = await renderHook(({ link }: { link: OwnLink }) => useLinkHold(link), { initialProps: { link: 'up' } });
+    mockWakes.length = 0;
+    await setMotion('on');
+    await wait(50);
+    await setMotion('off');
+    await wait(50);
+    expect(mockWakes).toEqual([]);
+    await view.rerender({ link: 'dropped' });
+    expect(mockWakes.length).toBeGreaterThan(0);
     await view.unmount();
   });
 

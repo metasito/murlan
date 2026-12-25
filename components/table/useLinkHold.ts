@@ -39,11 +39,14 @@ export function useLinkHold(link: OwnLink, missedInFlight = false) {
   });
   const wake = useDuring(step);
 
-  const rampedFor = useRef(`${held}${reduceMotion}`);
+  const rampedFor = useRef({ held, reduceMotion });
   useEffect(() => {
-    if (rampedFor.current === `${held}${reduceMotion}`) return;
-    rampedFor.current = `${held}${reduceMotion}`;
+    const was = rampedFor.current;
+    if (was.held === held && was.reduceMotion === reduceMotion) return;
+    rampedFor.current = { held, reduceMotion };
     const to = held ? Reconnect.grey : 0;
+    // Asking for less motion, or for more, with nothing on its way starts no frames.
+    if (was.held === held && grey.get() === to) return;
     if (reduceMotion) grey.set(to);
     ramp.set({ to, perMs: Reconnect.grey / (held ? Reconnect.greyIn : Reconnect.greyOut), startedAt: -1, from: 0, at: stampChange() });
     wake();

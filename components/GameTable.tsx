@@ -1108,7 +1108,6 @@ export function GameTable({
     disconnectedSeats,
     exchangeLit,
     exchangeShift,
-    taken,
   };
   const inPile = (r: Rect): Rect => ({ ...r, x: r.x - layout.pile.x, y: r.y - layout.pile.y });
   const exchangePlaces = { pass: inPile(layout.exchangeSlab.pass), ask: inPile(layout.exchangeSlab.ask) };
@@ -1153,6 +1152,7 @@ export function GameTable({
           out={seatOutOf(podium, place, roundEnding.clock)}
           flash={ringFlash}
           landing={landingSignal}
+          taken={taken}
         />
       )
     );
