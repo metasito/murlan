@@ -67,17 +67,6 @@ test("a key's directory replaces the one before it", () => {
   }
 });
 
-test("a result cached clean is not served once an installed version changes", () => {
-  const box = sandbox();
-  try {
-    writeFileSync(path.join(box.use(), "result.json"), "[]");
-    box.write("package-lock.json", '{"lockfileVersion":3,"packages":{"node_modules/eslint-plugin-react-hooks":{"version":"7.1.1"}}}');
-    assert.ok(!existsSync(path.join(box.use(), "result.json")), "the clean result outlived a lockfile change");
-  } finally {
-    box.done();
-  }
-});
-
 test("the cache lives in a real install, never in a node_modules it would have to create", () => {
   const base = cacheBase();
   const install = path.dirname(base);

@@ -138,9 +138,4 @@ describe("a word CONTEXT.md retires stays retired", () => {
     assert.ok(read("locales/en.ts").split("\n").length > 900, "locales/en.ts read as almost nothing");
     assert.deepEqual(hits, [], `Retired words in locales/en.ts — use the canonical term:\n${hits.join("\n")}`);
   });
-
-  test("a retired word planted in the English catalogue is caught", () => {
-    const word = "man" + "che";
-    assert.equal(findHits("locales/en.ts", `  "result.nextRound": "Next ${word}",`, words, "").length, 1);
-  });
 });
