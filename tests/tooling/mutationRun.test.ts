@@ -7,13 +7,11 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { Instrumenter } from "@stryker-mutator/instrumenter";
+import { TapTestRunner } from "@stryker-mutator/tap-runner";
 import { loadWorkflow, stepIn } from "../helpers/workflow.ts";
-import {
-  DATABASE_BACKED_DIR, RANGE_MUTANTS, REFRESH_WEEKS, SHARDS, SLOW_RANGE_MUTANTS,
-  baselineFor, budgetOf, continuationOf, merge, pack, ranges, summarize,
-} from "../../tools/ci/mutation.mjs";
+import { DATABASE_BACKED_DIR, RANGE_MUTANTS, REFRESH_WEEKS, SHARDS, SLOW_RANGE_MUTANTS, baselineFor, budgetOf, continuationOf, hintsFor, merge, mutantKey, pack, ranges, summarize } from "../../tools/ci/mutation.mjs";
 import config, { MUTATE, nodeArgs } from "../../stryker.config.mjs";
-import { ParallelTapRunner } from "../../tools/ci/strykerTapRunner.mjs";
+import { ParallelTapRunner, orderFor } from "../../tools/ci/strykerTapRunner.mjs";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 
@@ -296,10 +294,10 @@ test("mutation.yml runs weekly or on demand, never on a push or a pull request",
 
 type Placement = { start: { line: number; column: number }; end: { line: number; column: number } };
 const at = (line: number): Placement => ({ start: { line, column: 1 }, end: { line, column: 9 } });
-/** A Stryker report of `file`, whose text is `source`, tested by the one file `tests/a.test.ts`. */
+/** A Stryker report of `file`, whose text is `source`, tested by the one file `a.test.ts`. */
 const resultsOf = (file: string, source: string, mutants: { line: number; status: string }[], testId = "0", testSource = "t1") => ({
   files: { [file]: { language: "typescript", source, mutants: mutants.map(({ line, status }) => ({ id: String(line), mutatorName: "M", replacement: "x", status, killedBy: [testId], coveredBy: [testId], location: at(line) })) } },
-  testFiles: { "tests/a.test.ts": { source: testSource, tests: [{ id: testId, name: "a" }] } },
+  testFiles: { "a.test.ts": { source: testSource, tests: [{ id: testId, name: "a" }] } },
 });
 const lines = Array.from({ length: 400 }, (_, i) => `line ${i + 1}`);
 
@@ -322,23 +320,88 @@ test("a shard starts from its own files' results only", () => {
 });
 
 test("the next run starts from each range's own shard, with its tests told apart by name", () => {
-  const sources: Record<string, string> = { [movesFile]: "code", "tests/a.test.ts": "t1", "tests/b.test.ts": "t2" };
+  const sources: Record<string, string> = { [movesFile]: "code", "a.test.ts": "t1", "b.test.ts": "t2" };
   const expected = [shard(movesFile, 1, 10, "a"), shard(movesFile, 11, 19, "b")];
   const a = resultsOf(movesFile, "code", [{ line: 4, status: "Killed" }, { line: 14, status: "Survived" }], "0");
-  const b = { ...resultsOf(movesFile, "code", [{ line: 4, status: "Survived" }, { line: 14, status: "Killed" }], "0"), testFiles: { "tests/b.test.ts": { source: "t2", tests: [{ id: "0", name: "b" }] } } };
+  const b = { ...resultsOf(movesFile, "code", [{ line: 4, status: "Survived" }, { line: 14, status: "Killed" }], "0"), testFiles: { "b.test.ts": { source: "t2", tests: [{ id: "0", name: "b" }] } } };
   const merged = merge([{ slug: "a", results: a }, { slug: "b", results: b }], expected, (f) => sources[f]);
   const held = merged.files[movesFile].mutants.map((m: { status: string; location: Placement; killedBy: string[] }) => [m.location.start.line, m.status, m.killedBy]);
-  assert.deepEqual(held, [[4, "Killed", ["tests/a.test.ts > a"]], [14, "Killed", ["tests/b.test.ts > b"]]]);
-  assert.deepEqual(Object.values(merged.testFiles).flatMap((f: any) => f.tests.map((t: { id: string }) => t.id)), ["tests/a.test.ts > a", "tests/b.test.ts > b"]);
+  assert.deepEqual(held, [[4, "Killed", ["a.test.ts > a"]], [14, "Killed", ["b.test.ts > b"]]]);
+  assert.deepEqual(Object.values(merged.testFiles).flatMap((f: any) => f.tests.map((t: { id: string }) => t.id)), ["a.test.ts > a", "b.test.ts > b"]);
 });
 
 test("a dead shard's untouched baseline is not passed on as this week's results", () => {
   const expected = [shard(movesFile, 1, 19, "a")];
-  const sources: Record<string, string> = { [movesFile]: "code", "tests/a.test.ts": "changed since" };
+  const sources: Record<string, string> = { [movesFile]: "code", "a.test.ts": "changed since" };
   const stale = resultsOf(movesFile, "code", [{ line: 4, status: "Survived" }]);
   assert.equal(merge([{ slug: "a", results: stale }], expected, (f) => sources[f]), null);
   const fresh = resultsOf(movesFile, "code", [{ line: 4, status: "Survived" }], "0", "changed since");
   assert.equal(merge([{ slug: "a", results: fresh }], expected, (f) => sources[f])?.files[movesFile].mutants.length, 1);
+});
+
+/** Last week's results of 400 mutants, both tests covering each: b killed those on odd lines, the rest survived. */
+function lastWeek() {
+  const source = lines.join("\n");
+  const placed = lines.map((_, i) => ({ line: i + 1, status: i % 2 ? "Survived" : "Killed" }));
+  const results = { ...resultsOf(movesFile, source, placed), testFiles: { "a.test.ts": { source: "a1", tests: [{ id: "0", name: "a" }] }, "b.test.ts": { source: "b1", tests: [{ id: "1", name: "b" }] } } };
+  for (const m of results.files[movesFile].mutants) Object.assign(m, { coveredBy: ["0", "1"], killedBy: m.status === "Killed" ? ["1"] : [] });
+  return results;
+}
+const keyAt = (line: number) => mutantKey(movesFile, { mutatorName: "M", replacement: "x", location: at(line) });
+const readsAs = (sources: Record<string, string>) => (file: string) => sources[file];
+
+test("a rerun is told each mutant's killer, and a survivor's tests that read the same, save when it is due afresh", () => {
+  const results = lastWeek();
+  const hints = hintsFor(results, `${movesFile}:1-400`, 0, readsAs({ [movesFile]: lines.join("\n"), "a.test.ts": "a1", "b.test.ts": "changed" }));
+  const kept = new Set(baselineFor(results, `${movesFile}:1-400`, 0).files[movesFile].mutants.map((m: { id: string }) => Number(m.id)));
+  assert.ok(kept.size > 0 && kept.size < lines.length);
+  for (let line = 1; line <= lines.length; line++) {
+    const survivor = line % 2 === 0;
+    assert.deepEqual(hints[keyAt(line)], !survivor ? { killer: "b.test.ts" } : kept.has(line) ? { passed: ["a.test.ts"] } : undefined, `line ${line}`);
+  }
+});
+
+test("a hint follows its own mutant to where it moved, and is dropped where another could pass for it", () => {
+  const moved = ["new", ...lines.slice(0, 200), "new", ...lines.slice(200)];
+  const hintsIn = (now: string[]) => hintsFor(lastWeek(), `${movesFile}:1-400`, 0, readsAs({ [movesFile]: now.join("\n"), "a.test.ts": "a1", "b.test.ts": "b1" }));
+  const hints = hintsIn(moved);
+  assert.deepEqual(hints[keyAt(100)], { killer: "b.test.ts" }, "line 99 is now line 100");
+  assert.deepEqual(hints[keyAt(303)], { killer: "b.test.ts" }, "line 301 is now line 303");
+  assert.equal(hints[keyAt(203)], undefined, "a new line beside it");
+  const copied = hintsIn([...lines, ...lines.slice(90, 110)]);
+  assert.equal(copied[keyAt(99)], undefined, "the same lines stand twice");
+  assert.deepEqual(copied[keyAt(301)], { killer: "b.test.ts" });
+});
+
+test("a mutant runs its killer first and every test it is not known to have passed", () => {
+  const files = ["a", "b", "c"];
+  assert.deepEqual(orderFor(files, undefined), files);
+  assert.deepEqual(orderFor(files, { killer: "c" }), ["c", "a", "b"]);
+  assert.deepEqual(orderFor(files, { killer: "gone" }), files);
+  assert.deepEqual(orderFor(files, { passed: ["a", "c"] }), ["b"]);
+  assert.deepEqual(orderFor(files, { passed: files }), files, "no test left would pass for a survivor");
+});
+
+test("the runner asks for a mutant's hint by the place Stryker reports it at", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "mutation-hints-"));
+  const held = process.env.MUTATION_HINTS;
+  const run = TapTestRunner.prototype.mutantRun;
+  try {
+    process.env.MUTATION_HINTS = path.join(dir, "hints.json");
+    writeFileSync(process.env.MUTATION_HINTS, JSON.stringify({ [keyAt(5)]: { killer: "b" } }));
+    const runner = new ParallelTapRunner({} as never, {} as never, "__stryker__");
+    TapTestRunner.prototype.mutantRun = async ({ testFilter }: any) => testFilter;
+    const ordered = (line: number) => runner.mutantRun({ testFilter: ["a", "b"], activeMutant: { id: "7", fileName: path.join(repoRoot, movesFile), mutatorName: "M", replacement: "x", location: { start: { line, column: 0 }, end: { line, column: 8 } } } } as never);
+    assert.deepEqual(await ordered(4), ["b", "a"]);
+    assert.deepEqual(await ordered(5), ["a", "b"], "the next line's mutant took the hint");
+    process.env.MUTATION_HINTS = path.join(dir, "missing.json");
+    assert.throws(() => new ParallelTapRunner({} as never, {} as never, "__stryker__"), /ENOENT/);
+  } finally {
+    TapTestRunner.prototype.mutantRun = run;
+    if (held === undefined) delete process.env.MUTATION_HINTS;
+    else process.env.MUTATION_HINTS = held;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("the initial run takes several files at a time, and loses no result, coverage or failure", { timeout: 60_000 }, async () => {
@@ -358,7 +421,7 @@ test("the initial run takes several files at a time, and loses no result, covera
         await new Promise((r) => setTimeout(r, 20));
       }
     });`);
-    const files = [meets("a", "b"), meets("b", "a"), write("c", 'test("holds", () => {});')];
+    const files = [write("slow", `test("waits", () => new Promise((r) => setTimeout(r, 1500)));`), meets("a", "b"), meets("b", "a"), write("c", 'test("holds", () => {});')];
     const silentLog = { isDebugEnabled: () => false } as never;
     const runner = new ParallelTapRunner({ concurrency: 2, tap: { testFiles: files, nodeArgs, forceBail: false } } as never, silentLog, "__stryker__");
     const dryRun = async (testFiles: string[], disableBail = false) => {
@@ -372,11 +435,14 @@ test("the initial run takes several files at a time, and loses no result, covera
     };
     const green = await dryRun(files);
     assert.equal(green.status, "complete");
-    assert.deepEqual(green.tests.map((t: { id: string; status: number }) => [path.basename(t.id), t.status]), [["a.test.mjs", 0], ["b.test.mjs", 0], ["c.test.mjs", 0]]);
-    assert.deepEqual(Object.values(green.mutantCoverage.perTest), [{ a: 1 }, { b: 1 }, { c: 1 }]);
-    const red = await dryRun([files[2], write("d", 'test("breaks", () => { throw new Error("planted"); });')], true);
-    assert.deepEqual(red.tests.map((t: { status: number }) => t.status), [0, 1]);
-    assert.match(red.tests[1].failureMessage, /breaks/);
+    assert.deepEqual(green.tests.map((t: { id: string; status: number }) => [path.basename(t.id), t.status]).sort(), [["a.test.mjs", 0], ["b.test.mjs", 0], ["c.test.mjs", 0], ["slow.test.mjs", 0]]);
+    for (const { id } of green.tests) assert.deepEqual(green.mutantCoverage.perTest[id], { [path.basename(id, ".test.mjs")]: 1 });
+    const spent = green.tests.map((t: { timeSpentMs: number }) => t.timeSpentMs);
+    assert.deepEqual(spent, [...spent].sort((x, y) => x - y));
+    assert.deepEqual(Object.keys(green.mutantCoverage.perTest), green.tests.map((t: { id: string }) => t.id), "Stryker gives a mutant its files in the coverage's order");
+    const red = await dryRun([files[3], write("d", 'test("breaks", () => { throw new Error("planted"); });')], true);
+    assert.deepEqual(red.tests.map((t: { status: number }) => t.status).sort(), [0, 1]);
+    assert.match(red.tests.find((t: { status: number }) => t.status === 1).failureMessage, /breaks/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -398,7 +464,7 @@ test("mutation.yml hands each run's results to the next, past the week between t
   const steps = jobs.mutate.steps ?? [];
   const start = steps.findIndex((s) => s.run?.includes("mutation.mjs baseline"));
   assert.ok(start >= 0 && start < steps.findIndex((s) => s.name === "Mutate"));
-  assert.match(steps[start].run ?? "", / reports\/stryker-incremental\.json$/);
+  assert.match(steps[start].run ?? "", / reports\/stryker-incremental\.json "\$RUNNER_TEMP\/hints\.json"\necho "MUTATION_HINTS=\$RUNNER_TEMP\/hints\.json" >> "\$GITHUB_ENV"/);
   assert.equal(config.incrementalFile, "reports/stryker-incremental.json");
   const handed = steps.find((s) => s.with?.name === "mutation-shard-${{ matrix.slug }}");
   assert.equal(handed?.if, "always()", "a shard that runs out of time loses what it tested");

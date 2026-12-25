@@ -27,7 +27,7 @@ jobs:
       actions: read
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
-      baseline: ${{ steps.baseline.outputs.found }}
+      baseline: ${{ steps.baseline.outputs.found || steps.seed.outputs.found }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
@@ -47,9 +47,20 @@ jobs:
               exit 0
             fi
           done
-          echo "::warning::No earlier run kept its results, so every mutant is tested."
+          echo "::warning::No earlier run kept its results."
+      # One-off: tools/ci/mutationSeed.mjs says when to delete it. It fails rather than let the run start cold.
+      - name: Adopt the last run that kept no results
+        id: seed
+        if: steps.baseline.outputs.found != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download 51108596194 --pattern 'mutation-*' --dir "$RUNNER_TEMP/seed"
+          node tools/ci/mutationSeed.mjs "$RUNNER_TEMP/seed" "$RUNNER_TEMP/baseline/stryker-incremental.json"
+          echo "found=true" >> "$GITHUB_OUTPUT"
       - name: Hand them to the shards
-        if: steps.baseline.outputs.found == 'true'
+        if: steps.baseline.outputs.found == 'true' || steps.seed.outputs.found == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-baseline
@@ -112,7 +123,9 @@ jobs:
 
       - name: Start from the last run's results
         if: needs.shards.outputs.baseline == 'true'
-        run: node tools/ci/mutation.mjs baseline "$RUNNER_TEMP/baseline/stryker-incremental.json" reports/stryker-incremental.json
+        run: |
+          node tools/ci/mutation.mjs baseline "$RUNNER_TEMP/baseline/stryker-incremental.json" reports/stryker-incremental.json "$RUNNER_TEMP/hints.json"
+          echo "MUTATION_HINTS=$RUNNER_TEMP/hints.json" >> "$GITHUB_ENV"
 
       - name: Mutate
         run: npx stryker run --mutate "$MUTATE" --incremental

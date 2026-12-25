@@ -2,8 +2,9 @@
 // reuse, whether one measured anything, and what the tracker is told about them.
 //
 //   node tools/ci/mutation.mjs shards                      → the matrix, as JSON
-//   MUTATE=<ranges> node tools/ci/mutation.mjs baseline <results.json> <out.json>
-//                                                          → the last run's results this shard may reuse
+//   MUTATE=<ranges> node tools/ci/mutation.mjs baseline <results.json> <out.json> <hints.json>
+//                                                          → the last run's results this shard may reuse, and
+//                                                            what they say of the mutants it must rerun
 //   MUTATE=<ranges> node tools/ci/mutation.mjs measured <mutation.json>
 //                                                          → exits 1 when one of the ranges had no mutant tested
 //   MUTATION_SHARDS=<matrix> node tools/ci/mutation.mjs merge <dir> <out.json>
@@ -39,11 +40,11 @@ export const budgetOf = (file) => (file.startsWith(DATABASE_BACKED_DIR) ? SLOW_R
 
 /**
  * How many jobs share the ranges. Each pays for its own setup and initial run of every test, so fewer are
- * cheaper; each must also finish with nothing to reuse inside the job's 120 minutes. Replayed over the
- * durations of the cold run 51062897386, scaled to the tests added since, the longest of 40 mutates for
- * 74 minutes, of 32 for 82, and of 24 for 100.
+ * cheaper; each must also finish with nothing to reuse inside the job's 120 minutes. Replayed over the cold
+ * run 51062897386 with the cheapest tests first, the longest of 20 takes 80 minutes, of 16 takes 92 and of
+ * 10 takes 125: estimates, whose worst single range was out by a factor of two.
  */
-export const SHARDS = 40;
+export const SHARDS = 20;
 
 /**
  * Stryker reuses a result while the mutant and the tests covering it read the same. It cannot see a changed
@@ -143,6 +144,56 @@ export function baselineFor(results, mutate, week) {
     .filter(([file]) => own.has(file))
     .map(([file, held]) => [file, { ...held, mutants: held.mutants.filter((m) => refreshWeekOf(file, held.source, m) !== week % REFRESH_WEEKS) }]);
   return { ...results, files: Object.fromEntries(files) };
+}
+
+/** What names a mutant in `file`, by its place there: `location` as a report gives it, counted from 1. */
+export const mutantKey = (file, { mutatorName, replacement, location: { start, end } }) =>
+  [file, start.line, start.column, end.line, end.column, mutatorName, replacement].join("|");
+
+/**
+ * How many lines a mutant of `before` has moved by in `after`, null when that is not certain: its lines and
+ * the one on either side must read the same and occur once in each. A copied line is never taken for its original.
+ */
+function shiftOf({ start, end }, before, after) {
+  if (before === after) return 0;
+  const block = `\n${before.split("\n").slice(Math.max(0, start.line - 2), end.line + 1).join("\n")}\n`;
+  const [from, to] = [before, after].map((source) => {
+    const text = `\n${source}\n`;
+    const found = text.indexOf(block);
+    return found < 0 || text.indexOf(block, found + 1) >= 0 ? null : text.slice(0, found).split("\n").length;
+  });
+  return from === null || to === null ? null : to - from;
+}
+
+/**
+ * What the last run's `results` tell strykerTapRunner.mjs about each mutant of a shard of `mutate`, by mutantKey:
+ * `killer`, the test file that killed it, to run first; `passed`, for one that survived, the covering files
+ * that read the same today, which need not run again. A mutant due afresh in `week` gets no `passed`, so it
+ * meets every covering test. `passed` is as sound as Stryker's own reuse and errs one way: a test left out
+ * can hide a kill, never make one.
+ * @param {(file: string) => string | undefined} sourceOf
+ */
+export function hintsFor(results, mutate, week, sourceOf) {
+  const fileOf = new Map(Object.entries(results.testFiles).flatMap(([file, { tests }]) => tests.map((t) => [t.id, file])));
+  /** @type {Record<string, { killer?: string, passed?: string[] }>} */
+  const hints = {};
+  for (const [file, { mutants: notDue }] of Object.entries(baselineFor(results, mutate, week).files)) {
+    const { source, mutants } = results.files[file];
+    const today = sourceOf(file);
+    if (today === undefined) continue;
+    for (const m of mutants) {
+      const hint = {};
+      if (m.status === "Killed") hint.killer = fileOf.get(m.killedBy?.[0]);
+      else if (m.status === "Survived" && notDue.includes(m))
+        hint.passed = (m.coveredBy ?? []).map((id) => fileOf.get(id)).filter((test) => test && results.testFiles[test].source === sourceOf(test));
+      else continue;
+      const by = shiftOf(m.location, source, today);
+      if (by === null) continue;
+      const { start, end } = m.location;
+      hints[mutantKey(file, { ...m, location: { start: { ...start, line: start.line + by }, end: { ...end, line: end.line + by } } })] = hint;
+    }
+  }
+  return hints;
 }
 
 /**
@@ -265,6 +316,9 @@ export function summarize(reports, expected, runUrl = "") {
   return { markdown: `${parts[0]}\n`, parts: parts.map((part) => `${part}\n`), ok: errors.length === 0, tested };
 }
 
+/** What `file` reads in this checkout. */
+const sourceOf = (file) => (existsSync(path.join(repoRoot, file)) ? readFileSync(path.join(repoRoot, file), "utf8") : undefined);
+
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
 function writeJson(file, value) {
@@ -295,14 +349,16 @@ function fromShards(dir, file) {
 }
 
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
-  const [command, input, out, runUrl] = process.argv.slice(2);
+  const [command, input, out, extra] = process.argv.slice(2);
   if (command === "shards") {
     const all = await ranges();
     if (all.length === 0) throw new Error(`no mutant in ${MUTATE.join(", ")}`);
     process.stdout.write(JSON.stringify(pack(all)));
-  } else if (command === "baseline" && input && out) {
+  } else if (command === "baseline" && input && out && extra) {
     const week = Math.floor(Date.now() / (7 * 24 * 60 * 60 * 1000));
-    writeJson(out, baselineFor(readJson(input), required("MUTATE"), week));
+    const results = readJson(input);
+    writeJson(out, baselineFor(results, required("MUTATE"), week));
+    writeJson(extra, hintsFor(results, required("MUTATE"), week, sourceOf));
   } else if (command === "measured" && input) {
     const nothing = unmeasured(readJson(input), required("MUTATE"));
     if (nothing.length > 0) {
@@ -310,18 +366,17 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
       process.exitCode = 1;
     }
   } else if (command === "merge" && input && out) {
-    const sourceOf = (file) => (existsSync(path.join(repoRoot, file)) ? readFileSync(path.join(repoRoot, file), "utf8") : undefined);
     const results = fromShards(input, "stryker-incremental.json").map(({ slug, json }) => ({ slug, results: json }));
     const merged = merge(results, startedShards(), sourceOf);
     if (merged) writeJson(out, merged);
     else console.log("::warning::No shard kept a result, so the next run starts from an older run's.");
   } else if (command === "report" && input && out) {
     const reports = fromShards(input, path.join("mutation", "mutation.json")).map(({ slug, json }) => ({ slug, report: json }));
-    const { parts, ok, tested } = summarize(reports, startedShards(), runUrl);
+    const { parts, ok, tested } = summarize(reports, startedShards(), extra);
     writeFileSync(out, parts[0]);
     parts.slice(1).forEach((part, i) => writeFileSync(continuationOf(out, i + 2), part));
     process.exitCode = ok ? 0 : tested > 0 ? 3 : 1;
   } else {
-    throw new Error("usage: mutation.mjs shards | baseline <results.json> <out.json> | measured <mutation.json> | merge <dir> <out.json> | report <dir> <out.md> [run url]");
+    throw new Error("usage: mutation.mjs shards | baseline <results.json> <out.json> <hints.json> | measured <mutation.json> | merge <dir> <out.json> | report <dir> <out.md> [run url]");
   }
 }

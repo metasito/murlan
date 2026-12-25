@@ -40,8 +40,9 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
 `server/game/` no node test notices; never a gate. `.github/workflows/mutation.yml` runs every
 file weekly, cut into line ranges spread over `SHARDS` jobs (`tools/ci/mutation.mjs`), and
 files the survivors under `mutation`. A run starts from the last one's results and measures every
-mutant afresh once in `REFRESH_WEEKS`. A range whose mutants no test ran is red in its own job:
-add the test that runs those lines to `EXTRA_TESTS`.
+mutant afresh once in `REFRESH_WEEKS`. A mutant it must rerun meets
+its last killer first, and one that survived meets only the tests that changed (`hintsFor`). A range
+whose mutants no test ran is red in its own job: add the test that runs those lines to `EXTRA_TESTS`.
 
 ## The approved look
 
