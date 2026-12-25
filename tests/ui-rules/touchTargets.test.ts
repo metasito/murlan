@@ -37,6 +37,7 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `BOARD.keys.h * u` face inside a box grown to the floor"],
   ["components/ReactionLayer.tsx", 1, "a key of the tray is `TRAY.key * k` high and at least as wide, which tests/ui-rules/phrasePlaces.test.ts holds to the floor"],
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
+  ["components/FriendSearch.tsx", 1, "the place to ask for a friend in is as wide as a friend's figure, and its key says and does the same"],
   ["components/FriendFigure.tsx", 1, "a friend's figure is as wide as its frame, which figureWidth and its callers' least hold over the floor"],
 ];
 
@@ -49,7 +50,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
-  ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
   ["components/RulesQuestions.tsx", 2, "an FAQ question, a labelled row", "rules, questions"],
 ];
 
@@ -455,7 +455,7 @@ test("the vote grows its own box to the floor rather than borrow hitSlop", () =>
 
 test("the key on a friend's frame is a touch target", () => {
   const source = read("components/FriendFigure.tsx");
-  assert.match(source, /<SlabKey [^>]*style=\{styles\.key\}/);
+  assert.match(source, /<SlabKey [^>]*style=\{\[styles\.key, /);
   assert.match(read("components/parts/Slab.tsx"), /key: \{ minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN \}/);
 });
 

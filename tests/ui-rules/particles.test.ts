@@ -7,7 +7,7 @@ import { mulberry32 } from "../support/game.ts";
 
 const DT = 1 / 60;
 const DUST = "#C4E8CE";
-const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88 });
+const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88 });
 const thrown = (tier: ImpactTier, cards?: number, seed = 1) => landingSpawns(landed(tier, cards), DUST, 1, mulberry32(seed));
 
 function trace(seed: number): number[] {
@@ -133,4 +133,16 @@ test("a won match throws its pieces from the winner's frame, then rains the rest
   assert.equal(rain.length, SuitPieces.falling);
   assert.ok(rain.every((p) => p.y < 0 && p.vy! > 0 && p.delay! > 0));
   assert.ok(Math.min(...rain.map((p) => p.x)) < 150 && Math.max(...rain.map((p) => p.x)) > 694);
+});
+
+test("a royal straight throws pieces of its own suit and gold, more and larger off a longer one, and a plain straight none", () => {
+  const off = (cards: number, suit: "hearts" | null) =>
+    landingSpawns({ ...landed(suit ? "royal_straight" : "straight", cards), grade: { run: 1, cards, suit } }, DUST, 1, mulberry32(1)).filter((p) => p.shape === "hearts");
+  const [short, long] = [off(5, "hearts"), off(12, "hearts")];
+  assert.ok(short.length >= 12 && long.length > short.length);
+  const mean = (of: typeof short) => of.reduce((sum, p) => sum + (p.size ?? 0), 0) / of.length;
+  assert.ok(mean(long) > mean(short));
+  assert.equal(new Set(short.map((p) => p.col)).size, 2);
+  assert.equal(off(12, null).length, 0);
+  assert.ok(landingSpawns({ ...landed("royal_straight", 13), grade: { run: 3, cards: 13, suit: "hearts" } }, DUST, 1, mulberry32(2)).length <= PARTICLE_BUDGET);
 });

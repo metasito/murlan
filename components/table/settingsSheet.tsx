@@ -4,7 +4,7 @@
 // knob has to stay tappable to close it, and a full-screen modal would take
 // the tap away from it along with everything else.
 
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -16,8 +16,10 @@ import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { GoldButton } from "@/components/parts/GoldButton";
-import { SettingsColumns, SoundRows, SwitchRow } from "@/components/SettingsRows";
+import { Named, SwitchKey, Volume } from "@/components/SettingsControls";
+import { SettingsColumns, useSound } from "@/components/SettingsRows";
+import { SlabKey } from "@/components/parts/Slab";
+import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useMoreBelow } from "@/components/useMoreBelow";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
@@ -26,10 +28,10 @@ import { a11yDialog, a11yHidden, a11yTabStop, useFocusTrap } from "@/lib/a11y";
 
 const SHEET_TESTID = "settings-sheet";
 
-const SHEET_W = 476;
+const SHEET_W = 560;
 /** The least a column of rows keeps its words whole in: two stand side by side on every phone. */
 const COLUMN_W = 196;
-const EXIT_W = 190;
+const CLOCK_H = 58;
 const TITLE_LEADING = 1.25;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
@@ -46,8 +48,22 @@ export interface GameSettingsSheetProps {
   /** The rail's menu knob turns into the cross and closes the sheet; this is every other way out. */
   onClose: () => void;
   onExit: () => void;
-  /** A row only this table offers, after the shared ones. */
+  /** What only this table offers, before what every table does. */
   extra?: ReactNode;
+  /** The table keeps its own time, so the player sets it. */
+  clock?: boolean;
+}
+
+/** A key's lower edge and shadow, which the list would cut at its own sides. */
+const SIDE_AIR = 6;
+
+/** A switch of the sheet, at least as tall as a touch. */
+export function SheetSwitch({ scale, ...choice }: Omit<ComponentProps<typeof SwitchKey>, "k"> & { scale: number }) {
+  return (
+    <View style={[sheetStyles.switch, { minHeight: physicalTouchTarget(scale) }]}>
+      <SwitchKey {...choice} k={scale} />
+    </View>
+  );
 }
 
 /** Above the felt, the seats and the HUD chips; below the exit confirmation, which is a real Modal. */
@@ -62,6 +78,7 @@ export function GameSettingsSheet({
   onClose,
   onExit,
   extra,
+  clock = false,
 }: GameSettingsSheetProps) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
@@ -74,7 +91,7 @@ export function GameSettingsSheet({
   // The veil covers pixels and nothing else, so without this the hand, PASSA
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
-  const group = Enamel.track.foot;
+  const { sounds, music, vibration } = useSound();
   const { hasMore, scroller } = useMoreBelow(ROWS_FADE_H * scale);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
@@ -83,12 +100,27 @@ export function GameSettingsSheet({
   const rows = (
     <SettingsColumns least={COLUMN_W * scale} gap={Spacing.lg * scale}>
       <>
-        <SwitchRow icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} hint={t("gameSettingsSheet.playOnLeftHint")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
-        <SoundRows scale={scale} />
+        <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
+        <Volume icon="musical-notes-outline" {...music} k={scale} />
+        {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
+        <SlabKey testID="settings-exit" k={scale} label={t("gameSettingsSheet.exit")} onPress={onExit} style={[sheetStyles.exitKey, { minHeight: target }]}>
+          <View style={[sheetStyles.exit, { gap: Spacing.sm * scale }]}>
+            <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
+            <TableText numberOfLines={2} style={[sheetStyles.exitLabel, { fontSize: exitSize }]}>
+              {t("gameSettingsSheet.exit")}
+            </TableText>
+          </View>
+        </SlabKey>
       </>
       <>
+        {clock && (
+          <Named label={t("settings.turnClock")} k={scale}>
+            <TurnClockTrack k={scale} height={CLOCK_H * scale} />
+          </Named>
+        )}
         {extra}
-        <SwitchRow icon="eye-outline" label={t("gameSettingsSheet.focusMode")} hint={t("gameSettingsSheet.focusModeHint")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} scale={scale} />
+        <SheetSwitch icon="hand-left-outline" label={t("gameSettingsSheet.playOnLeft")} a11yHint={t("gameSettingsSheet.playOnLeftA11yHint")} on={playOnLeft} onChange={setPlayOnLeft} scale={scale} />
+        <SheetSwitch icon="eye-outline" label={t("gameSettingsSheet.focusMode")} a11yHint={t("gameSettingsSheet.focusModeA11yHint")} on={focusMode} onChange={setFocusMode} scale={scale} />
       </>
     </SettingsColumns>
   );
@@ -134,10 +166,11 @@ export function GameSettingsSheet({
             {/* Sized to its rows and free to shrink: `top` and `bottom` bound the
                 sheet, so the list is the one part that gives, and scrolls once
                 it has to. */}
-            <View style={[sheetStyles.group, { backgroundColor: group, borderRadius: Radius.md * scale, paddingHorizontal: Spacing.sm * scale }]}>
+            <View style={[sheetStyles.group, { marginHorizontal: -SIDE_AIR * scale }]}>
               <ScrollView
                 testID="settings-rows"
                 style={sheetStyles.rows}
+                contentContainerStyle={{ paddingHorizontal: SIDE_AIR * scale, paddingBottom: SIDE_AIR * scale }}
                 showsVerticalScrollIndicator={false}
                 {...scroller}
               >
@@ -147,21 +180,10 @@ export function GameSettingsSheet({
                 <LinearGradient
                   testID="settings-rows-fade"
                   pointerEvents="none"
-                  colors={[withAlpha(group, 0), group]}
+                  colors={[withAlpha(Enamel.ground, 0), Enamel.ground]}
                   style={[sheetStyles.rowsFade, { height: ROWS_FADE_H * scale }]}
                 />
               )}
-            </View>
-
-            <View style={sheetStyles.end}>
-              <GoldButton testID="settings-exit" tone="redOff" k={scale} text={t("gameSettingsSheet.exit")} size={exitSize} onPress={onExit} style={{ minWidth: EXIT_W * scale, minHeight: target }}>
-                <View style={[sheetStyles.exit, { gap: Spacing.sm * scale }]}>
-                  <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
-                  <TableText numberOfLines={2} style={[sheetStyles.exitLabel, { fontSize: exitSize }]}>
-                    {t("gameSettingsSheet.exit")}
-                  </TableText>
-                </View>
-              </GoldButton>
             </View>
           </View>
         </Animated.View>
@@ -188,9 +210,10 @@ const sheetStyles = StyleSheet.create({
     minHeight: 0,
     overflow: "hidden",
   },
-  end: { flexShrink: 0, flexDirection: "row", justifyContent: "flex-end" },
+  switch: { flexGrow: 1 },
+  exitKey: { marginTop: "auto" },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
-  exit: { flexDirection: "row", alignItems: "center" },
+  exit: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   exitLabel: { fontFamily: Font.tableBold, color: Enamel.redOff.ink, flexShrink: 1 },
 });

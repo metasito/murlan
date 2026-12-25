@@ -216,7 +216,7 @@ test("on a wide window home and the bots lobby keep a centred body", async ({ pa
   await atRest(page, HERO);
   const home = await span(page.locator(HERO), page.locator(TILE).last());
   await page.goto(`${baseURL}/lobby?mode=bot`);
-  const lobby = await span(page.getByRole("radiogroup").first(), page.getByRole("radiogroup").last());
+  const lobby = await span(page.getByRole("radiogroup").first(), page.getByRole("button", { name: copy["lobby.start"], exact: true }));
   for (const [name, body] of Object.entries({ home, lobby })) expect(body.offCentre, `${name}'s body is centred`).toBeLessThanOrEqual(1);
 });
 

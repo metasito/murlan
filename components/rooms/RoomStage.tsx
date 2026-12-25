@@ -1,11 +1,13 @@
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNamePlace } from "@/components/bannerPlace";
-import { homeLayout, type Box } from "@/components/homeCardField";
-import type { HomeMode } from "@/components/homeMenuModel";
+import { homeLayout, placesBehind, wordsPose, type Box } from "@/components/homeCardField";
+import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
+import { ModeObject } from "@/components/ModeObject";
+import { fitSize, KEY_LETTER, keyStep, stepDown } from "@/components/nameFit";
 import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt, type Flight } from "@/components/parts/camera";
@@ -22,7 +24,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useInFront } from "@/lib/useInFront";
-import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, Spacing } from "@/lib/theme";
 import { along, mix } from "@/lib/timeline/easing";
 
 /** Where a room has what every room has. */
@@ -36,6 +38,8 @@ export interface StageLayout {
 /** The one button of a room. */
 export interface StageAction {
   text: string;
+  /** Of the text, where the button is too narrow for all of it on one line. */
+  short?: string;
   /** Spoken instead of the text, which is part of it. */
   label?: string;
   hint?: string;
@@ -43,44 +47,55 @@ export interface StageAction {
   disabled?: boolean;
   feedback?: UiFeedbackKind;
   testID?: string;
-  /** A quieter line in the button's lower half, read out on its own. */
-  note?: ReactNode;
   onPress: () => void;
 }
 
-const ACTION_SIZE = 22;
-/** What does not fit on one line goes over two, smaller. */
-const TWO_LINES = 0.76;
-/** With a quieter line in its lower half, which is this much of the button and this far up. */
-const NOTED = 0.78;
-const NOTE_H = 0.36;
-const NOTE_UP = 0.16;
-const LETTER = 0.64;
+/** What a word on the button keeps to its two ends together. */
+const ENDS = 20;
+/** The mode's picture before the title. */
+const OBJECT = { size: 36, least: 30, gap: Spacing.sm };
+/** A letter's share of its size, in the title's wide face. */
+const LETTER = 0.62;
 /** How deep the inside stands before the camera is there. */
 const INSIDE_FROM = 0.16;
 
-function Title({ text, was, flight, room }: { text: string; was: string; flight: Flight | null; room: StageLayout }) {
-  const { title, back } = room;
+function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string; was: string; flight: Flight | null; room: StageLayout }) {
+  const { title, back, k } = room;
+  const object = Math.max(OBJECT.least, OBJECT.size * k);
+  const aside = object + OBJECT.gap * k;
+  const fit = fitSize(text.length, title.w - aside, { letter: LETTER, least: FontSize.md, full: title.size });
+  const size = fit < title.size ? stepDown(fit) : title.size;
   const inFront = useInFront() && !flight;
   // What lasts is said under the title: a slab in its place would take the name away for as long.
   useConnectionClaim(inFront);
   const offline = useDeviceOffline();
-  const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2 });
+  const [titled, setTitled] = useState(0);
+  const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2, taken: titled && !offline ? aside + titled : undefined, k });
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
   const gone = useLeft();
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
   // Each stands where it is read, and neither crosses what flies between the two.
   const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.6, 0.85) : 1 }));
-  const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1) : 0 }));
+  const way = WAYS_TO_PLAY.indexOf(mode);
+  const before = useAnimatedStyle(() => {
+    if (!flight) return { opacity: 0, transform: [{ translateX: 0 }] };
+    const { opacity, x } = wordsPose(flight.turn ? placesBehind(way, flight.turn.get()) : 0, k);
+    return { opacity: opacity * (1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1)), transform: [{ translateX: x }] };
+  });
   const letters = (size: number) => [styles.title, { fontSize: size, lineHeight: size * ROOM_TITLE_LEADING }];
   return (
     <Animated.View style={[styles.titleBox, { left: title.x, top: title.y, width: title.w }, leaving]}>
       <Animated.View style={named}>
       <Animated.View style={now}>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={letters(title.size)}>
-          {text}
-        </Text>
-        {offline && <OfflineLine />}
+        <View style={{ position: "absolute", left: 0, top: back.y + (back.h - object) / 2 - title.y }}>
+          <ModeObject mode={mode} size={object} />
+        </View>
+        <View style={{ marginLeft: aside, paddingTop: ((title.size - size) * ROOM_TITLE_LEADING) / 2 }}>
+          <Text accessibilityRole="header" onLayout={(e) => setTitled(e.nativeEvent.layout.width)} numberOfLines={1} adjustsFontSizeToFit style={[letters(size), styles.titleOwn]}>
+            {text}
+          </Text>
+          {offline && <OfflineLine />}
+        </View>
       </Animated.View>
       </Animated.View>
       {flight ? (
@@ -100,12 +115,16 @@ export interface ActionWas {
 }
 
 function Action({ action, was, flight, room, crossed }: { action: StageAction; was: ActionWas | null; flight: Flight | null; room: StageLayout; crossed: boolean }) {
-  const { text, label, hint, tone, disabled = false, feedback, testID, note, onPress } = action;
+  const { label, hint, tone, disabled = false, feedback, testID, onPress } = action;
   const from = homeLayout(useOrientedWindow(), useSafeAreaInsets()).action;
   const { action: to, k } = room;
   const arc = 16 * k;
-  const long = text.length * ACTION_SIZE * k * LETTER > to.w;
-  const size = ACTION_SIZE * k * (note ? NOTED : long ? TWO_LINES : 1);
+  const large = Math.max(1, k);
+  const inside = to.w / large - ENDS;
+  const onOne = (words: string, size: number) => words.length * KEY_LETTER * size <= inside;
+  const text = action.short && !onOne(action.text, FontSize.xl) ? action.short : action.text;
+  const step = keyStep(text, inside, FontSize.xl);
+  const size = step * large;
   const gone = useLeft();
   const box = useAnimatedStyle(() => {
     const beat = flight ? beatAt("action", flight.clock.get(), flight.heading.get()) : 1;
@@ -121,9 +140,9 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
   const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - along(beatAt("action", flight.clock.get(), flight.heading.get()), 0.325, 0.45) : 0 }));
   return (
     <Animated.View style={[styles.action, box]}>
-      <GoldButton text={text} size={size} k={k} label={label} hint={hint} tone={tone} onPress={onPress} disabled={disabled} feedback={feedback} testID={testID} style={styles.fill}>
-        <Animated.View style={[now, note ? { marginBottom: to.h * NOTE_H } : null]}>
-          <GoldText text={text} size={size} lines={long && !note ? 2 : 1} color={Enamel[disabled ? "off" : (tone ?? "gold")].ink} />
+      <GoldButton text={text} size={size} k={k} label={label ?? action.text} hint={hint} tone={tone} onPress={onPress} disabled={disabled} feedback={feedback} testID={testID} style={styles.fill}>
+        <Animated.View style={now}>
+          <GoldText text={text} size={size} lines={onOne(text, step) ? 1 : 2} color={Enamel[disabled ? "off" : (tone ?? "gold")].ink} />
         </Animated.View>
         {flight && was ? (
           <Animated.View style={[StyleSheet.absoluteFill, styles.middle, before]}>
@@ -131,7 +150,6 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
           </Animated.View>
         ) : null}
       </GoldButton>
-      {note ? <View style={[styles.note, { height: to.h * NOTE_H, bottom: to.h * NOTE_UP }]}>{note}</View> : null}
     </Animated.View>
   );
 }
@@ -197,7 +215,7 @@ export function RoomStage({
             </SlabKey>
           </Arriving>
           {children}
-          <Title text={title} was={titleWas} flight={flight} room={layout} />
+          <Title mode={mode} text={title} was={titleWas} flight={flight} room={layout} />
           {action && <Action action={action} was={was} flight={flight} room={layout} crossed={crossed} />}
           </TallRoom>
           </View>
@@ -211,10 +229,10 @@ export function RoomStage({
 const styles = StyleSheet.create({
   wholeRoom: { ...StyleSheet.absoluteFill, overflow: "hidden", pointerEvents: "box-none" },
   fill: { flex: 1 },
+  titleOwn: { alignSelf: "flex-start", maxWidth: "100%" },
   titleBox: { position: "absolute" },
   was: { position: "absolute" },
   title: { fontFamily: Font.display, color: Menu.words },
   action: { position: "absolute", left: 0, top: 0 },
-  note: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" },
   middle: { alignItems: "center", justifyContent: "center" },
 });

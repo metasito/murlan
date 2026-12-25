@@ -30,15 +30,14 @@ export const nameStep = (name: string, room: number, size: number, least = LEAST
 /** `nameStep` for text set `text` times as large, which is laid over what this gives as it is drawn: larger with it as far as the room goes. */
 export const nameSet = (name: string, room: number, size: number, text: number): number => (text > 1 ? nameFit(name, room, size * text) / text : nameStep(name, room, size));
 
-/** The letters of the wide face a key speaks in, the thin ones and the rest, in shares of their size, and how full words breaking only between them leave two lines. */
-const KEY_WORDS = { thin: 0.34, letter: 0.62, full: 0.82 };
-const THIN = /[ijlrtfI'’ .]/;
-const keyWidth = (words: string): number => Array.from(words, (c): number => (THIN.test(c) ? KEY_WORDS.thin : KEY_WORDS.letter)).reduce((all, w) => all + w, 0);
+/** A letter's share of its size in the wide face a key speaks in, and how full words breaking only between them leave two lines. */
+export const KEY_LETTER = 0.6;
+const KEY_WORDS = { letter: KEY_LETTER, full: 0.82 };
 
 /** The size of a key's words in `room`: on one line, or over two where that would set them smaller than what is read. */
 export function keyStep(words: string, room: number, full: number): number {
-  const line = stepDown(Math.min(full, room / keyWidth(words)));
+  const line = stepDown(fitSize(words.length, room, { letter: KEY_WORDS.letter, least: 0, full }));
   if (line >= FontSize.md || !words.includes(" ")) return Math.max(FontSize.sm, line);
-  const longest = Math.max(...words.split(" ").map(keyWidth));
-  return Math.max(FontSize.sm, stepDown(Math.min(FontSize.lg, room / longest, (2 * KEY_WORDS.full * room) / keyWidth(words))));
+  const longest = Math.max(...words.split(" ").map((word) => word.length));
+  return Math.max(FontSize.sm, stepDown(Math.min(FontSize.lg, room / (longest * KEY_WORDS.letter), (2 * KEY_WORDS.full * room) / (words.length * KEY_WORDS.letter))));
 }

@@ -74,8 +74,15 @@ function filesWithTextInput(sources: [string, string][]): [string, string][] {
 
 function uncovered(sources: [string, string][]): string[] {
   const trusted = trustedWrappers(sources);
+  const wrapped = (src: string) => trusted.some((wrapper) => renders(src, wrapper));
+  // A field in a component of its own is under the wrapper of every screen that renders it.
+  const inPlace = ([file, src]: [string, string]) => {
+    const names = [...src.matchAll(/^export function (\w+)/gm)].map(([, name]) => name);
+    const callers = sources.filter(([other, of]) => other !== file && names.some((name) => renders(of, name)));
+    return callers.length > 0 && callers.every(([, of]) => wrapped(of));
+  };
   return filesWithTextInput(sources)
-    .filter(([, src]) => !trusted.some((wrapper) => renders(src, wrapper)))
+    .filter((source) => !wrapped(source[1]) && !inPlace(source))
     .map(([file]) => file);
 }
 
@@ -121,6 +128,16 @@ describe("no text field is left under the keyboard", () => {
     assert.deepEqual(uncovered([layout, parts, plant("<MenuLayout><Mail /></MenuLayout>")]), []);
     assert.deepEqual(uncovered([layout, parts, plant("<View><Label /></View>")]), []);
     assert.ok(textInputs(screenSources()).includes("EmailInput"), "FormField.tsx's own field is not found");
+  });
+
+  test("a field in a component of its own is judged by every screen that renders it", () => {
+    const layout: [string, string] = [MENU_LAYOUT, "<KeyboardAvoidingView><ScrollView automaticallyAdjustKeyboardInsets /></KeyboardAvoidingView>"];
+    const search: [string, string] = ["components/Search.tsx", "export function Search() {\n  return <TextInput />;\n}\n"];
+    const within: [string, string] = ["app/within.tsx", "export default () => <MenuLayout><Search /></MenuLayout>;"];
+    const without: [string, string] = ["app/without.tsx", "export default () => <View><Search /></View>;"];
+    assert.deepEqual(uncovered([layout, search, within]), []);
+    assert.deepEqual(uncovered([layout, search, within, without]), ["components/Search.tsx"]);
+    assert.deepEqual(uncovered([layout, search]), ["components/Search.tsx"]);
   });
 
   test("every screen with a text field renders it inside a keyboard-aware wrapper", () => {

@@ -43,7 +43,7 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 };
 
 /** A control under its own name, standing in the room. The control says the name aloud. */
-function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
+export function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
   const lying = useIsLandscape();
   return (
     <View testID={`settings-row-${label}`} style={style}>

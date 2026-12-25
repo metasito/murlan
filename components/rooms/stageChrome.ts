@@ -48,6 +48,9 @@ export const ROOM_TITLE_LEADING = 1.15;
 /** No title is set smaller than this. */
 const TITLE_LEAST = 22;
 
+/** What the way back keeps clear of on the lowest windows. */
+const UNDER_HEAD = 8;
+
 /** What a window keeps free at either side. */
 export function sides(landscape: boolean, k: number, { left, right }: Insets): number {
   return Math.max(landscape ? Math.max(TOUCH_TARGET_MIN, 46 * k) : Math.max(16, 22 * k), left, right);
@@ -69,7 +72,7 @@ export function stageChrome({ width: vw, height: vh }: { width: number; height: 
       span,
       back: { x, y: at(head.y), w: back, h: back },
       title: { x: x + title, y: at(head.y) + (back - head.size * ROOM_TITLE_LEADING) / 2, w: span - title, size: head.size },
-      first: at(head.first),
+      first: Math.max(at(head.first), at(head.y) + back + UNDER_HEAD),
       last: at(head.last),
     };
   };
@@ -77,7 +80,7 @@ export function stageChrome({ width: vw, height: vh }: { width: number; height: 
     const k = Math.min(vw / DRAWN.short, vh / DRAWN.long);
     const top = Math.max(insets.top, 14 * k);
     const kv = (vh - top - Math.max(insets.bottom, 14 * k)) / UPRIGHT_H;
-    return chrome("upright", k, kv, top, sides(false, k, insets), { y: 6, back: 44 * k, gap: 14 * k, size: Math.max(TITLE_LEAST, 26 * k), first: 56, last: 770 });
+    return chrome("upright", k, kv, top, sides(false, k, insets), { y: 6, back: 44 * k, gap: 14 * k, size: Math.max(TITLE_LEAST, 28 * k), first: 56, last: 770 });
   }
   if (vh < BOARD.from) {
     const k = Math.min(vw / DRAWN.long, vh / DRAWN.short);

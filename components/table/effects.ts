@@ -1,7 +1,8 @@
 // What both of the effects layer's platforms are given (particleLayer.tsx, particleLayer.web.tsx).
 import type { Ref } from "react";
 import type { SharedValue } from "react-native-reanimated";
-import { CARD_H, FIELD_SCALE } from "@/components/cardFaceModel";
+import { CARD_H } from "@/components/cardFaceModel";
+import { pileScale } from "@/components/tableLayout";
 import type { Landed, ParticleEmitter } from "./particles";
 import type { LandingPayload, LandingSignal } from "./useFlightClock";
 
@@ -18,5 +19,5 @@ export interface EffectsProps {
 
 export function landedOf(l: LandingPayload, scale: number): Landed {
   "worklet";
-  return { tier: l.tier, cards: l.cards, x: l.x, y: l.y, w: l.span, h: CARD_H(scale * FIELD_SCALE) };
+  return { tier: l.tier, grade: l.grade, cards: l.cards, x: l.x, y: l.y, w: l.span, h: CARD_H(scale * pileScale(l.cards)) };
 }

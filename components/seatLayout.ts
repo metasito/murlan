@@ -2,7 +2,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { IconSize } from "../lib/tokens.ts";
+import { FontSize, IconSize } from "../lib/tokens.ts";
 import { tableFontSize } from "./cardFaceModel.ts";
 import type { Align } from "./flexAlign.ts";
 import type { NoticeRun } from "./table/noticeModel.ts";
@@ -173,7 +173,8 @@ export const FIELD_WIDTH_SHARE = 0.55;
 // ─── Seating ──────────────────────────────────────────────────────────────────
 
 export type FlyDirection = "top" | "bottom" | "left" | "right";
-export type OpponentSide = "top" | "left" | "right";
+export const OPPONENT_SIDES = ["top", "left", "right"] as const;
+export type OpponentSide = (typeof OPPONENT_SIDES)[number];
 
 /**
  * Which side of the table an opponent sits on, given how many seats clockwise
@@ -280,7 +281,7 @@ export const PARTNER_MARK = { w: IconSize.m, gap: PARTNER_GAP } as const;
 
 /** How a seat's name is set. */
 export function seatNameSet(scale: number): { face: NoticeRun["face"]; size: number; tracking: number; upper: false } {
-  return { face: "bold", size: tableFontSize(SEAT_NAME_FS, keyScale(scale)), tracking: 0, upper: false };
+  return { face: "bold", size: Math.max(FontSize.sm, tableFontSize(SEAT_NAME_FS, keyScale(scale))), tracking: 0, upper: false };
 }
 
 /** The room a line of a seat's words has in window points, its middle at `y`. */

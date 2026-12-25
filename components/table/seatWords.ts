@@ -28,7 +28,7 @@ const placed = (line: SeatLine, need: number, h: number): Priced => {
 export const seatCountBox = (last: boolean) => (last ? SEAT_COUNT.last : SEAT_COUNT);
 
 /** The least share of its size a name is set at before it is cut, and its least size; and the least of a line it leaves to a mark beside it. */
-const NAME_LEAST = { share: 0.8, size: 10, ofLine: 0.45 };
+const NAME_LEAST = { share: 0.8, size: 12, ofLine: 0.45 };
 
 /** What became of a seat, in words: what else can is told by its figure. `away`: its player's line has dropped. */
 export type SeatMarkState = { kind: "passed" | "away" };
@@ -42,6 +42,10 @@ const textUnit = (scale: number, osFontScale: number) => keyScale(scale) * Math.
 
 /** Whether the seat's mark goes on from its name on the same line, rather than under it. */
 const besideName = (line: SeatLine) => line.centre === null || line.beside === true;
+
+/** The least room, in points of the furniture, in which a mark goes on from a name: with less the name stands alone. */
+const MARK_BESIDE = 130;
+export const marksSeat = (line: SeatLine, scale: number): boolean => !besideName(line) || line.right - line.left >= MARK_BESIDE * keyScale(scale);
 
 /** The room of a seat's name with its `mark` beside it on one line: what the mark leaves it, and the least share of the line. */
 export function roomBeside(line: SeatLine, mark: SeatMarkState | null, scale: number, locale: NoticeLocale, osFontScale = 1): SeatLine {

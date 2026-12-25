@@ -4,7 +4,8 @@ import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 
-import { OpponentSeat } from './helpers/tableSeat';
+import { TurnLight } from '@/components/table/tablePicture';
+import { LAYOUT, OpponentSeat } from './helpers/tableSeat';
 import { LastCard, Motion } from '@/lib/theme';
 import type { Player } from '@/lib/game/gameEngine';
 import { getAnimatedStyle } from './harness/animatedStyle';
@@ -43,6 +44,42 @@ describe('a seat down to its last card', () => {
     expect(screen.getByText('1')).toBeTruthy();
     const bubble = StyleSheet.flatten(screen.getByTestId('seat-card-count').props.style);
     expect(bubble.backgroundColor).not.toBe(LastCard.fill);
+    await r.unmount();
+  });
+});
+
+describe("the light on a seat that comes down to its last card", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+  const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+  const light = () => {
+    const [x, , { scale }] = (getAnimatedStyle(screen.getByTestId('turn-light', { includeHiddenElements: true })) as { transform: [{ translateX: number }, object, { scale: number }] }).transform;
+    return { x: x.translateX, scale };
+  };
+
+  it.each([
+    ['off', true],
+    ['on', false],
+  ] as const)('less motion %s: spreads once and only then moves on: %s', async (motion, spreads) => {
+    await setMotion(motion);
+    const r = await render(<TurnLight places={LAYOUT.turnLight} on="left" />);
+    const left = light().x;
+    await r.rerender(<TurnLight places={LAYOUT.turnLight} on="left" lasts="left" />);
+    await pass(60);
+    await r.rerender(<TurnLight places={LAYOUT.turnLight} on="right" lasts="left" />);
+    await pass(Motion.lastCard / 2 - 60);
+    expect(light().scale > 1.2).toBe(spreads);
+    expect(light().x === left).toBe(spreads);
+    await pass(Motion.lastCard + 400);
+    expect(light().scale).toBeCloseTo(1);
+    expect(light().x).toBeGreaterThan(left + 100);
+    await r.rerender(<TurnLight places={LAYOUT.turnLight} on="left" lasts="left" />);
+    await pass(Motion.lastCard / 2);
+    expect(light().scale).toBeCloseTo(1);
     await r.unmount();
   });
 });

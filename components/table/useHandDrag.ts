@@ -168,11 +168,12 @@ export function useHandDrag(i: {
   const grabY = useSharedValue(0);
   // Slide to pick: an unheld drag along a row that does not scroll sets every card it crosses to
   // the opposite of what the first one was, each card once, so a strip too narrow to aim at is
-  // still picked by passing over it.
+  // still picked by passing over it. Going back gives back what it took: the finger holds the span it stands at the end of.
   const along = useSharedValue(false);
   const sliding = useSharedValue(false);
   const slideOn = useSharedValue(true);
   const slid = useSharedValue<string[]>([]);
+  const slideFrom = useSharedValue<number | null>(null);
   const slideAt = useSharedValue<number | null>(null);
   const pastLine = useSharedValue(false);
   const legal = useSharedValue(false);
@@ -347,16 +348,28 @@ export function useHandDrag(i: {
     if (at === null || refused[at]) return;
     const id = strips.ids[at];
     if (slid.value.includes(id)) return;
+    if (shownIds.value.includes(id) === slideOn.value) return;
     slid.value = [...slid.value, id];
-    if (shownIds.value.includes(id) !== slideOn.value) tapSelection(id);
+    tapSelection(id);
+  };
+  const giveBack = (at: number) => {
+    "worklet";
+    const id = strips.ids[at];
+    if (!slid.value.includes(id)) return;
+    slid.value = slid.value.filter((other) => other !== id);
+    tapSelection(id);
   };
   // A move sample can land strips past the last one on a fast flick; every card between was crossed.
   const slideTo = (at: number | null) => {
     "worklet";
     if (at === null) return;
+    const start = slideFrom.value ?? at;
     const from = slideAt.value ?? at;
     const dir = at >= from ? 1 : -1;
-    for (let k = from; k !== at + dir; k += dir) slideOver(k);
+    const inSpan = (k: number) => k >= Math.min(start, at) && k <= Math.max(start, at);
+    for (let k = from; k !== at + dir; k += dir) if (inSpan(k)) slideOver(k);
+      else giveBack(k);
+    slideFrom.value = start;
     slideAt.value = at;
   };
 
@@ -385,6 +398,7 @@ export function useHandDrag(i: {
       spent.value = false;
       sliding.value = false;
       slid.value = [];
+      slideFrom.value = null;
       slideAt.value = null;
       if (!canReorder) return;
       armed.value = true;

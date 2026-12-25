@@ -98,7 +98,7 @@ async function finger(
     toY?: number;
     end?: "touchEnd" | "touchCancel";
     /** Run with the finger still down at the end of its way. */
-    beforeEnd?: () => Promise<void>;
+    beforeEnd?: (move: (x: number) => Promise<void>) => Promise<void>;
   }
 ): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
@@ -121,7 +121,12 @@ async function finger(
     await page.waitForTimeout(16);
   }
   await page.waitForTimeout(100);
-  await beforeEnd?.();
+  await beforeEnd?.(async (x) => {
+    for (let i = 1; i <= steps; i++) {
+      await send("touchMove", to + ((x - to) * i) / steps, toY);
+      await page.waitForTimeout(16);
+    }
+  });
   await send(end, to);
 }
 
@@ -221,6 +226,18 @@ test.describe("a hand the phone holds whole", () => {
       `sliding from ${first.label} to ${last.label} picked ${picked.join(", ") || "nothing"}`
     ).toEqual(new Set(before.slice(0, PICKED).map((c) => c.label)));
     expect((await handRow(page)).map((c) => c.label), "a slide rearranged the hand").toEqual(before.map((c) => c.label));
+
+    // Back over cards it took in the same touch, the finger gives them back.
+    await finger(page, { from: stripMid(PICKED - 1), to: stripMid(0), y: first.y, holdMs: 0 });
+    await expect(page.locator(HAND_SELECTED)).toHaveCount(0);
+    await finger(page, {
+      from: stripMid(0),
+      to: stripMid(PICKED - 1),
+      y: first.y,
+      holdMs: 0,
+      beforeEnd: (move) => move(stripMid(1)),
+    });
+    await expect(page.locator(HAND_SELECTED), "sliding back keeps the cards up to the finger").toHaveCount(2);
   });
 });
 

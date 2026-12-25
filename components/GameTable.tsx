@@ -34,6 +34,7 @@ import {
   HAND_ZONE_ALIGN,
   arrangeOpponents,
   viewerOwnsSeat,
+  OPPONENT_SIDES,
   type OpponentSide,
   seatDirection,
   topRowTouch,
@@ -54,6 +55,7 @@ import { trayPlace } from "@/components/trayPlace";
 import {
   EndMatchCall,
   EndMatchVote,
+  useEndMatchCall,
   LeftTable,
   LinkDown,
   type EndMatchVoteNote,
@@ -72,7 +74,7 @@ import { pillSays, ScorePill, standingName, standingsSpoken, usePillNeeds } from
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
-import { LeavingRoom, useArrival, useHung, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
+import { LeavingRoom, useArrival, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
@@ -132,9 +134,11 @@ import { useHandOrder } from "@/components/useHandOrder";
 import { useSameCards } from "@/components/useSameCards";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
-import { HeldCardArt, warmCardArt } from "@/components/CardView";
+import { HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { BombFlash } from "@/components/table/bombFlash";
 import { PlayWord, playWordOf } from "@/components/table/playWord";
+import { isGrandTier } from "@/components/impact";
+import { playGrade } from "@/lib/playGrade";
 import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
 import { LastSeconds } from "@/components/table/keyClock";
 import { YourTurn } from "@/components/table/yourTurn";
@@ -303,7 +307,7 @@ export interface GameTableProps {
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
   /** What stands under the whole table, `h` high to the window's edge with the home bar's margin in it: the table is laid out over it, and beside `aside`, which has `side` of the window's right. */
-  dock?: { h: number; bar: React.ReactNode; side: number; aside: React.ReactNode };
+  dock?: { h: number; margin: number; bar: React.ReactNode; side: number; aside: React.ReactNode };
   /** The server's refusal, floated while it stands (online only). */
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
@@ -396,11 +400,12 @@ export function GameTable({
   // The dock and what stands beside the table keep those margins themselves.
   const rightInset = side ? 0 : insets.right;
   const bottomInset = dockH ? 0 : insets.bottom;
+  const margin = dockH > 0 ? dock!.margin : undefined;
   const { playOnLeft, focusMode } = useTableChoices();
   const reactions = railExtra !== undefined;
   const layout = React.useMemo(
-    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: bottomInset, left: insets.left, right: rightInset }, playOnLeft, reactions }),
-    [W, H, insets.top, bottomInset, insets.left, rightInset, playOnLeft, reactions]
+    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: bottomInset, left: insets.left, right: rightInset }, playOnLeft, reactions, margin }),
+    [W, H, insets.top, bottomInset, insets.left, rightInset, playOnLeft, reactions, margin]
   );
   const { scale, furniture, corners, buttons } = layout;
   const cloth = React.useMemo(() => clothOf(layout.rim), [layout.rim]);
@@ -552,6 +557,7 @@ export function GameTable({
   );
   const canPass = passKey === "pass";
   const { lastPlayedCombination, openingCard } = gameState;
+  const grade = lastPlayedCombination && playGrade(lastPlayedCombination);
   const facts = React.useMemo<TableFacts>(
     () => ({
       hand: sortedHand,
@@ -645,9 +651,7 @@ export function GameTable({
 
   const arrival = useArrival();
   const rise = useTableRise(arrival, H);
-  const hanging = useHung(arrival, scoreAtRest.top + scoreAtRest.restH * scoreAtRest.scale);
   const standing = useStanding(arrival);
-  const keysStand = useStanding(arrival);
   const comings = useMemo(() => {
     if (!arrival) return null;
     const { clock, seats: places } = arrival;
@@ -667,6 +671,8 @@ export function GameTable({
   // The exchange's loser is on move before the card given back has landed, and in a one-way one from the deal, but leads once it has all been told.
   const exchangeTold = shownExchange !== null && !exchange.open;
   const turnShown = isMyTurn && !deal.dealing && !exchangeTold;
+  /** The hand takes its size for the turn before its keys: grown as the exchange ends, it would jump under the card just received. */
+  const handOnTurn = isMyTurn && !deal.dealing && shownExchange?.oneWay !== true;
   useEffect(() => {
     onDealing?.(deal.dealing);
   }, [onDealing, deal.dealing]);
@@ -815,12 +821,15 @@ export function GameTable({
   const landed = ending?.landedAt ?? null;
   const roundEnds = gameState.roundOver && !matchOver && (onRoundLanded !== undefined || roundVote !== null || leftTable !== null);
   const podiumUp = roundEnds && !leftTable;
+  const pointsWon = gameState.roundOver && pillStandings ? pillStandings.rows.find((row) => row.mine)?.gain || Math.max(0, ...pillStandings.rows.map((row) => row.gain)) : 0;
   const roundEnding = useRoundEnding({
     ended: roundEnds,
     clearsAt: podiumUp ? PODIUM_FROM : undefined,
     landed,
     hold: roundVote !== null || leftTable !== null || roundResult !== undefined,
     pileEmpty: trick.plays.length === 0,
+    points: pointsWon,
+    rows: pillStandings?.rows.length,
     onLanded: onRoundLanded,
   });
   const { now: podiumNow, shown: podium } = usePodium(
@@ -851,6 +860,7 @@ export function GameTable({
     landed,
     match: true,
     pileEmpty: trick.plays.length === 0,
+    points: pointsWon,
   });
   // The match may end with the round under way once somebody has gone out.
   const nearlyOver = matchActions !== undefined && gameState.finishingOrder.length > 0;
@@ -943,10 +953,8 @@ export function GameTable({
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
-  useEffect(() => {
-    warmCardArt();
-    installInputStyles();
-  }, []);
+  useWarmCardArt();
+  useEffect(installInputStyles, []);
   useLandscapeLock();
   const dealMs = deal.endMs - deal.startMs;
   const { feltMs } = deal;
@@ -989,7 +997,7 @@ export function GameTable({
   const showRefusal = useCallback(
     (text: string, need?: string) => {
       raiseFloat("reject", text);
-      if (need !== undefined) setRefused({ need });
+      setRefused(need === undefined ? null : { need });
     },
     [raiseFloat]
   );
@@ -1110,7 +1118,11 @@ export function GameTable({
     t,
   });
   const watched = spectating && !wentOut ? watchedSeat(layout) : null;
-  const seatWords = { top: seatLines(layout, "top"), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
+  const voteCalls = useEndMatchCall(endMatchVote, link !== null);
+  const watchingSaid = spectating && !link && !gameState.roundOver;
+  const heard = voteCalls || watchingSaid || (link !== null && !linkIsDown(link));
+  const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
+  const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const clockAt = (seat: number) => (turn.clockSeat === seat ? countdown : undefined);
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
@@ -1145,7 +1157,7 @@ export function GameTable({
     ? NOBODY
     : players.flatMap((p, seat): Leaving[] => {
         const from = arrival.seats[seat];
-        const place = (["top", "left", "right"] as const).find((side) => opponents[side]?.seat === seat);
+        const place = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);
         if (!from || (seat !== viewerSeat && !place)) return [];
         const at = place && layout.seats[place];
         const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : { x: W / 2, y: H + from.w, w: from.w };
@@ -1164,12 +1176,12 @@ export function GameTable({
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
           <TablePicture rim={layout.rim} rise={arrival && !roomUp ? rise : clothSinking}>
-            <TurnLight places={layout.turnLight} on={lightOn} />
+            <TurnLight places={layout.turnLight} on={lightOn} lasts={lasts} />
           </TablePicture>
           <ClothDark dark={clothDark} />
-          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
+          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={playWordOf(top?.combo.type) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
           {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
         </Animated.View>
       </Animated.View>
@@ -1208,13 +1220,13 @@ export function GameTable({
               active={turn.clock.active}
               revealed={turn.clock.revealed}
               warns={turn.clock.warns}
-              connection={link}
+              connection={settingsOpen && !linkDown ? null : link}
             />
           </A11yVeil>
         </Animated.View>
 
         {pillStandings && matchScore && (pillDrawn || roomUp) && (
-          <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, arrival && hanging]}>
+          <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, standing]}>
             {pillDrawn && (
             <ScorePill
               standings={pillStandings}
@@ -1257,8 +1269,8 @@ export function GameTable({
         {(endMatchVote || spectating) && (
           <View {...behindVeil} pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: BANNER_BAND_Z }]}>
             <A11yVeil veil={behindVeil}>
-              {endMatchVote && <EndMatchCall {...endMatchVote} at={layout.sentence} scale={furniture} away={link !== null} />}
-              {spectating && !link && !gameState.roundOver && <LineSlab testID="watching" at={layout.sentence} scale={furniture} icon="eye-outline" text={t("gameTable.watching")} />}
+              {endMatchVote && <EndMatchCall {...endMatchVote} at={layout.sentence} scale={furniture} stands={voteCalls && !settingsOpen} />}
+              {watchingSaid && !settingsOpen && <LineSlab testID="watching" at={layout.sentence} scale={furniture} icon="eye-outline" text={t("gameTable.watching")} />}
             </A11yVeil>
           </View>
         )}
@@ -1297,7 +1309,7 @@ export function GameTable({
         <FloatSlot
           float={float}
           at={{ x: anchors.pile.x, y: layout.floatTop }}
-          refusal={pileOpen ? layout.refusal : null}
+          refusal={pileOpen && refused === null ? layout.refusal : null}
           choice={shownSelection}
           between={podiumNow ? podiumNow.note : layout.noteRoom[stage]}
           onNoteGone={noteGone}
@@ -1308,11 +1320,15 @@ export function GameTable({
         {/* Over the whole table: while gated it takes the first tap, which clears it instead of playing a card. */}
         {opening && <WhoStartsGate {...opening} gated={startGated} veiled={veil.sheet} choosing={() => shownSelection.get().ids.length > 0} onDone={() => setOpeningSpent(true)} />}
 
-        <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle, arrival && keysStand]}>
+        <Animated.View testID="control-rail-layer" pointerEvents="box-none" style={[StyleSheet.absoluteFill, RAIL_Z, edgeGreyStyle, standing]}>
           <ControlRail
             veiled={behindCoverOnly}
             corners={corners}
-            menu={
+            menu={dock ? (
+              <RailKnob a11yLabel={t("common.back")} onPress={onQuit} {...knob}>
+                <KnobGlyph name="chevron-back-outline" knob={knob.size} color={TableLook.ivory} />
+              </RailKnob>
+            ) : (
               <RailKnob
                 onPress={() => setOffRail((at) => (at === "sheet" ? null : "sheet"))}
                 a11yLabel={t("gameTable.settingsA11yLabel")}
@@ -1322,7 +1338,7 @@ export function GameTable({
                 <KnobGlyph name={settingsOpen ? "close-outline" : "menu-outline"} knob={knob.size} color={TableLook.ivory} />
                 {endMatchVote && !endMatchVote.voted && !settingsOpen && <View testID="menu-dot" pointerEvents="none" style={[styles.menuDot, { width: MENU_DOT * furniture, height: MENU_DOT * furniture, borderRadius: (MENU_DOT * furniture) / 2 }]} />}
               </RailKnob>
-            }
+            )}
             extra={
               <Animated.View pointerEvents={focusMode ? "none" : undefined} style={focusFadeStyle}>
                 {railExtra?.(knob, tray)}
@@ -1346,6 +1362,7 @@ export function GameTable({
                 {sheetExtra?.(keyScale(scale))}
               </>
             }
+            clock={turnTimer?.table === "offline"}
             onClose={closeSettings}
             onExit={() => {
               closeSettings();
@@ -1420,7 +1437,7 @@ export function GameTable({
                     settle exactly where the pile then draws the same cards,
                     and the rail makes the table box asymmetric — centred on the
                     screen instead, the combination lands and then jumps. */}
-                {says && (
+                {says && !settingsOpen && (
                   <ExchangeSlab
                     key={`${says.kind}${says.sentence}`}
                     says={says}
@@ -1471,7 +1488,7 @@ export function GameTable({
               </View>
             </View>
 
-            <View testID="hand-zone" style={[sharedTableStyles.handSection, layout.placed.handZone]}>
+            <Animated.View testID="hand-zone" style={[sharedTableStyles.handSection, layout.placed.handZone, arrival && standing]}>
               {!spectating && (
                 <Animated.View
                   testID="passa-slot"
@@ -1510,6 +1527,7 @@ export function GameTable({
                 <HandRow
                   facts={facts}
                   turnShown={turnShown}
+                  handOnTurn={handOnTurn}
                   lit={handUp || spectating}
                   viewerSeat={concealed ? null : viewerSeat}
                   arrangement={handOrder}
@@ -1586,13 +1604,13 @@ export function GameTable({
                   />
                 </Animated.View>
               )}
-            </View>
+            </Animated.View>
           </Animated.View>
           </A11yVeil>
         </Animated.View>
 
 
-        <PlayWord play={playWordOf(lastPlayedCombination?.type)} at={layout.playWord} landing={landingSignal} />
+        <PlayWord play={playWordOf(lastPlayedCombination?.type, grade)} at={layout.playWord} landing={landingSignal} />
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray, podiumNow ? standsOf(podiumNow) : undefined)}</A11yVeil>
 

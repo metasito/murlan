@@ -416,7 +416,7 @@ describe('the viewer rating under the winner', () => {
         ratingsAfter: { alice: { rating: 1192, rounds: 3, matchDelta: -31 }, luan: { rating: 1214, rounds: 9 } },
       })
     );
-    expect(screen.getByText(t('matchBoard.ratingLabel'), HIDDEN)).toBeTruthy();
+    expect(spoken()).toContain(t('matchBoard.ratingLabel'));
     expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('−31');
     expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192', { exact: false });
     expect(screen.getByText(t('matchBoard.provisional_other', { count: 2 }), HIDDEN)).toBeTruthy();
@@ -431,14 +431,14 @@ describe('the viewer rating under the winner', () => {
       lastRound({ ratingDeltas: { alice: -8 }, ratingsAfter: { alice: { rating: 1192, rounds: 9 } } })
     );
     expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
-    expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192');
+    expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192', { exact: false });
     expect(spoken()).toContain('1192');
     await view.unmount();
   });
 
   it('shows a one-round match its own delta, signed, when no rating came with it', async () => {
     const view = await settle('online', lastRound({ roundsPlayed: 1, ratingDeltas: { alice: 14 } }));
-    expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('+14');
+    expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('+14');
     expect(screen.queryByText(/provvisorio|provisional/i, HIDDEN)).toBeNull();
     await view.unmount();
   });

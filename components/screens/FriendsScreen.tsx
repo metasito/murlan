@@ -1,11 +1,13 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { AppState, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { AppState, ScrollView, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
-import { FormField, fieldStyles } from "@/components/FormField";
-import { FIGURE_APART, figureWidth, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
+import { PagedRow } from "@/components/PagedRow";
+import { FRAME_TALL } from "@/components/parts/Frame";
+import { FIGURE_APART, FigurePlace, figureWidth, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
+import { AddPlace, FriendSearch } from "@/components/FriendSearch";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ModalBanner } from "@/components/ModalBanner";
@@ -17,12 +19,12 @@ import { PresenceDot } from "@/components/PresenceDot";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
 import { useNotification } from "@/context/NotificationContext";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites, usePresence } from "@/context/SocketContext";
-import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
+import { A11yStatus } from "@/lib/a11y";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { uiFeedback } from "@/lib/device/feedback";
 import { registerForPush } from "@/lib/device/pushRegistration";
@@ -30,7 +32,7 @@ import { useTranslation } from "@/lib/i18n";
 import { markStale, queryKey, useApi, type ApiKey, type ListRead, type Row } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
-import { Colors, FontSize, Reading, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Reading, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { useInFront } from "@/lib/useInFront";
 
@@ -38,27 +40,28 @@ interface SearchResult { id: string; username: string }
 
 /** How many places the room has where fewer friends are in it. */
 const PLACES = 4;
-const IN_VIEW = 6;
 const W = { least: 100, most: 150, wide: 600 };
+/** In one row a figure is as wide as the longest words on a key need, and gives up this much for one more beside it. */
+const ROW = { w: 114, gives: 0.94 };
+/** Upright, how many are drawn at first and added near the end. */
+const DRAWN = 24;
 const ONLINE_DOT = 8;
 /** Under a title row, for one line that is not always there, and what it takes with a key in it. */
 const LINE_H = 24;
 const KEY_LINE_H = TOUCH_TARGET_MIN;
 
-/** The figures' width: lying down as many as fit in one row, otherwise in columns. */
-/** `places`: how many there are to see at least, so that a row begun is whole. */
-function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number } {
-  const row = lying && text === 1 && figureWidth(h - line) < W.most;
-  const cut = (n: number) => (across - FIGURE_APART * (n - 1)) / n;
-  if (row) return { row, places: PLACES, w: Math.min(figureWidth(h - line), cut(Math.min(IN_VIEW, Math.max(PLACES, count)))) };
-  const least = across > W.wide ? W.most : W.least;
-  const abreast = Math.max(2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
-  return { row, places: Math.ceil(Math.max(PLACES, count) / abreast) * abreast, w: Math.min(W.most, cut(abreast)) };
+/** The figures' width: lying down in one row, as many abreast as there is room for whole, otherwise in columns. `places`: how many there are to see at least, so that a row begun is whole. */
+function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number; abreast: number } {
+  const row = lying && text === 1;
+  const most = row ? Math.min(ROW.w * Math.max(1, head.k), figureWidth(h - line)) : W.most;
+  const least = row ? most * ROW.gives : across > W.wide ? W.most : W.least;
+  const abreast = Math.max(row ? PLACES : 2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
+  const w = Math.min(row ? figureWidth(h - line) : most, (across - FIGURE_APART * (abreast - 1)) / abreast);
+  return { row, abreast, w, places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
 }
 
 export function FriendsScreen() {
   const { t, tn } = useTranslation();
-  const searchHint = useA11yHint(t("friends.searchA11yHint"));
   const { onlineIds, refresh } = usePresence();
   const {
     invites: gameInvites,
@@ -202,7 +205,7 @@ export function FriendsScreen() {
     onSuccess: () => markStale(qc, [queryKey("blocks")]),
   });
 
-  const [adding, setAdding] = useState<boolean | null>(null);
+  const [adding, setAdding] = useState(false);
   function clearSearch() {
     setSearchQuery("");
     setSearchResult(null);
@@ -261,7 +264,7 @@ export function FriendsScreen() {
         title: t("friends.requestSentTitle"),
         message: t("friends.requestSentBody", { username: data.username }),
       });
-      clearSearch();
+      openField(false);
       markStale(qc, [queryKey("friends/sent")]);
     } catch (e: unknown) {
       notifyError(serverErrorMessage(e, t("common.error")));
@@ -288,7 +291,7 @@ export function FriendsScreen() {
     void registerForPush();
   }, []);
 
-  const searchEmpty = !searchQuery.trim();
+  const [drawn, setDrawn] = useState(DRAWN);
   const [showBlocked, setShowBlocked] = useState(false);
   const [about, setAbout] = useState<{ player: SearchResult; friend: boolean } | null>(null);
   const [step, setStep] = useState<PlayerStep | null>(null);
@@ -301,17 +304,19 @@ export function FriendsScreen() {
   const offline = useDeviceOffline();
 
   const loading = lists.some((list) => list.isLoading);
-  const online = friends.filter((friend) => onlineIds.has(friend.id));
-  const count = (searchResult ? 1 : 0) + gameInvites.length + requests.length + friends.length + sentRequests.length;
+  // Whoever invites stands there with the invitation, and not once more without it.
+  const inviting = new Set(gameInvites.map(({ from }) => from));
+  const others = friends.filter(({ username }) => !inviting.has(username));
+  const friendNamed = new Map(friends.map((friend) => [friend.username, friend]));
+  const count = gameInvites.length + requests.length + others.length + sentRequests.length;
   // One failure for the page, whichever of its lists did not come.
   // Without a connection the title says so, and pressing "again" would change nothing.
   const failed = offline && count > 0 ? [] : lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
-  const { row, w, places } = figureSize(page, text, count, failed.length > 0 && !loading ? KEY_LINE_H : LINE_H);
+  const online = others.filter((friend) => onlineIds.has(friend.id));
+  const { row, w, places, abreast } = figureSize(page, text, count + 1, failed.length > 0 && !loading ? KEY_LINE_H : LINE_H);
   const nobody = !loading && count === 0;
-  const field = adding ?? (nobody && failed.length === 0);
-  // Gold is the most urgent thing there is to do here, and nothing else.
-  const urgent = searchResult ? "add" : gameInvites.length > 0 ? "join" : requests.length > 0 ? "accept" : "invite";
+  const field = adding || (nobody && failed.length === 0);
 
   const error = failed.length > 0 && !loading && (
     <ErrorBlock
@@ -326,110 +331,92 @@ export function FriendsScreen() {
     />
   );
 
+  const statusOf = (friend: (typeof friends)[number]) => (onlineIds.has(friend.id) ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) }));
+  const recordOf = (friend: (typeof friends)[number]) => ({ label: t("friendRecord.openA11yLabel", { username: friend.username, status: statusOf(friend) }), testID: "friend-row", onPress: () => show(friend, "record") });
+
   const figures = (
     <>
-      {searchResult && (
-        <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
-          <FrameKey
-            label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
-            words={t("friends.add")}
-            disabled={addLoading}
-            onPress={handleSendRequestToFound}
-          />
-        </FriendFigure>
-      )}
-      {gameInvites.map((invite) => (
-        <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })}>
-          <IconButton name="close-outline" label={t("friends.dismissInviteA11yLabel", { username: invite.from })} onPress={() => dismissGameInvite(invite.roomCode)} />
-          <FrameKey plain={urgent !== "join"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
-        </FriendFigure>
-      ))}
+      <AddPlace key="add" w={w} onPress={() => openField(true)} />
+      {gameInvites.map((invite, i) => {
+        const friend = friendNamed.get(invite.from);
+        return (
+          <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })} open={friend && recordOf(friend)} refuse={{ label: t("friends.dismissInviteA11yLabel", { username: invite.from }), onPress: () => dismissGameInvite(invite.roomCode) }}>
+            <FrameKey tone={i === 0 ? "gold" : "ivory"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
+          </FriendFigure>
+        );
+      })}
       {requests.map((r) => (
         <View key={r.id} testID="incoming-request">
-          <FriendFigure name={r.username} w={w} words={t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}>
-            <IconButton name="close-outline" label={t("friends.declineRequestA11yLabel", { username: r.username })} onPress={() => handleDecline(r)} />
-            <FrameKey plain={urgent !== "accept"} label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
+          <FriendFigure name={r.username} w={w} words={t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })} refuse={{ label: t("friends.declineRequestA11yLabel", { username: r.username }), onPress: () => handleDecline(r) }}>
+            <FrameKey label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
           </FriendFigure>
         </View>
       ))}
-      {[...online, ...friends.filter((friend) => !onlineIds.has(friend.id))].map((friend) => {
+      {[...online, ...others.filter((friend) => !onlineIds.has(friend.id))].map((friend) => {
         const here = onlineIds.has(friend.id);
-        const status = here ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) });
         return (
           <FriendFigure
             key={friend.id}
             name={friend.username}
             w={w}
             away={!here}
-            words={here ? status : relativeTimeLine(friend.lastSeen, t, tn)}
+            words={here ? t("friends.online") : relativeTimeLine(friend.lastSeen, t, tn)}
             mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
-            open={{ label: t("friendRecord.openA11yLabel", { username: friend.username, status }), testID: "friend-row", onPress: () => show(friend, "record") }}
+            open={recordOf(friend)}
           >
-            {here && <FrameKey plain={urgent !== "invite"} label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
+            {here && <FrameKey label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
           </FriendFigure>
         );
       })}
       {sentRequests.map((r) => (
-        <FriendFigure key={r.id} name={r.username} w={w} away words={t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}>
-          <FrameKey plain label={t("friends.cancelRequestA11yLabel", { username: r.username })} words={t("common.cancel")} onPress={() => cancelMutation.mutate(r.id)} />
+        <FriendFigure key={r.id} name={r.username} w={w} away words={t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn).replaceAll(" ", "\u00a0") })}>
+          <FrameKey tone="dark" label={t("friends.cancelRequestA11yLabel", { username: r.username })} words={t("common.cancel")} onPress={() => cancelMutation.mutate(r.id)} />
         </FriendFigure>
       ))}
-      {Array.from({ length: Math.max(0, places - count) }, (_, i) => (
-        <View key={i} style={{ paddingTop: w * HAT }}>
+      {Array.from({ length: Math.max(0, places - count - 1) }, (_, i) => (
+        <FigurePlace key={i} w={w}>
           <FreePlace w={w} seat={(count + i) % PLACES} />
-        </View>
+        </FigurePlace>
       ))}
     </>
   );
 
   const blockedKey = blocked.length > 0 && <IconButton name="ellipsis-horizontal-outline" label={t("friends.sectionBlocked")} onPress={() => setShowBlocked(true)} />;
   const search = (
-    <View style={styles.search}>
-      <View style={styles.field}>
-        <FormField icon="person-outline" refused={searchDone ? (searchError ?? undefined) : undefined}>
-          <TextInput
-            style={fieldStyles.input}
-            value={searchQuery}
-            onChangeText={(v) => {
-              setSearchQuery(v);
-              setSearchDone(false);
-              setSearchResult(null);
-              setSearchError(null);
-            }}
-            placeholder={t("friends.usernamePlaceholder")}
-            placeholderTextColor={Colors.textMuted}
-            autoFocus={adding === true}
-            autoCapitalize="none"
-            autoCorrect={false}
-            maxLength={30}
-            returnKeyType="search"
-            accessibilityLabel={t("friends.searchByUsername")}
-            {...searchHint.props}
-            {...searchField}
+    <FriendSearch
+      w={w}
+      query={searchQuery}
+      onQuery={(query) => {
+        clearSearch();
+        setSearchQuery(query);
+      }}
+      field={searchField}
+      refused={searchDone ? (searchError ?? undefined) : undefined}
+      nobody={nobody}
+      busy={searchLoading}
+      focus={adding}
+      onSearch={handleSearchUsername}
+      onClose={count > 0 ? () => openField(false) : undefined}
+      found={searchResult && (
+        <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
+          <FrameKey
+            label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
+            words={t("friends.add")}
+            tone="gold"
+            disabled={addLoading}
+            onPress={handleSendRequestToFound}
           />
-        </FormField>
-        {searchHint.node}
-      </View>
-      <IconButton name="search" label={t("friends.searchButtonA11yLabel")} onPress={handleSearchUsername} disabled={searchLoading || searchEmpty} gold={!searchEmpty && !searchResult} />
-      {count > 0 ? <IconButton name="close-outline" label={t("common.close")} onPress={() => openField(false)} /> : blockedKey}
-    </View>
-  );
-
-  const keys = (
-    <View style={styles.keys}>
-      {blockedKey}
-      <IconButton name="person-add" label={t("friends.sectionAddFriend")} onPress={() => openField(true)} />
-    </View>
+        </FriendFigure>)}
+    />
   );
 
   const line =
     acceptedInvite !== null ? <Note of="waiting">{t("onlineLobby.joiningInvite")}</Note>
-    : searchDone && searchError ? <Text style={styles.wrong} {...a11yHidden()}>{searchError}</Text>
     : count > 0 ? error
     : null;
 
   return (
-    <MenuLayout room="friends" open scrollable={!row} header={<ScreenHeader title={t("friends.title")} tabs={field ? search : undefined} right={field ? undefined : keys} />}>
+    <MenuLayout room="friends" open scrollable={!row || field} onNear={() => setDrawn((n) => Math.min(count, n + DRAWN))} header={<ScreenHeader title={t("friends.title")} right={blockedKey} />}>
       <A11yStatus
         nonce={searchNonce}
         label={!searchDone ? "" : searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : (searchError ?? "")}
@@ -441,22 +428,14 @@ export function FriendsScreen() {
         </LoadingBlock>
       ) : nobody && error ? (
         <View style={styles.middle}>{error}</View>
-      ) : nobody ? (
-        <View style={styles.middle}><EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} /></View>
+      ) : field ? (
+        <View style={styles.middle}>{search}</View>
       ) : row ? (
         <View style={styles.middle}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={[styles.row, { marginLeft: -page.left, marginRight: -page.right }]}
-            contentContainerStyle={[styles.places, { paddingLeft: page.left, paddingRight: page.right }]}
-            keyboardShouldPersistTaps="handled"
-          >
-            {figures}
-          </ScrollView>
+          {count + 1 > abreast ? <PagedRow w={w} abreast={abreast} middle={w * (HAT + FRAME_TALL / 2)}>{figures}</PagedRow> : <View style={styles.places}>{figures}</View>}
         </View>
       ) : (
-        <View style={[styles.places, styles.columns]}>{figures}</View>
+        <View style={[styles.places, styles.columns]}>{React.Children.toArray(figures.props.children).slice(0, count > drawn ? drawn : undefined)}</View>
       )}
       {about && (
         <PlayerSheet
@@ -475,7 +454,7 @@ export function FriendsScreen() {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
               {blocked.map((b) => (
                 <FriendFigure key={b.id} name={b.username} w={W.least} away>
-                  <FrameKey plain label={t("friends.unblockA11yLabel", { username: b.username })} words={t("friends.unblock")} onPress={() => unblockMutation.mutate(b.id)} />
+                  <FrameKey tone="dark" label={t("friends.unblockA11yLabel", { username: b.username })} words={t("friends.unblock")} onPress={() => unblockMutation.mutate(b.id)} />
                 </FriendFigure>
               ))}
             </ScrollView>
@@ -489,12 +468,7 @@ export function FriendsScreen() {
 
 const styles = StyleSheet.create({
   line: { minHeight: LINE_H, alignItems: "center", justifyContent: "center" },
-  wrong: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
-  search: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
-  field: { flex: 1 },
-  keys: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   middle: { flex: 1, justifyContent: "center" },
-  row: { flexGrow: 0 },
-  places: { flexGrow: 1, flexDirection: "row", justifyContent: "center", gap: FIGURE_APART },
+  places: { flexGrow: 1, flexDirection: "row", gap: FIGURE_APART },
   columns: { flexWrap: "wrap", rowGap: Spacing.lg },
 });

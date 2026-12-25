@@ -687,6 +687,7 @@ export const StraightHand = React.memo(function StraightHand({
   availW,
   roomW,
   isMyTurn,
+  large: asLarge,
   lit = true,
   faceDown = false,
   scale = 1,
@@ -723,6 +724,8 @@ export const StraightHand = React.memo(function StraightHand({
   /** The share of the table the hand aims at — see HAND_WIDTH_SHARE. */
   roomW: number;
   isMyTurn?: boolean;
+  /** As large as on the turn, where that is not when the turn is played. */
+  large?: boolean;
   lit?: boolean;
   /** Draw backs instead of faces — the hand belongs to someone else. */
   faceDown?: boolean;
@@ -801,7 +804,8 @@ export const StraightHand = React.memo(function StraightHand({
     },
     [onRefused]
   );
-  const full = useMemo(() => handCardSize(scale, onTurn, faceDown), [scale, onTurn, faceDown]);
+  const large = asLarge ?? isMyTurn === true;
+  const full = useMemo(() => handCardSize(scale, large, faceDown), [scale, large, faceDown]);
   const pile = deal?.pile ?? NO_OFFSET;
   const drawnRef = useRef(new Map<string, DrawnCard>());
   const onDrawn = useCallback((id: string, d: DrawnCard) => void drawnRef.current.set(id, d), []);

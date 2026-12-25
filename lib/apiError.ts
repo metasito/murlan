@@ -26,6 +26,9 @@ export class ApiError extends Error {
   }
 }
 
+/** A proxy's own answers for a server it cannot reach. */
+const GATEWAY = new Set([502, 503, 504]);
+
 export function parseServerPayload(body: string): ServerPayload | null {
   try {
     const parsed: unknown = JSON.parse(body);
@@ -33,6 +36,11 @@ export function parseServerPayload(body: string): ServerPayload | null {
   } catch {
     return null;
   }
+}
+
+/** Whether nobody answered: nothing came back, or what stands before the server said so in its place. */
+export function unanswered(e: unknown): boolean {
+  return !(e instanceof ApiError) || (e.payload === null && GATEWAY.has(e.status));
 }
 
 /**

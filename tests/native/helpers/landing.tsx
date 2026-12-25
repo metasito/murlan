@@ -19,7 +19,7 @@ import { aThreePlayed } from '../../support/game';
 /** Writes one landing onto the signal, as the flight clock does on its contact frame. */
 export function fireLanding(
   signal: SharedValue<LandingSignal>,
-  l: { cards: number; heavy?: boolean; mine?: boolean; tier?: ImpactTier; goingOut?: boolean; key?: string }
+  l: { cards: number; heavy?: boolean; mine?: boolean; tier?: ImpactTier; goingOut?: boolean; key?: string; grade?: LandingSignal["grade"] }
 ): void {
   const heavy = l.heavy ?? false;
   const mine = l.mine ?? false;

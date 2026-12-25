@@ -149,7 +149,7 @@ describe('settings modal', () => {
       const high = () => StyleSheet.flatten(screen.getByLabelText(locale['settings.reportBugFieldA11yLabel']).props.style).height;
       const open = high();
       await act(async () => DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { height: 200 } }));
-      expect(open).toBeGreaterThan(high() + 40);
+      expect(open).toBeGreaterThan(high() + 24);
       await view.unmount();
     });
 

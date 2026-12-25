@@ -3,12 +3,12 @@
 // two phrases and two reactions, the reactions at the side nearer the key.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { CARD_W, FIELD_SCALE, INDEX_W } from "./cardFaceModel.ts";
+import { CARD_W, INDEX_W } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { fieldSlots } from "./flightPose.ts";
 import { CLEAR, figureReach, pastPhone } from "./seatLayout.ts";
 import { faceWordsWidth, type NoticeLocale } from "./table/noticeWidth.ts";
-import type { Rect, TableLayout } from "./tableLayout.ts";
+import { pileScale, type Rect, type TableLayout } from "./tableLayout.ts";
 import { FontSize, Spacing, TOUCH_TARGET_MIN } from "../lib/tokens.ts";
 import { translate } from "../shared/i18n.ts";
 import { REACTIONS, type Phrase } from "../shared/reactions.ts";
@@ -45,17 +45,23 @@ const SETS = [
   { size: FontSize.sm, broken: false, air: { pad: Spacing.sm, gap: Spacing.xs, words: Spacing.sm } },
   { size: FontSize.sm, broken: true, air: { pad: Spacing.sm, gap: Spacing.xs, words: Spacing.sm } },
   { size: FontSize.xs, broken: true, air: { pad: Spacing.xs, gap: Spacing.xxs, words: Spacing.slim } },
+  { size: FontSize.xs, broken: true, air: { pad: Spacing.xxs, gap: Spacing.xxs, words: Spacing.xs } },
 ] as const;
-/** On the cloth it may come smaller on a large table, and with less air on a phone, before it goes over a player. */
-const ON_CLOTH = [...SETS.map((set) => ({ ...set, of: 1 })), ...SETS.map((set) => ({ ...set, of: 0.85 })), { ...SETS[2], air: { pad: Spacing.xxs, gap: Spacing.xxs, words: Spacing.xs }, of: 1 }];
+/** On the cloth it may come smaller on a large table, before it goes over a player. */
+const ON_CLOTH = [...SETS.map((set) => ({ ...set, of: 1 })), ...SETS.map((set) => ({ ...set, of: 0.85 }))];
 
 export function trayPlace(layout: TableLayout, locale: NoticeLocale): TrayPlace {
   const { anchors, buttons, frame, scale, window } = layout;
   const large = pastPhone(scale);
   const key = layout.corners.reactions ?? layout.corners.menu;
   const right = Math.min(key.x + key.w, window.width - frame.rightPad);
-  const fieldW = CARD_W(scale * FIELD_SCALE);
-  const pileRight = (cards: number) => anchors.pile.x + Math.max(...fieldSlots(cards, "bottom", fieldW, 0, frame.fieldRoomW).slots.map((at) => at.x)) + fieldW / 2 + ASKEW * scale;
+  const cardW = (cards: number) => CARD_W(scale * pileScale(cards));
+  const rightOf = (cards: number, from: "bottom" | "right") => {
+    const { at, reach } = fieldSlots(cards, from, cardW(cards), 0, frame.fieldRoomW);
+    return at + reach;
+  };
+  /** A play from the right lies nearer the tray: two cards fewer of it are kept clear. */
+  const pileRight = (cards: number) => anchors.pile.x + Math.max(rightOf(cards, "bottom"), rightOf(cards - 2, "right")) + ASKEW * scale;
   const sized = ({ size, broken, air, of = 1 }: Pick<TrayPlace, "broken" | "air"> & { size: number; of?: number }) => {
     const k = Math.max(1, large * of);
     const column = (at: 0 | 1) => {
@@ -73,7 +79,7 @@ export function trayPlace(layout: TableLayout, locale: NoticeLocale): TrayPlace 
   const cloth = Math.min(right, anchors.right.x - Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "right").half) - CLEAR.apart);
   const small = ON_CLOTH.map(sized);
   const opposite = anchors.top.x + figureReach(scale, "top").half + CLEAR.apart;
-  const clears = (cards: number) => small.find((s) => cloth - s.w >= Math.max(opposite, pileRight(cards) - fieldW * (1 - INDEX_W)));
+  const clears = (cards: number) => small.find((s) => cloth - s.w >= Math.max(opposite, pileRight(cards) - cardW(cards) * (1 - INDEX_W)));
   const beside = clears(TRAY_CLEARS.most) ?? clears(TRAY_CLEARS.least);
   const under = SETS.map((set) => sized(set));
   const { w, ...set } = beside ?? under.find((s) => right - s.w >= pileRight(TRAY_CLEARS.most)) ?? under[under.length - 1];

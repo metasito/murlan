@@ -128,6 +128,8 @@ test("every broken field is named at once, each by its first broken rule", () =>
 test("a failure no schema named stays the generic refusal, and a login never says which half", () => {
   assert.deepEqual(answer(RegisterSchema, { ...register, username: 7 }), { status: 400, code: "INVALID_PAYLOAD" });
   assert.deepEqual(answer(AddFriendSchema, { username: "" }), { status: 400, code: "INVALID_PAYLOAD" });
+  assert.deepEqual(answer(AddFriendSchema, { username: "a".repeat(USERNAME_MAX + 1) }), { status: 400, code: "INVALID_PAYLOAD" });
+  assert.equal(answer(AddFriendSchema, { username: "a".repeat(USERNAME_MAX) }), "next", "the longest name registration takes can still be added");
   assert.deepEqual(answer(LoginSchema, { username: "", password: "x" }), { status: 400, code: "INVALID_PAYLOAD" });
   assert.deepEqual(fieldsOf(LoginSchema, { username: "a".repeat(USERNAME_MAX + 1), password: "" }), {});
 });

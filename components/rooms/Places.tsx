@@ -1,12 +1,12 @@
 import React, { useEffect, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from "react-native-reanimated";
 import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";
-import { nameFit } from "@/components/nameFit";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import type { Figure } from "@/components/parts/figureModel";
-import { Portrait } from "@/components/parts/Portrait";
+import { Portrait, PortraitName } from "@/components/parts/Portrait";
+import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { useSink } from "@/components/parts/press";
 import { Slab, SlabText } from "@/components/parts/Slab";
 import { PairTray } from "@/components/rooms/PairTray";
@@ -27,7 +27,6 @@ import { clamp01, mix } from "@/lib/timeline/easing";
 /** The suit of a place kept for somebody, beside what it is where nobody is meant yet. */
 const HELD = 0.7;
 const PERSPECTIVE = 7;
-const LEADING = 1.2;
 /** The key under a place, of the portrait's width. */
 export const KEY_W = 0.84;
 export const KEY_WORDS = { size: 14, floor: 13 };
@@ -48,6 +47,8 @@ export interface PlaceView {
   player?: { name: string; look: Figure; difficulty?: BotDifficulty };
   /** Under the portrait: the name, or what an empty place waits for. */
   words?: string;
+  /** Whoever sits here has lost their line: the frame goes dark, and they may still come back to it. */
+  away?: boolean;
   /** This place is kept for somebody. */
   held?: boolean;
   team?: Team;
@@ -80,7 +81,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const h = w * CARD_TALL;
   const at = placeAt(layout, slot, count, pairs);
   const { x, y, words: worded } = useLane(at);
-  const { player, words, held, team, press } = view;
+  const { player, words, held, team, press, away = false } = view;
   const { sunk, sink } = useSink(2 * layout.k);
   const still = seated || reduceMotion;
   const here = useOwnedValue(still ? 1 : 0);
@@ -130,7 +131,6 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   }));
   const room = w + Math.min(gap - NAME_APART, w * 0.36);
   const dot = team ? nameSize * 0.55 : 0;
-  const fit = nameFit(words ?? "", room - dot * 2, nameSize);
   const box = { width: w, height: h };
   const spoken = view.a11yLabel ?? words ?? "";
   const stands = (
@@ -140,7 +140,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       </Animated.View>
       {player ? (
         <Animated.View testID={view.testID && `${view.testID}-figure`} style={[StyleSheet.absoluteFill, portrait]} {...a11yHidden()}>
-          <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} />
+          <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} frameStyle={away ? styles.away : undefined} />
         </Animated.View>
       ) : (
         <Animated.View style={landed} {...a11yHidden()}>
@@ -158,9 +158,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, said]} {...a11yHidden()}>
           {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
           <View style={styles.name}>
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.letters, !player && !held && styles.waits, { fontSize: fit, lineHeight: nameSize * LEADING }]}>
-              {words}
-            </Text>
+            <PortraitName name={words} room={room - dot * 2} k={nameSize / UNDER_FRAME.name} style={!player && !held && styles.waits} />
           </View>
         </Animated.View>
       ) : null}
@@ -258,7 +256,10 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
   );
 }
 
+const AWAY = 0.45;
+
 const styles = StyleSheet.create({
+  away: { opacity: AWAY },
   place: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   face: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
   whole: { flex: 1 },
@@ -266,7 +267,6 @@ const styles = StyleSheet.create({
   overall: { position: "absolute", left: 0, top: 0, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   words: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "center" },
   name: { flexShrink: 1 },
-  letters: { textAlign: "center", fontFamily: Font.title, color: Enamel.slab.ink },
   waits: { fontFamily: Font.text, color: Enamel.track.ink },
   link: { position: "absolute" },
   foot: { position: "absolute", gap: Spacing.slim, flexDirection: "row", alignItems: "center", justifyContent: "center" },

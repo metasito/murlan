@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
-import { FieldError } from "@/components/FormField";
+import { PasswordField } from "@/components/AccountPage";
+import { EmailInput, FieldError, FormField } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
@@ -11,12 +12,10 @@ import { keyboardBehavior } from "@/lib/device/keyboard";
 import { serverErrorMessage } from "@/lib/apiError";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
-import { Colors, Font, FontSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { Colors, FontSize, Spacing, Type } from "@/lib/theme";
 import { useFormErrors } from "@/lib/useFormErrors";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
-
-const MODAL_INPUT_H = 52;
 
 /** One dialog about the player's account: up while `open`. */
 interface Asked {
@@ -37,6 +36,7 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const errors = useFormErrors(["currentPassword", "newPassword"]);
+  const rule = t("auth.passwordRule", { min: PASSWORD_MIN });
 
   const { busy: saving, submit, field: submitField } = useGuardedSubmit(async () => {
     errors.dismiss();
@@ -67,53 +67,36 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
       <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.changePasswordModalTitle")}>
         <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.modalBackdrop} pointerEvents="box-none">
           <DialogCard title={t("profile.changePasswordModalTitle")}>
-            <TextInput
-              style={styles.modalInput}
+            <PasswordField
+              label={t("profile.changePasswordCurrentA11yLabel")}
+              error={errors.fields.currentPassword}
+              errorTestID="current-password-error"
+              invalid={errors.bad("currentPassword")}
               value={currentPassword}
               onChangeText={(v) => { setCurrentPassword(v); errors.dismiss(); }}
-              placeholder={t("profile.changePasswordCurrentPlaceholder")}
-              placeholderTextColor={Colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
               autoCorrect={false}
               autoComplete="current-password"
               textContentType="password"
-              accessibilityLabel={t("profile.changePasswordCurrentA11yLabel")}
               editable={!saving}
-              {...a11yInvalid(errors.bad("currentPassword"))}
               testID="input-current-password"
             />
-            {errors.fields.currentPassword && (
-              <FieldError text={errors.fields.currentPassword} testID="current-password-error" />
-            )}
-            <TextInput
-              style={styles.modalInput}
+            <PasswordField
+              label={t("profile.changePasswordNewA11yLabel")}
+              hint={rule}
+              error={errors.fields.newPassword}
+              errorTestID="change-password-field-error"
+              invalid={errors.bad("newPassword")}
               value={newPassword}
               onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
-              placeholder={t("profile.changePasswordNewPlaceholder")}
-              placeholderTextColor={Colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
               autoCorrect={false}
               autoComplete="new-password"
               textContentType="newPassword"
-              returnKeyType="done"
-              accessibilityLabel={t("profile.changePasswordNewA11yLabel")}
               {...submitField}
-              {...a11yInvalid(errors.bad("newPassword"))}
               testID="input-new-password"
             />
-            {errors.fields.newPassword ? (
-              <FieldError text={errors.fields.newPassword} testID="change-password-field-error" />
-            ) : (
-              <Text style={styles.modalHint}>{t("auth.passwordRule", { min: PASSWORD_MIN })}</Text>
-            )}
+            {!errors.fields.newPassword && <Text style={styles.modalHint}>{rule}</Text>}
 
-            {errors.form && (
-              <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="change-password-error">
-                {errors.form}
-              </Text>
-            )}
+            {errors.form && <FieldError text={errors.form} testID="change-password-error" />}
 
             <View style={styles.modalActions}>
               <View style={styles.modalAction}>
@@ -144,10 +127,10 @@ export function AddEmailDialog({ open, onClose, onAdded }: Asked & { onAdded: ()
   const { t } = useTranslation();
   const { addEmail } = useAuth();
   const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const errors = useFormErrors(["email"]);
 
   const { busy: saving, submit, field: submitField } = useGuardedSubmit(async () => {
-    setError(null);
+    errors.dismiss();
     try {
       await addEmail(email.trim());
       onClose();
@@ -155,7 +138,7 @@ export function AddEmailDialog({ open, onClose, onAdded }: Asked & { onAdded: ()
       // Nothing about a new address is verified yet: straight to the screen that redeems its code.
       onAdded();
     } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("profile.addEmailFailed")));
+      errors.refuse(e, t("profile.addEmailFailed"), ["email"]);
     }
   });
 
@@ -163,7 +146,7 @@ export function AddEmailDialog({ open, onClose, onAdded }: Asked & { onAdded: ()
     if (saving) return;
     onClose();
     setEmail("");
-    setError(null);
+    errors.dismiss();
   }
 
   return (
@@ -171,28 +154,22 @@ export function AddEmailDialog({ open, onClose, onAdded }: Asked & { onAdded: ()
         <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.modalBackdrop} pointerEvents="box-none">
           <DialogCard title={t("profile.addEmailModalTitle")}>
             <Text style={styles.body}>{t("profile.addEmailBody")}</Text>
-            <TextInput
-              style={styles.modalInput}
-              value={email}
-              onChangeText={(v) => { setEmail(v); setError(null); }}
-              placeholder={t("profile.addEmailPlaceholder")}
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              returnKeyType="done"
-              accessibilityLabel={t("profile.addEmailA11yLabel")}
-              {...submitField}
-              testID="input-add-email"
-            />
-
-            {error && (
-              <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="add-email-error">
-                {error}
-              </Text>
-            )}
+            <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email} errorTestID="add-email-error">
+              <EmailInput
+                value={email}
+                onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
+                placeholder={t("profile.addEmailPlaceholder")}
+                placeholderTextColor={Colors.textMuted}
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="done"
+                accessibilityLabel={t("profile.addEmailA11yLabel")}
+                {...submitField}
+                {...a11yInvalid(errors.bad("email"))}
+                testID="input-add-email"
+              />
+            </FormField>
+            {errors.form && <FieldError text={errors.form} testID="add-email-failed" />}
 
             <View style={styles.modalActions}>
               <View style={styles.modalAction}>
@@ -237,11 +214,7 @@ export function VerifyEmailDialog({ open, onClose, email, onCode }: Asked & { em
       <View style={styles.modalBackdrop} pointerEvents="box-none">
         <DialogCard title={t("profile.verifyEmailTitle")} close={{ label: t("common.close"), onPress: onClose }}>
           <Text style={styles.body}>{t("profile.verifyEmailBody", { email })}</Text>
-          {error && (
-            <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="verify-email-resend-error">
-              {error}
-            </Text>
-          )}
+          {error && <FieldError text={error} testID="verify-email-resend-error" />}
           {resent && !error && (
             <Text style={styles.sent} accessibilityLiveRegion="polite">
               {t("profile.verifyEmailResendSuccess")}
@@ -265,17 +238,7 @@ const styles = StyleSheet.create({
   body: { ...Type.body, color: Colors.text, lineHeight: FontSize.sm * 1.4 },
   sent: { ...Type.body, color: Colors.success },
   modalBackdrop: dialogBackdrop,
-  modalInput: {
-    minHeight: MODAL_INPUT_H,
-    paddingHorizontal: Spacing.wide,
-    borderRadius: Radius.md,
-    ...Surface.sunk,
-    fontFamily: Font.text,
-    fontSize: FontSize.md,
-    color: Colors.text,
-  },
   modalHint: Type.body,
-  modalError: { ...Type.body, color: Colors.dangerDim },
   modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
   modalAction: { flex: 1 },
 });

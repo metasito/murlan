@@ -16,10 +16,12 @@ import HomeScreen from '@/app/index';
 import { t } from '@/lib/i18n';
 import { setMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
+import { markTutorialSeen } from '@/lib/tutorialSeen';
 
 describe('the signed-out home screen with nothing saved', () => {
   it('names one hero, the online one, and says it leads to signing in', async () => {
     await setMotion('on');
+    await markTutorialSeen(null);
     const view = await renderApp(<HomeScreen />);
 
     const heroes = await screen.findAllByTestId('home-hero', { includeHiddenElements: true });

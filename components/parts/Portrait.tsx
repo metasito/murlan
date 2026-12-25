@@ -21,11 +21,15 @@ const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
     crown: () => require("../../assets/images/room/bot_crown.webp") as number,
     horns: () => require("../../assets/images/room/bot_horns.webp") as number,
     nightcap: () => require("../../assets/images/room/bot_nightcap.webp") as number,
+    cone: () => require("../../assets/images/room/bot_cone.webp") as number,
+    topper: () => require("../../assets/images/room/bot_topper.webp") as number,
   },
   person: {
     crown: () => require("../../assets/images/room/person_crown.webp") as number,
     horns: () => require("../../assets/images/room/person_horns.webp") as number,
     nightcap: () => require("../../assets/images/room/person_nightcap.webp") as number,
+    cone: () => require("../../assets/images/room/person_cone.webp") as number,
+    topper: () => require("../../assets/images/room/person_topper.webp") as number,
   },
 };
 
@@ -34,7 +38,7 @@ export const portraitPictures = (): number[] => Object.values(PICTURES).flatMap(
 
 /** The picture's place on the card it was drawn for, in card widths, and each hat's eyes in it. */
 const PLATE = { x: -0.1, y: -0.11, w: 1.2, h: 1.62 };
-const EYES: Record<Hat, { x: number; y: number }> = { crown: { x: 0.425, y: 0.88 }, horns: { x: 0.588, y: 0.875 }, nightcap: { x: 0.452, y: 0.875 } };
+const EYES: Record<Hat, { x: number; y: number }> = { crown: { x: 0.425, y: 0.88 }, horns: { x: 0.588, y: 0.875 }, nightcap: { x: 0.452, y: 0.875 }, cone: { x: 0.425, y: 0.88 }, topper: { x: 0.588, y: 0.875 } };
 /** How the figure stands in its own portrait: a little smaller than the card it was drawn for, and up out of the frame. */
 export const FIGURE_AT = { scale: 0.86, y: -0.04 };
 

@@ -114,6 +114,8 @@ export function computeTableFrame(opts: {
    */
   insets: EdgeInsets;
   scale: number;
+  /** The least air beside the table, where it is drawn smaller than its window would have it. */
+  margin?: number;
 }): TableFrame {
   const { top: topPad, bottom: bottomPad, left: leftPad, right: rightPad } = opts.insets;
   // Past `MAX_SHORT_EDGE` the scale stops growing but the window does not, so
@@ -123,7 +125,8 @@ export function computeTableFrame(opts: {
   const surplus = surplusHeight(opts.width, opts.height, opts.scale) / 2;
 
   const u = keyScale(opts.scale);
-  const tableLeft = sideMargin(opts.width, opts.insets, opts.scale);
+  const margin = opts.margin ?? 0;
+  const tableLeft = Math.max(margin, sideMargin(opts.width, opts.insets, opts.scale));
   const tableRight = tableLeft;
   const tableTop = Math.max(PAD_TOP * u, topPad) + surplus;
   const tableBottom = Math.max(PAD_BOTTOM * u, bottomPad) + surplus;
@@ -132,7 +135,7 @@ export function computeTableFrame(opts: {
   const ring = KEY_RING_REACH * u;
   const notch = Math.max(leftPad, rightPad, tableLeft >= MARGIN.full ? NOTCH : 0);
   const keyIn = Math.max(tableLeft, notch + CLEAR.edge + ring);
-  const handIn = Math.max(wantedMargin(opts.width, opts.scale), leftPad, rightPad) + HAND_ZONE_GAP * u + actionBtnSize(opts.scale) * KEY_ASPECT;
+  const handIn = Math.max(margin, wantedMargin(opts.width, opts.scale), leftPad, rightPad) + HAND_ZONE_GAP * u + actionBtnSize(opts.scale) * KEY_ASPECT;
   const handAvailW = opts.width - 2 * handIn;
   const keyW = Math.min(actionBtnSize(opts.scale) * KEY_ASPECT, handIn - HAND_TURN_OUT * u - CLEAR.apart - ring - keyIn);
 

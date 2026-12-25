@@ -18,7 +18,7 @@ import {
   clearTurnTimers,
   turnDeadlineOf,
 } from "./gameTimers.ts";
-import { closeTable, disposeGame, publishState, safeTimer, tableOrderOf } from "./gamePersistence.ts";
+import { closeTable, disposeGame, publishState, safeTimer, serveState, tableOrderOf } from "./gamePersistence.ts";
 import { handleRoundOver, voidAbandonedMatch } from "./roundOver.ts";
 import { commitMove } from "./tableMoves.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
@@ -277,7 +277,9 @@ export async function vacateSeat(rt: TableRuntime, roomId: string, userId: strin
     // only human — the remaining bots then place among themselves, and
     // isContestedTable drops every write for such a table anyway.
     const survivorSeat = Object.keys(game.playerMap).map(Number)[0];
-    game.gameState = concedeRound(game.gameState, survivorSeat);
+    // A choice still owed went with the leaver: left open, every client draws it over the results.
+    game.gameState = { ...concedeRound(game.gameState, survivorSeat), exchangePhase: undefined };
+    serveState(rt, game);
     // Sets rooms.status = "finished" and writes the row itself; the write is
     // awaited so the disposal below deletes a row that already exists.
     await handleRoundOver(rt, roomId, game);

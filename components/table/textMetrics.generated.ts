@@ -341,7 +341,7 @@ export const TEXT_METRICS = {
         "text:game.autoPassTitle": {
           "face": "regular",
           "tabular": false,
-          "units": 8713,
+          "units": 8436,
           "chars": 20,
           "fallback": [],
           "slots": []
@@ -411,8 +411,8 @@ export const TEXT_METRICS = {
         "text:game.autoPassTitle": {
           "face": "regular",
           "tabular": false,
-          "units": 4059,
-          "chars": 9,
+          "units": 7734,
+          "chars": 20,
           "fallback": [],
           "slots": []
         }
@@ -481,8 +481,8 @@ export const TEXT_METRICS = {
         "text:game.autoPassTitle": {
           "face": "regular",
           "tabular": false,
-          "units": 6374,
-          "chars": 15,
+          "units": 7433,
+          "chars": 18,
           "fallback": [],
           "slots": []
         }

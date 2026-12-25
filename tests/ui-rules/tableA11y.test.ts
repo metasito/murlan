@@ -250,11 +250,24 @@ describe("announceTable", () => {
     ["where the table stands for the player who takes the device", { ...before, viewerSeat: 1, isMyTurn: true }, "YOUR_TURN YOU_PLAYED(6s)"],
   ];
   for (const [what, next, said] of moves) {
-    test(`says ${what}`, () => assert.equal(announceTable(before, next, a11yStrings), said));
+    test(`says ${what}`, () => assert.equal(announceTable(before, next, a11yStrings).text, said));
   }
 
+  test("the viewer's turn repeats every move since their last, and the next one starts afresh", () => {
+    const besi = { name: "Besi", isViewer: false, cardCount: 9 };
+    const first = at({});
+    const second = at({ move: { seq: 5, kind: "pass", seat: 2, closedTrick: false }, mover: besi, isMyTurn: true });
+    const one = announceTable(before, first, a11yStrings, ["OLD"]);
+    assert.equal(one.text, "PLAYED(Ana,8s) TURN_OF(Besi)");
+    const two = announceTable(first, second, a11yStrings, announceTable(before, first, a11yStrings).since);
+    assert.equal(two.text, "PLAYED(Ana,8s) PASSED(Besi) YOUR_TURN");
+    assert.deepEqual(two.since, []);
+    const mine = at({ move: { seq: 6, kind: "play", seat: 0 }, mover: you, lastPlay: played("9s", true), currentTurnName: "Ana" });
+    assert.deepEqual(announceTable(second, mine, a11yStrings, two.since).since, []);
+  });
+
   test("says where the table stands on arrival", () => {
-    assert.equal(announceTable(null, at({}), a11yStrings), "TURN_OF(Besi) PLAYED(Ana,8s)");
-    assert.equal(announceTable(null, at({ lastPlay: null, isMyTurn: true }), a11yStrings), "YOUR_TURN");
+    assert.equal(announceTable(null, at({}), a11yStrings).text, "TURN_OF(Besi) PLAYED(Ana,8s)");
+    assert.equal(announceTable(null, at({ lastPlay: null, isMyTurn: true }), a11yStrings).text, "YOUR_TURN");
   });
 });

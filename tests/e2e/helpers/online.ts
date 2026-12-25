@@ -37,8 +37,8 @@ export async function createRoom(page: Page, setup: RoomSetup): Promise<string> 
 export const codeField = (page: Page) => page.getByRole("textbox", { name: it["onlineLobby.roomCodeA11yLabel"] }).locator("visible=true");
 
 export async function joinRoom(page: Page, code: string): Promise<void> {
+  // A whole code that comes at once is a pasted one, and is gone in with.
   await codeField(page).fill(code);
-  await page.getByRole("button", { name: it["onlineLobby.enter"], exact: true }).click();
   await page.waitForURL(/\/room/);
 }
 

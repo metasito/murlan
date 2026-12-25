@@ -3,8 +3,9 @@
 // passes through it.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { BombFx, SuitPieces } from "../../lib/tokens.ts";
+import { BombFx, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
 import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
+import type { PlayGrade } from "../../lib/playGrade";
 import { E2E_FAST } from "../../lib/e2eConfig.ts";
 
 /** mulberry32. */
@@ -168,6 +169,7 @@ const TAU = Math.PI * 2;
 /** The cards a landing left on the cloth: their middle, and how much of it they cover. */
 export interface Landed {
   tier: ImpactTier;
+  grade: PlayGrade;
   cards: number;
   x: number;
   y: number;
@@ -214,10 +216,26 @@ function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   return out;
 }
 
+/** A royal straight's pieces, all of its own suit: they spring up out of the cards and are slow to fall, more of them and larger off a longer one. */
+function royalSpawns(l: Landed, suit: (typeof SUITS)[number], k: number, rng: Rng): ParticleSpawn[] {
+  "worklet";
+  const R = (a: number, b: number) => a + rng() * (b - a);
+  const { least, perCard, sizes, larger, lifeSec, suits, gold } = RoyalFx;
+  const own = suits[suit].piece;
+  const pieces = least + perCard * l.cards;
+  const size = 1 + larger * Math.max(0, l.cards - 5);
+  const out: ParticleSpawn[] = [];
+  for (let i = 0; i < pieces; i++) {
+    const across = (i + rng()) / pieces - 0.5;
+    out.push({ x: l.x + across * l.w * 0.9, y: l.y - l.h * R(0.1, 0.5), vx: across * R(420, 760) * k, vy: -R(260, 520) * k, g: 420 * k, drag: 0.965, turn: R(-0.5, 0.5), spin: R(-2, 2), tumble: R(5, 10), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * size * k, col: i % 3 === 2 ? gold : own, shape: suit });
+  }
+  return out;
+}
+
 /** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
 export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
-  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : []), ...dustSpawns(l, dust, k, rng)];
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : []), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

@@ -51,13 +51,12 @@ export async function openApp(page: Page, baseURL: string): Promise<void> {
 
 const VISIBLE = " >> visible=true";
 
-/** From home: brings the way to play called `label` to the front if it waits, and presses the button. */
+/** From home: goes into the way to play called `label`, by its card where it waits and by the button where it is in front. */
 export async function openWay(page: Page, label: string): Promise<void> {
   const waiting = page.locator(`[data-testid="home-mode-tile"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
   const action = page.locator(`[data-testid="home-hero"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
   await waiting.or(action).waitFor();
-  if ((await waiting.count()) > 0) await waiting.click();
-  await action.click();
+  await waiting.or(action).click();
 }
 
 export type LobbyMode = "bot" | "local";
@@ -72,12 +71,8 @@ export interface OfflineSetup {
 /** From the home screen: opens the offline lobby, configures it, and starts the game. */
 export async function startOfflineGame(page: Page, setup: OfflineSetup): Promise<void> {
   await openWay(page, it["lobby.titleVsBot"]);
-  await page.getByRole("radio", { name: `${setup.playerCount} giocatori`, exact: true }).click();
-
-  if (setup.playerCount === 4) {
-    const name = setup.gameMode === "teams" ? it["term.mode.teams"] : it["term.mode.freeForAll"];
-    await page.getByRole("radio", { name, exact: true }).click();
-  }
+  const table = setup.gameMode === "teams" ? it["quickmatch.mode2v2Label"] : `${setup.playerCount} giocatori`;
+  await page.getByRole("radio", { name: table, exact: true }).click();
 
   if (setup.format !== undefined && setup.format !== DEFAULT_MATCH_LENGTH) {
     await page.getByRole("radio", { name: chipName(it[MATCH_LENGTH_TITLE[setup.format]]) }).click();

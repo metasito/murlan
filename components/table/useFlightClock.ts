@@ -5,6 +5,7 @@ import { inBackground, startOf, stampChange, useDuring } from "@/lib/motion";
 import { contactMs, flightEndMs, type CardFrom, type CardSlot } from "@/components/flightPose";
 import { LAND_WOBBLE_MS, type ImpactTier } from "@/components/impact";
 import type { PulseStep } from "@/lib/device/feedback";
+import type { PlayGrade } from "@/lib/playGrade";
 
 export interface FlightSpec {
   key: string; n: number; from: CardFrom[]; to: CardSlot[]; catchUp: boolean; reduced: boolean; native?: boolean;
@@ -15,10 +16,10 @@ export interface FlightSpec {
   end: number;
 }
 /** `span`: how wide the landed cards lie. `by`: the seat that threw them. */
-export interface LandingPayload { by: number; tier: ImpactTier; cards: number; span: number; x: number; y: number; goingOut: boolean; heavy: boolean; mine: boolean; catchUp: boolean; pulses: readonly PulseStep[] }
+export interface LandingPayload { by: number; tier: ImpactTier; grade: PlayGrade; cards: number; span: number; x: number; y: number; goingOut: boolean; heavy: boolean; mine: boolean; catchUp: boolean; pulses: readonly PulseStep[] }
 /** `key`: the play whose contact this is. */
 export interface LandingSignal extends LandingPayload { key: string; seq: number; at: number }
-export const NO_LANDING: LandingSignal = { key: "", seq: 0, at: 0, by: -1, tier: "single", cards: 0, span: 0, x: 0, y: 0, goingOut: false, heavy: false, mine: false, catchUp: false, pulses: [] };
+export const NO_LANDING: LandingSignal = { key: "", seq: 0, at: 0, by: -1, tier: "single", grade: { run: 0, cards: 0, suit: null }, cards: 0, span: 0, x: 0, y: 0, goingOut: false, heavy: false, mine: false, catchUp: false, pulses: [] };
 
 export function flightSpec(key: string, from: CardFrom[], to: CardSlot[], catchUp: boolean, reduced: boolean, native = false, height = 1): FlightSpec {
   const n = to.length;

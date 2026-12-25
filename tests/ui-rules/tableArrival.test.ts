@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ARRIVAL_FOR, bringToTable, hung, lookedDown, roomPose, seatPose, tablePose, takeArrival, type TableArrival } from "../../components/table/arrivalModel.ts";
+import { ARRIVAL_FOR, bringToTable, lookedDown, roomPose, seatPose, tablePose, takeArrival, type TableArrival, written } from "../../components/table/arrivalModel.ts";
 import { DEAL_FLIGHT_MS, DEAL_GATE_OFFSET_MS, dealLeaveMs } from "../../lib/timeline/dealTimeline.ts";
 
 const TALL = 400;
@@ -44,7 +44,15 @@ test("everyone starts in their portrait, turns over once half way, and sits at t
   }
 });
 
-test("what hangs from the top edge is out of sight until the table stands, and then in its place", () => {
-  assert.equal(hung(300), 0);
-  assert.ok(Math.abs(hung(ARRIVAL_FOR) - 1) < 1e-9);
+test("nobody lets go of their portrait before the camera is past half its way, and all sit down on one frame", () => {
+  const moving = (at: number, order: number) => seatPose(at, order, FROM, TO).portrait !== 1;
+  const seated = (at: number, order: number) => seatPose(at, order, FROM, TO).medal === 1;
+  for (const order of [0, 1, 2, 3]) assert.ok(lookedDown(frames.find((at) => moving(at, order))!) > 0.5, `seat ${order}`);
+  const down = [0, 1, 2, 3].map((order) => [...frames, ARRIVAL_FOR].find((at) => seated(at, order)));
+  assert.equal(new Set(down).size, 1, `they sit down at ${down.join()} ms`);
+});
+
+test("what is written comes last, all of it in the last of the way, and stands at its end", () => {
+  assert.equal(written(ARRIVAL_FOR * 0.75), 0);
+  assert.equal(written(ARRIVAL_FOR), 1);
 });

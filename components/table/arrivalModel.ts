@@ -60,7 +60,8 @@ export function tablePose(k: number, height: number): { y: number; scale: number
   return { y: TABLE.below * height * left, scale: 1 + TABLE.grow * left, lean: TABLE.lean * left };
 }
 
-const SEAT = { from: 50, apart: 45, takes: 450, hop: 26 };
+/** Nobody lets go before the camera is past half its way, and all sit down together. */
+const SEAT = { from: 262, apart: 18, sits: 600, hop: 26 };
 const EDGE = 90;
 /** Half way there a portrait has turned to its edge, and what turns on from there is the seat. */
 const TURNS = 0.5;
@@ -114,14 +115,14 @@ export function turnStyle(pose: SeatPose, side: "medal" | "portrait", seat: { x:
 export function seatPose(clock: number, order: number, from: { x: number; y: number; w: number }, to: { x: number; y: number; w: number }): SeatPose {
   "worklet";
   const start = SEAT.from + order * SEAT.apart;
-  const raw = along(clock, start, start + SEAT.takes);
+  const raw = along(clock, start, SEAT.sits);
   return between(raw, eased(raw, "inOutSoft"), from, to);
 }
 
-const DROP = { from: 380, to: 620 };
+const WORDS_FOR = 120;
 
-/** What hangs from the window's top edge comes down into place last, a little past it and back. */
-export function hung(clock: number): number {
+/** How far everything that is written on the table or stands at its edge has come: last, together and in its place. */
+export function written(clock: number): number {
   "worklet";
-  return eased(along(clock, DROP.from, DROP.to), "back");
+  return along(clock, ARRIVAL_FOR - WORDS_FOR, ARRIVAL_FOR);
 }

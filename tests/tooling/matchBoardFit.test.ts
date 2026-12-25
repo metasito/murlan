@@ -15,6 +15,7 @@ import { OPEN_W, PILL_HEADER, pillUnit } from "../../components/table/scorePillM
 import { tableLayout } from "../../components/tableLayout.ts";
 import { BOARD, matchBoardPlace, winnerFrame } from "../../components/table/matchBoardModel.ts";
 import { roomCloth } from "../../components/parts/roomCloth.ts";
+import { IconSize } from "../../lib/tokens.ts";
 import { pillRace } from "../../lib/game/scorePill.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -26,6 +27,8 @@ const fonts = {
 type Face = keyof typeof fonts;
 /** The menu key in its corner. */
 const KEY = { x: 8, y: 8, w: 40, h: 40 };
+/** Of the moulded "you won", in shares of its height: `WON` of matchBoard.tsx. */
+const WIDEST_WON = 583 / 160;
 const TARGETS = [11, 16, 21, 26, 31, 41, 51];
 /** The short edges the table is drawn at, from the smallest phone to past the scale cap. */
 const UNITS = [
@@ -53,13 +56,13 @@ const MEASURED = [
   "result.matchOverTitle", "result.matchDrawTitle", "reactionLayer.phrase.goodGame", "result.position1", "result.position2", "result.position3", "result.position4",
   "result.home", "result.newMatch", "result.tableStops", "roundOverOverlay.nextRoundWaiting",
   "matchBoard.winsName", "matchBoard.theyWin", "gameShared.you",
-  "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.ratingLabel", "matchBoard.provisional",
+  "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.provisional",
 ];
 /** The resting pill's words, which `tests/ui-rules/scorePillGeometry.test.ts` prices against its width in every language. */
 const PRICED_AT_REST = ["scorePill.place", "scorePill.of", "scorePill.us", "scorePill.them"];
 const SPOKEN_ONLY = [
   "scorePill.standings", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
-  "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
+  "matchBoard.ratingLabel", "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
 ];
 
 /** What stands on one line of the board, each against its width. */
@@ -73,7 +76,12 @@ function lineOverflows(locale: Locale, u: number, probe?: string): string[] {
   for (const target of TARGETS) fits(`race to ${target}`, width("bold", pillRace({ target }, t), BOARD.sub.text, u), BOARD.right.least);
   fits("good game", width("bold", t("reactionLayer.phrase.goodGame"), BOARD.sub.text, u), BOARD.right.least);
   title(t("matchBoard.winsName", { name: "Shpresa" }));
-  fits("the viewer beside the winner", width("bold", t("gameShared.you"), BOARD.name.text, u) + 2 * BOARD.name.padX * u, BOARD.beside.own);
+  const { rating, list } = BOARD;
+  assert.ok(rating.lead * (rating.change + rating.value) <= BOARD.title.h + BOARD.sub.h && rating.w < list.row * 4);
+  fits("a rating's change", width("bold", "+125", rating.change, u), rating.w);
+  fits("a rating", width("bold", "2150", rating.value, u) + (IconSize.s + rating.between) * u, rating.w);
+  fits("the moulded win beside a rating", BOARD.won.h * WIDEST_WON * u, BOARD.right.least - rating.w);
+  fits("the viewer beside the winner", width("bold", t("gameShared.you"), BOARD.name.text, u), BOARD.beside.own);
   if (probe) title(probe);
   return over;
 }
@@ -83,7 +91,7 @@ function wrapped(text: string, slot: number, u: number): number {
   let lines = 1;
   let line = 0;
   for (const word of text.split(" ")) {
-    const w = width("semi", `${word} `, BOARD.rating.text, u);
+    const w = width("semi", `${word} `, BOARD.note.text, u);
     if (line + w > slot && line > 0) { lines++; line = 0; }
     line += w;
   }
@@ -93,13 +101,13 @@ function wrapped(text: string, slot: number, u: number): number {
 /** The winner's column, lost with a rating: the longest of the notes a rated board can end on. */
 function ratedColumn(locale: Locale, u: number): number {
   const t = says(locale);
-  const { frameTall, plate, rating } = BOARD;
-  const small = tableFontSize(rating.text, u) * rating.lead;
+  const { frameTall, plate, note: set } = BOARD;
+  const small = tableFontSize(set.text, u) * set.lead;
   const lines = (note: string) => wrapped(note, (BOARD.column - 2 * BOARD.plate.padX) * u, u) * small;
   const tallest = Math.max(
     lines(t("room.botsUnrecordedNote")),
     lines(t("matchBoard.notRanked")),
-    tableFontSize(rating.value, u) * rating.lead + lines(translate(locale, "matchBoard.provisional_other", { count: 12 })),
+    lines(translate(locale, "matchBoard.provisional_other", { count: 12 })),
   );
   return (winnerFrame(1, true, true) * frameTall + BOARD.name.over + BOARD.name.h + winnerFrame(1, true, true) * BOARD.medal.w * BOARD.medal.hangs + plate.below + 2 * plate.padY) * u + tallest;
 }

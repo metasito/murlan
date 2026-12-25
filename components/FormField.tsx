@@ -3,7 +3,6 @@ import { View, Text, StyleSheet, Platform, Pressable, TextInput, type TextInputI
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { fitSize } from "@/components/nameFit";
-import { Note } from "@/components/parts/Note";
 import { useShake } from "@/components/parts/useShake";
 import { useOnSlab } from "@/components/Panel";
 import { a11yHidden, a11yState } from "@/lib/a11y";
@@ -34,6 +33,7 @@ export function FormField({
   hint,
   error,
   refused: marked,
+  errorTestID,
   children,
 }: {
   /** Omitted where the heading over the field already says it. */
@@ -45,6 +45,7 @@ export function FormField({
   error?: string;
   /** The same, where the page itself says why. */
   refused?: string;
+  errorTestID?: string;
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
@@ -57,9 +58,9 @@ export function FormField({
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
-        {refused !== undefined ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.refused]} /> : null}
+        {refused !== undefined ? <View testID="field-refused" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.refused]} /> : null}
       </Animated.View>
-      {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {error ? <FieldError text={error} testID={errorTestID} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -167,11 +168,6 @@ function focusWithin(set: (focused: boolean) => void) {
   const onFocus = (e: { target: Element }) => set(e.target.tagName === "INPUT" && e.target.matches(":focus-visible"));
   return { onFocus, onBlur: () => set(false) } as object;
 }
-
-/** A sentence about what just happened to the whole form. */
-export const FormNotice = ({ tone, text }: { tone: "error" | "success"; text: string }) => (
-  <Note of={tone === "error" ? "failed" : "done"} testID={tone === "error" ? "form-error" : undefined}>{text}</Note>
-);
 
 /**
  * The quiet way out of a form: a detour (forgot password, already have a

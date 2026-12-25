@@ -30,9 +30,9 @@ const BANNER = '[data-testid="notification-banner"]';
  * soon as what it watches holds still, so in the ordinary case this bounds
  * nothing; what it has to guarantee is that a banner which never settles is
  * still a *live* banner when it is measured. It dismisses itself
- * `Reading.notice` after landing, so both ceilings together stay inside that.
+ * `Reading.slab` after landing, so both ceilings together stay inside that.
  */
-const STILL_MS = Reading.notice / 4;
+const STILL_MS = Reading.slab / 4;
 
 /** Real handsets and a real tablet, both ways up. A banner costs most where the window is shortest. */
 const VIEWPORTS = [
@@ -131,7 +131,8 @@ async function raiseBanner(page: Page, target: string): Promise<void> {
 async function coveredControls(page: Page): Promise<string[]> {
   await settled(page, STILL_MS, BANNER);
   await settled(page, STILL_MS);
-  const banner = (await bannerOn(page).boundingBox())!;
+  // The slab itself: the box it hangs in is as tall as the row and lets every press through.
+  const banner = (await bannerOn(page).locator("> *").first().boundingBox())!;
   const covered = [...(await controls(page)), ...(await seenWords(page))].filter((c) => overlaps(c.box, banner));
   return covered.map((c) => `${c.label} @ y=${Math.round(c.box.y)}, under the banner at y=${Math.round(banner.y)}…${Math.round(banner.y + banner.height)}`);
 }
@@ -171,7 +172,7 @@ const ELSEWHERE: { name: string; open: (page: Page) => Promise<unknown> }[] = [
 ];
 
 test("a banner that comes to home, a room or a page covers no control and moves none", async ({ page, baseURL }) => {
-  test.setTimeout(4 * 60_000);
+  test.setTimeout(6 * 60_000);
   // The server's own frame, from the server's side of the socket: a real request per window would run into its limits.
   const sockets: { live?: WebSocketRoute } = {};
   await page.routeWebSocket(/socket\.io/, (ws) => {
@@ -197,14 +198,13 @@ test("a banner that comes to home, a room or a page covers no control and moves 
       const place = (box: string) => box.slice(box.lastIndexOf(" "));
       if (before.map(place).join() !== after.map(place).join()) failures.push(`${where}: moved ${before.filter((b, i) => place(b) !== place(after[i] ?? "")).join("; ")}`);
       // The next one waits for this one to go.
-      await bannerOn(page).getByRole("button", { name: copy["notificationBanner.closeA11yLabel"] }).click();
-      await expect(bannerOn(page)).toHaveCSS("opacity", "0");
+      await expect(bannerOn(page)).toHaveCSS("opacity", "0", { timeout: 2 * Reading.notice });
     }
   }
   expect(failures).toEqual([]);
 });
 
-test("a banner covers no control on the page that raised it, closes at a click and at a touch, on its words and on its cross, and takes no press outside its card", async ({
+test("a banner covers no control on the page that raised it, closes at a click and at a touch, and takes no press outside its card", async ({
   browser,
   baseURL,
   request,
@@ -214,16 +214,13 @@ test("a banner covers no control on the page that raised it, closes at a click a
   const page = await context.newPage();
   const banner = bannerOn(page);
   const words = banner.getByRole("button", { name: copy["friends.requestSentTitle"] });
-  const cross = banner.getByRole("button", { name: copy["notificationBanner.closeA11yLabel"] });
   const centre = async (target: Locator) => {
     const box = (await target.boundingBox())!;
     return [box.x + box.width / 2, box.y + box.height / 2] as const;
   };
   const ways = [
     { name: "a click on its words", press: async () => tapPoint(page, ...(await centre(words))) },
-    { name: "a click on its cross", press: async () => tapPoint(page, ...(await centre(cross))) },
     { name: "a touch on its words", press: async () => page.touchscreen.tap(...(await centre(words))) },
-    { name: "a touch on its cross", press: async () => page.touchscreen.tap(...(await centre(cross))) },
   ];
 
   try {

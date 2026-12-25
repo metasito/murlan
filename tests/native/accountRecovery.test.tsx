@@ -190,7 +190,7 @@ describe('app/verify-email', () => {
     await view.unmount();
   });
 
-  it('shows a fallback message when the server refuses the code', async () => {
+  it('says that the server does not answer, where it does not', async () => {
     serverAnswers(unreachable);
     const view = await mount();
 
@@ -204,7 +204,7 @@ describe('app/verify-email', () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
     });
 
-    await waitFor(() => expect(screen.getByText(locale['verifyEmail.failed'])).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(locale['auth.serverSilent'])).toBeTruthy());
     expect(mockBack).not.toHaveBeenCalled();
     await view.unmount();
   });
@@ -239,6 +239,8 @@ describe('app/verify-email', () => {
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/resend-verification', { locale: 'it' }]);
     const resendSent = locale['verifyEmail.resendSent'].replace('{{email}}', 'signedin@example.test');
     await waitFor(() => expect(screen.getByText(resendSent)).toBeTruthy());
+    // In the place of what stood there, so that no key under it moves.
+    expect(screen.queryByText(locale['verifyEmail.body'])).toBeNull();
     await view.unmount();
   });
 

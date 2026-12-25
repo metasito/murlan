@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { AccountKeys, AccountPage, AccountSaid, PasswordField } from "@/components/AccountPage";
 import { useAuth } from "@/context/AuthContext";
 import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { EmailInput, FieldInput, FormField, FormLink, FormNotice, FormRow } from "@/components/FormField";
+import { EmailInput, FieldInput, FormField, FormLink, FormRow } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
 import { usePage } from "@/components/pageFrame";
 import { MenuButton } from "@/components/MenuButton";
@@ -107,7 +107,7 @@ export function AuthScreen() {
         // signed in".
         const signedIn = await register(username.trim(), password, email.trim());
         if (signedIn === undefined) {
-          errors.say(t("auth.unknownError"));
+          errors.say(t("auth.serverSilent"));
           return;
         }
         // The interstitial still renders underneath, unnavigated away from,
@@ -186,8 +186,7 @@ export function AuthScreen() {
   );
   const failed = errors.form !== null || Object.keys(errors.fields).length > 0;
   return (
-    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} alert={!!refusal} lines={tab === "register" && (across || !failed) ? 2 : 1} three={tab === "register"} wide={across}>
-      {notice && <FormNotice tone="success" text={notice} />}
+    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} failed={errors.form} done={notice} alert={!!refusal} lines={tab === "register" && (across || !failed) ? 2 : 1} three={tab === "register"} wide={across}>
       <FormRow across={across}>
         <FormField label={t("auth.usernameLabel")} icon="person-outline" {...under("username")}>
           <FieldInput
@@ -238,7 +237,6 @@ export function AuthScreen() {
         />
         {across && submit}
       </FormRow>
-      {errors.form && <FormNotice tone="error" text={errors.form} />}
       {tab === "register" ? (
         <>
           {!across && submit}

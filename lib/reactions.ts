@@ -21,8 +21,9 @@ export type TableReaction = TableEmoji | TablePhrase;
 
 /** How long an emoji stays mounted. It has faded out well before this. */
 export const REACTION_TTL_MS = 2500;
-/** How long a phrase stays mounted, its fades included. */
+/** How long a phrase stays mounted, its fades included; the viewer knows their own. */
 export const PHRASE_TTL_MS = Reading.notice;
+export const OWN_PHRASE_MS = 1500;
 
 let current: TableReaction[] = [];
 const listeners = new Set<() => void>();

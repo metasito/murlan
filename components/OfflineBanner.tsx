@@ -82,10 +82,10 @@ export function OfflineBanner({ over }: { over: BannerOver }) {
   const { t } = useTranslation();
   const offline = useDeviceOffline();
   const underTable = useSyncExternalStore(watch, claimed, claimed);
-  const { zoom, ...place } = useBannerPlace(over);
+  const { box, zoom, beside } = useBannerPlace(over);
   const reduceMotion = usePrefersReducedMotion();
   const shown = offline && !underTable;
-  useTakesNamePlace(over === "name" && shown);
+  useTakesNamePlace(over === "name" && shown && !beside);
   const seen = useOwnedValue(shown ? 1 : 0);
   useEffect(() => {
     seen.set(withTiming(shown ? 1 : 0, { duration: reduceMotion ? 0 : Motion.duration.shift }));
@@ -95,7 +95,7 @@ export function OfflineBanner({ over }: { over: BannerOver }) {
     <Animated.View
       testID="offline-banner"
       pointerEvents="none"
-      style={[styles.band, place, drops]}
+      style={[styles.band, box, drops]}
       accessibilityRole="alert"
       accessibilityLiveRegion={shown ? "assertive" : "none"}
       {...a11yHidden(!shown)}

@@ -15,6 +15,7 @@ import { RoomSeatList } from "@/components/RoomSeatList";
 import { CodeKeys } from "@/components/rooms/CodeTiles";
 import { InviteSheet } from "@/components/rooms/InviteSheet";
 import { waitingLayout } from "@/components/rooms/placesLayout";
+import { useLinkWords } from "@/components/rooms/useLinkWords";
 import { RoomLine, RoomWords } from "@/components/rooms/RoomLine";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
 import { Leaves } from "@/components/rooms/leaving";
@@ -22,6 +23,7 @@ import { RoomStage, type StageAction } from "@/components/rooms/RoomStage";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
+import { usePresence } from "@/context/SocketContext";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
@@ -58,11 +60,11 @@ function secondsToBotsFrom(startedAt: number): number {
 }
 
 /**
- * The countdown in the room's button, mounted only while the host waits so its tick re-renders this line and not
+ * The countdown where the key about bots will stand, mounted only while the host waits so its tick re-renders this line and not
  * the room. It counts from the room's own `startedAt`, never from its mount or its ticks: the
  * table can fill and empty again, and a backgrounded tab throttles the interval.
  */
-function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue: () => void; k: number; /** On the room's button. Without one it stands on the wall itself, large. */ ink?: string }) {
+function BotsComingHint({ startedAt, onDue, k }: { startedAt: number; onDue: () => void; k: number }) {
   const { t } = useTranslation();
   const [secondsToBots, setSecondsToBots] = useState(() => secondsToBotsFrom(startedAt));
   useEffect(() => {
@@ -78,17 +80,7 @@ function BotsComingHint({ startedAt, onDue, k, ink }: { startedAt: number; onDue
     }, COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
   }, [startedAt, onDue]);
-  const size = WORDS_FLOOR * Math.max(1, k);
-  const words = t("room.botsComingIn", { seconds: secondsToBots });
-  if (!ink) return <RoomWords k={k} large lines={1}>{words}</RoomWords>;
-  return (
-    <Text
-      numberOfLines={1}
-      adjustsFontSizeToFit
-      style={[styles.coming, { fontSize: size, color: ink }]}>
-      {words}
-    </Text>
-  );
+  return <RoomWords k={k} lines={3}>{t("room.botsComingIn", { seconds: secondsToBots })}</RoomWords>;
 }
 
 /** The code on its keys in a sunk board, which is pressed to copy it. */
@@ -122,8 +114,10 @@ function CodeKey({ code, copied, k, box, onPress }: { code: string; copied: bool
 export function WaitingRoomScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { onlineIds } = usePresence();
   const { room, hasGame, isSpectator, leaveRoom, startGame, setRoomVisibility } = useOnlineRoom();
   const { connected, rejoinFailed, clearError } = useOnlineConnection();
+  const link = useLinkWords();
   const error = useServerError("room");
   const { notifyError } = useNotification();
 
@@ -257,22 +251,22 @@ export function WaitingRoomScreen() {
         ? null
         : t("room.waitingForHost");
 
-  const coming = (ink?: string) => (hostIsWaiting && !botsOffered ? <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={layout.k} ink={ink} /> : undefined);
   const starts = isHost && setting && (canStart || !dealsItself);
   const action: StageAction | null = starts
     ? {
-        text: teamsNeedFour ? t("room.needsFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t("room.startGame"),
-        hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined,
+        text: teamsNeedFour ? t("room.needsFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t(dealsItself ? "room.startNow" : "room.startGame"),
+        short: canStart && !dealsItself ? t("lobby.startShort") : undefined,
+        hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : (link.words ?? undefined),
         feedback: "medium",
         disabled: !canStart && !begun,
-        note: coming(Enamel[canStart ? "gold" : "off"].ink),
         onPress: handleStart,
       }
     : null;
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
-  const said = !connected ? "connecting" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor && !alone ? "waiting" : "kind";
-  const { k, top, code, share, bots } = layout;
+  // One sentence, whatever there is to say: what is in the way, what comes with a choice, what is waited for, and else what is played for.
+  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone ? "waiting" : isHost && !canStart && !underway ? "kind" : "format";
+  const { k, format, code, share, bots } = layout;
   // Until somebody or a bot sits down there is no other way on.
   const botsNext = !fillWithBots && !canStart;
   const narrow = bots.w < NARROW;
@@ -281,7 +275,7 @@ export function WaitingRoomScreen() {
 
   return (
     <RoomScreen>
-      <RoomStage mode={mode} layout={layout} title={t("room.title")} backLabel={t("room.leaveA11yLabel")} action={action} onBack={handleLeave}>
+      <RoomStage mode={mode} layout={layout} title={t(dealsItself ? "quickmatch.title" : "onlineLobby.title")} backLabel={t("room.leaveA11yLabel")} action={action} onBack={handleLeave}>
         <View testID="room-body" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <RoomSeatList
             maxSeats={maxSeats}
@@ -294,10 +288,11 @@ export function WaitingRoomScreen() {
             onInvite={showInvitePanel ? () => setInviting(true) : undefined}
             seeking={dealsItself && hasEmptySeats && !underway}
             linked={!dealsItself}
+            onlineIds={onlineIds}
           />
           <Leaves>
           {isHost && setting && !dealsItself ? (
-            <View style={absoluteBox(top)}>
+            <View style={absoluteBox(format)}>
               <Track
                 options={MATCH_LENGTHS.map((length) => {
                   const label = t(MATCH_LENGTH_TITLE[length]);
@@ -305,10 +300,10 @@ export function WaitingRoomScreen() {
                 })}
                 value={matchLength}
                 onChange={setMatchLength}
-                width={top.w}
-                height={top.h}
+                width={format.w}
+                height={format.h}
                 k={k}
-                a11yLabel={t("room.formatLabel")}
+                a11yLabel={t("lobby.formatLabel")}
               />
             </View>
           ) : null}
@@ -318,27 +313,40 @@ export function WaitingRoomScreen() {
             </RoomLine>
           ) : null}
           <RoomLine box={layout.line}>
-            <View style={[styles.said, !layout.landscape && styles.saidUpright]}>
-              {said === "kind" || (dealsItself && said !== "connecting") ? <RoomWords k={k}>{formatText}</RoomWords> : null}
-              {said === "connecting" ? (
-                <RoomWords k={k} role="alert">{t("onlineLobby.connecting")}</RoomWords>
-              ) : said === "unrecorded" ? (
-                <RoomWords k={k} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
-              ) : said === "bots" ? (
-                <RoomWords k={k}>{t(botBlurbKey(botPersonality))}</RoomWords>
-              ) : said === "waiting" && waitingFor ? (
-                <RoomWords k={k} testID="room-waiting-for">{waitingFor}</RoomWords>
-              ) : (
-                <RoomKindNote visibility={room.visibility} k={k} />
-              )}
-            </View>
+            {link.words ? (
+              <RoomWords k={layout.lineK} role="alert">{link.words}</RoomWords>
+            ) : said === "unrecorded" ? (
+              <RoomWords k={layout.lineK} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
+            ) : said === "bots" ? (
+              <RoomWords k={layout.lineK}>{t(botBlurbKey(botPersonality))}</RoomWords>
+            ) : said === "waiting" && waitingFor ? (
+              <RoomWords k={layout.lineK} testID="room-waiting-for">{waitingFor}</RoomWords>
+            ) : said === "kind" ? (
+              <View style={[styles.said, !layout.landscape && styles.saidUpright]}>
+                <RoomWords k={layout.lineK}>{formatText}</RoomWords>
+                <RoomKindNote visibility={room.visibility} k={layout.lineK} />
+              </View>
+            ) : (
+              <RoomWords k={layout.lineK}>{formatText}</RoomWords>
+            )}
           </RoomLine>
-          <View style={absoluteBox(code)}>
-            <CodeKey code={room.code} copied={copied} k={k} box={code} onPress={handleCopyCode} />
-          </View>
-          <SlabKey k={k} label={t("room.share")} onPress={handleShare} style={absoluteBox(share)}>
-            <Ionicons name="share-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
-          </SlabKey>
+          {dealsItself ? (
+            // Nobody asked for a room here, so its code is not shown: what is played for stands in its place.
+            said !== "format" && (
+              <View style={[styles.kind, { ...absoluteBox({ ...code, w: share.x + share.w - code.x }) }]}>
+                <RoomWords k={layout.lineK}>{formatText}</RoomWords>
+              </View>
+            )
+          ) : (
+            <>
+              <View style={absoluteBox(code)}>
+                <CodeKey code={room.code} copied={copied} k={k} box={code} onPress={handleCopyCode} />
+              </View>
+              <SlabKey k={k} label={t("room.share")} onPress={handleShare} style={absoluteBox(share)}>
+                <Ionicons name="share-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
+              </SlabKey>
+            </>
+          )}
           {showBotFillControls ? (
             <SlabKey
               k={k}
@@ -358,8 +366,10 @@ export function WaitingRoomScreen() {
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />
               </View>
             </SlabKey>
-          ) : !action && hostIsWaiting ? (
-            <RoomLine box={{ ...layout.line, y: layout.action.y, h: layout.action.h }}>{coming()}</RoomLine>
+          ) : hostIsWaiting ? (
+            <RoomLine box={bots}>
+              <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={k} />
+            </RoomLine>
           ) : null}
           </Leaves>
         </View>
@@ -389,7 +399,7 @@ const NARROW = 172;
 const styles = StyleSheet.create({
   said: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   saidUpright: { flexDirection: "column", gap: 0 },
-  coming: { fontFamily: Font.textStrong },
+  kind: { alignItems: "flex-end", justifyContent: "center" },
   code: { flexDirection: "row", alignItems: "center" },
   copy: { flex: 1, alignItems: "center" },
   copyKey: { ...StyleSheet.absoluteFill, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },

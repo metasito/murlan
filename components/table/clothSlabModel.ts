@@ -8,4 +8,4 @@ export const CLOTH_SLAB = { w: 300, corner: 14, side: 14, over: 9, apart: 9, tex
 export const EXCHANGE_SLAB = { under: 8, foot: 4 + CLOTH_SLAB.line + CLOTH_SLAB.noteLine + CLOTH_SLAB.over, figure: 50, name: 14, medal: 22 } as const;
 
 /** A single line in the place of the table's sentence. */
-export const LINE_SLAB = { h: 30, side: 10, apart: 6, text: 14, corner: 10 } as const;
+export const LINE_SLAB = { side: 10, apart: 6, text: 14, line: 16, corner: 12 } as const;

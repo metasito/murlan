@@ -20,12 +20,13 @@ import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { riseInto } from "@/components/rooms/flightPlan";
 import { RoomModeProvider } from "@/components/roomMode";
-import { TurnClockRow } from "@/components/TurnClockRow";
 import { e2e } from "@/lib/e2eConfig";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useNotification } from "@/context/NotificationContext";
+import { holdsLiveTable } from "@/lib/tableHandles";
+import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
@@ -46,7 +47,10 @@ export default function GameScreen() {
   /** Already on the way home: a second way there would put a new home over the one the camera comes up into. */
   const going = useRef(false);
   useEffect(() => {
-    if (!gameState && !going.current) router.replace("/");
+    if (gameState || going.current) return;
+    going.current = true;
+    // Both tables have this address, and one loaded again starts here: the online one is asked for before home is.
+    holdsLiveTable().then((live) => router.replace(live ? TABLE_AGAIN : "/"), () => router.replace("/"));
   }, [gameState]);
 
   const { showNotification } = useNotification();
@@ -123,7 +127,6 @@ export default function GameScreen() {
       }
       turnTimer={driver.turnTimer}
       autoPassed={driver.autoPassed}
-      sheetExtra={(scale) => <TurnClockRow scale={scale} />}
       exchangeAnnouncement={{
         visible: exchangeAnnouncing,
         data: exchangeAnnounceData,

@@ -69,12 +69,11 @@ export function MenuButton({
   const side = (dark ? SLAB_SIDE : KEY_SIDE) * k;
   const { sunk, sink } = useSink(side - 1);
   const ink = Enamel[tone].ink;
-  const corner = Radius.key * k;
   const [w, setW] = useState(0);
   const text = useFontScale();
   const { h, words: full } = KEY[size];
-  const pad = fullWidth ? PAD.full : PAD.own;
-  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / text, full * k) : full * k;
+  const pad = (fullWidth ? PAD.full : PAD.own) * k;
+  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / (text * k), full) : full;
   const face = (
     <View style={[styles.face, { minHeight: h * k - side, paddingHorizontal: pad }]}>
       {loading ? (
@@ -83,7 +82,7 @@ export function MenuButton({
         <>
           {/* The caller builds the icon, so the hide goes on a wrapper. */}
           {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words, lineHeight: words * LEADING, color: ink }]} numberOfLines={2}>
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: words * k * LEADING, color: ink }]} numberOfLines={2}>
             {label}
           </Text>
         </>
@@ -110,9 +109,9 @@ export function MenuButton({
       {hintProps.node}
       <View {...a11yHidden()} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {tone === 'slab' || tone === 'ivory' ? (
-          <View style={{ borderRadius: corner, backgroundColor: Enamel[tone].side, paddingBottom: side }}>
+          <View style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
             <Animated.View style={sunk}>
-              <LinearGradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderRadius: corner, borderTopColor: SHADED[tone][2] }]} />
+              <LinearGradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: SHADED[tone][2] }]} />
               {face}
             </Animated.View>
           </View>
@@ -134,8 +133,9 @@ export function MenuButton({
 const styles = StyleSheet.create({
   shell: { minHeight: TOUCH_TARGET_MIN, justifyContent: 'center' },
   fullWidth: { width: '100%' },
+  body: { borderRadius: Radius.key },
   face: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
-  lip: { borderTopWidth: LIP },
+  lip: { borderRadius: Radius.key, borderTopWidth: LIP },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
   label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.title },
