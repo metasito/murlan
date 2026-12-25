@@ -480,6 +480,8 @@ const SCORE_PILL = { gradient: [Enamel.slab.lit, Enamel.slab.foot] };
 const IVORY = { gradient: [Enamel.ivory.lit, Enamel.ivory.foot] };
 /** What the match's end is written over: its room's own light, brightest where the words stand. */
 const ROOMS = { gradient: Object.values(RoomGround).map(([lit]) => lit) };
+/** Where the seats stand: a room past the light in its middle. */
+const BESIDE_CLOTH = { gradient: Object.values(RoomGround).map(([, dark]) => dark) };
 /** The rooms a match can end in with the table closing after it. */
 const ONLINE_ROOMS = { gradient: [RoomGround.online[0], RoomGround.friends[0]] };
 const CLOTHS = { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) };
@@ -491,18 +493,23 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/actions.tsx:styles.goldLabel": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/actions.tsx:styles.redLabel": { gradient: [Colors.danger, Colors.danger] },
   "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
-  "components/table/actions.tsx:styles.retryLabel": { gradient: OFF_KEY },
-  "components/table/actions.tsx:styles.redOffLabel": { gradient: OFF_KEY },
+  "components/table/actions.tsx:styles.shutLabel": { gradient: OFF_KEY },
+  "components/table/actions.tsx:styles.asks": { gradient: OFF_KEY },
   "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
   "components/table/keyClock.tsx:styles.count": { plate: "styles.bead" },
   "components/table/clothWord.tsx:styles.mine": CLOTHS,
+  "components/table/ClothSlab.tsx:styles.sentence": SCORE_PILL,
+  "components/table/ClothSlab.tsx:styles.note": SCORE_PILL,
+  "components/table/ClothSlab.tsx:styles.lineText": SCORE_PILL,
+  "components/table/ExchangeSlab.tsx:styles.name": SCORE_PILL,
+  "components/table/MatchStopped.tsx:styles.sentence": ONLINE_ROOMS,
   "components/table/medal.tsx:styles.place": { plate: "styles.plain" },
   "components/table/clothWord.tsx:styles.theirs": CLOTHS,
   "components/table/whoStarts.tsx:styles.under": CLOTHS,
   "components/table/finishStand.tsx:styles.under": CLOTHS,
-  "components/table/TableNotice.tsx:styles.hint": CLOTHS,
   "components/table/roundPodium.tsx:styles.ink": CLOTHS,
   "components/table/roundPodium.tsx:styles.gain": CLOTHS,
+  "components/table/roundPodium.tsx:styles.nothing": CLOTHS,
   "components/table/roundPodium.tsx:styles.mineInk": IVORY,
   "components/table/scorePill.tsx:styles.title": SCORE_PILL,
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
@@ -513,6 +520,8 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/scorePill.tsx:styles.badgeText": { gradient: [TableLook.ivory, TableLook.ivory] },
   "components/table/scorePill.tsx:styles.mineInk": IVORY,
   "components/table/scorePill.tsx:styles.mineGain": IVORY,
+  "components/table/matchBoard.tsx:styles.gain": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.nothing": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.quiet": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.ratingLine": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.ratingGain": SCORE_PILL,
@@ -526,6 +535,7 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/matchBoard.tsx:styles.mineInk": IVORY,
   "components/table/matchBoard.tsx:styles.goldInk": { gradient: [Enamel.gold.face, Enamel.gold.face] },
   "components/table/seats.tsx:seatStyles.name": MEASURED,
+  "components/table/seats.tsx:seatStyles.gold": BESIDE_CLOTH,
   "components/table/seats.tsx:seatStyles.countText": { plate: "seatStyles.count" },
   "components/table/seats.tsx:seatStyles.countTextLast": { plate: "seatStyles.countLast" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
@@ -533,12 +543,11 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/SettingsRow.tsx:styles.label": { gradient: [Enamel.track.foot, Enamel.track.foot] },
   "components/SettingsRow.tsx:styles.hint": { gradient: [Enamel.track.foot, Enamel.track.foot] },
   "components/table/settingsSheet.tsx:sheetStyles.title": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.foot": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: [Enamel.redOff.face, Enamel.redOff.face] },
 };
 
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
-const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel"]);
+const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel", "components/table/actions.tsx:styles.shutLabel"]);
 /** Words of display size, which WCAG holds to the large-text bar. */
 const LARGE = new Set(["components/table/clothWord.tsx:styles.mine", "components/table/clothWord.tsx:styles.theirs", "components/table/matchBoard.tsx:styles.title", "components/table/matchBoard.tsx:styles.sub"]);
 

@@ -4,7 +4,7 @@
 // offline table moving lives in context/offlineDriver.ts. What is left here is
 // the mapping between them, and the end-of-match board's actions.
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
   useLocalExchange,
@@ -17,6 +17,7 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
+import { riseInto } from "@/components/rooms/flightPlan";
 import { RoomModeProvider } from "@/components/roomMode";
 import { TurnClockRow } from "@/components/TurnClockRow";
 import { e2e } from "@/lib/e2eConfig";
@@ -28,7 +29,7 @@ import { awaySummaryNotice } from "@/context/awaySummary";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
 
-const HAND_OFF_W = 132;
+const HAND_OFF_W = 104;
 
 export default function GameScreen() {
   const { t } = useTranslation();
@@ -40,8 +41,10 @@ export default function GameScreen() {
   const driver = useOfflineDriver(confirming !== null);
   const rooms = useRooms();
 
+  /** Already on the way home: a second way there would put a new home over the one the camera comes up into. */
+  const going = useRef(false);
   useEffect(() => {
-    if (!gameState) router.replace("/");
+    if (!gameState && !going.current) router.replace("/");
   }, [gameState]);
 
   const { showNotification } = useNotification();
@@ -52,21 +55,24 @@ export default function GameScreen() {
   if (!gameState) return null;
 
   const { players } = gameState;
-  const to = driver.handOff?.to ?? 0;
-  // Whoever sits before the next player and holds a device at all.
-  const from = players.map((_, i) => (to + players.length - 1 - i) % players.length).find((seat) => players[seat].type === "human") ?? to;
-  const next = driver.handOff && { name: gameState.players[driver.handOff.to].name };
+  const next = driver.handOff && { name: players[driver.handOff.to].name };
   const handOff: ConfirmRequest | null = driver.handOff && next && {
     title: t("offlineGame.handOffTitle", next),
     body: t("offlineGame.handOffBody", next),
     confirmLabel: t("offlineGame.handOffReveal"),
     onConfirm: driver.handOff.onReveal,
-    face: rooms && <rooms.HandOffCard key={to} names={players.map(({ name }) => name)} from={from} to={to} w={HAND_OFF_W} />,
+    face: rooms && <rooms.HandOffCard names={players.map(({ name }) => name)} to={driver.handOff.to} w={HAND_OFF_W} />,
   };
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};
 
   const mode = gameState.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
+  const goHome = () => {
+    going.current = true;
+    resetGame();
+    riseInto(mode);
+    router.replace("/");
+  };
 
   return (
     <RoomModeProvider mode={mode}>
@@ -81,8 +87,7 @@ export default function GameScreen() {
       matchActions={{
         onHome: () => {
           uiFeedback("light");
-          resetGame();
-          router.replace("/");
+          goHome();
         },
         again: {
           testID: "btn-new-match",
@@ -111,10 +116,7 @@ export default function GameScreen() {
           cancelLabel: t("common.cancel"),
           confirmLabel: t("offlineGame.quitConfirmConfirm"),
           destructive: true,
-          onConfirm: () => {
-            resetGame();
-            router.replace("/");
-          },
+          onConfirm: goHome,
         })
       }
       turnTimer={driver.turnTimer}

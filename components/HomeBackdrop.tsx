@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
-import type { HomeMode } from "@/components/homeMenuModel";
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import { roomSeen } from "@/components/homeCardField";
+import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -26,74 +26,54 @@ export function warmRooms(): void {
 /** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */
 const seen = new Set<HomeMode>();
 
-/** Whether the player comes from a room of this app, and not from a link: only then is there a way in to be shown. */
-export const comesFromARoom = (): boolean => seen.size > 0;
-
-interface RoomLayer {
-  id: number;
-  mode: HomeMode;
-}
-
-const fadeIn = (reduceMotion: boolean, done?: (finished?: boolean) => void) =>
-  withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }, done);
-
 /** Its own plain colour, which needs nothing from the network, and its picture over that once it is in. */
-export function Room({ mode, first, onShown }: { mode: HomeMode; first: boolean; onShown?: () => void }) {
-  const reduceMotion = usePrefersReducedMotion();
-  const ground = useOwnedValue(first ? 1 : 0);
-  const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
-  const covers = useAnimatedStyle(() => ({ opacity: ground.get() }));
-  const pictured = useAnimatedStyle(() => ({ opacity: picture.get() }));
-  const { asked, onError, onLoad } = usePicture(ROOMS[mode]());
-  const shown = useRef(onShown);
-  useEffect(() => {
-    if (first) return;
-    const done = () => shown.current?.();
-    ground.set(
-      fadeIn(reduceMotion, (finished) => {
-        "worklet";
-        if (finished) scheduleOnRN(done);
-      })
-    );
-  }, [first, ground, reduceMotion]);
+function Room({ mode, index, turn, front, pictured }: { mode: HomeMode; index: number; turn: SharedValue<number>; front: boolean; pictured: boolean }) {
+  const covers = useAnimatedStyle(() => ({ opacity: roomSeen(index, turn.get()) }));
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, covers]}>
+    <Animated.View testID={`home-wall-${mode}`} style={[StyleSheet.absoluteFill, covers]}>
       <LinearGradient colors={Menu.room[mode]} start={LEFT} end={CORNER} style={StyleSheet.absoluteFill} />
-      <Animated.Image
-        key={asked}
-        testID={`home-room-${mode}`}
-        source={ROOMS[mode]()}
-        resizeMode="cover"
-        style={[styles.room, pictured]}
-        onError={onError}
-        onLoad={() => {
-          onLoad?.();
-          if (!seen.has(mode)) picture.set(fadeIn(reduceMotion));
-          seen.add(mode);
-        }}
-      />
+      {pictured && <RoomPicture mode={mode} front={front} />}
     </Animated.View>
   );
 }
 
-/** The room behind the home menu. The one on show stays until the new one has covered it. */
-export function HomeBackdrop({ mode, flight }: { mode: HomeMode; flight?: Flight }) {
+function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
+  const shown = useAnimatedStyle(() => ({ opacity: picture.get() }));
+  const { asked, onError, onLoad } = usePicture(ROOMS[mode]());
+  return (
+    <Animated.Image
+      key={asked}
+      testID={`home-room-${mode}`}
+      source={ROOMS[mode]()}
+      resizeMode="cover"
+      style={[styles.room, shown]}
+      onError={onError}
+      onLoad={() => {
+        onLoad?.();
+        if (!seen.has(mode)) picture.set(!front ? 1 : withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }));
+        seen.add(mode);
+      }}
+    />
+  );
+}
+
+/** The rooms behind the home menu, one for each card: they turn with the hand, so a colour comes in as its card does. */
+export function HomeBackdrop({ mode, turn, warm = false, flight }: { mode: HomeMode; /** How far the hand is turned; without one the room of `mode` simply stands. */ turn?: SharedValue<number>; /** Every room's picture may be fetched, not only those that have been in front. */ warm?: boolean; flight?: Flight }) {
   const nearer = useAnimatedStyle(() => ({ transform: [{ scale: flight ? 1 + beatAt("dolly", flight.clock.get(), flight.heading.get()) * NEARER : 1 }] }));
-  const [layers, setLayers] = useState<RoomLayer[]>([{ id: 0, mode }]);
-  const top = layers[layers.length - 1];
-  if (top.mode !== mode) setLayers([...layers, { id: top.id + 1, mode }]);
+  const index = WAYS_TO_PLAY.indexOf(mode);
+  const still = useOwnedValue(index);
+  useEffect(() => still.set(index), [index, still]);
+  const [been, setBeen] = useState<readonly HomeMode[]>([mode]);
+  if (!been.includes(mode)) setBeen([...been, mode]);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <Animated.View style={[StyleSheet.absoluteFill, nearer]}>
-      {layers.map((layer) => (
-        <Room
-          key={layer.id}
-          mode={layer.mode}
-          first={layer.id === 0}
-          onShown={() => setLayers((now) => now.filter((other) => other.id >= layer.id))}
-        />
-      ))}
+        {WAYS_TO_PLAY.map((way, i) => (
+          <Room key={way} mode={way} index={i} turn={turn ?? still} front={way === mode} pictured={warm || been.includes(way)} />
+        ))}
       </Animated.View>
       <LinearGradient colors={SIDE_SHADE} locations={SIDE_STOPS} start={LEFT} end={RIGHT} style={StyleSheet.absoluteFill} />
       <LinearGradient colors={FOOT_SHADE} locations={FOOT_STOPS} style={StyleSheet.absoluteFill} />
@@ -113,5 +93,6 @@ const FOOT_SHADE = [withAlpha(Menu.shade, 0), withAlpha(Menu.shade, 0.42)] as co
 const FOOT_STOPS = [0.74, 1] as const;
 
 const styles = StyleSheet.create({
-  room: { position: "absolute", left: "-4%", top: "-4%", width: "108%", height: "108%" },
+  // Drawn the other way round and larger, so that the suit pressed into it lies behind the cards and no edge of it under the words.
+  room: { position: "absolute", left: "-36%", top: "-20%", width: "150%", height: "150%", transform: [{ scaleX: -1 }] },
 });

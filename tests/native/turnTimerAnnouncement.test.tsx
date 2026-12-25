@@ -19,7 +19,9 @@ const SHORT_CLOCK = 3;
 
 const secondsLeft = (n: number) => tn('gameTable.a11ySecondsLeft', n);
 
-const seat = { counted: true, chipText: 'Round over', spokenSeat: "It's your turn." } as const;
+const seat = { spokenSeat: "It's your turn." } as const;
+
+const named = (n: number) => screen.queryByLabelText(`${seat.spokenSeat} ${secondsLeft(n)}`);
 
 const clock = (seconds: number, active: boolean) => (
   <TurnChip seconds={seconds} active={active} resetKey="turn-1" scale={1} {...seat} />
@@ -108,9 +110,9 @@ describe('the turn countdown', () => {
   });
 
   // Online the window is the server's milliseconds left, rarely a whole second.
-  it('speaks and draws a window to the millisecond in whole seconds rounded up, reaching 0 only at its end', async () => {
+  it('speaks and names a window to the millisecond in whole seconds rounded up, reaching 0 only at its end', async () => {
     const r = await render(clock(2.1, true));
-    const drawn = (n: number) => screen.queryByText(String(n), { includeHiddenElements: true });
+    const drawn = named;
 
     expect(heard()).toBe(secondsLeft(3));
     expect(drawn(3)).not.toBeNull();
@@ -127,17 +129,16 @@ describe('the turn countdown', () => {
     await r.unmount();
   });
 
-  // Silence is not stillness: the number on the chip goes on falling once a
-  // second while the region says nothing. What a reader hears for it is the
-  // chip's own name, which `turnChipLabel.test.tsx` follows down.
-  it('still draws every second of the countdown', async () => {
+  // Silence is not stillness: the chip's own name, which a reader hears on
+  // landing, goes on falling once a second while the region says nothing.
+  it('still names every second of the countdown', async () => {
     const r = await render(clock(CLOCK_SECONDS, true));
 
     for (let i = CLOCK_SECONDS; i > 0; i--) {
-      expect(screen.queryByText(String(i), { includeHiddenElements: true })).not.toBeNull();
+      expect(named(i)).not.toBeNull();
       await advanceOneSecond();
     }
-    expect(screen.queryByText('0', { includeHiddenElements: true })).not.toBeNull();
+    expect(named(0)).not.toBeNull();
 
     await r.unmount();
   });

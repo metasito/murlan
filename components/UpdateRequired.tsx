@@ -22,7 +22,7 @@ export function UpdateRequired() {
         : undefined;
   return (
     <AppModal onRequestClose={() => {}} accessibilityLabel={t("updateRequired.title")}>
-      <TerminalNotice title={t("updateRequired.title")} body={t(body)} primary={primary} />
+      <TerminalNotice mood="glad" title={t("updateRequired.title")} body={t(body)} primary={primary} />
     </AppModal>
   );
 }

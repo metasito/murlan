@@ -105,7 +105,7 @@ export function flightOf(key: string, cards: Card[], from: CardFrom[], reduced =
 export function pileOf({ plays = [], ...props }: Partial<PileLayerProps> & { plays?: TrickPlay[] }) {
   return (
     <PileLayer trick={{ plays, swept: null }} flights={[]} signal={makeMutable(NO_LANDING)} onFlightEnd={noop} onSweepEnd={noop}
-      trickWinner={null} roomW={400} scale={1} {...props} />
+      roomW={400} scale={1} {...props} />
   );
 }
 
@@ -113,10 +113,12 @@ export function pileOf({ plays = [], ...props }: Partial<PileLayerProps> & { pla
 export function useFeedbackOnTimeline({
   currentTurnIndex = 0,
   pileIsOurs = false,
+  viewerSeat = 0,
+  spectating = false,
   ...state
-}: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs'> & { currentTurnIndex?: number; pileIsOurs?: boolean }) {
+}: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs' | 'viewerSeat' | 'spectating'> & { currentTurnIndex?: number; pileIsOurs?: boolean; viewerSeat?: number; spectating?: boolean }) {
   const timeline = useTableTimeline();
-  const feedback = useTableFeedback({ ...state, pileIsOurs, timeline });
+  const feedback = useTableFeedback({ ...state, pileIsOurs, viewerSeat, spectating, timeline });
   const shownTurnIndex = useShownTurn(currentTurnIndex, timeline);
   useEffect(() => timeline.flush());
   return { ...feedback, shownTurnIndex };

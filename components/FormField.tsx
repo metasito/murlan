@@ -1,16 +1,18 @@
-import React, { isValidElement, ReactNode, useState } from "react";
-import { View, Text, StyleSheet, Platform } from "react-native";
+import React, { type ReactNode, type Ref, useState } from "react";
+import { View, Text, StyleSheet, Platform, Pressable, TextInput, type TextInputInstance, type TextInputProps } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { InlineError } from "@/components/InlineError";
-import { MenuButton } from "@/components/MenuButton";
-import { a11yHidden } from "@/lib/a11y";
-import { useIsLandscape } from "@/lib/device/orientation";
-import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import Animated from "react-native-reanimated";
+import { fitSize } from "@/components/nameFit";
+import { Note } from "@/components/parts/Note";
+import { useShake } from "@/components/parts/useShake";
+import { useOnSlab } from "@/components/Panel";
+import { a11yHidden, a11yState } from "@/lib/a11y";
+import { uiFeedback } from "@/lib/device/feedback";
+import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
-const LABEL_H = 18;
-const BODY_LINE_H = FontSize.sm * 1.4;
+const LABEL_H = 16;
 
 /**
  * The labelled input row every account screen is built out of. `children` is
@@ -18,7 +20,7 @@ const BODY_LINE_H = FontSize.sm * 1.4;
  * carry more than the input — a reveal-password toggle, an `useA11yHint`
  * node — and those sit inside the same bordered box.
  *
- * Style the field itself with `fieldStyles.input`: the input is the row's
+ * Style the field itself with `fieldStyles.input`, or `labelled` under a label: the input is the row's
  * whole box, glyph column and edges included, so a tap anywhere on the row
  * lands in it. A trailing control after it overlaps its right padding.
  */
@@ -27,6 +29,7 @@ export function FormField({
   icon,
   hint,
   error,
+  refused: marked,
   children,
 }: {
   /** Omitted where the heading over the field already says it. */
@@ -34,49 +37,80 @@ export function FormField({
   icon: IconName;
   /** The field's rule, stated up front; `error` takes its place. */
   hint?: string;
+  /** Empty: marked, and the sentence stands under another. */
   error?: string;
+  /** The same, where the page itself says why. */
+  refused?: string;
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
+  const refused = marked ?? error;
+  const no = useShake(refused);
   return (
     <View style={styles.field}>
-      {label !== undefined && <Text style={styles.label}>{label}</Text>}
-      <View style={[styles.row, !!error && styles.rowRefused, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
+      <Animated.View style={[styles.row, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
         {children}
+        {label !== undefined && <Text style={styles.label} numberOfLines={1}>{label}</Text>}
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
-      </View>
+        {refused !== undefined ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.refused]} /> : null}
+      </Animated.View>
       {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
 
-/** Fields that share one line where the window lies down, so the button under them stays in it. */
-export function FormRow({ children }: { children: ReactNode }) {
-  const isLandscape = useIsLandscape();
+/** An address is set smaller before any of it goes out of sight; past that its end stands there, until it is typed in. */
+export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
+  const [w, setW] = useState(0);
+  const [typing, setTyping] = useState(false);
+  const room = w - TEXT_INSET - Spacing.wide;
+  const size = typing || w === 0 ? EMAIL.full : fitSize(value.length, room, EMAIL);
+  const cut = !typing && w > 0 && value.length * EMAIL.letter * size > room;
   return (
-    <View style={isLandscape ? styles.across : styles.down}>
-      {React.Children.map(children, (field) => field && <View style={isLandscape && [styles.share, keyIn(field)]}>{field}</View>)}
+    <>
+      <TextInput
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        {...input}
+        ref={ref}
+        value={value}
+        style={[fieldStyles.labelled, { fontSize: size }, cut && styles.under]}
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        onFocus={(e) => {
+          setTyping(true);
+          input.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setTyping(false);
+          input.onBlur?.(e);
+        }}
+      />
+      {cut && (
+        <View pointerEvents="none" style={styles.end} {...a11yHidden()}>
+          <Text style={[styles.endWords, { fontSize: size }]}>{value}</Text>
+        </View>
+      )}
+    </>
+  );
+}
+
+/** The fields of a form, one under the other, or `across` two to a line where the window is low. */
+export function FormRow({ across = false, children }: { across?: boolean; children: ReactNode }) {
+  return (
+    <View style={across ? styles.across : styles.down}>
+      {React.Children.map(children, (field) => field && <View style={across && styles.share}>{field}</View>)}
     </View>
   );
 }
 
-interface FormKeyProps {
-  children: ReactNode;
-  /** Half a narrow line would break its words, so there it has one of its own. */
-  long?: boolean;
-}
-
-/** A button of the form in the place of a field, level with the one beside it. */
-export const FormKey = ({ children }: FormKeyProps) => children;
-
-const keyIn = (field: ReactNode) => isValidElement<FormKeyProps>(field) && field.type === FormKey && [styles.key, field.props.long && styles.keyLong];
-
 /** Why the server refused the field above it. */
 export function FieldError({ text, testID = "field-error" }: { text: string; testID?: string }) {
+  const onSlab = useOnSlab();
   return (
-    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
+    <Text style={[styles.error, !onSlab && styles.onWall]} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
       {text}
     </Text>
   );
@@ -89,91 +123,72 @@ function focusWithin(set: (focused: boolean) => void) {
   return { onFocus, onBlur: () => set(false) } as object;
 }
 
-/**
- * A sentence about what just happened, announced rather than landed on — so
- * it is a live region and never `accessible`, which would make it a leaf
- * with no label of its own to speak.
- */
-export function FormNotice({ tone, text }: { tone: "error" | "success"; text: string }) {
-  if (tone === "error") return <InlineError message={text} testID="form-error" />;
-  return (
-    <View style={styles.notice} accessibilityLiveRegion="polite">
-      <Ionicons name="checkmark-circle-outline" size={IconSize.s} color={Colors.success} {...a11yHidden()} />
-      <Text style={styles.noticeText}>{text}</Text>
-    </View>
-  );
-}
+/** A sentence about what just happened to the whole form. */
+export const FormNotice = ({ tone, text }: { tone: "error" | "success"; text: string }) => (
+  <Note of={tone === "error" ? "failed" : "done"} testID={tone === "error" ? "form-error" : undefined}>{text}</Note>
+);
 
 /**
  * The quiet way out of a form: a detour (forgot password, already have a
- * code, the legal pages), never the form's own action, which is the gold
- * MenuButton above it.
+ * code), never the form's own action, which is the gold key over it.
  */
-export function FormLink({
-  label,
-  onPress,
-  disabled = false,
-  busyLabel,
-  size = "sm",
-  wide = false,
-}: {
+export function FormLink({ label, onPress, disabled = false, busyLabel }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   /** Shown instead of the label while the action runs; the spoken name stays `label`. */
   busyLabel?: string;
-  size?: "xs" | "sm";
-  /** As wide as its place, for a label a narrower key would break. */
-  wide?: boolean;
 }) {
   return (
-    <View style={!wide && styles.link}>
-      <MenuButton
-        label={busyLabel ?? label}
-        accessibilityLabel={label}
-        onPress={onPress}
-        disabled={disabled}
-        busy={!!busyLabel}
-        variant="ghost"
-        size={size}
-        fullWidth={wide}
-        style={size === "sm" && !wide ? styles.linkKey : undefined}
-      />
-    </View>
+    <Pressable
+      onPress={() => {
+        uiFeedback("light");
+        onPress();
+      }}
+      disabled={disabled}
+      accessibilityLabel={label}
+      {...a11yState({ role: "button", disabled, busy: !!busyLabel })}
+      style={pressDim(styles.link)}
+    >
+      <Text style={styles.linkWords} {...a11yHidden()}>{busyLabel ?? label}</Text>
+    </Pressable>
   );
 }
 
 /** Less than half, for the gap between two; one left over takes the whole line. */
 const TWO_ACROSS = "42%";
-const LONG_KEY_W = 170;
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
+const LABEL_TOP = 7;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
 
+/** A letter of an address is about this much of its size wide. */
+const EMAIL = { letter: 0.56, least: 13, full: FontSize.md };
+
+const input = {
+  flex: 1,
+  // A web <input> will not shrink below its intrinsic width, which pushes a trailing control out of the row.
+  minWidth: 0,
+  alignSelf: "stretch",
+  paddingLeft: TEXT_INSET,
+  paddingRight: Spacing.wide,
+  fontFamily: Font.text,
+  fontSize: FontSize.md,
+  color: Colors.text,
+  ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
+} as const;
+
 export const fieldStyles = StyleSheet.create({
-  input: {
-    flex: 1,
-    // A web <input> will not shrink below its intrinsic width, which pushes a trailing control out of the row.
-    minWidth: 0,
-    alignSelf: "stretch",
-    paddingLeft: TEXT_INSET,
-    paddingRight: Spacing.wide,
-    fontFamily: Font.text,
-    fontSize: FontSize.md,
-    color: Colors.text,
-    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
-  },
-  body: { ...Type.body, lineHeight: BODY_LINE_H },
+  input,
+  labelled: { ...input, paddingTop: LABEL_TOP + LABEL_H - Spacing.xs },
 });
 
 const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
-  across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.cosy },
-  down: { gap: Spacing.md },
-  key: { alignSelf: "flex-end" },
-  keyLong: { minWidth: LONG_KEY_W },
+  across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.sm },
+  down: { gap: Spacing.sm },
   share: { flexGrow: 1, flexBasis: TWO_ACROSS },
-  label: { fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Enamel.slab.ink, paddingLeft: Spacing.xxs },
+  label: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, top: LABEL_TOP, pointerEvents: "none", fontFamily: Font.small, fontSize: FontSize.xs, lineHeight: LABEL_H, color: Colors.textMuted },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -182,19 +197,15 @@ const styles = StyleSheet.create({
     minHeight: FIELD_H,
   },
   rowFocused: { outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
-  rowRefused: { outlineColor: Colors.dangerDim, outlineWidth: 1, outlineStyle: "solid" },
-  hint: { ...Type.caption, paddingHorizontal: Spacing.xxs },
-  error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
+  refused: { borderRadius: Radius.md, boxShadow: EnamelEdge.refused },
+  under: { color: "transparent" },
+  end: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, top: LABEL_TOP + LABEL_H, bottom: Spacing.xs, overflow: "hidden", justifyContent: "center" },
+  // Wider than any address, so that it never breaks, and held at its end.
+  endWords: { position: "absolute", right: 0, width: 2000, textAlign: "right", fontFamily: Font.text, color: Colors.text },
+  hint: { ...Type.body, color: Menu.line, paddingHorizontal: Spacing.xxs },
+  error: { ...Type.body, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
+  onWall: { color: Menu.words },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
-  link: { alignSelf: "center", flexShrink: 1 },
-  linkKey: { paddingHorizontal: Spacing.wide },
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    borderRadius: Radius.sm,
-    padding: Spacing.cosy,
-    backgroundColor: Colors.successMuted,
-  },
-  noticeText: { fontFamily: Font.text, fontSize: FontSize.sm, flex: 1, color: Colors.success },
+  link: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, alignSelf: "center", justifyContent: "center", paddingHorizontal: Spacing.sm },
+  linkWords: { fontFamily: Font.title, fontSize: FontSize.md, textAlign: "center", textDecorationLine: "underline", color: Menu.words },
 });

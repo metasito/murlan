@@ -1,10 +1,13 @@
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import { tableFontSize } from "@/components/cardFaceModel";
-import { urgentThresholdSeconds } from "@/components/turnTimerUi";
+import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { KEY_RING, KEY_RING_REACH, SEAT_SECONDS } from "@/components/seatLayout";
+import type { WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
+import { uiFeedback } from "@/lib/device/feedback";
 import { Colors, Enamel, Font, TableLook } from "@/lib/theme";
 import { useSecondsLeft, type CountdownClock } from "./countdown";
 import { TableText } from "./TableText";
@@ -28,6 +31,23 @@ export function ClockBead({ seconds, scale, testID }: { seconds: number; scale: 
   );
 }
 
+const LAST_FS = 34;
+
+/** The viewer's last seconds, large on the cloth where their turn was called, each one felt. */
+export function LastSeconds({ clock, at, scale }: { clock: CountdownClock; at: WordPlace; scale: number }) {
+  const left = useSecondsLeft(clock, clock.counting, CLOCK_RUNNING_OUT_SECONDS + 1);
+  const last = left > 0 && left <= CLOCK_RUNNING_OUT_SECONDS ? left : null;
+  useEffect(() => {
+    if (last !== null) uiFeedback("light");
+  }, [last]);
+  if (last === null) return null;
+  return (
+    <View testID="last-seconds" pointerEvents="none" {...a11yHidden()} style={[styles.lastAt, { top: at.y, height: at.h }]}>
+      <TableText testID="key-clock-count" style={[styles.count, { fontSize: tableFontSize(LAST_FS, scale), lineHeight: at.h }]}>{last}</TableText>
+    </View>
+  );
+}
+
 /** A box's outline from the middle of its top, against the clock: a dash of what is left then ends where the time has got to. */
 function outline(w: number, h: number, r: number): { d: string; length: number } {
   const [x0, y0, x1, y1] = [-w / 2, -h / 2, w / 2, h / 2];
@@ -43,8 +63,8 @@ function WholeRing({ testID, out, stroke, width, height, corner, colour, at }: {
   return <View testID={testID} style={[styles.ring, { left: at, top: at, width: width + 2 * out, height: height + 2 * out, borderRadius: corner + out, borderWidth: stroke, borderColor: colour }]} />;
 }
 
-/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end. Full and still on a turn without a deadline. */
-export function KeyClock({ clock, timed, fade, width, height, corner, scale }: { clock: CountdownClock; timed: boolean; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
+/** The viewer's own turn round the key that ends it: the ring gives way second by second, red with the count on it at the end, which the last seconds say on the cloth instead (`LastSeconds`) unless this one `countsOut`. Full and still on a turn without a deadline. */
+export function KeyClock({ clock, timed, fade, width, height, corner, scale, colour = TableLook.gold, countsOut = false }: { clock: CountdownClock; timed: boolean; colour?: string; countsOut?: boolean; fade?: SharedValue<number>; width: number; height: number; corner: number; scale: number }) {
   const left = useSecondsLeft(clock, timed);
   const share = timed && clock.seconds > 0 ? Math.min(1, left / clock.seconds) : 1;
   const urgent = timed && left > 0 && left <= urgentThresholdSeconds(clock.seconds);
@@ -58,7 +78,7 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale }: {
       {!timed && (
         <>
           <WholeRing out={reach} stroke={RING.groove * scale} width={width} height={height} corner={corner} colour={Enamel.track.lit} at={0} />
-          <WholeRing testID="key-clock-left" out={out + (RING.stroke * scale) / 2} stroke={RING.stroke * scale} width={width} height={height} corner={corner} colour={TableLook.gold} at={((RING.groove - RING.stroke) * scale) / 2} />
+          <WholeRing testID="key-clock-left" out={out + (RING.stroke * scale) / 2} stroke={RING.stroke * scale} width={width} height={height} corner={corner} colour={colour} at={((RING.groove - RING.stroke) * scale) / 2} />
         </>
       )}
       {timed && <Svg preserveAspectRatio="none" width={box.w} height={box.h} viewBox={`${-box.w / 2} ${-box.h / 2} ${box.w} ${box.h}`}>
@@ -66,14 +86,14 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale }: {
         <Path
           testID="key-clock-left"
           d={d}
-          stroke={urgent ? TableLook.red : TableLook.gold}
+          stroke={urgent ? TableLook.red : colour}
           strokeWidth={RING.stroke * scale}
           strokeLinecap={share > 0 && share < 1 ? "round" : "butt"}
           strokeDasharray={share < 1 ? [share * length, length] : undefined}
           fill="none"
         />
       </Svg>}
-      {urgent && (
+      {urgent && (countsOut || left > CLOCK_RUNNING_OUT_SECONDS) && (
         <View style={[styles.beadAt, { top: reach - out - (BEAD.h * scale) / 2 }]}>
           <ClockBead seconds={left} scale={scale} testID="key-clock-count" />
         </View>
@@ -84,6 +104,7 @@ export function KeyClock({ clock, timed, fade, width, height, corner, scale }: {
 
 const styles = StyleSheet.create({
   ring: { position: "absolute" },
+  lastAt: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },
   beadAt: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   bead: { alignItems: "center", justifyContent: "center", backgroundColor: Enamel.slab.foot, borderColor: TableLook.red },
   count: { fontFamily: Font.tableBold, color: Colors.white, fontVariant: ["tabular-nums"] },

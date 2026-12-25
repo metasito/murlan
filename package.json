@@ -1,6 +1,6 @@
 {
   "name": "expo-app",
-  "main": "expo-router/entry",
+  "main": "entry.ts",
   "version": "1.0.0",
   "engines": {
     "node": ">=26"

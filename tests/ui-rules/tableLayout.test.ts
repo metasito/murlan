@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
 import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { drawnFanBounds, fanCorners, fanPoint, heldFan } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanPoint, heldFan, type HandPose } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
 import {
   arrangeOpponents,
@@ -26,11 +26,11 @@ import {
 import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { topBandHeight } from "../../components/tableFrame.ts";
-import { noticeBox, stackedHeight, tableNoteKind } from "../../components/table/noticeModel.ts";
-import { linkLines, noticeWidth, type NoticeContent } from "../../components/table/noticeWidth.ts";
+import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
+import { noticeWidth } from "../../components/table/noticeWidth.ts";
 import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
-import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
-import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
+import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
+import { transportSize } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, seatLines, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
@@ -195,20 +195,17 @@ test("the menu key, the score and the reactions key each take a 48 point touch, 
         }
 });
 
-test("under the row a vote stands at the left and the table's sentence at the right, between the top seat's hand and a side seat's hat, over the pile", () => {
+test("under the row the table's sentence stands at the right, between the top seat's hand and a side seat's hat, over the pile", () => {
   for (const { width, height } of TOP_WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = tableLayout({ width, height, insets, reactions: true });
       const what = `${width}×${height} at ${name}`;
       const half = drawnFanBounds(l.scale).topW / 2;
-      const [left, right] = [l.votes, l.sentence];
-      assert.ok(left.x >= l.anchors.left.x + figureReach(l.scale, "left").half && left.x + left.w <= l.anchors.top.x - half, `${what}: the vote`);
+      const right = l.sentence;
       assert.equal(intersects(right, l.corners.reactions!), false, `${what}: the sentence meets the reactions key`);
       assert.ok(right.x >= l.anchors.top.x + half && right.x + right.w <= l.anchors.right.x - figureReach(l.scale, "right").half, `${what}: the sentence`);
       const pileTop = l.anchors.pile.y - CARD_H(l.scale * FIELD_SCALE) / 2;
-      const lost = right.y + stackedHeight(l.furniture, 1);
-      assert.ok(right.y >= l.topRow.y + (l.topRow.h + SEAT_LINE.nameH * l.furniture) / 2 && lost <= pileTop, `${what}: a lost link's plate ends at ${lost}, over a pile from ${pileTop}`);
-      assert.ok(left.y >= l.topRow.y + l.topRow.h && left.y + left.h <= pileTop, `${what}: the vote's touch`);
+      assert.ok(right.y >= l.topRow.y + (l.topRow.h + SEAT_LINE.nameH * l.furniture) / 2 && right.y + right.h <= pileTop, `${what}: the sentence ends at ${right.y + right.h}, over a pile from ${pileTop}`);
     }
 });
 
@@ -248,10 +245,10 @@ test("a chosen card rises its whole lift wherever the middle band has room, and 
       const what = `${width}×${height} at ${name}`;
       const handFloor = l.handWindow.y + l.handWindow.h;
       const pileFoot = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * l.scale;
-      const full = chosenLift(size.h, Infinity);
       const atBandTop = l.anchors.pile.y <= l.midBand.y + Math.max(PILE_MIN_H, CARD_H(l.scale * FIELD_SCALE)) / 2 + 1e-6;
       for (const n of [13, WIDEST_DEAL]) {
         const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: l.handCeiling });
+        const full = chosenLift(row.size.h, Infinity);
         least = Math.min(least, row.lift / full);
         if (!atBandTop) assert.ok(row.lift >= full - REACH_NOISE, `${what}, ${n} cards: the lift is ${row.lift} of ${full} with the pile clear of the band's top`);
         assert.ok(handFloor - row.reach - row.lift >= pileFoot - REACH_NOISE, `${what}, ${n} cards: a lifted card reaches ${pileFoot - (handFloor - row.reach - row.lift)} into the pile`);
@@ -266,39 +263,25 @@ test("the widest deal the table is laid out for is the widest the engine deals",
   assert.equal(WIDEST_DEAL, Math.max(...([2, 3, 4] as const).map((seats) => Math.max(...dealCards(seats).hands.map((h) => h.length)))));
 });
 
-describe("the replay dock", () => {
-  const DOCK_WINDOWS = [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const;
-  for (const [width, height] of DOCK_WINDOWS) {
-    test(`${width}×${height}: below the pile, clear of every side seat, and the scrub bar keeps its width`, () => {
+describe("the table over the replay's bar", () => {
+  for (const [width, windowH] of [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const) {
+    test(`${width}×${windowH}: every play clears the watched hand, and every seat stands over the bar`, () => {
+      const height = windowH - transportSize({ width, height: windowH, bottom: 0 }).h;
       const l = phoneTable(width, height, NO_INSETS);
-      const pileBottom = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2;
-      assert.ok(l.dock.y >= pileBottom - 1e-6, `the dock starts ${pileBottom - l.dock.y} above the pile's foot`);
       const size = handCardSize(l.scale, false, true);
       const watched = layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, n) => String(n)), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: Infinity });
-      const over = l.handZone.y + l.handZone.h - watched.reach - (l.dock.y + l.dock.h);
-      assert.ok(Math.abs(over - PILE_HAND_GAP * l.scale) < 1e-6, `the dock stands ${over} above the watched hand`);
-      for (const side of ["left", "right"] as const) {
-        const seat = l.seats[side];
-        const apart = l.dock.y >= seat.y + seat.h || l.dock.y + l.dock.h <= seat.y;
-        assert.ok(apart, `the dock overlaps the ${side} seat`);
+      const backs = l.handZone.y + l.handZone.h - watched.reach;
+      const [w, h] = [CARD_W(l.scale * FIELD_SCALE), CARD_H(l.scale * FIELD_SCALE)];
+      for (let n = 1; n <= WIDEST_DEAL; n++) {
+        for (const slot of pileSlots(n, w, l.frame.fieldRoomW, h)) {
+          const r = (slot.rot * Math.PI) / 180;
+          const foot = l.anchors.pile.y + slot.y + (h * Math.cos(r) + w * Math.abs(Math.sin(r))) / 2;
+          assert.ok(backs >= foot - 1e-6, `${n} cards: a card's corner reaches ${foot - backs} into the watched hand`);
+        }
       }
-      assert.ok(l.dock.y >= l.topBand.y + l.topBand.h - 1e-6, "the dock is clear of the top seat's band");
-      assert.ok(transportPlan(l.dock.w).scrubW >= MIN_SCRUB_W, `the scrub bar is ${transportPlan(l.dock.w).scrubW} wide`);
+      for (const side of ["left", "right"] as const) assert.ok(l.seats[side].y + l.seats[side].h <= height, `the ${side} seat reaches under the bar`);
+      assert.ok(l.buttons.passa.y + l.buttons.passa.h <= height, "the watched player's name reaches under the bar");
     });
-  }
-});
-
-test("the dock clears the pile's cards at every turn pileSlots gives them, up to the widest play", () => {
-  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const) {
-    const l = phoneTable(width, height, NO_INSETS);
-    const [w, h] = [CARD_W(l.scale * FIELD_SCALE), CARD_H(l.scale * FIELD_SCALE)];
-    for (let n = 1; n <= WIDEST_DEAL; n++) {
-      for (const slot of pileSlots(n, w, l.frame.fieldRoomW, h)) {
-        const r = (slot.rot * Math.PI) / 180;
-        const foot = l.anchors.pile.y + slot.y + (h * Math.cos(r) + w * Math.abs(Math.sin(r))) / 2;
-        assert.ok(l.dock.y >= foot - 1e-6, `${width}×${height}, ${n} cards: a card's corner reaches ${foot - l.dock.y} into the dock`);
-      }
-    }
   }
 });
 
@@ -342,8 +325,8 @@ describe("throws and exchange legs start from the layout's seat points", () => {
   const players = [seat("me", 5), seat("right", 6), seat("top", 7), seat("left", 8)];
   const seating = { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) };
   const own = new Map<string, CardFrom>([["x", { x: -40, y: -6, rot: 4, scale: 1.1 }]]);
-  const fanFrom = (dir: "top" | "left" | "right", seatIdx: number) => ({
-    ...fanPoint(POINTS[dir], dir, odd.scale, players[seatIdx].hand.length),
+  const fanFrom = (dir: "top" | "left" | "right", seatIdx: number, pose?: HandPose, gone?: number) => ({
+    ...fanPoint(POINTS[dir], dir, odd.scale, players[seatIdx].hand.length, pose, gone),
     scale: heldFan(dir, 13, odd.scale).backs[0]!.h / CARD_H(odd.scale * FIELD_SCALE),
   });
 
@@ -352,7 +335,7 @@ describe("throws and exchange legs start from the layout's seat points", () => {
     const mine = readThrownPlay({ combo: pair, playedBy: 0 }, odd, seating, own);
     assert.deepEqual(mine.from, [ownSlotFrom(POINTS.bottom, own.get("x")), ownSlotFrom(POINTS.bottom, undefined)]);
     for (const [seatIdx, dir] of [[1, "right"], [2, "top"], [3, "left"]] as const) {
-      assert.deepEqual(readThrownPlay({ combo: pair, playedBy: seatIdx }, odd, seating).from, [fanFrom(dir, seatIdx), fanFrom(dir, seatIdx)], dir);
+      assert.deepEqual(readThrownPlay({ combo: pair, playedBy: seatIdx }, odd, seating).from, Array(2).fill(fanFrom(dir, seatIdx, undefined, 2)), dir);
     }
   });
 
@@ -365,14 +348,16 @@ describe("throws and exchange legs start from the layout's seat points", () => {
     assert.deepEqual(legs.give.to, fanFrom("top", 2));
   });
 
-  test("a throw and an exchange leg leave from the same live pose, and a leg lands at rest", () => {
+  test("a throw and an exchange leg leave from the live pose, the throw from round the gap it left, and a leg lands at rest", () => {
     const pair = { type: "pair", cards: [card("x")], strength: 5 } as Combination;
-    const poses = new Map([["top", () => ({ lift: 1, low: 0 })]] as const);
+    const up = { lift: 1, low: 0 };
+    const poses = new Map([["top", () => up]] as const);
     const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
     const legs = readExchangeLegs(announced, odd, seating, own, poses);
     const live = readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating, own, poses).from[0];
-    assert.notDeepEqual(live, fanFrom("top", 2));
-    assert.deepEqual(legs.receive.from, live);
+    assert.deepEqual(live, fanFrom("top", 2, up, 1));
+    assert.deepEqual(legs.receive.from, fanFrom("top", 2, up));
+    assert.notDeepEqual(legs.receive.from, fanFrom("top", 2));
     assert.deepEqual(legs.give.to, fanFrom("top", 2));
   });
 
@@ -532,7 +517,7 @@ describe("the middle band, the hand zone and the hand window", () => {
   });
 });
 
-test("at every table, a note at the round's result has room for its own height between the side fans and the result", () => {
+test("at every table, a note at the round's result has room for its own height between the side fans, over the hand", () => {
   let tables = 0;
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
@@ -546,7 +531,7 @@ test("at every table, a note at the round's result has room for its own height b
       assert.ok(drawn <= h, `${at}: a ${kind} ${drawn} high in ${h}`);
       const { sideReach } = drawnFanBounds(l.scale);
       assert.ok(x >= l.anchors.left.x + sideReach && x + w <= l.anchors.right.x - sideReach, `${at}: the note's room meets a side fan`);
-      assert.ok(y + h <= l.result.y + 0.01, `${at}: the note's room runs into the result`);
+      assert.ok(y + h <= l.handZone.y + 0.01, `${at}: the note's room runs into the hand`);
       tables++;
     }
   assert.ok(tables > 20);
@@ -554,24 +539,32 @@ test("at every table, a note at the round's result has room for its own height b
 
 describe("the table's sentence has room for every state it can carry", () => {
   const SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const;
-  const key: NoticeContent = [{ runs: [{ run: "key:common.retry" }] }];
   for (const locale of SUPPORTED_LOCALES)
-    test(`the viewer's own link on one line, and a lost one's on two at most with Retry whole under it, over the pile: ${locale}`, () => {
+    test(`the viewer's own link, on one line: ${locale}`, () => {
       for (const [width, height] of SIZES)
         // No phone under 812 points long has a notch, and no tablet a cutout.
         for (const insets of width < 812 || height > 500 ? [INSETS["0/0"]] : [INSETS["0/0"], INSETS["62/21/62"]]) {
-          const layout = tableLayout({ width, height, insets });
-          const { furniture: u, sentence: { w: room, y } } = layout;
-          const where = `${width}x${height} ${insets.left}`;
-          for (const { name, turn } of LINK_SCENES.filter((s) => s.name !== "onlineGame.connectionLost")) assert.ok(noticeWidth("turn", locale, u, turn) <= room, `${where}: ${name} in ${room}`);
-          assert.ok(noticeWidth("turn", locale, u, key) <= room, `${where}: Retry is ${noticeWidth("turn", locale, u, key)} in ${room}`);
-          const words = translate(locale, "onlineGame.connectionLost");
-          const lines = linkLines(locale, u, words, room);
-          const longest = words.split(" ").reduce((a, b) => (b.length > a.length ? b : a));
-          assert.equal(linkLines(locale, u, longest, room), 1, `${where}: ${longest} is broken`);
-          const foot = y + stackedHeight(u, lines);
-          const pile = layout.anchors.pile.y - CARD_H(layout.scale * FIELD_SCALE) / 2;
-          assert.ok(foot <= pile, `${where}: a plate to ${foot} over a pile from ${pile}`);
+          const { furniture: u, sentence: { w: room } } = tableLayout({ width, height, insets });
+          for (const { name, turn } of LINK_SCENES) assert.ok(noticeWidth("turn", locale, u, turn) <= room, `${width}x${height} ${insets.left}: ${name} in ${room}`);
         }
     });
+});
+
+const PASSED = ["me", "right", "top", "left"].map((id) => ({ id, name: id, type: "bot", hand: [] })) as unknown as Player[];
+
+test("the exchange's slab ends over the resting hand and begins on the cloth, whatever it is for, and lifts a passed card with it", () => {
+  for (const { width, height } of WINDOWS)
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = tableLayout({ width, height, insets });
+      const at = `${width}×${height} at ${name}`;
+      for (const what of ["pass", "ask"] as const) {
+        const { x, y, w, h } = l.exchangeSlab[what];
+        assert.ok(y >= l.slab.y - 0.01 && x >= l.slab.x - 0.01 && x + w <= l.slab.x + l.slab.w + 0.01, `${at}: ${what} leaves the cloth's slab`);
+        assert.ok(y + h <= l.playWord.y + l.playWord.h - CLEAR.apart + 0.01, `${at}: ${what} ends at ${y + h}, a hand rests from ${l.playWord.y + l.playWord.h}`);
+      }
+      const card = l.anchors.pile.y - l.exchangeSlab.lift - CARD_H(l.scale * FIELD_SCALE) / 2;
+      assert.ok(card < l.exchangeSlab.pass.y && card + CARD_H(l.scale * FIELD_SCALE) < l.exchangeSlab.pass.y + l.exchangeSlab.pass.h, `${at}: the passed card is off its slab`);
+      const seating = { viewerSeat: 0, players: PASSED, opponents: arrangeOpponents(PASSED, 0) };
+      assert.equal(readExchangeLegs({ winnerIdx: 0, loserIdx: 2 } as never, l, seating).receive.rest.y, -l.exchangeSlab.lift, `${at}: the card rests elsewhere`);
+    }
 });

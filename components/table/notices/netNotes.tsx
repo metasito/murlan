@@ -1,130 +1,81 @@
-import { Pressable, StyleSheet, View } from "react-native";
-import { A11yStatus, a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
+import { useEffect, useState } from "react";
+import type { AccessibilityProps } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
+import type { Rect } from "@/components/tableLayout";
+import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { FontSize, IconSize, Reading, TableLook } from "@/lib/theme";
 import { BoardButton } from "../matchBoard";
-import { useVoteTallyCues } from "../useVoteTallyCues";
-import { NoticeBadge, NoticeGlyph, NoticeLine, NoticeText, TableNotice } from "../TableNotice";
-import { mockupPx, noticeBox, panelParts, VOTE_GLYPH, type NoticeKind } from "../noticeModel";
-import { endMatchVoteWidth } from "../noticeWidth";
+import { ClothSlab, LineSlab } from "../ClothSlab";
+import type { ConnectionNote } from "../connectionNote";
 
 export type EndMatchVoteNote = { voted: boolean; votes: number; total: number; onPress: () => void };
 export type RoundVoteNote = EndMatchVoteNote & { deadline?: { seconds: number; resetKey: string } };
 export type LeftTableNote = { reclaiming: boolean; onReclaim: () => void; onLeave: () => void };
 
+type OnCloth = { at: Rect; scale: number; veil?: AccessibilityProps };
+
+/** The viewer's own link is down: over a table that has lost its colour, with the one way back once it has given up by itself. */
+export function LinkDown({ note, ...on }: OnCloth & { note: ConnectionNote }) {
+  const { action, state, text } = note;
+  const { scale } = on;
+  return (
+    <ClothSlab {...on} testID="link-down" lead={<Ionicons name={state === "reconnecting" ? "refresh-outline" : "wifi-outline"} size={tableFontSize(IconSize.l, scale)} color={TableLook.ivory} {...a11yHidden()} />} sentence={text}>
+      {action && <BoardButton primary testID="btn-retry" label={action.label} a11yLabel={`${text}, ${action.label}`} onPress={action.onPress} unit={on.scale} live />}
+    </ClothSlab>
+  );
+}
+
 /** The viewer's own seat went to a bot at the vote deadline: why, and the two ways on from there. */
-export function LeftTable({
-  scale,
-  live,
-  reclaiming,
-  onReclaim,
-  onLeave,
-}: LeftTableNote & { scale: number; live: boolean }) {
+export function LeftTable({ reclaiming, onReclaim, onLeave, ...on }: OnCloth & LeftTableNote) {
   const { t } = useTranslation();
-  const part = panelParts(scale);
-  const u = mockupPx(1, scale);
-  const title = t("onlineGame.leftTableTitle");
-  const body = t("onlineGame.leftTableBody");
   return (
-    <View style={[styles.leftTable, { gap: part.rowGap }]}>
-      <A11yStatus label={`${title}. ${body}`} role="alert" live="assertive" />
-      <View {...a11yHidden()}>
-        <TableNotice kind="leftTable" tone="neutral" scale={scale}>
-          <View style={{ gap: part.subGap }}>
-            <NoticeLine line="main">{title}</NoticeLine>
-            <NoticeLine line="sub">{body}</NoticeLine>
-          </View>
-        </TableNotice>
-      </View>
-      <View style={[styles.actions, { gap: part.rowGap }]}>
-        <BoardButton
-          testID="btn-left-table-leave"
-          label={t("onlineGame.leftTableLeave")}
-          onPress={onLeave}
-          unit={u}
-          live={live}
-        />
-        <BoardButton
-          primary
-          testID="btn-left-table-reclaim"
-          label={t("onlineGame.leftTableReclaim")}
-          onPress={onReclaim}
-          disabled={reclaiming}
-          unit={u}
-          live={live}
-        />
-      </View>
-    </View>
+    <ClothSlab {...on} testID="left-table" alert sentence={t("onlineGame.leftTableTitle")} note={t("onlineGame.leftTableBody")}>
+      <BoardButton testID="btn-left-table-leave" label={t("onlineGame.leftTableLeave")} onPress={onLeave} unit={on.scale} live />
+      <BoardButton primary testID="btn-left-table-reclaim" label={t("onlineGame.leftTableReclaim")} onPress={onReclaim} disabled={reclaiming} unit={on.scale} live />
+    </ClothSlab>
   );
 }
 
-/**
- * The pill's own box grown to the floor, its footprint unchanged: react-native-web ignores `hitSlop` on a Pressable.
- * `minHeight` holds the floor where the drawn pill comes out a fraction under its modelled height.
- */
-function reach(kind: NoticeKind, scale: number) {
-  const slop = Math.max(0, (TOUCH_TARGET_MIN - (noticeBox(kind, scale).height ?? 0)) / 2);
-  return { paddingVertical: slop, marginVertical: -slop, minHeight: TOUCH_TARGET_MIN, justifyContent: "center" as const };
-}
-
-/** The next-hand vote at the open pill's foot: the tally as a count, lit and spent once the viewer has voted. */
-export function RoundVote({ scale, voted, votes, total, onPress }: RoundVoteNote & { scale: number }) {
+const useVoteWords = ({ voted, votes, total }: EndMatchVoteNote) => {
   const { t } = useTranslation();
-  useVoteTallyCues({ votes, voted, total });
-  const waiting = t("roundOverOverlay.waitingA11yLabel", { count: votes, total });
+  return {
+    label: t(voted ? "game.endMatchWithdrawButton" : "game.endMatchVoteButton"),
+    tally: votes === 0 ? "" : t(voted ? "game.endMatchVoteTallyVoted" : "game.endMatchVoteTally", { votes, total }),
+    short: t("game.endMatchVoteShort"),
+    hint: t("game.endMatchVoteHint"),
+  };
+};
+
+/** The vote to end a match somebody has left, in the table's settings. */
+export function EndMatchVote({ scale: s, ...vote }: EndMatchVoteNote & { scale: number }) {
+  const { label, short, hint } = useVoteWords(vote);
+  const { voted, votes, total, onPress } = vote;
   return (
-    <>
-      <A11yStatus label={voted ? waiting : ""} />
-      <Pressable
-        style={pressDim(reach("roundVote", scale))}
-        {...a11yState({ role: "button", disabled: voted })}
-        accessibilityLabel={voted ? waiting : t("roundOverOverlay.nextRoundA11yLabel")}
-        disabled={voted}
-        onPress={onPress}
-      >
-        <View {...a11yHidden()}>
-          <TableNotice kind="roundVote" tone={voted ? "lit" : "neutral"} scale={scale}>
-            <NoticeGlyph name={voted ? "checkmark-circle" : "play-forward-outline"} step={VOTE_GLYPH} />
-            <NoticeText>{voted ? t("roundOverOverlay.nextRoundWaiting", { count: votes, total }) : t("result.nextRound")}</NoticeText>
-            {!voted && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
-          </TableNotice>
-        </View>
-      </Pressable>
-    </>
+    <SlabKey testID="end-match-vote" k={s} label={label} hint={hint} onPress={onPress} style={{ height: physicalTouchTarget(s) }}>
+      <Ionicons name={voted ? "flag" : "flag-outline"} size={tableFontSize(IconSize.m, s)} color={TableLook.gold} style={{ marginRight: 8 * s }} {...a11yHidden()} />
+      <SlabText size={tableFontSize(FontSize.md, s)}>{votes > 0 ? `${short} ${votes}/${total}` : short}</SlabText>
+    </SlabKey>
   );
 }
 
-/** G2's vote: the button's words, the tally as a count, lit once the viewer has voted. Its flag gives way to its words in a narrow `room`, and its touch runs on under its plate, clear of the score above. */
-export function EndMatchVote({ scale, voted, votes, total, onPress, room }: EndMatchVoteNote & { scale: number; room?: number }) {
-  const { t, locale } = useTranslation();
-  const flagged = room === undefined || endMatchVoteWidth(locale, scale) <= room;
-  const hint = useA11yHint(t("game.endMatchVoteHint"));
-  const tally = votes === 0 ? "" : t(voted ? "game.endMatchVoteTallyVoted" : "game.endMatchVoteTally", { votes, total });
+/** The same vote said once in the table's place for sentences, as it is first offered and at every vote of somebody else; from then on it waits in the settings. */
+export function EndMatchCall({ at, scale, away, ...vote }: Omit<OnCloth, "veil"> & EndMatchVoteNote & { /** Something else stands there. */ away: boolean }) {
+  const { label, tally, short } = useVoteWords(vote);
+  const { voted, votes, total, onPress } = vote;
+  const [said, setSaid] = useState(-1);
+  const calls = !voted && votes > said;
+  useEffect(() => {
+    if (!calls || away) return;
+    const id = setTimeout(() => setSaid(votes), Reading.notice);
+    return () => clearTimeout(id);
+  }, [calls, away, votes]);
   return (
     <>
       <A11yStatus label={tally} />
-      <Pressable
-        style={pressDim(styles.endMatchVote)}
-        {...a11yState({ role: "button", selected: voted })}
-        accessibilityLabel={voted ? t("game.endMatchWithdrawButton") : t("game.endMatchVoteButton")}
-        {...hint.props}
-        onPress={onPress}
-      >
-        <View {...a11yHidden()}>
-          <TableNotice kind="endMatchVote" tone={voted ? "lit" : "neutral"} scale={scale} room={room}>
-            {flagged && <NoticeGlyph name={voted ? "flag" : "flag-outline"} step={VOTE_GLYPH} />}
-            <NoticeText>{t("game.endMatchVoteShort")}</NoticeText>
-            {votes > 0 && <NoticeBadge>{`${votes}/${total}`}</NoticeBadge>}
-          </TableNotice>
-        </View>
-        {hint.node}
-      </Pressable>
+      {calls && !away && <LineSlab at={at} scale={scale} testID="end-match-call" icon="flag-outline" text={votes > 0 ? `${short} ${votes}/${total}` : short} label={label} onPress={onPress} />}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  leftTable: { alignItems: "flex-end" },
-  actions: { flexDirection: "row", alignItems: "center" },
-  endMatchVote: { minHeight: TOUCH_TARGET_MIN, alignItems: "flex-start" },
-});

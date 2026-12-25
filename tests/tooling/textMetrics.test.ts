@@ -13,11 +13,10 @@ import ts from "typescript";
 import { OUT, TABLE_TEXT, renderTextMetrics, textMetrics } from "../../scripts/build-text-metrics.mjs";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
-import { COMBO_NAME_KEYS } from "../../lib/comboName.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
+import { urgentThresholdSeconds } from "../../components/turnTimerUi.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
-import { CLOCK_DEMO_SECONDS } from "../../lib/tutorial/beats.ts";
 import { afkTimeoutMs, voteDeadlineMs } from "../../server/game/gameTimers.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -56,8 +55,8 @@ test("the committed metrics are what the served fonts and locales shape to now",
 
 test("every locale is measured for every key the spec names, and the spec is not empty", () => {
   assert.deepEqual(Object.keys(TEXT_METRICS.runs).sort(), [...SUPPORTED_LOCALES].sort());
-  const floor = Object.values(COMBO_NAME_KEYS).length;
-  assert.ok(spec.size >= floor, `the spec names ${spec.size} keys, under the ${floor} its owners export`);
+  for (const [kind, roles] of Object.entries(TABLE_TEXT)) assert.ok(Object.values(roles).flat().length > 0, `${kind} names no key`);
+  for (const code of RECONNECT_CODES) assert.ok(spec.has(`server.${code}`), `the spec lost ${code}`);
   for (const locale of SUPPORTED_LOCALES) {
     const runs = runsOf(TEXT_METRICS, locale);
     assert.equal(runs.length, specKeys.length, `${locale} measures ${runs.length} of ${specKeys.length} runs`);
@@ -118,12 +117,17 @@ const NOTICE_ENTRIES = readdirSync(path.join(repoRoot, "components", "table", "n
   .filter((f) => f.endsWith(".tsx") && f !== "gallery.tsx")
   .map((f) => `components/table/notices/${f}`);
 
+/** What GIOCA asks for under its label, fitted to the key by `keySub`. */
+const NEEDS = ["card", "length", "higher", "bomb", "royal"].map((need) => `gameTable.need.${need}`);
+
 /** A file a notice, or the table that composes it, imports that translates, the keys it is excused for (neither measured nor spoken-only by name), and the calls whose key it cannot read. */
 const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: string[] }> = {
+  "components/table/roundOnward.tsx": { why: "the way on is a table key, fitted by the key itself; it takes the vote's own type from its notice", keys: ["result.nextRound", "roundOverOverlay.nextRoundA11yLabel", "roundOverOverlay.waitingA11yLabel"], opaque: [] },
   "components/table/matchBoard.tsx": {
     why: "the match board's own words; its BoardButton is imported by the vote notices",
     keys: [
-      "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.winsName", "matchBoard.youWon",
+      "gameShared.you", "roundOverOverlay.nextRoundWaiting",
+      "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.winsName", "matchBoard.theyWin", "matchBoard.youWon",
       "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.ratingSpoken", "matchBoard.finished", "matchBoard.withdrawVoteA11yHint", "scorePill.place", "reactionLayer.phrase.goodGame",
     ],
     opaque: [],
@@ -131,7 +135,9 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "lib/placement.ts": { why: "a place's ordinal, the words a notice's slot is filled with", keys: [], opaque: ['positionLabel: t(positionLabelKey(placement) ?? "result.position4")'] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat", "cards.rankNumberPlural"], opaque: ["rankSpokenName: t(key)", "rankSpokenPlural: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
-  "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint"], opaque: ['playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
+  "components/table/useTableFloat.ts": { why: "the title it leaves off a note, which only says that this is one", keys: ["common.notice"], opaque: [] },
+  "components/table/usePlaySubmit.ts": { why: "what GIOCA asks for under its label, fitted to the key by `keySub`", keys: ["gameTable.need.other", "gameTable.need.choose"], opaque: [] },
+  "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint", ...NEEDS], opaque: ["playNeedLabel: t(NEED_TYPE[toBeat.type as keyof typeof NEED_TYPE])", 'playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
   "components/table/hand.tsx": { why: "the hand's spoken name and move actions", keys: ["gameTable.moveCardLeft", "gameTable.moveCardRight", "tutorial.yourHand"], opaque: [] },
   "context/NotificationContext.tsx": { why: "a notification's words, which the table note draws as a runtime run bounded by noticeBox", keys: ["common.error"], opaque: [] },
   "context/awaySummary.ts": {
@@ -139,12 +145,35 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     keys: ["onlineGame.awayPoints", "onlineGame.awayCards", "onlineGame.awayRounds", "onlineGame.awayTitle"],
     opaque: [],
   },
-  "components/tutorial/TutorialStage.tsx": { why: "the tutorial's own card words", keys: ["gameTable.a11yYourTurn", "tutorial.justReceived"], opaque: [] },
+  "components/tutorial/TutorialStage.tsx": { why: "the tutorial's own card words", keys: ["gameTable.a11yYourTurn"], opaque: [] },
   "lib/i18n.ts": { why: "the translator itself", keys: ["common.unknownError"], opaque: ["tn: t(pluralKey(base, count), { count, ...params })"] },
 };
 
+const SLAB_WORDS = "a ClothSlab's words, which wrap in a slab that grows with them";
+const LINE_WORDS = "a LineSlab's one line, cut to the room of the table's sentence";
 /** Words a notice's source translates that are not a Text run it draws, with what carries them instead. */
 const NOT_A_RUN: Record<string, string> = {
+  "exchange.chipOneWayYou": SLAB_WORDS,
+  "exchange.chipOneWay": SLAB_WORDS,
+  "exchange.pillNothing": SLAB_WORDS,
+  "exchangeAnnouncement.noExchangeText": SLAB_WORDS,
+  "exchange.firstAnswers": SLAB_WORDS,
+  "exchange.lastGives": SLAB_WORDS,
+  "exchange.pileYouGive": SLAB_WORDS,
+  "exchange.pileGivesYou": SLAB_WORDS,
+  "exchange.pileGives": SLAB_WORDS,
+  "exchange.waitingForYou": SLAB_WORDS,
+  "exchange.watching": SLAB_WORDS,
+  "onlineGame.connectionLost": SLAB_WORDS,
+  "onlineGame.reconnecting": SLAB_WORDS,
+  "offlineBanner.text": SLAB_WORDS,
+  "onlineGame.leftTableTitle": SLAB_WORDS,
+  "onlineGame.leftTableBody": SLAB_WORDS,
+  "gameTable.watching": LINE_WORDS,
+  "game.endMatchVoteShort": LINE_WORDS,
+  "common.retry": "a BoardButton's label, a control on the slab",
+  "gameTable.seatReconnecting": "spoken to a screen reader, never drawn",
+  "game.seatLeft": "spoken to a screen reader, never drawn",
   "onlineGame.leftTableLeave": "a BoardButton's label, a control beside the notice",
   "onlineGame.leftTableReclaim": "a BoardButton's label, a control beside the notice",
   "game.endMatchVoteHint": "the vote's accessibility hint",
@@ -180,10 +209,11 @@ const NOT_A_RUN: Record<string, string> = {
   "gameTable.a11yYourTurn": "spoken to a screen reader, never drawn",
   "gameTable.passA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.passA11yLead": "spoken to a screen reader, never drawn",
+  "gameTable.roundFinished": "spoken to a screen reader, never drawn",
+  "gameTable.roundFinishedNamed": "spoken to a screen reader, never drawn",
   "gameTable.roundPointsA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.settingsA11yLabel": "spoken to a screen reader, never drawn",
-  "roundOverOverlay.nextRoundA11yLabel": "spoken to a screen reader, never drawn",
-  "roundOverOverlay.waitingA11yLabel": "spoken to a screen reader, never drawn",
+  "gameShared.you": "a player's name on the podium's own plate and in the seats' spoken names, on no notice",
   "seat.partnerA11yLabel": "spoken to a screen reader, never drawn",
   "seat.finishedA11yLabel": "spoken to a screen reader, never drawn",
 };
@@ -340,7 +370,7 @@ test("a key named for accessibility is not exempt by its name", () => {
 
 test("a model a notice starts importing is scanned for the keys it translates", () => {
   const model = "components/table/pileModel.ts";
-  const entry = "components/table/notices/pileNotices.tsx";
+  const entry = "components/table/notices/tableLines.tsx";
   const sources = noticeSources({
     [model]: 'export const pileWords = (t: (k: string) => string) => t("game.pileX");',
     [entry]: `${read(entry)}\nimport { pileWords } from "../pileModel";\nexport const planted = pileWords;\n`,
@@ -359,7 +389,7 @@ test("words a table model computes and passes down to a notice are scanned too",
 test("a file that hands a notice its words as a prop is scanned, .tsx included", () => {
   const seats = "components/table/seats.tsx";
   const real = noticeSources();
-  for (const file of [seats, "components/GameTable.tsx", "components/table/hand.tsx", "components/table/pile.tsx"]) assert.ok(file in real, `${file} imports a notice and is not scanned`);
+  for (const file of [seats, "components/GameTable.tsx", "components/table/hand.tsx"]) assert.ok(file in real, `${file} imports a notice and is not scanned`);
   const mark = "<PassedMark scale={u} />";
   assert.ok(read(seats).includes(mark), "the plant found no PassedMark");
   const planted = noticeSources({ [seats]: read(seats).replace(mark, '<PassedMark label={t("game.passedShort")} scale={u} />') });
@@ -458,9 +488,9 @@ test("a locale missing a key the table draws stops the generator rather than fal
   );
 });
 
-test("no clock a seat is given counts from more digits than the turn chip reserves for its ceiling", () => {
-  assert.deepEqual(TEXT_METRICS.dynamic.turn.strong.bound, { chars: clockDigits(CLOCK_CEILING_MS) });
-  for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS], ["the tutorial's clock", CLOCK_DEMO_SECONDS * 1000]] as const)
+test("no clock a seat is given runs past its ceiling, nor counts out more digits than its bead holds", () => {
+  assert.ok(clockDigits(urgentThresholdSeconds(CLOCK_CEILING_MS / 1000) * 1000) <= 2);
+  for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS]] as const)
     assert.ok(ms <= CLOCK_CEILING_MS, `${name} counts from ${ms} ms, over the clock's ${CLOCK_CEILING_MS} ms ceiling`);
   const knobs = [["MURLAN_AFK_TIMEOUT_MS", afkTimeoutMs], ["MURLAN_VOTE_DEADLINE_MS", voteDeadlineMs]] as const;
   const saved = knobs.map(([env]) => [env, process.env[env]] as const);

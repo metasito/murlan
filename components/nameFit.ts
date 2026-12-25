@@ -11,6 +11,6 @@ const LEAST = 12;
 
 export const nameWidth = (name: string, size: number): number => name.length * LETTER * size;
 
-export const nameFits = (name: string, room: number): boolean => nameWidth(name, LEAST) <= room;
+export const nameFits = (name: string, room: number, least = LEAST): boolean => nameWidth(name, least) <= room;
 
-export const nameFit = (name: string, room: number, size: number): number => fitSize(name.length, room, { letter: LETTER, least: LEAST, full: size });
+export const nameFit = (name: string, room: number, size: number, least = LEAST): number => fitSize(name.length, room, { letter: LETTER, least, full: size });

@@ -1,5 +1,6 @@
 // The replay stays out of the web first load (docs/BUNDLE.md): it is its own chunk.
 import { createElement } from "react";
+import { View } from "react-native";
 import { reloadAppAsync } from "expo";
 import { ReplayShell } from "@/components/ReplayShell";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
@@ -24,7 +25,9 @@ export function ReplaySlot() {
           retry={{ label: t("common.retry"), a11yLabel: t("replay.retryA11yLabel"), onPress: () => void reloadAppAsync() }}
         />
       ) : (
-        <LoadingBlock label={t("replay.loadingA11yLabel")} />
+        <LoadingBlock label={t("replay.loadingA11yLabel")}>
+          <View />
+        </LoadingBlock>
       )}
     </ReplayShell>
   );

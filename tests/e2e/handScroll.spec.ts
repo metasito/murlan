@@ -2,8 +2,8 @@
 // finger (#531).
 //
 // A three-player deal gives a seat 18 cards and the exchange a nineteenth, the
-// widest hand the game reaches. On the smallest real phone that row does not fit
-// its window, so part of the hand is out of sight and has to be brought in. Reaching for it and
+// widest hand the game reaches. On the smallest real phone, with a notch beside it, that row does not fit
+// its window even at the smallest its cards are drawn, so part of the hand is out of sight and has to be brought in. Reaching for it and
 // rearranging it are then two things one finger has to mean.
 //
 // Only a real touch can tell them apart. Attaching a gesture to the row makes
@@ -18,11 +18,18 @@ import { test, expect } from "./fixtures";
 import { DEAL_SIZE, offlineSave, openSeededGame, resumeSaved, type SaveOptions } from "./helpers/offlineSeed";
 import { PAST_HOLD_MS } from "./helpers/press";
 import { HAND_CARDS, HAND_SELECTED, TABLE } from "./helpers/selectors";
+import { setSafeArea } from "./helpers/safeArea";
 import { atRest } from "./helpers/settle";
 import { SETTINGS_KEY } from "../../lib/storageKeys";
 
+/** Whether GIOCA answers a refused play: what the move asks for stands at its full strength. */
+const refusedAloud = (page: Page) =>
+  page.getByTestId("btn-gioca-sub").evaluateAll((els) => els.some((el) => getComputedStyle(el.parentElement!).opacity === "1"));
+
 /** iPhone SE landscape — the smallest real phone, and the worst case. */
 const VIEWPORT = { width: 568, height: 320 };
+/** What a notch takes of its left side. */
+const NOTCH = 48;
 /** The widest hand anyone holds, whatever §3 says today: the widest deal's, with the exchange's card. */
 const MAX_HAND = DEAL_SIZE[3] + 1;
 /** Hidden past this, `reach` stays a few points above zero, so a row that never moved cannot pass. */
@@ -108,21 +115,22 @@ async function finger(
   // from where the finger is, and one sample is one decision.
   // Paced: Chromium coalesces synthetic touch moves sent back to back, and a
   // drag that arrives as two samples measures two samples.
-  for (let i = 1; i <= 16; i++) {
-    await send("touchMove", from + ((to - from) * i) / 16, y + ((toY - y) * i) / 16);
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    await send("touchMove", from + ((to - from) * i) / steps, y + ((toY - y) * i) / steps);
     await page.waitForTimeout(16);
   }
   await page.waitForTimeout(100);
   await beforeEnd?.();
   await send(end, to);
-  await page.waitForTimeout(400);
 }
 
-async function openBigHand(page: Page, baseURL: string, seats: 2 | 3 | 4 = 2, cards = MAX_HAND): Promise<HandCard[]> {
+async function openBigHand(page: Page, baseURL: string, seats: 2 | 3 | 4 = 2, cards = MAX_HAND, notch = 0): Promise<HandCard[]> {
   await page.setViewportSize(VIEWPORT);
   await openSeededGame(page, baseURL, seats, cards);
   await page.locator(TABLE).waitFor({ timeout: 30_000 });
-  await page.waitForTimeout(1_500);
+  if (notch > 0) await setSafeArea(page, notch, 0, 0);
+  else await atRest(page, HAND_CARDS);
   const row = await handRow(page);
   expect(row.length, "the seeded hand rendered no cards").toBeGreaterThan(4);
   return row;
@@ -133,7 +141,7 @@ test.use({ hasTouch: true });
 test.describe("a hand wider than the phone", () => {
   test("moves under a finger that has not held anything, and reorders under one that held first", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
-    const before = await openBigHand(page, baseURL!);
+    const before = await openBigHand(page, baseURL!, 2, MAX_HAND, NOTCH);
     const win = await handWindow(page);
 
     // No hold in front of it: a player reaching for the far end of their own
@@ -150,6 +158,7 @@ test.describe("a hand wider than the phone", () => {
       holdMs: 0,
     });
 
+    await atRest(page, HAND_CARDS);
     const after = await handRow(page);
     expect(
       after.map((c) => c.label),
@@ -175,6 +184,7 @@ test.describe("a hand wider than the phone", () => {
       holdMs: PAST_HOLD_MS,
     });
 
+    await atRest(page, HAND_CARDS);
     const labels = (await handRow(page)).map((c) => c.label);
     expect(labels, "a card was lost or duplicated by the drag").toHaveLength(before.length);
     expect(
@@ -203,6 +213,7 @@ test.describe("a hand the phone holds whole", () => {
     const last = before[PICKED - 1];
     const stripMid = (i: number) => (before[i].x + before[i + 1].x) / 2;
     await finger(page, { from: stripMid(0), to: stripMid(PICKED - 1), y: first.y, holdMs: 0 });
+    await expect(page.locator(HAND_SELECTED)).toHaveCount(PICKED);
 
     const picked = await page.locator(HAND_SELECTED).evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
     expect(
@@ -221,7 +232,7 @@ const PHONES = [
 
 for (const { name, viewport, playOnLeft } of PHONES) {
   test.describe(`cards dragged out of the hand, ${name}`, () => {
-    const HELD = '[data-testid="held-shadow"]';
+const HELD = '[data-testid="held-shadow"]';
     const FLYING = '[data-testid="flying-card"]';
     /** Over the cloth, clear of the hand. */
     const CLOTH = { x: viewport.width / 2 + 30, y: viewport.height * 0.42 };
@@ -237,12 +248,14 @@ for (const { name, viewport, playOnLeft } of PHONES) {
     /** Every card is in the row, where and as it was. */
     async function expectBack(page: Page, before: HandCard[]): Promise<void> {
       await expect(page.locator(HELD), "a card is still out of the hand").toHaveCount(0);
-      const after = await handRow(page);
-      expect(after.map((c) => c.label)).toEqual(before.map((c) => c.label));
-      after.forEach((c, i) => {
-        expect(Math.abs(c.x - before[i].x), `${c.label} is not back in its slot`).toBeLessThanOrEqual(1);
-        expect(Math.abs(c.y - before[i].y), `${c.label} is not back in its slot`).toBeLessThanOrEqual(1);
-      });
+      await expect(async () => {
+        const after = await handRow(page);
+        expect(after.map((c) => c.label)).toEqual(before.map((c) => c.label));
+        after.forEach((c, i) => {
+          expect(Math.abs(c.x - before[i].x), `${c.label} is not back in its slot`).toBeLessThanOrEqual(1);
+          expect(Math.abs(c.y - before[i].y), `${c.label} is not back in its slot`).toBeLessThanOrEqual(1);
+        });
+      }).toPass({ intervals: [50], timeout: 5_000 });
     }
     const up = (card: HandCard) => ({ from: card.x + 10, y: card.y, to: CLOTH.x, toY: CLOTH.y, holdMs: 0 });
 
@@ -280,7 +293,7 @@ for (const { name, viewport, playOnLeft } of PHONES) {
       await atRest(page, HAND_CARDS);
       const left = await handRow(page);
       await finger(page, up(left[4]));
-      await expect(page.getByTestId("notice-rejectFloat")).toBeVisible();
+      await expect.poll(() => refusedAloud(page), "nothing said why").toBe(true);
       await expectBack(page, left);
     });
 
@@ -292,13 +305,13 @@ for (const { name, viewport, playOnLeft } of PHONES) {
       await expectBack(page, before);
       await finger(page, { ...up(card), end: "touchCancel" });
       await expectBack(page, before);
-      await expect(page.getByTestId("notice-rejectFloat")).toHaveCount(0);
+      expect(await refusedAloud(page), "a card taken home was answered as a play").toBe(false);
 
       await finger(page, {
         ...up(card),
         beforeEnd: () => expect(page.locator('[data-testid="held-armed"]'), "a play the table refuses looks ready").toHaveCSS("opacity", "0"),
       });
-      await expect(page.getByTestId("notice-rejectFloat"), "nothing said why").toBeVisible();
+      await expect.poll(() => refusedAloud(page), "nothing said why").toBe(true);
       await expectBack(page, before);
 
       const labels = before.map((c) => c.label);

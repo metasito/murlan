@@ -1,6 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
+import { roomShape, type RoomShape } from "@/components/parts/roomCloth";
 import { LinearGradient } from "expo-linear-gradient";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -8,11 +9,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import { fetchPictures } from "@/lib/pictures";
 import { Menu, RoomGround, withAlpha } from "@/lib/theme";
 
-type Shape = "wide" | "mid" | "tall";
-/** Each picture's own width over its height: the one nearest a window is stretched to it. */
-const SHAPES: Record<Shape, number> = { wide: 2.1, mid: 1.45, tall: 0.463 };
-
-const INSIDE: Record<HomeMode, Record<Shape, () => number>> = {
+const INSIDE: Record<HomeMode, Record<RoomShape, () => number>> = {
   online: {
     wide: () => require("../../assets/images/room/online_wide.webp") as number,
     mid: () => require("../../assets/images/room/online_mid.webp") as number,
@@ -35,20 +32,15 @@ const INSIDE: Record<HomeMode, Record<Shape, () => number>> = {
   },
 };
 
-function shapeOf({ width, height }: { width: number; height: number }): Shape {
-  const off = (shape: Shape) => Math.abs(Math.log(width / height / SHAPES[shape]));
-  return (Object.keys(SHAPES) as Shape[]).reduce((best, shape) => (off(shape) < off(best) ? shape : best));
-}
-
 /** Fetches the inside of these cards for this window, so the camera finds it drawn. */
 export function warmInsides(modes: readonly HomeMode[], window: { width: number; height: number }): void {
-  const shape = shapeOf(window);
+  const shape = roomShape(window);
   fetchPictures(modes.map((mode) => INSIDE[mode][shape]()));
 }
 
 /** The inside of a way to play's card, as large as the window: what every screen behind the menu stands in. */
 export function Room({ mode }: { mode: HomeMode }) {
-  const shape = shapeOf(useOrientedWindow());
+  const shape = roomShape(useOrientedWindow());
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <LinearGradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />

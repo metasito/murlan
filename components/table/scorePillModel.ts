@@ -19,7 +19,7 @@ const MEASURE_ROUNDING = 1.5;
 /** The bare table the closed pill leaves before the top seat when it says its words in full, in points of the furniture. */
 const FULL_AIR = 44;
 /** The open panel at its narrowest. */
-export const OPEN_W = 180;
+export const OPEN_W = 190;
 /** How far past its width the panel springs as it opens, as a share of its growth, and the air it keeps at that. */
 const OPEN_OVERSHOOT = 0.03;
 const OPEN_AIR = 2;
@@ -29,7 +29,7 @@ const OPEN_RADIUS = 12;
 
 export const PILL_ROW = { x: 5, y: 23, step: 26, h: 25 };
 /** What stands in a row, in the panel's points; a partner's figure stands `tuck` behind the first. */
-export const PILL_ROW_SET = { padL: 7, padR: 8, between: 5, place: 9, figure: 17, tuck: 9, gain: 18, total: 20, small: 12, text: 13, points: 14 };
+export const PILL_ROW_SET = { padL: 7, padR: 8, between: 5, place: 9, figure: 17, tuck: 9, gain: 18, total: 22, small: 13, text: 14.5, points: 15 };
 
 /** What a row takes beside the name of one player, or of a team of `figures`: its points paid stand in a column only while some are. */
 const besideName = (figures: number, gains: boolean) => {
@@ -101,7 +101,7 @@ export type PillWords = Partial<Record<"place" | "total" | "title", number>>;
 export function pricedWords(
   scale: number,
   locale: NoticeLocale,
-  says: { place: string; total: number; of: string } | string,
+  says: { place: string | null; total: number; of: string } | string,
   osFontScale = 1,
   pricing: Pricing = "linear"
 ): PillWords {
@@ -110,9 +110,14 @@ export function pricedWords(
     faceWordsWidth(face, { size: tableFontSize(size, scale) * grown, tracking: 0, upper: false, tabular }, locale, words, pricing);
   if (typeof says === "string") return { title: width("bold", PILL_FACE.of, says) };
   return {
-    place: width("bold", PILL_FACE.place, says.place),
+    ...(says.place !== null && { place: width("bold", PILL_FACE.place, says.place) }),
     total: width("bold", PILL_FACE.total, String(says.total), true) + width("regular", PILL_FACE.of, says.of, true),
   };
+}
+
+/** The words said now, each as wide as it was `drawn` where it has been, else as `priced`. */
+export function measuredWords(priced: PillWords, drawn: PillWords): PillWords {
+  return Object.fromEntries(Object.entries(priced).map(([word, w]) => [word, drawn[word as keyof PillWords] ?? w]));
 }
 
 /** The pill at rest around its words. */
@@ -120,7 +125,7 @@ export function pillAround(pill: PillAnchor, drawn: PillWords): PillAnchor {
   const words = Object.values(drawn).map(Math.ceil);
   if (words.length === 0) return pill;
   const { padL, padR, gap, chipPadH } = PILL_FACE;
-  const around = drawn.title === undefined ? padL + padR + 2 * chipPadH + gap * (words.length - 1) : 2 * padR;
+  const around = drawn.place === undefined ? 2 * padR : padL + padR + 2 * chipPadH + gap * (words.length - 1);
   const need = around * pill.scale + words.reduce((a, b) => a + b, 2 * PILL_BORDER);
   return { ...pill, restW: (need + MEASURE_ROUNDING) / pill.unit };
 }

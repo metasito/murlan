@@ -8,6 +8,7 @@ import {
   type TableDemand,
   buildCombination,
   getCardDisplayRank,
+  getRankStrength,
   getSuitSymbol,
   getValidGivebackCards,
   actingSeat,
@@ -28,8 +29,7 @@ export const TUTORIAL_REFUSAL_KEYS: Partial<Record<PlayButtonLabel, TranslationK
   tooLow: "tutorial.errTooWeak",
 };
 
-// Every card is a literal, so each beat always matches what the player holds.
-// Ids need only be unique within one beat; the same card recurs across beats.
+// A card is known by its id from step to step, so no id recurs within a round.
 function mk(rank: Exclude<Rank, "joker_bw" | "joker_colored">, suit: Suit): Card {
   return { id: `${rank}_${suit}`, suit, rank, isJoker: false };
 }
@@ -44,42 +44,22 @@ const TYPE_LABEL_KEYS: Record<CombinationType, TranslationKey> = {
   royal_straight: "tutorial.typeRoyalStraight",
 };
 
-// InfoBeat and CompleteBeat stay two interfaces: narrowing on `kind` needs one literal tag per member.
-export interface InfoBeat {
-  kind: "info";
-  id: string;
-  title: string;
-  body: string[];
-  cta: string;
-  /** Runs the table's own turn clock under the text, from this many seconds. */
-  clockSeconds?: number;
-  /** Shown as a row of faces under the text. */
-  cards?: Card[];
-}
-
-export interface CompleteBeat {
-  kind: "complete";
-  id: string;
-  title: string;
-  body: string[];
-  cta: string;
-}
-
 export interface PlayBeat {
   kind: "play";
   id: string;
   title: string;
   instruction: string;
-  tip?: string;
+  /** What is left of the round's hand when the step comes. */
   handCards: Card[];
   demand: TableDemand;
   expectedType: CombinationType;
-  highlightIds: string[];
+  /** The cards the step spends, all of them: the steps after it need the rest. None where the answer is to pass. */
+  spends: readonly string[];
   opponentLabel?: string;
-  successNarrative: string;
-  /** Says, as cards are picked up, whether the selection would go — the table's staging. */
-  staged?: boolean;
-  /** Nothing in hand beats the table: the answer is Pass. */
+  /** Said once it is played, where that is more than that it was right. */
+  success?: string;
+  /** The turn's own clock runs round the key. */
+  timed?: boolean;
   passes?: boolean;
 }
 
@@ -90,55 +70,54 @@ export interface ExchangeBeat {
   id: string;
   title: string;
   instruction: string;
-  tip: string;
   state: OpenExchangeState;
-  successNarrative: string;
+  success: string;
 }
 
-export type Beat = InfoBeat | PlayBeat | ExchangeBeat | CompleteBeat;
+export type Beat = PlayBeat | ExchangeBeat;
 
 const threeSpades = mk("3", "spades");
 
-const respondLastPlayed = buildCombination([mk("6", "spades")])!;
+/** One step of the round: what Dea has put down, what the player spends on it, or that they pass. */
+interface Trick {
+  id: "open" | "respond" | "pass" | "pair" | "triple" | "straight" | "royal";
+  dea?: Card[];
+  type: CombinationType;
+  spends: Card[];
+  timed?: boolean;
+}
 
-const bombLastPlayed = buildCombination([
-  mk("7", "diamonds"),
-  mk("8", "spades"),
-  mk("9", "hearts"),
-  mk("10", "clubs"),
-  mk("J", "diamonds"),
-])!;
+/** The round from its first card to the player's last. */
+const ROUND: readonly Trick[] = [
+  { id: "open", type: "single", spends: [threeSpades] },
+  { id: "respond", dea: [mk("6", "spades")], type: "single", spends: [mk("10", "clubs")], timed: true },
+  { id: "pass", dea: [mk("2", "spades")], type: "single", spends: [], timed: true },
+  { id: "pair", dea: [mk("8", "spades"), mk("8", "clubs")], type: "pair", spends: [mk("Q", "diamonds"), mk("Q", "spades")] },
+  { id: "triple", type: "triple", spends: [mk("J", "clubs"), mk("J", "diamonds"), mk("J", "hearts")] },
+  { id: "straight", type: "straight", spends: [mk("5", "clubs"), mk("6", "diamonds"), mk("7", "clubs"), mk("8", "diamonds"), mk("9", "spades")] },
+  {
+    id: "royal",
+    dea: [mk("A", "spades"), mk("A", "hearts"), mk("A", "diamonds"), mk("A", "clubs")],
+    type: "royal_straight",
+    spends: [mk("4", "hearts"), mk("5", "hearts"), mk("6", "hearts"), mk("7", "hearts"), mk("8", "hearts"), mk("9", "hearts")],
+  },
+];
 
-const royalLastPlayed = buildCombination([
-  mk("5", "spades"),
-  mk("5", "hearts"),
-  mk("5", "diamonds"),
-  mk("5", "clubs"),
-])!;
+const inOrder = (cards: readonly Card[]) => [...cards].sort((a, b) => getRankStrength(a.rank) - getRankStrength(b.rank));
 
-const passLastPlayed = buildCombination([mk("2", "spades")])!;
-const stageLastPlayed = buildCombination([mk("7", "spades"), mk("7", "hearts")])!;
-export const CLOCK_DEMO_SECONDS = 10;
+/** What the player holds as the next round is dealt, Dea's best card with it. */
+const NEXT_HAND = inOrder([
+  mk("3", "hearts"), mk("4", "diamonds"), mk("5", "diamonds"), mk("6", "clubs"), mk("6", "hearts"), mk("7", "clubs"), mk("8", "hearts"),
+  mk("8", "diamonds"), mk("9", "spades"), mk("10", "clubs"), mk("10", "hearts"), mk("J", "spades"), mk("Q", "diamonds"), mk("Q", "clubs"),
+  mk("K", "clubs"), mk("A", "hearts"), mk("A", "diamonds"), mk("2", "clubs"), JOKER_COLORED,
+]);
 
-const exchangeWinnerCard = mk("5", "diamonds");
-const exchangeDeadCard = mk("K", "clubs");
-const exchangeThreeHearts = mk("3", "hearts");
 // Rebuilt per render: the player's name is translated, and the locale is not known at import.
 function buildExchangeState(t: TFn): OpenExchangeState {
   return {
     players: [
-      {
-        id: "player_0",
-        name: t("tutorial.you"),
-        hand: [JOKER_COLORED, exchangeWinnerCard, exchangeDeadCard, exchangeThreeHearts],
-        type: "human",
-      },
-      {
-        id: "player_1",
-        name: "Dea",
-        hand: [mk("4", "spades"), mk("7", "spades")],
-        type: "bot",
-      },
+      { id: "player_0", name: t("tutorial.you"), hand: NEXT_HAND, type: "human" },
+      { id: "player_1", name: "Dea", hand: [mk("4", "spades"), mk("7", "spades")], type: "bot" },
     ],
     currentTurnIndex: 0,
     lastPlayedCombination: null,
@@ -154,173 +133,43 @@ function buildExchangeState(t: TFn): OpenExchangeState {
   };
 }
 
+/** The lesson: one round played to its last card, and the card given back after it. */
 export function buildBeats(t: TFn): Beat[] {
+  const plays = ROUND.map(({ id, dea, type, spends, timed }, i): PlayBeat => ({
+    kind: "play",
+    id,
+    title: t(`tutorial.beat.${id}.title`),
+    instruction: t(`tutorial.beat.${id}.instruction`),
+    handCards: inOrder(ROUND.slice(i).flatMap((trick) => trick.spends)),
+    demand: { toBeat: dea ? buildCombination(dea) : null, mustInclude: i === 0 ? threeSpades : null },
+    expectedType: type,
+    spends: spends.map((card) => card.id),
+    opponentLabel: DEA_SAYS[id] && t(DEA_SAYS[id]),
+    success: id === "royal" ? t("tutorial.beat.royal.success") : undefined,
+    timed,
+    passes: spends.length === 0,
+  }));
   return [
-    {
-      kind: "info",
-      id: "welcome",
-      title: t("tutorial.beat.welcome.title"),
-      body: [t("tutorial.beat.welcome.intro")],
-      cards: [JOKER_COLORED, mk("2", "hearts"), mk("A", "spades"), mk("K", "diamonds"), threeSpades],
-      cta: t("tutorial.beat.welcome.cta"),
-    },
-    {
-      kind: "play",
-      id: "open",
-      title: t("tutorial.beat.open.title"),
-      instruction: t("tutorial.beat.open.instruction"),
-      handCards: [threeSpades, mk("4", "diamonds"), mk("7", "hearts")],
-      demand: { toBeat: null, mustInclude: threeSpades },
-      expectedType: "single",
-      highlightIds: [threeSpades.id],
-      successNarrative: t("tutorial.beat.open.successNarrative"),
-    },
-    {
-      kind: "play",
-      id: "respond",
-      title: t("tutorial.beat.respond.title"),
-      instruction: t("tutorial.beat.respond.instruction"),
-      tip: t("tutorial.beat.respond.tip"),
-      handCards: [mk("5", "hearts"), mk("6", "hearts"), mk("9", "clubs"), mk("2", "diamonds")],
-      demand: { toBeat: respondLastPlayed, mustInclude: null },
-      expectedType: "single",
-      highlightIds: [],
-      opponentLabel: t("tutorial.beat.respond.opponentLabel"),
-      successNarrative: t("tutorial.beat.respond.successNarrative"),
-    },
-    {
-      kind: "play",
-      id: "pass",
-      title: t("tutorial.beat.pass.title"),
-      instruction: t("tutorial.beat.pass.instruction"),
-      tip: t("tutorial.beat.pass.tip"),
-      handCards: [mk("4", "diamonds"), mk("8", "clubs"), mk("J", "hearts"), mk("A", "clubs")],
-      demand: { toBeat: passLastPlayed, mustInclude: null },
-      expectedType: "single",
-      highlightIds: [],
-      opponentLabel: t("tutorial.beat.pass.opponentLabel"),
-      successNarrative: t("tutorial.beat.pass.successNarrative"),
-      passes: true,
-    },
-    {
-      kind: "info",
-      id: "clock",
-      title: t("tutorial.beat.clock.title"),
-      body: [t("tutorial.beat.clock.body1"), t("tutorial.beat.clock.body2")],
-      cta: t("tutorial.beat.clock.cta"),
-      clockSeconds: CLOCK_DEMO_SECONDS,
-    },
-    {
-      kind: "play",
-      id: "pair",
-      title: t("tutorial.beat.pair.title"),
-      instruction: t("tutorial.beat.pair.instruction"),
-      handCards: [mk("8", "hearts"), mk("8", "diamonds"), mk("5", "clubs"), mk("4", "clubs")],
-      demand: { toBeat: null, mustInclude: null },
-      expectedType: "pair",
-      highlightIds: [],
-      successNarrative: t("tutorial.beat.pair.successNarrative"),
-    },
-    {
-      kind: "play",
-      id: "stage",
-      title: t("tutorial.beat.stage.title"),
-      instruction: t("tutorial.beat.stage.instruction"),
-      tip: t("tutorial.beat.stage.tip"),
-      handCards: [mk("6", "hearts"), mk("6", "clubs"), mk("9", "diamonds"), mk("9", "spades"), mk("4", "clubs")],
-      demand: { toBeat: stageLastPlayed, mustInclude: null },
-      expectedType: "pair",
-      highlightIds: [],
-      opponentLabel: t("tutorial.beat.stage.opponentLabel"),
-      successNarrative: t("tutorial.beat.stage.successNarrative"),
-      staged: true,
-    },
-    {
-      kind: "play",
-      id: "triple",
-      title: t("tutorial.beat.triple.title"),
-      instruction: t("tutorial.beat.triple.instruction"),
-      handCards: [mk("J", "clubs"), mk("J", "diamonds"), mk("J", "hearts"), mk("3", "diamonds"), mk("6", "clubs")],
-      demand: { toBeat: null, mustInclude: null },
-      expectedType: "triple",
-      highlightIds: [],
-      successNarrative: t("tutorial.beat.triple.successNarrative"),
-    },
-    {
-      kind: "play",
-      id: "straight",
-      title: t("tutorial.beat.straight.title"),
-      instruction: t("tutorial.beat.straight.instruction"),
-      handCards: [
-        mk("5", "spades"),
-        mk("6", "diamonds"),
-        mk("7", "clubs"),
-        mk("8", "clubs"),
-        mk("9", "diamonds"),
-        mk("2", "clubs"),
-      ],
-      demand: { toBeat: null, mustInclude: null },
-      expectedType: "straight",
-      highlightIds: [],
-      successNarrative: t("tutorial.beat.straight.successNarrative"),
-    },
-    {
-      kind: "play",
-      id: "bomb",
-      title: t("tutorial.beat.bomb.title"),
-      instruction: t("tutorial.beat.bomb.instruction"),
-      tip: t("tutorial.beat.bomb.tip"),
-      handCards: [mk("K", "spades"), mk("K", "hearts"), mk("K", "diamonds"), mk("K", "clubs"), mk("A", "clubs")],
-      demand: { toBeat: bombLastPlayed, mustInclude: null },
-      expectedType: "bomb",
-      highlightIds: [],
-      opponentLabel: t("tutorial.beat.bomb.opponentLabel"),
-      successNarrative: t("tutorial.beat.bomb.successNarrative"),
-    },
-    {
-      kind: "play",
-      id: "royal",
-      title: t("tutorial.beat.royal.title"),
-      instruction: t("tutorial.beat.royal.instruction"),
-      tip: t("tutorial.beat.royal.tip"),
-      handCards: [
-        mk("8", "spades"),
-        mk("9", "spades"),
-        mk("10", "spades"),
-        mk("J", "spades"),
-        mk("Q", "spades"),
-        mk("Q", "hearts"),
-      ],
-      demand: { toBeat: royalLastPlayed, mustInclude: null },
-      expectedType: "royal_straight",
-      highlightIds: [],
-      opponentLabel: t("tutorial.beat.royal.opponentLabel"),
-      successNarrative: t("tutorial.beat.royal.successNarrative"),
-    },
+    ...plays,
     {
       kind: "exchange",
       id: "exchange",
       title: t("tutorial.beat.exchange.title"),
       instruction: t("tutorial.beat.exchange.instruction"),
-      tip: t("tutorial.beat.exchange.tip"),
       state: buildExchangeState(t),
-      successNarrative: t("tutorial.beat.exchange.successNarrative"),
-    },
-    {
-      kind: "complete",
-      id: "done",
-      title: t("tutorial.beat.done.title"),
-      body: [
-        t("tutorial.beat.done.body1"),
-        t("tutorial.beat.done.body2"),
-        t("tutorial.beat.done.body3"),
-      ],
-      cta: t("tutorial.beat.done.cta"),
+      success: t("tutorial.beat.exchange.success"),
     },
   ];
 }
 
-function stageBeat(beat: PlayBeat, selectedIds: Set<string>): StagedPlay {
+const DEA_SAYS: Partial<Record<Trick["id"], TranslationKey>> = {
+  respond: "tutorial.beat.respond.opponentLabel",
+  pass: "tutorial.beat.pass.opponentLabel",
+  pair: "tutorial.beat.pair.opponentLabel",
+  royal: "tutorial.beat.royal.opponentLabel",
+};
+
+function stageBeat(beat: PlayBeat, selectedIds: ReadonlySet<string>): StagedPlay {
   return readStagedPlay({
     hand: beat.handCards,
     selectedIds: [...selectedIds],
@@ -347,7 +196,8 @@ function refusalMessage(staged: StagedPlay, demand: TableDemand, t: TFn): string
       );
 }
 
-export function evaluatePlay(selectedIds: Set<string>, beat: PlayBeat, t: TFn): { ok: boolean; message: string } {
+/** `allowed`: the table would take the play, and only the lesson asks for another. */
+export function evaluatePlay(selectedIds: ReadonlySet<string>, beat: PlayBeat, t: TFn): { ok: boolean; allowed?: true; message: string } {
   if (selectedIds.size === 0) {
     return { ok: false, message: t("tutorial.errSelectAtLeastOne") };
   }
@@ -358,28 +208,12 @@ export function evaluatePlay(selectedIds: Set<string>, beat: PlayBeat, t: TFn): 
   }
 
   const combo = buildCombination(staged.cards)!;
-  if (combo.type !== beat.expectedType) {
-    return {
-      ok: false,
-      message: t("tutorial.errWrongExpectedType", { type: t(TYPE_LABEL_KEYS[beat.expectedType]) }),
-    };
+  if (combo.type !== beat.expectedType && !beat.passes) {
+    return { ok: false, allowed: true, message: t("tutorial.errWrongExpectedType", { type: t(TYPE_LABEL_KEYS[beat.expectedType]) }) };
   }
-
-  return { ok: true, message: beat.successNarrative };
-}
-
-export function stagedLine(beat: PlayBeat, selectedIds: Set<string>, done: boolean, t: TFn): string | null {
-  if (!beat.staged || done || selectedIds.size === 0) return null;
-  const staged = stageBeat(beat, selectedIds);
-  return staged.playable
-    ? t("tutorial.stagedReady")
-    : t("tutorial.stagedBlocked", {
-        reason: playRefusalLabel({ refusal: staged.refusal, isMyTurn: true, isFinished: false, openingCard: null }, t),
-      });
-}
-
-export function playEnabled(beat: PlayBeat, selectedIds: Set<string>): boolean {
-  return selectedIds.size > 0 && (!beat.staged || stageBeat(beat, selectedIds).playable);
+  if (staged.cards.some(({ id }) => !beat.spends.includes(id))) return { ok: false, allowed: true, message: t("tutorial.errKeepForLater") };
+  if (selectedIds.size < beat.spends.length) return { ok: false, allowed: true, message: t("tutorial.errPlayThemAll") };
+  return { ok: true, message: beat.success ?? t("tutorial.right") };
 }
 
 export function exchangeHand(beat: ExchangeBeat): { hand: Card[]; receivedId: string } {
@@ -387,7 +221,7 @@ export function exchangeHand(beat: ExchangeBeat): { hand: Card[]; receivedId: st
   return { hand: beat.state.players[winnerIdx].hand, receivedId: cardFromLoser.id };
 }
 
-export function evaluateExchange(selectedIds: Set<string>, beat: ExchangeBeat, t: TFn): { ok: boolean; message: string } {
+export function evaluateExchange(selectedIds: ReadonlySet<string>, beat: ExchangeBeat, t: TFn): { ok: boolean; message: string } {
   const { hand, receivedId } = exchangeHand(beat);
   const selected = hand.find((c) => selectedIds.has(c.id));
   if (!selected) return { ok: false, message: t("tutorial.errSelectCardToReturn") };
@@ -395,7 +229,7 @@ export function evaluateExchange(selectedIds: Set<string>, beat: ExchangeBeat, t
     return { ok: false, message: t(selected.id === receivedId ? "tutorial.errJustReceived" : "tutorial.errExchangeRange") };
   }
   if (applyMove(beat.state, actingSeat(beat.state), { kind: "giveback", cardId: selected.id }).ok) {
-    return { ok: true, message: beat.successNarrative };
+    return { ok: true, message: beat.success };
   }
   return { ok: false, message: t("tutorial.errExchangeGeneric") };
 }

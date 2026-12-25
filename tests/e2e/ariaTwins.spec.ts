@@ -6,9 +6,12 @@
 // lib/a11y.tsx; only a browser knows.
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { settled } from "./helpers/settle";
 import { openSeededGame } from "./helpers/offlineSeed";
 import { Spacing } from "../../lib/tokens";
 import { it as copy } from "../../locales/it";
+
+const SETTLE_CEILING_MS = 2_000;
 
 const BOOLEAN = /^(true|false)$/;
 
@@ -23,12 +26,8 @@ test.describe("the aria twins reach the DOM", () => {
 
     // Named controls rather than a count: an attribute that arrived on something
     // else entirely would satisfy a count and prove nothing about this helper.
-    const logout = page.getByRole("button", { name: "Esci da questo account" });
-    await expect(logout).toBeVisible();
-    await expect(logout).toHaveAttribute("aria-busy", BOOLEAN);
-
-    const reportBug = page.getByRole("button", { name: "Segnala un problema" });
-    await expect(reportBug).toHaveAttribute("aria-expanded", BOOLEAN);
+    const help = page.getByRole("tab", { name: copy["settings.viewHelp"] });
+    await expect(help).toHaveAttribute("aria-selected", "false");
 
     // `aria-pressed` is read off the hand in playedRound.spec.ts; every choice here is a radio.
     await expect(page.getByRole("radio", { name: "Italiano" })).toHaveAttribute(
@@ -40,6 +39,16 @@ test.describe("the aria twins reach the DOM", () => {
     for (const attr of ["aria-valuenow", "aria-valuemin", "aria-valuemax", "aria-valuetext"]) {
       await expect(slider, `${attr} never reached the DOM`).toHaveAttribute(attr, /.+/);
     }
+
+    await help.click();
+    await expect(help).toHaveAttribute("aria-selected", "true");
+    const logout = page.getByRole("button", { name: "Esci da questo account" });
+    await expect(logout).toBeVisible();
+    await expect(logout).toHaveAttribute("aria-busy", BOOLEAN);
+
+    await page.goto(`${baseURL}/rules`);
+    await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
+    await expect(page.getByRole("button", { name: copy["rules.faq.q1"] })).toHaveAttribute("aria-expanded", BOOLEAN);
   });
 
   test("a row of radios is one tab stop that Space and the arrows work", async ({ page, baseURL }) => {
@@ -88,10 +97,13 @@ test.describe("the aria twins reach the DOM", () => {
     expect(clipped.total, "no single-line text found, so this checks nothing").toBeGreaterThan(0);
     expect(clipped.clipped, "a settings label or hint is cut off at 320pt").toEqual([]);
 
-    const row = page.getByTestId(`settings-row-${copy["settings.turnClock"]}`);
-    const words = (await row.getByText(copy["settings.turnClockSubtitle"]).boundingBox())!;
-    const chip = (await row.getByRole("radio").first().boundingBox())!;
-    expect(chip.y - (words.y + words.height), "the chips stand clear of the words above them").toBeGreaterThanOrEqual(Spacing.sm);
+    const clear = () =>
+      page.evaluate(([said, group]) => {
+        const words = [...document.querySelectorAll('[data-testid="settings-scroll"] *')].find((e) => e.childElementCount === 0 && e.textContent === said)!;
+        return document.querySelector(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)!.getBoundingClientRect().top - words.getBoundingClientRect().bottom;
+      }, [copy["settings.turnClockSubtitle"], copy["settings.turnClockA11yLabel"]]);
+    await settled(page, SETTLE_CEILING_MS);
+    expect(await clear(), "the chips stand clear of the words above them").toBeGreaterThanOrEqual(Spacing.sm);
   });
 
   test("a control that stays operable is not announced as disabled", async ({ page, baseURL }) => {

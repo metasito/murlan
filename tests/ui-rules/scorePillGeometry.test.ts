@@ -18,9 +18,9 @@ const close = <T extends object>(actual: T, expected: Partial<Record<keyof T, nu
 
 test("the box grows from the pill to the panel, whose left edge moves in beside the seat it opens over", () => {
   close(scorePillBox(0, PILL), { x: 101, y: 13.4, w: 124, h: 23.7, radius: 12 });
-  close(scorePillBox(0.5, PILL), { x: 131.5, y: 13.4, w: 152, h: 77.85, radius: 12 });
-  close(scorePillBox(1, PILL), { x: 162, y: 13.4, w: 180, h: 132, radius: 12 });
-  close(scorePillBox(1.1, PILL), { x: 162, w: 181.68, h: 132 });
+  close(scorePillBox(0.5, PILL), { x: 131.5, y: 13.4, w: 157, h: 77.85, radius: 12 });
+  close(scorePillBox(1, PILL), { x: 162, y: 13.4, w: 190, h: 132, radius: 12 });
+  close(scorePillBox(1.1, PILL), { x: 162, w: 191.98, h: 132 });
 });
 
 test("the pill is as wide as its words, its padding and its chip, and grows rightward", () => {
@@ -45,6 +45,11 @@ test("the pill's widest rest holds its words in every language, and its brief on
       assert.ok(at(place, of) <= REST_W.full, `${locale}, ${place}: ${at(place, of)}`);
       assert.ok(at(`${position}°`, "/21") <= REST_W.brief, `${locale}, ${position}: ${at(`${position}°`, "/21")}`);
     }
+  for (const locale of SUPPORTED_LOCALES) {
+    const at = (of: string) => pillAround(PILL, pricedWords(1, locale, { place: translate(locale, "scorePill.us"), total: 48, of })).restW;
+    assert.ok(at(`  ${translate(locale, "scorePill.them")} 48`) <= REST_W.full, `${locale}, two teams`);
+    assert.ok(at(" – 48") <= REST_W.brief, `${locale}, two teams in brief`);
+  }
 });
 
 test("the words are priced as the table's text grows them: with the OS setting up to the table's cap, and the title where the viewer holds no seat", () => {
@@ -63,7 +68,7 @@ test("the score's digits are priced at the one width they are drawn at, so a poi
 
 test("the press target is 48 pt tall around the pill at rest, and the panel itself when open", () => {
   close(scorePillHitBox(0, PILL, 48), { x: 101, y: 1.25, w: 124, h: 48 });
-  close(scorePillHitBox(1, PILL, 48), { x: 162, y: 1.25, w: 180, h: 144.15 });
+  close(scorePillHitBox(1, PILL, 48), { x: 162, y: 1.25, w: 190, h: 144.15 });
 });
 
 test("the chip fades out in the first third of the open, the panel in from .3 to .8", () => {
@@ -93,8 +98,7 @@ test("the most a round pays, and three digits of points, stand whole in their co
 
 test("a team's name stands whole beside its two players, in every language", () => {
   for (const locale of SUPPORTED_LOCALES)
-    for (const team of ["A", "B"]) {
-      const name = translate(locale, "lobby.team", { team });
+    for (const name of [...["A", "B"].map((team) => translate(locale, "lobby.team", { team })), translate(locale, "scorePill.us"), translate(locale, "scorePill.them")]) {
       const width = faceWordsWidth("bold", { size: PILL_ROW_SET.text, tracking: 0, upper: false }, locale, name);
       assert.ok(width <= rowNameRoom(2, true), `${name}: ${width} in ${rowNameRoom(2, true)}`);
     }
@@ -119,7 +123,7 @@ test("beside a medal with room to spare the panel is full size, and past it the 
   const wide = { ...PILL, restW: 157 };
   const drawn = scorePillBox(1.1, { ...wide, fit: pillFit(wide, 314, LOW, 4) });
   close({ air: 314 - drawn.x - drawn.w }, { air: 2 });
-  close(scorePillBox(1, { ...PILL, fit }), { w: 180 * fit, h: 132 * fit });
+  close(scorePillBox(1, { ...PILL, fit }), { w: 190 * fit, h: 132 * fit });
 });
 
 test("over the pile the whole panel is drawn small enough to end above it", () => {

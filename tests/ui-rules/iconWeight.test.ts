@@ -19,17 +19,16 @@ const SMALL_MARK = "a state mark of 14 pt or less";
 const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/screens/FriendsScreen.tsx person-add": [1, GOLD_CTA],
   "components/screens/FriendsScreen.tsx search": [1, GOLD_CTA],
-  "components/RulesScreen.tsx school": [1, GOLD_CTA],
+  "components/RulesCards.tsx school": [1, GOLD_CTA],
   "components/ErrorFallback.tsx refresh": [1, GOLD_CTA],
   "components/ReplayControls.tsx pause": [1, GOLD_CTA],
   "components/ReplayControls.tsx play": [1, GOLD_CTA],
-  "components/ReplayControls.tsx flame": [2, SMALL_MARK],
   "components/ReplayControls.tsx star": [1, SMALL_MARK],
-  "components/table/notices/hud.tsx star": [1, SMALL_MARK],
-  "components/table/notices/hud.tsx warning": [1, SMALL_MARK],
-  "components/table/notices/netNotes.tsx checkmark-circle": [1, SMALL_MARK],
+  "components/parts/Note.tsx checkmark": [1, SMALL_MARK],
+  "components/parts/Note.tsx alert": [1, SMALL_MARK],
+  "components/parts/Note.tsx close": [1, SMALL_MARK],
+  "components/FriendFigure.tsx checkmark": [1, SMALL_MARK],
   "components/table/notices/netNotes.tsx flag": [1, SMALL_MARK],
-  "components/table/notices/pileNotices.tsx star": [1, SMALL_MARK],
   "components/table/notices/tableLines.tsx checkmark-circle": [1, SMALL_MARK],
 };
 

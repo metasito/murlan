@@ -13,3 +13,10 @@ They are not baked by `scripts/bake-card-art.mjs` and sit in their own folder,
 so `tests/tooling/cardArt.test.ts` does not expect them. Without colour vision
 the two are told apart by the star under the index: filled for the coloured
 joker, open for the black one.
+
+## Large backs (`large/`)
+
+The five backs at 630 × 882, for the one page that shows a back as its subject.
+`scripts/bake-card-art.mjs` bakes them with the table's backs, from the logo's
+hat in `scripts/art/back_hat_large.webp`. The page requires them itself: they
+stay out of `BACK_ART` in `components/CardView.tsx`, which loads with the table.

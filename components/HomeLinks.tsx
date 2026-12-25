@@ -1,12 +1,14 @@
 import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { Avatar } from "@/components/Avatar";
 import { linkTall, type HomeLayout } from "@/components/homeCardField";
+import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, Menu, Opacity, pressDim, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, FontSize, Menu, Opacity, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { boxStyle } from "@/components/boxStyle";
 
 const GLYPH_BOX = "0 0 24 24";
@@ -49,6 +51,7 @@ const GLYPHS: Record<"customize" | "signIn" | "friends" | "ranking" | "rules" | 
 const GAP = 28;
 const GLYPH_GAP = 7;
 const NAME_MAX = 96;
+const SINK = { travel: 2, shrink: 0.03 };
 const BADGE = 18;
 const BADGE_MAX = 9;
 const TEXT_MIN = 14;
@@ -76,10 +79,13 @@ interface LinkProps {
 function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReason, strong = false, onPress, layout, beside }: LinkProps & { layout: HomeLayout; /** Its word beside the glyph, not under it. */ beside: boolean }) {
   const { k } = layout;
   const off = offReason !== undefined;
+  const { sunk, sink } = useSink(SINK.travel, SINK.shrink);
   const size = beside ? linkTall(k) : UPRIGHT_GLYPH;
   return (
     <Pressable
       testID={testID}
+      onPressIn={sink.onPressIn}
+      onPressOut={sink.onPressOut}
       onPress={() => {
         uiFeedback("light");
         onPress();
@@ -87,8 +93,9 @@ function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReaso
       disabled={off}
       accessibilityLabel={off ? `${label}. ${offReason}` : label}
       {...a11yState({ role: "button", disabled: off })}
-      style={pressDim(beside ? [styles.link, { gap: GLYPH_GAP * k }] : styles.uprightLink, off && styles.off)}
+      style={[beside ? styles.link : styles.uprightLink, off && styles.off]}
     >
+      <Animated.View style={[beside ? [styles.linkInner, { gap: GLYPH_GAP * k }] : styles.uprightInner, sunk]}>
       <View {...a11yHidden()}>
         {face ?? (
           <Svg width={size} height={size} viewBox={GLYPH_BOX} preserveAspectRatio="xMidYMid meet" fill="none" stroke={Menu.words} strokeWidth={GLYPH_STROKE} strokeLinecap="round" strokeLinejoin="round">
@@ -110,6 +117,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReaso
       >
         {text}
       </Text>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -120,7 +128,7 @@ export function HomeLinks({
   username,
   unknown,
   friendRequests,
-  offline,
+  offReason,
   onProfile,
   onSignIn,
   onFriends,
@@ -136,7 +144,8 @@ export function HomeLinks({
   /** The server has not said yet who is playing, so nobody is asked to sign in. */
   unknown: boolean;
   friendRequests: number;
-  offline: boolean;
+  /** Why what needs the server is off, when it is. */
+  offReason?: string;
   onProfile: () => void;
   onSignIn: () => void;
   onFriends: () => void;
@@ -149,7 +158,6 @@ export function HomeLinks({
 }) {
   const { t, tn } = useTranslation();
   const { landscape, k, links } = layout;
-  const offReason = offline ? t("offlineBanner.text") : undefined;
   const signedIn = username !== undefined;
   const link = (props: LinkProps) => <HomeLink {...props} beside={landscape || tall} layout={layout} />;
 
@@ -229,17 +237,20 @@ const styles = StyleSheet.create({
   row: { position: "absolute", flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   wrapped: { position: "absolute", flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
   group: { flexDirection: "row", alignItems: "center" },
-  link: { flexDirection: "row", alignItems: "center", minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN },
+  link: { justifyContent: "center", minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN },
   column: { flex: 1 },
   /** The room of the friends and the ranking, so nothing moves once the server says who is playing. */
   columns: { flex: 2 },
-  uprightLink: { alignItems: "center", justifyContent: "center", gap: Spacing.xs, minHeight: TOUCH_TARGET_MIN },
+  uprightLink: { alignItems: "center", justifyContent: "center", minHeight: TOUCH_TARGET_MIN },
+  linkInner: { flexDirection: "row", alignItems: "center" },
+  uprightInner: { alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
   off: { opacity: Opacity.disabled },
   text: { fontFamily: Font.textStrong, color: Menu.words },
   strong: { fontFamily: Font.small },
   badge: {
     position: "absolute",
-    top: -BADGE / 2,
+    // Low enough to stand clear of the gold key over the row on the lowest phone.
+    top: -Spacing.xs,
     right: -BADGE / 2,
     minWidth: BADGE,
     minHeight: BADGE,

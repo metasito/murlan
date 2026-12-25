@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
-import { RoundVote } from '@/components/table/notices/netNotes';
+import { OnwardKey } from '@/components/table/actions';
 import { TurnChip } from '@/components/table/notices/hud';
 import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { cardSpokenName } from '@/lib/cardNames';
@@ -80,7 +80,7 @@ async function roundEnd(x: (last: GameState) => Extra): Promise<string[]> {
   });
 }
 
-const voteNote = (votes: number, voted: boolean) => <RoundVote scale={1} votes={votes} voted={voted} total={3} onPress={noop} />;
+const voteNote = (votes: number, voted: boolean) => <OnwardKey ready={{ votes, voted, total: 3 }} testID="next" a11yLabel="Next" size={50} width={100} scale={1} onPress={noop} />;
 
 let round: string[] | undefined;
 const botSounds = async () => (round ??= await botRoundSounds());
@@ -107,7 +107,7 @@ const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]
   roomFull: { sounds: ['room_full'], run: () => heard(voteNote(2, false), async (r) => { await r.rerender(voteNote(3, true)); }) },
   clockRunningOut: {
     sounds: ['clockRunningOut'],
-    run: () => heard(<TurnChip seconds={CLOCK_RUNNING_OUT_SECONDS + 3} active resetKey="t" scale={1} chipText={null} spokenSeat="" />, () => settle(2000)),
+    run: () => heard(<TurnChip seconds={CLOCK_RUNNING_OUT_SECONDS + 3} active resetKey="t" scale={1} spokenSeat="" />, () => settle(2000)),
   },
 };
 

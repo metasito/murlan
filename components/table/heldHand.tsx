@@ -14,9 +14,13 @@ import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
 import { boxStyle } from "@/components/boxStyle";
 
-/** The seat's beats as the hand's live pose, each from wherever the last one stands, and always back to rest: down while its seat has passed. */
+/** How far up a hand is held while its seat is on move. */
+const HELD_READY = 1;
+
+/** The seat's beats as the hand's live pose, each from wherever the last one stands, and back to how it stands: held up while its seat is on move, down once it has passed. */
 function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
-  const lift = useOwnedValue(REST.lift);
+  const stands = onTurn ? HELD_READY : REST.lift;
+  const lift = useOwnedValue(stands);
   const low = useOwnedValue(passed ? 1 : REST.low);
   const reduceMotion = usePrefersReducedMotion();
   const last = useRef<HandState | null>(null);
@@ -26,11 +30,14 @@ function useHandBeats({ held, dealing, onTurn, passed }: HandState) {
     last.current = now;
     if (was && was.passed !== passed) low.set(withTiming(passed ? 1 : REST.low, { duration: motionMs("shift", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
     const beat = was && !reduceMotion ? beatFor(was, now) : null;
-    if (!beat) return;
+    if (!beat) {
+      if (was && was.onTurn !== onTurn) lift.set(withTiming(stands, { duration: motionMs("shift", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
+      return;
+    }
     const out = { duration: motionMs(beat.out, reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
     const back = { duration: motionMs(beat.back, reduceMotion), easing: Easing.inOut(Easing.cubic), reduceMotion: ReduceMotion.Never };
-    lift.set(withSequence(withTiming(beat.lift, out), withTiming(REST.lift, back)));
-  }, [held, dealing, onTurn, passed, reduceMotion, lift, low]);
+    lift.set(withSequence(withTiming(beat.lift, out), withTiming(stands, back)));
+  }, [held, dealing, onTurn, passed, stands, reduceMotion, lift, low]);
   return { lift, low };
 }
 

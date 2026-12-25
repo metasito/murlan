@@ -1,5 +1,5 @@
-// The tutorial offer is the first thing on How to play, and the rules are
-// readable under it without another tap. react-test-renderer never runs
+// The tutorial offer and what beats what are the first things on How to play,
+// both on screen without a tap or a scroll. react-test-renderer never runs
 // flexbox, so only a browser can say whether the offer and the first rules
 // section are both actually on screen — in either orientation.
 //
@@ -18,7 +18,7 @@ const VIEWPORTS = [
 ];
 
 for (const vp of VIEWPORTS) {
-  test(`how to play — the tutorial is offered above readable rules in ${vp.name}`, async ({
+  test(`how to play — the tutorial is offered beside readable rules in ${vp.name}`, async ({
     page,
     baseURL,
   }) => {
@@ -32,14 +32,6 @@ for (const vp of VIEWPORTS) {
 
     const ctaBox = (await cta.boundingBox())!;
     expect(ctaBox.height).toBeGreaterThanOrEqual(44);
-
-    // Readable below without another tap: the rank reference is already laid
-    // out, and it sits under the offer rather than above it.
-    const ranks = page.getByText("Forza delle carte", { exact: false }).first();
-    const ranksBox = (await ranks.boundingBox())!;
-    expect(ranksBox.y).toBeGreaterThan(ctaBox.y);
-
-    await ranks.scrollIntoViewIfNeeded();
-    await expect(ranks).toBeInViewport();
+    await expect(page.getByTestId("rules-values")).toBeInViewport({ ratio: 1 });
   });
 }

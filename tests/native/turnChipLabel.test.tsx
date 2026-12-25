@@ -6,7 +6,7 @@
 // second stop for the same sentence.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, render, screen, within } from '@testing-library/react-native';
 
 import { TurnChip } from '@/components/table/notices/hud';
 import { bootFeedback, ctxAt, effects, haptics, soundOf } from './helpers/feedback';
@@ -14,9 +14,9 @@ import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
 import { tn } from '@/lib/i18n';
 
 const CLOCK_SECONDS = 30;
-/** What the group's name says of the turn, and a sentence its plate may read meanwhile. */
+/** What the group's name says of the turn, and the words its plate reads once the link is back. */
 const SPOKEN_SEAT = "It's your turn.";
-const DRAWN_SEAT = 'Round over';
+const BACK = { state: 'back', text: 'Back online' } as const;
 
 const secondsLeft = (n: number) => tn('gameTable.a11ySecondsLeft', n);
 /** Whole seconds into the last ones, past the moment the ticks start. */
@@ -29,8 +29,6 @@ const chip = (active = true) => (
     active={active}
     resetKey="turn-1"
     scale={1}
-    counted
-    chipText={DRAWN_SEAT}
     spokenSeat={SPOKEN_SEAT}
   />
 );
@@ -52,15 +50,12 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
-  it('offers neither its drawn words nor its digit as a second stop', async () => {
-    const r = await render(chip());
-    expect(screen.queryByText(DRAWN_SEAT)).toBeNull();
-    expect(screen.queryByText(String(CLOCK_SECONDS))).toBeNull();
+  it('does not offer its drawn words as a second stop', async () => {
+    const r = await render(<TurnChip seconds={CLOCK_SECONDS} active resetKey="turn-1" scale={1} spokenSeat={SPOKEN_SEAT} connection={BACK} />);
+    const plate = screen.getByTestId('notice-turn', { includeHiddenElements: true });
+    expect(within(plate).queryByText(BACK.text)).toBeNull();
     // Withdrawn from a reader, still drawn on the screen.
-    expect(screen.queryByText(DRAWN_SEAT, { includeHiddenElements: true })).not.toBeNull();
-    expect(
-      screen.queryByText(String(CLOCK_SECONDS), { includeHiddenElements: true })
-    ).not.toBeNull();
+    expect(within(plate).queryByText(BACK.text, { includeHiddenElements: true })).not.toBeNull();
     await r.unmount();
   });
 
@@ -119,7 +114,7 @@ describe('the turn chip', () => {
   });
 
   const keyed = (resetKey: string, seconds = CLOCK_SECONDS) => (
-    <TurnChip seconds={seconds} active resetKey={resetKey} scale={1} chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
+    <TurnChip seconds={seconds} active resetKey={resetKey} scale={1} spokenSeat={SPOKEN_SEAT} />
   );
   const runFor = async (ms: number) => {
     for (let at = 0; at < ms; at += 1000) {
@@ -171,8 +166,7 @@ describe('the turn chip', () => {
         resetKey="turn-1"
         onExpire={onExpire}
         scale={1}
-        chipText={DRAWN_SEAT}
-        spokenSeat={SPOKEN_SEAT}
+            spokenSeat={SPOKEN_SEAT}
       />
     );
     const advance = async (ms: number) => {
@@ -211,19 +205,19 @@ describe('the turn chip', () => {
     await r.unmount();
   });
 
-  it('counts a clock that does not warn down to the end in silence, its seconds still drawn', async () => {
+  it('counts a clock that does not warn down to the end in silence, its seconds still in its name', async () => {
     const r = await render(
-      <TurnChip seconds={CLOCK_SECONDS} active warns={false} resetKey="vote" scale={1} counted chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
+      <TurnChip seconds={CLOCK_SECONDS} active warns={false} resetKey="vote" scale={1} spokenSeat={SPOKEN_SEAT} />
     );
     await runFor((CLOCK_SECONDS - 1) * 1000);
-    expect(screen.queryByText('1', { includeHiddenElements: true })).not.toBeNull();
+    expect(screen.getByLabelText(/ 1 second left/)).toBeTruthy();
     expect(clockVoices()).toHaveLength(0);
     await r.unmount();
   });
 
   it('cuts the alarm when the clock stops warning mid-sound', async () => {
     const warning = (warns: boolean) => (
-      <TurnChip seconds={CLOCK_SECONDS} active warns={warns} resetKey="vote" scale={1} counted chipText={DRAWN_SEAT} spokenSeat={SPOKEN_SEAT} />
+      <TurnChip seconds={CLOCK_SECONDS} active warns={warns} resetKey="vote" scale={1} spokenSeat={SPOKEN_SEAT} />
     );
     const r = await render(warning(true));
     await runFor((CLOCK_SECONDS - CLOCK_RUNNING_OUT_SECONDS) * 1000);

@@ -9,11 +9,14 @@ import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
 import { homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
+import { flownOut, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
+import { Room } from "@/components/parts/Room";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
@@ -28,6 +31,7 @@ import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { clamp01 } from "@/lib/timeline/easing";
 import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
@@ -45,7 +49,6 @@ import {
   Spacing,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
-import { clamp01 } from "@/lib/timeline/easing";
 
 const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
 
@@ -62,81 +65,57 @@ function useFriendRequestCount() {
   return data.length;
 }
 
-/** What stands under the title is set as large as the sentence it replaces. */
-const noticeText = ({ words }: HomeLayout) => ({ fontSize: words.line, lineHeight: words.line * LINE_LEADING });
-
-/** No connection, said where the ways to play are, with the one that still works named. */
-function HomeOfflineNotice({ layout }: { layout: HomeLayout }) {
+/** No connection, or no answer from the server, said where the ways to play are, with the one that still works named. */
+function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayout }) {
   const { t } = useTranslation();
-  const title = t("offlineBanner.text");
   const body = t("offlineBanner.homeBody");
-  const size = { fontSize: NOTICE_TEXT, lineHeight: NOTICE_TEXT * NOTICE_LEADING };
-  const { h, title: titleSize } = layout.words;
-  // The waiting cards say it too, so a short window keeps the sentence.
-  const titled = h - titleSize * TITLE_LEADING >= NOTICE_LINES * size.lineHeight;
+  const text = NOTICE_TEXT * Math.max(1, layout.k);
+  const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
+  const { w, lineW } = layout.words;
   return (
-    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.w }}>
+    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(w, Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
-      {titled && (
-        <Text style={[styles.noticeTitle, size]} {...a11yHidden()}>
-          {title}
-        </Text>
-      )}
       <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
-        {body}
+        <Text style={styles.noticeTitle}>{title}.</Text> {body}
       </Text>
     </View>
   );
 }
 
 /**
- * An invitation, where the player already is, with the join on it.
- *
- * The join cannot happen here: `joinRoom` lives in `OnlineGameContext`, whose
- * provider is mounted inside the `(online)` group alone, and hoisting it would
- * put a socket-backed game context above every signed-out screen. So the tap
- * records which room the player asked for and the online group performs it —
- * `SocketContext` sits above the whole app, so nothing is carried across the
- * route and a back-navigation cannot re-trigger the join.
+ * Whose invitation it is, in the title's place. The join cannot happen here: `joinRoom` lives in
+ * `OnlineGameContext`, whose provider is mounted inside the `(online)` group alone. So the button
+ * records which room was asked for, and the online group performs it.
  */
-function HomeInvite({ from, roomCode, layout }: { from: string; roomCode: string; layout: HomeLayout }) {
+function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const { t } = useTranslation();
-  const { accept: acceptInvite } = useInvites();
-  const [before, after] = t("home.inviteWaiting", { name: NAME_HERE }).split(NAME_HERE).map((words) => words.trim());
-  const line = { numberOfLines: 1 };
-  const size = noticeText(layout);
-  const width = layout.words.w - CARD_CLEAR;
-  // Where the sentence would leave no room for a name, the name stands alone beside the button.
-  const least = (before.length + after.length + Math.min(from.length, INVITE_NAME_MIN)) * size.fontSize + t("home.inviteJoin").length * FontSize.md;
-  const said = least * INVITE_LETTER + INVITE_GAP + 2 * Spacing.md <= width;
+  const said = t("home.inviteWaiting", { name: from });
+  const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
+  const { title, w } = layout.words;
+  const fits = fitSize(said.length, w, { letter: INVITE_LETTER, least: 0, full: title });
+  // A long name goes over to a line of its own: the two stand in the height of a title.
+  const size = fits >= title * INVITE_LEAST ? fits : fitSize(from.length, w, { letter: INVITE_LETTER, least: FontSize.xs, full: title / 2 });
+  const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
   return (
-    <View style={[styles.invite, useTextRoom() > 1 && styles.inviteWraps, { marginTop: layout.words.under, maxWidth: width }]}>
-      <View testID="home-invite" style={styles.inviteBox} {...a11yGroup(t("home.inviteWaiting", { name: from }))}>
-        <View style={[styles.inviteLine, { gap: size.fontSize * INVITE_SPACE }]} {...a11yHidden()}>
-          {said && !!before && <Text {...line} style={[styles.inviteText, size]}>{before}</Text>}
-          <Text {...line} style={[styles.inviteText, styles.inviteName, size]}>{from}</Text>
-          {said && !!after && <Text {...line} style={[styles.inviteText, size]}>{after}</Text>}
-        </View>
+    <>
+    <A11yStatus label={said} />
+    <View testID="home-invite" style={{ minHeight: title * TITLE_LEADING }} {...a11yGroup(said)}>
+      <View style={[styles.inviteLine, { columnGap: size * INVITE_SPACE }]} {...a11yHidden()}>
+        {!!before && <Text numberOfLines={1} style={[styles.inviteText, line]}>{before}</Text>}
+        <Text numberOfLines={1} style={[styles.inviteText, styles.inviteName, line]}>{from}</Text>
+        {!!after && <Text numberOfLines={1} style={[styles.inviteText, line]}>{after}</Text>}
       </View>
-      <WordKey
-        testID="home-invite-join"
-        text={t("home.inviteJoin")}
-        feedback="medium"
-        onPress={() => {
-          acceptInvite(roomCode);
-          router.push("/(online)");
-        }}
-      />
     </View>
+    </>
   );
 }
 
 /** A small key under the title, beside or in place of its sentence. */
-function WordKey({ text, label = text, testID, feedback, onPress }: { text: string; label?: string; testID: string; feedback?: "medium"; onPress: () => void }) {
+function WordKey({ text, label = text, testID, k, onPress }: { k: number; text: string; label?: string; testID: string; onPress: () => void }) {
   return (
-    <SlabKey testID={testID} label={label} feedback={feedback} onPress={onPress} face={WORD_KEY_H * Math.max(1, useFontScale())} style={styles.wordKey}>
+    <SlabKey testID={testID} label={label} onPress={onPress} face={WORD_KEY_H * Math.max(1, k) * Math.max(1, useFontScale())} style={styles.wordKey}>
       <View style={styles.wordKeyText}>
-        <SlabText size={FontSize.md}>{text}</SlabText>
+        <SlabText size={FontSize.md * Math.max(1, k)}>{text}</SlabText>
       </View>
     </SlabKey>
   );
@@ -144,16 +123,19 @@ function WordKey({ text, label = text, testID, feedback, onPress }: { text: stri
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, unanswered } = useAuth();
   // Until the server has answered for a session this device has no copy of, home is laid out signed
   // out and says neither.
-  const unknown = authLoading && !user;
+  const unknown = (authLoading || unanswered) && !user;
   const tutorialDecided = useRef(false);
   const { hasSavedGame, resumeGame, resetGame } = useLocalSession();
   const { showNotification } = useNotification();
-  const { invites: gameInvites } = useInvites();
+  const { invites: gameInvites, accept: acceptInvite, shownHere } = useInvites();
   const { t, locale } = useTranslation();
-  const offline = useDeviceOffline();
+  const noInternet = useDeviceOffline();
+  // A server that does not answer leaves the same ways to play as no connection, and is called what it is.
+  const offline = noInternet || unanswered;
+  const lost = t(noInternet ? "offlineBanner.text" : "home.serverSilent");
   const { width, height } = useOrientedWindow();
   const tall = useTextRoom();
   const layout = tallHome(homeLayout({ width, height }, insets), tall);
@@ -209,7 +191,21 @@ export default function HomeScreen() {
     });
   }, [authLoading, user]);
 
-  const menu = homeMenu({ savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline, chosen });
+  // The most recent, because an invitation that has just arrived is the one the player is looking
+  // for. `SocketContext` appends.
+  const invite = gameInvites.at(-1) ?? null;
+  const [heard, setHeard] = useState<string | null>(null);
+  if ((invite?.roomCode ?? null) !== heard) {
+    setHeard(invite?.roomCode ?? null);
+    if (invite && !activeRoom) setChosen("friends");
+  }
+  const saysInvites = homeFocused && !offline;
+  useEffect(() => {
+    shownHere(saysInvites);
+    return () => shownHere(false);
+  }, [saysInvites, shownHere]);
+
+  const menu = homeMenu({ savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline, invited: !!invite, chosen });
   const front = menu.cards.findIndex((card) => card.mode === menu.front);
   const turn = useOwnedValue(front);
   const { stage } = useOpening();
@@ -225,7 +221,8 @@ export default function HomeScreen() {
   const settled = stage === "done";
   const cloth = useChosenCloth();
   useEffect(() => {
-    if (!settled || !rooms) return;
+    // Nothing is fetched or drawn behind a game.
+    if (!settled || !rooms || !homeFocused) return;
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
@@ -234,12 +231,27 @@ export default function HomeScreen() {
       fetchPictures([...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]);
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
-  }, [cloth, height, locale, offline, rooms, settled, width]);
+  }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
-  const { flight, trip, enter, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1);
+  const [risen, setRisen] = useState<HomeMode | null>(null);
+  const choose = (mode: HomeMode) => {
+    setRisen(null);
+    setChosen(mode);
+  };
+  const { flight, trip, passing, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+    setRisen(mode);
+    setChosen(mode);
+  });
+  const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
+  useStandsUnderPages(menu.front, flight);
+  const closeSettings = (then?: () => void) =>
+    flownOut(() => {
+      setSettingsVisible(false);
+      then?.();
+    });
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
@@ -255,7 +267,7 @@ export default function HomeScreen() {
     let next = front;
     do next = (next + by + count) % count;
     while (menu.cards[next].unreachable);
-    setChosen(menu.cards[next].mode);
+    choose(menu.cards[next].mode);
   };
   const arrows = useRef(step);
   useEffect(() => {
@@ -274,10 +286,10 @@ export default function HomeScreen() {
   // Resuming restores the context first; the table renders from what it finds.
   const signInFor = (next: string) => () => router.push({ pathname: "/auth", params: { next } });
   const go: Record<HomeAction, () => void> = {
-    returnToTable: () => router.push("/(online)"),
+    returnToTable: () => dive("online", () => router.push("/(online)")),
     resume: () => {
       if (resumeOrDiscard({ resumeGame, resetGame })) {
-        router.push("/game");
+        dive("offline", () => router.push("/game"));
         return;
       }
       showNotification({
@@ -285,6 +297,11 @@ export default function HomeScreen() {
         title: t("offlineGame.saveDiscardedTitle"),
         message: t("offlineGame.resumeUnavailableBody"),
       });
+    },
+    join: () => {
+      if (!invite) return;
+      acceptInvite(invite.roomCode);
+      dive("friends", () => router.push("/(online)"));
     },
     offline: () => enter("offline"),
     friends: () => enter("friends"),
@@ -296,6 +313,7 @@ export default function HomeScreen() {
   const label: Record<HomeAction, string> = {
     returnToTable: t("home.returnToTable"),
     resume: t("home.resumeGame"),
+    join: t("home.inviteJoin"),
     offline: t("lobby.titleVsBot"),
     friends: t("onlineLobby.title"),
     online: t("quickmatch.title"),
@@ -307,36 +325,38 @@ export default function HomeScreen() {
   const actionText = plain ? t("gameTable.playLabelGioca") : menu.actionNeedsAccount ? t("home.playOnlineSignedOut") : label[menu.action];
   const actionLabel = menu.actionNeedsAccount
     ? `${label[menu.action]}. ${actionText}`
-    : menu.action === "returnToTable"
+    : menu.action === "join" && invite
+      ? `${actionText}. ${t("home.inviteWaiting", { name: invite.from })}`
+      : menu.action === "returnToTable"
       ? `${actionText}. ${t("home.returnToTableSublabel")}`
       : label[menu.action];
 
-  // The most recent, because an invitation that has just arrived is the one
-  // the player is looking for. `SocketContext` appends.
-  const invite = gameInvites.at(-1) ?? null;
   const underFront = offline ? (
-    <HomeOfflineNotice layout={layout} />
-  ) : invite ? (
-    <HomeInvite from={invite.from} roomCode={invite.roomCode} layout={layout} />
+    <HomeOfflineNotice title={lost} layout={layout} />
+  ) : menu.offersOwnRoom ? (
+    <View style={{ marginTop: layout.words.under }}>
+      <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />
+    </View>
   ) : menu.offersNewMatch ? (
     <View style={{ marginTop: layout.words.under }}>
-      <WordKey testID="home-new-match" text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
+      <WordKey testID="home-new-match" k={layout.k} text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
     </View>
   ) : menu.action === "returnToTable" ? (
     t("home.returnToTableSublabel")
   ) : null;
 
   const words = menu.cards.map(({ mode }) => ({
-    title: t(HOME_MODES[mode].title),
+    title: mode === menu.front && menu.offersOwnRoom && invite ? <HomeInvite from={invite.from} layout={layout} /> : t(HOME_MODES[mode].title),
     under: (mode === menu.front && underFront) || t(HOME_MODES[mode].line),
   }));
   const cards = menu.cards.map(({ mode, locked, unreachable }) => {
-    const reason = unreachable ? t("offlineBanner.text") : locked ? t("home.requiresAccount") : undefined;
+    const reason = unreachable ? lost : locked ? t("home.requiresAccount") : undefined;
     return {
       mode,
       name: nameLines(t(HOME_MODES[mode].title), layout.cards.name.lines),
       label: reason ? `${label[mode]}. ${reason}` : label[mode],
-      unreachable: unreachable ? t("offlineBanner.text") : undefined,
+      unreachable,
+      guest: mode === "friends" && !offline ? invite?.from : undefined,
     };
   });
 
@@ -345,19 +365,19 @@ export default function HomeScreen() {
 
   return (
     <View role="main" style={styles.container}>
-      <HomeBackdrop mode={menu.front} flight={flight} />
+      <HomeBackdrop mode={menu.front} turn={turn} warm={warm && !offline} flight={flight} />
       <View testID="home-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <TallRoom by={tall} height={layout.links.y + linksTall + insets.bottom}>
       <HomeCards
         cards={cards}
         front={front}
-        chosen={chosen === menu.front}
+        chosen={chosen === menu.front && risen !== menu.front}
         turn={turn}
         deal={deal}
         flight={flight}
         flies={trip && trip.mode !== "passAndPlay" && (trip.way === "in" || rooms?.bringsObject(trip.draft)) ? trip.mode : null}
         field={layout.cards}
-        onChoose={(mode) => whenHome(() => setChosen(mode))}
+        onChoose={(mode) => whenHome(() => choose(mode))}
         onPlay={() => whenHome(act)}
       />
       <View testID="home-brand" style={styles.over}>
@@ -372,7 +392,7 @@ export default function HomeScreen() {
         </Animated.View>
         <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arriving]}>
           <HomeWords words={words} front={front} turn={turn} layout={layout} flight={flight} />
-          <HomeActionButton set={actionSet(actionText, !plain, layout.k)} label={actionLabel} box={layout.action} k={layout.k} flight={flight} onPress={() => whenHome(act)} />
+          <HomeActionButton set={actionSet(actionText, layout.k)} label={actionLabel} box={layout.action} k={layout.k} flight={flight} onPress={() => whenHome(act)} />
           <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, linksGone]}>
             <HomeLinks
               layout={layout}
@@ -381,7 +401,7 @@ export default function HomeScreen() {
               tall={tall > 1}
               onTall={setLinksTall}
               friendRequests={friendRequests}
-              offline={offline}
+              offReason={offline ? lost : undefined}
               onProfile={() => router.push("/profile")}
               onSignIn={() => router.push("/auth")}
               onFriends={() => router.push("/(online)/friends")}
@@ -402,18 +422,20 @@ export default function HomeScreen() {
           flight={flight}
           shown={!!trip}
           leaving={trip?.way === "out"}
-          was={actionSet(actionText, !plain, layout.k)}
+          was={actionSet(actionText, layout.k)}
           {...pressed}
         />
+      ) : null}
+      {passing ? (
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.inside, inside]}>
+          <Room mode={passing} />
+        </Animated.View>
       ) : null}
       <SettingsSlot
         visible={settingsVisible}
         room={menu.front}
-        onClose={() => setSettingsVisible(false)}
-        onRules={() => {
-          setSettingsVisible(false);
-          router.push("/rules");
-        }}
+        onClose={() => closeSettings()}
+        onRules={() => closeSettings(() => router.push("/rules"))}
       />
     </View>
   );
@@ -428,31 +450,33 @@ function nameLines(name: string, lines: 1 | 2): string[] {
 /** Shorter than the logo's flight home (components/openingMotion.ts), so nothing is cut off as it lands. */
 const DEAL_MS = 800;
 const ARRIVE_FROM = 14;
-/** The words wait for this much of the deal: until then the logo is still flying over where they stand. */
-const ARRIVE_AFTER = 0.5;
+/** The words start while the logo is still on its way, once it has left the place they stand in. */
+const ARRIVE_AFTER = 0.3;
 /** Where the logo goes as the camera passes it, in windows, how far it turns, and how much larger it grows. */
 const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
-const LINE_LEADING = 1.35;
-const NOTICE_TEXT = 13;
+const NOTICE_TEXT = 14;
 const NOTICE_LEADING = 1.25;
-const NOTICE_LINES = 4;
+/** It fills its lines, where the sentence of a way to play ends short of the front card by itself. */
+const NOTICE_W = 0.88;
+/** Narrower than this it takes a fourth line, which has no room on a small phone. */
+const NOTICE_EMS = 11;
 const WORD_KEY_H = 38;
-/** The front card stands at the end of the words' column. */
-const CARD_CLEAR = 16;
-const INVITE_GAP = 12;
-/** The invitation's letters and its space, in its own font size, and the least of a name worth showing. */
-const INVITE_LETTER = 0.45;
+/** The invitation keeps to one line down to this share of a title, and its spaces, in its own font size. */
+const INVITE_LEAST = 0.6;
 const INVITE_SPACE = 0.25;
-const INVITE_NAME_MIN = 6;
-/** Stands for the inviter in the sentence, so that a long name gives way and the rest does not. */
+/** A letter's share of its size in the title's face, capitals and digits among them. */
+const INVITE_LETTER = 0.62;
+/** Stands for the inviter in the sentence, so that a long name goes over to a line of its own. */
 const NAME_HERE = "\u0000";
+const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map((words) => words.trim());
 /** Home has been still for this long before it fetches what it does not show yet. */
 const WARM_AFTER_MS = 1500;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Menu.night, overflow: "hidden" },
   over: { ...StyleSheet.absoluteFill, zIndex: Layer.overlay, pointerEvents: "box-none" },
+  inside: { zIndex: Layer.overlay + 1 },
   devBadge: {
     position: "absolute",
     top: 0,
@@ -466,12 +490,9 @@ const styles = StyleSheet.create({
 
   noticeTitle: { fontFamily: Font.small, color: Menu.words },
   noticeText: { fontFamily: Font.textStrong, color: Menu.line },
-  invite: { flexDirection: "row", alignItems: "center", gap: INVITE_GAP },
-  inviteWraps: { flexWrap: "wrap" },
-  inviteBox: { flexShrink: 1 },
-  inviteLine: { flexDirection: "row" },
-  inviteName: { flexShrink: 1 },
-  inviteText: { flexShrink: 0, fontFamily: Font.textStrong, color: Menu.words },
+  inviteLine: { flexDirection: "row", flexWrap: "wrap" },
+  inviteName: { maxWidth: "100%" },
+  inviteText: { flexShrink: 0, fontFamily: Font.display, color: Menu.words },
   wordKey: { alignSelf: "flex-start" },
   wordKeyText: { paddingHorizontal: Spacing.md },
 });

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { Colors, NoticePalette, TableLook } from "../../lib/tokens.ts";
-import { NOTICES, noticeBlink, noticeBox, noticeGlow, noticeRise, noticeTiming, panelLine, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
+import { NOTICES, noticeBox, noticeRise, noticeTiming, selectorBox, type NoticeKind } from "../../components/table/noticeModel.ts";
 
 const STAGE = 402 / 390;
 const at = (px: number, scale: number) => (px / STAGE) * scale;
@@ -30,15 +30,14 @@ test("the bar and a seat's mark are set in the furniture's own points, with noth
     const box = noticeBox("turn", s, room);
     assert.ok(box.lines * box.lineHeight! <= box.height!, `the sentence's ${box.lines} lines stand inside its plate at ${s}`);
   }
-  assert.deepEqual(noticeBox("turn", 1).runtime, { strong: { chars: 2 } });
-  assert.deepEqual([...NOTICES.turn.tones].sort(), ["bad", "neutral", "ok"]);
+  assert.deepEqual([...NOTICES.turn.tones].sort(), ["ok"]);
 });
 
 test("the table's sentence and a seat's marks are light words on black", () => {
   const { neutral, quiet } = NoticePalette.bar;
   assert.deepEqual([neutral.fill, neutral.ink], [TableLook.ink, TableLook.ivory]);
   assert.ok(contrastRatio(quiet.ink, TableLook.ink) >= 7, quiet.ink);
-  for (const kind of ["passed", "reconnecting", "vacated"] as const) assert.deepEqual([NOTICES[kind].shape, NOTICES[kind].tones], ["bar", ["quiet"]], kind);
+  assert.deepEqual([NOTICES.passed.shape, NOTICES.passed.tones], ["bar", ["quiet"]]);
 });
 
 test("every selector's box is the mockup's, its words a size larger", () => {
@@ -65,52 +64,17 @@ test("every selector's box is the mockup's, its words a size larger", () => {
   }
 });
 
-test("a panel's lines keep the table's floor", () => {
-  for (const s of SCALES) {
-    assert.equal(noticeBox("leftTable", s).height, undefined, "the panel grows with its words");
-    for (const [line, px] of [["main", 17], ["sub", 13], ["hint", 14]] as const) {
-      near(panelLine(line, s).fontSize, Math.max(at(px, s), 10), `${line} type at ${s}`);
-    }
-  }
-});
-
-test("a vote still to answer is the one notice that glows", () => {
-  for (const s of SCALES)
-    for (const kind of Object.keys(NOTICES) as NoticeKind[]) for (const tone of ["lit", "urgent", "neutral"] as const)
-      assert.equal(noticeGlow(kind, tone, s).plate > 0, NOTICES[kind].selector === "#n-vote" && tone === "lit", `${kind} ${tone}`);
-});
-
 test("the connection tones are #turn.ok and #turn.bad", () => {
   const { ok, bad } = NoticePalette.pill;
   assert.deepEqual([ok.edge, ok.ink, ok.dot.color], ["rgba(143,191,138,0.7)", "#D4ECCE", "#8FBF8A"]);
   assert.deepEqual([bad.edge, bad.ink, bad.dot.color], ["#D0574B", "#FFCFC6", "#E0806F"]);
 });
 
-// G2's approved line: offline.shape=pill offline.tone=solid; the fill deepened from Colors.danger to clear body contrast.
-test("the offline pill is G2's #n-offline: a .chip with a 7 px gap, solid red with white ink", () => {
-  for (const s of SCALES) {
-    const box = noticeBox("offline", s);
-    near(box.height ?? NaN, at(23.7, s), `height at ${s}`);
-    near(box.padX, at(12, s), `padding at ${s}`);
-    near(box.gap, at(7, s), `gap at ${s}`);
-    near(box.fontSize, Math.max(at(13, s), 10), `type at ${s}`);
-  }
-  assert.deepEqual([...NOTICES.offline.tones], ["solid"]);
-  const solid = NoticePalette.pill.solid;
-  assert.deepEqual([solid.fill, solid.edge, solid.ink], [Colors.danger, Colors.danger, "#FFFFFF"]);
-});
-
-test("the lit pill is #turn.lit: its edge, its glow, its count and its dot", () => {
+test("the lit pill is #turn.lit: its edge, its count and its dot", () => {
   const lit = NoticePalette.pill.lit;
   assert.equal(lit.edge, "#FFD21E");
-  assert.deepEqual(lit.glow, { color: "#FFD21E", opacity: 0.28 });
   assert.equal(lit.strong, "#FFD21E");
-  assert.deepEqual(lit.dot, { color: "#FFD21E", glow: 1 });
-});
-
-test("the dot blinks every 0.9 s, and stands still under reduced motion", () => {
-  assert.deepEqual(noticeBlink(false), { half: 450, dim: 0.25 });
-  assert.equal(noticeBlink(true), null);
+  assert.deepEqual(lit.dot, { color: "#FFD21E" });
 });
 
 test("a notice rises 6 mockup px, and not at all under reduced motion", () => {
@@ -120,10 +84,9 @@ test("a notice rises 6 mockup px, and not at all under reduced motion", () => {
   }
 });
 
-test("pills and panels take 160 ms; marks and floats 100 in, a 1000 hold, 100 out (Q1)", () => {
+test("pills take 160 ms; marks and floats 100 in, a 1000 hold, 100 out (Q1)", () => {
   for (const reduce of [false, true]) {
     assert.deepEqual(noticeTiming("pill", reduce), { enter: 160, hold: null, exit: 160 });
-    assert.deepEqual(noticeTiming("panel", reduce), { enter: 160, hold: null, exit: 160 });
     assert.deepEqual(noticeTiming("chip", reduce), { enter: 100, hold: 1000, exit: 100 });
     assert.deepEqual(noticeTiming("float", reduce), { enter: 100, hold: 1000, exit: 100 });
   }
@@ -149,7 +112,7 @@ test("every kind's tones are paintable by its shape", () => {
 });
 
 test("every plate at rest is the bar's ink and edge, and nothing paints the power red (Q5)", () => {
-  for (const paint of [NoticePalette.pill.neutral, NoticePalette.pill.gold, NoticePalette.chip.neutral, NoticePalette.chip.lit, NoticePalette.float.neutral, NoticePalette.panel.neutral])
+  for (const paint of [NoticePalette.pill.neutral, NoticePalette.pill.gold, NoticePalette.chip.neutral, NoticePalette.chip.lit, NoticePalette.float.neutral])
     assert.deepEqual([paint.fill, paint.edge], [TableLook.ink, TableLook.inkEdge]);
   const power = new Set([Colors.bombText, Colors.bombFill]);
   const painted = JSON.stringify(NoticePalette);

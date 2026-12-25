@@ -213,7 +213,8 @@ describe('tapping an unavailable GIOCA', () => {
   it('answers with the rigid haptic, the refusal sound and the reason in words', async () => {
     const r = await refusedTable();
 
-    expect(screen.queryByText(sentence(t('gameTable.playA11ySpokenWrongType')))).toBeNull();
+    const spoken = () => screen.getByTestId('float-status').props.accessibilityLabel;
+    expect(spoken()).not.toBe(sentence(t('gameTable.playA11ySpokenWrongType')));
 
     await act(async () => {
       fireEvent.press(screen.getByTestId('btn-gioca'));
@@ -222,8 +223,8 @@ describe('tapping an unavailable GIOCA', () => {
     expect(haptics()).toContain('rigid');
     expect(sounds().filter((s) => s === 'reject')).toHaveLength(1);
     expect(haptics()).not.toContain('notificationError');
-    const hidden = { includeHiddenElements: true };
-    expect(within(screen.getByTestId('notice-rejectFloat', hidden)).getByText(sentence(t('gameTable.playA11ySpokenWrongType')), hidden)).toBeTruthy();
+    expect(spoken()).toBe(sentence(t('gameTable.playA11ySpokenWrongType')));
+    expect(within(screen.getByTestId('btn-gioca')).getByText(t('gameTable.need.single'), { includeHiddenElements: true })).toBeTruthy();
 
     await r.unmount();
   });

@@ -4,6 +4,9 @@ import type { Combination } from "../../lib/game/gameEngine.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 import type { FlightSpec } from "./useFlightClock.ts";
 
+/** The seat a trick went to, and the how-manieth this is. */
+export interface TakenBy { seat: number; nth: number }
+
 /** `dir`: the side of the table it was thrown from. */
 export interface TrickPlay { key: string; combo: Combination; playedBy: number; dir: FlyDirection; spec: FlightSpec }
 export interface Trick { plays: readonly TrickPlay[]; swept: { plays: readonly TrickPlay[]; to: { dx: number; dy: number } } | null }
@@ -46,6 +49,31 @@ export type PlayRole = "top" | "beaten" | "buried";
 export function roleOf(plays: readonly TrickPlay[], i: number): PlayRole {
   const fromTop = plays.length - 1 - i;
   return fromTop === 0 ? "top" : fromTop === 1 ? "beaten" : "buried";
+}
+
+/** How a taken trick leaves, in ms: a beat to see who won it, closing to one stack, and the way to its winner. */
+const TAKING = { beat: 250, close: 160, fly: 320 };
+export const TRICK_BEAT_MS = TAKING.beat;
+export const SWEEP_MS = TAKING.close + TAKING.fly;
+/** From the pass that closes a trick until its cards are its winner's, which is when the turn is theirs to see. */
+export const TRICK_TAKEN_MS = TRICK_BEAT_MS + SWEEP_MS;
+/** The stack's size as it reaches its winner, its turn on the way, and from how much of the way on it fades. */
+const TAKEN = { scale: 0.45, turn: 12, solid: 0.72 };
+
+/** The taken trick `elapsedMs` after its beat: how far each play has closed to the stack, and where the stack stands on its way. */
+export function sweepPose(elapsedMs: number, to: { dx: number; dy: number }): { closed: number; x: number; y: number; rot: number; scale: number; opacity: number } {
+  "worklet";
+  const c = Math.min(1, Math.max(0, elapsedMs / TAKING.close));
+  const f = Math.min(1, Math.max(0, (elapsedMs - TAKING.close) / TAKING.fly));
+  const gone = f * f;
+  return {
+    closed: 1 - (1 - c) * (1 - c),
+    x: gone * to.dx,
+    y: gone * to.dy,
+    rot: (to.dx < 0 ? -1 : 1) * TAKEN.turn * gone,
+    scale: 1 - (1 - TAKEN.scale) * gone,
+    opacity: gone < TAKEN.solid ? 1 : 1 - (gone - TAKEN.solid) / (1 - TAKEN.solid),
+  };
 }
 
 export const topPlay = (plays: readonly TrickPlay[]) => plays.at(-1) ?? null;

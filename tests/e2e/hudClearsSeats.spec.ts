@@ -148,7 +148,7 @@ function watchEnding(page: Page) {
       }).map((el) => el.getBoundingClientRect());
     const touch = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
     const step = () => {
-      const [note] = shown('[data-testid="notice-roundResult"]');
+      const [note] = shown('[data-testid="round-onward"]');
       const [panel] = shown('[data-testid="score-pill-plate"]');
       const plates = shown('[data-testid="podium-plate"], [data-testid="podium-mine"]');
       if (note) {
@@ -172,7 +172,7 @@ for (const { outcome, turn, holding, trophy } of ENDINGS) {
     await watchEnding(page);
     await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn, holding }), undefined, {});
     await stepUntil(page, () => page.getByTestId("score-pill-plate").isVisible(), "the table", { chunkMs: STEP_MS });
-    const result = page.getByTestId("notice-roundResult");
+    const result = page.getByTestId("round-onward");
     if (outcome === "win") {
       await stepUntil(page, () => page.locator(HAND_CARD_BOXES).first().isVisible(), "the hand");
       await playLowest(1)(page);
@@ -191,10 +191,11 @@ for (const { outcome, turn, holding, trophy } of ENDINGS) {
       const [cloth] = await boxes(page, '[data-testid="table-cloth"]');
       const frames = await boxes(page, '[data-testid="podium-portrait"]');
       const plates = await boxes(page, '[data-testid="podium-plate"], [data-testid="podium-mine"]');
-      const [note] = await boxes(page, '[data-testid="notice-roundResult"]');
+      const [note] = await boxes(page, '[data-testid="round-onward"]');
       const [score] = await boxes(page, '[data-testid="score-pill-plate"]');
       expect([frames.length, plates.length, note && score && cloth ? 1 : 0], `${where}: not everything is laid out`).toEqual([4, 4, 1]);
-      const standing = [...frames, ...plates, note];
+      for (const one of [...frames, ...plates]) expect(overlaps(one, note), `${where}: ${JSON.stringify(one)} reaches the key on`).toBe(false);
+      const standing = [...frames, ...plates];
       for (const one of standing) {
         const inside = one.x >= cloth.x && one.x + one.width <= cloth.x + cloth.width && one.y >= cloth.y && one.y + one.height <= vp.height + TOLERANCE;
         expect(inside, `${where}: ${JSON.stringify(one)} leaves the cloth ${JSON.stringify(cloth)}`).toBe(true);

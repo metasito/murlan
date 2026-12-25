@@ -375,6 +375,9 @@ test.describe("the turn called over chosen cards", () => {
   };
   const opacityOf = (page: Page, id: string) => page.evaluate((of) => Number(getComputedStyle(document.querySelector(`[data-testid="${of}"]`) ?? document.head).opacity) * (document.querySelector(`[data-testid="${of}"]`) ? 1 : 0), id);
 
+  /** Over a play the key says why: how strong its words stand. */
+  const askedOnTheKey = (page: Page) => page.evaluate(() => Number(getComputedStyle(document.querySelector('[data-testid="btn-gioca-sub"]')!.parentElement!).opacity));
+
   /** How much of the words is drawn, and the hand cards they touch. */
   const called = (page: Page) =>
     page.evaluate(() => {
@@ -412,12 +415,14 @@ test.describe("the turn called over chosen cards", () => {
         await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(chosen.length);
         if (!pile) expect(seen, "the words were gone before the cards stood").toBeGreaterThan(10);
         await tapped(page, "btn-gioca");
-        await stepUntil(page, async () => (await opacityOf(page, REFUSED)) > 0.9, "why the play was refused");
+        await stepUntil(page, async () => (await (pile ? askedOnTheKey(page) : opacityOf(page, REFUSED))) > 0.9, "why the play was refused");
         const { rim } = tableLayout({ ...vp, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
         const near = () => seenRects(page).then((drawn) => crowded({ drawn, rim, safe: { x: 0, y: 0, w: vp.width, h: vp.height } }).filter((what) => what.includes("refusal")));
         for (let ms = 0; ms < 600; ms += 100) {
           await step(page, 100);
-          expect((await called(page)).shown, `the turn is called behind the refusal, ${ms} ms in`).toBeLessThan(0.5);
+          const { shown, under } = await called(page);
+          if (pile) expect(shown < 0.5 ? [] : under, `the turn is called over a card, ${ms} ms in`).toEqual([]);
+          else expect(shown, `the turn is called behind the refusal, ${ms} ms in`).toBeLessThan(0.5);
           expect(await near(), `${ms} ms in`).toEqual([]);
         }
       });

@@ -1,120 +1,81 @@
-// One finished hand, as both the profile's card and the full history screen
-// draw it.
 import React from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
-import { useLargeRow } from "@/components/textRoom";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, Font, FontSize, Highlight, IconOversized, Radius, Spacing, Type } from "@/lib/theme";
-import { useTranslation } from "@/lib/i18n";
-import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
-import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import { usePage } from "@/components/pageFrame";
+import { Figure } from "@/components/parts/Figure";
+import { figuresAt } from "@/components/parts/figureModel";
+import { Strip } from "@/components/parts/Strip";
 import { Placing } from "@/components/PlaceMedal";
-import { positionLabel } from "@/lib/placement";
+import { a11yHidden } from "@/lib/a11y";
+import { useTranslation } from "@/lib/i18n";
 import { modeLabel } from "@/lib/modeLabel";
+import { positionLabel } from "@/lib/placement";
+import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
+import { Colors, Font, FontSize, IconOversized, Spacing, Type } from "@/lib/theme";
 import type { RoundHistoryDto } from "@/shared/http";
 
-/**
- * The menus' one list row: history, ladder and friends stand on this height
- * and this hairline, so a column of rows reads as one list rather than as a
- * stack of separate cards. The room's seats share the hairline but keep their
- * own compact heights, which its no-scroll landscape column is measured against.
- */
-export const LIST_ROW_MIN_H = 56;
-/** The leading mark of a list row — an avatar's or a placing's — so names start on one line. */
-const LIST_ROW_LEAD = 36;
+const MEDAL = 32;
+const FIGURE = 26;
+/** What a hat takes over its medal, and one figure of the next. */
+const HAT = 7;
+const FIGURES_GAP = 9;
+const MOST = 3;
+const POINTS_W = 44;
+/** On a narrower page the names have the figures' room, and the line under them. */
+const FIGURES_FROM = 440;
 
+/** One finished round: where it ended, who sat at the table, what it brought, and its replay while that is kept. */
 export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const { t, tn } = useTranslation();
-  const large = useLargeRow();
-
-  const posText = positionLabel(hand.placement, t);
-  const modeText = modeLabel(hand.gameMode, t);
-  const timeText = relativeTime(hand.finishedAt, t, tn);
-  const pointsText = t("common.pointsAbbrev", { n: hand.points });
-  const playersText = tn("history.players", hand.playerCount);
-  const names = hand.participants
-    .map((p) => p.name ?? t(p.bot ? "history.botSeat" : "history.unknownSeat"))
-    .join(", ");
-  const withText = names ? t("history.with", { names }) : "";
+  const { participants, placement, playerCount, points, replayId, gameMode, finishedAt } = hand;
+  const mode = modeLabel(gameMode, t);
+  const players = tn("history.players", playerCount);
+  const seats = participants.map(({ name, bot }) => ({ name: name ?? t(bot ? "history.botSeat" : "history.unknownSeat"), type: bot ? ("bot" as const) : ("human" as const) }));
+  const names = seats.map(({ name }) => name).join(", ");
+  const looks = figuresAt(seats);
+  const wide = usePage().across >= FIGURES_FROM;
+  const teams = gameMode !== "free_for_all";
   const summary = [
-    t("history.rowA11yLabel", {
-      position: posText,
-      mode: modeText,
-      players: playersText,
-      points: hand.points,
-      time: timeText,
-    }),
-    withText,
+    t("history.rowA11yLabel", { position: positionLabel(placement, t), mode, players, points, time: relativeTime(finishedAt, t, tn) }),
+    names && t("history.with", { names }),
   ]
     .filter(Boolean)
     .join(", ");
-  const pointsTone = hand.points > 0 ? styles.pointsUp : hand.points < 0 ? styles.pointsDown : undefined;
-
-  const body = (
-    <>
-      <Placing placement={hand.placement} seats={hand.playerCount} size={LIST_ROW_LEAD} />
-      <View style={[styles.rowInfo, large?.words]} {...a11yHidden()}>
-        <Text testID="history-mode" style={styles.rowName}>{modeText}</Text>
-        <Text style={styles.rowSub} numberOfLines={large ? undefined : 1}>
-          {withText === "" ? playersText : `${playersText} · ${withText}`}
-        </Text>
-      </View>
-      <View style={styles.tally} {...a11yHidden()}>
-        <Text style={[styles.rowPoints, pointsTone]}>{pointsText}</Text>
-        <Text style={styles.rowSub} numberOfLines={1}>{relativeTimeLine(hand.finishedAt, t, tn)}</Text>
-      </View>
-      {/* Held open on a row with no replay too, so every row's points share one right edge. */}
-      <View style={styles.trail} {...a11yHidden()}>
-        {hand.replayId !== null && <Ionicons name="play-circle-outline" size={IconOversized.replay} color={Colors.accentText} {...a11yHidden()} />}
-      </View>
-    </>
-  );
-
-  // A watchable row is a control, so it carries its label as a button rather
-  // than as a group: a group holding a control seals that control inside a
-  // leaf on iOS.
-  if (hand.replayId === null) {
-    return <View style={[styles.row, large?.row]} {...a11yGroup(summary)}>{body}</View>;
-  }
+  const when = relativeTimeLine(finishedAt, t, tn);
   return (
-    <Pressable
-      style={({ pressed }) => [styles.row, large?.row, pressed && styles.rowPressed]}
-      onPress={() =>
-        router.push({ pathname: "/(online)/replay", params: { id: hand.replayId! } })
-      }
-      accessibilityRole="button"
-      accessibilityLabel={t("history.watchA11yLabel", { summary })}
+    <Strip
+      label={replayId === null ? summary : t("history.watchA11yLabel", { summary })}
+      onPress={replayId === null ? undefined : () => router.push({ pathname: "/(online)/replay", params: { id: replayId } })}
     >
-      {body}
-    </Pressable>
+      <Placing placement={placement} seats={playerCount} size={MEDAL} />
+      {wide && <View style={styles.figures} {...a11yHidden()}>
+        {seats.slice(0, MOST).map(({ name }, i) => <Figure key={i} name={name} look={looks[i]} size={FIGURE} />)}
+      </View>}
+      <View style={styles.words} {...a11yHidden()}>
+        <Text numberOfLines={wide || teams ? 1 : 2} style={styles.names}>{names || players}</Text>
+        {/* Every man for himself is what a round is unless it says otherwise. */}
+        {(wide || teams) && <Text testID="history-mode" numberOfLines={1} style={styles.when}>{[teams && mode, wide && when].filter(Boolean).join(" · ")}</Text>}
+      </View>
+      <View style={styles.brought} {...a11yHidden()}>
+        <Text style={[styles.points, points < 0 && styles.lost]}>{t("common.pointsAbbrev", { n: points })}</Text>
+        {!wide && <Text style={styles.when}>{when}</Text>}
+      </View>
+      {/* Held open on a round with no replay too, so all the points share one edge. */}
+      <View style={styles.replay} {...a11yHidden()}>
+        {replayId !== null && <Ionicons name="play-circle-outline" size={IconOversized.replay} color={Colors.text} {...a11yHidden()} />}
+      </View>
+    </Strip>
   );
 }
 
-const POINTS_MIN_W = 48;
-
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: LIST_ROW_MIN_H,
-    paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.xs,
-    gap: Spacing.sm,
-    borderRadius: Radius.md,
-  },
-  rowPressed: { backgroundColor: Highlight.soft },
-  rowInfo: { flex: 1, gap: Spacing.xxs },
-  rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
-  rowSub: { ...Type.caption },
-  tally: { alignItems: "flex-end", minWidth: POINTS_MIN_W, gap: Spacing.xxs },
-  rowPoints: {
-    fontFamily: Font.title,
-    fontSize: FontSize.lg,
-    color: Colors.textSecondary,
-    fontVariant: ["tabular-nums"],
-  },
-  pointsUp: { color: Colors.text },
-  pointsDown: { color: Colors.loss },
-  trail: { width: IconOversized.replay, alignItems: "center" },
+  figures: { flexDirection: "row", gap: FIGURES_GAP, paddingTop: HAT, marginHorizontal: Spacing.xs, width: MOST * FIGURE + (MOST - 1) * FIGURES_GAP },
+  words: { flex: 1, minWidth: 0, gap: Spacing.xxs },
+  names: { ...Type.bodyStrong, lineHeight: FontSize.sm * 1.2 },
+  when: { ...Type.caption, color: Colors.textSecondary },
+  points: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
+  brought: { minWidth: POINTS_W, alignItems: "flex-end" },
+  lost: { color: Colors.loss },
+  replay: { width: IconOversized.replay, alignItems: "center" },
 });

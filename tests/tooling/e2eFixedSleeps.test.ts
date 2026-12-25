@@ -22,7 +22,7 @@ const LEGACY: Record<string, number | { n: number; why: string }> = {
   "tests/e2e/cardScale.spec.ts": 3,
   "tests/e2e/controlRail.spec.ts": 3,
   "tests/e2e/handClearance.spec.ts": 2,
-  "tests/e2e/handScroll.spec.ts": 5,
+  "tests/e2e/handScroll.spec.ts": 3,
   "tests/e2e/handTapStrips.spec.ts": 2,
   "tests/e2e/helpers/mailSink.ts": { n: 1, why: "the cadence of polling the server's mail sink, which pushes nothing" },
   "tests/e2e/helpers/settle.ts": {
@@ -38,7 +38,6 @@ const LEGACY: Record<string, number | { n: number; why: string }> = {
   "tests/e2e/profileSignedOut.spec.ts": 1,
   "tests/e2e/resultCutout.spec.ts": 1,
   "tests/e2e/seatFans.spec.ts": 3,
-  "tests/e2e/tutorialSkip.spec.ts": 1,
   "tests/e2e/webPerf.spec.ts": 7,
 };
 

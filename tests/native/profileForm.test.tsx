@@ -7,6 +7,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
+  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }),
   useLocalSearchParams: () => ({}),
 }));
 
@@ -44,6 +45,14 @@ const match = (id: string, daysAgo: number, placement: number, playerCount = 4) 
   participants: [],
   replayId: null,
 });
+
+type View = Awaited<ReturnType<typeof renderApp>>;
+const openEarned = (view: View) => fireEvent.press(view.getByRole('tab', { name: t('profile.achievementsTitle') }));
+/** The account is looked after in the settings, which the profile leads to. */
+const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.verifyEmailTitle' = 'profile.accountDoor') => {
+  if (door === 'profile.accountDoor') await fireEvent.press(view.getByTestId('btn-rename'));
+  await fireEvent.press(view.getByLabelText(t(door)));
+};
 
 async function show(history: unknown[]) {
   const answer = (path: string, body: unknown) => route('GET', path, { body });
@@ -87,11 +96,9 @@ afterEach(() => {
 describe('the profile trend panels', () => {
   it('say something honest on three matches, not an empty chart', async () => {
     const view = await show([match('a', 1, 1), match('b', 2, 3), match('c', 3, 2)]);
-    await act(async () => {});
-
-    expect(view.getByText(t('profile.formTitle'))).toBeTruthy();
     // The sample is named rather than implied — three matches is three, not "recent".
-    expect(view.getByText(t('profile.formSampleNote_other', { count: 3 }))).toBeTruthy();
+    expect(view.getByText(t('profile.formSampleNote_other', { count: 3 }), { includeHiddenElements: true })).toBeTruthy();
+    await openEarned(view);
     expect(view.getByText(t('profile.formDistributionLabel'))).toBeTruthy();
   });
 
@@ -99,9 +106,8 @@ describe('the profile trend panels', () => {
   // unconditionally, which is exactly the empty-chart-with-axes this must avoid.
   it('are absent entirely for a player with no matches', async () => {
     const view = await show([]);
-    await act(async () => {});
-
-    expect(view.queryByText(t('profile.formTitle'))).toBeNull();
+    expect(view.queryByTestId('profile-form')).toBeNull();
+    await openEarned(view);
     expect(view.queryByText(t('profile.formDistributionLabel'))).toBeNull();
   });
 
@@ -111,7 +117,7 @@ describe('the profile trend panels', () => {
       match('b', 2, 2, 3),
       match('c', 3, 4, 4),
     ]);
-    await act(async () => {});
+    await openEarned(view);
 
     expect(view.getByText(t('profile.formByPlayersLabel'))).toBeTruthy();
     expect(view.getByLabelText(t('profile.formPlacementRowA11yLabel_other', {
@@ -126,6 +132,7 @@ describe('the account controls', () => {
   it('confirm a changed password, and that other sessions were signed out', async () => {
     shown.length = 0;
     const view = await show([]);
+    await openAccount(view);
     await fireEvent.press(view.getByLabelText(t('profile.changePasswordAction')));
     await fireEvent.changeText(view.getByTestId('input-current-password'), 'old-secret');
     await fireEvent.changeText(view.getByTestId('input-new-password'), 'new-secret');
@@ -143,6 +150,7 @@ describe('the account controls', () => {
     route('POST', '/api/auth/change-password', { status: 400, body: { ...refusal, fields: { newPassword: refusal } } });
     const rule = t('auth.passwordRule', { min: PASSWORD_MIN });
     const view = await show([]);
+    await openAccount(view);
     await fireEvent.press(view.getByLabelText(t('profile.changePasswordAction')));
     expect(view.getByText(rule)).toBeTruthy();
     await fireEvent.changeText(view.getByTestId('input-current-password'), 'old-secret');
@@ -164,6 +172,7 @@ describe('the account controls', () => {
     const refusal = { code: 'WRONG_CURRENT_PASSWORD', message: '', params: {} };
     route('POST', '/api/auth/change-password', { status: 401, body: { ...refusal, fields: { currentPassword: refusal } } });
     const view = await show([]);
+    await openAccount(view);
     await fireEvent.press(view.getByLabelText(t('profile.changePasswordAction')));
     await fireEvent.changeText(view.getByTestId('input-current-password'), 'not-it');
     await fireEvent.changeText(view.getByTestId('input-new-password'), 'new-secret');
@@ -191,6 +200,8 @@ describe('the account controls', () => {
     user = { id: 'u1', username: 'Ana', email: 'ana@example.test', emailVerified: false };
     jest.spyOn(i18n, 'getLocale').mockReturnValue('it');
     const view = await show([]);
+    await openAccount(view, 'profile.verifyEmailTitle');
+    await fireEvent.press(view.getByRole('button', { name: `Ana. ${t('profile.verifyEmailTitle')}` }));
     await act(async () => {
       fireEvent.press(view.getByLabelText(t('profile.verifyEmailResend')));
     });

@@ -9,17 +9,18 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
-import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W } from "@/components/cardFaceModel";
-import { Layer } from "@/lib/theme";
+import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W, cardRadius } from "@/components/cardFaceModel";
+import { cardShadow, Enamel, Layer } from "@/lib/theme";
 import { withdraw } from "@/lib/device/feedback";
 import { useDuring } from "@/lib/motion";
+import type { Card } from "@/lib/game/gameEngine";
 import { handCountOf } from "@/shared/protocol";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import type { HandDeal } from "@/components/table/hand";
-import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs } from "@/lib/timeline/dealTimeline";
+import { DEAL_GATE_OFFSET_MS, dealArrivalsMs, dealEndMs, dealFelt } from "@/lib/timeline/dealTimeline";
 import { armGateWatchdog, gateForced } from "@/components/table/gateForced";
 import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/components/table/dealSlots";
-import { dealFlight, dealPose } from "@/components/table/dealPose";
+import { dealFlight, dealPose, packPose } from "@/components/table/dealPose";
 import { dealBack, designRect } from "@/components/table/cardRects";
 import { useCardRect, useCardTable } from "@/components/table/useCardRects";
 
@@ -68,6 +69,8 @@ export function useDeal({
   clock: SharedValue<number>;
   startMs: number;
   endMs: number;
+  /** When the viewer feels a card come in, from the first one's start. */
+  feltMs: readonly number[];
   onLanded: () => void;
 } {
   const { players, viewerSeat } = seating;
@@ -105,6 +108,8 @@ export function useDeal({
       onLanded();
     });
   }, [dealKey, reduceMotion, onLanded]);
+  const mine = last?.counts[viewerSeat] ?? 0;
+  const feltMs = useMemo(() => dealFelt(mine), [mine]);
   const cards = deal && arrivals ? deal.legs : [];
   return {
     cards,
@@ -115,9 +120,12 @@ export function useDeal({
     clock,
     startMs: last?.offsetMs ?? 0,
     endMs: last ? dealEndMs(last.counts, last.offsetMs) : 0,
+    feltMs,
     onLanded,
   };
 }
+
+const BACK: Card = { id: "bk", suit: null, rank: "3", isJoker: false };
 
 function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: number; clock: SharedValue<number> }) {
   const style = useAnimatedStyle(() => dealPose(legAt(legs, clock.value), clock.value));
@@ -140,7 +148,26 @@ function DealtBack({ legs, scale, clock }: { legs: readonly DealLeg[]; scale: nu
   );
   return (
     <Animated.View testID="dealt-back" nativeID={`card-deal:${legs[0].key}`} style={[dealStyles.back, style]}>
-      <CardView card={{ id: "bk", suit: null, rank: "3", isJoker: false }} faceDown scale={scale * BACK_SCALE} />
+      <CardView card={BACK} faceDown scale={scale * BACK_SCALE} />
+    </Animated.View>
+  );
+}
+
+/** What is still to be dealt, lying where the cards leave from: a body the height of the pack under its top card. */
+function DealPack({ scale, clock, startMs, lastLeavesMs }: { scale: number; clock: SharedValue<number>; startMs: number; lastLeavesMs: number }) {
+  const w = CARD_BACK_W(scale * BACK_SCALE);
+  const h = CARD_BACK_H(scale * BACK_SCALE);
+  const lies = useAnimatedStyle(() => {
+    const { opacity, scale: near } = packPose(clock.value, startMs, lastLeavesMs);
+    return { opacity, transform: [{ scale: near }] };
+  });
+  const top = useAnimatedStyle(() => ({ transform: [{ translateY: -h * packPose(clock.value, startMs, lastLeavesMs).tall }] }));
+  return (
+    <Animated.View testID="deal-pack" style={[dealStyles.back, { width: w, height: h }, lies]}>
+      <View style={[StyleSheet.absoluteFill, dealStyles.body, cardShadow("lifted"), { borderRadius: cardRadius(w) }]} />
+      <Animated.View style={top}>
+        <CardView card={BACK} faceDown scale={scale * BACK_SCALE} />
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -190,6 +217,7 @@ export function DealFlights({ cards, scale, clock, startMs, endMs, onStarted, on
   const slots = useMemo(() => dealSlots(cards), [cards]);
   return (
     <View style={[dealStyles.container, { pointerEvents: "none" as const }]}>
+      <DealPack scale={scale} clock={clock} startMs={startMs} lastLeavesMs={Math.max(...cards.map((leg) => leg.leaveMs))} />
       {slots.map((legs) => (
         <DealtBack key={legs[0].key} legs={legs} scale={scale} clock={clock} />
       ))}
@@ -209,4 +237,5 @@ const dealStyles = StyleSheet.create({
     zIndex: Layer.sheet,
   },
   back: { position: "absolute" },
+  body: { backgroundColor: Enamel.ivory.foot },
 });

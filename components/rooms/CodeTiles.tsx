@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { useFontScale } from "@/lib/device/orientation";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
@@ -18,6 +18,7 @@ import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 import { clamp01 } from "@/lib/timeline/easing";
 import { boxStyle } from "@/components/boxStyle";
 import { Slab } from "@/components/parts/Slab";
+import { useShake } from "@/components/parts/useShake";
 
 export const LINKS = {
   white: () => require("../../assets/images/room/link_white.webp") as number,
@@ -61,7 +62,7 @@ function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: 
 }
 
 /** A black board hung between two links of a chain, which the code of a room stands on. */
-export function CodeBoard({ box, k, children }: { box: Box; k: number; children: React.ReactNode }) {
+export function CodeBoard({ box, k, wrong = false, children }: { box: Box; k: number; wrong?: boolean; children: React.ReactNode }) {
   const flight = useFlight();
   const link = LINK.w * k;
   const out = link * (1 - LINK.under);
@@ -87,6 +88,8 @@ export function CodeBoard({ box, k, children }: { box: Box; k: number; children:
       <Animated.View style={[{ marginLeft: out }, board, unrolled]}>
         <Sunk corner={CORNER * k} />
         {children}
+        {/* Over the letters, whose own shadows fall below the board. */}
+        {wrong && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: CORNER * k, boxShadow: EnamelEdge.refused }]} />}
       </Animated.View>
     </View>
   );
@@ -106,28 +109,37 @@ export function CodeKeys({ code, box, k }: { code: string; box: { w: number; h: 
 }
 
 /** Where a room's code is typed: a hollow for every letter, and the one it goes into next a little lighter. */
-export function CodeTiles({ box, k, value, onChange, field, open = true, label, hint }: { box: Box; k: number; value: string; onChange: (code: string) => void; field?: ReturnType<typeof useGuardedSubmit>["field"]; /** Whether the camera has come to rest: what is typed on the way would be lost. */ open?: boolean; label: string; hint: string }) {
+export function CodeTiles({ box, k, value, onChange, field, open = true, wrong, label, hint }: { /** Why this code opened nothing. */ wrong?: string; box: Box; k: number; value: string; onChange: (code: string) => void; field?: ReturnType<typeof useGuardedSubmit>["field"]; /** Whether the camera has come to rest: what is typed on the way would be lost. */ open?: boolean; label: string; hint: string }) {
   const [focused, setFocused] = useState(false);
   const spoken = useA11yHint(hint);
   const inside = box.w - 2 * LINK.w * k * (1 - LINK.under) - 2 * PAD * k;
   const w = (inside - GAP * k * (ROOM_CODE_LENGTH - 1)) / ROOM_CODE_LENGTH;
   const h = box.h - 2 * PAD * k;
+  const no = useShake(wrong);
+  const input = useRef<TextInputInstance>(null);
+  useEffect(() => {
+    if (wrong !== undefined) input.current?.focus();
+  }, [wrong]);
   const next = Math.min(value.length, ROOM_CODE_LENGTH - 1);
   return (
     <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} keyboardVerticalOffset={KEYBOARD_GAP} style={[styles.typed, boxStyle(box)]}>
-      <CodeBoard box={box} k={k}>
+      <Animated.View style={no}>
+      <CodeBoard box={box} k={k} wrong={wrong !== undefined}>
         <View style={[styles.row, { padding: PAD * k, gap: GAP * k }]} {...a11yHidden()}>
           {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (
-            <View key={i} testID="code-hollow" style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && i === next && styles.next]}>
+            <View key={i} testID="code-hollow" style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && wrong === undefined && i === next && styles.next]}>
               {value[i] ? <Letter text={value[i]} w={w} h={h - SIDE * k} k={k} /> : null}
             </View>
           ))}
         </View>
         <TextInput
+          ref={input}
           value={value}
           onChangeText={(text) => {
-            const next = text.trim().toUpperCase().slice(0, ROOM_CODE_LENGTH);
-            if (next.length > value.length) uiFeedback("selection");
+            const typed = text.trim().toUpperCase();
+            // What was refused is typed over, not on to.
+            const next = (wrong !== undefined && typed.startsWith(value) ? typed.slice(value.length) : typed).slice(0, ROOM_CODE_LENGTH);
+            if (next.length > value.length || wrong !== undefined) uiFeedback("selection");
             onChange(next);
           }}
           onFocus={() => setFocused(true)}
@@ -144,6 +156,7 @@ export function CodeTiles({ box, k, value, onChange, field, open = true, label, 
         />
         {spoken.node}
       </CodeBoard>
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }

@@ -52,6 +52,7 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
       facts={facts}
       turnShown={false} lit
       moves={moves}
+      rejectX={makeMutable(0)}
       viewerSeat={0}
       arrangement={{ arranged: HAND, moveTo, order: HAND.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}

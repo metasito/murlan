@@ -18,9 +18,9 @@ function seeded(seed: number): () => number {
 }
 
 export const SUITS = ["spades", "hearts", "clubs", "diamonds"] as const;
-/** `ember`: a dot in its own halo; `soft`: a puff; `spark`: a line back along its flight. */
-export type ParticleShape = "dot" | "ember" | "soft" | "spark" | (typeof SUITS)[number];
-export const SHAPES: readonly ParticleShape[] = ["dot", "ember", "soft", "spark", ...SUITS];
+/** `soft`: a puff. */
+export type ParticleShape = "soft" | (typeof SUITS)[number];
+export const SHAPES: readonly ParticleShape[] = ["soft", ...SUITS];
 
 export interface ParticleSpawn {
   x: number;
@@ -33,7 +33,7 @@ export interface ParticleSpawn {
   life?: number;
   /** Seconds before it is seen and moves. */
   delay?: number;
-  /** A radius; a spark's width. */
+  /** A radius. */
   size?: number;
   /** Points a second its radius grows. */
   grow?: number;
@@ -110,7 +110,7 @@ export function spawn(s: Particles, p: ParticleSpawn): boolean {
   f[o + P.grow] = p.grow ?? 0;
   f[o + P.turn] = p.turn ?? 0;
   f[o + P.spin] = p.spin ?? 0;
-  f[o + P.shape] = SHAPES.indexOf(p.shape ?? "dot");
+  f[o + P.shape] = SHAPES.indexOf(p.shape ?? "soft");
   f[o + P.r] = r;
   f[o + P.gr] = g;
   f[o + P.b] = b;
@@ -176,9 +176,8 @@ export interface Landed {
 }
 
 /** How long each kind lives, in seconds, from and to. */
-const LIFE = { puff: [0.3, 0.5], mote: [0.35, 0.8], run: [0.35, 0.7], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
+const LIFE = { puff: [0.3, 0.5], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
 const PUFF_ALPHA = 0.34;
-const MOTE_ALPHA = 0.8;
 
 /** What a play raises off the cloth, out from under its cards on every side: `dust` is the cloth's own colour, lighter. */
 function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
@@ -187,53 +186,19 @@ function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn
   const force = dustOf(l.tier);
   const out: ParticleSpawn[] = [];
   const puffs = Math.round(8 + 16 * force);
-  const motes = Math.round(6 + 26 * force);
-  for (let i = 0; i < puffs + motes; i++) {
-    const a = i < puffs ? ((i + rng()) / puffs) * TAU : R(0, TAU);
+  for (let i = 0; i < puffs; i++) {
+    const a = ((i + rng()) / puffs) * TAU;
     const c = Math.cos(a);
     const s = Math.sin(a);
     // From where the ray at `a` leaves the cards' box.
-    const edge = Math.min(l.w / 2 / Math.max(1e-6, Math.abs(c)), l.h / 2 / Math.max(1e-6, Math.abs(s)));
-    if (i < puffs) {
-      const from = edge - 5 * k;
-      const v = R(50, 90) * (0.5 + force) * k;
-      out.push({ x: l.x + c * from, y: l.y + s * from, vx: c * v, vy: s * v, drag: 0.9, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(7, 11) * k, grow: 26 * force * k, col: dust, alpha: PUFF_ALPHA, shape: "soft" });
-    } else {
-      const v = R(50, 190) * (0.4 + force) * k;
-      out.push({ x: l.x + c * edge, y: l.y + s * edge, vx: c * v, vy: s * v, drag: 0.9, life: R(...LIFE.mote), size: R(0.6, 1.3) * k, col: dust, alpha: MOTE_ALPHA });
-    }
+    const from = Math.min(l.w / 2 / Math.max(1e-6, Math.abs(c)), l.h / 2 / Math.max(1e-6, Math.abs(s))) - 5 * k;
+    const v = R(50, 90) * (0.5 + force) * k;
+    out.push({ x: l.x + c * from, y: l.y + s * from, vx: c * v, vy: s * v, drag: 0.9, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(7, 11) * k, grow: 26 * force * k, col: dust, alpha: PUFF_ALPHA, shape: "soft" });
   }
   return out;
 }
 
-const RUN = { overSec: 0.2, perCard: 5 } as const;
-
-/** The light that runs along a straight once its last card is down, from its lowest card to its highest. */
-function runSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
-  "worklet";
-  const R = (a: number, b: number) => a + rng() * (b - a);
-  const royal = l.tier === "royal_straight";
-  const n = l.cards * RUN.perCard;
-  return Array.from({ length: n }, (_, i) => {
-    const along = (i + 0.5) / n;
-    const up = i % 2 === 0;
-    const v = R(30, 80) * (royal ? 1.5 : 1) * k;
-    return {
-      x: l.x + (along - 0.5) * l.w,
-      y: l.y + (up ? -1 : 1) * (l.h / 2 - 2 * k),
-      vx: R(10, 50) * k,
-      vy: up ? -v : v,
-      drag: 0.93,
-      delay: along * RUN.overSec,
-      life: R(...LIFE.run) * (royal ? 1.3 : 1),
-      size: R(1.2, 2.4) * (royal ? 1.3 : 1) * k,
-      col: BombFx.sparks[i % 3],
-      shape: "ember" as const,
-    };
-  });
-}
-
-/** A bomb's suit pieces and sparks, thrown up and out from under it, and the glints they leave; half as many again off a bomb on a bomb. */
+/** A bomb's suit pieces, thrown up and out from under it; half as many again off a bomb on a bomb. */
 function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
   const R = (a: number, b: number) => a + rng() * (b - a);
@@ -246,24 +211,13 @@ function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
     const v = R(300, 560) * k;
     out.push({ x: l.x + Math.cos(a) * l.w * 0.45, y: l.y + Math.sin(a) * l.h * 0.45, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 90 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 10), life: R(...BombFx.pieceLifeSec), size: R(...BombFx.pieceSizes) * k, grow: near ? BombFx.nearGrow * k : 0, col: SuitPieces.colours[i % 3], shape: SUITS[i % SUITS.length] });
   }
-  for (let i = 0; i < Math.round(BombFx.sparkCount * more); i++) {
-    const a = R(0, TAU);
-    const v = R(160, 540) * k;
-    out.push({ x: l.x + Math.cos(a) * l.w * 0.4, y: l.y + Math.sin(a) * l.h * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 * k, g: 520 * k, drag: 0.965, life: R(...BombFx.sparkLifeSec), size: BombFx.sparkSizes[i % 3] * k, col: BombFx.sparks[i % 3], shape: "spark" });
-  }
-  for (let i = 0; i < Math.round(BombFx.emberCount * more); i++) {
-    const a = R(0, TAU);
-    const v = R(40, 150) * k;
-    out.push({ x: l.x + Math.cos(a) * l.w * 0.5, y: l.y + Math.sin(a) * l.h * 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: -16 * k, drag: 0.95, life: R(...BombFx.emberLifeSec), size: R(1, 2) * k, col: BombFx.ember, shape: "ember" });
-  }
   return out;
 }
 
 /** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
 export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
-  const own = isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.tier === "straight" || l.tier === "royal_straight" ? runSpawns(l, k, rng) : [];
-  return [...own, ...dustSpawns(l, dust, k, rng)];
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : []), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

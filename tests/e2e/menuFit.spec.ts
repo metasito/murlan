@@ -306,13 +306,14 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("stats"));
   await page.route(/\/api\/stats\/(me|history)(\?|$)/, (route) =>
-    route.fulfill({ json: route.request().url().includes("history") ? [FINISHED] : STATS })
+    route.fulfill({ json: route.request().url().includes("history") ? [{ ...FINISHED, gameMode: "teams" }] : STATS })
   );
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
   const failures: string[] = [];
   for (const { width, height } of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize({ width, height });
     await page.goto("/profile");
+    await page.getByRole("tab", { name: sq["profile.achievementsTitle"], exact: true }).click();
     const grid = page.getByTestId("profile-stats");
     await grid.waitFor();
     await settled(page, SETTLE_CEILING_MS);
@@ -327,6 +328,7 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
     expect(rights.length, `${width}: more than one row`).toBeGreaterThan(1);
     if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${width}: rows end at ${rights}, the grid at ${edge}`);
 
+    await page.goto("/history");
     const { text, shown, needed } = await page.getByTestId("history-mode").first().evaluate((el) => ({ text: el.textContent, shown: [el.clientWidth, el.clientHeight], needed: [el.scrollWidth, el.scrollHeight] }));
     if (needed.some((size, i) => size > shown[i]! + 1)) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
   }
@@ -449,12 +451,16 @@ const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Pr
   ["friends", (page) => page.goto("/friends")],
   ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
+  ["profile, goals", async (page, say) => { await page.goto("/profile"); await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
   ["history", (page) => page.goto("/history")],
   ["rules", (page) => page.goto("/rules")],
+  ["rules, combinations", async (page, say) => { await page.goto("/rules"); await page.getByRole("tab", { name: say("rules.viewCombos"), exact: true }).click(); }],
+  ["rules, questions", async (page, say) => { await page.goto("/rules"); await page.getByRole("tab", { name: say("rules.viewQuestions"), exact: true }).click(); }],
   ["tutorial, first page", async (page) => { await page.evaluate((key) => window.localStorage.removeItem(key), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
-  ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "stage"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
-  ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "done"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
+  ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "pair"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
+  ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "exchange"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
+  ["settings, help and account", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
   ["hub", (page) => page.goto("/(online)")],
   ["waiting room", async (page, say) => { await page.goto("/(online)"); await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
   ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],
@@ -492,6 +498,56 @@ for (const locale of ["it", "en", "sq"] as const) {
     await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
     const met = await overlapsOf(page, PLACES, locale);
     expect(met).toEqual([]);
+  });
+}
+
+/** How far each scroller of the page in front goes on past its foot, where it does. */
+const scrolls = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("*")]
+      .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.getBoundingClientRect().height > 0 && el.scrollHeight > el.clientHeight + 1)
+      .map((el) => `${el.dataset.testid ?? "a scroller"} holds ${el.scrollHeight} in ${el.clientHeight}`)
+  );
+
+for (const locale of ["it", "en", "sq"] as const) {
+  test(`settings and personalise do not scroll lying down, signed out and in, in ${locale}`, async ({ page, baseURL }) => {
+    test.setTimeout(240_000);
+    const say = (key: keyof typeof en) => WORDS[locale][key];
+    const told: string[] = [];
+    const look = async (view: string) => {
+      for (const size of WINDOWS.slice(0, 4)) {
+        await page.setViewportSize(size);
+        await settled(page, SETTLE_CEILING_MS);
+        for (const fault of [...(await scrolls(page)), ...(await cutKeys(page, [], false))]) told.push(`${view} ${size.width}x${size.height}: ${fault}`);
+      }
+    };
+    const both = async (who: string) => {
+      await page.goto("/");
+      await button(page, say("home.settingsA11yLabel")).click();
+      await page.getByRole("tab", { name: say("settings.viewHelp") }).waitFor();
+      await look(`${who}, settings`);
+      await page.getByRole("tab", { name: say("settings.viewHelp") }).click();
+      await look(`${who}, help and account`);
+      await button(page, say("settings.reportBug")).click();
+      await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor();
+      await look(`${who}, report`);
+      await page.goto("/profile");
+      if (who === "signed in") await page.getByRole("tab", { name: say("home.customize") }).click();
+      await page.getByTestId("profile-look").waitFor();
+      await look(`${who}, personalise`);
+    };
+    await page.setViewportSize(WINDOWS[2]);
+    await openApp(page, baseURL!);
+    await registerNewAccount(page, uniqueUsername("still"));
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
+    await both("signed in");
+    await page.context().clearCookies();
+    await page.evaluate(([key, value]) => {
+      window.localStorage.clear();
+      window.localStorage.setItem(key, value);
+    }, [LOCALE_KEY, locale]);
+    await both("signed out");
+    expect(told).toEqual([]);
   });
 }
 

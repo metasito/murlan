@@ -1,17 +1,17 @@
 import React, { useCallback, useRef, useState } from "react";
-import { takeQuickLanding } from "@/components/rooms/flightPlan";
+import { landingOf } from "@/components/rooms/flightPlan";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { QuickRoom } from "@/components/rooms/QuickRoom";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
+import { useKeptStart, usePressedBefore, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
-import { useBackToClose } from "@/lib/useBackGuard";
 
 export function QuickmatchScreen() {
   const { quickmatch, leaveRoom } = useOnlineRoom();
   const error = useServerError("lobby");
-  const [landing] = useState(() => takeQuickLanding("online"));
-  const [mode, setMode] = useState(landing?.quick ?? FIRST_QUICK_MODE);
+  const [landing] = useState(() => landingOf("online"));
+  const [mode, setMode] = useState(landing?.draft.quick ?? FIRST_QUICK_MODE);
+  const pressed = usePressedBefore(landing, (draft) => setMode(draft.quick));
   const [searching, setSearching] = useState(false);
 
   const latestSearch = useRef(0);
@@ -24,7 +24,7 @@ export function QuickmatchScreen() {
     });
   }, [mode, quickmatch]);
 
-  useKeptStart(landing?.start ?? false, true, search);
+  useKeptStart(pressed.start, true, search);
 
   const cancel = useCallback(() => {
     leaveRoom();
@@ -35,7 +35,7 @@ export function QuickmatchScreen() {
     if (searching && !error) cancel();
     else leave();
   };
-  useBackToClose(back);
+  useRoomLeaving(back, landing !== null, pressed.back);
 
   return (
     <RoomScreen>

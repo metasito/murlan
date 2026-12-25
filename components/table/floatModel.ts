@@ -5,21 +5,19 @@ import type { NotificationType } from "@/context/NotificationContext";
 import { Reading } from "../../lib/tokens.ts";
 
 /** A notification the table says itself: its type's glyph and tone, its title before its words, and how long it is read. */
-export type FloatNote = { type: NotificationType; title: string; hold: number };
+/** `title` is null where it would only say that this is a notice, or what the words say too. */
+export type FloatNote = { type: NotificationType; title: string | null; hold: number };
 
 /**
  * `live` while the state that raised it stands: the region's text goes with it, so the next float is a change.
- * A pass that `closes` the trick is said briefly, and the trick's winner is named once it is `over`; so is the sentence, or
- * the turn, that a refusal stands in the place of.
+ * A refusal stands in the place of the table's sentence, or of the turn, until it is `over`.
  */
-export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast" | "note"; text: string; live: boolean; note?: FloatNote; closes?: boolean; over?: boolean };
+export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast" | "note"; text: string; live: boolean; note?: FloatNote; over?: boolean };
 
 /** What changed under the float in one commit; a field is absent when its input did not change. */
 export type FloatInput = {
   /** The game state moved: whether that move was the viewer's own pass. */
   viewerPassed?: boolean;
-  /** That pass closed the trick. */
-  closedTrick?: boolean;
   /** The error changed, to this; `null` when it cleared. */
   error?: { text: string } | null;
   /** A notification came for the table. */
@@ -41,9 +39,6 @@ export const raised = (standing: Float | null, kind: Float["kind"], text: string
   live,
 });
 
-/** Whether a pass still stands where the trick's winner is named. */
-export const saysPass = (float: Float | null) => (float?.kind === "pass" || float?.kind === "autoPass") && float.closes === true && !float.over;
-
 const REFUSAL_MS = { least: 1200, letter: 60, most: Reading.notice };
 /** How long a refusal is read: longer for longer words. */
 export const refusalMs = (text: string) => Math.min(REFUSAL_MS.most, REFUSAL_MS.least + REFUSAL_MS.letter * text.length);
@@ -59,7 +54,7 @@ export function nextFloat(
   labels: ReturnType<typeof floatLabels>,
 ): Float | null {
   let float = prev;
-  if (input.viewerPassed) float = { ...raised(float, "pass", labels.passed, !input.withdrawn), ...(input.closedTrick && { closes: true }) };
+  if (input.viewerPassed) float = raised(float, "pass", labels.passed, !input.withdrawn);
   else if (input.viewerPassed === false && float?.live) float = { ...float, live: false, ...(float.kind === "reject" && { over: true }) };
   if (input.error) float = raised(float, "toast", input.error.text, !input.withdrawn);
   else if (input.error === null && float?.kind === "toast" && float.live) float = { ...float, live: false };

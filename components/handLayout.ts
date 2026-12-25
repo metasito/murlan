@@ -37,6 +37,17 @@ export function handStepFloor(size: HandCardSize): number {
 }
 
 /**
+ * The size a hand of `n` is drawn at: smaller where that alone brings every card into its window, whichever
+ * size it stands at. Never so small that a strip falls under `MIN_STRIP_PT`: there it keeps its size and scrolls.
+ */
+export function heldSize(size: HandCardSize, n: number, availW: number): HandCardSize {
+  const near = nearCardW(size);
+  const fit = availW / (near + handStepFloor(size) * Math.max(0, n - 1));
+  if (fit >= 1 || near * fit * INDEX_W < MIN_STRIP_PT) return size;
+  return { ...size, scale: size.scale * fit, w: size.w * fit, h: size.h * fit };
+}
+
+/**
  * The room a hand of `n` fills. The near hand takes its share of `roomW`, and where that steps it
  * under a finger (`TOUCH_TARGET_MIN`) it reaches past the share for one, as far as `availW`, the
  * hard edge between the keys. The far hand is the same hand further away, so its room is the near
@@ -179,6 +190,7 @@ export interface HandStrips {
 }
 
 export interface HandRow {
+  /** What its cards are drawn at: `heldSize`. */
   size: HandCardSize;
   step: number;
   totalW: number;
@@ -236,12 +248,13 @@ export function layoutHandRow(input: {
   /** `TableLayout.handRaise`: how far that floor stands over the screen's edge. */
   raise?: number;
 }): HandRow {
-  const { ids, size, availW } = input;
-  const { w, h } = size;
+  const { ids, availW } = input;
   const n = ids.length;
   const held = input.held == null ? [] : typeof input.held === "string" ? [input.held] : input.held;
   const parting = held.length === 0 ? input.arriving : undefined;
   const slotCount = parting === undefined ? n : n + 1;
+  const size = heldSize(input.size, slotCount, availW);
+  const { w, h } = size;
   const { step, totalW, scrollable } = computeHandLayout(slotCount, handRoom(slotCount, input.roomW, size, availW), w, availW, handStepFloor(size));
   const solve = (count: number, room = totalW) =>
     solveArc(count, { budget: HAND_ARC, cardW: w, cardH: h, scale: size.scale, room, step });

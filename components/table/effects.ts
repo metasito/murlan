@@ -2,15 +2,12 @@
 import type { Ref } from "react";
 import type { SharedValue } from "react-native-reanimated";
 import { CARD_H, FIELD_SCALE } from "@/components/cardFaceModel";
-import type { Rect } from "@/components/tableLayout";
 import type { Landed, ParticleEmitter } from "./particles";
 import type { LandingPayload, LandingSignal } from "./useFlightClock";
 
 export interface EffectsProps {
   ref?: Ref<ParticleEmitter>;
   room: { width: number; height: number };
-  /** The cloth inside its rim, which a bomb's rings never leave. */
-  cloth: Rect & { corner: number };
   scale: number;
   /** The cloth's own colour, light: its dust. */
   dust: string;

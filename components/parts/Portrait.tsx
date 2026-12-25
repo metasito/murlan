@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
-import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { Frame, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/Frame";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { Enamel, Motion } from "@/lib/theme";
+import { Motion } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
 const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
@@ -34,42 +35,9 @@ const EYES: Record<Hat, { x: number; y: number }> = { crown: { x: 0.425, y: 0.88
 /** How the figure stands in its own portrait: a little smaller than the card it was drawn for, and up out of the frame. */
 export const FIGURE_AT = { scale: 0.86, y: -0.04 };
 
-/** An eye in card widths. The better a bot plays, the narrower it looks at you. */
-const LOOKS: Record<"person" | BotDifficulty, { w: number; h: number; apart: number; turn: number }> = {
-  person: { w: 0.046, h: 0.074, apart: 0.082, turn: 0 },
-  easy: { w: 0.074, h: 0.074, apart: 0.088, turn: 0 },
-  medium: { w: 0.054, h: 0.112, apart: 0.088, turn: 0 },
-  hard: { w: 0.104, h: 0.044, apart: 0.09, turn: 20 },
-};
-
 const PERSPECTIVE = 7;
 /** How far eyes go to look at something beside them, in card widths. */
 const GLANCE = 0.03;
-
-function Eyes({ w, hat, look, who, blink, glance }: { w: number; hat: Hat; look: keyof typeof LOOKS; who: Figure["who"]; blink: SharedValue<number>; glance: SharedValue<number> }) {
-  const eye = LOOKS[look];
-  const moving = useAnimatedStyle(() => ({ transform: [{ translateX: glance.get() * GLANCE * w }, { scaleY: 1 - blink.get() * 0.92 }] }));
-  const at = EYES[hat];
-  return (
-    <Animated.View style={[styles.eyes, { left: at.x * w, top: at.y * w }, moving]}>
-      {[-1, 1].map((side) => (
-        <View
-          key={side}
-          style={{
-            position: "absolute",
-            left: (side * eye.apart - eye.w / 2) * w,
-            top: (-eye.h / 2) * w,
-            width: eye.w * w,
-            height: eye.h * w,
-            borderRadius: (Math.min(eye.w, eye.h) / 2) * w,
-            backgroundColor: Enamel.eyes[who],
-            transform: [{ rotate: `${-side * eye.turn}deg` }],
-          }}
-        />
-      ))}
-    </Animated.View>
-  );
-}
 
 /**
  * One player, framed: the same figure as on every other screen, alive enough to answer. A seat that
@@ -80,6 +48,7 @@ export function Portrait({
   look,
   w,
   difficulty,
+  mood,
   attention = 0,
   figureStyle,
   frameStyle,
@@ -92,6 +61,7 @@ export function Portrait({
   w: number;
   /** A bot's, which is how it looks at you. */
   difficulty?: BotDifficulty;
+  mood?: Mood;
   attention?: number;
   /** While the portrait is on its way to its place: how its figure and its frame differ from how they rest. */
   figureStyle?: object;
@@ -105,7 +75,7 @@ export function Portrait({
   const turn = useOwnedValue(0);
   const blink = useOwnedValue(0);
   const glance = useOwnedValue(0);
-  const changed = shown.name !== name || shown.difficulty !== difficulty || shown.figure.hat !== figure.hat || shown.figure.medal !== figure.medal;
+  const changed = shown.name !== name || shown.difficulty !== difficulty || shown.figure.who !== figure.who || shown.figure.hat !== figure.hat || shown.figure.medal !== figure.medal;
   if (changed && reduceMotion) setShown({ name, difficulty, figure });
   const next = useRef(() => {});
   useEffect(() => {
@@ -135,6 +105,7 @@ export function Portrait({
     glance.set(withSequence(withTiming(1, { duration: Motion.duration.tap }), withDelay(Motion.duration.reveal, withTiming(0, { duration: Motion.duration.shift }), ReduceMotion.Never)));
   }, [attention, glance, reduceMotion]);
 
+  const looking = useAnimatedStyle(() => ({ transform: [{ translateX: glance.get() * GLANCE * w }, { scaleY: 1 - blink.get() * 0.92 }] }));
   const turned = useAnimatedStyle(() => ({ transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get()}deg` }] }));
   const { hat, who, medal } = shown.figure;
   const foot = w * (FRAME_TALL - FRAME_WINDOW.inset);
@@ -149,7 +120,9 @@ export function Portrait({
       <View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }]}>
         <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, { scale: FIGURE_AT.scale }] }, figureStyle]}>
           <Picture source={PICTURES[who][hat]()} style={absoluteBox(PLATE, w)} />
-          <Eyes w={w} hat={hat} who={who} look={who === "person" ? "person" : (shown.difficulty ?? "medium")} blink={blink} glance={glance} />
+          <Animated.View style={[styles.eyes, { left: EYES[hat].x * w, top: EYES[hat].y * w }, looking]}>
+            <Eyes x={0} y={0} w={w} who={who} gaze={who === "person" ? "person" : (shown.difficulty ?? "medium")} mood={mood} />
+          </Animated.View>
           {double?.picture}
         </Animated.View>
       </View>

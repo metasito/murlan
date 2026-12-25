@@ -11,7 +11,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { Opening } from "@/components/Opening";
 import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
-import { zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, zoomedScreen } from "@/lib/device/orientation";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
@@ -25,8 +25,6 @@ import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import "@/lib/e2eConfig";
-// Loaded with the root layout, ahead of the navigation container's own popstate listener.
-import "@/lib/browserBack";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -51,6 +49,7 @@ export function RootLayoutNav() {
   const { notification, dismissNotification } = useBanner();
   const pathname = usePathname();
   const segments = useSegments();
+  const over = bannerOver(pathname, segments);
   const reduceMotion = usePrefersReducedMotion();
   const [opens] = useState(() => beginOpening(pathname));
 
@@ -73,7 +72,7 @@ export function RootLayoutNav() {
     <View style={{ flex: 1 }}>
       {/* Reanimated reads only the OS flag for every animation left at ReduceMotion.System. */}
       <ReducedMotionConfig mode={reduceMotion ? ReduceMotion.Always : ReduceMotion.Never} />
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }} screenLayout={zoomedScreen}>
+      <Stack screenOptions={SCREENS} screenLayout={zoomedScreen}>
         <Stack.Screen name="index" />
         <Stack.Screen name="lobby" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
         <Stack.Screen name="rules" />
@@ -103,9 +102,9 @@ export function RootLayoutNav() {
       <NotificationBanner
         notification={notification}
         onDismiss={dismissNotification}
-        over={bannerOver(pathname, segments)}
+        over={over}
       />
-      <OfflineBanner />
+      <OfflineBanner over={over} />
       <UpdateRequired />
       <BenchAutostart />
     </View>

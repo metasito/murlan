@@ -100,7 +100,7 @@ test("a note at the round's result covers neither the result, nor its button, no
   await installVirtualClock(page, SEED);
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [E2E_AWAY_SUMMARY_KEY, JSON.stringify(SUMMARY)] as const);
   await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn: 3, holding: ENDS_AT_ONCE }), undefined, {});
-  const result = page.getByTestId("notice-roundResult");
+  const result = page.getByTestId("round-onward");
   await stepUntil(page, () => result.isVisible(), "the round's result", { chunkMs: STEP_MS });
   await stepFrames(page, RELAID);
   const found: string[] = [];
@@ -113,7 +113,7 @@ test("a note at the round's result covers neither the result, nor its button, no
     const [plate] = await boxes(page, NOTE);
     expect(plate, `${where}: the note is no longer up`).toBeTruthy();
     if (plate!.x < 0 || plate!.x + plate!.w > width) found.push(`${where}: the note leaves the window`);
-    for (const [name, selector] of [["the result", '[data-testid="notice-roundResult"]'], ["a player", '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
+    for (const [name, selector] of [["the result", '[data-testid="round-onward"]'], ["a player", '[data-testid="podium-portrait"], [data-testid="podium-plate"], [data-testid="podium-mine"]'], ["the standings", '[data-testid="score-pill-plate"]']] as const) {
       const others = await boxes(page, selector);
       expect(others.length, `${where}: ${name} is not on the table`).toBeGreaterThan(0);
       for (const other of others) if (overlaps(plate!, other)) found.push(`${where}: the note ${JSON.stringify(plate)} covers ${name} ${JSON.stringify(other)}`);

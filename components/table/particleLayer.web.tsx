@@ -6,11 +6,10 @@ import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useDuring } from "@/lib/motion";
 import { isBombTier } from "@/components/impact";
-import { RingLook } from "@/lib/theme";
 import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, type EffectsProps } from "./effects";
 import { tableRng } from "./particles";
-import { CELLS, D, DRAW_STRIDE, ENAMEL, HALO, pieceFaces, SHEET, SPARK_LEN } from "./particleSprites";
+import { CELLS, D, DRAW_STRIDE, ENAMEL, pieceFaces, SHEET } from "./particleSprites";
 import { useLandingReaction } from "./useLandingReaction";
 
 /** A denser canvas than this costs more to clear than its small shapes gain. */
@@ -24,8 +23,7 @@ function bakeSheet(): HTMLCanvasElement {
   for (const cell of CELLS) {
     const x = cell.x + cell.cx;
     const y = cell.y + cell.cy;
-    c.fillStyle = c.strokeStyle = "#fff";
-    if (cell.path) {
+        if (cell.path) {
       const g = c.createLinearGradient(0, -cell.r, 0, cell.r);
       ENAMEL.forEach(([at, grey]) => g.addColorStop(at, grey));
       const outline = new Path2D(cell.path);
@@ -37,31 +35,15 @@ function bakeSheet(): HTMLCanvasElement {
         }
       });
       c.setTransform(1, 0, 0, 1, 0, 0);
-    } else if (cell.shape === "spark") {
-      c.lineWidth = 2 * cell.r;
-      c.lineCap = "round";
-      c.beginPath();
-      c.moveTo(x, y);
-      c.lineTo(x + SPARK_LEN, y);
-      c.stroke();
     } else {
-      const r = cell.shape === "ember" ? cell.r * (1 + HALO) : cell.r;
-      if (cell.shape !== "dot") {
-        const g = c.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, `rgba(255,255,255,${cell.shape === "ember" ? 0.55 : 1})`);
-        g.addColorStop(cell.shape === "ember" ? 0.35 : 0.5, `rgba(255,255,255,${cell.shape === "ember" ? 0.16 : 0.45})`);
-        g.addColorStop(1, "rgba(255,255,255,0)");
-        c.fillStyle = g;
-      }
+      const g = c.createRadialGradient(x, y, 0, x, y, cell.r);
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(0.5, "rgba(255,255,255,0.45)");
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = g;
       c.beginPath();
-      c.arc(x, y, r, 0, Math.PI * 2);
+      c.arc(x, y, cell.r, 0, Math.PI * 2);
       c.fill();
-      if (cell.shape === "ember") {
-        c.fillStyle = "#fff";
-        c.beginPath();
-        c.arc(x, y, cell.r, 0, Math.PI * 2);
-        c.fill();
-      }
     }
   }
   return sheet;
@@ -83,30 +65,10 @@ function tinted(white: HTMLCanvasElement, rgb: string): HTMLCanvasElement {
 
 interface Paint { white: HTMLCanvasElement | null; sheets: Map<string, HTMLCanvasElement> }
 
-function paintRings(c: CanvasRenderingContext2D, scene: BurstScene, { x, y, w, h, corner }: EffectsProps["cloth"], k: number) {
-  c.save();
-  c.beginPath();
-  c.roundRect(x, y, w, h + corner, corner);
-  c.clip();
-  for (const { r, opacity } of scene.rings) {
-    if (!opacity) continue;
-    c.globalAlpha = opacity;
-    for (const line of RingLook) {
-      c.lineWidth = line.width * k;
-      c.strokeStyle = line.col;
-      c.beginPath();
-      c.arc(scene.x, scene.y, Math.max(0, r + line.off * k), 0, Math.PI * 2);
-      c.stroke();
-    }
-  }
-  c.restore();
-}
-
-function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: BurstScene, paint: Paint, density: number, cloth: EffectsProps["cloth"], k: number) {
+function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: BurstScene, paint: Paint, density: number) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, cv.width, cv.height);
   c.setTransform(density, 0, 0, density, 0, 0);
-  if (scene.ringing >= 0) paintRings(c, scene, cloth, k);
   const draws = scene.d;
   for (let i = 0; i < scene.s.live; i++) {
     const d = i * DRAW_STRIDE;
@@ -121,20 +83,18 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.globalAlpha = 1;
 }
 
-export function ParticleLayer({ ref, room, cloth, scale, dust, landing, layer }: EffectsProps) {
+export function ParticleLayer({ ref, room, scale, dust, landing, layer }: EffectsProps) {
   const [scene] = useState(createBurstScene);
   const [rng] = useState(tableRng);
   const paint = useRef<Paint>({ white: null, sheets: new Map() });
-  const place = useRef({ cloth, scale });
   const reduced = usePrefersReducedMotion();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
   const [frame] = useState(() => (info: FrameInfo): boolean => {
-    const at = place.current;
-    stepBurst(scene, info.timeSincePreviousFrame ?? 0, at.cloth.w);
+    stepBurst(scene, info.timeSincePreviousFrame ?? 0);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    if (cv && c) paintScene(c, cv, scene, paint.current, cv.width / cv.clientWidth, at.cloth, at.scale);
+    if (cv && c) paintScene(c, cv, scene, paint.current, cv.width / cv.clientWidth);
     return !burstIdle(scene);
   });
   const wake = useDuring(frame, false);
@@ -142,9 +102,6 @@ export function ParticleLayer({ ref, room, cloth, scale, dust, landing, layer }:
   useEffect(() => {
     if (!paint.current.white) paint.current.white = bakeSheet();
   }, []);
-  useEffect(() => {
-    place.current = { cloth, scale };
-  }, [cloth, scale]);
   useEffect(() => {
     const cv = canvas.current;
     if (!cv) return;

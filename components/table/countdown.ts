@@ -102,6 +102,7 @@ export function useSecondsLeft(clock: CountdownClock, on = true, from = Infinity
   const [shown, setShown] = useState({ key: clock.key, left: full });
   if (shown.key !== clock.key) setShown({ key: clock.key, left: full });
   useEffect(() => {
+    if (clock.seconds === 0) return;
     let id: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
       const ms = Math.max(0, clock.seconds * 1000 - clock.elapsedMs());

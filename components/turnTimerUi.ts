@@ -22,10 +22,11 @@ export function passKeyOf(facts: TurnFacts): PassKey {
   return PASS_KEY[turnAction({ exchangeOpen: facts.exchangeOpen, leading: facts.isNewTrick })];
 }
 
-/** Which of the keys and the hand are on the table: the keys stand there only while the viewer is `asked` for a play or a card to give. */
-export function keysShown(i: { asked: boolean; roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean } {
-  const playing = i.asked && !i.roundOver && !i.isFinished;
-  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable };
+/** Which of the keys and the hand answer: the keys only while the viewer is `asked` for a play or a card to give. `keysStand` keeps their place, dimmed, for as long as the viewer is in the round. */
+export function keysShown(i: { asked: boolean; roundOver: boolean; isFinished: boolean; exchangeOpen: boolean; isNewTrick: boolean; matchOnTable: boolean }): { passa: boolean; gioca: boolean; hand: boolean; keysStand: boolean } {
+  const keysStand = !i.roundOver && !i.isFinished;
+  const playing = i.asked && keysStand;
+  return { passa: playing && PASS_KEY[turnAction({ exchangeOpen: i.exchangeOpen, leading: i.isNewTrick })] !== "idle", gioca: playing, hand: !i.matchOnTable, keysStand };
 }
 
 /** Seconds left at which the clock-running-out sound starts. */
@@ -121,8 +122,8 @@ export interface TurnClock {
 }
 
 export interface TurnPresentation {
-  /** `text` is what only words can say, null where the seats, the light and the keys say it; a reader hears `spoken` of every turn. */
-  chip: { text: string | null; spoken: string };
+  /** What a reader hears of every turn; the seats, the light and the keys show it. */
+  chip: { spoken: string };
   clock: TurnClock;
   /** Whether the seat on the clock draws its ring. */
   seatClock: boolean;
@@ -142,7 +143,7 @@ export function turnPresentation(i: {
   shownTurnIsMine: boolean;
   onMoveName: string;
   /** `chip` outranks the state. */
-  exchange: { chip: string | null; spoken: string | null; open: boolean; winnerSeat: number | null };
+  exchange: { spoken: string | null; open: boolean; winnerSeat: number | null };
   timer?: TurnTimerConfig;
   /** The seat the table lights as on move, null while an exchange or the round's outcome holds the turn. */
   shownTurnSeat: number | null;
@@ -179,7 +180,6 @@ export function turnPresentation(i: {
   const seatClock = !!timer && (onClock === null || !i.isBot(onClock)) && runs({ isMyTurn: true, isFinished: false });
   return {
     chip: {
-      text: exchange.chip ?? (vote ? i.t("gameShared.roundOver") : null),
       spoken: exchange.spoken ?? say(SPOKEN_KEYS[state]),
     },
     clock: vote ? { active: true, revealed: true, warns: !vote.voted } : { active, revealed: clockShown, warns: true },

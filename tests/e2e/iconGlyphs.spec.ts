@@ -33,11 +33,12 @@ test("menu screens render every icon glyph, across the states reachable with no 
 
   await page.goto(`${baseURL}/rules`);
   await page.waitForLoadState("networkidle");
-  await assertAllGlyphsRender(page, "rules — FAQ collapsed (chevron-down)", 21);
+  await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
+  await assertAllGlyphsRender(page, "rules, questions", 1);
   const question = page.getByRole("button", { name: "Qual è l'obiettivo del gioco?" });
   await question.click();
   await expect(question).toHaveAttribute("aria-expanded", "true");
-  await assertAllGlyphsRender(page, "rules — FAQ expanded (chevron-up)", 21);
+  await assertAllGlyphsRender(page, "rules, an answer", 1);
 
   await page.goto(`${baseURL}/auth`);
   await page.waitForLoadState("networkidle");
@@ -87,8 +88,13 @@ test("online screens render every icon glyph, across the states reachable once s
 
   await page.getByRole("button", { name: "Profilo" }).click();
   await expect(page.getByText("Ancora nessuna partita", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await assertAllGlyphsRender(page, "profile, no round yet", 4);
+  await page.getByRole("tab", { name: copy["profile.achievementsTitle"], exact: true }).click();
+  await expect(page.getByTestId("profile-achievements")).toBeVisible();
+  await assertAllGlyphsRender(page, "profile, goals", 10);
+  await page.goto(`${baseURL}/history`);
   await expect(page.getByText(copy["history.emptyTitle"], { exact: true })).toBeVisible({ timeout: 15_000 });
-  await assertAllGlyphsRender(page, "profile — empty state", 14);
+  await assertAllGlyphsRender(page, "history, no round yet", 1);
 
   expect(consoleErrors.entries, "no console errors/warnings across the online screens").toEqual([]);
 });
@@ -125,19 +131,24 @@ test("the replay screen renders the correct transport icon in both its paused an
   // ended, so nothing about reaching it depends on the leave flow, and a
   // fresh load bypasses whatever client-side navigation state that flow
   // leaves behind.
-  await page.goto(`${baseURL}/profile`);
+  await page.goto(`${baseURL}/history`);
   await page.waitForLoadState("networkidle");
-  // The hand's own row in the recent-hands card, which is a button only while
+  // The round's own row in the history, which is a button only while
   // its replay still pairs — there is no separate replays list to click.
   await page.getByRole("button", { name: /^Guarda:/ }).first().click({ timeout: 15_000 });
   await page.waitForURL(/replay/, { timeout: 15_000 });
 
+  // With motion reduced, as here, it opens standing.
   await expect(page.getByRole("button", { name: "Riproduci" })).toBeVisible();
-  await assertAllGlyphsRender(page, "replay — paused (play)", 8);
+  await assertAllGlyphsRender(page, "replay — paused (play)", 5);
 
   await page.getByRole("button", { name: "Riproduci" }).click();
   await expect(page.getByRole("button", { name: "Pausa" })).toBeVisible();
-  await assertAllGlyphsRender(page, "replay — playing (pause)", 8);
+  await assertAllGlyphsRender(page, "replay — playing (pause)", 5);
+
+  await page.getByTestId("scrub-hit").press("End");
+  await expect(page.getByRole("button", { name: copy["replay.playAgainA11yLabel"] })).toBeVisible();
+  await assertAllGlyphsRender(page, "replay — at its end (from the start)", 5);
 
   expect(consoleErrors.entries, "no console errors/warnings across the replay screen").toEqual([]);
 });

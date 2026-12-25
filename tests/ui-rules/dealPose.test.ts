@@ -1,7 +1,7 @@
 // The dealt card's arc, against the lantern mockup's `dealRun` and `flyBack` (#1262).
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { backDealArc, dealEase, dealFlight, handDealArc } from "../../components/table/dealPose.ts";
+import { backDealArc, dealEase, dealFlight, handDealArc, handTurn, handTurnMs } from "../../components/table/dealPose.ts";
 
 const near = (actual: number, expected: number, what: string) => assert.ok(Math.abs(actual - expected) < 1e-6, `${what}: ${actual}, expected ${expected}`);
 
@@ -48,5 +48,14 @@ describe("the deal's arc", () => {
     near(mid.rot, 90 * 0.875, "rot halfway");
     near(mid.scale, 1 - 0.1 * 0.875, "scale halfway");
     assert.equal(dealFlight(leg, 360).inAir, false);
+  });
+
+  test("an own hand turns over from its backs card by card, left to right, and lies whole by the end", () => {
+    const cards = 18;
+    assert.deepEqual(handTurn(0, 0), { width: 1, back: true });
+    for (let ms = 0; ms <= handTurnMs(cards); ms += 10)
+      for (let i = 1; i < cards; i++) assert.ok(handTurn(ms, i).back || !handTurn(ms, i - 1).back, `card ${i} is open before the one at its left, at ${ms}`);
+    for (let i = 0; i < cards; i++) assert.deepEqual(handTurn(handTurnMs(cards), i), { width: 1, back: false });
+    assert.ok(handTurnMs(cards) < 700, `the whole hand takes ${handTurnMs(cards)} ms`);
   });
 });

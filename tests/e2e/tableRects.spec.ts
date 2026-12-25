@@ -40,7 +40,6 @@ for (const [v, vp] of VIEWPORTS.entries())
 const SIXTEEN = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
 const SE = PHONES.find((p) => p.name === "iPhone SE")!;
 const ISLAND = INSETS["62/21/62"];
-/** Every seat one name, so the exchange's pills read words `exchangeScenes` says. */
 const EXCHANGE_NAME = "Besnik";
 /** A straight of every face on the felt, and the biggest hand a deal gives, beside it. */
 const STRAIGHT_13 = ["A_hearts", "2_spades", "3_hearts", "4_spades", "5_hearts", "6_spades", "7_hearts", "8_spades", "9_hearts", "10_spades", "J_hearts", "Q_spades", "K_hearts"];
@@ -56,10 +55,10 @@ test.describe("the table at its limits is drawn in the solver's rects", () => {
       await open(page, baseURL!, save, "it", insets);
       // The winner's hand lifts once the exchange asks.
       await skipToExchangePrompt(page);
-      await check(page, `${vp.name}, exchange`, vp, insets, "it", gameTable(save.gameState), EXCHANGE_NAME);
+      await check(page, `${vp.name}, exchange`, vp, insets, "it", gameTable(save.gameState), { exchange: "ask" });
     });
 
-    test(`an exchange's note under the pile: ${vp.name}`, async ({ page, baseURL }) => {
+    test(`an exchanged card on its slab: ${vp.name}`, async ({ page, baseURL }) => {
       test.setTimeout(120_000);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await installVirtualClock(page, 1833);
@@ -79,7 +78,7 @@ test.describe("the table at its limits is drawn in the solver's rects", () => {
         viewerSeat: 0,
       });
       const resting: DrawnTable = { ...dealt, base: { ...dealt.base, hand: { ...dealt.base.hand, cards: hand.length - withheldIds.length } } };
-      await check(page, `${vp.name}, the note under the pile`, vp, INSETS["0/0"], "it", resting, EXCHANGE_NAME, false, { received: phase.cardFromLoser });
+      await check(page, `${vp.name}, a card on the slab`, vp, INSETS["0/0"], "it", resting, { exchange: "pass" });
     });
 
     test(`a thirteen-card straight over an eighteen-card hand: ${vp.name}`, async ({ page, baseURL }) => {
@@ -119,7 +118,7 @@ test.describe("the side seats and the hand are drawn in the solver's rects, and 
         await page.setViewportSize({ width: vp.width, height: vp.height });
         const save = offlineSave({ seats: 4, hand: 13, turn, names: ANA_AND_BESNIKS });
         await open(page, baseURL!, save, "en", insets);
-        await check(page, `${vp.name}, hand ${hand}`, vp, insets, "en", gameTable(save.gameState), undefined, true);
+        await check(page, `${vp.name}, hand ${hand}`, vp, insets, "en", gameTable(save.gameState), { keepsRules: true });
       });
   }
 
@@ -131,7 +130,7 @@ test.describe("the side seats and the hand are drawn in the solver's rects, and 
       const free = createDeck().map((c) => c.id).filter((id) => !STRAIGHT_12.includes(id));
       const save = offlineSave({ seats: 4, holding: [0, 10, 20, 30].map((from) => free.slice(from, from + 10)), pile: { cards: STRAIGHT_12, by: 2 }, names: ANA_AND_BESNIKS });
       await open(page, baseURL!, save, "en", insets);
-      await check(page, `${vp.name}, pile 12`, vp, insets, "en", gameTable(save.gameState), undefined, true);
+      await check(page, `${vp.name}, pile 12`, vp, insets, "en", gameTable(save.gameState), { keepsRules: true });
     });
 });
 

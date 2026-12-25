@@ -10,7 +10,6 @@ import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
 import { useNotification } from "@/context/NotificationContext";
-import { a11yHidden } from "@/lib/a11y";
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
@@ -24,7 +23,7 @@ import {
   type PlayerReportReason,
 } from "@/shared/playerReport";
 
-type Step = "menu" | "record" | "report" | "block" | "remove";
+export type PlayerStep = "menu" | "record" | "report" | "block" | "remove";
 
 const REASON_LABEL = {
   offensive_username: "playerMenu.reasonOffensiveUsername",
@@ -37,37 +36,40 @@ const REASON_LABEL = {
 const REPORT_MAX_W = 480;
 const DETAILS_LINES = 3;
 
+interface Player {
+  id: string;
+  username: string;
+}
+
 /**
- * Report and Block for another player, behind one glyph so a row keeps room for its own actions.
- * One modal whose content changes step, never a second modal opened from the first: iOS will not
- * present a modal while another is still dismissing.
+ * What can be done about another player, a step at a time. One modal whose content changes step, never a second
+ * modal opened from the first: iOS will not present a modal while another is still dismissing. A page that is laid
+ * out anew as the phone is turned keeps it outside of what it lays out, or turning closes it.
  */
-export function PlayerMenu({
+export function PlayerSheet({
   player,
+  step,
+  onStep,
   onBlocked,
   onRemoveFriend,
-  friendRow,
-  opener,
-  menuStyle,
+  onInvite,
 }: {
-  player: { id: string; username: string };
+  player: Player;
+  /** `record`, the rounds the two played together, is a friend's; null is closed. */
+  step: PlayerStep | null;
+  onStep: (step: PlayerStep | null) => void;
   onBlocked?: () => void;
-  /** Offered only on a friend's row: removing is confirmed here, in the menu's own modal. */
+  /** Offered only on a friend: removing is confirmed here. */
   onRemoveFriend?: () => void;
-  /** A friend's row, drawn beside the glyph: pressing it opens the rounds the two played together. */
-  friendRow?: { a11yLabel: string; face: React.ReactNode };
-  /** What is pressed instead of the glyph, where the player stands large enough to be pressed themselves. */
-  opener?: React.ReactNode;
-  /** Places the glyph, or `opener`. */
-  menuStyle?: StyleProp<ViewStyle>;
+  /** While they can be asked to a table. */
+  onInvite?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { showNotification, notifyError } = useNotification();
-  const [step, setStep] = useState<Step | null>(null);
   const [reason, setReason] = useState<PlayerReportReason>("offensive_username");
   const [details, setDetails] = useState("");
-  const close = () => setStep(null);
+  const close = () => onStep(null);
   const { username } = player;
 
   const { busy: blocking, submit: block } = useGuardedSubmit(async () => {
@@ -81,7 +83,7 @@ export function PlayerMenu({
     await markBlocked(qc, player);
     markStale(qc, stale.afterBlock);
     showNotification({
-      type: "game_info",
+      type: "done",
       title: t("playerMenu.blockedTitle"),
       message: t("playerMenu.blockedBody", { username }),
     });
@@ -100,13 +102,13 @@ export function PlayerMenu({
     close();
     setDetails("");
     showNotification({
-      type: "game_info",
+      type: "done",
       title: t("playerMenu.reportedTitle"),
       message: t("playerMenu.reportedBody"),
     });
   });
 
-  const titles: Record<Step, string> = {
+  const titles: Record<PlayerStep, string> = {
     menu: username,
     record: t("friendRecord.title", { username }),
     remove: t("friends.removeConfirmTitle"),
@@ -117,18 +119,169 @@ export function PlayerMenu({
   const named = step === "menu" || step === "record";
 
   return (
-    <>
-      {friendRow && (
-        <Pressable
-          onPress={() => setStep("record")}
-          style={pressDim()}
-          accessibilityRole="button"
-          accessibilityLabel={friendRow.a11yLabel}
-          testID="friend-row"
+    <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
+      <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={[styles.backdrop, step === "report" && styles.reportBackdrop]} pointerEvents="box-none">
+        {step !== null && (
+        <DialogCard
+          key={step}
+          title={titles[step]}
+          titleLines={named ? 1 : undefined}
+          lead={named && <Avatar name={username} size="md" />}
+          close={named ? { label: t("common.close"), onPress: close } : undefined}
+          style={step === "report" && styles.reportCard}
         >
-          <View {...a11yHidden()}>{friendRow.face}</View>
-        </Pressable>
-      )}
+          {step === "menu" && (
+            <>
+              <MenuButton
+                label={t("playerMenu.report")}
+                accessibilityLabel={t("playerMenu.reportTitle", { username })}
+                variant="secondary"
+                onPress={() => onStep("report")}
+              />
+              {onRemoveFriend && (
+                <MenuButton
+                  label={t("friends.removeConfirmTitle")}
+                  accessibilityLabel={t("friends.removeA11yLabel", { username })}
+                  variant="secondary"
+                  onPress={() => onStep("remove")}
+                />
+              )}
+              <MenuButton
+                label={t("playerMenu.block")}
+                accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
+                variant="danger"
+                onPress={() => onStep("block")}
+              />
+            </>
+          )}
+
+          {step === "record" && (
+            <>
+              <FriendRecord friend={player} />
+              <View style={styles.actions}>
+                <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => onStep("menu")} testID="player-menu" />
+                {onInvite && (
+                  <View style={styles.action}>
+                    <MenuButton
+                      label={t("room.invite")}
+                      accessibilityLabel={t("room.inviteA11yLabel", { username })}
+                      haptic="medium"
+                      onPress={() => {
+                        close();
+                        onInvite();
+                      }}
+                    />
+                  </View>
+                )}
+              </View>
+            </>
+          )}
+
+          {step === "remove" && onRemoveFriend && (
+            <>
+              <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
+                </View>
+                <View style={styles.action}>
+                  <MenuButton
+                    label={t("friends.removeConfirmConfirm")}
+                    accessibilityLabel={t("friends.removeA11yLabel", { username })}
+                    variant="danger"
+                    onPress={() => {
+                      close();
+                      onRemoveFriend();
+                    }}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+
+          {step === "block" && (
+            <>
+              <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
+                </View>
+                <View style={styles.action}>
+                  <MenuButton
+                    label={t("playerMenu.block")}
+                    accessibilityLabel={t("playerMenu.blockConfirmA11yLabel", { username })}
+                    variant="danger"
+                    loading={blocking}
+                    onPress={block}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+
+          {step === "report" && (
+            <>
+              <Text style={styles.body}>{t("playerMenu.reportReasonLabel")}</Text>
+              <Track
+                options={PLAYER_REPORT_REASONS.map((value) => ({ value, label: t(REASON_LABEL[value]) }))}
+                value={reason}
+                onChange={setReason}
+                columns={2}
+                a11yLabel={t("playerMenu.reportReasonLabel")}
+              />
+              <TextInput
+                style={styles.details}
+                value={details}
+                onChangeText={setDetails}
+                placeholder={t("playerMenu.reportDetailsPlaceholder")}
+                placeholderTextColor={Colors.textMuted}
+                multiline
+                numberOfLines={DETAILS_LINES}
+                maxLength={PLAYER_REPORT_DETAILS_MAX}
+                accessibilityLabel={t("playerMenu.reportDetailsA11yLabel")}
+              />
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
+                </View>
+                <View style={styles.action}>
+                  <MenuButton
+                    label={t("playerMenu.reportSend")}
+                    accessibilityLabel={t("playerMenu.reportSendA11yLabel", { username })}
+                    loading={reporting}
+                    onPress={report}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+        </DialogCard>
+        )}
+      </KeyboardAvoidingView>
+      <ModalBanner />
+    </AppModal>
+  );
+}
+
+/** Report and Block for another player, behind one glyph so a row keeps room for its own actions. */
+export function PlayerMenu({
+  player,
+  onBlocked,
+  opener,
+  menuStyle,
+}: {
+  player: Player;
+  onBlocked?: () => void;
+  /** What is pressed instead of the glyph, where the player stands large enough to be pressed themselves. */
+  opener?: React.ReactNode;
+  /** Places the glyph, or `opener`. */
+  menuStyle?: StyleProp<ViewStyle>;
+}) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState<PlayerStep | null>(null);
+  const { username } = player;
+  return (
+    <>
       {opener ? (
         <Pressable
           onPress={() => setStep("menu")}
@@ -149,127 +302,7 @@ export function PlayerMenu({
           testID="player-menu"
         />
       )}
-      <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
-        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={[styles.backdrop, step === "report" && styles.reportBackdrop]} pointerEvents="box-none">
-          {step !== null && (
-          <DialogCard
-            key={step}
-            title={titles[step]}
-            titleLines={named ? 1 : undefined}
-            lead={named && <Avatar name={username} size="md" />}
-            close={named ? { label: t("common.close"), onPress: close } : undefined}
-            style={step === "report" && styles.reportCard}
-          >
-            {step === "menu" && (
-              <>
-                <MenuButton
-                  label={t("playerMenu.report")}
-                  accessibilityLabel={t("playerMenu.reportTitle", { username })}
-                  variant="secondary"
-                  onPress={() => setStep("report")}
-                />
-                {onRemoveFriend && (
-                  <MenuButton
-                    label={t("friends.removeConfirmTitle")}
-                    accessibilityLabel={t("friends.removeA11yLabel", { username })}
-                    variant="secondary"
-                    onPress={() => setStep("remove")}
-                  />
-                )}
-                <MenuButton
-                  label={t("playerMenu.block")}
-                  accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
-                  variant="danger"
-                  onPress={() => setStep("block")}
-                />
-              </>
-            )}
-
-            {step === "record" && <FriendRecord friend={player} />}
-
-            {step === "remove" && onRemoveFriend && (
-              <>
-                <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
-                <View style={styles.actions}>
-                  <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
-                  </View>
-                  <View style={styles.action}>
-                    <MenuButton
-                      label={t("friends.removeConfirmConfirm")}
-                      accessibilityLabel={t("friends.removeA11yLabel", { username })}
-                      variant="danger"
-                      onPress={() => {
-                        close();
-                        onRemoveFriend();
-                      }}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {step === "block" && (
-              <>
-                <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
-                <View style={styles.actions}>
-                  <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
-                  </View>
-                  <View style={styles.action}>
-                    <MenuButton
-                      label={t("playerMenu.block")}
-                      accessibilityLabel={t("playerMenu.blockConfirmA11yLabel", { username })}
-                      variant="danger"
-                      loading={blocking}
-                      onPress={block}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-
-            {step === "report" && (
-              <>
-                <Text style={styles.body}>{t("playerMenu.reportReasonLabel")}</Text>
-                <Track
-                  options={PLAYER_REPORT_REASONS.map((value) => ({ value, label: t(REASON_LABEL[value]) }))}
-                  value={reason}
-                  onChange={setReason}
-                  columns={2}
-                  a11yLabel={t("playerMenu.reportReasonLabel")}
-                />
-                <TextInput
-                  style={styles.details}
-                  value={details}
-                  onChangeText={setDetails}
-                  placeholder={t("playerMenu.reportDetailsPlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  multiline
-                  numberOfLines={DETAILS_LINES}
-                  maxLength={PLAYER_REPORT_DETAILS_MAX}
-                  accessibilityLabel={t("playerMenu.reportDetailsA11yLabel")}
-                />
-                <View style={styles.actions}>
-                  <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
-                  </View>
-                  <View style={styles.action}>
-                    <MenuButton
-                      label={t("playerMenu.reportSend")}
-                      accessibilityLabel={t("playerMenu.reportSendA11yLabel", { username })}
-                      loading={reporting}
-                      onPress={report}
-                    />
-                  </View>
-                </View>
-              </>
-            )}
-          </DialogCard>
-          )}
-        </KeyboardAvoidingView>
-        <ModalBanner />
-      </AppModal>
+      <PlayerSheet player={player} step={step} onStep={setStep} onBlocked={onBlocked} />
     </>
   );
 }

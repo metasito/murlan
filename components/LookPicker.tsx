@@ -1,181 +1,86 @@
-import React from "react";
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import React, { useEffect } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
+import { boxStyle } from "@/components/boxStyle";
 import { CardView } from "@/components/CardView";
-import type { Card } from "@/lib/game/gameEngine";
-import { MenuCard } from "@/components/MenuCard";
+import { CARD_BACK_W } from "@/components/cardFaceModel";
+import { lean, RAISED, type LookPlaces } from "@/components/lookPlaces";
+import { PictureChoice } from "@/components/parts/PictureChoice";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
 import { MiniTable } from "@/components/table/miniTable";
 import { useSettings } from "@/context/SettingsContext";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { CARD_BACK_IDS, cardBackNameKey, TABLE_FELT_IDS, tableFeltNameKey } from "@/lib/cosmetics";
+import type { Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
-import { uiFeedback } from "@/lib/device/feedback";
-import {
-  CARD_BACK_IDS,
-  TABLE_FELT_IDS,
-  cardBackNameKey,
-  tableFeltNameKey,
-  type CardBackId,
-  type TableFeltId,
-} from "@/lib/cosmetics";
-import { Colors, Enamel, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { useOwnedValue } from "@/lib/motion";
+import { Enamel, Font, FontSize, Motion, Spacing, Surface } from "@/lib/theme";
 
-/**
- * The card back is drawn by `CardView` itself rather than by a swatch that
- * approximates it: a chip showing two of the back's five stops is not what the
- * player is choosing between, and the lattice is most of what tells the five
- * apart. `backId` exists on `CardView` for exactly this — a picker cannot show
- * five copies of the currently chosen back.
- */
-const PREVIEW_SCALE = 1.2;
-/** The chosen back, lying on each felt: a felt is judged by what sits on it. */
-const ON_FELT_SCALE = 0.8;
-const FELT_H = 64;
-const TILE_MAX_W = 112;
-/** Three to a row, under each other. */
-const THIRD = "30%";
+/** Face-down cards never draw a face; `CardView` still needs a card. */
+export const STAND_IN: Card = { id: "look", rank: "3", suit: "spades", isJoker: false };
 const EVERY_MODES = Object.values(CLOTH_OF_MODE);
+export const BY_MODE = "byMode";
+export const CLOTHS = [BY_MODE, ...TABLE_FELT_IDS] as const;
+const CLOTH_CORNER = 12;
+/** The ivory round the cloth chosen. */
+const RING = 4;
+const NAME_LEADING = 1.15;
 
-/** Face-down previews never draw a face; `CardView` still needs a card. */
-const STAND_IN: Card = { id: "preview", rank: "3", suit: "spades", isJoker: false };
-
-function Option({
-  label,
-  selected,
-  onPress,
-  children,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Pressable
-      onPress={() => {
-        uiFeedback("selection");
-        onPress();
-      }}
-      style={pressDim(styles.option)}
-      {...a11yState({ role: "radio", selected })}
-      {...a11yRoving(selected)}
-      accessibilityLabel={label}
-    >
-      <View style={[styles.frame, selected && styles.frameSelected]} {...a11yHidden()}>
-        {children}
-      </View>
-      <Text
-        style={[styles.optionLabel, selected && styles.optionLabelSelected]}
-        numberOfLines={2}
-        adjustsFontSizeToFit
-        {...a11yHidden()}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
+/** Stands in the deck, and out of it once it is the one chosen. */
+function Standing({ chosen, children }: { chosen: boolean; children: React.ReactNode }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const up = useOwnedValue(chosen ? 1 : 0);
+  useEffect(() => {
+    const to = chosen ? 1 : 0;
+    if (up.get() !== to) up.set(reduceMotion ? to : withSpring(to, Motion.spring.dealt));
+  }, [chosen, reduceMotion, up]);
+  const raised = useAnimatedStyle(() => ({ transform: [{ translateY: -up.get() * RAISED }] }));
+  return <Animated.View style={raised}>{children}</Animated.View>;
 }
 
 /**
- * One exclusive set. The heading is the group's name rather than a line of
- * text beside it: read as its own node it says "Card back" and stops, which
- * tells a screen reader nothing about the controls after it.
+ * What a table can be laid with: the backs as a deck along the near edge, the cloths as the heads of
+ * small tables. For anyone: the choice is the device's, and outlives an account.
  */
-function OptionGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View>
-      <Text style={styles.groupLabel} {...a11yHidden()}>
-        {label}
-      </Text>
-      <MenuCard padding="sm">
-        <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={label}>
-          {children}
-        </View>
-      </MenuCard>
-    </View>
-  );
-}
-
-/**
- * How the game looks, for anyone — this is the section that has to work with
- * no account, which is why the screen lives outside the `(online)` group.
- * Cosmetics are local (`lib/cosmetics.ts`, #98), so a choice made here costs
- * nothing to store and survives getting an account.
- */
-export function LookPicker() {
+export function LookPicker({ places: { deck, cloths, swatch } }: { places: LookPlaces }) {
   const { t } = useTranslation();
   const { cardBack, setCardBack, cloth, setCloth } = useSettings();
-
   return (
-    <View testID="profile-look">
-      <OptionGroup label={t("profile.lookCardBack")}>
-        {CARD_BACK_IDS.map((id: CardBackId) => (
-          <Option
-            key={id}
-            label={t(cardBackNameKey(id))}
-            selected={id === cardBack}
-            onPress={() => setCardBack(id)}
-          >
-            <View style={styles.backStage}>
-              <CardView card={STAND_IN} faceDown backId={id} scale={PREVIEW_SCALE} decorative />
-            </View>
-          </Option>
+    <View testID="profile-look" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill} accessibilityRole="radiogroup" accessibilityLabel={t("profile.lookCardBack")}>
+        {CARD_BACK_IDS.map((id, i) => (
+          <PictureChoice key={id} label={t(cardBackNameKey(id))} selected={id === cardBack} onPress={() => setCardBack(id)} style={[styles.at, boxStyle(deck[i])]}>
+            <Standing chosen={id === cardBack}>
+              <View style={{ transform: [{ rotate: `${lean(i, CARD_BACK_IDS.length)}deg` }] }}>
+                <CardView card={STAND_IN} faceDown backId={id} scale={deck[i].w / CARD_BACK_W(1)} decorative />
+              </View>
+            </Standing>
+          </PictureChoice>
         ))}
-      </OptionGroup>
-
-      <OptionGroup label={t("profile.lookTableFelt")}>
-        <Option label={t("cosmetics.felt.byMode")} selected={cloth === null} onPress={() => setCloth(null)}>
-          <MiniTable cloth={EVERY_MODES} style={styles.felt}>
-            <CardView card={STAND_IN} faceDown backId={cardBack} scale={ON_FELT_SCALE} decorative />
-          </MiniTable>
-        </Option>
-        {TABLE_FELT_IDS.map((id: TableFeltId) => (
-          <Option key={id} label={t(tableFeltNameKey(id))} selected={id === cloth} onPress={() => setCloth(id)}>
-            <MiniTable cloth={id} style={styles.felt}>
-              <CardView card={STAND_IN} faceDown backId={cardBack} scale={ON_FELT_SCALE} decorative />
-            </MiniTable>
-          </Option>
-        ))}
-      </OptionGroup>
+      </View>
+      <View pointerEvents="box-none" style={StyleSheet.absoluteFill} accessibilityRole="radiogroup" accessibilityLabel={t("profile.lookTableFelt")}>
+        {CLOTHS.map((id, i) => {
+          const selected = id === (cloth ?? BY_MODE);
+          const label = t(id === BY_MODE ? "cosmetics.felt.byMode" : tableFeltNameKey(id));
+          return (
+            <PictureChoice key={id} label={label} selected={selected} onPress={() => setCloth(id === BY_MODE ? null : id)} style={[styles.at, boxStyle(cloths[i])]}>
+              <View style={[styles.swatch, { height: swatch }, selected ? styles.swatchChosen : styles.swatchKey]}>
+                <MiniTable near cloth={id === BY_MODE ? EVERY_MODES : id} style={styles.cloth} />
+              </View>
+              <Text numberOfLines={2} style={styles.name}>{label}</Text>
+            </PictureChoice>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  groupLabel: {
-    fontFamily: Font.small,
-    fontSize: FontSize.sm,
-    color: Enamel.slab.ink,
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xs,
-    paddingLeft: Spacing.xs,
-  },
-  row: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap", columnGap: Spacing.xs, rowGap: Spacing.sm },
-  option: {
-    flexBasis: THIRD,
-    flexShrink: 1,
-    minWidth: TOUCH_TARGET_MIN,
-    minHeight: TOUCH_TARGET_MIN,
-    maxWidth: TILE_MAX_W,
-    alignItems: "stretch",
-    gap: Spacing.slim,
-  },
-  frame: {
-    borderRadius: Radius.md,
-    ...Surface.sunk,
-    padding: Spacing.xs,
-    overflow: "hidden",
-  },
-  frameSelected: Surface.ivory,
-  backStage: { alignItems: "center", paddingVertical: Spacing.xs },
-  felt: {
-    height: FELT_H,
-    borderRadius: Radius.sm,
-  },
-  optionLabel: {
-    fontFamily: Font.name,
-    fontSize: FontSize.sm,
-    color: Colors.textSecondary,
-    textAlign: "center",
-  },
-  optionLabelSelected: { color: Colors.chosen },
+  at: { position: "absolute" },
+  swatch: { borderRadius: CLOTH_CORNER + RING, padding: RING },
+  swatchKey: Surface.key,
+  swatchChosen: Surface.ivory,
+  cloth: { flex: 1, borderRadius: CLOTH_CORNER },
+  name: { marginTop: Spacing.xs, fontFamily: Font.small, fontSize: FontSize.xs, lineHeight: FontSize.xs * NAME_LEADING, textAlign: "center", color: Enamel.slab.ink },
 });

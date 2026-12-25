@@ -24,8 +24,12 @@ test("the Friends view ranks the viewer alone, then beside an accepted friend, o
 
   const rows = page.getByTestId("ladder-rows-friends");
   await expect(rows).toBeInViewport();
-  await expect(rows.getByText(username, { exact: true })).toBeInViewport();
-  await expect(rows.getByText(username, { exact: true })).toHaveCount(1);
+  // Ranked once, and said once more on the strip that says where the player stands wherever the list is.
+  const ranked = page.getByTestId("ladder-podium").getByText(username, { exact: true });
+  await expect(ranked).toBeInViewport();
+  await expect(ranked).toHaveCount(1);
+  await expect(page.getByTestId("ladder-mine").getByText(username, { exact: true })).toBeInViewport();
+  await expect(rows.getByText(username, { exact: true })).toHaveCount(2);
 
   const findFriends = page.getByRole("button", { name: copy["ladder.friendsEmptyAction"] });
   await expect(findFriends).toBeVisible();
@@ -45,7 +49,7 @@ test("the Friends view ranks the viewer alone, then beside an accepted friend, o
     await friendsTab.click();
     // On the podium, or under it where the two names have no room beside each other there.
     await expect(page.getByText(friend, { exact: true })).toBeInViewport();
-    await expect(rows.getByText(username, { exact: true })).toBeInViewport();
+    await expect(ranked).toBeInViewport();
     await expect(findFriends).toBeHidden();
   } finally {
     await other.close();

@@ -11,7 +11,7 @@ import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom,
 import { driveGameToCompletion, driveSeats } from "./helpers/bot";
 
 const LEAVE_BUTTON = { role: "button" as const, name: "Lascia la partita" };
-const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
+const nextRoundVote = (page: Page) => page.getByRole("button", { name: it["roundOverOverlay.nextRoundA11yLabel"], exact: true });
 const waitingVote = (page: Page) => page.getByRole("button", { name: /^In attesa degli altri/ });
 
 async function isRoundOver(page: Page): Promise<boolean> {
@@ -185,7 +185,7 @@ test("browser back on the waiting room asks, and Cancel keeps the room, its URL 
   baseURL,
 }) => {
   test.setTimeout(120_000);
-  const LEAVE_TITLE = "Lascia la stanza";
+  const LEAVE_TITLE = "Lasciare la stanza?";
   const seatedTwo = async (page: Page) => {
     await expect(page.getByTestId("room-seat-1")).toBeVisible();
     await expect(page.getByTestId("room-seat-1").getByRole("group", { name: it["room.waitingSeat"] })).toHaveCount(0);

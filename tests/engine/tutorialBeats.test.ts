@@ -4,8 +4,6 @@ import {
   buildBeats,
   evaluateExchange,
   evaluatePlay,
-  playEnabled,
-  stagedLine,
   type ExchangeBeat,
   type PlayBeat,
 } from "../../lib/tutorial/beats.ts";
@@ -24,14 +22,12 @@ const pick = (beat: PlayBeat, ...ids: string[]) => {
 };
 
 const answers: { id: string; accepted: string[]; refused: string[]; message: string }[] = [
-  { id: "open", accepted: ["3_spades"], refused: ["4_diamonds"], message: "tutorial.errMustIncludeCard" },
-  { id: "respond", accepted: ["9_clubs"], refused: ["5_hearts"], message: "tutorial.errTooWeak" },
-  { id: "pair", accepted: ["8_hearts", "8_diamonds"], refused: ["5_clubs", "4_clubs"], message: "tutorial.errNotAValidCombo" },
-  { id: "stage", accepted: ["9_diamonds", "9_spades"], refused: ["6_hearts", "6_clubs"], message: "tutorial.errTooWeak" },
+  { id: "open", accepted: ["3_spades"], refused: ["4_hearts"], message: "tutorial.errMustIncludeCard" },
+  { id: "respond", accepted: ["10_clubs"], refused: ["5_hearts"], message: "tutorial.errTooWeak" },
+  { id: "pair", accepted: ["Q_diamonds", "Q_spades"], refused: ["5_clubs", "5_hearts"], message: "tutorial.errTooWeak" },
   { id: "triple", accepted: ["J_clubs", "J_diamonds", "J_hearts"], refused: ["J_clubs", "J_diamonds"], message: "tutorial.errWrongExpectedType" },
-  { id: "straight", accepted: ["5_spades", "6_diamonds", "7_clubs", "8_clubs", "9_diamonds"], refused: ["2_clubs"], message: "tutorial.errWrongExpectedType" },
-  { id: "bomb", accepted: ["K_spades", "K_hearts", "K_diamonds", "K_clubs"], refused: ["A_clubs"], message: "tutorial.errSameType" },
-  { id: "royal", accepted: ["8_spades", "9_spades", "10_spades", "J_spades", "Q_spades"], refused: ["Q_spades", "Q_hearts"], message: "tutorial.errOnlyHigherBomb" },
+  { id: "straight", accepted: ["5_clubs", "6_diamonds", "7_clubs", "8_diamonds", "9_spades"], refused: ["4_hearts"], message: "tutorial.errWrongExpectedType" },
+  { id: "royal", accepted: ["4_hearts", "5_hearts", "6_hearts", "7_hearts", "8_hearts", "9_hearts"], refused: ["4_hearts"], message: "tutorial.errOnlyHigherBomb" },
 ];
 
 describe("tutorial play beats", () => {
@@ -39,7 +35,7 @@ describe("tutorial play beats", () => {
     const beat = playBeat(id);
     it(`${id} accepts its answer`, () => {
       const result = evaluatePlay(pick(beat, ...accepted), beat, t);
-      assert.deepEqual(result, { ok: true, message: beat.successNarrative });
+      assert.deepEqual(result, { ok: true, message: beat.success ?? "tutorial.right" });
     });
     it(`${id} refuses a wrong answer`, () => {
       const result = evaluatePlay(pick(beat, ...refused), beat, t);
@@ -53,10 +49,32 @@ describe("tutorial play beats", () => {
     for (const b of beats) if (b.kind === "play") assert.ok(covered.has(b.id), b.id);
   });
 
-  it("pass has no play to make, and refuses each card", () => {
+  it("is one round: each step's answer leaves the next step's hand, and the last one leaves none", () => {
+    const plays = beats.filter((b): b is PlayBeat => b.kind === "play");
+    plays.forEach((beat, i) => {
+      assert.equal(beat.opponentLabel !== undefined, beat.demand.toBeat !== null, beat.id);
+      const left = beat.handCards.filter(({ id }) => !beat.spends.includes(id)).map(({ id }) => id);
+      assert.deepEqual(left, (plays[i + 1]?.handCards ?? []).map(({ id }) => id), beat.id);
+    });
+    const dealt = plays.flatMap((beat) => [...beat.spends, ...(beat.demand.toBeat?.cards ?? []).map(({ id }) => id)]);
+    assert.equal(new Set(dealt).size, dealt.length, "a card is played twice");
+  });
+
+  it("refuses a good play of cards a later step needs, and a part of the last hand", () => {
+    const reds = pick(playBeat("straight"), "5_clubs", "6_hearts", "7_clubs", "8_diamonds", "9_spades");
+    assert.deepEqual(evaluatePlay(reds, playBeat("straight"), t), { ok: false, allowed: true, message: "tutorial.errKeepForLater" });
+    const five = pick(playBeat("royal"), "5_hearts", "6_hearts", "7_hearts", "8_hearts", "9_hearts");
+    assert.deepEqual(evaluatePlay(five, playBeat("royal"), t), { ok: false, allowed: true, message: "tutorial.errPlayThemAll" });
+  });
+
+  it("pass has only the royal straight to play, which is kept, and refuses each card", () => {
     const beat = playBeat("pass");
     assert.equal(beat.passes, true);
-    assert.equal(getAllValidPlays(beat.handCards, beat.demand).length, 0);
+    const plays = getAllValidPlays(beat.handCards, beat.demand);
+    assert.ok(plays.length > 0 && plays.every(({ type }) => type === "royal_straight"));
+    for (const { cards } of plays) {
+      assert.deepEqual(evaluatePlay(new Set(cards.map(({ id }) => id)), beat, t), { ok: false, allowed: true, message: "tutorial.errKeepForLater" });
+    }
     for (const card of beat.handCards) {
       assert.equal(evaluatePlay(new Set([card.id]), beat, t).ok, false);
     }
@@ -64,7 +82,7 @@ describe("tutorial play beats", () => {
 
   it("a start card with a card that makes no combination is refused as such", () => {
     const beat = playBeat("open");
-    assert.equal(evaluatePlay(pick(beat, "3_spades", "4_diamonds"), beat, t).message, "tutorial.errNotAValidCombo");
+    assert.equal(evaluatePlay(pick(beat, "3_spades", "4_hearts"), beat, t).message, "tutorial.errNotAValidCombo");
   });
 
   it("an empty selection is refused", () => {
@@ -81,7 +99,7 @@ describe("tutorial exchange beat", () => {
   const beat = beats.find((b): b is ExchangeBeat => b.kind === "exchange")!;
 
   it("accepts a card the winner may give back", () => {
-    assert.deepEqual(evaluateExchange(new Set(["5_diamonds"]), beat, t), { ok: true, message: beat.successNarrative });
+    assert.deepEqual(evaluateExchange(new Set(["5_diamonds"]), beat, t), { ok: true, message: beat.success });
   });
 
   it("refuses the card just received", () => {
@@ -99,34 +117,6 @@ describe("tutorial exchange beat", () => {
   it("falls back to the generic refusal when the engine refuses a card the range allows", () => {
     const stuck: ExchangeBeat = { ...beat, state: { ...beat.state, roundOver: true } };
     assert.deepEqual(evaluateExchange(new Set(["5_diamonds"]), stuck, t), { ok: false, message: "tutorial.errExchangeGeneric" });
-  });
-});
-
-describe("tutorial staging line and play button", () => {
-  const stage = playBeat("stage");
-  const line = (ids: string[], done = false, beat = stage) => stagedLine(beat, new Set(ids), done, t);
-
-  it("is silent with nothing picked, once the beat is done, and on a beat that does not stage", () => {
-    assert.equal(line([]), null);
-    assert.equal(line(["9_diamonds", "9_spades"], true), null);
-    assert.equal(stagedLine(playBeat("pair"), new Set(["8_hearts", "8_diamonds"]), false, t), null);
-  });
-
-  it("says a legal pick would go", () => {
-    assert.equal(line(["9_diamonds", "9_spades"]), "tutorial.stagedReady");
-  });
-
-  it("says why an illegal pick would not", () => {
-    const text = line(["6_hearts", "6_clubs"])!;
-    assert.ok(text.startsWith("tutorial.stagedBlocked"), text);
-    assert.ok(text.includes("gameTable.playA11ySpokenTooLow"), text);
-  });
-
-  it("enables the play button for a pick, and on a staged beat only for a playable one", () => {
-    assert.equal(playEnabled(stage, new Set()), false);
-    assert.equal(playEnabled(stage, new Set(["6_hearts", "6_clubs"])), false);
-    assert.equal(playEnabled(stage, new Set(["9_diamonds", "9_spades"])), true);
-    assert.equal(playEnabled(playBeat("pair"), new Set(["5_clubs"])), true);
   });
 });
 

@@ -4,7 +4,7 @@
 import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { keyScale, PARTNER_MARK, SEAT_COUNT, SEAT_LINE, seatNameSet, type SeatLine } from "../seatLayout.ts";
 import type { Rect } from "../tableLayout.ts";
-import { faceWordsWidth, noticeWidth, vacatedName, widestDigits, type NoticeContent, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
+import { faceWordsWidth, noticeWidth, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
 
 /** Where a line `w` wide stands in its room: under its seat's middle wherever that fits. */
 function seatLineAt(room: Pick<SeatLine, "left" | "right" | "centre">, w: number): { x: number; w: number } {
@@ -27,28 +27,19 @@ const placed = (line: SeatLine, need: number, h: number): Priced => {
 /** The count's box: a seat's `last` card is said louder. */
 export const seatCountBox = (last: boolean) => (last ? SEAT_COUNT.last : SEAT_COUNT);
 
-/** What became of a seat: it passed, its player left, or is reconnecting with `seconds` of grace shown. */
-export type SeatMarkState = { kind: "passed" } | { kind: "vacated" } | { kind: "reconnecting"; seconds: number };
+/** What became of a seat, in words: what else can is told by its figure. */
+export type SeatMarkState = { kind: "passed" };
 
-/** What a seat's mark needs in `room`, which only a username in it is cut to. */
-function markNeed(name: string, mark: SeatMarkState, room: number, u: number, locale: NoticeLocale, pricing: Pricing): number {
-  const digits = (n: number) => (pricing === "snapped" ? widestDigits("reconnecting", u, String(n).length) : String(n));
-  const content: NoticeContent =
-    mark.kind === "passed"
-      ? [{ runs: [{ run: "text:gameShared.passedLabel" }] }]
-      : mark.kind === "vacated"
-        ? [{ runs: [{ run: "text:game.seatLeft", slots: [vacatedName(name, locale, u, room)] }] }]
-        : [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [digits(mark.seconds)] }] }];
-  return noticeWidth(mark.kind, locale, u, content, pricing);
-}
+const markNeed = (mark: SeatMarkState, u: number, locale: NoticeLocale, pricing: Pricing): number =>
+  noticeWidth(mark.kind, locale, u, [{ runs: [{ run: "text:gameShared.passedLabel" }] }], pricing);
 
 const textUnit = (scale: number, osFontScale: number) => keyScale(scale) * Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
 
 /** The room of a seat's name with its `mark` beside it on one line: what the mark leaves it, and half the line at least. */
-export function roomBeside(line: SeatLine, name: string, mark: SeatMarkState | null, scale: number, locale: NoticeLocale, osFontScale = 1): SeatLine {
+export function roomBeside(line: SeatLine, mark: SeatMarkState | null, scale: number, locale: NoticeLocale, osFontScale = 1): SeatLine {
   if (line.centre !== null || mark === null) return line;
   const room = line.right - line.left - SEAT_COUNT.gap * keyScale(scale);
-  const need = markNeed(name, mark, room, textUnit(scale, osFontScale), locale, "snapped");
+  const need = markNeed(mark, textUnit(scale, osFontScale), locale, "snapped");
   return { ...line, right: line.left + Math.max(room - need, room / 2) };
 }
 
@@ -73,16 +64,16 @@ export function seatNameRow(line: SeatLine, name: string, cards: number | null, 
 }
 
 /** The mark of the seat whose name is drawn at `named`: beside it at the top seat, centred under it at a side one, for as long as its own words keep to the room. What its price leaves blank may pass the edge. */
-export function seatMarkRow(line: SeatLine, named: Rect, name: string, mark: SeatMarkState, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
+export function seatMarkRow(line: SeatLine, named: Rect, mark: SeatMarkState, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
   const u = textUnit(scale, osFontScale);
   const h = SEAT_LINE.markH * keyScale(scale);
   if (line.centre === null) {
     const at = { ...line, left: named.x + named.w + SEAT_COUNT.gap * keyScale(scale), y: named.y + named.h / 2 };
-    return placed(at, markNeed(name, mark, at.right - at.left, u, locale, pricing), h);
+    return placed(at, markNeed(mark, u, locale, pricing), h);
   }
   const room = line.right - line.left;
-  const need = markNeed(name, mark, room, u, locale, pricing);
-  const words = seatLineAt({ ...line, centre: named.x + named.w / 2 }, markNeed(name, mark, room, u, locale, "linear"));
+  const need = markNeed(mark, u, locale, pricing);
+  const words = seatLineAt({ ...line, centre: named.x + named.w / 2 }, markNeed(mark, u, locale, "linear"));
   const w = Math.min(need, room);
   return { rect: { x: words.x + words.w / 2 - w / 2, y: line.y - h / 2, w, h }, need };
 }

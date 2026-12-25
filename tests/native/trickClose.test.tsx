@@ -3,8 +3,8 @@
 //
 // `processPass` clears `lastPlayedCombination` and records the closing pass in the
 // same transition, so the table sees both on one commit. Taken naively that
-// wipes the felt at the exact moment the winner tag goes up, and plays the
-// new-round sting ahead of the trick-win sting.
+// wipes the felt before the winner has it, and plays the new-round sting ahead
+// of the trick-win sting.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, render, screen, within } from '@testing-library/react-native';
@@ -16,10 +16,9 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 import { bootFeedback, startsOf } from './helpers/feedback';
 import { newEpoch } from './mocks/audioApi';
 import { GameTable } from '@/components/GameTable';
-import { TRICK_WINNER_MS } from '@/components/table/pile';
+import { SWEEP_MS, TRICK_BEAT_MS, TRICK_TAKEN_MS } from '@/components/table/trick';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t } from '@/lib/i18n';
-import { Motion } from '@/lib/theme';
 import type { Card, Combination, GameState, Player } from '@/lib/game/gameEngine';
 import { setMotion } from './harness/env';
 import { BOT_THINK_MS } from '@/lib/game/turnSchedule';
@@ -82,8 +81,8 @@ const CLOSED = state({ lastPlayedCombination: null, lastPlayedBy: 1, lastMove: {
 beforeEach(() => setMotion('on'));
 
 describe('the pass that closes a trick', () => {
-  it("is held longer than a bot takes to lead, so a bot winner's lead lands inside the hold", () => {
-    expect(BOT_THINK_MS).toBeLessThan(TRICK_WINNER_MS);
+  it('has the taken cards with their winner before a bot could lead', () => {
+    expect(TRICK_TAKEN_MS).toBeLessThan(BOT_THINK_MS);
   });
 
   beforeEach(async () => {
@@ -107,7 +106,7 @@ describe('the pass that closes a trick', () => {
     expect(onFelt(KING)).toBeTruthy();
 
     await act(async () => {
-      jest.advanceTimersByTime(TRICK_WINNER_MS - 1);
+      jest.advanceTimersByTime(TRICK_BEAT_MS - 1);
     });
     expect(onFelt(KING)).toBeTruthy();
 
@@ -130,7 +129,7 @@ describe('the pass that closes a trick', () => {
     await act(async () => r.rerender(table({ ...CLOSED, lastMove: { seq: 3, kind: 'pass', seat: 0, closedTrick: true } })));
     expect(startsOf('trick_win_theirs')).toHaveLength(1);
     await act(async () => {
-      jest.advanceTimersByTime(TRICK_WINNER_MS - 1);
+      jest.advanceTimersByTime(TRICK_BEAT_MS - 1);
     });
     expect(onFelt(KING)).toBeTruthy();
 
@@ -205,7 +204,7 @@ describe('the pass that closes a trick', () => {
     expect(startsOf('trick_start')).toEqual([]);
 
     await act(async () => {
-      jest.advanceTimersByTime(TRICK_WINNER_MS + 1);
+      jest.advanceTimersByTime(TRICK_BEAT_MS + 1);
     });
     expect(startsOf('trick_start')).toHaveLength(1);
     expect(startsOf('trick_win_theirs')[0]).toBeLessThan(startsOf('trick_start')[0]);
@@ -251,28 +250,28 @@ describe('the pass that closes a trick', () => {
       const r = await render(table(LED));
       await act(async () => r.rerender(table(CLOSED)));
       await act(async () => {
-        jest.advanceTimersByTime(TRICK_WINNER_MS + 1);
+        jest.advanceTimersByTime(TRICK_BEAT_MS + 1);
       });
       expect(swept(KING)).toBeTruthy();
       expect(onFelt(KING)).toBeNull();
 
       await act(async () => {
-        jest.advanceTimersByTime(Motion.duration.travel / 2);
+        jest.advanceTimersByTime(0.8 * SWEEP_MS);
       });
       expect(travelled()).toBeGreaterThan(1);
       await act(async () => {
-        jest.advanceTimersByTime(Motion.duration.travel / 2);
+        jest.advanceTimersByTime(0.2 * SWEEP_MS + 32);
       });
       expect(screen.queryByTestId('sweep-cards')).toBeNull();
 
       await r.unmount();
     });
 
-    it('still sweeps them when a bot leads inside the hold', async () => {
+    it('still sweeps them when a player leads inside the hold', async () => {
       const r = await render(table(LED));
       await act(async () => r.rerender(table(CLOSED)));
       await act(async () => {
-        jest.advanceTimersByTime(BOT_THINK_MS);
+        jest.advanceTimersByTime(TRICK_BEAT_MS / 2);
         r.rerender(
           table(state({ lastPlayedCombination: single(ACE), lastPlayedBy: 1, lastMove: { seq: 3, kind: 'play', seat: 1 } }))
         );

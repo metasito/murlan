@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { PlayerSetupConfig } from "@/context/GameContext";
 import { useAuth } from "@/context/AuthContext";
 import { BOT_PERSONALITIES, botSeatNames, type BotPersonalityId } from "@/lib/game/botPersonalities";
@@ -13,6 +13,8 @@ export interface TableDraft {
   players: PlayerSetupConfig[];
   gameMode: GameMode;
   matchLength: MatchLength;
+  /** How many sat here before they were made teams, who are four. */
+  before?: number;
 }
 
 const FIRST_COUNT: Record<LocalMode, number> = { offline: 4, passAndPlay: 2 };
@@ -38,10 +40,12 @@ export interface TableSetup extends TableDraft {
   setGameMode: (mode: GameMode) => void;
   setMatchLength: (length: MatchLength) => void;
   setPersonality: (seat: number, id: BotPersonalityId) => void;
+  /** Takes over a table as it was set elsewhere. */
+  adopt: (table: TableDraft) => void;
 }
 
-/** What a table on this phone is set to. Teams and the number of players follow each other, so no choice is ever locked. */
-export function useTableSetup(mode: LocalMode, carried?: TableDraft): TableSetup {
+/** What a table on this phone is set to. Teams and the number of players follow each other, so no choice is ever locked. `onSet` hears a choice as it is made. */
+export function useTableSetup(mode: LocalMode, carried?: TableDraft, onSet?: (table: TableDraft) => void): TableSetup {
   const { t } = useTranslation();
   const { user } = useAuth();
   const me = user?.username ?? t("lobby.defaultPlayerName1");
@@ -50,20 +54,35 @@ export function useTableSetup(mode: LocalMode, carried?: TableDraft): TableSetup
   );
 
   // Seat one is the account's, and AuthContext resolves the name after first render.
-  const [seatedAs, setSeatedAs] = useState(me);
-  if (me !== seatedAs) {
-    setSeatedAs(me);
+  if (draft.players[0].name !== me) {
     setDraft((now) => ({ ...now, players: now.players.map((p, i) => (i === 0 ? { ...p, name: me } : p)) }));
   }
+
+  const latest = useRef(draft);
+  useLayoutEffect(() => {
+    latest.current = draft;
+  }, [draft]);
+  const choose = (next: (now: TableDraft) => TableDraft) => {
+    latest.current = next(latest.current);
+    setDraft(latest.current);
+    onSet?.(latest.current);
+  };
 
   const atCount = (now: TableDraft, count: number) => seated(mode, count, me, t, now.players);
   return {
     ...draft,
-    setCount: (count) => setDraft((now) => ({ ...now, players: atCount(now, count), gameMode: modeFits(now.gameMode, count) ? now.gameMode : "free_for_all" })),
+    setCount: (count) => choose((now) => ({ ...now, players: atCount(now, count), gameMode: modeFits(now.gameMode, count) ? now.gameMode : "free_for_all", before: undefined })),
     setGameMode: (gameMode) =>
-      setDraft((now) => ({ ...now, gameMode, players: modeFits(gameMode, now.players.length) ? now.players : atCount(now, TEAMS_PLAYER_COUNT) })),
-    setMatchLength: (matchLength) => setDraft((now) => ({ ...now, matchLength })),
+      choose((now) => {
+        if (gameMode === now.gameMode) return now;
+        const count = now.players.length;
+        return gameMode === "teams"
+          ? { ...now, gameMode, before: count, players: atCount(now, TEAMS_PLAYER_COUNT) }
+          : { ...now, gameMode, before: undefined, players: atCount(now, now.before ?? count) };
+      }),
+    adopt: setDraft,
+    setMatchLength: (matchLength) => choose((now) => ({ ...now, matchLength })),
     setPersonality: (seat, id) =>
-      setDraft((now) => ({ ...now, players: now.players.map((p, i) => (i === seat ? botSeat(id, now.players.filter((other) => other !== p)) : p)) })),
+      choose((now) => ({ ...now, players: now.players.map((p, i) => (i === seat ? botSeat(id, now.players.filter((other) => other !== p)) : p)) })),
   };
 }

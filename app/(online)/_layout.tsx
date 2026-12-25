@@ -7,7 +7,7 @@ import { OnlineGameProvider } from "@/context/OnlineGameContext";
 import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
 import { leavesGroupWith } from "@/lib/goHome";
-import { zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, zoomedScreen } from "@/lib/device/orientation";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { RoomWait } from "@/components/RoomWait";
 import { comesFromRoom } from "@/components/rooms/flightPlan";
@@ -48,7 +48,7 @@ export default function OnlineLayout() {
   return (
     <OnlineGameProvider userId={user.id}>
       <FollowTable />
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }} screenLayout={zoomedScreen}>
+      <Stack screenOptions={SCREENS} screenLayout={zoomedScreen}>
         {/* An invite opened from any screen brings the one lobby forward, never a second. */}
         <Stack.Screen name="index" dangerouslySingular />
         <Stack.Screen name="room" />

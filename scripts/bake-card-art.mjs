@@ -88,7 +88,9 @@ function render(w, h, draw, grain) {
   return bytes;
 }
 
-const HAT = CK.MakeImageFromEncoded(readFileSync(path.join(repoRoot, "scripts", "art", "back_hat.webp")));
+const hatPicture = (file) => CK.MakeImageFromEncoded(readFileSync(path.join(repoRoot, "scripts", "art", file)));
+const HAT = hatPicture("back_hat.webp");
+const LARGE_HAT = hatPicture("back_hat_large.webp");
 
 /** A back's colour as the lamp over the table shows it: its own hue, clearer and stronger, so it stands off a cloth of its own colour. */
 const LIT = { saturation: 1.95, lightness: 1.7 };
@@ -108,7 +110,7 @@ const BACK = { edge: 0.041, corner: 0.049, line: 0.103, lineW: 0.011, hat: 0.675
 const roundedIn = (inset, ww, hh) => CK.RRectXY(CK.XYWHRect(inset * ww, inset * ww, ww - 2 * inset * ww, hh - 2 * inset * ww), BACK.corner * ww, BACK.corner * ww);
 const line = (canvas, ink, ww, hh) => canvas.drawRRect(roundedIn(BACK.line, ww, hh), paint("stroke", ink, BACK.lineW * ww));
 
-function drawBack(spec) {
+function drawBack(spec, hat = HAT) {
   return (canvas, ww, hh) => {
     canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), paint("fill", color(rgb(TableLook.ivory))));
     const field = new CK.Paint();
@@ -117,8 +119,8 @@ function drawBack(spec) {
     canvas.drawRRect(roundedIn(BACK.edge, ww, hh), field);
     line(canvas, color(rgb(spec.ink)), ww, hh);
     const w = BACK.hat * ww;
-    const h = (w * HAT.height()) / HAT.width();
-    canvas.drawImageRectOptions(HAT, CK.XYWHRect(0, 0, HAT.width(), HAT.height()), CK.XYWHRect((ww - w) / 2, (hh - h) / 2, w, h), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
+    const h = (w * hat.height()) / hat.width();
+    canvas.drawImageRectOptions(hat, CK.XYWHRect(0, 0, hat.width(), hat.height()), CK.XYWHRect((ww - w) / 2, (hh - h) / 2, w, h), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
   };
 }
 
@@ -201,4 +203,11 @@ for (const [name, w, h, produce] of jobs) {
   for (const [suffix, density] of DENSITIES) {
     writeFileSync(path.join(outDir, `${name}${suffix}.webp`), produce(w * density, h * density));
   }
+}
+
+/** One back shown as a page's subject: a single density, three times the table's sharpest. */
+const LARGE_SCALE = BASE_SCALE * 9;
+mkdirSync(path.join(outDir, "large"), { recursive: true });
+for (const [id, spec] of Object.entries(CardBacks)) {
+  writeFileSync(path.join(outDir, "large", `back_${id}.webp`), render(CARD_BACK_W(LARGE_SCALE), CARD_BACK_H(LARGE_SCALE), drawBack(spec, LARGE_HAT), 0));
 }

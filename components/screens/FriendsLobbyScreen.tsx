@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { InlineError } from "@/components/InlineError";
-import { takeQuickLanding } from "@/components/rooms/flightPlan";
+import { landingOf } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
-import { useBackToClose } from "@/lib/useBackGuard";
-import { WaitNotice } from "@/components/WaitNotice";
+import { useKeptStart, usePressedBefore, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
+import { Note } from "@/components/parts/Note";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites } from "@/context/SocketContext";
 import { joinCode as roomCodeOf } from "@/lib/deepLink";
@@ -19,9 +17,15 @@ export function FriendsLobbyScreen() {
   const { connected, clearError } = useOnlineConnection();
   const error = useServerError("lobby");
   const { prompt: pendingInvite, clearPrompt: clearInvite, accepted: acceptedInvite } = useInvites();
-  const [landing] = useState(() => takeQuickLanding("friends"));
-  const [table, setTable] = useState(landing?.quick ?? FIRST_QUICK_MODE);
+  const [landing] = useState(() => landingOf("friends"));
+  const [table, setTable] = useState(landing?.draft.quick ?? FIRST_QUICK_MODE);
+  const pressed = usePressedBefore(landing, (draft) => setTable(draft.quick));
   const [code, setCode] = useState("");
+  const [tried, setTried] = useState(false);
+  if (room && code) {
+    setCode("");
+    setTried(false);
+  }
   const canJoin = roomCodeOf(code) !== null;
 
   // A tap on home's invite card is the player already saying yes, so asking
@@ -45,36 +49,43 @@ export function FriendsLobbyScreen() {
     if (asking) clearInvite();
   }, [asking, clearInvite]);
 
-  const create = useKeptStart(landing?.start ?? false, connected, () => {
+  const create = useKeptStart(pressed.start, connected, () => {
     const { gameMode, maxPlayers } = QUICK_MODES[table];
     createRoom(gameMode, maxPlayers);
   });
 
   const { submit: join, field } = useGuardedSubmit(async () => {
     if (!canJoin) return;
-    setCode("");
+    setTried(true);
     await joinRoom(code);
   });
   function watch() {
     if (!canJoin) return;
-    setCode("");
+    setTried(true);
     spectateRoom(code);
+  }
+  // Refused, a code stays where it was typed until it is touched.
+  const wrong = tried ? error?.text : undefined;
+  function type(next: string) {
+    setCode(next);
+    setTried(false);
+    if (wrong && error) clearError(error.seq);
   }
 
   const back = useRoomBack({ mode: "friends", quick: table }, landing !== null);
-  useBackToClose(back, room === null && !hasGame);
+  useRoomLeaving(back, landing !== null, pressed.back, room === null && !hasGame);
 
   const notice = joiningInvite ? (
-    <WaitNotice>{t("onlineLobby.joiningInvite")}</WaitNotice>
-  ) : error ? (
-    <InlineError message={error.text} onDismiss={() => clearError(error.seq)} lines={2} />
+    <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>
+  ) : error && !wrong ? (
+    <Note of="failed" onDismiss={() => clearError(error.seq)} lines={2}>{error.text}</Note>
   ) : !connected ? (
-    <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
+    <Note of="waiting" lines={1}>{t("onlineLobby.connecting")}</Note>
   ) : null;
 
   return (
     <RoomScreen>
-      <HubRoom table={table} onTable={setTable} code={code} onCode={setCode} notice={notice} onBack={back} onCreate={create} field={field} onJoin={() => void join()} onWatch={watch} />
+      <HubRoom table={table} onTable={setTable} code={code} onCode={type} wrong={wrong} notice={notice} onBack={back} onCreate={create} field={field} onJoin={() => void join()} onWatch={watch} />
     </RoomScreen>
   );
 }

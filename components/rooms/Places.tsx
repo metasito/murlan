@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, type ReactNode } from "react";
+import React, { useEffect, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from "react-native-reanimated";
@@ -9,12 +9,13 @@ import type { Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { useSink } from "@/components/parts/press";
 import { Slab, SlabText } from "@/components/parts/Slab";
-import { Sunk } from "@/components/parts/Track";
-import { useFlight } from "@/components/rooms/Arriving";
+import { PairTray } from "@/components/rooms/PairTray";
+import { SuitIn, SunkPlace } from "@/components/rooms/SunkPlace";
+import { useLane } from "@/components/rooms/useLane";
+import { Arriving, useFlight } from "@/components/rooms/Arriving";
 import { useLeft, useStandsHere } from "@/components/rooms/leaving";
 import { LINKS } from "@/components/rooms/CodeTiles";
-import { placeAt, type RowLayout } from "@/components/rooms/placesLayout";
-import { suitOf } from "@/components/rooms/suits";
+import { pairBox, placeAt, type RowLayout } from "@/components/rooms/placesLayout";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
@@ -23,12 +24,10 @@ import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
 
+/** The suit of a place kept for somebody, beside what it is where nobody is meant yet. */
+const HELD = 0.7;
 const PERSPECTIVE = 7;
 const LEADING = 1.2;
-const CORNER = 0.092;
-/** Of a place nobody has, so that the wall behind it keeps its colour, and its suit's side in portrait widths. */
-const HOLLOW = 0.5;
-const SUIT = 0.56;
 /** The key under a place, of the portrait's width. */
 export const KEY_W = 0.84;
 export const KEY_WORDS = { size: 14, floor: 13 };
@@ -66,24 +65,12 @@ export interface PlacesFrom {
   mine: number;
 }
 
-function Suit({ seat, side, seeking }: { seat: number; side: number; seeking: boolean }) {
+function Suit({ seat, w, seeking }: { seat: number; w: number; seeking: boolean }) {
   const light = useAmbient(seeking ? { keyframes: SEEK.keyframes, duration: SEEK.duration, delay: seat * SEEK.apart - SEEK.duration } : null);
   return (
     <Animated.View style={light}>
-      <Picture source={suitOf(seat)} resizeMode="contain" style={{ width: side, height: side }} />
+      <SuitIn seat={seat} w={w} />
     </Animated.View>
-  );
-}
-
-/** A place nobody has, by itself. */
-export function FreePlace({ w, seat }: { w: number; seat: number }) {
-  return (
-    <View style={[styles.face, { width: w, height: w * CARD_TALL }]} {...a11yHidden()}>
-      <View style={[StyleSheet.absoluteFill, styles.hollow]}>
-        <Sunk corner={w * CORNER} />
-      </View>
-      <Suit seat={seat} side={w * SUIT} seeking={false} />
-    </View>
   );
 }
 
@@ -92,17 +79,11 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const { w, gap, nameY, nameSize, keyY, keyH } = layout.places;
   const h = w * CARD_TALL;
   const at = placeAt(layout, slot, count, pairs);
-  const x = useOwnedValue(at.x);
-  const y = useOwnedValue(at.y);
+  const { x, y, words: worded } = useLane(at);
   const { player, words, held, team, press } = view;
   const { sunk, sink } = useSink(2 * layout.k);
   const still = seated || reduceMotion;
   const here = useOwnedValue(still ? 1 : 0);
-  useLayoutEffect(() => {
-    if (x.get() === at.x && y.get() === at.y) return;
-    x.set(reduceMotion ? at.x : withSpring(at.x, Motion.spring.dealt));
-    y.set(reduceMotion ? at.y : withSpring(at.y, Motion.spring.dealt));
-  }, [at.x, at.y, reduceMotion, x, y]);
   useEffect(() => {
     if (!still) here.set(withSpring(1, Motion.spring.dealt));
   }, [here, still]);
@@ -141,7 +122,8 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const gone = useLeft();
   const landing = useDerivedValue(() => (gone ? 1 - gone.get() : 1) * (flight ? clamp01((beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15) : 1));
   const landed = useAnimatedStyle(() => ({ opacity: landing.get() }));
-  const opened = useAnimatedStyle(() => ({ opacity: HOLLOW * (player ? (gone ? 1 - gone.get() : 1) : landing.get()) }));
+  const said = useAnimatedStyle(() => ({ opacity: landing.get() * worded.get() }));
+  const opened = useAnimatedStyle(() => ({ opacity: player ? (gone ? 1 - gone.get() : 1) : landing.get() }));
   const portrait = useAnimatedStyle(() => ({
     opacity: here.get() > 0.001 ? 1 : 0,
     transform: [{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }],
@@ -154,7 +136,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const stands = (
     <>
       <Animated.View style={[StyleSheet.absoluteFill, opened]} {...a11yHidden()}>
-        <Sunk corner={w * CORNER} />
+        <SunkPlace w={w} />
       </Animated.View>
       {player ? (
         <Animated.View testID={view.testID && `${view.testID}-figure`} style={[StyleSheet.absoluteFill, portrait]} {...a11yHidden()}>
@@ -162,7 +144,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         </Animated.View>
       ) : (
         <Animated.View style={landed} {...a11yHidden()}>
-          <Suit seat={seat} side={w * SUIT * (held ? 0.7 : 1)} seeking={seeking} />
+          <Suit seat={seat} w={w * (held ? HELD : 1)} seeking={seeking} />
         </Animated.View>
       )}
     </>
@@ -173,7 +155,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         {stands}
       </View>
       {words ? (
-        <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, landed]} {...a11yHidden()}>
+        <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, said]} {...a11yHidden()}>
           {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
           <View style={styles.name}>
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.letters, !player && !held && styles.waits, { fontSize: fit, lineHeight: nameSize * LEADING }]}>
@@ -230,6 +212,15 @@ export function Places({ layout, places, slots, pairs = false, seeking = false, 
   const [first] = React.useState(() => new Set([...places.flatMap(({ id, player }) => (player ? [id] : [])), ...links.map((at) => `link${at}`)]));
   return (
     <>
+      {pairs &&
+        [0, 1].map((pair) => {
+          const box = pairBox(layout, pair, places.length);
+          return (
+            <Arriving key={pair} beat="words" x={box.x} y={box.y}>
+              <PairTray box={{ ...box, x: 0, y: 0 }} own={pair === 0} k={layout.k} />
+            </Arriving>
+          );
+        })}
       {places.map((view, seat) => (
         <PlaceBody
           key={view.id}
@@ -270,7 +261,6 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
 const styles = StyleSheet.create({
   place: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   face: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
-  hollow: { opacity: HOLLOW },
   whole: { flex: 1 },
   key: { flex: 1, alignItems: "center", justifyContent: "center" },
   overall: { position: "absolute", left: 0, top: 0, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },

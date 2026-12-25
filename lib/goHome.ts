@@ -16,9 +16,18 @@ export function goHome(): void {
   else router.dismissTo("/");
 }
 
+let wayOut = (leave: () => void): void => leave();
+
+/** What a screen does before it goes: the camera's way out of a page (components/pageFlight.ts). */
+export function leavesScreenWith(way: (leave: () => void) => void): void {
+  wayOut = way;
+}
+
 /** One screen back; a typed URL or an opened link can start the stack here, with nothing under it. */
 export function leaveScreen(): void {
-  if (router.canGoBack()) router.back();
-  else if (outOfGroup) outOfGroup();
-  else router.replace("/");
+  wayOut(() => {
+    if (router.canGoBack()) router.back();
+    else if (outOfGroup) outOfGroup();
+    else router.replace("/");
+  });
 }

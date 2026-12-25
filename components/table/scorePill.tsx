@@ -85,11 +85,17 @@ const WORDS_ROOM = 400;
 // The open panel's own px, multiplied by `anchor.unit`.
 const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };
 
-/** The closed pill's words: the viewer's place, points and what they race to, or its title where they hold no seat. */
-export function pillSays(mine: { place: number; total: number; target: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string; total: number; of: string } | string {
+/** The closed pill's words: the viewer's place once anybody has points, theirs and what they race to; two teams' points, theirs first; or its title where they hold no seat. */
+export function pillSays(mine: { place: number | null; total: number; target: number; them?: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string | null; total: number; of: string } | string {
   if (!mine) return t("scorePill.standings");
-  const position = positionLabel(mine.place, t);
-  return { place: brief ? position : t("scorePill.place", { position }), total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
+  if (mine.them !== undefined) return { place: t("scorePill.us"), total: mine.total, of: brief ? ` – ${mine.them}` : `  ${t("scorePill.them")} ${mine.them}` };
+  const position = mine.place === null ? null : positionLabel(mine.place, t);
+  return { place: position !== null && !brief ? t("scorePill.place", { position }) : position, total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
+}
+
+/** A row's name on the table: a team is ours or theirs, as the closed pill calls it, and has its label only for whoever plays in neither. */
+export function standingName(row: PillRow, standings: PillStandings, t: ReturnType<typeof useTranslation>["t"]): string {
+  return standings.teams && standings.mine ? t(row.mine ? "scorePill.us" : "scorePill.them") : pillRowName(row, standings.teams, t);
 }
 
 /** Whether some row was paid points, for which the panel keeps a column. */
@@ -100,7 +106,7 @@ export function usePillNeeds(standings: PillStandings | undefined) {
   const { t, locale } = useTranslation();
   if (!standings) return null;
   return {
-    name: Math.max(...standings.rows.map((row) => rowNameNeed(pillRowName(row, standings.teams, t), locale, PixelRatio.getFontScale()))),
+    name: Math.max(...standings.rows.map((row) => rowNameNeed(standingName(row, standings, t), locale, PixelRatio.getFontScale()))),
     figures: standings.teams ? 2 : 1,
     gains: pillGains(standings),
   };
@@ -112,7 +118,7 @@ type Translate = ReturnType<typeof useTranslation>;
 export function standingsSpoken(standings: PillStandings, t: Translate["t"], tn: Translate["tn"]): string {
   return [
     t("scorePill.standings"),
-    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { position: positionLabel(row.place, t), name: pillRowName(row, standings.teams, t) })),
+    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { position: positionLabel(row.place, t), name: standingName(row, standings, t) })),
   ].join(" ");
 }
 
@@ -156,12 +162,16 @@ export function ScorePill({
   const idle = useSharedValue(ROUND_IDLE);
   const clock = ending ?? idle;
   const shownOpen = useDerivedValue(() => Math.max(progress.value, opens ? roundOpen(clock.value, ROUND_STEPS) : 0));
+  // Its rows are built the first time it opens, by a press or by the round's end.
+  const [filled, setFilled] = useState(open);
+  if (open && !filled) setFilled(true);
   // A window that changed since the panel opened measures the chip afresh, so the fit follows it, back in the first window too.
   const openedIn = useSharedValue(anchor.centreX);
   const windowAt = anchor.centreX;
   useAnimatedReaction(
     () => ({ up: shownOpen.value > 0, now: liveFit }),
-    ({ up, now }) => {
+    ({ up, now }, prev) => {
+      if (up && !prev?.up) scheduleOnRN(setFilled, true);
       if (!up) openedIn.set(windowAt);
       else if (openedIn.value !== windowAt) openedIn.set(MOVED);
       if (!up || openedIn.value !== windowAt) fit.set(now);
@@ -233,16 +243,18 @@ export function ScorePill({
 
   const measured = (word: keyof PillWords) => (e: LayoutChangeEvent) => onWord(word, e.nativeEvent.layout.width);
 
-  const nameOf = (row: PillRow) => pillRowName(row, standings.teams, t);
+  const nameOf = (row: PillRow) => standingName(row, standings, t);
   const mine = standings.mine;
   const label = mine
     ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })
     : t("scorePill.standings");
   const spokenStandings = standingsSpoken(standings, t, tn);
 
+  const scored = standings.rows.some((row) => shownOf(row).total > 0);
   const small = tableFontSize(PX.small, u);
   const k = anchor.scale;
-  const says = pillSays(mineShown ? { ...mineShown, target } : undefined, anchor.brief, t);
+  const other = standings.teams ? standings.rows.find((row) => !row.mine) : undefined;
+  const says = pillSays(mineShown ? { ...mineShown, place: scored ? mineShown.place : null, target, them: other && shownOf(other).total } : undefined, anchor.brief, t);
 
   return (
     <Animated.View style={[styles.hit, hitStyle]} pointerEvents={away ? "none" : "auto"} {...a11yHidden(away)}>
@@ -262,15 +274,17 @@ export function ScorePill({
         <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
         <Animated.View
           {...a11yHidden()}
-          style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
+          style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (typeof says !== "string" && says.place !== null ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
         >
           {typeof says !== "string" ? (
             <>
-              <View style={[styles.badge, { height: PILL_FACE.chipH * k, paddingHorizontal: PILL_FACE.chipPadH * k, borderRadius: PILL_FACE.chipRadius * k }]}>
-                <TableText onLayout={measured("place")} style={[styles.badgeText, { fontSize: tableFontSize(PILL_FACE.place, k) }]}>
-                  {says.place}
-                </TableText>
-              </View>
+              {says.place !== null && (
+                <View style={[styles.badge, { height: PILL_FACE.chipH * k, paddingHorizontal: PILL_FACE.chipPadH * k, borderRadius: PILL_FACE.chipRadius * k }]}>
+                  <TableText onLayout={measured("place")} style={[styles.badgeText, { fontSize: tableFontSize(PILL_FACE.place, k) }]}>
+                    {says.place}
+                  </TableText>
+                </View>
+              )}
               <TableText testID="score-pill-total" onLayout={measured("total")} style={[styles.total, { fontSize: tableFontSize(PILL_FACE.total, k) }]}>
                 {says.total}
                 <TableText style={[styles.of, { fontSize: tableFontSize(PILL_FACE.of, k) }]}>{says.of}</TableText>
@@ -289,7 +303,7 @@ export function ScorePill({
             </TableText>
             <Chevron unit={u} />
           </Animated.View>
-          {standings.rows.map((row, pos) => (
+          {filled && standings.rows.map((row, pos) => (
             <StandingRowView
               key={row.key}
               row={row}
@@ -400,7 +414,7 @@ const styles = StyleSheet.create({
   chip: { position: "absolute", left: 0, top: 0, flexDirection: "row", alignItems: "center" },
   title: { fontFamily: Font.tableBold, color: TableLook.ivory },
   total: { fontFamily: Font.tableBold, color: TableLook.ivory, fontVariant: ["tabular-nums"] },
-  of: { fontFamily: Font.tableSmall, color: TableLook.quiet },
+  of: { fontFamily: Font.tableSmall, color: withAlpha(TableLook.ivory, 0.7) },
   badge: { justifyContent: "center", backgroundColor: TableLook.ivory },
   badgeText: { fontFamily: Font.tableBold, color: TableLook.onIvory },
   header: { position: "absolute", left: 0, top: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

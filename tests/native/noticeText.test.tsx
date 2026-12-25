@@ -11,33 +11,24 @@ import type { TFn } from '@/lib/i18n';
 import { TEXT_METRICS } from '@/components/table/textMetrics.generated';
 import { NOTICES, NOTICE_FACES, type NoticeKind, type NoticeRole } from '@/components/table/noticeModel';
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
-import { PileNote, TurnChip } from '@/components/table/notices/hud';
+import { TurnChip } from '@/components/table/notices/hud';
 import { PassFloat } from '@/components/table/notices/floats';
-import { EndMatchVote, RoundVote } from '@/components/table/notices/netNotes';
 import { TableNotice } from '@/components/table/TableNotice';
 import { BoardButton } from '@/components/table/matchBoard';
 import { GameTable } from '@/components/GameTable';
-import { linkNote, RECONNECT_CODES, tableConnection, type ConnectionNote } from '@/components/table/connectionNote';
-import { exchangeNotes, type ExchangeView } from '@/components/table/exchangeModel';
+import { linkIsDown, linkNote, RECONNECT_CODES, tableConnection, type ConnectionNote } from '@/components/table/connectionNote';
 import { floatLabels, nextFloat } from '@/components/table/floatModel';
-import { turnPresentation } from '@/components/turnTimerUi';
 import { LINK_PILLS } from '@/lib/ownLink';
 import {
-  TURN_TIMEOUT_MS,
   type Card,
   type Combination,
   type GameState,
   type Player,
 } from '@/lib/game/gameEngine';
-import { CLOCK_DEMO_SECONDS } from '@/lib/tutorial/beats';
-import { CLOCK_CEILING_MS } from '@/shared/clock';
-import { SEATS_MAX } from '@/shared/seats';
 import { Motion } from '@/lib/theme';
 import { bootFeedback } from './helpers/feedback';
 import { setMotion } from './harness/env';
 import { aThreePlayed } from '../support/game';
-import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
-import type { LegStage } from '@/lib/timeline/exchangeTimeline';
 
 function mockTag(key: string, params?: Record<string, string | number>): string {
   const args = Object.values(params ?? {}).map((v) => (String(v).includes('\u0000') ? String(v) : `⟨${v}⟩`));
@@ -68,11 +59,7 @@ jest.mock('@/components/table/TableNotice', () => {
   return {
     ...actual,
     TableNotice: mark('TableNotice', (p) => ({ notice: p.kind })),
-    NoticeGlyph: mark('NoticeGlyph', () => ({ icon: true })),
     NoticeText: mark('NoticeText', (p) => ({ noticeRole: p.strong ? 'strong' : 'text' })),
-    NoticeKey: mark('NoticeKey', () => ({ noticeRole: 'key' })),
-    NoticeBadge: mark('NoticeBadge', () => ({ noticeRole: 'badge' })),
-    NoticeLine: mark('NoticeLine', (p) => ({ noticeRole: p.line })),
   };
 });
 
@@ -98,7 +85,7 @@ jest.mock('@/components/table/matchBoard', () => {
 
 const t = mockTag as unknown as TFn;
 
-type Measured = { face: string; upper: boolean; tabular: boolean };
+type Measured = { face: string; tabular: boolean };
 type Bound = { chars: number } | { maxWidth: number; lines: number; on: 'run' | 'plate' };
 const RUNS = TEXT_METRICS.runs.en as unknown as Record<string, Record<string, Measured>>;
 const DYNAMIC = TEXT_METRICS.dynamic as unknown as Record<string, Record<string, Measured & { bound: Bound }>>;
@@ -112,7 +99,7 @@ const STYLE = new Map<string, Measured>();
 for (const [kind, runs] of Object.entries(RUNS)) for (const [rk, run] of Object.entries(runs)) STYLE.set(`${kind}|${rk.split(':')[0]}`, run);
 for (const [kind, roles] of Object.entries(DYNAMIC)) for (const [role, run] of Object.entries(roles)) STYLE.set(`${kind}|${role}`, run);
 
-const ROLES = ['text', 'strong', 'key', 'badge', 'main', 'sub', 'hint'] as const satisfies readonly NoticeRole[];
+const ROLES = ['text', 'strong'] as const satisfies readonly NoticeRole[];
 const everyRole: [Exclude<NoticeRole, (typeof ROLES)[number]>] extends [never] ? true : never = true;
 
 const FACE_OF = new Map(Object.entries(NOTICE_FACES).map(([face, f]) => [f.fontFamily as string, face]));
@@ -166,8 +153,8 @@ function scan(where: string, container: TestInstance, words: boolean, strict: bo
     const want = STYLE.get(`${kind}|${role}`);
     const got = { face: FACE_OF.get(style.fontFamily ?? ''), upper: style.textTransform === 'uppercase', tabular: !!style.fontVariant?.includes('tabular-nums') };
     if (!want) failures.push(`${at}: draws a ${role} run the metrics never measured`);
-    else if (got.face !== want.face || got.upper !== want.upper || got.tabular !== want.tabular)
-      failures.push(`${at}: ${role} draws ${JSON.stringify(got)}, measured as ${JSON.stringify({ face: want.face, upper: want.upper, tabular: want.tabular })}`);
+    else if (got.face !== want.face || got.upper || got.tabular !== want.tabular)
+      failures.push(`${at}: ${role} draws ${JSON.stringify(got)}, measured as ${JSON.stringify({ face: want.face, upper: false, tabular: want.tabular })}`);
     if (!words) continue;
     const text = host.children.filter((c): c is string => typeof c === 'string').join('');
     for (const [, key] of text.matchAll(/⟦([^⟧]+)⟧/g)) {
@@ -176,7 +163,7 @@ function scan(where: string, container: TestInstance, words: boolean, strict: bo
     }
     const residue = text.replace(/⟦[^⟧]*⟧/g, '').replace(/⟨[^⟩]*⟩/g, '');
     if (residue === '') continue;
-    if (want && !want.upper && /\p{L}.*\p{L}/u.test(residue) && !/\p{Ll}/u.test(residue))
+    if (want && /\p{L}.*\p{L}/u.test(residue) && !/\p{Ll}/u.test(residue))
       failures.push(`${at}: ${JSON.stringify(residue)} is cased in the string, for a ${role} run measured as drawn in its own case`);
     drawn.add(`${kind}|${role}|*`);
     const bound = DYNAMIC[kind]?.[role]?.bound;
@@ -196,103 +183,29 @@ function scan(where: string, container: TestInstance, words: boolean, strict: bo
   }
 }
 
-const PLACEHOLDER_WORDS = new Set<NoticeKind>(['pileNote', 'turn', 'passFloat']);
+const PLACEHOLDER_WORDS = new Set<NoticeKind>(['turn', 'passFloat']);
 
 const card = (rank: Card['rank'], suit: Card['suit']) => ({ id: `${rank}_${suit}`, rank, suit, isJoker: false }) as Card;
 const player = (name: string) => ({ id: name, name, hand: [], type: 'human' }) as Player;
-const PLAYERS = [player('Ana'), player('Besnik'), player('Gent')];
 
-function exchanges() {
-  const out: ReturnType<typeof exchangeNotes>[] = [];
-  const stages: { receive: LegStage; give: LegStage; ready: boolean }[] = [
-    { receive: 'rest', give: 'waiting', ready: false },
-    { receive: 'landed', give: 'rest', ready: false },
-    { receive: 'landed', give: 'landed', ready: true },
-  ];
-  for (const viewerSeat of [0, 1, 2])
-    for (const shape of [{}, { oneWay: true }, { twoJokers: true }])
-      for (const stage of stages) {
-        const shown: ExchangeAnnounceData = {
-          winnerName: 'Besnik',
-          loserName: 'Ana',
-          winnerIdx: 1,
-          loserIdx: 0,
-          twoJokers: false,
-          oneWay: false,
-          cardGiven: card('7', 'hearts'),
-          cardReceived: card('2', 'spades'),
-          ...shape,
-        };
-        const live: ExchangeView = {
-          open: true,
-          viewerIsWinner: viewerSeat === 1,
-          viewerIsLoser: viewerSeat === 0,
-          winner: PLAYERS[1]!,
-          winnerSeat: 1,
-          loser: PLAYERS[0]!,
-          cardFromLoser: card('2', 'spades'),
-        };
-        out.push(exchangeNotes({ shown, stages: { key: 'k', ...stage }, live, players: PLAYERS, viewerSeat, spectating: false, t }));
-      }
-  return out;
-}
-
-const presented = (o: Partial<Parameters<typeof turnPresentation>[0]>) =>
-  turnPresentation({
-    roundOver: false,
-    matchOver: false,
-    dealing: false,
-    shownTurnIsMine: false,
-    onMoveName: 'Besnik',
-    exchange: { chip: null, spoken: null, open: false, winnerSeat: null },
-    shownTurnSeat: 1,
-    isBot: () => false,
-    isMyTurn: false,
-    isFinished: false,
-    isNewTrick: false,
-    holdingForStart: false,
-    held: false,
-    turnToken: 'turn',
-    t,
-    ...o,
-  }).chip.text;
-
-const chip = (chipText: string | null, connection: ConnectionNote | null = null, active = false, seconds = 30) => (
-  <TurnChip scale={1} counted chipText={chipText} spokenSeat="" seconds={seconds} resetKey="r" frozen active={active} connection={connection} />
+const chip = (connection: ConnectionNote) => (
+  <TurnChip scale={1} spokenSeat="" seconds={30} resetKey="r" frozen active={false} connection={connection} />
 );
 
 async function renderEverything() {
   for (const [kind, fixtures] of Object.entries(NOTICE_GALLERY) as [NoticeKind, NoticeFixture[]][])
     for (const fixture of fixtures) await collect(`gallery ${kind}: ${fixture.name}`, fixture.render(1), !PLACEHOLDER_WORDS.has(kind));
 
-  for (const [i, notes] of exchanges().entries()) {
-    if (notes.pillNote) await collect(`exchange ${i}'s pill note`, <PileNote scale={1} note={notes.pillNote} />);
-    if (notes.chip) await collect(`exchange ${i}'s chip`, chip(presented({ exchange: { chip: notes.chip, spoken: notes.spoken, open: true, winnerSeat: 1 } })));
-  }
-
-  const vote = { roundOver: true, vote: { seconds: 30, resetKey: 'v', voted: false } };
-  await collect('the chip, a vote counting', chip(presented(vote)));
-  for (const [name, ms] of [
-    ['the ceiling', CLOCK_CEILING_MS],
-    ['an offline turn', TURN_TIMEOUT_MS],
-    ["the tutorial's", CLOCK_DEMO_SECONDS * 1000],
-  ] as const)
-    await collect(`the clock at ${name}`, chip(presented(vote), null, true, Math.ceil(ms / 1000)));
   const reconnects = RECONNECT_CODES.map((code) => ({ code, params: { username: 'Besnik' } }));
   for (const pill of LINK_PILLS)
     for (const reconnect of reconnects) {
       const note = tableConnection(linkNote(pill, reconnect, { t, translateServerPayload: (p) => mockTag(`server.${p.code}`, p.params), retry: () => {} }), false, t);
-      await collect(`the link ${pill}`, chip('', note));
+      if (note && !linkIsDown(note)) await collect(`the link ${pill}`, chip(note));
     }
-  await collect('the device offline', chip('', tableConnection(null, true, t)));
 
   const passed = nextFloat(null, { viewerPassed: true, withdrawn: false }, floatLabels(t))!;
   const auto = nextFloat(passed, { autoPassed: true, withdrawn: false }, floatLabels(t))!;
   for (const float of [passed, auto]) await collect(`the ${float.kind} float`, <PassFloat scale={1} text={float.text} />);
-
-  const full = { votes: SEATS_MAX, total: SEATS_MAX, onPress: () => {} };
-  await collect('every seat voted to end', <EndMatchVote scale={1} voted={false} {...full} />);
-  await collect('every seat is ready', <RoundVote scale={1} voted={false} {...full} />);
 }
 
 const TABLE_METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
@@ -353,12 +266,12 @@ describe('the text metrics are what the notices draw', () => {
   it('a control inside a notice is held to the notice', async () => {
     const caught = seen();
     const view = await render(
-      <TableNotice kind="roundVote" tone="neutral" scale={1}>
+      <TableNotice kind="tableNote" tone="neutral" scale={1}>
         <BoardButton label="Unmeasured plate words" testID="planted" onPress={() => {}} live unit={1} />
       </TableNotice>,
     );
-    scan('a board button on the vote plate', view.container, true, true, caught);
+    scan('a board button on the note plate', view.container, true, true, caught);
     await view.unmount();
-    expect(caught.failures).toContain('a board button on the vote plate (roundVote): a Text sits under no role component');
+    expect(caught.failures).toContain('a board button on the note plate (tableNote): a Text sits under no role component');
   });
 });

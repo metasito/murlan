@@ -1,4 +1,5 @@
-// What the server refuses about a field is said beside that field, once, and only until it is edited;
+// What the server refuses about a field is said beside that field, or over the form where a page is too low for it,
+// once, and only until it is edited;
 // the password rule is on the form before anything is sent.
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import React from 'react';
@@ -14,6 +15,7 @@ import RecoverScreen from '@/app/recover';
 import { translate, type TranslationKey, type TranslationParams } from '@/shared/i18n';
 import { PASSWORD_MIN } from '@/shared/passwordLength';
 import { USERNAME_MAX, USERNAME_MIN } from '@/shared/username';
+import { setWindow } from './harness/env';
 import { renderApp } from './harness/renderApp';
 import { route } from './mocks/http';
 
@@ -69,6 +71,7 @@ describe('a refused form', () => {
   });
 
   it('names every broken field beside it, with no banner, until one is edited', async () => {
+    await setWindow({ width: 390, height: 844 });
     const view = await app(<AuthScreen />);
     await register();
     await waitFor(() => expect(shownErrors()).toEqual([
@@ -80,6 +83,29 @@ describe('a refused form', () => {
 
     await type(en('auth.passwordLabel'), 'abcd');
     expect(shownErrors()).toEqual([]);
+    await view.unmount();
+  });
+
+  it('says over a form two fields wide why the field typed in was refused, the first until then', async () => {
+    await setWindow({ width: 568, height: 320 });
+    const view = await app(<AuthScreen />);
+    await register();
+    const reasons = [
+      [en('auth.usernameLabel'), en('server.USERNAME_TOO_SHORT', { min: USERNAME_MIN })],
+      [en('auth.emailLabel'), en('server.EMAIL_INVALID')],
+      [en('auth.passwordLabel'), en('server.PASSWORD_TOO_SHORT', { min: PASSWORD_MIN })],
+    ] as const;
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(reasons[0][1]));
+    for (const [field, reason] of [...reasons].reverse()) {
+      await act(async () => fireEvent(screen.getByLabelText(field), 'focus'));
+      expect(screen.getByRole('alert')).toHaveTextContent(reason);
+    }
+    expect(shownErrors()).toEqual([]);
+    for (const [field, reason] of reasons) expect(screen.getByLabelText(field).props.accessibilityHint).toBe(reason);
+
+    await type(en('auth.passwordLabel'), 'abcd');
+    expect(screen.queryByRole('alert')).toBeNull();
+    for (const [field, reason] of reasons) expect(screen.getByLabelText(field).props.accessibilityHint).not.toBe(reason);
     await view.unmount();
   });
 
@@ -97,10 +123,11 @@ describe('a refused form', () => {
     route('POST', '/api/auth/reset-password', refused({ newPassword: { code: 'PASSWORD_TOO_SHORT', params: { min: PASSWORD_MIN } } }));
     const view = await app(<RecoverScreen />);
     await press('button', en('recover.haveCodeAlready'));
+    await act(async () => fireEvent(screen.getByLabelText(en('recover.newPasswordLabel')), 'focus'));
     expect(screen.getByText(en('auth.passwordRule', { min: PASSWORD_MIN }))).toBeTruthy();
     await type(en('recover.codeA11yLabel'), 'tok');
     await type(en('recover.newPasswordLabel'), 'abc');
-    await press('button', en('recover.resetSubmit'));
+    await press('button', en('common.save'));
     await waitFor(() => expect(shownErrors()).toEqual([en('server.PASSWORD_TOO_SHORT', { min: PASSWORD_MIN })]));
     await view.unmount();
   });

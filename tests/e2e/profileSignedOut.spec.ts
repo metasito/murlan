@@ -11,6 +11,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { it as copy } from "../../locales/it";
 import { SETTINGS_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys";
 
 const FELT_SECTION = '[data-testid="profile-look"]';
@@ -92,7 +93,9 @@ test.describe("Profile without an account", () => {
       "registering must not discard the look the player already chose"
     ).toBe("bordeaux");
 
-    await openProfileFromHome(page);
+    await page.locator(`${HOME_PROFILE} >> visible=true`).first().click();
+    await page.getByRole("tab", { name: copy["home.customize"] }).click();
+    await expect(page.locator(FELT_SECTION)).toBeVisible({ timeout: 20_000 });
 
     // A route that moves out of its group leaves the old group's layout
     // declaring a screen that is not there any more, and expo-router says so
@@ -101,12 +104,9 @@ test.describe("Profile without an account", () => {
     expect(consoleErrors.entries, "no console errors on the profile route").toEqual([]);
   });
 
-  // Menus do both orientations, and the pickers are the widest thing on the
-  // screen: five card backs and four felts in a row. Each row is its own
-  // horizontal scroller, so nothing is ever cut off — which makes geometry a
-  // vacuous thing to assert. What can actually go wrong is an option that
-  // cannot be worked at that window size, so this operates the last one in
-  // each row, the one furthest along the scroll.
+  // Menus do both orientations, and each back but the first stands partly behind
+  // the near edge. What can go wrong is an option that cannot be worked at that
+  // window size, so this operates the last back and the last felt.
   for (const [name, width, height] of [
     ["portrait", 390, 844],
     ["landscape", 844, 390],

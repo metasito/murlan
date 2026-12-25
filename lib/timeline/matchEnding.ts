@@ -25,7 +25,7 @@ export function matchEndingOnsets(rows: number): MatchOnsets {
     room: P.room,
     landed: P.frame + P.frameFor,
     live: P.actions + P.actionsFor,
-    settled: Math.max(P.cheer + P.cheerFor, P.gain + (rows - 1) * P.gainStep + P.countFor),
+    settled: Math.max(P.cheer + P.cheerFor, P.gain + (rows - 1) * P.gainStep + P.countFor, P.rate + P.rateFor),
   };
 }
 
@@ -40,6 +40,9 @@ export function matchRoom(e: number): number {
   return eased(clamp01((e - P.room) / P.roomFor), "inOutSoft");
 }
 
+/** The camera back down to the table for the next match: the room's part of the clock, run backwards in `ms`. */
+export const MATCH_BACK = { from: P.room + P.roomFor, to: P.room, ms: 360 } as const;
+
 /** The winner's frame from above the window (0) to its place (1), a little past it on the way. */
 export function matchFrame(e: number): number {
   "worklet";
@@ -51,10 +54,16 @@ export function matchTitle(e: number): number {
   return easeOut(clamp01((e - P.title) / P.titleFor));
 }
 
-/** Row `at` of the standings, dealt to its place. */
+/** The `at`th row of the standings to be dealt, dealt to its place. */
 export function matchRow(e: number, at: number): number {
   "worklet";
   return settling(clamp01((e - P.row - at * P.rowStep) / P.rowFor));
+}
+
+/** What the round before gave the `at`th row dealt, popping up as its total starts to count. */
+export function matchGain(e: number, at: number): number {
+  "worklet";
+  return settling(clamp01((e - P.gain - at * P.gainStep) / P.rowFor));
 }
 
 /** Milliseconds since a win's words began to fall, negative before. */
@@ -63,10 +72,28 @@ export function matchStamp(e: number): number {
   return e - P.stamp;
 }
 
+/** How much of what the match did to the viewer's rating has been counted. */
+export function matchRated(e: number): number {
+  "worklet";
+  return easeOut(clamp01((e - P.rate) / P.rateFor));
+}
+
 /** The winner's hop, 0 before it and 1 once they stand again. */
 export function matchCheer(e: number): number {
   "worklet";
   return clamp01((e - P.cheer) / P.cheerFor);
+}
+
+/** Milliseconds since the gold medal began to be pressed onto the winner's frame, negative before. */
+export function matchMedal(e: number): number {
+  "worklet";
+  return e - P.medal;
+}
+
+/** The viewer's own portrait beside another's win, settled at 1. */
+export function matchBeside(e: number): number {
+  "worklet";
+  return easeOut(clamp01((e - P.beside) / P.besideFor));
 }
 
 /** The keys, which take a press only at 1. */

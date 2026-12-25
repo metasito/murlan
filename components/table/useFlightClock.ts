@@ -14,11 +14,11 @@ export interface FlightSpec {
   contact: number;
   end: number;
 }
-/** `span`: how wide the landed cards lie. */
-export interface LandingPayload { tier: ImpactTier; cards: number; span: number; x: number; y: number; goingOut: boolean; heavy: boolean; mine: boolean; catchUp: boolean; pulses: readonly PulseStep[] }
+/** `span`: how wide the landed cards lie. `by`: the seat that threw them. */
+export interface LandingPayload { by: number; tier: ImpactTier; cards: number; span: number; x: number; y: number; goingOut: boolean; heavy: boolean; mine: boolean; catchUp: boolean; pulses: readonly PulseStep[] }
 /** `key`: the play whose contact this is. */
 export interface LandingSignal extends LandingPayload { key: string; seq: number; at: number }
-export const NO_LANDING: LandingSignal = { key: "", seq: 0, at: 0, tier: "single", cards: 0, span: 0, x: 0, y: 0, goingOut: false, heavy: false, mine: false, catchUp: false, pulses: [] };
+export const NO_LANDING: LandingSignal = { key: "", seq: 0, at: 0, by: -1, tier: "single", cards: 0, span: 0, x: 0, y: 0, goingOut: false, heavy: false, mine: false, catchUp: false, pulses: [] };
 
 export function flightSpec(key: string, from: CardFrom[], to: CardSlot[], catchUp: boolean, reduced: boolean, native = false, height = 1): FlightSpec {
   const n = to.length;

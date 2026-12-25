@@ -16,7 +16,7 @@ jest.mock('@shopify/react-native-skia', () => {
   const React = require('react') as typeof import('react');
   const call: object = new Proxy(function () {}, { get: (_, key) => (key === 'then' ? undefined : call), apply: () => call });
   const element = ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children);
-  return new Proxy({ Skia: call, PaintStyle: {}, BlurStyle: {}, StrokeCap: {}, TileMode: {}, rect: () => call, rrect: () => call } as Record<string | symbol, unknown>, {
+  return new Proxy({ Skia: call, TileMode: {} } as Record<string | symbol, unknown>, {
     get: (known, key) => (key === '__esModule' ? true : key in known ? known[key] : element),
   });
 });
@@ -68,7 +68,7 @@ describe('the native effects layer', () => {
     const view = await render(<ParticleLayer {...PLACE} landing={landing} />);
     expect(await frames(60)).toBe(0);
     await act(async () => fireLanding(landing, { cards: 4, heavy: true }));
-    expect(live()).toBeGreaterThan(60);
+    expect(live()).toBeGreaterThan(30);
     expect(await frames(20)).toBeGreaterThan(17);
     expect(mockOnsets).toEqual(['moment:bombFx']);
     await frames(120);

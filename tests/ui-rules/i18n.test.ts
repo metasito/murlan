@@ -484,7 +484,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 58, it: 56, sq: 59 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 50, it: 48, sq: 52 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -692,6 +692,16 @@ describe("no key outlives its last reader", () => {
         /_(one|other)$/.test(key) && named.has(key.replace(/_(one|other)$/, "")),
       where: "lib/i18n.ts",
       needle: '`${base}${Math.abs(count) === 1 ? "_one" : "_other"}`',
+    },
+    {
+      covers: (key) => /^tutorial\.beat\.(open|respond|pass|pair|triple|straight|royal)\.title$/.test(key),
+      where: "lib/tutorial/beats.ts",
+      needle: "`tutorial.beat.${id}.title`",
+    },
+    {
+      covers: (key) => /^tutorial\.beat\.(open|respond|pass|pair|triple|straight|royal)\.instruction$/.test(key),
+      where: "lib/tutorial/beats.ts",
+      needle: "`tutorial.beat.${id}.instruction`",
     },
     {
       covers: (key) => /^rules\.faq\.q\d+$/.test(key),
@@ -1205,11 +1215,11 @@ describe("a count is never interpolated into a noun", () => {
     "roundOverOverlay.nextRoundWaiting": "a fraction of votes",
     "roundOverOverlay.waitingA11yLabel": "a fraction of votes",
     "friends.timeMinutesAgo": "an abbreviated unit, the same for any number",
-    "history.door": "shown only past HISTORY_ROWS_SHOWN (5) rows",
     "history.doorA11yLabel": "shown only past HISTORY_ROWS_SHOWN (5) rows",
     "ladder.roundsLabel": "shown only from PROVISIONAL_ROUNDS (5) rounds",
     "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",
     "lobby.playerCountOptionA11yLabel": "SEAT_COUNTS is 2, 3, 4",
+    "gameTable.need.length": "a straight is at least 3 cards",
     "gameTable.a11yLastPlayStraight": "a straight is at least 3 cards",
     "gameTable.a11yLastPlayRoyalStraight": "a royal straight is at least 3 cards",
   };

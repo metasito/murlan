@@ -6,12 +6,11 @@
 
 import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
 import { fieldSlots } from "./flightPose.ts";
-import { fanCorners, REST } from "./fanGeometry.ts";
+import { fanCorners } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
 import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
-import { noticeWidth, sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
-import { noticeBox } from "./table/noticeModel.ts";
+import { sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
 import { besidePartner, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
@@ -24,7 +23,7 @@ export const RECT_NAMES = [
   "menu",
   "reactions",
   "hudTurn",
-  "pileNote",
+  "slab",
   "scorePill",
   "seatTop",
   "seatLeft",
@@ -48,14 +47,16 @@ export type RectName = (typeof RECT_NAMES)[number];
 
 export interface TableState {
   /** Who sits each side and the cards they hold, 0 once they have gone out; null for a side no one sits. */
-  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean } | null>;
+  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean; /** On move: its hand is held up. */ onTurn?: boolean } | null>;
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
   /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
   pileFrom?: FlyDirection;
   /** Why a move was refused is being said, in all the room it has. */
   refused?: boolean;
-  chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
+  /** What the exchange has its slab for. */
+  exchange?: "pass" | "ask";
+  chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
 
 /** One card as drawn: its four corners, in order round the card. */
@@ -63,7 +64,7 @@ export type Card = readonly (readonly [number, number])[];
 
 /** What the eye sees of the table: its keys without the room a finger has round them, but with the side they stand on, and every seat's figure, clock and prize. */
 export const DRAWN_NAMES = [
-  "menuKey", "reactionsKey", "score", "sentence", "note", "refusal", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
+  "menuKey", "reactionsKey", "score", "sentence", "slab", "refusal", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
   "figureTop", "figureLeft", "figureRight", "ringTop", "ringLeft", "ringRight", "secondsTop", "secondsLeft", "secondsRight",
   "heldTop", "heldLeft", "heldRight", "callTop", "callLeft", "callRight", "markTop", "markLeft", "markRight",
 ] as const;
@@ -87,20 +88,6 @@ export interface TableRects {
   overcount: Partial<Record<RectName, number>>;
   /** A rect the table holds to its room, narrower than its words need. */
   capped: Partial<Record<RectName, boolean>>;
-  /** A rect whose words must stay whole and are drawn cut at its room: a pill of catalogue words alone, which a name or a clock does not bound. */
-  cut: Partial<Record<RectName, boolean>>;
-}
-
-/** That an exchange goes one way is no use cut: a name may be, a sentence of the catalogue may not. */
-const cantGiveBack = (turn: NoticeContent) =>
-  turn.some((part) => "runs" in part && part.runs.some((r) => r.run.startsWith("text:exchange.chipOneWay")));
-
-/** The share of its lines a sentence can count on once its words have wrapped. */
-const WRAPPED_SHARE = 0.8;
-function sentenceCut(locale: NoticeLocale, scale: number, content: NoticeContent, room: number): boolean {
-  const words = content.filter((part) => "runs" in part);
-  const bare = noticeWidth("turn", locale, scale, []);
-  return noticeWidth("turn", locale, scale, words) - bare > (room - bare) * noticeBox("turn", scale, room).lines * WRAPPED_SHARE;
 }
 
 const box = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
@@ -148,30 +135,18 @@ export function tableRects(input: {
     overcount.hudTurn = plate.w - sentencePlate(locale, u, said, "linear", sentence.w).w;
     capped.hudTurn = sentencePlate(locale, u, said).w > sentence.w + EPS;
   }
-  const note = state.chips.note;
-  const noteRoom = layout.pileNote.room;
-  const noteW = note ? noticeWidth("pileNote", locale, scale, note, "snapped", noteRoom) : 0;
-  if (note) {
-    overcount.pileNote = noteW - noticeWidth("pileNote", locale, scale, note, "linear", noteRoom);
-    capped.pileNote = noticeWidth("pileNote", locale, scale, note) > noteRoom + EPS;
-  }
-  const whole = (content: NoticeContent) => content.every((part) => !("runtime" in part));
-  const cut: TableRects["cut"] = {
-    pileNote: note !== undefined && whole(note) && capped.pileNote,
-    hudTurn: cantGiveBack(said) && sentenceCut(locale, u, said, sentence.w),
-  };
   const pill = scorePillBox(0, pillAround(layout.pill, state.chips.score ?? {}));
 
   const fan = (dir: OpponentSide): Card[] => {
     const who = state.seats[dir];
     if (!who || who.cards === 0) return [];
-    return fanCorners(layout.seatPoint(dir), dir, who.cards, scale, { ...REST, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
+    return fanCorners(layout.seatPoint(dir), dir, who.cards, scale, { lift: who.onTurn ? 1 : 0, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
   };
   const fans = { top: fan("top"), left: fan("left"), right: fan("right") };
   const named = (dir: OpponentSide, as: RectName): Rect | null => {
     const who = state.seats[dir];
     if (!who) return null;
-    const line = roomBeside(besidePartner(seatLines(layout, dir).name, who.partner === true, scale), who.name, who.badge ?? null, scale, locale);
+    const line = roomBeside(besidePartner(seatLines(layout, dir).name, who.partner === true, scale), who.badge ?? null, scale, locale);
     const { rect, need } = seatNameRow(line, who.name, who.cards || null, scale, locale);
     overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards || null, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
@@ -181,8 +156,8 @@ export function tableRects(input: {
     const who = state.seats[dir];
     if (!who?.badge || !under) return null;
     const line = seatLines(layout, dir).mark;
-    const { rect, need } = seatMarkRow(line, under, who.name, who.badge, scale, locale);
-    overcount[as] = rect.w - Math.min(seatMarkRow(line, under, who.name, who.badge, scale, locale, 1, "linear").need, rect.w);
+    const { rect, need } = seatMarkRow(line, under, who.badge, scale, locale);
+    overcount[as] = rect.w - Math.min(seatMarkRow(line, under, who.badge, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
     return rect;
   };
@@ -191,15 +166,15 @@ export function tableRects(input: {
   const fieldH = CARD_H(scale * FIELD_SCALE);
   const pileCards = (state.pile > 0 ? fieldSlots(state.pile, state.pileFrom ?? "bottom", fieldW, fieldH, frame.fieldRoomW).slots : []).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
 
-  const size = handCardSize(scale, state.hand.onTurn, state.hand.faceDown);
   const row = layoutHandRow({
     ids: Array.from({ length: state.hand.cards }, (_, i) => String(i)),
-    size,
+    size: handCardSize(scale, state.hand.onTurn, state.hand.faceDown),
     roomW: frame.handRoomW,
     availW: layout.handWindow.w,
     ceiling: layout.handCeiling,
     raise: layout.handRaise,
   });
+  const { size } = row;
   const rowLeft = anchors.bottom.x + row.left;
   const rowTop = anchors.bottom.y + row.base - row.visibleH;
   let hand: Rect | null = null;
@@ -226,7 +201,7 @@ export function tableRects(input: {
     return {
       figure: box(x - reach.half, y - reach.over, 2 * reach.half, reach.over + reach.eyes),
       ring: box(medal.x - SEAT_RING * u, medal.y - SEAT_RING * u, medal.w + 2 * SEAT_RING * u, medal.h + 2 * SEAT_RING * u),
-      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * u : medal.x - out, y - (k.h * u) / 2, k.w * u, k.h * u),
+      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * u : medal.x - out, y + k.low * medal.h - (k.h * u) / 2, k.w * u, k.h * u),
     };
   };
   const seen = { top: reaches("top"), left: reaches("left"), right: reaches("right") };
@@ -236,7 +211,7 @@ export function tableRects(input: {
   const names = { top: named("top", "nameTop"), left: named("left", "nameLeft"), right: named("right", "nameRight") };
   const badges = { top: badged("top", "badgeTop", names.top), left: badged("left", "badgeLeft", names.left), right: badged("right", "badgeRight", names.right) };
   const heard = plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h);
-  const noted = note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null;
+  const passed = state.exchange === undefined ? null : layout.exchangeSlab[state.exchange];
   /** A name's line from its partner's mark on, as tall as the count on it: a last card's is the larger. */
   const call = (dir: OpponentSide) => {
     const r = names[dir];
@@ -254,9 +229,9 @@ export function tableRects(input: {
       menuKey: key(corners.menu),
       reactionsKey: key(corners.reactions),
       score: box(pill.x, pill.y, pill.w, pill.h + SLAB_SIDE * u),
-      sentence: state.refused && state.pile > 0 ? null : heard,
-      note: noted,
-      refusal: state.refused ? layout.refusal[state.pile > 0 ? "under" : "open"] : null,
+      sentence: heard,
+      slab: passed,
+      refusal: state.refused && state.pile === 0 ? layout.refusal : null,
       passaKey: { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
       giocaKey: box(buttons.gioca.x - KEY_RING_REACH * u, buttons.gioca.y - KEY_RING_REACH * u, buttons.gioca.w + 2 * KEY_RING_REACH * u, buttons.gioca.h + KEY_SIDE * u + 2 * KEY_RING_REACH * u),
       giocaCount: box(buttons.gioca.x + (buttons.gioca.w - SEAT_SECONDS.w * u) / 2, buttons.gioca.y - ringOut - (SEAT_SECONDS.h * u) / 2, SEAT_SECONDS.w * u, SEAT_SECONDS.h * u),
@@ -288,7 +263,7 @@ export function tableRects(input: {
       menu: corners.menu,
       reactions: corners.reactions,
       hudTurn: heard,
-      pileNote: noted,
+      slab: passed,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
       seatTop: state.seats.top && layout.seats.top,
       seatLeft: state.seats.left && layout.seats.left,
@@ -312,7 +287,6 @@ export function tableRects(input: {
     bleed: { hand: { bottom: row.crop + row.tiltOverhang + (row.scrollable ? 0 : row.tail) } },
     aligns: {
       hudTurn: "flex-end",
-      pileNote: "center",
       nameTop: "flex-start",
       nameLeft: "center",
       nameRight: "center",
@@ -322,7 +296,6 @@ export function tableRects(input: {
     },
     overcount,
     capped,
-    cut,
   };
 }
 
@@ -332,7 +305,7 @@ const SOLID: readonly RectName[] = [
   "menu",
   "reactions",
   "hudTurn",
-  "pileNote",
+  "slab",
   "scorePill",
   "seatTop",
   "seatLeft",
@@ -355,10 +328,10 @@ const SOLID: readonly RectName[] = [
 const pairs = (names: readonly RectName[]): Pair[] =>
   names.flatMap((a, i) => names.slice(i + 1).map((b): Pair => [a, b]));
 
-/** Each hand is held up before its own seat's figure. */
-const HELD_BEFORE: readonly Pair[] = [["seatTop", "fanTop"], ["seatLeft", "fanLeft"], ["seatRight", "fanRight"]];
+/** Each hand is held up before its own seat's figure, and an exchanged card lies on its slab. */
+const HELD_BEFORE: readonly Pair[] = [["slab", "pile"], ["seatTop", "fanTop"], ["seatLeft", "fanLeft"], ["seatRight", "fanRight"]];
 
-/** What must hold on every table. Everything solid keeps clear of everything else solid but a hand and the figure holding it, and the hand zone only contains. */
+/** What must hold on every table. Everything solid keeps clear of everything else solid but a hand and the figure holding it, a card and the slab it is passed on, and the hand zone only contains. */
 export const TABLE_RULES: { inside: readonly RectName[]; apart: readonly Pair[] } = {
   inside: RECT_NAMES.filter((name) => name !== "window"),
   apart: pairs(SOLID).filter(([a, b]) => !HELD_BEFORE.some(([seat, fan]) => a === seat && b === fan)),
@@ -373,6 +346,7 @@ const TOGETHER: readonly (readonly DrawnName[])[] = [
   ["figureRight", "ringRight", "secondsRight"],
   ["heldRight", "ringRight", "secondsRight"],
   ["giocaKey", "giocaCount"],
+  ["slab", "pileCards"],
 ];
 /** A player's hand may come right up to their own eyes, and their words read as one line, or as two. */
 const NEAR: readonly (readonly DrawnName[])[] = [["figureTop", "heldTop"], ["figureLeft", "heldLeft"], ["figureRight", "heldRight"], ["callTop", "markTop"], ["callLeft", "markLeft"], ["callRight", "markRight"]];
@@ -425,8 +399,8 @@ export function cardsTouch(a: Card, b: Card): boolean {
 const asCard = (r: Rect): Card => turned(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, 0);
 
 /** The rules a table breaks, each in words; empty when it keeps them all. */
-export function brokenRules(table: Pick<TableRects, "rects" | "bleed"> & Partial<Pick<TableRects, "cards" | "cut">>): string[] {
-  const { rects, bleed, cards = {}, cut = {} } = table;
+export function brokenRules(table: Pick<TableRects, "rects" | "bleed"> & Partial<Pick<TableRects, "cards">>): string[] {
+  const { rects, bleed, cards = {} } = table;
   const out: string[] = [];
   const win = rects.window!;
   for (const name of TABLE_RULES.inside) {
@@ -438,7 +412,6 @@ export function brokenRules(table: Pick<TableRects, "rects" | "bleed"> & Partial
       out.push(`${name} leaves the window`);
     }
   }
-  for (const name of Object.keys(cut) as RectName[]) if (cut[name]) out.push(`${name} cuts its words`);
   for (const [a, b] of TABLE_RULES.apart) {
     const [ra, rb] = [rects[a], rects[b]];
     if (!ra || !rb || !intersects(ra, rb)) continue;

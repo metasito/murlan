@@ -14,8 +14,6 @@ const SCALE = LAYOUT.scale;
 const CARDS = 13;
 const MARKS: [string, SeatMarkState, object][] = [
   ['passed', { kind: 'passed' }, { passed: true }],
-  ['vacated', { kind: 'vacated' }, { vacated: true }],
-  ['reconnecting', { kind: 'reconnecting', seconds: 42 }, { reconnecting: { seconds: 42, resetKey: 'r' } }],
 ];
 
 describe("a seat's words sit where tableRects places them", () => {
@@ -35,7 +33,7 @@ describe("a seat's words sit where tableRects places them", () => {
 
     it.each(MARKS)('%s: what became of it stands under the name, or beside it at the top seat', async (_, state, props) => {
       const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={CARDS} {...props} />);
-      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(roomBeside(lines.name, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()), PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect, PLAYER.name, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
+      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(roomBeside(lines.name, state, SCALE, 'en', PixelRatio.getFontScale()), PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
       const boxes = r.container.queryAll((n) => StyleSheet.flatten(n.props.style)?.top === under.top).map((n) => StyleSheet.flatten(n.props.style));
       expect(boxes).toEqual([expect.objectContaining(under)]);
       await r.unmount();

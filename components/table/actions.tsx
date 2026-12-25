@@ -1,30 +1,39 @@
 // The table's keys: GIOCA, PASSA, and Riprova while the link is lost.
 //
 // Their face and their press are the shared key's; what is the table's is the size, the refusal and the turn round GIOCA.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet, Pressable, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withTiming, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { KeyFace, KEY_CORNER, KEY_TRAVEL, type KeyTone } from "@/components/parts/GoldButton";
 import { useSink } from "@/components/parts/press";
 import { KeyClock } from "./keyClock";
 import { useClockFade } from "./useClockFade";
+import { useVoteTallyCues, type VoteTally } from "./useVoteTallyCues";
 import type { CountdownClock } from "./countdown";
 import { TableText } from "./TableText";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
 import { a11yHidden, a11yShortcuts, a11yState } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { useTranslation } from "@/lib/i18n";
-import { Enamel, Font, Highlight, Layer, Radius, Spacing, TableLook } from "@/lib/theme";
+import { Colors, Enamel, Font, Highlight, Layer, motionMs, Radius, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
 
 const LABEL_FS = 19;
 /** Smaller than the one-word keys': the retry's words are the longest a key carries. */
-const RETRY_LABEL_FS = 13;
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = KEY_SIDE;
 /** How much larger GIOCA stands for a moment as it comes alive. */
-const SWELL = 0.07;
+const SWELL = 0.04;
+/** What of its light the words of a move keep while nobody has asked for them, and how long a refused press lights them. */
+const ASKS = 0.7;
+const REFUSED_FOR = 1200;
+/** The ring round a key that is the viewer's to press but has nothing to play yet. */
+const WAITING = withAlpha(TableLook.ivory, 0.55);
+/** The mark of one player ready to go on. */
+const MARK = 9;
 /** The line round PASSA that holds its shape on a red room, and wider as the only move left; gold is the turn's. */
 const LINE = { all: 1.25, onlyMove: 2.5 };
 
@@ -88,6 +97,7 @@ export function GiocaButton({
   a11yLabel,
   label,
   sub,
+  refused,
   clock,
   size,
   width,
@@ -105,12 +115,21 @@ export function GiocaButton({
   a11yLabel: string;
   /** What the key reads. The exchange borrows this button, so not always PLAY. */
   label: string;
-  /** What the tap would play or give, under the label. */
+  /** What the tap would play or give, or what the move asks for instead, under the label. */
   sub: string | null;
+  /** The last press refused, while what it asked for stands under the label: a new one lights those words. */
+  refused: object | null;
 }) {
   const ready = face === "ready";
   const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, { scale: 1 + SWELL * swell.value }] }));
   const { shown: ring, opacity: ringFade } = useClockFade(clock, () => "mine");
+  const reduceMotion = usePrefersReducedMotion();
+  const lit = useOwnedValue(0);
+  useEffect(() => {
+    const ms = motionMs("tap", reduceMotion);
+    lit.set(refused ? withSequence(ReduceMotion.Never, withTiming(1, { duration: ms }), withDelay(REFUSED_FOR, withTiming(0, { duration: ms }), ReduceMotion.Never)) : 0);
+  }, [refused, reduceMotion, lit]);
+  const asking = useAnimatedStyle(() => ({ opacity: ASKS + (1 - ASKS) * lit.value }));
 
   return (
     <TableKey
@@ -128,24 +147,63 @@ export function GiocaButton({
       size={size}
       width={width}
       scale={scale}
-      over={ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} />}
+      over={ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={ready ? TableLook.gold : WAITING} />}
     >
       <TableText style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{label}</TableText>
-      {ready && sub !== null && (
-        <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
-          {sub}
-        </TableText>
+      {sub !== null && (
+        <Animated.View style={!ready && asking}>
+          <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
+            {sub}
+          </TableText>
+        </Animated.View>
       )}
     </TableKey>
   );
 }
 
-/** The way back while the link is lost: GIOCA's place, its outlined face, since a tap here is a retry and no play. */
-export function RetryKey({ onPress, label, size, width, scale }: KeySize & { onPress: () => void; label: string }) {
+/** On from a round, where GIOCA stood: at a table of people it fills with a mark for each who is ready. */
+export function OnwardKey({ ready, clock, onTouch, onPress, testID, a11yLabel, size, width, scale }: KeySize & {
+  ready?: VoteTally;
+  /** The time the others give it, round the key. */
+  clock?: CountdownClock;
+  /** Before the press is one: only a touch passes here. */
+  onTouch?: () => void;
+  onPress: () => void;
+  testID: string;
+  a11yLabel: string;
+}) {
+  const { t } = useTranslation();
+  useVoteTallyCues(ready);
+  const spent = ready?.voted ?? false;
+  const mark = MARK * scale;
   return (
-    <TableKey testID="btn-retry" tone="off" onPress={onPress} a11yLabel={label} size={size} width={width} scale={scale}>
-      <TableText style={[styles.label, styles.offLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>{label}</TableText>
-    </TableKey>
+    <View onStartShouldSetResponderCapture={() => { onTouch?.(); return false; }}>
+      <TableKey
+        testID={testID}
+        tone={spent ? "off" : "gold"}
+        disabled={spent}
+        onPress={onPress}
+        a11yLabel={a11yLabel}
+        size={size}
+        width={width}
+        scale={scale}
+        over={clock && <KeyClock clock={clock} timed countsOut width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={spent ? WAITING : TableLook.gold} />}
+      >
+        {spent ? (
+          <TableText style={[styles.sub, styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>{t("roundOverOverlay.nextRoundWaiting", { count: ready!.votes, total: ready!.total })}</TableText>
+        ) : (
+          <TableText style={[styles.label, styles.goldLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("result.nextRound")}</TableText>
+        )}
+        {ready && (
+          <View style={[styles.marks, { gap: mark / 2 }]}>
+            {Array.from({ length: ready.total }, (_, i) => {
+              const on = i < ready.votes;
+              return <View key={i} testID={on ? "ready-mark" : "ready-mark-open"} style={[{ width: mark, height: mark, borderRadius: mark / 2 }, spent ? (on ? styles.markLit : styles.markDark) : on ? styles.markInk : styles.markPale]} />;
+            })}
+          </View>
+        )}
+      </TableKey>
+    </View>
   );
 }
 
@@ -179,7 +237,7 @@ export function PassaButton({
   return (
     <TableKey
       testID="btn-passa"
-      tone={canPass ? "red" : "redOff"}
+      tone={canPass ? "red" : "off"}
       pose={shake}
       flashStyle={flashStyle}
       behind={canPass && <View testID="btn-passa-surface" style={[styles.line, { inset: -line, bottom: -line - SIDE * scale, borderWidth: line, borderRadius: KEY_CORNER * scale + line }]} />}
@@ -193,7 +251,7 @@ export function PassaButton({
       width={width}
       scale={scale}
     >
-      <TableText style={[styles.label, canPass ? styles.redLabel : styles.redOffLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
+      <TableText style={[styles.label, canPass ? styles.redLabel : styles.shutLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
     </TableKey>
   );
 }
@@ -206,8 +264,13 @@ const styles = StyleSheet.create({
   label: { fontFamily: Font.display },
   goldLabel: { color: Enamel.gold.ink },
   offLabel: { color: Enamel.off.ink },
+  marks: { flexDirection: "row" },
+  markInk: { backgroundColor: Enamel.gold.ink },
+  markPale: { backgroundColor: withAlpha(Enamel.gold.ink, 0.28) },
+  markLit: { backgroundColor: TableLook.gold },
+  markDark: { backgroundColor: withAlpha(TableLook.ivory, 0.28) },
   redLabel: { color: Enamel.red.ink },
-  redOffLabel: { color: Enamel.redOff.ink },
+  shutLabel: { color: Enamel.off.shut },
   // Sits behind the label, never over it: a wash on top of text would eat the
   // very contrast the flash is meant to draw attention to.
   flash: { ...StyleSheet.absoluteFill, zIndex: Layer.felt, backgroundColor: Highlight.clear },
@@ -218,5 +281,5 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     paddingHorizontal: KEY_BORDER,
   },
-  retryLabel: { color: Enamel.slab.ink, textAlign: "center", paddingHorizontal: Spacing.xs },
+  asks: { color: Colors.white },
 });

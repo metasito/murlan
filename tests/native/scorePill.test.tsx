@@ -156,8 +156,7 @@ describe('the score pill', () => {
     const r = await render(table({ teams: true }));
     expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabel', 16, { target: 21, position: positionLabel(1, t) }));
     await press(pill());
-    const team = (x: string) => t('lobby.team', { team: x });
-    shownStandings(standingsSaying([row(1, team('A'), 16), row(2, team('B'), 15)]));
+    shownStandings(standingsSaying([row(1, t('scorePill.us'), 16), row(2, t('scorePill.them'), 15)]));
     await r.unmount();
   });
 

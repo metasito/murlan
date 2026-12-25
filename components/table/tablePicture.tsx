@@ -3,7 +3,7 @@ import { Image, StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
-import { clothOf, RIM_ART } from "./clothRect";
+import { clothOf, RIM_ART, SUIT_GLOW } from "./clothRect";
 import { landingLight, type ImpactTier } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -19,7 +19,10 @@ import { useLandingClock } from "./useLandingReaction";
 import { boxStyle } from "@/components/boxStyle";
 
 /** The picture's size, and in it the rim, its left and top edges, and the carved suit's middle and size, all in the picture's own units. */
-const ART = { ...RIM_ART, w: 1000, h: 880, rimX: 212, rimY: 128, suitY: 136, suitW: 185, suitH: 199 };
+const ART = { ...RIM_ART, w: 1000, h: 880, rimX: 212, rimY: 128, suitY: 136, suitW: 185, suitH: 199, suitGlow: SUIT_GLOW };
+
+/** How wide the rim is of a table whose picture reaches `h` down from it. */
+export const rimWideFor = (h: number) => (h / (ART.h - ART.rimY)) * ART.rimW;
 
 /** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
 export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect; /** While it comes up from under a room. */ rise?: object; /** Shown whatever the player chose. */ cloth?: TableFeltId; children?: ReactNode }) {
@@ -94,7 +97,7 @@ const DEAL_BREATH: ImpactTier = "straight";
 /** The carved suit's light while letting go of the held cards would play them. */
 const READY_LIGHT = 0.6;
 
-/** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a deal, and for a bomb one that swells to the cloth's edge; none of it leaves the cloth. */
+/** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a deal, and for a grand play the whole suit pressed large; none of it leaves the cloth. */
 export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number } }) {
   const reduceMotion = usePrefersReducedMotion();
   const answer = motionMs("tap", reduceMotion);
@@ -130,7 +133,7 @@ export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: 
         resizeMode="stretch"
         style={[
           styles.at,
-          { left: cloth.w / 2 - (ART.suitW * unit) / 2, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2) * unit, width: ART.suitW * unit, height: ART.suitH * unit },
+          { left: cloth.w / 2 - (ART.suitW / 2 + ART.suitGlow) * unit, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2 - ART.suitGlow) * unit, width: (ART.suitW + 2 * ART.suitGlow) * unit, height: (ART.suitH + 2 * ART.suitGlow) * unit },
           style,
         ]}
         {...a11yHidden()}

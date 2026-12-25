@@ -1,8 +1,7 @@
-// tests/e2e/offlineBannerFit.spec.ts — the offline pill off the table (G2: offline.shape=pill
-// offline.tone=solid) on a menu screen, and home's own inline banner in its place there, in every
-// locale: at the table's font-scale cap, what an OS text size of 3.1 becomes, the words stay inside
+// tests/e2e/offlineBannerFit.spec.ts — the offline notice on a menu screen, the line in its title row that says it instead, and home's own inline
+// banner in its place there, in every locale: with larger letters the words stay inside
 // the plate; the plate stays inside the viewport and covers no control, standing and lying down.
-// Only a browser runs flexbox; tests/native/offlineBannerLargeText.test.tsx pins the cap and the paint.
+// Only a browser runs flexbox; tests/native/offlineBannerLargeText.test.tsx pins the paint.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
@@ -13,9 +12,11 @@ const PILL = '[data-testid="notice-offline"]';
 const TEXT = '[data-testid="offline-banner-text"]';
 const HOME_BANNER = '[data-testid="home-offline-banner"]';
 const HOME_BANNER_TEXT = '[data-testid="home-offline-banner-body"]';
+// Said in every title row, under the title.
+const LINE = '[data-testid="offline-line"]';
+const LINE_TEXT = `${LINE} > :last-child`;
 const TABLE_FONT_SCALE_MAX = 1.2;
 const EPS = 1;
-const HALF_PT = 0.5;
 const LOCALES = ["en-US", "it-IT", "sq-AL"] as const;
 const VIEWPORTS = [
   { width: 375, height: 812 },
@@ -62,7 +63,9 @@ function measure(page: Page, factor: number, plate = PILL, words = TEXT) {
 
 const SCREENS = VIEWPORTS.flatMap((viewport) => [
   { path: "/", viewport, plate: HOME_BANNER, words: HOME_BANNER_TEXT },
-  { path: "/rules", viewport, plate: PILL, words: TEXT },
+  { path: "/history", viewport, plate: LINE, words: LINE_TEXT },
+  { path: "/rules", viewport, plate: LINE, words: LINE_TEXT },
+  { path: "/leaderboard", viewport, plate: LINE, words: LINE_TEXT },
 ]);
 
 for (const { path: screenPath, viewport, plate, words } of SCREENS) {
@@ -96,21 +99,3 @@ for (const { path: screenPath, viewport, plate, words } of SCREENS) {
     });
   }
 }
-
-test("the offline pill sits 13.4 pt down, as the turn pill does", async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
-  const context = await browser.newContext({ locale: "it-IT", viewport: { width: 874, height: 402 } });
-  const page = await context.newPage();
-  try {
-    await openApp(page, baseURL!);
-    await page.goto(`${baseURL}/rules`);
-    await page.getByRole("button").first().waitFor();
-    await setDeviceOffline(context, page, true);
-    await fullyShown(page, PILL);
-    const got = (await measure(page, 1)).box;
-    await setDeviceOffline(context, page, false);
-    expect(Math.abs(got.y - 13.4), `the pill's top: ${got.y}`).toBeLessThanOrEqual(HALF_PT);
-  } finally {
-    await context.close();
-  }
-});

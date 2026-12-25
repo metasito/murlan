@@ -1,12 +1,15 @@
 import React, { type ReactNode } from "react";
-import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
+import { Eyes, type Mood } from "@/components/parts/Eyes";
+import { botDifficultyOf, figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
 import { nameInitial } from "@/lib/game/initials";
 import { usePicture } from "@/lib/pictures";
 import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
+
+const WEB = Platform.OS === "web";
 
 const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
   bot: {
@@ -23,6 +26,12 @@ const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
 
 /** The figure's picture in medals: its size, and where the medal's middle falls in it. */
 const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
+/** The middle between its eyes in that picture, from its corner, and the width its eyes are drawn for, all in medals. */
+const EYES: Record<FigureOf["who"], Record<Hat, { x: number; y: number }>> = {
+  bot: { crown: { x: 48 / 64, y: 86.5 / 64 }, horns: { x: 49.5 / 64, y: 86.5 / 64 }, nightcap: { x: 48.7 / 64, y: 86.7 / 64 } },
+  person: { crown: { x: 45.3 / 64, y: 86.3 / 64 }, horns: { x: 55.2 / 64, y: 86 / 64 }, nightcap: { x: 47 / 64, y: 86 / 64 } },
+};
+const EYES_FOR = 60.85 / 64;
 /** Where on the medal a figure's chest stays however large it stands, in medals from the top. */
 const CHEST = 0.79;
 /** How far the tallest hat stands above the medal, in medals. */
@@ -34,6 +43,18 @@ const SHADE = { y: 6, blur: 14 };
 const INITIAL = 0.5;
 
 /**
+ * `share` of the dark tint over a figure's picture, as the filter that draws the same: `keeps` of every colour and `adds` of the
+ * tint. On the web only, where a tinted copy is a filter of its own in the page; iOS lays one over the whole box and Android cuts at it.
+ */
+function darkened(share: number): string {
+  const [keeps, adds] = [1 - share, share * TINT_LIGHT];
+  const brightness = keeps + 2 * adds;
+  return `contrast(${(keeps / brightness).toFixed(3)}) brightness(${brightness.toFixed(3)})`;
+}
+/** How light the tint is, which is a grey. */
+const TINT_LIGHT = 0.15;
+
+/**
  * A player, a bot or a person, as `figureOf` gives them standing out of their medal. The box is the medal's face:
  * the hat rises `FIGURE_OVER_MEDAL` above it.
  */
@@ -43,7 +64,9 @@ export function Figure({
   size,
   stature = 1,
   unit,
+  mood,
   out = false,
+  waits,
   testID,
   style,
   children,
@@ -57,8 +80,12 @@ export function Figure({
   stature?: number;
   /** Points to one of the design's, for the rim and the shadow, where the medal alone does not say. */
   unit?: number;
+  /** For a figure that answers what happens; one that only names somebody leaves it out. */
+  mood?: Mood;
   /** Out of the trick: drawn dark. A tint over the picture and not a `filter`, which iOS lays over the whole box and Android cuts at it. */
   out?: boolean;
+  /** Somebody else is on move: a shade darker. Left out by a figure that never waits, which is then drawn without the shade. */
+  waits?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /** Rings on the medal, which the figure stands in front of. */
@@ -69,6 +96,9 @@ export function Figure({
   const picture = BUST[who][hat]();
   const { asked, missing, onError, onLoad } = usePicture(picture);
   const tall = size * stature;
+  const dark = out ? TableLook.out.of : waits ? TableLook.out.waits : 0;
+  const shaded = WEB && dark > 0 ? { filter: darkened(dark) } : undefined;
+  const eyes = EYES[who][hat];
   const disc = { inset: -MEDAL.edge * u, borderRadius: size / 2 + MEDAL.edge * u };
   const bust = {
     left: size / 2 - tall * BUST_IN_MEDALS.x,
@@ -93,8 +123,9 @@ export function Figure({
           </Text>
         </View>
       )}
-      <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust]} />
-      {out && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, styles.outBust]} />}
+      <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
+      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} style={shaded} />}
+      {!WEB && (out || waits !== undefined) && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, { opacity: dark }]} />}
     </View>
   );
 }
@@ -117,5 +148,4 @@ const styles = StyleSheet.create({
   bust: { position: "absolute", pointerEvents: "none" },
   rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
   veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },
-  outBust: { opacity: TableLook.out.of },
 });

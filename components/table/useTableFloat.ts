@@ -42,11 +42,10 @@ export function useTableFloat(i: {
         viewerPassed: moved
           ? move?.kind === "pass" && viewerOwnsSeat(move.seat, viewerSeat, spectating)
           : undefined,
-        closedTrick: move?.kind === "pass" && move.closedTrick,
         error: erred ? error : undefined,
         note:
           noticed && shownNotice
-            ? { type: shownNotice.type, title: shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
+            ? { type: shownNotice.type, title: shownNotice.type === "afk" || shownNotice.title === t("common.notice") ? null : shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
             : undefined,
         autoPassed: seen.autoPassed !== autoPassed,
         withdrawn,
@@ -58,6 +57,14 @@ export function useTableFloat(i: {
   }
   const noteGone = useCallback(() => {
     if (shownNotice) takeNotice(shownNotice);
+  }, [shownNotice, takeNotice]);
+  // A note the player has had time to read is not said again by the banner once something covers the table.
+  useEffect(() => {
+    if (!shownNotice) return;
+    const since = performance.now();
+    return () => {
+      if (performance.now() - since >= noticeDuration(shownNotice) / 2) takeNotice(shownNotice);
+    };
   }, [shownNotice, takeNotice]);
   // A later float that replaces the note ends it as surely as its fade does.
   useEffect(() => {

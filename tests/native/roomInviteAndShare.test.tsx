@@ -21,7 +21,7 @@ jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
 }));
 
-jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
 
 jest.mock('expo-clipboard', () => ({
   setStringAsync: (s: string) => mockSetString(s),
@@ -104,7 +104,7 @@ describe('the invite panel waits for the server', () => {
     const asked = friendsAsked();
     await fireEvent.press(view.getByLabelText(locale['friends.loadRetryA11yLabel']));
     expect(friendsAsked()).toBe(asked + 1);
-    expect(view.queryByText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
     await view.unmount();
   });
 
@@ -125,7 +125,7 @@ describe('the invite panel waits for the server', () => {
   it('says the friends list is loading rather than empty', async () => {
     let answer = (_reply: HttpReply) => {};
     const view = await renderRoom(() => new Promise<HttpReply>((resolve) => (answer = resolve)));
-    expect(view.queryByText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
     expect(view.getAllByLabelText(locale['common.loading']).length).toBeGreaterThan(0);
     await act(async () => answer({ body: BESI }));
     await view.unmount();
@@ -149,14 +149,14 @@ describe('who the invite panel offers', () => {
 
   it('says the online friends are all here, not that there are none', async () => {
     const view = await renderRoom({ body: EIGHT }, { onlineIds: ['f1', 'f2'], joined: ['f1', 'f2'] });
-    expect(view.queryByText(locale['room.noFriendsOnline'])).toBeNull();
-    expect(view.getByText(locale['room.friendsAllHere'])).toBeTruthy();
+    expect(view.queryByLabelText(locale['room.noFriendsOnline'])).toBeNull();
+    expect(view.getByLabelText(locale['room.friendsAllHere'])).toBeTruthy();
     await view.unmount();
   });
 
   it('says none is online while the only friend in the room is offline', async () => {
     const view = await renderRoom({ body: EIGHT }, { onlineIds: [], joined: ['f1'] });
-    expect(view.getByText(locale['room.noFriendsOnline'])).toBeTruthy();
+    expect(view.getByLabelText(locale['room.noFriendsOnline'])).toBeTruthy();
     await view.unmount();
   });
 });

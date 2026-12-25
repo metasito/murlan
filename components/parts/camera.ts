@@ -7,17 +7,23 @@ import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
 
 /** The way in and the way out, how long the front card first draws back, and long enough for what has just been put up to be drawn. */
 export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17 } as const;
+/** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
+export const PAGE_MS = { in: 360, out: 280 } as const;
 
 type Span = readonly [from: number, to: number, curve: Curve];
 
-/** What moves, and when, in the milliseconds of the way in and of the way out. */
+/**
+ * What moves, and when, in the milliseconds of the way in and of the way out. The last seven are a page's: its floor comes over home's own as the flight starts; the words
+ * it goes past are hushed before its own can be read, and the other way round on the way back, where its things sink away
+ * whole before they are no longer `seen`.
+ */
 const IN = {
   dolly: [60, 520, "inOutSoft"],
   home: [0, 280, "in"],
   others: [40, 400, "in"],
   room: [300, 480, "linear"],
   title: [40, 500, "inOut"],
-  action: [60, 560, "inOut"],
+  action: [240, 580, "inOut"],
   seat0: [90, 560, "inOut"],
   seat1: [110, 540, "inOutSoft"],
   seat2: [150, 600, "inOutSoft"],
@@ -28,6 +34,13 @@ const IN = {
   row1: [335, 610, "back"],
   row2: [370, 640, "back"],
   back: [320, 580, "back"],
+  floor: [60, 400, "linear"],
+  aside: [0, 330, "in"],
+  hush: [0, 170, "linear"],
+  head: [170, 420, "out"],
+  thing: [190, 500, "out"],
+  board: [250, 600, "back"],
+  seen: [0, 1, "linear"],
 } as const satisfies Record<string, Span>;
 
 export type Beat = keyof typeof IN;
@@ -38,7 +51,7 @@ const OUT: Record<Beat, Span> = {
   others: [150, 470, "outLong"],
   room: [30, 170, "linear"],
   title: [0, 360, "inOut"],
-  action: [0, 380, "inOut"],
+  action: [0, 240, "inOut"],
   seat0: [0, 400, "inOut"],
   seat1: [30, 380, "out"],
   seat2: [0, 300, "out"],
@@ -49,12 +62,23 @@ const OUT: Record<Beat, Span> = {
   row1: [20, 180, "inOutSoft"],
   row2: [0, 160, "inOutSoft"],
   back: [0, 170, "inOutSoft"],
+  floor: [30, 330, "linear"],
+  aside: [290, 505, "outLong"],
+  hush: [330, 505, "out"],
+  head: [0, 380, "inOutSoft"],
+  thing: [0, 380, "inOutSoft"],
+  board: [0, 380, "inOutSoft"],
+  seen: [170, 310, "linear"],
 };
+
+export type Bound = "room" | "table" | "page";
 
 /** One flight. `heading` is 1 on the way into the room and -1 on the way out; `clock` is the milliseconds gone. */
 export interface Flight {
   clock: SharedValue<number>;
   heading: SharedValue<1 | -1>;
+  /** Into the front card, which its room then draws or which is only passed through on the way to a table; or past everything to a page. */
+  to: SharedValue<Bound>;
 }
 
 /** How far `beat` has gone: 0 is home at rest, 1 the room at rest, whichever way the camera is heading. */
@@ -69,4 +93,11 @@ export function beatAt(beat: Beat, clock: number, heading: 1 | -1): number {
 export function away(clock: number, heading: 1 | -1): boolean {
   "worklet";
   return heading > 0 ? clock > 0 : clock < CAMERA_MS.out;
+}
+
+/** How much of what home hands over to the room it flies into is still drawn by home itself: nothing else takes it, so there it goes with the rest. */
+export function atHome({ clock, heading, to }: Flight): number {
+  "worklet";
+  if (to.get() !== "room") return 1 - beatAt("hush", clock.get(), heading.get());
+  return away(clock.get(), heading.get()) ? 0 : 1;
 }

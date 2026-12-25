@@ -1,30 +1,31 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { ModalBanner } from "@/components/ModalBanner";
-import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
-import { Slab } from "@/components/parts/Slab";
+import { FIGURE_APART, figureWidth, FrameKey, FriendFigure } from "@/components/FriendFigure";
 import { RoomKindNote } from "@/components/RoomKindNote";
-import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { Toggle } from "@/components/Toggle";
 import { useInvites, usePresence } from "@/context/SocketContext";
-import { a11yHidden, a11yState } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { queryKey, useApi } from "@/lib/queries";
-import { Colors, Enamel, Font, FontSize, IconSize, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, Font, FontSize, Spacing } from "@/lib/theme";
 import type { FriendInfo } from "@/shared/http";
 
-const SHEET_W = 460;
+const SHEET_W = 560;
 /** Of the window's height, for the friends: the title and the switch keep the rest. */
-const LIST_SHARE = 0.42;
+const FRIENDS_SHARE = 0.5;
+const FIGURE_W = 104;
 
 function OnlineFriends({
+  w,
   roomCode,
   playerUserIds,
 }: {
+  /** Of a friend's figure. */
+  w: number;
   roomCode: string;
   playerUserIds: string[];
 }) {
@@ -60,8 +61,6 @@ function OnlineFriends({
     });
   }
 
-  const ROW_H = TOUCH_TARGET_MIN;
-
   return (
     <View>
       {!isLoading && isError && (
@@ -74,44 +73,24 @@ function OnlineFriends({
       {isLoading ? (
         <LoadingBlock label={t("common.loading")} />
       ) : isError && friendsData === undefined ? null : invitable.length === 0 ? (
-        <View style={inviteStyles.emptyContainer}>
-          <Ionicons name="people-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
-          <Text style={inviteStyles.emptyText}>
-            {t(onlineFriends.length > 0 ? "room.friendsAllHere" : "room.noFriendsOnline")}
-          </Text>
-        </View>
+        <EmptyBlock title={t(onlineFriends.length > 0 ? "room.friendsAllHere" : "room.noFriendsOnline")} />
       ) : (
-        <View style={inviteStyles.list}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.toEdges} contentContainerStyle={styles.friends}>
           {invitable.map((friend) => {
             const sent = sentIds.has(friend.id);
             return (
-                              <Pressable
-                  key={friend.id}
+              <FriendFigure key={friend.id} name={friend.username} w={w}>
+                <FrameKey
+                  label={t(sent ? "room.inviteSentA11yLabel" : "room.inviteA11yLabel", { username: friend.username })}
+                  words={t("room.invite")}
+                  done={sent}
+                  disabled={sendingIds.has(friend.id)}
                   onPress={() => handleInvite(friend)}
-                  disabled={sent || sendingIds.has(friend.id)}
-                  style={({ pressed }) => [
-                    inviteStyles.row,
-                    { minHeight: ROW_H },
-                    pressed && { opacity: 0.8 },
-                  ]}
-                  accessibilityLabel={sent ? t("room.inviteSentA11yLabel", { username: friend.username }) : t("room.inviteA11yLabel", { username: friend.username })}
-                  {...a11yState({ role: "button", disabled: sent || sendingIds.has(friend.id) })}
-                >
-                  <Avatar name={friend.username} size="md" />
-                  <Text style={inviteStyles.friendName} numberOfLines={1} {...a11yHidden()}>
-                    {friend.username}
-                  </Text>
-                  {sent ? (
-                    <Ionicons name="checkmark-circle-outline" size={IconSize.m} color={Colors.success} {...a11yHidden()} />
-                  ) : (
-                    <Slab style={inviteStyles.key}>
-                      <Text style={inviteStyles.keyText} {...a11yHidden()}>{t("room.invite")}</Text>
-                    </Slab>
-                  )}
-                </Pressable>
+                />
+              </FriendFigure>
             );
           })}
-        </View>
+        </ScrollView>
       )}
     </View>
   );
@@ -140,9 +119,7 @@ export function InviteSheet({
       <View style={dialogBackdrop} pointerEvents="box-none">
         {open && (
           <DialogCard title={title} close={{ label: t("common.close"), onPress: onClose }} style={styles.card}>
-            <ScrollView style={{ maxHeight: height * LIST_SHARE }} showsVerticalScrollIndicator={false}>
-              <OnlineFriends roomCode={roomCode} playerUserIds={playerUserIds} />
-            </ScrollView>
+            <OnlineFriends w={Math.min(FIGURE_W, figureWidth(height * FRIENDS_SHARE))} roomCode={roomCode} playerUserIds={playerUserIds} />
             {matchmaking && (
               <View style={styles.row}>
                 <View style={styles.words}>
@@ -168,17 +145,9 @@ export function InviteSheet({
 
 const styles = StyleSheet.create({
   card: { maxWidth: SHEET_W },
+  toEdges: { marginHorizontal: -Spacing.lg },
+  friends: { flexGrow: 1, justifyContent: "center", gap: FIGURE_APART, paddingHorizontal: Spacing.lg },
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   words: { flex: 1, alignItems: "flex-start", gap: Spacing.xxs },
   label: { fontFamily: Font.title, fontSize: FontSize.md, color: Enamel.slab.ink },
-});
-
-const inviteStyles = StyleSheet.create({
-  list: { gap: Spacing.xs },
-  row: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
-  friendName: { flex: 1, fontFamily: Font.title, fontSize: FontSize.md, color: Enamel.slab.ink },
-  key: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.snug },
-  keyText: { fontFamily: Font.title, fontSize: FontSize.sm, color: Enamel.slab.ink },
-  emptyContainer: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, minHeight: TOUCH_TARGET_MIN },
-  emptyText: { ...Type.body, color: Colors.textMuted, flexShrink: 1 },
 });

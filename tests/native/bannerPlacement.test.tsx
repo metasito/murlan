@@ -1,5 +1,5 @@
 // tests/native/bannerPlacement.test.tsx — the notification banner floats, and does not sit on top of
-// the game table's HUD, a room's or a page's way back, or home's cards.
+// the game table's HUD, a room's or a page's way back, or home's logo.
 //
 // It is a sibling of the whole navigator, over every screen, and moves none of them.
 import { describe, it, expect } from '@jest/globals';
@@ -68,7 +68,7 @@ describe('the notification banner', () => {
     [568, 320],
     [390, 844],
     [320, 568],
-  ])('leaves the way back and home\'s cards alone at %s by %s, inside the window', async (width, height) => {
+  ])('leaves the way back and home\'s logo alone at %s by %s, inside the window', async (width, height) => {
     const window = { width, height };
     const insets = { top: 0, left: 0, right: 0, bottom: 0 };
     await setWindow({ ...window, scale: 2, fontScale: 1 });
@@ -78,17 +78,26 @@ describe('the notification banner', () => {
           <NotificationBanner notification={null} onDismiss={noop} over={over} />
         </SafeAreaProvider>
       );
-      const { left, width: w } = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; width: number };
+      const { left, top, width: w } = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; top: number; width: number };
       await r.unmount();
       expect(left).toBeGreaterThanOrEqual(0);
       expect(left + w).toBeLessThanOrEqual(width);
-      return { left, right: left + w };
+      return { left, top };
     };
     const { back } = stageChrome(window, insets);
-    expect((await place('room')).left).toBeGreaterThan(back.x + back.w);
-    expect((await place('page')).left).toBeGreaterThan(pageSides(width > height, insets).left + TOUCH_TARGET_MIN);
+    // Beside the way back, and lying down beside the title too.
+    const [room, page] = [await place('room'), await place('page')];
+    if (width > height) {
+      expect(room.left).toBeGreaterThan(back.x + back.w);
+      expect(page.left).toBeGreaterThan(pageSides(true, insets).left + TOUCH_TARGET_MIN);
+    } else {
+      expect(room.left).toBeGreaterThan(back.x + back.w);
+      expect(page.left).toBeGreaterThan(pageSides(false, insets).left + TOUCH_TARGET_MIN);
+    }
     const home = await place('home');
-    if (width > height) expect(home.right).toBeLessThan(homeLayout(window, insets).cards.front.x);
+    const { logo } = homeLayout(window, insets);
+    if (width > height) expect(home.left).toBeGreaterThan(logo.x + logo.w);
+    else expect(home.top).toBeGreaterThan(logo.y + logo.h);
   });
 
   it('knows a screen by its route', () => {
@@ -96,7 +105,10 @@ describe('the notification banner', () => {
     expect(bannerOver('/', ['(online)'])).toBe('room');
     expect(bannerOver('/room', ['(online)', 'room'])).toBe('room');
     expect(bannerOver('/lobby', ['lobby'])).toBe('room');
-    expect(bannerOver('/friends', ['friends'])).toBe('page');
+    expect(bannerOver('/friends', ['friends'])).toBe('tabbed');
+    expect(bannerOver('/history', ['history'])).toBe('page');
+    expect(bannerOver('/auth', ['auth'])).toBe('tabbed');
+    expect(bannerOver('/leaderboard', ['(online)', 'leaderboard'])).toBe('tabbedLying');
     expect(bannerOver('/game', ['(online)', 'game'])).toBe('table');
   });
 

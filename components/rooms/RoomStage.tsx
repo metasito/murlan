@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { homeLayout, type Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { GoldButton, GoldText } from "@/components/parts/GoldButton";
 import { Room } from "@/components/parts/Room";
@@ -60,19 +61,16 @@ function Title({ text, was, under, flight, room }: { text: string; was: string; 
   const { title } = room;
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
   const gone = useLeft();
-  const moving = useAnimatedStyle(() => {
-    const e = flight ? beatAt("title", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: gone ? 1 - gone.get() : 1, transform: [{ translateX: mix(words.x - title.x, 0, e) }, { translateY: mix(words.y - title.y, 0, e) }, { scale: mix(words.title / title.size, 1, e) }] };
-  });
-  const same = was === text;
-  const now = useAnimatedStyle(() => ({ opacity: !flight || same ? 1 : along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.12, 0.3) }));
-  const before = useAnimatedStyle(() => ({ opacity: flight && !same ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.04, 0.2) : 0 }));
+  const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
+  // Each stands where it is read, and neither crosses what flies between the two.
+  const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.6, 0.85) : 1 }));
+  const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1) : 0 }));
   const underSize = Math.max(UNDER.floor, title.size * UNDER.share);
-  const letters = [styles.title, { fontSize: title.size, lineHeight: title.size * ROOM_TITLE_LEADING }];
+  const letters = (size: number) => [styles.title, { fontSize: size, lineHeight: size * ROOM_TITLE_LEADING }];
   return (
-    <Animated.View style={[styles.titleBox, { left: title.x, top: title.y, width: title.w }, moving]}>
+    <Animated.View style={[styles.titleBox, { left: title.x, top: title.y, width: title.w }, leaving]}>
       <Animated.View style={now}>
-        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={letters}>
+        <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={letters(title.size)}>
           {text}
         </Text>
         {under ? (
@@ -81,9 +79,9 @@ function Title({ text, was, under, flight, room }: { text: string; was: string; 
           </Text>
         ) : null}
       </Animated.View>
-      {flight && !same ? (
-        <Animated.View style={[StyleSheet.absoluteFill, before]} {...a11yHidden()}>
-          <Text numberOfLines={1} style={letters}>{was}</Text>
+      {flight ? (
+        <Animated.View style={[styles.was, { left: words.x - title.x, top: words.y - title.y, width: words.w }, before]} {...a11yHidden()}>
+          <Text numberOfLines={1} style={letters(words.title)}>{was}</Text>
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -97,7 +95,7 @@ export interface ActionWas {
   lines: number;
 }
 
-function Action({ action, was, flight, room }: { action: StageAction; was: ActionWas | null; flight: Flight | null; room: StageLayout }) {
+function Action({ action, was, flight, room, crossed }: { action: StageAction; was: ActionWas | null; flight: Flight | null; room: StageLayout; crossed: boolean }) {
   const { text, label, hint, tone, disabled = false, feedback, testID, note, onPress } = action;
   const from = homeLayout(useOrientedWindow(), useSafeAreaInsets()).action;
   const { action: to, k } = room;
@@ -106,9 +104,10 @@ function Action({ action, was, flight, room }: { action: StageAction; was: Actio
   const size = ACTION_SIZE * k * (note ? NOTED : long ? TWO_LINES : 1);
   const gone = useLeft();
   const box = useAnimatedStyle(() => {
-    const e = flight ? beatAt("action", flight.clock.get(), flight.heading.get()) : 1;
+    const beat = flight ? beatAt("action", flight.clock.get(), flight.heading.get()) : 1;
+    const e = crossed ? Math.round(beat) : beat;
     return {
-      opacity: gone ? 1 - gone.get() : 1,
+      opacity: (gone ? 1 - gone.get() : 1) * (crossed ? Math.max(1 - along(beat, 0, 0.2), along(beat, 0.75, 1)) : 1),
       width: mix(from.w, to.w, e),
       height: mix(from.h, to.h, e),
       transform: [{ translateX: mix(from.x, to.x, e) }, { translateY: mix(from.y, to.y, e) + Math.sin(Math.PI * e) * arc }],
@@ -158,6 +157,7 @@ export function RoomStage({
   flight = null,
   was = null,
   action,
+  crossed = false,
   onBack,
   children,
 }: {
@@ -172,6 +172,8 @@ export function RoomStage({
   flight?: Flight | null;
   was?: ActionWas | null;
   action: StageAction | null;
+  /** What flies in goes over the button's way: it goes out at home and comes up here. */
+  crossed?: boolean;
   onBack: () => void;
   children?: ReactNode;
 }) {
@@ -179,6 +181,7 @@ export function RoomStage({
   const { k, back } = layout;
   const { height } = useOrientedWindow();
   const tall = useTextRoom();
+  useStandsUnderPages(flight ? null : mode, null);
   return (
     <RoomModeProvider mode={mode}>
       <FlightProvider value={flight}>
@@ -194,7 +197,7 @@ export function RoomStage({
           </Arriving>
           {children}
           <Title text={title} was={titleWas} under={under} flight={flight} room={layout} />
-          {action && <Action action={action} was={was} flight={flight} room={layout} />}
+          {action && <Action action={action} was={was} flight={flight} room={layout} crossed={crossed} />}
           </TallRoom>
           </View>
         </View>
@@ -207,7 +210,8 @@ export function RoomStage({
 const styles = StyleSheet.create({
   wholeRoom: { ...StyleSheet.absoluteFill, overflow: "hidden", pointerEvents: "box-none" },
   fill: { flex: 1 },
-  titleBox: { position: "absolute", transformOrigin: "0% 0%" },
+  titleBox: { position: "absolute" },
+  was: { position: "absolute" },
   title: { fontFamily: Font.display, color: Menu.words },
   under: { fontFamily: Font.textStrong, color: Menu.line },
   action: { position: "absolute", left: 0, top: 0 },

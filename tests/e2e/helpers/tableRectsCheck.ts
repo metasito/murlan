@@ -6,12 +6,11 @@ import { openApp } from "./navigation";
 import { setSafeArea } from "./safeArea";
 import { DRAWN, misfits, settled } from "./drawnRects";
 import type { OfflineSave } from "../../../lib/offlineSave";
-import type { Card } from "../../../lib/game/gameEngine";
 import { LOCALE_KEY } from "../../../lib/storageKeys";
 import { catalogs, type Locale } from "../../../shared/i18n";
 import type { EdgeInsets } from "../../../components/tableFrame";
-import { brokenRules, tableRects } from "../../../components/tableRects";
-import { drawnChips, type DrawnTable } from "../../helpers/tableScenes";
+import { brokenRules, tableRects, type TableState } from "../../../components/tableRects";
+import { drawnSentence, type DrawnTable } from "../../helpers/tableScenes";
 
 export async function open(page: Page, baseURL: string, save: OfflineSave, locale: Locale, insets: EdgeInsets) {
   await seedSave(page, save, { holdTurn: true });
@@ -22,11 +21,11 @@ export async function open(page: Page, baseURL: string, save: OfflineSave, local
   await setSafeArea(page, insets.left, insets.bottom, insets.right, insets.top);
 }
 
-export async function check(page: Page, where: string, vp: { width: number; height: number }, insets: EdgeInsets, locale: Locale, table: DrawnTable, exchangeName?: string, keepsRules = false, exchangeCards?: { received: Card; given?: Card }, rects = DRAWN, playOnLeft = false) {
+export async function check(page: Page, where: string, vp: { width: number; height: number }, insets: EdgeInsets, locale: Locale, table: DrawnTable, { exchange, keepsRules = false, rects = DRAWN, playOnLeft = false }: { exchange?: TableState["exchange"]; keepsRules?: boolean; rects?: typeof DRAWN; playOnLeft?: boolean } = {}) {
   const got = await settled(page, rects);
-  const chips = drawnChips(table, locale, got.texts, exchangeName, exchangeCards);
-  expect(chips, `${where}: the pills read words a scene says (${got.texts.turn} | ${got.texts.note})`).toEqual({ turn: expect.anything(), note: got.texts.note === "" ? null : expect.anything() });
-  const solved = tableRects({ width: vp.width, height: vp.height, insets, locale, playOnLeft, state: { ...table.base, chips: { turn: chips.turn!, note: chips.note ?? undefined, score: got.score } } });
+  const turn = drawnSentence(locale, got.sentence);
+  expect(turn, `${where}: the table's sentence reads words a scene says (${got.sentence})`).not.toBeNull();
+  const solved = tableRects({ width: vp.width, height: vp.height, insets, locale, playOnLeft, state: { ...table.base, exchange, chips: { turn: turn!, score: got.score } } });
   expect(misfits(got, solved, rects), where).toEqual([]);
   if (keepsRules) expect(brokenRules(solved), `${where}: the solved table breaks its rules`).toEqual([]);
 }
