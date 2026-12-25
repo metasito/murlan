@@ -1,7 +1,7 @@
 // Every menu page and sheet, how to come to it with the longest names there are, and what may not happen there.
 // The sweep is split over menuFit.spec.ts and menuHeight.spec.ts, as one file is the least a CI shard can carry.
 import { expect, test } from "../fixtures";
-import type { Browser, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { stageChrome } from "../../../components/rooms/stageChrome.ts";
 import { openApp, registerNewAccount, uniqueUsername } from "./navigation";
 import { LOCALES, windowsOf, type Locale } from "./menuWindows";
@@ -87,6 +87,8 @@ export const HOME_PLACES: Place[] = [
   ["pass and play", (page) => page.goto("/lobby?mode=local")],
   ["quick match", (page) => page.goto("/quickmatch")],
 ];
+/** The formats' names need two lines in a window no wider than this. */
+const SMALLEST_LYING = 568;
 /** The pages of a player. */
 export const PLAYER_PLACES: Place[] = [
   ["friends", (page) => page.goto("/friends")],
@@ -255,19 +257,20 @@ async function crowdedCount(page: Page, say: Say): Promise<string[]> {
   return air >= 6 * 0.9 ? [] : [`the count stands ${air.toFixed(1)} from the word beside it`];
 }
 
-/** A way to play cards whose name comes too near its key's edge. */
-const crampedWays = (page: Page) =>
-  page.getByRole("radio").evaluateAll((keys) => {
-    const told = keys.length === 6 ? [] : [`${keys.length} ways to play cards, not 6`];
+/** A choice whose words come nearer its key's edge than `least`, or go over a second line where they have to stand on one. */
+const cramped = (choices: Locator, many: number, least: number, oneLine: boolean) =>
+  choices.evaluateAll((keys, { many, least, oneLine }) => {
+    const told = keys.length === many ? [] : [`${keys.length} choices, not ${many}`];
     for (const key of keys) {
       const words = document.createRange();
       words.selectNodeContents(key.querySelector("[dir]")!);
       const [k, w] = [key.getBoundingClientRect(), words.getBoundingClientRect()];
       const air = Math.min(w.left - k.left, k.right - w.right);
-      if (air < 8) told.push(`"${key.textContent}" has ${air.toFixed(1)} beside it`);
+      if (air < least) told.push(`"${key.textContent}" has ${air.toFixed(1)} beside it`);
+      if (oneLine && new Set([...words.getClientRects()].map(({ top }) => Math.round(top))).size > 1) told.push(`"${key.textContent}" goes over a second line`);
     }
     return told;
-  });
+  }, { many, least, oneLine });
 
 /**
  * Whether the page stands as it was left by a change of its window: under reduced motion nothing is staggered, so what
@@ -317,6 +320,9 @@ export function sweep(what: string, parts: Place[][]) {
       for (const [place, open] of places) {
         await page.setViewportSize(OPENED_IN);
         await open(page, say);
+        // A slow machine answers with an empty page first, and then with one that is still loading.
+        await page.getByRole("button").first().waitFor();
+        await expect(page.getByRole("progressbar")).toHaveCount(0, { timeout: 30_000 });
         await settled(page, SETTLE_CEILING_MS);
         for (const size of windowsOf(locale)) {
           await page.setViewportSize(size);
@@ -328,7 +334,8 @@ export function sweep(what: string, parts: Place[][]) {
             ...(lying && size.height <= 390 && ENDS_ALIKE[place] && !(place === NOTED.place && size.height < NOTED.from) ? await endsElsewhere(page, ENDS_ALIKE[place]) : []),
             ...(lying && HELD_WHOLE.test(place) ? [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))] : []),
             ...(lying && place === "home, online" ? await crowdedCount(page, say) : []),
-            ...(lying && place === "rules, combinations" ? await crampedWays(page) : []),
+            ...(lying && place === "rules, combinations" ? await cramped(page.getByRole("radio"), 6, 8, false) : []),
+            ...(lying && place === "against bots" ? await cramped(page.getByRole("radiogroup", { name: say("lobby.formatLabel"), exact: true }).getByRole("radio"), 3, 3.5, size.width > SMALLEST_LYING) : []),
           ];
           met.push(...faults.map((fault) => `${place} ${size.width}x${size.height}: ${fault}`));
         }

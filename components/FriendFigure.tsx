@@ -41,8 +41,9 @@ export const figureTall = (w: number) => w * (FRAME_TALL + HAT) + UNDER_FRAME.ga
 /** A line a little too long for its place is set smaller, down to this, before it takes a second: in a row that would lift the whole row off its lines. */
 const LINE_LEAST = 12;
 const lineSize = (w: number, words: string) => {
-  const fits = Math.floor((UNDER_FRAME.line * under(w)) / lineW(words));
-  return fits < LINE_LEAST ? UNDER_FRAME.line : Math.min(UNDER_FRAME.line, fits);
+  // Under its frame where it can be: the last of a row has the page's side there, not the room between two.
+  const fits = [w, under(w)].map((room) => Math.floor((UNDER_FRAME.line * room) / lineW(words))).find((size) => size >= LINE_LEAST);
+  return Math.min(UNDER_FRAME.line, fits ?? UNDER_FRAME.line);
 };
 
 /** The whole line where a figure this wide has room for it under its name, or the short one. */
