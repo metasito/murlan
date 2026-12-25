@@ -6,15 +6,15 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **22.55 MB** across 280 files.
+Total: **9.36 MB** across 280 files.
 
 | File | Size |
 |---|---|
-| assets/music/native/menu.flac | 8.29 MB |
-| assets/music/native/hand.flac | 7.68 MB |
-| assets/music/menu.webm | 837.8 KB |
-| assets/music/hand.webm | 828.4 KB |
+| assets/music/native/hand.flac | 1.99 MB |
+| assets/music/native/menu.flac | 1.50 MB |
+| assets/music/hand.webm | 500.4 KB |
 | assets/images/icon.png | 455.9 KB |
+| assets/music/menu.webm | 428.3 KB |
 | assets/fonts/SpecialGothic.variable.ttf | 257.9 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
 | assets/images/table/cloth_verde.webp | 105.2 KB |
@@ -200,6 +200,7 @@ Total: **22.55 MB** across 280 files.
 | assets/images/table/light_turn_notte.webp | 5.6 KB |
 | assets/sounds/trick_win.mp3 | 5.5 KB |
 | assets/images/room/link_white.webp | 5.5 KB |
+| assets/music/README.md | 5.4 KB |
 | assets/images/table/royal_spades.webp | 5.4 KB |
 | assets/sounds/README.md | 5.3 KB |
 | assets/sounds/round_neutral.mp3 | 4.9 KB |
@@ -209,7 +210,6 @@ Total: **22.55 MB** across 280 files.
 | assets/sounds/combo.mp3 | 4.6 KB |
 | assets/images/cards/stock_held@3x.webp | 4.6 KB |
 | assets/images/table/run_7.webp | 4.5 KB |
-| assets/music/README.md | 4.4 KB |
 | assets/images/table/light_hand_petrolio.webp | 4.4 KB |
 | assets/images/cards/stock_held_out@3x.webp | 4.4 KB |
 | assets/images/table/light_hand_verde.webp | 4.4 KB |
