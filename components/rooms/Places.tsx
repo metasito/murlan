@@ -22,6 +22,7 @@ import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, Menu, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { onePlane } from "@/lib/onePlane";
 import { clamp01, mix } from "@/lib/timeline/easing";
 
 /** The suit of a place kept for somebody, beside what it is where nobody is meant yet. */
@@ -118,7 +119,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         opacity = clamp01(e * 4 - 0.5);
       }
     }
-    return { opacity, transform: [{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }] };
+    return { opacity, transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]) };
   });
   const gone = useLeft();
   const landing = useDerivedValue(() => (gone ? 1 - gone.get() : 1) * (flight ? clamp01((beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15) : 1));
@@ -127,7 +128,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const opened = useAnimatedStyle(() => ({ opacity: player ? (gone ? 1 - gone.get() : 1) : landing.get() }));
   const portrait = useAnimatedStyle(() => ({
     opacity: here.get() > 0.001 ? 1 : 0,
-    transform: [{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }],
+    transform: onePlane([{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }]),
   }));
   const room = w + Math.min(gap - NAME_APART, w * 0.36);
   const dot = team ? nameSize * 0.55 : 0;

@@ -13,6 +13,7 @@ import type { CardBackId } from "@/lib/cosmetics";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { Card } from "@/lib/game/gameEngine";
 import { useOwnedValue } from "@/lib/motion";
+import { onePlane } from "@/lib/onePlane";
 import { Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 const PERSPECTIVE = 7;
@@ -32,8 +33,8 @@ export function OwnCard({ name, back, w, label, backFirst = false }: { name: str
     const to = turned ? 1 : 0;
     turn.set(reduceMotion ? to : withSpring(to, Motion.spring.dealt));
   }, [reduceMotion, turn, turned]);
-  const face = useAnimatedStyle(() => ({ opacity: turn.get() < 0.5 ? 1 : 0, transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get() * 180}deg` }] }));
-  const behind = useAnimatedStyle(() => ({ opacity: turn.get() < 0.5 ? 0 : 1, transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get() * 180 - 180}deg` }] }));
+  const face = useAnimatedStyle(() => ({ opacity: turn.get() < 0.5 ? 1 : 0, transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get() * 180}deg` }]) }));
+  const behind = useAnimatedStyle(() => ({ opacity: turn.get() < 0.5 ? 0 : 1, transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get() * 180 - 180}deg` }]) }));
   const scale = Math.min((w * (1 - 2 * FRAME_WINDOW.inset)) / CARD_BACK_W(1), (w * (FRAME_TALL - 2 * FRAME_WINDOW.inset)) / CARD_BACK_H(1)) * LAID;
   return (
     <Pressable

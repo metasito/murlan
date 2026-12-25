@@ -24,6 +24,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { BOT_PERSONALITIES, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { teamForSeat, type BotDifficulty, type GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
+import { onePlane } from "@/lib/onePlane";
 import { useOwnedValue } from "@/lib/motion";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
@@ -190,7 +191,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
     }
     return {
       opacity,
-      transform: [{ translateX: cx - w / 2 }, { translateY: cy - (w * CARD_TALL) / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }],
+      transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - (w * CARD_TALL) / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]),
     };
   });
   const gone = useLeft();
@@ -203,7 +204,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
   });
   const frame = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt("frames", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: e > 0.001 ? 1 : 0, transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${(1 - e) * -EDGE_ON}deg` }] };
+    return { opacity: e > 0.001 ? 1 : 0, transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${(1 - e) * -EDGE_ON}deg` }]) };
   });
   const figure = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt(beat, flight.clock.get(), flight.heading.get()) : 1;

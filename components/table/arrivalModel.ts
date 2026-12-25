@@ -3,6 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { HomeMode } from "@/components/homeMenuModel";
+import type { Op } from "../../lib/flatMatrix.ts";
 import { along, eased, mix } from "../../lib/timeline/easing.ts";
 import { CAMERA_MS, FLOWN_MS } from "../parts/camera.ts";
 
@@ -99,7 +100,7 @@ export function between(raw: number, k: number, from: { x: number; y: number; w:
 const TURN_PERSPECTIVE = 7;
 
 /** One side of the turn as it is drawn from where it stands itself, `at`: the seat's medal at `seat`, or the portrait. */
-export function turnStyle(pose: SeatPose, side: "medal" | "portrait", seat: { x: number; y: number }, at: { x: number; y: number; w: number }) {
+export function turnStyle(pose: SeatPose, side: "medal" | "portrait", seat: { x: number; y: number }, at: { x: number; y: number; w: number }): { opacity: number; transform: Op[] } {
   "worklet";
   return {
     opacity: pose.seated === (side === "medal") ? 1 : 0,

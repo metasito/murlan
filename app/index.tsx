@@ -20,6 +20,7 @@ import { beatAt } from "@/components/parts/camera";
 import { Room } from "@/components/parts/Room";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
+import { keptDraft } from "@/components/rooms/flightPlan";
 import { lastWay } from "@/components/rooms/way";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
@@ -419,7 +420,7 @@ export default function HomeScreen() {
         turn={turn}
         deal={deal}
         flight={flight}
-        flies={trip && trip.mode !== "passAndPlay" && (trip.way === "in" || rooms?.bringsObject(trip.draft)) ? trip.mode : null}
+        flies={trip && rooms?.bringsObject(trip.mode, trip.way === "out" ? trip.draft : keptDraft(trip.mode)) ? trip.mode : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => choose(mode))}
         onTake={(mode) => whenHome(() => take(mode))}

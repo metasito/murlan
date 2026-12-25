@@ -13,6 +13,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
+import { onePlane } from "@/lib/onePlane";
 import { Enamel, Font, Motion } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
@@ -113,7 +114,7 @@ export function Portrait({
   }, [attention, glance, reduceMotion]);
 
   const looking = useAnimatedStyle(() => ({ transform: [{ translateX: glance.get() * GLANCE * w }, { scaleY: 1 - blink.get() * 0.92 }] }));
-  const turned = useAnimatedStyle(() => ({ transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get()}deg` }] }));
+  const turned = useAnimatedStyle(() => ({ transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get()}deg` }]) }));
   const { hat, who, medal } = shown.figure;
   const foot = w * (FRAME_TALL - FRAME_WINDOW.inset);
   const reach = w * REACH;

@@ -7,6 +7,7 @@ import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { onePlane } from "@/lib/onePlane";
 import { along, mix } from "@/lib/timeline/easing";
 
 const PERSPECTIVE = 7;
@@ -28,14 +29,14 @@ export function FlyingObject({ mode, home, flight }: { mode: HomeMode; home: Hom
     const start = cardPose({ places, arc }, behind);
     return {
       opacity: nearestFront(behind) ? 1 - along(e, GONE.from, GONE.to) : 0,
-      transform: [
+      transform: onePlane([
         { translateX: mix(start.x, width / 2, e * 0.7) - w / 2 },
         { translateY: mix(start.y, height / 2, e * 0.7) - h / 2 },
         { perspective: w * PERSPECTIVE },
         { rotateY: `${start.ry * (1 - e)}deg` },
         { rotateZ: `${e * 12}deg` },
         { scale: start.scale * mix(1, GROWN, e) },
-      ],
+      ]),
     };
   });
   return (

@@ -16,6 +16,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
+import { onePlane } from "@/lib/onePlane";
 import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
@@ -173,7 +174,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
       }
     }
     return {
-      transform: [
+      transform: onePlane([
         { translateX: x - w / 2 + coming * w * DEAL_FROM.x },
         { translateY: y - (w * CARD_TALL) / 2 + coming * w * DEAL_FROM.y },
         { perspective: w * PERSPECTIVE },
@@ -181,7 +182,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         { rotateY: `${ry}deg` },
         { rotateX: `${rx}deg` },
         { scale },
-      ],
+      ]),
     };
   });
   const waiting = useAnimatedStyle(() => ({ opacity: clamp((pose.get().waiting - PANEL_FROM) * 2.2, 0, 1) }));

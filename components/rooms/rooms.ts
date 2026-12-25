@@ -1,5 +1,6 @@
 /** What home needs to fly into a room. On web it comes with the inner screens, after the first load: until then a room simply opens. */
 import { PixelRatio } from "react-native";
+import type { HomeMode } from "@/components/homeMenuModel";
 import { framePictures } from "@/components/parts/Frame";
 import { portraitPictures } from "@/components/parts/Portrait";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
@@ -17,8 +18,9 @@ export { insidePicture } from "@/components/parts/Room";
 export { HandOffCard } from "./HandOffCard";
 export { FlyingRoom } from "./FlyingRoom";
 
-/** Whether the thing on home's front card is among what the camera brings back: bots without the jester leave home's own where it is. */
-export const bringsObject = (draft: RoomDraft): boolean => !("table" in draft) || (draft.mode === "offline" && hasJester(draft.table));
+/** Whether the thing on home's front card is among what the camera takes in and brings back: bots without the jester leave home's own where it is. */
+export const bringsObject = (mode: HomeMode, draft: RoomDraft | undefined): boolean =>
+  mode === "online" || mode === "friends" || (mode === "offline" && !!draft && "table" in draft && hasJester(draft.table));
 
 /** Every picture a room's things are drawn from. */
 export const roomPictures = (): number[] => [...framePictures(), ...portraitPictures(), ...suitPictures(), ...linkPictures()];

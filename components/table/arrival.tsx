@@ -11,6 +11,7 @@ import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useDuring, useOwnedValue } from "@/lib/motion";
+import { onePlane } from "@/lib/onePlane";
 import { webDeps } from "@/lib/platform";
 import { Layer } from "@/lib/theme";
 import { matchRoom } from "@/lib/timeline/matchEnding";
@@ -52,6 +53,11 @@ export function useArrival(): Arrival | null {
   return from && { ...from, clock };
 }
 
+function flat({ opacity, transform }: ReturnType<typeof turnStyle>) {
+  "worklet";
+  return { opacity, transform: onePlane(transform) };
+}
+
 const centre = ({ x, y, w }: PortraitPlace) => ({ x: x + w / 2, y: y + (w * FRAME_TALL) / 2, w });
 
 /** Flat under the camera a table takes no part in perspective, which alone would hold it in a layer of its own. */
@@ -61,7 +67,7 @@ function leaning(k: number, height: number) {
   "worklet";
   if (k === 1) return FLAT;
   const { y, scale, lean } = tablePose(k, height);
-  return { transform: [{ perspective: PERSPECTIVE }, { translateY: y }, { rotateX: `${lean}deg` }, { scale }] };
+  return { transform: onePlane([{ perspective: PERSPECTIVE }, { translateY: y }, { rotateX: `${lean}deg` }, { scale }]) };
 }
 
 /** The table coming up from under the room, leaning away until the camera is above it. */
@@ -102,7 +108,7 @@ export function useSeatComing(coming: SeatComing | undefined, at: Rect) {
   const to = { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w };
   return useAnimatedStyle(() => {
     if (!clock || !from) return {};
-    return turnStyle(seatPose(clock.value, order, from, to), "medal", to, to);
+    return flat(turnStyle(seatPose(clock.value, order, from, to), "medal", to, to));
   });
 }
 
@@ -117,7 +123,7 @@ export interface Leaving {
 
 function LeavingPortrait({ name, look, from, to, order, clock }: Leaving & { clock: SharedValue<number> }) {
   const start = centre(from);
-  const style = useAnimatedStyle(() => turnStyle(seatPose(clock.value, order, start, to), "portrait", to, start));
+  const style = useAnimatedStyle(() => flat(turnStyle(seatPose(clock.value, order, start, to), "portrait", to, start)));
   return (
     <Animated.View style={[styles.portrait, { left: from.x, top: from.y, width: from.w, height: from.w * FRAME_TALL }, style]}>
       <Portrait name={name} look={look} difficulty={botDifficultyOf(name)} w={from.w} />
