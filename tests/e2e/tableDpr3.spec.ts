@@ -14,6 +14,9 @@ import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { PHONES } from "./helpers/phones";
 import { PNG } from "pngjs";
 
+// Phones draw glyphs at fractional advances; headless Chromium on Linux rounds each per density, and a box sized to its words moves by a point.
+test.use({ launchOptions: { args: ["--font-render-hinting=none"] } });
+
 const PHONE = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
 const SEED = 1255;
 /** Past the restored table's entrance. */
