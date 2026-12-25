@@ -291,6 +291,19 @@ const GUARDS = [
     ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
+    id: "scale-is-flat",
+    why: "`{ scale }` stretches a view's depth too, which iOS takes for a move in space: inside another scaled view it is drawn at one pixel a point, blurred, and on the web nothing shows. Spread `...evenly(by)` (lib/evenly.ts), or give the whole transform to `onePlane` (lib/onePlane.ts).",
+    selector: 'ArrayExpression > ObjectExpression[properties.length=1] > Property[key.name="scale"]',
+    refine: (node) => {
+      for (let at = node.parent; at; at = at.parent) if (at.type === "CallExpression" && /^(onePlane|flatMatrix|chain)$/.test(at.callee.name ?? "")) return false;
+      return true;
+    },
+    files: ["{app,components,lib}/**/*.{ts,tsx}"],
+    ignores: [{ glob: "components/table/arrivalModel.ts", reason: "its turn is the `Op`s components/table/arrival.tsx hands to `onePlane`" }],
+    plant: { file: "components/Plant.tsx", code: ["const a = { transform: [{ scale: 2 }] };", "const b = [{ translateX: 1 }, { scale }];"].join("\n"), hits: 2 },
+    spare: ["const a = { transform: [{ translateX: 1 }, ...evenly(2)] };", "const b = onePlane([{ rotateY: turn }, { scale }]);", "const c = [{ scale: 2, x: 1 }];"].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
     id: "icon-size-scale",
     why: "An <Ionicons> outline stroke is 1/16 of its size, so a size picked at the site is a new stroke weight (#2243). Read the size from `IconSize` in lib/tokens.ts (`IconSize.m`, or `tableFontSize(IconSize.m, scale)` on the table); the four illustrations kept off the scale are `IconOversized`. Import the glyph as `Ionicons`.",
     selector: [

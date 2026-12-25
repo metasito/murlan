@@ -31,9 +31,7 @@ describe('a landed combination under reduced motion does not wobble', () => {
     const r = await render(pileOf({ plays: [flight], flights: [flight] }));
 
     const transform = flattenTransform(r.getByTestId('flying-cards', { includeHiddenElements: true }).props.style);
-    const scales = transform.filter((t) => 'scale' in t);
-    expect(scales).toEqual([{ scale: 1 }]);
-    expect(transform.filter((t) => 'scaleX' in t || 'scaleY' in t)).toEqual([]);
+    expect(transform.filter((t) => 'scale' in t || 'scaleX' in t || 'scaleY' in t)).toEqual([{ scaleX: 1 }, { scaleY: 1 }]);
 
     await r.unmount();
   });

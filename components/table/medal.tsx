@@ -16,6 +16,7 @@ import { Colors, Font, makeShadow, Motion, TableLook, withAlpha } from "@/lib/th
 import { Picture } from "@/components/parts/Picture";
 import { TableText } from "./TableText";
 import { medalEntrance, medalPulse, medalSheen, roundMedalBeat } from "@/lib/timeline/roundEnding";
+import { evenly } from "@/lib/evenly";
 
 /** The seat medal's diameter at scale 1. */
 export const SEAT_MEDAL = 27;
@@ -70,7 +71,7 @@ function Medal({ place, seats, size, testID, entrance, beat }: {
     const e = entrance.value;
     return {
       opacity: Math.min(1, e * 4),
-      transform: [{ scale: medalEntrance(e) * medalPulse(beat.value) }],
+      transform: [...evenly(medalEntrance(e) * medalPulse(beat.value))],
     };
   });
   const sheen = useAnimatedStyle(() => {

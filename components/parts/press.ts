@@ -2,13 +2,14 @@ import { ReduceMotion, useAnimatedStyle, withSpring, withTiming } from "react-na
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 /** Under the finger: down at once, back up with a spring. `travel` is how far down, in points. */
 export function useSink(travel: number, shrink = 0) {
   const reduceMotion = usePrefersReducedMotion();
   const press = useOwnedValue(0);
   const sunk = useAnimatedStyle(() => ({
-    transform: [{ translateY: press.get() * travel }, { scale: 1 - press.get() * shrink }],
+    transform: [{ translateY: press.get() * travel }, ...evenly(1 - press.get() * shrink)],
   }));
   return {
     sunk,

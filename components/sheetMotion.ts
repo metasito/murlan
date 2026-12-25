@@ -3,6 +3,7 @@ import { Easing, FadeInDown, FadeInLeft, FadeInUp, FadeOut, useAnimatedStyle, wi
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 /** How everything that opens over a screen arrives: a short way out of the side it belongs to. */
 export const SheetIn = {
@@ -23,7 +24,7 @@ export function useLanding() {
   }, [landed, reduceMotion]);
   return useAnimatedStyle(() => {
     const left = 1 - landed.get();
-    return { opacity: Math.min(1, landed.get() / LANDING.solid), transform: [{ translateY: left * LANDING.lower }, { scale: 1 - left * LANDING.smaller }] };
+    return { opacity: Math.min(1, landed.get() / LANDING.solid), transform: [{ translateY: left * LANDING.lower }, ...evenly(1 - left * LANDING.smaller)] };
   });
 }
 

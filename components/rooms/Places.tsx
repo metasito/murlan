@@ -24,6 +24,7 @@ import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
 import { Enamel, Font, Menu, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { onePlane } from "@/lib/onePlane";
 import { clamp01, mix } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 /** The suit of a place kept for somebody, beside what it is where nobody is meant yet. */
 const HELD = 0.7;
@@ -38,7 +39,7 @@ const LINK = { wide: 1.02, tall: 158 / 256 };
 const FROM_BELOW = 0.16;
 const EDGE_ON = 88;
 /** While somebody is looked for, the light goes from one empty place to the next. */
-const SEEK = { keyframes: thereAndBack({ opacity: 0.32, transform: [{ scale: 0.92 }] }, { opacity: 1, transform: [{ scale: 1.12 }] }), duration: Motion.duration.dwell, apart: 260 };
+const SEEK = { keyframes: thereAndBack({ opacity: 0.32, transform: [...evenly(0.92)] }, { opacity: 1, transform: [...evenly(1.12)] }), duration: Motion.duration.dwell, apart: 260 };
 
 export interface PlaceView {
   /** Another key is another player, who comes up anew. */
@@ -249,7 +250,7 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
   }, [closed, reduceMotion, there]);
   const wide = gap * LINK.wide;
   const gone = useLeft();
-  const closing = useAnimatedStyle(() => ({ opacity: clamp01(closed.get() * 3) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, { scale: 0.4 + 0.6 * closed.get() }] }));
+  const closing = useAnimatedStyle(() => ({ opacity: clamp01(closed.get() * 3) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, ...evenly(0.4 + 0.6 * closed.get())] }));
   return (
     <Animated.View pointerEvents="none" style={[styles.link, { left: x - wide / 2, top: y + (w * CARD_TALL - wide * LINK.tall) / 2 }, closing]} {...a11yHidden()}>
       <Picture source={at % 2 ? LINKS.white() : LINKS.pink()} style={{ width: wide, height: wide * LINK.tall }} />

@@ -23,6 +23,7 @@ import { dealLegs, dealSlotOf, dealSlots, legAt, type DealLeg } from "@/componen
 import { dealFlight, dealPose, packPose } from "@/components/table/dealPose";
 import { dealBack, designRect } from "@/components/table/cardRects";
 import { useCardRect, useCardTable } from "@/components/table/useCardRects";
+import { evenly } from "@/lib/evenly";
 
 function pileFromHand(layout: TableLayout) {
   const hand = layout.seatPoint("bottom");
@@ -159,7 +160,7 @@ function DealPack({ scale, clock, startMs, lastLeavesMs }: { scale: number; cloc
   const h = CARD_BACK_H(scale * BACK_SCALE);
   const lies = useAnimatedStyle(() => {
     const { opacity, scale: near } = packPose(clock.value, startMs, lastLeavesMs);
-    return { opacity, transform: [{ scale: near }] };
+    return { opacity, transform: [...evenly(near)] };
   });
   const top = useAnimatedStyle(() => ({ transform: [{ translateY: -h * packPose(clock.value, startMs, lastLeavesMs).tall }] }));
   return (

@@ -9,6 +9,7 @@ import { beatAt, type Flight } from "@/components/parts/camera";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { onePlane } from "@/lib/onePlane";
 import { along, mix } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 const PERSPECTIVE = 7;
 /** How large it is when the camera is at its surface, and how much of the way in it is gone by. */
@@ -41,7 +42,7 @@ export function FlyingObject({ mode, home, flight }: { mode: HomeMode; home: Hom
   });
   return (
     <Animated.View pointerEvents="none" style={[styles.object, { width: w, height: h }, coming]}>
-      <Animated.View style={{ width: w, height: h, transform: [{ translateX: -lean }, { scale: size }] }}>
+      <Animated.View style={{ width: w, height: h, transform: [{ translateX: -lean }, ...evenly(size)] }}>
         <Picture source={MODE_OBJECT[mode]()} style={{ position: "absolute", left: box[0] * w, top: box[1] * w, width: box[2] * w, height: box[3] * w }} />
       </Animated.View>
     </Animated.View>

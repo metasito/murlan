@@ -39,6 +39,7 @@ import type { TableTimeline } from "./tableTimeline";
 import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRects";
 import { useCardRect, useCardTable, type HandPoses } from "./useCardRects";
 import { pileGroupZ } from "./pileOrder";
+import { evenly } from "@/lib/evenly";
 
 /** A play's place on the felt of a table at `scale`, and what its cards are drawn at. Mid-throw and the frame after it lands are one call, so a play cannot shift as it arrives. */
 function placeOf(n: number, dir: FlyDirection, scale: number, roomW: number) {
@@ -206,7 +207,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
 
   const wobble = useAnimatedStyle(() => {
     const w = wobbleAt(clock.elapsed.value, spec.end, still);
-    return { transform: [{ scale: w.scale }, { rotate: `${w.rot}deg` }] };
+    return { transform: [...evenly(w.scale), { rotate: `${w.rot}deg` }] };
   });
 
   const run = armed === null || isGrandTier(armed.force) ? 0 : armed.landing.grade.run;
@@ -254,7 +255,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
   // One worklet for the whole pose: React Native replaces a style's `transform` wholesale.
   const pose = useAnimatedStyle(() => {
     const { tx, ty, scale, rot, opacity } = groupPose(group);
-    return { opacity, transform: [{ translateX: tx }, { translateY: ty }, { rotate: `${rot}deg` }, { scale }] };
+    return { opacity, transform: [{ translateX: tx }, { translateY: ty }, { rotate: `${rot}deg` }, ...evenly(scale)] };
   });
 
   const straight = play.combo.type === "straight" || play.combo.type === "royal_straight";
@@ -353,7 +354,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
     const p = flightPose(t, i, spec.n, from, to, spec.catchUp, spec.native, spec.height);
     const closed = closedOf(group);
     return {
-      transform: [{ translateX: p.x - to.x - homeX * closed }, { translateY: p.y - to.y - homeY * closed }, { rotate: `${p.rot * (1 - closed)}deg` }, { scale: p.scale - (pressed ? pressAt(t - landsAt) : 0) }],
+      transform: [{ translateX: p.x - to.x - homeX * closed }, { translateY: p.y - to.y - homeY * closed }, { rotate: `${p.rot * (1 - closed)}deg` }, ...evenly(p.scale - (pressed ? pressAt(t - landsAt) : 0))],
     };
   });
   const { width: w, height: h } = box;
@@ -361,7 +362,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
     const { arc } = flightAir(still ? AT_REST : elapsed.value, i, spec.catchUp, spec.native, spec.height);
     return {
       opacity: CAST.opacity * Math.min(1, arc),
-      transform: [{ translateX: CAST.x * w * arc }, { translateY: CAST.y * h * arc }, { scale: 1 + CAST.grow * arc }],
+      transform: [{ translateX: CAST.x * w * arc }, { translateY: CAST.y * h * arc }, ...evenly(1 + CAST.grow * arc)],
     };
   });
   const shade = useAnimatedStyle(() => ({ opacity: group.under.value }));

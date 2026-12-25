@@ -35,6 +35,7 @@ import { VOTED_INK, VoteCheck } from "./voteLook";
 import { BOARD, dealtAt, winnerFrame, type MatchBoardPlace } from "./matchBoardModel";
 import { boxStyle } from "@/components/boxStyle";
 import { SEATS_MAX } from "@/shared/seats";
+import { evenly } from "@/lib/evenly";
 
 /** Somebody at the table as they are drawn there. */
 export interface Seated {
@@ -123,7 +124,7 @@ export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: 
 export function MatchRoom({ mode, height, ending }: { mode: HomeMode; height: number; ending: SharedValue<number> }) {
   const coming = useAnimatedStyle(() => {
     const { y, scale } = roomPose(1 - matchRoom(ending.value), height);
-    return { transform: [{ translateY: y }, { scale }] };
+    return { transform: [{ translateY: y }, ...evenly(scale)] };
   });
   return (
     <Animated.View testID="match-room" pointerEvents="none" style={[styles.room, coming]}>
@@ -231,7 +232,7 @@ function WonWord({ unit: u, ending, instead }: { unit: number; ending: SharedVal
   const { asked, missing, onError, onLoad } = usePicture(picture);
   const stamped = useAnimatedStyle(() => {
     const { opacity, scale } = stampedWord(matchStamp(ending.value));
-    return { opacity, transform: [{ scale }] };
+    return { opacity, transform: [...evenly(scale)] };
   });
   const h = BOARD.won.h * u;
   return (
@@ -249,7 +250,7 @@ function MatchMedal({ w, ending }: { w: number; ending: SharedValue<number> }) {
   const size = w * BOARD.medal.w;
   const pressed = useAnimatedStyle(() => {
     const { opacity, scale } = stampedWord(matchMedal(ending.value));
-    return { opacity, transform: [{ scale }] };
+    return { opacity, transform: [...evenly(scale)] };
   });
   return (
     <Animated.View style={[styles.medal, { left: (w - size) / 2, top: w * BOARD.frameTall - size * (1 - BOARD.medal.hangs) }, pressed]}>
@@ -361,7 +362,7 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
   });
   const pop = useAnimatedStyle(() => {
     const k = matchGain(ending.value, turn);
-    return { opacity: Math.min(1, k), transform: [{ scale: k }] };
+    return { opacity: Math.min(1, k), transform: [...evenly(k)] };
   });
   const ink = row.mine ? styles.mineInk : styles.ink;
   const text = { fontSize: tableFontSize(px.text, u) };
@@ -431,7 +432,7 @@ export function MatchBoard({
   );
   const titled = useAnimatedStyle(() => {
     const k = matchTitle(ending.value);
-    return { opacity: k, transform: [{ scale: TITLE_FROM + (1 - TITLE_FROM) * k }] };
+    return { opacity: k, transform: [...evenly(TITLE_FROM + (1 - TITLE_FROM) * k)] };
   });
   const listed = useAnimatedStyle(() => ({ opacity: Math.min(1, matchRow(ending.value, 0) * 2) }));
   const keyed = useAnimatedStyle(() => {

@@ -17,6 +17,7 @@ import type { ExchangeSays } from "./exchangeModel";
 import { MedalFace } from "./medal";
 import type { Seated } from "./matchBoard";
 import { TableText } from "./TableText";
+import { evenly } from "@/lib/evenly";
 
 const PULSE = { scale: 1.06, dim: 0.45 };
 
@@ -32,7 +33,7 @@ function useRefusal(pulse: number) {
     value.set(withSequence(ReduceMotion.Never, withTiming(to, leg), withTiming(1, leg), withTiming(to, leg), withTiming(1, leg)));
     return () => cancelAnimation(value);
   }, [pulse, reduceMotion, beat, dim]);
-  return useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ scale: beat.value }] }));
+  return useAnimatedStyle(() => ({ opacity: dim.value, transform: [...evenly(beat.value)] }));
 }
 
 /** Somebody the exchange is about, with the medal of the round that brought it. */

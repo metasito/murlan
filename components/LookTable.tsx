@@ -24,6 +24,7 @@ import { fetchInTurn } from "@/lib/pictures";
 import { useDensity } from "@/lib/sharp";
 import { Font, Menu, Motion, motionMs, Type } from "@/lib/theme";
 import { clamp01, eased, mix } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 /** How far the table reaches past the window at either side at the least, in shares of it, and up behind the foot of the title row. */
 const PAST = 0.18;
@@ -73,8 +74,8 @@ function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null;
   const y = page.top + out.y + out.h / 2;
   // As far as the farthest corner of the window.
   const r = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
-  const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [{ scale: mix(SPOT, 1, come.get()) }] }));
-  const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [{ scale: 1 / mix(SPOT, 1, come.get()) }] }));
+  const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [...evenly(mix(SPOT, 1, come.get()))] }));
+  const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [...evenly(1 / mix(SPOT, 1, come.get()))] }));
   const light = { w: chosen.w * LIGHT.w, h: chosen.h * LIGHT.h };
   const table = (
     <TablePicture cloth={cloth} rim={rimBehind(page, { width, height })}>
@@ -143,7 +144,7 @@ function Lying({ back, thrown, at }: { back: CardBackId; thrown: boolean; at: Lo
       transform: [
         { translateX: mix(dx, 0, e) },
         { translateY: mix(dy, 0, e) - air * rise },
-        { scale: mix(small, 1, e) * (1 + air * LIFT) },
+        ...evenly(mix(small, 1, e) * (1 + air * LIFT)),
         { rotate: `${mix(leant, LIES, eased(clamp01(t), "back"))}deg` },
       ],
     };

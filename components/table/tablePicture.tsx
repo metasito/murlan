@@ -22,6 +22,7 @@ import type { LandingSignal } from "./useFlightClock";
 import type { PlayGrade } from "@/lib/playGrade";
 import { useLandingClock } from "./useLandingReaction";
 import { boxStyle } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 /** The picture's size, and in it the rim, its left and top edges, and the carved suit's middle and size, all in the picture's own units. */
 const ART = { ...RIM_ART, ...TABLE_ART, suitY: 136, suitW: 185, suitH: 199, suitGlow: SUIT_GLOW };
@@ -110,7 +111,7 @@ export const TurnLight = memo(function TurnLight({ places, on, lasts = "" }: { p
       seat.set(withTiming(goes.seat, timing));
     }
   );
-  const seatStyle = useAnimatedStyle(() => ({ opacity: seat.value, transform: [{ translateX: x.value }, { translateY: y.value }, { scale: 1 + SPREAD * spread.value }] }));
+  const seatStyle = useAnimatedStyle(() => ({ opacity: seat.value, transform: [{ translateX: x.value }, { translateY: y.value }, ...evenly(1 + SPREAD * spread.value)] }));
   const handStyle = useAnimatedStyle(() => ({ opacity: hand.value }));
   return (
     <>
@@ -143,12 +144,12 @@ function Groove({ picture, box, of, landed: { elapsed, tier, grade }, testID }: 
     return suit === null ? light : { ...royalPress(elapsed.value, cards), lit: 1 };
   });
   // The groove burns from the left: its box comes in from there, and the picture in it stands still.
-  const window = useAnimatedStyle(() => ({ opacity: lit.value.opacity, transform: [{ scale: lit.value.scale }, { translateX: (lit.value.lit - 1) * w }] }));
+  const window = useAnimatedStyle(() => ({ opacity: lit.value.opacity, transform: [...evenly(lit.value.scale), { translateX: (lit.value.lit - 1) * w }] }));
   const still = useAnimatedStyle(() => ({ transform: [{ translateX: (1 - lit.value.lit) * w }] }));
   const wave = useAnimatedStyle(() => {
     const { suit, run } = grade.value;
     const { opacity, scale } = waveLight(elapsed.value, tier.value, run);
-    return { opacity: suit === of ? opacity : 0, transform: [{ scale }] };
+    return { opacity: suit === of ? opacity : 0, transform: [...evenly(scale)] };
   });
   const size = { width: box.width, height: box.height };
   return (
@@ -167,7 +168,7 @@ function RoyalSuit({ suit, box, landed }: { suit: Suit; box: { left: number; top
   const { elapsed, grade } = landed;
   const pressed = useAnimatedStyle(() => {
     const { opacity, scale } = royalPress(elapsed.value, grade.value.cards);
-    return { opacity: grade.value.suit === suit ? opacity : 0, transform: [{ scale }] };
+    return { opacity: grade.value.suit === suit ? opacity : 0, transform: [...evenly(scale)] };
   });
   return (
     <>
@@ -200,7 +201,7 @@ export function ClothLight({ rim, landing, armed, deal, royal }: { rim: Rect; la
     const { suit, run } = grade.value;
     const { opacity, scale } = landingLight(elapsed.value, tier.value, run);
     const breath = dealt.value > startMs ? landingLight(dealt.value - startMs, DEAL_BREATH).opacity : 0;
-    return { opacity: Math.max(suit === null ? opacity : 0, breath, ready.value), transform: [{ scale: suit === null ? scale : 1 }] };
+    return { opacity: Math.max(suit === null ? opacity : 0, breath, ready.value), transform: [...evenly(suit === null ? scale : 1)] };
   });
   // The suit outlasts its play, whose answer may land over it.
   const [pressed, setPressed] = useState(royal);

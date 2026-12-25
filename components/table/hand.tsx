@@ -47,6 +47,7 @@ import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
 import { carriedPose, carriedShadow, homeOf, NO_OFFSET, playLine, type CardPose } from "./handCarry";
 import { useCarries, useHandDrag, type Carry, type HandPlay, type Held } from "./useHandDrag";
 import { clamp01 } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 /**
  * The viewer's hand as the table draws it while a exchanged card is on its way in or out.
@@ -463,7 +464,7 @@ function CardItemBase({
   const aStyle = useAnimatedStyle(() => {
     const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
-    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }];
+    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, ...evenly(p.scale)];
     return { opacity: posed.opacity, transform: turns ? [...transform, { scaleX: handTurn(turns.value, zIndex).width }] : transform };
   });
   const registryPlace = rects?.place;

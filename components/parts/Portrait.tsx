@@ -16,6 +16,7 @@ import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { onePlane } from "@/lib/onePlane";
 import { Enamel, Font, Motion } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
   bot: {
@@ -126,7 +127,7 @@ export function Portrait({
       </Animated.View>
       {/* The window cuts the figure at its foot and nowhere else: a hat may stand out of the frame. */}
       <View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }]}>
-        <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, { scale: FIGURE_AT.scale }] }, figureStyle]}>
+        <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, ...evenly(FIGURE_AT.scale)] }, figureStyle]}>
           <Picture source={PICTURES[who][hat]()} style={absoluteBox(PLATE, w)} />
           <Animated.View style={[styles.eyes, { left: EYES[hat].x * w, top: EYES[hat].y * w }, looking]}>
             <Eyes x={0} y={0} w={w} who={who} gaze={who === "person" ? "person" : (shown.difficulty ?? "medium")} mood={mood} />

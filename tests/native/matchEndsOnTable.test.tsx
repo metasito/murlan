@@ -226,9 +226,9 @@ describe('New match on the board', () => {
     const table = () => getAnimatedStyle(screen.getByTestId('game-table', HIDDEN)).transform as unknown as Record<string, unknown>[];
     expect(table()).toEqual([{ translateY: 0 }]);
     await advance(settled + 100);
-    expect(table().length).toBeGreaterThan(1);
+    expect(table()).not.toEqual([{ translateY: 0 }]);
     await fireEvent.press(screen.getByTestId('btn-new-match', HIDDEN));
-    expect(table().length).toBeGreaterThan(1);
+    expect(table()).not.toEqual([{ translateY: 0 }]);
     await advance(MATCH_BACK.ms + 100);
     expect(table()).toEqual([{ translateY: 0 }]);
     expect(screen.queryByTestId('match-room', HIDDEN)).toBeNull();

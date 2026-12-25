@@ -21,6 +21,7 @@ import { Spacing } from "@/lib/theme";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import { buildBeats, evaluateExchange, evaluatePlay, exchangeHand, type Beat, type PlayBeat } from "@/lib/tutorial/beats";
 import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/progress";
+import { evenly } from "@/lib/evenly";
 
 const DEALT = 18;
 /** How long a right move is looked at before the lesson goes on, and what a letter of what is said of it needs. */
@@ -114,7 +115,7 @@ export function TutorialScreen() {
   const reduceMotion = usePrefersReducedMotion();
   const [leaving, setLeaving] = useState(false);
   const gone = useOwnedValue(0);
-  const left = useAnimatedStyle(() => ({ opacity: 1 - gone.get(), transform: [{ scale: 1 + NEARER * gone.get() }] }));
+  const left = useAnimatedStyle(() => ({ opacity: 1 - gone.get(), transform: [...evenly(1 + NEARER * gone.get())] }));
 
   if (!loaded) return null;
 

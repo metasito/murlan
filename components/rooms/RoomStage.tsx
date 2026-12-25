@@ -26,6 +26,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, FontSize, IconSize, Menu, Spacing } from "@/lib/theme";
 import { along, mix } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 /** Where a room has what every room has. */
 export interface StageLayout {
@@ -156,10 +157,10 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
 
 function Inside({ mode, flight }: { mode: HomeMode; flight: Flight | null }) {
   const deep = useAnimatedStyle(() => {
-    if (!flight) return { opacity: 1, transform: [{ scale: 1 }] };
+    if (!flight) return { opacity: 1, transform: [...evenly(1)] };
     const clock = flight.clock.get();
     const heading = flight.heading.get();
-    return { opacity: beatAt("room", clock, heading), transform: [{ scale: 1 - (1 - beatAt("dolly", clock, heading)) * INSIDE_FROM }] };
+    return { opacity: beatAt("room", clock, heading), transform: [...evenly(1 - (1 - beatAt("dolly", clock, heading)) * INSIDE_FROM)] };
   });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, deep]} pointerEvents="none">

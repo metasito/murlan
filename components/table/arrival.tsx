@@ -15,6 +15,7 @@ import { onePlane } from "@/lib/onePlane";
 import { webDeps } from "@/lib/platform";
 import { Layer } from "@/lib/theme";
 import { matchRoom } from "@/lib/timeline/matchEnding";
+import { evenly } from "@/lib/evenly";
 
 export interface Arrival extends TableArrival {
   clock: SharedValue<number>;
@@ -148,7 +149,7 @@ export function LeavingRoom({ arrival, height, portraits }: { arrival: Arrival; 
   const { clock, mode } = arrival;
   const room = useAnimatedStyle(() => {
     const { y, scale } = roomPose(lookedDown(clock.value), height);
-    return { transform: [{ translateY: y }, { scale }] };
+    return { transform: [{ translateY: y }, ...evenly(scale)] };
   });
   return (
     <Gone clock={clock}>

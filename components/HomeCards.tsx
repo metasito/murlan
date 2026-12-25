@@ -19,6 +19,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { onePlane } from "@/lib/onePlane";
 import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 /** A picture of the thing a card stands for, and where it sits: all in card widths, from the card's top left corner. */
 interface HomeObject {
@@ -197,7 +198,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
     const size = art.size + ((shown - 0.135) / art.fits - art.size) * back;
     const lean = Math.tan((clamp(ry, -62, 62) * Math.PI) / 180);
     const drop = bust ? (1 - size) * 0.52 * (1 - back) + back * 0.02 : -back * 0.05;
-    return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, { scale: size }] };
+    return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, ...evenly(size)] };
   });
   const whole = useAnimatedStyle(() => {
     const flown = heroFlies && Math.abs(placesBehind(index, turn.get())) < 0.5 && away(flight.clock.get(), flight.heading.get());
@@ -208,7 +209,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
   const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
   const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
-  const level = useAnimatedStyle(() => ({ transform: [{ scale: places[1].scale / Math.min(places[1].scale, pose.get().scale) }] }));
+  const level = useAnimatedStyle(() => ({ transform: [...evenly(places[1].scale / Math.min(places[1].scale, pose.get().scale))] }));
 
   const inner = w * (1 - 2 * WINDOW);
   return (

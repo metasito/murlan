@@ -39,9 +39,10 @@ function seatList(players: Seated[], onlineIds?: ReadonlySet<string>, friendIds:
 
 function translateY(testID: string): number | undefined {
   const style = getAnimatedStyle(screen.getByTestId(testID, { includeHiddenElements: true })) as {
-    transform?: { translateY?: number }[];
+    transform?: { translateY?: number; matrix?: number[] }[];
   };
-  return style.transform?.find((t) => "translateY" in t)?.translateY;
+  const [first] = style.transform ?? [];
+  return first?.matrix ? first.matrix[13] : style.transform?.find((t) => "translateY" in t)?.translateY;
 }
 
 describe("a seat filling in the room", () => {

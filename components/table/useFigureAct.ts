@@ -6,6 +6,7 @@ import type { OpponentSide } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { actPose, ACTS, type Act } from "./figureActModel";
+import { evenly } from "@/lib/evenly";
 
 /** The way back from the table, for a seat on this side of it. */
 const AWAY: Record<OpponentSide, { x: number; y: number }> = { top: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -20,7 +21,8 @@ export function useFigureAct(side: OpponentSide, unit: number) {
   const play = useCallback(
     (next: Act) => {
       "worklet";
-      scheduleOnRN(feel, next);
+      // A calm act lends no face, so an ordinary play renders nothing.
+      if (ACTS[next].mood !== "calm") scheduleOnRN(feel, next);
       if (reduceMotion) return;
       const { moves } = ACTS[next];
       act.set(next);
@@ -37,7 +39,7 @@ export function useFigureAct(side: OpponentSide, unit: number) {
   const away = AWAY[side];
   const style = useAnimatedStyle(() => {
     const { x, y, scale, rot } = actPose(act.value, elapsed.value, away);
-    return { transform: [{ translateX: x * unit }, { translateY: y * unit }, { rotate: `${rot}deg` }, { scale }] };
+    return { transform: [{ translateX: x * unit }, { translateY: y * unit }, { rotate: `${rot}deg` }, ...evenly(scale)] };
   });
   const mood: Mood = face ? ACTS[face.act].mood : "calm";
   return { style, mood, play };

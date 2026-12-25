@@ -53,6 +53,7 @@ import {
   Spacing,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
+import { evenly } from "@/lib/evenly";
 
 const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
 
@@ -292,7 +293,7 @@ export default function HomeScreen() {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
       opacity: stage === "done" ? 1 : 0,
-      transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, { scale: 1 + LOGO_OUT.grow * e }],
+      transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, ...evenly(1 + LOGO_OUT.grow * e)],
     };
   });
   const linksGone = useAnimatedStyle(() => ({

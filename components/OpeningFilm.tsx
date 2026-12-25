@@ -13,6 +13,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { Menu } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 const ART = require("../assets/images/home/opening.webp") as number;
 
@@ -139,7 +140,7 @@ function Suit({ flying, i, t, k, x, y }: { flying: Flying; i: number; t: SharedV
     const pose = suitAt(flying, t.get());
     return {
       opacity: pose.scale === 0 ? 0 : 1,
-      transform: [{ translateX: pose.x * k }, { translateY: pose.y * k }, { rotate: `${pose.turn}rad` }, { scale: pose.scale }],
+      transform: [{ translateX: pose.x * k }, { translateY: pose.y * k }, { rotate: `${pose.turn}rad` }, ...evenly(pose.scale)],
     };
   });
   return (
@@ -213,12 +214,12 @@ export function OpeningFilm({
   const appear = useAnimatedStyle(() => ({ opacity: flies && t.get() >= cut.reveal ? 0 : 1 }));
   const slide = useAnimatedStyle(() => {
     const { off, scale } = roomAt(t.get(), cut.reveal);
-    return { transform: [{ translateX: -off * vw }, { scale }] };
+    return { transform: [{ translateX: -off * vw }, ...evenly(scale)] };
   });
   const dark = useAnimatedStyle(() => ({ opacity: lightAt(t.get(), cut.from).dark }));
   const flash = useAnimatedStyle(() => {
     const light = lightAt(t.get(), cut.from);
-    return { opacity: light.flash, transform: [{ scale: light.spread }] };
+    return { opacity: light.flash, transform: [...evenly(light.spread)] };
   });
   const flight = useAnimatedStyle(() => {
     const { home, turn, dip } = logoAt(flies ? t.get() : Math.min(t.get(), cut.reveal), cut.reveal);
@@ -229,7 +230,7 @@ export function OpeningFilm({
         { translateX: (logo.x + logo.w / 2 - cx) * home },
         { translateY: (logo.y + logo.h / 2 - cy) * home + dip },
         { rotate: `${turn}deg` },
-        { scale },
+        ...evenly(scale),
       ],
     };
   });

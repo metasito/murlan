@@ -25,6 +25,7 @@ import { useTranslation } from "@/lib/i18n";
 import { armGateWatchdog, gateForced } from "./gateForced";
 import { designRect, legCard } from "./cardRects";
 import { useCardRect, useCardTable } from "./useCardRects";
+import { evenly } from "@/lib/evenly";
 
 export interface RingFlash { seq: number; seat: number }
 export type LegName = "receive" | "give";
@@ -131,7 +132,7 @@ function LegCard({ card, leg, show, points, clock, shows, reduced, drawn, scale,
     const p = pose.value;
     return {
       opacity: p.visible ? 1 : 0,
-      transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, { scale: p.scale }, { scaleX: p.flip }],
+      transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, ...evenly(p.scale), { scaleX: p.flip }],
     };
   });
   const table = useCardTable();

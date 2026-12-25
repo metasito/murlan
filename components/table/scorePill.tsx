@@ -65,6 +65,7 @@ import {
 } from "./scorePillModel";
 import { boxStyle } from "@/components/boxStyle";
 import { Slab } from "@/components/parts/Slab";
+import { evenly } from "@/lib/evenly";
 
 // ─── Score pill ───────────────────────────────────────────────────────────────
 //
@@ -235,7 +236,7 @@ export const ScorePill = memo(function ScorePill({
   });
   const headerStyle = useAnimatedStyle(() => ({
     transformOrigin: "top left",
-    transform: [{ translateX: PILL_HEADER.x * fit.value * u }, { translateY: PILL_HEADER.y * fit.value * u }, { scale: fit.value }],
+    transform: [{ translateX: PILL_HEADER.x * fit.value * u }, { translateY: PILL_HEADER.y * fit.value * u }, ...evenly(fit.value)],
   }));
 
   const measured = (word: keyof PillWords) => (e: LayoutChangeEvent) => onWord(word, e.nativeEvent.layout.width);
@@ -353,11 +354,11 @@ function StandingRowView({
   const { locale } = useTranslation();
   const placed = useAnimatedStyle(() => {
     const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, ROUND_STEPS), u, fit.value);
-    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: fit.value }] };
+    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, ...evenly(fit.value)] };
   });
   const popStyle = useAnimatedStyle(() => {
     const pop = roundRowPop(ending.value, order, ROUND_STEPS);
-    return { opacity: Math.min(1, pop), transform: [{ scale: GAIN_FROM_SCALE + (1 - GAIN_FROM_SCALE) * pop }] };
+    return { opacity: Math.min(1, pop), transform: [...evenly(GAIN_FROM_SCALE + (1 - GAIN_FROM_SCALE) * pop)] };
   });
   const face = PX.figure * u;
   const ink = row.mine ? styles.mineInk : styles.ink;

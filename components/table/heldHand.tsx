@@ -13,6 +13,7 @@ import { beatFor, type HandState } from "./handBeats";
 import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
 import { boxStyle } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 /** iOS draws a view in perspective soft for as long as one it stands in is scaled: there each back takes the hand's scale into its own transform. */
 const EACH_NEARER = Platform.OS === "ios";
@@ -99,7 +100,7 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
   const nearer = useDerivedValue(() => handShift({ lift: lift.value, low: low.value }, u).s);
   const posed = useAnimatedStyle(() => {
     const { s, dy } = handShift({ lift: lift.value, low: low.value }, u);
-    return { transform: EACH_NEARER ? [{ translateY: dy }] : [{ translateY: dy }, { scale: s }] };
+    return { transform: EACH_NEARER ? [{ translateY: dy }] : [{ translateY: dy }, ...evenly(s)] };
   });
   const middle = seatDisc(scale, side) / 2;
   return (

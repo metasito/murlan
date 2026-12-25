@@ -27,10 +27,10 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { DealArrivals } from "./deal";
 import { standsIn } from "./saidActs";
 import { wonBy, type TakenBy } from "./trick";
+import { actAtLanding } from "./figureActModel";
 import { useFigureAct } from "./useFigureAct";
 import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
-import { isGrandTier } from "@/components/impact";
 import { useClockFade } from "./useClockFade";
 import { useSeatComing, useStanding, type SeatComing } from "./arrival";
 import { useCountdown, useSecondsLeft, type CountdownClock } from "./countdown";
@@ -54,6 +54,7 @@ import { repeatTimes, useOwnedValue } from "@/lib/motion";
 import type { Combination, Player } from "@/lib/game/gameEngine";
 import { useRingProbe } from "@/lib/diagnostics";
 import { webDeps } from "@/lib/platform";
+import { evenly } from "@/lib/evenly";
 
 /** An exchange's marks on a seat: lit while its card is in the air, pinged as it leaves or rests. */
 export interface SeatMark { lit: boolean; seat: number; flash: SharedValue<RingFlash> }
@@ -308,7 +309,9 @@ function SeatRing({
   seats,
   away,
   partner,
+  holdsOne,
 }: {
+  holdsOne: boolean;
   /** Plays on the viewer's side: an ivory rim, where the others' is black. */
   partner: boolean;
   /** The grace its player is away on. */
@@ -369,7 +372,7 @@ function SeatRing({
 
   const pingStyle = useAnimatedStyle(() => ({
     opacity: pingOpacity.value,
-    transform: [{ scale: pingScale.value }],
+    transform: [...evenly(pingScale.value)],
   }));
 
   const risen = useRise(lit, keyScale(scale));
@@ -380,7 +383,8 @@ function SeatRing({
   const { style: acting, mood, play } = useFigureAct(side, u);
   useLandingReaction(landing, (l) => {
     "worklet";
-    if (isGrandTier(l.tier) && !l.catchUp) play(l.by === seat ? "gloat" : "recoil");
+    const next = actAtLanding(l, seat, holdsOne);
+    if (next) play(next);
   });
   useEffect(() => standsIn(seat, play), [seat, play]);
   useTrickWon(taken, seat, () => {
@@ -438,7 +442,7 @@ function useRise(up: boolean, u: number) {
   useEffect(() => {
     at.set(withTiming(up ? 1 : 0, { duration: motionMs("notice", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
   }, [up, reduceMotion, at]);
-  return useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * at.value }, { scale: 1 + NEARER * at.value }] }));
+  return useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * at.value }, ...evenly(1 + NEARER * at.value)] }));
 }
 
 /** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
@@ -542,7 +546,7 @@ function useLastSwell(last: boolean) {
     at.set(withDelay(Motion.duration.shift, withTiming(1, { duration: LAST_SWELL.lasts, easing: Easing.linear, reduceMotion: ReduceMotion.Never }), ReduceMotion.Never));
   }, [last, reduceMotion, at]);
   const height = useDerivedValue(() => Math.sin(Math.PI * at.value ** LAST_SWELL.early));
-  const swell = useAnimatedStyle(() => ({ transform: [{ scale: 1 + LAST_SWELL.by * height.value }] }));
+  const swell = useAnimatedStyle(() => ({ transform: [...evenly(1 + LAST_SWELL.by * height.value)] }));
   const glow = useAnimatedStyle(() => ({ opacity: height.value }));
   return { swell, glow };
 }
@@ -661,13 +665,14 @@ export const OpponentSeat = memo(function OpponentSeat({
       seats={seats}
       away={reconnecting}
       partner={partner}
+      holdsOne={held === 1}
     />
   );
   return (
     <Animated.View testID={watched ? "watched-seat" : place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
       {(reconnecting !== undefined || vacated) && <SeatAwaySpoken username={player.name} returning={reconnecting !== undefined} />}
       {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
-      {watched ? <View style={{ transformOrigin: "top left", transform: [{ scale: at.w / seatDisc(scale, place) }] }}>{ring}</View> : ring}
+      {watched ? <View style={{ transformOrigin: "top left", transform: [...evenly(at.w / seatDisc(scale, place))] }}>{ring}</View> : ring}
       {!focusMode && partner && (
         <Animated.View
           testID="seat-partner"

@@ -30,6 +30,7 @@ import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 const PERSPECTIVE = 7;
 
@@ -209,7 +210,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
   const figure = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt(beat, flight.clock.get(), flight.heading.get()) : 1;
     return {
-      transform: [{ translateX: mix(HERO_AT.x, 0, e) * w }, { translateY: mix(HERO_AT.y, FIGURE_AT.y, e) * w }, { scale: mix(HERO_AT.scale, FIGURE_AT.scale, e) }],
+      transform: [{ translateX: mix(HERO_AT.x, 0, e) * w }, { translateY: mix(HERO_AT.y, FIGURE_AT.y, e) * w }, ...evenly(mix(HERO_AT.scale, FIGURE_AT.scale, e))],
     };
   });
   const turned = (e: number) => {

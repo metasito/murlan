@@ -44,6 +44,7 @@ import { useBackToClose } from "@/lib/useBackGuard";
 import { HAND_STOP } from "@/components/table/useTableKeys";
 import { KnobGlyph } from "@/components/table/knobGlyph";
 import { boxStyle } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 // The spoken word travels with the glyph: a label built from the glyph alone leaves
 // the announcement to the OS's emoji pronunciation.
@@ -138,7 +139,7 @@ function FloatingReaction({ reaction, direction, layout, stage, watching, stand 
     const out = 1 - eased(come, "back");
     return {
       opacity,
-      transform: [{ translateX: from.x * size * out }, { translateY: from.y * size * out }, { rotate: `${POP.tilt * out}deg` }, { scale: (1 - (1 - POP.scale) * out) * (1 - (1 - POP.scale) * gone) }],
+      transform: [{ translateX: from.x * size * out }, { translateY: from.y * size * out }, { rotate: `${POP.tilt * out}deg` }, ...evenly((1 - (1 - POP.scale) * out) * (1 - (1 - POP.scale) * gone))],
     };
   });
   const glyph = reaction.emoji;
@@ -299,7 +300,7 @@ function Dealt({ clock, order, children }: { clock: SharedValue<number>; order: 
   const style = useAnimatedStyle(() => {
     const t = clamp01((clock.value - order * DEAL.apart) / DEAL.takes);
     const k = eased(t, "back");
-    return { opacity: Math.min(1, t * 3), transform: [{ translateY: (1 - k) * DEAL.below }, { rotate: `${(1 - k) * DEAL.tilt}deg` }, { scale: 0.6 + 0.4 * k }] };
+    return { opacity: Math.min(1, t * 3), transform: [{ translateY: (1 - k) * DEAL.below }, { rotate: `${(1 - k) * DEAL.tilt}deg` }, ...evenly(0.6 + 0.4 * k)] };
   });
   return <Animated.View style={style}>{children}</Animated.View>;
 }
@@ -349,7 +350,7 @@ export function ReactionPanel({
   // Out of its own key, which stands over its right end or beside it.
   const grows = useAnimatedStyle(() => {
     const grown = eased(clamp01(clock.value / GROWS), "out");
-    return { opacity: Math.min(1, 3 * grown), transform: [{ scale: GROWS_FROM + (1 - GROWS_FROM) * grown }] };
+    return { opacity: Math.min(1, 3 * grown), transform: [...evenly(GROWS_FROM + (1 - GROWS_FROM) * grown)] };
   });
   const phraseKey = (phrase: Phrase, at: number) => {
     const words = t(PHRASE_KEYS[phrase]);

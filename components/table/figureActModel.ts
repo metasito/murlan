@@ -2,10 +2,11 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
+import { isGrandTier, type ImpactTier } from "../impact.ts";
 import type { Mood } from "../parts/Eyes.tsx";
 
-/** `gloat`: it threw a bomb or a royal straight. `recoil`: somebody else did. `hop`: a trick came to it. The rest are what a player says with a reaction. */
-export type Act = "nod" | "gloat" | "recoil" | "hop" | "laugh" | "rage" | "awe";
+/** `gloat`: it threw a bomb or a royal straight. `recoil`: somebody else did. `hop`: a trick came to it, or its last card went. `puts`: a play of its own landed. The rest are what a player says with a reaction. */
+export type Act = "nod" | "puts" | "gloat" | "recoil" | "hop" | "laugh" | "rage" | "awe";
 
 interface Acting {
   mood: Mood;
@@ -16,8 +17,10 @@ interface Acting {
 
 const SAID = 1600;
 const STRUCK = 700;
+const PUT = 260;
 export const ACTS: Readonly<Record<Act, Acting>> = {
   nod: { mood: "shut", feels: 180, moves: 180 },
+  puts: { mood: "calm", feels: PUT, moves: PUT },
   gloat: { mood: "glad", feels: STRUCK, moves: STRUCK },
   recoil: { mood: "sour", feels: STRUCK, moves: STRUCK },
   hop: { mood: "glad", feels: 1100, moves: 320 },
@@ -26,11 +29,20 @@ export const ACTS: Readonly<Record<Act, Acting>> = {
   awe: { mood: "startled", feels: SAID, moves: SAID },
 };
 
-const REACH = { nod: 6, recoil: 10, hop: 10 };
+const REACH = { nod: 6, puts: 7, recoil: 10, hop: 10 };
 const HOP_GROWS = 0.08;
 const RECOIL_TILTS = 7;
 /** How much larger a figure stands while it says something, how long it takes to grow, and what it does meanwhile. */
 const SAYS = { grows: 0.15, in: 160, shakes: 3, bounces: 3, turns: 5 };
+
+/** What the figure of `seat` does as a play lands, or null: `holdsOne` where it has a single card left. */
+export function actAtLanding({ by, tier, goingOut, catchUp }: { by: number; tier: ImpactTier; goingOut: boolean; catchUp: boolean }, seat: number, holdsOne: boolean): Act | null {
+  "worklet";
+  if (catchUp) return null;
+  if (isGrandTier(tier)) return by === seat ? "gloat" : "recoil";
+  if (by !== seat) return null;
+  return goingOut ? "hop" : holdsOne ? "gloat" : "puts";
+}
 
 export interface ActPose { x: number; y: number; scale: number; rot: number }
 
@@ -45,6 +57,7 @@ export function actPose(act: Act, ms: number, away: { x: number; y: number }): A
   // Thrown back at once, and slower home.
   const struck = Math.sin(Math.PI * Math.pow(k, 0.4));
   if (act === "recoil") return { x: away.x * REACH.recoil * struck, y: away.y * REACH.recoil * struck, scale: 1, rot: (away.x < 0 ? -1 : 1) * RECOIL_TILTS * struck };
+  if (act === "puts") return { x: -away.x * REACH.puts * struck, y: -away.y * REACH.puts * struck, scale: 1, rot: 0 };
   if (act === "gloat") return { x: 0, y: 0, scale: 1 + HOP_GROWS * struck, rot: 0 };
   if (act === "hop") return { x: 0, y: -REACH.hop * up, scale: 1 + HOP_GROWS * up, rot: 0 };
   const large = Math.min(1, ms / SAYS.in, (moves - ms) / SAYS.in);

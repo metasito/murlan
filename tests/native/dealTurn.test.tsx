@@ -25,7 +25,7 @@ const handCardW = () => {
 const handCardScale = () => {
   const [card] = screen.getAllByTestId(/^hand-card-/, HIDDEN_TOO);
   const { transform = [] } = getAnimatedStyle(card) as { transform?: Record<string, number>[] };
-  return transform.find((t) => 'scale' in t)?.scale ?? 1;
+  return transform.find((t) => 'scaleX' in t)?.scaleX ?? 1;
 };
 const tableSays = (key: keyof typeof en) => JSON.stringify(screen.toJSON()).includes(en[key]);
 

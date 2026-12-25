@@ -20,6 +20,7 @@ import { Colors, Enamel, Font, Highlight, Layer, motionMs, Radius, Spacing, Tabl
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
+import { evenly } from "@/lib/evenly";
 
 const LABEL_FS = 19;
 /** Smaller than the one-word keys': the retry's words are the longest a key carries. */
@@ -121,7 +122,7 @@ export function GiocaButton({
   refused: object | null;
 }) {
   const ready = face === "ready";
-  const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, { scale: 1 + SWELL * swell.value }] }));
+  const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, ...evenly(1 + SWELL * swell.value)] }));
   const { shown: ring, opacity: ringFade } = useClockFade(clock, () => "mine");
   const reduceMotion = usePrefersReducedMotion();
   const lit = useOwnedValue(0);

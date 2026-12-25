@@ -3,6 +3,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { DealLeg } from "./dealSlots.ts";
 import { clamp01 } from "../../lib/timeline/easing.ts";
+import { evenly } from "../../lib/evenly.ts";
 
 const DEAL_LIFT = 18;
 const DEAL_FROM_DEG = -20;
@@ -68,6 +69,6 @@ export function dealPose(leg: DealLeg, clockMs: number) {
   const f = dealFlight(leg, clockMs);
   return {
     opacity: f.inAir ? 1 : 0,
-    transform: [{ translateX: f.dx }, { translateY: f.dy }, { rotate: `${f.rot}deg` }, { scale: f.scale }],
+    transform: [{ translateX: f.dx }, { translateY: f.dy }, { rotate: `${f.rot}deg` }, ...evenly(f.scale)],
   };
 }

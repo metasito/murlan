@@ -27,6 +27,7 @@ import { useLandingReaction } from "@/components/table/useLandingReaction";
 import type { LandingSignal } from "@/components/table/useFlightClock";
 import type { TableTimeline } from "@/components/table/tableTimeline";
 import { TABLE_AT_REST, type TableMotion } from "@/components/table/cardRects";
+import { evenly } from "@/lib/evenly";
 
 /** The refusal's shake, on the key and on the cards it refused: there and back three times. */
 const REJECT = { travel: 6, turns: 2, legMs: 55 };
@@ -137,7 +138,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   });
   const shakeStyle = useAnimatedStyle(() => {
     const { kx, ky, ks, shr } = tableMotion.value;
-    return { transform: [{ translateX: kx }, { translateY: ky }, { rotate: `${shr}deg` }, { scale: ks }] };
+    return { transform: [{ translateX: kx }, { translateY: ky }, { rotate: `${shr}deg` }, ...evenly(ks)] };
   });
   useTraceSource("shake", () => {
     "worklet";

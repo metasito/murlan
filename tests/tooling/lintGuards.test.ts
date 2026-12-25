@@ -153,6 +153,7 @@ describe("the guard registry's floor", () => {
     "modal-keeps-landscape": ["app", "components"],
     "web-drops-a11y-prop": ["app", "components"],
     "animate-compositor-props": ["app", "components"],
+    "scale-is-flat": ["app", "components", "lib"],
     "one-animation-owner": CLIENT_ROOTS,
     "seat-identity": ["app", "components"],
     "screens-unconditional": ["app"],

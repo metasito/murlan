@@ -10,6 +10,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { usePicture } from "@/lib/pictures";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 const ROOMS: Record<HomeMode, () => number> = {
   online: () => require("../assets/images/home/room_online.webp") as number,
@@ -58,7 +59,7 @@ function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
 
 /** The rooms behind the home menu, one for each card: they turn with the hand, so a colour comes in as its card does. */
 export function HomeBackdrop({ mode, turn, warm = false, flight }: { mode: HomeMode; /** How far the hand is turned; without one the room of `mode` simply stands. */ turn?: SharedValue<number>; /** Every room's picture may be fetched, not only those that have been in front. */ warm?: boolean; flight?: Flight }) {
-  const nearer = useAnimatedStyle(() => ({ transform: [{ scale: flight ? 1 + beatAt("dolly", flight.clock.get(), flight.heading.get()) * NEARER : 1 }] }));
+  const nearer = useAnimatedStyle(() => ({ transform: [...evenly(flight ? 1 + beatAt("dolly", flight.clock.get(), flight.heading.get()) * NEARER : 1)] }));
   const index = WAYS_TO_PLAY.indexOf(mode);
   const still = useOwnedValue(index);
   useEffect(() => still.set(index), [index, still]);
