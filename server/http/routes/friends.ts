@@ -47,7 +47,7 @@ export const friendLimiter = routeLimiter({
 });
 
 /** Its own budget, so that clearing a long list of requests cannot run out of the one that asks others. */
-const friendAnswerLimiter = routeLimiter({
+export const friendAnswerLimiter = routeLimiter({
   name: "friend-answer",
   windowMs: 60 * 1000,
   defaultMax: 60,
