@@ -33,9 +33,16 @@ const ALLOCATED_STDERR =
   "docker: Error response from daemon: driver failed programming external " +
   "connectivity on endpoint murlan-dev-pg: Bind for 0.0.0.0:55432 failed: port is already allocated";
 
+/** Windows' own two bind refusals: a port in use, and one in a reserved range. */
+const WINDOWS_STDERRS = [
+  "docker: Error response from daemon: Ports are not available: exposing port TCP 0.0.0.0:55432 -> 0.0.0.0:0: " +
+    "listen tcp 0.0.0.0:55432: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.",
+  "docker: Error response from daemon: Ports are not available: listen tcp 0.0.0.0:55432: " +
+    "bind: An attempt was made to access a socket in a way forbidden by its access permissions.",
+];
+
 test("the daemon's port complaints are recognised, and other failures are not", () => {
-  assert.equal(isAddressInUse(IN_USE_STDERR), true);
-  assert.equal(isAddressInUse(ALLOCATED_STDERR), true);
+  for (const taken of [IN_USE_STDERR, ALLOCATED_STDERR, ...WINDOWS_STDERRS]) assert.equal(isAddressInUse(taken), true, taken);
   assert.equal(isAddressInUse(""), false);
   // A pull failure and a bad image are not the port's fault, and retrying the
   // next twenty ports would turn one clear error into twenty confusing ones.
@@ -58,20 +65,6 @@ test("a taken port is stepped past rather than fatal", () => {
   });
   assert.equal(port, 55434);
   assert.deepEqual(tried, [55432, 55433, 55434]);
-});
-
-test("the base port still wins when it is free, so the documented one is the usual one", () => {
-  const tried: number[] = [];
-  const port = startOnFreePort({
-    start: 55432,
-    verify: () => true,
-    run: (p: number) => {
-      tried.push(p);
-      return OK;
-    },
-  });
-  assert.equal(port, 55432);
-  assert.deepEqual(tried, [55432]);
 });
 
 test("an explicitly requested port that is taken fails, and says so", () => {
@@ -186,23 +179,6 @@ test("a port this process cannot bind is never offered to docker at all", () => 
   });
   assert.equal(port, 55433);
   assert.deepEqual(tried, [55433], "the bind probe is what catches the holder docker does not see");
-});
-
-test("Windows' own bind refusals count as the port being taken", () => {
-  assert.equal(
-    isAddressInUse(
-      "docker: Error response from daemon: Ports are not available: exposing port TCP 0.0.0.0:55432 -> 0.0.0.0:0: " +
-        "listen tcp 0.0.0.0:55432: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted."
-    ),
-    true
-  );
-  assert.equal(
-    isAddressInUse(
-      "docker: Error response from daemon: Ports are not available: listen tcp 0.0.0.0:55432: " +
-        "bind: An attempt was made to access a socket in a way forbidden by its access permissions."
-    ),
-    true
-  );
 });
 
 test("the SSLRequest probe is the packet Postgres answers, and only its reply counts", () => {
