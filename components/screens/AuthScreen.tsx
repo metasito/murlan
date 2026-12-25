@@ -1,10 +1,10 @@
 import React, { useState, useRef } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { AccountKeys, AccountPage, AccountSaid, PasswordField } from "@/components/AccountPage";
 import { useAuth } from "@/context/AuthContext";
 import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { EmailInput, FormField, FormLink, FormRow, fieldStyles } from "@/components/FormField";
+import { EmailInput, FieldInput, FormField, FormLink, FormRow } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
 import { usePage } from "@/components/pageFrame";
 import { MenuButton } from "@/components/MenuButton";
@@ -186,11 +186,10 @@ export function AuthScreen() {
   );
   const failed = errors.form !== null || Object.keys(errors.fields).length > 0;
   return (
-    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} failed={errors.form} done={notice} alert={!!refusal} lines={tab === "register" && (across || !failed) ? 2 : 1} wide={across}>
+    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} failed={errors.form} done={notice} alert={!!refusal} lines={tab === "register" && (across || !failed) ? 2 : 1} three={tab === "register"} wide={across}>
       <FormRow across={across}>
         <FormField label={t("auth.usernameLabel")} icon="person-outline" {...under("username")}>
-          <TextInput
-            style={fieldStyles.labelled}
+          <FieldInput
             value={username}
             onChangeText={(v) => { setUsername(v); errors.dismiss(); }}
             autoCapitalize="none"

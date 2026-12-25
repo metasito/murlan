@@ -24,7 +24,6 @@ import { button, cutKeys, FINISHED, inEveryLanguage, laidOut, OPENED_IN, PLAYER_
 import { windowsOf } from "./helpers/menuWindows";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { it } from "../../locales/it.ts";
-import { sq } from "../../locales/sq.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -294,22 +293,21 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
   const failures: string[] = [];
   const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }];
-  await page.goto("/profile");
-  await page.getByRole("tab", { name: sq["profile.achievementsTitle"], exact: true }).click();
+  await page.goto("/profile?view=numbers");
   const grid = page.getByTestId("profile-stats");
   await grid.waitFor();
   for (const size of SIZES) {
     await page.setViewportSize(size);
     await settled(page, SETTLE_CEILING_MS);
-    const { edge, rights } = await grid.evaluate((el) => {
+    const { edge, rights, tiles } = await grid.evaluate((el) => {
       const rows: Record<number, number> = {};
       for (const tile of el.children) {
         const r = tile.getBoundingClientRect();
         rows[Math.round(r.top)] = Math.max(rows[Math.round(r.top)] ?? 0, Math.round(r.right));
       }
-      return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows) };
+      return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows), tiles: el.children.length };
     });
-    expect(rights.length, `${size.width}: more than one row`).toBeGreaterThan(1);
+    expect(tiles, `${size.width}: every number has its tile`).toBeGreaterThan(3);
     if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${size.width}: rows end at ${rights}, the grid at ${edge}`);
   }
   await page.goto("/history");
@@ -386,6 +384,33 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
     await look("/leaderboard, friends", [say("ladder.friendsEmptyAction")]);
     return failures;
   });
+});
+
+test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  await page.goto("/profile");
+  const coarse: string[] = [];
+  for (const [width, height, density] of [[568, 320, 3], [844, 390, 3], [390, 844, 3], [1180, 820, 2], [820, 1180, 2]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.getByTestId("look-sample").first().waitFor();
+    await settled(page, SETTLE_CEILING_MS);
+    // Its own width and not its box's: a card lies turned.
+    const drawn = await page.locator('[data-testid="look-sample"], [data-testid="look-back"]').evaluateAll((all) => {
+      const larger = (el: Element | null): number => {
+        if (!el) return 1;
+        const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
+        return Math.hypot(a, b) * larger(el.parentElement);
+      };
+      return all.map((el) => ({
+        of: (el as HTMLElement).dataset.testid,
+        has: el.querySelector("img")?.naturalWidth ?? 0,
+        w: (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el),
+      }));
+    });
+    expect(drawn.length, `${width}: samples and backs`).toBeGreaterThan(12);
+    for (const { of, has, w } of drawn) if (has < w * density) coarse.push(`${width}x${height}: ${of} is ${has} wide and drawn over ${Math.round(w * density)}`);
+  }
+  expect(coarse).toEqual([]);
 });
 
 sweep("home and the pages of a player", PLAYER_PLACES);

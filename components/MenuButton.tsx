@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated from 'react-native-reanimated';
 import { keyStep } from '@/components/nameFit';
 import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
+import { IS_KEY } from '@/components/parts/keyInput';
 import { useSink } from '@/components/parts/press';
 import { useFontScale } from '@/lib/device/orientation';
 import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
@@ -50,7 +51,7 @@ const SHADED = {
 /** How much of a black key's foot shows its side, and the light on a shaded key's upper edge. */
 const SLAB_SIDE = 3;
 const LIP = 1.5;
-const LEADING = 1.2;
+const LEADING = 1.3;
 const KEY = { sm: { h: 48, words: FontSize.lg }, md: { h: 56, words: FontSize.xl } };
 const PAD = { full: Spacing.sm, own: Spacing.lg };
 
@@ -81,7 +82,7 @@ export function MenuButton({
         <>
           {/* The caller builds the icon, so the hide goes on a wrapper. */}
           {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: words * k * LEADING, color: ink }]} numberOfLines={2}>
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2}>
             {label}
           </Text>
         </>
@@ -102,6 +103,7 @@ export function MenuButton({
       accessibilityLabel={accessibilityLabel ?? label}
       {...hintProps.props}
       {...a11yState({ role: "button", disabled: isDisabled, busy: !!loading || !!busy })}
+      {...IS_KEY}
       style={[styles.shell, fullWidth && styles.fullWidth, loading && styles.loading, style]}
     >
       {hintProps.node}

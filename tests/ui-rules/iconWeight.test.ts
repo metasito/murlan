@@ -17,9 +17,9 @@ const SMALL_MARK = "a state mark of 14 pt or less";
 
 /** Every filled glyph the app keeps, its site count, and why. A new one is a design decision, made here in review. */
 const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
-  "components/screens/FriendsScreen.tsx person-add": [1, GOLD_CTA],
-  "components/screens/FriendsScreen.tsx search": [1, GOLD_CTA],
+  "components/FriendSearch.tsx search": [1, GOLD_CTA],
   "components/RulesCards.tsx school": [1, GOLD_CTA],
+  "components/SettingsKeys.tsx school": [1, GOLD_CTA],
   "components/ErrorFallback.tsx refresh": [1, GOLD_CTA],
   "components/ReplayControls.tsx pause": [1, GOLD_CTA],
   "components/ReplayControls.tsx play": [1, GOLD_CTA],

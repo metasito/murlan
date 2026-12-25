@@ -1,17 +1,22 @@
-import React, { type ReactNode, type Ref, useState } from "react";
+import React, { createContext, type ReactNode, type Ref, use, useEffect, useState } from "react";
 import { View, Text, StyleSheet, Platform, Pressable, TextInput, type TextInputInstance, type TextInputProps } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Animated from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { fitSize } from "@/components/nameFit";
 import { useShake } from "@/components/parts/useShake";
 import { useOnSlab } from "@/components/Panel";
 import { a11yHidden, a11yState } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useFontScale } from "@/lib/device/orientation";
+import { useOwnedValue } from "@/lib/motion";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, Motion, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
 const LABEL_H = 18;
+/** What the field under it is called, for the input to say in its own middle while it is empty. */
+const Label = createContext<string | undefined>(undefined);
 
 /**
  * The labelled input row every account screen is built out of. `children` is
@@ -19,9 +24,8 @@ const LABEL_H = 18;
  * carry more than the input — a reveal-password toggle, an `useA11yHint`
  * node — and those sit inside the same bordered box.
  *
- * Style the field itself with `fieldStyles.input`, or `labelled` under a label: the input is the row's
- * whole box, glyph column and edges included, so a tap anywhere on the row
- * lands in it. A trailing control after it overlaps its right padding.
+ * The field itself is a `FieldInput`, or without a label a `TextInput` in `fieldStyles.input`: the input
+ * is the row's whole box, glyph column and edges included, so a tap anywhere on the row lands in it. A trailing control after it overlaps its right padding.
  */
 export function FormField({
   label,
@@ -50,8 +54,7 @@ export function FormField({
   return (
     <View style={styles.field}>
       <Animated.View style={[styles.row, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
-        {children}
-        {label !== undefined && <Text style={styles.label} numberOfLines={1}>{label}</Text>}
+        <Label value={label}>{children}</Label>
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
@@ -59,6 +62,48 @@ export function FormField({
       </Animated.View>
       {error ? <FieldError text={error} testID={errorTestID} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
+  );
+}
+
+/** The input of a labelled field: its label stands where the words will, and goes over them once there are any or it is typed in. */
+export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
+  const label = use(Label);
+  const reduceMotion = usePrefersReducedMotion();
+  const text = useFontScale();
+  const [typing, setTyping] = useState(false);
+  const over = typing || value !== "";
+  const up = useOwnedValue(over ? 1 : 0);
+  useEffect(() => {
+    const to = over ? 1 : 0;
+    if (up.get() !== to) up.set(reduceMotion ? to : withTiming(to, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }));
+  }, [over, reduceMotion, up]);
+  const down = (FIELD_H - LABEL_H * text) / 2 - LABEL_TOP;
+  const moved = useAnimatedStyle(() => {
+    const at = up.get();
+    return { transform: [{ translateY: (1 - at) * down }, { scale: 1 + (1 - at) * (AT_REST - 1) }] };
+  });
+  return (
+    <>
+      <TextInput
+        placeholderTextColor={Colors.textMuted}
+        {...input}
+        ref={ref}
+        value={value}
+        placeholder={typing ? placeholder : undefined}
+        style={[fieldStyles.labelled, style]}
+        onFocus={(e) => {
+          setTyping(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setTyping(false);
+          onBlur?.(e);
+        }}
+      />
+      <Animated.View testID="field-label" style={[styles.label, moved]} {...a11yHidden()}>
+        <Text style={styles.labelWords} numberOfLines={1}>{label}</Text>
+      </Animated.View>
+    </>
   );
 }
 
@@ -71,14 +116,14 @@ export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps,
   const cut = !typing && w > 0 && value.length * EMAIL.letter * size > room;
   return (
     <>
-      <TextInput
+      <FieldInput
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
         {...input}
         ref={ref}
         value={value}
-        style={[fieldStyles.labelled, { fontSize: size }, cut && styles.under]}
+        style={[{ fontSize: size }, cut && styles.under]}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         onFocus={(e) => {
           setTyping(true);
@@ -156,7 +201,12 @@ const TWO_ACROSS = "42%";
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
 const LABEL_TOP = 5;
+/** How much larger the label is in the empty field, as large as what is typed there. */
+const AT_REST = FontSize.md / FontSize.sm;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
+
+/** Of the field, so that the label larger still ends in it. */
+const LABEL_MOST = "68%";
 
 /** A letter of an address is about this much of its size wide. */
 const EMAIL = { letter: 0.56, least: 13, full: FontSize.md };
@@ -184,7 +234,8 @@ const styles = StyleSheet.create({
   across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.sm },
   down: { gap: Spacing.sm },
   share: { flexGrow: 1, flexBasis: TWO_ACROSS },
-  label: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, top: LABEL_TOP, pointerEvents: "none", fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Colors.textMuted },
+  label: { position: "absolute", left: TEXT_INSET, top: LABEL_TOP, maxWidth: LABEL_MOST, pointerEvents: "none", transformOrigin: "left center" },
+  labelWords: { fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Colors.textMuted },
   row: {
     flexDirection: "row",
     alignItems: "center",

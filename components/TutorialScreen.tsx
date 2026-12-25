@@ -128,7 +128,7 @@ export function TutorialScreen() {
     // effect above has not written it yet if the session is still being asked.
     void clearProgress();
     await markTutorialSeen(userId);
-    router.replace("/");
+    leaveScreen();
   }
 
   function goBack() {
@@ -268,5 +268,5 @@ export function TutorialScreen() {
 const styles = StyleSheet.create({
   lesson: { flex: 1 },
   under: { flexDirection: "row" },
-  right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
+  right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy, paddingLeft: Spacing.xs },
 });

@@ -10,6 +10,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { countDrawnCards } from "./helpers/drawnCards";
+import { openApp } from "./helpers/navigation";
 import { settled } from "./helpers/settle";
 import { TUTORIAL_SEEN_KEY as SEEN_KEY } from "../../lib/storageKeys";
 import { it as copy } from "../../locales/it";
@@ -44,6 +45,19 @@ test("skipping the first-run tutorial lands on the home screen", async ({ page, 
   await page.reload();
   await expect(page.getByRole("button", { name: "Gioca contro i bot" })).toBeVisible({ timeout: 15_000 });
   await expect(skip).toHaveCount(0);
+});
+
+test("the tutorial played again leads back to the settings it was opened from", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize(VIEWPORT);
+  await openApp(page, baseURL!);
+  await page.getByRole("button", { name: "Impostazioni" }).first().click();
+  const help = page.getByRole("tab", { name: "Aiuto" });
+  await help.click();
+  await page.getByTestId("settings-tutorial").click();
+  await page.getByRole("button", { name: "Salta il tutorial" }).click();
+  await expect(help).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
+  await expect(page.getByTestId("settings-tutorial")).toBeVisible();
 });
 
 // A tutorial card is one button, reached by its role and name, and a tap on it selects it: the

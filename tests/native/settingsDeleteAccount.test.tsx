@@ -44,7 +44,7 @@ async function mountSignedIn() {
   await renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} onRules={() => {}} />
+      <SettingsModal visible onClose={() => {}} onLeave={() => {}} />
     </>,
     { user: SIGNED_IN }
   );
@@ -52,7 +52,7 @@ async function mountSignedIn() {
 }
 
 async function confirmDelete() {
-  await fireEvent.press(screen.getByLabelText(locale['settings.viewHelp']));
+  await fireEvent.press(screen.getByLabelText(locale['settings.viewAccount']));
   await act(async () => {
     fireEvent.press(screen.getByLabelText(locale['settings.deleteAccount']));
   });
