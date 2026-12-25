@@ -1,11 +1,12 @@
 // The rules, the tutorial and the settings stay out of the web first load (docs/BUNDLE.md): each is its own chunk, and so are the screens behind home together.
-import { createElement, useEffect, useRef, useState, type ComponentProps, type ComponentType } from "react";
+import { createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import { reloadAppAsync } from "expo";
 import { useLocalSearchParams } from "expo-router";
+import { AppModal } from "@/components/AppModal";
 import { innerChunk, rulesChunk, settingsChunk, tutorialChunk } from "@/components/menuChunks";
-import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { PageShell } from "@/components/PageShell";
+import { NEUTRAL_ROOM } from "@/components/roomMode";
 import type { SettingsModal } from "@/components/SettingsModal";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { chunk, useChunk } from "@/lib/chunk";
@@ -17,6 +18,19 @@ const inner = chunk(innerChunk);
 
 type Asked = { mode?: string; view?: string };
 
+function PageFailed() {
+  const { t } = useTranslation();
+  return (
+    <ErrorBlock
+      page
+      title={t("common.pageFailedTitle")}
+      body={t("common.pageFailedBody")}
+      // The whole page: after a deploy only a new one names a chunk the server still has.
+      retry={{ label: t("common.retry"), a11yLabel: t("common.retry"), onPress: () => void reloadAppAsync() }}
+    />
+  );
+}
+
 // Not `lazy`: its boundary would take the screen's own crashes for a failed download.
 function screenSlot(download: () => Promise<ComponentType>, titleOf: (asked: Asked) => TranslationKey, room?: HomeMode) {
   const screen = chunk(download);
@@ -27,16 +41,7 @@ function screenSlot(download: () => Promise<ComponentType>, titleOf: (asked: Ask
     if (loaded) return createElement(loaded);
     return (
       <PageShell title={t(titleOf(asked))} room={room}>
-        {failed ? (
-          <ErrorBlock
-            title={t("common.pageFailedTitle")}
-            body={t("common.pageFailedBody")}
-            // The whole page: after a deploy only a new one names a chunk the server still has.
-            retry={{ label: t("common.retry"), a11yLabel: t("common.retry"), onPress: () => void reloadAppAsync() }}
-          />
-        ) : (
-          <LoadingBlock label={t("common.loading")} />
-        )}
+        {failed ? <PageFailed /> : <LoadingBlock label={t("common.loading")} />}
       </PageShell>
     );
   };
@@ -58,42 +63,32 @@ export const TutorialSlot = screenSlot(tutorialChunk, () => "tutorial.headerTitl
 
 export function SettingsSlot(props: ComponentProps<typeof SettingsModal>) {
   const { t } = useTranslation();
-  const { visible, onClose } = props;
+  const { visible, onClose, room = NEUTRAL_ROOM } = props;
   const [loaded, setLoaded] = useState(() => settings.current());
-  const [failing, setFailing] = useState<ConfirmRequest | null>(null);
+  const [failed, setFailed] = useState(false);
+  // Shut again after a failure, the next opening asks for them anew.
+  if (failed && !visible) setFailed(false);
   const wanted = visible && !loaded;
-  const missed = useRef(() => {});
   useEffect(() => {
     if (visible) fetchCatalogs();
   }, [visible]);
-  useEffect(() => {
-    missed.current = () => {
-      onClose();
-      setFailing({
-        title: t("common.error"),
-        body: t("common.inlineError"),
-        cancelLabel: t("common.cancel"),
-        confirmLabel: t("common.retry"),
-        // The whole page: after a deploy only a new one names a chunk the server still has.
-        onConfirm: () => void reloadAppAsync(),
-      });
-    };
-  });
   useEffect(() => {
     if (!wanted) return;
     let live = true;
     settings.load().then(
       (Modal) => live && setLoaded(() => Modal),
-      () => live && missed.current()
+      () => live && setFailed(true)
     );
     return () => {
       live = false;
     };
   }, [wanted]);
+  if (loaded) return createElement(loaded, props);
   return (
-    <>
-      {loaded && createElement(loaded, props)}
-      <ConfirmDialog request={failing} onClose={() => setFailing(null)} />
-    </>
+    <AppModal visible={failed} onRequestClose={onClose} animation="none" page accessibilityLabel={t("settings.title")}>
+      <PageShell title={t("settings.title")} room={room} onBack={onClose}>
+        <PageFailed />
+      </PageShell>
+    </AppModal>
   );
 }

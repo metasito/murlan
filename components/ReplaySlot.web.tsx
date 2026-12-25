@@ -20,6 +20,7 @@ export function ReplaySlot() {
     <PageShell title={t("replay.title")} backLabel={t("replay.back")}>
       {failed ? (
         <ErrorBlock
+          page
           title={t("replay.loadFailedTitle")}
           body={t("common.pageFailedBody")}
           // The whole page: after a deploy only a new one names a chunk the server still has.

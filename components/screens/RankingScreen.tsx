@@ -208,16 +208,18 @@ export function RankingScreen() {
   const [drawn, setDrawn] = useState(DRAWN);
   const close = w < NARROW;
 
+  const failed = boardQuery.isError && (
+    <ErrorBlock
+      page
+      stale={boardQuery.data !== undefined}
+      title={t("ladder.errorTitle")}
+      retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => Promise.all([boardQuery.refetch(), meQuery.refetch()]) }}
+    />
+  );
   const list = (
     <>
       {(boardQuery.isLoading || meQuery.isLoading) && <LoadingBlock label={t(boardQuery.isLoading ? "ladder.loadingA11yLabel" : "ladder.meLoadingA11yLabel")} />}
-      {boardQuery.isError && (
-        <ErrorBlock
-          stale={boardQuery.data !== undefined}
-          title={t("ladder.errorTitle")}
-          retry={{ label: t("ladder.errorRetry"), a11yLabel: t("ladder.errorRetry"), onPress: () => Promise.all([boardQuery.refetch(), meQuery.refetch()]) }}
-        />
-      )}
+      {boardQuery.data !== undefined && failed}
       {nobody && (
         <EmptyBlock
           title={t("ladder.emptyTitle")}
@@ -277,27 +279,32 @@ export function RankingScreen() {
       open
       scrollable={text > 1}
     >
-      <View testID={`ladder-rows-${scope}`} style={lying ? [styles.beside, { height: h }] : styles.under}>
-        <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
-        <View testID="ladder-board" style={[styles.board, { width: w }, lying ? styles.middle : styles.fills]}>
-          {list}
-          {rest.length === 0 && mine}
-          {me && onPodium && <OnPodium me={me} w={w} />}
-          {meQuery.isError && !boardQuery.isError && (
-            <ErrorBlock
-              stale={boardQuery.data !== undefined}
-              title={t("ladder.meErrorTitle")}
-              retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
-            />
-          )}
+      {failed && boardQuery.data === undefined ? (
+        <View style={[styles.failed, { minHeight: h }]}>{failed}</View>
+      ) : (
+        <View testID={`ladder-rows-${scope}`} style={lying ? [styles.beside, { height: h }] : styles.under}>
+          <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
+          <View testID="ladder-board" style={[styles.board, { width: w }, lying ? styles.middle : styles.fills]}>
+            {list}
+            {rest.length === 0 && mine}
+            {me && onPodium && <OnPodium me={me} w={w} />}
+            {meQuery.isError && !boardQuery.isError && (
+              <ErrorBlock
+                stale={boardQuery.data !== undefined}
+                title={t("ladder.meErrorTitle")}
+                retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
+              />
+            )}
+          </View>
         </View>
-      </View>
+      )}
     </MenuLayout>
   );
 }
 
 const styles = StyleSheet.create({
   beside: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
+  failed: { justifyContent: "center" },
   under: { gap: Spacing.md },
   board: { gap: Spacing.sm },
   middle: { justifyContent: "center" },

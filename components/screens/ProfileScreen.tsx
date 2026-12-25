@@ -214,7 +214,7 @@ function Own({ username, drawn, page, onRename }: { username: string; /** The na
 type Asked = Pick<ReturnType<typeof useApi>, "isError" | "isLoading" | "refetch">;
 
 /** What a view waits for: one thing said about it, however many answers it is made of. Without the `first` of them there is nothing to show. */
-function Answered({ first, others, has, says, children }: { first: Asked; others: Asked[]; has: boolean; says: { loading: string; title: string; retry: string }; children: React.ReactNode }) {
+function Answered({ page = false, first, others, has, says, children }: { /** It is all there is on the page. */ page?: boolean; first: Asked; others: Asked[]; has: boolean; says: { loading: string; title: string; retry: string }; children: React.ReactNode }) {
   const { t } = useTranslation();
   if (first.isLoading) return <LoadingBlock label={says.loading} />;
   const failed = [first, ...others].filter((query) => query.isError);
@@ -223,6 +223,7 @@ function Answered({ first, others, has, says, children }: { first: Asked; others
       {has && children}
       {failed.length > 0 && (
         <ErrorBlock
+          page={page}
           stale={has}
           title={says.title}
           retry={{ label: t("common.retry"), a11yLabel: says.retry, onPress: () => failed.forEach((query) => void query.refetch()) }}
@@ -240,7 +241,7 @@ function NumbersPage() {
   const historyQuery = useApi(queryKey("stats/history"));
   return (
     <MenuLayout header={<ScreenHeader title={t("profile.statsTitle")} />} open>
-      <Answered first={statsQuery} others={[historyQuery]} has={statsQuery.data !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
+      <Answered page first={statsQuery} others={[historyQuery]} has={statsQuery.data !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
         {statsQuery.data && <Statistics page={page} stats={statsQuery.data} history={historyQuery.data ?? []} />}
       </Answered>
     </MenuLayout>
@@ -357,7 +358,7 @@ function Profile() {
         )}
         {user && view === "earned" && (
           <Animated.View entering={entering} style={[styles.earned, lying && { minHeight: h }]}>
-            <Answered first={achievementsQuery} others={[]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
+            <Answered page first={achievementsQuery} others={[]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
               {achievements.length > 0 && <MedalWall page={laid} achievements={achievements} />}
             </Answered>
           </Animated.View>

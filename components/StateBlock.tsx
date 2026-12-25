@@ -2,14 +2,15 @@
 // load, or there is genuinely nothing there. One figure, one sentence, one key.
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Mood } from "@/components/parts/Eyes";
 import { JESTER } from "@/components/parts/figureModel";
+import { frameWidth, SHADE_FALL, SHADE_H } from "@/components/parts/Frame";
+import { Portrait } from "@/components/parts/Portrait";
 import { MenuButton } from "@/components/MenuButton";
 import { TurningCard } from "@/components/TurningCard";
 import { usePage } from "@/components/pageFrame";
-import { Colors, FontSize, IconSize, Motion, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { FontSize, Motion, Radius, Spacing, Surface, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 
@@ -40,6 +41,28 @@ function Said({ mood, title, body, children }: { mood: Mood; title: string; body
   );
 }
 
+/** The words beside a page's large figure, at most this wide. */
+const STOPPED_W = 360;
+
+/** A page that cannot go on, or was never there: the jester as large as the page's own portraits, and beside them, upright under them, why and the one way on. */
+export function Stopped({ title, body, children }: { title: string; body?: string; children?: React.ReactNode }) {
+  const page = usePage();
+  const { lying, h } = page;
+  const w = frameWidth(page, lying ? SHADE_H : h / 2);
+  return (
+    <View style={[styles.stopped, lying && styles.stoppedBeside, { paddingBottom: w * SHADE_FALL }]}>
+      <Portrait name={JESTER} mood="sour" w={w} />
+      <View style={[styles.told, lying && styles.saidBeside]}>
+        <View style={[styles.words, lying && styles.saidBeside]} {...a11yGroup(body ? `${title}. ${body}` : title)}>
+          <Text style={[styles.why, lying && styles.start]} {...a11yHidden()}>{title}</Text>
+          {body !== undefined && <Text style={[styles.body, lying && styles.start]} {...a11yHidden()}>{body}</Text>}
+        </View>
+        {children}
+      </View>
+    </View>
+  );
+}
+
 /** How strong each of the places shows that stand empty while a list is on its way. */
 const PLACES = [1, 0.62, 0.3] as const;
 
@@ -60,6 +83,7 @@ export function ErrorBlock({
   retry,
   stale = false,
   line = stale,
+  page = false,
 }: {
   title: string;
   body?: string;
@@ -68,6 +92,8 @@ export function ErrorBlock({
   stale?: boolean;
   /** Something else did load: one line of it. */
   line?: boolean;
+  /** Nothing else is on the page. */
+  page?: boolean;
 }) {
   const { t } = useTranslation();
   if (line) {
@@ -85,24 +111,24 @@ export function ErrorBlock({
       </View>
     );
   }
+  if (page) {
+    return (
+      <Stopped title={title} body={body}>
+        <MenuButton label={retry.label} onPress={retry.onPress} fullWidth={false} accessibilityLabel={retry.a11yLabel} />
+      </Stopped>
+    );
+  }
   return (
     <Said mood="shut" title={title} body={body}>
       <MenuButton
         label={retry.label}
         onPress={retry.onPress}
-        variant="secondary"
         size="sm"
         fullWidth={false}
         accessibilityLabel={retry.a11yLabel}
-        icon={<Ionicons name="refresh-outline" size={IconSize.m} color={Colors.controlInk} />}
       />
     </Said>
   );
-}
-
-/** A failure there is no way out of — a replay that will not parse. */
-export function TerminalErrorBlock({ title, body }: { title: string; body: string }) {
-  return <Said mood="sour" title={title} body={body} />;
 }
 
 /** Nothing here yet: the jester says so, and says what would fill it. The one thing to do about it stands under it, whole: the figure is what gives way. */
@@ -134,6 +160,10 @@ const styles = StyleSheet.create({
   block: { alignItems: "center", justifyContent: "center", paddingVertical: Spacing.lg, gap: Spacing.md },
   low: { paddingVertical: Spacing.xs, gap: Spacing.cosy },
   beside: { flexDirection: "row", gap: Spacing.lg },
+  stopped: { alignItems: "center", justifyContent: "center", gap: Spacing.lg },
+  stoppedBeside: { flexDirection: "row", gap: Spacing.xl },
+  told: { alignItems: "center", gap: Spacing.lg, flexShrink: 1, maxWidth: STOPPED_W },
+  why: { ...Type.heading, textAlign: "center" },
   said: { alignItems: "center", gap: Spacing.cosy },
   words: { alignItems: "center", gap: Spacing.xs },
   saidBeside: { flexShrink: 1, alignItems: "flex-start" },
