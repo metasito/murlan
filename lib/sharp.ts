@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { PixelRatio, Platform } from "react-native";
 import { Asset } from "expo-asset";
 import { useZoom } from "@/lib/device/orientation";
@@ -13,6 +13,11 @@ export interface Copy {
 /** The pictures a browser has decoded, held so that it keeps them. */
 const held = new Map<number, HTMLImageElement>();
 const coming = new Map<number, Promise<void>>();
+const waiting = new Set<() => void>();
+const whenOneComes = (told: () => void) => {
+  waiting.add(told);
+  return () => void waiting.delete(told);
+};
 
 /** The larger copy of a picture that has one, by the small one. */
 const larger = new Map<PictureSource, readonly Copy[]>();
@@ -36,7 +41,10 @@ export function bring(picture: number): Promise<void> {
   image.src = Asset.fromModule(picture).uri;
   const came = image
     .decode()
-    .then(() => void held.set(picture, image))
+    .then(() => {
+      held.set(picture, image);
+      waiting.forEach((told) => told());
+    })
     .finally(() => coming.delete(picture));
   coming.set(picture, came);
   return came;
@@ -53,16 +61,11 @@ export const useDensity = (): number => useZoom() * PixelRatio.get();
 
 /** `sharp` once it can be drawn without a wait, and `until` before. One that does not come leaves `until` standing. */
 export function useBrought<T extends { picture: () => PictureSource }>(sharp: T, until: T): T {
-  const [, setCame] = useState(0);
   const picture = sharp.picture();
-  const here = Platform.OS !== "web" || typeof picture !== "number" || sharp.picture === until.picture || held.has(picture);
+  const now = () => Platform.OS !== "web" || typeof picture !== "number" || sharp.picture === until.picture || held.has(picture);
+  const here = useSyncExternalStore(whenOneComes, now, now);
   useEffect(() => {
-    if (here) return;
-    let wanted = true;
-    bring(picture).then(() => wanted && setCame((n) => n + 1), () => {});
-    return () => {
-      wanted = false;
-    };
+    if (!here && typeof picture === "number") bring(picture).catch(() => undefined);
   }, [here, picture]);
   return here ? sharp : until;
 }
