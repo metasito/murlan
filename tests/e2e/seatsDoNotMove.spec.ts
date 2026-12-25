@@ -99,7 +99,7 @@ for (const phone of PHONES) {
 
 /** Each opponent's name as drawn, and the count beside it: null before its first card. */
 const NAMES = `[...document.querySelectorAll('[data-testid="seat-name"]')].map((name) => {
-  const count = name.parentElement.querySelector('[data-testid="seat-card-count"]');
+  const count = name.closest('[data-testid="seat-line"]').querySelector('[data-testid="seat-card-count"]');
   const words = document.createRange();
   words.selectNodeContents(name);
   const { left, width } = name.getBoundingClientRect();

@@ -9,8 +9,9 @@ import { dismissStartAnnouncement, openApp, registerNewAccount, uniqueUsername }
 import { createRoom, goToOnlineLobby, joinRoom, startRoom } from "./helpers/online";
 import { driveSeats } from "./helpers/bot";
 import { SEAT_LIT } from "./helpers/selectors";
+import { it } from "../../locales/it.ts";
 
-const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
+const nextRoundVote = (page: Page) => page.getByRole("button", { name: it["roundOverOverlay.nextRoundA11yLabel"], exact: true });
 /** The prompt's wrapper is on both seats' chips; only the winner's reads "Scegli da 3 a 10". */
 const WINNER_PROMPT = '[data-testid="exchange-prompt"]:has-text("Scegli da 3 a 10")';
 const OTHER_ON_MOVE = `[data-testid="top-seat"] [${SEAT_LIT}="true"]`;

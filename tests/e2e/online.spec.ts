@@ -11,7 +11,7 @@ import { createRoom, fillWithBotsAndStart, goToOnlineLobby, joinRoom, startRoom,
 import { driveGameToCompletion, driveSeats } from "./helpers/bot";
 
 const LEAVE_BUTTON = { role: "button" as const, name: "Lascia la partita" };
-const nextRoundVote = (page: Page) => page.getByRole("button", { name: "Vai alla prossima smazzata", exact: true });
+const nextRoundVote = (page: Page) => page.getByRole("button", { name: it["roundOverOverlay.nextRoundA11yLabel"], exact: true });
 const waitingVote = (page: Page) => page.getByRole("button", { name: /^In attesa degli altri/ });
 
 async function isRoundOver(page: Page): Promise<boolean> {

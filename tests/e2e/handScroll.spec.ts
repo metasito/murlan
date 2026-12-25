@@ -21,6 +21,10 @@ import { HAND_CARDS, HAND_SELECTED, TABLE } from "./helpers/selectors";
 import { atRest } from "./helpers/settle";
 import { SETTINGS_KEY } from "../../lib/storageKeys";
 
+/** Whether GIOCA answers a refused play: what the move asks for stands at its full strength. */
+const refusedAloud = (page: Page) =>
+  page.getByTestId("btn-gioca-sub").evaluateAll((els) => els.some((el) => getComputedStyle(el.parentElement!).opacity === "1"));
+
 /** iPhone SE landscape — the smallest real phone, and the worst case. */
 const VIEWPORT = { width: 568, height: 320 };
 /** The widest hand anyone holds, whatever §3 says today: the widest deal's, with the exchange's card. */
@@ -221,8 +225,6 @@ const PHONES = [
 
 for (const { name, viewport, playOnLeft } of PHONES) {
   test.describe(`cards dragged out of the hand, ${name}`, () => {
-    /** What the move asks for, on GIOCA: at its full strength while a refused play is answered. */
-const why = (page: Page) => page.getByTestId("btn-gioca-sub").locator("..");
 const HELD = '[data-testid="held-shadow"]';
     const FLYING = '[data-testid="flying-card"]';
     /** Over the cloth, clear of the hand. */
@@ -282,7 +284,7 @@ const HELD = '[data-testid="held-shadow"]';
       await atRest(page, HAND_CARDS);
       const left = await handRow(page);
       await finger(page, up(left[4]));
-      await expect(why(page), "nothing said why").toHaveCSS("opacity", "1");
+      await expect.poll(() => refusedAloud(page), "nothing said why").toBe(true);
       await expectBack(page, left);
     });
 
@@ -294,13 +296,13 @@ const HELD = '[data-testid="held-shadow"]';
       await expectBack(page, before);
       await finger(page, { ...up(card), end: "touchCancel" });
       await expectBack(page, before);
-      await expect(why(page), "a card taken home was answered as a play").not.toHaveCSS("opacity", "1");
+      expect(await refusedAloud(page), "a card taken home was answered as a play").toBe(false);
 
       await finger(page, {
         ...up(card),
         beforeEnd: () => expect(page.locator('[data-testid="held-armed"]'), "a play the table refuses looks ready").toHaveCSS("opacity", "0"),
       });
-      await expect(why(page), "nothing said why").toHaveCSS("opacity", "1");
+      await expect.poll(() => refusedAloud(page), "nothing said why").toBe(true);
       await expectBack(page, before);
 
       const labels = before.map((c) => c.label);

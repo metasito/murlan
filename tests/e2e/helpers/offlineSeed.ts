@@ -12,7 +12,7 @@
 // this one file rather than in a hand-written copy per spec.
 import { expect, type Page } from "@playwright/test";
 import { openApp } from "./navigation.ts";
-import { stepUntil, takeOver } from "./virtualClock.ts";
+import { STEP_MS, stepUntil, takeOver } from "./virtualClock.ts";
 import {
   buildCombination,
   createDeck,
@@ -305,4 +305,6 @@ export async function resumeOnVirtualClock(
   await stepUntil(page, () => resume.isVisible(), "the home screen");
   await beforeResume?.();
   await resume.click({ force: true });
+  // The camera flies into the card before the table opens.
+  await stepUntil(page, () => page.getByTestId("game-table").isVisible(), "the table", { chunkMs: STEP_MS });
 }
