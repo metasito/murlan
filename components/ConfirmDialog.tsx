@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
-import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
+import { DialogCard, dialogBackdrop, useDialogScale } from "@/components/DialogCard";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
@@ -47,6 +47,7 @@ export function ConfirmDialog({
   // One question taking another's place unmounts the button that held focus.
   useEffect(() => restoreFocus([byTestId("confirm-cancel"), byTestId("confirm-accept")]), [request?.title]);
 
+  const k = useDialogScale();
   const dismissable = request?.cancelLabel !== undefined;
   const accept = request && (
     <MenuButton
@@ -54,6 +55,7 @@ export function ConfirmDialog({
       label={request.confirmLabel}
       variant={request.destructive ? "danger" : request.plain ? "ivory" : "primary"}
       size="sm"
+      k={k}
       haptic="medium"
       onPress={() => {
         onClose();
@@ -74,8 +76,8 @@ export function ConfirmDialog({
     >
       {request && (
         <View style={styles.backdrop} pointerEvents="box-none">
-          <DialogCard title={request.title} face={request.face}>
-            <Text style={styles.body}>{request.body}</Text>
+          <DialogCard title={request.title} face={request.face} k={k}>
+            <Text style={[styles.body, k !== 1 && { fontSize: FontSize.md * k, lineHeight: BODY_LINE_H * k }]}>{request.body}</Text>
             {request.alternative && <View style={styles.apart}>{accept}</View>}
             <View style={[styles.actions, request.alternative ? styles.wrapping : styles.apart]}>
               {request.cancelLabel !== undefined && (
@@ -85,6 +87,7 @@ export function ConfirmDialog({
                     label={request.cancelLabel}
                     variant="ghost"
                     size="sm"
+                    k={k}
                     onPress={onClose}
                   />
                 </View>
@@ -96,6 +99,7 @@ export function ConfirmDialog({
                     label={request.alternative.label}
                     variant="ghost"
                     size="sm"
+                    k={k}
                     onPress={request.alternative.onPress}
                   />
                 ) : (
