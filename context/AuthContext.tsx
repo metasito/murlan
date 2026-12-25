@@ -13,6 +13,8 @@ export type { AuthUser };
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  /** The server did not say who this is when the app asked, and is being asked again. */
+  unanswered: boolean;
   login: (username: string, password: string) => Promise<void>;
   /**
    * Resolves to the signed-in account, null when the follow-up
@@ -78,9 +80,13 @@ async function cacheUser(data: AuthUser | null): Promise<void> {
   }
 }
 
+/** How long between two questions to a server that does not answer. */
+const ASK_AGAIN_MS = 10_000;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unanswered, setUnanswered] = useState(false);
 
   // The one way a session ends here: whatever proved it gone, the account's
   // table handles go with the user, or the next account rejoins its table.
@@ -93,6 +99,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
+    let again: ReturnType<typeof setInterval> | null = null;
+
+    const stopAsking = () => {
+      unsubscribe?.();
+      unsubscribe = null;
+      if (again) clearInterval(again);
+      again = null;
+    };
 
     /** Resolves true once the server has given a definitive answer. */
     const confirm = async (): Promise<boolean> => {
@@ -125,20 +139,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Unanswered: the cached user stands until connectivity comes back and
       // the server can be asked again. Only an explicit false means offline —
-      // null does not.
-      unsubscribe = NetInfo.addEventListener((state) => {
-        if (state.isConnected === false) return;
+      // null does not. A server that was down comes back without the device noticing anything.
+      setUnanswered(true);
+      const ask = () =>
         void confirm().then((done) => {
-          if (!done) return;
-          unsubscribe?.();
-          unsubscribe = null;
+          if (!done || cancelled) return;
+          setUnanswered(false);
+          stopAsking();
         });
+      unsubscribe = NetInfo.addEventListener((state) => {
+        if (state.isConnected !== false) ask();
       });
+      again = setInterval(ask, ASK_AGAIN_MS);
     })();
 
     return () => {
       cancelled = true;
-      unsubscribe?.();
+      stopAsking();
     };
   }, [forgetSession]);
 
@@ -217,8 +234,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [forgetSession]);
 
   const contextValue = useMemo(
-    () => ({ user, loading, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
-    [user, loading, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
+    () => ({ user, loading, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
+    [user, loading, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
   );
 
   return (

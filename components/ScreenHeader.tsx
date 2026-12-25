@@ -46,10 +46,9 @@ export function ScreenHeader({
 }) {
   const { t } = useTranslation();
   const { lying, across } = usePage();
-  // A notice hangs at the far end of the row; where that is taken, the row says itself what lasts.
-  const taken = !!tabs || !!right;
-  useConnectionClaim(useInFront() && taken);
-  const offline = useDeviceOffline() && taken;
+  // What lasts is said in the row itself: a slab hung over the page would cover it for as long.
+  useConnectionClaim(useInFront());
+  const offline = useDeviceOffline();
   const subtitle = offline ? <OfflineLine /> : under;
   const large = lying && !subtitle;
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;

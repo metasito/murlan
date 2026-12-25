@@ -17,13 +17,11 @@ import { Colors, Font, FontSize, Hold, IconSize, Menu, pressDim, Spacing, TOUCH_
 
 const COLUMN = { one: 400, two: 540 };
 const FACE_UPRIGHT = 84;
-/** A page lying down this low has its keys beside each other, and one with less than a tablet's room its fields. */
+/** A page lying down this low has its keys, and a form of three fields or more its fields, beside each other. */
 const LOW = 270;
-const ROOMY = 400;
 const LINE_H = 22;
 
 export const lowPage = ({ lying, h }: Page): boolean => lying && h < LOW;
-export const crampedPage = ({ lying, h }: Page): boolean => lying && h < ROOMY;
 
 /** Who a name is at the table, who turns up as the name is typed; until there is one, the jester keeps the place. */
 function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {
@@ -83,7 +81,7 @@ export function AccountKeys({ children }: { children: ReactNode }) {
 }
 
 /** A password, unseen until its eye is pressed. */
-export function PasswordField({ label, rule, hint = rule, error, invalid, ref, onSeen, ...input }: { label: string; /** Stated under it until something is wrong. */ rule?: string; hint?: string; error?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
+export function PasswordField({ label, hint, error, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -93,7 +91,7 @@ export function PasswordField({ label, rule, hint = rule, error, invalid, ref, o
     onSeen?.(focused && shown);
   };
   return (
-    <FormField label={label} icon="lock-closed-outline" hint={rule} error={error}>
+    <FormField label={label} icon="lock-closed-outline" error={error}>
       <TextInput
         autoCapitalize="none"
         returnKeyType="done"

@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { AccountKeys, AccountPage, AccountSaid, crampedPage, lowPage, PasswordField } from "@/components/AccountPage";
+import { AccountKeys, AccountPage, AccountSaid, lowPage, PasswordField } from "@/components/AccountPage";
 import { useAuth } from "@/context/AuthContext";
 import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { FormField, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
@@ -48,9 +48,7 @@ interface CheckEmailState {
 
 export function AuthScreen() {
   const { t } = useTranslation();
-  const page = usePage();
-  const cramped = crampedPage(page);
-  const low = lowPage(page);
+  const low = lowPage(usePage());
   const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const { login, register, user } = useAuth();
@@ -178,9 +176,9 @@ export function AuthScreen() {
   );
   const failed = errors.form !== null || Object.keys(errors.fields).length > 0;
   return (
-    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} wide={tab === "register" && cramped}>
+    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} wide={tab === "register" && low}>
       {notice && <FormNotice tone="success" text={notice} />}
-      <FormRow across={tab === "register" && cramped}>
+      <FormRow across={tab === "register" && low}>
         <FormField label={t("auth.usernameLabel")} icon="person-outline" error={errors.fields.username}>
           <TextInput
             style={fieldStyles.labelled}

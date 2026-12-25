@@ -12,7 +12,7 @@ const PILL = '[data-testid="notice-offline"]';
 const TEXT = '[data-testid="offline-banner-text"]';
 const HOME_BANNER = '[data-testid="home-offline-banner"]';
 const HOME_BANNER_TEXT = '[data-testid="home-offline-banner-body"]';
-// Said in the title row where its far end is taken by a track or keys.
+// Said in every title row, under the title.
 const LINE = '[data-testid="offline-line"]';
 const LINE_TEXT = `${LINE} > :last-child`;
 const TABLE_FONT_SCALE_MAX = 1.2;
@@ -63,7 +63,7 @@ function measure(page: Page, factor: number, plate = PILL, words = TEXT) {
 
 const SCREENS = VIEWPORTS.flatMap((viewport) => [
   { path: "/", viewport, plate: HOME_BANNER, words: HOME_BANNER_TEXT },
-  { path: "/history", viewport, plate: PILL, words: TEXT },
+  { path: "/history", viewport, plate: LINE, words: LINE_TEXT },
   { path: "/rules", viewport, plate: LINE, words: LINE_TEXT },
   { path: "/leaderboard", viewport, plate: LINE, words: LINE_TEXT },
 ]);

@@ -276,7 +276,6 @@ test("a shared control is one Pressable, and every box it can take clears the fl
  * renders them. The raw floor was lowered by exactly these, so each must still be seen.
  */
 const MOVED_TO_MENU_BUTTON: [string, string, number][] = [
-  ["components/FormField.tsx", "FormLink", 1],
   ["components/ConfirmDialog.tsx", "ConfirmDialog", 3],
 ];
 

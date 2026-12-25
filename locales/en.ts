@@ -285,8 +285,9 @@ export const en = {
   "home.howToPlay": "How to play",
   "home.requiresAccount": "Needs an account",
   "home.lockedFriends": "Sign in to play with friends",
-  "home.inviteWaiting": "{{name}} is waiting",
+  "home.inviteWaiting": "{{name}} invites you",
   "home.inviteJoin": "Join",
+  "home.ownRoom": "Your own room",
   "home.modeOnlineLine": "Real players, points and a ranking.",
   "home.modeFriends": "With friends",
   "home.modeFriendsLine": "Open a table and invite who you like.",
@@ -300,6 +301,7 @@ export const en = {
   "common.backToMenu": "Back to menu",
 
   // ---------------------------------------------------------- offlineBanner.*
+  "home.serverSilent": "The server is not answering",
   "offlineBanner.text": "No internet",
   "offlineBanner.homeBody": "You can play against the bots until you're back online.",
 

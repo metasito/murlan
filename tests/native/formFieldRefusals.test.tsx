@@ -97,6 +97,7 @@ describe('a refused form', () => {
     route('POST', '/api/auth/reset-password', refused({ newPassword: { code: 'PASSWORD_TOO_SHORT', params: { min: PASSWORD_MIN } } }));
     const view = await app(<RecoverScreen />);
     await press('button', en('recover.haveCodeAlready'));
+    await act(async () => fireEvent(screen.getByLabelText(en('recover.newPasswordLabel')), 'focus'));
     expect(screen.getByText(en('auth.passwordRule', { min: PASSWORD_MIN }))).toBeTruthy();
     await type(en('recover.codeA11yLabel'), 'tok');
     await type(en('recover.newPasswordLabel'), 'abc');

@@ -294,8 +294,9 @@ export const sq: Record<keyof typeof en, string> = {
   "home.howToPlay": "Si luhet",
   "home.requiresAccount": "Kërkon një llogari",
   "home.lockedFriends": "Hyr për të luajtur me miq",
-  "home.inviteWaiting": "{{name}} po pret",
+  "home.inviteWaiting": "{{name}} të fton",
   "home.inviteJoin": "Bashkohu",
+  "home.ownRoom": "Dhoma jote",
   "home.modeOnlineLine": "Lojtarë të vërtetë, pikë dhe renditje.",
   "home.modeFriends": "Me miq",
   "home.modeFriendsLine": "Hap një tavolinë dhe fto kë të duash.",
@@ -309,6 +310,7 @@ export const sq: Record<keyof typeof en, string> = {
   "common.backToMenu": "Kthehu te menyja",
 
   // ---------------------------------------------------------- offlineBanner.*
+  "home.serverSilent": "Serveri nuk përgjigjet",
   "offlineBanner.text": "Pa internet",
   "offlineBanner.homeBody": "Mund të luash kundër bot-ëve derisa të kthehet lidhja.",
 

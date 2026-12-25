@@ -261,7 +261,7 @@ export const it: Record<keyof typeof en, string> = {
   "legal.opensInBrowserA11yHint": "Si apre nel browser",
   "legal.openFailedTitle": "Impossibile aprire la pagina",
   "legal.openFailedBody": "Nessun browser l'ha aperta. Riprova tra un momento.",
-  "legal.agreeOnRegister": "Creando un account accetti i Termini d'uso e l'Informativa sulla privacy.",
+  "legal.agreeOnRegister": "Creando un account accetti Termini d'uso e Informativa sulla privacy.",
 
   // ----------------------------------------------------------------- home.*
   "brand.logoLabel": "Murlan Royale",
@@ -278,8 +278,9 @@ export const it: Record<keyof typeof en, string> = {
   "home.howToPlay": "Come si gioca",
   "home.requiresAccount": "Richiede un account",
   "home.lockedFriends": "Accedi per giocare con gli amici",
-  "home.inviteWaiting": "Invito di {{name}}",
+  "home.inviteWaiting": "Ti invita {{name}}",
   "home.inviteJoin": "Entra",
+  "home.ownRoom": "La tua stanza",
   "home.modeOnlineLine": "Giocatori veri, punti e classifica.",
   "home.modeFriends": "Con amici",
   "home.modeFriendsLine": "Crea un tavolo e invita chi vuoi tu.",
@@ -293,6 +294,7 @@ export const it: Record<keyof typeof en, string> = {
   "common.backToMenu": "Torna al menu",
 
   // ---------------------------------------------------------- offlineBanner.*
+  "home.serverSilent": "Il server non risponde",
   "offlineBanner.text": "Senza Internet",
   "offlineBanner.homeBody": "Puoi giocare contro i bot finché torna la connessione.",
 

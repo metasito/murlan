@@ -1,13 +1,14 @@
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { LinearGradient } from "expo-linear-gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
-import Animated, { clamp, useAnimatedStyle, useDerivedValue, withSpring, type SharedValue } from "react-native-reanimated";
+import Animated, { clamp, useAnimatedStyle, ReduceMotion, useDerivedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, cardPose, frontAt, nameSize, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
+import { Portrait } from "@/components/parts/Portrait";
 import { away, beatAt, CAMERA_MS, type Flight } from "@/components/parts/camera";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -93,6 +94,9 @@ const SHORT_FROM = 0.5;
 const PULL = 0.035;
 const PAST = 1.14;
 
+/** The card under the finger draws back this much and goes down this far, in card widths. */
+const HELD = { shrink: 0.03, down: 0.0125 };
+const HELD_MS = 60;
 /** How far a finger goes before it is turning the hand and not pressing. */
 const DRAG_SLOP = 7;
 /** A finger's travel that turns the hand by one card, in card widths. */
@@ -111,15 +115,23 @@ function CardObject({ object, w }: { object: HomeObject; w: number }) {
   return <Picture source={object.picture()} style={absoluteBox({ x, y, w: width, h: height }, w)} />;
 }
 
+/** Which card a finger is on, and how far down it is. */
+interface Held {
+  card: SharedValue<number>;
+  press: SharedValue<number>;
+}
+
 export interface HomeCardFace {
   mode: HomeMode;
   /** The name as a waiting card shows it, one entry a line. */
   name: readonly string[];
+  /** Who is asking the player in: while the card is in front it is their portrait. */
+  guest?: string;
   /** Said under the name of a card that cannot be reached now. */
   unreachable?: string;
 }
 
-function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { face: HomeCardFace; index: number; turn: SharedValue<number>; deal: SharedValue<number>; field: CardField; flight: Flight; heroFlies: boolean }) {
+function HomeCardView({ face, index, turn, deal, held, field, flight, heroFlies }: { held: Held; face: HomeCardFace; index: number; turn: SharedValue<number>; deal: SharedValue<number>; field: CardField; flight: Flight; heroFlies: boolean }) {
   const window = useOrientedWindow();
   /** How large the front card is once its metal has passed every edge of the window. */
   const through = Math.max(window.width / (field.w * 0.9), window.height / (field.w * 1.3)) * PAST;
@@ -128,6 +140,8 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
   const panel = Menu.panel[face.mode];
   const bust = art.short !== undefined;
   const blocked = face.unreachable !== undefined;
+  // Upright only a waiting card's head shows, which its name fills: the thing on it would be cut in two.
+  const upright = name.top !== undefined;
   const pose = useDerivedValue(() => cardPose({ places, arc }, placesBehind(index, turn.get())));
 
   const paint = useAnimatedStyle(() => ({ zIndex: Math.round(Layer.held + pose.get().depth * DEPTH_STEP) }));
@@ -138,6 +152,9 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
     const coming = undealt(behind, deal.get());
     const clock = flight.clock.get();
     const heading = flight.heading.get();
+    const under = held.card.get() === index ? held.press.get() : 0;
+    scale *= 1 - HELD.shrink * under;
+    y += HELD.down * w * under;
     if (away(clock, heading)) {
       if (Math.abs(behind) < 0.5 && flight.to.get() !== "page") {
         const e = beatAt("dolly", clock, heading);
@@ -186,8 +203,10 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
   });
   const whole = useAnimatedStyle(() => {
     const flown = heroFlies && Math.abs(placesBehind(index, turn.get())) < 0.5 && away(flight.clock.get(), flight.heading.get());
+    if (upright) return { opacity: flown ? 0 : 1 - clamp(pose.get().waiting * 3, 0, 1) };
     return { opacity: flown || (bust && pose.get().waiting > SHORT_FROM) ? 0 : 1 };
   });
+  const visiting = useAnimatedStyle(() => ({ opacity: 1 - clamp(pose.get().waiting * 3, 0, 1) }));
   const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
   const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
   const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
@@ -196,7 +215,6 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
   const size = nameSize(face.name, { w: name.w, size: name.size * Math.max(1, fontScale) });
   const reasonSize = nameSize(face.unreachable?.split(" ") ?? face.name, { w: name.w * REASON_W, size: size * REASON_SIZE });
   const inner = w * (1 - 2 * WINDOW);
-  const upright = name.top !== undefined;
   return (
     <Animated.View style={[styles.layer, paint]}>
       <Animated.View style={[{ width: w, height: w * CARD_TALL }, body]}>
@@ -218,7 +236,7 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
           ]}
         >
           <View style={{ position: "absolute", left: -w * WINDOW, top: -w * WINDOW, width: w, height: w * CARD_TALL }}>
-            <Animated.View
+            {!upright && <Animated.View
               style={[
                 styles.panel,
                 { top: w * PANEL.inset, bottom: w * PANEL.inset, width: w * PANEL.w, borderRadius: w * PANEL.corner },
@@ -227,12 +245,12 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
               ]}
             >
               <LinearGradient colors={panel.lit} style={styles.bleed} />
-            </Animated.View>
+            </Animated.View>}
             <Animated.View style={[styles.bleed, object]}>
               <Animated.View style={[styles.bleed, whole]}>
                 <CardObject object={art.object} w={w} />
               </Animated.View>
-              {art.short ? (
+              {art.short && !upright ? (
                 <Animated.View style={[styles.bleed, short]}>
                   <CardObject object={art.short} w={w} />
                 </Animated.View>
@@ -240,6 +258,11 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
             </Animated.View>
           </View>
         </View>
+        {face.guest !== undefined && (
+          <Animated.View testID="home-guest" style={[styles.bleed, visiting]}>
+            <Portrait name={face.guest} w={w} mood="glad" />
+          </Animated.View>
+        )}
         <Animated.View style={[styles.bleed, styles.dim, { borderRadius: w * CORNER }, dim]} />
         <Animated.View style={[styles.bleed, named]}>
           <LinearGradient
@@ -312,6 +335,18 @@ export function HomeCards({
   const from = useOwnedValue(0);
   const start = useOwnedValue(0);
   const dragged = useRef(false);
+  const press = useOwnedValue(0);
+  const under = useOwnedValue(-1);
+  const [held] = useState<Held>(() => ({ card: under, press }));
+  const hold = (index: number) => {
+    "worklet";
+    under.set(index);
+    press.set(reduceMotion ? 1 : withTiming(1, { duration: HELD_MS, reduceMotion: ReduceMotion.Never }));
+  };
+  const release = () => {
+    "worklet";
+    press.set(reduceMotion ? 0 : withSpring(0, Motion.spring.release));
+  };
   const perCard = field.w * DRAG_PER_CARD * zoom;
   const blocked = cards.map((card) => card.unreachable !== undefined);
 
@@ -333,6 +368,7 @@ export function HomeCards({
   const pan = usePanGesture({
     activeOffsetX: [-DRAG_SLOP, DRAG_SLOP],
     onActivate: (e) => {
+      release();
       from.set(turn.get());
       start.set(e.translationX);
       scheduleOnRN(setDragged, true);
@@ -353,14 +389,19 @@ export function HomeCards({
       if (changed) scheduleOnRN(chose, frontAt(to));
     },
   });
-  const tap = useTapGesture({ maxDistance: DRAG_SLOP, onActivate: () => scheduleOnRN(onPlay) });
+  const tap = useTapGesture({
+    maxDistance: DRAG_SLOP,
+    onBegin: () => hold(frontAt(aim.get())),
+    onActivate: () => scheduleOnRN(onPlay),
+    onFinalize: () => release(),
+  });
 
   const waiting = [1, 2, 3].map((slot) => (front + slot) % cards.length);
   return (
     <View testID="home-play" style={styles.layer}>
       <View style={styles.layer} pointerEvents="none" {...a11yHidden()}>
         {cards.map((card, index) => (
-          <HomeCardView key={card.mode} face={card} index={index} turn={turn} deal={deal} field={field} flight={flight} heroFlies={flies === card.mode} />
+          <HomeCardView key={card.mode} face={card} index={index} turn={turn} deal={deal} held={held} field={field} flight={flight} heroFlies={flies === card.mode} />
         ))}
       </View>
       <GestureDetector gesture={pan}>
@@ -372,7 +413,11 @@ export function HomeCards({
             <Pressable
               key={slot}
               testID="home-mode-tile"
-              onPressIn={() => setDragged(false)}
+              onPressIn={() => {
+                setDragged(false);
+                hold(index);
+              }}
+              onPressOut={release}
               onPress={() => {
                 if (!dragged.current) chose(index);
               }}
