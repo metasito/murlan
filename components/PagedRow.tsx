@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
-import { FIGURE_APART } from "@/components/FriendFigure";
 import { IconButton } from "@/components/IconButton";
 import { usePage } from "@/components/pageFrame";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -8,7 +7,7 @@ import { useTranslation } from "@/lib/i18n";
 import { TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** More figures than stand abreast: a page of them at a time, always whole ones, with the way to the next in the page's own margins. */
-export function PagedRow({ w, abreast, rows = 1, apart = 0, middle, children }: { w: number; abreast: number; /** How many rows a page has, each read to its end before the next, and what is between them. */ rows?: 1 | 2; apart?: number; /** The height the keys stand at, from the row's upper edge. */ middle: number; /** A fragment of them. */ children: ReactElement<{ children: ReactNode }> }) {
+export function PagedRow({ w, h, abreast, between, rows, apart, middle, children }: { /** The room of one figure. */ w: number; h: number; abreast: number; /** From one to the next. */ between: number; /** How many rows a page has, each read to its end before the next, and what is between them. */ rows: 1 | 2; apart: number; /** The height the keys stand at beside a single row, from its upper edge. */ middle: number; /** A fragment of them. */ children: ReactElement<{ children: ReactNode }> }) {
   const { t } = useTranslation();
   const { left, right } = usePage();
   const reduceMotion = usePrefersReducedMotion();
@@ -16,7 +15,7 @@ export function PagedRow({ w, abreast, rows = 1, apart = 0, middle, children }: 
   const [seen, setSeen] = useState(0);
   const [at, setAt] = useState(0);
   const figures = React.Children.toArray(children.props.children);
-  const step = w + FIGURE_APART;
+  const step = w + between;
   const page = rows * abreast;
   // On two rows a page is always whole, so that nobody is read twice.
   const across = rows === 1 ? figures.length : Math.ceil(figures.length / page) * abreast;
@@ -50,13 +49,15 @@ export function PagedRow({ w, abreast, rows = 1, apart = 0, middle, children }: 
           setAt(now);
           setSeen((most) => Math.max(most, now));
         }}
-        style={[styles.row, { width: abreast * step }]}
+        style={[styles.row, { width: abreast * step, marginLeft: -between / 2 }]}
         testID="paged-row"
       >
         {Array.from({ length: across }, (_, column) => {
           const pair = stands(column);
           return (
-            <View key={React.isValidElement(pair[0]) ? pair[0].key : column} style={[styles.place, { width: step, gap: apart }]}>{column < upTo && pair}</View>
+            <View key={React.isValidElement(pair[0]) ? pair[0].key : column} style={{ width: step, paddingHorizontal: between / 2, gap: apart }}>
+              {column < upTo && pair.map((figure, i) => <View key={i} style={[styles.place, { height: h }]}>{figure}</View>)}
+            </View>
           );
         })}
       </ScrollView>
@@ -67,8 +68,9 @@ export function PagedRow({ w, abreast, rows = 1, apart = 0, middle, children }: 
 }
 
 const styles = StyleSheet.create({
-  row: { flexGrow: 0, alignSelf: "flex-start", marginLeft: -FIGURE_APART / 2 },
-  place: { paddingHorizontal: FIGURE_APART / 2 },
+  row: { flexGrow: 0, alignSelf: "flex-start" },
+  // A row hands its height on, so a key at the foot stands in line with the rest.
+  place: { flexDirection: "row" },
   key: { position: "absolute" },
   half: { top: "50%", marginTop: -TOUCH_TARGET_MIN / 2 },
 });

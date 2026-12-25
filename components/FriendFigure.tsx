@@ -27,13 +27,20 @@ const AWAY = 0.45;
 export const FIGURE_APART = 14;
 /** How wide the words under a frame may be: into the room between two figures, and never up to the next. */
 const under = (w: number) => w + FIGURE_APART - Spacing.xs;
-/** A letter's share of its size, in a line, there as a capital or a figure, and on a key, and what a key keeps free at its ends. */
-const LETTER = { line: 0.45, capital: 0.62, key: 0.57 };
+/** A letter's share of its size, in a line, there as a capital or a figure or one of the wide ones, and on a key, and what a key keeps free at its ends. */
+const LETTER = { line: 0.45, capital: 0.62, wide: 0.8, key: 0.57 };
 const KEY_ENDS = 6;
-const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line;
+const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[mw]/.test(letter) ? LETTER.wide : /[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line;
 
 /** How wide a friend's figure is where it has this height for all of it, with or without a line under the name. */
 export const figureWidth = (h: number, line = true) => (h - UNDER_FRAME.gap - (line ? WORDS_H : NAME_H) - TOUCH_TARGET_MIN) / (FRAME_TALL + HAT);
+
+/** And how tall one this wide is, from its hat to the foot of its key. */
+export const figureTall = (w: number) => w * (FRAME_TALL + HAT) + UNDER_FRAME.gap + WORDS_H + TOUCH_TARGET_MIN;
+
+/** A line a little too long for its place, still on one line. */
+const CLOSE = UNDER_FRAME.line - 1;
+const lineSize = (w: number, words: string) => (lineW(words) > under(w) && (lineW(words) * CLOSE) / UNDER_FRAME.line <= under(w) ? CLOSE : UNDER_FRAME.line);
 
 /** The whole line where a figure this wide has room for it under its name, or the short one. */
 export const lineOf = (w: number, whole: string, short: string): string => (lineW(whole) <= under(w) ? whole : short);
@@ -94,7 +101,7 @@ export function FriendFigure({
         {words !== undefined && (
           <View style={styles.line}>
             {mark}
-            <Text style={styles.state} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
+            <Text style={[styles.state, { fontSize: lineSize(w, words) }]} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
           </View>
         )}
       </View>
@@ -130,7 +137,7 @@ const styles = StyleSheet.create({
   away: { opacity: AWAY },
   words: { alignItems: "center", marginTop: UNDER_FRAME.gap },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
-  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Menu.line },
+  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Menu.line },
   foot: { marginTop: "auto", minHeight: TOUCH_TARGET_MIN, flexDirection: "row", justifyContent: "center" },
   asked: { marginRight: -NO_AIR },
   key: { flexGrow: 1, flexBasis: 0 },
