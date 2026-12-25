@@ -8,7 +8,7 @@
 // underneath it. So the property to pin is not a duration — it is that the
 // table having moved on is enough, on its own, to take the announcement away.
 import { describe, it, expect, beforeEach } from '@jest/globals';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ const WINDOW = { width: 844, height: 390, scale: 2, fontScale: 1 };
 import { GameTable } from '@/components/GameTable';
 import type { TurnTimerConfig } from '@/components/turnTimerUi';
 import { t, tn } from '@/lib/i18n';
+import { NotificationProvider, useNotification, type NotificationCommands } from '@/context/NotificationContext';
 import { RANK_SLOTS, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { cardSpokenName } from '@/lib/cardNames';
 import { activate } from './tapHelpers';
@@ -318,6 +319,25 @@ describe('the round-opening announcement', () => {
     const view = await render(table({ ...state(OPENER), startReason }, { viewerSeat }));
     const said = within(screen.getByTestId('who-starts', { includeHiddenElements: true }));
     for (const word of words) expect(said.getByText(word, { includeHiddenElements: true, normalizer: (words) => words })).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('makes way at once for a note, which stands in its place', async () => {
+    let show: NotificationCommands['showNotification'] = noop;
+    function Shows() {
+      const { showNotification } = useNotification();
+      useEffect(() => {
+        show = showNotification;
+      }, [showNotification]);
+      return null;
+    }
+    const view = await render(<NotificationProvider><Shows />{table({ ...state(OPENER), openingCard: card(`3_${OPENER}`) })}</NotificationProvider>);
+    await fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true }));
+    const said = () => screen.queryAllByTestId('who-starts', { includeHiddenElements: true });
+    expect(said()).toHaveLength(1);
+    await act(async () => show({ type: 'game_info', title: '', message: 'P2 left' }));
+    expect(screen.getAllByText('P2 left', { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    await waitFor(() => expect(said()).toHaveLength(0));
     await view.unmount();
   });
 

@@ -35,7 +35,7 @@ export function YourTurn({ at, scale, turn, taken, afterMs, clock, timed, touche
   touched: RefObject<string | null>;
   /** The viewer's chosen cards, where one would reach the words; null where none does. */
   chosen: DerivedValue<string[]> | null;
-  /** Why a move was refused is being said in their place. */
+  /** A refused move's reason or a note is being said in their place. */
   refused: boolean;
 }) {
   const { t } = useTranslation();

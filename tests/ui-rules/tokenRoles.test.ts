@@ -12,12 +12,11 @@
 // token therefore defaults to the safe side instead of silently escaping.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import ts from "typescript";
 import { sourcesUnder } from "../helpers/sourceScan.ts";
-import { Colors, Scrim, Highlight, Type } from "../../lib/tokens.ts";
+import { Colors, FontSize, Scrim, Highlight, Type } from "../../lib/tokens.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -139,27 +138,17 @@ function transparentStops(files: [string, string][]): string[] {
   return out;
 }
 
-const MUTED_TYPE = new Set(
-  Object.entries(Type).filter(([, style]) => (style as { color?: string }).color === Colors.textMuted).map(([name]) => name)
-);
+/** What stands in the smallest size: marks that are seen. The table has a scale of its own, on which its sizes grow. */
+const SMALL_MARKS: Record<string, string> = {
+  "app/index.tsx": "the mark of a build that is not a player's, and how small a long name in the title may get",
+  "components/HomeLinks.tsx": "the count on a link's badge",
+  "components/ReactionLayer.tsx": "the table's own scale",
+  "components/phrasePlaces.ts": "the table's own scale",
+  "components/trayPlace.ts": "the table's own scale",
+};
 
-function isMuted(block: string): boolean {
-  const own = /(?<![A-Za-z])color: Colors\.(\w+)/.exec(block);
-  if (own) return own[1] === "textMuted";
-  return [...block.matchAll(/\.\.\.Type\.(\w+)/g)].some((m) => MUTED_TYPE.has(m[1]));
-}
-
-function mutedTinyText(files: [string, string][]): string[] {
-  const out: string[] = [];
-  for (const [file, src] of files) {
-    for (const block of src.matchAll(/\{[^{}]*\}/g)) {
-      if (/FontSize\.xxs\b/.test(block[0]) && isMuted(block[0])) {
-        out.push(`${file}:${src.slice(0, block.index).split("\n").length}`);
-      }
-    }
-  }
-  return out;
-}
+/** Files that set something in `FontSize.xs`, each once. */
+const smallest = (files: [string, string][]): string[] => files.filter(([, src]) => /\bFontSize\.xs\b/.test(src)).map(([file]) => file);
 
 describe("design tokens are used in the role they were designed for", () => {
   test("no fill, border or scrim token is used as a text or icon colour", () => {
@@ -252,11 +241,12 @@ describe("design tokens are used in the role they were designed for", () => {
     assert.deepEqual(transparentStops([["x.tsx", `<G colors={[Colors.gold, "transparent"]} />`]]), ["x.tsx:1"]);
   });
 
-  test("FontSize.xxs is never muted text", () => {
-    const offenders = mutedTinyText([...sourceFiles(), ["lib/tokens.ts", readFileSync(path.join(repoRoot, "lib/tokens.ts"), "utf8")]]);
-    assert.deepEqual(offenders, [], `FontSize.xxs is for badges and pips:\n${offenders.join("\n")}`);
-    assert.deepEqual(mutedTinyText([["x.tsx", "  a: {\n fontSize: FontSize.xxs, color: Colors.textMuted },\n"]]), ["x.tsx:1"]);
-    assert.deepEqual(mutedTinyText([["x.tsx", "  a: {\n ...Type.caption, fontSize: FontSize.xxs },\n"]]), ["x.tsx:1"]);
+  test("what is read has one lowest size", () => {
+    for (const [name, style] of Object.entries(Type)) {
+      if ("fontSize" in style) assert.ok(style.fontSize >= FontSize.sm, `Type.${name} is set in ${style.fontSize}`);
+    }
+    assert.deepEqual(smallest(sourceFiles()).sort(), Object.keys(SMALL_MARKS).sort(), "FontSize.xs is for a mark that is seen: a sentence, a label or a date takes FontSize.sm or a style of Type");
+    assert.deepEqual(smallest([["x.tsx", "note: { fontSize: FontSize.xs }"], ["y.tsx", "note: { fontSize: FontSize.sm }"]]), ["x.tsx"]);
   });
 
   test("a JSX colour prop's capture stops at its own closing brace", () => {

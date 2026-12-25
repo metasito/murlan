@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   body: { ...Type.body, color: Colors.text, lineHeight: FontSize.sm * 1.4 },
   sent: { ...Type.body, color: Colors.success },
   modalBackdrop: dialogBackdrop,
-  modalHint: { ...Type.caption, color: Colors.textMuted },
+  modalHint: Type.body,
   modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
   modalAction: { flex: 1 },
 });

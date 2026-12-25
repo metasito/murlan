@@ -319,6 +319,50 @@ describe('a match the table agreed to end', () => {
   });
 });
 
+describe('the last opponent walking out once a round has been counted', () => {
+  const PAIR = [seat(0), { ...seat(1), type: 'human' as const }].map((p, i) => ({ ...p, hand: [{ id: `${i + 5}_spades`, rank: `${i + 5}` as '5', suit: 'spades' as const, isJoker: false }] }));
+  const DEALT = state({ ...ENDED, players: PAIR, roundOver: false, finishingOrder: [], currentTurnIndex: 1 });
+  const CONCEDED = state({ ...DEALT, roundOver: true, finishingOrder: ['player_0', 'player_1'] });
+  const OWED: GameState = { ...DEALT, exchangePhase: { kind: 'open', winnerIdx: 0, loserIdx: 1, cardFromLoser: PAIR[0].hand[0] } };
+  const walksOut = async (over: { matchOver?: boolean; matchWinnerIds?: string[] } = {}) => {
+    await live.deliver('game:player_left', { userId: 'dita', username: 'Luan', seatIndex: 1 });
+    await live.deliver('game:round_over', roundOver(CONCEDED, { player_0: 1 }, { totals: { player_0: 3, player_1: 1 }, roundsPlayed: 3, ...over }));
+    await advance(settled + 100);
+  };
+  const mountPair = async (table: GameState) => {
+    const view = await mount('online', { scored: false, table });
+    await live.deliver('game:match_state', { target: 7, length: 'match', roundsPlayed: 2, scores: { player_0: 2, player_1: 1 } });
+    return view;
+  };
+
+  it.each([
+    ['with nothing owed', DEALT, false],
+    ['with a card still owed', OWED, false],
+    ['after the server has sent the round as over', DEALT, true],
+  ])('ends the match on the board, %s, with the points and the way home', async (_, table, served) => {
+    const view = await mountPair(table);
+    if (served) await live.deliver('game:state', wire(CONCEDED, 0), () => {});
+    await walksOut();
+    expect(screen.getAllByTestId('match-row', HIDDEN).length).toBe(2);
+    expect(screen.getByText(t('result.tableStops'), HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('btn-rivincita', HIDDEN)).toBeNull();
+    expect(screen.queryByTestId('btn-next-round', HIDDEN)).toBeNull();
+    expect(screen.queryByTestId('exchange-prompt', HIDDEN)).toBeNull();
+    expect(pressable('btn-home')).toBe(true);
+    await fireEvent.press(screen.getByTestId('btn-home', HIDDEN));
+    expect(live.sentAs('room:leave')).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('offers no rematch at a table that is closed, though the round won the match', async () => {
+    const view = await mountPair(DEALT);
+    await walksOut({ matchOver: true, matchWinnerIds: ['player_0'] });
+    expect(screen.getByTestId('match-won-word', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('btn-rivincita', HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+});
+
 describe("the viewer's own win", () => {
   const won = async () => {
     const round = roundOver(ENDED, ROUND, { totals: { ...SCORES, player_0: 23 }, roundsPlayed: 6, matchOver: true, matchWinnerIds: ['player_0'], matchContinues: true });

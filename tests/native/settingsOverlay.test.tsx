@@ -4,7 +4,7 @@
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
 
 // Hoisted above the factory below, which is why it carries the `mock` prefix
 // jest requires for an out-of-scope reference.
@@ -52,7 +52,7 @@ async function mount() {
   return renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} />
+      <SettingsModal visible onClose={() => {}} onRules={() => {}} />
     </>,
     { user: { id: 'u1', username: 'Ana' } }
   );
@@ -140,6 +140,18 @@ describe('settings modal', () => {
   // The control's own round trip: open, type, send, and both outcomes of
   // what the server does with it.
   describe('reporting a bug', () => {
+    it('gives the words the page, and what is over the keyboard while that is up', async () => {
+      const view = await mount();
+      await setWindow({ width: 844, height: 390 });
+      await openHelp();
+      await fireEvent.press(screen.getByLabelText(locale['settings.reportBug']));
+      const high = () => StyleSheet.flatten(screen.getByLabelText(locale['settings.reportBugFieldA11yLabel']).props.style).height;
+      const open = high();
+      await act(async () => DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { height: 200 } }));
+      expect(open).toBeGreaterThan(high() + 40);
+      await view.unmount();
+    });
+
     it('sends the reporter\'s own context and nothing about the table', async () => {
       route('POST', '/api/bug-reports', { body: { ok: true } });
       const view = await mount();

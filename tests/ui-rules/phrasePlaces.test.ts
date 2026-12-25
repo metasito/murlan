@@ -38,6 +38,10 @@ const OVER_PASSA = 8;
 const ROOMY = { width: 667 };
 /** What the tray needs beside the pile at its narrowest. */
 const NEEDED = 200;
+/** From here up a window's safe part has room for it between the pile and the player beside it. */
+const BESIDE = 720;
+/** How much of the fan opposite may go under it. */
+const FAN_END = 0.25;
 /** How much lower the hand's ends stand than its middle, at least. */
 const ARC = 3;
 
@@ -181,15 +185,25 @@ describe("a phrase on the table", () => {
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
-  test("the tray they are picked from stands round its key: on the glass, over no key of a play nor the hand, and off every index of a pile of five", () => {
+  test("the tray they are picked from stands round its key: on the glass, over no key of a play nor the hand, off every index of the pile, and off the player beside it on all but the smallest phones", () => {
     const broken: string[] = [];
+    const seat = { name: NAME, cards: 13, badge: { kind: "passed" } as const };
     for (const c of cases()) {
-      const { rects, layout } = tableRects({ ...c, reactions: true, state: { seats: { top: null, left: null, right: null }, hand: { cards: 14, onTurn: true, faceDown: false }, pile: 5, chips: { turn: [] } } });
+      const at = (pile: number) => tableRects({ ...c, reactions: true, state: { seats: { top: seat, left: null, right: seat }, hand: { cards: 14, onTurn: true, faceDown: false }, pile, chips: { turn: [] } } });
+      const { layout, drawn } = at(5);
+      const { covers } = trayPlace(layout, c.locale);
+      // Off the player it may lie over the end of a five, never of a triple.
+      const { rects } = at(covers ? 5 : 3);
       const tray = trayRect(layout, c.locale);
       const { k, columns } = trayPlace(layout, c.locale);
       if (Math.min(TRAY.key * k, ...columns) < TOUCH_TARGET_MIN) broken.push(`${c.label}: a key under a finger's size`);
       const wide = tray.x + tray.w - rects.pile!.x - rects.pile!.w;
       const say = (what: string) => broken.push(`${c.label}: ${what}`);
+      if (covers && c.width - c.insets.left - c.insets.right >= BESIDE) say("over the player beside it");
+      if (!covers) for (const name of ["figureRight", "ringRight", "heldRight", "callRight", "markRight", "figureTop", "ringTop", "callTop", "markTop"] as const) if (intersects(tray, drawn[name]!)) say(`over ${name}`);
+      // The end of the fan opposite may go under it: its backs all look alike.
+      const fan = drawn.heldTop!;
+      if (!covers && intersects(tray, { ...fan, w: (1 - FAN_END) * fan.w })) say("over the fan opposite");
       for (const name of ["passa", "gioca", "menu", "reactions"] as const) if (intersects(tray, rects[name]!)) say(`over ${name} by ${Math.min(tray.y + tray.h - rects[name]!.y, rects[name]!.y + rects[name]!.h - tray.y).toFixed(1)}`);
       // The tray is over the hand's end, and the hand's box is as high as its middle.
       if (tray.y + tray.h > rects.hand!.y + ARC) say(`over the hand by ${(tray.y + tray.h - rects.hand!.y).toFixed(1)}`);

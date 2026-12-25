@@ -619,6 +619,26 @@ for (const locale of ["it", "en", "sq"] as const) {
   });
 }
 
+test("a way to play cards has air on either side of its name, in Albanian", async ({ page, baseURL }) => {
+  await page.setViewportSize(WINDOWS[2]);
+  await openApp(page, baseURL!);
+  await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
+  await page.goto("/rules");
+  await page.getByRole("tab", { name: WORDS.sq["rules.viewCombos"], exact: true }).click();
+  await page.getByRole("radio").first().waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  const air = await page.getByRole("radio").evaluateAll((keys) =>
+    keys.map((key) => {
+      const words = document.createRange();
+      words.selectNodeContents(key.querySelector("[dir]")!);
+      const [k, w] = [key.getBoundingClientRect(), words.getBoundingClientRect()];
+      return Math.min(w.left - k.left, k.right - w.right);
+    })
+  );
+  expect(air).toHaveLength(6);
+  expect(Math.min(...air)).toBeGreaterThanOrEqual(8);
+});
+
 test("two things that do touch are told", async ({ page, baseURL }) => {
   await page.setViewportSize(WINDOWS[2]);
   await openApp(page, baseURL!);

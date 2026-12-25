@@ -1,10 +1,12 @@
-// Where the tray of reactions and phrases opens: one slab under its own key, which stays to close it. Its rows
-// each hold two phrases and two reactions, the reactions at the side nearer the key.
+// Where the tray of reactions and phrases opens: one slab under its own key, which stays to close it, on the cloth
+// between the pile and the right-hand player where it has room there, or else over that player. Its rows each hold
+// two phrases and two reactions, the reactions at the side nearer the key.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { CARD_W, FIELD_SCALE } from "./cardFaceModel.ts";
+import { CARD_W, FIELD_SCALE, INDEX_W } from "./cardFaceModel.ts";
+import { drawnFanBounds } from "./fanGeometry.ts";
 import { fieldSlots } from "./flightPose.ts";
-import { pastPhone } from "./seatLayout.ts";
+import { CLEAR, figureReach, pastPhone } from "./seatLayout.ts";
 import { faceWordsWidth, type NoticeLocale } from "./table/noticeWidth.ts";
 import type { Rect, TableLayout } from "./tableLayout.ts";
 import { FontSize, Spacing, TOUCH_TARGET_MIN } from "../lib/tokens.ts";
@@ -16,6 +18,10 @@ export const TRAY = { key: TOUCH_TARGET_MIN, apart: Spacing.xs, picture: 38, acr
 
 export interface TrayPlace {
   box: Rect;
+  /** It lies over the right-hand player: no room beside them. */
+  covers: boolean;
+  /** Where its key stands over it, from its left edge. */
+  keyAt: number;
   /** What everything in it is drawn at: larger on a tablet. */
   k: number;
   /** How wide the two columns of phrases are. */
@@ -32,24 +38,26 @@ const ROWS = inRows(REACTIONS, TRAY.across).length;
 /** The phrases side by side: a greeting, manners, the play, the end. */
 export const PHRASE_ROWS: readonly (readonly [Phrase, Phrase])[] = [["hello", "goodLuck"], ["wellPlayed", "thanks"], ["oneMoment", "letsPlay"], ["goodGame", "oneMore"]];
 
-/** The widest pile the tray keeps clear of on every phone; a longer straight's end may go under it on a small one. */
-export const TRAY_CLEARS = 5;
+/** The widest pile the tray keeps clear of; a longer straight's end may go under it on a small phone. Where only that keeps it off a player, it keeps clear of a triple. */
+export const TRAY_CLEARS = { most: 5, least: 3 } as const;
 /** Largest first; the first that keeps clear of that pile is taken, or else the last. */
 const SETS = [
   { size: FontSize.sm, broken: false, air: { pad: Spacing.sm, gap: Spacing.xs, words: Spacing.sm } },
   { size: FontSize.sm, broken: true, air: { pad: Spacing.sm, gap: Spacing.xs, words: Spacing.sm } },
   { size: FontSize.xs, broken: true, air: { pad: Spacing.xs, gap: Spacing.xxs, words: Spacing.slim } },
 ] as const;
+/** On the cloth it may come smaller on a large table, and with less air on a phone, before it goes over a player. */
+const ON_CLOTH = [...SETS.map((set) => ({ ...set, of: 1 })), ...SETS.map((set) => ({ ...set, of: 0.85 })), { ...SETS[2], air: { pad: Spacing.xxs, gap: Spacing.xxs, words: Spacing.xs }, of: 1 }];
 
 export function trayPlace(layout: TableLayout, locale: NoticeLocale): TrayPlace {
   const { anchors, buttons, frame, scale, window } = layout;
-  const k = pastPhone(scale);
+  const large = pastPhone(scale);
   const key = layout.corners.reactions ?? layout.corners.menu;
   const right = Math.min(key.x + key.w, window.width - frame.rightPad);
   const fieldW = CARD_W(scale * FIELD_SCALE);
-  const { slots } = fieldSlots(TRAY_CLEARS, "bottom", fieldW, 0, frame.fieldRoomW);
-  const pileRight = anchors.pile.x + Math.max(...slots.map((at) => at.x)) + fieldW / 2 + ASKEW * scale;
-  const sets = SETS.map(({ size, broken, air }) => {
+  const pileRight = (cards: number) => anchors.pile.x + Math.max(...fieldSlots(cards, "bottom", fieldW, 0, frame.fieldRoomW).slots.map((at) => at.x)) + fieldW / 2 + ASKEW * scale;
+  const sized = ({ size, broken, air, of = 1 }: Pick<TrayPlace, "broken" | "air"> & { size: number; of?: number }) => {
+    const k = Math.max(1, large * of);
     const column = (at: 0 | 1) => {
       const lines = PHRASE_ROWS.flatMap((row) => {
         const words = translate(locale, `reactionLayer.phrase.${row[at]}`);
@@ -59,12 +67,20 @@ export function trayPlace(layout: TableLayout, locale: NoticeLocale): TrayPlace 
       return Math.max(TRAY.key * k, longest + 2 * air.words * k);
     };
     const columns: [number, number] = [column(0), column(1)];
-    return { fontSize: size * k, broken, air, columns, w: columns[0] + columns[1] + (2 * TRAY.key + 3 * air.gap + 2 * air.pad) * k };
-  });
-  const { w, ...set } = sets.find((s) => right - s.w >= pileRight) ?? sets[sets.length - 1];
-  const h = (ROWS * TRAY.key + 2 * set.air.pad) * k;
+    return { k, fontSize: size * k, broken, air, columns, w: columns[0] + columns[1] + (2 * TRAY.key + 3 * air.gap + 2 * air.pad) * k };
+  };
+  // The last card of the pile keeps its index.
+  const cloth = Math.min(right, anchors.right.x - Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "right").half) - CLEAR.apart);
+  const small = ON_CLOTH.map(sized);
+  const opposite = anchors.top.x + figureReach(scale, "top").half + CLEAR.apart;
+  const clears = (cards: number) => small.find((s) => cloth - s.w >= Math.max(opposite, pileRight(cards) - fieldW * (1 - INDEX_W)));
+  const beside = clears(TRAY_CLEARS.most) ?? clears(TRAY_CLEARS.least);
+  const under = SETS.map((set) => sized(set));
+  const { w, ...set } = beside ?? under.find((s) => right - s.w >= pileRight(TRAY_CLEARS.most)) ?? under[under.length - 1];
+  const to = beside ? cloth : right;
+  const h = (ROWS * TRAY.key + 2 * set.air.pad) * set.k;
   const foot = Math.min(buttons.gioca.y, buttons.passa.y) - 1;
-  return { box: { x: right - w, y: Math.min(key.y + key.h + Spacing.xxs, foot - h), w, h }, k, ...set };
+  return { box: { x: to - w, y: Math.min(key.y + key.h + Spacing.xxs, foot - h), w, h }, covers: !beside, keyAt: key.x + key.w / 2 - (to - w), ...set };
 }
 /** How far a card lying askew on the pile reaches over half its own width, at scale 1. */
 const ASKEW = 4;

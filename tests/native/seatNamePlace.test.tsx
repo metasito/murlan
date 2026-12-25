@@ -14,6 +14,7 @@ const SCALE = LAYOUT.scale;
 const CARDS = 13;
 const MARKS: [string, SeatMarkState, object][] = [
   ['passed', { kind: 'passed' }, { passed: true }],
+  ['away', { kind: 'away' }, { reconnecting: { seconds: 60, resetKey: 'a' } }],
 ];
 
 describe("a seat's words sit where tableRects places them", () => {

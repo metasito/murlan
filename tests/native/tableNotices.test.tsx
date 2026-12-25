@@ -590,4 +590,36 @@ describe('the end-match vote', () => {
     await r.unmount();
     jest.useRealTimers();
   });
+
+  it('keeps the viewer\'s own vote standing with the count, and gives the place back once it is taken back', async () => {
+    jest.useFakeTimers();
+    const hidden = { includeHiddenElements: true };
+    const press = jest.fn();
+    const table = (voted: boolean, votes: number) => (
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <SettingsProvider>
+        <GameTable gameState={STATE} viewerSeat={0} endMatchVote={{ voted, votes, total: 3, onPress: press }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+        </SettingsProvider>
+      </SafeAreaProvider>
+    );
+    const stands = (words: string) => within(screen.getByTestId('end-match-call', hidden)).getByText(words, hidden);
+    const waits = () => act(async () => void jest.advanceTimersByTime(3 * Reading.notice));
+    const r = await render(table(false, 0));
+    await waits();
+    await r.rerender(table(true, 1));
+    await waits();
+    expect(stands(`${en['game.endMatchVoted']} 1/3`)).toBeTruthy();
+    await r.rerender(table(true, 2));
+    await waits();
+    expect(stands(`${en['game.endMatchVoted']} 2/3`)).toBeTruthy();
+    await act(async () => fireEvent.press(within(screen.getByTestId('end-match-call', hidden)).getByLabelText(en['game.endMatchWithdrawButton'], hidden)));
+    expect(press).toHaveBeenCalledTimes(1);
+    await r.rerender(table(false, 0));
+    await waits();
+    expect(screen.queryByTestId('end-match-call', hidden)).toBeNull();
+    await r.rerender(table(false, 1));
+    expect(stands(`${en['game.endMatchVoteShort']} 1/3`)).toBeTruthy();
+    await r.unmount();
+    jest.useRealTimers();
+  });
 });

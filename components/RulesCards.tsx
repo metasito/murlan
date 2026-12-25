@@ -109,11 +109,13 @@ function ComboFan({ cards, w, h, compact }: { cards: Card[]; w: number; h: numbe
   );
 }
 
-const GRID = { across: 3, share: 0.52, gap: Spacing.sm, pad: 8, ring: 3, name: 34, most: 170 };
+/** On the smallest phones the keys take more of the page, and a name more of its key. */
+const TIGHT_UNDER = 560;
+const GRID = { across: 3, share: { tight: 0.57, wide: 0.52 }, side: { tight: Spacing.xs, wide: Spacing.sm }, gap: Spacing.sm, pad: 8, ring: 3, name: 34, most: 170 };
 /** A key's name: every word of it whole. */
-const WORD = { letter: 0.58, least: 11.5, full: FontSize.sm };
+const WORD = { letter: 0.56, least: 12, full: FontSize.sm };
 /** What stands under the cards shown large. */
-const SHOWN = { words: 116, name: { letter: 0.64, least: 18, full: 32 } };
+const SHOWN = { words: { tight: 134, wide: 116 }, name: { letter: 0.64, least: 18, full: 32 } };
 /** Of the page, upright, what the keys have. */
 const KEYS_H = 0.46;
 
@@ -121,12 +123,14 @@ const KEYS_H = 0.46;
 export function CombosView({ page: { across, h, lying } }: { page: Page }) {
   const { t } = useTranslation();
   const [shown, setShown] = useState<CombinationType>("straight");
-  const gridW = lying ? across * GRID.share : across;
+  const set = lying && across < TIGHT_UNDER ? "tight" : "wide";
+  const gridW = lying ? across * GRID.share[set] : across;
+  const side = GRID.side[set];
   const gridH = lying ? h : h * KEYS_H;
   const keyW = (gridW - (GRID.across - 1) * GRID.gap) / GRID.across;
   const keyH = Math.min(GRID.most, (gridH - GRID.gap) / 2);
   const longest = Math.max(...TYPES.flatMap((type) => comboName(type, t).split(" ")).map((word) => word.length));
-  const wordSize = fitSize(longest, keyW - 2 * GRID.ring, WORD);
+  const wordSize = fitSize(longest, keyW - 2 * side, WORD);
   const within = 2 * (GRID.pad + GRID.ring);
   const largeW = lying ? across - gridW - Spacing.lg : across;
   const largeH = lying ? Math.min(h, 2 * keyH + GRID.gap) : h - gridH - Spacing.lg;
@@ -139,7 +143,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
           <PictureChoice key={type} label={comboName(type, t)} selected={type === shown} onPress={() => setShown(type)} filled style={{ width: keyW, height: keyH }}>
             <View style={[styles.key, type === shown && styles.keyShown]}>
               <ComboFan cards={COMBOS[type].cards} w={keyW - within} h={keyH - GRID.name - within} compact />
-              <View style={styles.keyName}>
+              <View style={[styles.keyName, { marginHorizontal: side - GRID.pad - GRID.ring }]}>
                 <Text numberOfLines={2} style={[styles.keyWord, { fontSize: wordSize }]}>{comboName(type, t)}</Text>
               </View>
             </View>
@@ -147,7 +151,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
         ))}
       </View>
       <View testID="rules-combo" style={[styles.shown, { width: largeW }]}>
-        <ComboFan key={shown} cards={cards} w={largeW} h={largeH - SHOWN.words} />
+        <ComboFan key={shown} cards={cards} w={largeW} h={largeH - SHOWN.words[set]} />
         <Text style={[styles.name, { fontSize: fitSize(name.length, largeW, SHOWN.name) }]}>{name}</Text>
         <Text style={styles.says}>{t(says)}</Text>
         <Text style={[styles.says, styles.beats]}>{t(beats)}</Text>
@@ -171,8 +175,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: GRID.gap },
   key: { flex: 1, ...Surface.key, borderRadius: Radius.key, padding: GRID.pad, borderWidth: GRID.ring, borderColor: "transparent" },
   keyShown: { borderColor: Enamel.ivory.lit },
-  /** Out to the ring: the name is what the key may not cut. */
-  keyName: { height: GRID.name, justifyContent: "center", marginHorizontal: -GRID.pad },
+  keyName: { height: GRID.name, justifyContent: "center" },
   keyWord: { fontFamily: Font.title, color: Enamel.slab.ink, textAlign: "center" },
   shown: { justifyContent: "center", alignItems: "center", gap: Spacing.xs },
   name: { fontFamily: Font.display, color: Menu.words, textAlign: "center" },

@@ -55,7 +55,7 @@ async function mount(user: typeof SIGNED_IN | null) {
   await renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} />
+      <SettingsModal visible onClose={() => {}} onRules={() => {}} />
     </>,
     user ? { user } : {}
   );

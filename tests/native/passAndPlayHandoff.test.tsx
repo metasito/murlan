@@ -3,11 +3,13 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Card, GameState } from '@/lib/game/gameEngine';
 import { useGameTable } from '@/context/GameContext';
 import { aThreePlayed, state } from '../support/game';
+import { setWindow } from './harness/env';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
 jest.mock('expo-router', () => ({
@@ -108,6 +110,20 @@ describe('pass and play', () => {
     await reveal();
     expect(cardShown(SEAT0_REST)).toBe(true);
     await view.unmount();
+  });
+
+  it('asks as large as the table round it: half as large again on a tablet as on a phone', async () => {
+    const drawn = async (width: number, height: number) => {
+      await setWindow({ width, height });
+      const view = await mount(LEADING);
+      const size = (words: string) => StyleSheet.flatten(screen.getByText(words, hideAll).props.style).fontSize;
+      const sizes = [size(t('offlineGame.handOffTitle', { name: 'Ana' })), size(t('offlineGame.handOffBody', { name: 'Ana' })), size(t('offlineGame.handOffReveal'))];
+      await view.unmount();
+      return sizes;
+    };
+    const tablet = await drawn(1180, 820);
+    const phone = await drawn(844, 390);
+    expect(tablet).toEqual(phone.map((px) => 1.5 * px));
   });
 
   it('turns the backs over in the hand of whoever takes the device, and leaves none behind', async () => {

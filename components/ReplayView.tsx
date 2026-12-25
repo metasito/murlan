@@ -9,7 +9,7 @@ import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { queryKey, useApi } from "@/lib/queries";
 import { GameTable } from "@/components/GameTable";
-import { ReplayShell } from "@/components/ReplayShell";
+import { PageShell } from "@/components/PageShell";
 import { leaveScreen } from "@/lib/goHome";
 import { LoadingBlock, ErrorBlock, TerminalErrorBlock } from "@/components/StateBlock";
 import { ApiError } from "@/lib/apiError";
@@ -148,11 +148,11 @@ export function ReplayView() {
 
   if (isLoading) {
     return (
-      <ReplayShell>
+      <PageShell title={t("replay.title")} backLabel={t("replay.back")}>
         <LoadingBlock label={t("replay.loadingA11yLabel")}>
           <View />
         </LoadingBlock>
-      </ReplayShell>
+      </PageShell>
     );
   }
 
@@ -166,15 +166,15 @@ export function ReplayView() {
     ) : null;
 
   if (refreshFailure && !replay) {
-    return <ReplayShell>{refreshFailure}</ReplayShell>;
+    return <PageShell title={t("replay.title")} backLabel={t("replay.back")}>{refreshFailure}</PageShell>;
   }
 
   // A replay that arrived unreadable is a replay that is unavailable.
   if (gone || !state || !named) {
     return (
-      <ReplayShell>
+      <PageShell title={t("replay.title")} backLabel={t("replay.back")}>
         <TerminalErrorBlock title={t("replay.loadErrorTitle")} body={t("replay.loadErrorBody")} />
-      </ReplayShell>
+      </PageShell>
     );
   }
 

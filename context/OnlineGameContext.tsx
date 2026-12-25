@@ -96,6 +96,15 @@ export type SeatLeft = Parameters<ServerToClientEvents["game:player_left"]>[0];
 /** Why a match ended with nothing counted. */
 const ENDS_UNCOUNTED: ReadonlySet<string> = new Set(["PLAYER_LEFT_ABANDONED", "MATCH_ENDED_BY_AGREEMENT"]);
 
+/** The table as `game:round_over` leaves it: the server scores the round the last opponent walks out of without sending its last state. */
+const finishedTable = (dealt: WireGameState, finishingOrder: string[]): WireGameState => ({
+  ...dealt,
+  roundOver: true,
+  exchangePhase: undefined,
+  finishingOrder,
+  players: dealt.players.map((p) => ({ ...p, finishPosition: finishingOrder.indexOf(p.id) + 1 || undefined })),
+});
+
 /** Another seat dropping (`back: false`) or returning; worded where it is shown. */
 export type ReconnectNotice = { payload: ServerPayload; back: boolean };
 
@@ -173,7 +182,9 @@ interface OnlineGameContextValue {
   isSpectator: boolean;
   /** Whether a table's state has arrived: `gameState !== null`, without waking on every move. */
   hasGame: boolean;
-  leaveRoom: () => void;
+  leaveRoom: (to?: "menu") => void;
+  /** Whether the last table was left for the menu. */
+  toMenu: boolean;
   /** The seat standing in the way of the table last asked for, until one of the three below answers it. */
   seatElsewhere: SeatHeld | null;
   /** Goes back to the table the server named. */
@@ -255,6 +266,7 @@ type RoomSlice = Pick<
   | "joinRoom"
   | "spectateRoom"
   | "leaveRoom"
+  | "toMenu"
   | "seatElsewhere"
   | "returnToSeat"
   | "leaveSeatElsewhere"
@@ -346,6 +358,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
   const errorSeqRef = useRef(0);
   const [playerLeft, setPlayerLeft] = useState<SeatLeft | null>(null);
   const [entrySource, setEntrySource] = useState<EntrySource>(null);
+  const [toMenu, setToMenu] = useState(false);
   const [rematchVoteState, setRematchVoteState] = useState<RematchVoteState | null>(null);
   const [endMatchVoteState, setEndMatchVoteState] = useState<RematchVoteState | null>(null);
   /** Seats mid disconnect grace, by seat — the countdown for the whole 60 s window. */
@@ -466,6 +479,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     watchRef.current = null;
     watchAskRef.current = null;
     setPlayerLeft(null);
+    setToMenu(false);
     setRejoinFailed(false);
     setLeftTable(null);
     setError(null);
@@ -779,6 +793,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       const parsed = roundOverSchema.safeParse(raw);
       if (!parsed.success) return unreadable("game:round_over", parsed.error);
       const {
+        finishingOrder,
         scores,
         matchTarget,
         matchLength,
@@ -802,6 +817,11 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setPlacementPointsCurrent(true);
       setCumulativeScores(Object.fromEntries(scores.map((r) => [r.engineId, r.total])));
       setPlacementPoints(Object.fromEntries(scores.map((r) => [r.engineId, r.points])));
+      const dealt = gameStateRef.current;
+      if (dealt && !dealt.roundOver) {
+        gameStateRef.current = finishedTable(dealt, finishingOrder);
+        setGameState(gameStateRef.current);
+      }
       setMatchState({
         target: matchTarget,
         length: matchLength,
@@ -1065,7 +1085,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     [askToWatch, takeTable]
   );
 
-  const leaveRoom = useCallback(() => {
+  const leaveRoom = useCallback((to?: "menu") => {
     // A spectator never took a seat, so room:leave has nothing to release —
     // sending it anyway would run the seated teardown for a table this socket
     // does not occupy.
@@ -1074,6 +1094,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     // has mapped to no table.
     else deliver("room:leave", { roomId: tableHere() });
     leaveTable();
+    setToMenu(to === "menu");
   }, [deliver, isSpectator, leaveTable, tableHere]);
 
   const dismissSeatElsewhere = useCallback(() => setSeatElsewhere(null), []);
@@ -1215,6 +1236,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       joinRoom,
       spectateRoom,
       leaveRoom,
+      toMenu,
       seatElsewhere,
       returnToSeat,
       leaveSeatElsewhere,
@@ -1223,7 +1245,7 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setRoomVisibility,
       startGame,
     }),
-    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, leaveRoom, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere, quickmatch, setRoomVisibility, startGame]
+    [room, entrySource, isSpectator, hasGame, createRoom, joinRoom, spectateRoom, leaveRoom, toMenu, seatElsewhere, returnToSeat, leaveSeatElsewhere, dismissSeatElsewhere, quickmatch, setRoomVisibility, startGame]
   );
 
   const tableValue = useMemo(

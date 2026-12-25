@@ -246,9 +246,9 @@ export const SEAT_STATURE: Record<OpponentSide, number> = { left: 1.1, right: 1.
 /** The widest and the tallest hat of the pictures `Figure` draws, from the medal's middle, and the eyes' foot under it, in medals for a stature of 1. */
 const FIGURE_REACH = { half: 0.57, over: 1.13, stands: 0.29, eyes: 0.12 };
 /** What a seat's figure covers of its medal and over it, whatever hat it wears: half its width, how far over the medal's middle, and how far under it the eyes end. */
-export function figureReach(scale: number, side: OpponentSide): { half: number; over: number; eyes: number } {
-  const [d, tall] = [seatDisc(scale, side), SEAT_STATURE[side]];
-  return { half: FIGURE_REACH.half * tall * d, over: (FIGURE_REACH.over * tall - FIGURE_REACH.stands) * d, eyes: FIGURE_REACH.eyes * d };
+export function figureReach(scale: number, side: OpponentSide, width = seatDisc(scale, side)): { half: number; over: number; eyes: number } {
+  const tall = SEAT_STATURE[side];
+  return { half: FIGURE_REACH.half * tall * width, over: (FIGURE_REACH.over * tall - FIGURE_REACH.stands) * width, eyes: FIGURE_REACH.eyes * width };
 }
 /** The last seconds on a seat's medal: how far past its side the bead stands, how far under its middle in shares of the medal, so that it covers no face, and its box. */
 export const SEAT_SECONDS = { low: 0.32, out: { top: 20, side: 12 }, w: 28, h: 22 } as const;
@@ -290,6 +290,8 @@ export interface SeatLine {
   /** The seat's own middle; null for the top seat, whose words start beside it. */
   centre: number | null;
   y: number;
+  /** What became of the seat stands beside the name although the name has a middle: there is nothing free under it. */
+  beside?: boolean;
 }
 /**
  * A watcher is handed a seat so the table has a bottom to draw from, but that

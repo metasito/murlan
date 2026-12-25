@@ -3,7 +3,7 @@ import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
 import { EmptyHandLine } from "./tableLines";
 import { TurnChip } from "./hud";
-import { PassedMark } from "./seatMarks";
+import { AwayMark, PassedMark } from "./seatMarks";
 
 /** Room enough for a table note's title over its words. */
 const ROOMY = { w: 2000, h: 400 };
@@ -34,6 +34,7 @@ export const NOTICE_GALLERY = {
     },
   ],
   passed: [{ name: "a seat passed", tone: "quiet", render: (scale) => <PassedMark scale={scale} /> }],
+  away: [{ name: "a seat's line has dropped", tone: "quiet", render: (scale) => <AwayMark scale={scale} /> }],
   passFloat: [{ name: "your own pass", tone: "neutral", render: (scale) => <PassFloat text="Passo" scale={scale} /> }],
   rejectFloat: [
     { name: "a play too low", tone: "bad", render: (scale) => <RejectFloat text="carta troppo bassa" scale={scale} room={ROOMY.w} /> },

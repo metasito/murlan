@@ -74,6 +74,12 @@ test("a table that is gone leaves the room or the game for the lobby it came fro
   }
 });
 
+test("a table left for the menu goes there, whichever lobby it came from", () => {
+  for (const entrySource of ["quickmatch", "friends", null] as const) {
+    assert.deepEqual(navigationFor(seated(), { ...NO_TABLE, toMenu: true }, "game", entrySource), { kind: "home" });
+  }
+});
+
 test("a refused rejoin leaves the table for the lobby, and moves nobody anywhere else", () => {
   assert.deepEqual(navigationFor(seated(), refused, "game", null), { kind: "dismissTo", to: "/(online)" });
   assert.deepEqual(navigationFor(room(), refused, "room", "quickmatch"), {
@@ -223,7 +229,8 @@ test("no navigation away from the room is ever met by the back guard", () => {
   for (const roomId of [null, "r1", "r2"])
     for (const hasGame of [false, true])
       for (const isSpectator of [false, true])
-        for (const rejoinFailed of [false, true]) all.push({ roomId, hasGame, isSpectator, rejoinFailed });
+        for (const rejoinFailed of [false, true])
+          for (const toMenu of [false, true]) all.push({ roomId, hasGame, isSpectator, rejoinFailed, toMenu });
   let moves = 0;
   for (const prev of all)
     for (const next of all)

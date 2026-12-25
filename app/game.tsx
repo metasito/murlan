@@ -14,6 +14,7 @@ import {
 } from "@/context/gameHooks";
 import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { useDialogScale } from "@/components/DialogCard";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
@@ -40,6 +41,7 @@ export default function GameScreen() {
   const { match, startNewMatch } = useLocalMatch();
   const driver = useOfflineDriver(confirming !== null);
   const rooms = useRooms();
+  const dialogScale = useDialogScale();
 
   /** Already on the way home: a second way there would put a new home over the one the camera comes up into. */
   const going = useRef(false);
@@ -61,7 +63,7 @@ export default function GameScreen() {
     body: t("offlineGame.handOffBody", next),
     confirmLabel: t("offlineGame.handOffReveal"),
     onConfirm: driver.handOff.onReveal,
-    face: rooms && <rooms.HandOffCard names={players.map(({ name }) => name)} to={driver.handOff.to} w={HAND_OFF_W} />,
+    face: rooms && <rooms.HandOffCard names={players.map(({ name }) => name)} to={driver.handOff.to} w={HAND_OFF_W * dialogScale} />,
   };
   const rounds = match.rounds ?? [];
   const lastPlacementPoints = rounds[rounds.length - 1]?.pointsAwarded ?? {};

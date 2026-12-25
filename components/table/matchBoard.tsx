@@ -62,8 +62,8 @@ export type { MatchRating };
 
 export interface MatchBoardActions {
   onHome: () => void;
-  /** New match; null where the table stops. Online it is the rematch vote, with its tally. */
-  again: { onPress: () => void; testID: string; tally?: { votes: number; total: number; voted: boolean } } | null;
+  /** New match; null where the table stops, undefined where it is not the viewer's to ask for. Online it is the rematch vote, with its tally. */
+  again?: { onPress: () => void; testID: string; tally?: { votes: number; total: number; voted: boolean } } | null;
 }
 
 export function matchWinnerSpoken(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
@@ -502,7 +502,7 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
     : null;
   return (
     <View style={[styles.actions, { gap: BOARD.keys.between * u }]} pointerEvents={live ? "box-none" : "none"}>
-      <BoardButton testID={HOME} label={t("result.home")} onPress={actions.onHome} unit={u} live={live} style={styles.second} />
+      <BoardButton testID={HOME} primary={actions.again === undefined} label={t("result.home")} onPress={actions.onHome} unit={u} live={live} style={styles.second} />
       {actions.again ? (
         <BoardButton
           primary
@@ -519,7 +519,7 @@ export function MatchBoardButtons({ actions, unit: u, live }: { actions: MatchBo
           live={live}
           style={styles.first}
         />
-      ) : (
+      ) : actions.again === null && (
         <TableText style={[styles.stops, styles.first, { fontSize: tableFontSize(BOARD.stops, u) }]}>{t("result.tableStops")}</TableText>
       )}
     </View>

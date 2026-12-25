@@ -3,14 +3,23 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated from "react-native-reanimated";
 import { SlabKey } from "@/components/parts/Slab";
+import { tableScale } from "@/components/cardFaceModel";
+import { pastPhone } from "@/components/seatLayout";
 import { useLanding } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const CARD_MAX_W = 420;
 /** What a face at its left adds to it. */
 const FACE_W = 60;
 const CLOSE = 36;
+const LARGEST = 1.5;
+
+/** How much larger than on a phone a question is drawn. */
+export function useDialogScale(): number {
+  return Math.min(LARGEST, pastPhone(tableScale(useOrientedWindow())));
+}
 
 /** Where a dialog stands, on the ground AppModal darkens under it. */
 export const dialogBackdrop: ViewStyle = {
@@ -21,11 +30,11 @@ export const dialogBackdrop: ViewStyle = {
 };
 
 /** Every dialog's one row above its body: the title, and the way out in the corner where nothing has to be answered. */
-export function DialogTitle({ title, lines, close, lead, style }: { title: string; lines?: number; lead?: ReactNode; close?: { label: string; onPress: () => void }; style?: StyleProp<ViewStyle> }) {
+export function DialogTitle({ title, lines, close, lead, style, k = 1 }: { title: string; k?: number; lines?: number; lead?: ReactNode; close?: { label: string; onPress: () => void }; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.titleRow, close && styles.titleRowClosable, style]}>
       {lead}
-      <Text style={styles.title} accessibilityRole="header" numberOfLines={lines}>
+      <Text style={[styles.title, k !== 1 && { fontSize: styles.title.fontSize * k }]} accessibilityRole="header" numberOfLines={lines}>
         {title}
       </Text>
       {close && (
@@ -41,7 +50,7 @@ export function DialogTitle({ title, lines, close, lead, style }: { title: strin
  * The one card every dialog is: a wide slab of black enamel, landing in its place. A Modal's own host
  * view is not an accessibility element on iOS, so this is what confines VoiceOver to the dialog.
  */
-export function DialogCard({ title, titleLines, close, lead, face, style, children }: {
+export function DialogCard({ title, titleLines, close, lead, face, style, k = 1, children }: {
   title: string;
   titleLines?: number;
   /** Stands before the title: whose dialog it is. */
@@ -50,14 +59,16 @@ export function DialogCard({ title, titleLines, close, lead, face, style, childr
   /** Whom it is about, in the slab at the left of everything it says. */
   face?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** `useDialogScale`, of a card that draws its own words and keys as large. */
+  k?: number;
   children: ReactNode;
 }) {
   const lands = useLanding();
   return (
-    <Animated.View style={[styles.card, face !== undefined && styles.faced, style, lands]} accessibilityViewIsModal accessibilityRole="none">
+    <Animated.View style={[styles.card, face !== undefined && styles.faced, k !== 1 && { maxWidth: (CARD_MAX_W + (face !== undefined ? FACE_W : 0)) * k, padding: Spacing.lg * k, gap: Spacing.roomy * k }, style, lands]} accessibilityViewIsModal accessibilityRole="none">
       {face}
-      <View style={[styles.says, face !== undefined && styles.beside]}>
-        <DialogTitle title={title} lines={titleLines} close={close} lead={lead} />
+      <View style={[styles.says, face !== undefined && styles.beside, k !== 1 && { gap: Spacing.cosy * k }]}>
+        <DialogTitle title={title} lines={titleLines} close={close} lead={lead} k={k} />
         {children}
       </View>
     </Animated.View>

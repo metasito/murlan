@@ -11,7 +11,7 @@ import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, pressDim, Radius, S
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
-const LABEL_H = 16;
+const LABEL_H = 18;
 
 /**
  * The labelled input row every account screen is built out of. `children` is
@@ -155,7 +155,7 @@ export function FormLink({ label, onPress, disabled = false, busyLabel }: {
 const TWO_ACROSS = "42%";
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
-const LABEL_TOP = 7;
+const LABEL_TOP = 5;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
 
 /** A letter of an address is about this much of its size wide. */
@@ -184,7 +184,7 @@ const styles = StyleSheet.create({
   across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.sm },
   down: { gap: Spacing.sm },
   share: { flexGrow: 1, flexBasis: TWO_ACROSS },
-  label: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, top: LABEL_TOP, pointerEvents: "none", fontFamily: Font.small, fontSize: FontSize.xs, lineHeight: LABEL_H, color: Colors.textMuted },
+  label: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, top: LABEL_TOP, pointerEvents: "none", fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Colors.textMuted },
   row: {
     flexDirection: "row",
     alignItems: "center",

@@ -14,7 +14,7 @@ import { sentencePlate, type NoticeContent, type NoticeLocale } from "./table/no
 import { besidePartner, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
-import { seatLines, tableLayout, type Rect, type TableLayout } from "./tableLayout.ts";
+import { seatLines, tableLayout, watchedSeat, type Rect, type TableLayout } from "./tableLayout.ts";
 
 export type { Rect };
 
@@ -49,6 +49,8 @@ export interface TableState {
   /** Who sits each side and the cards they hold, 0 once they have gone out; null for a side no one sits. */
   seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean; /** On move: its hand is held up. */ onTurn?: boolean } | null>;
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
+  /** The viewer only watches: who sits where they look from, in PASSA's place beside the hand, which lies face down. No key stands on the table. */
+  watched?: { name: string; badge?: SeatMarkState };
   /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
   pileFrom?: FlyDirection;
@@ -67,6 +69,7 @@ export const DRAWN_NAMES = [
   "menuKey", "reactionsKey", "score", "sentence", "slab", "refusal", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
   "figureTop", "figureLeft", "figureRight", "ringTop", "ringLeft", "ringRight", "secondsTop", "secondsLeft", "secondsRight",
   "heldTop", "heldLeft", "heldRight", "callTop", "callLeft", "callRight", "markTop", "markLeft", "markRight",
+  "figureWatched", "ringWatched", "secondsWatched", "callWatched", "markWatched",
 ] as const;
 export type DrawnName = (typeof DRAWN_NAMES)[number];
 
@@ -194,17 +197,25 @@ export function tableRects(input: {
     } else hand = drawn;
   }
 
-  const reaches = (dir: OpponentSide) => {
-    if (!state.seats[dir]) return { figure: null, ring: null, seconds: null };
-    const { x, y } = anchors[dir];
-    const [reach, medal, out, k] = [figureReach(scale, dir), layout.seats[dir], SEAT_SECONDS.out[dir === "top" ? "top" : "side"] * u, SEAT_SECONDS];
+  const reaches = (dir: OpponentSide, medal: Rect | null) => {
+    if (!medal) return { figure: null, ring: null, seconds: null };
+    const [x, y, m] = [medal.x + medal.w / 2, medal.y + medal.h / 2, (u * medal.w) / layout.seats[dir].w];
+    const [reach, out, k] = [figureReach(scale, dir, medal.w), SEAT_SECONDS.out[dir === "top" ? "top" : "side"] * m, SEAT_SECONDS];
     return {
       figure: box(x - reach.half, y - reach.over, 2 * reach.half, reach.over + reach.eyes),
-      ring: box(medal.x - SEAT_RING * u, medal.y - SEAT_RING * u, medal.w + 2 * SEAT_RING * u, medal.h + 2 * SEAT_RING * u),
-      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * u : medal.x - out, y + k.low * medal.h - (k.h * u) / 2, k.w * u, k.h * u),
+      ring: box(medal.x - SEAT_RING * m, medal.y - SEAT_RING * m, medal.w + 2 * SEAT_RING * m, medal.h + 2 * SEAT_RING * m),
+      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * m : medal.x - out, y + k.low * medal.h - (k.h * m) / 2, k.w * m, k.h * m),
     };
   };
-  const seen = { top: reaches("top"), left: reaches("left"), right: reaches("right") };
+  const sits = (dir: OpponentSide) => reaches(dir, state.seats[dir] && layout.seats[dir]);
+  const seen = { top: sits("top"), left: sits("left"), right: sits("right") };
+  const own = state.watched && watchedSeat(layout);
+  const beside = own && seatNameRow(roomBeside(own.line, state.watched!.badge ?? null, scale, locale), state.watched!.name, state.hand.cards, scale, locale).rect;
+  const ownSeat = {
+    ...reaches("left", own?.at ?? null),
+    call: beside ?? null,
+    mark: own && beside && state.watched!.badge ? seatMarkRow(own.line, beside, state.watched!.badge, scale, locale).rect : null,
+  };
   /** A key as tall as its row in the middle of its touch box, on its side. */
   const key = (r: Rect | null) => r && box(r.x + (r.w - layout.topRow.h) / 2, r.y + (r.h - layout.topRow.h) / 2, layout.topRow.h, layout.topRow.h + SLAB_SIDE * u);
 
@@ -232,9 +243,9 @@ export function tableRects(input: {
       sentence: heard,
       slab: passed,
       refusal: state.refused && state.pile === 0 ? layout.refusal : null,
-      passaKey: { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
-      giocaKey: box(buttons.gioca.x - KEY_RING_REACH * u, buttons.gioca.y - KEY_RING_REACH * u, buttons.gioca.w + 2 * KEY_RING_REACH * u, buttons.gioca.h + KEY_SIDE * u + 2 * KEY_RING_REACH * u),
-      giocaCount: box(buttons.gioca.x + (buttons.gioca.w - SEAT_SECONDS.w * u) / 2, buttons.gioca.y - ringOut - (SEAT_SECONDS.h * u) / 2, SEAT_SECONDS.w * u, SEAT_SECONDS.h * u),
+      passaKey: own ? null : { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
+      giocaKey: own ? null : box(buttons.gioca.x - KEY_RING_REACH * u, buttons.gioca.y - KEY_RING_REACH * u, buttons.gioca.w + 2 * KEY_RING_REACH * u, buttons.gioca.h + KEY_SIDE * u + 2 * KEY_RING_REACH * u),
+      giocaCount: own ? null : box(buttons.gioca.x + (buttons.gioca.w - SEAT_SECONDS.w * u) / 2, buttons.gioca.y - ringOut - (SEAT_SECONDS.h * u) / 2, SEAT_SECONDS.w * u, SEAT_SECONDS.h * u),
       handCards: hand,
       pileCards: pile,
       figureTop: seen.top.figure,
@@ -255,6 +266,11 @@ export function tableRects(input: {
       markTop: badges.top,
       markLeft: badges.left,
       markRight: badges.right,
+      figureWatched: ownSeat.figure,
+      ringWatched: ownSeat.ring,
+      secondsWatched: ownSeat.seconds,
+      callWatched: ownSeat.call,
+      markWatched: ownSeat.mark,
     },
     rim: layout.rim,
     safe: box(insets.left, insets.top, width - insets.left - insets.right, height - insets.top - insets.bottom * OVER_INSET),
@@ -279,8 +295,8 @@ export function tableRects(input: {
       fanRight: held.right,
       pile,
       handZone: handZone,
-      passa: buttons.passa,
-      gioca: buttons.gioca,
+      passa: own ? null : buttons.passa,
+      gioca: own ? null : buttons.gioca,
       hand,
     },
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
@@ -345,11 +361,12 @@ const TOGETHER: readonly (readonly DrawnName[])[] = [
   ["heldLeft", "ringLeft", "secondsLeft"],
   ["figureRight", "ringRight", "secondsRight"],
   ["heldRight", "ringRight", "secondsRight"],
+  ["figureWatched", "ringWatched", "secondsWatched"],
   ["giocaKey", "giocaCount"],
   ["slab", "pileCards"],
 ];
-/** A player's hand may come right up to their own eyes, and their words read as one line, or as two. */
-const NEAR: readonly (readonly DrawnName[])[] = [["figureTop", "heldTop"], ["figureLeft", "heldLeft"], ["figureRight", "heldRight"], ["callTop", "markTop"], ["callLeft", "markLeft"], ["callRight", "markRight"]];
+/** A player's hand may come right up to their own eyes, and their words read as one line, or as two; a watched one's stand right under them. */
+const NEAR: readonly (readonly DrawnName[])[] = [["figureTop", "heldTop"], ["figureLeft", "heldLeft"], ["figureRight", "heldRight"], ["callTop", "markTop"], ["callLeft", "markLeft"], ["callRight", "markRight"], ["figureWatched", "ringWatched", "secondsWatched", "callWatched", "markWatched"]];
 const SIDES: readonly DrawnName[] = ["figureLeft", "ringLeft", "secondsLeft", "heldLeft", "callLeft", "markLeft", "figureRight", "ringRight", "secondsRight", "heldRight", "callRight", "markRight"];
 
 const apart = (a: Rect, b: Rect) => Math.max(b.x - a.x - a.w, a.x - b.x - b.w, b.y - a.y - a.h, a.y - b.y - b.h);

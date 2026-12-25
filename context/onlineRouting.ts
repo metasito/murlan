@@ -5,16 +5,20 @@ export type OnlineFacts = {
   hasGame: boolean;
   isSpectator: boolean;
   rejoinFailed: boolean;
+  /** The last table was left for the menu, not for the lobby it was entered from. */
+  toMenu: boolean;
 };
 export type LobbyPath = "/(online)" | "/(online)/quickmatch";
 export type OnlinePath = LobbyPath | "/(online)/room" | "/(online)/game";
 /** Named for the `router` method that carries it: `dismissTo` goes back to `to`, or puts it in the table's place where the stack holds none. */
-export type Navigation = { kind: "push" | "replace"; to: OnlinePath } | { kind: "dismissTo"; to: LobbyPath } | null;
+type ToLobby = { kind: "dismissTo"; to: LobbyPath };
+/** `home` is the menu, which no path names from inside the group: `goHome` (lib/goHome.ts) leads there. */
+export type Navigation = { kind: "push" | "replace"; to: OnlinePath } | ToLobby | { kind: "home" } | null;
 
 /** Whether a navigation goes to a table being played, which opens out of the room it was set in. */
-export const opensTable = (navigation: Navigation): boolean => navigation?.to === "/(online)/game";
+export const opensTable = (navigation: Navigation): boolean => navigation !== null && navigation.kind !== "home" && navigation.to === "/(online)/game";
 
-export const NO_TABLE: OnlineFacts = { roomId: null, hasGame: false, isSpectator: false, rejoinFailed: false };
+export const NO_TABLE: OnlineFacts = { roomId: null, hasGame: false, isSpectator: false, rejoinFailed: false, toMenu: false };
 
 /** `useSegments()` inside the `(online)` group, as the place the router decides from. */
 export function onlineRouteOf(segments: readonly string[]): OnlineRoute {
@@ -33,7 +37,7 @@ function holdsTable(facts: Pick<OnlineFacts, "roomId" | "hasGame">): boolean {
 export function leaveNavigation(
   held: Pick<OnlineFacts, "roomId" | "hasGame">,
   entrySource: EntrySource
-): Navigation {
+): ToLobby | null {
   return holdsTable(held) ? null : toLobby(entrySource);
 }
 
@@ -57,7 +61,7 @@ export function inviteNavigation(held: Pick<OnlineFacts, "roomId" | "hasGame">, 
  * away from the room: `router.replace` and `router.dismissTo` fire `beforeRemove` too, and a guard
  * left on then holds the player on a room that is gone.
  */
-export function guardsRoomBack(facts: OnlineFacts): boolean {
+export function guardsRoomBack(facts: Omit<OnlineFacts, "toMenu">): boolean {
   return facts.roomId !== null && !facts.hasGame && !facts.rejoinFailed;
 }
 
@@ -66,7 +70,7 @@ export function lobbyFor(entrySource: EntrySource): LobbyPath {
 }
 
 /** Back to the lobby under the table, never another one over it: each would cost one more back. */
-function toLobby(entrySource: EntrySource): Navigation {
+function toLobby(entrySource: EntrySource): ToLobby {
   return { kind: "dismissTo", to: lobbyFor(entrySource) };
 }
 
@@ -83,7 +87,7 @@ export function navigationFor(
   entrySource: EntrySource
 ): Navigation {
   const atTable = here === "room" || here === "game";
-  const lobby = toLobby(entrySource);
+  const lobby: Navigation = next.toMenu ? { kind: "home" } : toLobby(entrySource);
 
   if (next.rejoinFailed && !prev.rejoinFailed) return atTable ? lobby : null;
 

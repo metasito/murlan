@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from "react-native";
 import { Slab, SlabKey } from "@/components/parts/Slab";
 import { useTextRoom } from "@/components/textRoom";
@@ -36,23 +36,41 @@ export function Strip({ own = false, h: given, label, onPress, testID, style, ch
   );
 }
 
+/** The player's own among the strips of a list: `at` which place, or -1 where it is not in it. */
+interface Own {
+  at: number;
+  /** Stands at the list's foot in the place of its last whole strip, for as long as the player's own is out of sight. */
+  strip: ReactNode;
+}
+
 /** Strips under one another in a room `h` high: it holds as many as are whole in it, comes to rest on whole ones, and where there are more the next one shows its edge. */
-export function StripList({ h, count, row, onNear, testID, children }: { h: number; count: number; /** How high each is, where that is not a strip's own height. */ row?: number; /** The end is near, for a list that has more of them. */ onNear?: () => void; testID?: string; children: ReactNode }) {
+export function StripList({ h: room, count, row, own, onNear, testID, children }: { h: number; count: number; own?: Own; /** How high each is, where that is not a strip's own height. */ row?: number; /** The end is near, for a list that has more of them. */ onNear?: () => void; testID?: string; children: ReactNode }) {
   const least = useStripH();
   const step = (row ?? least) + GAP;
   const { hasPast, hasMore, scroller } = useMoreBelow(PEEK);
   const all = count * step;
+  const wholeIn = (space: number) => Math.max(1, Math.floor((space - PEEK) / step));
+  // Told by the whole room, whether or not the foot is taken: as the player's own comes to the foot it takes the place of the strip that stood there for it.
+  const most = wholeIn(room) * step + PEEK;
+  const [seen, setSeen] = useState<{ at: number; inSight: boolean } | null>(null);
+  const at = own?.at ?? 0;
+  // Until the list is moved it stands at its head.
+  const inSight = at >= 0 && (all <= room || (seen?.at === at ? seen.inSight : at < wholeIn(room)));
+  const h = own && !inSight ? room - step : room;
   const fits = all <= h;
-  const most = Math.max(1, Math.floor((h - PEEK) / step)) * step + PEEK;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     scroller.onScroll(e);
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     if (contentSize.height - contentOffset.y - layoutMeasurement.height < AHEAD * step) onNear?.();
+    if (!own || at < 0) return;
+    const { y } = contentOffset;
+    const now = at * step >= y - GAP && (at + 1) * step - GAP <= y + most;
+    if (now !== inSight || seen?.at !== at) setSeen({ at, inSight: now });
   };
-  return (
+  const list = (
     <ScrollView
       testID={testID}
-      style={[{ maxHeight: fits ? all : most }, styles.list, fadedEdges(hasPast ? PEEK : 0, hasMore ? PEEK : 0)]}
+      style={[{ maxHeight: fits ? all : wholeIn(h) * step + PEEK }, styles.list, fadedEdges(hasPast ? PEEK : 0, hasMore ? PEEK : 0)]}
       showsVerticalScrollIndicator={false}
       snapToInterval={step}
       decelerationRate="fast"
@@ -62,11 +80,19 @@ export function StripList({ h, count, row, onNear, testID, children }: { h: numb
       <View style={styles.strips}>{children}</View>
     </ScrollView>
   );
+  if (!own) return list;
+  return (
+    <View>
+      {list}
+      {!inSight && <View style={styles.foot}>{own.strip}</View>}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   list: { flexGrow: 0 },
   strips: { gap: GAP, paddingBottom: GAP },
+  foot: { marginTop: GAP },
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.cosy },
   fills: { flex: 1 },
 });

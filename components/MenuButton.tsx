@@ -32,6 +32,8 @@ interface MenuButtonProps {
   haptic?: TapHaptic | null;
   /** Why the button is disabled, shown under it and spoken as its hint while it is. */
   reason?: string;
+  /** How much larger than on a phone it is drawn. */
+  k?: number;
 }
 
 /** Which enamel a button is made of. */
@@ -52,7 +54,7 @@ const LIP = 1.5;
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
   disabled, loading, icon, style, fullWidth = true,
-  accessibilityLabel, hint, testID, busy, reason, haptic = "light",
+  accessibilityLabel, hint, testID, busy, reason, haptic = "light", k = 1,
 }: MenuButtonProps) {
   const isDisabled = !!(disabled || loading);
   const dead = !!disabled && !loading;
@@ -60,7 +62,7 @@ export function MenuButton({
   const hintProps = useA11yHint(reasonText ?? hint);
   const tone = dead ? 'off' : TONE[variant];
   const dark = tone === 'slab';
-  const side = dark ? SIDE.slab : SIDE.key;
+  const side = (dark ? SIDE.slab : SIDE.key) * k;
   const { sunk, sink } = useSink(side - 1);
   const ink = Enamel[tone].ink;
 
@@ -81,7 +83,7 @@ export function MenuButton({
     >
       {hintProps.node}
       <View {...a11yHidden()} style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
-        <Animated.View style={[styles.face, sizeStyles[size], fullWidth && styles.filled, sunk]}>
+        <Animated.View style={[styles.face, sizeStyles[size], fullWidth && styles.filled, k !== 1 && { minHeight: sizeStyles[size].minHeight * k, paddingVertical: sizeStyles[size].paddingVertical * k }, sunk]}>
           <LinearGradient colors={[FACE[tone][0], FACE[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: FACE[tone][2] }]} />
           {loading ? (
             <ActivityIndicator color={ink} />
@@ -89,7 +91,7 @@ export function MenuButton({
             <>
               {/* The caller builds the icon, so the hide goes on a wrapper. */}
               {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-              <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, labelSizes[size], { color: ink }]} numberOfLines={2}>
+              <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, labelSizes[size], { color: ink }, k !== 1 && { fontSize: labelSizes[size].fontSize * k }]} numberOfLines={2}>
                 {label}
               </Text>
             </>
@@ -120,7 +122,7 @@ const styles = StyleSheet.create({
   /** The gold and the red key speak in the face of `GoldButton`. */
   main: { fontFamily: Font.display },
   loading: { opacity: Opacity.disabled },
-  reason: { ...Type.caption, textAlign: 'center', marginTop: Spacing.xxs },
+  reason: { ...Type.body, textAlign: 'center', marginTop: Spacing.xxs },
 });
 
 const sizeStyles = StyleSheet.create({

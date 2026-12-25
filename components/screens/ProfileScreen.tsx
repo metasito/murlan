@@ -339,7 +339,18 @@ export function ProfileScreen() {
           </Answered>
         </Animated.View>
       )}
-      {account && <SettingsSlot visible first="help" room={room} onClose={() => setAccount(false)} />}
+      {account && (
+        <SettingsSlot
+          visible
+          first="help"
+          room={room}
+          onClose={() => setAccount(false)}
+          onRules={() => {
+            setAccount(false);
+            router.push("/rules");
+          }}
+        />
+      )}
     </MenuLayout>
   );
 }

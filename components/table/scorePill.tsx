@@ -15,7 +15,6 @@ import {
   ROUND_IDLE,
   ROUND_STEPS,
   roundGlow,
-  roundOpen,
   roundRerank,
   roundRowPop,
   roundRowTotal,
@@ -132,7 +131,6 @@ export function ScorePill({
   anchor,
   onWord,
   ending,
-  opens = true,
   figures,
   away = false,
 }: {
@@ -148,21 +146,18 @@ export function ScorePill({
   anchor: PillAnchor;
   /** Hears how wide each of the closed pill's words is drawn, which `pillAround` sizes `anchor` by. */
   onWord: (word: keyof PillWords, width: number) => void;
-  /** The ending's clock (`lib/timeline/roundEnding.ts`), which opens, counts in, re-ranks and closes the pill. */
+  /** The ending's clock (`lib/timeline/roundEnding.ts`), which counts the points in and re-ranks them. */
   ending?: SharedValue<number>;
-  /** False where the ending shows the points elsewhere: they still count in, in the closed pill. */
-  opens?: boolean;
   figures: RowFigures;
   /** The match's end stands in front of it: it takes no press and is read by nobody. */
   away?: boolean;
 }) {
   const { t, tn } = useTranslation();
   const reduce = usePrefersReducedMotion();
-  const progress = useSharedValue(0);
+  const shownOpen = useSharedValue(0);
   const idle = useSharedValue(ROUND_IDLE);
   const clock = ending ?? idle;
-  const shownOpen = useDerivedValue(() => Math.max(progress.value, opens ? roundOpen(clock.value, ROUND_STEPS) : 0));
-  // Its rows are built the first time it opens, by a press or by the round's end.
+  // Its rows are built the first time it opens.
   const [filled, setFilled] = useState(open);
   if (open && !filled) setFilled(true);
   // A window that changed since the panel opened measures the chip afresh, so the fit follows it, back in the first window too.
@@ -170,8 +165,7 @@ export function ScorePill({
   const windowAt = anchor.centreX;
   useAnimatedReaction(
     () => ({ up: shownOpen.value > 0, now: liveFit }),
-    ({ up, now }, prev) => {
-      if (up && !prev?.up) scheduleOnRN(setFilled, true);
+    ({ up, now }) => {
       if (!up) openedIn.set(windowAt);
       else if (openedIn.value !== windowAt) openedIn.set(MOVED);
       if (!up || openedIn.value !== windowAt) fit.set(now);
@@ -186,29 +180,31 @@ export function ScorePill({
   const gains = pillGains(standings);
 
   const counts = standings.rows.map(({ key, before, total, order, beforePlace, place }) => ({ key, before, total, order, beforePlace, place }));
-  const [countedJson, setCountedJson] = useState("[]");
+  const [countedJson, setCountedJson] = useState('{"ranks":false,"rows":[]}');
   useAnimatedReaction(
     () => {
       const e = clock.value;
       const reranked = roundRerank(e, ROUND_STEPS) >= 0.5;
-      return JSON.stringify(counts.map((r) => ({ key: r.key, total: roundRowTotal(e, r, ROUND_STEPS), place: reranked ? r.place : r.beforePlace })));
+      const ranks = counts.some((r) => (reranked ? r.total : r.before) > 0);
+      return JSON.stringify({ ranks, rows: counts.map((r) => ({ key: r.key, total: roundRowTotal(e, r, ROUND_STEPS), place: reranked ? r.place : r.beforePlace })) });
     },
     (json, prev) => {
       if (json !== prev) scheduleOnRN(setCountedJson, json);
     }
   );
-  const counted: Pick<PillRow, "key" | "total" | "place">[] = JSON.parse(countedJson);
+  /** `ranks`: somebody had points in the standings these places are from, so a place says something. */
+  const { ranks, rows: counted }: { ranks: boolean; rows: Pick<PillRow, "key" | "total" | "place">[] } = JSON.parse(countedJson);
   // By key, not by position: the rows re-sort a render before the count over them reports.
   const shownOf = (row: PillRow) => counted.find((c) => c.key === row.key) ?? row;
   const mineShown = mineRow ? shownOf(mineRow) : null;
 
   useEffect(() => {
-    progress.value = withTiming(open ? 1 : 0, {
+    shownOpen.value = withTiming(open ? 1 : 0, {
       duration: motionMs("shift", reduce),
       easing: open ? OPEN_EASING : CLOSE_EASING,
       reduceMotion: ReduceMotion.Never,
     });
-  }, [open, reduce, progress]);
+  }, [open, reduce, shownOpen]);
 
   const traceRead = useCallback(() => {
     const box = scorePillBox(shownOpen.value, held.value);
@@ -250,11 +246,10 @@ export function ScorePill({
     : t("scorePill.standings");
   const spokenStandings = standingsSpoken(standings, t, tn);
 
-  const scored = standings.rows.some((row) => shownOf(row).total > 0);
   const small = tableFontSize(PX.small, u);
   const k = anchor.scale;
   const other = standings.teams ? standings.rows.find((row) => !row.mine) : undefined;
-  const says = pillSays(mineShown ? { ...mineShown, place: scored ? mineShown.place : null, target, them: other && shownOf(other).total } : undefined, anchor.brief, t);
+  const says = pillSays(mineShown ? { ...mineShown, place: ranks ? mineShown.place : null, target, them: other && shownOf(other).total } : undefined, anchor.brief, t);
 
   return (
     <Animated.View style={[styles.hit, hitStyle]} pointerEvents={away ? "none" : "auto"} {...a11yHidden(away)}>

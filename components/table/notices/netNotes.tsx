@@ -45,6 +45,7 @@ const useVoteWords = ({ voted, votes, total }: EndMatchVoteNote) => {
     label: t(voted ? "game.endMatchWithdrawButton" : "game.endMatchVoteButton"),
     tally: votes === 0 ? "" : t(voted ? "game.endMatchVoteTallyVoted" : "game.endMatchVoteTally", { votes, total }),
     short: t("game.endMatchVoteShort"),
+    mine: t("game.endMatchVoted"),
     hint: t("game.endMatchVoteHint"),
   };
 };
@@ -61,12 +62,14 @@ export function EndMatchVote({ scale: s, ...vote }: EndMatchVoteNote & { scale: 
   );
 }
 
-/** The same vote said once in the table's place for sentences, as it is first offered and at every vote of somebody else; from then on it waits in the settings. */
+/** The same vote said once in the table's place for sentences, as it is first offered and at every vote of somebody else; from then on it waits in the settings. The viewer's own vote stands there with the count until the match ends or they take it back. */
 export function EndMatchCall({ at, scale, away, ...vote }: Omit<OnCloth, "veil"> & EndMatchVoteNote & { /** Something else stands there. */ away: boolean }) {
-  const { label, tally, short } = useVoteWords(vote);
+  const { label, tally, short, mine } = useVoteWords(vote);
   const { voted, votes, total, onPress } = vote;
   const [said, setSaid] = useState(-1);
+  if (votes < said) setSaid(votes);
   const calls = !voted && votes > said;
+  const words = voted ? mine : short;
   useEffect(() => {
     if (!calls || away) return;
     const id = setTimeout(() => setSaid(votes), Reading.notice);
@@ -75,7 +78,7 @@ export function EndMatchCall({ at, scale, away, ...vote }: Omit<OnCloth, "veil">
   return (
     <>
       <A11yStatus label={tally} />
-      {calls && !away && <LineSlab at={at} scale={scale} testID="end-match-call" icon="flag-outline" text={votes > 0 ? `${short} ${votes}/${total}` : short} label={label} onPress={onPress} />}
+      {(voted || calls) && !away && <LineSlab at={at} scale={scale} testID="end-match-call" icon={voted ? "flag" : "flag-outline"} text={votes > 0 ? `${words} ${votes}/${total}` : words} label={label} onPress={onPress} />}
     </>
   );
 }
