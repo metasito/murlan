@@ -18,11 +18,12 @@ import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { stage } from "./helpers/tableStage";
 import { sweepSizes } from "./helpers/tapTargets";
 import { openOnlineTable } from "./helpers/onlineTable";
-import { driveSeats, toggle } from "./helpers/bot";
+import { driveSeats, tableDescription, toggle } from "./helpers/bot";
 import { PAST_HOLD_MS, tap } from "./helpers/press";
-import { GIVEBACK_RANK_WORDS } from "./helpers/labels";
+import { EXCHANGE_PREFIX, GIVEBACK_RANK_WORDS, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { HAND_CARDS } from "./helpers/selectors";
 import { settled } from "./helpers/settle";
+import { createDeck } from "../../lib/game/gameEngine";
 import { Reconnect } from "../../lib/tokens";
 import { en } from "../../locales/en";
 import { it } from "../../locales/it";
@@ -296,12 +297,12 @@ async function handAnswers(page: Page) {
 
 const motion = (pages: Page[], reducedMotion: "reduce" | "no-preference") => Promise.all(pages.map((page) => page.emulateMedia({ reducedMotion })));
 
-// One match, because a match is what costs the time here. Three accounts: at a table of two, one player gone ends it.
+// One match, because a match is what costs the time here. Four accounts: two links are lost over the same half minute, and one player left ends the match.
 test("a match keeps every hand whole through a lost link, a page loaded again and a bot at the seat, from a drag to the next round's exchange, and the retry key holds its words", async ({ browser, baseURL }) => {
-  test.setTimeout(6 * 60_000);
+  test.setTimeout(4 * 60_000);
   const links = new Map<Page, Awaited<ReturnType<typeof cuttable>>>();
   const table = await openOnlineTable(browser, baseURL!, {
-    playerCount: 3,
+    playerCount: 4,
     gameMode: "free_for_all",
     viewport: { width: 844, height: 390 },
     motion: true,
@@ -309,20 +310,20 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
   });
   try {
     const [away, others] = [table.page, table.others];
-    const [stays] = others;
+    const [stays, gone] = others;
     const pages = [away, ...others];
     const link = links.get(away)!;
+    const goneLink = links.get(gone)!;
     const vacated = stays.getByTestId("seat-vacated-chip");
-    const takenBack = async () => {
-      await link.mend();
-      const reclaim = away.getByRole("button", { name: it["onlineGame.leftTableReclaim"], exact: true });
+    const takenBack = async (page: Page, left: number) => {
+      await links.get(page)!.mend();
+      const reclaim = page.getByRole("button", { name: it["onlineGame.leftTableReclaim"], exact: true });
       // The way back is offered once the server has answered the page that its seat is a bot's.
       await expect(async () => {
         if (await reclaim.isEnabled({ timeout: 100 }).catch(() => false)) await reclaim.click();
-        await expect(vacated, "the seat is its player's again").toHaveCount(0, { timeout: 1_000 });
+        await expect(vacated, "the seat is its player's again").toHaveCount(left, { timeout: 1_000 });
       }).toPass({ timeout: 25_000 });
     };
-    const full = (await names(away)).length;
 
     await test.step("a drag, with the link lost under one and the page loaded again under the other", async () => {
       const [mine, theirs] = await Promise.all([away, stays].map(names));
@@ -365,12 +366,15 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
       const [mine, theirs] = await Promise.all([away, stays].map(names));
       await pickUpFrom(away, 2, 160, -120);
       const card = await pickUpFrom(stays, 0, 520, -10);
-      await link.cut();
-      await expect(vacated, "a bot has the seat").toHaveCount(1, { timeout: 60_000 });
+      await Promise.all([link.cut(), goneLink.cut()]);
+      await Promise.all([
+        expect(vacated, "a bot has each seat").toHaveCount(2, { timeout: 60_000 }),
+        expect(gone.getByTestId("btn-retry")).toBeVisible({ timeout: 45_000 }).then(() => expectRetryFits(gone)),
+      ]);
       await stays.mouse.up();
       await expect.poll(() => names(stays).then((n) => [n.length, n.indexOf(card) > n.length / 2]), "a card held while a seat changes hands goes where it is let go").toEqual([theirs.length, true]);
       await away.mouse.up();
-      await takenBack();
+      await takenBack(away, 1);
       await expect
         .poll(async () => {
           const now = await names(away);
@@ -382,18 +386,14 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
 
     await test.step("a bot at the seat when the round ends, and the podium through a lost link and a page loaded again", async () => {
       await motion(pages, "reduce");
-      await link.cut();
-      await Promise.all([
-        driveSeats(others, { stallMs: 45_000, isFinished: (page) => nextRound(page).isVisible() }),
-        expect(away.getByTestId("btn-retry")).toBeVisible({ timeout: 45_000 }).then(() => expectRetryFits(away)),
-      ]);
+      await driveSeats(pages.filter((page) => page !== gone), { isFinished: (page) => nextRound(page).isVisible() });
       await expect(stays.getByTestId("round-podium").getByTestId("seat-vacated-chip"), "the podium says whose seat a bot has").toHaveCount(1);
-      await takenBack();
-      await expect(away.getByTestId("round-podium"), "who sees the same podium").toBeVisible();
-      await link.cut();
-      await expect(away.getByTestId("round-podium"), "the podium stays through a lost link").toBeVisible();
-      await Promise.all([link.mend(), loadAgain(stays)]);
-      await expect(away.getByTestId("podium-portrait")).toHaveCount(pages.length);
+      await takenBack(gone, 0);
+      await expect(gone.getByTestId("round-podium"), "who sees the same podium").toBeVisible();
+      await goneLink.cut();
+      await expect(gone.getByTestId("round-podium"), "the podium stays through a lost link").toBeVisible();
+      await Promise.all([goneLink.mend(), loadAgain(stays)]);
+      await expect(gone.getByTestId("podium-portrait")).toHaveCount(pages.length);
       await expect(nextRound(stays), "a page loaded again at the round's end still asks for the next").toBeVisible({ timeout: 12_000 });
     });
 
@@ -407,7 +407,7 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
         await Promise.all([link.cut(), loadAgain(stays)]);
         await link.mend();
         // An exchange may already have moved a card from one hand to another.
-        await expect.poll(async () => (await Promise.all(pages.map(names))).flat().length, { message: "every card dealt is in one of the hands", timeout: 20_000 }).toBe(pages.length * full);
+        await expect.poll(async () => (await Promise.all(pages.map(names))).flat().length, { message: "every card dealt is in one of the hands", timeout: 20_000 }).toBe(createDeck().length);
         const dealt = (await Promise.all(pages.map(names))).flat();
         expect(new Set(dealt).size, "and none of them twice").toBe(dealt.length);
         await motion(pages, "reduce");
@@ -415,19 +415,21 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
         await expect
           .poll(async () => {
             await Promise.all(pages.map(dismissStartAnnouncement));
+            const said = await Promise.all(pages.map(tableDescription));
+            const open = said.some((s) => s?.startsWith(EXCHANGE_PREFIX));
             winner = (await Promise.all(pages.map((page) => page.locator(EXCHANGE).isVisible()))).indexOf(true);
-            return winner;
-          }, { timeout: 25_000 })
-          .toBeGreaterThanOrEqual(0)
-          .catch(() => undefined);
+            return winner >= 0 || (!open && said.some((s) => s?.startsWith(YOUR_TURN_PREFIX)));
+          }, { message: "the exchange asks, or the round has begun without one", timeout: 25_000 })
+          .toBe(true);
       });
     }
     expect(winner, "no deal of four had an exchange").toBeGreaterThanOrEqual(0);
 
     await test.step("an exchange, with the link lost and the page loaded again under who gives, and the link lost under who takes", async () => {
       const giver = pages[winner];
-      const counts = await Promise.all(pages.map((page) => names(page).then((n) => n.length)));
-      const taker = pages[counts.indexOf(full - 1)];
+      const asked = await Promise.all(pages.map(async (page) => page !== giver && (await tableDescription(page))?.startsWith(EXCHANGE_PREFIX)));
+      const taker = pages[asked.indexOf(true)];
+      const short = (await names(taker)).length;
       const held = (await names(giver)).toSorted();
       const same = async (when: string) => {
         await expect(giver.locator(EXCHANGE), `the exchange still asks ${when}`).toBeVisible({ timeout: 15_000 });
@@ -445,7 +447,7 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
       await tap(giver, giver.getByTestId("btn-gioca"));
       await links.get(taker)!.mend();
       await expect.poll(() => names(taker), { message: "the card given while they were away is in their hand", timeout: 20_000 }).toContain(low);
-      await expect.poll(async () => [(await names(giver)).length, (await names(taker)).length], "both hands are whole").toEqual([full, full]);
+      await expect.poll(async () => [(await names(giver)).length, (await names(taker)).length], "both hands are whole").toEqual([held.length - 1, short + 1]);
     });
 
     await driveSeats(pages, { isFinished: async (page) => (await page.locator('[data-testid="pile-card"]').count()) > 0 });
