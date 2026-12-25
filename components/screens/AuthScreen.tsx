@@ -52,8 +52,6 @@ interface CheckEmailState {
 export function AuthScreen() {
   const { t } = useTranslation();
   const page = usePage();
-  const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
-  const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const { login, register, user } = useAuth();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
@@ -65,6 +63,9 @@ export function AuthScreen() {
   const [password, setPassword] = useState("");
   const [unseen, setUnseen] = useState(false);
   const errors = useFormErrors(["username", "email", "password"]);
+  // Each field gives its own reason to a reader, wherever the page shows it: a swipe onto a field gives it no focus.
+  const usernameHint = useA11yHint(errors.fields.username || t("auth.usernameA11yHint"));
+  const emailHint = useA11yHint(errors.fields.email || t("auth.emailA11yHint"));
   // Seeded from the query param components/screens/RecoverScreen.tsx returns through, once — a
   // later re-render (a field edit, a tab switch) must not resurrect it after
   // the handler below clears it.
@@ -225,7 +226,7 @@ export function AuthScreen() {
         <PasswordField
           ref={pwdRef}
           label={t("auth.passwordLabel")}
-          hint={tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint")}
+          hint={errors.fields.password || (tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint"))}
           {...under("password")}
           invalid={errors.bad("password")}
           value={password}

@@ -101,9 +101,11 @@ describe('a refused form', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(reason);
     }
     expect(shownErrors()).toEqual([]);
+    for (const [field, reason] of reasons) expect(screen.getByLabelText(field).props.accessibilityHint).toBe(reason);
 
     await type(en('auth.passwordLabel'), 'abcd');
     expect(screen.queryByRole('alert')).toBeNull();
+    for (const [field, reason] of reasons) expect(screen.getByLabelText(field).props.accessibilityHint).not.toBe(reason);
     await view.unmount();
   });
 
