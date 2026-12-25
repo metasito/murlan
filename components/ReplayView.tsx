@@ -11,7 +11,8 @@ import { queryKey, useApi } from "@/lib/queries";
 import { GameTable } from "@/components/GameTable";
 import { PageShell } from "@/components/PageShell";
 import { leaveScreen } from "@/lib/goHome";
-import { LoadingBlock, ErrorBlock, TerminalErrorBlock } from "@/components/StateBlock";
+import { LoadingBlock, Stopped } from "@/components/PageState";
+import { ErrorBlock } from "@/components/StateBlock";
 import { ApiError } from "@/lib/apiError";
 import {
   ReplayTransport,
@@ -159,6 +160,7 @@ export function ReplayView() {
   const refreshFailure =
     isError && !gone ? (
       <ErrorBlock
+        page
         stale={replay !== null}
         title={t("replay.loadFailedTitle")}
         retry={{ label: t("common.retry"), a11yLabel: t("replay.retryA11yLabel"), onPress: () => refetch() }}
@@ -173,7 +175,7 @@ export function ReplayView() {
   if (gone || !state || !named) {
     return (
       <PageShell title={t("replay.title")} backLabel={t("replay.back")}>
-        <TerminalErrorBlock title={t("replay.loadErrorTitle")} body={t("replay.loadErrorBody")} />
+        <Stopped title={t("replay.loadErrorTitle")} body={t("replay.loadErrorBody")} />
       </PageShell>
     );
   }

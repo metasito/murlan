@@ -146,10 +146,11 @@ describe('settings modal', () => {
       await setWindow({ width: 844, height: 390, fontScale: 1 });
       await openHelp();
       await fireEvent.press(screen.getByLabelText(locale['settings.reportBug']));
-      const high = () => StyleSheet.flatten(screen.getByLabelText(locale['settings.reportBugFieldA11yLabel']).props.style).height;
-      const open = high();
+      const field = () => StyleSheet.flatten(screen.getByLabelText(locale['settings.reportBugFieldA11yLabel']).props.style);
+      expect(field()).toMatchObject({ flexGrow: 1, height: undefined });
       await act(async () => DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { height: 200 } }));
-      expect(open).toBeGreaterThan(high() + 24);
+      expect(field().flexGrow).toBeUndefined();
+      expect(field().height).toBeGreaterThan(0);
       await view.unmount();
     });
 

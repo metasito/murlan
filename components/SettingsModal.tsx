@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useRouter } from "expo-router";
 import Constants from "expo-constants";
@@ -15,11 +15,11 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { MenuFrame } from "@/components/MenuLayout";
 import { PageRoom } from "@/components/PageRoom";
 import { HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
-import { Sunk, Track } from "@/components/parts/Track";
+import { Track } from "@/components/parts/Track";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsControls } from "@/components/SettingsControls";
-import { AccountKeys, HelpKeys, type SettingsAction } from "@/components/SettingsKeys";
+import { AccountKeys, HelpKeys, VERSION_H, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
@@ -27,7 +27,7 @@ import { api } from "@/lib/query-client";
 import { useTranslation } from "@/lib/i18n";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Enamel, IconSize, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, Enamel, FontSize, IconSize, Menu, Spacing, Type } from "@/lib/theme";
 
 type SettingsView = "game" | "account" | "help";
 
@@ -141,12 +141,7 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
   }
 
   const appVersion = Constants.expoConfig?.version;
-  const version = appVersion ? (
-    <View style={styles.version}>
-      <Sunk corner={Radius.md} />
-      <Text style={styles.versionWords}>{t("settings.version", { version: appVersion })}</Text>
-    </View>
-  ) : null;
+  const version = appVersion ? <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text> : null;
   const lookedAfter: SettingsAction[][] = user
     ? [
         ...(shouldShowVerifyEmailCard(user) ? [[{ icon: <Ionicons name="mail-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("profile.verifyEmailTitle"), onPress: () => setAsked("verifyEmail") }]] : []),
@@ -242,6 +237,5 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   /** The last thing on it has a side of its own under it. */
   body: { gap: Spacing.md, paddingBottom: Spacing.xs },
-  version: { alignSelf: "flex-start", paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
-  versionWords: { ...Type.body, color: Colors.text },
+  version: { ...Type.body, fontSize: FontSize.xs, lineHeight: VERSION_H, color: Menu.words },
 });

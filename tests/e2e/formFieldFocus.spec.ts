@@ -1,5 +1,5 @@
 // A focused form field rings its whole row in gold and the input draws no outline of its own; a
-// failed sign-in marks both fields in the colour of danger and says why once, under them.
+// failed sign-in marks both fields in the colour of danger and says why once, in the place of the words over them.
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it } from "../../locales/it";
@@ -46,7 +46,7 @@ test("focus rings the row, and a refused sign-in marks both fields in the colour
 
   await page.getByRole("textbox", { name: "Password" }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
-  const said = page.getByTestId("field-error");
+  const said = page.getByTestId("form-error");
   await expect(said).toBeVisible();
   expect((await said.boundingBox())!.width).toBeGreaterThan(200);
   for (const field of [input, password]) {

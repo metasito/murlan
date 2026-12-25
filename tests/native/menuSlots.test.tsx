@@ -60,13 +60,18 @@ it('a screen on its way, and one that failed to load, says which it is, and the 
   await view.unmount();
 });
 
-it('settings that failed to load close again and offer the page, and open once they can be had', async () => {
+it('settings that failed to load say so on a page of their own, and open once they can be had', async () => {
   const onClose = jest.fn();
   const view = await renderApp(<SettingsSlot visible onClose={onClose} onLeave={() => {}} />);
   await act(async () => {});
-  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(view.getByRole('header', { name: say('settings.title') })).toBeTruthy();
+  expect(view.getByLabelText(`${say('common.pageFailedTitle')}. ${say('common.pageFailedBody')}`)).toBeTruthy();
+  expect(view.getByTestId('portrait', { includeHiddenElements: true })).toBeTruthy();
   await fireEvent.press(view.getByLabelText(say('common.retry')));
   expect(mockReload).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByLabelText(say('common.back')));
+  expect(onClose).toHaveBeenCalledTimes(1);
   await view.unmount();
 
   mockArrives = true;

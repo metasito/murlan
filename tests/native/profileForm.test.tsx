@@ -20,6 +20,8 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { TranslationKey, TranslationParams } from '@/shared/i18n';
 import * as i18n from '@/lib/i18n';
+import { signOf } from '@/components/profile/goalSigns';
+import { ACHIEVEMENTS } from '@/lib/achievements';
 import { PASSWORD_MIN } from '@/shared/passwordLength';
 
 import type { AuthUser } from '@/context/AuthContext';
@@ -37,11 +39,11 @@ const t = (key: string, params?: TranslationParams) =>
   translate(DEFAULT_LOCALE, key as TranslationKey, params);
 
 
-const match = (id: string, daysAgo: number, placement: number, playerCount = 4) => ({
+const match = (id: string, daysAgo: number, placement: number, playerCount = 4, gameMode = 'free_for_all') => ({
   id,
   userId: 'u1',
   finishedAt: new Date(Date.UTC(2026, 7, 20 - daysAgo)).toISOString(),
-  gameMode: 'free_for_all',
+  gameMode,
   placement,
   playerCount,
   points: 3,
@@ -59,12 +61,12 @@ const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.ve
 
 const refusedFields = (view: View) => view.queryAllByTestId('field-refused', { includeHiddenElements: true });
 
-async function show(history: unknown[]) {
+async function show(history: unknown[], roundsPlayed = history.length) {
   const answer = (path: string, body: unknown) => route('GET', path, { body });
   answer('/api/stats/history', history);
   answer('/api/stats/me', {
     userId: 'u1',
-    roundsPlayed: history.length,
+    roundsPlayed,
     roundsWon: 1,
     matchesWon: 1,
     currentStreak: 1,
@@ -141,6 +143,29 @@ describe('the profile trend panels', () => {
       n: 1,
       count: 3,
     }))).toBeTruthy();
+    expect(view.queryByText(t('profile.formSpan_other', { count: 3 }))).toBeNull();
+    await view.unmount();
+  });
+
+  it('give every table its row, the average in the language\'s own form, and name how far back they go', async () => {
+    mockAsked = { view: 'numbers' };
+    await act(() => i18n.setLocale('it'));
+    const view = await show([match('a', 1, 1), match('b', 2, 4), match('c', 3, 3, 4, 'teams')], 128);
+    const said = (table: number | string) => within(view.getByTestId(`form-table-${table}`)).getAllByText(/./, { includeHiddenElements: true }).map((text) => text.props.children);
+    expect([2, 3, 4, 'teams'].map(said)).toEqual([[2, '–'], [3, '–'], [4, '2,5'], ['2 vs 2', '3,0']]);
+    expect(view.getAllByText(translate('it', 'profile.formAveragePlacement'), { includeHiddenElements: true })).toHaveLength(1);
+    expect(view.getByText(translate('it', 'profile.formSpan_other', { count: 3 }))).toBeTruthy();
+    await act(() => i18n.setLocale(DEFAULT_LOCALE));
+    await view.unmount();
+  });
+});
+
+describe('a medal', () => {
+  it('has its sign cut into it in its first frame, whichever goal it is for, and one of its own for each there is', async () => {
+    const signs = [...ACHIEVEMENTS.map(({ id }) => id), 'a_goal_of_tomorrow'].map((id) => JSON.stringify(signOf(id, 'ink', 'ground')));
+    expect(signs).toHaveLength(ACHIEVEMENTS.length + 1);
+    expect(new Set(signs).size).toBe(signs.length);
+    expect(signs).not.toContain('null');
   });
 });
 

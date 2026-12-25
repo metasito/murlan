@@ -10,7 +10,7 @@ const FAN = { most: 5, step: 0.36, lean: 5, sag: 0.018, side: 0.1 };
 const FAN_WIDE = 1 + (FAN.most - 1) * FAN.step + 2 * FAN.side;
 const FAN_TALL = 1.16;
 
-export function CardFan({ cards, w, h, compact }: { cards: Card[]; w: number; h: number; compact?: boolean }) {
+export function CardFan({ cards, w, h }: { cards: Card[]; w: number; h: number }) {
   const scale = Math.min(w / (CARD_W(1) * FAN_WIDE), h / (CARD_H(1) * FAN_TALL));
   const [cardW, cardH] = [CARD_W(scale), CARD_H(scale)];
   const held = (i: number): ViewStyle => {
@@ -21,7 +21,7 @@ export function CardFan({ cards, w, h, compact }: { cards: Card[]; w: number; h:
     <View style={{ width: w, height: h }} {...a11yHidden()}>
       {cards.map((c, i) => (
         <View key={c.id} style={[styles.held, held(i)]}>
-          <CardView card={c} scale={scale} compact={compact} decorative />
+          <CardView card={c} scale={scale} decorative />
         </View>
       ))}
     </View>

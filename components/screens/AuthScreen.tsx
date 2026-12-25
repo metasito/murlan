@@ -1,7 +1,7 @@
 import React, { useState, useRef } from "react";
 import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { AccountKeys, AccountPage, AccountSaid, PasswordField } from "@/components/AccountPage";
+import { AccountKeys, AccountPage, AccountSaid, PasswordField, useRefusals } from "@/components/AccountPage";
 import { useAuth } from "@/context/AuthContext";
 import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { EmailInput, FieldInput, FormField, FormLink, FormRow } from "@/components/FormField";
@@ -142,9 +142,7 @@ export function AuthScreen() {
     />
   );
 
-  // Two to a line there is no room under a field: why it was refused is said over them all.
-  const refusal = across ? (asked && errors.fields[asked]) || Object.values(errors.fields).find(Boolean) : undefined;
-  const under = (field: keyof typeof errors.fields) => ({ error: across ? undefined : errors.fields[field], refused: errors.fields[field] });
+  const { refusal, under } = useRefusals(errors.fields, asked);
   const why = refusal
     ? refusal
     : asked && asked !== "email" && !errors.bad(asked)
@@ -184,9 +182,8 @@ export function AuthScreen() {
       loading={loading}
     />
   );
-  const failed = errors.form !== null || Object.keys(errors.fields).length > 0;
   return (
-    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} failed={errors.form} done={notice} alert={!!refusal} lines={tab === "register" && (across || !failed) ? 2 : 1} three={tab === "register"} wide={across}>
+    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : errors.any ? "sour" : undefined} words={why} failed={errors.form} done={notice} alert={!!refusal} lines={tab === "register" && (page.lying || !errors.any) ? 2 : 1} three={tab === "register"}>
       <FormRow across={across}>
         <FormField label={t("auth.usernameLabel")} icon="person-outline" {...under("username")}>
           <FieldInput

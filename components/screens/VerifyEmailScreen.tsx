@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { StyleSheet } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { leaveScreen } from "@/lib/goHome";
-import { AccountKeys, AccountPage, AccountSaid } from "@/components/AccountPage";
+import { AccountKeys, AccountPage, AccountSaid, useRefusals } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { useAuth } from "@/context/AuthContext";
@@ -38,6 +38,7 @@ export function VerifyEmailScreen() {
   }
   const [verified, setVerified] = useState(false);
   const errors = useFormErrors(["email", "code"]);
+  const { refusal, under } = useRefusals(errors.fields);
   const [notice, setNotice] = useState<string | null>(null);
 
   const verify = useGuardedSubmit(async () => {
@@ -88,8 +89,8 @@ export function VerifyEmailScreen() {
     );
   }
   return (
-    <AccountPage title={t("verifyEmail.title")} name={user?.username} words={t("verifyEmail.body")} failed={errors.form} done={notice} lines={2}>
-      <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
+    <AccountPage title={t("verifyEmail.title")} name={user?.username} mood={errors.any ? "sour" : undefined} words={refusal ?? t("verifyEmail.body")} alert={!!refusal} failed={errors.form} done={notice}>
+      <FormField label={t("auth.emailLabel")} icon="mail-outline" {...under("email")}>
         <EmailInput
           value={email}
           onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
@@ -98,7 +99,7 @@ export function VerifyEmailScreen() {
           testID="input-verify-email-address"
         />
       </FormField>
-      <FormField label={t("verifyEmail.codeLabel")} icon="key-outline" error={errors.fields.code}>
+      <FormField label={t("verifyEmail.codeLabel")} icon="key-outline" {...under("code")}>
         <FieldInput
           style={styles.code}
           value={code}

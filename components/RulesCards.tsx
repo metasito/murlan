@@ -120,7 +120,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
         {TYPES.map((type) => (
           <PictureChoice key={type} label={comboName(type, t)} selected={type === shown} onPress={() => setShown(type)} filled style={{ width: keyW, height: keyH }}>
             <View style={[styles.key, type === shown && styles.keyShown]}>
-              <CardFan cards={COMBOS[type].cards} w={keyW - within} h={keyH - GRID.name - within} compact />
+              <CardFan cards={COMBOS[type].cards} w={keyW - within} h={keyH - GRID.name - within} />
               <View style={[styles.keyName, { marginHorizontal: side - GRID.pad - GRID.ring }]}>
                 <Text numberOfLines={2} style={[styles.keyWord, { fontSize: wordSize }]}>{comboName(type, t)}</Text>
               </View>

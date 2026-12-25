@@ -11,7 +11,7 @@ import { ASIDE_GAP, HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
-import { Slab } from "@/components/parts/Slab";
+import { LIP, Slab } from "@/components/parts/Slab";
 import { STRIP, Strip, StripList, useStripH } from "@/components/parts/Strip";
 import { Track } from "@/components/parts/Track";
 import { PlaceMedal } from "@/components/PlaceMedal";
@@ -195,7 +195,7 @@ export function RankingScreen() {
   const nobody = boardQuery.isSuccess && scope === "global" && board.length === 0;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
   const { lying, across, h: pageH } = usePage();
-  const h = lying ? pageH : pageH - HEADER_TABS_H;
+  const h = lying ? pageH - LIP : pageH - HEADER_TABS_H;
   const podiumW = lying ? Math.max(across * PODIUM_W.share, nobody || friendsAlone ? 0 : Math.min(PODIUM_W.names, across - ASIDE_GAP - PODIUM_W.listLeast)) : across;
   const w = lying ? across - podiumW - ASIDE_GAP : across;
   const place = board.findIndex((entry) => entry.userId === user?.id);
@@ -208,16 +208,18 @@ export function RankingScreen() {
   const [drawn, setDrawn] = useState(DRAWN);
   const close = w < NARROW;
 
+  const failed = boardQuery.isError && (
+    <ErrorBlock
+      page
+      stale={boardQuery.data !== undefined}
+      title={t("ladder.errorTitle")}
+      retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => Promise.all([boardQuery.refetch(), meQuery.refetch()]) }}
+    />
+  );
   const list = (
     <>
       {(boardQuery.isLoading || meQuery.isLoading) && <LoadingBlock label={t(boardQuery.isLoading ? "ladder.loadingA11yLabel" : "ladder.meLoadingA11yLabel")} />}
-      {boardQuery.isError && (
-        <ErrorBlock
-          stale={boardQuery.data !== undefined}
-          title={t("ladder.errorTitle")}
-          retry={{ label: t("ladder.errorRetry"), a11yLabel: t("ladder.errorRetry"), onPress: () => Promise.all([boardQuery.refetch(), meQuery.refetch()]) }}
-        />
-      )}
+      {boardQuery.data !== undefined && failed}
       {nobody && (
         <EmptyBlock
           title={t("ladder.emptyTitle")}
@@ -277,30 +279,34 @@ export function RankingScreen() {
       open
       scrollable={text > 1}
     >
-      <View testID={`ladder-rows-${scope}`} style={lying ? [styles.beside, { height: h }] : styles.under}>
-        <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
-        <View testID="ladder-board" style={[styles.board, { width: w }, lying ? styles.middle : styles.fills]}>
-          {list}
-          {rest.length === 0 && mine}
-          {me && onPodium && <OnPodium me={me} w={w} />}
-          {meQuery.isError && !boardQuery.isError && (
-            <ErrorBlock
-              stale={boardQuery.data !== undefined}
-              title={t("ladder.meErrorTitle")}
-              retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
-            />
-          )}
+      {failed && boardQuery.data === undefined ? (
+        <View style={[styles.failed, { minHeight: h }]}>{failed}</View>
+      ) : (
+        <View testID={`ladder-rows-${scope}`} style={lying ? [styles.beside, { height: h }] : styles.under}>
+          <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
+          <View testID="ladder-board" style={[styles.board, { width: w }, !lying && styles.fills]}>
+            {list}
+            {rest.length === 0 && mine}
+            {me && onPodium && <OnPodium me={me} w={w} />}
+            {meQuery.isError && !boardQuery.isError && (
+              <ErrorBlock
+                stale={boardQuery.data !== undefined}
+                title={t("ladder.meErrorTitle")}
+                retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
+              />
+            )}
+          </View>
         </View>
-      </View>
+      )}
     </MenuLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  beside: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
+  beside: { flexDirection: "row", alignItems: "flex-end", gap: ASIDE_GAP },
+  failed: { justifyContent: "center" },
   under: { gap: Spacing.md },
   board: { gap: Spacing.sm },
-  middle: { justifyContent: "center" },
   fills: { flexShrink: 1 },
   podium: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.sm },
   framed: { alignItems: "center" },

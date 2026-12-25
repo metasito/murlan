@@ -27,6 +27,7 @@ import AuthScreen from '@/app/auth';
 import { useAuth, type AuthUser } from '@/context/AuthContext';
 import * as i18n from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
+import { setWindow } from './harness/env';
 import { renderApp } from './harness/renderApp';
 import { httpRequests, route, unreachable } from './mocks/http';
 
@@ -241,6 +242,24 @@ describe('app/verify-email', () => {
     await waitFor(() => expect(screen.getByText(resendSent)).toBeTruthy());
     // In the place of what stood there, so that no key under it moves.
     expect(screen.queryByText(locale['verifyEmail.body'])).toBeNull();
+    await view.unmount();
+  });
+
+  it('lying down says a refused code in the place of its own words, so that no key under it moves', async () => {
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
+    me = { body: { id: 'u1', username: 'signedin', tutorialSeenAt: null, email: 'signedin@example.test', emailVerified: false } };
+    serverAnswers({ status: 400, body: { code: 'VERIFICATION_CODE_INVALID', params: {} } });
+    const view = await mount();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(locale['verifyEmail.codeA11yLabel']), '000000');
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
+    });
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
+    expect(screen.queryByText(locale['verifyEmail.body'])).toBeNull();
+    expect(screen.queryByTestId('field-error')).toBeNull();
+    expect(screen.getByTestId('field-refused')).toBeTruthy();
     await view.unmount();
   });
 

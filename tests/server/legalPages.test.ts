@@ -46,9 +46,9 @@ after(async () => {
 });
 
 /** `agent: false`, as in `tests/server/logRedaction.test.ts`: a pooled socket aborts `--test-force-exit`. */
-function get(port: number, target: string) {
+function get(port: number, target: string, headers: http.OutgoingHttpHeaders = {}) {
   return new Promise<{ status: number; type: string; body: string }>((resolve, reject) => {
-    const req = http.get({ host: "127.0.0.1", port, path: target, agent: false }, (res) => {
+    const req = http.get({ host: "127.0.0.1", port, path: target, agent: false, headers }, (res) => {
       let body = "";
       res.setEncoding("utf8");
       res.on("data", (chunk: string) => (body += chunk));
@@ -94,9 +94,24 @@ test("the page is titled Murlan Royale, links back to the app and sets the brand
   const html = renderLegalPage("# Murlan — Terms of Use\n\n## One\n\n- a", "it");
   assert.match(html, /<title>Murlan Royale — Terms of Use<\/title>/);
   assert.match(html, /<html lang="it">/);
-  assert.ok(html.includes('<a class="back" href="/">&larr; Torna a Murlan Royale</a>'));
+  assert.ok(html.includes('<a class="back" href="/" aria-label="Torna a Murlan Royale">'));
   assert.ok(html.includes("<h2>One</h2>") && html.includes("<ul><li>a</li></ul>"));
-  assert.ok(html.includes('font-family: "SpecialGothic_Name"') && html.includes("/fonts/SpecialGothic_Text.woff2"));
+  assert.ok(html.includes('font-family: "SpecialGothic_Title"') && html.includes("/fonts/SpecialGothic_Text.woff2"));
+});
+
+test("the head is in the game's language, or else the browser's, round a text that says which it is in", async () => {
+  const [asked, browsers, text] = await Promise.all([
+    get(ports.web, `${LEGAL_PAGES.privacy}?lang=it`),
+    get(ports.web, LEGAL_PAGES.privacy, { "Accept-Language": "sq" }),
+    get(ports.web, LEGAL_PAGES.privacy),
+  ]);
+  assert.match(asked.body, /<html lang="it">/);
+  assert.match(asked.body, /<p class="title">Informativa sulla privacy<\/p>/);
+  assert.match(asked.body, /aria-label="Torna a Murlan Royale"/);
+  assert.match(browsers.body, /<p class="title">Politika e privatësisë<\/p>/);
+  const words = (page: { body: string }) => /<main[^>]*>([\s\S]*)<\/main>/.exec(page.body)![1];
+  assert.match(asked.body, /<main lang="en">/);
+  assert.equal(words(asked), words(text));
 });
 
 test("app.ts sits at the bundle's depth, so its path to docs/ holds in server_dist/ too", () => {

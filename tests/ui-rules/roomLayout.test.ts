@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hubLayout } from "../../components/rooms/hubLayout.ts";
 import { placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
+import { lookPlaces } from "../../components/lookPlaces.ts";
 import { lineCutsOf } from "../../components/parts/trackCuts.ts";
 import { roomWindow, stageChrome } from "../../components/rooms/stageChrome.ts";
 import type { Box } from "../../components/homeCardField.ts";
@@ -22,6 +23,15 @@ const inside = (window: (typeof WINDOWS)[number]) => ({ ...window, ...roomWindow
 const named = WINDOWS.map(inside).map((window, i) => ({ name: `${window.width}x${window.height}${window.insets === NONE ? "" : " notched"}`, window, room: placesLayout(window, window.insets) }));
 
 const cross = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
+
+test("the cloths and the chosen back lie on the table, under its rail", () => {
+  const rail = 18;
+  const { cloths, swatch, chosen, h } = lookPlaces({ w: 752, h: 288, foot: 26, lying: true, backs: 5, cloths: 6, rail });
+  assert.equal(h, 288);
+  assert.ok(Math.min(...cloths.map(({ y }) => y), chosen.y) >= rail - 0.01, "one of them lies on the rail");
+  assert.ok(Math.max(...cloths.map((cloth) => cloth.y + cloth.h)) <= h + 0.01, "a cloth's name is under the page's foot");
+  assert.ok(swatch >= 60, `a cloth is ${swatch} high`);
+});
 
 test("every room has its choices, its line and its one button in the same places", () => {
   for (const { name, window, room } of named) {

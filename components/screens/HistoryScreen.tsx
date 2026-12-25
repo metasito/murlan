@@ -55,6 +55,7 @@ export function HistoryScreen() {
         {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
         {historyQuery.isError && (
           <ErrorBlock
+            page
             stale={historyQuery.data !== undefined}
             title={t("history.errorTitle")}
             retry={{ label: t("common.retry"), a11yLabel: t("history.retryA11yLabel"), onPress: () => historyQuery.refetch() }}
