@@ -4,7 +4,7 @@ import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actionSet, HomeActionButton } from "@/components/HomeAction";
-import { HomeBackdrop, warmRooms } from "@/components/HomeBackdrop";
+import { HomeBackdrop, backdropPicture } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
@@ -38,7 +38,7 @@ import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { fetchPictures } from "@/lib/pictures";
+import { fetchInTurn } from "@/lib/pictures";
 import { queryKey, useApi } from "@/lib/queries";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import {
@@ -232,9 +232,10 @@ export default function HomeScreen() {
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
-      warmRooms();
-      rooms.warmInsides(WAYS_TO_PLAY, { width, height });
-      fetchPictures([...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]);
+      const of = (way: HomeMode) => [backdropPicture(way), rooms.insidePicture(way, { width, height })];
+      const first = lastWay() ?? WAYS_TO_PLAY[0];
+      const others = WAYS_TO_PLAY.filter((way) => way !== first);
+      void fetchInTurn([of(first), rooms.roomPictures(), ...others.map(of), rooms.tableOfRooms(cloth, locale)]);
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
   }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
@@ -348,7 +349,7 @@ export default function HomeScreen() {
     <HomeOfflineNotice title={lost} layout={layout} />
   ) : menu.offersOwnRoom ? (
     <View style={[styles.wordKeys, { marginTop: layout.words.under }]}>
-      <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />
+      {(!layout.landscape || layout.k > OWN_ROOM_FROM) && <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />}
       <WordKey testID="home-not-now" k={layout.k} text={t("home.inviteNotNow")} label={t("friends.dismissInviteA11yLabel", { username: invite?.from ?? "" })} onPress={() => invite && dismissInvite(invite.roomCode)} />
     </View>
   ) : menu.offersNewMatch ? (
@@ -473,6 +474,8 @@ const ARRIVE_AFTER = 0.3;
 /** Where the logo goes as the camera passes it, in windows, how far it turns, and how much larger it grows. */
 const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
+/** Beside "not now", the way to one's own room clears the front card from here on; below, it is on the friends' card once the invite is away. */
+const OWN_ROOM_FROM = 0.95;
 const NOTICE_TEXT = 14;
 const NOTICE_LEADING = 1.25;
 /** It fills its lines, where the sentence of a way to play ends short of the front card by itself. */

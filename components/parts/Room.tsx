@@ -32,10 +32,11 @@ const INSIDE: Record<HomeMode, Record<RoomShape, () => number>> = {
   },
 };
 
+export const insidePicture = (mode: HomeMode, window: { width: number; height: number }) => INSIDE[mode][roomShape(window)]();
+
 /** Fetches the inside of these cards for this window, so the camera finds it drawn. */
 export function warmInsides(modes: readonly HomeMode[], window: { width: number; height: number }): void {
-  const shape = roomShape(window);
-  fetchPictures(modes.map((mode) => INSIDE[mode][shape]()));
+  fetchPictures(modes.map((mode) => insidePicture(mode, window)));
 }
 
 /** The inside of a way to play's card, as large as the window: what every screen behind the menu stands in. */

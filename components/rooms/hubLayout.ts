@@ -24,6 +24,8 @@ export interface HubLayout extends Pick<Chrome, "k" | "back" | "title" | "landsc
   or: Box;
 }
 
+/** The longest "or" with air on both sides. */
+const OR_W = 62;
 /** Watching is the lesser way on. */
 const WATCH_W = 0.32;
 /** The tallest thing on a panel, in panel widths: past it a large window leaves air instead. */
@@ -52,7 +54,7 @@ export function hubLayout(window: { width: number; height: number }, insets: Ins
       keys: { x: px, y: y + h - keyH, w, h: keyH },
     };
   };
-  const between = landscape ? 64 * k : 30 * kv;
+  const between = landscape ? Math.max(OR_W, 64 * k) : 30 * kv;
   const w = landscape ? (span - between) / 2 : span;
   const h = landscape ? last - first : (last - first - between) / 2;
   const create = panelOf(x, first, w, h);

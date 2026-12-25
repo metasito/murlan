@@ -8,6 +8,12 @@ export function fetchPictures(pictures: readonly number[]): void {
   for (const picture of pictures) Image.prefetch(Asset.fromModule(picture).uri).catch(() => {});
 }
 
+/** The same in groups, each once the one before it has come or failed: on a slow line what is needed first is there first. */
+export async function fetchInTurn(groups: readonly (readonly number[])[]): Promise<void> {
+  if (Platform.OS !== "web") return;
+  for (const group of groups) await Promise.allSettled(group.map((picture) => Image.prefetch(Asset.fromModule(picture).uri)));
+}
+
 /** The same object each time it is drawn: another one is another picture. */
 export type PictureSource = number | { uri: string };
 
