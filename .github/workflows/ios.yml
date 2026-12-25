@@ -85,6 +85,8 @@ jobs:
         with:
           name: ios-app
           path: ${{ runner.temp }}/app.tgz
+          # Its readers are this run's shards.
+          retention-days: 1
           compression-level: 0
           overwrite: true
           if-no-files-found: error
@@ -343,6 +345,7 @@ jobs:
         with:
           name: felt-ios
           path: ${{ runner.temp }}/felt/
+          retention-days: 14
           if-no-files-found: ignore
 
       # felt-opaque.yaml runs captures.yaml last: a second `maestro test` pays the driver start again.
@@ -362,6 +365,7 @@ jobs:
         with:
           name: ios-captures
           path: ${{ runner.temp }}/captures/
+          retention-days: 14
           if-no-files-found: ignore
 
       # A simulator app's crash report lands in the host's own DiagnosticReports. Not gated on
@@ -387,6 +391,7 @@ jobs:
         with:
           name: crash-reports-ios-${{ matrix.shard }}
           path: ${{ runner.temp }}/crash-reports/
+          retention-days: 14
           if-no-files-found: ignore
 
       # `inputs.force-upload-debug`, never `github.event.inputs.`: the latter reads a
@@ -397,6 +402,7 @@ jobs:
         with:
           name: maestro-debug-ios-${{ matrix.shard }}
           path: ~/.maestro/tests/
+          retention-days: 14
           if-no-files-found: ignore
 
       - name: Stop sampling the runner's load

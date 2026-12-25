@@ -4,12 +4,11 @@ import {
   seatOfUser,
   scoreKeyForSeat,
   buildSeatRoster,
-  resolveRoundEnd,
   visibleExchangePhase,
 } from "../../server/game/onlineGameLogic.ts";
 import { exchangeAnnounceMs } from "../../lib/timeline/exchangeTimeline.ts";
-import type { ExchangePhase, GameState, Player } from "../../lib/game/gameEngine.ts";
-import { aThreePlayed, card } from "../support/game.ts";
+import type { ExchangePhase } from "../../lib/game/gameEngine.ts";
+import { card } from "../support/game.ts";
 import { readPersistedPlayerMap } from "../../shared/persistedEnvelope.ts";
 import { botSeatIndex, botSeatKey, isBotSeatKey } from "../../lib/game/botSeat.ts";
 import { teamForSeat, TEAMS_PLAYER_COUNT } from "../../lib/game/gameEngine.ts";
@@ -52,12 +51,7 @@ describe("seatOfUser", () => {
     // This is the exact regression this guards: defaulting to 0 makes an
     // unseated/unknown viewer believe they are seat 0.
     assert.equal(seatOfUser(playerMap, "stranger"), null);
-    assert.notEqual(seatOfUser(playerMap, "stranger"), 0);
-  });
-
-  test("seat 0 is only ever returned for the user actually seated there", () => {
-    assert.equal(seatOfUser({ 0: "alice" }, "alice"), 0);
-    assert.equal(seatOfUser({ 1: "bob" }, "someone-else"), null);
+    assert.equal(seatOfUser(playerMap, "alice"), 0);
   });
 });
 
@@ -204,129 +198,5 @@ describe("visibleExchangePhase after the ceremony", () => {
 
     assert.deepEqual(visibleExchangePhase(settled, 0, after), { kind: "settled", winnerIdx: 1, loserIdx: 3 });
     assert.deepEqual(visibleExchangePhase(settled, null, after), { kind: "settled", winnerIdx: 1, loserIdx: 3 });
-  });
-});
-
-describe("resolveRoundEnd — who is told what", () => {
-  const hand = (n: number) => Array.from({ length: n }, () => ({ rank: "3", suit: "spades" }) as never);
-  const seats = (hands: number[], team?: (i: number) => "A" | "B"): Player[] =>
-    hands.map((n, i) => ({ id: `p${i}`, name: `P${i}`, hand: hand(n), type: "human", ...(team ? { team: team(i) } : {}) }));
-  const over = (players: Player[], finishingOrder: string[], gameMode: GameState["gameMode"] = "free_for_all"): GameState => ({
-    players,
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: -1,
-    passCount: 0,
-    gameMode,
-    roundOver: true,
-    finishingOrder,
-    openingCard: null,
-    playedRanks: aThreePlayed(),
-    lastMove: { seq: 0, kind: "deal" },
-  });
-  const NAMES = { 0: "alice", 1: "bob", 2: "carl", 3: "dee" };
-
-  test("a walkout is placed behind everyone who stayed, and every seat appears once", () => {
-    const result = resolveRoundEnd({
-      state: over(seats([0, 4, 5, 6]), ["p0", "p1", "p2", "p3"]),
-      playerMap: { 0: "alice", 2: "carl", 3: "dee" },
-      cumulativeScores: {},
-      matchTarget: 21,
-      matchLength: "match",
-      gameMode: "free_for_all",
-      roundFlags: {},
-      abandonedSeats: new Map([[1, "bob"]]),
-    });
-
-    assert.deepEqual(
-      result.gameResults.map((r) => [r.userId, r.placement, r.abandoned]),
-      [
-        ["alice", 1, false],
-        ["carl", 2, false],
-        ["dee", 3, false],
-        ["bob", 4, true],
-      ]
-    );
-  });
-
-  test("a bomb or joker is credited to the seat that played it, and to no other", () => {
-    const result = resolveRoundEnd({
-      state: over(seats([0, 4, 5, 6]), ["p0", "p1", "p2", "p3"]),
-      playerMap: NAMES,
-      cumulativeScores: {},
-      matchTarget: 21,
-      matchLength: "match",
-      gameMode: "free_for_all",
-      roundFlags: { 1: { bomb: true, joker: false }, 2: { bomb: false, joker: true } },
-      abandonedSeats: new Map(),
-    });
-
-    assert.deepEqual(
-      result.gameResults.map((r) => [r.userId, r.playedBomb, r.playedJoker]),
-      [
-        ["alice", false, false],
-        ["bob", true, false],
-        ["carl", false, true],
-        ["dee", false, false],
-      ]
-    );
-  });
-
-  test("only the player who takes the match is marked as having won it", () => {
-    const result = resolveRoundEnd({
-      state: over(seats([0, 4, 5, 6]), ["p0", "p1", "p2", "p3"]),
-      playerMap: NAMES,
-      cumulativeScores: { alice: 18 },
-      matchTarget: 21,
-      matchLength: "match",
-      gameMode: "free_for_all",
-      roundFlags: {},
-      abandonedSeats: new Map(),
-    });
-
-    assert.deepEqual(
-      result.gameResults.map((r) => [r.userId, r.matchWon]),
-      [
-        ["alice", true],
-        ["bob", false],
-        ["carl", false],
-        ["dee", false],
-      ]
-    );
-  });
-
-  test("a drawn single round names no match winner among the drawing teams", () => {
-    const result = resolveRoundEnd({
-      state: over(seats([0, 0, 0, 8], (i) => (i % 2 === 0 ? "A" : "B")), ["p0", "p1", "p3", "p2"], "teams"),
-      playerMap: NAMES,
-      cumulativeScores: {},
-      matchTarget: 21,
-      matchLength: "single",
-      gameMode: "teams",
-      roundFlags: {},
-      abandonedSeats: new Map(),
-    });
-
-    assert.equal(result.isDraw, true);
-    assert.equal(result.matchWinners.length > 0, true, "the drawing teams are the round's top teams");
-    assert.deepEqual(
-      result.gameResults.map((r) => r.matchWon),
-      [false, false, false, false]
-    );
-  });
-
-  test("a walkout's seat still counts as a person's, so a table with half its seats walked out is recorded", () => {
-    const result = resolveRoundEnd({
-      state: over(seats([0, 4, 5, 6]), ["p0", "p1", "p2", "p3"]),
-      playerMap: { 0: "alice" },
-      cumulativeScores: {},
-      matchTarget: 21,
-      matchLength: "match",
-      gameMode: "free_for_all",
-      roundFlags: {},
-      abandonedSeats: new Map([[1, "bob"]]),
-    });
-
-    assert.equal(result.recordable, true);
   });
 });

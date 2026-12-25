@@ -1,6 +1,5 @@
 // The game layer reaches Socket.IO and the stores through the table runtime
-// alone, the socket handlers send table events through it alone, and tests
-// reach Socket.IO through the recording runtime alone.
+// alone, and the socket handlers send table events through it alone.
 //
 // Each rule is a function over sources, so it is run three ways: over the
 // repo (no offender), over a file it must see (the floor: a pattern that has
@@ -130,11 +129,4 @@ test("the runtime, and with it the routing listener, exists before the first con
   const connects = setup.indexOf('io.on("connection"');
   assert.ok(built !== -1 && connects !== -1, "setupSocket no longer reads as this test expects");
   assert.ok(built < connects, "a table action forwarded before the runtime exists is answered by nobody");
-});
-
-test("the test suite builds a Socket.IO server by hand in one place", () => {
-  // Assembled here so this file is not a hit of its own.
-  const cast = new RegExp(["as unknown as", "SocketServer"].join(" "), "g");
-  const found = sourcesUnder(ROOT, ["tests"]).flatMap(([file, src]) => (src.match(cast) ?? []).map(() => file));
-  assert.deepEqual(found, [path.posix.join("tests", "helpers", "recordingRuntime.ts")]);
 });

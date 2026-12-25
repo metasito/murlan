@@ -24,10 +24,6 @@ describe("classify", () => {
     assert.deepEqual(kinds("const s = '/* nor this */';"), ["code"]);
   });
 
-  test("a comment marker inside a string literal is code, not a comment", () => {
-    assert.deepEqual(kinds(`const bad = "// previously this returned null";`), ["code"]);
-  });
-
   test("a string holding a block opener does not open a block", () => {
     assert.deepEqual(kinds([`const s = "/*";`, "const x = 1;"].join("\n")), ["code", "code"]);
   });

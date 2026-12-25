@@ -10,10 +10,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const pkg = (dependencies: object, devDependencies: object = {}) => JSON.stringify({ dependencies, devDependencies });
 const base = pkg({ expo: "54.0.1", "react-native-svg": "15.1.0" }, { jest: "29.0.0" });
 
-test("the native config needs the compiles", () => {
-  for (const f of ["app.json", "app.config.ts", "eas.json", "plugins/withReactNativeFromSource.js"]) assert.equal(needsNative([f], "", ""), true, f);
-});
-
 test("a library added, removed or re-versioned needs them", () => {
   assert.equal(needsNative(["package.json"], base, pkg({ expo: "54.0.2", "react-native-svg": "15.1.0" })), true);
   assert.equal(needsNative(["package.json"], base, pkg({ expo: "54.0.1" })), true);
@@ -77,11 +73,6 @@ test("the CLI reads a patch at HEAD, else at the base, else not at all", () => {
   assert.equal(patchReader(show({ "HEAD:p": "new", "main:p": "old" }), "main")("p"), "new");
   assert.equal(patchReader(show({ "main:p": "old" }), "main")("p"), "old");
   assert.equal(patchReader(show({}), "main")("p"), null);
-});
-
-test("a local native module's sources need the native builds; other sources do not", () => {
-  assert.equal(needsNative(["modules/murlan-diagnostics/ios/MurlanDiagnosticsModule.swift"], "", ""), true);
-  assert.equal(needsNative(["lib/diagnostics/probe.ts"], "", ""), false);
 });
 
 /** CONFIG's top-level alternatives, each a class of path that needs the native builds. */

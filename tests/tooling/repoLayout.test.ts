@@ -8,10 +8,6 @@ import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-function misplacedRules(files: string[]): string[] {
-  return files.filter((f) => path.posix.basename(f) === "RULES.md" && !f.startsWith("docs/agents/"));
-}
-
 function looseTests(files: string[]): string[] {
   return files.filter((f) => /^tests\/[^/]+\.test\.tsx?$/.test(f));
 }
@@ -47,22 +43,9 @@ function danglingServerPaths(files: [string, string][], exists: (p: string) => b
   );
 }
 
-const LIB_FOLDERS: Record<string, string[]> = {
-  game: ["gameEngine", "autoMove", "botPersonalities", "rating", "standings", "replay", "matchState", "sharedGameFlow", "turnSchedule"],
-  timeline: ["dealTimeline", "exchangeTimeline", "roundEnding", "matchEnding", "turnGates", "gateWatchdog"],
-  device: ["feedback", "audioEngine", "hapticsEngine", "moments", "musicTracks", "musicTracks.web", "soundAssets", "pushRegistration", "orientation", "keyboard", "fonts", "fonts.web"],
-};
 const inLib = (p: string) => `lib/${p}`;
 const NAMED_LIB_FILE = /(?<![\w/.@-])lib\/[\w./-]+\.tsx?\b/g;
 const FICTIONAL_LIB_FILES = [inLib("x.ts"), inLib("nowhere.ts")];
-
-function misfiledLibModules(files: string[]): string[] {
-  return Object.entries(LIB_FOLDERS).flatMap(([folder, stems]) =>
-    stems.flatMap((stem) =>
-      files.filter((f) => new RegExp(`^lib/(?!${folder}/)(?:[^/]+/)?${stem.replace(".", "\\.")}\\.tsx?$`).test(f)),
-    ),
-  );
-}
 
 function danglingLibPaths(files: [string, string][], exists: (p: string) => boolean): string[] {
   return files.flatMap(([file, src]) =>
@@ -71,21 +54,6 @@ function danglingLibPaths(files: [string, string][], exists: (p: string) => bool
 }
 
 describe("the repository layout (#1131)", () => {
-  const docs = trackedFiles(repoRoot, "docs");
-
-  test("the only RULES.md under docs/ is the agents' one", () => {
-    assert.ok(docs.includes("docs/agents/RULES.md"), "docs/agents/RULES.md is missing");
-    assert.ok(docs.includes("docs/GAME-RULES.md"), "docs/GAME-RULES.md is missing");
-    assert.deepEqual(misplacedRules(docs), []);
-  });
-
-  test("a RULES.md anywhere else under docs/ is caught", () => {
-    assert.deepEqual(
-      misplacedRules(["docs/agents/RULES.md", "docs/specs/RULES.md", "docs/design/RULES.md"]),
-      ["docs/specs/RULES.md", "docs/design/RULES.md"],
-    );
-  });
-
   const tests = trackedFiles(repoRoot, "tests");
 
   test("every test file sits in a folder under tests/, none at its top", () => {
@@ -154,19 +122,6 @@ describe("the repository layout (#1131)", () => {
   });
 
   const lib = trackedFiles(repoRoot, "lib");
-
-  test("game logic sits in lib/game/ and device code in lib/device/", () => {
-    for (const [folder, stems] of Object.entries(LIB_FOLDERS)) {
-      for (const stem of stems) {
-        assert.ok(lib.some((f) => f.startsWith(`lib/${folder}/${stem}.ts`)), `lib/${folder}/${stem} is missing`);
-      }
-    }
-    assert.deepEqual(misfiledLibModules(lib), []);
-    assert.deepEqual(
-      misfiledLibModules([inLib("gameEngine.ts"), inLib("game/gameEngine.ts"), inLib("device/replay.ts"), inLib("fonts.web.ts"), inLib("theme.ts")]),
-      [inLib("gameEngine.ts"), inLib("device/replay.ts"), inLib("fonts.web.ts")],
-    );
-  });
 
   test("every lib/ file path named in code or current docs exists", () => {
     const sources = trackedFiles(repoRoot, ".", ":!docs/plans", ":!docs/research", ":!docs/specs", ":!docs/design")

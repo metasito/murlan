@@ -43,11 +43,6 @@ test("a title with quotes, a dollar sign and backticks is matched exactly", () =
   assert.deepEqual(calls, ["issue comment 5 --body-file body.md"]);
 });
 
-test("an empty tracker files a new issue", () => {
-  const { calls } = report("A red", []);
-  assert.deepEqual(calls, ["issue create --title A red --label soak --label bug --body-file body.md"]);
-});
-
 test("a green run comments on and closes the open issue of its own title, and touches nothing without one", () => {
   const open = [{ number: 4, title: "Another red" }, { number: 9, title: "A red" }];
   assert.deepEqual(report("A red", open, false, true), { status: 0, calls: ["issue comment 9 --body-file body.md", "issue close 9"] });

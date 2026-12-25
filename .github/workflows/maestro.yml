@@ -426,6 +426,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: maestro-debug
+          retention-days: 14
           # The streamed logcat and the host vitals are collected outside
           # Maestro's own directory precisely because they have to outlive the
           # device Maestro was reading (#185), so they are named here rather

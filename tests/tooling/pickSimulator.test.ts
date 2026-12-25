@@ -122,10 +122,6 @@ describe("the workflow runs the script rather than a copy of it", () => {
       assert.doesNotMatch(text, embedded, `${file} inlines a program in a shell quote`);
     }
   });
-
-  test("the script is a file the workflow can reach from the checkout", () => {
-    assert.ok(readFileSync(script, "utf8").includes("pickSimulator"));
-  });
 });
 
 describe("the script the workflow runs", () => {

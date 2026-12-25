@@ -10,17 +10,18 @@ import { refuse, type Outcome } from "../../server/shared/refusal.ts";
 import { rematchVoteAction, endMatchVoteAction } from "../../server/game/tableVotes.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { friendStore } from "../../server/store/friendStore.ts";
-import { packPersistedState, type VacatedSeat } from "../../shared/persistedEnvelope.ts";
+import type { PersistedMatch } from "../../shared/persistedEnvelope.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
-import type { GameState, Player } from "../../lib/game/gameEngine.ts";
+import type { GameState } from "../../lib/game/gameEngine.ts";
+import { duelRow, NO_SEATS } from "../helpers/duelRow.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { rehydrateClaimed } from "../helpers/heldRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { pendingEntry } from "../helpers/recordRound.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
-import { aThreePlayed } from "../support/game.ts";
+import { finishedRound, seat, seated } from "../support/game.ts";
 
 const ROOM = "table-lifecycle-room";
 const USERS = ["ana", "besi", "carl", "drita"];
@@ -53,26 +54,6 @@ function useSetup(t: TestContext, seed: Parameters<typeof useMemoryTableStores>[
   const stores = useMemoryTableStores(t, seed);
   const cleared = t.mock.method(friendStore, "clearGameInvites", async () => [] as string[]);
   return { ...stores, cleared, ...recordingRuntime() };
-}
-
-function human(id: string, name: string, type: Player["type"] = "human"): Player {
-  return { id, name, hand: [], type };
-}
-
-function overHand(players: Player[], finishingOrder: string[]): GameState {
-  return {
-    players,
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: -1,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: true,
-    finishingOrder,
-    openingCard: null,
-    playedRanks: aThreePlayed(),
-    lastMove: { seq: 0, kind: "deal" },
-  };
 }
 
 describe("the host starting a match", () => {
@@ -267,9 +248,9 @@ describe("the host starting another match at a table whose match is over", () =>
       roundsPlayed: 3,
       cumulativeScores: { ana: 9, besi: 4 },
       playerMap: { 0: "ana", 1: "besi" },
-      gameState: overHand(
-        [human("player_0", "Ana"), human("player_1", "Besi"), human("player_2", "Bot", "bot"), human("player_3", "Bot", "bot")],
-        ["player_0", "player_1", "player_2", "player_3"]
+      gameState: finishedRound(
+        [...seated("Ana", "Besi"), ...[2, 3].map((i) => seat(i, [], { name: "Bot", type: "bot" }))],
+        ["p0", "p1", "p2", "p3"]
       ),
       botSeatsAtStart: new Set([2, 3]),
       ...over,
@@ -382,30 +363,13 @@ describe("the host starting another match at a table whose match is over", () =>
 });
 
 describe("restoring a table from active_games", () => {
-  const match = (over: Record<string, unknown> = {}) => ({
-    playerMap: { 0: "ana", 1: "besi", 2: "carl" } as Record<number, string>,
-    scores: { ana: 0, besi: 0, carl: 0 },
-    gameMode: "free_for_all" as const,
-    matchLength: "match" as const,
-    matchTarget: 21,
-    maxPlayers: 3,
-    roundsPlayed: 1,
-    endedByVote: false,
-    matchOver: false,
-    ladder: null,
-    rematchVotes: [],
-    ...over,
-  });
-  const seats = (vacated: [number, VacatedSeat][] = []) => ({
-    vacatedSeats: vacated,
-    releasedSeats: [],
-    weakSeats: [],
-    abandonedSeats: [],
-    endMatchVotes: [],
-  });
-  const players = () => [human("player_0", "Ana"), human("player_1", "Besi"), human("player_2", "Carl")];
-  const row = (state: GameState, m = match(), s = seats()) => packPersistedState(state, {}, 0, "AAAAAA", m, s);
-  const midRound = () => ({ ...overHand(players(), []), roundOver: false });
+  const MATCH = { playerMap: { 0: "ana", 1: "besi", 2: "carl" }, scores: { ana: 0, besi: 0, carl: 0 }, maxPlayers: 3, roundsPlayed: 1 };
+  /** Ana, Besi and Carl's row, mid-round. */
+  const row = (state: Partial<GameState> = {}, match: Partial<PersistedMatch> = {}, seats = NO_SEATS) =>
+    duelRow({ players: seated("Ana", "Besi", "Carl"), ...state }, { ...MATCH, ...match }, seats);
+  const OVER: Partial<GameState> = { roundOver: true, finishingOrder: ["p0", "p1", "p2"] };
+  const rowBesiLeft = () =>
+    row({}, { playerMap: { 0: "ana", 2: "carl" } }, { ...NO_SEATS, vacatedSeats: [[1, { userId: "besi", username: "Besi", away: { rounds: 0, moves: 0 } }]] });
 
   test("says nothing was there when no row is", async (t) => {
     useMemoryTableStores(t);
@@ -414,9 +378,7 @@ describe("restoring a table from active_games", () => {
   });
 
   test("puts the table back for a player who sat at it, or sat at it once", async (t) => {
-    useMemoryTableStores(t, {
-      rows: [[ROOM, row(midRound(), match({ playerMap: { 0: "ana", 2: "carl" } }), seats([[1, { userId: "besi", username: "Besi", away: { rounds: 0, moves: 0 } }]]))]],
-    });
+    useMemoryTableStores(t, { rows: [[ROOM, rowBesiLeft()]] });
     const { rt } = recordingRuntime({ presence: { tablePresence: async () => null } });
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "besi"), "restored");
     assert.equal(activeGames.get(ROOM)?.roomId, ROOM);
@@ -427,12 +389,12 @@ describe("restoring a table from active_games", () => {
   });
 
   for (const [where, state, announced] of [
-    ["announced at the table still standing on it", () => overHand(players(), ["player_0", "player_1", "player_2"]), 1],
-    ["not announced at a table a round further on", midRound, 0],
+    ["announced at the table still standing on it", OVER, 1],
+    ["not announced at a table a round further on", {}, 0],
   ] as const) {
     test(`a round still owed is committed, and ${where}`, async (t) => {
       const owed = pendingEntry([], "free_for_all", new Date());
-      useMemoryTableStores(t, { rows: [[ROOM, { ...row(state()), pendingResults: [owed] }]] });
+      useMemoryTableStores(t, { rows: [[ROOM, { ...row(state), pendingResults: [owed] }]] });
       const { rt, writes, events } = recordingRuntime({ presence: { tablePresence: async () => null } });
       assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
       assert.equal(writes("applyPendingResults").length, 1);
@@ -443,27 +405,25 @@ describe("restoring a table from active_games", () => {
   test("a finished round in the row that cannot be read is reported", async (t) => {
     const error = t.mock.method(logger, "error", () => undefined);
     const { rt } = recordingRuntime({ presence: { tablePresence: async () => null } });
-    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, row()]] });
     assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
     assert.equal(error.mock.callCount(), 0);
 
     activeGames.delete(ROOM);
-    rows.set(ROOM, { ...row(midRound()), pendingResults: [{ round: "not a round" }] });
+    rows.set(ROOM, { ...row(), pendingResults: [{ round: "not a round" }] });
     assert.equal(await rehydrateClaimed(t, rt, ROOM, null), "restored");
     assert.deepEqual(error.mock.calls.map((c) => c.arguments[0]), [{ roomId: ROOM, count: 1 }]);
   });
 
   test("keeps it out of memory for an account that never sat there", async (t) => {
-    useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    useMemoryTableStores(t, { rows: [[ROOM, row()]] });
     const { rt } = recordingRuntime();
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "stranger"), "not_seated");
     assert.equal(activeGames.has(ROOM), false);
   });
 
   test("keeps it out of memory for an account that never sat there, even when others left seats", async (t) => {
-    useMemoryTableStores(t, {
-      rows: [[ROOM, row(midRound(), match({ playerMap: { 0: "ana", 2: "carl" } }), seats([[1, { userId: "besi", username: "Besi", away: { rounds: 0, moves: 0 } }]]))]],
-    });
+    useMemoryTableStores(t, { rows: [[ROOM, rowBesiLeft()]] });
     assert.equal(await rehydrateClaimed(t, recordingRuntime().rt, ROOM, "stranger"), "not_seated");
     assert.equal(activeGames.has(ROOM), false);
   });
@@ -471,8 +431,8 @@ describe("restoring a table from active_games", () => {
   test("a table between rounds gets its vote deadline back, a finished match does not", async (t) => {
     useMemoryTableStores(t, {
       rows: [
-        [ROOM, row(overHand(players(), ["player_0", "player_1", "player_2"]))],
-        ["done-room", row(overHand(players(), ["player_0", "player_1", "player_2"]), match({ matchOver: true }))],
+        [ROOM, row(OVER)],
+        ["done-room", row(OVER, { matchOver: true })],
       ],
     });
     const { rt } = recordingRuntime({ presence: { tablePresence: async () => null } });
@@ -486,7 +446,7 @@ describe("restoring a table from active_games", () => {
 
   test("a mid-round table holds the seat of everyone not connected, but not the player whose action brought it back", async (t) => {
     t.after(installClock(fakeClock()));
-    useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    useMemoryTableStores(t, { rows: [[ROOM, row()]] });
     const { rt, sent, cluster } = recordingRuntime();
     cluster.online.add("besi");
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "restored");
@@ -500,7 +460,7 @@ describe("restoring a table from active_games", () => {
 
   test("a table between rounds counts presence at that table: a player online elsewhere is still holding a lobby grace", async (t) => {
     t.after(installClock(fakeClock()));
-    useMemoryTableStores(t, { rows: [[ROOM, row(overHand(players(), ["player_0", "player_1", "player_2"]))]] });
+    useMemoryTableStores(t, { rows: [[ROOM, row(OVER)]] });
     const { rt, cluster } = recordingRuntime();
     cluster.online.add("besi");
     cluster.online.add("carl");
@@ -511,7 +471,7 @@ describe("restoring a table from active_games", () => {
 
   test("a seat whose player is on a peer not confirmed up, as a killed owner's own players are, is held like an absent one", async (t) => {
     t.after(installClock(fakeClock()));
-    useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    useMemoryTableStores(t, { rows: [[ROOM, row()]] });
     const { rt, cluster } = recordingRuntime();
     for (const userId of ["besi", "carl"]) cluster.online.add(userId);
     cluster.unconfirmed.add("carl");
@@ -522,7 +482,7 @@ describe("restoring a table from active_games", () => {
 
   test("between rounds, a player at the table through a peer not confirmed up is held by a lobby grace", async (t) => {
     t.after(installClock(fakeClock()));
-    useMemoryTableStores(t, { rows: [[ROOM, row(overHand(players(), ["player_0", "player_1", "player_2"]))]] });
+    useMemoryTableStores(t, { rows: [[ROOM, row(OVER)]] });
     const { rt, cluster } = recordingRuntime();
     for (const userId of ["besi", "carl"]) {
       cluster.online.add(userId);
@@ -534,7 +494,7 @@ describe("restoring a table from active_games", () => {
   });
 
   test("when the cluster cannot say who is here, no seat is held on a guess", async (t) => {
-    useMemoryTableStores(t, { rows: [[ROOM, row(midRound())]] });
+    useMemoryTableStores(t, { rows: [[ROOM, row()]] });
     const { rt, cluster, sent } = recordingRuntime();
     cluster.down = true;
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "restored");
@@ -543,7 +503,7 @@ describe("restoring a table from active_games", () => {
   });
 
   test("a row that cannot be restored is deleted, and the claim on it is left alone", async (t) => {
-    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, { ...row(midRound()), schemaVersion: 1 }]] });
+    const { rows } = useMemoryTableStores(t, { rows: [[ROOM, { ...row(), schemaVersion: 1 }]] });
     const { rt } = recordingRuntime();
     assert.equal(await rehydrateClaimed(t, rt, ROOM, "ana"), "unrestorable");
     assert.equal(rows.has(ROOM), false);
@@ -552,28 +512,6 @@ describe("restoring a table from active_games", () => {
 });
 
 describe("the sweep for tables nobody holds", () => {
-  const live = (_roomId: string, over: Partial<GameState> = {}, matchOver = false) =>
-    packPersistedState(
-      { ...overHand([human("player_0", "Ana"), human("player_1", "Besi")], []), roundOver: false, ...over },
-      {},
-      0,
-      "AAAAAA",
-      {
-        playerMap: { 0: "ana", 1: "besi" },
-        scores: {},
-        gameMode: "free_for_all",
-        matchLength: "match",
-        matchTarget: 21,
-        maxPlayers: 2,
-        roundsPlayed: 0,
-        endedByVote: false,
-        matchOver,
-        ladder: null,
-        rematchVotes: [],
-      },
-      { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }
-    );
-
   function useCluster(t: TestContext, rows: [string, unknown][], online: string[] | null) {
     useMemoryTableStores(t, { rows });
     const { rt, cluster } = recordingRuntime();
@@ -588,19 +526,19 @@ describe("the sweep for tables nobody holds", () => {
   }
 
   test("wakes a table whose seat is online, as that player", async (t) => {
-    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1")]], ["besi"])), [{ kind: "resume", roomId: "r1", userId: "besi" }]);
+    assert.deepEqual(await sweep(useCluster(t, [["r1", duelRow()]], ["besi"])), [{ kind: "resume", roomId: "r1", userId: "besi" }]);
   });
 
   test("leaves a table alone when nobody sitting at it is online", async (t) => {
-    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1")]], ["stranger"])), []);
+    assert.deepEqual(await sweep(useCluster(t, [["r1", duelRow()]], ["stranger"])), []);
   });
 
   test("wakes a table between the rounds of a match: its vote deadline died with its owner", async (t) => {
-    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1", { roundOver: true })]], ["besi"])), [{ kind: "resume", roomId: "r1", userId: "besi" }]);
+    assert.deepEqual(await sweep(useCluster(t, [["r1", duelRow({ roundOver: true })]], ["besi"])), [{ kind: "resume", roomId: "r1", userId: "besi" }]);
   });
 
   test("leaves a finished match alone: no clock runs at it", async (t) => {
-    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1", { roundOver: true }, true)]], ["besi"])), []);
+    assert.deepEqual(await sweep(useCluster(t, [["r1", duelRow({ roundOver: true }, { matchOver: true })]], ["besi"])), []);
   });
 
   test("leaves a row it cannot restore alone", async (t) => {
@@ -610,15 +548,15 @@ describe("the sweep for tables nobody holds", () => {
   test("leaves a table this process already holds alone", async (t) => {
     activeGames.set("r1", onlineTable({ roomId: "r1" }));
     t.after(() => activeGames.delete("r1"));
-    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1")]], ["besi"])), []);
+    assert.deepEqual(await sweep(useCluster(t, [["r1", duelRow()]], ["besi"])), []);
   });
 
   test("does nothing when the cluster cannot say who is online", async (t) => {
-    assert.deepEqual(await sweep(useCluster(t, [["r1", live("r1")]], null)), []);
+    assert.deepEqual(await sweep(useCluster(t, [["r1", duelRow()]], null)), []);
   });
 
   test("answers whether it may have left a table stranded, so it is asked again", async (t) => {
-    const { rt, routed, cluster } = useCluster(t, [["r1", live("r1")]], []);
+    const { rt, routed, cluster } = useCluster(t, [["r1", duelRow()]], []);
     const stranded = async (online: string[] | null, unconfirmed: string[] = [], answer: Outcome = { ok: true }) => {
       cluster.down = online === null;
       cluster.online.clear();
@@ -641,8 +579,8 @@ describe("the sweep for tables nobody holds", () => {
         t,
         [
           ["r0", { schemaVersion: 1 }],
-          ["r1", live("r1")],
-          ["r2", live("r2")],
+          ["r1", duelRow()],
+          ["r2", duelRow()],
         ],
         ["ana"]
       )

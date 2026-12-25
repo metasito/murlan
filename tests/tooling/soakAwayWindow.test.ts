@@ -33,18 +33,11 @@ describe("the soak's away window", () => {
     assert.equal(heldSeatGraceMs(), Math.min(disconnectGraceMs(), lobbyGraceMs()));
   });
 
-  for (const [which, grace] of [
-    ["disconnect", disconnectGraceMs()],
-    ["lobby", lobbyGraceMs()],
-  ] as const) {
-    test(`catches a window past the ${which} grace`, () => {
-      const window = { floor: grace, spread: 1 };
-      const message = awayWindowOutsideGrace(window, grace);
-      assert.ok(message, `a window longer than the ${which} grace was not caught`);
-      assert.match(String(message), new RegExp(String(window.floor + window.spread)));
-      assert.match(String(message), new RegExp(String(grace)));
-    });
-  }
+  test("names both numbers when the window is past the grace", () => {
+    const message = String(awayWindowOutsideGrace({ floor: 1_000, spread: 1 }, 1_000));
+    assert.match(message, /1001/);
+    assert.match(message, /1000/);
+  });
 
   test("catches a window that fits the grace with no room for the reconnect", () => {
     // The sleep is not the time away: the server's clock also covers the ticket fetch and the

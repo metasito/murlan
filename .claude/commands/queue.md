@@ -157,7 +157,7 @@ then leave through **Leaving C**.
    ```
    Build what it reports partial or missing, failing test first; post what you leave as
    `FIX-NOTES <sha>` under `Completeness left:`. Where wrong, check the code, not memory.
-2. Then commit the last slice, and run `npm run agent:check`.
+2. Then run `ui-review` if a player can see the change (rule 55), commit the last slice, and run `npm run agent:check`.
 3. Write the Definition of done ticked against this head to `.loop-logs/dod-<n>.md`, first line
    `DOD-CHECK <sha>` (`git rev-parse --short HEAD`), then every box:
    `- [x] <box> — <path>:<line> · <test path>:<line> · red: <its failure line before the fix>`.

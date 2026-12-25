@@ -10,6 +10,7 @@ import { openCaptureState } from "./helpers/offlineSeed";
 import { PHONES, type Phone } from "./helpers/phones";
 import { setSafeArea } from "./helpers/safeArea";
 import { HAND_CARD_BOXES, SEAT_LIT } from "./helpers/selectors";
+import { installVirtualClock, jump, jumpingUnder, waitOnHeldClock } from "./helpers/virtualClock";
 import { CAPTURE_STATES, type CaptureState } from "../../lib/captureStates";
 
 type Side = CaptureState["side"];
@@ -24,17 +25,26 @@ interface Laid {
   lit: string[];
 }
 
+/** Before each reading a poll takes: the held clock moves only when it is told to. */
+const GLANCE_MS = 96;
+
+test.beforeEach(async ({ page }) => {
+  await installVirtualClock(page, 1);
+  waitOnHeldClock(page);
+});
+
 const stateById = (id: string) => CAPTURE_STATES.find((s) => s.id === id)!;
 
 /** Reduced motion: the light stands where it goes, and there is no deal to wait out. */
 async function openStill(page: Page, baseURL: string, phone: Phone, state: CaptureState): Promise<void> {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: phone.width, height: phone.height });
-  await openCaptureState(page, baseURL, state);
+  await jumpingUnder(page, () => openCaptureState(page, baseURL, state), { navigates: true });
 }
 
-const laidOut = (page: Page): Promise<Laid> =>
-  page.evaluate(
+const laidOut = async (page: Page): Promise<Laid> => {
+  await jump(page, GLANCE_MS);
+  return page.evaluate(
     async ({ hand, seatLit }) => {
       const one = (sel: string) => {
         const el = document.querySelector<HTMLElement>(sel);
@@ -62,7 +72,7 @@ const laidOut = (page: Page): Promise<Laid> =>
       } else {
         const trace = (window as unknown as { murlanTrace: { start(): void; frames: { lamp?: { x: number; y: number } | null }[] } }).murlanTrace;
         trace.start();
-        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        for (let i = 0; i < 2; i++) await window.murlanJump(16);
         light = trace.frames.at(-1)?.lamp;
         if (!light) throw new Error("the table has no light on the seat on move");
       }
@@ -75,6 +85,7 @@ const laidOut = (page: Page): Promise<Laid> =>
     },
     { hand: '[data-testid="hand-zone"]', seatLit: SEAT_LIT }
   );
+};
 
 /** "To the nearest point." */
 const NEAREST_PT = 0.5;
@@ -95,15 +106,19 @@ function astray({ seats, pile, light, lit }: Laid, side: Side, height: number): 
     : `the ${side} seat is on move; lit: "${lit}", its light ${way.toFixed(3)} of the way to the pile and ${aside.toFixed(1)} pt aside of ${room.toFixed(1)}`;
 }
 
+/** One failure leaves the other states of its table still judged. */
+const soft = expect.configure({ soft: true });
+
 const expectLightOn = (page: Page, side: Side, where: string) =>
-  expect.poll(async () => astray(await laidOut(page), side, page.viewportSize()!.height), { message: where, timeout: 10_000 }).toBeNull();
+  soft.poll(async () => astray(await laidOut(page), side, page.viewportSize()!.height), { message: where, timeout: 10_000 }).toBeNull();
 
 for (const phone of PHONES) {
-  for (const state of CAPTURE_STATES) {
-    test(`${phone.name}: the turn's light lies at the seat on move, and every seat and hand stay on screen: ${state.id}`, async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
+  test(`${phone.name}: the turn's light lies at the seat on move, and every seat and hand stay on screen, in every capture state`, async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    for (const state of CAPTURE_STATES) {
+      const at = `${phone.name}, ${state.id}`;
       await openStill(page, baseURL!, phone, state);
-      await expectLightOn(page, state.side, `${phone.name}, ${state.id}`);
+      await expectLightOn(page, state.side, at);
 
       const boxes = await page.evaluate((handBoxes) => {
         const rects = (sel: string) =>
@@ -114,20 +129,20 @@ for (const phone of PHONES) {
         return { seats: rects('[data-testid="top-seat"], [data-testid="side-seat-left"], [data-testid="side-seat-right"]'), cards: rects(handBoxes) };
       }, HAND_CARD_BOXES);
 
-      expect(boxes.cards.length, "the viewer's own hand did not render").toBeGreaterThan(0);
+      soft(boxes.cards.length, `${at}: the viewer's own hand did not render`).toBeGreaterThan(0);
       for (const c of boxes.cards) {
-        expect(c.right, "a hand card sits off the left edge").toBeGreaterThan(0);
-        expect(c.left, "a hand card sits off the right edge").toBeLessThan(phone.width);
-        expect(c.top, "a hand card sits below the bottom edge").toBeLessThan(phone.height);
+        soft(c.right, `${at}: a hand card sits off the left edge`).toBeGreaterThan(0);
+        soft(c.left, `${at}: a hand card sits off the right edge`).toBeLessThan(phone.width);
+        soft(c.top, `${at}: a hand card sits below the bottom edge`).toBeLessThan(phone.height);
       }
-      expect(boxes.seats, "a four-player table draws three opponents").toHaveLength(3);
+      soft(boxes.seats, `${at}: a four-player table draws three opponents`).toHaveLength(3);
       for (const s of boxes.seats) {
-        expect(s.w, "a seat rendered with no width").toBeGreaterThan(0);
-        expect(s.right).toBeGreaterThan(0);
-        expect(s.left).toBeLessThan(phone.width);
+        soft(s.w, `${at}: a seat rendered with no width`).toBeGreaterThan(0);
+        soft(s.right, `${at}: a seat sits off the left edge`).toBeGreaterThan(0);
+        soft(s.left, `${at}: a seat sits off the right edge`).toBeLessThan(phone.width);
       }
-    });
-  }
+    }
+  });
 }
 
 test("the light goes with its seat when the window changes under it", async ({ page, baseURL }) => {

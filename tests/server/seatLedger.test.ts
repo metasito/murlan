@@ -11,32 +11,15 @@ import { seatTotal } from "../../server/game/onlineGameLogic.ts";
 import { applyRoundFold, rollForward } from "../../server/game/matchLedger.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
-import type { GameState, Player } from "../../lib/game/gameEngine.ts";
 import type { ReplayMove } from "../../lib/game/replay.ts";
 import type { VacatedSeat } from "../../shared/persistedEnvelope.ts";
-import { aThreePlayed, card } from "../support/game.ts";
-
-function player(id: string, name: string, type: Player["type"] = "human"): Player {
-  return { id, name, hand: [], type };
-}
+import { card, midRound, seat, seated } from "../support/game.ts";
 
 function table(overrides: Partial<OnlineGameState> = {}): OnlineGameState {
-  const gameState: GameState = {
-    players: [player("p0", "Alice"), player("p1", "Drita"), player("p2", "Carl", "bot")],
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: -1,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: false,
-    finishingOrder: [],
-    openingCard: null,
-    playedRanks: aThreePlayed(),
-    lastMove: { seq: 0, kind: "deal" },
-  };
+  const players = [...seated("Alice", "Drita"), seat(2, [], { name: "Carl", type: "bot" })];
   return onlineTable({
     roomId: "seat-ledger-room",
-    gameState,
+    gameState: midRound({ players }),
     playerMap: { 0: "u-alice", 1: "u-drita" },
     cumulativeScores: { "u-alice": 4, "u-drita": 7, "bot:2": 3 },
     ...overrides,

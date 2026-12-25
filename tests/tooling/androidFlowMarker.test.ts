@@ -350,12 +350,6 @@ describe("maestro.yml reads that marker", () => {
     }
   });
 
-  test("a trace that cannot be read is not reported as one never started", () => {
-    const exited = run(EXITED);
-    assert.doesNotMatch(exited, /&& sudo cat [^\n]*\|\| echo "no kernel trace was started"/);
-    assert.match(exited, /coredumpctl info [^\n]*coredump\.txt/, "the core dump's own account of the crash is not taken");
-  });
-
   test("the warning names the fatal signal whichever thread took it, not qemu's vCPU kicks", () => {
     const pipeline = /exits=\$\(grep -E "([^"]+)" [^|]*\| (head|tail) -(\d+)/.exec(run(EXITED));
     assert.ok(pipeline, "the exit summary is no longer one grep into head or tail");

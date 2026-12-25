@@ -36,6 +36,14 @@
 /tools/ci/scope*.mjs                                 @rotonmeta
 /tests/tooling/testVerdict.test.ts                   @rotonmeta
 /.github/workflows/ci.yml                            @rotonmeta
+/.github/actions/upload/action.yml                   @rotonmeta
+/tests/tooling/ciGate.test.ts                        @rotonmeta
+/tests/tooling/e2eBudget.test.ts                     @rotonmeta
+/tests/tooling/e2eShardSplit.test.ts                 @rotonmeta
+/tests/tooling/nativeBudget.test.ts                  @rotonmeta
+/tests/tooling/regen.test.ts                         @rotonmeta
+/tests/tooling/testReportComplete.test.ts            @rotonmeta
+/tests/tooling/timingsCommit.test.ts                 @rotonmeta
 package.json                                         @rotonmeta
 /scripts/nodeTest.mjs                                @rotonmeta
 jest.config.js                                       @rotonmeta
@@ -73,3 +81,4 @@ jest.config.js                                       @rotonmeta
 /tests/e2e/seatNameContrast.spec.ts                  @rotonmeta
 /tests/tooling/litFloor.test.ts                      @rotonmeta
 /docs/GAME-RULES.md                                  @rotonmeta
+/docs/GAME-DECISIONS.md                              @rotonmeta

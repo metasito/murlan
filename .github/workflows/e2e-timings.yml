@@ -7,6 +7,8 @@ on:
   workflow_run:
     workflows: [CI]
     types: [completed]
+    # A scheduled run is always main's; without this every pull request's CI leaves a skipped run here.
+    branches: [main]
 
 permissions:
   contents: read

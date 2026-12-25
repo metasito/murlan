@@ -26,14 +26,11 @@ function invite(inviterId: string, inviteeId: string, ageMs = 0): SeatInvite {
 
 const base = { now: NOW, holdMs: HOLD_MS };
 
+const inTeams = (seated: SeatedPlayer[], ...invites: SeatInvite[]) => ({ ...base, room: teamsRoom, seated, invites });
+
 describe("a seat held for an invited friend", () => {
   test("is the seat on the inviter's own side", () => {
-    const held = heldSeats({
-      ...base,
-      room: teamsRoom,
-      seated: seats(["host", 0]),
-      invites: [invite("host", "friend")],
-    });
+    const held = heldSeats(inTeams(seats(["host", 0]), invite("host", "friend")));
     assert.deepEqual(
       held.map((h) => h.seatIndex),
       [2],
@@ -47,12 +44,7 @@ describe("a seat held for an invited friend", () => {
   });
 
   test("holds the partner seat of whichever seat the inviter is in", () => {
-    const held = heldSeats({
-      ...base,
-      room: teamsRoom,
-      seated: seats(["stranger", 0], ["host", 1]),
-      invites: [invite("host", "friend")],
-    });
+    const held = heldSeats(inTeams(seats(["stranger", 0], ["host", 1]), invite("host", "friend")));
     assert.deepEqual(held.map((h) => h.seatIndex), [3]);
   });
 
@@ -74,26 +66,14 @@ describe("a seat held for an invited friend", () => {
 
   test("is the seat the friend gets when they arrive", () => {
     assert.equal(
-      seatForClaim({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["host", 0], ["strangerA", 1], ["strangerB", 3]),
-        invites: [invite("host", "friend")],
-        userId: "friend",
-      }),
+      seatForClaim({ ...inTeams(seats(["host", 0], ["strangerA", 1], ["strangerB", 3]), invite("host", "friend")), userId: "friend" }),
       2
     );
   });
 
   test("refuses a stranger outright when every free seat is held", () => {
     assert.equal(
-      seatForClaim({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["host", 0]),
-        invites: [invite("host", "a"), invite("host", "b"), invite("host", "c")],
-        userId: "stranger",
-      }),
+      seatForClaim({ ...inTeams(seats(["host", 0]), invite("host", "a"), invite("host", "b"), invite("host", "c")), userId: "stranger" }),
       null,
       "four friends: three seats held, nothing left to give away"
     );
@@ -102,13 +82,7 @@ describe("a seat held for an invited friend", () => {
   test("lapses when the invite is older than the hold", () => {
     // The last free seat, so the hold is the only thing that can refuse the
     // stranger and its lapsing is the only thing that can let them in.
-    const input = (ageMs: number) => ({
-      ...base,
-      room: teamsRoom,
-      seated: seats(["host", 0], ["strangerA", 1], ["strangerB", 3]),
-      invites: [invite("host", "friend", ageMs)],
-      userId: "latecomer",
-    });
+    const input = (ageMs: number) => ({ ...inTeams(seats(["host", 0], ["strangerA", 1], ["strangerB", 3]), invite("host", "friend", ageMs)), userId: "latecomer" });
     assert.equal(seatForClaim(input(0)), null, "held, so there is nothing to give");
     assert.deepEqual(heldSeats(input(HOLD_MS + 1)), [], "two minutes on, the hold is gone");
     assert.equal(
@@ -120,46 +94,26 @@ describe("a seat held for an invited friend", () => {
 
   test("holds up to the last millisecond and not past it", () => {
     const held = (ageMs: number) =>
-      heldSeats({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["host", 0]),
-        invites: [invite("host", "friend", ageMs)],
-      });
+      heldSeats(inTeams(seats(["host", 0]), invite("host", "friend", ageMs)));
     assert.equal(held(HOLD_MS - 1).length, 1, "one millisecond left is still held");
     assert.equal(held(HOLD_MS).length, 0, "and the millisecond it runs out it is not");
   });
 
   test("reports when the hold ends, so the room can stop promising it", () => {
-    const [hold] = heldSeats({
-      ...base,
-      room: teamsRoom,
-      seated: seats(["host", 0]),
-      invites: [invite("host", "friend", 30_000)],
-    });
+    const [hold] = heldSeats(inTeams(seats(["host", 0]), invite("host", "friend", 30_000)));
     assert.equal(hold?.expiresAt, NOW + HOLD_MS - 30_000);
   });
 
   test("stops holding a seat for someone who has already sat down", () => {
     assert.deepEqual(
-      heldSeats({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["host", 0], ["friend", 2]),
-        invites: [invite("host", "friend")],
-      }),
+      heldSeats(inTeams(seats(["host", 0], ["friend", 2]), invite("host", "friend"))),
       [],
       "the invite outlives the arrival; the hold must not"
     );
   });
 
   test("goes to the friend invited first when two compete for the inviter's side", () => {
-    const held = heldSeats({
-      ...base,
-      room: teamsRoom,
-      seated: seats(["host", 0], ["stranger", 1]),
-      invites: [invite("host", "second", 0), invite("host", "first", 60_000)],
-    });
+    const held = heldSeats(inTeams(seats(["host", 0], ["stranger", 1]), invite("host", "second", 0), invite("host", "first", 60_000)));
     assert.deepEqual(
       held.map((h) => [h.inviteeId, h.seatIndex]),
       [
@@ -170,22 +124,12 @@ describe("a seat held for an invited friend", () => {
   });
 
   test("is one seat for a friend two players invited", () => {
-    const held = heldSeats({
-      ...base,
-      room: teamsRoom,
-      seated: seats(["host", 0], ["guest", 1]),
-      invites: [invite("host", "friend"), invite("guest", "friend")],
-    });
+    const held = heldSeats(inTeams(seats(["host", 0], ["guest", 1]), invite("host", "friend"), invite("guest", "friend")));
     assert.deepEqual(held.map((h) => [h.inviteeId, h.seatIndex]), [["friend", 2]]);
   });
 
   test("is held for no more friends than there are free seats", () => {
-    const held = heldSeats({
-      ...base,
-      room: teamsRoom,
-      seated: seats(["host", 0]),
-      invites: [invite("host", "a"), invite("host", "b"), invite("host", "c"), invite("host", "d")],
-    });
+    const held = heldSeats(inTeams(seats(["host", 0]), invite("host", "a"), invite("host", "b"), invite("host", "c"), invite("host", "d")));
     assert.deepEqual(
       held.map((h) => h.seatIndex).sort(),
       [1, 2, 3],
@@ -221,13 +165,7 @@ describe("a seat held for an invited friend", () => {
 describe("the seat a newcomer is given", () => {
   test("is on the side with fewer players, not the lowest free index", () => {
     assert.equal(
-      seatForClaim({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["a", 2]),
-        invites: [],
-        userId: "b",
-      }),
+      seatForClaim({ ...inTeams(seats(["a", 2])), userId: "b" }),
       1,
       "seat 0 is free and is the side seat 2 is already on"
     );
@@ -235,13 +173,7 @@ describe("the seat a newcomer is given", () => {
 
   test("is the lowest free seat when the sides are level", () => {
     assert.equal(
-      seatForClaim({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["a", 1]),
-        invites: [],
-        userId: "b",
-      }),
+      seatForClaim({ ...inTeams(seats(["a", 1])), userId: "b" }),
       0
     );
   });
@@ -261,13 +193,7 @@ describe("the seat a newcomer is given", () => {
 
   test("is null when the room is full", () => {
     assert.equal(
-      seatForClaim({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["a", 0], ["b", 1], ["c", 2], ["d", 3]),
-        invites: [],
-        userId: "e",
-      }),
+      seatForClaim({ ...inTeams(seats(["a", 0], ["b", 1], ["c", 2], ["d", 3])), userId: "e" }),
       null
     );
   });
@@ -328,14 +254,6 @@ describe("what a released seat does to its room", () => {
       settleRelease({ status: "waiting", hostUserId: "a" }, "d", [seat("a", 0), seat("b", 1), seat("c", 2)]),
       { emptied: false, wasHost: false, set: null }
     );
-  });
-
-  test("a guest leaving changes nothing about who holds the room", () => {
-    assert.deepEqual(settleRelease({ status: "waiting", hostUserId: "a" }, "b", [seat("a", 0)]), {
-      emptied: false,
-      wasHost: false,
-      set: null,
-    });
   });
 });
 

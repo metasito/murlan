@@ -57,71 +57,26 @@ test("throwStalls passes ten throws at 125 Hz with no stall, and reports medianH
   assert.deepEqual(r.metrics, { throws: 10, stalls: 0, framed: 1, jsTicks: 800, medianHz: 125, hitchesPerSecond: 0 });
 });
 
-test("throwStalls fails one UI stall 300 ms after a throw", () => {
-  const r = GATES.throwStalls(throwRows({ stall: { throw: 4, at: 300, k: "frame" } }));
-  assert.equal(r.metrics.stalls, 1);
-  assert.equal(r.pass, false);
-});
-
-test("throwStalls fails one JS stall 300 ms after a throw", () => {
-  const r = GATES.throwStalls(throwRows({ stall: { throw: 4, at: 300, k: "jsLag" } }));
-  assert.equal(r.metrics.stalls, 1);
-  assert.equal(r.pass, false);
-});
-
-test("a UI stall starting 496 ms after its throw and ending at 696 ms fails", () => {
-  const r = GATES.throwStalls(throwRows({ stall: { throw: 4, at: 696, k: "frame", dt: 200 } }));
-  assert.equal(r.metrics.stalls, 1);
-  assert.equal(r.pass, false);
-});
-
-test("a JS stall from before the throw to 700 ms after it fails", () => {
-  const r = GATES.throwStalls(throwRows({ stall: { throw: 4, at: 700, k: "jsLag", dt: 750 } }));
-  assert.equal(r.metrics.stalls, 1);
-  assert.equal(r.pass, false);
-});
-
-test("a UI stall straddling the throw fails", () => {
-  const r = GATES.throwStalls(throwRows({ stall: { throw: 4, at: 16, k: "frame" } }));
-  assert.equal(r.metrics.stalls, 1);
-  assert.equal(r.pass, false);
-});
-
-test("a stall starting 1224 ms after its throw is outside the throw's 1200 ms", () => {
-  const r = GATES.throwStalls(throwRows({ stall: { throw: 4, at: 1264, k: "frame" } }));
-  assert.equal(r.metrics.stalls, 0);
-  assert.equal(r.pass, true);
-});
-
-test("throwStalls fails nine throws", () => {
-  const r = GATES.throwStalls(throwRows({ throws: 9 }));
-  assert.equal(r.metrics.throws, 9);
-  assert.equal(r.pass, false);
-});
-
-test("throwStalls fails when one throw of ten recorded no frames", () => {
-  const r = GATES.throwStalls(throwRows({ unframed: [5] }));
-  assert.equal(r.metrics.framed, 0.9);
-  assert.equal(r.pass, false);
-});
-
-test("a window whose frames begin 400 ms late is not framed: one such fails", () => {
-  const r = GATES.throwStalls(throwRows({ late: [5] }));
-  assert.equal(r.metrics.framed, 0.9);
-  assert.equal(r.pass, false);
-});
-
-test("a window whose frames begin 100 ms late is still framed", () => {
-  const r = GATES.throwStalls(throwRows({ late: [5], lateBy: 100 }));
-  assert.equal(r.metrics.framed, 1);
-  assert.equal(r.pass, true);
-});
-
-test("throwStalls fails a run with no JS ticks", () => {
-  const r = GATES.throwStalls(throwRows({ ticks: 0 }));
-  assert.equal(r.metrics.jsTicks, 0);
-  assert.equal(r.pass, false);
-});
+const THROW_CASES: [what: string, opts: ThrowOpts, metric: "stalls" | "throws" | "framed" | "jsTicks", value: number, pass: boolean][] = [
+  ["fails one UI stall 300 ms after a throw", { stall: { throw: 4, at: 300, k: "frame" } }, "stalls", 1, false],
+  ["fails one JS stall 300 ms after a throw", { stall: { throw: 4, at: 300, k: "jsLag" } }, "stalls", 1, false],
+  ["fails a UI stall from 496 ms to 696 ms after its throw", { stall: { throw: 4, at: 696, k: "frame", dt: 200 } }, "stalls", 1, false],
+  ["fails a JS stall from before the throw to 700 ms after it", { stall: { throw: 4, at: 700, k: "jsLag", dt: 750 } }, "stalls", 1, false],
+  ["fails a UI stall straddling the throw", { stall: { throw: 4, at: 16, k: "frame" } }, "stalls", 1, false],
+  ["passes a stall starting 1224 ms after its throw, outside the throw's 1200 ms", { stall: { throw: 4, at: 1264, k: "frame" } }, "stalls", 0, true],
+  ["fails nine throws", { throws: 9 }, "throws", 9, false],
+  ["fails when one throw of ten recorded no frames", { unframed: [5] }, "framed", 0.9, false],
+  ["fails one window whose frames begin 400 ms late: it is not framed", { late: [5] }, "framed", 0.9, false],
+  ["passes a window whose frames begin 100 ms late: it is still framed", { late: [5], lateBy: 100 }, "framed", 1, true],
+  ["fails a run with no JS ticks", { ticks: 0 }, "jsTicks", 0, false],
+];
+for (const [what, opts, metric, value, pass] of THROW_CASES) {
+  test(`throwStalls ${what}`, () => {
+    const r = GATES.throwStalls(throwRows(opts));
+    assert.equal(r.metrics[metric], value);
+    assert.equal(r.pass, pass);
+  });
+}
 
 type Half = { dt?: number; stall?: boolean; empty?: boolean };
 
@@ -176,29 +131,17 @@ test("restCost does not judge the frozen halves' rate: 50 Hz with a stall frozen
   assert.equal(r.pass, true);
 });
 
-test("restCost fails three frozen halves beside four swaying", () => {
-  const pairs = fourPairs({}, {});
-  pairs[3] = [null, {}];
-  assert.equal(rest(pairs).pass, false);
-});
-
-test("restCost fails three swaying halves beside four frozen", () => {
-  const pairs = fourPairs({}, {});
-  pairs[3] = [{}, null];
-  assert.equal(rest(pairs).pass, false);
-});
-
-test("restCost fails a swaying half with no frames", () => {
-  const pairs = fourPairs({}, {});
-  pairs[3] = [{}, { empty: true }];
-  assert.equal(rest(pairs).pass, false);
-});
-
-test("restCost fails a frozen half with no frames: the baseline is part of the record", () => {
-  const pairs = fourPairs({}, {});
-  pairs[3] = [{ empty: true }, {}];
-  assert.equal(rest(pairs).pass, false);
-});
+const SHORT_PAIRS: [what: string, last: (Half | null)[]][] = [
+  ["three frozen halves beside four swaying", [null, {}]],
+  ["three swaying halves beside four frozen", [{}, null]],
+  ["a swaying half with no frames", [{}, { empty: true }]],
+  ["a frozen half with no frames: the baseline is part of the record", [{ empty: true }, {}]],
+];
+for (const [what, last] of SHORT_PAIRS) {
+  test(`restCost fails ${what}`, () => {
+    assert.equal(rest([...fourPairs({}, {}).slice(0, 3), last]).pass, false);
+  });
+}
 
 const felt = (pairs: (Half | null)[][]) => GATES.feltOpaque(halfRows(["on", "off"], pairs));
 

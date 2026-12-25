@@ -21,8 +21,9 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
-import { aThreePlayed, card, seat, state } from "../support/game.ts";
+import { card, midRound, seat } from "../support/game.ts";
 import { scraped } from "../helpers/scrape.ts";
+import { turns } from "../helpers/turns.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import type { GameState } from "../../lib/game/gameEngine.ts";
 
@@ -39,16 +40,12 @@ afterEach(() => {
 const act = (action: Record<string, unknown>) => ({ id: "a1", roomId: ROOM, ...action }) as unknown as TableAction;
 
 function round(over: Partial<GameState> = {}): GameState {
-  return state({
+  return midRound({
     players: [
       seat(0, [card("5", "spades")], { name: "Ana" }),
       seat(1, [card("6", "spades")], { name: "Besi" }),
       seat(2, [card("7", "spades")], { name: "Carl" }),
     ],
-    currentTurnIndex: 0,
-    lastPlayedBy: -1,
-    openingCard: null,
-    playedRanks: aThreePlayed(),
     ...over,
   });
 }
@@ -461,7 +458,7 @@ describe("a seat lost", () => {
       if (where === "unconfirmed") harness.cluster.unconfirmed.add("besi");
       harness.sent.length = 0;
       clock.advance(60_000);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await turns();
       return { ...harness, game, release };
     }
 
@@ -512,7 +509,7 @@ describe("a seat lost", () => {
 
       cluster.unconfirmed.delete("besi");
       grace.clock.advance(INSTANCE_TTL_MS);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await turns();
       const back = sent.find((e) => e.event === "game:player_reconnected");
       assert.deepEqual(back?.to, { room: ROOM }, "the room's disconnected banner for besi is never taken down");
       assert.equal((back?.payload as { userId?: string } | undefined)?.userId, "besi");
@@ -528,13 +525,13 @@ describe("a seat lost", () => {
         throw new Error("Redis unreachable");
       };
       grace.clock.advance(60_000);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await turns();
       const { game } = grace;
       assert.deepEqual(game.playerMap, { 0: "ana", 1: "besi", 2: "carl" });
 
       rt.presence.isAtTable = atTable;
       grace.clock.advance(INSTANCE_TTL_MS);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await turns();
       assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
     });
 
@@ -549,53 +546,47 @@ describe("a seat lost", () => {
         const atTable = rt.presence.isAtTable;
         rt.presence.isAtTable = unanswered;
         clock.advance(60_000);
-        for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+        await turns();
 
         rt.presence.isAtTable = atTable;
         assert.deepEqual(await applyTableAction(rt, gone("besi")), { ok: true });
         assert.equal(disconnects(sent).length, 1);
         clock.advance(INSTANCE_TTL_MS);
-        for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+        await turns();
         assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
       });
     }
 
-    test("a rejoin that lands while the expiry is asking ends the grace, and an answer that cannot say does not arm it again", async (t) => {
-      const grace = useGrace(t, { where: "unconfirmed" });
-      const { rt } = grace.harness;
+    /** besi's grace run out, its read of where they are left waiting for `answer`. */
+    async function expiryAsking({ clock, harness }: ReturnType<typeof useGrace>) {
+      const { rt, cluster } = harness;
       await applyTableAction(rt, gone("besi"));
       let answer: ((at: boolean | null) => void) | undefined;
       const atTable = rt.presence.isAtTable;
       rt.presence.isAtTable = (userId, roomId) =>
         answer ? atTable(userId, roomId) : new Promise((resolve) => (answer = resolve));
-      grace.clock.advance(60_000);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      clock.advance(60_000);
+      await turns();
       assert.ok(answer, "the expiry never asked");
+      return { rt, cluster, answer };
+    }
 
-      grace.harness.cluster.atTable.set("besi", new Set([ROOM]));
+    test("a rejoin that lands while the expiry is asking ends the grace, and an answer that cannot say does not arm it again", async (t) => {
+      const { rt, cluster, answer } = await expiryAsking(useGrace(t, { where: "unconfirmed" }));
+      cluster.atTable.set("besi", new Set([ROOM]));
       await applyTableAction(rt, act({ kind: "rejoin", userId: "besi" }));
       answer(null);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await turns();
       assert.equal(pending("disconnect", seatKey(ROOM, "besi")), false, "a grace the rejoin cleared was armed again on the player now seated");
     });
 
     test("a drop that lands while the expiry is asking arms a fresh grace, which the read that began before it cannot end", async (t) => {
-      const grace = useGrace(t, { where: "unconfirmed" });
-      const { rt, cluster } = grace.harness;
-      await applyTableAction(rt, gone("besi"));
-      let answer: ((at: boolean | null) => void) | undefined;
-      const atTable = rt.presence.isAtTable;
-      rt.presence.isAtTable = (userId, roomId) =>
-        answer ? atTable(userId, roomId) : new Promise((resolve) => (answer = resolve));
-      grace.clock.advance(60_000);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
-      assert.ok(answer, "the expiry never asked");
-
+      const { rt, cluster, answer } = await expiryAsking(useGrace(t, { where: "unconfirmed" }));
       cluster.atTable.delete("besi");
       cluster.unconfirmed.delete("besi");
       await applyTableAction(rt, gone("besi"));
       answer(true);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await turns();
       assert.equal(pending("disconnect", seatKey(ROOM, "besi")), true, "a player who dropped again holds the seat with no grace running");
     });
 
@@ -605,7 +596,7 @@ describe("a seat lost", () => {
       cluster.atTable.delete("besi");
       cluster.unconfirmed.delete("besi");
       grace.clock.advance(INSTANCE_TTL_MS);
-      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+      await turns();
       assert.deepEqual(game.playerMap, { 0: "ana", 2: "carl" });
       assert.deepEqual(release.mock.calls.map((c) => c.arguments), [[ROOM, "besi"]]);
     });
