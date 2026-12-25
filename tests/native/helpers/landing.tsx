@@ -114,10 +114,11 @@ export function useFeedbackOnTimeline({
   currentTurnIndex = 0,
   pileIsOurs = false,
   viewerSeat = 0,
+  spectating = false,
   ...state
-}: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs' | 'viewerSeat'> & { currentTurnIndex?: number; pileIsOurs?: boolean; viewerSeat?: number }) {
+}: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs' | 'viewerSeat' | 'spectating'> & { currentTurnIndex?: number; pileIsOurs?: boolean; viewerSeat?: number; spectating?: boolean }) {
   const timeline = useTableTimeline();
-  const feedback = useTableFeedback({ ...state, pileIsOurs, viewerSeat, timeline });
+  const feedback = useTableFeedback({ ...state, pileIsOurs, viewerSeat, spectating, timeline });
   const shownTurnIndex = useShownTurn(currentTurnIndex, timeline);
   useEffect(() => timeline.flush());
   return { ...feedback, shownTurnIndex };

@@ -1,17 +1,16 @@
-import React, { useEffect, type ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Animated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { SlabKey } from "@/components/parts/Slab";
+import { useLanding } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useOwnedValue } from "@/lib/motion";
-import { Enamel, IconSize, Motion, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const CARD_MAX_W = 420;
+/** What a face at its left adds to it. */
+const FACE_W = 60;
 const CLOSE = 36;
-/** It lands from a little smaller and lower, solid after this part of the way. */
-const LANDING = { lower: 14, smaller: 0.06, solid: 0.2 };
 
 /** Where a dialog stands, on the ground AppModal darkens under it. */
 export const dialogBackdrop: ViewStyle = {
@@ -42,29 +41,25 @@ export function DialogTitle({ title, lines, close, lead, style }: { title: strin
  * The one card every dialog is: a wide slab of black enamel, landing in its place. A Modal's own host
  * view is not an accessibility element on iOS, so this is what confines VoiceOver to the dialog.
  */
-export function DialogCard({ title, titleLines, close, lead, style, children }: {
+export function DialogCard({ title, titleLines, close, lead, face, style, children }: {
   title: string;
   titleLines?: number;
   /** Stands before the title: whose dialog it is. */
   lead?: ReactNode;
   close?: { label: string; onPress: () => void };
+  /** Whom it is about, in the slab at the left of everything it says. */
+  face?: ReactNode;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const reduceMotion = usePrefersReducedMotion();
-  // Not `entering`: on the web a Keyframe fixes the card's place and size for good once it has played, and its body can still change.
-  const landed = useOwnedValue(reduceMotion ? 1 : 0);
-  useEffect(() => {
-    if (!reduceMotion) landed.set(withTiming(1, { duration: Motion.duration.shift, easing: Easing.out(Easing.cubic) }));
-  }, [landed, reduceMotion]);
-  const lands = useAnimatedStyle(() => {
-    const left = 1 - landed.get();
-    return { opacity: Math.min(1, landed.get() / LANDING.solid), transform: [{ translateY: left * LANDING.lower }, { scale: 1 - left * LANDING.smaller }] };
-  });
+  const lands = useLanding();
   return (
-    <Animated.View style={[styles.card, style, lands]} accessibilityViewIsModal accessibilityRole="none">
-      <DialogTitle title={title} lines={titleLines} close={close} lead={lead} />
-      {children}
+    <Animated.View style={[styles.card, face !== undefined && styles.faced, style, lands]} accessibilityViewIsModal accessibilityRole="none">
+      {face}
+      <View style={[styles.says, face !== undefined && styles.beside]}>
+        <DialogTitle title={title} lines={titleLines} close={close} lead={lead} />
+        {children}
+      </View>
     </Animated.View>
   );
 }
@@ -76,8 +71,10 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     ...Surface.ground,
     padding: Spacing.lg,
-    gap: Spacing.cosy,
   },
+  faced: { flexDirection: "row", alignItems: "center", gap: Spacing.roomy, maxWidth: CARD_MAX_W + FACE_W },
+  says: { flexShrink: 1, gap: Spacing.cosy },
+  beside: { flex: 1 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   titleRowClosable: { minHeight: TOUCH_TARGET_MIN, marginTop: -Spacing.sm, marginRight: -Spacing.sm },
   title: { ...Type.heading, flex: 1 },

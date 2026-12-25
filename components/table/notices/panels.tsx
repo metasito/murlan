@@ -1,14 +1,11 @@
 import { useState } from "react";
-import { View } from "react-native";
 import { useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { TFn, TnFn } from "@/lib/i18n";
-import { useTranslation } from "@/lib/i18n";
-import { a11yHidden, A11yStatus } from "@/lib/a11y";
+import { A11yStatus } from "@/lib/a11y";
 import { positionLabel } from "@/lib/placement";
 import type { PillRow } from "@/lib/game/scorePill";
 import { roundNoteShown } from "@/lib/timeline/roundEnding";
-import { NoticeLine, TableNotice } from "../TableNotice";
 
 const roundHeadline = (place: number, name: string | undefined, t: TFn) =>
   name === undefined ? t("gameTable.roundFinished", { position: positionLabel(place, t) }) : t("gameTable.roundFinishedNamed", { name, position: positionLabel(place, t) });
@@ -19,9 +16,8 @@ export function roundResultSpoken(place: number, row: Pick<PillRow, "gain" | "to
   return row ? `${headline}. ${tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })}` : headline;
 }
 
-/** Where the viewer, or whoever is named, finished the round, in a line on the cloth under the podium. */
-export function RoundResultNote({ place, name, scale, room, spoken, ending }: { place: number; name?: string; scale: number; room?: number; spoken: string; ending: SharedValue<number> }) {
-  const { t } = useTranslation();
+/** What the round gave, `spoken`, as the counting is done. */
+export function RoundResultSpoken({ spoken, ending }: { spoken: string; ending: SharedValue<number> }) {
   const [read, setRead] = useState(false);
   useAnimatedReaction(
     () => roundNoteShown(ending.value) >= 1,
@@ -29,14 +25,5 @@ export function RoundResultNote({ place, name, scale, room, spoken, ending }: { 
       if (shown !== was) scheduleOnRN(setRead, shown);
     }
   );
-  return (
-    <>
-      <A11yStatus label={read ? spoken : ""} />
-      <View {...a11yHidden()}>
-        <TableNotice kind="roundResult" tone="neutral" scale={scale} room={room} still>
-          <NoticeLine line="main">{roundHeadline(place, name, t)}</NoticeLine>
-        </TableNotice>
-      </View>
-    </>
-  );
+  return <A11yStatus label={read ? spoken : ""} />;
 }

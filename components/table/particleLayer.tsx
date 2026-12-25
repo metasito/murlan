@@ -1,35 +1,27 @@
-// The native effects layer: one Skia <Atlas> for the particles and two circles for each of a bomb's rings, stepped on the
-// UI thread in one frame callback that is released while nothing flies. The web's is `particleLayer.web.tsx`.
+// The native effects layer: one Skia <Atlas>, stepped on the UI
+// thread in one frame callback that is released while nothing flies. The web's is `particleLayer.web.tsx`.
 import { useCallback, useImperativeHandle, useState } from "react";
 import { StyleSheet } from "react-native";
 import {
   Atlas,
-  BlurStyle,
   Canvas,
-  Circle,
-  Group,
-  PaintStyle,
-  rect,
-  rrect,
   Skia,
-  StrokeCap,
   TileMode,
   useColorBuffer,
   useRectBuffer,
   useRSXformBuffer,
   type SkImage,
 } from "@shopify/react-native-skia";
-import { useDerivedValue, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
+import { useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { isBombTier } from "@/components/impact";
-import { RingLook } from "@/lib/theme";
 import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, type EffectsProps } from "./effects";
 import { PARTICLE_BUDGET } from "./particles";
-import { CELLS, D, DRAW_STRIDE, ENAMEL, HALO, pieceFaces, SHEET, SPARK_LEN } from "./particleSprites";
+import { CELLS, D, DRAW_STRIDE, ENAMEL, pieceFaces, SHEET } from "./particleSprites";
 import { useLandingReaction } from "./useLandingReaction";
 
 function bakeSheet(): SkImage | null {
@@ -59,52 +51,31 @@ function bakeSheet(): SkImage | null {
           canvas.restore();
         }
       });
-    } else if (cell.shape === "spark") {
-      paint.setStyle(PaintStyle.Stroke);
-      paint.setStrokeWidth(2 * cell.r);
-      paint.setStrokeCap(StrokeCap.Round);
-      canvas.drawLine(x, y, x + SPARK_LEN, y, paint);
-    } else if (cell.shape === "soft") {
-      paint.setShader(Skia.Shader.MakeRadialGradient({ x, y }, cell.r, [white, Skia.Color("rgba(255,255,255,0.45)"), clear], [0, 0.5, 1], TileMode.Clamp));
-      canvas.drawCircle(x, y, cell.r, paint);
     } else {
-      if (cell.shape === "ember") {
-        const halo = Skia.Paint();
-        halo.setColor(white);
-        halo.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, (cell.r * HALO) / 2.5, false));
-        canvas.drawCircle(x, y, cell.r, halo);
-      }
+      paint.setShader(Skia.Shader.MakeRadialGradient({ x, y }, cell.r, [white, Skia.Color("rgba(255,255,255,0.45)"), clear], [0, 0.5, 1], TileMode.Clamp));
       canvas.drawCircle(x, y, cell.r, paint);
     }
   }
   return surface.makeImageSnapshot();
 }
 
-function stepper(scene: SharedValue<BurstScene>, reach: SharedValue<number>) {
+function stepper(scene: SharedValue<BurstScene>) {
   return (frame: FrameInfo): boolean => {
     "worklet";
     const v = scene.value;
-    stepBurst(v, frame.timeSincePreviousFrame ?? 0, reach.value);
+    stepBurst(v, frame.timeSincePreviousFrame ?? 0);
     scene.modify(undefined, true);
     return !burstIdle(v);
   };
 }
 
-function RingLine({ scene, i, off, width, col }: { scene: SharedValue<BurstScene>; i: number; off: number; width: number; col: string }) {
-  const c = useDerivedValue(() => ({ x: scene.value.x, y: scene.value.y }));
-  const r = useDerivedValue(() => Math.max(0, scene.value.rings[i].r + off));
-  const opacity = useDerivedValue(() => scene.value.rings[i].opacity);
-  return <Circle c={c} r={r} opacity={opacity} color={col} style="stroke" strokeWidth={width} />;
-}
-
-export function ParticleLayer({ ref, cloth, scale, dust, landing, layer }: EffectsProps) {
+export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps) {
   const [sheet] = useState(bakeSheet);
   const [initial] = useState(createBurstScene);
   const scene = useSharedValue(initial);
-  const reach = useDerivedValue(() => cloth.w);
   const reduced = usePrefersReducedMotion();
   // The compiler drops a `useCallback` around a worklet.
-  const [onFrame] = useState(() => stepper(scene, reach));
+  const [onFrame] = useState(() => stepper(scene));
   const wake = useDuring(onFrame);
   useLandingReaction(landing, (l) => {
     "worklet";
@@ -160,11 +131,6 @@ export function ParticleLayer({ ref, cloth, scale, dust, landing, layer }: Effec
   if (!sheet) return null;
   return (
     <Canvas style={[StyleSheet.absoluteFill, { zIndex: layer }]} pointerEvents="none" testID="particles">
-      <Group clip={rrect(rect(cloth.x, cloth.y, cloth.w, cloth.h + cloth.corner), cloth.corner, cloth.corner)}>
-        {initial.rings.map((_, i) => RingLook.map((line, k) => (
-          <RingLine key={`${i}:${k}`} scene={scene} i={i} off={line.off * scale} width={line.width * scale} col={line.col} />
-        )))}
-      </Group>
       <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
     </Canvas>
   );

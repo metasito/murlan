@@ -22,13 +22,14 @@ import type { RoundOutcome } from "@/lib/game/matchState";
 import { Hold, Motion } from "@/lib/theme";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useOwnedValue } from "@/lib/motion";
+import { viewerOwnsSeat } from "@/components/seatLayout";
 import { useLandingReaction } from "@/components/table/useLandingReaction";
 import type { LandingSignal } from "@/components/table/useFlightClock";
 import type { TableTimeline } from "@/components/table/tableTimeline";
 import { TABLE_AT_REST, type TableMotion } from "@/components/table/cardRects";
 
 /** The refusal's shake, on the key and on the cards it refused: there and back three times. */
-const REJECT = { travel: 5, turns: 3, legMs: 30 };
+const REJECT = { travel: 6, turns: 2, legMs: 55 };
 
 interface TableFeedbackState {
   isMyTurn: boolean;
@@ -38,6 +39,7 @@ interface TableFeedbackState {
   /** The play the pile last took (`lastPlayedBy`, which a closing pass leaves naming the trick's winner) is the viewer's side's. */
   pileIsOurs: boolean;
   viewerSeat: number;
+  spectating: boolean;
   /** GameTable's `scrubbed`. */
   scrubbed?: boolean;
   roundOver: boolean;
@@ -159,6 +161,7 @@ export function useTableFeedback({
   lastMove,
   pileIsOurs,
   viewerSeat,
+  spectating,
   scrubbed = false,
   roundOver,
   outcome,
@@ -195,9 +198,9 @@ export function useTableFeedback({
     const move = moveSince(seenMoveRef.current, lastMove);
     seenMoveRef.current = lastMove;
     if (scrubbed || move?.kind !== "pass") return;
-    moment({ kind: "pass", mine: move.seat === viewerSeat });
+    moment({ kind: "pass", mine: viewerOwnsSeat(move.seat, viewerSeat, spectating) });
     if (move.closedTrick) moment({ kind: "trickWon", mine: pileIsOurs });
-  }, [lastMove, scrubbed, pileIsOurs, viewerSeat, moment]);
+  }, [lastMove, scrubbed, pileIsOurs, viewerSeat, spectating, moment]);
 
   useEffect(() => {
     // Reset on the way back down so a rematch — which never unmounts the

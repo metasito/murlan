@@ -15,11 +15,8 @@ import {
   landingTier,
   playForce,
   shakeMs,
-  shockWave,
   tableShake,
   throwHeight,
-  WAVE_COUNT,
-  WAVES_MS,
   type ImpactTier,
   type PlayForce,
 } from "../../components/impact.ts";
@@ -284,15 +281,6 @@ describe("the light out of the carved suit", () => {
 });
 
 describe("a bomb on the cloth", () => {
-  test("its rings run outward one behind the other, and none is left when the last has gone", () => {
-    for (let ms = 1; ms < Motion.landing.wave.ms; ms++) assert.ok(shockWave(ms, 0).scale > shockWave(ms - 1, 0).scale, `${ms} ms: the first ring turned back`);
-    for (let ms = Motion.landing.wave.apart + 1; ms < Motion.landing.wave.ms; ms++) assert.ok(shockWave(ms, 0).scale > shockWave(ms, 1).scale, `${ms} ms: the second overtook the first`);
-    for (let i = 0; i < WAVE_COUNT; i++) {
-      assert.equal(shockWave(0, i).opacity, 0);
-      assert.equal(shockWave(WAVES_MS, i).opacity, 0);
-    }
-  });
-
   test("the cloth darkens while the bomb falls, is darkest at contact and clears after it", () => {
     const contact = 420;
     const dark = Array.from({ length: contact + Motion.landing.dark.clears + 1 }, (_, ms) => bombDark(ms, contact));

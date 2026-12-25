@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from "react";
+import React, { type ComponentProps, useEffect, useRef, useState } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import type { Figure } from "@/components/parts/figureModel";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -35,34 +35,42 @@ const MOODS: Record<Exclude<Mood, "calm">, Look> = {
 const ROOM = { w: 320, h: 160 };
 const NARROW = 0.08;
 
-const lookOf = (gaze: Gaze, mood: Mood): Look => (mood === "calm" ? CALM[gaze] : MOODS[mood]);
+const lookOf = (gaze: Gaze, mood: Mood) => {
+  const { thick, line } = mood === "calm" ? CALM[gaze] : MOODS[mood];
+  return { d: line(-1) + line(1), strokeWidth: thick };
+};
 
-function Drawn({ w, who, gaze, mood }: { w: number; who: Figure["who"]; gaze: Gaze; mood: Mood }) {
-  const { thick, line: drawn } = lookOf(gaze, mood);
+const MoodPath = Animated.createAnimatedComponent(Path);
+
+/** `look` moves the lines past React: a face that changes builds no picture anew. */
+function Drawn({ w, who, d, strokeWidth, look }: { w: number; who: Figure["who"]; d: string; strokeWidth: number; look?: ComponentProps<typeof MoodPath>["animatedProps"] }) {
   return (
-    <Svg testID={`eyes-${mood}`} width={(ROOM.w * w) / 1000} height={(ROOM.h * w) / 1000} preserveAspectRatio="xMidYMid meet" viewBox={`${-ROOM.w / 2} ${-ROOM.h / 2} ${ROOM.w} ${ROOM.h}`}>
-      <Path d={drawn(-1) + drawn(1)} stroke={Enamel.eyes[who]} strokeWidth={thick} strokeLinecap="round" fill="none" />
+    <Svg width={(ROOM.w * w) / 1000} height={(ROOM.h * w) / 1000} preserveAspectRatio="xMidYMid meet" viewBox={`${-ROOM.w / 2} ${-ROOM.h / 2} ${ROOM.w} ${ROOM.h}`}>
+      <MoodPath d={d} stroke={Enamel.eyes[who]} strokeWidth={strokeWidth} strokeLinecap="round" fill="none" animatedProps={look} />
     </Svg>
   );
 }
 
 /** Opens onto each new mood, so an eye is never seen to change its shape. */
-function Moody(props: { w: number; who: Figure["who"]; gaze: Gaze; mood: Mood }) {
-  const { mood } = props;
+function Moody({ w, who, gaze, mood }: { w: number; who: Figure["who"]; gaze: Gaze; mood: Mood }) {
   const reduceMotion = usePrefersReducedMotion();
   const open = useOwnedValue(1);
+  const [first] = useState(() => lookOf(gaze, mood));
+  const now = useOwnedValue(first);
   const last = useRef(mood);
   useEffect(() => {
     if (last.current === mood) return;
     last.current = mood;
+    now.set(lookOf(gaze, mood));
     if (reduceMotion) return;
     open.set(NARROW);
     open.set(withTiming(1, { duration: Motion.duration.notice, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
-  }, [mood, open, reduceMotion]);
+  }, [gaze, mood, now, open, reduceMotion]);
   const opening = useAnimatedStyle(() => ({ transform: [{ scaleY: open.get() }] }));
+  const look = useAnimatedProps(() => now.get());
   return (
-    <Animated.View style={opening}>
-      <Drawn {...props} />
+    <Animated.View testID={`eyes-${mood}`} style={opening}>
+      <Drawn w={w} who={who} d={first.d} strokeWidth={first.strokeWidth} look={look} />
     </Animated.View>
   );
 }
@@ -71,10 +79,10 @@ function Moody(props: { w: number; who: Figure["who"]; gaze: Gaze; mood: Mood })
  * The eyes of every figure there is, about the point between them. Lines and not pictures: sharp at any size, on
  * screen with the face, and a mood costs no download. `mood` left out is for a figure nothing happens to.
  */
-export function Eyes({ x, y, w, mood, style, ...rest }: { x: number; y: number; w: number; who: Figure["who"]; gaze: Gaze; mood?: Mood; style?: StyleProp<ViewStyle> }) {
+export function Eyes({ x, y, w, who, gaze, mood, style }: { x: number; y: number; w: number; who: Figure["who"]; gaze: Gaze; mood?: Mood; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.eyes, { left: x - (ROOM.w * w) / 2000, top: y - (ROOM.h * w) / 2000 }, style]}>
-      {mood === undefined ? <Drawn w={w} mood="calm" {...rest} /> : <Moody w={w} mood={mood} {...rest} />}
+      {mood === undefined ? <Drawn w={w} who={who} {...lookOf(gaze, "calm")} /> : <Moody w={w} mood={mood} who={who} gaze={gaze} />}
     </View>
   );
 }

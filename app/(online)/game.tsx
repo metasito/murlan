@@ -24,6 +24,7 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
+import { MatchStopped } from "@/components/table/MatchStopped";
 import type { MatchRating } from "@/components/table/matchBoard";
 import { provisionalLeft } from "@/lib/game/rating";
 import { vacatedOf } from "@/shared/protocol";
@@ -72,7 +73,6 @@ export default function OnlineGameScreen() {
     pill,
     reconnectNotice,
     playerLeft,
-    clearPlayerLeft,
     retryConnection,
     ownLink,
   } = useOnlineConnection();
@@ -101,27 +101,10 @@ export default function OnlineGameScreen() {
 
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
 
-  // Another player abandoned the table — there is no match left to play, so
-  // this one has no way out but the acknowledgement.
-  // Seeded empty: the notice can already be standing when this screen mounts.
-  const [announcedLeave, setAnnouncedLeave] = useState(false);
-  if (playerLeft !== announcedLeave) {
-    setAnnouncedLeave(playerLeft);
-    if (playerLeft) {
-      setConfirming({
-        title: t("onlineGame.playerLeftTitle"),
-        body: t("onlineGame.playerLeftBody"),
-        confirmLabel: t("onlineGame.backToLobby"),
-        onConfirm: () => {
-          clearPlayerLeft();
-          leaveRoom();
-        },
-      });
-    }
-  }
-
   // A match already decided is left without a question: there is nothing to discard.
-  const matchIsOver = matchState.over;
+  // Nobody left to play against, or everyone agreed to stop, before a round was counted: there is no result to show.
+  const uncounted = matchState.roundsPlayed === 0 && (matchState.over ? !matchState.continues : playerLeft !== null);
+  const matchIsOver = matchState.over || uncounted;
   const requestLeave = useCallback(
     () =>
       matchIsOver
@@ -162,6 +145,20 @@ export default function OnlineGameScreen() {
           />
         </View>
       </RoomWait>
+    );
+  }
+
+  if (uncounted) {
+    const gone = playerLeft?.seatIndex ?? null;
+    return (
+      <RoomModeProvider mode={mode}>
+        <MatchStopped
+          seats={gameState.players.map(({ name, type }, seat) => ({ name, type, vacated: vacatedOf(gameState.players[seat]) }))}
+          gone={gone}
+          sentence={playerLeft ? t("onlineGame.playerLeftBody", { name: playerLeft.username }) : t("onlineGame.agreedEndBody")}
+          onHome={leaveRoom}
+        />
+      </RoomModeProvider>
     );
   }
 

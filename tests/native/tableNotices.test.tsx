@@ -20,10 +20,10 @@ import { SettingsProvider } from '@/context/SettingsContext';
 import { TurnChip } from '@/components/table/notices/hud';
 import type { ConnectionNote } from '@/components/table/connectionNote';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Colors, Motion, NoticePalette } from '@/lib/theme';
-import { RetryKey } from '@/components/table/actions';
+import { NoticePalette, Reading } from '@/lib/theme';
+import { LinkDown } from '@/components/table/notices/netNotes';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
-import { setConnectivity, setMotion, setStoredMotion } from './harness/env';
+import { setConnectivity, setStoredMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
 import { wire } from './harness/wire';
 import type { FakeSocket } from './mocks/socketIo';
@@ -113,14 +113,14 @@ describe('the turn pill', () => {
   const drawn = () => {
     const hidden = { includeHiddenElements: true };
     const [plate] = screen.getAllByTestId('notice-turn', hidden);
-    const style = (text: string) => StyleSheet.flatten(screen.getByText(text, hidden).props.style);
+    const style = (text: string) => StyleSheet.flatten(within(plate).getByText(text, hidden).props.style);
     return {
       plate: StyleSheet.flatten(plate.props.style),
-      label: style('Round over').color,
+      label: style('Back online').color,
     };
   };
   const pill = (
-    <TurnChip seconds={30} active resetKey="t" scale={S} chipText="Round over" spokenSeat="" />
+    <TurnChip seconds={30} active resetKey="t" scale={S} spokenSeat="" connection={{ state: 'back', text: 'Back online' }} />
   );
 
   beforeEach(() => {
@@ -131,7 +131,7 @@ describe('the turn pill', () => {
   });
 
   it('stands on black enamel in its tone, its words in the same ink at the urgent threshold', async () => {
-    const want = NoticePalette.bar.neutral;
+    const want = NoticePalette.bar.ok;
     const r = await render(pill);
     let d = drawn();
     expect(d.plate.backgroundColor).toBeUndefined();
@@ -143,23 +143,20 @@ describe('the turn pill', () => {
   });
 
   it('draws no plate while there is nothing to say, and still speaks the turn', async () => {
-    const r = await render(<TurnChip seconds={30} active resetKey="t" scale={S} chipText={null} spokenSeat="Your turn." />);
+    const r = await render(<TurnChip seconds={30} active resetKey="t" scale={S} spokenSeat="Your turn." />);
     expect(screen.queryByTestId('notice-turn', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByLabelText(/^Your turn\./)).toBeTruthy();
     await r.unmount();
   });
 
   const connected = (state: ConnectionNote['state'], active = true) => (
-    <TurnChip seconds={30} active={active} resetKey="t" scale={S} chipText="Your turn" spokenSeat="" connection={{ state, text: 'Note' }} />
+    <TurnChip seconds={30} active={active} resetKey="t" scale={S} spokenSeat="" connection={{ state, text: 'Note' }} />
   );
   for (const [state, tone, active] of [
-    ['offline', 'bad', true],
     ['reconnected', 'ok', false],
-    ['reconnecting', 'neutral', true],
     ['back', 'ok', true],
-    ['lost', 'bad', true],
   ] as const) {
-    it(`carries the connection, ${state}, in place of the seat`, async () => {
+    it(`carries the connection, ${state}`, async () => {
       const r = await render(connected(state, active));
       const hidden = { includeHiddenElements: true };
       const [plate] = screen.getAllByTestId('notice-turn', hidden);
@@ -167,38 +164,32 @@ describe('the turn pill', () => {
       const { ink, dot } = NoticePalette.bar[tone];
       expect(dotStyle.backgroundColor).toBe(dot.color);
       expect(StyleSheet.flatten(within(plate).getByText('Note', hidden).props.style).color).toBe(ink);
-      expect(screen.queryByText('Your turn', hidden)).toBeNull();
       expect(dotStyle.opacity ?? 1).toBe(1);
       await r.unmount();
     });
   }
 
-  it.each<[ConnectionNote['state'], 'off' | 'on', boolean]>([
-    ['reconnecting', 'off', true],
-    ['reconnecting', 'on', false],
-    ['lost', 'off', false],
-  ])('blinks its dot only while it is trying again: %s, reduced motion %s', async (state, motion, blinks) => {
-    await setMotion(motion);
+  it.each(['offline', 'reconnecting', 'lost'] as const)('draws no plate while the link is %s, which a slab says, and is still the voice of it', async (state) => {
     const r = await render(connected(state));
-    await act(async () => void jest.advanceTimersByTime(Motion.mark.blink / 2));
-    const dot = getAnimatedStyle(screen.getByTestId('turn-chip-dot', { includeHiddenElements: true })) as { opacity: number };
-    expect(dot.opacity < 0.5).toBe(blinks);
+    expect(screen.queryByTestId('notice-turn', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getAllByLabelText('Note').length).toBeGreaterThan(0);
     await r.unmount();
   });
 
-  it('turns bad on the table when the device goes offline, and reads the online screen\'s note otherwise', async () => {
-    const table = (connection?: ConnectionNote) => (
+  it('gives way to a slab over the cloth when the device goes offline, and reads the online screen\'s note otherwise', async () => {
+    const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={connection} />
-      </SafeAreaProvider>
+        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={{ state: 'reconnected', text: 'Besi is back' }} />
+      </SafeAreaProvider>,
     );
-    const dot = () => StyleSheet.flatten(screen.getAllByTestId('turn-chip-dot', { includeHiddenElements: true })[0].props.style).backgroundColor;
-    const r = await render(table({ state: 'reconnected', text: 'Besi is back' }));
-    expect(dot()).toBe(Colors.onlineDot);
+    const hidden = { includeHiddenElements: true };
+    const said = () => [screen.queryAllByTestId('notice-turn', hidden).length, screen.queryAllByTestId('link-down', hidden).length];
+    expect(said()).toEqual([1, 0]);
     await setConnectivity(false);
-    expect(dot()).toBe(Colors.offlineDot);
+    expect(said()).toEqual([0, 1]);
+    expect(within(screen.getByTestId('link-down', hidden)).getByText(en['offlineBanner.text'], hidden)).toBeTruthy();
     await setConnectivity(null);
-    expect(dot()).toBe(Colors.onlineDot);
+    expect(said()).toEqual([1, 0]);
     await r.unmount();
   });
 
@@ -211,17 +202,13 @@ describe('the turn pill', () => {
     await r.unmount();
   });
 
-  it('offers Riprova on a lost connection as one button, the whole pill its target', async () => {
+  it('offers Riprova on a lost connection as one key, named for why it is there', async () => {
     const retry = jest.fn();
     const r = await render(
-      <TurnChip seconds={30} active resetKey="t" scale={S} chipText="Your turn" spokenSeat=""
-        connection={{ state: 'lost', text: 'Connessione persa', action: { label: 'Riprova', onPress: retry } }} />
+      <LinkDown at={{ x: 0, y: 0, w: 300, h: 180 }} scale={S} note={{ state: 'lost', text: 'Connessione persa', action: { label: 'Riprova', onPress: retry } }} />
     );
     const button = screen.getByRole('button', { name: 'Connessione persa, Riprova' });
-    const key = StyleSheet.flatten(screen.getByTestId('turn-chip-retry', { includeHiddenElements: true }).props.style);
-    expect(key).toMatchObject({ backgroundColor: Colors.action, color: Colors.badgeInk });
-    expect(screen.getByText('Riprova', { includeHiddenElements: true })).toBeTruthy();
-    expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    expect(screen.getAllByText('Riprova', { includeHiddenElements: true })).toHaveLength(1);
     await fireEvent.press(button);
     expect(retry).toHaveBeenCalledTimes(1);
     await r.unmount();
@@ -229,7 +216,7 @@ describe('the turn pill', () => {
 
   it('holds a frozen clock at its count, and runs on from there', async () => {
     const chip = (frozen: boolean) => (
-      <TurnChip seconds={30} active frozen={frozen} resetKey="t" scale={S} chipText="Your turn" spokenSeat="" />
+      <TurnChip seconds={30} active frozen={frozen} resetKey="t" scale={S} spokenSeat="" />
     );
     const r = await render(chip(false));
     await tick(5);
@@ -246,7 +233,7 @@ describe('the turn pill', () => {
   it('a clock held once it has run out stays at zero and expires once', async () => {
     const expire = jest.fn();
     const chip = (frozen: boolean) => (
-      <TurnChip seconds={2} active frozen={frozen} resetKey="t" scale={S} chipText="Your turn" spokenSeat="" onExpire={expire} />
+      <TurnChip seconds={2} active frozen={frozen} resetKey="t" scale={S} spokenSeat="" onExpire={expire} />
     );
     const r = await render(chip(false));
     await tick(2);
@@ -356,7 +343,11 @@ describe('the turn pill', () => {
     );
     const stack = screen.getByTestId('game-hud-stack', { includeHiddenElements: true });
     expect(within(stack).queryByTestId(/^notice-/, { includeHiddenElements: true })).toBeNull();
-    await setConnectivity(false);
+    await r.rerender(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={{ state: 'back', text: 'Di nuovo online' }} />
+      </SafeAreaProvider>,
+    );
     expect(within(stack).getAllByTestId(/^notice-/, { includeHiddenElements: true }).map((n) => n.props.testID)).toEqual(['notice-turn']);
     await r.unmount();
   });
@@ -576,35 +567,27 @@ describe('an autopass', () => {
 });
 
 describe('the end-match vote', () => {
-  it('gives way to the open score pill, whose rows it would cover', async () => {
+  it('is said once in the place of the table\'s sentence and then waits in the settings, a dot on their key', async () => {
+    jest.useFakeTimers();
     const hidden = { includeHiddenElements: true };
-    const r = await render(
+    const table = (votes: number) => (
       <SafeAreaProvider initialMetrics={METRICS}>
-        <GameTable
-          gameState={STATE}
-          viewerSeat={0}
-          matchScore={{ scores: {}, target: 21 }}
-          endMatchVote={{ voted: false, votes: 0, total: 4, onPress: noop }}
-          onPlay={noop}
-          onPass={noop}
-          onQuit={noop}
-          onExchangeGive={noop}
-        />
-      </SafeAreaProvider>,
+        <SettingsProvider>
+        <GameTable gameState={STATE} viewerSeat={0} endMatchVote={{ voted: false, votes, total: 3, onPress: noop }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+        </SettingsProvider>
+      </SafeAreaProvider>
     );
-    expect(screen.getAllByTestId('notice-endMatchVote', hidden)).toHaveLength(1);
-    await fireEvent.press(screen.getByTestId('score-pill', hidden));
-    expect(screen.queryAllByTestId('notice-endMatchVote', hidden)).toHaveLength(0);
+    const calls = () => screen.queryAllByTestId('end-match-call', hidden).length;
+    const r = await render(table(0));
+    expect(calls()).toBe(1);
+    await act(async () => void jest.advanceTimersByTime(Reading.notice + 16));
+    expect(calls()).toBe(0);
+    expect(screen.getByTestId('menu-dot', hidden)).toBeTruthy();
+    await r.rerender(table(1));
+    expect(calls()).toBe(1);
+    await act(async () => fireEvent.press(screen.getByLabelText(en['gameTable.settingsA11yLabel'], hidden)));
+    expect(within(screen.getByTestId('end-match-vote', hidden)).getByText(`${en['game.endMatchVoteShort']} 1/3`, hidden)).toBeTruthy();
     await r.unmount();
-  });
-});
-
-describe('the Riprova key', () => {
-  it('retries on a press', async () => {
-    const retry = jest.fn();
-    const r = await render(<RetryKey onPress={retry} label="Riprova" size={64} width={78} scale={1} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Riprova' }));
-    expect(retry).toHaveBeenCalledTimes(1);
-    await r.unmount();
+    jest.useRealTimers();
   });
 });

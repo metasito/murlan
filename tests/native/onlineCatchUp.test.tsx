@@ -86,7 +86,7 @@ describe('the online table under a reconnect notice', () => {
     await view.unmount();
   });
 
-  it('drops the away mark from a seat whose player then leaves', async () => {
+  it('drops the away mark from a seat a bot then takes', async () => {
     const view = await mount(
       <SafeAreaProvider initialMetrics={METRICS}>
         <OnlineGameScreen />
@@ -111,7 +111,7 @@ describe('the online table under a reconnect notice', () => {
     expect(mockTableProps.mock.calls.at(-1)![0]).toMatchObject({
       disconnectedSeats: { 1: { seconds: 30 }, 2: { seconds: 30 } },
     });
-    await view.socket().deliver('game:player_left', { userId: 'carl', username: 'Carl', seatIndex: 1 });
+    await view.socket().deliver('game:seat_bot_takeover', { userId: 'carl', username: 'Carl', seatIndex: 1, code: 'NEWER_SERVER_NOTICE', message: 'A bot plays for Carl' });
     const away = (mockTableProps.mock.calls.at(-1)![0] as { disconnectedSeats: Record<number, unknown> }).disconnectedSeats;
     expect(Object.keys(away)).toEqual(['2']);
     await view.unmount();

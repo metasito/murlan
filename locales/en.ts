@@ -356,6 +356,8 @@ export const en = {
   // What the other two seats read while the winner decides.
   "exchange.watching": "{{winner}} picks for {{loser}}",
   "exchange.waitingForYou": "{{winner}} picks for you",
+  "exchange.lastGives": "Last place gives their highest card",
+  "exchange.firstAnswers": "First place gives one back, 3 to 10",
   "exchange.confirm": "Give",
   "exchange.confirmA11yReady": "Give {{card}} to {{name}}",
   "exchange.confirmA11yWaiting": "Give a card to {{name}}. Choose one of the highlighted cards first.",
@@ -427,7 +429,8 @@ export const en = {
   "game.autoPassTitle": "Auto-pass",
   "game.autoPlayTitle": "Auto-play",
   "game.autoPlayed": "{{username}} is inactive – a card was played automatically",
-  "game.seatLeft": "{{username}} – left",
+  "game.seatLeft": "{{username}} is away, a bot plays for them",
+  "gameTable.watching": "You are watching",
   "game.endMatchVoteButton": "Vote to end match",
   "game.endMatchVoteShort": "Vote to end",
   "game.endMatchWithdrawButton": "Withdraw vote to end match",
@@ -438,7 +441,7 @@ export const en = {
   "game.endMatchVoteTallyVoted": "{{votes}} of {{total}} agreed. Tap to withdraw your vote.",
 
   // -------------------------------------------------------------- gameTable.*
-  "gameTable.seatReconnecting": "Rejoining… {{seconds}}s",
+  "gameTable.seatReconnecting": "{{username}} is coming back",
   "gameTable.rotateTitle": "Turn your device sideways",
   "gameTable.rotateBody": "The table needs the long edge.",
   "gameTable.rotateUnlockBody": "If it stays upright, switch off your phone's rotation lock.",
@@ -511,7 +514,9 @@ export const en = {
   "gameTable.a11yHandSelected_other": "{{count}} selected.",
   "scorePill.place": "{{position}} place",
   "scorePill.of": "/{{target}} points",
-  "scorePill.standings": "Standings",
+  "scorePill.us": "Us",
+  "scorePill.them": "Them {{points}}",
+  "scorePill.standings": "Points",
   "scorePill.race": "Match to {{target}} points",
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, {{position}} place.",
   "seat.partnerA11yLabel": "{{name}} plays with you",
@@ -538,7 +543,6 @@ export const en = {
   "gameSettingsSheet.playOnLeftHint": "For left-handers",
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
   "gameSettingsSheet.exit": "Leave the match",
-  "gameSettingsSheet.footnote": "Change cards and table in the menu.",
 
   // ------------------------------------------------------------- offlineGame.*
   "offlineGame.quitConfirmBody": "The match will be lost: you can't resume it.",
@@ -555,8 +559,8 @@ export const en = {
   "onlineGame.backOnline": "Back online",
   "onlineGame.connectionLost": "Connection lost",
   "onlineGame.connecting": "Waiting for the table…",
-  "onlineGame.playerLeftTitle": "Match interrupted",
-  "onlineGame.playerLeftBody": "There are not enough players left to go on.",
+  "onlineGame.playerLeftBody": "{{name}} is no longer at the table. The match ends here.",
+  "onlineGame.agreedEndBody": "You all agreed to stop. This match does not count.",
   "onlineGame.rejoinFailedTitle": "Could not rejoin",
   "onlineGame.rejoinStalledTitle": "Tap to try again",
   "onlineGame.rejoinUnanswered": "The table is not answering.",

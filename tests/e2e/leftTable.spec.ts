@@ -41,7 +41,7 @@ test("online — a player vacated by the vote deadline takes the seat back, with
     await nextRoundVote(voter).click();
 
     await expect(silent.getByTestId("left-table")).toBeVisible({ timeout: E2E_VOTE_DEADLINE_MS + 30_000 });
-    await expect(silent.getByTestId("notice-leftTable").getByText(copy["onlineGame.leftTableTitle"])).toBeVisible();
+    await expect(silent.getByTestId("left-table").getByText(copy["onlineGame.leftTableTitle"], { exact: true })).toBeVisible();
     await expect(nextRoundVote(silent), "the panel stands in the vote's place").toHaveCount(0);
     for (const button of [reclaim(silent), leave(silent)]) {
       await expect(button).toBeEnabled();

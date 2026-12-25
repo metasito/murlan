@@ -19,7 +19,7 @@ const MEASURE_ROUNDING = 1.5;
 /** The bare table the closed pill leaves before the top seat when it says its words in full, in points of the furniture. */
 const FULL_AIR = 44;
 /** The open panel at its narrowest. */
-export const OPEN_W = 180;
+export const OPEN_W = 190;
 /** How far past its width the panel springs as it opens, as a share of its growth, and the air it keeps at that. */
 const OPEN_OVERSHOOT = 0.03;
 const OPEN_AIR = 2;
@@ -29,7 +29,7 @@ const OPEN_RADIUS = 12;
 
 export const PILL_ROW = { x: 5, y: 23, step: 26, h: 25 };
 /** What stands in a row, in the panel's points; a partner's figure stands `tuck` behind the first. */
-export const PILL_ROW_SET = { padL: 7, padR: 8, between: 5, place: 9, figure: 17, tuck: 9, gain: 18, total: 20, small: 12, text: 13, points: 14 };
+export const PILL_ROW_SET = { padL: 7, padR: 8, between: 5, place: 9, figure: 17, tuck: 9, gain: 18, total: 22, small: 13, text: 14.5, points: 15 };
 
 /** What a row takes beside the name of one player, or of a team of `figures`: its points paid stand in a column only while some are. */
 const besideName = (figures: number, gains: boolean) => {

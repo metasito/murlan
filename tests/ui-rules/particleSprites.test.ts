@@ -29,9 +29,9 @@ test("the cells tile the sheet without overlapping", () => {
   }
 });
 
-test("a dot's sprite centre lands on the particle, scaled to its radius", () => {
+test("a puff's sprite centre lands on the particle, scaled to its radius", () => {
   const { out, at, cell } = drawOf({ x: 300, y: 120, size: 1.5, col: "#ffe2a8" });
-  assert.equal(cell.shape, "dot");
+  assert.equal(cell.shape, "soft");
   const c = at(cell.cx, cell.cy);
   close(c.x, 300, "x");
   close(c.y, 120, "y");
@@ -39,21 +39,6 @@ test("a dot's sprite centre lands on the particle, scaled to its radius", () => 
   close(edge.x - c.x, 1.5, "radius");
   close(out[D.r], 1, "red");
   close(out[D.a], 1, "alpha at birth");
-});
-
-test("a spark runs from its head back along −v·0.035, as wide as its size", () => {
-  const { out, at, cell } = drawOf({ x: 200, y: 100, vx: 120, vy: -50, size: 2, shape: "spark" });
-  assert.equal(cell.shape, "spark");
-  const head = at(cell.cx, cell.cy);
-  close(head.x, 200, "head x");
-  close(head.y, 100, "head y");
-  const len = Math.hypot(120, -50) * 0.035;
-  const scale = Math.hypot(out[D.scos], out[D.ssin]);
-  const tail = at(cell.cx + len / scale, cell.cy);
-  close(tail.x, 200 - 120 * 0.035, "tail x");
-  close(tail.y, 100 + 50 * 0.035, "tail y");
-  close(scale * 2 * cell.r, 2, "width");
-  close(out[D.w], cell.cx + len / scale + cell.r, "sprite cut past the tail's cap");
 });
 
 test("a suit piece turns about its middle, and shrinks away at the end of its life", () => {

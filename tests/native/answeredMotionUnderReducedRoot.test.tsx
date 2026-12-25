@@ -6,7 +6,8 @@ import { setMotionPreference } from "@/lib/accessibility";
 import { FloatingReactions } from "@/components/ReactionLayer";
 import { clearReactions, PHRASE_TTL_MS, pushReaction } from "@/lib/reactions";
 import { tableLayout } from "@/components/tableLayout";
-import { GivePrompt } from "@/components/table/notices/floats";
+import { ExchangeSlab } from "@/components/table/ExchangeSlab";
+import { figureOf } from "@/components/parts/figureModel";
 import { Motion } from "@/lib/theme";
 
 const TABLE = { layout: tableLayout({ width: 844, height: 390, insets: { top: 0, bottom: 0, left: 0, right: 0 } }), stage: "play", watching: false } as const;
@@ -53,7 +54,9 @@ describe("under the app's reduced motion, an animation that answers it plays its
   });
 
   it("the ask to give a card dims twice when a wrong card is tapped", async () => {
-    const ask = (pulse: number) => underReducedRoot(<GivePrompt scale={1} text="Give a card" at={{ centreX: 400, y: 100, h: 39 }} room={400} veiled={false} pulse={pulse} />);
+    const ask = (pulse: number) => underReducedRoot(
+        <ExchangeSlab says={{ kind: "ask", who: { seat: 1, place: 2 }, asks: true, sentence: "Give a card", note: null }} figures={["Ana", "Bea"].map((name) => ({ name, look: figureOf(name) }))} places={TABLE.layout.exchangeSlab} ask scale={1} pulse={pulse} veiled={false} />
+      );
     const view = await render(ask(0));
     await view.rerender(ask(1));
     const seen: number[] = [];

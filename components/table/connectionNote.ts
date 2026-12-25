@@ -31,6 +31,10 @@ export function linkNote(
   return null;
 }
 
+/** The viewer's own link is down: said on the cloth, over a table that has stopped, for as long as it is. */
+export const linkIsDown = (note: ConnectionNote | null): note is ConnectionNote & { state: "offline" | "reconnecting" | "lost" } =>
+  note !== null && note.state !== "back" && note.state !== "reconnected";
+
 /** The connection as the pill carries it: another seat's return gives way to the viewer's own running clock or choice. */
 export function chipConnection(note: ConnectionNote | null, viewerActs: boolean): ConnectionNote | null {
   return note?.state === "reconnected" && viewerActs ? null : note;

@@ -63,6 +63,18 @@ export function enterFocus(selector: string): void {
   if (inDom && !byPointer) document.querySelector<HTMLElement>(selector)?.focus();
 }
 
+const TAKES_FOCUS = 'button:not(:disabled),input,textarea,a[href],[tabindex="0"]';
+
+/** The first control of a layer that has just opened, where nothing in it holds focus once it stands: react-native-web looks for one before what the layer holds can take it. */
+export function focusFirstIn(layer: string): () => void {
+  if (!inDom) return () => {};
+  const id = setTimeout(() => {
+    const open = [...document.querySelectorAll<HTMLElement>(layer)].at(-1);
+    if (open && !open.contains(document.activeElement)) open.querySelector<HTMLElement>(TAKES_FOCUS)?.focus();
+  }, 0);
+  return () => clearTimeout(id);
+}
+
 /**
  * Calls `left` when focus moves out of `layer`, to another control or off the page. A pointer press in the
  * layer or on its `opener` is left to its own click: Safari focuses no button it presses.

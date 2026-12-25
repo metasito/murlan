@@ -42,7 +42,7 @@ for (const vp of VIEWPORTS) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
 
-    const prompt = page.getByTestId("exchange-prompt");
+    const prompt = page.getByTestId("exchange-prompt").getByTestId("exchange-slab");
     await atRest(page, TABLE_SCREEN);
 
     // Soft, so one run reports every way it does not fit rather than stopping

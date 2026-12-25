@@ -135,6 +135,7 @@ export function GiocaControl({
       face={face}
       label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
       sub={words && keySub(words, scale, locale, width)}
+      refused={refused && answered.chosen === chosen ? refused : null}
       rejectX={rejectX}
       flashStyle={flashStyle}
       swell={swell}

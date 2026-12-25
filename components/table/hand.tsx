@@ -17,8 +17,9 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
-import { Colors, Layer, Motion, motionMs, Scrim, Shadow, Spacing, TableLook } from "@/lib/theme";
+import { Colors, Layer, Motion, motionMs, Shadow, Spacing, TableLook, TablePlain, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
 import type { Card } from "@/lib/game/gameEngine";
@@ -27,13 +28,14 @@ import { lendBack } from "@/components/handOrder";
 import { byId, propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { HandSelection } from "./useSelection";
 import type { SettledSelection } from "./selectionLeaves";
-import { a11yShortcuts, a11yToolbar } from "@/lib/a11y";
+import { a11yHidden, a11yShortcuts, a11yToolbar } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { HAND_CARD } from "@/lib/focus";
 import { useTableKeys } from "./useTableKeys";
 import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
-import { dealEase, handDealArc } from "@/components/table/dealPose";
+import { dealEase, handDealArc, handTurn, handTurnMs } from "@/components/table/dealPose";
+import { useCloth } from "@/components/table/cloth";
 import { CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
 import type { CardFrom } from "@/components/flightPose";
 import { readHandArrival } from "@/components/table/exchangeModel";
@@ -98,13 +100,10 @@ const RESIZE_EASING = Easing.inOut(Easing.quad);
 // behind it show through: six of them together read as a rendering fault
 // rather than as six cards that cannot be given, and the felt shows through
 // the lot. An opaque veil recedes the card and stacks with nothing.
-const UNGIVEABLE_DIM = Scrim.medium;
+// In the shade of its own room, never black: that greys white paper.
+const UNGIVEABLE_DIM = 0.42;
 const REFUSED_NUDGE = 4;
 const RECEIVED_EDGE_W = 2;
-// `filter` reaches react-native-web as raw CSS and react-native's own
-// processFilter parses the same string, so the string form is the only one that
-// works on both — an array serialises to `[object Object]` on web.
-const UNGIVEABLE_FILTER = { filter: "grayscale(1)" } as const;
 // The giveable halo: a flat fill behind the card, wider than it by a fixed
 // rim, never painted on the card's own face — a fan exposes only a sliver of
 // most cards in the run, mostly the top-left index, and that is the one thing
@@ -214,6 +213,8 @@ interface CardItemProps {
   unlit: boolean;
   /** Whether Tab lands here: one card of the row holds the stop. */
   tabStop: boolean | undefined;
+  /** The clock of a hand turning over from its backs, while it does. */
+  turns?: SharedValue<number>;
 }
 
 interface HeldCard {
@@ -280,6 +281,7 @@ function CardItemBase({
   tail,
   unlit,
   tabStop,
+  turns,
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
@@ -343,6 +345,9 @@ function CardItemBase({
   const pressPosed = useSharedValue("");
   const cardId = card.id;
   const isSelected = useSyncExternalStore(store.subscribe, () => store.get().ids.includes(cardId));
+  // Drawn from the first time it is chosen, and on while it goes out.
+  const [edged, setEdged] = useState(isSelected);
+  if (isSelected && !edged) setEdged(true);
   // Keyed on every input, not on the selection's edge: a reaction keeps its previous value across a
   // change of dependencies, so a turn that resizes the card would otherwise leave the lift behind.
   useAnimatedReaction(
@@ -379,7 +384,7 @@ function CardItemBase({
     webDeps([reduceMotion])
   );
 
-  // -1 sunk and faded, 0 untouched, +1 lifted and lit. One value rather than
+  // -1 shaded, 0 untouched, +1 lit. One value rather than
   // two so a card cannot briefly be in both states as the phase turns on.
   const exchangeTarget = giveable === undefined ? 0 : giveable ? 1 : -1;
   useEffect(() => {
@@ -457,10 +462,8 @@ function CardItemBase({
   const aStyle = useAnimatedStyle(() => {
     const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
-    return {
-      opacity: posed.opacity,
-      transform: [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
-    };
+    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }];
+    return { opacity: posed.opacity, transform: turns ? [...transform, { scaleX: handTurn(turns.value, zIndex).width }] : transform };
   });
   const registryPlace = rects?.place;
   const rectOf = (p: CardPose, liftNow: number, glowNow: number, panNow: number, motionNow: TableMotion) => {
@@ -519,15 +522,16 @@ function CardItemBase({
         // centre and bend the fan.
         { left, bottom, zIndex: held ? HELD_Z + held.order : zIndex, width: cardW, height: cardH },
         aStyle,
-        giveable === false && UNGIVEABLE_FILTER,
       ]}
     >
       {held && <HeldMarks carry={carry} homeAt={homeAt} armed={held.armed} cardW={cardW} cardH={cardH} />}
-      <Animated.View
-        testID="hand-chosen-edge"
-        pointerEvents="none"
-        style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, bottom: -tail, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
-      />
+      {edged && (
+        <Animated.View
+          testID="hand-chosen-edge"
+          pointerEvents="none"
+          style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, bottom: -tail, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
+        />
+      )}
       {giveable === true && (
         <Animated.View
           pointerEvents="none"
@@ -564,6 +568,7 @@ function CardItemBase({
         decorative={held?.out}
         style={handStyles.cardLayer}
       />
+      {turns && <TurningBack card={card} clock={turns} order={zIndex} scale={size.scale} tail={tail} />}
       {marked && (
         <View
           testID="hand-received-edge"
@@ -573,10 +578,7 @@ function CardItemBase({
       )}
       {unlit && <View testID="hand-unlit" pointerEvents="none" style={[handStyles.unlit, { bottom: -tail, borderRadius: cardRadius(cardW) }]} />}
       {giveable === false && (
-        <Animated.View
-          pointerEvents="none"
-          style={[handStyles.ungiveableVeil, { bottom: -tail, borderRadius: cardRadius(cardW) }, veilStyle]}
-        />
+        <RoomShade style={[{ bottom: -tail, borderRadius: cardRadius(cardW) }, veilStyle]} />
       )}
     </Animated.View>
   );
@@ -593,6 +595,22 @@ export const cardItemPropsEqual = propsEqualExcept<CardItemProps>({
 
 const CardItem = React.memo(CardItemBase, cardItemPropsEqual);
 CardItem.displayName = "CardItem";
+
+/** The shade of the room, over a card that cannot be given. */
+function RoomShade({ style }: { style: React.ComponentProps<typeof Animated.View>["style"] }) {
+  const room = TablePlain[useCloth()].room;
+  return <Animated.View pointerEvents="none" style={[handStyles.ungiveableVeil, { backgroundColor: withAlpha(room, UNGIVEABLE_DIM) }, style]} />;
+}
+
+/** The back of a card that turns over in the hand, until it is seen from its other side. */
+function TurningBack({ card, clock, order, scale, tail }: { card: Card; clock: SharedValue<number>; order: number; scale: number; tail: number }) {
+  const seen = useAnimatedStyle(() => ({ opacity: handTurn(clock.value, order).back ? 1 : 0 }));
+  return (
+    <Animated.View testID="hand-turning-back" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, seen]}>
+      <CardView card={card} faceDown decorative scale={scale} tail={tail} />
+    </Animated.View>
+  );
+}
 
 /** What a held card shows of the table under it: a shadow that lengthens as it goes up, and a light round it while letting go would play it. */
 function HeldMarks({ carry, homeAt, armed, cardW, cardH }: { carry: Carry; homeAt: SharedValue<{ dx: number; dy: number }>; armed: SharedValue<boolean> | undefined; cardW: number; cardH: number }) {
@@ -800,6 +818,31 @@ export const StraightHand = React.memo(function StraightHand({
     setShownCount(n);
     setDealArmed(shownCount === 0);
   }
+
+  // Backs that become this player's own cards turn over where they lie.
+  const [backs, setBacks] = useState(faceDown);
+  /** How many cards turn over now. */
+  const [turning, setTurning] = useState(0);
+  if (backs !== faceDown) {
+    setBacks(faceDown);
+    setTurning(faceDown || reduceMotion ? 0 : n);
+  }
+  const turnClock = useOwnedValue(0);
+  useLayoutEffect(() => {
+    if (turning === 0) return;
+    const turnFor = handTurnMs(turning);
+    const turned = () => {
+      setTurning(0);
+      uiFeedback("light");
+    };
+    turnClock.set(0);
+    turnClock.set(
+      withTiming(turnFor, { duration: turnFor, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+        "worklet";
+        if (finished) scheduleOnRN(turned);
+      })
+    );
+  }, [turning, turnClock]);
 
   // A drag already under way owns the row, which then holds no slot open for an
   // arrival: the caller stops offering `onReorder` when a card is in the air, but
@@ -1031,6 +1074,7 @@ export const StraightHand = React.memo(function StraightHand({
           lift={row.lift}
           tail={deal || descending || order !== -1 ? 0 : row.tail}
           unlit={!lit && order === -1}
+          turns={turning > 0 ? turnClock : undefined}
           tabStop={disabled ? undefined : i !== -1 && i === stopAt}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.
@@ -1134,10 +1178,10 @@ const handStyles = StyleSheet.create({
   // constant leaves a crescent of undimmed face at each of the four corners —
   // four bright specks on a card that is meant to have receded.
   ungiveableVeil: {
+    backgroundColor: withAlpha(TablePlain.verde.room, UNGIVEABLE_DIM),
     position: "absolute",
     top: 0, left: 0, right: 0, bottom: 0,
     zIndex: VEIL_Z,
-    backgroundColor: UNGIVEABLE_DIM,
   },
   unlit: { ...StyleSheet.absoluteFill, zIndex: VEIL_Z, backgroundColor: TableLook.unlit },
   // Behind the card (`GIVEABLE_HALO_Z` is `Layer.felt`, under `cardLayer`'s

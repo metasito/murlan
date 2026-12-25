@@ -8,7 +8,7 @@ import { mockupPx, noticeRise } from '@/components/table/noticeModel';
 import { PassedMark } from '@/components/table/notices/seatMarks';
 
 const Pill = ({ shown }: { shown: boolean }) => (
-  <TableNotice kind="turn" tone="neutral" scale={1} shown={shown}>
+  <TableNotice kind="turn" tone="ok" scale={1} shown={shown}>
     <NoticeText>Coppia</NoticeText>
   </TableNotice>
 );

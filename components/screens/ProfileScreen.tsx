@@ -142,7 +142,7 @@ function Rename({ username, draft, tight, onDraft, onDone }: { username: string;
     <Panel style={[styles.rename, tight && styles.tight]}>
       <FormField label={t("auth.usernameLabel")} icon="person-outline" error={error ?? undefined}>
         <TextInput
-          style={fieldStyles.input}
+          style={fieldStyles.labelled}
           value={draft}
           onChangeText={(name) => {
             onDraft(name);

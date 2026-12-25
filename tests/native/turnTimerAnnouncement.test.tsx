@@ -19,7 +19,7 @@ const SHORT_CLOCK = 3;
 
 const secondsLeft = (n: number) => tn('gameTable.a11ySecondsLeft', n);
 
-const seat = { chipText: 'Round over', spokenSeat: "It's your turn." } as const;
+const seat = { spokenSeat: "It's your turn." } as const;
 
 const named = (n: number) => screen.queryByLabelText(`${seat.spokenSeat} ${secondsLeft(n)}`);
 

@@ -115,18 +115,19 @@ const TableContext = createContext<TableValue | null>(null);
 const noop = () => {};
 
 /**
- * The next notification for a table in view, which the table takes once its note has gone; nothing while
- * `inView` is false, so it waits for the banner instead. No provider, no notice: a table rendered on its own.
+ * The next notification for the table, which takes it once its note has gone; nothing while `held`, and it waits:
+ * what lies over the table for a moment is never written over. Off the table, it is the banner's. No provider, no
+ * notice: a table rendered on its own.
  */
-export function useTableNotice(inView: boolean): { notice: NotificationData | null; take: (n: NotificationData) => void } {
+export function useTableNotice(onTable: boolean, held = false): { notice: NotificationData | null; take: (n: NotificationData) => void } {
   const ctx = useContext(TableContext);
   const claimTable = ctx?.claimTable;
   useEffect(() => {
-    if (!inView || !claimTable) return;
+    if (!onTable || !claimTable) return;
     claimTable(1);
     return () => claimTable(-1);
-  }, [inView, claimTable]);
-  return { notice: inView ? (ctx?.notice ?? null) : null, take: ctx?.take ?? noop };
+  }, [onTable, claimTable]);
+  return { notice: onTable && !held ? (ctx?.notice ?? null) : null, take: ctx?.take ?? noop };
 }
 
 export function NotificationProvider({

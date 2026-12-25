@@ -4,8 +4,8 @@
 // while a landed combination wobbles, the play's group re-rendering with the preference, and the style
 // coming to rest a frame or two later. tests/native/'s reanimated mock never re-runs a `useAnimatedStyle`.
 import { test, expect } from "./fixtures";
-import { openSeededGame } from "./helpers/offlineSeed";
-import { installVirtualClock, takeOver, STEP_MS } from "./helpers/virtualClock";
+import { offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
+import { installVirtualClock, STEP_MS } from "./helpers/virtualClock";
 
 const VIEWPORT = { width: 844, height: 390 };
 // The seat whose turn is seeded: seatFans.spec.ts's own mapping puts the first
@@ -63,8 +63,7 @@ test.describe("the landing wobble's reset survives a live reduced-motion toggle 
     // The flight's node goes when its wobble ends, so on a real clock a slow runner reaches the toggle too late.
     await installVirtualClock(page, 1528);
 
-    await openSeededGame(page, baseURL!, 4, undefined, OPPONENT_TURN, false);
-    await takeOver(page);
+    await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, turn: OPPONENT_TURN }), undefined, {});
 
     const atToggle = await page.evaluate(stepUntil, { want: "engaged" as const, frames: FRAMES_TO_WOBBLE, stepMs: STEP_MS });
     expect(atToggle.scale, "the flight reached its wobble").not.toBeNull();

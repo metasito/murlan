@@ -17,10 +17,10 @@ import { useTranslation } from "@/lib/i18n";
 import { positionLabel } from "@/lib/placement";
 import { webDeps } from "@/lib/platform";
 import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
-import { Colors, Enamel, Font, Layer, TableLook, TeamColor, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, Layer, TableLook, TeamColor, withAlpha, type Team } from "@/lib/theme";
 import { vacatedOf } from "@/shared/protocol";
 import { MedalFace, medalPictures } from "./medal";
-import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
+import { SeatAwaySpoken } from "./notices/seatMarks";
 import { turnStyle } from "./arrivalModel";
 import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
@@ -62,7 +62,7 @@ interface Together {
   plate: Rect;
 }
 
-export interface Podium extends Pick<PodiumPlace, "unit" | "line" | "note"> {
+export interface Podium extends Pick<PodiumPlace, "unit" | "note"> {
   /** One podium's name against the next's. */
   id: string;
   window: TableLayout["window"];
@@ -96,13 +96,12 @@ function podiumOf(i: Finished): Podium {
   });
   const keys = [...new Set(finished.map((f) => f.key))];
   const members = keys.map((key) => finished.filter((f) => f.key === key));
-  const { unit, line, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom);
+  const { unit, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom);
   const sideOf = (seat: number) => (["top", "left", "right"] as const).find((side) => i.sides[side]?.seat === seat) ?? null;
   const mineAt = (seat: number) => players[seat].id === i.viewerId;
   return {
     id: [i.finishingOrder.join(), i.rows?.map((r) => `${r.key}${r.total}`).join(), layout.window.width, layout.window.height].join("|"),
     unit,
-    line,
     note,
     window: layout.window,
     standing: members.flatMap((group, g) =>
@@ -171,6 +170,7 @@ const BELOW = 0.2;
 function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; seat: Rect | null; of: number; clock: SharedValue<number>; window: TableLayout["window"] }) {
   const still = usePrefersReducedMotion();
   const { frame, medal, order } = who;
+  const place = order + 1;
   const stand = middle(frame);
   const from = seat && middle(seat);
   const below = window.height - frame.y + frame.w * BELOW;
@@ -184,11 +184,10 @@ function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; sea
     const { opacity, scale } = stampedWord(podiumStamp(clock.value, order, still));
     return { opacity, transform: [{ scale }] };
   });
-  const place = order + 1;
   return (
     <Animated.View testID="podium-portrait" style={[styles.at, { left: frame.x, top: frame.y, width: frame.w, height: frame.w * FRAME_TALL }, comes]}>
       <View style={who.reconnecting && styles.dim}>
-        <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} />
+        <Portrait name={who.name} look={who.look} difficulty={botDifficultyOf(who.name)} w={frame.w} mood={order === 0 ? "glad" : place === of ? "sour" : "calm"} />
       </View>
       <Animated.View style={[styles.at, { left: medal.x - frame.x, top: medal.y - frame.y }, stamped]}>
         <MedalFace testID={who.mine && place < of ? "round-result-trophy" : "podium-medal"} place={place} seats={of} size={medal.w} />
@@ -216,7 +215,7 @@ function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: num
     <View style={[styles.points, { height: h, gap: GAP * u }]}>
       <TableText testID={mine ? "round-result-total" : "podium-total"} style={[styles.number, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h }]}>{`${total}`}</TableText>
       <Animated.View style={pop}>
-        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, after === before ? styles.nothing : mine ? styles.mineInk : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
+        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : after === before ? styles.nothing : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
       </Animated.View>
     </View>
   );
@@ -224,8 +223,8 @@ function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: num
 
 const GAP = 7;
 const DOT = 9;
-/** How much of its ink a gain of nothing keeps. */
-const NOTHING = 0.55;
+/** How much of white a gain of nothing is written in. */
+const NOTHING = 0.8;
 
 function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock: SharedValue<number> }) {
   const still = usePrefersReducedMotion();
@@ -241,21 +240,15 @@ function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock
       <View {...a11yGroup(spoken)}>
         <View {...a11yHidden()}>
           <View style={[styles.names, { height: plate.name * u, gap: GAP * u }]}>
-            {!away && team && <View style={{ width: DOT * u, height: DOT * u, borderRadius: (DOT * u) / 2, backgroundColor: TeamColor[team] }} />}
-            {!away && (
-              <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
-                {names}
-              </TableText>
-            )}
+            {team && <View style={{ width: DOT * u, height: DOT * u, borderRadius: (DOT * u) / 2, backgroundColor: TeamColor[team] }} />}
+            <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
+              {names}
+            </TableText>
           </View>
           {row && <Points row={row} order={order} mine={mine} unit={u} clock={clock} />}
         </View>
       </View>
-      {away && (
-        <View style={[styles.away, { top: plate.padY * u, height: plate.name * u }]}>
-          {away.clock ? <ReconnectingMark {...away.clock} scale={u} room={at.w} /> : <VacatedMark username={away.username} scale={u} room={at.w} />}
-        </View>
-      )}
+      {away && <SeatAwaySpoken username={away.username} returning={away.clock !== undefined} />}
     </Animated.View>
   );
 }
@@ -301,5 +294,5 @@ const styles = StyleSheet.create({
   ink: { color: TableLook.ivory },
   mineInk: { color: Enamel.ivory.ink },
   gain: { color: Colors.accentTextBright },
-  nothing: { opacity: NOTHING },
+  nothing: { color: withAlpha(Colors.white, NOTHING) },
 });
