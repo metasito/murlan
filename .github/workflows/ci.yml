@@ -322,21 +322,25 @@ jobs:
       # each step has a limit of its own, together under the job's, which no `continue-on-error` covers.
       - name: Does this change run the browser tests?
         id: shards
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         continue-on-error: true
-        run: node tools/ci/scope.mjs "${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+        run: node tools/ci/scope.mjs ${{ github.event.pull_request.base.sha }} >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/install
         id: deps
         if: fromJSON(steps.shards.outputs.jobs || '{}')['browser']
         continue-on-error: true
         timeout-minutes: 3
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # metro.config.js keys each entry on its inputs, so an older cache is safe and only slower: the
+      # daily run on main writes a new one below, and the app's modules stay as fresh as that.
+      - id: metro
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.deps.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 1
         with:
           path: /tmp/metro-cache
-          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}-${{ github.run_id }}
+          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
       - name: Export the browser tests' bundle
         id: web
         if: steps.deps.outcome == 'success'
@@ -351,6 +355,14 @@ jobs:
           name: e2e-web
           path: dist-e2e/
           retention-days: 1
+      - name: Keep Metro's cache
+        if: steps.web.outcome == 'success' && (github.event.schedule || steps.metro.outputs.cache-matched-key == '')
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /tmp/metro-cache
+          key: ${{ steps.metro.outputs.cache-primary-key }}
 
   # The three checks that need the Postgres service, and only those: jest and
   # eslint are their own jobs so this one's ~150s of tests stops standing in
@@ -785,12 +797,12 @@ jobs:
         env:
           TIMINGS: ${{ needs.scope.outputs.timings }}
         run: printf '%s' "$TIMINGS" > tests/e2e/timings.json
-      # Keyed on the dependencies alone, so it is written once and never grows: node_modules is
-      # most of the bundle's 2078 modules, and metro.config.js keys each entry on its inputs.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # For a shard that has to build its own bundle; the secret scan's job is what writes it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/metro-cache
-          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}-${{ github.run_id }}
+          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
 
       # No `--with-deps`: every package it asks for is already the newest
       # version on this image, and it spends an 11.4 MB apt index fetch to say
@@ -839,7 +851,7 @@ jobs:
       # wait gives up on a bundle about to arrive and then pays for an export as well.
       - name: Wait for the web bundle
         id: bundle
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
