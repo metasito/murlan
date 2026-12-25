@@ -18,6 +18,7 @@ import { pendingEntry } from "../helpers/recordRound.ts";
 import { forwardedTo, ownedElsewhere, recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { scraped } from "../helpers/scrape.ts";
+import { turns } from "../helpers/turns.ts";
 
 const ROOM = "table-takeover-room";
 const keyOf = ownershipKey(ROOM);
@@ -201,7 +202,7 @@ describe("the sweep settling a finished round still owed at a table no instance 
     const sweeping = resumeOrphanedTables(rt);
     await eventually(() => writes("applyPendingResults").length === 1, "the sweep to commit the round");
     const resumed = applyOrForward(rt, resume());
-    for (let i = 0; i < 20; i++) await new Promise((resolve) => setImmediate(resolve));
+    await turns();
     assert.equal(writes("applyPendingResults").length, 1, "the table was restored under the sweep's own claim");
 
     committed.resolve();

@@ -23,6 +23,7 @@ import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { pendingEntry } from "../helpers/recordRound.ts";
 import { resumeOrphanedTables } from "../../server/game/tableLifecycle.ts";
 import { card, seat } from "../support/game.ts";
+import { turns } from "../helpers/turns.ts";
 
 let rooms = 0;
 let room = "";
@@ -98,7 +99,7 @@ async function owningWith(
 }
 
 const settled = async () => {
-  for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+  await turns(10);
 };
 
 describe("a table handed off at shutdown", () => {

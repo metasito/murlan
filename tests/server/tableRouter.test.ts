@@ -13,6 +13,7 @@ import { onlineTable } from "../helpers/onlineTable.ts";
 import { forwardedTo, ownedElsewhere, recordingRuntime } from "../helpers/recordingRuntime.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { scraped } from "../helpers/scrape.ts";
+import { turns } from "../helpers/turns.ts";
 
 const ROOM = "table-router-room";
 
@@ -49,7 +50,7 @@ async function onFrozenClock<T>(t: TestContext, start: () => Promise<T>): Promis
   });
   let ms = 0;
   for (;;) {
-    for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+    await turns(10);
     if (settled) break;
     assert.ok(ms < 10_000, "never settled");
     t.mock.timers.tick(10);

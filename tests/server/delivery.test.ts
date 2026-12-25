@@ -98,6 +98,17 @@ function cluster() {
   return { instance, inboxed, located, where };
 }
 
+type Instance = ReturnType<ReturnType<typeof cluster>["instance"]>;
+
+/** The one instance, with a socket of Ana's on it. */
+function anaConnected(seatsOf?: (roomId: string) => Promise<string[]>) {
+  const a = cluster().instance("a", seatsOf);
+  a.connect("ana");
+  return a;
+}
+
+const seqs = (a: Instance) => a.states("ana").map((s) => s.state.seq);
+
 const ticks = () => new Promise((resolve) => setImmediate(resolve));
 
 function stateOf(seq: number, label = "", epoch = 1): OrderedGameState {
@@ -107,14 +118,12 @@ function stateOf(seq: number, label = "", epoch = 1): OrderedGameState {
 const missed = async () => ((await register.getSingleMetric("state_acks_missed_total")?.get())?.values[0]?.value ?? 0);
 
 test("50 states to one slow socket leave one outstanding and one queued, and the last wins", async () => {
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
+  const a = anaConnected();
   for (let seq = 1; seq <= 50; seq++) a.out.state("ana", () => stateOf(seq));
 
-  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1], "more than one state went out before the first was answered");
+  assert.deepEqual(seqs(a), [1], "more than one state went out before the first was answered");
   a.states("ana")[0].ack(null);
-  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1, 50], "the queued state was not the newest");
+  assert.deepEqual(seqs(a), [1, 50], "the queued state was not the newest");
   a.states("ana")[1].ack(null);
   await ticks();
   assert.equal(a.states("ana").length, 2, "a state was sent after the queue emptied");
@@ -144,15 +153,13 @@ test("a state forwarded to an instance whose clock runs ahead of the owner's is 
 test("a state queued behind an unanswered one is told the turn's time left when it leaves, not when it was built", async (t) => {
   const clock = fakeClock();
   t.after(installClock(clock));
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
+  const a = anaConnected();
   const turnDeadlineMs = clock.now() + 30_000;
   const timed = (seq: number) =>
     ({ ...stateOf(seq), turnDeadlineMs, turnRemainingMs: 30_000 }) as OrderedGameState;
   a.out.state("ana", () => timed(1));
   a.out.state("ana", () => timed(2));
-  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1], "the second state did not wait for the first's ack");
+  assert.deepEqual(seqs(a), [1], "the second state did not wait for the first's ack");
 
   clock.advance(2_250);
   a.states("ana")[0].ack(null);
@@ -163,9 +170,7 @@ test("a state queued behind an unanswered one is told the turn's time left when 
 });
 
 test("an old owner's late state never displaces a new owner's in the queue", async () => {
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
+  const a = anaConnected();
   a.out.state("ana", () => stateOf(40, "", 1));
   a.out.state("ana", () => stateOf(1, "", 2));
   a.out.state("ana", () => stateOf(41, "", 1));
@@ -181,42 +186,35 @@ test("a reconnected socket is sent the table at once, not after the old socket's
   a.drop(old);
   a.connect("ana", "new");
   a.out.state("ana", () => stateOf(2));
-  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1, 2]);
+  assert.deepEqual(seqs(a), [1, 2]);
 });
 
 const asked = { asked: true };
 
 test("a state the client asked for leaves at once, over one nobody has acknowledged and whatever waits behind it", () => {
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
+  const a = anaConnected();
   a.out.state("ana", () => stateOf(1));
   a.out.state("ana", () => stateOf(2));
   a.out.state("ana", () => stateOf(3), asked);
-  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1, 3]);
+  assert.deepEqual(seqs(a), [1, 3]);
 });
 
 test("a client still acknowledging when it asks again gets every newest state, in order", () => {
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
-  const seqs = () => a.states("ana").map((s) => s.state.seq);
+  const a = anaConnected();
   a.out.state("ana", () => stateOf(1));
   a.out.state("ana", () => stateOf(2), asked);
   a.out.state("ana", () => stateOf(3));
-  assert.deepEqual(seqs(), [1, 2], "a state after the asked one did not wait for its ack");
+  assert.deepEqual(seqs(a), [1, 2], "a state after the asked one did not wait for its ack");
   a.states("ana")[0]!.ack(null);
-  assert.deepEqual(seqs(), [1, 2], "the replaced send's late ack released the queue");
+  assert.deepEqual(seqs(a), [1, 2], "the replaced send's late ack released the queue");
   a.out.state("ana", () => stateOf(4));
-  assert.deepEqual(seqs(), [1, 2], "the replaced send's late ack freed the slot");
+  assert.deepEqual(seqs(a), [1, 2], "the replaced send's late ack freed the slot");
   a.states("ana")[1]!.ack(null);
-  assert.deepEqual(seqs(), [1, 2, 4], "the state behind the asked one was lost");
+  assert.deepEqual(seqs(a), [1, 2, 4], "the state behind the asked one was lost");
 });
 
 test("the replaced send timing out re-derives nothing; the asked one timing out still does", () => {
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
+  const a = anaConnected();
   const renders: string[] = [];
   const render = (name: string, seq: number) => (retrying: boolean) => {
     renders.push(`${name}${retrying ? " again" : ""}`);
@@ -229,13 +227,11 @@ test("the replaced send timing out re-derives nothing; the asked one timing out 
   assert.deepEqual(renders, ["first", "asked"]);
   a.states("ana")[1]!.ack(new Error("operation has timed out"));
   assert.deepEqual(renders, ["first", "asked", "asked again"]);
-  assert.deepEqual(a.states("ana").map((s) => s.state.seq), [1, 2, 12]);
+  assert.deepEqual(seqs(a), [1, 2, 12]);
 });
 
 test("an old owner's answer to an ask never goes over a new owner's state, which leaves in its place", () => {
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
+  const a = anaConnected();
   a.out.state("ana", () => stateOf(40, "", 1));
   a.out.state("ana", () => stateOf(1, "", 2));
   a.out.state("ana", () => stateOf(41, "", 1), asked);
@@ -255,9 +251,7 @@ test("a state asked for through another instance leaves at once there too", asyn
 });
 
 test("a local state that goes unacknowledged is re-derived once, and counted", async () => {
-  const { instance } = cluster();
-  const a = instance("a");
-  a.connect("ana");
+  const a = anaConnected();
   const renders: boolean[] = [];
   const before = await missed();
   a.out.state("ana", (retrying) => {
@@ -343,12 +337,9 @@ test("a state the other instance could not get acknowledged is re-derived by the
 });
 
 test("a lobby's emits read its seats and leave in the order they were made", async () => {
-  let release: (ids: string[]) => void = () => {};
-  const slow = new Promise<string[]>((resolve) => (release = resolve));
+  const { promise: slow, resolve: release } = Promise.withResolvers<string[]>();
   const reads = [slow, Promise.resolve(["ana"])];
-  const { instance } = cluster();
-  const a = instance("a", () => reads.shift()!);
-  a.connect("ana");
+  const a = anaConnected(() => reads.shift()!);
 
   a.out.room(ROOM).emit("room:state", { first: true } as never);
   a.out.room(ROOM).emit("room:state", { first: false } as never);
@@ -360,11 +351,8 @@ test("a lobby's emits read its seats and leave in the order they were made", asy
 });
 
 test("a state re-derived after a missed ack waits behind the room emits still reading their seats", async () => {
-  let release: (ids: string[]) => void = () => {};
-  const slow = new Promise<string[]>((resolve) => (release = resolve));
-  const { instance } = cluster();
-  const a = instance("a", () => slow);
-  a.connect("ana");
+  const { promise: slow, resolve: release } = Promise.withResolvers<string[]>();
+  const a = anaConnected(() => slow);
   let renders = 0;
   a.out.state("ana", () => stateOf(++renders));
   a.out.room(ROOM).emit("room:state", { status: "in_progress" } as never);
@@ -380,11 +368,8 @@ test("a state re-derived after a missed ack waits behind the room emits still re
 });
 
 test("a table's first state waits behind the room emits still reading their seats", async () => {
-  let release: (ids: string[]) => void = () => {};
-  const slow = new Promise<string[]>((resolve) => (release = resolve));
-  const { instance } = cluster();
-  const a = instance("a", () => slow);
-  a.connect("ana");
+  const { promise: slow, resolve: release } = Promise.withResolvers<string[]>();
+  const a = anaConnected(() => slow);
 
   a.out.room(ROOM).emit("room:state", { status: "waiting" } as never);
   activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "ana" } }));
@@ -399,9 +384,7 @@ test("a table's first state waits behind the room emits still reading their seat
 
 test("a stalled seats read holds the deal's state back only until the app pool would have given up", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const { instance } = cluster();
-  const a = instance("a", () => new Promise<string[]>(() => {}));
-  a.connect("ana");
+  const a = anaConnected(() => new Promise<string[]>(() => {}));
   a.joinRoom(ROOM, "ana");
 
   a.out.room(ROOM).emit("room:state", { status: "waiting" } as never);
@@ -416,9 +399,7 @@ test("a stalled seats read holds the deal's state back only until the app pool w
 });
 
 test("a member of the room on this instance is reached even when the seats cannot be read", async () => {
-  const { instance } = cluster();
-  const a = instance("a", () => Promise.reject(new Error("pool exhausted")));
-  a.connect("ana");
+  const a = anaConnected(() => Promise.reject(new Error("pool exhausted")));
   a.joinRoom(ROOM, "ana");
   a.out.room(ROOM).emit("room:state", {} as never);
   await ticks();

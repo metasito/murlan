@@ -32,6 +32,7 @@ import type { ReplayMove } from "../../lib/game/replay.ts";
 import type { PendingResult } from "../../shared/persistedEnvelope.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { finishedRound, seat } from "../support/game.ts";
+import { turns } from "../helpers/turns.ts";
 
 const ROOM = "room_1";
 
@@ -305,7 +306,7 @@ describe("handleRoundOver — the pending round", () => {
 
 /** Lets a commit a mocked timer started run to its end. */
 async function settled() {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r));
+  await turns(5);
 }
 
 describe("handleRoundOver — a commit that fails", () => {

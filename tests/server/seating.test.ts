@@ -7,6 +7,7 @@ import { registerStopSpectating, stopSpectatingEverywhere } from "../../server/s
 import { spectatorRoomMap, userRoom } from "../../server/game/gameRoom.ts";
 import type { InstanceHandler } from "../../server/store/instanceInbox.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
+import { turns } from "../helpers/turns.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -47,7 +48,7 @@ async function settledAfter(t: TestContext, stopping: Promise<void>, ms: number)
   let settled = false;
   void stopping.then(() => (settled = true));
   const flush = async () => {
-    for (let i = 0; i < 10; i++) await new Promise((resolve) => setImmediate(resolve));
+    await turns(10);
   };
   await flush();
   if (ms > 0) t.mock.timers.tick(ms);
