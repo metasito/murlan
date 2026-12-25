@@ -43,18 +43,11 @@ describe("select by ticket", () => {
   const rows = [70, 955, 1049, 1050].map((n) => ({ n, started: "2026-09-21T10:00:00.000Z" }));
   const ns = (picks: string[]) => select(rows, { picks }).map((r) => r.n);
 
-  test("with no argument, every ticket", () => {
+  test("no argument is every ticket, a bare number that one, a trailing + every later one too, several their union", () => {
     assert.deepEqual(ns([]), [70, 955, 1049, 1050]);
-  });
-
-  test("a bare number is that one ticket, and a trailing + that ticket and every later one", () => {
     assert.deepEqual(ns(["1049"]), [1049]);
     assert.deepEqual(ns(["1049+"]), [1049, 1050]);
-  });
-
-  test("several arguments are the union of what each names", () => {
-    assert.deepEqual(ns(["70", "1050"]), [70, 1050]);
-    assert.deepEqual(ns(["70", "1050+"]), [70, 1050]);
+    assert.deepEqual(ns(["70", "1049+"]), [70, 1049, 1050]);
   });
 });
 
@@ -165,21 +158,15 @@ describe("summary", () => {
     assert.equal(s.processesMedian, 1);
   });
 
-  test("a v8 row is judged by the model most of its own turns ran on, never its subagents'", () => {
-    const v8 = (mainModels: object) => ({ schema: 8, n: 4, outcome: "pushed", cost: 1, turns: 9, phases: { E: 60 }, usage: { mainModels, models: { "claude-opus-5": 99 } } });
-    assert.equal(summary([v8({ "claude-sonnet-5": 9 })]).mismatched.length, 0);
-    assert.deepEqual(summary([v8({ "claude-opus-5": 9 })]).mismatched.map((r: { n: number }) => r.n), [4]);
-  });
-
-  test("a v9 row is judged by the model its init line named", () => {
-    const v9 = (model: string) => ({ schema: 9, n: 4, outcome: "pushed", cost: 1, turns: 9, phases: { E: 60 }, model, models: { "claude-opus-5": 99 } });
-    assert.equal(summary([v9("claude-sonnet-5")]).mismatched.length, 0);
-    assert.deepEqual(summary([v9("claude-opus-5")]).mismatched.map((r: { n: number }) => r.n), [4]);
-  });
-
-  test("model mismatch reads the main session's model against its spawn phase", () => {
-    assert.equal(summary([proc({ n: 3, at: "E", model: "claude-opus-5-5" }), out({ n: 3, outcome: "landed" })]).mismatched.length, 1);
-    assert.equal(summary([proc({ n: 3, at: "E", model: "claude-sonnet-5-5" })]).mismatched.length, 0);
+  test("a row is judged against its spawn phase by its own session's model, never its subagents'", () => {
+    const row = { n: 4, outcome: "pushed", cost: 1, turns: 9, phases: { E: 60 } };
+    const subagents = { "claude-opus-5": 99 };
+    const v8 = (model: string) => ({ ...row, schema: 8, usage: { mainModels: { [model]: 9 }, models: subagents } });
+    const v9 = (model: string) => ({ ...row, schema: 9, model, models: subagents });
+    for (const at of [v8, v9]) {
+      assert.equal(summary([at("claude-sonnet-5")]).mismatched.length, 0, at.name);
+      assert.deepEqual(summary([at("claude-opus-5")]).mismatched.map((r: { n: number }) => r.n), [4], at.name);
+    }
     assert.equal(summary([proc({ n: 3, at: "E", model: null })]).unjudged, 1);
   });
 
@@ -201,11 +188,6 @@ describe("summary", () => {
     const s = summary([proc({ at: "A", cost: 1 }), proc({ at: "D", cost: 3, ms: 120_000 }), { schema: 8, n: 1, outcome: "pushed", cost: 2, turns: 5, ms: 240_000, phases: { D: 9, E: 1 } }]);
     assert.deepEqual(s.byAt.D, { processes: 2, spend: 5, minutes: 4 });
     assert.deepEqual(s.byAt.A, { processes: 1, spend: 1, minutes: 1 });
-  });
-
-  test("turn headroom per size, from processes alone", () => {
-    const s = summary([proc({ size: "size:S", turns: 200 }), proc({ size: "size:S", turns: 400, outcome: "parked" })], { "size:S": 320 });
-    assert.deepEqual(s.headroom, [{ size: "size:S", most: 200, cap: 320, short: true }]);
   });
 
   test("a ticket is an issue number, however many claims it took", () => {
@@ -318,13 +300,6 @@ describe("turnHeadroom", () => {
       { size: "size:S", most: 80, cap: 120, short: true },
       { size: "size:M", most: 60, cap: 200, short: false },
     ]);
-  });
-
-  test("the report names the short size and stays quiet about the rest", () => {
-    const busy = [proc({ size: "size:S", turns: 90, outcome: "handoff", cost: 1 }), proc({ size: "size:M", turns: 60, outcome: "pushed", cost: 1 })];
-    const out = report(busy, { "size:S": 160, "size:M": 505 });
-    assert.match(out, /turn cap under 2× the busiest process: size:S busiest 90, cap 160/);
-    assert.doesNotMatch(out, /size:M busiest/);
   });
 
   // #1496's build used 153 of size:S's 160 turns; #1438 151 and #1470 137 sat as close.

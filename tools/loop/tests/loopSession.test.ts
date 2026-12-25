@@ -33,6 +33,27 @@ describe("runSession", () => {
     };
     return { seen, spawnFn };
   };
+
+  /** A child that says nothing until told to, and closes when killed. */
+  const quiet = () => {
+    const child: any = new EventEmitter();
+    child.stdout = new Readable({ read() {} });
+    child.stderr = new Readable({ read() {} });
+    child.killed = [];
+    child.kill = (sig: string) => {
+      child.killed.push(sig);
+      child.stdout.push(null);
+      setImmediate(() => child.emit("close", null));
+    };
+    child.say = (...lines: string[]) => lines.forEach((l) => child.stdout.push(`${l}\n`));
+    child.finish = (...lines: string[]) => {
+      child.say(...lines);
+      child.stdout.push(null);
+      setImmediate(() => child.emit("close", 0));
+    };
+    return child;
+  };
+
   /** Each hand-made child gets a pid in a modelled table, so the signals `stopTree` sends reach its `kill`. */
   const opts = (extra: { spawnFn?: (...a: any[]) => any; [k: string]: unknown } = {}) => {
     const world = adoptingWorld();
@@ -99,10 +120,8 @@ describe("runSession", () => {
 
   test("a claude that cannot be spawned is a failed session, not a supervisor crash", async () => {
     const spawnFn = () => {
-      const child: any = new EventEmitter();
-      child.stdout = Readable.from([]);
-      child.stderr = Readable.from([]);
-      child.kill = () => {};
+      const child = quiet();
+      child.stdout.push(null);
       setImmediate(() => {
         child.emit("error", Object.assign(new Error("spawn claude ENOENT"), { code: "ENOENT" }));
         child.emit("close", -4058);
@@ -121,22 +140,10 @@ describe("runSession", () => {
   });
 
   test("a session that goes silent is killed and reported as stalled", async () => {
-    const killed: string[] = [];
-    const silent = () => {
-      const child: any = new EventEmitter();
-      // Never ends on its own: the watchdog is the only thing that can close this run.
-      child.stdout = new Readable({ read() {} });
-      child.stderr = new Readable({ read() {} });
-      child.kill = (sig: string) => {
-        killed.push(sig);
-        child.stdout.push(null);
-        setImmediate(() => child.emit("close", null));
-      };
-      return child;
-    };
-    const run = await runSession([], opts({ spawnFn: silent, stallMs: 20, tick: 10 }));
+    const silent = quiet();
+    const run = await runSession([], opts({ spawnFn: () => silent, stallMs: 20, tick: 10 }));
     assert.equal(run.status, "stalled");
-    assert.equal(killed[0], "SIGTERM", "SIGTERM is what takes the child's Bash tree with it");
+    assert.equal(silent.killed[0], "SIGTERM", "SIGTERM is what takes the child's Bash tree with it");
   });
 
   // `.loop-logs/1465.jsonl` lines 969–998: a phase D session whose last line is an `api_retry`, after
@@ -144,14 +151,8 @@ describe("runSession", () => {
   test("a session that stalls mid-retry keeps the retry as its last fact", async () => {
     const lines = readFileSync(path.join(import.meta.dirname, "fixtures", "api-retry-stall.jsonl"), "utf8").trim().split("\n");
     const replayed = () => {
-      const child: any = new EventEmitter();
-      child.stdout = new Readable({ read() {} });
-      child.stderr = new Readable({ read() {} });
-      for (const l of lines) child.stdout.push(`${l}\n`);
-      child.kill = () => {
-        child.stdout.push(null);
-        setImmediate(() => child.emit("close", null));
-      };
+      const child = quiet();
+      child.say(...lines);
       return child;
     };
     const run = await runSession([], opts({ spawnFn: replayed, at: "D", stallMs: 50, tick: 10 }));
@@ -162,9 +163,7 @@ describe("runSession", () => {
   // #1389 and #1268: the watchdog fired, then the run waited 92 and 260 min for a pipe a grandchild held.
   test("a stalled session whose pipes stay open after the kill still ends the run", async () => {
     const held = () => {
-      const child: any = new EventEmitter();
-      child.stdout = new Readable({ read() {} });
-      child.stderr = new Readable({ read() {} });
+      const child = quiet();
       child.kill = () => setImmediate(() => child.emit("exit", null));
       return child;
     };
@@ -198,48 +197,20 @@ describe("runSession", () => {
     });
   });
 
-  /** A child that says nothing until told to, and closes when killed. */
-  const quiet = () => {
-    const child: any = new EventEmitter();
-    child.stdout = new Readable({ read() {} });
-    child.stderr = new Readable({ read() {} });
-    child.kill = () => {
-      child.stdout.push(null);
-      setImmediate(() => child.emit("close", null));
-    };
-    child.finish = (lines: string[]) => {
-      for (const l of lines) child.stdout.push(`${l}\n`);
-      child.stdout.push(null);
-      setImmediate(() => child.emit("close", 0));
-    };
-    return child;
-  };
   const HOURS_2 = 2 * 3_600_000;
 
   // Only `Date` is mocked: the watchdog's own interval stays real, as it does across a standby.
-  test("a session the machine slept through is not stalled, and the sleep is booked as asleep", async (t) => {
-    t.mock.timers.enable({ apis: ["Date"] });
+  test("a session the machine slept through is not stalled: the sleep is booked as asleep, its start the instant it was spawned", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-10-11T13:39:32Z") });
     const spawned = () => {
       const child = quiet();
       setTimeout(() => t.mock.timers.setTime(Date.now() + HOURS_2), 15);
-      setTimeout(() => child.finish([RESULT]), 80);
+      setTimeout(() => child.finish(RESULT), 80);
       return child;
     };
     const run = await runSession([], opts({ spawnFn: spawned, tick: 10 }));
     assert.equal(run.status, 0, "a tick two hours late is the machine asleep, not the session silent");
     assert.equal(run.asleepMs, HOURS_2 - 10);
-  });
-
-  // #1466's parked row read 16:33Z for a session that started 13:39Z: it was dated now − ms, hours later.
-  test("a session carries the instant it was spawned, which its ledger row is dated from", async (t) => {
-    t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-10-11T13:39:32Z") });
-    const spawned = () => {
-      const child = quiet();
-      setTimeout(() => t.mock.timers.setTime(Date.now() + HOURS_2), 15);
-      setTimeout(() => child.finish([RESULT]), 60);
-      return child;
-    };
-    const run = await runSession([], opts({ spawnFn: spawned, tick: 10 }));
     assert.equal(run.started, "2026-10-11T13:39:32.000Z");
   });
 
@@ -258,27 +229,16 @@ describe("runSession", () => {
   });
 
   test("a talking session is never killed, however long it runs", async () => {
-    const killed: string[] = [];
-    const chatty = () => {
-      const child: any = new EventEmitter();
-      const s = new Readable({ read() {} });
-      child.stdout = s;
-      child.stderr = new Readable({ read() {} });
-      child.kill = (sig: string) => killed.push(sig);
-      let n = 0;
-      const timer = setInterval(() => {
-        s.push(`${phase("C")}\n`);
-        if (++n === 8) {
-          clearInterval(timer);
-          s.push(`${RESULT}\n`);
-          s.push(null);
-          setImmediate(() => child.emit("close", 0));
-        }
-      }, 5);
-      return child;
-    };
-    const run = await runSession([], opts({ spawnFn: chatty, stallMs: 60, tick: 10 }));
-    assert.deepEqual(killed, [], "a session still emitting is working, not stalled");
+    const chatty = quiet();
+    let n = 0;
+    const timer = setInterval(() => {
+      chatty.say(phase("C"));
+      if (++n < 8) return;
+      clearInterval(timer);
+      chatty.finish(RESULT);
+    }, 5);
+    const run = await runSession([], opts({ spawnFn: () => chatty, stallMs: 60, tick: 10 }));
+    assert.deepEqual(chatty.killed, [], "a session still emitting is working, not stalled");
     assert.equal(run.status, 0);
   });
 });
