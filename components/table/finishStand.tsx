@@ -9,7 +9,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { placementMetal, positionLabel } from "@/lib/placement";
-import { Font, motionMs, Reading, TableLook } from "@/lib/theme";
+import { Font, Hold, motionMs, TableLook } from "@/lib/theme";
 import { ClothWord } from "./clothWord";
 import { SEAT_MEDAL, SeatMedal } from "./medal";
 import { TableText } from "./TableText";
@@ -63,7 +63,7 @@ export function FinishStand({ place, seats, name, look, height, room, foot, scal
   useEffect(() => {
     if (!arrives || moves === 0) return;
     const to = (k: number, easing: EasingFunction) => withTiming(k, { duration: moves, easing, reduceMotion: ReduceMotion.Never });
-    proud.set(withDelay(wait, withSequence(ReduceMotion.Never, to(1, Easing.out(Easing.back(1.4))), withDelay(Reading.glance, to(0, Easing.inOut(Easing.cubic)), ReduceMotion.Never)), ReduceMotion.Never));
+    proud.set(withDelay(wait, withSequence(ReduceMotion.Never, to(1, Easing.out(Easing.back(1.4))), withDelay(Hold.word, to(0, Easing.inOut(Easing.cubic)), ReduceMotion.Never)), ReduceMotion.Never));
   }, [arrives, moves, wait, proud]);
   const figured = useAnimatedStyle(() => ({ transform: [{ translateY: (-proud.value * grows) / 2 }, { scale: 1 + (proud.value * grows) / size }] }));
   const aside = useAnimatedStyle(() => ({ transform: [{ translateX: (proud.value * grows) / 2 }, { translateY: (-proud.value * grows) / 2 }] }));

@@ -29,12 +29,12 @@ const OPEN_RADIUS = 12;
 
 export const PILL_ROW = { x: 5, y: 23, step: 26, h: 25 };
 /** What stands in a row, in the panel's points; a partner's figure stands `tuck` behind the first. */
-export const PILL_ROW_SET = { padL: 7, padR: 8, between: 5, place: 9, figure: 17, tuck: 9, gain: 18, total: 22, small: 13, text: 14.5, points: 15 };
+export const PILL_ROW_SET = { padL: 6, padR: 6, between: 5, toName: 8, place: 9, figure: 17, tuck: 9, gain: 18, total: 22, small: 13, text: 14.5, points: 15 };
 
 /** What a row takes beside the name of one player, or of a team of `figures`: its points paid stand in a column only while some are. */
 const besideName = (figures: number, gains: boolean) => {
-  const { padL, padR, between, place, figure, tuck, gain, total } = PILL_ROW_SET;
-  return 2 * PILL_ROW.x + padL + padR + 3 * between + place + total + figure + (figures - 1) * (figure - tuck) + (gains ? between + gain : 0);
+  const { padL, padR, between, toName, place, figure, tuck, gain, total } = PILL_ROW_SET;
+  return 2 * PILL_ROW.x + padL + padR + 2 * between + toName + place + total + figure + (figures - 1) * (figure - tuck) + (gains ? between + gain : 0);
 };
 /** The room a row of a panel `openW` wide leaves its name. */
 export const rowNameRoom = (figures: number, gains: boolean, openW = OPEN_W) => openW - besideName(figures, gains);

@@ -12,11 +12,13 @@ const CHIP = { height: FULL, padX: 12, gapX: 6, radius: FULL, font: 13, weight: 
 const EXTRA_PILL = { ...CHIP, gapX: 7 } as const;
 const PLATE = { minHeight: FULL, padX: 12, padY: 5, gapX: 7, radius: 12, font: 14, weight: 600, tracking: 0.2, leading: 1.25, maxWidth: 480, lines: 2 } as const;
 const REJECT = { ...PLATE, padY: 4, font: 13, maxWidth: 300, lines: 5 } as const;
-const TOAST = { ...EXTRA_PILL, maxWidth: PLATE.maxWidth } as const;
+/** The corners of a slab one row tall. */
+const ROW_RADIUS = 8;
+const TOAST = { ...EXTRA_PILL, radius: ROW_RADIUS, maxWidth: PLATE.maxWidth } as const;
 
 const MOCKUP = {
   ".chip": CHIP,
-  ".floatchip": CHIP,
+  ".floatchip": { ...CHIP, radius: ROW_RADIUS },
   // content-box: 18 px and its two 1 px edges
   ".cchip": { height: 20, padX: 10, gapX: 3, radius: FULL, font: 15, weight: 700, tracking: 0 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
@@ -24,7 +26,7 @@ const MOCKUP = {
   "#n-toast": TOAST,
   // The mockup draws no table note: a two-line plate at the toast's width, or one row as wide as the strip lets it.
   "#n-note": PLATE,
-  "#n-note-row": { ...PLATE, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
+  "#n-note-row": { ...PLATE, radius: ROW_RADIUS, maxWidth: 2 * TOAST.maxWidth, lines: 1 },
   "#n-empty": EXTRA_PILL,
 } as const;
 export type NoticeSelector = keyof typeof MOCKUP;

@@ -841,8 +841,6 @@ export function motionMs(step: keyof typeof Motion.duration | "beaten" | "turnLi
  * flash would put two unrelated decisions on one scale.
  */
 export const Reading = {
-  /** Two words over the table: a notice's time would leave them on it into the play. */
-  glance: 900,
   /** A banner that is only news — it is read, and then it is gone. */
   notice: 4000,
   /** The slab in a screen's head row, where it says no more than two short lines. */
@@ -869,6 +867,8 @@ export const Hold = {
   reveal: 1500,
   /** A notice's mark or float, between its fade in and out: the lantern mockup's `passSeat` and `passYou`. */
   mark: 1000,
+  /** Two words over the table, or a figure with its new medal: a notice's time would leave them on it into the play. */
+  word: 900,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;

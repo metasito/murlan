@@ -153,7 +153,8 @@ export function TableNotice<K extends NoticeKind>({
   }));
 
   const ink = useMemo(() => ({ paint, box }), [paint, box]);
-  const plated = shape === "bar" && box.radius > 0;
+  const floats = shape === "float";
+  const plated = floats || (shape === "bar" && box.radius > 0);
   return (
     <Animated.View
       testID={`notice-${kind}`}
@@ -175,7 +176,7 @@ export function TableNotice<K extends NoticeKind>({
         motion,
       ]}
     >
-      {plated && <Slab k={scale} corner={box.radius / scale} style={StyleSheet.absoluteFill} />}
+      {plated && <Slab k={scale} corner={box.radius / scale} style={floats && !paint.dot ? styles.overBorder : StyleSheet.absoluteFill} />}
       <Ink.Provider value={ink}>{children}</Ink.Provider>
     </Animated.View>
   );
@@ -241,6 +242,7 @@ const styles = StyleSheet.create({
     borderWidth: PLATE_BORDER,
   },
   bare: { borderWidth: 0 },
+  overBorder: { position: "absolute", inset: -PLATE_BORDER },
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,
