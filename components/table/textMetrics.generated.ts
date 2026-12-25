@@ -447,17 +447,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "offline": {
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5719,
-          "chars": 14,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "leftTable": {
         "main:onlineGame.leftTableTitle": {
           "face": "bold",
@@ -717,17 +706,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "offline": {
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4404,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "leftTable": {
         "main:onlineGame.leftTableTitle": {
           "face": "bold",
@@ -983,17 +961,6 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 6607,
           "chars": 12,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "offline": {
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4330,
-          "chars": 11,
           "fallback": [],
           "slots": []
         }

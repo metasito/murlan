@@ -52,6 +52,7 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
   // ── sign out ──────────────────────────────────────────────────────────
   await page.goto(baseURL!);
   await page.getByRole("button", { name: "Impostazioni" }).first().click();
+  await page.getByRole("tab", { name: "Aiuto e account" }).click();
   await page.getByRole("button", { name: "Esci da questo account" }).click();
   await page.getByTestId("confirm-accept").click();
   await page.waitForURL(/\/auth/);

@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { InlineError } from "@/components/InlineError";
 import { takeQuickLanding } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack } from "@/components/rooms/roomWays";
-import { useBackToClose } from "@/lib/useBackGuard";
-import { WaitNotice } from "@/components/WaitNotice";
+import { useKeptStart, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
+import { Note } from "@/components/parts/Note";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites } from "@/context/SocketContext";
 import { joinCode as roomCodeOf } from "@/lib/deepLink";
@@ -62,14 +60,14 @@ export function FriendsLobbyScreen() {
   }
 
   const back = useRoomBack({ mode: "friends", quick: table }, landing !== null);
-  useBackToClose(back, room === null && !hasGame);
+  useRoomLeaving(back, landing !== null, room === null && !hasGame);
 
   const notice = joiningInvite ? (
-    <WaitNotice>{t("onlineLobby.joiningInvite")}</WaitNotice>
+    <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>
   ) : error ? (
-    <InlineError message={error.text} onDismiss={() => clearError(error.seq)} lines={2} />
+    <Note of="failed" onDismiss={() => clearError(error.seq)} lines={2}>{error.text}</Note>
   ) : !connected ? (
-    <WaitNotice>{t("onlineLobby.connecting")}</WaitNotice>
+    <Note of="waiting" lines={1}>{t("onlineLobby.connecting")}</Note>
   ) : null;
 
   return (

@@ -15,16 +15,6 @@ import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from 
 
 const CONNECTION_TONE = { offline: "bad", reconnecting: "neutral", reconnected: "ok", back: "ok", lost: "bad" } as const;
 
-export function OfflinePill({ scale, shown = true }: { scale: number; shown?: boolean }) {
-  const { t } = useTranslation();
-  return (
-    <TableNotice kind="offline" tone="solid" scale={scale} shown={shown}>
-      <NoticeIcon name="warning" />
-      <NoticeText testID="offline-banner-text">{t("offlineBanner.text")}</NoticeText>
-    </TableNotice>
-  );
-}
-
 /** What an exchange's card did, under the pile it rests on. */
 export function PileNote({ scale, room, note }: { scale: number; room?: number; note: PillNote }) {
   return (

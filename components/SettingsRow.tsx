@@ -1,8 +1,6 @@
-// One settings row for the settings menu and the table's settings sheet. The sheet passes `scale`
-// and gets capped text (TableText); the menu leaves it out and gets plain text at scale 1.
+// One row of the table's settings sheet. The settings page has its own keys (components/SettingsControls.tsx).
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useTextRoom } from "@/components/textRoom";
+import { Pressable, StyleSheet, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { TableText } from "@/components/table/TableText";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
@@ -11,16 +9,13 @@ import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 
 const ICON_GUTTER = 22;
-/** A row on the page, as high as the page's other keys. */
-const PAGE_ROW_H = 52;
 
 export function SettingsRow({
   icon,
   label,
   hint,
-  scale,
+  scale: s,
   stacked = false,
-  flush = false,
   testID,
   onPress,
   checked,
@@ -32,10 +27,9 @@ export function SettingsRow({
   label: string;
   /** A second line under the label, visible rather than screen-reader-only. */
   hint?: string;
-  scale?: number;
+  scale: number;
+  /** What it holds stands under its label, from the row's own edge. */
   stacked?: boolean;
-  /** A stacked row's children start at the row's own edge instead of under its label. */
-  flush?: boolean;
   testID?: string;
   /** Makes the whole row one switch: pressing it toggles, and `checked` is what it reads. */
   onPress?: () => void;
@@ -46,40 +40,27 @@ export function SettingsRow({
   children?: React.ReactNode;
 }) {
   const a11y = useA11yHint(a11yHint);
-  const s = scale ?? 1;
-  const large = useTextRoom() > 1;
   const left = (
     <View style={[styles.left, { gap: Spacing.cosy * s }]} {...a11yHidden()}>
       <Ionicons name={icon} size={tableFontSize(IconSize.m, s)} color={Colors.textSecondary} style={{ width: ICON_GUTTER * s, textAlign: "center" }} {...a11yHidden()} />
       <View style={styles.labels}>
-        {scale === undefined ? (
-          <Text numberOfLines={large ? 2 : 1} adjustsFontSizeToFit style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
-            {label}
-          </Text>
-        ) : (
-          <TableText numberOfLines={1} style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
-            {label}
+        <TableText numberOfLines={1} style={[styles.label, { fontSize: tableFontSize(FontSize.md, s) }]}>
+          {label}
+        </TableText>
+        {hint && (
+          <TableText numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
+            {hint}
           </TableText>
         )}
-        {hint &&
-          (scale === undefined ? (
-            <Text numberOfLines={large ? undefined : 2} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
-              {hint}
-            </Text>
-          ) : (
-            <TableText numberOfLines={1} style={[styles.hint, { fontSize: tableFontSize(FontSize.xs, s) }]}>
-              {hint}
-            </TableText>
-          ))}
       </View>
     </View>
   );
-  const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: scale === undefined ? PAGE_ROW_H : physicalTouchTarget(s) };
+  const box = { paddingVertical: Spacing.sm * s, gap: Spacing.sm * s, minHeight: physicalTouchTarget(s) };
   if (stacked) {
     return (
-      <View testID={testID} style={[{ paddingVertical: Spacing.sm * s }, scale === undefined && styles.stackedMenu]}>
+      <View testID={testID} style={{ paddingVertical: Spacing.sm * s }}>
         {left}
-        <View style={flush ? undefined : { marginLeft: (ICON_GUTTER + Spacing.cosy) * s }}>{children}</View>
+        {children}
       </View>
     );
   }
@@ -116,7 +97,6 @@ export function SettingsRow({
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  stackedMenu: { gap: Spacing.sm },
   pressed: { backgroundColor: Colors.fill },
   left: { flex: 1, flexDirection: "row", alignItems: "center" },
   labels: { flexShrink: 1 },

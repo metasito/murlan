@@ -116,7 +116,7 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
     const total = document.querySelector<HTMLElement>('[data-testid="score-pill-total"]');
     return {
       boxes,
-      score: total ? { place: (total.previousElementSibling!.firstElementChild as HTMLElement).offsetWidth, total: total.offsetWidth } : {},
+      score: total ? { place: (total.previousElementSibling?.firstElementChild as HTMLElement | undefined)?.offsetWidth, total: total.offsetWidth } : {},
       clip: c && { x: c.left, y: c.top, w: c.width, h: c.height },
       // An icon's glyph is a private-use character in the words; the scenes name the icon apart from them.
       texts: {

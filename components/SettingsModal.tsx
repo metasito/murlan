@@ -1,44 +1,32 @@
 import React, { useEffect, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  TextInput,
-} from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { useRouter, usePathname } from "expo-router";
+import { useRouter } from "expo-router";
+import Constants from "expo-constants";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { useSettings } from "@/context/SettingsContext";
 import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
+import { AppModal } from "@/components/AppModal";
+import { BugForm } from "@/components/BugForm";
 import { ModalBanner } from "@/components/ModalBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import { api } from "@/lib/query-client";
-import { reportablePlatform } from "@/lib/errorReporting";
-import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, IconSize, Spacing, Radius, FontSize, Opacity, Surface, Type } from "@/lib/theme";
-import { CardFan, fanScale } from "@/components/CardFan";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { MenuFrame, PageRoom } from "@/components/MenuLayout";
-import { Track } from "@/components/parts/Track";
+import { MenuFrame } from "@/components/MenuLayout";
+import { PageRoom } from "@/components/PageRoom";
+import { usePage } from "@/components/pageFrame";
+import { Sunk, Track } from "@/components/parts/Track";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { SettingsRow } from "@/components/SettingsRow";
-import { SettingsColumns, SoundRows, SwitchRow } from "@/components/SettingsRows";
-import { MenuButton } from "@/components/MenuButton";
-import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
-import { registerForPush } from "@/lib/device/pushRegistration";
-import { useOpenLegalPage } from "./useOpenLegalPage";
+import { HEADER_TABS_H, ScreenHeader } from "@/components/ScreenHeader";
+import { SettingsControls } from "@/components/SettingsControls";
+import { SettingsKeys, type SettingsAction } from "@/components/SettingsKeys";
+import { useTextRoom } from "@/components/textRoom";
+import { useOpenLegalPage } from "@/components/useOpenLegalPage";
+import { api } from "@/lib/query-client";
+import { useTranslation } from "@/lib/i18n";
 import { saveAccountExport } from "@/lib/saveAccountExport";
-import type { Card } from "@/lib/game/gameEngine";
-import type { LegalPage } from "@/shared/legalPages";
-import type { MotionPreference } from "@/lib/accessibility";
-import { TurnClockRow } from "./TurnClockRow";
-import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
-import Constants from "expo-constants";
-import { AppModal } from "./AppModal";
+import { a11yHidden } from "@/lib/a11y";
+import { Colors, Enamel, IconSize, Radius, Spacing, Type } from "@/lib/theme";
 
 interface Props {
   visible: boolean;
@@ -49,81 +37,14 @@ interface Props {
   room?: HomeMode;
 }
 
-/** Room for a couple of sentences without the send button leaving the screen. */
-/** The least a column of the page keeps its words whole in. */
-const COLUMN_W = 340;
-const BUG_INPUT_MIN_H = 96;
-const ROW_H = 52;
-const ICON_W = 22;
+/** The controls as they are drawn on a phone lying down stand in this much; more draws them larger, up to `most`. */
+const CONSOLE = { h: 262, least: 0.9, most: 1.35 };
 
-/** A one-tap action: its label, busy while it runs, and where it leads. */
-function ActionRow({
-  icon,
-  label,
-  hint,
-  testID,
-  onPress,
-  leaves = false,
-  busy = false,
-  busyLabel,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  label: string;
-  hint?: string;
-  testID?: string;
-  onPress: () => void;
-  /** Opens outside the app, so the trailing glyph says so. */
-  leaves?: boolean;
-  busy?: boolean;
-  busyLabel?: string;
-}) {
-  const a11yHint = useA11yHint(hint);
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      disabled={busy}
-      accessibilityLabel={label}
-      {...a11yHint.props}
-      {...a11yState({ role: "button", disabled: busy, busy })}
-      style={({ pressed }) => [styles.actionRow, pressed && !busy && styles.rowPressed, busy && styles.rowBusy]}
-    >
-      {a11yHint.node}
-      <Ionicons name={icon} size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
-      <Text style={styles.actionLabel} {...a11yHidden()}>{busy && busyLabel ? busyLabel : label}</Text>
-      <Ionicons
-        name={leaves ? "open-outline" : "chevron-forward-outline"}
-        size={IconSize.m}
-        color={Colors.textMuted}
-        {...a11yHidden()}
-      />
-    </Pressable>
-  );
-}
-
-/** One of each suit, which shows at once what the four-colour choice does. */
-const SUITS: Card[] = (["spades", "hearts", "clubs", "diamonds"] as const).map((suit) => ({ id: `A-${suit}`, rank: "A", suit, isJoker: false }));
-
-const MOTION_CHOICES: MotionPreference[] = ["system", "on", "off"];
-const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
-  system: "settings.motionSystem",
-  on: "settings.motionReduced",
-  off: "settings.motionFull",
-};
-
+type SettingsView = "game" | "help";
 
 export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }: Props) {
-  const {
-    screenShake,
-    fourColourSuits,
-    setFourColourSuits,
-    motion,
-    setScreenShake,
-    setMotion,
-  } = useSettings();
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
-  const appVersion = Constants.expoConfig?.version;
   const { showNotification, notifyError } = useNotification();
   const openLegalPage = useOpenLegalPage();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
@@ -131,43 +52,10 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   const [deleting, setDeleting] = useState(false);
   const accountDeleted = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const { t, locale, setLocale, locales, localeLabels } = useTranslation();
-  const deleteHint = useA11yHint(t("settings.deleteAccountA11yHint"));
-  const bugHint = useA11yHint(t("settings.reportBugA11yHint"));
+  const { t } = useTranslation();
+  const [view, setView] = useState<SettingsView>("game");
   const [bugOpen, setBugOpen] = useState(false);
   const [bugText, setBugText] = useState("");
-  const [sendingBug, setSendingBug] = useState(false);
-  const pathname = usePathname();
-
-  async function handleSendBugReport() {
-    // Read before the try. The React Compiler cannot lower a value block —
-    // optional chaining included — inside a try statement, and bails the whole
-    // component out of memoization when it meets one.
-    const appVersion = Constants.expoConfig?.version ?? undefined;
-    setSendingBug(true);
-    try {
-      // The route it was reported from, the build and the locale — all of it
-      // about the reporter, none of it about the table. Deliberately no game
-      // state: that carries other players' names (#116).
-      await api("POST bug-reports", {
-        body: { description: bugText.trim(), screen: pathname, appVersion, platform: reportablePlatform(), locale },
-      });
-      setBugOpen(false);
-      setBugText("");
-      setSendingBug(false);
-      showNotification({
-        type: "game_info",
-        title: t("settings.reportBugSentTitle"),
-        message: t("settings.reportBugSentBody"),
-      });
-    } catch {
-      // Cleared in both branches rather than in a `finally`: the React
-      // Compiler cannot lower a try statement with one, and bails the whole
-      // component out of memoization if it meets it (tests/ui-rules/reactCompiler).
-      setSendingBug(false);
-      notifyError(t("settings.reportBugFailedBody"), { title: t("settings.reportBugFailedTitle") });
-    }
-  }
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -205,7 +93,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   useEffect(() => {
     if (user || !accountDeleted.current) return;
     accountDeleted.current = false;
-    showNotification({ type: "game_info", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
+    showNotification({ type: "done", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
     router.replace("/auth");
   }, [user, showNotification, router, t]);
 
@@ -220,17 +108,13 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
     }
   }
 
-  function showLegalPage(page: LegalPage) {
-    uiFeedback("selection");
-    void openLegalPage(page);
-  }
-
   function confirmLogout() {
     setConfirming({
       title: t("settings.logoutConfirmTitle"),
       body: t("settings.logoutConfirmBody"),
       cancelLabel: t("common.cancel"),
       confirmLabel: t("settings.logout"),
+      plain: true,
       onConfirm: handleLogout,
     });
   }
@@ -246,13 +130,26 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
     });
   }
 
-  function handleSelectLocale(next: Locale) {
-    void setLocale(next);
-    // The server renders a push with no client in the loop, so this device's
-    // language has to be re-registered here or the next invite arrives in the
-    // old one. A no-op on every platform that cannot receive a push.
-    void registerForPush();
-  }
+  const appVersion = Constants.expoConfig?.version;
+  const version = appVersion ? (
+    <View style={styles.version}>
+      <Sunk corner={Radius.md} />
+      <Text style={styles.versionWords}>{t("settings.version", { version: appVersion })}</Text>
+    </View>
+  ) : null;
+  const actions: SettingsAction[] = [
+    ...(onRules ? [{ icon: <Ionicons name="book-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked" as const, word: t("home.howToPlay"), onPress: onRules, testID: "home-how-to-play" }] : []),
+    { icon: <Ionicons name="chatbubble-ellipses-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked", word: t("settings.reportBug"), hint: t("settings.reportBugA11yHint"), onPress: () => setBugOpen(true) },
+    { icon: <Ionicons name="shield-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.privacyShort"), label: t("legal.privacyPolicy"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("privacy") },
+    { icon: <Ionicons name="document-text-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.termsShort"), label: t("legal.terms"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("terms") },
+    ...(user
+      ? [
+          { icon: <Ionicons name="download-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: exporting ? t("settings.exporting") : t("settings.exportDataShort"), label: t("settings.exportData"), hint: t("settings.exportDataA11yHint"), busy: exporting, onPress: handleExport },
+          { icon: <Ionicons name="log-out-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout },
+          { icon: <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />, word: deleting ? t("settings.deleting") : t("settings.deleteAccount"), label: t("settings.deleteAccount"), hint: t("settings.deleteAccountA11yHint"), busy: deleting, rank: "final" as const, onPress: confirmDelete },
+        ]
+      : []),
+  ];
 
   return (
     <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} animation="none" page accessibilityLabel={t("settings.title")}>
@@ -260,185 +157,62 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
           gesture handler attaches to, so the volume sliders need their own. */}
       <GestureHandlerRootView style={styles.page} pointerEvents="box-none">
         <PageRoom mode={room}>
-          <MenuFrame
-            scrollTestID="settings-scroll"
-            header={<ScreenHeader title={t("settings.title")} onBack={onClose} backLabel={t("settings.closeA11yLabel")} />}
-            aside={({ spare, w, h }) => spare && <CardFan cards={SUITS} scale={fanScale(w, h)} />}
-          >
-            <View style={styles.groups}>
-              <SettingsColumns least={COLUMN_W} gap={Spacing.lg}>
-              <View>
-                <SoundRows />
-              </View>
-              <View>
-                <SettingsRow icon="globe-outline" label={t("settings.language")} stacked>
-                  <Track options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={handleSelectLocale} a11yLabel={t("settings.language")} />
-                </SettingsRow>
-                <TurnClockRow />
-                <SettingsRow icon="film-outline" label={t("settings.motion")} stacked>
-                  <Track options={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))} value={motion} onChange={setMotion} a11yLabel={t("settings.motionA11yLabel")} />
-                </SettingsRow>
-                <SwitchRow icon="pulse-outline" label={t("settings.screenShake")} a11yLabel={t("settings.screenShakeA11yLabel")} a11yHint={t("settings.screenShakeA11yHint")} on={screenShake} onChange={setScreenShake} />
-                <SwitchRow icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} />
-              </View>
-              <View>
-                {onRules ? <ActionRow testID="home-how-to-play" icon="book-outline" label={t("home.howToPlay")} onPress={onRules} /> : null}
-                  {/* Opened in place rather than in a Modal of its own: this screen
-                      is already a Modal, and a second one over it is unreliable on
-                      iOS. One tap either way. */}
-                  <View>
-                    <Pressable
-                      onPress={() => {
-                        uiFeedback("selection");
-                        setBugOpen((open) => !open);
-                      }}
-                      accessibilityLabel={t("settings.reportBug")}
-                      {...bugHint.props}
-                      {...a11yState({ role: "button", expanded: bugOpen })}
-                      style={({ pressed }) => [styles.actionRow, pressed && styles.rowPressed]}
-                    >
-                      {bugHint.node}
-                      <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
-                      <Text style={styles.actionLabel} {...a11yHidden()}>{t("settings.reportBug")}</Text>
-                      <Ionicons
-                        name={bugOpen ? "chevron-up-outline" : "chevron-down-outline"}
-                        size={IconSize.m}
-                        color={Colors.textMuted}
-                        {...a11yHidden()}
-                      />
-                    </Pressable>
-
-                    {bugOpen && (
-                      <View style={styles.bugForm}>
-                        <Text style={styles.bugHint}>{t("settings.reportBugPrompt")}</Text>
-                        <TextInput
-                          value={bugText}
-                          onChangeText={setBugText}
-                          multiline
-                          editable={!sendingBug}
-                          placeholder={t("settings.reportBugPlaceholder")}
-                          placeholderTextColor={Colors.textMuted}
-                          accessibilityLabel={t("settings.reportBugFieldA11yLabel")}
-                          style={styles.bugInput}
-                        />
-                        <MenuButton
-                          label={sendingBug ? t("settings.reportBugSending") : t("settings.reportBugSend")}
-                          accessibilityLabel={t("settings.reportBugSend")}
-                          onPress={handleSendBugReport}
-                          disabled={sendingBug || bugText.trim().length === 0}
-                          size="sm"
-                        />
-                      </View>
-                    )}
-                  </View>
-                  {user && (
-                    <ActionRow
-                      icon="download-outline"
-                      label={t("settings.exportData")}
-                      hint={t("settings.exportDataA11yHint")}
-                      onPress={handleExport}
-                      busy={exporting}
-                      busyLabel={t("settings.exporting")}
-                    />
-                  )}
-                  <ActionRow
-                    icon="shield-outline"
-                    label={t("legal.privacyPolicy")}
-                    hint={t("legal.opensInBrowserA11yHint")}
-                    onPress={() => showLegalPage("privacy")}
-                    leaves
-                  />
-                  <ActionRow
-                    icon="document-text-outline"
-                    label={t("legal.terms")}
-                    hint={t("legal.opensInBrowserA11yHint")}
-                    onPress={() => showLegalPage("terms")}
-                    leaves
-                  />
-              </View>
-                {user && (
-                  <View>
-                    <Pressable
-                      onPress={confirmLogout}
-                      disabled={loggingOut}
-                      accessibilityLabel={t("settings.logoutA11yLabel")}
-                      {...a11yState({ role: "button", disabled: loggingOut, busy: loggingOut })}
-                      style={({ pressed }) => [
-                        styles.actionRow,
-                        pressed && !loggingOut && styles.rowPressed,
-                        loggingOut && styles.rowBusy,
-                      ]}
-                    >
-                      <Ionicons name="log-out-outline" size={IconSize.m} color={Colors.textSecondary} style={styles.icon} {...a11yHidden()} />
-                      <Text style={styles.logoutLabel} {...a11yHidden()}>
-                        {t("settings.logout")}
-                      </Text>
-                    </Pressable>
-
-                    <Pressable
-                      onPress={confirmDelete}
-                      disabled={deleting}
-                      accessibilityLabel={t("settings.deleteAccount")}
-                      {...deleteHint.props}
-                      {...a11yState({ role: "button", disabled: deleting, busy: deleting })}
-                      style={({ pressed }) => [
-                        styles.actionRow,
-                        pressed && !deleting && styles.deletePressed,
-                        deleting && styles.rowBusy,
-                      ]}
-                    >
-                      {deleteHint.node}
-                      <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} style={styles.icon} {...a11yHidden()} />
-                      <Text style={styles.deleteLabel} {...a11yHidden()}>
-                        {deleting ? t("settings.deleting") : t("settings.deleteAccount")}
-                      </Text>
-                    </Pressable>
-                  </View>
-                )}
-              </SettingsColumns>
-              {appVersion && <Text style={styles.version}>{t("settings.version", { version: appVersion })}</Text>}
-            </View>
-          </MenuFrame>
+          {bugOpen ? (
+            <BugForm
+              text={bugText}
+              onText={setBugText}
+              onSent={() => {
+                setBugOpen(false);
+                setBugText("");
+              }}
+              onBack={() => setBugOpen(false)}
+            />
+          ) : (
+            <SettingsPage view={view} onView={setView} actions={actions} name={user?.username ?? null} version={version} onClose={onClose} />
+          )}
         </PageRoom>
-        <ModalBanner />
+        <ModalBanner over="tabbed" />
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
-        <OfflineBanner overTable />
+        <OfflineBanner over="tabbed" overTable />
       </GestureHandlerRootView>
     </AppModal>
   );
 }
 
+/** What a player sets, and behind the track in the title row what is not a setting: neither view scrolls on any phone lying down. */
+function SettingsPage({ view, onView, actions, name, version, onClose }: { view: SettingsView; onView: (view: SettingsView) => void; actions: readonly SettingsAction[]; name: string | null; version: React.ReactNode; onClose: () => void }) {
+  const { t } = useTranslation();
+  const page = usePage();
+  const { lying, h } = page;
+  const large = useTextRoom() > 1;
+  const k = lying ? Math.max(CONSOLE.least, Math.min(CONSOLE.most, h / CONSOLE.h)) : 1;
+  return (
+    <MenuFrame
+      open
+      scrollTestID="settings-scroll"
+      header={
+        <ScreenHeader
+          title={t("settings.title")}
+          onBack={onClose}
+          backLabel={t("settings.closeA11yLabel")}
+          tabs={<Track views options={[{ value: "game", label: t("settings.viewGame") }, { value: "help", label: t("settings.viewHelp") }]} value={view} onChange={onView} a11yLabel={t("settings.title")} />}
+        />
+      }
+      style={styles.body}
+    >
+      {view === "game" ? (
+        <SettingsControls lying={lying && !large} k={k} />
+      ) : (
+        <SettingsKeys actions={actions} name={name} page={lying ? page : { ...page, h: page.h - HEADER_TABS_H }} foot={version} />
+      )}
+    </MenuFrame>
+  );
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  groups: { gap: Spacing.md },
-  icon: { width: ICON_W, textAlign: "center" },
-  actionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.cosy,
-    minHeight: ROW_H,
-    marginHorizontal: -Spacing.cosy,
-    paddingHorizontal: Spacing.cosy,
-  },
-  actionLabel: { ...Type.subheading, color: Colors.text, flex: 1 },
-  rowPressed: { backgroundColor: Colors.fill },
-  rowBusy: { opacity: Opacity.disabled },
-  bugForm: { gap: Spacing.sm, paddingBottom: Spacing.cosy },
-  version: { ...Type.caption, textAlign: "center", marginTop: Spacing.xs },
-  bugHint: { ...Type.body, color: Colors.textMuted },
-  bugInput: {
-    ...Type.body,
-    fontSize: FontSize.md,
-    color: Colors.text,
-    minHeight: BUG_INPUT_MIN_H,
-    padding: Spacing.cosy,
-    borderRadius: Radius.md,
-    ...Surface.sunk,
-    textAlignVertical: "top",
-  },
-  // Leaving is reversible and deleting is not, so only one of the two is
-  // allowed to read as an alarm.
-  logoutLabel: { ...Type.subheading, color: Colors.text, flex: 1 },
-  deletePressed: { backgroundColor: Colors.dangerFill },
-  deleteLabel: { ...Type.subheading, color: Colors.dangerDim, flex: 1 },
+  /** The last thing on it has a side of its own under it. */
+  body: { gap: Spacing.md, paddingBottom: Spacing.xs },
+  version: { alignSelf: "flex-start", paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
+  versionWords: { ...Type.caption, color: Colors.text },
 });

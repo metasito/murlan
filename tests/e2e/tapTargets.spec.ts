@@ -195,6 +195,9 @@ for (const size of SIZES) {
     await expect(page.getByRole("button", { name: "Chiudi impostazioni" })).toBeVisible();
     await settled(page, 1500);
     await sweepSizes(page, "settings", [], [copy["settings.closeA11yLabel"]]);
+    await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
+    await settled(page, 1500);
+    await sweepSizes(page, "settings, help and account", [], [copy["settings.closeA11yLabel"]]);
     await page.getByRole("button", { name: "Chiudi impostazioni" }).click();
     await settled(page, 1500);
 
@@ -214,7 +217,10 @@ for (const size of SIZES) {
     await page.goto(`${baseURL!}/rules`);
     await settled(page, 2500);
     await sweepSizes(page, "rules");
-    await page.getByRole("button", { name: copy["rules.faq.q1"] }).scrollIntoViewIfNeeded();
+    await page.getByRole("tab", { name: copy["rules.viewCombos"], exact: true }).click();
+    await settled(page, 1200);
+    await sweepSizes(page, "rules, combinations");
+    await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
     await settled(page, 1200);
     await sweepSizes(page, "rules, questions", [], [copy["rules.faq.q1"]]);
   });
@@ -432,6 +438,7 @@ test("settings scrolls to its last control at a short viewport", async ({ page, 
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Impostazioni" }).click();
 
+  await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
   const last = page.getByRole("button", { name: "Termini d'uso" });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();

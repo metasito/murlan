@@ -1,0 +1,196 @@
+// Which screens of the menu lie over which, and the camera between them. A page never knows what it
+// was opened from: home, a room and another page each stand here for as long as they are mounted, and
+// the last of them is what a page opened now goes past.
+import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { Platform } from "react-native";
+import { cancelAnimation, Easing, ReduceMotion, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { NavigationContext } from "expo-router/react-navigation";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
+import { NEUTRAL_ROOM } from "@/components/roomMode";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { leaveScreen, leavesScreenWith } from "@/lib/goHome";
+import { useOwnedValue } from "@/lib/motion";
+import { useInFront } from "@/lib/useInFront";
+import { useSystemBack } from "@/lib/useBackGuard";
+
+type Navigation = NonNullable<React.ContextType<typeof NavigationContext>>;
+
+interface Place {
+  mode: () => HomeMode;
+  /** The camera going past it to a page over it; null for a room, whose things only its own camera moves. */
+  flight: Flight | null;
+  /** Its own way out, where it was flown to. */
+  leave?: (then: () => void) => void;
+  /** Whether it is what is looked at: a table lies over a page without standing here. */
+  inFront: () => boolean;
+}
+
+const places: Place[] = [];
+const front = (): Place | undefined => places[places.length - 1];
+
+function stand(place: Place): () => void {
+  places.push(place);
+  return () => {
+    places.splice(places.indexOf(place), 1);
+  };
+}
+
+/** Closes what is in front with `leave`, once the camera has come back out of it if it was flown to. */
+export function flownOut(leave: () => void): void {
+  const place = front();
+  if (place?.leave && place.inFront()) place.leave(leave);
+  else leave();
+}
+leavesScreenWith(flownOut);
+
+const isInFront = (navigation: Navigation | undefined) => () => navigation?.isFocused() ?? true;
+
+/** Home, or a room: what a page opened now is opened from. */
+export function useStandsUnderPages(mode: HomeMode | null, flight: Flight | null): void {
+  const navigation = useContext(NavigationContext);
+  const shown = useRef(mode);
+  useLayoutEffect(() => {
+    shown.current = mode;
+  }, [mode]);
+  const stands = mode !== null;
+  // Not anew for another mode: the order here is the order in which the screens were opened.
+  useLayoutEffect(
+    () => (stands ? stand({ mode: () => shown.current ?? NEUTRAL_ROOM, flight, inFront: isInFront(navigation) }) : undefined),
+    [flight, navigation, stands]
+  );
+}
+
+const rest = (flight: Flight, at: number) => {
+  cancelAnimation(flight.clock);
+  flight.heading.set(1);
+  flight.clock.set(at);
+};
+
+/** Runs every one of `flights` past a page or back, on the beats of the way into a room. */
+function run(flights: readonly Flight[], heading: 1 | -1, done: () => void): void {
+  const end = heading > 0 ? CAMERA_MS.in : CAMERA_MS.out;
+  const duration = heading > 0 ? PAGE_MS.in : PAGE_MS.out;
+  flights.forEach(({ clock }, i) =>
+    clock.set(
+      withTiming(end, { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+        "worklet";
+        if (finished && i === 0) scheduleOnRN(done);
+      })
+    )
+  );
+}
+
+const WEB = Platform.OS === "web";
+
+/**
+ * The web's navigator hides at once what a screen lies over, unless that screen is see-through. A phone's keeps both
+ * for as long as its own fade between them takes, and is told nothing.
+ */
+function showUnder(navigation: Navigation | undefined, shown: boolean): void {
+  if (!WEB) return;
+  for (let at = navigation; at; at = at.getParent()) {
+    at.setOptions({ presentation: shown ? "transparentModal" : "card" });
+    // The first screen of a group lies over whatever the group does.
+    if (at.getState().index > 0) return;
+  }
+}
+
+/**
+ * A page's part in it: `arrival` moves its things as it is come to and left, `departure` as a page over it is, and
+ * `through` says that what lies under it is still seen. `modal`: over its screen in a layer of its own.
+ */
+export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
+  const reduceMotion = usePrefersReducedMotion();
+  const above = useContext(NavigationContext);
+  const [navigation] = useState(() => above);
+  const seen = useInFront();
+  const own = { clock: useOwnedValue(0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
+  const passing = { clock: useOwnedValue(0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
+  const [arrival] = useState<Flight>(() => own);
+  const [departure] = useState<Flight>(() => passing);
+  const [mode] = useState(() => named ?? front()?.mode() ?? NEUTRAL_ROOM);
+  // A page that replaces another never sees that one: which it is over is known only once it is there itself.
+  const over = WEB || modal;
+  const [through, setThrough] = useState(() => over && !reduceMotion && front() !== undefined);
+  const [flown, setFlown] = useState(false);
+  const calm = useRef(reduceMotion);
+  useLayoutEffect(() => {
+    calm.current = reduceMotion;
+  }, [reduceMotion]);
+
+  useLayoutEffect(() => {
+    const under = front();
+    const past = calm.current ? null : (under?.flight ?? null);
+    let arriving = false;
+    let wanted: (() => void) | null = null;
+    let soon: ReturnType<typeof setTimeout> | undefined;
+    const see = (shown: boolean) => {
+      setThrough(shown && over && past !== null);
+      if (past && !modal) showUnder(navigation, shown);
+    };
+    // Both are drawn once at rest before anything moves, so a first frame costs the flight nothing.
+    const drawn = (go: () => void) => (soon = setTimeout(go, CAMERA_MS.drawn));
+
+    const leave = (then: () => void) => {
+      if (!past || calm.current) {
+        then();
+        return;
+      }
+      if (arriving) {
+        wanted = then;
+        return;
+      }
+      past.to.set("page");
+      const back = [arrival, past];
+      for (const flight of back) {
+        cancelAnimation(flight.clock);
+        flight.heading.set(-1);
+        flight.clock.set(0);
+      }
+      see(true);
+      const home = () => {
+        rest(past, 0);
+        if (over) then();
+      };
+      drawn(() => {
+        run([past, arrival], -1, home);
+        if (!over) then();
+      });
+    };
+
+    const place: Place = { mode: () => mode, flight: departure, leave: past ? leave : undefined, inFront: isInFront(navigation) };
+    const go = stand(place);
+
+    if (!under || calm.current) rest(arrival, CAMERA_MS.in);
+    else {
+      arriving = true;
+      setFlown(past !== null);
+      see(true);
+      // Already past it: this is the page itself in the place of its own waiting.
+      const passed = past !== null && past.clock.get() > 0;
+      if (past && !passed) {
+        past.to.set("page");
+        past.heading.set(1);
+      }
+      drawn(() =>
+        run(past && !passed ? [arrival, past] : [arrival], 1, () => {
+          arriving = false;
+          see(modal);
+          if (past && !modal) rest(past, 0);
+          const next = wanted;
+          wanted = null;
+          if (next) leave(next);
+        })
+      );
+    }
+    return () => {
+      clearTimeout(soon);
+      go();
+    };
+  }, [arrival, departure, modal, mode, navigation, over]);
+
+  useSystemBack(flown && seen && !modal, leaveScreen);
+  return { arrival, departure, through, mode };
+}

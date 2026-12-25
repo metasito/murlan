@@ -54,9 +54,8 @@ describe('the How to play screen', () => {
     expect(
       r.getByText(en['rules.startTutorialSubtitle'], { includeHiddenElements: true })
     ).toBeTruthy();
-    // The rank reference is the first thing under the offer. If it needed a
-    // tap this query would find nothing.
-    expect(r.getByText(en['rules.strengthSectionLabel'])).toBeTruthy();
+    // If the reference of what beats what needed a tap this query would find nothing.
+    expect(r.getByTestId('rules-values').props.accessibilityLabel).toContain(en['rules.strongest']);
     await r.unmount();
   });
 

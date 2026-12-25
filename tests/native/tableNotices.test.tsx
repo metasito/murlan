@@ -277,7 +277,7 @@ describe('the turn pill', () => {
       <SettingsProvider>
         <SafeAreaProvider initialMetrics={METRICS}>
           <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={null} />
-          <OfflineBanner />
+          <OfflineBanner over="table" />
         </SafeAreaProvider>
       </SettingsProvider>,
     );
@@ -299,7 +299,7 @@ describe('the turn pill', () => {
         <SafeAreaProvider initialMetrics={METRICS}>
           <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} ownLink={ownLink}
             connection={ownLink === 'reconnecting' ? { state: 'reconnecting', text: 'Riconnessione…' } : null} />
-          <OfflineBanner />
+          <OfflineBanner over="table" />
         </SafeAreaProvider>
       </SettingsProvider>
     );

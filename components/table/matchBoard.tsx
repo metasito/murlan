@@ -370,7 +370,7 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
       <TableText testID={won ? "match-winner-name" : undefined} numberOfLines={1} style={[styles.who, ink, text]}>{name}</TableText>
       {gains && (
         <Animated.View style={pop}>
-          <TableText testID="match-gain" style={[styles.sum, row.gain === 0 ? [ink, styles.nothing] : row.mine ? ink : styles.gain, { fontSize: tableFontSize(px.gain, u) }]}>{`+${row.gain}`}</TableText>
+          <TableText testID="match-gain" style={[styles.sum, row.mine ? ink : row.gain === 0 ? styles.nothing : styles.gain, { fontSize: tableFontSize(px.gain, u) }]}>{`+${row.gain}`}</TableText>
         </Animated.View>
       )}
       <TableText testID={at === 0 ? "match-first-total" : undefined} style={[styles.sum, ink, { minWidth: px.totalW * u, fontSize: tableFontSize(px.total, u) }]}>{total}</TableText>
@@ -379,8 +379,8 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
 }
 
 const DEALT_FROM = 22;
-/** How much of its ink a gain of nothing keeps. */
-const NOTHING = 0.55;
+/** How much of white a gain of nothing is written in. */
+const NOTHING = 0.6;
 
 /**
  * The end of a match, standing in its room in the table's place: who won in the metal frame, the viewer's own
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
   beside: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },
   medal: { position: "absolute" },
   gain: { color: Colors.accentTextBright },
-  nothing: { opacity: NOTHING },
+  nothing: { color: withAlpha(Colors.white, NOTHING) },
   frames: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   rating: { alignItems: "center", alignSelf: "stretch" },
   frameName: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center" },

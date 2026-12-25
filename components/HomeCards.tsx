@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { LinearGradient } from "expo-linear-gradient";
@@ -139,7 +139,7 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
     const clock = flight.clock.get();
     const heading = flight.heading.get();
     if (away(clock, heading)) {
-      if (Math.abs(behind) < 0.5) {
+      if (Math.abs(behind) < 0.5 && flight.to.get() !== "page") {
         const e = beatAt("dolly", clock, heading);
         const middle = Math.min(1, e * 1.5);
         const centred = middle * middle * (3 - 2 * middle);
@@ -150,7 +150,7 @@ function HomeCardView({ face, index, turn, deal, field, flight, heroFlies }: { f
         ry *= 1 - Math.min(1, e * 2);
         rz *= 1 - Math.min(1, e * 2);
       } else {
-        const e = beatAt("others", clock, heading);
+        const e = beatAt(flight.to.get() === "page" ? "aside" : "others", clock, heading);
         const lying = window.width > window.height;
         x += window.width * (lying ? 0.62 * (1.25 - ((x - places[0].x) / w) * 0.35) : index % 2 ? 0.5 : -0.5) * e;
         y -= lying ? 0 : window.height * 0.5 * e;
@@ -315,7 +315,7 @@ export function HomeCards({
   const perCard = field.w * DRAG_PER_CARD * zoom;
   const blocked = cards.map((card) => card.unreachable !== undefined);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (frontAt(aim.get()) === front) return;
     const to = aim.get() + turnsTo(front, aim.get());
     aim.set(to);

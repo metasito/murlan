@@ -15,6 +15,8 @@ export type NotificationType =
   | "friend_accepted"
   | "game_invite"
   | "game_info"
+  /** What the player asked for has happened. */
+  | "done"
   | "game_error"
   | "afk"
   | "connection";
@@ -56,7 +58,7 @@ export const NOTIFICATION_QUEUE_MAX = 3;
 /** How long a notification stays readable, on whichever surface shows it. */
 export const noticeDuration = (n: NotificationData): number => n.duration ?? Reading.notice;
 
-const TABLE_TYPES: readonly NotificationType[] = ["game_info", "game_error", "afk", "connection"];
+const TABLE_TYPES: readonly NotificationType[] = ["game_info", "done", "game_error", "afk", "connection"];
 
 /**
  * Where a notification is shown. A table in view says the game's own news under its pile, clear of every

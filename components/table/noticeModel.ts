@@ -5,7 +5,7 @@ import { CHIP_H, SEAT_LINE, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 export type NoticeShape = "pill" | "bar" | "chip" | "float" | "panel";
-export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "solid" | "gold" | "quiet";
+export type NoticeTone = "neutral" | "lit" | "urgent" | "ok" | "bad" | "gold" | "quiet";
 type ToneOf<S extends NoticeShape> = keyof (typeof NoticePalette)[S] & NoticeTone;
 
 const FULL = "full";
@@ -22,7 +22,6 @@ const MOCKUP = {
   ".cchip": { height: 20, padX: 10, gapX: 3, radius: FULL, font: 15, weight: 700, tracking: 0 },
   "#score": { padX: 10, gapX: 6, radius: 12, font: 9.5, weight: 700, tracking: 2 },
   "#panel": { padX: 10, padY: 10, gapX: 6, radius: 12, font: 15, weight: 700, tracking: 0.3, width: 280 },
-  "#n-offline": EXTRA_PILL,
   "#n-reject": REJECT,
   "#n-toast": TOAST,
   // The mockup draws no table note: a two-line plate at the toast's width, or one row as wide as the strip lets it.
@@ -59,7 +58,6 @@ export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
 
 export const NOTICES = {
   turn: { shape: "bar", selector: ".chip", tones: ["neutral", "ok", "bad"], line: "turn" },
-  offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
   leftTable: { shape: "panel", selector: "#panel", tones: ["neutral"] },
   passed: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
   reconnecting: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },

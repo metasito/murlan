@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import type { Bound } from '@/components/parts/camera';
 import { makeMutable } from 'react-native-reanimated';
 import { HomeBackdrop } from '@/components/HomeBackdrop';
 import { HomeCards } from '@/components/HomeCards';
@@ -31,7 +32,7 @@ it.each([
 });
 
 it("a way to play stands on its own colour while its card's picture is away", async () => {
-  const at = { clock: makeMutable(0), heading: makeMutable<1 | -1>(1) };
+  const at = { clock: makeMutable(0), heading: makeMutable<1 | -1>(1), to: makeMutable<Bound>('room') };
   const { cards } = homeLayout({ width: 844, height: 390 }, { top: 0, bottom: 0, left: 0, right: 0 });
   await render(
     <HomeCards

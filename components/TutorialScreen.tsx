@@ -1,58 +1,63 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { router } from "expo-router";
-import { CardView } from "@/components/CardView";
-import { CARD_W } from "@/components/cardFaceModel";
 import { MenuButton } from "@/components/MenuButton";
-import { MenuLayout } from "@/components/MenuLayout";
-import { PageFace } from "@/components/PageFace";
 import { usePage } from "@/components/pageFrame";
+import { PAGE_MS } from "@/components/parts/camera";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { LessonMarks } from "@/components/tutorial/LessonMarks";
+import type { Felt } from "@/components/tutorial/LessonPile";
 import { TutorialStage, type Said } from "@/components/tutorial/TutorialStage";
 import { useAuth } from "@/context/AuthContext";
-import { a11yHidden } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { leaveScreen } from "@/lib/goHome";
-import type { Card } from "@/lib/game/gameEngine";
+import { buildCombination, TURN_TIMEOUT_MS, type Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, Menu, Spacing, Type } from "@/lib/theme";
+import { useOwnedValue } from "@/lib/motion";
+import { Spacing } from "@/lib/theme";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
-import {
-  buildBeats,
-  evaluateExchange,
-  evaluatePlay,
-  exchangeHand,
-  playEnabled,
-  stagedLine,
-  type Beat,
-  type CompleteBeat,
-  type ExchangeBeat,
-  type InfoBeat,
-  type PlayBeat,
-} from "@/lib/tutorial/beats";
+import { buildBeats, evaluateExchange, evaluatePlay, exchangeHand, type Beat, type PlayBeat } from "@/lib/tutorial/beats";
 import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/progress";
 
-/** The cards of the first step at the largest: they stand in one row of the slab, with a sign of this width between two. */
-const RANKED = 0.86;
-const SIGN_W = 18;
-
 const DEALT = 18;
+/** How long a right move is looked at before the lesson goes on, and what a letter of what is said of it needs. */
+const LOOKED_AT = { least: 900, letter: 55 };
+/** How much larger the table stands as the lesson is left for a match. */
+const NEARER = 0.16;
+const NONE: readonly Card[] = [];
+
 /** What the opponent still holds at a step: every play of theirs up to it is gone, and an exchange opens a new round. */
 function heldThrough(beats: readonly Beat[], step: number): number {
-  return beats.slice(0, step + 1).reduce((held, beat) => (beat.kind === "exchange" ? DEALT : beat.kind === "play" ? held - (beat.demand.toBeat?.cards.length ?? 0) : held), DEALT);
+  return beats.slice(0, step + 1).reduce((held, beat) => (beat.kind === "exchange" ? DEALT : held - (beat.demand.toBeat?.cards.length ?? 0)), DEALT);
+}
+
+/** What lies on the cloth at a step, before its answer and after it. */
+function feltAt(beat: Beat, step: number, done: boolean, played: readonly Card[]): Felt {
+  const seq = 2 * step + (done ? 1 : 0);
+  if (beat.kind === "exchange") return { combo: null, by: "player", seq };
+  if (played.length > 0) return { combo: buildCombination([...played]), by: "player", seq };
+  if (done) return { combo: null, by: "dea", seq };
+  const { toBeat } = beat.demand;
+  return toBeat ? { combo: toBeat, by: "dea", seq, label: beat.opponentLabel } : { combo: null, by: "player", seq };
 }
 
 export function TutorialScreen() {
   const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
   const userId = user?.id ?? null;
-  const { lying, slab } = usePage();
+  const { lying } = usePage();
   const BEATS = React.useMemo(() => buildBeats(t), [t]);
   const [stepIndex, setStepIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
-  const [beatDone, setBeatDone] = useState(false);
+  /** A wrong move has been made at this step: the cards it asks for are marked from then on. */
+  const [helped, setHelped] = useState(false);
+  /** Grows with every step back, which lays the table anew. */
+  const [table, setTable] = useState(0);
 
   // Not until the session has been asked: a player who opens this screen and
   // leaves again before AuthProvider answers would otherwise be recorded on
@@ -75,14 +80,14 @@ export function TutorialScreen() {
     void saveProgress(stepId);
   }, [stepId, loaded]);
 
-  // The button that moved on goes with its step, and a browser then drops the keyboard's place to the
-  // top of the page. The step's box takes it, not the new title: the entrance starts hidden, and
-  // nothing hidden takes focus.
-  const stepBox = useRef<React.ComponentRef<typeof View>>(null);
+  // The key that was pressed can go with its step, and a browser then drops the keyboard's place to
+  // the top of the page. The lesson's box takes it: what is new in it starts hidden, and nothing
+  // hidden takes focus.
+  const lessonBox = useRef<React.ComponentRef<typeof View>>(null);
   const [moved, setMoved] = useState(false);
   useEffect(() => {
     if (!moved) return;
-    if (Platform.OS === "web" && document.activeElement === document.body) (stepBox.current as HTMLElement | null)?.focus({ preventScroll: true });
+    if (Platform.OS === "web" && document.activeElement === document.body) (lessonBox.current as HTMLElement | null)?.focus({ preventScroll: true });
   }, [stepIndex, moved]);
 
   const [shownStep, setShownStep] = useState(stepIndex);
@@ -90,14 +95,30 @@ export function TutorialScreen() {
     setShownStep(stepIndex);
     setSelectedIds(new Set());
     setFeedback(null);
-    setBeatDone(false);
+    setHelped(false);
   }
+
+  const done = feedback?.ok === true;
+  const isLast = stepIndex === BEATS.length - 1;
+  const goesOn = done && !isLast;
+  const said = feedback?.text ?? "";
+  useEffect(() => {
+    if (!goesOn) return;
+    const on = setTimeout(() => {
+      setMoved(true);
+      setStepIndex(stepIndex + 1);
+    }, Math.max(LOOKED_AT.least, said.length * LOOKED_AT.letter));
+    return () => clearTimeout(on);
+  }, [goesOn, stepIndex, said]);
+
+  const reduceMotion = usePrefersReducedMotion();
+  const [leaving, setLeaving] = useState(false);
+  const gone = useOwnedValue(0);
+  const left = useAnimatedStyle(() => ({ opacity: 1 - gone.get(), transform: [{ scale: 1 + NEARER * gone.get() }] }));
 
   if (!loaded) return null;
 
   const beat = BEATS[stepIndex];
-  const held = heldThrough(BEATS, stepIndex);
-  const isLast = stepIndex === BEATS.length - 1;
 
   async function handleSkip() {
     // Nothing between the press and the navigation may be able to outlive it.
@@ -113,24 +134,34 @@ export function TutorialScreen() {
   function goBack() {
     if (stepIndex > 0) {
       setMoved(true);
+      setTable((n) => n + 1);
       setStepIndex((i) => i - 1);
     } else {
       leaveScreen();
     }
   }
 
-  async function goNext() {
-    if (isLast) {
-      await clearProgress();
-      router.replace({ pathname: "/lobby", params: { mode: "bot" } });
-      return;
-    }
+  function goOn() {
     setMoved(true);
-    setStepIndex((i) => i + 1);
+    setStepIndex(stepIndex + 1);
+  }
+
+  async function goToMatch() {
+    setLeaving(true);
+    await clearProgress();
+    const open = () => router.replace({ pathname: "/lobby", params: { mode: "bot", after: "lesson" } });
+    if (reduceMotion) open();
+    else
+      gone.set(
+        withTiming(1, { duration: PAGE_MS.out, easing: Easing.in(Easing.quad) }, (finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(open);
+        })
+      );
   }
 
   function toggleCard(card: Card, singleSelect: boolean) {
-    if (beatDone) return;
+    if (done) return;
     setFeedback(null);
     setSelectedIds((prev) => {
       if (singleSelect) return new Set([card.id]);
@@ -144,140 +175,98 @@ export function TutorialScreen() {
   function settle(result: { ok: boolean; message: string }) {
     setFeedback({ ok: result.ok, text: result.message });
     uiFeedback(result.ok ? "success" : "error");
-    if (result.ok) setBeatDone(true);
+    if (!result.ok) setHelped(true);
   }
 
-  const submitPlay = (b: PlayBeat) => settle(evaluatePlay(selectedIds, b, t));
-  const submitPass = (b: PlayBeat) => settle({ ok: true, message: b.successNarrative });
+  function submitPass(b: PlayBeat) {
+    setSelectedIds(new Set());
+    settle({ ok: true, message: b.success ?? t("tutorial.right") });
+  }
 
-  const submitExchange = (b: ExchangeBeat) => settle(evaluateExchange(selectedIds, b, t));
-
-  const progress = t("tutorial.progressText", { current: stepIndex + 1, total: BEATS.length });
+  const marks = <LessonMarks step={stepIndex} of={BEATS.length} label={t("tutorial.progressText", { current: stepIndex + 1, total: BEATS.length })} />;
   const header = (
     <ScreenHeader
       title={beat.title}
       onBack={goBack}
       backLabel={t("tutorial.backA11yLabel")}
       // Upright the title needs the row.
-      subtitle={lying ? undefined : progress}
+      subtitle={lying ? undefined : <View style={styles.under}>{marks}</View>}
       right={
         <View style={styles.right}>
-          {lying && <Text style={styles.progress}>{progress}</Text>}
+          {lying && marks}
           <MenuButton label={t("tutorial.skip")} onPress={handleSkip} accessibilityLabel={t("tutorial.skipA11yLabel")} variant="ghost" size="sm" fullWidth={false} />
         </View>
       }
     />
   );
 
+  const says: Said = feedback ? { text: feedback.text, tone: feedback.ok ? "right" : "wrong" } : { text: beat.instruction, tone: "asks" };
+  const held = heldThrough(BEATS, stepIndex);
+  const picked = (cards: readonly Card[]) => (done ? cards.filter(({ id }) => selectedIds.has(id)) : NONE);
+
   function lesson() {
-    if (beat.kind === "info" && beat.clockSeconds !== undefined) {
-      return (
-        <TutorialStage
-          step={beat.id}
-          header={header}
-          said={{ text: beat.body.join(" "), tone: "asks" }}
-          spoken={{ text: "", alert: false }}
-          held={held}
-          passed={false}
-          clockSeconds={beat.clockSeconds}
-          play={{ text: beat.cta, label: beat.cta, onPress: goNext }}
-        />
-      );
-    }
-    if (beat.kind === "info" || beat.kind === "complete") return null;
-
-    const refused = feedback !== null && !feedback.ok;
-    const goOn = { text: t("tutorial.continue"), label: t("tutorial.continue"), onPress: goNext };
-    const answered: Said | null = feedback && { text: feedback.text, note: feedback.ok ? beat.tip : undefined, tone: feedback.ok ? "right" : "wrong" };
-    const asks: Said = { text: beat.instruction, tone: "asks" };
-    const picked = (cards: readonly Card[]) => cards.filter(({ id }) => selectedIds.has(id));
-
     if (beat.kind === "play") {
-      const staged = stagedLine(beat, selectedIds, beatDone, t);
-      const canPlay = playEnabled(beat, selectedIds);
-      const chosen = picked(beat.handCards);
+      const next = BEATS[stepIndex + 1];
+      const played = picked(beat.handCards);
+      const opens = stepIndex === 0 || !beat.demand.toBeat;
       return (
         <TutorialStage
-          step={beat.id}
+          key={table}
           header={header}
-          said={answered ?? (staged === null ? asks : { text: staged, tone: canPlay ? "staged" : "blocked" })}
-          spoken={{ text: feedback?.text ?? staged ?? "", alert: refused }}
+          said={says}
           held={held}
-          passed={beatDone && !beat.passes}
-          pile={beat.demand.toBeat ? { play: beat.demand.toBeat, label: beat.opponentLabel ?? t("tutorial.onTable") } : undefined}
-          played={beatDone && chosen.length > 0 ? chosen : undefined}
-          hand={{ cards: beat.handCards, selected: selectedIds, label: t("tutorial.yourHand"), marked: beat.highlightIds, locked: beatDone, onPress: (card) => toggleCard(card, false) }}
-          play={beatDone ? goOn : { text: t("gameTable.playLabelGioca"), label: t("tutorial.playCombination"), onPress: () => submitPlay(beat), disabled: !canPlay, silent: true }}
-          pass={beat.passes && !beatDone ? { text: t("tutorial.pass"), label: t("tutorial.pass"), onPress: () => submitPass(beat) } : { text: t("tutorial.pass"), label: t("gameTable.passA11yLabel"), onPress: () => {}, disabled: true }}
+          passed={done && !beat.passes && next.kind === "play" && next.demand.toBeat === null}
+          won={done && beat.passes ? stepIndex : 0}
+          felt={feltAt(beat, stepIndex, done, played)}
+          played={played}
+          hand={{
+            cards: beat.handCards,
+            selected: selectedIds,
+            label: t("tutorial.yourHand"),
+            marked: !done && (helped || beat.demand.mustInclude !== null) ? beat.spends : undefined,
+            locked: done,
+            onPress: (card) => toggleCard(card, false),
+          }}
+          clockSeconds={beat.timed && !done ? TURN_TIMEOUT_MS / 1000 : undefined}
+          play={{ text: t("gameTable.playLabelGioca"), label: t("tutorial.playCombination"), onPress: () => settle(evaluatePlay(selectedIds, beat, t)), disabled: done || selectedIds.size === 0, silent: true }}
+          pass={{ text: t("tutorial.pass"), label: beat.passes ? t("tutorial.pass") : t("gameTable.passA11yLabel"), onPress: () => submitPass(beat), disabled: done || opens || !beat.passes }}
+          onGoOn={done ? goOn : undefined}
         />
       );
     }
 
     const { hand, receivedId } = exchangeHand(beat);
+    const given = picked(hand)[0];
     return (
       <TutorialStage
-        step={beat.id}
+        key={table}
         header={header}
-        said={answered ?? asks}
-        spoken={{ text: feedback?.text ?? "", alert: refused }}
-        held={beatDone ? held : held - 1}
+        said={says}
+        held={done ? held : held - 1}
         passed={false}
-        given={beatDone ? picked(hand)[0] : undefined}
-        hand={{ cards: hand, selected: selectedIds, label: t("tutorial.yourHandAfterReceiving"), receivedId, locked: beatDone, onPress: (card) => toggleCard(card, true) }}
-        play={beatDone ? goOn : { text: t("exchange.confirm"), label: t("tutorial.giveback"), onPress: () => submitExchange(beat), disabled: selectedIds.size === 0, silent: true }}
+        won={0}
+        felt={feltAt(beat, stepIndex, done, NONE)}
+        played={NONE}
+        given={given}
+        hand={{ cards: hand, selected: selectedIds, label: t("tutorial.yourHandAfterReceiving"), receivedId, locked: done, onPress: (card) => toggleCard(card, true) }}
+        play={
+          done
+            ? { text: t("gameTable.playLabelGioca"), label: t("tutorial.beat.exchange.cta"), onPress: () => void goToMatch(), disabled: leaving }
+            : { text: t("exchange.confirm"), label: t("tutorial.giveback"), onPress: () => settle(evaluateExchange(selectedIds, beat, t)), disabled: selectedIds.size === 0, silent: true }
+        }
       />
     );
   }
 
-  const stage = lesson();
-  if (stage) {
-    return (
-      <View ref={stepBox} tabIndex={-1} style={styles.step}>
-        {stage}
-      </View>
-    );
-  }
-
-  // The first step and the last stand in the room with the jester; every one between is at the table.
-  const { body, cta } = beat as InfoBeat | CompleteBeat;
-  const cards = beat.kind === "info" ? beat.cards : undefined;
-  const ranked = cards ? Math.min(RANKED, (slab - 2 * Spacing.md - (cards.length - 1) * SIGN_W) / (cards.length * CARD_W(1))) : 0;
   return (
-    <MenuLayout header={header} aside={(page) => (page.spare || (page.lying && cards)) && <PageFace page={page} />}>
-      <View ref={stepBox} tabIndex={-1} style={styles.body}>
-        {body.map((p) => (
-          <Text key={p} style={styles.paragraph}>{p}</Text>
-        ))}
-        {cards && (
-          <View style={styles.ranked} {...a11yHidden()}>
-            {cards.map((c, i) => (
-              <React.Fragment key={c.id}>
-                {i > 0 && <Text style={styles.beats}>{">"}</Text>}
-                <CardView card={c} scale={ranked} decorative />
-              </React.Fragment>
-            ))}
-          </View>
-        )}
-        <MenuButton label={cta} onPress={goNext} haptic={isLast ? "success" : "light"} />
-        {beat.kind === "complete" && (
-          <View style={styles.after}>
-            <View style={styles.half}><MenuButton label={t("tutorial.rereadRules")} variant="secondary" size="sm" onPress={() => router.push("/rules")} /></View>
-            <View style={styles.half}><MenuButton label={t("tutorial.backToHome")} variant="ghost" size="sm" onPress={() => router.replace("/")} /></View>
-          </View>
-        )}
-      </View>
-    </MenuLayout>
+    <View ref={lessonBox} tabIndex={-1} style={styles.lesson}>
+      <Animated.View style={[styles.lesson, left]}>{lesson()}</Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  step: { flex: 1 },
+  lesson: { flex: 1 },
+  under: { flexDirection: "row" },
   right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
-  progress: { fontFamily: Font.title, fontSize: FontSize.md, color: Menu.line, fontVariant: ["tabular-nums"] },
-  body: { gap: Spacing.cosy },
-  paragraph: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
-  ranked: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Spacing.xs },
-  beats: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.textMuted },
-  after: { flexDirection: "row", gap: Spacing.sm },
-  half: { flex: 1 },
 });

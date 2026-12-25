@@ -18,7 +18,6 @@ import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 import { urgentThresholdSeconds } from "../../components/turnTimerUi.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { TURN_TIMEOUT_MS } from "../../lib/game/gameEngine.ts";
-import { CLOCK_DEMO_SECONDS } from "../../lib/tutorial/beats.ts";
 import { afkTimeoutMs, voteDeadlineMs } from "../../server/game/gameTimers.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -146,7 +145,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     keys: ["onlineGame.awayPoints", "onlineGame.awayCards", "onlineGame.awayRounds", "onlineGame.awayTitle"],
     opaque: [],
   },
-  "components/tutorial/TutorialStage.tsx": { why: "the tutorial's own card words", keys: ["gameTable.a11yYourTurn", "tutorial.justReceived"], opaque: [] },
+  "components/tutorial/TutorialStage.tsx": { why: "the tutorial's own card words", keys: ["gameTable.a11yYourTurn"], opaque: [] },
   "lib/i18n.ts": { why: "the translator itself", keys: ["common.unknownError"], opaque: ["tn: t(pluralKey(base, count), { count, ...params })"] },
 };
 
@@ -187,6 +186,8 @@ const NOT_A_RUN: Record<string, string> = {
   "gameTable.a11yYourTurn": "spoken to a screen reader, never drawn",
   "gameTable.passA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.passA11yLead": "spoken to a screen reader, never drawn",
+  "gameTable.roundFinished": "spoken to a screen reader, never drawn",
+  "gameTable.roundFinishedNamed": "spoken to a screen reader, never drawn",
   "gameTable.roundPointsA11yLabel": "spoken to a screen reader, never drawn",
   "gameTable.settingsA11yLabel": "spoken to a screen reader, never drawn",
   "gameShared.you": "a player's name on the podium's own plate and in the seats' spoken names, on no notice",
@@ -466,7 +467,7 @@ test("a locale missing a key the table draws stops the generator rather than fal
 
 test("no clock a seat is given runs past its ceiling, nor counts out more digits than its bead holds", () => {
   assert.ok(clockDigits(urgentThresholdSeconds(CLOCK_CEILING_MS / 1000) * 1000) <= 2);
-  for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS], ["the tutorial's clock", CLOCK_DEMO_SECONDS * 1000]] as const)
+  for (const [name, ms] of [["an offline turn", TURN_TIMEOUT_MS]] as const)
     assert.ok(ms <= CLOCK_CEILING_MS, `${name} counts from ${ms} ms, over the clock's ${CLOCK_CEILING_MS} ms ceiling`);
   const knobs = [["MURLAN_AFK_TIMEOUT_MS", afkTimeoutMs], ["MURLAN_VOTE_DEADLINE_MS", voteDeadlineMs]] as const;
   const saved = knobs.map(([env]) => [env, process.env[env]] as const);

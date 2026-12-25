@@ -37,6 +37,7 @@ export function SlabKey({
   onPress,
   feedback = "light",
   disabled = false,
+  busy,
   expanded,
   plate,
   face,
@@ -55,6 +56,7 @@ export function SlabKey({
   onPress: () => void;
   feedback?: UiFeedbackKind;
   disabled?: boolean;
+  busy?: boolean;
   /** Whether what it opens is open. */
   expanded?: boolean;
   /** The side of the slab that shows, where that is less than the target round it. */
@@ -74,13 +76,15 @@ export function SlabKey({
       onPressIn={sink.onPressIn}
       onPressOut={sink.onPressOut}
       onPress={() => {
-        uiFeedback(feedback);
+        // A switch answers after the change, so the vibration's own is felt turning on.
+        if (role !== "switch") uiFeedback(feedback);
         onPress();
+        if (role === "switch") uiFeedback(feedback);
       }}
       disabled={disabled}
       accessibilityLabel={label}
       {...hinted.props}
-      {...a11yState({ role, disabled, expanded, checked })}
+      {...a11yState({ role, disabled, busy, expanded, checked })}
       style={[styles.key, plate !== undefined && styles.round, face !== undefined && styles.low, style]}
     >
       <Animated.View style={[plate !== undefined ? { width: plate, height: plate } : face !== undefined ? { height: face } : styles.fill, sunk]}>
@@ -94,9 +98,9 @@ export function SlabKey({
 }
 
 /** The words on a slab that is pressed: the key itself says them aloud. */
-export function SlabText({ size, lines = 1, children }: { size: number; lines?: number; children: string }) {
+export function SlabText({ size, lines = 1, color = Enamel.slab.ink, align = "center", children }: { size: number; lines?: number; color?: string; align?: "center" | "left"; children: string }) {
   return (
-    <Text {...a11yHidden()} numberOfLines={lines} adjustsFontSizeToFit style={[styles.words, { fontSize: size, lineHeight: size * LEADING }]}>
+    <Text {...a11yHidden()} numberOfLines={lines} adjustsFontSizeToFit style={[styles.words, { fontSize: size, lineHeight: size * LEADING, color, textAlign: align }]}>
       {children}
     </Text>
   );
@@ -108,7 +112,7 @@ const styles = StyleSheet.create({
   low: { justifyContent: "center" },
   fill: { flex: 1 },
   middle: { flex: 1, alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  words: { fontFamily: Font.title, color: Enamel.slab.ink, textAlign: "center" },
+  row: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  words: { fontFamily: Font.title },
   off: { opacity: Opacity.disabled },
 });

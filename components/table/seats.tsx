@@ -455,13 +455,19 @@ function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean
 /** How long a winner's name stays gold, and how it comes and goes. */
 const GOLD = { lasts: 1100, comes: 120, goes: 320 };
 
-/** A winner's name in gold over their own, once for each trick that comes to them. */
-function GoldName({ won, style, children }: { won: number; style: TextProps["style"]; children: string }) {
-  const [said, setSaid] = useState(won);
-  return won === said ? null : <GoldFlash key={won} style={style} onOver={() => setSaid(won)}>{children}</GoldFlash>;
+interface NameLook {
+  face: keyof typeof NOTICE_FACES;
+  fontSize: number;
+  children: string;
 }
 
-function GoldFlash({ style, onOver, children }: { style: TextProps["style"]; onOver: () => void; children: string }) {
+/** A winner's name in gold over their own, once for each trick that comes to them. */
+function GoldName({ won, face, fontSize, children }: NameLook & { won: number }) {
+  const [said, setSaid] = useState(won);
+  return won === said ? null : <GoldFlash key={won} face={face} fontSize={fontSize} onOver={() => setSaid(won)}>{children}</GoldFlash>;
+}
+
+function GoldFlash({ face, fontSize, onOver, children }: NameLook & { onOver: () => void }) {
   const elapsed = useOwnedValue(0);
   const over = useRef(onOver);
   useEffect(() => {
@@ -473,7 +479,7 @@ function GoldFlash({ style, onOver, children }: { style: TextProps["style"]; onO
   const lit = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, elapsed.value / GOLD.comes, (GOLD.lasts - elapsed.value) / GOLD.goes)) }));
   return (
     <Animated.View testID="seat-name-gold" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, seatStyles.goldName, lit]}>
-      <TableText style={[style, seatStyles.gold]} numberOfLines={1}>{children}</TableText>
+      <TableText style={[seatStyles.name, NOTICE_FACES[face], seatStyles.gold, { fontSize }]} numberOfLines={1}>{children}</TableText>
     </Animated.View>
   );
 }
@@ -630,7 +636,7 @@ export const OpponentSeat = memo(function OpponentSeat({
           >
             {player.name}
           </TableText>
-          <GoldName won={won} style={[seatStyles.name, NOTICE_FACES[nameSet.face], { fontSize: nameSize }]}>{player.name}</GoldName>
+          <GoldName won={won} face={nameSet.face} fontSize={nameSize}>{player.name}</GoldName>
           </View>
           {counts && (cards > 0 || finishPos !== undefined ? (
             <SeatCount cards={cards} last={finishPos === undefined && held === 1} place={finishPos} scale={scale} />

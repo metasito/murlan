@@ -41,6 +41,7 @@ import GameScreen from '@/app/game';
 import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t, tn } from '@/lib/i18n';
+import { Motion } from '@/lib/theme';
 
 const HUMAN_TURN_SECONDS = offlineTurnSeconds('standard')!;
 
@@ -69,6 +70,8 @@ const cover = () => screen.queryByText(t('offlineGame.handOffTitle', { name: 'An
 const coverFor = (name: string) => screen.queryByText(t('offlineGame.handOffTitle', { name })) !== null;
 const reveal = () => act(async () => { await fireEvent.press(screen.getByTestId('confirm-accept')); });
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+/** The cover has faded off the table. */
+const gone = () => wait(Motion.duration.notice + 50);
 const clockAt = (left: number) =>
   screen.queryByLabelText(`${t('gameTable.a11yYourTurn')} ${tn('gameTable.a11ySecondsLeft', left)}`) !== null;
 const turnOfRound = (table: GameState, seat: number, over: Partial<GameState> = {}): GameState => ({ ...table, currentTurnIndex: seat, ...over });
@@ -87,6 +90,7 @@ describe('pass and play', () => {
     for (const c of [SEAT0_LEAD, SEAT0_REST, SEAT1_CARD]) expect(inHand(c)).toBe(false);
 
     await reveal();
+    await gone();
     expect(cover()).toBeNull();
     expect(cardShown(SEAT0_REST)).toBe(true);
     expect(inHand(SEAT1_CARD)).toBe(false);
@@ -136,6 +140,7 @@ describe('pass and play', () => {
     await reveal();
     await act(async () => view.result.current.playCards([SEAT0_LEAD.id]));
     expect(view.result.current.gameState?.currentTurnIndex).toBe(2);
+    await gone();
     expect(cover()).toBeNull();
     expect(inHand(SEAT0_REST)).toBe(true);
     expect(inHand(besi)).toBe(false);
@@ -175,6 +180,7 @@ describe('pass and play', () => {
 
     await act(async () => view.result.current.chooseExchangeCard(given.id));
     expect(view.result.current.exchangeAnnouncing).toBe(true);
+    await gone();
     expect(cover()).toBeNull();
     expect(inHand(winnerCard)).toBe(true);
     expect(inHand(loserCard)).toBe(false);

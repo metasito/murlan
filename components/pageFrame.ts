@@ -10,8 +10,8 @@ export const WIDE_TOP = 16;
 export const WIDE_FOOT = 14;
 /** The widest a menu's page grows on a large window. */
 export const MENU_MAX_W = 840;
-/** The thing beside the slab: as wide as this, or this share of the page, as long as the slab keeps the width its words need. */
-const ASIDE = { w: 290, share: 0.4, least: 140 };
+/** The thing beside the slab: as wide as this, or this share of the page, as long as the slab keeps the width its words need. One that is itself what the screen is read for has more. */
+const ASIDE = { thing: { w: 204, share: 0.28 }, read: { w: 290, share: 0.4 }, least: 140 };
 const SLAB_NEEDS = 286;
 export const ASIDE_GAP = Spacing.lg;
 
@@ -24,6 +24,12 @@ export interface Page {
   /** For the thing. */
   w: number;
   h: number;
+  /** From there to the window's near edge. */
+  foot: number;
+  /** From side to side, for a screen with no slab. */
+  across: number;
+  /** Where what is under the title row begins. */
+  top: number;
   /** The slab's own width. */
   slab: number;
   left: number;
@@ -36,7 +42,7 @@ export function pageSides(lying: boolean, { left, right }: { left: number; right
   return { left: Math.max(left + CONTENT_H_PAD, margin), right: Math.max(right + CONTENT_H_PAD, margin) };
 }
 
-export function usePage(): Page {
+export function usePage(aside: "thing" | "read" = "thing"): Page {
   const lying = useIsLandscape();
   const insets = useSafeAreaInsets();
   const { width, height } = useOrientedWindow();
@@ -44,13 +50,18 @@ export function usePage(): Page {
   const { left, right } = pageSides(lying, insets);
   const across = Math.min(width, MENU_MAX_W) - left - right;
   const spared = across - ASIDE_GAP - needs;
-  const wished = Math.min(ASIDE.w, across * ASIDE.share);
+  const wished = Math.min(ASIDE[aside].w, across * ASIDE[aside].share);
+  const top = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD) + SCREEN_HEADER_H + (lying ? Spacing.cosy : Spacing.xs);
   const w = lying ? Math.max(ASIDE.least, Math.min(wished, spared)) : across;
+  const foot = Math.max(insets.bottom, lying ? WIDE_FOOT : CONTENT_H_PAD);
   return {
     lying,
     spare: lying && spared >= wished,
     w,
-    h: height - Math.max(insets.top, WIDE_TOP) - SCREEN_HEADER_H - Spacing.cosy - Math.max(insets.bottom, WIDE_FOOT),
+    h: height - top - foot,
+    foot,
+    across,
+    top,
     slab: lying ? across - ASIDE_GAP - w : across,
     left,
     right,

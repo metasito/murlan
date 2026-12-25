@@ -33,7 +33,9 @@ describe('a player out of the trick', () => {
   it('is themselves again in the next one', async () => {
     const r = await render(seat(true));
     await r.rerender(seat(false));
-    expect(pictures()).toHaveLength(1);
+    const [bust, ...shades] = pictures();
+    expect(bust.tint).toBeUndefined();
+    for (const shade of shades) expect(shade.style.opacity).toBe(0);
     expect(screen.queryByTestId('figure-out', HIDDEN)).toBeNull();
   });
 });

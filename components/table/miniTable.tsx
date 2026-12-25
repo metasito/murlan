@@ -3,13 +3,13 @@ import type { TableFeltId } from "@/lib/cosmetics";
 import { TableLook, TablePlain } from "@/lib/theme";
 
 /** The table at a glance in its plain colours: its room, and its rimmed cloth running off the near edge. Several cloths share it, side by side. */
-export function MiniTable({ cloth, style, children }: { cloth: TableFeltId | readonly TableFeltId[]; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
+export function MiniTable({ cloth, near = false, style, children }: { cloth: TableFeltId | readonly TableFeltId[]; /** Its head alone, wider than what it is shown in. */ near?: boolean; style?: StyleProp<ViewStyle>; children?: React.ReactNode }) {
   const cloths = typeof cloth === "string" ? [cloth] : cloth;
   const bands = (part: "room" | "cloth") => cloths.slice(1).length > 0 && cloths.map((id) => <View key={id} style={[styles.band, { backgroundColor: TablePlain[id][part] }]} />);
   return (
     <View style={[styles.room, { backgroundColor: TablePlain[cloths[0]].room }, style]}>
       <View style={styles.halves}>{bands("room")}</View>
-      <View testID={`mini-table-${cloths.join("-")}`} style={[styles.table, { backgroundColor: TablePlain[cloths[0]].cloth }]}>
+      <View testID={`mini-table-${cloths.join("-")}`} style={[styles.table, near && styles.near, { backgroundColor: TablePlain[cloths[0]].cloth }]}>
         {bands("cloth")}
       </View>
       {children}
@@ -37,4 +37,5 @@ const styles = StyleSheet.create({
     outlineStyle: "solid",
     outlineColor: TableLook.medal.edge,
   },
+  near: { left: "-24%", right: "-24%", top: "24%" },
 });

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
@@ -13,7 +13,10 @@ export interface ConfirmRequest {
   confirmLabel: string;
   /** Omitted for a notice the player can only acknowledge. */
   cancelLabel?: string;
+  /** Something is lost by it. */
   destructive?: boolean;
+  /** It neither loses anything nor leads into anything: gold is for what brings the player in. */
+  plain?: boolean;
   onConfirm: () => void;
   /** Whom it is about, standing beside the words where the window lies down and over them where it does not. */
   face?: ReactNode;
@@ -30,7 +33,7 @@ export interface ConfirmRequest {
  * is also what buys the focus trap and Escape (tests/ui-rules/blockingOverlays.test.ts).
  */
 export function ConfirmDialog({
-  request,
+  request: asked,
   onClose,
   onDismiss,
 }: {
@@ -39,6 +42,10 @@ export function ConfirmDialog({
   onDismiss?: () => void;
 }) {
   const isLandscape = useIsLandscape();
+  // Still said while its card goes.
+  const [last, setLast] = useState(asked);
+  if (asked && asked !== last) setLast(asked);
+  const request = asked ?? last;
   // One question taking another's place unmounts the button that held focus.
   useEffect(() => restoreFocus([byTestId("confirm-cancel"), byTestId("confirm-accept")]), [request?.title]);
 
@@ -47,7 +54,7 @@ export function ConfirmDialog({
     <MenuButton
       testID="confirm-accept"
       label={request.confirmLabel}
-      variant={request.destructive ? "danger" : "primary"}
+      variant={request.destructive ? "danger" : request.plain ? "ivory" : "primary"}
       size="sm"
       haptic="medium"
       onPress={() => {
@@ -61,7 +68,7 @@ export function ConfirmDialog({
     // A notice the player can only acknowledge answers Escape and ignores it:
     // there is no cancel to fall back to.
     <AppModal
-      visible={request !== null}
+      visible={asked !== null}
       accessibilityLabel={request?.title ?? ""}
       onRequestClose={dismissable ? onClose : () => {}}
       onDismiss={onDismiss}
@@ -106,14 +113,14 @@ export function ConfirmDialog({
   );
 }
 
-const BODY_LINE_H = FontSize.sm * 1.5;
+const BODY_LINE_H = 22;
 
 const styles = StyleSheet.create({
   backdrop: dialogBackdrop,
   across: { flexDirection: "row", gap: Spacing.lg },
   under: { gap: Spacing.lg },
   beside: { flexShrink: 1 },
-  body: { ...Type.body, lineHeight: BODY_LINE_H },
+  body: { ...Type.body, fontSize: FontSize.md, lineHeight: BODY_LINE_H },
   actions: {
     flexDirection: "row",
     alignItems: "center",

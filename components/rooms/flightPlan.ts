@@ -27,6 +27,30 @@ export function land(at: Landing): void {
 /** Home is what is looked at again. */
 export function backHome(): void {
   flown = false;
+  dived = false;
+}
+
+let risen: HomeMode | null = null;
+
+/** Called as a table is left for home: it opens on the way to play that table was of, and the camera comes up out of its card. */
+export function riseInto(mode: HomeMode): void {
+  risen = mode;
+}
+
+/** Home's side of `riseInto`, once. */
+export function takeRise(): HomeMode | null {
+  const mode = risen;
+  risen = null;
+  return mode;
+}
+
+let dived = false;
+
+/** Opens a table straight from home, whose camera already stands inside the card of `mode`. */
+export function diveToTable(mode: HomeMode, open: () => void): void {
+  dived = true;
+  bringToTable({ mode, seats: [] });
+  open();
 }
 
 /** The room's side: what home handed over, or nothing for a room opened by its address. */
@@ -66,7 +90,7 @@ export function standRoom(room: Standing): () => void {
 }
 
 /** Whether a table opened now comes out of a room, so the navigator must not move its screen as well. */
-export const comesFromRoom = (): boolean => rooms.length > 0;
+export const comesFromRoom = (): boolean => dived || rooms.length > 0;
 
 /** Opens a table with `open`, out of the room on the screen if there is one. */
 export function toTable(open: () => void): void {

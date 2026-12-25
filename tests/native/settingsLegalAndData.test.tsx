@@ -60,6 +60,7 @@ async function mount(user: typeof SIGNED_IN | null) {
     user ? { user } : {}
   );
   if (user) await waitFor(() => expect(screen.getByTestId('user').props.children).toBe(user.username));
+  await fireEvent.press(screen.getByLabelText(locale['settings.viewHelp']));
 }
 
 let opened: jest.SpiedFunction<typeof Linking.openURL>;

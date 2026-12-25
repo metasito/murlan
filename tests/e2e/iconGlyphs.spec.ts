@@ -33,11 +33,12 @@ test("menu screens render every icon glyph, across the states reachable with no 
 
   await page.goto(`${baseURL}/rules`);
   await page.waitForLoadState("networkidle");
-  await assertAllGlyphsRender(page, "rules — FAQ collapsed (chevron-down)", 21);
+  await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
+  await assertAllGlyphsRender(page, "rules — FAQ collapsed (chevron-down)", 20);
   const question = page.getByRole("button", { name: "Qual è l'obiettivo del gioco?" });
   await question.click();
   await expect(question).toHaveAttribute("aria-expanded", "true");
-  await assertAllGlyphsRender(page, "rules — FAQ expanded (chevron-up)", 21);
+  await assertAllGlyphsRender(page, "rules — FAQ expanded (chevron-up)", 20);
 
   await page.goto(`${baseURL}/auth`);
   await page.waitForLoadState("networkidle");

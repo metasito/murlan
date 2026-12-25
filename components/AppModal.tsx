@@ -3,11 +3,16 @@
 // React Native's Modal defaults to `supportedOrientations={["portrait"]}` on
 // iOS, so one opened in landscape rotates the whole app and leaves the screen
 // underneath laid out for the old size — every tap then lands on nothing.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+import { InPageModal } from "@/components/pageLayer";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
 import { OrientationProvider, WindowZoom } from "@/lib/device/orientation";
+import { useOwnedValue } from "@/lib/motion";
+import { Motion } from "@/lib/theme";
 
 export function AppModal({
   visible = true,
@@ -43,15 +48,35 @@ export function AppModal({
   children: React.ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  // A Modal's own fade takes 300 ms on the web and has no length to set: what it holds comes and goes here instead.
+  const fades = animation === "fade" && !reduceMotion;
   // react-native-web's Modal keeps an element in the page even while closed, so one never opened is not mounted.
   const [opened, setOpened] = useState(visible);
   if (visible && !opened) setOpened(true);
+  const [leaving, setLeaving] = useState(false);
+  const [was, setWas] = useState(visible);
+  if (was !== visible) {
+    setWas(visible);
+    setLeaving(fades && !visible);
+  }
+  const seen = useOwnedValue(0);
+  useEffect(() => {
+    if (visible) seen.set(fades ? withTiming(1, { duration: Motion.duration.tap }) : 1);
+    else
+      seen.set(
+        withTiming(0, { duration: fades ? Motion.duration.notice : 0 }, (finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(setLeaving, false);
+        })
+      );
+  }, [fades, seen, visible]);
+  const shown = useAnimatedStyle(() => ({ opacity: seen.get() }));
   if (!opened && !visible) return null;
   return (
     <Modal
-      visible={visible}
+      visible={visible || leaving}
       transparent
-      animationType={reduceMotion ? "none" : animation}
+      animationType={reduceMotion || fades ? "none" : animation}
       onRequestClose={onRequestClose}
       onDismiss={onDismiss}
       statusBarTranslucent
@@ -59,6 +84,7 @@ export function AppModal({
       accessibilityLabel={accessibilityLabel}
     >
       <OrientationProvider testID="modal-orientation-root">
+        <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && shown]}>
         {/* A responder rather than a Pressable: react-native-web gives a Pressable a tab index, and
             its modal focuses the first element that takes focus, which would be this hidden one. */}
         {onBackdropPress && (
@@ -72,8 +98,13 @@ export function AppModal({
             {...a11yHidden()}
           />
         )}
-        <WindowZoom page={page}>{children}</WindowZoom>
+        <InPageModal.Provider value={page}>
+          <WindowZoom page>{children}</WindowZoom>
+        </InPageModal.Provider>
+        </Animated.View>
       </OrientationProvider>
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

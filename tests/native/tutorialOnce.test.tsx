@@ -115,7 +115,7 @@ describe('opening the tutorial is what marks it seen', () => {
     await AsyncStorage.setItem(PROGRESS_KEY, 'respond');
     const r = await show(<TutorialScreen />);
 
-    await waitFor(() => expect(screen.getByText(/^3 \/ \d+$/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText(t('tutorial.progressText', { current: 2, total: 8 }))).toBeTruthy());
     expect(await AsyncStorage.getItem(PROGRESS_KEY)).toBe('respond');
     await r.unmount();
   });
@@ -124,8 +124,8 @@ describe('opening the tutorial is what marks it seen', () => {
     await AsyncStorage.setItem(PROGRESS_KEY, stored);
     const r = await show(<TutorialScreen />);
 
-    await waitFor(() => expect(screen.getByText(/^1 \/ \d+$/)).toBeTruthy());
-    await waitFor(async () => expect(await AsyncStorage.getItem(PROGRESS_KEY)).toBe('welcome'));
+    await waitFor(() => expect(screen.getByLabelText(t('tutorial.progressText', { current: 1, total: 8 }))).toBeTruthy());
+    await waitFor(async () => expect(await AsyncStorage.getItem(PROGRESS_KEY)).toBe('open'));
     await r.unmount();
   });
 });

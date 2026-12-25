@@ -45,7 +45,6 @@ export const TABLE_TEXT = {
     ],
     key: ["common.retry"],
   },
-  offline: { text: ["offlineBanner.text"] },
   leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
   passed: { text: ["gameShared.passedLabel"] },
   reconnecting: { text: ["gameTable.seatReconnecting"] },

@@ -7,16 +7,21 @@ const PRESSED_BY_KEY = 'button,[role="button"]';
 // Until something is pressed nobody is known to need focus, and a page that opens with a ring drawn reads as a bug.
 let byPointer = true;
 let pressed: Element | null = null;
+/** public/index.html draws no browser's own ring until this says the player is on the keys. */
+function drivenBy(pointer: boolean): void {
+  byPointer = pointer;
+  document.documentElement.toggleAttribute("data-by-key", !pointer);
+}
 if (inDom) {
   document.addEventListener(
     "pointerdown",
     (e) => {
-      byPointer = true;
+      drivenBy(true);
       pressed = e.target as Element;
     },
     true
   );
-  document.addEventListener("keydown", () => (byPointer = false), true);
+  document.addEventListener("keydown", () => drivenBy(false), true);
   // A key still down after its press moved focus would press whatever focus landed on: the cover that hides the next player's hand.
   document.addEventListener(
     "keydown",
@@ -28,7 +33,7 @@ if (inDom) {
     true
   );
   // A screen reader's activation is a click no pointer pressed.
-  document.addEventListener("click", (e) => e.detail === 0 && (byPointer = false), true);
+  document.addEventListener("click", (e) => e.detail === 0 && drivenBy(false), true);
 }
 
 /** Whether focus is on nothing a player can use: the body, or a control that has since been withdrawn. */

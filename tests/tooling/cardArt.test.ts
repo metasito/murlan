@@ -29,7 +29,10 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     ].flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort();
     assert.deepEqual(baked, expected);
     assert.deepEqual(webps(committedDir), baked);
-    for (const f of baked) {
+    const large = webps(path.join(out, "large"));
+    assert.deepEqual(large, Object.keys(CardBacks).map((id) => `back_${id}.webp`).sort());
+    assert.deepEqual(webps(path.join(committedDir, "large")), large);
+    for (const f of [...baked, ...large.map((name) => path.join("large", name))]) {
       assert.ok(readFileSync(path.join(out, f)).equals(readFileSync(path.join(committedDir, f))), `${f} is stale`);
     }
   } finally {

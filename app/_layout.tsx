@@ -25,8 +25,6 @@ import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import "@/lib/e2eConfig";
-// Loaded with the root layout, ahead of the navigation container's own popstate listener.
-import "@/lib/browserBack";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -51,6 +49,7 @@ export function RootLayoutNav() {
   const { notification, dismissNotification } = useBanner();
   const pathname = usePathname();
   const segments = useSegments();
+  const over = bannerOver(pathname, segments);
   const reduceMotion = usePrefersReducedMotion();
   const [opens] = useState(() => beginOpening(pathname));
 
@@ -103,9 +102,9 @@ export function RootLayoutNav() {
       <NotificationBanner
         notification={notification}
         onDismiss={dismissNotification}
-        over={bannerOver(pathname, segments)}
+        over={over}
       />
-      <OfflineBanner />
+      <OfflineBanner over={over} />
       <UpdateRequired />
       <BenchAutostart />
     </View>

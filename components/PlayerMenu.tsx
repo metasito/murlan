@@ -81,7 +81,7 @@ export function PlayerMenu({
     await markBlocked(qc, player);
     markStale(qc, stale.afterBlock);
     showNotification({
-      type: "game_info",
+      type: "done",
       title: t("playerMenu.blockedTitle"),
       message: t("playerMenu.blockedBody", { username }),
     });
@@ -100,7 +100,7 @@ export function PlayerMenu({
     close();
     setDetails("");
     showNotification({
-      type: "game_info",
+      type: "done",
       title: t("playerMenu.reportedTitle"),
       message: t("playerMenu.reportedBody"),
     });

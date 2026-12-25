@@ -24,7 +24,7 @@ import { Colors, FigureAway, Font, IconSize, Spacing, FontSize, Radius, Reading,
 import { MenuLayout } from "@/components/MenuLayout";
 import { usePage } from "@/components/pageFrame";
 import { ModeObject } from "@/components/ModeObject";
-import { WaitNotice } from "@/components/WaitNotice";
+import { Note } from "@/components/parts/Note";
 import { MenuCard } from "@/components/MenuCard";
 import { FormField, fieldStyles } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
@@ -430,7 +430,7 @@ export function FriendsScreen() {
     >
       {acceptedInvite !== null && (
         <View style={styles.joining}>
-          <WaitNotice>{t("onlineLobby.joiningInvite")}</WaitNotice>
+          <Note of="waiting">{t("onlineLobby.joiningInvite")}</Note>
         </View>
       )}
 

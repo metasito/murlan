@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
 import { EmptyHandLine } from "./tableLines";
-import { OfflinePill, PileNote, TurnChip } from "./hud";
+import { PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable } from "./netNotes";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
@@ -58,7 +58,6 @@ export const NOTICE_GALLERY = {
       ),
     },
   ],
-  offline: [{ name: "off the table", tone: "solid", render: (scale) => <OfflinePill scale={scale} /> }],
   leftTable: [
     {
       name: "the vote deadline gave your seat to a bot",

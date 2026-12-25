@@ -17,7 +17,7 @@ import { useTranslation } from "@/lib/i18n";
 import { positionLabel } from "@/lib/placement";
 import { webDeps } from "@/lib/platform";
 import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
-import { Colors, Enamel, Font, Layer, TableLook, TeamColor, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, Layer, TableLook, TeamColor, withAlpha, type Team } from "@/lib/theme";
 import { vacatedOf } from "@/shared/protocol";
 import { MedalFace, medalPictures } from "./medal";
 import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
@@ -215,7 +215,7 @@ function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: num
     <View style={[styles.points, { height: h, gap: GAP * u }]}>
       <TableText testID={mine ? "round-result-total" : "podium-total"} style={[styles.number, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h }]}>{`${total}`}</TableText>
       <Animated.View style={pop}>
-        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : after === before ? styles.ink : styles.gain, after === before && styles.nothing, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
+        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : after === before ? styles.nothing : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
       </Animated.View>
     </View>
   );
@@ -223,8 +223,8 @@ function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: num
 
 const GAP = 7;
 const DOT = 9;
-/** How much of its ink a gain of nothing keeps. */
-const NOTHING = 0.6;
+/** How much of white a gain of nothing is written in. */
+const NOTHING = 0.8;
 
 function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock: SharedValue<number> }) {
   const still = usePrefersReducedMotion();
@@ -300,5 +300,5 @@ const styles = StyleSheet.create({
   ink: { color: TableLook.ivory },
   mineInk: { color: Enamel.ivory.ink },
   gain: { color: Colors.accentTextBright },
-  nothing: { opacity: NOTHING },
+  nothing: { color: withAlpha(Colors.white, NOTHING) },
 });
