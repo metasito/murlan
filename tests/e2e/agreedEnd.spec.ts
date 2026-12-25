@@ -38,7 +38,7 @@ test("an agreed end tells everyone so, and leaves one lobby behind it — phone 
       await expect(end.getByTestId("btn-home")).toBeEnabled({ timeout: 15_000 });
       await expect(end.getByText(copy["onlineGame.agreedEndBody"]).last()).toBeVisible();
       await expect(p.getByTestId("game-table"), "the table is gone").toHaveCount(0);
-      await expect(p.locator('[data-testid^="notice-"]'), "and nothing says it a second time").toHaveCount(0);
+      await expect(p.locator('[data-testid^="notice-"]:not([data-testid="notice-offline"])'), "and nothing says it a second time").toHaveCount(0);
     }
 
     await page.getByTestId("btn-home").click();

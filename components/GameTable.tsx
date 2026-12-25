@@ -1145,7 +1145,7 @@ export function GameTable({
           </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
-          <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown ? null : opening} arriving={arrival ? standing : undefined} />
+          <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing ? null : opening} arriving={arrival ? standing : undefined} />
           <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen && refuses(float)} scale={furniture} turn={turnCalled} taken={opening !== null} afterMs={playWordOf(top?.combo.type) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
           {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
         </Animated.View>

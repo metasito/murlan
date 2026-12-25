@@ -19,6 +19,7 @@ import Animated, {
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
 import { Colors, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
 import type { Card } from "@/lib/game/gameEngine";
@@ -27,13 +28,13 @@ import { lendBack } from "@/components/handOrder";
 import { byId, propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { HandSelection } from "./useSelection";
 import type { SettledSelection } from "./selectionLeaves";
-import { a11yShortcuts, a11yToolbar } from "@/lib/a11y";
+import { a11yHidden, a11yShortcuts, a11yToolbar } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { HAND_CARD } from "@/lib/focus";
 import { useTableKeys } from "./useTableKeys";
 import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
-import { dealEase, handDealArc } from "@/components/table/dealPose";
+import { dealEase, handDealArc, handTurn, handTurnMs } from "@/components/table/dealPose";
 import { CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
 import type { CardFrom } from "@/components/flightPose";
 import { readHandArrival } from "@/components/table/exchangeModel";
@@ -216,6 +217,8 @@ interface CardItemProps {
   unlit: boolean;
   /** Whether Tab lands here: one card of the row holds the stop. */
   tabStop: boolean | undefined;
+  /** The clock of a hand turning over from its backs, while it does. */
+  turns?: SharedValue<number>;
 }
 
 interface HeldCard {
@@ -282,6 +285,7 @@ function CardItemBase({
   tail,
   unlit,
   tabStop,
+  turns,
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
@@ -459,10 +463,8 @@ function CardItemBase({
   const aStyle = useAnimatedStyle(() => {
     const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
-    return {
-      opacity: posed.opacity,
-      transform: [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty + sunk(exchangeState.value, size.scale) }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
-    };
+    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty + sunk(exchangeState.value, size.scale) }, { rotate: `${p.rot}deg` }, { scale: p.scale }];
+    return { opacity: posed.opacity, transform: turns ? [...transform, { scaleX: handTurn(turns.value, zIndex).width }] : transform };
   });
   const registryPlace = rects?.place;
   const rectOf = (p: CardPose, liftNow: number, glowNow: number, panNow: number, motionNow: TableMotion) => {
@@ -565,6 +567,7 @@ function CardItemBase({
         decorative={held?.out}
         style={handStyles.cardLayer}
       />
+      {turns && <TurningBack card={card} clock={turns} order={zIndex} scale={size.scale} tail={tail} />}
       {marked && (
         <View
           testID="hand-received-edge"
@@ -594,6 +597,16 @@ export const cardItemPropsEqual = propsEqualExcept<CardItemProps>({
 
 const CardItem = React.memo(CardItemBase, cardItemPropsEqual);
 CardItem.displayName = "CardItem";
+
+/** The back of a card that turns over in the hand, until it is seen from its other side. */
+function TurningBack({ card, clock, order, scale, tail }: { card: Card; clock: SharedValue<number>; order: number; scale: number; tail: number }) {
+  const seen = useAnimatedStyle(() => ({ opacity: handTurn(clock.value, order).back ? 1 : 0 }));
+  return (
+    <Animated.View testID="hand-turning-back" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, seen]}>
+      <CardView card={card} faceDown decorative scale={scale} tail={tail} />
+    </Animated.View>
+  );
+}
 
 /** What a held card shows of the table under it: a shadow that lengthens as it goes up, and a light round it while letting go would play it. */
 function HeldMarks({ carry, homeAt, armed, cardW, cardH }: { carry: Carry; homeAt: SharedValue<{ dx: number; dy: number }>; armed: SharedValue<boolean> | undefined; cardW: number; cardH: number }) {
@@ -801,6 +814,31 @@ export const StraightHand = React.memo(function StraightHand({
     setShownCount(n);
     setDealArmed(shownCount === 0);
   }
+
+  // Backs that become this player's own cards turn over where they lie.
+  const [backs, setBacks] = useState(faceDown);
+  /** How many cards turn over now. */
+  const [turning, setTurning] = useState(0);
+  if (backs !== faceDown) {
+    setBacks(faceDown);
+    setTurning(faceDown || reduceMotion ? 0 : n);
+  }
+  const turnClock = useOwnedValue(0);
+  useLayoutEffect(() => {
+    if (turning === 0) return;
+    const turnFor = handTurnMs(turning);
+    const turned = () => {
+      setTurning(0);
+      uiFeedback("light");
+    };
+    turnClock.set(0);
+    turnClock.set(
+      withTiming(turnFor, { duration: turnFor, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+        "worklet";
+        if (finished) scheduleOnRN(turned);
+      })
+    );
+  }, [turning, turnClock]);
 
   // A drag already under way owns the row, which then holds no slot open for an
   // arrival: the caller stops offering `onReorder` when a card is in the air, but
@@ -1032,6 +1070,7 @@ export const StraightHand = React.memo(function StraightHand({
           lift={row.lift}
           tail={deal || descending || order !== -1 ? 0 : row.tail}
           unlit={!lit && order === -1}
+          turns={turning > 0 ? turnClock : undefined}
           tabStop={disabled ? undefined : i !== -1 && i === stopAt}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.

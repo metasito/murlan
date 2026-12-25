@@ -29,6 +29,17 @@ export function backDealArc(e: number, restRot: number, held: number) {
   return { rot: restRot * e, scale: 1 + (held - 1) * e };
 }
 
+/** An own hand turned over in place: how long after it is taken it begins, how far apart its cards turn, and how long each takes. */
+const TURN = { after: 130, apart: 22, takes: 170 };
+export const handTurnMs = (cards: number): number => TURN.after + (cards - 1) * TURN.apart + TURN.takes;
+
+/** The `order`-th card of a hand turning over at `clockMs`: how wide it is seen, and whether its back still is. */
+export function handTurn(clockMs: number, order: number): { width: number; back: boolean } {
+  "worklet";
+  const k = clamp01((clockMs - TURN.after - order * TURN.apart) / TURN.takes);
+  return { width: Math.abs(Math.cos(Math.PI * k)), back: k < 0.5 };
+}
+
 /** Where a leg's back is at `clockMs` on the deal's clock, from the pile; it is drawn only while in the air. */
 export function dealFlight(leg: DealLeg, clockMs: number) {
   "worklet";

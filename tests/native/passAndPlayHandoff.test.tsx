@@ -42,6 +42,7 @@ import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t, tn } from '@/lib/i18n';
 import { Motion } from '@/lib/theme';
+import { handTurnMs } from '@/components/table/dealPose';
 
 const HUMAN_TURN_SECONDS = offlineTurnSeconds('standard')!;
 
@@ -94,6 +95,27 @@ describe('pass and play', () => {
     expect(cover()).toBeNull();
     expect(cardShown(SEAT0_REST)).toBe(true);
     expect(inHand(SEAT1_CARD)).toBe(false);
+    await view.unmount();
+  });
+
+  it('deals in the sight of everybody first: whom the device goes to is asked once the cards are down', async () => {
+    const view = await mount({ ...LEADING, playedRanks: aThreePlayed().map(() => 0) });
+    expect(cover()).toBeNull();
+    for (const c of [SEAT0_LEAD, SEAT0_REST, SEAT1_CARD]) expect(inHand(c)).toBe(false);
+    for (let i = 0; i < 40 && cover() === null; i++) await wait(100);
+    expect(coverFor('Ana')).toBe(true);
+    expect(inHand(SEAT0_REST)).toBe(false);
+    await reveal();
+    expect(cardShown(SEAT0_REST)).toBe(true);
+    await view.unmount();
+  });
+
+  it('turns the backs over in the hand of whoever takes the device, and leaves none behind', async () => {
+    const view = await mount(LEADING);
+    await reveal();
+    expect(screen.queryAllByTestId('hand-turning-back', hideAll)).toHaveLength(2);
+    await wait(handTurnMs(2) + 100);
+    expect(screen.queryAllByTestId('hand-turning-back', hideAll)).toHaveLength(0);
     await view.unmount();
   });
 
