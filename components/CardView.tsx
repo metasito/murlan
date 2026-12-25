@@ -9,17 +9,19 @@ import {
   Layer,
   TableLook,
 } from "@/lib/theme";
-import { cardBackId, useCardBackId, type CardBackId } from "@/lib/cosmetics";
+import { CARD_BACK_IDS, cardBackId, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
 import { useTableChoices } from "@/context/SettingsContext";
 import { cardSpokenName } from "@/lib/cardNames";
 import {
+  BAKED,
   CARD_BACK_H,
   CARD_BACK_W,
   CARD_H,
   CARD_W,
   cardRadius,
   faceMarks,
+  HAND_NEAR_RATIO,
   INDEX_X,
   jokerIndex,
   jokerPath,
@@ -32,6 +34,7 @@ import {
 import { a11yHidden, a11yState, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { byId, propsEqualExcept } from "@/lib/memo";
 import { fetchPictures } from "@/lib/pictures";
+import { inDensities, useSharp, type Copy } from "@/lib/sharp";
 
 // Suit → colour. `Suit` is plural ("spades") while the theme tokens are singular
 // ("spade"), so the mapping has to be explicit. Typed as Record<Suit, string> so
@@ -187,13 +190,31 @@ function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
 //
 // Baked by scripts/bake-card-art.mjs; tests/tooling/cardArt.test.ts fails on a stale one.
 
-export const BACK_ART: Record<CardBackId, () => number> = {
+const BACK_ART: Record<CardBackId, () => number> = {
   smeraldo:   () => require("../assets/images/cards/back_smeraldo.webp") as number,
   oro:        () => require("../assets/images/cards/back_oro.webp") as number,
   rubino:     () => require("../assets/images/cards/back_rubino.webp") as number,
   zaffiro:    () => require("../assets/images/cards/back_zaffiro.webp") as number,
   inchiostro: () => require("../assets/images/cards/back_inchiostro.webp") as number,
 };
+
+/** The backs drawn past the table's own size: as a page's subject, and at the table of a large window. */
+const LARGE_BACK: Record<CardBackId, () => number> = {
+  smeraldo:   () => require("../assets/images/cards/large/back_smeraldo.webp") as number,
+  oro:        () => require("../assets/images/cards/large/back_oro.webp") as number,
+  rubino:     () => require("../assets/images/cards/large/back_rubino.webp") as number,
+  zaffiro:    () => require("../assets/images/cards/large/back_zaffiro.webp") as number,
+  inchiostro: () => require("../assets/images/cards/large/back_inchiostro.webp") as number,
+};
+
+const backCopies = (id: CardBackId): readonly Copy[] => [
+  { px: inDensities(CARD_BACK_W(BAKED.table)), picture: BACK_ART[id] },
+  { px: CARD_BACK_W(BAKED.largeBack), picture: LARGE_BACK[id] },
+];
+const BACK_COPIES = Object.fromEntries(CARD_BACK_IDS.map((id) => [id, backCopies(id)])) as Record<CardBackId, readonly Copy[]>;
+
+/** A back's picture, sharp where it is drawn `w` across. */
+export const useBackArt = (id: CardBackId, w: number): number => useSharp(BACK_COPIES[id], w);
 
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
 /** The stock a hand holds, darker by a step towards the hand's ends. */
@@ -202,6 +223,18 @@ const HELD_STOCK_ART = [
   () => require("../assets/images/cards/stock_held_out.webp") as number,
   () => require("../assets/images/cards/stock_held_end.webp") as number,
 ];
+const LARGE_STOCK_ART = () => require("../assets/images/cards/large/stock.webp") as number;
+const LARGE_HELD_STOCK_ART = [
+  () => require("../assets/images/cards/large/stock_held.webp") as number,
+  () => require("../assets/images/cards/large/stock_held_out.webp") as number,
+  () => require("../assets/images/cards/large/stock_held_end.webp") as number,
+];
+const stockCopies = (small: () => number, large: () => number): readonly Copy[] => [
+  { px: inDensities(CARD_W(BAKED.table)), picture: small },
+  { px: CARD_W(BAKED.largeStock), picture: large },
+];
+const STOCK_COPIES = stockCopies(STOCK_ART, LARGE_STOCK_ART);
+const HELD_STOCK_COPIES = HELD_STOCK_ART.map((small, i) => stockCopies(small, LARGE_HELD_STOCK_ART[i]));
 
 /**
  * Android decodes a picture off the main thread the first time it is drawn, so an opponent's king would leave
@@ -224,7 +257,7 @@ export function HeldCardArt() {
 
 /** The turn, in degrees, a card has at the far end of a full hand, where it has lost the most light. */
 const END_TURN = 7;
-const heldStock = (turn: number) => HELD_STOCK_ART[Math.round((HELD_STOCK_ART.length - 1) * Math.min(1, Math.abs(turn) / END_TURN) ** 2)];
+const heldStock = (turn: number) => HELD_STOCK_COPIES[Math.round((HELD_STOCK_COPIES.length - 1) * Math.min(1, Math.abs(turn) / END_TURN) ** 2)];
 
 /** The finger-down acknowledgement: how far a pressed card rises, in points, and tips, in degrees. */
 export const PRESS_RISE = -3;
@@ -334,6 +367,10 @@ function CardViewBase({
 
   const w = faceDown ? CARD_BACK_W(scale) : CARD_W(scale);
   const h = faceDown ? CARD_BACK_H(scale) : CARD_H(scale);
+  const sheet = useSharp(
+    faceDown ? BACK_COPIES[backKey] : heldTurn === undefined ? STOCK_COPIES : heldStock(heldTurn),
+    heldTurn === undefined ? w : w * HAND_NEAR_RATIO
+  );
   const shadow = cardShadow(faceDown ? "back" : selected ? "lifted" : heldTurn === undefined ? "face" : "held");
 
   if (faceDown) {
@@ -347,7 +384,7 @@ function CardViewBase({
           testID="card-box-back"
           style={[styles.card, { width: w, height: h }, styles.cardBack, backStyle]}
         >
-          <Image source={BACK_ART[backKey]()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
         </View>
       </View>
     );
@@ -398,11 +435,7 @@ function CardViewBase({
           style={[styles.card, styles.stock, heldTurn !== undefined && styles.heldStock, { width: w, height: h + tail }, stockStyle]}
         >
           {selectedHint.node}
-          {heldTurn === undefined ? (
-            <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
-          ) : (
-            <Image source={heldStock(heldTurn)()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
-          )}
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
           {(card.isJoker || (!compact && PICTURE_RANKS.has(card.rank))) && <FacePicture card={card} w={w} h={h} />}
           <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
         </View>

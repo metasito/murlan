@@ -57,6 +57,8 @@ export const CARD_H = (s: number) => {
   "worklet";
   return FACE_H * s;
 };
+/** The scales a card's own pictures are baked at: the table's, in the screen's densities, and one for a card drawn larger than that (scripts/bake-card-art.mjs). */
+export const BAKED = { table: 2, largeStock: 8, largeBack: 22 };
 export const CARD_BACK_W = (s: number) => BACK_W * s;
 export const CARD_BACK_H = (s: number) => BACK_H * s;
 

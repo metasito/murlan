@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 import { Image, Platform, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { Asset } from "expo-asset";
-import { BACK_ART } from "@/components/CardView";
+import { useBackArt } from "@/components/CardView";
 import { ART_FILL, cardRadius } from "@/components/cardFaceModel";
 import { between, flattened, type HeldBack } from "@/components/fanGeometry";
 import { a11yHidden } from "@/lib/a11y";
@@ -55,7 +55,7 @@ export const SeatBack = memo(function SeatBack({ id, back, left, closed, backId,
   /** Its seat has passed: a shade darker. */
   down: boolean;
 }) {
-  const art = BACK_ART[backId]();
+  const art = useBackArt(backId, back.w);
   const light = layers(back, down);
   const painted = WEB && { backgroundImage: `${light}, url("${Asset.fromModule(art).uri}")`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" };
   const to = useMemo(() => drawnBy(back.matrix), [back]);
