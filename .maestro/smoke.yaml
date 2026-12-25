@@ -59,15 +59,14 @@ appId: "${MAESTRO_APP_ID}"
       - extendedWaitUntil:
           notVisible: "Salta il tutorial"
           timeout: 30000
-# `homeMenu` promotes one way to play into the hero and filters it out of the
-# tiles, so with `clearState` - never a saved game, never an account - the hero
-# is `online` and renders nowhere as a tile.
+# With `clearState` - never a saved game, never an account - the game against
+# bots stands in front, and what needs an account says so on its card.
 #
-# The hero's whole label, not "Gioca online": Maestro matches the *entire*
-# element, and iOS exposes this node only as the label with its sublabel
+# The card's whole label, not "Gioca online": Maestro matches the *entire*
+# element, and iOS exposes this node only as the label with what it needs
 # appended, with no separate text node to match the shorter string against.
 - assertVisible: "Gioca contro i bot"
-- assertVisible: "Gioca online. Accedi per giocare"
+- assertVisible: "Gioca online. Richiede un account"
 - assertVisible: "Personalizza"
 # The settings modal is where #389 crashed: Fabric converts accessibilityValue
 # to int while mounting the host view, and the music slider's default volume is
