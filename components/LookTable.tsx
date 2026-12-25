@@ -8,8 +8,7 @@ import { lean, lookPlaces, type LookPlaces } from "@/components/lookPlaces";
 import { fitSize } from "@/components/nameFit";
 import type { Page } from "@/components/pageFrame";
 import { useCloth } from "@/components/table/cloth";
-import { clothCopyFor } from "@/components/table/clothRect";
-import { TABLE_COPIES } from "@/components/table/tableArt";
+import { sharpCloth, wholeCloth } from "@/components/table/tableArt";
 import { rimWideFor, TablePicture } from "@/components/table/tablePicture";
 import { turnGlow } from "@/components/table/turnGlow";
 import { useTextRoom } from "@/components/textRoom";
@@ -101,14 +100,18 @@ export function LookGround({ page }: { page: Page }) {
   const layers = useLayers(useCloth());
   const pressed = CLOTHS.findIndex((id) => id === (cloth ?? BY_MODE));
   const window = useOrientedWindow();
-  const copy = clothCopyFor(rimBehind(page, window), window, useDensity());
+  const density = useDensity();
+  const rim = rimBehind(page, window);
+  const { of } = sharpCloth("verde", rim, window, density);
   useEffect(() => {
     let wanted = true;
-    void fetchInTurn([TABLE_FELT_IDS.map((id) => TABLE_COPIES[id].whole()), ...TABLE_FELT_IDS.map((id) => [TABLE_COPIES[id][copy]()])], () => wanted);
+    const sharp = TABLE_FELT_IDS.map((id) => [sharpCloth(id, rim, window, density).picture()]);
+    void fetchInTurn([TABLE_FELT_IDS.map((id) => wholeCloth(id).picture()), ...sharp], () => wanted);
     return () => {
       wanted = false;
     };
-  }, [copy]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a window that asks for the same copy has it
+  }, [of]);
   return (
     <View testID="look-cloth" style={styles.whole} {...a11yHidden()}>
       {layers.map(({ value, id }) => (
