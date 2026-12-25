@@ -10,7 +10,7 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { ROUND_IDLE, roundEndingOnsets } from "@/lib/timeline/roundEnding";
+import { ROUND_BACK, ROUND_IDLE, roundEndingOnsets } from "@/lib/timeline/roundEnding";
 import { MATCH_BACK, matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { RoundEnding } from "@/lib/theme";
 import { SEATS_MAX } from "@/shared/seats";
@@ -25,6 +25,13 @@ export interface RoundEndingClock {
   /** Jumps a running ending to the settled pill, or a held one to its hold, and says whether it had one to jump. */
   skip: () => boolean;
 }
+
+/** A running ending played backwards from where it stands, and then none. */
+const backToIdle = ({ to, ms }: { to: number; ms: number }) =>
+  withSequence(
+    withTiming(to, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }),
+    withTiming(ROUND_IDLE, { duration: 0, reduceMotion: ReduceMotion.Never })
+  );
 
 export function useRoundEnding({
   ended,
@@ -71,21 +78,18 @@ export function useRoundEnding({
     if (!ended) {
       if (endedAt.current === null) return;
       endedAt.current = null;
-      // The next round comes before the glow has faded: a started ending runs on to its end.
+      // The next round comes before the glow has faded: a started ending runs on to its end, and one still coming goes back the way it came.
       if (started.current && match && !reduceMotion) {
         const from = Math.min(clock.get(), MATCH_BACK.from);
         clock.set(from);
-        clock.set(
-          withSequence(
-            withTiming(MATCH_BACK.to, { duration: MATCH_BACK.ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }),
-            withTiming(ROUND_IDLE, { duration: 0, reduceMotion: ReduceMotion.Never })
-          )
-        );
+        clock.set(backToIdle(MATCH_BACK));
       } else if (!started.current || match) {
         cancelAnimation(clock);
         clock.set(ROUND_IDLE);
+      } else if (parked.current && !reduceMotion && clock.get() < ROUND_BACK.until) {
+        clock.set(backToIdle(ROUND_BACK));
       } else if (parked.current) {
-        runFrom(reduceMotion ? Math.max(clock.get(), settled) : clock.get(), glowEnd);
+        runFrom(Math.max(clock.get(), reduceMotion ? settled : close), glowEnd);
       }
       started.current = false;
       return;

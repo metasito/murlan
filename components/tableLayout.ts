@@ -39,11 +39,13 @@ export const WIDEST_DEAL = 18;
 
 /** As high as any hand stands: the widest one, unless it is drawn smaller (`heldSize`) and one of fewer, larger cards stands higher. */
 function highestReach(row: (cards: number) => HandRow, full: HandCardSize): number {
-  let [reach, cards] = [0, WIDEST_DEAL];
-  for (let drawn = row(cards); ; drawn = row(--cards)) {
+  let reach = 0;
+  for (let cards = WIDEST_DEAL; cards > 0; cards--) {
+    const drawn = row(cards);
     reach = Math.max(reach, drawn.reach);
-    if (drawn.size.scale === full.scale) return reach;
+    if (drawn.size.scale === full.scale) break;
   }
+  return reach;
 }
 
 export interface Point { x: number; y: number }

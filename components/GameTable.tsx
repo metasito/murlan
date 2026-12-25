@@ -664,8 +664,9 @@ export function GameTable({
     reduceMotion,
   });
   // What the table shows, and what Gioca follows; `canPass` and the clock keep the true turn.
-  // The one-way exchange's loser is on move from the deal, but leads once the pills have told why.
-  const turnShown = isMyTurn && !deal.dealing && shownExchange?.oneWay !== true;
+  // The exchange's loser is on move before the card given back has landed, and in a one-way one from the deal, but leads once it has all been told.
+  const exchangeTold = shownExchange !== null && !exchange.open;
+  const turnShown = isMyTurn && !deal.dealing && !exchangeTold;
   useEffect(() => {
     onDealing?.(deal.dealing);
   }, [onDealing, deal.dealing]);
@@ -901,7 +902,7 @@ export function GameTable({
   // Capture, returning false: every touch on the table closes the pill on its way to
   // whatever it was for, so the pill never costs a play. The pill's own box is left to
   // the pill, whose press toggles it.
-  const turnCalled = shownTurnIsMine && isMyTurn && !isFinished && !gameState.roundOver && !exchange.open && !deal.dealing && !holdingForStart ? turnOf(gameState) : null;
+  const turnCalled = shownTurnIsMine && turnShown && !isFinished && !gameState.roundOver && !exchange.open && !holdingForStart ? turnOf(gameState) : null;
   const pileOpen = gameState.lastPlayedCombination === null;
   const touchedTurn = useRef<string | null>(null);
   const closeScoreElsewhere = (e: GestureResponderEvent) => {
@@ -1041,7 +1042,7 @@ export function GameTable({
     timer: turnTimer,
     shownTurnSeat: onMoveSeat,
     isBot: (seat) => players[seat]?.type === "bot" || (!!players[seat] && vacatedOf(players[seat])),
-    vote: roundVote?.deadline ? { ...roundVote.deadline, voted: roundVote.voted } : null,
+    vote: !spectating && roundVote?.deadline ? { ...roundVote.deadline, voted: roundVote.voted } : null,
     isMyTurn,
     isFinished,
     isNewTrick,
@@ -1051,6 +1052,8 @@ export function GameTable({
     t,
   });
   const linkDown = linkIsDown(connectionNote) ? connectionNote : null;
+  /** A note stands between the pile and the hand, where the cloth's own words are. */
+  const noteUp = tableNotice.notice !== null && !tableWithdrawn;
   const link = chipConnection(connectionNote, turn.clock.active || choiceOpen);
   const countdown = useCountdown(turn.window);
   // Only while the ring sits on the true turn: the shown turn trails a move, and the window it keeps meanwhile is already the next seat's.
@@ -1165,8 +1168,8 @@ export function GameTable({
           </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
-          <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing ? null : opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen && refuses(float)} scale={furniture} turn={turnCalled} taken={opening !== null} afterMs={playWordOf(top?.combo.type) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
+          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={playWordOf(top?.combo.type) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
           {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
         </Animated.View>
       </Animated.View>
@@ -1223,7 +1226,6 @@ export function GameTable({
               liveFit={liveFit}
               fit={panelFit}
               ending={roundEnding.clock}
-              opens={!podiumUp && leftTable === null}
               figures={rowFigures}
               away={matchOnTable}
             />
@@ -1273,7 +1275,7 @@ export function GameTable({
 
         {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} veil={behindVeil} />}
 
-        {resultOnTable && (
+        {resultOnTable && !spectating && (
           <View {...behindVeil} pointerEvents="box-none" style={[styles.voteSpot, styles.resultSpot, { left: layout.buttons.gioca.x, top: layout.buttons.gioca.y }]}>
             <A11yVeil veil={behindVeil}>
               {roundPlace > 0 && <RoundResultSpoken spoken={roundSpoken} ending={roundEnding.clock} />}

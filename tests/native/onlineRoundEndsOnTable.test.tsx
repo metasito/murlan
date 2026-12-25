@@ -9,8 +9,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
 import type { GameState, Player } from '@/lib/game/gameEngine';
-import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
+import { ROUND_BACK, roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import { t } from '@/lib/i18n';
+import { positionLabel } from '@/lib/placement';
 import { aThreePlayed, state } from '../support/game';
 import { renderApp } from './harness/renderApp';
 import { roundOver, wire } from './harness/wire';
@@ -96,6 +97,62 @@ describe('a round ending online', () => {
     await advance(settled);
     expect(podiumUp()).toBe(false);
     expect(screen.queryByTestId('round-vote', HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+
+  it('says no place in the points beside the menu before the first points are counted, then the place come to', async () => {
+    const view = await mount(screenNow(), { ended: { ...ENDED, finishingOrder: ['player_1', 'player_2', 'player_3', 'player_0'] }, points: null });
+    await view.socket().deliver('game:round_over', roundOver(ENDED, { player_1: 3, player_2: 2, player_3: 1 }));
+    const place = (n: number) => screen.queryAllByText(t('scorePill.place', { position: positionLabel(n, t) }), HIDDEN).length;
+    for (let ms = 0; ms < settled; ms += 50) {
+      expect(place(1)).toBe(0);
+      await advance(50);
+    }
+    expect(place(4)).toBeGreaterThan(0);
+    await view.unmount();
+  });
+
+  it('shows a watcher the podium and no key: they hold no vote', async () => {
+    const view = await renderApp(screenNow(), { user: { id: 'alice', username: 'Alice' }, online: true, connected: true });
+    await view.socket().deliver('game:state', wire(ENDED, null), () => {});
+    await scores(view, ENDED, POINTS);
+    await advance(close + settled);
+    expect(podiumUp()).toBe(true);
+    expect(voteButton()).toBeNull();
+    await view.socket().deliver('game:round_over', roundOver(ENDED, POINTS, { totals: TOTALS, matchOver: true, matchWinnerIds: ['player_0'] }));
+    await advance(5_000);
+    expect(overlayLeave()).not.toBeNull();
+    expect(screen.queryByTestId('btn-rivincita', HIDDEN)).toBeNull();
+    expect(screen.queryByText(t('result.tableStops'), HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+
+  it.each([
+    ['a watcher', null],
+    ['a player', 0],
+  ])('takes the result back at once for %s where everybody votes before it is up, and never opens the points', async (_who, seat) => {
+    const view = await renderApp(screenNow(), { user: { id: 'alice', username: 'Alice' }, online: true, connected: true });
+    await view.socket().deliver('game:state', wire(ENDED, seat), () => {});
+    await scores(view, ENDED, POINTS);
+    await advance(950);
+    expect(podiumUp()).toBe(true);
+    await view.socket().deliver('game:state', wire(DEALT, seat), () => {});
+    for (let ms = 0; ms < ROUND_BACK.ms + 64; ms += 16) {
+      expect(pillOpen()).toBe(false);
+      await advance(16);
+    }
+    expect(podiumUp()).toBe(false);
+    await view.unmount();
+  });
+
+  it('never opens the points as a result that has been read makes way', async () => {
+    const view = await mount(screenNow());
+    await advance(close + settled);
+    await sends(view, DEALT);
+    for (let ms = 0; ms < settled; ms += 50) {
+      expect(pillOpen()).toBe(false);
+      await advance(50);
+    }
     await view.unmount();
   });
 
