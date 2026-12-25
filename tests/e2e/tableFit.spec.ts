@@ -19,7 +19,7 @@ import { seenRects } from "./helpers/drawnRects";
 import { TAP_MS } from "./helpers/press";
 import { HAND_CARDS, TABLE_SCREEN, TABLE_STATE } from "./helpers/selectors.ts";
 import { atRest } from "./helpers/settle";
-import { installVirtualClock, step, stepUntil } from "./helpers/virtualClock";
+import { installVirtualClock, step, STEP_MS, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { tableLayout } from "../../components/tableLayout";
 import { crowded } from "../../components/tableRects";
 
@@ -38,58 +38,65 @@ const VIEWPORTS = [
 // the only one that fills neither — between them every side slot is exercised.
 const SEATS = [4, 2] as const;
 
-test.describe("the table fits the screen", () => {
-  for (const vp of VIEWPORTS) {
-    for (const playerCount of SEATS) {
-      test(`${vp.name}, ${playerCount} players`, async ({ page, baseURL }) => {
-        test.setTimeout(90_000);
-        await page.setViewportSize({ width: vp.width, height: vp.height });
-        // Seeded rather than played through the lobby: this measures a laid-out
-        // table, and four clicks and a deal animation are not part of that. On
-        // a loaded runner they were the whole test budget (#152).
-        await openSeededGame(page, baseURL!, playerCount);
-        await atRest(page, TABLE_SCREEN);
+/** One failure leaves the other sizes of its table still judged. */
+const soft = expect.configure({ soft: true });
 
-        // Laid-out boxes only, and only ones nothing clips. An SVG's bounding
-        // box can be far wider than the ink it paints, and a big hand's card
-        // row is deliberately wider than the screen inside a horizontal
-        // ScrollView — neither is visible overflow.
-        const escaping = await page.evaluate(({ viewportWidth, figureAir }) => {
-          const table = document.querySelector('[data-testid="game-table"]');
-          if (!table) throw new Error("the table never rendered");
-          const out: { label: string; left: number; right: number }[] = [];
-          const isClipped = (el: Element) => {
-            for (let a = el.parentElement; a && a !== table; a = a.parentElement) {
-              if (getComputedStyle(a).overflowX !== "visible") return true;
-            }
-            return false;
-          };
+/** The table laid out again at `vp`'s size, and still. */
+async function turnTo(page: Page, vp: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize({ width: vp.width, height: vp.height });
+  await atRest(page, TABLE_SCREEN);
+}
 
-          for (const el of table.querySelectorAll("div")) {
-            const r = el.getBoundingClientRect();
-            if (r.width === 0 || r.height === 0) continue;
-            const drawn = [el, el.firstElementChild].some((e) => e && getComputedStyle(e).backgroundImage.includes("url("));
-            const air = drawn && el.closest('[data-testid="seat-figure"]') ? figureAir * r.width : 0;
-            if (r.left + air >= -0.5 && r.right - air <= viewportWidth + 0.5) continue;
-            if (isClipped(el)) continue;
-            out.push({
-              label: el.getAttribute("aria-label") ?? el.className ?? "div",
-              left: Math.round(r.left),
-              right: Math.round(r.right),
-            });
+for (const playerCount of SEATS) {
+  test(`the table fits every screen, ${playerCount} players`, async ({ page, baseURL }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
+    // Seeded rather than played through the lobby: this measures a laid-out
+    // table, and four clicks and a deal animation are not part of that. On
+    // a loaded runner they were the whole test budget (#152).
+    await openSeededGame(page, baseURL!, playerCount);
+    for (const vp of VIEWPORTS) {
+      await turnTo(page, vp);
+
+      // Laid-out boxes only, and only ones nothing clips. An SVG's bounding
+      // box can be far wider than the ink it paints, and a big hand's card
+      // row is deliberately wider than the screen inside a horizontal
+      // ScrollView — neither is visible overflow.
+      const escaping = await page.evaluate(({ viewportWidth, figureAir }) => {
+        const table = document.querySelector('[data-testid="game-table"]');
+        if (!table) throw new Error("the table never rendered");
+        const out: { label: string; left: number; right: number }[] = [];
+        const isClipped = (el: Element) => {
+          for (let a = el.parentElement; a && a !== table; a = a.parentElement) {
+            if (getComputedStyle(a).overflowX !== "visible") return true;
           }
-          return out;
-        }, { viewportWidth: vp.width, figureAir: FIGURE_AIR });
+          return false;
+        };
 
-        expect(
-          escaping,
-          `these parts of the table render off the side of a ${vp.width}px screen: ` +
-            escaping.map((e) => `${e.label} (${e.left}…${e.right})`).join("; ")
-        ).toEqual([]);
-      });
+        for (const el of table.querySelectorAll("div")) {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const drawn = [el, el.firstElementChild].some((e) => e && getComputedStyle(e).backgroundImage.includes("url("));
+          const air = drawn && el.closest('[data-testid="seat-figure"]') ? figureAir * r.width : 0;
+          if (r.left + air >= -0.5 && r.right - air <= viewportWidth + 0.5) continue;
+          if (isClipped(el)) continue;
+          out.push({
+            label: el.getAttribute("aria-label") ?? el.className ?? "div",
+            left: Math.round(r.left),
+            right: Math.round(r.right),
+          });
+        }
+        return out;
+      }, { viewportWidth: vp.width, figureAir: FIGURE_AIR });
+
+      soft(
+        escaping,
+        `${vp.name}, ${playerCount} players: these parts of the table render off the side of a ${vp.width}px screen: ` +
+          escaping.map((e) => `${e.label} (${e.left}…${e.right})`).join("; ")
+      ).toEqual([]);
     }
-  }
-});
+  });
+}
 
 // ─── The top seat's name ──────────────────────────────────────────────────────
 //
@@ -110,58 +117,48 @@ test.describe("the top seat's name", () => {
     return offlineSave({ seats: 2, turn: 1, hand: DEAL_SIZE[2], names: ["Ana", name], personalities: [undefined, "luan"] });
   }
 
-  async function topName(page: Page, baseURL: string, name: string) {
+  /** The name's drawn width on every viewport, and what clips it there. */
+  async function measured(page: Page, baseURL: string, name: string) {
+    await page.setViewportSize({ width: VIEWPORTS[0].width, height: VIEWPORTS[0].height });
     await resumeSaved(page, baseURL, nameSave(name), { holdTurn: true });
-    await atRest(page, '[data-testid="top-seat"]');
     await expect(page.locator(TOP_NAME), "the seat is named").toContainText(name);
-    return page.locator(TOP_NAME);
+    const out: { width: number; clippedBy: string | null }[] = [];
+    for (const vp of VIEWPORTS) {
+      await turnTo(page, vp);
+      out.push(
+        await page.locator(TOP_NAME).evaluate((el) => {
+          const search = (node: Element): Element | null => {
+            if (node.scrollWidth > node.clientWidth + 1) return node;
+            for (const child of Array.from(node.children)) {
+              const found = search(child);
+              if (found) return found;
+            }
+            return null;
+          };
+          const hit = search(el);
+          return { width: el.getBoundingClientRect().width, clippedBy: hit ? getComputedStyle(hit).textOverflow : null };
+        })
+      );
+    }
+    return out;
   }
 
-  for (const vp of VIEWPORTS) {
-    test(`a long username truncates within its line — ${vp.name}`, async ({
-      page,
-      baseURL,
-    }) => {
-      test.setTimeout(90_000);
-      await page.setViewportSize({ width: vp.width, height: vp.height });
-
-      const boxA = await (await topName(page, baseURL!, LONG_NAME_A)).boundingBox();
-      const nameB = await topName(page, baseURL!, LONG_NAME_B);
-      const boxB = await nameB.boundingBox();
-      if (!boxA || !boxB) throw new Error("the name never rendered");
-
-      // The floor: a name laid out as an empty box would satisfy the
-      // equality below having drawn nothing on both runs.
-      expect(boxA.width, "the name has no width at all").toBeGreaterThan(0);
-      expect(
-        boxB.width,
-        `the name is ${Math.round(boxA.width)}px wide for one long username and ` +
-          `${Math.round(boxB.width)}px for a longer one — the line grew to fit the content ` +
-          `instead of clipping it`
-      ).toBeLessThan(boxA.width + 2);
-
-      // The line held its width; now confirm the name itself is what gave —
-      // an element inside it whose content overflows its own box, with
-      // the ellipsis CSS this depends on actually applied.
-      const clipped = await nameB.evaluate((el) => {
-        const search = (node: Element): Element | null => {
-          if (node.scrollWidth > node.clientWidth + 1) return node;
-          for (const child of Array.from(node.children)) {
-            const found = search(child);
-            if (found) return found;
-          }
-          return null;
-        };
-        const hit = search(el);
-        return hit ? getComputedStyle(hit).textOverflow : null;
-      });
-
-      expect(
-        clipped,
-        "nothing clips the name — the long name rendered in full"
-      ).toBe("ellipsis");
-    });
-  }
+  test("a long username truncates within its line, on every viewport", async ({ page, baseURL }) => {
+    test.setTimeout(90_000);
+    const a = await measured(page, baseURL!, LONG_NAME_A);
+    const b = await measured(page, baseURL!, LONG_NAME_B);
+    for (const [i, vp] of VIEWPORTS.entries()) {
+      // The floor: a name laid out as an empty box would satisfy the equality below having drawn nothing on both runs.
+      soft(a[i].width, `${vp.name}: the name has no width at all`).toBeGreaterThan(0);
+      soft(
+        b[i].width,
+        `${vp.name}: the name is ${Math.round(a[i].width)}px wide for one long username and ` +
+          `${Math.round(b[i].width)}px for a longer one — the line grew to fit the content instead of clipping it`
+      ).toBeLessThan(a[i].width + 2);
+      // The line held its width; now the name itself is what gave, with the ellipsis CSS this depends on applied.
+      soft(b[i].clippedBy, `${vp.name}: nothing clips the name — the long name rendered in full`).toBe("ellipsis");
+    }
+  });
 });
 
 // ─── The felt has no frame ────────────────────────────────────────────────────
@@ -377,19 +374,19 @@ test.describe("the turn called over chosen cards", () => {
   const askedOnTheKey = (page: Page) => page.evaluate(() => Number(getComputedStyle(document.querySelector('[data-testid="btn-gioca-sub"]')!.parentElement!).opacity));
 
   /** How much of the words is drawn, and the hand cards they touch. */
-  const called = (page: Page) =>
-    page.evaluate(() => {
-      const strip = document.querySelector('[data-testid="your-turn"]')!;
-      const text = [...strip.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent !== "").at(-1)!;
-      let shown = 1;
-      for (let el: Element | null = text; el; el = el.parentElement) shown *= Number(getComputedStyle(el).opacity);
-      const w = text.getBoundingClientRect();
-      const under = [...document.querySelectorAll('[data-testid^="hand-card-"]')].filter((card) => {
-        const c = card.querySelector('[data-testid="card-box"]')!.getBoundingClientRect();
-        return c.left < w.right && c.right > w.left && c.top < w.bottom && c.bottom > w.top;
-      });
-      return { shown, under: under.map((card) => card.getAttribute("data-testid")) };
+  const readCalled = () => {
+    const strip = document.querySelector('[data-testid="your-turn"]')!;
+    const text = [...strip.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent !== "").at(-1)!;
+    let shown = 1;
+    for (let el: Element | null = text; el; el = el.parentElement) shown *= Number(getComputedStyle(el).opacity);
+    const w = text.getBoundingClientRect();
+    const under = [...document.querySelectorAll('[data-testid^="hand-card-"]')].filter((card) => {
+      const c = card.querySelector('[data-testid="card-box"]')!.getBoundingClientRect();
+      return c.left < w.right && c.right > w.left && c.top < w.bottom && c.bottom > w.top;
     });
+    return { shown, under: under.map((card) => card.getAttribute("data-testid")) };
+  };
+  const called = (page: Page) => page.evaluate(readCalled);
 
   for (const vp of [{ width: 568, height: 320 }, ...VIEWPORTS]) {
     for (const pile of [undefined, { cards: ["3_clubs"], by: 1 }]) {
@@ -403,12 +400,11 @@ test.describe("the turn called over chosen cards", () => {
         const chosen = pile ? CHOSEN.slice(1) : CHOSEN;
         for (const id of chosen) await tapped(page, `hand-card-${id}`);
         let seen = 0;
-        for (let ms = 0; ms < 2000; ms += 16) {
-          await step(page);
-          const { shown, under } = await called(page);
+        const frames = await stepFrames<ReturnType<typeof readCalled>>(page, 125, `(${String(readCalled)})()`);
+        for (const [i, { shown, under }] of frames.entries()) {
           if (shown < 0.5) continue;
           seen++;
-          expect(under, `${ms} ms after the last was chosen`).toEqual([]);
+          expect(under, `${i * STEP_MS} ms after the last was chosen`).toEqual([]);
         }
         await expect(page.locator(`${HAND_CARDS}[aria-pressed="true"]`)).toHaveCount(chosen.length);
         if (!pile) expect(seen, "the words were gone before the cards stood").toBeGreaterThan(10);
