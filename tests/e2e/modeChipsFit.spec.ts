@@ -180,8 +180,8 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
 
   for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
     const words = [
-      L["term.mode.freeForAll"],
-      L["term.mode.teams"],
+      L["quickmatch.mode4FreeLabel"],
+      L["quickmatch.mode2v2Label"],
       ...MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]),
     ];
     await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
@@ -334,7 +334,7 @@ test("the landscape host sees every match length without scrolling, whatever kin
     await page.setViewportSize(ORIENTATIONS.portrait);
     await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, name]);
     await page.goto(room);
-    await page.getByRole("radiogroup", { name: L["room.formatLabel"] }).waitFor();
+    await page.getByRole("radiogroup", { name: L["lobby.formatLabel"] }).waitFor();
     await expectWholeWords(page, MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]), `${name} /(online)/room formats`);
     await openPlaces(L, false);
     await read(L, `${name} private`);

@@ -11,6 +11,7 @@ import { useFlight } from "@/components/rooms/Arriving";
 import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
+import { linkedCode } from "@/lib/deepLink";
 import { useOwnedValue } from "@/lib/motion";
 import { Colors, Enamel, EnamelEdge, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { useGuardedSubmit } from "@/lib/useGuardedSubmit";
@@ -136,7 +137,7 @@ export function CodeTiles({ box, k, value, onChange, field, open = true, wrong, 
           ref={input}
           value={value}
           onChangeText={(text) => {
-            const typed = text.trim().toUpperCase();
+            const typed = linkedCode(text) ?? text.trim().toUpperCase();
             // What was refused is typed over, not on to.
             const next = (wrong !== undefined && typed.startsWith(value) ? typed.slice(value.length) : typed).slice(0, ROOM_CODE_LENGTH);
             if (next.length > value.length || wrong !== undefined) uiFeedback("selection");

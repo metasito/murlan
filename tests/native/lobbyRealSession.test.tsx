@@ -142,28 +142,13 @@ describe('Start in the lobby, against the real session', () => {
 
 describe('who sits at the table of the lobby', () => {
   const HIDDEN = { includeHiddenElements: true };
-  const teams = async () => {
-    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${locale['term.mode.teams']}`) }));
-    return ['scorePill.us', 'scorePill.them'].map((key) => screen.queryAllByText(locale[key as 'scorePill.us'], HIDDEN).length);
-  };
-
-  it('is mine and the others’ pair against bots, as the table then says, and two pairs of nobody’s where the phone goes round', async () => {
-    const bots = await mount(<LobbyScreen />);
-    expect(await teams()).toEqual([1, 1]);
-    await act(async () => { bots.unmount(); });
-    mockMode = 'local';
-    const local = await mount(<LobbyScreen />);
-    expect(await teams()).toEqual([0, 0]);
-    await act(async () => { local.unmount(); });
-  });
-
   it('has names of one line each on the smallest phone lying down, told apart by their number', async () => {
     mockMode = 'local';
     await act(async () => setLocale('it'));
     const view = await mount(<LobbyScreen />);
     await setWindow({ width: 568, height: 320, scale: 2, fontScale: 1 });
-    await fireEvent.press(screen.getByRole('radio', { name: it_['lobby.playerCountOptionA11yLabel'].replace('{{n}}', '4') }));
-    const names = [1, 2, 3, 4].flatMap((n) => screen.queryAllByText(it_['lobby.playerNameShort'].replace('{{n}}', String(n)), HIDDEN));
+    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${it_['quickmatch.mode4FreeLabel']}`) }));
+    const names = [1, 2, 3, 4].flatMap((n) => screen.queryAllByText(it_['lobby.playerName'].replace('{{n}}', String(n)), HIDDEN));
     expect(names).toHaveLength(4);
     expect(names.map((name) => name.props.numberOfLines)).toEqual([1, 1, 1, 1]);
     await act(async () => setLocale('en'));

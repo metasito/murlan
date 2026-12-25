@@ -68,7 +68,7 @@ test("the bots' room is set, left by the way it was entered, and stands as it wa
   test.setTimeout(90_000);
   await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!);
-  const two = page.getByRole("radio", { name: copy["lobby.playerCountOptionA11yLabel"].replace("{{n}}", "2") });
+  const two = page.getByRole("radio", { name: copy["quickmatch.mode2Label"] });
 
   await openWay(page, copy["lobby.titleVsBot"]);
   await page.waitForURL(/\/lobby\?mode=bot/);
@@ -115,7 +115,7 @@ test("a press on the way into the room is not lost: back turns round, start deal
     );
   };
 
-  const count = (n: number) => copy["lobby.playerCountOptionA11yLabel"].replace("{{n}}", String(n));
+  const count = (n: 2 | 3 | 4) => copy[({ 2: "quickmatch.mode2Label", 3: "quickmatch.modeTrioLabel", 4: "quickmatch.mode4FreeLabel" } as const)[n]];
   // Another number each frame until the room's own screen is there: whichever came last was pressed as the one took over from the other.
   const last = await page.evaluate(
     ([hero, ...counts]) =>

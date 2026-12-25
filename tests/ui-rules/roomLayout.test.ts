@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hubLayout } from "../../components/rooms/hubLayout.ts";
-import { placeAt, placesLayout, waitingLayout } from "../../components/rooms/placesLayout.ts";
-import { roomLayout, SEATS, seatX } from "../../components/rooms/roomLayout.ts";
+import { placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
+import { stageChrome } from "../../components/rooms/stageChrome.ts";
 import type { Box } from "../../components/homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
@@ -16,53 +16,36 @@ const WINDOWS = [
   { width: 844, height: 390, insets: { top: 0, bottom: 21, left: 47, right: 47 } },
   { width: 390, height: 844, insets: { top: 47, bottom: 34, left: 0, right: 0 } },
 ];
-const named = WINDOWS.map((window) => ({ name: `${window.width}x${window.height}${window.insets === NONE ? "" : " notched"}`, window, room: roomLayout(window, window.insets) }));
-const LABEL = 14;
+const named = WINDOWS.map((window) => ({ name: `${window.width}x${window.height}${window.insets === NONE ? "" : " notched"}`, window, room: placesLayout(window, window.insets) }));
 
 const cross = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 
-test("the way back, the tracks, the players and the button stand clear of each other and inside the window", () => {
+test("every room has its choices, its line and its one button in the same places", () => {
   for (const { name, window, room } of named) {
-    const { seats } = room;
-    const parts: Record<string, Box> = {
-      back: room.back,
-      action: room.action,
-      players: { x: seats.x, y: seats.labelY, w: seats.span, h: seats.y - seats.labelY + seats.keyY + seats.keyH },
-    };
-    room.rows.forEach(({ labelY, track }, i) => {
-      parts[`track ${i + 1}`] = { ...track, y: labelY, h: track.y + track.h - labelY };
-      assert.ok(track.y - labelY >= LABEL, `${name}: the label of track ${i + 1} touches it`);
-    });
-    const list = Object.entries(parts);
-    for (const [part, box] of list) {
-      assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= window.width + 0.5 && box.y + box.h <= window.height + 0.5, `${name}: the ${part} leaves the window`);
+    for (const count of [2, 3, 4]) {
+      const seats = Object.fromEntries(
+        Array.from({ length: count }, (_, slot) => {
+          const { x, y } = placeAt(room, slot, count, false);
+          return [`place ${slot + 1}`, { x: x - room.places.w / 2, y, w: room.places.w, h: room.places.keyY + room.places.keyH }];
+        })
+      );
+      const { back, line, table, format, action } = room;
+      standClear(`${name} for ${count}`, window, { back, line, table, format, action, ...seats }, ["back", "table", "format", "action", "place 1"]);
     }
-    list.forEach(([a, boxA], i) => {
-      for (const [b, boxB] of list.slice(i + 1)) assert.ok(!cross(boxA, boxB), `${name}: the ${a} lies over the ${b}`);
-    });
+    assert.ok(room.table.w / SEATS >= TOUCH_TARGET_MIN - 0.01, `${name}: a table's key is ${room.table.w / SEATS} wide`);
+    assert.ok(room.places.nameY >= room.places.w * 1.4 && room.places.keyY >= room.places.nameY + room.places.nameSize, `${name}: a name touches the portrait or the key`);
+    const { action, last } = { ...room, last: stageChrome(window, window.insets).last };
+    assert.ok(Math.abs(action.y + action.h - last) < 0.01, `${name}: the button ends at ${action.y + action.h}, not at ${last}`);
+    assert.deepEqual(waitingLayout(window, window.insets).action, action, `${name}: the waiting room has its button elsewhere`);
+    if (room.landscape) assert.ok(Math.abs(room.places.y - stageChrome(window, window.insets).first) < 0.01, `${name}: the players do not stand on the first line`);
   }
 });
 
-test("everything that is pressed is at least a finger wide and tall", () => {
-  for (const { name, room } of named) {
-    const { seats } = room;
-    const targets = [room.back, room.action, { w: seats.w, h: seats.keyY + seats.keyH }, ...room.rows.map(({ track }) => ({ w: track.w / SEATS, h: track.h }))];
-    for (const { w, h } of targets) assert.ok(w >= TOUCH_TARGET_MIN && h >= TOUCH_TARGET_MIN, `${name}: ${w} x ${h}`);
-  }
-});
-
-test("the players stand in one line that fills their side, in pairs when they are two teams", () => {
-  for (const { name, room } of named) {
-    const { seats } = room;
-    for (const split of [false, true]) {
-      const at = Array.from({ length: SEATS }, (_, slot) => seatX(seats, slot, split));
-      assert.ok(Math.abs(at[0] - seats.w / 2 - seats.x) < 0.01, `${name}: the first`);
-      assert.ok(Math.abs(at[SEATS - 1] + seats.w / 2 - seats.x - seats.span) < 0.01, `${name}: the last`);
-      const gaps = at.slice(1).map((x, i) => x - at[i] - seats.w);
-      assert.ok(Math.min(...gaps) >= 0, `${name}: they overlap`);
-      assert.equal(gaps[1] > gaps[0] * 2, split, `${name}: the gap between the pairs`);
-    }
-    assert.ok(seats.nameY >= seats.w * 1.4 && seats.keyY >= seats.nameY + seats.nameSize, `${name}: a name touches the portrait or the key`);
+test("two teams stand in pairs, whoever is chosen", () => {
+  for (const { name, room } of named.filter(({ room }) => room.landscape)) {
+    const at = Array.from({ length: SEATS }, (_, slot) => placeAt(room, slot, SEATS, true).x);
+    const gaps = at.slice(1).map((x, i) => x - at[i] - room.places.w);
+    assert.ok(Math.min(...gaps) >= 0 && gaps[1] > gaps[0] * 2, `${name}: ${gaps}`);
   }
 });
 
@@ -88,8 +71,8 @@ test("the online room's places, lines and keys stand clear of each other and ins
           return [`place ${slot + 1}`, { x: x - places.w / 2, y, w: places.w, h: places.keyY + places.keyH }];
         })
       );
-      const { back, top, line, code, share, bots, action } = room;
-      standClear(`${name} for ${count}${pairs ? " in teams" : ""}`, window, { back, top, line, code, share, bots, action, ...seats }, ["back", "code", "share", "bots", "action"]);
+      const { back, format, line, code, share, bots, action } = room;
+      standClear(`${name} for ${count}${pairs ? " in teams" : ""}`, window, { back, format, line, code, share, bots, action, ...seats }, ["back", "code", "share", "bots", "action"]);
     }
   }
 });
@@ -103,11 +86,16 @@ test("the line under the places is read from as far off as the names over it, an
   }
 });
 
-test("the friends' hub keeps its two ways on apart and every one of them on the screen", () => {
+test("the friends' hub is two panels of one build, with everything on them apart and on the screen", () => {
   for (const { name, window } of named) {
-    const { back, action, create, join } = hubLayout(window, window.insets);
-    standClear(name, window, { back, action, places: create.places, track: create.track, code: join.code, watch: join.watch, enter: join.enter }, ["back", "action", "code", "watch", "enter"]);
-    assert.ok(!cross(join.hint, join.code) && !cross(join.hint, action), `${name}: the line under the code touches the code or the button`);
-    assert.ok(create.track.w / 4 >= TOUCH_TARGET_MIN, `${name}: a table's key is ${create.track.w / 4} wide`);
+    const { back, landscape, create, join, or } = hubLayout(window, window.insets);
+    standClear(name, window, { back, or, create: create.keys, places: create.thing, table: create.row, title: create.head, code: join.thing, line: join.row, name: join.head, watch: join.watch, enter: join.enter }, ["back", "create", "table", "code", "watch", "enter"]);
+    assert.ok(create.row.w / 4 >= TOUCH_TARGET_MIN, `${name}: a table's key is ${create.row.w / 4} wide`);
+    const [dx, dy] = [join.panel.x - create.panel.x, join.panel.y - create.panel.y];
+    assert.ok(landscape ? Math.abs(dy) < 0.01 : Math.abs(dx) < 0.01, `${name}: the panels are not in line`);
+    for (const part of ["panel", "head", "thing", "row", "keys"] as const) {
+      const [a, b] = [create[part], join[part]];
+      for (const off of [b.x - a.x - dx, b.y - a.y - dy, b.w - a.w, b.h - a.h]) assert.ok(Math.abs(off) < 0.01, `${name}: the ${part} of the second panel is off by ${off}`);
+    }
   }
 });

@@ -6,8 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { homeLayout, TITLE_LEADING, type Box } from "../../components/homeCardField.ts";
 import { hubLayout } from "../../components/rooms/hubLayout.ts";
-import { placeAt, waitingLayout } from "../../components/rooms/placesLayout.ts";
-import { roomLayout } from "../../components/rooms/roomLayout.ts";
+import { placeAt, placesLayout, waitingLayout } from "../../components/rooms/placesLayout.ts";
 import { ROOM_TITLE_LEADING } from "../../components/rooms/stageChrome.ts";
 import { tallHome, tallRoom, textRoom } from "../../components/textRoomModel.ts";
 import { TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
@@ -33,40 +32,40 @@ const each = (check: (where: string, window: (typeof WINDOWS)[number], scale: nu
 test("a room stands as it is drawn until text outgrows it, and then taller than the text", () => {
   for (const scale of [0.8, 1, TABLE_FONT_SCALE_MAX]) assert.equal(textRoom(scale), 1);
   for (const scale of SCALES) assert.ok(textRoom(scale) >= scale / TABLE_FONT_SCALE_MAX);
-  const layout = roomLayout(WINDOWS[2], NONE);
+  const layout = placesLayout(WINDOWS[2], NONE);
   assert.equal(tallRoom(layout, 1), layout);
 });
 
 test("a table's room has its title, tracks, players and button clear of each other however large the text", () => {
   each((where, window, scale, by) => {
-    const { back, title, rows, seats, action } = tallRoom(roomLayout(window, NONE), by);
-    const titleH = title.size * ROOM_TITLE_LEADING * scale;
+    const room = tallRoom(placesLayout(window, NONE), by);
+    const { back, title, places, line, table, format, action } = room;
+    const last = placeAt(room, 3, 4, false);
     clear(where, {
       back,
-      title: { ...title, h: titleH },
-      action,
-      players: { x: seats.x, y: seats.labelY, w: seats.span, h: seats.y - seats.labelY + seats.keyY + seats.keyH },
-      ...Object.fromEntries(rows.map(({ labelY, track }, i) => [`track ${i}`, { ...track, y: labelY, h: track.y + track.h - labelY }])),
+      title: { ...title, h: title.size * ROOM_TITLE_LEADING * scale },
+      line, table, format, action,
+      players: { x: places.x, y: places.y, w: places.span, h: last.y - places.y + places.keyY + places.keyH },
     });
-    assert.ok(seats.keyY - seats.nameY >= seats.nameSize * scale, `${where}: a name runs into the key under it`);
+    assert.ok(places.keyY - places.nameY >= places.nameSize * scale, `${where}: a name runs into the key under it`);
     assert.ok(action.y + action.h <= window.height * by + 0.5, `${where}: the button is past what scrolls`);
-    assert.ok(back.h >= TOUCH_TARGET_MIN && back.h === roomLayout(window, NONE).back.h);
+    assert.ok(back.h >= TOUCH_TARGET_MIN && back.h === placesLayout(window, NONE).back.h);
   });
 });
 
 test("the rooms where people meet keep their places, words and keys apart however large the text", () => {
   each((where, window, scale, by) => {
     const waiting = tallRoom(waitingLayout(window, NONE), by);
-    const { places, line, top, bots, action } = waiting;
+    const { places, line, format, bots, action } = waiting;
     const last = placeAt(waiting, 3, 4, false);
     clear(where, {
       players: { x: places.x, y: places.y, w: places.span, h: last.y - places.y + places.keyY + places.keyH },
-      line, top, bots, action,
+      line, format, bots, action,
     });
     assert.ok(places.keyY - places.nameY >= places.nameSize * scale, `${where}: a name runs into the key under it`);
 
-    const { create, join, action: open } = tallRoom(hubLayout(window, NONE), by);
-    clear(`${where}, friends`, { places: create.places, track: create.track, open, code: join.code, watch: join.watch, enter: join.enter });
+    const { create, join, or } = tallRoom(hubLayout(window, NONE), by);
+    clear(`${where}, friends`, { title: create.head, places: create.thing, table: create.row, open: create.keys, or, name: join.head, code: join.thing, line: join.row, watch: join.watch, enter: join.enter });
   });
 });
 

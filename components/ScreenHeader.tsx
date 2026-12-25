@@ -59,7 +59,7 @@ export function ScreenHeader({
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
   const named = useNamePlace(inFront && room > 0, {
-    left: page.left + head.back + (object ? OBJECT : 0) + head.gap,
+    left: page.left + head.back + (object ? head.gap + OBJECT : 0) + head.gap,
     width: room,
     middle: head.y + head.back / 2,
   });
@@ -72,7 +72,7 @@ export function ScreenHeader({
       <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} k={head.k} style={{ width: head.back, height: head.back }}>
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
       </SlabKey>
-      {object && <ModeObject mode={object} size={OBJECT} />}
+      {object && <View style={{ marginLeft: head.gap }}><ModeObject mode={object} size={OBJECT} /></View>}
       <Animated.View style={[styles.titleBlock, { marginLeft: head.gap }, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {title ? (
           <Text style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">

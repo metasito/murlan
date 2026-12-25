@@ -4,20 +4,19 @@ import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
-import { fitSize, nameFits } from "@/components/nameFit";
+import { fitSize } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { FIGURE_AT, Portrait, PortraitName } from "@/components/parts/Portrait";
 import { figuresAt, TEAM_SLOTS, type Figure } from "@/components/parts/figureModel";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
-import { TrackLabel } from "@/components/parts/Track";
 import { useLeft, useStandsHere } from "@/components/rooms/leaving";
 import { useFlight } from "@/components/rooms/Arriving";
 import { PairTray } from "@/components/rooms/PairTray";
 import { useLane } from "@/components/rooms/useLane";
 import type { TableDraft } from "@/components/rooms/useTableSetup";
-import { SEATS, seatX, type SeatsBox } from "@/components/rooms/roomLayout";
+import { pairBox, placeAt, SEATS, type RowLayout } from "@/components/rooms/placesLayout";
 import type { PlayerSetupConfig } from "@/context/GameContext";
 import { a11yGroup, a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -27,12 +26,11 @@ import { teamForSeat, type BotDifficulty, type GameMode } from "@/lib/game/gameE
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
-import { Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
 
 const PERSPECTIVE = 7;
-const TRAY_IN = 6;
 
 /** Where home has what flies: the big figure on the front card. */
 export interface SeatsFrom {
@@ -73,11 +71,14 @@ const LEVEL = { size: 13.5, floor: 12 };
 const PIPS_WIDE = 21;
 const KEY_PAD = 8;
 
+type SeatRow = RowLayout["places"];
+
 /** A name's box: the portrait's width and what is between it and the next. */
 const NAME_APART = 2;
-const nameRoom = ({ w, gap }: SeatsBox) => w + gap - NAME_APART;
+const TEAM_DOT = 0.5;
+const nameRoom = ({ w, gap }: SeatRow) => w + gap - NAME_APART;
 
-function wordsIn({ w }: SeatsBox, k: number, levels: readonly string[]): SeatWords {
+function wordsIn({ w }: SeatRow, k: number, levels: readonly string[]): SeatWords {
   const letters = Math.max(...levels.map((level) => level.length));
   const large = Math.max(1, k);
   const beside = w - PIPS_WIDE * large - KEY_PAD;
@@ -104,11 +105,12 @@ interface SeatProps {
   look: Figure;
   /** It is the figure on home's front card. */
   hero: boolean;
-  box: SeatsBox;
+  box: SeatRow;
   k: number;
-  /** The middle of its place along the line. */
-  x: number;
+  /** The middle of its place along the line, and its upper edge. */
+  at: { x: number; y: number };
   slot: number;
+  team?: Team;
   /** Dealt in from the place of the one before it. */
   from: number;
   /** Already at the table when the room was drawn, so nothing deals it in. */
@@ -120,12 +122,12 @@ interface SeatProps {
   onPersonality: (id: BotPersonalityId) => void;
 }
 
-function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, seated, leaving, onLeft, attention, words: set, onPersonality, flight, home }: SeatProps & { flight: Flight | null; home: SeatsFrom | null }) {
+function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, from, seated, leaving, onLeft, attention, words: set, onPersonality, flight, home }: SeatProps & { flight: Flight | null; home: SeatsFrom | null }) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
-  const { w, y } = box;
+  const { w } = box;
   const still = seated || reduceMotion;
-  const { x: lane, words: worded } = useLane({ x, y }, still ? x : from);
+  const { x: lane, y: rank, words: worded } = useLane(at, still ? at.x : from);
   const here = useOwnedValue(still ? 1 : 0);
   const bot = player.type === "bot" ? getBotPersonality(player.personality) : null;
   const { sunk, sink } = useSink(2 * k);
@@ -152,7 +154,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
   const place = useAnimatedStyle(() => {
     const on = here.get();
     let cx = lane.get();
-    let cy = y + (w * CARD_TALL) / 2;
+    let cy = rank.get() + (w * CARD_TALL) / 2;
     let size = mix(0.86, 1, on);
     let ry = 0;
     let rz = (1 - on) * 10;
@@ -212,17 +214,18 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
   const big = useAnimatedStyle(() => ({ opacity: flight && hero ? 1 - turned(beatAt(beat, flight.clock.get(), flight.heading.get())) : 0 }));
 
   const level = bot && t(difficultyLabelKey(bot.difficulty));
-  // Cut short, "Giocatore 2" and "Giocatore 3" read the same.
-  const n = seat + 1;
-  const name = called === t("lobby.playerName", { n }) && !nameFits(called, nameRoom(box)) ? t("lobby.playerNameShort", { n }) : called;
+  const dot = team ? box.nameSize * TEAM_DOT : 0;
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom(box)) / 2, width: nameRoom(box), alignItems: "center" }}>
-        <PortraitName name={name} room={nameRoom(box)} k={box.nameSize / UNDER_FRAME.name} />
+        <View style={styles.named}>
+          {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
+          <PortraitName name={called} room={nameRoom(box) - 2 * dot} k={box.nameSize / UNDER_FRAME.name} />
+        </View>
       </View>
       {bot && (
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: box.keyY, height: box.keyH }, sunk]}>
-          <Slab k={k} corner={10} style={[styles.key, { gap: 5 * k }]}>
+          <Slab k={Math.max(1, k)} style={[styles.key, { gap: 5 * k }]}>
             {set.pips && <Pips difficulty={bot.difficulty} k={Math.max(1, k)} />}
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.level, { fontSize: set.level }]}>
               {level}
@@ -290,9 +293,7 @@ export function Seats({
   me,
   players,
   gameMode,
-  pairNames,
-  box,
-  k,
+  layout,
   home,
   onPersonality,
 }: {
@@ -300,15 +301,13 @@ export function Seats({
   me?: string;
   players: readonly PlayerSetupConfig[];
   gameMode: GameMode;
-  /** The first player's own pair and the other, where one of them is the viewer's. */
-  pairNames?: readonly [string, string];
-  box: SeatsBox;
-  k: number;
+  layout: RowLayout;
   /** Where they come from while the camera is on its way. */
   home: SeatsFrom | null;
   onPersonality: (seat: number, id: BotPersonalityId) => void;
 }) {
   const { t } = useTranslation();
+  const { k, places: box } = layout;
   const flight = useFlight();
   const [held, setHeld] = useState(players);
   const [first] = useState(players.length);
@@ -325,33 +324,18 @@ export function Seats({
   const teams = gameMode === "teams";
   const count = players.length;
   const slotOf = (seat: number) => (teams ? TEAM_SLOTS[seat] : seat);
-  // Fewer than the table holds stand in the middle of it: nobody else can come.
-  const spare = teams ? 0 : ((SEATS - count) / 2) * (box.w + box.gap);
-  const xOf = (seat: number) => seatX(box, slotOf(seat), teams) + spare;
-  const inset = Math.min(TRAY_IN * k, box.gap * 0.3);
+  const atOf = (seat: number) => placeAt(layout, slotOf(seat), count, teams);
   const looks = [...looksAt(players), ...looksAt(cast).slice(count)];
-  useStandsHere(players.map((_, seat) => ({ x: xOf(seat) - box.w / 2, y: box.y, w: box.w })));
+  useStandsHere(players.map((_, seat) => {
+    const { x, y } = atOf(seat);
+    return { x: x - box.w / 2, y, w: box.w };
+  }));
   const hero = home?.hero ? heroSeat(looks) : -1;
   const words = wordsIn(box, k, BOT_PERSONALITIES.map(({ difficulty }) => t(difficultyLabelKey(difficulty))));
   return (
     <>
       <SeatsLabel flight={flight}>
-        {teams ? (
-          [0, 1].map((seat) => (
-            <PairTray
-              key={seat}
-              own={seat === 0}
-              box={{ x: xOf(seat) - box.w / 2 - inset, y: box.labelY - inset, w: seatX(box, 1, true) - seatX(box, 0, true) + box.w + 2 * inset, h: box.y + box.keyY + box.keyH - box.labelY + 2 * inset }}
-              name={pairNames?.[seat] ?? t("lobby.team", { team: teamForSeat(seat, count, gameMode) ?? "A" })}
-              nameY={inset}
-              k={k}
-            />
-          ))
-        ) : (
-          <TrackLabel k={k} style={[styles.team, { left: box.x, top: box.labelY }]}>
-            {t("lobby.playersLabel")}
-          </TrackLabel>
-        )}
+        {teams && [0, 1].map((pair) => <PairTray key={pair} own={pair === 0} box={pairBox(layout, pair, count)} k={k} />)}
       </SeatsLabel>
       {cast.map((player, seat) => (
         <SeatBody
@@ -363,9 +347,10 @@ export function Seats({
           hero={seat === hero}
           box={box}
           k={k}
-          x={xOf(seat)}
+          at={atOf(seat)}
           slot={slotOf(seat)}
-          from={seat === 0 ? xOf(0) : xOf(seat - 1)}
+          team={teamForSeat(seat, count, gameMode) ?? undefined}
+          from={atOf(Math.max(0, seat - 1)).x}
           seated={!!flight || (!joined && seat < first)}
           leaving={seat >= count}
           words={words}
@@ -393,6 +378,7 @@ function SeatsLabel({ flight, children }: { flight: Flight | null; children: Rea
 const styles = StyleSheet.create({
   seat: { position: "absolute", left: 0, top: 0 },
   bot: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
+  named: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   key: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   level: { fontFamily: Font.small, color: Enamel.slab.ink },
   pips: { flexDirection: "row", alignItems: "flex-end" },

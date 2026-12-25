@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { PlayerSetupConfig } from "@/context/GameContext";
+import type { QuickMode } from "@/components/rooms/quickModes";
 import { useAuth } from "@/context/AuthContext";
 import { BOT_PERSONALITIES, botSeatNames, type BotPersonalityId } from "@/lib/game/botPersonalities";
-import { DEFAULT_MATCH_LENGTH, modeFits, TEAMS_PLAYER_COUNT, type GameMode, type MatchLength } from "@/lib/game/gameEngine";
+import { DEFAULT_MATCH_LENGTH, type GameMode, type MatchLength } from "@/lib/game/gameEngine";
 import { useTranslation, type TFn } from "@/lib/i18n";
 
 /** The two ways to play that need nothing but this phone. */
@@ -13,8 +14,6 @@ export interface TableDraft {
   players: PlayerSetupConfig[];
   gameMode: GameMode;
   matchLength: MatchLength;
-  /** How many sat here before they were made teams, who are four. */
-  before?: number;
 }
 
 const FIRST_COUNT: Record<LocalMode, number> = { offline: 4, passAndPlay: 2 };
@@ -36,15 +35,14 @@ function seated(mode: LocalMode, count: number, me: string, t: TFn, before: read
 }
 
 export interface TableSetup extends TableDraft {
-  setCount: (count: number) => void;
-  setGameMode: (mode: GameMode) => void;
+  setTable: (table: Pick<QuickMode, "maxPlayers" | "gameMode">) => void;
   setMatchLength: (length: MatchLength) => void;
   setPersonality: (seat: number, id: BotPersonalityId) => void;
   /** Takes over a table as it was set elsewhere. */
   adopt: (table: TableDraft) => void;
 }
 
-/** What a table on this phone is set to. Teams and the number of players follow each other, so no choice is ever locked. `onSet` hears a choice as it is made. */
+/** What a table on this phone is set to. `onSet` hears a choice as it is made. */
 export function useTableSetup(mode: LocalMode, carried?: TableDraft, onSet?: (table: TableDraft) => void): TableSetup {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -68,18 +66,9 @@ export function useTableSetup(mode: LocalMode, carried?: TableDraft, onSet?: (ta
     onSet?.(latest.current);
   };
 
-  const atCount = (now: TableDraft, count: number) => seated(mode, count, me, t, now.players);
   return {
     ...draft,
-    setCount: (count) => choose((now) => ({ ...now, players: atCount(now, count), gameMode: modeFits(now.gameMode, count) ? now.gameMode : "free_for_all", before: undefined })),
-    setGameMode: (gameMode) =>
-      choose((now) => {
-        if (gameMode === now.gameMode) return now;
-        const count = now.players.length;
-        return gameMode === "teams"
-          ? { ...now, gameMode, before: count, players: atCount(now, TEAMS_PLAYER_COUNT) }
-          : { ...now, gameMode, before: undefined, players: atCount(now, now.before ?? count) };
-      }),
+    setTable: ({ maxPlayers, gameMode }) => choose((now) => ({ ...now, gameMode, players: seated(mode, maxPlayers, me, t, now.players) })),
     adopt: setDraft,
     setMatchLength: (matchLength) => choose((now) => ({ ...now, matchLength })),
     setPersonality: (seat, id) =>
