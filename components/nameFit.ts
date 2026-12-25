@@ -2,12 +2,13 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { FontSize } from "../lib/tokens.ts";
 
-const STEPS = Object.values(FontSize).sort((a, b) => b - a);
+/** The sizes there are for what is read. */
+const STEPS = Object.values(FontSize).filter((step) => step >= FontSize.sm).sort((a, b) => b - a);
 /** What a sum of shares may be off. */
 const NEARLY = 0.01;
 
 /** The largest of the sizes there are that is no more than `size`. */
-export const stepDown = (size: number): number => STEPS.find((step) => step <= size + NEARLY) ?? FontSize.xs;
+export const stepDown = (size: number): number => STEPS.find((step) => step <= size + NEARLY) ?? FontSize.sm;
 
 /** The size at which `letters` letters fill `room`, each `letter` of its size wide, held between the least and the full one. */
 export const fitSize = (letters: number, room: number, { letter, least, full }: { letter: number; least: number; full: number }): number =>

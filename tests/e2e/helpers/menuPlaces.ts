@@ -121,6 +121,7 @@ async function bring(page: Page, waiting: number): Promise<void> {
 async function restingOverlaps(page: Page): Promise<string[]> {
   const first = await drawnOverlaps(page);
   if (first.length === 0) return first;
+  // fixed wait on purpose: a second look at what a passing touch would have left
   await page.waitForTimeout(500);
   return drawnOverlaps(page);
 }

@@ -302,7 +302,9 @@ export interface GameTableProps {
 
   /** The key at the table's top right (online: the reactions trigger), given what every corner key is drawn at and the tray it opens. */
   railExtra?: (knob: KnobSize, tray: RailTray) => React.ReactNode;
-  /** A row the settings sheet shows at this table only (offline: the turn clock), given the sheet's scale. */
+  /** The turn clock is the player's own to set, off included: the settings sheet offers it. */
+  ownClock?: boolean;
+  /** A row the settings sheet shows at this table only, given the sheet's scale. */
   sheetExtra?: (scale: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
@@ -374,6 +376,7 @@ export function GameTable({
   disconnectedSeats = NO_DISCONNECTS,
   railExtra,
   sheetExtra,
+  ownClock = false,
   banners,
   dock,
   error = null,
@@ -1362,7 +1365,7 @@ export function GameTable({
                 {sheetExtra?.(keyScale(scale))}
               </>
             }
-            clock={turnTimer?.table === "offline"}
+            clock={ownClock}
             onClose={closeSettings}
             onExit={() => {
               closeSettings();
