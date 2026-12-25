@@ -24,7 +24,6 @@ import { button, cutKeys, FINISHED, LOCALES, lyingDown, nothingTouches, OPENED_I
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
-import { sq } from "../../locales/sq.ts";
 
 /** The smallest handset the layout suite claims, read rather than restated. */
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
