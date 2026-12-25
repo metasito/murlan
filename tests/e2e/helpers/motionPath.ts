@@ -7,13 +7,17 @@ import { giveExchangeCard, passIsOffered, playAnyLegal } from "./bot.ts";
 import { EXCHANGE_GIVE_PREFIX, YOUR_TURN_PREFIX } from "./labels.ts";
 import { clearOpeningNotice } from "./heldGame.ts";
 import { tap } from "./press.ts";
-import { installVirtualClock, waitOnHeldClock } from "./virtualClock.ts";
+import { installVirtualClock, jump, JUMP_MS, waitOnHeldClock } from "./virtualClock.ts";
 import { TABLE, TABLE_DEALING, TABLE_STATE } from "./selectors.ts";
 
 type Kind = "deal" | "landed" | "announce" | "announced" | "play";
 type Seen = { kind: Kind; at: number };
+/** What the page recorded: `mounted` is when the table first stood in it. */
+type Motion = { seen: Seen[]; mounted: number | null };
 
 const STALL_MS = 20_000;
+/** The same on the real clock, for a table whose page time stands still or that never mounts. */
+const REAL_STALL_MS = 60_000;
 /** A device at a third of the display's rate: every flight, deal and exchange still spans many of its frames. */
 const FRAME_MS = 48;
 /** A deal waits out the whole round before it; `announced` waits out the ceremony and the viewer's give. */
@@ -22,11 +26,14 @@ const GATE_MS: Record<Kind, number> = { deal: 40_000, landed: 10_000, announce: 
 /** Every edge of the observables, sampled each frame, so a gate never races the state it waits on. */
 function recordMotion(sel: { table: string; dealing: string }) {
   const seen: Seen[] = [];
-  (window as unknown as { __motion: Seen[] }).__motion = seen;
+  const motion: Motion = { seen, mounted: null };
+  (window as unknown as { __motion: Motion }).__motion = motion;
   let inFlight = false;
   const was = { announce: false, play: false };
   const sample = () => {
-    const dealing = document.querySelector(sel.table)?.getAttribute(sel.dealing);
+    const table = document.querySelector(sel.table);
+    if (table) motion.mounted ??= performance.now();
+    const dealing = table?.getAttribute(sel.dealing);
     const backs = document.querySelector('[data-testid="dealt-back"]') !== null;
     const now = {
       announce: document.querySelector('[data-testid="exchange-announce"]') !== null,
@@ -59,23 +66,23 @@ export async function onShippedMotion(page: Page): Promise<void> {
 }
 
 const edges = (page: Page) =>
-  page.evaluate(() => ({ seen: (window as unknown as { __motion: Seen[] }).__motion, now: performance.now() }));
+  page.evaluate(() => ({ ...(window as unknown as { __motion: Motion }).__motion, now: performance.now() }));
 
 const told = (seen: Seen[]) => `Edges seen: ${seen.map((s) => `${s.kind}@${Math.round(s.at)}`).join(" ")}`;
 
 /**
  * The first play of `round` once the `deal`th deal this page has animated has landed, its exchange (from round 2 on)
  * shown and left, and that card been played; null while a gate still has time. Throws on an edge out of its order, or
- * later than its gate allows. `since` is when the round before it was done.
+ * later than its gate allows. `since` is when the round before it was done, or the table mounted.
  */
 function roundDone({ seen, now }: { seen: Seen[]; now: number }, round: number, deal: number, since: number): Seen | null {
-  const gate = (kind: Kind, after: number, nth = 1): number | null => {
+  const gate = (kind: Kind, after: number, { nth = 1, from = after } = {}): number | null => {
     const index = seen.map((s, i) => (i > after && s.kind === kind ? i : -1)).filter((i) => i >= 0)[nth - 1];
-    const waited = (index === undefined ? now : seen[index].at) - (after < 0 ? since : seen[after].at);
+    const waited = (index === undefined ? now : seen[index].at) - (from < 0 ? since : seen[from].at);
     if (waited > GATE_MS[kind]) throw new Error(`round ${round}: no "${kind}" within ${GATE_MS[kind]} ms. ${told(seen)}`);
     return index ?? null;
   };
-  const dealt = gate("deal", -1, deal);
+  const dealt = gate("deal", -1, { nth: deal });
   const landed = dealt === null ? null : gate("landed", dealt);
   if (dealt === null || landed === null) return null;
   // A resumed table's first deal follows the seeded round's last play, which flies before it.
@@ -90,7 +97,7 @@ function roundDone({ seen, now }: { seen: Seen[]; now: number }, round: number, 
     if (announced === null) return null;
     before = announced;
   }
-  const play = gate("play", landed);
+  const play = gate("play", landed, { from: before });
   if (play === null) return null;
   if (play < before) throw new Error(`round ${round}: a card was played while the exchange was still on the table. ${told(seen)}`);
   return seen[play];
@@ -116,13 +123,22 @@ async function playOn(page: Page, stop: () => Promise<boolean>): Promise<void> {
   const pass = page.getByTestId("btn-passa");
   let last: string | null = null;
   let since = 0;
+  let sinceReal = Date.now();
   while (!(await stop())) {
     await clearOpeningNotice(page);
+    if (Date.now() - sinceReal > REAL_STALL_MS) {
+      throw new Error(`the table sat ${REAL_STALL_MS} real ms on "${last ?? "no table"}". ${told((await edges(page)).seen)}`);
+    }
+    if ((await table.count()) === 0) {
+      await jump(page, JUMP_MS);
+      continue;
+    }
     const now = await page.evaluate(() => performance.now());
     const desc = await table.getAttribute(TABLE_STATE, { timeout: 2_000 }).catch(() => null);
     if (desc !== last) {
       last = desc;
       since = now;
+      sinceReal = Date.now();
     } else if (now - since > STALL_MS) {
       throw new Error(`the table sat ${STALL_MS} ms on "${desc}". ${told((await edges(page)).seen)}`);
     }
@@ -158,10 +174,12 @@ async function playOn(page: Page, stop: () => Promise<boolean>): Promise<void> {
  */
 export async function playRounds(page: Page, from: number, to: number): Promise<void> {
   let round = from;
-  let since = 0;
+  let last: number | null = null;
   await playOn(page, async () => {
     const at = await edges(page);
-    for (let done; round <= to && (done = roundDone(at, round, round - from + 1, since)); round++) since = done.at;
+    // The app's boot and the lobby run at the machine's speed under a jumping clock, so no gate counts them.
+    if (at.mounted === null) return false;
+    for (let done; round <= to && (done = roundDone(at, round, round - from + 1, last ?? at.mounted)); round++) last = done.at;
     return round > to;
   });
 }

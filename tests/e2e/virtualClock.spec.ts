@@ -113,6 +113,7 @@ test("a page that waits on its held clock waits its own time out, no more and no
   waitOnHeldClock(page);
   const now = () => page.evaluate(() => performance.now());
   const from = await now();
+  // fixed wait on purpose: the held clock's own waitForTimeout is what is measured
   await page.waitForTimeout(3 * JUMP_MS + 5);
   expect((await now()) - from).toBe(3 * JUMP_MS + 5);
   await page.evaluate(() => setTimeout(() => (document.title = "rung"), 1_000));
