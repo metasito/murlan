@@ -27,9 +27,10 @@ import { FontSize, Motion, motionMs, Radius, Spacing, TableLook } from "@/lib/th
 
 const BODY_LEADING = 1.45;
 const PHONE = { w: 184, h: 92, bezel: 5 };
-/** Of the window's width, for the device turning and for the logo over it, and their most in points. */
+/** Of the window's width, for the device turning and for the logo over it, and their most in points; and of what is left over them and under them, how much stands over. */
 const DEVICE = { share: 0.72, most: 420 };
 const LOGO = { share: 0.5, most: 300 };
+const OVER = 0.4;
 const TITLE = 26;
 const CARD_SCALE = 0.44;
 const HAND: Card[] = [
@@ -85,7 +86,7 @@ function TurningTable({ turns, unit }: { turns: boolean; unit: number }) {
   const cloth = useCloth();
   const turning = useAmbient(turns ? { keyframes: TURNING, duration: PERIOD } : null);
   return (
-    <View style={{ width: PHONE.w * unit, height: (turns ? PHONE.w : PHONE.h) * unit, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: PHONE.w * unit, height: PHONE.w * unit, alignItems: "center", justifyContent: "center" }}>
       <View style={{ transform: [{ scale: unit }] }}>
         <Animated.View style={[styles.phone, LYING, turning]}>
           <MiniTable cloth={cloth} style={styles.felt}>
@@ -120,13 +121,16 @@ function RotatePrompt({ up }: { up: boolean }) {
     // The native apps turn themselves: the words wait out that turn, so entering a table shows a beat of felt and no order to do it.
     <Animated.View
       entering={FadeIn.duration(motionMs("shift", reduceMotion)).delay(help === "wait" ? Motion.duration.reveal : 0).reduceMotion(ReduceMotion.Never)}
-      style={[portraitOverlayStyles.card, { gap: Spacing.xl * k }]}
+      style={[portraitOverlayStyles.card, styles.whole]}
     >
+      <View style={{ flexGrow: OVER }} />
+      <View style={{ alignItems: "center", gap: Spacing.lg * k, marginBottom: Spacing.xl * k }} {...a11yHidden()}>
+        <Wordmark width={Math.min(LOGO.most, width * LOGO.share)} />
+        <TurningTable turns={help !== "widen"} unit={unit} />
+      </View>
+      {/* What is said takes none of the height from what stands over it: the logo and the device keep their place in every state. */}
+      <View style={styles.told}>
       <View style={{ alignItems: "center", gap: Spacing.sm * k }} {...(up ? a11yGroup(`${title}. ${body}`) : a11yHidden())}>
-        <View style={{ alignItems: "center", gap: Spacing.lg * k, marginBottom: Spacing.lg * k }} {...a11yHidden()}>
-          <Wordmark width={Math.min(LOGO.most, width * LOGO.share)} />
-          <TurningTable turns={help !== "widen"} unit={unit} />
-        </View>
         <TableText style={[portraitOverlayStyles.title, { fontSize: TITLE * k }]} {...a11yHidden()}>
           {title}
         </TableText>
@@ -148,6 +152,7 @@ function RotatePrompt({ up }: { up: boolean }) {
           }}
         />
       )}
+      </View>
     </Animated.View>
   );
 }
@@ -178,6 +183,8 @@ export function RotateOverlay({ up }: { up: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  whole: { flex: 1, gap: 0 },
+  told: { flexGrow: 1 - OVER, flexBasis: 0, alignItems: "center", gap: Spacing.xl },
   phone: {
     width: PHONE.w,
     height: PHONE.h,

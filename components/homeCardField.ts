@@ -218,6 +218,13 @@ export function nameSize(lines: readonly string[], room: { w: number; size: numb
   return Math.min(room.size, room.w / (longest * LETTER_W + WORD_W));
 }
 
+/** No name on a waiting card is drawn smaller than this. */
+const NAME_LEAST = 12;
+
+/** The one size all the names have, on the nearest waiting card: each further one draws its own that much larger, so that they are read as one. */
+export const namesSize = (names: readonly (readonly string[])[], { name, places }: Pick<CardField, "name" | "places">, text = 1): number =>
+  Math.max(NAME_LEAST / places[1].scale, Math.min(...names.map((lines) => nameSize(lines, { w: name.w, size: name.size * text }))));
+
 /** How many places behind the front card `index` stands while the hand is turned to `turn`: above -1, at most 3. */
 export function placesBehind(index: number, turn: number): number {
   "worklet";
