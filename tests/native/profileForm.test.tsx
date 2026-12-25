@@ -129,6 +129,15 @@ describe('the profile trend panels', () => {
 });
 
 describe('the account controls', () => {
+  it('leads from the settings it opens to how the game is played', async () => {
+    const { router } = require('expo-router') as { router: { push: jest.Mock } };
+    const view = await show([match('m1', 0, 1)]);
+    await openAccount(view);
+    await fireEvent.press(view.getByTestId('home-how-to-play'));
+    expect(router.push).toHaveBeenLastCalledWith('/rules');
+    await view.unmount();
+  });
+
   it('confirm a changed password, and that other sessions were signed out', async () => {
     shown.length = 0;
     const view = await show([]);

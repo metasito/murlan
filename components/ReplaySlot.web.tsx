@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { View } from "react-native";
 import { reloadAppAsync } from "expo";
-import { ReplayShell } from "@/components/ReplayShell";
+import { PageShell } from "@/components/PageShell";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { replayChunk } from "@/components/replayChunk";
 import { chunk, useChunk } from "@/lib/chunk";
@@ -17,10 +17,11 @@ export function ReplaySlot() {
 
   if (loaded) return createElement(loaded);
   return (
-    <ReplayShell>
+    <PageShell title={t("replay.title")} backLabel={t("replay.back")}>
       {failed ? (
         <ErrorBlock
           title={t("replay.loadFailedTitle")}
+          body={t("common.pageFailedBody")}
           // The whole page: after a deploy only a new one names a chunk the server still has.
           retry={{ label: t("common.retry"), a11yLabel: t("replay.retryA11yLabel"), onPress: () => void reloadAppAsync() }}
         />
@@ -29,6 +30,6 @@ export function ReplaySlot() {
           <View />
         </LoadingBlock>
       )}
-    </ReplayShell>
+    </PageShell>
   );
 }

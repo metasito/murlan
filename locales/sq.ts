@@ -29,6 +29,8 @@ export const sq: Record<keyof typeof en, string> = {
   "common.error": "Gabim",
   "common.notice": "Njoftim",
   "common.unknownError": "Ndodhi një gabim i papritur.",
+  "common.pageFailedTitle": "Faqja nuk u ngarkua",
+  "common.pageFailedBody": "Kontrollo lidhjen dhe provo sërish.",
   "common.inlineError": "Diçka nuk shkoi. Provo sërish.",
   "common.retry": "Provo sërish",
   "common.refreshFailed": "Nuk u rifreskua",
@@ -820,6 +822,7 @@ export const sq: Record<keyof typeof en, string> = {
   "tutorial.errSelectCardToReturn": "Zgjidh një letër për ta kthyer.",
 
   "tutorial.backA11yLabel": "Prapa",
+  "tutorial.headerTitle": "Tutoriali",
   "tutorial.skipA11yLabel": "Kapërce tutorialin",
   "tutorial.progressText": "Hapi {{current}} nga {{total}}",
   "tutorial.skip": "Kapërce",

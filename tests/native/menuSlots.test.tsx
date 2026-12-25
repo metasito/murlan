@@ -10,6 +10,7 @@ const mockReload = jest.fn(async () => {});
 jest.mock('expo', () => ({ ...(jest.requireActual('expo') as object), reloadAppAsync: () => mockReload() }));
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: () => ({}),
 }));
 
 // Missing at first, for the ones asked for as the module loads, ahead of this line.
@@ -36,9 +37,12 @@ beforeEach(() => {
   mockReload.mockClear();
 });
 
-it('a screen that failed to load offers the page again', async () => {
+it('a screen on its way, and one that failed to load, says which it is, and the second why and offers the page again', async () => {
   const view = await renderApp(<RulesSlot />);
+  expect(view.getByRole('header', { name: say('rules.headerTitle') })).toBeTruthy();
   await act(async () => {});
+  expect(view.getByRole('header', { name: say('rules.headerTitle') })).toBeTruthy();
+  expect(view.getByLabelText(`${say('common.pageFailedTitle')}. ${say('common.pageFailedBody')}`)).toBeTruthy();
   await fireEvent.press(view.getByLabelText(say('common.retry')));
   expect(mockReload).toHaveBeenCalledTimes(1);
   await view.unmount();
@@ -46,7 +50,7 @@ it('a screen that failed to load offers the page again', async () => {
 
 it('settings that failed to load close again and offer the page, and open once they can be had', async () => {
   const onClose = jest.fn();
-  const view = await renderApp(<SettingsSlot visible onClose={onClose} />);
+  const view = await renderApp(<SettingsSlot visible onClose={onClose} onRules={() => {}} />);
   await act(async () => {});
   expect(onClose).toHaveBeenCalledTimes(1);
   await fireEvent.press(view.getByLabelText(say('common.retry')));
@@ -54,7 +58,7 @@ it('settings that failed to load close again and offer the page, and open once t
   await view.unmount();
 
   mockArrives = true;
-  const again = await renderApp(<SettingsSlot visible onClose={onClose} />);
+  const again = await renderApp(<SettingsSlot visible onClose={onClose} onRules={() => {}} />);
   await act(async () => {});
   expect(again.getByText('the settings')).toBeTruthy();
   expect(onClose).toHaveBeenCalledTimes(1);

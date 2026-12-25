@@ -20,6 +20,8 @@ export const en = {
   "common.error": "Error",
   "common.notice": "Notice",
   "common.unknownError": "An unexpected error occurred.",
+  "common.pageFailedTitle": "This page didn't load",
+  "common.pageFailedBody": "Check your connection and try again.",
   "common.inlineError": "Something went wrong. Try again.",
   "common.retry": "Try again",
   "common.refreshFailed": "Couldn't refresh",
@@ -820,6 +822,7 @@ export const en = {
   "tutorial.errSelectCardToReturn": "Select a card to give back.",
 
   "tutorial.backA11yLabel": "Back",
+  "tutorial.headerTitle": "Tutorial",
   "tutorial.skipA11yLabel": "Skip the tutorial",
   "tutorial.progressText": "Step {{current}} of {{total}}",
   "tutorial.skip": "Skip",

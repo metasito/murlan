@@ -13,6 +13,8 @@ export const it: Record<keyof typeof en, string> = {
   "common.error": "Errore",
   "common.notice": "Avviso",
   "common.unknownError": "Si è verificato un errore imprevisto.",
+  "common.pageFailedTitle": "La pagina non si è caricata",
+  "common.pageFailedBody": "Controlla la connessione e riprova.",
   "common.inlineError": "Qualcosa non ha funzionato. Riprova.",
   "common.retry": "Riprova",
   "common.refreshFailed": "Aggiornamento non riuscito",
@@ -813,6 +815,7 @@ export const it: Record<keyof typeof en, string> = {
   "tutorial.errSelectCardToReturn": "Seleziona una carta da restituire.",
 
   "tutorial.backA11yLabel": "Indietro",
+  "tutorial.headerTitle": "Tutorial",
   "tutorial.skipA11yLabel": "Salta il tutorial",
   "tutorial.progressText": "Passo {{current}} di {{total}}",
   "tutorial.skip": "Salta",
