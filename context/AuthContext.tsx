@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { forgetWay } from "@/components/rooms/flightPlan";
 import { setReportingAccount } from "@/lib/errorReporting";
 import NetInfo from "@react-native-community/netinfo";
 import { api, requestOf, withTimeout, type Reply } from "@/lib/query-client";
@@ -13,6 +14,8 @@ export type { AuthUser };
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  /** The device's own copy of the account is not read yet, so `user` says nothing. */
+  remembering: boolean;
   /** The server did not say who this is when the app asked, and is being asked again. */
   unanswered: boolean;
   login: (username: string, password: string) => Promise<void>;
@@ -86,6 +89,7 @@ const ASK_AGAIN_MS = 10_000;
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [remembering, setRemembering] = useState(true);
   const [unanswered, setUnanswered] = useState(false);
 
   // The one way a session ends here: whatever proved it gone, the account's
@@ -129,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         const cached = parseCachedUser(raw);
         if (cached) setUser(cached);
+        setRemembering(false);
         settled = await confirm();
       } catch {
         // Unanswered: retried below once connectivity returns.
@@ -161,6 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const userId = user?.id;
   useEffect(() => {
+    forgetWay();
     void setReportingAccount(userId ?? null);
   }, [userId]);
 
@@ -234,8 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [forgetSession]);
 
   const contextValue = useMemo(
-    () => ({ user, loading, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
-    [user, loading, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
+    () => ({ user, loading, remembering, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
+    [user, loading, remembering, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
   );
 
   return (

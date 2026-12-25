@@ -70,10 +70,14 @@ for (const signedIn of [true, false]) {
       const before = await boxesOf(page, STEADY);
       expect(before.length, `${where}: everything measured`).toBeGreaterThanOrEqual(6);
 
+      const front = page.getByTestId("home-hero");
+      await expect(front, `${where}: nobody is known, so the bots lead`).toHaveAttribute("aria-label", copy["lobby.titleVsBot"]);
+
       home.answer();
       const known = signedIn ? page.getByRole("button", { name: `${home.username}, ${copy["profile.title"]}` }) : page.getByRole("button", { name: copy["auth.tabLogin"], exact: true });
       await expect(known).toBeVisible();
       await settled(page, SETTLE_MS);
+      await expect(front, `${where}: another card came forward as the answer landed`).toHaveAttribute("aria-label", copy["lobby.titleVsBot"]);
       expect(await boxesOf(page, STEADY), `${where}: home moved when the answer landed`).toEqual(before);
 
       if (!signedIn) continue;
@@ -130,6 +134,8 @@ test("a player this device remembers gets their own home at once, however slow t
   await page.route(ME, async (route) => { await held; await route.continue(); });
   await page.reload();
   await nameplate.waitFor();
+  const front = page.getByTestId("home-hero");
+  await expect(front, "a player it remembers meets somebody else's home").toHaveAttribute("aria-label", copy["quickmatch.title"]);
   // fixed wait on purpose: how long home stood unanswered is what is under test
   await page.waitForTimeout(2 * Motion.duration.reveal);
   await expect(page.getByRole("button", { name: copy["home.customize"] }), "the signed-in home has no Customise").toHaveCount(0);
@@ -137,4 +143,5 @@ test("a player this device remembers gets their own home at once, however slow t
   answered();
   await settled(page, SETTLE_MS);
   expect(await boxesOf(page, STEADY)).toEqual(before);
+  await expect(front).toHaveAttribute("aria-label", copy["quickmatch.title"]);
 });

@@ -126,7 +126,7 @@ function WordKey({ text, label = text, testID, k, onPress }: { k: number; text: 
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { user, loading: authLoading, unanswered } = useAuth();
+  const { user, loading: authLoading, remembering, unanswered } = useAuth();
   // Until the server has answered for a session this device has no copy of, home is laid out signed
   // out and says neither.
   const unknown = (authLoading || unanswered) && !user;
@@ -148,6 +148,13 @@ export default function HomeScreen() {
   const settingsVisible = settings.visible;
   const [activeRoom, setActiveRoom] = useState(false);
   const [chosen, setChosen] = useState<HomeMode | null>(lastWay);
+  // Another player's choice says nothing about this one's: home opens anew when the account changes.
+  const who = unknown ? undefined : (user?.id ?? null);
+  const [was, setWas] = useState(who);
+  if (who !== undefined && who !== was) {
+    setWas(who);
+    if (was !== undefined) setChosen(null);
+  }
   // Re-read on focus rather than from a context: `OnlineGameContext` holds the
   // table and unmounts with the `(online)` route, so the only moment home can
   // trust is the one it is looked at.
@@ -217,7 +224,7 @@ export default function HomeScreen() {
   const front = menu.cards.findIndex((card) => card.mode === menu.front);
   const { stage } = useOpening();
   // What stood in front while nobody was known stays there as the answer lands.
-  if (unknown && stage === "done" && chosen === null) setChosen(menu.front);
+  if (unknown && !remembering && stage === "done" && chosen === null) setChosen(menu.front);
   const turn = useOwnedValue(front);
   const reduceMotion = usePrefersReducedMotion();
   useEffect(() => setOpeningRoom(menu.front), [menu.front]);
@@ -397,7 +404,7 @@ export default function HomeScreen() {
   const behind = trip?.mode ?? ready;
 
   return (
-    <View role="main" style={styles.container}>
+    <View role="main" style={[styles.container, remembering && styles.unread]}>
       <HomeBackdrop mode={menu.front} turn={turn} warm={others && !offline} flight={flight} />
       <View testID="home-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <TallRoom by={tall} height={layout.links.y + linksTall + insets.bottom}>
@@ -507,6 +514,8 @@ const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map
 const WARM_AFTER_MS = 1500;
 
 const styles = StyleSheet.create({
+  // For the moment before the device has said who plays, so that no other player's home flashes by.
+  unread: { opacity: 0 },
   container: { flex: 1, backgroundColor: Menu.night, overflow: "hidden" },
   over: { ...StyleSheet.absoluteFill, zIndex: Layer.overlay, pointerEvents: "box-none" },
   inside: { zIndex: Layer.overlay + 1 },
