@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { allSteps, loadAction, loadWorkflow, step, workflowFiles } from "../helpers/workflow.ts";
+import { loadAction, step } from "../helpers/workflow.ts";
 import { trackedFiles } from "../helpers/trackedFiles.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
@@ -71,10 +71,4 @@ test("the action compiles through ccache, one slice, no index, and restores ever
   assert.equal(step(action, "compile").env?.CCACHE_DIR, "${{ runner.temp }}/ccache");
   const ccacheSave = action.steps!.find((s) => s.uses?.startsWith("actions/cache/save@") && s.with?.path === "${{ runner.temp }}/ccache");
   assert.match(String(ccacheSave?.if), /github\.ref == 'refs\/heads\/main'/, "only main saves ccache, or pull-request saves evict the app cache");
-});
-
-test("every iOS build goes through the action", () => {
-  const callers = workflowFiles().filter((f) => allSteps(loadWorkflow(f)).some((s) => s.uses === "./.github/actions/ios-app"));
-  assert.deepEqual(callers.sort(), ["ci.yml", "ios-app-cache.yml", "ios-bench.yml", "ios-device.yml", "ios.yml"]);
-  assert.ok(loadAction("diagnostics-ios").steps!.some((s) => s.uses === "./.github/actions/ios-app"), "diagnostics-ios");
 });

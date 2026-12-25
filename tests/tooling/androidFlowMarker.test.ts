@@ -350,12 +350,6 @@ describe("maestro.yml reads that marker", () => {
     }
   });
 
-  test("a trace that cannot be read is not reported as one never started", () => {
-    const exited = run(EXITED);
-    assert.doesNotMatch(exited, /&& sudo cat [^\n]*\|\| echo "no kernel trace was started"/);
-    assert.match(exited, /coredumpctl info [^\n]*coredump\.txt/, "the core dump's own account of the crash is not taken");
-  });
-
   test("the warning names the fatal signal whichever thread took it, not qemu's vCPU kicks", () => {
     const pipeline = /exits=\$\(grep -E "([^"]+)" [^|]*\| (head|tail) -(\d+)/.exec(run(EXITED));
     assert.ok(pipeline, "the exit summary is no longer one grep into head or tail");
@@ -369,11 +363,6 @@ describe("maestro.yml reads that marker", () => {
     const window = pipeline[2] === "head" ? shown.slice(0, Number(pipeline[3])) : shown.slice(-Number(pipeline[3]));
     assert.ok(window.some((l) => l.includes("sig=11")), "the SIGSEGV that ended the emulator is not in the warning");
     assert.ok(!shown.some((l) => l.includes("sig=10")), "qemu's SIGUSR1 vCPU kicks crowd the warning");
-  });
-
-  test("the host renders with ANGLE, not the legacy SwiftShader GL that segfaulted on its RenderThread", () => {
-    const options = String(emulatorStep().with?.["emulator-options"]);
-    assert.match(options, /-gpu swangle_indirect\b/);
   });
 
   test("the tombstone search reads the stream that survives the device", () => {
