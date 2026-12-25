@@ -1,13 +1,15 @@
 # Sound effects
 
-The files `lib/device/soundAssets.ts` names: twenty sounds, four of them in several takes, so twenty-eight
+The files `lib/device/soundAssets.ts` names: twenty-four sounds, four of them in several takes, so thirty-two
 files. One family, felt and ivory: real cards on cloth, mallets on wood and metal bars, plucked strings, a
-hand on a drum skin. All of them are made by `scripts/sounds/effects.py` from public-domain recordings and
+hand on a drum skin. All of them but `match_won`
+(`scripts/sounds/music.py`) are made by `scripts/sounds/effects.py` from public-domain recordings and
 from synthesis of our own; nothing here comes from a generator service.
 
 ## Licence and sources
 
-**CC0 1.0 (public domain dedication), every source.** No attribution is required; it is given because the work
+**CC0 1.0 (public domain dedication), every source in this table.** The plucked strings, muted trumpet, tuba and bass of `combo`, `climb`, the
+`run`s and `royal`, and the whole of `match_won`, are the band of the music: its sources and licences are in `assets/music/README.md`. No attribution is required; it is given because the work
 deserves it.
 
 | Source | Used for | Where |
@@ -25,7 +27,11 @@ deserves it.
 |---|---|---|
 | `select`, `_2`, `_3`, `_4` | Select a card; lower and quieter, a deselect. `select_2` alone ticks as points count up | one card of a fan let go by a thumb |
 | `play`, `_2`, `_3`, `_4` | One card lands; a card given | a card's slap over a muted drum |
-| `combo`, `_2` | Several cards land | five slaps, one of them the hit |
+| `combo`, `_2` | A pair or three of a kind lands | five slaps, one of them the hit, and a plucked fifth on D |
+| `climb` | One card of a straight on its way up | a plucked A4; the engine moves it along D minor pentatonic |
+| `run` | A straight of five to eleven lands | three slaps and the plucked D minor chord the climb arrives on |
+| `run_long` | A straight of twelve or more | the same, wider, with the muted trumpet up to D5 |
+| `royal` | A royal straight | the music's motif in little, its leap on the bomb's heavy pulse |
 | `pass`, `_2` | Pass | two knuckles: cajon and a small drum |
 | `bomb` | Bomb | four slaps, then a mallet drum, a bass drum and a falling thump, bells out of it |
 | `deal` | The deal | eighteen cards leaving 42 ms apart and landing 260 ms later |
@@ -33,7 +39,8 @@ deserves it.
 | `turn` | Your turn | A4 to C5, marimba and vibraphone |
 | `clock_running_out` | Turn clock running out | woodblock and marimba, twice as fast at the end |
 | `round_won`, `round_lost`, `round_neutral` | The round's verdicts | C5 F5 A5 C6 up; A4 G4 D4 down; two notes for a drawn one (D6) |
-| `match_won`, `match_lost` | The match's | the same, longer, with the music's own chords |
+| `match_won` | The match won | the music's motif for the whole band, after a snare roll |
+| `match_lost` | The match lost | the round's fall, longer |
 | `trick_start` | A trick is taken to its winner; far off, the menu's camera | a fan swept over cloth and put down |
 | `trick_win` | A trick won | F4 to C5 |
 | `reject` | A refused play or pass | two damped low bars |

@@ -9,6 +9,10 @@ export const SOUND_FILES = {
   play_4: () => require("../../assets/sounds/play_4.mp3") as number,
   combo: () => require("../../assets/sounds/combo.mp3") as number,
   combo_2: () => require("../../assets/sounds/combo_2.mp3") as number,
+  climb: () => require("../../assets/sounds/climb.mp3") as number,
+  run: () => require("../../assets/sounds/run.mp3") as number,
+  run_long: () => require("../../assets/sounds/run_long.mp3") as number,
+  royal: () => require("../../assets/sounds/royal.mp3") as number,
   pass: () => require("../../assets/sounds/pass.mp3") as number,
   pass_2: () => require("../../assets/sounds/pass_2.mp3") as number,
   bomb: () => require("../../assets/sounds/bomb.mp3") as number,
@@ -54,8 +58,11 @@ const SPECS = {
   goingOut: { file: "room_full", gain: 0.8, rate: 1.12 },
   /** The going-out's own card, heard landing under `goingOut`. */
   goingOutCard: { file: "play", gain: 0.55 },
-  /** A straight's cards touching down one by one, on the way up to its landing. */
-  climb: { file: "play", gain: 0.35 },
+  /** One note a card of a straight, on the way up to its landing: an A4, so `climb`'s rates are intervals from it. */
+  climb: { file: "climb", gain: 0.38 },
+  run: { file: "run", gain: 1 },
+  runLong: { file: "run_long", gain: 1 },
+  royal: { file: "royal", gain: 1 },
   pass: { file: "pass", gain: 1, vary: true },
   deal: { file: "deal", gain: 1, vary: true },
   reject: { file: "reject", gain: 0.45, vary: true },
