@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, withSequence, withTiming } from "react-nati
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSuitColors } from "@/components/CardView";
 import { suitMarksPath } from "@/components/cardFaceModel";
+import { stepDown } from "@/components/nameFit";
 import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
 import { Sunk, Track, TrackLabel } from "@/components/parts/Track";
 import { useSound } from "@/components/SettingsRows";
@@ -30,7 +31,7 @@ const SWITCH = { least: 46, most: 64 };
 const APART = 40;
 /** Between the two sides of the console. */
 const COLUMNS_GAP = 24;
-const WORDS = 15;
+const WORDS = FontSize.md;
 const NAME = { least: 14, leading: 1.2 };
 
 const MOTION_CHOICES: MotionPreference[] = ["system", "on", "off"];
@@ -76,7 +77,7 @@ function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, 
       <View style={styles.switchRow}>
         <View style={styles.sign}>{sign ?? <Ionicons name={icon} size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />}</View>
         <View style={styles.switchWords}>
-          <SlabText size={WORDS * Math.max(1, k)} lines={2} align="left">{label}</SlabText>
+          <SlabText size={stepDown(WORDS * Math.max(1, k))} lines={2} align="left">{label}</SlabText>
         </View>
         <SwitchVisual on={on} />
       </View>

@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
-import { nameFit, nameFits, nameWidth } from "@/components/nameFit";
+import { nameStep, nameFits, nameWidth } from "@/components/nameFit";
 import { ASIDE_GAP, HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait } from "@/components/parts/Portrait";
@@ -60,7 +60,7 @@ const spoken = (entry: Entry, self: boolean, t: TFn) =>
 /** A strip's name in the room it has, and whether there is a figure beside it. */
 function stripName(name: string, w: number) {
   const faced = nameFits(name, w - STRIP_TAKES.faced);
-  return { faced, size: { fontSize: nameFit(name, w - (faced ? STRIP_TAKES.faced : STRIP_TAKES.bare), FontSize.md) } };
+  return { faced, size: { fontSize: nameStep(name, w - (faced ? STRIP_TAKES.faced : STRIP_TAKES.bare), FontSize.md) } };
 }
 
 /** How high the line about the player's rating is, which holds all of it. */
@@ -91,7 +91,7 @@ function Podium({ entries, selfId, size: { column, face } }: { entries: readonly
         const portrait = entry && (
           <View style={[styles.framed, { width: column }]}>
             <Portrait name={entry.username} w={face} />
-            <Text numberOfLines={1} style={[styles.podiumName, { width: nameW, maxWidth: nameW, height: NAME_H * text, fontSize: nameFit(entry.username, nameW, FontSize.md, PODIUM_NAME_LEAST) }, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
+            <Text numberOfLines={1} style={[styles.podiumName, { width: nameW, maxWidth: nameW, height: NAME_H * text, fontSize: nameStep(entry.username, nameW, FontSize.md, PODIUM_NAME_LEAST) }, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
           </View>
         );
         return (

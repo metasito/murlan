@@ -4,13 +4,14 @@ import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { stepDown } from "@/components/nameFit";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, EnamelEdge, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, EnamelEdge, Font, FontSize, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 export interface TrackOption<T> {
   value: T;
@@ -35,12 +36,16 @@ const KEY_SIDE = 3;
 const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
 const LETTER = { word: 0.56, line: 0.53, detail: 0.46 };
-const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
+const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.xs };
 const LEADING = 1.2;
 const NEARLY = 0.9;
 /** How much of two lines a label's words can fill, breaking only between them. */
 const TWO_LINES_FULL = 0.8;
 const DETAIL_GAP = 3;
+/** Of a key's height, what two lines fill of it at most. */
+const TWO_LINES_TALL = 0.8;
+/** Between a label and both ends of its key together, and the least of it before a label is set smaller than what is read. */
+const ENDS = { roomy: 16, least: 7 };
 /** Between a label of several words and each end of its key: on less it goes over two lines. */
 const AIR = 6;
 
@@ -56,14 +61,15 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
   const twoLines = detail < SIZE.detailFloor;
   const detailed = options.some((option) => option.detail);
   const label = options.map(({ label, detail }, i) => {
-    if (label.length < DIGITS) return Math.max(SIZE.digitFloor, SIZE.digit * k) * text;
-    const line = (widths[i] - 16 * k) / (label.length * LETTER.line);
+    if (label.length < DIGITS) return SIZE.digit * large;
+    const lineIn = (ends: number) => (widths[i] - ends * k) / (label.length * LETTER.line);
+    const line = Math.max(lineIn(ENDS.roomy), Math.min(FontSize.sm * text, lineIn(ENDS.least)));
     if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.min(SIZE.word * large, line);
     const overTwo = (2 * TWO_LINES_FULL * (widths[i] - 6 * k)) / (label.length * LETTER.line);
-    return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), overTwo, detail ? Infinity : inside / (2 * LEADING));
+    return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), overTwo, detail ? Infinity : (TWO_LINES_TALL * inside) / (2 * LEADING));
   });
   // The text setting is laid over these again as they are drawn.
-  return { label: Math.min(twoLines ? SIZE.wrapped * text : Infinity, ...label) / text, detail: twoLines ? SIZE.detailFloor / text : detail / text, detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
+  return { label: stepDown(Math.min(twoLines ? SIZE.wrapped * large : Infinity, ...label) / text), detail: twoLines ? SIZE.detailFloor : stepDown(detail / text), detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
 }
 
 /** Where each option starts and ends along the track, in shares of it. */
@@ -225,7 +231,7 @@ const raised = (k: number) => `${EnamelEdge.ivory(k)}, 0px ${7 * k}px ${10 * k}p
 
 /** What stands over a track, or over anything else that needs a name in a room. */
 export function TrackLabel({ k = 1, style, children }: { k?: number; style?: StyleProp<ViewStyle>; children: string }) {
-  const size = Math.max(14, 14 * k);
+  const size = stepDown(FontSize.sm * Math.max(1, k));
   return (
     <View style={style}>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: size, lineHeight: size * LEADING }]}>
