@@ -221,6 +221,23 @@ export function nameSize(lines: readonly string[], room: { w: number; size: numb
 /** No name on a waiting card is drawn smaller than this. */
 const NAME_LEAST = 12;
 
+/** What a line of a name is wide in its own font size, a letter at a time. */
+const NARROW = /[fijlrtI ]/;
+const lineEms = (line: string) => [...line].reduce((sum, letter) => sum + (NARROW.test(letter) ? 0.27 : 0.52), 0);
+
+/** A name's lines on a waiting card: lying down its first word has one of its own, and wherever the least letters would be cut there is one more. */
+export function nameLines(words: string, { name, places }: Pick<CardField, "name" | "places">): string[] {
+  const fits = (line: string) => (lineEms(line) * NAME_LEAST) / places[1].scale <= name.w;
+  const lines: string[] = [];
+  let left = words;
+  while (left.includes(" ") && (lines.length + 1 < name.lines || !fits(left))) {
+    const gap = left.indexOf(" ");
+    lines.push(left.slice(0, gap));
+    left = left.slice(gap + 1);
+  }
+  return [...lines, left];
+}
+
 /** The one size all the names have, on the nearest waiting card: each further one draws its own that much larger, so that they are read as one. */
 export const namesSize = (names: readonly (readonly string[])[], { name, places }: Pick<CardField, "name" | "places">, text = 1): number =>
   Math.max(NAME_LEAST / places[1].scale, Math.min(...names.map((lines) => nameSize(lines, { w: name.w, size: name.size * text }))));

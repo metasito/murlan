@@ -57,6 +57,7 @@ const AWAY = 160;
 const LINES_MAX = 6;
 /** And of the short one a narrow place shows: the end of a long name is cut, not dropped to a third line over the page. */
 const BRIEF_LINES = 2;
+const SLAB_EDGE = 1;
 /** In less room than this the words have all of it, and run on in one piece. */
 const NARROW = 230;
 const WIDEST = 520;
@@ -225,7 +226,8 @@ const styles = StyleSheet.create({
   crossed: { paddingRight: 0 },
   /** The cross's own air is enough of a gap. */
   narrow: { gap: 0, paddingLeft: Spacing.sm },
-  low: { minHeight: TOUCH_TARGET_MIN - Spacing.xxs, paddingVertical: Spacing.xxs },
+  /** A whole target, its slab's own edge with it. */
+  low: { minHeight: TOUCH_TARGET_MIN, marginVertical: -SLAB_EDGE, paddingVertical: Spacing.xxs },
   body: {
     flexShrink: 1,
     maxWidth: WIDEST,

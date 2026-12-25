@@ -28,8 +28,8 @@ const EDGE = Spacing.cosy;
 const GAP = Spacing.sm;
 /** Beside a name there is a place for a notice where it has at least this. */
 const BESIDE_LEAST = 150;
-/** A name over a banner: its letters, and the line it stands in. */
-const SMALL_NAME = { size: 13, h: 16 };
+/** A name over a banner: its letters, the line it stands in, and how much higher than that, which its letters are a little taller than. */
+const SMALL_NAME = { size: 13, h: 16, up: 1 };
 
 const watchers = new Set<() => void>();
 const tell = () => watchers.forEach((w) => w());
@@ -73,7 +73,7 @@ export function useNamePlace(inFront: boolean, { left, width, middle, taken = wi
   }, [away, reduceMotion, seen]);
   const large = Math.max(1, k);
   const small = size === undefined ? 1 : (SMALL_NAME.size * large) / size;
-  const up = (top + Spacing.xs) / zoom + (SMALL_NAME.h * large) / 2 - middle;
+  const up = (top + Spacing.xs) / zoom + (SMALL_NAME.h / 2 - SMALL_NAME.up) * large - middle;
   return useAnimatedStyle(() => (stays ? { transformOrigin: "left center", transform: [{ translateY: (1 - seen.get()) * up }, { scale: small + seen.get() * (1 - small) }] } : { opacity: seen.get() }));
 }
 

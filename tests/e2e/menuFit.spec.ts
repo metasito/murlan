@@ -68,10 +68,9 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // Its Start button is disabled until the room fills, so it reads as a wait.
-    // Fixed at the foot, and the one control this screen must not let scroll.
+    // Its Start comes with the second player; until then a line stands there, and these are the keys fixed at the foot.
     name: "/(online)/room",
-    pinned: "In attesa di giocatori",
+    pinned: "Smazzata singola: Una sola smazzata",
     open: async (page) => {
       await goToOnlineLobby(page);
       await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
