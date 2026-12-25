@@ -12,11 +12,11 @@ import { Slab } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, EnamelEdge, Motion } from "@/lib/theme";
+import { Enamel, enamelEdge, Motion } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
 
 /** At `scale` 1. */
-const TRACK = { w: 54, h: 32, corner: 11 };
+const TRACK = { w: 54, h: 32, corner: 12 };
 const KEY = { w: 26, h: 22, corner: 8, side: 2.5 };
 const PAD = 4;
 
@@ -37,7 +37,7 @@ export function SwitchVisual({ on, scale = 1 }: { on: boolean; scale?: number })
       <Sunk corner={TRACK.corner * scale} />
       <Animated.View style={[StyleSheet.absoluteFill, styles.lit, { borderRadius: TRACK.corner * scale }, lit]} />
       <Animated.View style={[styles.key, { left: PAD * scale, top: PAD * scale }, slides]}>
-        <Slab of="ivory" k={scale} corner={KEY.corner} style={{ width: KEY.w * scale, height: KEY.h * scale, boxShadow: EnamelEdge.ivory(scale, KEY.side) }} />
+        <Slab of="ivory" k={scale} corner={KEY.corner} style={{ width: KEY.w * scale, height: KEY.h * scale, ...enamelEdge("ivory", scale, { side: KEY.side }) }} />
       </Animated.View>
     </View>
   );

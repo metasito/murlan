@@ -6,6 +6,8 @@ import { absoluteBox } from "@/components/boxStyle";
 
 /** Everything here in frame widths, from the frame's top left corner. */
 export const FRAME_TALL = 1.4;
+/** What a frame as high as its page leaves under itself: its shadow falls further than the name does. */
+export const SHADE_H = 68;
 const LARGE = 184;
 /** How wide a large frame is where there is this room, and `under` it something this tall. */
 export const frameWidth = ({ w, h }: { w: number; h: number }, under = 0) => Math.min(LARGE, w, (h - under) / FRAME_TALL);

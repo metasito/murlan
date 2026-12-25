@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { openApp, registerNewAccount, uniqueUsername } from "./navigation";
 import { atRest, settled } from "./settle";
 import { drawnOverlaps } from "./drawnOverlaps";
+import { ACHIEVEMENTS } from "../../../lib/achievements.ts";
 import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../../lib/storageKeys.ts";
 import { USERNAME_MAX } from "../../../shared/username.ts";
 import { en } from "../../../locales/en.ts";
@@ -19,11 +20,12 @@ export const SETTLE_CEILING_MS = 2_000;
 
 /** The shortest phone lying down and a phone upright, where room is least. */
 const TIGHTEST = [{ width: 568, height: 320 }, { width: 390, height: 844 }];
-/** A roomier window for each language, so that every page is seen in all five. */
+/** The roomier windows, each named for the language that shares it. */
 const ROOMIER = { it: { width: 667, height: 375 }, en: { width: 844, height: 390 }, sq: { width: 1180, height: 820 } };
-export const lyingDown = (locale: keyof typeof WORDS) => [TIGHTEST[0], ROOMIER[locale]];
 /** Every window lying down, from the shortest to the tablet. */
 export const LYING = [TIGHTEST[0], ...Object.values(ROOMIER)];
+/** The windows a language is looked at in lying down. Albanian, whose words run longest, takes them all. */
+export const lyingDown = (locale: keyof typeof WORDS) => (locale === "sq" ? LYING : [TIGHTEST[0], ROOMIER[locale]]);
 /** The window a page is opened in, before the sizes it is looked at in. */
 export const OPENED_IN = { width: 844, height: 390 };
 
@@ -74,10 +76,11 @@ const FULL: [RegExp, unknown][] = [
   [/\/api\/ratings\/me/, { rating: 1187, rounds: 41, rank: 14, provisional: false, season: "2026-01" }],
   [/\/api\/stats\/history/, [1, 2, 3].map((i) => ({ ...FINISHED, id: `h${i}`, participants: [1, 2, 3].map((n) => ({ name: LONG(n), bot: false, userId: `f${n}` })), replayId: "r1", ratingDelta: 8 }))],
   [/\/api\/stats\/me/, { ...STATS, roundsPlayed: 1280, roundsWon: 512, bombsPlayed: 230 }],
-  [/\/api\/stats\/achievements/, ["first_win", "runner_up"].map((id) => ({ id, unlockedAt: ago(90) }))],
+  [/\/api\/stats\/achievements/, ACHIEVEMENTS.map(({ id, nameKey, descKey }, i) => ({ id, nameKey, descKey, unlocked: i < 2, unlockedAt: i < 2 ? ago(90) : null }))],
 ];
 
 export const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
+/** A name, and the way there from wherever the place before it in the list left the page. */
 type Place = [string, (page: Page, say: Say) => Promise<unknown>];
 /** Home, the ways to play and the pages of a player. */
 export const PLAYER_PLACES: Place[] = [
@@ -91,21 +94,23 @@ export const PLAYER_PLACES: Place[] = [
   ["friends", (page) => page.goto("/friends")],
   ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
-  ["profile, goals", async (page, say) => { await page.goto("/profile"); await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
+  ["profile, goals", async (page, say) => { await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
+  ["profile, numbers", (page) => page.goto("/profile?view=numbers")],
   ["history", (page) => page.goto("/history")],
 ];
 /** The rules and lesson, the settings, and the way to a table with friends. */
 export const GUIDE_AND_ROOM_PLACES: Place[] = [
   ["rules", (page) => page.goto("/rules")],
-  ["rules, combinations", async (page, say) => { await page.goto("/rules"); await page.getByRole("tab", { name: say("rules.viewCombos"), exact: true }).click(); }],
-  ["rules, questions", async (page, say) => { await page.goto("/rules"); await page.getByRole("tab", { name: say("rules.viewQuestions"), exact: true }).click(); }],
+  ["rules, combinations", async (page, say) => { await page.getByRole("tab", { name: say("rules.viewCombos"), exact: true }).click(); }],
+  ["rules, questions", async (page, say) => { await page.getByRole("tab", { name: say("rules.viewQuestions"), exact: true }).click(); }],
   ["tutorial, first page", async (page) => { await page.evaluate((key) => window.localStorage.removeItem(key), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "pair"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
   ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "exchange"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
-  ["settings, help and account", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
+  ["settings, account", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewAccount") }).click(); }],
+  ["settings, help", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
   ["hub", (page) => page.goto("/(online)")],
-  ["waiting room", async (page, say) => { await page.goto("/(online)"); await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
+  ["waiting room", async (page, say) => { await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
   ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],
 ];
 

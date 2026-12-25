@@ -337,12 +337,11 @@ test("the scan finds the app's controls, and reads a real box", () => {
     `the reader measured only ${measured} of ${candidates.length} candidates`
   );
   // MenuButton is the in-repo reference for what this project considers a correct control.
-  const button = read("components/MenuButton.tsx");
-  const shell = styleSheetEntries(button).get("styles.shell");
-  assert.ok(shell, "MenuButton no longer declares its shell");
+  const shell = styleSheetEntries(read("components/MenuButton.tsx")).get("styles.shell");
+  assert.ok(shell, "MenuButton no longer declares its own box");
   assert.deepEqual(declaredBox(shell, TOUCH_TARGET_MIN), { width: null, height: TOUCH_TARGET_MIN });
-  const drawn = [...(/^const KEY = .*$/m.exec(button)?.[0] ?? "").matchAll(/\bh: (\d+)/g)].map(([, h]) => Number(h));
-  assert.deepEqual(drawn, [48, 56], "how tall its two sizes are drawn");
+  const heights = [...read("components/MenuButton.tsx").matchAll(/\b(?:sm|md): \{ h: (\d+)/g)].map(([, h]) => Number(h));
+  assert.deepEqual(heights, [48, 56], "the two heights a key is drawn at");
 });
 
 test("a box has to clear the floor in both dimensions, and only its own", () => {

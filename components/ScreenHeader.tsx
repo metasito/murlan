@@ -84,7 +84,7 @@ export function ScreenHeader({
         ) : null}
         {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
       </Animated.View>
-      {end ? <View style={[styles.rightSlot, tall && styles.rightTall]}>{end}</View> : null}
+      {end ? <View style={[styles.rightSlot, { marginLeft: head.gap }, tall && styles.rightTall]}>{end}</View> : null}
     </View>
   );
   if (lying || !tabs) return bar;
