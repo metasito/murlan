@@ -17,7 +17,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
-import { Colors, Layer, Motion, motionMs, Shadow, Spacing, TableLook, TablePlain, withAlpha } from "@/lib/theme";
+import { Colors, FeltGradients, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
@@ -36,7 +36,7 @@ import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
 import { dealEase, handDealArc, handTurn, handTurnMs } from "@/components/table/dealPose";
 import { useCloth } from "@/components/table/cloth";
-import { CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
+import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
 import type { CardFrom } from "@/components/flightPose";
 import { readHandArrival } from "@/components/table/exchangeModel";
 import type { ExchangeStages } from "@/components/table/exchangeModel";
@@ -100,7 +100,8 @@ const RESIZE_EASING = Easing.inOut(Easing.quad);
 // behind it show through: six of them together read as a rendering fault
 // rather than as six cards that cannot be given, and the felt shows through
 // the lot. An opaque veil recedes the card and stacks with nothing.
-// In the shade of its own room, never black: that greys white paper.
+// In the darkest of its own cloth, never black: that greys white paper.
+const shadeOf = (cloth: keyof typeof FeltGradients) => FeltGradients[cloth][4];
 const UNGIVEABLE_DIM = 0.42;
 const REFUSED_NUDGE = 4;
 const RECEIVED_EDGE_W = 2;
@@ -598,7 +599,7 @@ CardItem.displayName = "CardItem";
 
 /** The shade of the room, over a card that cannot be given. */
 function RoomShade({ style }: { style: React.ComponentProps<typeof Animated.View>["style"] }) {
-  const room = TablePlain[useCloth()].room;
+  const room = shadeOf(useCloth());
   return <Animated.View pointerEvents="none" style={[handStyles.ungiveableVeil, { backgroundColor: withAlpha(room, UNGIVEABLE_DIM) }, style]} />;
 }
 
@@ -606,8 +607,10 @@ function RoomShade({ style }: { style: React.ComponentProps<typeof Animated.View
 function TurningBack({ card, clock, order, scale, tail }: { card: Card; clock: SharedValue<number>; order: number; scale: number; tail: number }) {
   const seen = useAnimatedStyle(() => ({ opacity: handTurn(clock.value, order).back ? 1 : 0 }));
   return (
-    <Animated.View testID="hand-turning-back" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, seen]}>
-      <CardView card={card} faceDown decorative scale={scale} tail={tail} />
+    <Animated.View testID="hand-turning-back" pointerEvents="none" {...a11yHidden()} style={[handStyles.turningBack, seen]}>
+      <View style={handStyles.wholeBack}>
+        <CardView card={card} faceDown decorative scale={scale} tail={tail} />
+      </View>
     </Animated.View>
   );
 }
@@ -798,8 +801,7 @@ export const StraightHand = React.memo(function StraightHand({
     },
     [onRefused]
   );
-  const size = useMemo(() => handCardSize(scale, onTurn, faceDown), [scale, onTurn, faceDown]);
-  const { w: cardW, h: cardH } = size;
+  const full = useMemo(() => handCardSize(scale, onTurn, faceDown), [scale, onTurn, faceDown]);
   const pile = deal?.pile ?? NO_OFFSET;
   const drawnRef = useRef(new Map<string, DrawnCard>());
   const onDrawn = useCallback((id: string, d: DrawnCard) => void drawnRef.current.set(id, d), []);
@@ -853,10 +855,11 @@ export const StraightHand = React.memo(function StraightHand({
   const heldIds = held?.ids;
   const outIds = gapAt === null ? undefined : heldIds;
   const row = useMemo(
-    () => layoutHandRow({ ids, arriving: arrivingIndex, held: outIds, size, roomW, availW, ceiling, raise }),
-    [ids, arrivingIndex, outIds, size, roomW, availW, ceiling, raise]
+    () => layoutHandRow({ ids, arriving: arrivingIndex, held: outIds, size: full, roomW, availW, ceiling, raise }),
+    [ids, arrivingIndex, outIds, full, roomW, availW, ceiling, raise]
   );
-  const { totalW, scrollable, crop, visibleH, arcRise, tiltOverhang } = row;
+  const { size, totalW, scrollable, crop, visibleH, arcRise, tiltOverhang } = row;
+  const { w: cardW, h: cardH } = size;
   // A held card goes up over the cloth, past everything a row at rest can reach.
   const topClearance = held === null || !Number.isFinite(ceiling) ? row.topClearance : Math.max(row.topClearance, ceiling + cardH);
 
@@ -1177,8 +1180,11 @@ const handStyles = StyleSheet.create({
   // fixed radius: a card rounds at a share of itself, so a veil rounding at a
   // constant leaves a crescent of undimmed face at each of the four corners —
   // four bright specks on a card that is meant to have receded.
+  /** A back is drawn narrower and lower than a face, which would look out from under it. */
+  wholeBack: { transformOrigin: "top left", transform: [{ scaleX: CARD_W(1) / CARD_BACK_W(1) }, { scaleY: CARD_H(1) / CARD_BACK_H(1) }] },
+  turningBack: { ...StyleSheet.absoluteFill, zIndex: VEIL_Z },
   ungiveableVeil: {
-    backgroundColor: withAlpha(TablePlain.verde.room, UNGIVEABLE_DIM),
+    backgroundColor: withAlpha(shadeOf("verde"), UNGIVEABLE_DIM),
     position: "absolute",
     top: 0, left: 0, right: 0, bottom: 0,
     zIndex: VEIL_Z,

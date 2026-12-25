@@ -5,7 +5,8 @@ import type { NotificationType } from "@/context/NotificationContext";
 import { Reading } from "../../lib/tokens.ts";
 
 /** A notification the table says itself: its type's glyph and tone, its title before its words, and how long it is read. */
-export type FloatNote = { type: NotificationType; title: string; hold: number };
+/** `title` is null where it would only say that this is a notice. */
+export type FloatNote = { type: NotificationType; title: string | null; hold: number };
 
 /**
  * `live` while the state that raised it stands: the region's text goes with it, so the next float is a change.

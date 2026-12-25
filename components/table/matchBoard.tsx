@@ -49,6 +49,8 @@ export interface MatchWinner {
   name: string;
   mine: boolean;
   draw: boolean;
+  /** The other team, which is not called by a name. */
+  theirs?: boolean;
   /** The sole winner's total, the only score the box carries; the race is the header's. */
   total?: number;
   /** Online only: what the match did to the viewer's rating, or why it did nothing. */
@@ -92,12 +94,12 @@ function ratingSpoken(rating: MatchRating | undefined, t: ReturnType<typeof useT
   ];
 }
 
-const winsText = (t: ReturnType<typeof useTranslation>["t"], name: string) => t("matchBoard.winsName", { name });
+const winsText = (t: ReturnType<typeof useTranslation>["t"], { name, theirs }: MatchWinner) => (theirs ? t("matchBoard.theyWin") : t("matchBoard.winsName", { name }));
 
 function winnerLabel(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
   if (!winner.name) return t("result.matchOverTitle");
   if (winner.draw) return t("result.matchDrawTitle");
-  return winner.mine ? t("matchBoard.youWon") : winsText(t, winner.name);
+  return winner.mine ? t("matchBoard.youWon") : winsText(t, winner);
 }
 
 /** Whether the kicker already names the winner. */
@@ -343,7 +345,7 @@ const DROP_TILT = -7;
 export function matchTitleText(winner: MatchWinner, t: ReturnType<typeof useTranslation>["t"]): string {
   if (winner.mine) return t("matchBoard.youWon");
   if (winner.draw) return t("result.matchDrawTitle");
-  if (!winner.finish || winner.finish.of === 2) return winner.name ? winsText(t, winner.name) : t("result.matchOverTitle");
+  if (!winner.finish || winner.finish.of === 2) return winner.name ? winsText(t, winner) : t("result.matchOverTitle");
   const place = t("scorePill.place", { position: positionLabel(winner.finish.place, t) });
   return place.charAt(0).toLocaleUpperCase() + place.slice(1);
 }

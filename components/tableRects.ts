@@ -166,15 +166,15 @@ export function tableRects(input: {
   const fieldH = CARD_H(scale * FIELD_SCALE);
   const pileCards = (state.pile > 0 ? fieldSlots(state.pile, state.pileFrom ?? "bottom", fieldW, fieldH, frame.fieldRoomW).slots : []).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
 
-  const size = handCardSize(scale, state.hand.onTurn, state.hand.faceDown);
   const row = layoutHandRow({
     ids: Array.from({ length: state.hand.cards }, (_, i) => String(i)),
-    size,
+    size: handCardSize(scale, state.hand.onTurn, state.hand.faceDown),
     roomW: frame.handRoomW,
     availW: layout.handWindow.w,
     ceiling: layout.handCeiling,
     raise: layout.handRaise,
   });
+  const { size } = row;
   const rowLeft = anchors.bottom.x + row.left;
   const rowTop = anchors.bottom.y + row.base - row.visibleH;
   let hand: Rect | null = null;
@@ -201,7 +201,7 @@ export function tableRects(input: {
     return {
       figure: box(x - reach.half, y - reach.over, 2 * reach.half, reach.over + reach.eyes),
       ring: box(medal.x - SEAT_RING * u, medal.y - SEAT_RING * u, medal.w + 2 * SEAT_RING * u, medal.h + 2 * SEAT_RING * u),
-      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * u : medal.x - out, y - (k.h * u) / 2, k.w * u, k.h * u),
+      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * u : medal.x - out, y + k.low * medal.h - (k.h * u) / 2, k.w * u, k.h * u),
     };
   };
   const seen = { top: reaches("top"), left: reaches("left"), right: reaches("right") };

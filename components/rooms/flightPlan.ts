@@ -47,6 +47,9 @@ export function riseInto(mode: HomeMode): void {
   risen = mode;
 }
 
+/** Whether home opens under a camera that comes up, and so is not to be seen at rest before it does. */
+export const rises = (): boolean => risen !== null;
+
 /** Home's side of `riseInto`, once. */
 export function takeRise(): HomeMode | null {
   const mode = risen;

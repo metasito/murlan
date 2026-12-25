@@ -250,8 +250,8 @@ export function figureReach(scale: number, side: OpponentSide): { half: number; 
   const [d, tall] = [seatDisc(scale, side), SEAT_STATURE[side]];
   return { half: FIGURE_REACH.half * tall * d, over: (FIGURE_REACH.over * tall - FIGURE_REACH.stands) * d, eyes: FIGURE_REACH.eyes * d };
 }
-/** The last seconds on a seat's medal: how far past its side the bead stands, and its box. */
-export const SEAT_SECONDS = { out: { top: 20, side: 12 }, w: 28, h: 22 } as const;
+/** The last seconds on a seat's medal: how far past its side the bead stands, how far under its middle in shares of the medal, so that it covers no face, and its box. */
+export const SEAT_SECONDS = { low: 0.32, out: { top: 20, side: 12 }, w: 28, h: 22 } as const;
 /** The ring the viewer's own turn runs round GIOCA, and what it takes past the key. */
 export const KEY_RING = { off: 1.5, stroke: 3.5, groove: 4.5 };
 export const KEY_RING_REACH = KEY_RING.off + (KEY_RING.stroke + KEY_RING.groove) / 2;

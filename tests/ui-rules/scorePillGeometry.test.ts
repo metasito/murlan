@@ -47,7 +47,7 @@ test("the pill's widest rest holds its words in every language, and its brief on
     }
   for (const locale of SUPPORTED_LOCALES) {
     const at = (of: string) => pillAround(PILL, pricedWords(1, locale, { place: translate(locale, "scorePill.us"), total: 48, of })).restW;
-    assert.ok(at(`  ${translate(locale, "scorePill.them", { points: 48 })}`) <= REST_W.full, `${locale}, two teams`);
+    assert.ok(at(`  ${translate(locale, "scorePill.them")} 48`) <= REST_W.full, `${locale}, two teams`);
     assert.ok(at(" – 48") <= REST_W.brief, `${locale}, two teams in brief`);
   }
 });
@@ -98,8 +98,7 @@ test("the most a round pays, and three digits of points, stand whole in their co
 
 test("a team's name stands whole beside its two players, in every language", () => {
   for (const locale of SUPPORTED_LOCALES)
-    for (const team of ["A", "B"]) {
-      const name = translate(locale, "lobby.team", { team });
+    for (const name of [...["A", "B"].map((team) => translate(locale, "lobby.team", { team })), translate(locale, "scorePill.us"), translate(locale, "scorePill.them")]) {
       const width = faceWordsWidth("bold", { size: PILL_ROW_SET.text, tracking: 0, upper: false }, locale, name);
       assert.ok(width <= rowNameRoom(2, true), `${name}: ${width} in ${rowNameRoom(2, true)}`);
     }

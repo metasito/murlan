@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize } from "../../components/cardFaceModel.ts";
 import { chosenLift, layoutHandRow } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
-import { drawnFanBounds, fanCorners, fanPoint, heldFan } from "../../components/fanGeometry.ts";
+import { drawnFanBounds, fanCorners, fanPoint, heldFan, type HandPose } from "../../components/fanGeometry.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
 import {
   arrangeOpponents,
@@ -245,10 +245,10 @@ test("a chosen card rises its whole lift wherever the middle band has room, and 
       const what = `${width}×${height} at ${name}`;
       const handFloor = l.handWindow.y + l.handWindow.h;
       const pileFoot = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * l.scale;
-      const full = chosenLift(size.h, Infinity);
       const atBandTop = l.anchors.pile.y <= l.midBand.y + Math.max(PILE_MIN_H, CARD_H(l.scale * FIELD_SCALE)) / 2 + 1e-6;
       for (const n of [13, WIDEST_DEAL]) {
         const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: l.handCeiling });
+        const full = chosenLift(row.size.h, Infinity);
         least = Math.min(least, row.lift / full);
         if (!atBandTop) assert.ok(row.lift >= full - REACH_NOISE, `${what}, ${n} cards: the lift is ${row.lift} of ${full} with the pile clear of the band's top`);
         assert.ok(handFloor - row.reach - row.lift >= pileFoot - REACH_NOISE, `${what}, ${n} cards: a lifted card reaches ${pileFoot - (handFloor - row.reach - row.lift)} into the pile`);
@@ -325,8 +325,8 @@ describe("throws and exchange legs start from the layout's seat points", () => {
   const players = [seat("me", 5), seat("right", 6), seat("top", 7), seat("left", 8)];
   const seating = { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) };
   const own = new Map<string, CardFrom>([["x", { x: -40, y: -6, rot: 4, scale: 1.1 }]]);
-  const fanFrom = (dir: "top" | "left" | "right", seatIdx: number) => ({
-    ...fanPoint(POINTS[dir], dir, odd.scale, players[seatIdx].hand.length),
+  const fanFrom = (dir: "top" | "left" | "right", seatIdx: number, pose?: HandPose, gone?: number) => ({
+    ...fanPoint(POINTS[dir], dir, odd.scale, players[seatIdx].hand.length, pose, gone),
     scale: heldFan(dir, 13, odd.scale).backs[0]!.h / CARD_H(odd.scale * FIELD_SCALE),
   });
 
@@ -335,7 +335,7 @@ describe("throws and exchange legs start from the layout's seat points", () => {
     const mine = readThrownPlay({ combo: pair, playedBy: 0 }, odd, seating, own);
     assert.deepEqual(mine.from, [ownSlotFrom(POINTS.bottom, own.get("x")), ownSlotFrom(POINTS.bottom, undefined)]);
     for (const [seatIdx, dir] of [[1, "right"], [2, "top"], [3, "left"]] as const) {
-      assert.deepEqual(readThrownPlay({ combo: pair, playedBy: seatIdx }, odd, seating).from, [fanFrom(dir, seatIdx), fanFrom(dir, seatIdx)], dir);
+      assert.deepEqual(readThrownPlay({ combo: pair, playedBy: seatIdx }, odd, seating).from, Array(2).fill(fanFrom(dir, seatIdx, undefined, 2)), dir);
     }
   });
 
@@ -348,14 +348,16 @@ describe("throws and exchange legs start from the layout's seat points", () => {
     assert.deepEqual(legs.give.to, fanFrom("top", 2));
   });
 
-  test("a throw and an exchange leg leave from the same live pose, and a leg lands at rest", () => {
+  test("a throw and an exchange leg leave from the live pose, the throw from round the gap it left, and a leg lands at rest", () => {
     const pair = { type: "pair", cards: [card("x")], strength: 5 } as Combination;
-    const poses = new Map([["top", () => ({ lift: 1, low: 0 })]] as const);
+    const up = { lift: 1, low: 0 };
+    const poses = new Map([["top", () => up]] as const);
     const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
     const legs = readExchangeLegs(announced, odd, seating, own, poses);
     const live = readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating, own, poses).from[0];
-    assert.notDeepEqual(live, fanFrom("top", 2));
-    assert.deepEqual(legs.receive.from, live);
+    assert.deepEqual(live, fanFrom("top", 2, up, 1));
+    assert.deepEqual(legs.receive.from, fanFrom("top", 2, up));
+    assert.notDeepEqual(legs.receive.from, fanFrom("top", 2));
     assert.deepEqual(legs.give.to, fanFrom("top", 2));
   });
 

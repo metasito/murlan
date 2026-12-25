@@ -4,7 +4,7 @@
 // offline table moving lives in context/offlineDriver.ts. What is left here is
 // the mapping between them, and the end-of-match board's actions.
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
   useLocalExchange,
@@ -41,8 +41,10 @@ export default function GameScreen() {
   const driver = useOfflineDriver(confirming !== null);
   const rooms = useRooms();
 
+  /** Already on the way home: a second way there would put a new home over the one the camera comes up into. */
+  const going = useRef(false);
   useEffect(() => {
-    if (!gameState) router.replace("/");
+    if (!gameState && !going.current) router.replace("/");
   }, [gameState]);
 
   const { showNotification } = useNotification();
@@ -66,6 +68,7 @@ export default function GameScreen() {
 
   const mode = gameState.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
   const goHome = () => {
+    going.current = true;
     resetGame();
     riseInto(mode);
     router.replace("/");

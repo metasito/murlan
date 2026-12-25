@@ -5,11 +5,11 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize, tableScale } from "./cardFaceModel.ts";
+import { CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
 import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
-import { chosenLift, layoutHandRow } from "./handLayout.ts";
+import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, type PillAnchor } from "./table/scorePillModel.ts";
 import { CLOTH_SLAB, EXCHANGE_SLAB } from "./table/clothSlabModel.ts";
@@ -35,6 +35,15 @@ export const PLAY_WORD = { h: 66, w: 300 };
 const TOP_ROW_FOOT = 38;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
 export const WIDEST_DEAL = 18;
+
+/** As high as any hand stands: the widest one, unless it is drawn smaller (`heldSize`) and one of fewer, larger cards stands higher. */
+function highestReach(row: (cards: number) => HandRow, full: HandCardSize): number {
+  let [reach, cards] = [0, WIDEST_DEAL];
+  for (let drawn = row(cards); ; drawn = row(--cards)) {
+    reach = Math.max(reach, drawn.reach);
+    if (drawn.size.scale === full.scale) return reach;
+  }
+}
 
 export interface Point { x: number; y: number }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -178,7 +187,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const midBand = { x: frame.tableLeft, y: midTop, w: tableW, h: midH };
   const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h };
   const lifted = handCardSize(scale, true, false);
-  const handReach = layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)), size: lifted, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }).reach;
+  const handReach = highestReach((cards) => layoutHandRow({ ids: Array.from({ length: cards }, (_, i) => String(i)), size: lifted, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }), lifted);
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
   const handGap = PILE_HAND_GAP * scale;
   const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);

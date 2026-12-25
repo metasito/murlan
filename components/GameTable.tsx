@@ -68,7 +68,7 @@ import { LineSlab } from "@/components/table/ClothSlab";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
-import { pillSays, ScorePill, standingsSpoken, usePillNeeds } from "@/components/table/scorePill";
+import { pillSays, ScorePill, standingName, standingsSpoken, usePillNeeds } from "@/components/table/scorePill";
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
@@ -78,7 +78,7 @@ import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, t
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { measuredWords, pillAround, pillFit, pillOpen, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
-import { matchBoardFor, pillRace, pillRowName, scorePillStandings } from "@/lib/game/scorePill";
+import { matchBoardFor, pillRace, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { chipConnection, linkIsDown, tableConnection, type ConnectionNote } from "@/components/table/connectionNote";
@@ -614,7 +614,7 @@ export function GameTable({
   const roundName = shared ? players.find((p) => p.id === headlined)?.name : undefined;
   const resultOnTable = !leftTable && (roundVote !== null || (roundResult !== undefined && roundPlace > 0));
   const stage: TableStage = matchOnTable ? "board" : resultOnTable ? "result" : "play";
-  const matchBoard =
+  const ended =
     pillStandings && matchScore && matchActions
       ? matchBoardFor({
           standings: pillStandings,
@@ -625,6 +625,8 @@ export function GameTable({
           t,
         })
       : null;
+  const theirs = pillStandings?.teams === true && pillStandings.mine !== null && !!ended?.winner.name && !ended.winner.mine && !ended.winner.draw;
+  const matchBoard = ended && { ...ended, winner: { ...ended.winner, theirs } };
   const pillDrawn = pillStandings !== undefined && !matchScore?.single;
   const total = pillStandings?.mine?.total;
   const place = pillStandings?.rows.some((row) => row.total > 0) ? pillStandings.mine?.place : null;
@@ -1112,6 +1114,7 @@ export function GameTable({
           at={layout.seats[place]}
           nameLine={seatWords[place].name}
           markLine={seatWords[place].mark}
+          nameless={tray.open && place === "right"}
           scale={scale}
           countdown={clockAt(opponent.seat)}
           focusMode={focusMode}
@@ -1231,7 +1234,7 @@ export function GameTable({
                 figures={rowFigures}
                 actions={matchBoard.actions}
                 race={pillRace(matchScore, t)}
-                nameOf={(row) => pillRowName(row, pillStandings.teams, t)}
+                nameOf={(row) => standingName(row, pillStandings, t)}
                 spoken={standingsSpoken(pillStandings, t, tn)}
                 ending={matchEnding.clock}
               />
