@@ -17,42 +17,42 @@ const CORNER = 0.092;
 const NAME_H = UNDER_FRAME.name * UNDER_FRAME.leading;
 const WORDS_H = NAME_H + UNDER_FRAME.line * UNDER_FRAME.leading;
 const KEY_FACE = 36;
-/** The side of the key that says no. */
+/** The side of the key that says no, and what its target has free around it: that much of it stands out of the figure. */
 const NO = 30;
+const NO_AIR = (TOUCH_TARGET_MIN - NO) / 2;
 /** What is left of a frame's light where its player is not here. */
 const AWAY = 0.45;
 export const FIGURE_APART = 14;
-/** How wide everything under a frame may be: into the room between two figures, and never up to the next. */
+/** How wide the words under a frame may be: into the room between two figures, and never up to the next. */
 const under = (w: number) => w + FIGURE_APART - Spacing.xs;
-/** A letter's share of its size, in a line and on a key, and what a key keeps free at its ends. */
-const LETTER = { line: 0.45, key: 0.57 };
-const KEY_ENDS = 8;
+/** A letter's share of its size, in a line, there as a capital or a figure, and on a key, and what a key keeps free at its ends. */
+const LETTER = { line: 0.45, capital: 0.62, key: 0.57 };
+const KEY_ENDS = 6;
+const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line;
 
 /** How wide a friend's figure is where it has this height for all of it, with or without a line under the name. */
 export const figureWidth = (h: number, line = true) => (h - UNDER_FRAME.gap - (line ? WORDS_H : NAME_H) - TOUCH_TARGET_MIN) / (FRAME_TALL + HAT);
 
 /** The whole line where a figure this wide has room for it under its name, or the short one. */
-export const lineOf = (w: number, whole: string, short: string): string => (whole.length * LETTER.line * UNDER_FRAME.line <= under(w) ? whole : short);
+export const lineOf = (w: number, whole: string, short: string): string => (lineW(whole) <= under(w) ? whole : short);
 
 /** The one thing to do with a friend, at the foot of their figure. */
 export function FrameKey({ label, words, done = false, tone = "ivory", within, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** The figure's width, where a key that says no stands beside this: a yes too long for what is left is a tick. */ within?: number; disabled?: boolean; onPress: () => void }) {
   const of = done ? "dark" : tone;
   const ink = of === "dark" ? Enamel.slab.ink : Enamel[of].ink;
-  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > under(within) - TOUCH_TARGET_MIN);
+  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > within + NO_AIR - TOUCH_TARGET_MIN);
   return (
-    <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={[styles.key, within === undefined && styles.alone]}>
+    <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={styles.key}>
       {ticks ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
     </SlabKey>
   );
 }
 
-const Foot = ({ w, children }: { w: number; children?: ReactNode }) => <View style={[styles.foot, { width: under(w), marginLeft: (w - under(w)) / 2 }]}>{children}</View>;
-
 /** Nobody's place in a row of figures, as tall as one of them; `stands` where they have their key. */
 export const FigurePlace = ({ w, stands, children }: { w: number; stands?: ReactNode; children: ReactNode }) => (
   <View style={{ width: w, paddingTop: w * HAT }}>
     <View style={{ minHeight: w * FRAME_TALL + UNDER_FRAME.gap + WORDS_H }}>{children}</View>
-    <Foot w={w}>{stands}</Foot>
+    <View style={styles.foot}>{stands}</View>
   </View>
 );
 
@@ -109,14 +109,14 @@ export function FriendFigure({
         <View style={box}>{figure}</View>
       )}
       {children && (
-        <Foot w={w}>
+        <View style={[styles.foot, refuse && styles.asked]}>
           {children}
           {refuse && (
             <SlabKey label={refuse.label} onPress={refuse.onPress} plate={NO}>
               <Ionicons name="close-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
             </SlabKey>
           )}
-        </Foot>
+        </View>
       )}
     </View>
   );
@@ -130,6 +130,6 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
   state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Enamel.track.ink },
   foot: { marginTop: "auto", minHeight: TOUCH_TARGET_MIN, flexDirection: "row", justifyContent: "center" },
+  asked: { marginRight: -NO_AIR },
   key: { flexGrow: 1, flexBasis: 0 },
-  alone: { marginHorizontal: Spacing.xs },
 });
