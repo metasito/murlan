@@ -22,6 +22,7 @@ import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
 import { button, cutKeys, FINISHED, HOME_PLACES, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep } from "./helpers/menuPlaces";
 import { windowsOf } from "./helpers/menuWindows";
+import { CARD_BACK_IDS, TABLE_FELT_IDS } from "../../lib/cosmetics.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { it } from "../../locales/it.ts";
 
@@ -390,16 +391,22 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
   });
 });
 
-test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ page, baseURL }) => {
-  await openApp(page, baseURL!);
-  await page.goto("/profile");
-  const coarse: string[] = [];
-  for (const [width, height, density] of [[568, 320, 3], [844, 390, 3], [390, 844, 3], [1180, 820, 2], [820, 1180, 2]] as const) {
-    await page.setViewportSize({ width, height });
-    await page.getByTestId("look-sample").first().waitFor();
-    await settled(page, SETTLE_CEILING_MS);
-    // Its own width and not its box's: a card lies turned.
-    const drawn = await page.locator('[data-testid="look-sample"], [data-testid="look-back"]').evaluateAll((all) => {
+test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
+  // The app picks its copies by the screen's density, so each is a screen of that density.
+  for (const [density, windows] of [[3, [[568, 320], [844, 390], [390, 844]]], [2, [[1180, 820], [820, 1180], [1376, 1032], [1032, 1376]]]] as const) {
+    const context = await browser.newContext({ deviceScaleFactor: density, locale: "it-IT" });
+    const page = await context.newPage();
+    await openApp(page, baseURL!);
+    await page.goto("/profile");
+    for (const [width, height] of windows) await drawnFromEnough(page, width, height, density);
+    await context.close();
+  }
+});
+
+async function drawnFromEnough(page: Page, width: number, height: number, density: number): Promise<void> {
+  // Its own width and not its box's: a card lies turned.
+  const pictures = () =>
+    page.locator('[data-testid="look-sample"], :is([data-testid="profile-look"], [data-testid="look-table"]) [data-testid="card-box-back"]').evaluateAll((all) => {
       const larger = (el: Element | null): number => {
         if (!el) return 1;
         const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
@@ -411,11 +418,18 @@ test("a cloth's sample and a back to choose are drawn from more pixels than the 
         w: (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el),
       }));
     });
-    expect(drawn.length, `${width}: samples and backs`).toBeGreaterThan(12);
-    for (const { of, has, w } of drawn) if (has < w * density) coarse.push(`${width}x${height}: ${of} is ${has} wide and drawn over ${Math.round(w * density)}`);
-  }
-  expect(coarse).toEqual([]);
-});
+  await page.setViewportSize({ width, height });
+  await page.getByTestId("look-sample").first().waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  const drawn = await pictures();
+  const many = (of: string) => drawn.filter((picture) => picture.of === of).length;
+  expect(many("look-sample"), `${width}: samples`).toBeGreaterThan(TABLE_FELT_IDS.length);
+  expect(many("card-box-back"), `${width}: every back, and the chosen one again`).toBe(CARD_BACK_IDS.length + 1);
+  // A sharp one may still be on its way.
+  await expect
+    .poll(async () => (await pictures()).filter(({ has, w }) => has < w * density).map(({ of, has, w }) => `${of} is ${has} wide and drawn over ${Math.round(w * density)}`), { message: `${width}x${height}` })
+    .toEqual([]);
+}
 
 sweep("home and the pages of a player", [HOME_PLACES, PLAYER_PLACES]);
 
