@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **22.55 MB** across 280 files.
+Total: **22.43 MB** across 247 files.
 
 | File | Size |
 |---|---|
@@ -33,7 +33,6 @@ Total: **22.55 MB** across 280 files.
 | assets/images/room/passAndPlay_mid.webp | 75.2 KB |
 | assets/images/android-icon-foreground.png | 65.8 KB |
 | assets/images/table/cloth_blu.webp | 62.3 KB |
-| assets/images/cards/gloss_spot@3x.webp | 57.3 KB |
 | assets/images/room/bots_tall.webp | 46.4 KB |
 | assets/images/room/friends_tall.webp | 46.0 KB |
 | assets/images/table/outline_clubs.webp | 43.5 KB |
@@ -51,7 +50,6 @@ Total: **22.55 MB** across 280 files.
 | assets/images/home/object_friends.webp | 35.6 KB |
 | assets/images/table/outline_hearts.webp | 34.9 KB |
 | assets/images/table/light_groove.webp | 33.5 KB |
-| assets/images/cards/gloss_spot@2x.webp | 33.4 KB |
 | assets/images/room/online_mid.webp | 33.0 KB |
 | assets/sounds/clock_running_out.mp3 | 31.8 KB |
 | assets/images/home/object_online.webp | 27.4 KB |
@@ -152,7 +150,6 @@ Total: **22.55 MB** across 280 files.
 | assets/images/table/light_suit_bordeaux.webp | 9.1 KB |
 | assets/images/cards/faces/ace_of_spades.webp | 9.0 KB |
 | assets/images/table/light_suit_notte.webp | 9.0 KB |
-| assets/images/cards/gloss_spot.webp | 8.9 KB |
 | assets/sounds/turn.mp3 | 8.9 KB |
 | assets/images/table/person_nightcap.webp | 8.8 KB |
 | assets/images/reactions/fire.webp | 8.7 KB |
@@ -254,42 +251,12 @@ Total: **22.55 MB** across 280 files.
 | assets/sounds/select_3.mp3 | 1.8 KB |
 | assets/sounds/select_4.mp3 | 1.8 KB |
 | assets/images/cards/README.md | 1.7 KB |
-| assets/images/cards/glint_inchiostro@3x.webp | 1.5 KB |
-| assets/images/cards/glint_oro@3x.webp | 1.5 KB |
 | assets/images/splash-icon.png | 1.5 KB |
-| assets/images/cards/glint_smeraldo@3x.webp | 1.4 KB |
-| assets/images/cards/glint_rubino@3x.webp | 1.4 KB |
 | assets/images/cards/stock@2x.webp | 1.4 KB |
 | assets/images/cards/stock_held.webp | 1.3 KB |
 | assets/images/cards/stock_held_end.webp | 1.3 KB |
 | assets/images/cards/stock_held_out.webp | 1.3 KB |
-| assets/images/cards/glint_zaffiro@3x.webp | 1.3 KB |
-| assets/images/cards/glint_inchiostro@2x.webp | 1.2 KB |
-| assets/images/cards/glint_rubino@2x.webp | 1.2 KB |
-| assets/images/cards/glint_oro@2x.webp | 1.1 KB |
-| assets/images/cards/glint_smeraldo@2x.webp | 1.1 KB |
-| assets/images/cards/foil_inchiostro@3x.webp | 1.1 KB |
-| assets/images/cards/foil_oro@3x.webp | 1.1 KB |
-| assets/images/cards/foil_rubino@3x.webp | 1.1 KB |
-| assets/images/cards/foil_smeraldo@3x.webp | 1.1 KB |
-| assets/images/cards/foil_zaffiro@3x.webp | 1.1 KB |
-| assets/images/cards/glint_zaffiro@2x.webp | 1.1 KB |
 | assets/images/cards/stock.webp | 1014 B |
-| assets/images/cards/glint_smeraldo.webp | 930 B |
-| assets/images/cards/glint_oro.webp | 928 B |
-| assets/images/cards/foil_inchiostro@2x.webp | 926 B |
-| assets/images/cards/foil_oro@2x.webp | 926 B |
-| assets/images/cards/foil_rubino@2x.webp | 926 B |
-| assets/images/cards/foil_smeraldo@2x.webp | 926 B |
-| assets/images/cards/foil_zaffiro@2x.webp | 926 B |
-| assets/images/cards/glint_inchiostro.webp | 924 B |
-| assets/images/cards/glint_rubino.webp | 922 B |
-| assets/images/cards/glint_zaffiro.webp | 872 B |
-| assets/images/cards/foil_inchiostro.webp | 750 B |
-| assets/images/cards/foil_oro.webp | 750 B |
-| assets/images/cards/foil_rubino.webp | 750 B |
-| assets/images/cards/foil_smeraldo.webp | 750 B |
-| assets/images/cards/foil_zaffiro.webp | 750 B |
 
 ## Production dependencies (installed size in `node_modules/`)
 
