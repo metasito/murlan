@@ -115,8 +115,9 @@ async function finger(
   // from where the finger is, and one sample is one decision.
   // Paced: Chromium coalesces synthetic touch moves sent back to back, and a
   // drag that arrives as two samples measures two samples.
-  for (let i = 1; i <= 16; i++) {
-    await send("touchMove", from + ((to - from) * i) / 16, y + ((toY - y) * i) / 16);
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    await send("touchMove", from + ((to - from) * i) / steps, y + ((toY - y) * i) / steps);
     await page.waitForTimeout(16);
   }
   await page.waitForTimeout(100);
