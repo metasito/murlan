@@ -211,31 +211,18 @@ export const PIP_LAYOUTS: Record<string, PipSpot[]> = {
   ],
 };
 
-export const COURT_RANKS = new Set(["J", "Q", "K"]);
-/** The ranks whose middle is a picture (assets/images/cards/README.md): the courts and the ace. */
-export const PICTURE_RANKS = new Set([...COURT_RANKS, "A"]);
+/** The ranks whose middle is a picture (assets/images/cards/README.md), beside the jokers. */
+export const PICTURE_RANKS = new Set(["J", "Q", "K", "A"]);
 
-interface ArtBox {
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
-}
+/** Where a picture stands, as shares of the card: clear of the index, in the proportions scripts/art/cards/crowned.py frames it in. */
+const PICTURE_BOX = { x0: 0.28, x1: 1, y0: 0.1, y1: 0.92 };
 
-/** Where each picture stands, as shares of the card: beside the index, in the picture's own proportions. */
-export const COURT_ART_BOX: ArtBox = { x0: 0.312, x1: 0.972, y0: 0.125, y1: 0.892 };
-const ACE_ART_BOX: ArtBox = { x0: 0.32, x1: 0.96, y0: 0.27, y1: 0.77 };
-const JOKER_ART_BOX: ArtBox = { x0: 0.312, x1: 0.972, y0: 0.3, y1: 0.729 };
-
-const artRect = (box: ArtBox) => (w: number, h: number) => ({
-  left: w * box.x0,
-  top: h * box.y0,
-  width: w * (box.x1 - box.x0),
-  height: h * (box.y1 - box.y0),
+export const pictureRect = (w: number, h: number) => ({
+  left: w * PICTURE_BOX.x0,
+  top: h * PICTURE_BOX.y0,
+  width: w * (PICTURE_BOX.x1 - PICTURE_BOX.x0),
+  height: h * (PICTURE_BOX.y1 - PICTURE_BOX.y0),
 });
-export const courtArtRect = artRect(COURT_ART_BOX);
-export const aceArtRect = artRect(ACE_ART_BOX);
-export const jokerArtRect = artRect(JOKER_ART_BOX);
 
 // The Joker's index is its word reading down the column, with the filled or open star below it.
 export const JOKER_INDEX = "JOKER";
@@ -249,7 +236,7 @@ export function jokerIndex(w: number, h: number) {
   return { word, starSize, starY: h * JOKER.top + reads + starSize };
 }
 
-/** Ranks drawn as a pip field. Aces and courts are drawn differently. */
+/** Ranks drawn as a pip field. */
 export const PIP_RANKS = Object.keys(PIP_LAYOUTS);
 
 export interface PlacedPip {

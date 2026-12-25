@@ -1,18 +1,29 @@
 # Card face art
 
-The pictures of the courts, aces (`courts/`) and jokers (`jokers/`), one flat picture a card, drawn
-inside the face by `components/CardView.tsx`. `*_blue` and `*_green` are the diamonds and clubs of a
-four-colour deck. Ranks, suits and pips are paths, not pictures.
+One flat picture for each jack, queen, king and ace and for each joker (`faces/`), drawn inside the
+face by `FacePicture` in `components/CardView.tsx`. `*_blue` and `*_green` are the diamonds and clubs
+of a four-colour deck. Ranks, suits and pips are paths, not pictures.
+
+A king wears a tall closed crown of gold, a queen a low open diadem of silver with pearls, a jack a
+cap with a gold feather, each over its enamel suit. An ace is the suit alone. A joker is the star of
+its index in the jester's hat. Without colour vision the jokers are told apart by that index star:
+filled for the coloured joker, open for the black one.
 
 ## Origin
 
-Our own: modelled and rendered for this game in Blender, in the same studio as the menu's figures.
+Our own: modelled and rendered for this game in Blender, under the light of the menu's figures.
 Nothing in them is taken from another deck, font or model, so there is no licence to carry.
 
-They are not baked by `scripts/bake-card-art.mjs` and sit in their own folder,
-so `tests/tooling/cardArt.test.ts` does not expect them. Without colour vision
-the two are told apart by the star under the index: filled for the coloured
-joker, open for the black one.
+## Rendering them anew
+
+With Python 3.13 and `pip install bpy==5.3.1 pillow shapely numpy`, from `scripts/art/cards/`:
+
+    python crowned.py /tmp/faces [NAME ...]        # one render each, 2 to 3 minutes on two cores
+    python finish.py /tmp/faces ../../../assets/images/cards/faces
+
+`studio.py` holds the shapes, the enamel and the light; `crowned.py` the pictures; `finish.py` the
+shadow, the size and the quality. Where a face puts its picture is `PICTURE_BOX` in
+`components/cardFaceModel.ts`.
 
 ## Large backs (`large/`)
 

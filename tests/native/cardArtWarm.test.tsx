@@ -4,6 +4,8 @@
 // module that knows the keys — this pins that the warm-up actually reaches all
 // of them, without keeping a second list of filenames here.
 import { afterEach, describe, it, expect, jest } from "@jest/globals";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
 import React from "react";
 import { Platform } from "react-native";
 import { render } from "@testing-library/react-native";
@@ -11,39 +13,49 @@ import { render } from "@testing-library/react-native";
 import { HeldCardArt } from "@/components/CardView";
 import { CARD_BACK_IDS } from "@/lib/cosmetics";
 
-/** The courts and the aces, and the four-colour deck's own clubs and diamonds. */
-const FACES = 16;
+/** The courts, the aces and the jokers, and what a four-colour deck has of its own among them: its clubs and diamonds. */
+const FACES = 18;
 const FOUR_COLOUR_FACES = 8;
-const JOKERS = 2;
 /** Drawn flat, and as the viewer holds it: in the middle, further out and at the end. */
 const STOCK = 4;
 
 describe("warmCardArt", () => {
-  it("fetches every face picture of both decks, every back and the stock, once per session", () => {
+  it("fetches the pictures of the deck in play, every back and the stock, and the other deck's own once it is turned to", () => {
     const loadAsync = jest.fn((_modules: unknown[]) => Promise.resolve([]));
-    let warm!: () => void;
+    let warm!: (fourColour: boolean) => void;
     jest.isolateModules(() => {
       jest.doMock("expo-asset", () => ({ Asset: { loadAsync } }));
       ({ warmCardArt: warm } = require("@/components/CardView"));
     });
 
-    warm();
-    warm();
-
+    warm(false);
+    warm(false);
     expect(loadAsync).toHaveBeenCalledTimes(1);
-    const [modules] = loadAsync.mock.calls[0];
-    expect(new Set(modules).size).toBe(FACES + FOUR_COLOUR_FACES + JOKERS + CARD_BACK_IDS.length + STOCK);
+    warm(true);
+    warm(true);
+    expect(loadAsync).toHaveBeenCalledTimes(2);
+
+    const [two, four] = loadAsync.mock.calls.map(([modules]) => new Set(modules));
+    const plain = CARD_BACK_IDS.length + STOCK;
+    expect(two.size).toBe(FACES + plain);
+    expect(four.size).toBe(FACES + plain);
+    expect(new Set([...two, ...four]).size).toBe(FACES + FOUR_COLOUR_FACES + plain);
+  });
+
+  it("has no picture on disk that no card draws", () => {
+    const files = readdirSync(join(__dirname, "../../assets/images/cards/faces"));
+    expect(files).toHaveLength(FACES + FOUR_COLOUR_FACES);
   });
 
   it("swallows a rejected load instead of throwing into the table", async () => {
     const loadAsync = jest.fn(() => Promise.reject(new Error("offline")));
-    let warm!: () => void;
+    let warm!: (fourColour: boolean) => void;
     jest.isolateModules(() => {
       jest.doMock("expo-asset", () => ({ Asset: { loadAsync } }));
       ({ warmCardArt: warm } = require("@/components/CardView"));
     });
 
-    expect(() => warm()).not.toThrow();
+    expect(() => warm(false)).not.toThrow();
     // Let the rejection settle so it does not surface as an unhandled one.
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
@@ -59,7 +71,7 @@ describe("HeldCardArt", () => {
     Platform.OS = "android";
     const held = await render(<HeldCardArt />);
     const pictures = held.getAllByTestId("held-art", { includeHiddenElements: true });
-    expect(new Set(pictures.map(({ props }) => JSON.stringify(props.source))).size).toBe(FACES + JOKERS + 1);
+    expect(new Set(pictures.map(({ props }) => JSON.stringify(props.source))).size).toBe(FACES + 1);
     for (const { props } of pictures) expect(props.style).toMatchObject({ width: 1, height: 1 });
     Platform.OS = "ios";
     expect((await render(<HeldCardArt />)).toJSON()).toBeNull();

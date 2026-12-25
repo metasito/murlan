@@ -10,7 +10,7 @@ import {
   CARD_H,
   PIP_LAYOUTS,
   PIP_RANKS,
-  COURT_RANKS,
+  PICTURE_RANKS,
   placedPips,
   pipBox,
   indexBox,
@@ -49,10 +49,9 @@ describe("pip counts", () => {
 
   test("the pip ranks are exactly 2-10 — aces and courts are pictures", () => {
     assert.deepEqual(PIP_RANKS.sort(), ["10", "2", "3", "4", "5", "6", "7", "8", "9"].sort());
-    for (const court of COURT_RANKS) {
-      assert.ok(!(court in PIP_LAYOUTS), `${court} must not draw a pip field`);
+    for (const rank of PICTURE_RANKS) {
+      assert.ok(!(rank in PIP_LAYOUTS), `${rank} must not draw a pip field`);
     }
-    assert.ok(!("A" in PIP_LAYOUTS), "the ace is a picture");
   });
 });
 
