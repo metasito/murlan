@@ -168,9 +168,13 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** A phone draws a suit in a sentence as its emoji, black on the table's black, unless each is asked for as text. */
+const suitsAsText = typeof document === "undefined" ? (words: string) => words.replace(/[♠♥♦♣](?!\uFE0E)/g, "$&\uFE0E") : (words: string) => words;
+const say = (...asked: Parameters<typeof translate>) => suitsAsText(translate(...asked));
+
 /** Translate in the currently active locale. Prefer `useTranslation()` inside components. */
 export function t(key: TranslationKey, params?: TranslationParams): string {
-  return translate(currentLocale, key, params);
+  return say(currentLocale, key, params);
 }
 
 /** Every key that has a `_one` form; tests/ui-rules/i18n.test.ts holds each to its `_other`. */
@@ -212,7 +216,7 @@ function serverPayloadKey(payload: ServerPayload): TranslationKey | null {
 
 export function translateServerPayload(payload: ServerPayload): string {
   const key = serverPayloadKey(payload);
-  if (key) return translate(currentLocale, key, payload.params);
+  if (key) return say(currentLocale, key, payload.params);
   return payload.message ?? t("common.unknownError");
 }
 
@@ -224,7 +228,7 @@ export function useTranslation() {
   const locale = useSyncExternalStore(subscribe, getLocale, () => DEFAULT_LOCALE);
 
   const tBound = useCallback(
-    (key: TranslationKey, params?: TranslationParams) => translate(locale, key, params),
+    (key: TranslationKey, params?: TranslationParams) => say(locale, key, params),
     [locale]
   );
   const tnBound = useCallback(
@@ -235,7 +239,7 @@ export function useTranslation() {
   const translateServerPayloadBound = useCallback(
     (payload: ServerPayload) => {
       const key = serverPayloadKey(payload);
-      if (key) return translate(locale, key, payload.params);
+      if (key) return say(locale, key, payload.params);
       return payload.message ?? tBound("common.unknownError");
     },
     [locale, tBound]

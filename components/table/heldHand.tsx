@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
+import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withSequence, withTiming } from "react-native-reanimated";
 import { between, handShift, heldFan, REST, stayed, stoodIn, type HeldFan } from "@/components/fanGeometry";
 import { keyScale, seatDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
@@ -13,6 +13,9 @@ import { beatFor, type HandState } from "./handBeats";
 import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
 import { boxStyle } from "@/components/boxStyle";
+
+/** iOS draws a view in perspective soft for as long as one it stands in is scaled: there each back takes the hand's scale into its own transform. */
+const EACH_NEARER = Platform.OS === "ios";
 
 /** How far up a hand is held while its seat is on move. */
 const HELD_READY = 1;
@@ -93,9 +96,10 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
     const standing = left && now < 1 ? backs.map(({ corners }, i) => ({ corners: corners.map((c, k) => between(left[i].corners[k], c, now) as [number, number]) })) : backs;
     return fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, standing, handShift({ lift: lift.value, low: low.value }, u), true);
   });
+  const nearer = useDerivedValue(() => handShift({ lift: lift.value, low: low.value }, u).s);
   const posed = useAnimatedStyle(() => {
     const { s, dy } = handShift({ lift: lift.value, low: low.value }, u);
-    return { transform: [{ translateY: dy }, { scale: s }] };
+    return { transform: EACH_NEARER ? [{ translateY: dy }] : [{ translateY: dy }, { scale: s }] };
   });
   const middle = seatDisc(scale, side) / 2;
   return (
@@ -107,7 +111,7 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
     >
       {shadow && <View testID="seat-hand-shadow" style={[styles.shadow, boxStyle(shadow)]} />}
       {backs.map((back, i) => (
-        <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} backId={backId} zIndex={i} down={state.passed} />
+        <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} nearer={EACH_NEARER ? nearer : undefined} backId={backId} zIndex={i} down={state.passed} />
       ))}
     </Animated.View>
   );

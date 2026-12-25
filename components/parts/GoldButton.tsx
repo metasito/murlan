@@ -132,7 +132,8 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   fills: { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" },
-  hugs: { flex: 1 },
+  // Not `flex: 1`: Yoga gives that a basis of 0, so on a phone the key has no height of its own.
+  hugs: { flexGrow: 1 },
   face: { alignItems: "center", justifyContent: "center" },
   text: { fontFamily: Font.display, textAlign: "center" },
 });

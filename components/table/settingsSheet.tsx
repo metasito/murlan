@@ -23,6 +23,7 @@ import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useMoreBelow } from "@/components/useMoreBelow";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
+import { hapticsAvailable } from "@/lib/platform";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yDialog, a11yHidden, a11yTabStop, useFocusTrap } from "@/lib/a11y";
 
@@ -210,7 +211,8 @@ const sheetStyles = StyleSheet.create({
     minHeight: 0,
     overflow: "hidden",
   },
-  switch: { flexGrow: 1 },
+  // A phone has one row more in the other column, which these would stretch to match.
+  switch: { flexGrow: hapticsAvailable ? 0 : 1 },
   exitKey: { marginTop: "auto" },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },

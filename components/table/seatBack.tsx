@@ -44,12 +44,14 @@ function placed(back: HeldBack): ViewStyle {
 const drawnBy = (matrix: number[]) => (ANDROID ? matrix : flattened(matrix));
 
 /** One back in a seat's hand; `zIndex` is its place in the hand's own paint order. Web stacks its art and its light in one element's backgrounds; React Native's gradients take no image layer, so there the art lies under one overlay carrying the light. */
-export const SeatBack = memo(function SeatBack({ id, back, left, closed, backId, zIndex, down }: {
+export const SeatBack = memo(function SeatBack({ id, back, left, closed, nearer, backId, zIndex, down }: {
   id: string;
   back: HeldBack;
   /** Where it stood in the hand before cards left it, and how far it has closed up from there. */
   left: Pick<HeldBack, "matrix"> | undefined;
   closed: SharedValue<number>;
+  /** How much larger its hand is held about the grip, where the hand's own view does not draw it so. */
+  nearer: SharedValue<number> | undefined;
   backId: CardBackId;
   zIndex: number;
   /** Its seat has passed: a shade darker. */
@@ -61,7 +63,10 @@ export const SeatBack = memo(function SeatBack({ id, back, left, closed, backId,
   const to = useMemo(() => drawnBy(back.matrix), [back]);
   const from = useMemo(() => (left ? drawnBy(left.matrix) : null), [left]);
   const standing = useAnimatedStyle(() => {
-    const matrix = from ? between(from, to, closed.value) : to;
+    const stands = from ? between(from, to, closed.value) : to;
+    const s = nearer ? nearer.value : 1;
+    // Rows x and y: its middle is on the grip, so this is the hand's own scale.
+    const matrix = s === 1 ? stands : stands.map((v, i) => (i % 4 < 2 ? v * s : v));
     // React Native Web writes `matrix` as a 2D `matrix()`; the 16 numbers are CSS's `matrix3d`.
     return { transform: [WEB ? ({ matrix3d: matrix } as never) : { matrix }] };
   });
