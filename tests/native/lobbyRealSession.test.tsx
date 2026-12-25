@@ -138,6 +138,15 @@ describe('Start in the lobby, against the real session', () => {
     expect(mockReplace).not.toHaveBeenCalled();
     await view.unmount();
   });
+
+  it('takes one start only, though the room stands on while the table is made', async () => {
+    await mount(<LobbyScreen />);
+    await waitFor(() => expect(screen.getAllByLabelText(locale['lobby.start'])[0]).toBeEnabled());
+    await start();
+    await start();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(locale['lobby.replaceSavedTitle'])).toBeNull();
+  });
 });
 
 describe('who sits at the table of the lobby', () => {

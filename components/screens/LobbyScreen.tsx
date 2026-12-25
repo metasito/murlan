@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { landingOf, toTable } from "@/components/rooms/flightPlan";
@@ -20,7 +20,10 @@ export function LobbyScreen() {
   const { setupGame, hasSavedGame, bootSettled } = useLocalSession();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
+  // The room stands on, and can be pressed, while the table is made; by then the game just set up is a saved one.
+  const started = useRef(false);
   const startGame = () => {
+    started.current = true;
     toTable(() => {
       setupGame(setup.players, setup.gameMode, setup.matchLength);
       router.replace("/game", { inTransition: true });
@@ -28,6 +31,7 @@ export function LobbyScreen() {
   };
 
   const start = () => {
+    if (started.current) return;
     if (!hasSavedGame) {
       startGame();
       return;
