@@ -119,7 +119,7 @@ export const en = {
   "auth.whyRanking": "Sign in to see the ranking",
   "auth.whyHistory": "Sign in to look back at your matches",
   "auth.tabLogin": "Sign in",
-  "auth.tabRegister": "Create account",
+  "auth.tabRegister": "Sign up",
   "auth.usernameLabel": "Username",
   "auth.usernameA11yHint": "Enter your username to sign in or create an account",
   "auth.emailLabel": "Email",
@@ -129,7 +129,7 @@ export const en = {
   "auth.showPasswordA11yLabel": "Show password",
   "auth.hidePasswordA11yLabel": "Hide password",
   "auth.submitLogin": "Sign in",
-  "auth.submitRegister": "Create account",
+  "auth.submitRegister": "Sign up",
   "auth.usernameRule": "{{min}} to {{max}} characters: letters, numbers and underscores.",
   "auth.passwordRule": "At least {{min}} characters. Common passwords are refused.",
   "auth.missingFields": "Enter a username and password",
@@ -185,7 +185,6 @@ export const en = {
   "recover.codePlaceholder": "Paste the code here",
   "recover.codeA11yLabel": "Reset code",
   "recover.newPasswordLabel": "New password",
-  "recover.resetSubmit": "Reset password",
   "recover.resetSaving": "Saving…",
   "recover.missingFields": "Enter the code and a new password",
   "recover.resetFailed": "The password could not be reset. Try again.",
@@ -303,7 +302,7 @@ export const en = {
   // ---------------------------------------------------------- offlineBanner.*
   "home.serverSilent": "The server is not answering",
   "offlineBanner.text": "No internet",
-  "offlineBanner.homeBody": "You can play against the bots until you're back online.",
+  "offlineBanner.homeBody": "You can still play against the bots.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Session opened elsewhere",

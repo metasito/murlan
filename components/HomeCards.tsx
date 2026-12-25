@@ -82,9 +82,6 @@ const PERSPECTIVE = 7;
 const NAME_SHADE_TOP = "38%";
 const NAME_SHADE_FOOT = "70%";
 const NAME_LEADING = 1.06;
-const REASON_SIZE = 0.62;
-/** The reason's face is wider than the name's. */
-const REASON_W = 0.8;
 const UNREACHABLE_DIM = 0.3;
 const SHADE_OPACITY = 0.8;
 /** The bright panel comes in once a card is this far back, and the short object takes over there. */
@@ -128,7 +125,7 @@ export interface HomeCardFace {
   /** Who is asking the player in: while the card is in front it is their portrait. */
   guest?: string;
   /** Said under the name of a card that cannot be reached now. */
-  unreachable?: string;
+  unreachable?: boolean;
 }
 
 function HomeCardView({ face, index, turn, deal, held, field, flight, heroFlies }: { held: Held; face: HomeCardFace; index: number; turn: SharedValue<number>; deal: SharedValue<number>; field: CardField; flight: Flight; heroFlies: boolean }) {
@@ -139,7 +136,7 @@ function HomeCardView({ face, index, turn, deal, held, field, flight, heroFlies 
   const art = ART[face.mode];
   const panel = Menu.panel[face.mode];
   const bust = art.short !== undefined;
-  const blocked = face.unreachable !== undefined;
+  const blocked = !!face.unreachable;
   // Upright only a waiting card's head shows, which its name fills: the thing on it would be cut in two.
   const upright = name.top !== undefined;
   const pose = useDerivedValue(() => cardPose({ places, arc }, placesBehind(index, turn.get())));
@@ -213,7 +210,6 @@ function HomeCardView({ face, index, turn, deal, held, field, flight, heroFlies 
 
   const fontScale = useFontScale();
   const size = nameSize(face.name, { w: name.w, size: name.size * Math.max(1, fontScale) });
-  const reasonSize = nameSize(face.unreachable?.split(" ") ?? face.name, { w: name.w * REASON_W, size: size * REASON_SIZE });
   const inner = w * (1 - 2 * WINDOW);
   return (
     <Animated.View style={[styles.layer, paint]}>
@@ -273,14 +269,6 @@ function HomeCardView({ face, index, turn, deal, held, field, flight, heroFlies 
             <Text allowFontScaling={false} style={[styles.nameText, { fontSize: size, lineHeight: size * NAME_LEADING }]}>
               {face.name.join("\n")}
             </Text>
-            {face.unreachable ? (
-              <Text
-                allowFontScaling={false}
-                style={[styles.reason, { fontSize: reasonSize, lineHeight: reasonSize * NAME_LEADING }]}
-              >
-                {face.unreachable}
-              </Text>
-            ) : null}
           </View>
         </Animated.View>
       </Animated.View>
@@ -348,7 +336,7 @@ export function HomeCards({
     press.set(reduceMotion ? 0 : withSpring(0, Motion.spring.release));
   };
   const perCard = field.w * DRAG_PER_CARD * zoom;
-  const blocked = cards.map((card) => card.unreachable !== undefined);
+  const blocked = cards.map((card) => !!card.unreachable);
 
   useLayoutEffect(() => {
     if (frontAt(aim.get()) === front) return;
@@ -446,5 +434,4 @@ const styles = StyleSheet.create({
   nameShade: { position: "absolute", left: 0, right: 0 },
   name: { position: "absolute" },
   nameText: { fontFamily: Font.title, color: Menu.words },
-  reason: { fontFamily: Font.small, color: Menu.words },
 });

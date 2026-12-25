@@ -178,7 +178,6 @@ export const it: Record<keyof typeof en, string> = {
   "recover.codePlaceholder": "Incolla qui il codice",
   "recover.codeA11yLabel": "Codice di reimpostazione",
   "recover.newPasswordLabel": "Nuova password",
-  "recover.resetSubmit": "Reimposta password",
   "recover.resetSaving": "Salvataggio…",
   "recover.missingFields": "Inserisci il codice e una nuova password",
   "recover.resetFailed": "Non è stato possibile reimpostare la password. Riprova.",
@@ -296,7 +295,7 @@ export const it: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------- offlineBanner.*
   "home.serverSilent": "Il server non risponde",
   "offlineBanner.text": "Senza Internet",
-  "offlineBanner.homeBody": "Puoi giocare contro i bot finché torna la connessione.",
+  "offlineBanner.homeBody": "Intanto puoi giocare contro i bot.",
 
   // -------------------------------------------------------- sessionReplaced.*
   // The body copy is server.SESSION_REPLACED — the server says why.

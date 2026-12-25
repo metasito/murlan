@@ -8,7 +8,8 @@ import { HomeBackdrop, warmRooms } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
-import { homeLayout, nameSize, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
@@ -70,19 +71,12 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
   const body = t("offlineBanner.homeBody");
   const text = NOTICE_TEXT * Math.max(1, layout.k);
   const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
-  const { h, title: titleSize } = layout.words;
-  // The waiting cards say it too, so a short window keeps the sentence.
-  const titled = h - titleSize * TITLE_LEADING >= NOTICE_LINES * size.lineHeight;
+  const { w, lineW } = layout.words;
   return (
-    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.w }}>
+    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(w, Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
-      {titled && (
-        <Text style={[styles.noticeTitle, size]} {...a11yHidden()}>
-          {title}
-        </Text>
-      )}
       <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
-        {body}
+        <Text style={styles.noticeTitle}>{title}.</Text> {body}
       </Text>
     </View>
   );
@@ -98,14 +92,15 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const said = t("home.inviteWaiting", { name: from });
   const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
   const { title, w } = layout.words;
-  const fits = nameSize([said], { w, size: title });
-  const size = Math.max(title * INVITE_LEAST, fits);
+  const fits = fitSize(said.length, w, { letter: INVITE_LETTER, least: 0, full: title });
+  // A long name goes over to a line of its own: the two stand in the height of a title.
+  const size = fits >= title * INVITE_LEAST ? fits : fitSize(from.length, w, { letter: INVITE_LETTER, least: FontSize.xs, full: title / 2 });
   const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
   return (
     <>
     <A11yStatus label={said} />
     <View testID="home-invite" style={{ minHeight: title * TITLE_LEADING }} {...a11yGroup(said)}>
-      <View style={[styles.inviteLine, { gap: size * INVITE_SPACE }]} {...a11yHidden()}>
+      <View style={[styles.inviteLine, { columnGap: size * INVITE_SPACE }]} {...a11yHidden()}>
         {!!before && <Text numberOfLines={1} style={[styles.inviteText, line]}>{before}</Text>}
         <Text numberOfLines={1} style={[styles.inviteText, styles.inviteName, line]}>{from}</Text>
         {!!after && <Text numberOfLines={1} style={[styles.inviteText, line]}>{after}</Text>}
@@ -360,7 +355,7 @@ export default function HomeScreen() {
       mode,
       name: nameLines(t(HOME_MODES[mode].title), layout.cards.name.lines),
       label: reason ? `${label[mode]}. ${reason}` : label[mode],
-      unreachable: unreachable ? lost : undefined,
+      unreachable,
       guest: mode === "friends" && !offline ? invite?.from : undefined,
     };
   });
@@ -397,7 +392,7 @@ export default function HomeScreen() {
         </Animated.View>
         <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arriving]}>
           <HomeWords words={words} front={front} turn={turn} layout={layout} flight={flight} />
-          <HomeActionButton set={actionSet(actionText, !plain, layout.k)} label={actionLabel} box={layout.action} k={layout.k} flight={flight} onPress={() => whenHome(act)} />
+          <HomeActionButton set={actionSet(actionText, layout.k)} label={actionLabel} box={layout.action} k={layout.k} flight={flight} onPress={() => whenHome(act)} />
           <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, linksGone]}>
             <HomeLinks
               layout={layout}
@@ -427,7 +422,7 @@ export default function HomeScreen() {
           flight={flight}
           shown={!!trip}
           leaving={trip?.way === "out"}
-          was={actionSet(actionText, !plain, layout.k)}
+          was={actionSet(actionText, layout.k)}
           {...pressed}
         />
       ) : null}
@@ -460,14 +455,19 @@ const ARRIVE_AFTER = 0.3;
 /** Where the logo goes as the camera passes it, in windows, how far it turns, and how much larger it grows. */
 const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
-const NOTICE_TEXT = 13;
+const NOTICE_TEXT = 14;
 const NOTICE_LEADING = 1.25;
-const NOTICE_LINES = 4;
+/** It fills its lines, where the sentence of a way to play ends short of the front card by itself. */
+const NOTICE_W = 0.88;
+/** Narrower than this it takes a fourth line, which has no room on a small phone. */
+const NOTICE_EMS = 11;
 const WORD_KEY_H = 38;
-/** The invitation is never set smaller than this share of a title, and its spaces, in its own font size. */
+/** The invitation keeps to one line down to this share of a title, and its spaces, in its own font size. */
 const INVITE_LEAST = 0.6;
 const INVITE_SPACE = 0.25;
-/** Stands for the inviter in the sentence, so that a long name gives way and the rest does not. */
+/** A letter's share of its size in the title's face, capitals and digits among them. */
+const INVITE_LETTER = 0.62;
+/** Stands for the inviter in the sentence, so that a long name goes over to a line of its own. */
 const NAME_HERE = "\u0000";
 const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map((words) => words.trim());
 /** Home has been still for this long before it fetches what it does not show yet. */
@@ -490,8 +490,8 @@ const styles = StyleSheet.create({
 
   noticeTitle: { fontFamily: Font.small, color: Menu.words },
   noticeText: { fontFamily: Font.textStrong, color: Menu.line },
-  inviteLine: { flexDirection: "row" },
-  inviteName: { flexShrink: 1 },
+  inviteLine: { flexDirection: "row", flexWrap: "wrap" },
+  inviteName: { maxWidth: "100%" },
   inviteText: { flexShrink: 0, fontFamily: Font.display, color: Menu.words },
   wordKey: { alignSelf: "flex-start" },
   wordKeyText: { paddingHorizontal: Spacing.md },
