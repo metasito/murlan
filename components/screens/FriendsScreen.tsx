@@ -29,7 +29,7 @@ import { useTranslation } from "@/lib/i18n";
 import { markStale, queryKey, useApi, type ApiKey, type ListRead, type Row } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
-import { Colors, FontSize, Reading, Spacing, Type } from "@/lib/theme";
+import { Colors, FontSize, Reading, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import { useInFront } from "@/lib/useInFront";
 
@@ -40,15 +40,16 @@ const PLACES = 4;
 const IN_VIEW = 6;
 const W = { least: 100, most: 150, wide: 600 };
 const ONLINE_DOT = 8;
-/** Under a title row, for one line that is not always there. */
+/** Under a title row, for one line that is not always there, and what it takes with a key in it. */
 const LINE_H = 24;
+const KEY_LINE_H = TOUCH_TARGET_MIN;
 
 /** The figures' width: lying down as many as fit in one row, otherwise in columns. */
 /** `places`: how many there are to see at least, so that a row begun is whole. */
-function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number): { row: boolean; w: number; places: number } {
-  const row = lying && text === 1 && figureWidth(h - LINE_H) < W.most;
+function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number } {
+  const row = lying && text === 1 && figureWidth(h - line) < W.most;
   const cut = (n: number) => (across - FIGURE_APART * (n - 1)) / n;
-  if (row) return { row, places: PLACES, w: Math.min(figureWidth(h - LINE_H), cut(Math.min(IN_VIEW, Math.max(PLACES, count)))) };
+  if (row) return { row, places: PLACES, w: Math.min(figureWidth(h - line), cut(Math.min(IN_VIEW, Math.max(PLACES, count)))) };
   const least = across > W.wide ? W.most : W.least;
   const abreast = Math.max(2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
   return { row, places: Math.ceil(Math.max(PLACES, count) / abreast) * abreast, w: Math.min(W.most, cut(abreast)) };
@@ -300,10 +301,10 @@ export function FriendsScreen() {
   const loading = lists.some((list) => list.isLoading);
   const online = friends.filter((friend) => onlineIds.has(friend.id));
   const count = (searchResult ? 1 : 0) + gameInvites.length + requests.length + friends.length + sentRequests.length;
-  const { row, w, places } = figureSize(page, text, count);
   // One failure for the page, whichever of its lists did not come.
   const failed = lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
+  const { row, w, places } = figureSize(page, text, count, failed.length > 0 && !loading ? KEY_LINE_H : LINE_H);
   const nobody = !loading && count === 0;
   const field = adding ?? (nobody && failed.length === 0);
   // Gold is the most urgent thing there is to do here, and nothing else.

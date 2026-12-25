@@ -215,12 +215,12 @@ const DESIGNED = { width: 1152, height: 720 };
 test("a menu and its dialog are drawn larger on a desktop, and a drag still follows the pointer", async ({ page, baseURL }) => {
   await page.setViewportSize(DESIGNED);
   await openApp(page, baseURL!);
-  const play = page.getByRole("button", { name: "Gioca contro i bot" });
+  const play = page.getByTestId("home-hero");
   const small = (await play.boundingBox())!;
   await page.setViewportSize(HD);
   await settled(page, SETTLE_CEILING_MS);
   const large = (await play.boundingBox())!;
-  // Home's hand is as wide as its window allows, at either size.
+  // Home's words are as wide as its window allows, at either size.
   expect(large.height / small.height).toBeCloseTo(HD.width / DESIGNED.width, 1);
   expect(large.width / small.width).toBeCloseTo(HD.width / DESIGNED.width, 1);
   const reach = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);

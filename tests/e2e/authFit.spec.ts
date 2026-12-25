@@ -19,10 +19,24 @@ const HALF_PT = 0.5;
 async function overflow(el: Locator, within: Locator): Promise<number> {
   const outer = (await within.boundingBox())!;
   const { own, words } = await el.evaluate((node) => {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const plain = ({ left, right, top, bottom }: DOMRect) => ({ left, right, top, bottom });
-    return { own: plain(node.getBoundingClientRect()), words: plain(range.getBoundingClientRect()) };
+    // Word by word: the space a line breaks at hangs out over its end and draws nothing.
+    const rects: DOMRect[] = [];
+    const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    for (let text = texts.nextNode(); text; text = texts.nextNode())
+      for (const { index, 0: word } of text.textContent!.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, index);
+        range.setEnd(text, index + word.length);
+        rects.push(range.getBoundingClientRect());
+      }
+    const { left, right, top, bottom } = node.getBoundingClientRect();
+    const words = {
+      left: Math.min(...rects.map((r) => r.left)),
+      right: Math.max(...rects.map((r) => r.right)),
+      top: Math.min(...rects.map((r) => r.top)),
+      bottom: Math.max(...rects.map((r) => r.bottom)),
+    };
+    return { own: { left, right, top, bottom }, words };
   });
   const box = { left: outer.x, right: outer.x + outer.width, top: outer.y, bottom: outer.y + outer.height };
   return Math.max(

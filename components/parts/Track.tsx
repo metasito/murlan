@@ -41,6 +41,8 @@ const NEARLY = 0.9;
 /** How much of two lines a label's words can fill, breaking only between them. */
 const TWO_LINES_FULL = 0.8;
 const DETAIL_GAP = 3;
+/** Between a label of several words and each end of its key: on less it goes over two lines. */
+const AIR = 6;
 
 /** Shorter than this is a number, set larger. */
 const DIGITS = 3;
@@ -72,11 +74,13 @@ function cutsOf(options: readonly TrackOption<unknown>[]): number[] {
   return [0, ...wants.map((want) => (at += (1 - BY_WORDS) / options.length + (BY_WORDS * want) / all))];
 }
 
-function Words({ option, size, k, ink }: { option: TrackOption<unknown>; size: ReturnType<typeof sizesOf>; k: number; ink: string }) {
+function Words({ option, size, w, k, ink }: { option: TrackOption<unknown>; size: ReturnType<typeof sizesOf>; /** The key's. */ w: number; k: number; ink: string }) {
+  const { label } = option;
+  const maxWidth = label.includes(" ") ? Math.max(w - 2 * AIR * k, longestWord(label) * LETTER.word * size.label) : undefined;
   return (
     <>
-      <Text {...a11yHidden()} numberOfLines={2} adjustsFontSizeToFit style={[styles.label, { fontSize: size.label, lineHeight: size.label * LEADING, color: ink }]}>
-        {option.label}
+      <Text {...a11yHidden()} numberOfLines={2} adjustsFontSizeToFit style={[styles.label, { maxWidth, fontSize: size.label, lineHeight: size.label * LEADING, color: ink }]}>
+        {label}
       </Text>
       {option.detail ? (
         <Text {...a11yHidden()} numberOfLines={size.detailLines} adjustsFontSizeToFit style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k, color: ink }]}>
@@ -194,7 +198,7 @@ export function Track<T extends string | number>({
             style={[styles.option, { left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }]}
           >
             <View style={[styles.words, { maxWidth: box.w }]}>
-              <Words option={option} size={size} k={k} ink={i === chosen && !sliding ? Enamel.ivory.ink : Enamel.track.ink} />
+              <Words option={option} size={size} w={box.w} k={k} ink={i === chosen && !sliding ? Enamel.ivory.ink : Enamel.track.ink} />
             </View>
           </Pressable>
         );
@@ -206,7 +210,7 @@ export function Track<T extends string | number>({
               const box = boxOf(i);
               return (
                 <View key={String(option.value)} style={[styles.printed, { left: box.x, top: box.y - pad, width: box.w, height: rowH }]}>
-                  <Words option={option} size={size} k={k} ink={Enamel.ivory.ink} />
+                  <Words option={option} size={size} w={box.w} k={k} ink={Enamel.ivory.ink} />
                 </View>
               );
             })}

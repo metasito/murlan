@@ -146,7 +146,7 @@ export function InviteSheet({
 const styles = StyleSheet.create({
   card: { maxWidth: SHEET_W },
   toEdges: { marginHorizontal: -Spacing.lg },
-  friends: { gap: FIGURE_APART, paddingHorizontal: Spacing.lg },
+  friends: { flexGrow: 1, justifyContent: "center", gap: FIGURE_APART, paddingHorizontal: Spacing.lg },
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
   words: { flex: 1, alignItems: "flex-start", gap: Spacing.xxs },
   label: { fontFamily: Font.title, fontSize: FontSize.md, color: Enamel.slab.ink },

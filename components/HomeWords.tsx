@@ -5,6 +5,7 @@ import { placesBehind, TITLE_LEADING, type HomeLayout } from "@/components/homeC
 import { atHome, beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { Font, Menu } from "@/lib/theme";
+import { along } from "@/lib/timeline/easing";
 
 const LINE_LEADING = 1.35;
 /** A line of text has this much air of its own above its letters, in its own size. */
@@ -12,6 +13,8 @@ const LINE_AIR = 0.27;
 /** How far the words go for one card turned, in the design's points, and the share of that turn after which they are gone: the next ones come only then. */
 const TRAVEL = 36;
 const GONE = 0.48;
+/** The share of home's own way out by which the sentence is gone: the room's title comes up where it stood. */
+const WORDS_GONE = 0.25;
 
 export interface HomeWording {
   title: string | ReactNode;
@@ -21,7 +24,7 @@ export interface HomeWording {
 
 function Wording({ wording, index, front, turn, layout, flight }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
   const titled = useAnimatedStyle(() => ({ opacity: atHome(flight) }));
-  const lined = useAnimatedStyle(() => ({ opacity: flight.to.get() === "room" ? 1 - beatAt("home", flight.clock.get(), flight.heading.get()) : atHome(flight) }));
+  const lined = useAnimatedStyle(() => ({ opacity: flight.to.get() === "room" ? 1 - along(beatAt("home", flight.clock.get(), flight.heading.get()), 0, WORDS_GONE) : atHome(flight) }));
   const { title, under, line, lineW } = layout.words;
   const slide = useAnimatedStyle(() => {
     const u = placesBehind(index, turn.get());
