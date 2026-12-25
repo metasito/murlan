@@ -129,7 +129,7 @@ export const sq: Record<keyof typeof en, string> = {
   "auth.whyHistory": "Hyr për të parë sërish ndeshjet e tua",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
-  "auth.usernameLabel": "Emri i përdoruesit",
+  "auth.usernameLabel": "Përdoruesi",
   "auth.usernameA11yHint": "Shkruaj emrin e përdoruesit për të hyrë ose për të krijuar llogari",
   "auth.emailLabel": "Email",
   "auth.emailA11yHint": "Shkruaj email-in për të krijuar llogari",

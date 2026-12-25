@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   /** The gold and the red key speak in the face of `GoldButton`. */
   main: { fontFamily: Font.display },
   loading: { opacity: Opacity.disabled },
-  reason: { ...Type.caption, textAlign: 'center', marginTop: Spacing.xxs },
+  reason: { ...Type.body, textAlign: 'center', marginTop: Spacing.xxs },
 });
 
 const sizeStyles = StyleSheet.create({

@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   figures: { flexDirection: "row", gap: FIGURES_GAP, paddingTop: HAT, marginHorizontal: Spacing.xs, width: MOST * FIGURE + (MOST - 1) * FIGURES_GAP },
   words: { flex: 1, minWidth: 0, gap: Spacing.xxs },
   names: { ...Type.bodyStrong, lineHeight: FontSize.sm * 1.2 },
-  when: { ...Type.caption, color: Colors.textSecondary },
+  when: Type.body,
   points: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
   brought: { minWidth: POINTS_W, alignItems: "flex-end" },
   lost: { color: Colors.loss },

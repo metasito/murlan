@@ -172,5 +172,5 @@ const styles = StyleSheet.create({
   name: { ...Type.bodyStrong, flexShrink: 1 },
   nameLocked: { color: Colors.textSecondary },
   desc: { ...Type.body, color: Colors.text, lineHeight: FontSize.sm * 1.2 },
-  when: { ...Type.caption, color: Colors.textSecondary },
+  when: Type.body,
 });
