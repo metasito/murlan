@@ -38,6 +38,8 @@ interface MenuFrameProps {
    * brings its own avoidance, and this one would move the screen behind it.
    */
   avoidsKeyboard?: boolean;
+  /** The end is near, for a page that has more to draw. */
+  onNear?: () => void;
   scrollRef?: React.Ref<ScrollViewInstance>;
   /** On the scroller, for a screen whose tests know it by its own name. */
   scrollTestID?: string;
@@ -51,7 +53,7 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
   const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
@@ -75,6 +77,11 @@ export function MenuFrame({ children, header, aside: thing, open = false, head, 
       automaticallyAdjustKeyboardInsets
       showsVerticalScrollIndicator={false}
       {...scroller}
+      onScroll={(e) => {
+        scroller.onScroll(e);
+        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+        if (contentSize.height - contentOffset.y < 2 * layoutMeasurement.height) onNear?.();
+      }}
     >
       {of}
     </ScrollView>

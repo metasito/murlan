@@ -13,6 +13,7 @@ export function PagedRow({ w, abreast, middle, children }: { w: number; abreast:
   const { left, right } = usePage();
   const reduceMotion = usePrefersReducedMotion();
   const row = useRef<ScrollViewInstance>(null);
+  const [seen, setSeen] = useState(0);
   const [at, setAt] = useState(0);
   const figures = React.Children.toArray(children.props.children);
   const step = w + FIGURE_APART;
@@ -24,6 +25,7 @@ export function PagedRow({ w, abreast, middle, children }: { w: number; abreast:
     place.current = here;
   });
   useEffect(() => row.current?.scrollTo({ x: place.current * step, animated: false }), [step]);
+  const upTo = Math.max(here, seen) + 2 * abreast;
   const turn = (by: 1 | -1) => row.current?.scrollTo({ x: Math.max(0, Math.min(last, here + by * abreast)) * step, animated: !reduceMotion });
   const key = (by: 1 | -1) => (
     <View style={[styles.key, { top: middle - TOUCH_TARGET_MIN / 2 }, by < 0 ? { left: -(left + TOUCH_TARGET_MIN) / 2 } : { right: -(right + TOUCH_TARGET_MIN) / 2 }]}>
@@ -39,12 +41,16 @@ export function PagedRow({ w, abreast, middle, children }: { w: number; abreast:
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}
-        onScroll={(e) => setAt(Math.round(e.nativeEvent.contentOffset.x / step))}
+        onScroll={(e) => {
+          const now = Math.round(e.nativeEvent.contentOffset.x / step);
+          setAt(now);
+          setSeen((most) => Math.max(most, now));
+        }}
         style={[styles.row, { width: abreast * step }]}
         testID="paged-row"
       >
         {figures.map((figure, i) => (
-          <View key={React.isValidElement(figure) ? figure.key : i} style={styles.place}>{figure}</View>
+          <View key={React.isValidElement(figure) ? figure.key : i} style={[styles.place, { width: step }]}>{i < upTo && figure}</View>
         ))}
       </ScrollView>
       {here > 0 && key(-1)}
@@ -54,7 +60,7 @@ export function PagedRow({ w, abreast, middle, children }: { w: number; abreast:
 }
 
 const styles = StyleSheet.create({
-  row: { flexGrow: 0, alignSelf: "center" },
+  row: { flexGrow: 0, alignSelf: "flex-start", marginLeft: -FIGURE_APART / 2 },
   place: { paddingHorizontal: FIGURE_APART / 2 },
   key: { position: "absolute" },
 });

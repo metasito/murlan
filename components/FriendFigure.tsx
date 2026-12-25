@@ -20,20 +20,29 @@ const KEY_FACE = 36;
 /** What is left of a frame's light where its player is not here. */
 const AWAY = 0.45;
 export const FIGURE_APART = 14;
+const edgeAt = (w: number) => w * (HAT + FRAME_TALL) - TOUCH_TARGET_MIN / 2;
 
 /** How wide a friend's figure is where it has this height for all of it. */
 export const figureWidth = (h: number) => (h - WORDS_H - UNDER_KEY) / (FRAME_TALL + HAT);
 
 /** The one thing to do with a friend, on the lower edge of their frame. */
-export function FrameKey({ label, words, done = false, plain = false, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; plain?: boolean; disabled?: boolean; onPress: () => void }) {
-  const gold = !plain && !done;
-  const ink = gold ? Enamel.gold.ink : Enamel.slab.ink;
+export function FrameKey({ label, words, done = false, tone = "ivory", wide = false, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** From edge to edge of the frame. */ wide?: boolean; disabled?: boolean; onPress: () => void }) {
+  const of = done ? "dark" : tone;
+  const ink = of === "dark" ? Enamel.slab.ink : Enamel[of].ink;
   return (
-    <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={gold} face={KEY_FACE} style={styles.key}>
+    <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={[styles.key, wide && styles.wide]}>
       {done ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
     </SlabKey>
   );
 }
+
+/** Nobody's place in a row of figures, as tall as one of them; `stands` on its lower edge. */
+export const FigurePlace = ({ w, stands, children }: { w: number; stands?: ReactNode; children: ReactNode }) => (
+  <View style={{ width: w, paddingTop: w * HAT, minHeight: w * (HAT + FRAME_TALL) + UNDER_KEY + WORDS_H }}>
+    {children}
+    {stands && <View pointerEvents="box-none" style={[styles.edge, { top: edgeAt(w) }]}>{stands}</View>}
+  </View>
+);
 
 /**
  * Somebody who is not at a table: their figure, their name and one line about them. Where they are not
@@ -86,7 +95,7 @@ export function FriendFigure({
         <View style={box}>{figure}</View>
       )}
       {children && (
-        <View pointerEvents="box-none" style={[styles.edge, { top: w * (HAT + FRAME_TALL) - TOUCH_TARGET_MIN / 2 }]}>
+        <View pointerEvents="box-none" style={[styles.edge, { top: edgeAt(w) }]}>
           {children}
         </View>
       )}
@@ -103,4 +112,5 @@ const styles = StyleSheet.create({
   state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, color: Enamel.track.ink },
   edge: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
   key: { flexGrow: 1, flexBasis: 0, marginHorizontal: Spacing.slim },
+  wide: { marginHorizontal: 0 },
 });
