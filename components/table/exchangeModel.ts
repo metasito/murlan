@@ -241,7 +241,7 @@ interface Trade { seat: number; place: number }
 
 /** What the exchange's slab says: a card passed between two players, or somebody who chooses, or cannot. */
 export type ExchangeSays =
-  | { kind: "pass"; ends: [Trade, Trade]; sentence: string; sentenceID?: string; note: PillNote | null; /** Nothing is on its way across the words' place. */ said: boolean }
+  | { kind: "pass"; ends: [Trade, Trade]; sentence: string; sentenceID?: string; note: PillNote | null; /** Nothing is on its way across the words' place. */ said: boolean; /** Its card is off into the hand under it. */ closes: boolean }
   | { kind: "ask"; who: Trade; /** The choice is open. */ asks: boolean; sentence: string; note: PillNote | null };
 
 /** The slab for what is shown, null while a deal still runs. `across` says how far to the right a seat's player sits, so that each stands at the slab's end nearer to them. */
@@ -263,9 +263,8 @@ export function exchangeSays(input: {
   if (airborne(stages.receive) || giving) {
     const [from, to] = giving ? [first, last] : [last, first];
     const stage = giving ? stages.give : stages.receive;
-    // A card on its way into the hand has left the slab, which closes behind it.
-    if (stage === "tuck" && hand === (shown.twoJokers ? from : to).seat) return null;
-    const pass = { kind: "pass", ends: endsOf(from, to, (one) => across(one.seat)), said: stage !== "flying" || hand !== from.seat } as const;
+    const closes = stage === "tuck" && hand === (shown.twoJokers ? from : to).seat;
+    const pass = { kind: "pass", ends: endsOf(from, to, (one) => across(one.seat)), said: !closes && (stage !== "flying" || hand !== from.seat), closes } as const;
     if (shown.twoJokers) return { ...pass, sentence: t("exchangeAnnouncement.noExchangeText"), sentenceID: notes.pillNote?.testID, note: null };
     return { ...pass, sentence: t(giving ? "exchange.firstAnswers" : "exchange.lastGives"), note: notes.pillNote };
   }

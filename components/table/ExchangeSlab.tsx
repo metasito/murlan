@@ -9,6 +9,7 @@ import { Leaves, useLanding } from "@/components/sheetMotion";
 import type { Rect } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
 import { Font, Motion, TableLook } from "@/lib/theme";
 import { ClothSlab, SlabWords } from "./ClothSlab";
 import { CLOTH_SLAB, EXCHANGE_SLAB } from "./clothSlabModel";
@@ -88,18 +89,27 @@ export function ExchangeSlab({ says, figures, places, ask, scale: u, pulse, veil
   return <PassSlab says={says} figures={figures} at={places.pass} scale={u} />;
 }
 
+/** Seen from their first frame, which is the card's at rest. */
+const WordsCome = FadeIn.duration(Motion.duration.notice).withInitialValues({ opacity: 0.3 });
+
 /** A card on its way between the two at the slab's ends. */
 function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays, { kind: "pass" }>; figures: readonly Seated[]; at: Rect; scale: number }) {
   const reduceMotion = usePrefersReducedMotion();
   const lands = useLanding();
   const px = CLOTH_SLAB;
+  const { closes } = says;
+  const there = useOwnedValue(1);
+  useEffect(() => {
+    if (closes) there.set(withTiming(0, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }));
+  }, [closes, there]);
+  const closing = useAnimatedStyle(() => ({ opacity: there.value }));
   return (
     <Animated.View
       testID="exchange-slab"
       pointerEvents="none"
       {...a11yHidden()}
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.place, boxStyle(at)]}
+      style={[styles.place, boxStyle(at), closing]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, lands]}>
         <Slab k={u} corner={px.corner} style={[styles.face, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
@@ -110,7 +120,7 @@ function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays,
           </View>
           <View style={[styles.foot, { height: (px.line + px.noteLine) * u }]}>
             {says.said && (
-              <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.notice)}>
+              <Animated.View entering={reduceMotion ? undefined : WordsCome}>
                 <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
               </Animated.View>
             )}
