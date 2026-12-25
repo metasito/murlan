@@ -153,18 +153,6 @@ export function MenuLayout({ room, ground, ...frame }: MenuLayoutProps) {
   );
 }
 
-/**
- * The one region of a screen that absorbs spare height, so a tall window is a
- * bigger screen rather than the same screen with a void under it.
- *
- * It never shrinks: inside the outer ScrollView, content taller than the
- * window has to keep its own height and scroll, and `flex: 1`'s zero basis
- * would squeeze it into the viewport instead.
- */
-const takesSlack: ViewStyle = { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' };
-
-export { takesSlack };
-
 const styles = StyleSheet.create({
   asideBeside: { justifyContent: "center" },
   root:     { flex: 1, overflow: 'hidden' },
