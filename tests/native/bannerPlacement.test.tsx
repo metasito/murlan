@@ -108,6 +108,7 @@ describe('the notification banner', () => {
     expect(bannerOver('/friends', ['friends'])).toBe('tabbed');
     expect(bannerOver('/history', ['history'])).toBe('page');
     expect(bannerOver('/auth', ['auth'])).toBe('tabbed');
+    expect(bannerOver('/leaderboard', ['(online)', 'leaderboard'])).toBe('tabbedLying');
     expect(bannerOver('/game', ['(online)', 'game'])).toBe('table');
   });
 

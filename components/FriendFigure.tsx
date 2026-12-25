@@ -7,6 +7,7 @@ import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
+import { wholeOnFocus } from "@/lib/platform";
 import { Enamel, Font, FontSize, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** How far a hat stands out over its frame, and a frame's corner, both of the frame's width. */
@@ -62,7 +63,7 @@ export function FriendFigure({
   const fit = nameFit(name, room, FontSize.md);
   const figure = (
     <>
-      {away && <View style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * CORNER, top: w * HAT }]} />}
+      {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * CORNER, top: w * HAT }]} />}
       <Portrait name={name} look={figureOf(name)} w={w} frameStyle={away ? styles.away : undefined} />
       <View style={[styles.words, { width: room, marginTop: UNDER_KEY }]}>
         <Text style={[styles.name, { fontSize: fit }]} numberOfLines={1} {...(open && a11yHidden())}>{name}</Text>
@@ -77,7 +78,7 @@ export function FriendFigure({
   );
   const box = [styles.figure, { width: w, paddingTop: w * HAT }];
   return (
-    <View>
+    <View testID="friend-figure" {...wholeOnFocus}>
       {open ? (
         <Pressable onPress={open.onPress} style={pressDim(box)} accessibilityRole="button" accessibilityLabel={open.label} testID={open.testID}>
           {figure}

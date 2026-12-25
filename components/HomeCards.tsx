@@ -10,6 +10,7 @@ import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { Portrait } from "@/components/parts/Portrait";
 import { away, beatAt, CAMERA_MS, type Flight } from "@/components/parts/camera";
+import { SINK_MS } from "@/components/parts/press";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -96,7 +97,6 @@ const PAST = 1.14;
 
 /** The card under the finger draws back this much and goes down this far, in card widths. */
 const HELD = { shrink: 0.03, down: 0.0125 };
-const HELD_MS = 60;
 /** How far a finger goes before it is turning the hand and not pressing. */
 const DRAG_SLOP = 7;
 /** A finger's travel that turns the hand by one card, in card widths. */
@@ -341,7 +341,7 @@ export function HomeCards({
   const hold = (index: number) => {
     "worklet";
     under.set(index);
-    press.set(reduceMotion ? 1 : withTiming(1, { duration: HELD_MS, reduceMotion: ReduceMotion.Never }));
+    press.set(reduceMotion ? 1 : withTiming(1, { duration: SINK_MS, reduceMotion: ReduceMotion.Never }));
   };
   const release = () => {
     "worklet";

@@ -20,4 +20,4 @@ export function useSink(travel: number, shrink = 0) {
 }
 
 /** Shorter than any step of the scale: past 80 ms a key reads as following the finger rather than being under it. */
-const SINK_MS = 60;
+export const SINK_MS = 60;

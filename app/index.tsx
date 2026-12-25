@@ -30,6 +30,7 @@ import { useInvites } from "@/context/SocketContext";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { clamp01 } from "@/lib/timeline/easing";
 import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
@@ -95,9 +96,10 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
 function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const { t } = useTranslation();
   const said = t("home.inviteWaiting", { name: from });
-  const [before, after] = t("home.inviteWaiting", { name: NAME_HERE }).split(NAME_HERE).map((words) => words.trim());
+  const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
   const { title, w } = layout.words;
-  const size = Math.max(title * INVITE_LEAST, nameSize([said], { w, size: title }));
+  const fits = nameSize([said], { w, size: title });
+  const size = Math.max(title * INVITE_LEAST, fits);
   const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
   return (
     <>
@@ -114,11 +116,11 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
 }
 
 /** A small key under the title, beside or in place of its sentence. */
-function WordKey({ text, label = text, testID, onPress }: { text: string; label?: string; testID: string; onPress: () => void }) {
+function WordKey({ text, label = text, testID, k, onPress }: { k: number; text: string; label?: string; testID: string; onPress: () => void }) {
   return (
-    <SlabKey testID={testID} label={label} onPress={onPress} face={WORD_KEY_H * Math.max(1, useFontScale())} style={styles.wordKey}>
+    <SlabKey testID={testID} label={label} onPress={onPress} face={WORD_KEY_H * Math.max(1, k) * Math.max(1, useFontScale())} style={styles.wordKey}>
       <View style={styles.wordKeyText}>
-        <SlabText size={FontSize.md}>{text}</SlabText>
+        <SlabText size={FontSize.md * Math.max(1, k)}>{text}</SlabText>
       </View>
     </SlabKey>
   );
@@ -224,7 +226,8 @@ export default function HomeScreen() {
   const settled = stage === "done";
   const cloth = useChosenCloth();
   useEffect(() => {
-    if (!settled || !rooms) return;
+    // Nothing is fetched or drawn behind a game.
+    if (!settled || !rooms || !homeFocused) return;
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
@@ -233,9 +236,9 @@ export default function HomeScreen() {
       fetchPictures([...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]);
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
-  }, [cloth, height, locale, offline, rooms, settled, width]);
+  }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
-    const here = deal.get();
+    const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
   });
   const [risen, setRisen] = useState<HomeMode | null>(null);
@@ -337,11 +340,11 @@ export default function HomeScreen() {
     <HomeOfflineNotice title={lost} layout={layout} />
   ) : menu.offersOwnRoom ? (
     <View style={{ marginTop: layout.words.under }}>
-      <WordKey testID="home-own-room" text={t("home.ownRoom")} onPress={go.friends} />
+      <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />
     </View>
   ) : menu.offersNewMatch ? (
     <View style={{ marginTop: layout.words.under }}>
-      <WordKey testID="home-new-match" text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
+      <WordKey testID="home-new-match" k={layout.k} text={t("result.newMatch")} label={`${t("result.newMatch")}. ${label.offline}`} onPress={go.offline} />
     </View>
   ) : menu.action === "returnToTable" ? (
     t("home.returnToTableSublabel")
@@ -452,6 +455,8 @@ function nameLines(name: string, lines: 1 | 2): string[] {
 /** Shorter than the logo's flight home (components/openingMotion.ts), so nothing is cut off as it lands. */
 const DEAL_MS = 800;
 const ARRIVE_FROM = 14;
+/** The words start while the logo is still on its way, once it has left the place they stand in. */
+const ARRIVE_AFTER = 0.3;
 /** Where the logo goes as the camera passes it, in windows, how far it turns, and how much larger it grows. */
 const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
@@ -464,6 +469,7 @@ const INVITE_LEAST = 0.6;
 const INVITE_SPACE = 0.25;
 /** Stands for the inviter in the sentence, so that a long name gives way and the rest does not. */
 const NAME_HERE = "\u0000";
+const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map((words) => words.trim());
 /** Home has been still for this long before it fetches what it does not show yet. */
 const WARM_AFTER_MS = 1500;
 

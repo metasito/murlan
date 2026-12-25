@@ -39,17 +39,20 @@ function OpeningStageView() {
   const mark = useOwnedValue(1);
   const still = useAnimatedStyle(() => ({ opacity: mark.get() }));
 
+  /** Never at once: home draws its own logo a frame after it is told to, and there would be none till then. */
+  const fadeAway = (duration: number) =>
+    shown.set(
+      withTiming(0, { duration, reduceMotion: ReduceMotion.Never }, (faded) => {
+        if (faded) scheduleOnRN(setGone, true);
+      })
+    );
   const leave = () => {
     setOpeningStage("done");
     // The logo first, so it is never seen over the screen that comes up.
     mark.set(
       withTiming(0, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }, (finished) => {
         if (!finished) return;
-        shown.set(
-          withTiming(0, { duration: Motion.duration.shift, reduceMotion: ReduceMotion.Never }, (faded) => {
-            if (faded) scheduleOnRN(setGone, true);
-          })
-        );
+        scheduleOnRN(fadeAway, Motion.duration.shift);
       })
     );
   };
@@ -130,7 +133,7 @@ function OpeningStageView() {
           }}
           onEnd={() => {
             setOpeningStage("done");
-            setGone(true);
+            fadeAway(Motion.duration.flash);
           }}
         />
       )}

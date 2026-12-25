@@ -31,3 +31,10 @@ export const fadedEdges = (head: number, foot: number): ViewStyle | null =>
   Platform.OS === "web" && (head > 0 || foot > 0)
     ? ({ maskImage: `linear-gradient(transparent, #000 ${head}px, #000 calc(100% - ${foot}px), transparent)` } as unknown as ViewStyle)
     : null;
+
+/**
+ * Web only, on a thing in a scroller that holds what can be focused: the browser leaves a focused key where it is once
+ * 32 points of it show, so a player who tabs along would be on half a key.
+ */
+export const wholeOnFocus: object | null =
+  Platform.OS === "web" ? { onFocus: (e: { currentTarget: Element }) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) } : null;
