@@ -66,9 +66,10 @@ export function stageLayout(window: { width: number; height: number }, insets: {
       ceiling: table.handCeiling,
       raise: table.handRaise,
     });
-  // The table scrolls a hand wider than its window; a lesson draws it smaller, so that every card is in sight.
+  // Where the table scrolls a hand wider than its window, a lesson draws it smaller still, so that every card is in sight; and all its hands are the widest one's size.
   const fullSize = handCardSize(k, true, false);
-  const size = handCardSize(k * Math.min(1, table.handWindow.w / row(WIDEST, fullSize).totalW), true, false);
+  const widest = row(WIDEST, fullSize);
+  const size = handCardSize(k * (widest.size.scale / fullSize.scale) * Math.min(1, table.handWindow.w / widest.totalW), true, false);
   const drawn = (lying ? size.h : table.handCardH) / CARD_H(1);
   const cardH = CARD_H(drawn);
   const cardW = CARD_W(drawn);

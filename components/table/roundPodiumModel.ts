@@ -15,8 +15,8 @@ export const PODIUM = {
   teamsApart: 44,
   /** Shares of the frame's width: the frame's height, what of the hat stands over it, and the medal with what of it hangs under the frame. */
   tall: 1.4,
-  /** How much higher the winner's plate lifts them. */
-  raise: 10,
+  /** How much higher the winner stands, on a plate that much taller at its top and at its foot. */
+  raise: 6,
   hat: 0.03,
   medal: 0.44,
   hangs: 0.5,
@@ -59,7 +59,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const lead = P.frame * P.lead;
   const plateH = 2 * P.plate.padY + P.plate.name + P.plate.points;
   const under = lead * P.medal * P.hangs + P.plate.over;
-  const tall = lead * (P.hat + P.tall) + P.raise + under + plateH;
+  const tall = lead * (P.hat + P.tall) + 2 * P.raise + under + plateH;
   const from = { x: cloth.x + P.edge.x * furniture, y: cloth.y + P.edge.y * furniture };
   const floor = Math.min(cloth.y + cloth.h, window.height - frame.surplus - frame.bottomPad);
   const room = { w: cloth.w - 2 * P.edge.x * furniture, h: floor - P.edge.y * furniture - from.y };
@@ -90,7 +90,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
     const w = x - P.apart * unit - start;
     const more = P.plate.wide * unit;
     const step = g === 0 ? P.raise * unit : 0;
-    plates.push({ x: start - more / 2, y: plateY - step, w: w + more, h: plateH * unit + step });
+    plates.push({ x: start - more / 2, y: plateY - step, w: w + more, h: plateH * unit + 2 * step });
     x += (apart - P.apart) * unit;
     return group;
   });

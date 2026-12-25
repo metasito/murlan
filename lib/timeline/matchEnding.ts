@@ -40,6 +40,9 @@ export function matchRoom(e: number): number {
   return eased(clamp01((e - P.room) / P.roomFor), "inOutSoft");
 }
 
+/** The camera back down to the table for the next match: the room's part of the clock, run backwards in `ms`. */
+export const MATCH_BACK = { from: P.room + P.roomFor, to: P.room, ms: 360 } as const;
+
 /** The winner's frame from above the window (0) to its place (1), a little past it on the way. */
 export function matchFrame(e: number): number {
   "worklet";

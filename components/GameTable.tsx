@@ -15,7 +15,7 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
+import Animated, { FadeOut, useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import {
   roundUnplayed,
@@ -118,7 +118,7 @@ import { designScale } from "@/components/table/designScale";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { usePlayOutGate } from "@/components/table/usePlayOutGate";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
-import { roundVoteShown } from "@/lib/timeline/roundEnding";
+import { ROUND_IDLE, roundVoteShown } from "@/lib/timeline/roundEnding";
 import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
 import { installInputStyles } from "@/components/table/inputStyles";
 import { HAND_STOP } from "@/components/table/useTableKeys";
@@ -860,6 +860,15 @@ export function GameTable({
   useEffect(() => {
     if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H });
   }, [nearlyOver, mode, locale, W, H]);
+  // The room stays until the camera is back down on the next match's table.
+  const [roomUp, setRoomUp] = useState(false);
+  if (matchOnTable && !roomUp) setRoomUp(true);
+  useAnimatedReaction(
+    () => matchEnding.clock.value === ROUND_IDLE,
+    (down, was) => {
+      if (down && was === false) scheduleOnRN(setRoomUp, false);
+    }
+  );
   const clothSinking = useTableSinking(matchEnding.clock, H);
   const tableSinking = useTableSinking(matchEnding.clock, H);
   const effects = useRef<ParticleEmitter>(null);
@@ -1151,7 +1160,7 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} rise={arrival && !matchOnTable ? rise : clothSinking}>
+          <TablePicture rim={layout.rim} rise={arrival && !roomUp ? rise : clothSinking}>
             <TurnLight places={layout.turnLight} on={lightOn} />
           </TablePicture>
           <ClothDark dark={clothDark} />
@@ -1201,7 +1210,7 @@ export function GameTable({
           </A11yVeil>
         </Animated.View>
 
-        {pillStandings && matchScore && (pillDrawn || matchOnTable) && (
+        {pillStandings && matchScore && (pillDrawn || roomUp) && (
           <Animated.View {...behindVeil} testID="score-pill-layer" pointerEvents="box-none" style={[styles.pillLayer, greyStyle, arrival && hanging]}>
             {pillDrawn && (
             <ScorePill
@@ -1219,12 +1228,12 @@ export function GameTable({
               away={matchOnTable}
             />
             )}
-            {matchOnTable && <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />}
+            {roomUp && <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />}
           </Animated.View>
         )}
 
         {matchOnTable && matchBoard && pillStandings && matchScore && (
-          <View {...behindVeil} testID="match-board-layer" pointerEvents="box-none" style={styles.matchLayer}>
+          <Animated.View {...behindVeil} exiting={reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap)} testID="match-board-layer" pointerEvents="box-none" style={styles.matchLayer}>
             <A11yVeil veil={behindVeil}>
               <MatchBoard
                 place={layout.matchBoard}
@@ -1239,7 +1248,7 @@ export function GameTable({
                 ending={matchEnding.clock}
               />
             </A11yVeil>
-          </View>
+          </Animated.View>
         )}
 
         {/* Whatever stands in the place of the table's sentence, one at a time. */}
