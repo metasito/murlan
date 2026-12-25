@@ -15,7 +15,6 @@ import Animated from 'react-native-reanimated';
 import { useNamePlace } from '@/components/bannerPlace';
 import { brandPlace, homeLayout } from '@/components/homeCardField';
 import NotificationBanner, { type NotificationData } from '@/components/NotificationBanner';
-import { pageSides } from '@/components/pageFrame';
 import { stageChrome } from '@/components/rooms/stageChrome';
 import { CHIP_H } from '@/components/seatLayout';
 import { tableScale } from '@/components/cardFaceModel';
@@ -82,9 +81,7 @@ describe('the notification banner', () => {
     const { back, title } = stageChrome(window, insets);
     const place = what === 'home'
       ? brandPlace(homeLayout(window, insets), width, insets)
-      : what === 'a room'
-        ? { left: title.x, width: title.w, middle: back.y + back.h / 2 }
-        : { left: pageSides(width > height, insets).left + TOUCH_TARGET_MIN, width: 200, middle: 30 };
+      : { left: title.x, width: title.w, middle: back.y + back.h / 2 };
     const Name = () => <Animated.View testID="name" style={useNamePlace(true, place)} />;
     const at = (notification: NotificationData | null) => (
       <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, ...window }, insets }}>
@@ -98,7 +95,7 @@ describe('the notification banner', () => {
     const box = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; top: number; width: number; minHeight: number };
     expect([box.left, box.width]).toEqual([place.left, place.width]);
     expect(box.top + box.minHeight / 2).toBeCloseTo(Math.max(place.middle, box.top + TOUCH_TARGET_MIN / 2));
-    if (what === 'a room') expect(box.left).toBeGreaterThanOrEqual(back.x + back.w);
+    if (what !== 'home') expect(box.left).toBeGreaterThanOrEqual(back.x + back.w);
     expect(box.left + box.width).toBeLessThanOrEqual(width);
 
     await r.rerender(at({ type: 'game_info', title: 'Segnalazione inviata', message: 'Grazie' }));
