@@ -465,7 +465,8 @@ export const pressDim =
 export const Menu = {
   night:      Colors.backdropFoot,
   words:      '#FFFFFF',
-  line:       'rgba(255,255,255,0.88)',
+  /** Every small note that stands on a room's floor: any less than white falls under 4.5 on two of the four. */
+  line:       '#FFFFFF',
   shade:      '#040308',
   mark:       '#EE2A1F',
   /** Each way to play's room without its picture, from its lit corner to its dark one. */
@@ -479,6 +480,8 @@ export const Menu = {
   quiet: 0.3,
   /** What a screen's room looks like along its lower edge, for a list to fade into. */
   foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#02201C' },
+  /** How much of that lies over the whole of its cloth, where white words need it. */
+  dimmed: { online: 0, friends: 0, offline: 0, passAndPlay: 0.06 },
   /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
   well: 'rgba(0,0,0,0.28)',
   wellEdge: 'rgba(255,255,255,0.16)',
@@ -841,8 +844,6 @@ export function motionMs(step: keyof typeof Motion.duration | "beaten" | "turnLi
  * flash would put two unrelated decisions on one scale.
  */
 export const Reading = {
-  /** Two words over the table: a notice's time would leave them on it into the play. */
-  glance: 900,
   /** A banner that is only news — it is read, and then it is gone. */
   notice: 4000,
   /** The slab in a screen's head row, where it says no more than two short lines. */
@@ -869,6 +870,8 @@ export const Hold = {
   reveal: 1500,
   /** A notice's mark or float, between its fade in and out: the lantern mockup's `passSeat` and `passYou`. */
   mark: 1000,
+  /** Two words over the table, or a figure with its new medal: a notice's time would leave them on it into the play. */
+  word: 900,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;

@@ -21,7 +21,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Menu, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
 
 /** The suit of a place kept for somebody, beside what it is where nobody is meant yet. */
@@ -164,10 +164,10 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       ) : null}
       {press && (
         <>
-          <Animated.View style={[{ position: "absolute", top: keyY, height: keyH, left: (w - w * KEY_W) / 2, width: w * KEY_W }, landed]} {...a11yHidden()}>
+          <Animated.View style={[{ position: "absolute", top: words ? keyY : nameY, height: keyH, left: (w - w * KEY_W) / 2, width: w * KEY_W }, landed]} {...a11yHidden()}>
             <Animated.View style={[styles.whole, sunk]}>
-              <Slab k={layout.k} style={styles.key}>
-                <SlabText size={Math.max(KEY_WORDS.floor, KEY_WORDS.size * layout.k)}>{press.words}</SlabText>
+              <Slab of="ivory" k={Math.max(1, layout.k)} style={styles.key}>
+                <SlabText size={Math.max(KEY_WORDS.floor, KEY_WORDS.size * layout.k)} color={Enamel.ivory.ink}>{press.words}</SlabText>
               </Slab>
             </Animated.View>
           </Animated.View>
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   overall: { position: "absolute", left: 0, top: 0, minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   words: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "center" },
   name: { flexShrink: 1 },
-  waits: { fontFamily: Font.text, color: Enamel.track.ink },
+  waits: { fontFamily: Font.text, color: Menu.line },
   link: { position: "absolute" },
   foot: { position: "absolute", gap: Spacing.slim, flexDirection: "row", alignItems: "center", justifyContent: "center" },
 });

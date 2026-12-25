@@ -512,6 +512,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         type: "friend_request",
         title: t("notifications.friendRequestTitle"),
         message: t("notifications.friendRequestBody", { name: from }),
+        brief: t("notifications.friendRequestBrief", { name: from }),
         onPress: () => router.push("/(online)/friends"),
       });
     };
@@ -524,6 +525,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         type: "friend_accepted",
         title: t("notifications.friendAcceptedTitle"),
         message: t("notifications.friendAcceptedBody", { name: by }),
+        brief: t("notifications.friendAcceptedTitle"),
         onPress: () => router.push("/(online)/friends"),
       });
     };
@@ -540,6 +542,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       showNotification({
         type: "game_invite",
         title: t("notifications.gameInviteTitle", { name: from }),
+        brief: t("home.inviteWaiting", { name: from }),
         message: t("notifications.gameInviteBody", { code: roomCode }),
         duration: Reading.invite,
         onPress: () => (inviteOpenerRef.current ?? enterInvited)(roomCode),

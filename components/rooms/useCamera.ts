@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Easing, ReduceMotion, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { router, type Href } from "expo-router";
-import { CAMERA_MS, PAGE_MS, TAKEN_MS, type Bound, type Flight } from "@/components/parts/camera";
+import { CAMERA_MS, FLOWN_MS, type Bound, type Flight } from "@/components/parts/camera";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { awaitReturn, backHome, diveToTable, keepDraft, keepWay, keptDraft, land, rises, takeRise, type Landing, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -66,7 +66,6 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   }, []);
 
   const way = trip?.way;
-  const taken = trip?.way === "in" && trip.taken;
   // The room is drawn once over home at rest before anything moves, so its first frame costs the flight nothing.
   useLayoutEffect(() => {
     if (way !== "in") return;
@@ -79,10 +78,10 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
         const { draft } = asked.current;
         if (draft) land(Object.assign(asked.current, { draft }));
         router.push(ROOM_AT[last.current]);
-      }, taken ? TAKEN_MS.in : undefined), CAMERA_MS.drawn
+      }, FLOWN_MS.in), CAMERA_MS.drawn
     );
     return () => clearTimeout(drawn);
-  }, [fly, home, taken, way]);
+  }, [fly, home, way]);
 
   const left = trip?.way === "out" ? trip.left : undefined;
   useLayoutEffect(() => {
@@ -132,7 +131,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     if (passing) return;
     to.set("table");
     setPassing(mode);
-    fly(1, () => diveToTable(mode, open), PAGE_MS.in);
+    fly(1, () => diveToTable(mode, open), FLOWN_MS.table);
   };
   const latest = useRef(onRise);
   const pass = useRef(setPassing);

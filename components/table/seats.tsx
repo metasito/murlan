@@ -25,6 +25,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import type { DealArrivals } from "./deal";
 import { standsIn } from "./saidActs";
+import { wonBy, type TakenBy } from "./trick";
 import { useFigureAct } from "./useFigureAct";
 import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
@@ -294,7 +295,7 @@ function SeatRing({
   isActive,
   waits,
   passed,
-  won,
+  taken,
   landing,
   finishPos,
   scale,
@@ -319,7 +320,7 @@ function SeatRing({
   isActive: boolean;
   waits: boolean;
   passed: boolean;
-  won: number;
+  taken: SharedValue<TakenBy | null>;
   landing: SharedValue<LandingSignal>;
   side: OpponentSide;
   finishPos?: number;
@@ -378,16 +379,19 @@ function SeatRing({
   const { style: acting, mood, play } = useFigureAct(side, u);
   useLandingReaction(landing, (l) => {
     "worklet";
-    if (isBombTier(l.tier) && !l.catchUp && l.by !== seat) play("recoil");
+    if ((isBombTier(l.tier) || l.tier === "royal_straight") && !l.catchUp) play(l.by === seat ? "gloat" : "recoil");
   });
   useEffect(() => standsIn(seat, play), [seat, play]);
-  const before = useRef({ passed, won });
+  useTrickWon(taken, seat, () => {
+    "worklet";
+    play("hop");
+  });
+  const before = useRef(passed);
   useEffect(() => {
     const was = before.current;
-    before.current = { passed, won };
-    if (won !== 0 && won !== was.won) play("hop");
-    else if (passed && !was.passed) play("nod");
-  }, [passed, won, play]);
+    before.current = passed;
+    if (passed && !was) play("nod");
+  }, [passed, play]);
   const ringBox = size + 2 * SEAT_RING * u;
   const ringAt = { top: -SEAT_RING * u, left: -SEAT_RING * u, width: ringBox, height: ringBox, borderRadius: ringBox / 2, borderWidth: RING_STROKE * u };
   const metal = finishPos === undefined ? null : placementMetal(finishPos, seats);
@@ -488,9 +492,23 @@ interface NameLook {
 }
 
 /** A winner's name in gold over their own, once for each trick that comes to them. */
-function GoldName({ won, face, fontSize, children }: NameLook & { won: number }) {
-  const [said, setSaid] = useState(won);
-  return won === said ? null : <GoldFlash key={won} face={face} fontSize={fontSize} onOver={() => setSaid(won)}>{children}</GoldFlash>;
+function GoldName({ taken, seat, face, fontSize, children }: NameLook & { taken: SharedValue<TakenBy | null>; seat: number }) {
+  const [won, setWon] = useState(0);
+  useTrickWon(taken, seat, (nth) => {
+    "worklet";
+    scheduleOnRN(setWon, nth);
+  });
+  return won === 0 ? null : <GoldFlash key={won} face={face} fontSize={fontSize} onOver={() => setWon(0)}>{children}</GoldFlash>;
+}
+
+/** Runs `react` as each trick comes to this seat, never for one it held already. */
+function useTrickWon(taken: SharedValue<TakenBy | null>, seat: number, react: (nth: number) => void) {
+  useAnimatedReaction(
+    () => wonBy(taken.value, seat),
+    (nth, before) => {
+      if (nth !== 0 && before !== null && nth !== before) react(nth);
+    }
+  );
 }
 
 function GoldFlash({ face, fontSize, onOver, children }: NameLook & { onOver: () => void }) {
@@ -538,7 +556,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   partner = false,
   isActive,
   waits = false,
-  won = 0,
+  taken,
   landing,
   cardCount,
   passed = false,
@@ -575,8 +593,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   isActive: boolean;
   /** Somebody else is on move. */
   waits?: boolean;
-  /** Which trick of the table's this seat took last, once its cards are here; 0 for none. */
-  won?: number;
+  /** The last trick taken at the table, written as its cards reach their winner. */
+  taken?: SharedValue<TakenBy | null>;
   landing?: SharedValue<LandingSignal>;
   cardCount?: number;
   /** This seat has passed in the round on the table. */
@@ -606,6 +624,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   const cards = Math.min(held, arrived);
   const finishPos = wentOutAt(player, held);
   const still = useSharedValue(NO_LANDING);
+  const none = useSharedValue<TakenBy | null>(null);
   const mark = markOf(marking);
   const lit = seatLit(isActive, mark);
   const hand = finishPos === undefined ? cards : 0;
@@ -629,7 +648,7 @@ export const OpponentSeat = memo(function OpponentSeat({
       isActive={isActive}
       waits={waits}
       passed={passed}
-      won={won}
+      taken={taken ?? none}
       landing={landing ?? still}
       finishPos={finishPos}
       scale={scale}
@@ -673,7 +692,7 @@ export const OpponentSeat = memo(function OpponentSeat({
           >
             {player.name}
           </TableText>
-          <GoldName won={won} face={nameSet.face} fontSize={nameSize}>{player.name}</GoldName>
+          <GoldName taken={taken ?? none} seat={marking.seat ?? -1} face={nameSet.face} fontSize={nameSize}>{player.name}</GoldName>
           </View>
           {counts && (cards > 0 || finishPos !== undefined ? (
             <SeatCount cards={cards} last={finishPos === undefined && held === 1} place={finishPos} scale={scale} />

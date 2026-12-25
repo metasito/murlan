@@ -845,6 +845,7 @@ export function GameTable({
           viewerId: ownId,
           teams: isTeamMode,
           rows: pillStandings?.rows,
+          target: matchScore?.target,
           layout,
           cloth,
           noteFrom: scoreBox.x + scoreBox.w,
@@ -1107,7 +1108,6 @@ export function GameTable({
     disconnectedSeats,
     exchangeLit,
     exchangeShift,
-    taken,
   };
   const inPile = (r: Rect): Rect => ({ ...r, x: r.x - layout.pile.x, y: r.y - layout.pile.y });
   const exchangePlaces = { pass: inPile(layout.exchangeSlab.pass), ask: inPile(layout.exchangeSlab.ask) };
@@ -1118,6 +1118,7 @@ export function GameTable({
     notes: { chip: exchangeChip, pillNote, prompt: exchangePrompt },
     seats: players.length,
     across: (seat) => anchors[seatDirection(seat, viewerSeat, players.length)].x,
+    hand: viewerSeat,
     t,
   });
   const watched = spectating && !wentOut ? watchedSeat(layout) : null;
@@ -1151,6 +1152,7 @@ export function GameTable({
           out={seatOutOf(podium, place, roundEnding.clock)}
           flash={ringFlash}
           landing={landingSignal}
+          taken={taken}
         />
       )
     );
@@ -1526,7 +1528,7 @@ export function GameTable({
               <FinishStatus place={wentOut && !gameState.roundOver ? viewer.finishPosition! : null} />
               {wentOut ? (
                 <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
-                  <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
+                  <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} room={layout.handCeiling} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
                 </View>
               ) : (
                 <HandRow

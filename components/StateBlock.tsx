@@ -8,7 +8,7 @@ import { JESTER } from "@/components/parts/figureModel";
 import { MenuButton } from "@/components/MenuButton";
 import { Stopped } from "@/components/PageState";
 import { usePage } from "@/components/pageFrame";
-import { FontSize, Spacing, Type } from "@/lib/theme";
+import { FontSize, Menu, Spacing, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 
@@ -131,5 +131,5 @@ const styles = StyleSheet.create({
   face: { marginTop: FACE * FIGURE_OVER_MEDAL, marginBottom: Spacing.xs },
   staleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs },
   title: { ...Type.heading, fontSize: FontSize.lg, textAlign: "center", maxWidth: BODY_MAX_W },
-  body: { ...Type.body, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },
+  body: { ...Type.body, color: Menu.line, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },
 });

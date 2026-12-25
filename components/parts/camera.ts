@@ -5,10 +5,10 @@
 import type { SharedValue } from "react-native-reanimated";
 import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
 
-/** The way in and the way out, how long the front card first draws back, and long enough for what has just been put up to be drawn. */
+/** The way in and the way out, as their beats below are written, how long the front card first draws back, and long enough for what has just been put up to be drawn. */
 export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17 } as const;
-/** The same way in from a card that waits: it comes to the front in the first part of it. */
-export const TAKEN_MS = { in: 500, front: 240 } as const;
+/** How long the way in is really flown, whichever card is taken: one that waits comes to the front in the first part of it. Longer than this and a room is felt as something to wait for. `table` is the way to a table there already, whose own picture comes over the end of it. */
+export const FLOWN_MS = { in: 430, front: 240, table: 240 } as const;
 /** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
 export const PAGE_MS = { in: 360, out: 280 } as const;
 

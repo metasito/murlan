@@ -6,7 +6,7 @@ import { FRAME_TALL } from "@/components/parts/Frame";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Room } from "@/components/parts/Room";
-import { ARRIVAL_FOR, lookedDown, roomPose, seatPose, tablePose, takeArrival, turnStyle, type PortraitPlace, type TableArrival, written } from "@/components/table/arrivalModel";
+import { ARRIVAL_FOR, ARRIVAL_PACE, lookedDown, roomPose, seatPose, tablePose, takeArrival, turnStyle, type PortraitPlace, type TableArrival, written } from "@/components/table/arrivalModel";
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -23,7 +23,7 @@ const PERSPECTIVE = 900;
 
 /** Frames drawn with the room still standing, before the way begins: a table's first mount can take longer than all of it. */
 const STILL_FRAMES = 2;
-/** The most one frame moves the clock on: a slow frame slows the way instead of skipping it. */
+/** The most of one frame that moves the clock on: a slow frame slows the way instead of skipping it. */
 const LONGEST_FRAME = 50;
 
 function arrivalStepper(clock: SharedValue<number>, drawn: SharedValue<number>) {
@@ -33,7 +33,7 @@ function arrivalStepper(clock: SharedValue<number>, drawn: SharedValue<number>) 
       drawn.value += 1;
       return true;
     }
-    clock.value = Math.min(ARRIVAL_FOR, clock.value + Math.min(LONGEST_FRAME, timeSincePreviousFrame ?? 0));
+    clock.value = Math.min(ARRIVAL_FOR, clock.value + ARRIVAL_PACE * Math.min(LONGEST_FRAME, timeSincePreviousFrame ?? 0));
     return clock.value < ARRIVAL_FOR;
   };
 }

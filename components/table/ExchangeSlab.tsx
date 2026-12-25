@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
@@ -9,6 +9,7 @@ import { Leaves, useLanding } from "@/components/sheetMotion";
 import type { Rect } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
 import { Font, Motion, TableLook } from "@/lib/theme";
 import { ClothSlab, SlabWords } from "./ClothSlab";
 import { CLOTH_SLAB, EXCHANGE_SLAB } from "./clothSlabModel";
@@ -88,11 +89,27 @@ export function ExchangeSlab({ says, figures, places, ask, scale: u, pulse, veil
   return <PassSlab says={says} figures={figures} at={places.pass} scale={u} />;
 }
 
+/** Words that come on a slab already there: seen from their first frame, which is the card's at rest. */
+function Coming({ children }: { children: ReactNode }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const seen = useOwnedValue(reduceMotion ? 1 : 0.3);
+  useEffect(() => {
+    seen.set(withTiming(1, { duration: Motion.duration.notice }));
+  }, [seen]);
+  return <Animated.View style={useAnimatedStyle(() => ({ opacity: seen.value }))}>{children}</Animated.View>;
+}
+
 /** A card on its way between the two at the slab's ends. */
 function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays, { kind: "pass" }>; figures: readonly Seated[]; at: Rect; scale: number }) {
   const reduceMotion = usePrefersReducedMotion();
   const lands = useLanding();
   const px = CLOTH_SLAB;
+  const { closes } = says;
+  const there = useOwnedValue(1);
+  useEffect(() => {
+    if (closes) there.set(withTiming(0, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }));
+  }, [closes, there]);
+  const closing = useAnimatedStyle(() => ({ opacity: there.value }));
   return (
     <Animated.View
       testID="exchange-slab"
@@ -101,17 +118,23 @@ function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays,
       exiting={reduceMotion ? undefined : Leaves}
       style={[styles.place, boxStyle(at)]}
     >
-      <Animated.View style={[StyleSheet.absoluteFill, lands]}>
-        <Slab k={u} corner={px.corner} style={[styles.face, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
-          <View style={styles.ends}>
-            {says.ends.map((end) => (
-              <Trader key={end.seat} named who={figures[end.seat]} place={end.place} seats={figures.length} scale={u} />
-            ))}
-          </View>
-          <View style={styles.foot}>
-            <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
-          </View>
-        </Slab>
+      <Animated.View style={[StyleSheet.absoluteFill, closing]}>
+        <Animated.View style={[StyleSheet.absoluteFill, lands]}>
+          <Slab k={u} corner={px.corner} style={[styles.face, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
+            <View style={styles.ends}>
+              {says.ends.map((end) => (
+                <Trader key={end.seat} named who={figures[end.seat]} place={end.place} seats={figures.length} scale={u} />
+              ))}
+            </View>
+            <View style={[styles.foot, { height: (px.line + px.noteLine) * u }]}>
+              {says.said && (
+                <Coming>
+                  <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
+                </Coming>
+              )}
+            </View>
+          </Slab>
+        </Animated.View>
       </Animated.View>
     </Animated.View>
   );

@@ -1,5 +1,4 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import type { TakenBy } from "./trick.ts";
 import { handCountOf, vacatedOf } from "../../shared/protocol.ts";
 
 /** What every opponent seat reads off the table. */
@@ -11,7 +10,6 @@ export type SeatTable = {
   exchangeLit: readonly number[];
   /** Cards in the air in the exchange, by the seat they count against. */
   exchangeShift: ReadonlyMap<number, number>;
-  taken: TakenBy | null;
 };
 
 /** One seat's own props for `OpponentSeat`, each a separate value so the memoized seat skips an unchanged commit. */
@@ -20,7 +18,6 @@ export function seatView(seat: number, player: Parameters<typeof handCountOf>[0]
     seat,
     isActive: seat === table.onMoveSeat,
     waits: table.onMoveSeat !== null && seat !== table.onMoveSeat,
-    won: table.taken?.seat === seat ? table.taken.nth : 0,
     cardCount: handCountOf(player) + (table.exchangeShift.get(seat) ?? 0),
     passed: table.passed.includes(seat),
     vacated: vacatedOf(player),

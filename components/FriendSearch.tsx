@@ -124,6 +124,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   field: { flex: 1 },
   said: { minHeight: SAID_H },
-  line: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
-  small: { ...Type.body },
+  line: { ...Type.body, fontSize: FontSize.md, color: Menu.line },
+  small: { ...Type.body, color: Menu.line },
 });

@@ -583,7 +583,8 @@ export function usePileFlight({
   const [watch, setWatch] = useState<{ seen: LastMove | null; holds: boolean }>({ seen: null, holds: false });
   const fresh = moveSince(watch.seen, lastMove);
   if (fresh) setWatch({ seen: lastMove, holds: fresh.kind === "pass" && fresh.closedTrick && !scrubbed });
-  const [taken, setTaken] = useState<TakenBy | null>(null);
+  // A signal, not state: the winner's name and figure answer it, and no other part of any seat renders for it.
+  const taken = useSharedValue<TakenBy | null>(null);
   const takenAs = useRef<TakenBy | null>(null);
   const trickClosedBy = watch.holds ? lastPlayedBy : null;
   const [trick, setTrick] = useState<Trick>(NO_TRICK);
@@ -784,8 +785,8 @@ export function usePileFlight({
 
   const endSweep = useCallback(() => {
     setTrick(sweepEnded);
-    setTaken(takenAs.current);
-  }, []);
+    taken.set(takenAs.current);
+  }, [taken]);
   const landedAt = endedAt === null || inFlight ? null : Math.max(landsAt ?? 0, endedAt);
   const ending = useMemo(() => (landedAt === null ? null : { landedAt }), [landedAt]);
 

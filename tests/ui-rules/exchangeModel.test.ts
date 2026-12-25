@@ -12,11 +12,15 @@ import {
   readExchangeLegs,
   readExchangeSeats,
   readHandArrival,
+  tradersAt,
   type ExchangeStages,
 } from "../../components/table/exchangeModel.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
 import { arrangeOpponents } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
+import { intersects } from "../../components/tableRects.ts";
+import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
+import { CLOTH_SLAB } from "../../components/table/clothSlabModel.ts";
 import { LEG, legPose, type LegStage } from "../../lib/timeline/exchangeTimeline.ts";
 import { buildExchangeAnnounce } from "../../lib/game/sharedGameFlow.ts";
 import type { Card, GameState, Player } from "../../lib/game/gameEngine.ts";
@@ -400,10 +404,38 @@ describe("readExchangeLegs", () => {
     assert.equal(receive.fromFace, false);
   });
 
-  test("a side seat's own hand places the card it exchanges", () => {
-    const at = (leftCards: number) =>
-      legs(3, 0, [seat("me", 5), seat("right", 6), seat("top", 7), seat("left", leftCards)]).receive.to;
-    assert.notDeepEqual(at(1), at(13));
+  test("a card starts and ends at a figure's inner edge and covers neither figure nor a word said of it, at every size", () => {
+    for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430], [1180, 820], [1920, 1080]])
+      for (const insets of [{ top: 0, bottom: 0, left: 0, right: 0 }, { top: 0, bottom: 21, left: 59, right: 59 }])
+        for (const n of [2, 3, 4]) {
+          const l = tableLayout({ width, height, insets });
+          const table = players.slice(0, n);
+          const seating = { viewerSeat: 0, players: table, opponents: arrangeOpponents(table, 0) };
+          const u = l.furniture;
+          const { pass } = l.exchangeSlab;
+          const { left, right } = tradersAt(l);
+          const wordsAt = { x: left.x, y: pass.y + pass.h - (CLOTH_SLAB.over + CLOTH_SLAB.line + CLOTH_SLAB.noteLine) * u, w: right.x + right.w - left.x, h: 1 };
+          for (let winner = 0; winner < n; winner++)
+            for (let loser = 0; loser < n; loser++) {
+              if (winner === loser) continue;
+              for (const own of [undefined, -1, 1]) {
+                const origins = own && new Map(["taken", "given"].map((id) => [id, { x: own * (l.handWindow.w / 2 - 20 * u), y: 0, rot: 8 * own, scale: 1.2 }]));
+                for (const twoJokers of [false, true]) {
+                  const { receive, give, jokers } = readExchangeLegs(announced(winner, loser, twoJokers), l, seating, origins || undefined);
+                  for (const [leg, giver, receiver] of twoJokers ? jokers.map((j) => [j, loser, loser] as const) : ([[receive, loser, winner], [give, winner, loser]] as const))
+                    for (let ms = 0; ms < LEG.end; ms += 10) {
+                      const p = legPose(ms, leg);
+                      const [w, h] = [CARD_W(l.scale * FIELD_SCALE) * p.scale, CARD_H(l.scale * FIELD_SCALE) * p.scale];
+                      const card = { x: l.anchors.pile.x + p.x - w / 2, y: l.anchors.pile.y + p.y - h / 2, w, h };
+                      const at = `${width}x${height} ${n}: ${giver}>${receiver} at ${ms}`;
+                      for (const figure of [left, right]) assert.equal(intersects(card, figure), false, `${at} covers a figure`);
+                      const said = !(ms < LEG.rest && giver === 0) && !(ms >= LEG.tuck && receiver === 0);
+                      if (said) assert.equal(intersects(card, wordsAt), false, `${at} covers what is said`);
+                    }
+                }
+              }
+            }
+        }
   });
 });
 

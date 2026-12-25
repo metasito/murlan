@@ -8,7 +8,7 @@ import { stepDown } from "@/components/nameFit";
 import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
-import { cutsOf, longestWord } from "@/components/parts/trackCuts";
+import { cutsOf, lineCutsOf, longestWord } from "@/components/parts/trackCuts";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -38,7 +38,8 @@ const VIEWS_TALL = 1.3;
 const KEY_SIDE = 3;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
 const LETTER = { word: 0.56, line: 0.53, detail: 0.46 };
-const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.xs };
+/** `lined`: the least where that alone keeps every label on one line. */
+const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, lined: 13, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.xs };
 const LEADING = 1.2;
 const NEARLY = 0.9;
 /** How much of two lines a label's words can fill, breaking only between them. */
@@ -144,7 +145,11 @@ export function Track<T extends string | number>({
   const [evenly, worded] = [sizesAt(even), sizesAt(byWords)];
   // Equal keys, unless the words are set plainly larger where the long ones take more.
   const equal = evenly.label >= worded.label * NEARLY && evenly.detail >= worded.detail * NEARLY;
-  const [cuts, size] = equal ? [even, evenly] : [byWords, worded];
+  const onOne = (at: readonly number[], { label: size }: { label: number }) => options.every(({ label }, i) => label.length * LETTER.line * size * text <= (at[i + 1] - at[i]) * width - 2 * (pad + AIR * k));
+  const lined = lineCutsOf(options, width, 2 * (pad + AIR * k));
+  const breaks = !columns && !options.some(({ detail }) => detail) && !onOne(even, evenly) && !onOne(byWords, worded);
+  const line = lined.letter / LETTER.line / text;
+  const [cuts, size] = breaks && line >= SIZE.lined * Math.max(1, k) ? [lined.cuts, { ...evenly, label: Math.min(SIZE.word * Math.max(1, k), Math.floor(line)) }] : equal ? [even, evenly] : [byWords, worded];
   const chosen = Math.max(0, options.findIndex((option) => option.value === value));
   const boxOf = (i: number) => {
     const column = i % across;

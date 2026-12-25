@@ -1,36 +1,44 @@
 # Music
 
 The loops `lib/device/musicTracks.ts` names and `lib/device/audioEngine.ts` plays. Both are **our own composition**,
-made by `scripts/sounds/music.py`: one tune in F major, 72 to the minute, eight bars, 26.666667 s. A change
-of screen is a change of arrangement, not of music.
+made by `scripts/sounds/music.py`: one tune in D minor turning to F, 96 to the minute, a light swing, on one seven-note motif, "the bow"
+(D D A B C E D). Both have the same tempo and key, so a change of screen is a change of arrangement, not of music.
 
-| File | Plays on | Arrangement |
-|---|---|---|
-| `menu.webm` | every menu screen | the whole tune: marimba and vibraphone, plucked double bass, shaker, cajon |
-| `hand.webm` | the table, while a round is live | two phrases of it, vibraphone chords, a thinner figure, no drums |
+| File | Plays on | Arrangement | Length | Loudness |
+|---|---|---|---|---|
+| `menu.webm` | every menu screen | the whole tune, 32 bars: pizzicato strings, the harpsichord's lute stop, clarinet, muted trumpet, electric piano, double bass, tuba, soft kit, timpani | 80 s | -18 LUFS |
+| `hand.webm` | the table, while a round is live | 40 bars without the tune: bass, crossstick and hi-hat, a thin chord now and then, the motif three times, far off | 100 s | -22.5 LUFS |
+
+The match's own flourish, `assets/sounds/match_won.mp3`, is the same motif for the whole band, and comes from the same script.
 
 ## Licence and sources
 
-The notes are this repository's. The instruments are recordings under **CC0 1.0 (public domain dedication)**, no
-attribution required: Versilian Studios' [VCSL](https://github.com/sgossner/VCSL) (marimba, vibraphone, shaker, cajon,
-bass drum) and [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) (double bass). `scripts/sounds/sources.py`
-pins the commit of each.
+The notes are this repository's. The instruments are recordings, each under a licence that lets them be used in music without
+attribution; it is given because the work deserves it. `scripts/sounds/sources.py` pins the commit of each.
+
+| Source | Used for | Licence |
+|---|---|---|
+| Versilian Studios, [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | pizzicato violins, violas and cellos, clarinet, bassoon, trumpet, horn | CC0 1.0 |
+| Versilian Studios, [VCSL](https://github.com/sgossner/VCSL) | harpsichords, timpani | CC0 1.0 |
+| Karoryfer Samples, [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) | double bass | CC0 1.0 |
+| Karoryfer Samples and Bigcat Instruments, [Cello](https://github.com/sfzinstruments/karoryfer-bigcat.cello) | solo cello, plucked | CC0 1.0 |
+| Karoryfer Samples, [War Tuba](https://github.com/sfzinstruments/karoryfer.war-tuba) | tuba | CC0 1.0 |
+| Versilian Studios, [Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums) | the drum kit | CC0 1.0 |
+| Jeffrey Learman, [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) | electric piano | CC0 1.0 for music made with it; CC BY 4.0 for the samples themselves, which are not in this repository |
 
 ## How they are made
 
     pip install numpy scipy soundfile
-    SOUND_SOURCES=<folder with the clones> python3 scripts/sounds/music.py
+    SOUND_SOURCES=<folder with the clones> python3 scripts/sounds/music.py [menu hand win]
 
 ffmpeg with libopus has to be on the path. Neither is needed to build the app: the output is committed.
 
-- **The loop is a ring.** Every note, the reverb and each filter wrap past the end into the beginning, so the join is
-  continuous by construction and needs no crossfade.
-- **A phone's speaker starts at some 450 Hz.** The table's chords and figure are doubled an octave up and both loops are
-  lifted over 500 Hz, so the table's music is heard there without being louder elsewhere.
+- **The loop is a ring.** Every note, the reverb, each filter and the bus compressor wrap past the end into the beginning, so the
+  join is continuous by construction and needs no crossfade.
 - **`webm.py` writes the container itself.** The encoder is fed the end of the loop before its start, and that run-in is
   declared as pre-skip. Opus's 312-sample pre-skip is 6.5 ms, which ffmpeg's 1 ms timestamp scale cannot hold: from Chromium 156 the
   decode trims the rounded 7 ms and breaks the join. On a 0.5 ms scale it is exact, and every decoder returns
-  1,280,000 samples.
+  3,840,000 and 4,800,000 samples.
 - `START` moves where in the ring the file begins, until the encoded join is well under the test's limit.
 
 **WebM, not Ogg**: Safari decodes WebM Opus from 17.0 and Ogg Opus only from 18.4. **Not MP3**: encoder delay and frame padding make
@@ -42,7 +50,7 @@ iOS and Android decode the music with react-native-audio-api, whose bundled mini
 not WebM, Ogg or ALAC once FFmpeg is off (ADR 0009, `docs/adr/`). Web keeps WebM (`lib/device/musicTracks.web.ts`).
 Each `native/*.flac` is the same master as the matching `*.webm`, 48 kHz, 16-bit, stereo. Lossless, so there is no
 quantization noise near the join and no encoder delay to declare or lose; Opus in MP4 and AAC in M4A were both
-measured and failed at the join (#178). It costs about 3.3 MB, once in each native bundle and never over the wire.
+measured and failed at the join (#178). It costs about 16.7 MB, once in each native bundle and never over the wire.
 
 The subfolder keeps a FLAC from sharing an Android raw-resource name with its WebM (a probe build failed on
 `menu.flac` beside `menu.webm`).

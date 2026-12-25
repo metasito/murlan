@@ -70,7 +70,7 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
   useConnectionClaim(inFront);
   const offline = useDeviceOffline();
   const [titled, setTitled] = useState(0);
-  const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2, taken: titled && !offline ? aside + titled : undefined, k });
+  const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2, taken: titled && !offline ? aside + titled : undefined, k, size });
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
   const gone = useLeft();
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));

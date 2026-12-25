@@ -25,6 +25,8 @@ export interface NotificationData {
   type: NotificationType;
   title: string;
   message: string;
+  /** All that is said where there is no room for both. */
+  brief?: string;
   onPress?: () => void;
   /** How long it stays readable. Defaults to `Reading.notice`. */
   duration?: number;
@@ -82,6 +84,7 @@ function createNotifyCommands(
       type: "game_error",
       title: opts?.title ?? t("common.error"),
       message,
+      brief: message,
       duration: opts?.duration,
     });
   return {

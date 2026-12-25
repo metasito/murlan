@@ -28,19 +28,19 @@ export const BOARD = {
   right: { most: 360, least: 297 },
   title: { h: 44, text: 36 },
   /** A win's moulded words, which stand up out of the title's line. */
-  won: { h: 60, over: 4 },
-  sub: { h: 24, text: 19, under: 8 },
+  won: { h: 54, over: 2 },
+  sub: { h: 21, text: 19, under: 6 },
   list: { pad: 4, row: 36, rowRadius: 10, padX: 12, between: 10, place: 14, figure: 24, text: 16, total: 18, gain: 15, totalW: 24 },
   /** `on`: how wide the way on is, for one of the way home. */
   keys: { on: 1.8, h: 58, over: 10, between: 12, text: 18, padX: 16, mark: 6 },
   stops: 15,
 } as const;
 
-/** Kept free under the board for what the players say, in points of the furniture but never less than their smallest type at the largest text; and round it to the window's edges. */
-const WORDS_H = { at: 34, least: 39 };
+/** Kept free round the board to the window's edges, and to the ends of the room's cloth and its other two edges. */
 const AIR = 10;
-/** And to the edge of the room's cloth. */
-const CLEAR = 12;
+const CLEAR = { ends: 12, edge: 6 };
+/** How far a win's moulded words stand out over the board. */
+export const BOARD_OVER = BOARD.won.h + BOARD.won.over - BOARD.title.h;
 
 export interface MatchBoardPlace {
   /** The whole board, and how many points one of its own is. */
@@ -53,20 +53,20 @@ export interface MatchBoardPlace {
 
 const rightTall = (rows: number) => BOARD.title.h + BOARD.sub.h + BOARD.sub.under + rows * BOARD.list.row + 2 * BOARD.list.pad + BOARD.keys.over + BOARD.keys.h;
 
-/** `key` is the menu key, which the winner's frame stands clear of; nothing stands past the sides or the foot of the room's `cloth`. Sized for a full table's rows whatever `rows` there are, so a match of two and one of four stand in one place. */
+/** In the middle of the room's `cloth`, its words inside its far edge; `key` is the menu key, which the winner's frame stands clear of. Sized for a full table's rows, in the middle of which fewer stand. */
 export function matchBoardPlace(safe: Rect, key: Rect, furniture: number, cloth: Rect): MatchBoardPlace {
   const h = rightTall(SEATS_MAX);
-  const from = Math.max(key.x + key.w + AIR, cloth.x + CLEAR);
-  const to = Math.min(safe.x + safe.w - AIR, cloth.x + cloth.w - CLEAR);
-  const words = Math.max(WORDS_H.at * furniture, WORDS_H.least);
-  const unit = Math.min(furniture, (to - from) / (BOARD.column + BOARD.apart.least + BOARD.right.least), (safe.h - words - AIR) / h);
-  const free = safe.h - words - h * unit;
+  const from = Math.max(key.x + key.w + AIR, cloth.x + CLEAR.ends);
+  const to = Math.min(safe.x + safe.w - AIR, cloth.x + cloth.w - CLEAR.ends);
+  const top = Math.max(safe.y, cloth.y + CLEAR.edge);
+  const foot = Math.min(safe.y + safe.h, cloth.y + cloth.h - CLEAR.edge);
+  const unit = Math.min(furniture, (to - from) / (BOARD.column + BOARD.apart.least + BOARD.right.least), (foot - top) / (h + BOARD_OVER));
   const beside = (to - from) / unit - BOARD.column;
   const apart = Math.min(BOARD.apart.most, Math.max(BOARD.apart.least, beside - BOARD.right.most));
   const right = Math.min(BOARD.right.most, beside - apart);
   const w = (BOARD.column + apart + right) * unit;
-  const y = Math.min(safe.y + free / 2, cloth.y + cloth.h - AIR - h * unit);
-  return { unit, apart, right, box: { x: from + (to - from - w) / 2, y: Math.max(safe.y + AIR / 2, y), w, h: h * unit } };
+  const over = BOARD_OVER * unit;
+  return { unit, apart, right, box: { x: from + (to - from - w) / 2, y: top + over + (foot - top - over - h * unit) / 2, w, h: h * unit } };
 }
 
 /** Which of the standings' rows is dealt when: from the last place up, and the viewer's own after everybody's. */

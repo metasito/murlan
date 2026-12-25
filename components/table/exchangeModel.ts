@@ -8,11 +8,11 @@ import type { TFn } from "@/lib/i18n";
 import { cardText } from "../../lib/cardNames.ts";
 import { restPoint, type LegPoints, type LegStage } from "../../lib/timeline/exchangeTimeline.ts";
 import type { ViewedGameState } from "../../shared/protocol.ts";
+import { CARD_W, FIELD_SCALE } from "../cardFaceModel.ts";
 import type { CardFrom } from "../flightPose.ts";
 import { seatDirection, viewerOwnsSeat } from "../seatLayout.ts";
-import { ownSlotFrom, type Seating, type TableLayout } from "../tableLayout.ts";
-import { fanCard } from "./throws.ts";
-import type { HandPoses } from "./useCardRects";
+import { ownSlotFrom, type Rect, type Seating, type TableLayout } from "../tableLayout.ts";
+import { CLOTH_SLAB, EXCHANGE_SLAB } from "./clothSlabModel.ts";
 
 export type ExchangeView =
   | { open: false; viewerIsWinner: false; viewerIsLoser: false; winner: null; loser: null }
@@ -176,24 +176,48 @@ export const JOKERS: Card[] = [
 ];
 const JOKER_SPREAD = 18;
 
-/** The exchange's legs, in the pile-relative points a throw flies in: from a fan or the card's own hand slot, through the pile. */
+/** The two of a pass as they stand at the slab's ends, left first: each on the side of the table they sit at, the giver first where that says nothing. */
+function endsOf<T>(from: T, to: T, across: (one: T) => number): [T, T] {
+  return across(from) > across(to) ? [to, from] : [from, to];
+}
+
+/** The figures at the slab's ends, each with its name and its medal, in window points. */
+export function tradersAt({ exchangeSlab: { pass }, furniture: u }: Pick<TableLayout, "exchangeSlab" | "furniture">): { left: Rect; right: Rect } {
+  const { figure, name, medal } = EXCHANGE_SLAB;
+  const out = (medal / 4) * u;
+  const one = { y: pass.y + CLOTH_SLAB.over * u, w: figure * u + out, h: (figure * FRAME_TALL + name) * u };
+  return { left: { x: pass.x + CLOTH_SLAB.side * u, ...one }, right: { x: pass.x + pass.w - (CLOTH_SLAB.side + figure) * u, ...one } };
+}
+
+const FRAME_TALL = 1.4;
+/** Between a card that has just left a figure, or is about to reach it, and that figure; and how large the card is there. */
+const BESIDE = { air: 4, scale: 0.35 };
+
+/** The exchange's legs, in the pile-relative points a throw flies in: between the card's own hand slot, its place on the slab, and the inner edge of the figure at the slab's end. */
 export function readExchangeLegs(
   announced: ExchangeAnnounceData,
   layout: TableLayout,
   seating: Seating,
-  handOrigins?: ReadonlyMap<string, CardFrom>,
-  poses?: HandPoses
+  handOrigins?: ReadonlyMap<string, CardFrom>
 ): { receive: LegPoints; give: LegPoints; jokers: LegPoints[] } {
-  const end = (seat: number, card?: Card, live?: HandPoses) => {
-    const dir = seatDirection(seat, seating.viewerSeat, seating.players.length);
+  const { anchors, exchangeSlab: { lift }, furniture: u } = layout;
+  const y = -lift;
+  const dirOf = (seat: number) => seatDirection(seat, seating.viewerSeat, seating.players.length);
+  const { left: { x: edge, w: wide } } = tradersAt(layout);
+  const inward = anchors.pile.x - (edge + wide) - BESIDE.air * u - CARD_W(layout.scale * FIELD_SCALE) / 2;
+  const end = (seat: number, left: boolean, card: Card | undefined, asideX: number) => {
+    const dir = dirOf(seat);
     if (dir === "bottom") return { at: ownSlotFrom(layout.seatPoint(dir), card && handOrigins?.get(card.id)), face: true };
-    return { at: fanCard(dir, seat, layout, seating, live), face: false };
+    const x = inward - Math.abs(asideX);
+    return { at: { x: (left ? -x : x) + asideX, y, rot: 0, scale: BESIDE.scale }, face: false };
   };
   // The receiving hand draws no slot for the card until it lands, so it arrives at the row's centre and descends from there.
   const leg = (giver: number, receiver: number, card: Card | undefined, asideX = 0): LegPoints => {
-    const from = end(giver, card, poses);
-    const to = end(receiver, receiver === giver ? card : undefined);
-    return { from: from.at, fromFace: from.face, rest: { ...restPoint(asideX), y: -layout.exchangeSlab.lift }, to: to.at, toFace: to.face };
+    // Both Jokers go back to where they came from; the other end is the winner's.
+    const [left] = endsOf(giver, receiver === giver ? announced.winnerIdx : receiver, (seat) => anchors[dirOf(seat)].x);
+    const from = end(giver, giver === left, card, asideX);
+    const to = end(receiver, receiver === left, receiver === giver ? card : undefined, asideX);
+    return { from: from.at, fromFace: from.face, rest: { ...restPoint(asideX), y }, to: to.at, toFace: to.face };
   };
   const loser = announced.loserIdx;
   return {
@@ -217,7 +241,7 @@ interface Trade { seat: number; place: number }
 
 /** What the exchange's slab says: a card passed between two players, or somebody who chooses, or cannot. */
 export type ExchangeSays =
-  | { kind: "pass"; ends: [Trade, Trade]; sentence: string; sentenceID?: string; note: PillNote | null }
+  | { kind: "pass"; ends: [Trade, Trade]; sentence: string; sentenceID?: string; note: PillNote | null; /** Nothing is on its way across the words' place. */ said: boolean; /** Its card is off into the hand under it. */ closes: boolean }
   | { kind: "ask"; who: Trade; /** The choice is open. */ asks: boolean; sentence: string; note: PillNote | null };
 
 /** The slab for what is shown, null while a deal still runs. `across` says how far to the right a seat's player sits, so that each stands at the slab's end nearer to them. */
@@ -227,18 +251,22 @@ export function exchangeSays(input: {
   notes: Pick<ReturnType<typeof exchangeNotes>, "chip" | "pillNote" | "prompt">;
   seats: number;
   across: (seat: number) => number;
+  /** Whose hand lies under the slab. */
+  hand: number | null;
   t: TFn;
 }): ExchangeSays | null {
-  const { shown, stages, notes, seats, across, t } = input;
+  const { shown, stages, notes, seats, across, hand, t } = input;
   if (!shown) return null;
   const first: Trade = { seat: shown.winnerIdx, place: 1 };
   const last: Trade = { seat: shown.loserIdx, place: seats };
   const giving = airborne(stages.give);
   if (airborne(stages.receive) || giving) {
     const [from, to] = giving ? [first, last] : [last, first];
-    const ends: [Trade, Trade] = across(from.seat) > across(to.seat) ? [to, from] : [from, to];
-    if (shown.twoJokers) return { kind: "pass", ends, sentence: t("exchangeAnnouncement.noExchangeText"), sentenceID: notes.pillNote?.testID, note: null };
-    return { kind: "pass", ends, sentence: t(giving ? "exchange.firstAnswers" : "exchange.lastGives"), note: notes.pillNote };
+    const stage = giving ? stages.give : stages.receive;
+    const closes = stage === "tuck" && hand === (shown.twoJokers ? from : to).seat;
+    const pass = { kind: "pass", ends: endsOf(from, to, (one) => across(one.seat)), said: !closes && (stage !== "flying" || hand !== from.seat), closes } as const;
+    if (shown.twoJokers) return { ...pass, sentence: t("exchangeAnnouncement.noExchangeText"), sentenceID: notes.pillNote?.testID, note: null };
+    return { ...pass, sentence: t(giving ? "exchange.firstAnswers" : "exchange.lastGives"), note: notes.pillNote };
   }
   const said = notes.prompt ?? notes.chip;
   if (said === null) return null;

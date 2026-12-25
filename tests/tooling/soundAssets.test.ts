@@ -168,14 +168,18 @@ function integratedLoudness(pcm: Float32Array, fs: number): number {
  * carries its own level: the engine plays most of them at unity.
  */
 const EXPECTED: Record<string, { seconds: number; lufs: number }> = {
-  "bomb.mp3": { seconds: 1.432, lufs: -20.5 },
+  "bomb.mp3": { seconds: 1.432, lufs: -19.6 },
   "clock_running_out.mp3": { seconds: 2.640, lufs: -24.9 },
-  "combo.mp3": { seconds: 0.203, lufs: -21.6 },
-  "combo_2.mp3": { seconds: 0.200, lufs: -21.3 },
+  "climb.mp3": { seconds: 0.300, lufs: -22.9 },
+  "run.mp3": { seconds: 0.579, lufs: -22.0 },
+  "run_long.mp3": { seconds: 0.802, lufs: -21.1 },
+  "royal.mp3": { seconds: 1.468, lufs: -17.9 },
+  "combo.mp3": { seconds: 0.315, lufs: -23.6 },
+  "combo_2.mp3": { seconds: 0.294, lufs: -23.7 },
   "deal.mp3": { seconds: 1.057, lufs: -23.9 },
   "exchange.mp3": { seconds: 0.531, lufs: -23.4 },
   "match_lost.mp3": { seconds: 1.250, lufs: -18.7 },
-  "match_won.mp3": { seconds: 2.450, lufs: -17.5 },
+  "match_won.mp3": { seconds: 7.143, lufs: -18.1 },
   "pass.mp3": { seconds: 0.189, lufs: -26.4 },
   "pass_2.mp3": { seconds: 0.211, lufs: -26.5 },
   "play.mp3": { seconds: 0.132, lufs: -25.3 },
@@ -296,7 +300,7 @@ describe("sound assets", () => {
   test("a landing is timed by its slap, past the slide, and a shuffle, an exchange or a sweep by its onset", async () => {
     const leads: Record<string, number> = {
       "play.mp3": 0.022, "play_2.mp3": 0.014, "play_3.mp3": 0.017, "play_4.mp3": 0.019, "combo.mp3": 0.033, "combo_2.mp3": 0.044,
-      "bomb.mp3": 0.007, "deal.mp3": 0, "exchange.mp3": 0, "trick_start.mp3": 0,
+      "bomb.mp3": 0.007, "climb.mp3": 0.002, "run.mp3": 0.006, "run_long.mp3": 0.006, "royal.mp3": 0.005, "deal.mp3": 0, "exchange.mp3": 0, "trick_start.mp3": 0,
     };
     for (const [file, lead] of Object.entries(leads)) {
       const { hitLead } = await readMp3(file);
@@ -339,6 +343,11 @@ describe("sound assets", () => {
       const levels = await Promise.all(takes.map(async (f) => (await readMp3(`${f}.mp3`)).lufs));
       assert.ok(Math.max(...levels) - Math.min(...levels) <= 1, `${name}'s takes measure ${levels.map((l) => l.toFixed(1)).join(", ")} LUFS`);
     }
+  });
+
+  test("a play is louder the more it is worth: one card, a set, a straight, a long one, a bomb, a royal straight", async () => {
+    const rungs = await Promise.all(["play", "combo", "run", "run_long", "bomb", "royal"].map(async (f) => (await readMp3(`${f}.mp3`)).lufs));
+    rungs.slice(1).forEach((lufs, i) => assert.ok(lufs > rungs[i] + 0.5, `rung ${i + 1} at ${lufs.toFixed(1)} LUFS is not over ${rungs[i].toFixed(1)}`));
   });
 
   test("a trick won sits under the round won", async () => {

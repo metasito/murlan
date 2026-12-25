@@ -374,7 +374,7 @@ function StandingRowView({
           {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
         </Figure>
       ))}
-      <TableText numberOfLines={1} style={[styles.name, ink, { fontSize: tableFontSize(rowNameSize(rowNameNeed(name, locale, PixelRatio.getFontScale()), rowNameRoom(seated.length, gains, openW)), u) }]}>
+      <TableText numberOfLines={1} style={[styles.name, ink, { marginLeft: (PX.toName - PX.between) * u, fontSize: tableFontSize(rowNameSize(rowNameNeed(name, locale, PixelRatio.getFontScale()), rowNameRoom(seated.length, gains, openW)), u) }]}>
         {name}
       </TableText>
       {gains && (

@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
-import { CAMERA_MS, PAGE_MS } from '@/components/parts/camera';
+import { CAMERA_MS, FLOWN_MS } from '@/components/parts/camera';
 import { riseInto } from '@/components/rooms/flightPlan';
 import { useCamera } from '@/components/rooms/useCamera';
 import * as feedback from '@/lib/device/feedback';
@@ -51,8 +51,8 @@ it('is heard once a flight, and never by a player who asked for less motion', as
   const event = jest.spyOn(feedback, 'event');
   const camera = await renderHook(() => useCamera(true, true, () => {}));
   await act(async () => camera.result.current.dive('offline', () => {}));
-  await act(async () => void jest.advanceTimersByTime(PAGE_MS.in + 200));
-  expect(event.mock.calls).toEqual([[[{ kind: 'camera', ms: PAGE_MS.in }]]]);
+  await act(async () => void jest.advanceTimersByTime(FLOWN_MS.table + 200));
+  expect(event.mock.calls).toEqual([[[{ kind: 'camera', ms: FLOWN_MS.table }]]]);
   await camera.unmount();
 
   event.mockClear();

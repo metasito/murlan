@@ -192,7 +192,7 @@ describe("no server string assumes the player's gender", () => {
       ["a bare participle, so about the reader", new RegExp(String.raw`^Non\s+${AGREEING}`, "i")],
       ["reflexive", /\b(?:me|te|se|sé)\s+stess[oaie]\b/i],
       ["third-person pronoun", /\b(?:lui|lei|esso|essa)\b/i],
-      ["a gendered adjective predicated of the named player", /\{\{name\}\}\s+(?!ha\b|hanno\b|hai\b|ho\b|avete\b|abbiamo\b)\w+\s+\w+[oa](?=[.!?\n]|$)/i],
+      ["a gendered adjective predicated of the named player", /\{\{name\}\}\s+(?!ti\b|ha\b|hanno\b|hai\b|ho\b|avete\b|abbiamo\b)\w+\s+\w+[oa](?=[.!?\n]|$)/i],
     ],
     sq: [
       ["possessive, which agrees with the possessor", /\b(?:tij|saj)\b/i],

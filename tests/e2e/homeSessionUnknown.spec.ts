@@ -94,7 +94,7 @@ test("a press made before the answer goes where it was asked once the answer lan
   await page.setViewportSize({ width: 844, height: 390 });
   const home = await openUnanswered(page, baseURL!, true);
   await home.open();
-  await page.getByTestId("home-hero").click();
+  await openWay(page, copy["quickmatch.title"]);
   home.answer();
   await page.getByTestId("quickmatch-modes").waitFor();
   await expect(page).toHaveURL(/\/quickmatch$/);
@@ -109,7 +109,7 @@ test("and leads to sign-in, with the way back, when the answer is that nobody is
   test.setTimeout(60_000);
   const home = await openUnanswered(page, baseURL!, false);
   await home.open();
-  await page.getByTestId("home-hero").click();
+  await openWay(page, copy["quickmatch.title"]);
   home.answer();
   await page.waitForURL(/\/auth\?next=.*quickmatch/);
 });

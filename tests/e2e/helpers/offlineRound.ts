@@ -7,6 +7,7 @@
 // giveback, that never changed the table's state.
 
 import { test, expect } from "../fixtures";
+import { it as copy } from "../../../locales/it.ts";
 import { openApp, startOfflineGame } from "./navigation";
 import { driveHeldGame } from "./heldGame";
 import { installVirtualClock, jumpingUnder, waitOnHeldClock } from "./virtualClock";
@@ -37,8 +38,16 @@ export function offlineRoundTests(configs: RoundConfig[]) {
         });
 
         await expect(page).toHaveURL(/\/game/);
-        // The board's core claim: someone won.
-        await expect(page.getByTestId("match-winner-name")).toBeVisible();
+        // The board's core claim: someone won, or two teams paid the same drew (docs/GAME-RULES.md §11).
+        await expect(page.getByTestId("match-title")).toBeVisible();
+        if ((await page.getByTestId("match-title").innerText()) === copy["result.matchDrawTitle"]) {
+          expect(config.gameMode, "only teams can draw a round").toBe("teams");
+          const totals = (await page.getByTestId("match-row").allInnerTexts()).map((row) => row.match(/(\d+)\s*$/)?.[1]);
+          expect(totals, "two teams, each with its total").toEqual([expect.any(String), totals[0]]);
+          await expect(page.getByTestId("match-winner-name")).toHaveCount(0);
+        } else {
+          await expect(page.getByTestId("match-winner-name")).toBeVisible();
+        }
 
         await jumpingUnder(page, async () => {
           await page.getByTestId("btn-home").click();

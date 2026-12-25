@@ -8,6 +8,7 @@ import {
   frontAt,
   homeLayout,
   linkTall,
+  nameLines,
   nameSize,
   placesBehind,
   roomSeen,
@@ -130,6 +131,15 @@ test("a name of a longer word is set smaller, and never larger than the design's
   const { name } = homeLayout({ width: 844, height: 390 }, NONE).cards;
   assert.equal(nameSize(["Bot"], name), name.size);
   assert.ok(nameSize(["Con", "moltissimi"], name) < name.size);
+});
+
+test("a name takes another line where the least letters would not stand on the ones it has", () => {
+  const on = (width: number, height: number, words: string) => nameLines(words, homeLayout({ width, height }, NONE).cards).join("/");
+  assert.equal(on(844, 390, "Pass and play"), "Pass/and play");
+  assert.equal(on(568, 320, "Pass and play"), "Pass/and/play");
+  assert.equal(on(568, 320, "Passa e gioca"), "Passa/e gioca");
+  assert.equal(on(390, 844, "Kalo dhe luaj"), "Kalo dhe luaj");
+  assert.equal(on(320, 568, "Kalo dhe luaj"), "Kalo/dhe luaj");
 });
 
 test("a card keeps the proportions its pictures were drawn at", () => {

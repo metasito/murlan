@@ -15,6 +15,7 @@ import { useCountdown } from "@/components/table/countdown";
 import { KeyClock } from "@/components/table/keyClock";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { OpponentSeat } from "@/components/table/seats";
+import type { TakenBy } from "@/components/table/trick";
 import { TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
@@ -204,6 +205,10 @@ export function TutorialStage({
 }) {
   const reduceMotion = usePrefersReducedMotion();
   const landing = useSharedValue<LandingSignal>(NO_LANDING);
+  const taken = useSharedValue<TakenBy | null>(null);
+  useEffect(() => {
+    taken.set(won === 0 ? null : { seat: LEFT, nth: won });
+  }, [taken, won]);
   useWarmCardArt();
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
   const { k, lying, table, felt, seat, keys, header: head } = layout;
@@ -232,7 +237,7 @@ export function TutorialStage({
       <HeldCardArt />
       <View style={[styles.at, { left: head.x, top: head.y, width: head.w }]}>{header}</View>
       <View pointerEvents="none" style={[styles.at, boxStyle(seat.at)]}>
-        <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} won={won} landing={landing} seat={LEFT} scale={k} />
+        <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} taken={taken} landing={landing} seat={LEFT} scale={k} />
       </View>
       <LessonPile table={felt} opponent={DEA} held={held} felt={lies} origins={origins} landing={landing} />
       {given && from && (

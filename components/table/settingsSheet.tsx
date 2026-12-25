@@ -16,7 +16,7 @@ import { TableText } from "./TableText";
 import { LinearGradient } from "expo-linear-gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
-import { Named, SwitchKey, Volume } from "@/components/SettingsControls";
+import { Named, SwitchKey, Volume } from "@/components/SettingsParts";
 import { SettingsColumns, useSound } from "@/components/SettingsRows";
 import { SlabKey } from "@/components/parts/Slab";
 import { TurnClockTrack } from "@/components/TurnClockRow";

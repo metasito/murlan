@@ -18,7 +18,7 @@ import { HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Track } from "@/components/parts/Track";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { SettingsGame } from "@/components/SettingsGame";
+import { SettingsControls } from "@/components/SettingsControls";
 import { AccountKeys, HelpKeys, VERSION_H, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
@@ -97,7 +97,7 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
   useEffect(() => {
     if (user || !accountDeleted.current) return;
     accountDeleted.current = false;
-    showNotification({ type: "done", title: t("settings.deletedTitle"), message: t("settings.deletedBody") });
+    showNotification({ type: "done", title: t("settings.deletedTitle"), brief: t("settings.deletedTitle"), message: t("settings.deletedBody") });
     router.replace("/auth");
   }, [user, showNotification, router, t]);
 
@@ -225,7 +225,7 @@ function SettingsPage({ view, onView, account, help, onClose }: { view: Settings
       style={styles.body}
     >
       {view === "game" ? (
-        <SettingsGame lying={lying && !large} k={k} />
+        <SettingsControls lying={lying && !large} k={k} />
       ) : (
         (view === "account" ? account : help)(lying ? page : { ...page, h: page.h - HEADER_TABS_H })
       )}

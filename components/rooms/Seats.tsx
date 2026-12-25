@@ -56,7 +56,7 @@ function Pips({ difficulty, k }: { difficulty: BotDifficulty; k: number }) {
   return (
     <View style={[styles.pips, { gap: 2 * k }]}>
       {PIPS.map((h, i) => (
-        <View key={h} style={{ width: 4 * k, height: h * k, borderRadius: 1.5 * k, backgroundColor: Enamel.slab.ink, opacity: i < LIT[difficulty] ? 1 : 0.28 }} />
+        <View key={h} style={{ width: 4 * k, height: h * k, borderRadius: 1.5 * k, backgroundColor: Enamel.ivory.ink, opacity: i < LIT[difficulty] ? 1 : 0.28 }} />
       ))}
     </View>
   );
@@ -229,7 +229,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
       </View>
       {bot && (
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: box.keyY, height: box.keyH }, sunk]}>
-          <Slab k={Math.max(1, k)} style={[styles.key, { gap: 5 * k }]}>
+          <Slab of="ivory" k={Math.max(1, k)} style={[styles.key, { gap: 5 * k }]}>
             {set.pips && <Pips difficulty={bot.difficulty} k={Math.max(1, k)} />}
             <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.level, { fontSize: set.level }]}>
               {level}
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
   bot: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   named: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   key: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  level: { fontFamily: Font.small, color: Enamel.slab.ink },
+  level: { fontFamily: Font.small, color: Enamel.ivory.ink },
   pips: { flexDirection: "row", alignItems: "flex-end" },
   team: { position: "absolute", flexDirection: "row", alignItems: "center" },
 });

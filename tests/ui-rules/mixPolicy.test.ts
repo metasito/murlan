@@ -35,6 +35,20 @@ describe("every moment maps", () => {
     assert.equal(mix([land(2, false, true)], 0, []).sound?.gain, gains[0]);
   });
 
+  test("a straight has its own landing, louder card by card to eleven, grander from twelve, and a royal one is a sting of its own", () => {
+    const straight = (cards: number, suit: "hearts" | null = null): Moment => ({ kind: "landing", cards, bomb: suit !== null, mine: true, grade: { run: 1, cards, suit } });
+    const cues = [5, 8, 11].map((n) => cueFor(straight(n)));
+    assert.deepEqual(cues.map((c) => [c.sound, Math.round(c.gain! * 100)]), [["run", 80], ["run", 90], ["run", 100]]);
+    assert.deepEqual(cueFor(straight(12)), { sound: "runLong", bus: "sfx", haptics: [] });
+    assert.deepEqual(cueFor(straight(5, "hearts")), { sound: "royal", bus: "sting", haptics: [] });
+  });
+
+  test("a straight's cards climb a pentatonic scale into the landing's own note, whatever its length", () => {
+    const semitones = (cards: number) => cueFor({ kind: "landing", cards, bomb: false, mine: true, stepMs: 60 }).steps!.map((s) => Math.round(12 * Math.log2(s.rate)));
+    assert.deepEqual(semitones(5), [-4, -2, 0, 3]);
+    assert.deepEqual(semitones(9).slice(-4), semitones(5));
+  });
+
   test("a deal's end reaches the engine, and a withdrawn going-out takes its card with it", () => {
     assert.equal(mix([{ kind: "deal", endsAt: 900 }], 0, []).sound?.endsAt, 900);
     const waiting = mix([{ ...land(1, false, true), goingOut: true } as Moment], 1000, [], 700);

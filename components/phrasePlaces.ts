@@ -8,6 +8,7 @@ import { CARD_H } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
 import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
+import { BOARD_OVER } from "./table/matchBoardModel.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
 import { pileScale, type Rect, type TableLayout, type TableStage } from "./tableLayout.ts";
@@ -72,11 +73,11 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
   const set = { padX: Spacing.sm, padY, grows: PHRASE_GROWS };
 
   if (stage === "board") {
-    const board = layout.matchBoard.box;
-    const x = frame.leftPad + gap;
-    const y = board.y + board.h + gap;
-    const column = (window.width - frame.rightPad - gap - x) / BOARD_ORDER.length;
-    return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h: window.height - frame.bottomPad - y }, across: "center", down: "center", named: "over", tail: null, ...set };
+    const { corners: { menu }, matchBoard: { box, unit } } = layout;
+    const x = menu.x + menu.w;
+    const y = frame.tableTop;
+    const column = (window.width - frame.rightPad - x) / BOARD_ORDER.length;
+    return { room: { x: x + BOARD_ORDER.indexOf(dir) * column, y, w: column, h: box.y - BOARD_OVER * unit - y }, across: "center", down: "center", named: "over", tail: null, ...set, padX: Spacing.xs };
   }
 
   // Everybody stands on the cloth: beside it, two on either side of the table, each on their own.

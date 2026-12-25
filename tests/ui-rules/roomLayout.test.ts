@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { hubLayout } from "../../components/rooms/hubLayout.ts";
 import { placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
 import { lookPlaces } from "../../components/lookPlaces.ts";
+import { lineCutsOf } from "../../components/parts/trackCuts.ts";
 import { roomWindow, stageChrome } from "../../components/rooms/stageChrome.ts";
 import type { Box } from "../../components/homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
@@ -85,8 +86,17 @@ test("the online room's places, lines and keys stand clear of each other and ins
       );
       const { back, format, line, code, share, bots, action } = room;
       standClear(`${name} for ${count}${pairs ? " in teams" : ""}`, window, { back, format, line, code, share, bots, action, ...seats }, ["back", "code", "share", "bots", "action"]);
+      standClear(`${name} for ${count} with nobody there yet`, window, { back, format, line, code, share, status: room.status, ...seats }, ["back", "code", "share"]);
     }
   }
+});
+
+test("a track set in one line gives every name the same size and the same air", () => {
+  const names = ["Partita", "Partita breve", "Smazzata singola"].map((label) => ({ label }));
+  const [width, ends] = [312, 16];
+  const { cuts, letter } = lineCutsOf(names, width, ends);
+  assert.deepEqual([cuts[0], Math.round(cuts[3] * 1e6) / 1e6], [0, 1]);
+  names.forEach(({ label }, i) => assert.ok(Math.abs((cuts[i + 1] - cuts[i]) * width - ends - label.length * letter) < 0.01, label));
 });
 
 test("the line under the places is read from as far off as the names over it, and has the height for one row", () => {

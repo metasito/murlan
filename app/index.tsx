@@ -9,7 +9,7 @@ import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
 import { useNamePlace } from "@/components/bannerPlace";
-import { brandPlace, homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { brandPlace, homeLayout, nameLines, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
 import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
@@ -212,11 +212,13 @@ export default function HomeScreen() {
     return () => shownHere(false);
   }, [saysInvites, shownHere]);
 
-  const has = { savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline, invited: !!invite };
+  const has = { savedGame: hasSavedGame, account: !!user, unknown, activeRoom, offline, invited: !!invite };
   const menu = homeMenu({ ...has, chosen });
   const front = menu.cards.findIndex((card) => card.mode === menu.front);
-  const turn = useOwnedValue(front);
   const { stage } = useOpening();
+  // What stood in front while nobody was known stays there as the answer lands.
+  if (unknown && stage === "done" && chosen === null) setChosen(menu.front);
+  const turn = useOwnedValue(front);
   const reduceMotion = usePrefersReducedMotion();
   useEffect(() => setOpeningRoom(menu.front), [menu.front]);
   const deal = useOwnedValue(stage === "done" ? 1 : 0);
@@ -384,7 +386,7 @@ export default function HomeScreen() {
     const reason = unreachable ? lost : locked ? t("home.requiresAccount") : undefined;
     return {
       mode,
-      name: nameLines(t(HOME_MODES[mode].title), layout.cards.name.lines),
+      name: nameLines(t(HOME_MODES[mode].title), layout.cards),
       label: reason ? `${label[mode]}. ${reason}` : label[mode],
       unreachable,
       guest: mode === "friends" && !offline ? invite?.from : undefined,
@@ -432,7 +434,7 @@ export default function HomeScreen() {
             <HomeLinks
               layout={layout}
               username={user?.username}
-              unknown={unknown}
+              asks={!unknown && !menu.actionNeedsAccount}
               tall={tall > 1}
               onTall={setLinksTall}
               friendRequests={friendRequests}
@@ -474,12 +476,6 @@ export default function HomeScreen() {
       />
     </View>
   );
-}
-
-/** A name of several words takes its first line for the first of them, where there are two lines. */
-function nameLines(name: string, lines: 1 | 2): string[] {
-  const gap = name.indexOf(" ");
-  return lines === 1 || gap < 0 ? [name] : [name.slice(0, gap), name.slice(gap + 1)];
 }
 
 /** Shorter than the logo's flight home (components/openingMotion.ts), so nothing is cut off as it lands. */

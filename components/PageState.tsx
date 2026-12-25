@@ -8,7 +8,7 @@ import { frameWidth, SHADE_FALL, SHADE_H } from "@/components/parts/Frame";
 import { Portrait } from "@/components/parts/Portrait";
 import { TurningCard } from "@/components/TurningCard";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { FontSize, Motion, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { FontSize, Menu, Motion, Radius, Spacing, Surface, Type } from "@/lib/theme";
 
 const BODY_LINE_H = 21;
 const PLACE_H = 52;
@@ -58,5 +58,5 @@ const styles = StyleSheet.create({
   words: { alignItems: "center", gap: Spacing.xs },
   saidBeside: { flexShrink: 1, alignItems: "flex-start" },
   start: { textAlign: "left" },
-  body: { ...Type.body, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H },
+  body: { ...Type.body, color: Menu.line, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H },
 });

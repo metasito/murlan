@@ -8,7 +8,7 @@ import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { wholeOnFocus } from "@/lib/platform";
-import { Enamel, Font, FontSize, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** How far a hat stands out over its frame, and a frame's corner, both of the frame's width. */
 export const HAT = 0.2;
@@ -17,21 +17,30 @@ const CORNER = 0.092;
 const NAME_H = UNDER_FRAME.name * UNDER_FRAME.leading;
 const WORDS_H = NAME_H + UNDER_FRAME.line * UNDER_FRAME.leading;
 const KEY_FACE = 36;
-/** The side of the key that says no, and what its target has free around it: that much of it stands out of the figure. */
-const NO = 30;
+/** What its target has free around the key that says no, as high as the yes beside it: that much of it stands out of the figure. */
+const NO = KEY_FACE;
 const NO_AIR = (TOUCH_TARGET_MIN - NO) / 2;
+/** Between the two faces. */
+const YES_NO = 10;
 /** What is left of a frame's light where its player is not here. */
 const AWAY = 0.45;
 export const FIGURE_APART = 14;
 /** How wide the words under a frame may be: into the room between two figures, and never up to the next. */
 const under = (w: number) => w + FIGURE_APART - Spacing.xs;
-/** A letter's share of its size, in a line, there as a capital or a figure, and on a key, and what a key keeps free at its ends. */
-const LETTER = { line: 0.45, capital: 0.62, key: 0.57 };
+/** A letter's share of its size, in a line, there as a capital or a figure or one of the wide ones, and on a key, and what a key keeps free at its ends. */
+const LETTER = { line: 0.45, capital: 0.62, wide: 0.8, key: 0.57 };
 const KEY_ENDS = 6;
-const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line;
+const lineW = (words: string) => [...words].reduce((sum, letter) => sum + (/[mw]/.test(letter) ? LETTER.wide : /[\p{Lu}\d]/u.test(letter) ? LETTER.capital : LETTER.line), 0) * UNDER_FRAME.line;
 
 /** How wide a friend's figure is where it has this height for all of it, with or without a line under the name. */
 export const figureWidth = (h: number, line = true) => (h - UNDER_FRAME.gap - (line ? WORDS_H : NAME_H) - TOUCH_TARGET_MIN) / (FRAME_TALL + HAT);
+
+/** And how tall one this wide is, from its hat to the foot of its key. */
+export const figureTall = (w: number) => w * (FRAME_TALL + HAT) + UNDER_FRAME.gap + WORDS_H + TOUCH_TARGET_MIN;
+
+/** A line a little too long for its place, still on one line. */
+const CLOSE = UNDER_FRAME.line - 1;
+const lineSize = (w: number, words: string) => (lineW(words) > under(w) && (lineW(words) * CLOSE) / UNDER_FRAME.line <= under(w) ? CLOSE : UNDER_FRAME.line);
 
 /** The whole line where a figure this wide has room for it under its name, or the short one. */
 export const lineOf = (w: number, whole: string, short: string): string => (lineW(whole) <= under(w) ? whole : short);
@@ -40,7 +49,7 @@ export const lineOf = (w: number, whole: string, short: string): string => (line
 export function FrameKey({ label, words, done = false, tone = "ivory", within, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; /** Gold for the one thing there is to do here, dark for taking something back. */ tone?: "gold" | "ivory" | "dark"; /** The figure's width, where a key that says no stands beside this: a yes too long for what is left is a tick. */ within?: number; disabled?: boolean; onPress: () => void }) {
   const of = done ? "dark" : tone;
   const ink = of === "dark" ? Enamel.slab.ink : Enamel[of].ink;
-  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > within + NO_AIR - TOUCH_TARGET_MIN);
+  const ticks = done || (within !== undefined && words.length * LETTER.key * FontSize.sm + KEY_ENDS > within + 2 * NO_AIR - YES_NO - TOUCH_TARGET_MIN);
   return (
     <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={of === "gold"} ivory={of === "ivory"} face={KEY_FACE} style={styles.key}>
       {ticks ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
@@ -92,7 +101,7 @@ export function FriendFigure({
         {words !== undefined && (
           <View style={styles.line}>
             {mark}
-            <Text style={styles.state} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
+            <Text style={[styles.state, { fontSize: lineSize(w, words) }]} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
           </View>
         )}
       </View>
@@ -109,7 +118,7 @@ export function FriendFigure({
         <View style={box}>{figure}</View>
       )}
       {children && (
-        <View style={[styles.foot, refuse && styles.asked]}>
+        <View style={[styles.foot, refuse && [styles.asked, { gap: Math.max(0, Math.min(YES_NO - NO_AIR, under(w) - 2 * TOUCH_TARGET_MIN)) }]]}>
           {children}
           {refuse && (
             <SlabKey label={refuse.label} onPress={refuse.onPress} plate={NO}>
@@ -128,7 +137,7 @@ const styles = StyleSheet.create({
   away: { opacity: AWAY },
   words: { alignItems: "center", marginTop: UNDER_FRAME.gap },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
-  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Enamel.track.ink },
+  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Menu.line },
   foot: { marginTop: "auto", minHeight: TOUCH_TARGET_MIN, flexDirection: "row", justifyContent: "center" },
   asked: { marginRight: -NO_AIR },
   key: { flexGrow: 1, flexBasis: 0 },
