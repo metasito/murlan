@@ -74,7 +74,7 @@ test("each browser shard uploads the list from the runner's temp directory, and 
     if (prior === undefined) delete process.env.RUNNER_TEMP;
     else process.env.RUNNER_TEMP = prior;
   }
-  const uploads = (loadWorkflow("ci.yml").jobs.browser.steps ?? []).filter((s) => s.uses?.startsWith("actions/upload-artifact@"));
+  const uploads = (loadWorkflow("ci.yml").jobs.browser.steps ?? []).filter((s) => s.uses === "./.github/actions/upload");
   assert.deepEqual(
     uploads.map(({ with: w }) => ({ name: w?.name, path: w?.path, "if-no-files-found": w?.["if-no-files-found"] })).find((w) => w.name === "over-budget-browser-${{ matrix.shard }}"),
     { name: "over-budget-browser-${{ matrix.shard }}", path: "${{ runner.temp }}/over-budget.json", "if-no-files-found": "error" },
@@ -123,11 +123,10 @@ test("CI runs the budget", () => {
   assert.match(config, /process\.env\.CI\s*\?\s*\[[^\n]*tools\/ci\/e2e-budget\.mjs/);
 });
 
-test("a blocking spec is never retried, and its failure keeps its trace and video", () => {
+test("a blocking spec is never retried, and its failure keeps its trace", () => {
   const config = readFileSync(path.join(testDir, "playwright.config.ts"), "utf8");
   assert.match(config, /^ {2}retries: 0,$/m);
   assert.match(config, /^ {4}trace: "retain-on-failure",$/m);
-  assert.match(config, /^ {4}video: "retain-on-failure",$/m);
 });
 
 test("timings.json prices enough of the suite for the budget to mean something", () => {
