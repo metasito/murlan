@@ -41,18 +41,17 @@ interface SearchResult { id: string; username: string }
 /** How many places the room has where fewer friends are in it. */
 const PLACES = 4;
 const W = { least: 100, most: 150, wide: 600 };
-/** In one row a figure is as wide as the longest words on a key need, and gives up this much for one more beside it. */
-const ROW = { w: 114, gives: 0.94 };
+/** In one row a figure is as wide as the longest words on a key need, and gives up this much for one more beside it; where a window is too low for the least there are columns. */
+const ROW = { w: 114, gives: 0.94, least: 64 };
 /** Upright, how many are drawn at first and added near the end. */
 const DRAWN = 24;
 const ONLINE_DOT = 8;
-/** Under a title row, where one line may come, and what it takes with a key in it. */
-const LINE_H = 24;
-const KEY_LINE_H = TOUCH_TARGET_MIN;
+/** Under the title row, where something has gone wrong: a line with a key in it. */
+const ERROR_H = TOUCH_TARGET_MIN;
 
 /** The figures' width: lying down in one row, as many abreast as there is room for whole, otherwise in columns. `places`: how many there are to see at least, so that a row begun is whole. */
 function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number; abreast: number } {
-  const row = lying && text === 1;
+  const row = lying && text === 1 && figureWidth(h - line) >= ROW.least;
   const most = row ? Math.min(ROW.w * Math.max(1, head.k), figureWidth(h - line)) : W.most;
   const least = row ? most * ROW.gives : across > W.wide ? W.most : W.least;
   const abreast = Math.max(row ? PLACES : 2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
@@ -313,7 +312,7 @@ export function FriendsScreen() {
   // Without a connection the title says so, and pressing "again" would change nothing.
   const failed = offline && count > 0 ? [] : lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
-  const lineH = failed.length > 0 && !loading ? KEY_LINE_H : gameInvites.length > 0 || acceptedInvite !== null ? LINE_H : 0;
+  const lineH = failed.length > 0 && !loading ? ERROR_H : 0;
   const online = others.filter((friend) => onlineIds.has(friend.id));
   const { row, w, places, abreast } = figureSize(page, text, count + 1, lineH);
   const nobody = !loading && count === 0;
@@ -349,7 +348,7 @@ export function FriendsScreen() {
         );
       })}
       {requests.map((r) => (
-        <View key={r.id} testID="incoming-request">
+        <View key={r.id} testID="incoming-request" style={styles.asking}>
           <FriendFigure name={r.username} w={w} words={said(t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) }), relativeTimeLine(r.createdAt, t, tn))} refuse={{ label: t("friends.declineRequestA11yLabel", { username: r.username }), onPress: () => handleDecline(r) }}>
             <FrameKey within={w} label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
           </FriendFigure>
@@ -413,18 +412,15 @@ export function FriendsScreen() {
     />
   );
 
-  const line =
-    acceptedInvite !== null ? <Note of="waiting">{t("onlineLobby.joiningInvite")}</Note>
-    : count > 0 ? error
-    : null;
+  const joining = acceptedInvite !== null && <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>;
 
   return (
-    <MenuLayout room="friends" open scrollable={!row || field} onNear={() => setDrawn((n) => (n < count + 1 ? n + DRAWN : n))} header={<ScreenHeader title={t("friends.title")} right={blockedKey} />}>
+    <MenuLayout room="friends" open scrollable={!row || field} onNear={() => setDrawn((n) => (n < count + 1 ? n + DRAWN : n))} header={<ScreenHeader title={t("friends.title")} right={joining || blockedKey} />}>
       <A11yStatus
         nonce={searchNonce}
         label={!searchDone ? "" : searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : (searchError ?? "")}
       />
-      <View style={[styles.line, { minHeight: lineH }]}>{line}</View>
+      <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && error}</View>
       {loading && count === 0 ? (
         <LoadingBlock label={t("common.loading")}>
           <View style={styles.places}>{Array.from({ length: PLACES }, (_, seat) => <SunkPlace key={seat} w={w} />)}</View>
@@ -472,6 +468,8 @@ export function FriendsScreen() {
 const styles = StyleSheet.create({
   line: { alignItems: "center", justifyContent: "center" },
   middle: { flex: 1, justifyContent: "center" },
+  // A row hands its height on, so the key inside stands in line with the rest.
+  asking: { flexDirection: "row" },
   places: { flexGrow: 1, flexDirection: "row", gap: FIGURE_APART },
   columns: { flexWrap: "wrap", rowGap: Spacing.lg },
 });

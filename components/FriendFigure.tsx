@@ -26,7 +26,7 @@ export const FIGURE_APART = 14;
 const under = (w: number) => w + FIGURE_APART - Spacing.xs;
 /** A letter's share of its size, in a line and on a key, and what a key keeps free at its ends. */
 const LETTER = { line: 0.45, key: 0.57 };
-const KEY_ENDS = 12;
+const KEY_ENDS = 8;
 
 /** How wide a friend's figure is where it has this height for all of it, with or without a line under the name. */
 export const figureWidth = (h: number, line = true) => (h - UNDER_FRAME.gap - (line ? WORDS_H : NAME_H) - TOUCH_TARGET_MIN) / (FRAME_TALL + HAT);
@@ -100,7 +100,7 @@ export function FriendFigure({
   );
   const box = [styles.figure, { width: w, paddingTop: w * HAT }];
   return (
-    <View testID="friend-figure" style={styles.whole} {...wholeOnFocus}>
+    <View testID="friend-figure" style={{ width: w }} {...wholeOnFocus}>
       {open ? (
         <Pressable onPress={open.onPress} style={pressDim(box)} accessibilityRole="button" accessibilityLabel={open.label} testID={open.testID}>
           {figure}
@@ -129,7 +129,6 @@ const styles = StyleSheet.create({
   words: { alignItems: "center", marginTop: UNDER_FRAME.gap },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
   state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Enamel.track.ink },
-  whole: { flexGrow: 1 },
   foot: { marginTop: "auto", minHeight: TOUCH_TARGET_MIN, flexDirection: "row", justifyContent: "center" },
   key: { flexGrow: 1, flexBasis: 0 },
   alone: { marginHorizontal: Spacing.xs },
