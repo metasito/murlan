@@ -23,7 +23,6 @@ import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useMoreBelow } from "@/components/useMoreBelow";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
-import { hapticsAvailable } from "@/lib/platform";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yDialog, a11yHidden, a11yTabStop, useFocusTrap } from "@/lib/a11y";
 
@@ -61,7 +60,7 @@ const SIDE_AIR = 6;
 /** A switch of the sheet, at least as tall as a touch. */
 export function SheetSwitch({ scale, icon, ...choice }: Omit<ComponentProps<typeof SwitchKey>, "k"> & { scale: number }) {
   return (
-    <View style={[sheetStyles.switch, { minHeight: physicalTouchTarget(scale) }]}>
+    <View style={{ minHeight: physicalTouchTarget(scale) }}>
       <SwitchKey {...choice} icon={icon} k={scale} />
     </View>
   );
@@ -104,14 +103,6 @@ export function GameSettingsSheet({
         <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
         <Volume icon="musical-notes-outline" {...music} k={scale} />
         {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
-        <SlabKey testID="settings-exit" k={scale} label={t("gameSettingsSheet.exit")} onPress={onExit} style={[sheetStyles.exitKey, { minHeight: target }]}>
-          <View style={[sheetStyles.exit, { gap: Spacing.sm * scale }]}>
-            <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
-            <TableText numberOfLines={2} style={[sheetStyles.exitLabel, { fontSize: exitSize }]}>
-              {t("gameSettingsSheet.exit")}
-            </TableText>
-          </View>
-        </SlabKey>
       </>
       <>
         {clock && (
@@ -160,9 +151,19 @@ export function GameSettingsSheet({
           ]}
         >
           <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, padding: Spacing.wide * scale, gap: Spacing.sm * scale }]}>
-            <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
-              {t("gameSettingsSheet.title")}
-            </TableText>
+            <View style={[sheetStyles.head, { gap: Spacing.lg * scale }]}>
+              <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
+                {t("gameSettingsSheet.title")}
+              </TableText>
+              <SlabKey testID="settings-exit" k={scale} label={t("gameSettingsSheet.exit")} onPress={onExit} style={{ minHeight: target }}>
+                <View style={[sheetStyles.exit, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.lg * scale }]}>
+                  <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
+                  <TableText numberOfLines={1} style={[sheetStyles.exitLabel, { fontSize: exitSize }]}>
+                    {t("gameSettingsSheet.exit")}
+                  </TableText>
+                </View>
+              </SlabKey>
+            </View>
 
             {/* Sized to its rows and free to shrink: `top` and `bottom` bound the
                 sheet, so the list is the one part that gives, and scrolls once
@@ -205,15 +206,13 @@ const sheetStyles = StyleSheet.create({
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
   sheetPos: { position: "absolute", left: 0, pointerEvents: "box-none" },
   sheet: { flexShrink: 1, ...Surface.ground },
-  title: { flexShrink: 0, fontFamily: Font.title, color: Colors.text },
+  head: { flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { flexShrink: 1, fontFamily: Font.title, color: Colors.text },
   group: {
     flexShrink: 1,
     minHeight: 0,
     overflow: "hidden",
   },
-  // A phone has one row more in the other column, which these would stretch to match.
-  switch: { flexGrow: hapticsAvailable ? 0 : 1 },
-  exitKey: { marginTop: "auto" },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
   exit: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
