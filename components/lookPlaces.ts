@@ -35,9 +35,8 @@ const LEANT = 1.09;
 const CHOSEN = { most: 190, least: 88, aside: 0.13 };
 /** A cloth's sample: the room it takes of a page lying down, how high it is to its width, and the line its name has under it. */
 const CLOTH = { w: { least: 78, most: 112, share: 0.145 }, tall: 0.68, least: 40, name: 21, between: Spacing.sm, apart: 24, across: 2 };
-/** The pixels of the piece of the table a sample is drawn from (scripts/bake-table-light.mjs), and of a large back (scripts/bake-card-art.mjs). */
+/** The pixels of the piece of the table a sample is drawn from (scripts/bake-table-light.mjs). */
 export const SAMPLE = { w: 480, h: 320 };
-export const LARGE_BACK = { w: 630, h: 882 };
 const GAP = { columns: 28, rows: 14 };
 const NAME_H = 74;
 /** Between the table's rim and the chosen back's upper corner. */

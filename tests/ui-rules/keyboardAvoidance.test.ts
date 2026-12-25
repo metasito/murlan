@@ -72,17 +72,68 @@ function filesWithTextInput(sources: [string, string][]): [string, string][] {
   return sources.filter(([file, src]) => file !== FORM_FIELD && fields.some((field) => renders(src, field)));
 }
 
+/** Every component that opens a window of its own round its children: nothing about the screen it is opened from holds in there. */
+function modals(sources: [string, string][]): string[] {
+  const names = ["Modal"];
+  for (let known = 0; known < names.length; ) {
+    known = names.length;
+    for (const [, src] of sources) {
+      if (!/\{children\}/.test(src) || !names.some((name) => renders(src, name))) continue;
+      names.push(...exported(src).filter((name) => !names.includes(name)));
+    }
+  }
+  return names;
+}
+
+const exported = (src: string) => [...src.matchAll(/^export function (\w+)/gm)].map(([, name]) => name);
+
+/** Those names, and every other one a file gives them on their way out. */
+function alsoCalled(names: string[], sources: [string, string][]): string[] {
+  const all = [...names];
+  for (let known = 0; known < all.length; ) {
+    known = all.length;
+    for (const [, src] of sources)
+      for (const [, list] of blankComments(src).matchAll(/export \{([^}]*)\}/g))
+        for (const [, name, as] of list.matchAll(/(\w+) as (\w+)/g)) if (all.includes(name) && !all.includes(as)) all.push(as);
+  }
+  return all;
+}
+
+/** Whether each of `names` as `src` renders it is under a wrapper: the nearest round it where that or a modal is, or one anywhere else in the file. */
+function covered(src: string, names: string[], trusted: string[], windows: string[]): "yes" | "no" | "modal" {
+  const round: string[] = [];
+  let answer: "yes" | "no" | "modal" = "yes";
+  for (const tag of jsxTags(blankComments(src))) {
+    if (tag.isClose) {
+      const opened = round.lastIndexOf(tag.name);
+      if (opened >= 0) round.length = opened;
+      continue;
+    }
+    if (names.includes(tag.name)) {
+      const nearest = round.findLast((name) => trusted.includes(name) || windows.includes(name));
+      if (nearest !== undefined && !trusted.includes(nearest)) return "modal";
+      if (nearest === undefined && !trusted.some((wrapper) => renders(src, wrapper))) answer = "no";
+    }
+    if (!tag.selfClose) round.push(tag.name);
+  }
+  return answer;
+}
+
 function uncovered(sources: [string, string][]): string[] {
   const trusted = trustedWrappers(sources);
-  const wrapped = (src: string) => trusted.some((wrapper) => renders(src, wrapper));
+  const windows = modals(sources).filter((name) => !trusted.includes(name));
+  const fields = textInputs(sources);
   // A field in a component of its own is under the wrapper of every screen that renders it.
   const inPlace = ([file, src]: [string, string]) => {
-    const names = [...src.matchAll(/^export function (\w+)/gm)].map(([, name]) => name);
+    const names = alsoCalled(exported(src), sources);
     const callers = sources.filter(([other, of]) => other !== file && names.some((name) => renders(of, name)));
-    return callers.length > 0 && callers.every(([, of]) => wrapped(of));
+    return callers.length > 0 && callers.every(([, of]) => covered(of, names, trusted, windows) === "yes");
   };
   return filesWithTextInput(sources)
-    .filter((source) => !wrapped(source[1]) && !inPlace(source))
+    .filter((source) => {
+      const here = covered(source[1], fields, trusted, windows);
+      return here === "modal" || (here === "no" && !inPlace(source));
+    })
     .map(([file]) => file);
 }
 
@@ -138,6 +189,20 @@ describe("no text field is left under the keyboard", () => {
     assert.deepEqual(uncovered([layout, search, within]), []);
     assert.deepEqual(uncovered([layout, search, within, without]), ["components/Search.tsx"]);
     assert.deepEqual(uncovered([layout, search]), ["components/Search.tsx"]);
+    const slot: [string, string] = ["components/slots.tsx", 'export { Search as SearchSlot } from "./Search";'];
+    const slotted: [string, string] = ["app/slotted.tsx", "export default () => <View><SearchSlot /></View>;"];
+    assert.deepEqual(uncovered([layout, search, within, slot, slotted]), ["components/Search.tsx"]);
+  });
+
+  test("a wrapper beside a modal, or round it, covers no field in it", () => {
+    const layout: [string, string] = [MENU_LAYOUT, "<KeyboardAvoidingView><ScrollView automaticallyAdjustKeyboardInsets /></KeyboardAvoidingView>"];
+    const modal: [string, string] = ["components/AppModal.tsx", "export function AppModal({ children }) {\n  return <Modal>{children}</Modal>;\n}\n"];
+    const search: [string, string] = ["components/Search.tsx", "export function Search() {\n  return <TextInput />;\n}\n"];
+    const plant = (body: string): [string, string] => ["app/plant.tsx", `export default () => <>${body}</>;`];
+    assert.deepEqual(uncovered([layout, modal, plant("<MenuLayout /><AppModal><TextInput /></AppModal>")]), ["app/plant.tsx"]);
+    assert.deepEqual(uncovered([layout, modal, plant("<MenuLayout><AppModal><TextInput /></AppModal></MenuLayout>")]), ["app/plant.tsx"]);
+    assert.deepEqual(uncovered([layout, modal, plant("<AppModal><KeyboardAvoidingView><TextInput /></KeyboardAvoidingView></AppModal>")]), []);
+    assert.deepEqual(uncovered([layout, modal, search, plant("<MenuLayout /><AppModal><Search /></AppModal>")]), ["components/Search.tsx"]);
   });
 
   test("every screen with a text field renders it inside a keyboard-aware wrapper", () => {
