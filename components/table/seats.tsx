@@ -29,7 +29,7 @@ import { wonBy, type TakenBy } from "./trick";
 import { useFigureAct } from "./useFigureAct";
 import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
-import { isBombTier } from "@/components/impact";
+import { isGrandTier } from "@/components/impact";
 import { useClockFade } from "./useClockFade";
 import { useSeatComing, useStanding, type SeatComing } from "./arrival";
 import { useCountdown, useSecondsLeft, type CountdownClock } from "./countdown";
@@ -379,7 +379,7 @@ function SeatRing({
   const { style: acting, mood, play } = useFigureAct(side, u);
   useLandingReaction(landing, (l) => {
     "worklet";
-    if ((isBombTier(l.tier) || l.tier === "royal_straight") && !l.catchUp) play(l.by === seat ? "gloat" : "recoil");
+    if (isGrandTier(l.tier) && !l.catchUp) play(l.by === seat ? "gloat" : "recoil");
   });
   useEffect(() => standsIn(seat, play), [seat, play]);
   useTrickWon(taken, seat, () => {
