@@ -81,3 +81,4 @@ jest.config.js                                       @rotonmeta
 /tests/e2e/seatNameContrast.spec.ts                  @rotonmeta
 /tests/tooling/litFloor.test.ts                      @rotonmeta
 /docs/GAME-RULES.md                                  @rotonmeta
+/docs/GAME-DECISIONS.md                              @rotonmeta

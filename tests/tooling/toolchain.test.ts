@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { marketplaces, missingPlugins, missingSkills, wantedPlugins } from "../../scripts/lib/claudeTools.mjs";
+import { marketplaces, missingPlugins, missingSkills, stampSkills, wantedPlugins } from "../../scripts/lib/claudeTools.mjs";
 import { readStore, toolchainFindings } from "../../scripts/toolchain.mjs";
 
 const wantedBrowsers = [{ name: "chromium", revision: "1248" }, { name: "chromium-headless-shell", revision: "1248" }, { name: "ffmpeg", revision: "1013" }];
@@ -99,13 +99,21 @@ test("a plugin counts as installed for the whole machine or for this checkout, n
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
 
-test("a pinned skill counts as installed in the checkout or among the user's own, and an empty folder does not", () => {
+test("a pinned skill counts as installed at the pinned hash, or in any version among the user's own", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "skills-"));
+  const own = path.join(dir, "own");
+  const here = path.join(dir, ".claude", "skills");
+  const pin = (hash: string) =>
+    writeFileSync(path.join(dir, "skills-lock.json"), JSON.stringify({ skills: { ours: { computedHash: hash }, theirs: { computedHash: "a" }, emptied: { computedHash: "a" } } }));
   try {
-    writeFileSync(path.join(dir, "skills-lock.json"), JSON.stringify({ skills: { mine: {}, theirs: {}, emptied: {}, absent: {} } }));
-    for (const folder of ["repo/mine", "user/theirs", "repo/emptied"]) mkdirSync(path.join(dir, folder), { recursive: true });
-    for (const folder of ["repo/mine", "user/theirs"]) writeFileSync(path.join(dir, folder, "SKILL.md"), "");
-    assert.deepEqual(missingSkills(dir, [path.join(dir, "repo"), path.join(dir, "user")]), ["emptied", "absent"]);
+    for (const folder of [path.join(here, "ours"), path.join(here, "emptied"), path.join(own, "theirs")]) mkdirSync(folder, { recursive: true });
+    for (const folder of [path.join(here, "ours"), path.join(own, "theirs")]) writeFileSync(path.join(folder, "SKILL.md"), "");
+    pin("a");
+    assert.deepEqual(missingSkills(dir, own), ["ours", "emptied"], "a copy of unknown version is not the pinned one");
+    stampSkills(dir);
+    assert.deepEqual(missingSkills(dir, own), ["emptied"]);
+    pin("b");
+    assert.deepEqual(missingSkills(dir, own), ["ours", "emptied"], "the pin moved on");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

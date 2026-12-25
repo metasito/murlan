@@ -102,7 +102,8 @@ export const JUDGES = Object.freeze([
   { pattern: "tests/helpers/clothDepartures.ts", what: "where the app's cloth departs from them" },
   { pattern: "tests/e2e/seatNameContrast.spec.ts", what: "the seat names' contrast floors" },
   { pattern: "tests/tooling/litFloor.test.ts", what: "the floor held equal to its ruling" },
-  { pattern: "docs/GAME-RULES.md", what: "the rulings the floors are held to" },
+  { pattern: "docs/GAME-RULES.md", what: "the rules of play" },
+  { pattern: "docs/GAME-DECISIONS.md", what: "the rulings the floors are held to" },
 ]);
 
 export const CODE = Object.freeze(["app/", "components/", "lib/"]);

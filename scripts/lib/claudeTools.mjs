@@ -1,7 +1,7 @@
 // The Claude Code plugins `.claude/settings.json` turns on and the skills `skills-lock.json` pins. The
 // repository holds only those references: each clone installs them, with `npm run setup`.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,14 +16,28 @@ export function mainCheckout(root) {
   }
 }
 
+/** @param {string} root @returns {[string, string][]} each pinned skill with its content hash */
+const pinnedSkills = (root) =>
+  Object.entries(JSON.parse(readFileSync(path.join(root, "skills-lock.json"), "utf8")).skills).map(([name, pin]) => [name, pin.computedHash]);
+
+/** Which hash of each skill `npm run setup` last installed: nothing in a skill's own files says. */
+const stampOf = (root) => path.join(root, ".claude", "skills", ".installed.json");
+
+/** @param {string} root the main checkout */
+export function stampSkills(root) {
+  writeFileSync(stampOf(root), JSON.stringify(Object.fromEntries(pinnedSkills(root))));
+}
+
 /**
- * The pinned skills found neither in the checkout nor among the user's own.
- * @param {string} root
- * @param {string[]} places
+ * The pinned skills `root` lacks or holds at another hash. The user's own copy counts whatever its version: it is theirs.
+ * @param {string} root the main checkout
+ * @param {string} own
  */
-export function missingSkills(root, places = [path.join(mainCheckout(root), ".claude", "skills"), path.join(userDir(), "skills")]) {
-  const { skills } = JSON.parse(readFileSync(path.join(root, "skills-lock.json"), "utf8"));
-  return Object.keys(skills).filter((name) => !places.some((place) => existsSync(path.join(place, name, "SKILL.md"))));
+export function missingSkills(root, own = path.join(userDir(), "skills")) {
+  const stamp = existsSync(stampOf(root)) ? JSON.parse(readFileSync(stampOf(root), "utf8")) : {};
+  const has = (place, name) => existsSync(path.join(place, name, "SKILL.md"));
+  const pinnedHere = ([name, hash]) => stamp[name] === hash && has(path.join(root, ".claude", "skills"), name);
+  return pinnedSkills(root).filter((skill) => !has(own, skill[0]) && !pinnedHere(skill)).map(([name]) => name);
 }
 
 const settings = (root) => JSON.parse(readFileSync(path.join(root, ".claude", "settings.json"), "utf8"));

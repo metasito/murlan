@@ -99,6 +99,7 @@ export function readStore(store) {
 
 function report(inform) {
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const main = mainCheckout(root);
   const require = createRequire(path.join(root, "package.json"));
   const wantNodeMajor = JSON.parse(readFileSync(path.join(root, "deploy", "runtime.json"), "utf8")).node;
   const browsers = JSON.parse(readFileSync(path.join(path.dirname(require.resolve("playwright-core/package.json")), "browsers.json"), "utf8")).browsers;
@@ -110,7 +111,7 @@ function report(inform) {
     wantedBrowsers: browsers.filter((b) => b.name in BROWSER_DIRS),
     browserState,
     unreadable,
-    claudeMissing: [...missingSkills(root), ...missingPlugins(wantedPlugins(root), installedPlugins(), mainCheckout(root))],
+    claudeMissing: [...missingSkills(main), ...missingPlugins(wantedPlugins(main), installedPlugins(), main)],
     dockerUp: spawnSync("docker", ["info"], { stdio: "ignore", timeout: inform ? 2_000 : 15_000 }).status === 0,
   });
 }
