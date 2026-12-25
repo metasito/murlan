@@ -21,10 +21,13 @@ const OVER_KEYS = 18;
 /** Three lines on their plate. */
 const WORDS_H = 80;
 const WORDS_W = 540;
-/** On a large table they stand as high as its round corners, and as much narrower. */
+/** They stand as high as the round corners of the table, and as much narrower the larger it is. */
 const CORNER = 40;
+const CORNER_LEAST = 0.4;
 /** Larger text takes this much of what is over the hand. */
 const MOST = 0.62;
+/** The words and the pile under them stand this much lower than the table's own pile, where the hand leaves it: two lines are then clear of the rim. */
+const LOWER = 12;
 /** What a seat's hat takes over its medal. */
 const HAT = 42;
 
@@ -93,7 +96,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   };
   const headerFoot = table.corners.menu.y + table.corners.menu.h;
   const bottom = rowsFoot - cardH * (1 + ROW.shown) - LIFT * k;
-  const wordsW = Math.min(lying ? table.rim.w - 2 * table.frame.pad - CORNER * Math.max(0, k - 1) : span, WORDS_W * k);
+  const wordsW = Math.min(lying ? table.rim.w - 2 * (table.frame.pad + APART * k) - CORNER * Math.max(CORNER_LEAST, k - 1) : span, WORDS_W * k);
   const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - headerFoot - APART * k;
   const u = table.furniture;
   const disc = seatDisc(k, "left");
@@ -106,7 +109,8 @@ export function stageLayout(window: { width: number; height: number }, insets: {
     : { at: upright, nameLine: line(SEAT_LINE.side.name), markLine: line(SEAT_LINE.side.mark) };
   const cardOnFelt = CARD_H(k * pileScale(1));
   const pileH = lying ? cardOnFelt : Math.min(cardOnFelt, room / 2);
-  const pile = lying ? table.anchors.pile : { x: width / 2, y: Math.max(seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u, table.anchors.pile.y - pileH) + pileH / 2 };
+  const lower = Math.max(0, Math.min(LOWER * Math.max(1, k), Math.min(...held(WIDEST).map(({ y }) => y)) - fan(ROW.most).lift - table.anchors.pile.y - pileH / 2));
+  const pile = lying ? { ...table.anchors.pile, y: table.anchors.pile.y + lower } : { x: width / 2, y: Math.max(seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u, table.anchors.pile.y - pileH) + pileH / 2 };
   const said = lying
     ? { foot: pile.y - pileH / 2 - APART * k, top: headerFoot + APART / 2 }
     : { foot: bottom, top: bottom - Math.max(WORDS_H * Math.max(1, k), (bottom - headerFoot - APART * k) * MOST) };

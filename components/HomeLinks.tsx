@@ -131,7 +131,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
 export function HomeLinks({
   layout,
   username,
-  unknown,
+  asks,
   friendRequests,
   offReason,
   onProfile,
@@ -146,8 +146,8 @@ export function HomeLinks({
   layout: HomeLayout;
   /** Absent with nobody signed in. */
   username?: string;
-  /** The server has not said yet who is playing, so nobody is asked to sign in. */
-  unknown: boolean;
+  /** Whether to sign in is offered here: not before the server has said who is playing, nor where the button says it. */
+  asks: boolean;
   friendRequests: number;
   /** Why what needs the server is off, when it is. */
   offReason?: string;
@@ -176,7 +176,7 @@ export function HomeLinks({
         onPress: onProfile,
       })
     : link({ text: t("home.customize"), testID: "home-account-profile", glyph: "customize", onPress: onProfile });
-  const signIn = signedIn || unknown ? null : link({ text: t("auth.tabLogin"), glyph: "signIn", onPress: onSignIn });
+  const signIn = signedIn || !asks ? null : link({ text: t("auth.tabLogin"), glyph: "signIn", onPress: onSignIn });
   const friends = signedIn
     ? link({
         text: t("home.friendsLabel"),

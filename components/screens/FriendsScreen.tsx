@@ -6,7 +6,7 @@ import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { PagedRow } from "@/components/PagedRow";
 import { FRAME_TALL } from "@/components/parts/Frame";
-import { FIGURE_APART, FigurePlace, figureWidth, lineOf, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
+import { FIGURE_APART, FigurePlace, figureTall, figureWidth, lineOf, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
 import { AddPlace, FriendSearch } from "@/components/FriendSearch";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
@@ -43,6 +43,8 @@ const PLACES = 4;
 const W = { least: 100, most: 150, wide: 600 };
 /** In one row a figure is as wide as the longest words on a key need, and gives up this much for one more beside it; where a window is too low for the least there are columns. */
 const ROW = { w: 114, gives: 0.94, least: 64 };
+/** On a floor with the height for two rows: the least a figure in either has, how much larger than in a phone's row a few of them stand, and what is between the rows. */
+const TWO = { least: 72, larger: 1.4, apart: Spacing.lg };
 /** Upright, how many are drawn at first and added near the end. */
 const DRAWN = 24;
 const ONLINE_DOT = 8;
@@ -50,13 +52,23 @@ const ONLINE_DOT = 8;
 const ERROR_H = TOUCH_TARGET_MIN;
 
 /** The figures' width: lying down in one row, as many abreast as there is room for whole, otherwise in columns. `places`: how many there are to see at least, so that a row begun is whole. */
-function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number; abreast: number } {
+function figureSize({ lying, h, across, head }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number; abreast: number; /** From one to the next: a row ends where the floor does. */ between: number; rows: 1 | 2 } {
+  const inTwo = figureWidth((h - line - TWO.apart) / 2);
+  if (lying && text === 1 && inTwo >= TWO.least) {
+    // As large as all of them can stand at once, and past that two rows a page.
+    const wide = (abreast: number) => (across + FIGURE_APART) / abreast - FIGURE_APART;
+    const one = Math.min(ROW.w * TWO.larger, figureWidth(h - line), wide(Math.max(PLACES, count)));
+    const rows = one >= inTwo ? 1 : 2;
+    const abreast = Math.floor((across + FIGURE_APART) / ((rows === 1 ? one : inTwo) + FIGURE_APART) + 0.001);
+    const w = rows === 1 ? one : Math.min(inTwo, wide(abreast));
+    return { row: true, rows, abreast, w, between: (across - abreast * w) / (abreast - 1), places: rows * abreast };
+  }
   const row = lying && text === 1 && figureWidth(h - line) >= ROW.least;
   const most = row ? Math.min(ROW.w * Math.max(1, head.k), figureWidth(h - line)) : W.most;
   const least = row ? most * ROW.gives : across > W.wide ? W.most : W.least;
   const abreast = Math.max(row ? PLACES : 2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
   const w = Math.min(row ? figureWidth(h - line) : most, (across - FIGURE_APART * (abreast - 1)) / abreast);
-  return { row, abreast, w: Math.max(TOUCH_TARGET_MIN, w), places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
+  return { row, rows: 1, abreast, between: FIGURE_APART, w: Math.max(TOUCH_TARGET_MIN, w), places: row ? abreast : Math.ceil(Math.max(PLACES, count) / abreast) * abreast };
 }
 
 export function FriendsScreen() {
@@ -262,6 +274,7 @@ export function FriendsScreen() {
         type: "friend_request",
         title: t("friends.requestSentTitle"),
         message: t("friends.requestSentBody", { username: data.username }),
+        brief: t("friends.requestSentTitle"),
       });
       openField(false);
       markStale(qc, [queryKey("friends/sent")]);
@@ -314,7 +327,7 @@ export function FriendsScreen() {
   const missing = failed.some((list) => list.data === undefined);
   const lineH = failed.length > 0 && !loading ? ERROR_H : 0;
   const online = others.filter((friend) => onlineIds.has(friend.id));
-  const { row, w, places, abreast } = figureSize(page, text, count + 1, lineH);
+  const { row, rows, w, between, places, abreast } = figureSize(page, text, count + 1, lineH);
   const nobody = !loading && count === 0;
   const field = adding || (nobody && failed.length === 0);
 
@@ -431,7 +444,7 @@ export function FriendsScreen() {
         <View style={styles.middle}>{search}</View>
       ) : row ? (
         <View style={styles.middle}>
-          {count + 1 > abreast ? <PagedRow w={w} abreast={abreast} middle={w * (HAT + FRAME_TALL / 2)}>{figures}</PagedRow> : <View style={styles.places}>{figures}</View>}
+          {count + 1 > places ? <PagedRow w={w} h={figureTall(w)} abreast={abreast} between={between} rows={rows} apart={TWO.apart} middle={w * (HAT + FRAME_TALL / 2)}>{figures}</PagedRow> : <View style={[styles.places, { columnGap: between }, rows === 2 && styles.two]}>{figures}</View>}
         </View>
       ) : (
         <View style={[styles.places, styles.columns]}>{React.Children.toArray(figures.props.children).slice(0, count + 1 > drawn ? drawn : undefined)}</View>
@@ -472,4 +485,5 @@ const styles = StyleSheet.create({
   asking: { flexDirection: "row" },
   places: { flexGrow: 1, flexDirection: "row", gap: FIGURE_APART },
   columns: { flexWrap: "wrap", rowGap: Spacing.lg },
+  two: { flexGrow: 0, flexWrap: "wrap", rowGap: TWO.apart },
 });

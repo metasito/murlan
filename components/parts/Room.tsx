@@ -55,7 +55,7 @@ export function Room({ mode }: { mode: HomeMode }) {
 
 /** The steps of the room are quiet behind the title row, as if the wall's own shade fell over them; the cloth is left as it is. */
 const CALM = Object.fromEntries(
-  (Object.keys(Menu.foot) as HomeMode[]).map((mode) => [mode, [Menu.foot[mode], withAlpha(Menu.foot[mode], 0.86), withAlpha(Menu.foot[mode], 0)]])
+  (Object.keys(Menu.foot) as HomeMode[]).map((mode) => [mode, [Menu.foot[mode], withAlpha(Menu.foot[mode], 0.86), withAlpha(Menu.foot[mode], Menu.dimmed[mode])]])
 ) as unknown as Record<HomeMode, readonly [string, string, string]>;
 /** From where down to the cloth that shade gives way, in shares of the way. */
 const CALM_FROM = 0.62;

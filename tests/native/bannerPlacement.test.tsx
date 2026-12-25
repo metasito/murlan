@@ -64,7 +64,8 @@ describe('the notification banner', () => {
     await r.unmount();
   });
 
-  // Everything a page shows begins under that row, so nothing it says or offers is covered.
+  // Everything a page shows begins under that row, so nothing it says or offers is covered; a page's or a room's name is
+  // read on, small, over the notice, and home's logo is gone for as long.
   it.each([
     ['a page', 844, 390],
     ['a page', 568, 320],
@@ -74,14 +75,14 @@ describe('the notification banner', () => {
     ['a room', 390, 844],
     ['home', 844, 390],
     ['home', 390, 844],
-  ] as const)('stands where the name of %s is, %s by %s, and the name gives way to it', async (what, width, height) => {
+  ] as const)('stands at the name of %s, %s by %s, and the name gives way to it', async (what, width, height) => {
     const window = { width, height };
     const insets = { top: 0, left: 0, right: 0, bottom: 0 };
     await setWindow({ ...window, scale: 2, fontScale: 1 });
     const { back, title } = stageChrome(window, insets);
     const place = what === 'home'
       ? brandPlace(homeLayout(window, insets), width, insets)
-      : { left: title.x, width: title.w, middle: back.y + back.h / 2 };
+      : { left: title.x, width: title.w, middle: back.y + back.h / 2, size: title.size };
     const Name = () => <Animated.View testID="name" style={useNamePlace(true, place)} />;
     const at = (notification: NotificationData | null) => (
       <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, ...window }, insets }}>
@@ -89,17 +90,23 @@ describe('the notification banner', () => {
         <NotificationBanner over="name" notification={notification} onDismiss={noop} />
       </SafeAreaProvider>
     );
-    const seen = () => (getAnimatedStyle(screen.getByTestId('name', HIDDEN)) as { opacity: number }).opacity;
+    const drawn = () => getAnimatedStyle(screen.getByTestId('name', HIDDEN)) as { opacity?: number; transform?: [{ translateY: number }, { scale: number }] };
+    const seen = () => drawn().opacity ?? drawn().transform![1].scale;
     const r = await render(at(null));
     await waitFor(() => expect(seen()).toBe(1));
     const box = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; top: number; width: number; minHeight: number };
     expect([box.left, box.width]).toEqual([place.left, place.width]);
-    expect(box.top + box.minHeight / 2).toBeCloseTo(Math.max(place.middle, box.top + TOUCH_TARGET_MIN / 2));
-    if (what !== 'home') expect(box.left).toBeGreaterThanOrEqual(back.x + back.w);
+    if (what === 'home') expect(box.top + box.minHeight / 2).toBeCloseTo(Math.max(place.middle, box.top + TOUCH_TARGET_MIN / 2));
+    else expect(box.left).toBeGreaterThanOrEqual(back.x + back.w);
     expect(box.left + box.width).toBeLessThanOrEqual(width);
 
     await r.rerender(at({ type: 'game_info', title: 'Segnalazione inviata', message: 'Grazie' }));
-    await waitFor(() => expect(seen()).toBe(0));
+    if (what === 'home') await waitFor(() => expect(seen()).toBe(0));
+    else {
+      const small = 13 * Math.max(1, stageChrome(window, insets).k);
+      await waitFor(() => expect(seen() * title.size).toBeCloseTo(small));
+      expect(place.middle + drawn().transform![0].translateY + small / 2).toBeLessThanOrEqual(box.top);
+    }
     await r.unmount();
   });
 

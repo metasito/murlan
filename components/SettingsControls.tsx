@@ -1,30 +1,24 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import Animated, { useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSuitColors } from "@/components/CardView";
 import { suitMarksPath } from "@/components/cardFaceModel";
-import { stepDown } from "@/components/nameFit";
-import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
-import { Sunk, Track, TrackLabel } from "@/components/parts/Track";
+import { Slab } from "@/components/parts/Slab";
+import { Track } from "@/components/parts/Track";
+import { Named, SIGN_W, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
 import { useSound } from "@/components/SettingsRows";
-import { Slider } from "@/components/Slider";
-import { SwitchVisual } from "@/components/SwitchVisual";
 import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useNotification } from "@/context/NotificationContext";
 import { useSettings } from "@/context/SettingsContext";
-import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion, type MotionPreference } from "@/lib/accessibility";
-import { volumeText } from "@/lib/audioLevel";
-import { useFontScale, useIsLandscape } from "@/lib/device/orientation";
+import { useFontScale } from "@/lib/device/orientation";
 import { registerForPush } from "@/lib/device/pushRegistration";
 import type { Suit } from "@/lib/game/gameEngine";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, FontSize, IconSize, Motion, Radius, Spacing } from "@/lib/theme";
+import { Motion, Radius, Spacing } from "@/lib/theme";
 
-const TRACK_H = 48;
 /** Of the one whose options have a second line. */
 const CLOCK_H = 56;
 const SWITCH = { least: 46, most: 64 };
@@ -32,7 +26,6 @@ const SWITCH = { least: 46, most: 64 };
 const APART = 56;
 /** Between the two sides of the console. */
 const COLUMNS_GAP = 24;
-const WORDS = FontSize.md;
 const NAME = { least: 14, leading: 1.2 };
 
 const MOTION_CHOICES: MotionPreference[] = ["system", "on", "off"];
@@ -42,52 +35,8 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
   off: "settings.motionFull",
 };
 
-/** A control under its own name, standing in the room. The control says the name aloud. */
-export function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
-  const lying = useIsLandscape();
-  return (
-    <View testID={`settings-row-${label}`} style={style}>
-      <View style={[styles.name, !lying && styles.airy]} {...a11yHidden()}>
-        <TrackLabel k={k} style={styles.label}>{label}</TrackLabel>
-        {note ? <Text numberOfLines={1} style={styles.note}>{note}</Text> : null}
-      </View>
-      {children}
-    </View>
-  );
-}
-
-export function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel: string; value: number; onChange: (value: number) => void; k: number }) {
-  const { t } = useTranslation();
-  return (
-    <Named label={label} k={k} style={styles.volume}>
-      <View style={[styles.pit, { height: TRACK_H * k }]}>
-        <Sunk corner={Radius.key} />
-        <Ionicons name={icon} size={IconSize.m} color={Enamel.track.ink} {...a11yHidden()} />
-        <View style={styles.slider}>
-          <Slider value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
-        </View>
-      </View>
-    </Named>
-  );
-}
-
-/** A setting that is on or off: the whole key is the switch. */
-export function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode }) {
-  return (
-    <SlabKey testID={`settings-row-${label}`} role="switch" checked={on} label={a11yLabel} hint={a11yHint} feedback="selection" k={k} onPress={() => onChange(!on)} style={styles.switch}>
-      <View style={styles.switchRow}>
-        <View style={styles.sign}>{sign ?? <Ionicons name={icon} size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />}</View>
-        <View style={styles.switchWords}>
-          <SlabText size={stepDown(WORDS * Math.max(1, k))} lines={2} align="left">{label}</SlabText>
-        </View>
-        <SwitchVisual on={on} />
-      </View>
-    </SlabKey>
-  );
-}
-
 const SUITS: Suit[] = ["spades", "hearts", "clubs", "diamonds"];
-const MARK = { size: 13, every: 15, plate: 36 };
+const MARK = { size: 13, every: 15 };
 const MARKS_W = MARK.every + MARK.size;
 
 /** The four suits on a chip of card, in the colours the hand now has them. */
@@ -201,19 +150,8 @@ const styles = StyleSheet.create({
   lying: { flexGrow: 1, flexDirection: "row", gap: COLUMNS_GAP, marginVertical: "auto" },
   column: { gap: Spacing.md },
   side: { flex: 1, gap: Spacing.sm, justifyContent: "space-between" },
-  name: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: Spacing.sm, marginBottom: Spacing.xs },
-  airy: { marginBottom: Spacing.cosy },
-  label: { flexShrink: 1 },
-  note: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.slab.ink },
   volumes: { flexDirection: "row", gap: Spacing.cosy },
-  volume: { flex: 1 },
-  pit: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingHorizontal: Spacing.cosy },
-  slider: { flex: 1 },
   switches: { flexGrow: 1, gap: Spacing.cosy, justifyContent: "flex-end" },
   box: { flexGrow: 1 },
-  switch: { flex: 1 },
-  sign: { width: MARK.plate, alignItems: "center" },
-  switchRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm, paddingLeft: Spacing.sm, paddingRight: Spacing.cosy },
-  switchWords: { flex: 1 },
-  marks: { width: MARK.plate, height: MARK.plate, alignItems: "center", justifyContent: "center" },
+  marks: { width: SIGN_W, height: SIGN_W, alignItems: "center", justifyContent: "center" },
 });

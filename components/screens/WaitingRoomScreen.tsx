@@ -10,7 +10,6 @@ import { useTextRoom } from "@/components/textRoom";
 import { tallRoom } from "@/components/textRoomModel";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { Sunk, Track } from "@/components/parts/Track";
-import { RoomKindNote } from "@/components/RoomKindNote";
 import { RoomSeatList } from "@/components/RoomSeatList";
 import { CodeKeys } from "@/components/rooms/CodeTiles";
 import { InviteSheet } from "@/components/rooms/InviteSheet";
@@ -40,7 +39,7 @@ import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { queryKey, useApi } from "@/lib/queries";
 import { getApiUrl } from "@/lib/query-client";
-import { Enamel, Font, Highlight, IconSize, Motion, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Highlight, IconSize, Menu, Motion, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
@@ -61,7 +60,7 @@ function secondsToBotsFrom(startedAt: number): number {
 }
 
 /**
- * The countdown where the key about bots will stand, mounted only while the host waits so its tick re-renders this line and not
+ * How long until bots are offered, mounted only while the host waits so its tick re-renders this line and not
  * the room. It counts from the room's own `startedAt`, never from its mount or its ticks: the
  * table can fill and empty again, and a backgrounded tab throttles the interval.
  */
@@ -81,7 +80,7 @@ function BotsComingHint({ startedAt, onDue, k }: { startedAt: number; onDue: () 
     }, COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
   }, [startedAt, onDue]);
-  return <RoomWords k={k} lines={3}>{t("room.botsComingIn", { seconds: secondsToBots })}</RoomWords>;
+  return <RoomWords k={k}>{t("room.botsComingIn", { seconds: secondsToBots })}</RoomWords>;
 }
 
 /** The code on its keys in a sunk board, which is pressed to copy it. */
@@ -253,10 +252,14 @@ export function WaitingRoomScreen() {
         ? null
         : t("room.waitingForHost");
 
-  const starts = isHost && setting && (canStart || !dealsItself);
+  // Until bots are offered a host with nobody to start with has nothing to press: the row says what is waited for, once.
+  const short = notEnoughPlayers || teamsNeedFour;
+  const counting = hostIsWaiting && !botsOffered && short;
+  const missing = teamsNeedFour ? t("room.needsFour") : t("room.waitingForPlayers");
+  const starts = isHost && setting && !counting && (canStart || !dealsItself);
   const action: StageAction | null = starts
     ? {
-        text: teamsNeedFour ? t("room.needsFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t(dealsItself ? "room.startNow" : "room.startGame"),
+        text: short ? missing : t(dealsItself ? "room.startNow" : "room.startGame"),
         short: canStart && !dealsItself ? t("lobby.startShort") : undefined,
         hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : (link.words ?? undefined),
         feedback: "medium",
@@ -267,8 +270,9 @@ export function WaitingRoomScreen() {
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
   // One sentence, whatever there is to say: what is in the way, what comes with a choice, what is waited for, and else what is played for.
-  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone ? "waiting" : isHost && !canStart && !underway ? "kind" : "format";
+  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : dealsItself && waitingFor && !alone && !counting ? "waiting" : "format";
   const { k, format, code, share, bots } = layout;
+  const strip = { ...layout.line, y: layout.action.y, h: layout.action.h };
   // Until somebody or a bot sits down there is no other way on.
   const botsNext = !fillWithBots && !canStart;
   const narrow = bots.w < NARROW;
@@ -311,7 +315,7 @@ export function WaitingRoomScreen() {
             </View>
           ) : null}
           {alone && waitingFor ? (
-            <RoomLine box={{ ...layout.line, y: layout.action.y, h: layout.action.h }}>
+            <RoomLine box={strip}>
               <RoomWords k={k} large testID="room-waiting-for">{waitingFor}</RoomWords>
             </RoomLine>
           ) : null}
@@ -324,11 +328,6 @@ export function WaitingRoomScreen() {
               <RoomWords k={layout.lineK}>{t(botBlurbKey(botPersonality))}</RoomWords>
             ) : said === "waiting" && waitingFor ? (
               <RoomWords k={layout.lineK} testID="room-waiting-for">{waitingFor}</RoomWords>
-            ) : said === "kind" ? (
-              <View style={[styles.said, !layout.landscape && styles.saidUpright]}>
-                <RoomWords k={layout.lineK}>{formatText}</RoomWords>
-                <RoomKindNote visibility={room.visibility} k={layout.lineK} />
-              </View>
             ) : (
               <RoomWords k={layout.lineK}>{formatText}</RoomWords>
             )}
@@ -370,8 +369,12 @@ export function WaitingRoomScreen() {
               </View>
             </SlabKey>
           ) : hostIsWaiting ? (
-            <RoomLine box={bots}>
-              <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={k} />
+            <RoomLine box={!counting ? bots : dealsItself ? strip : layout.status}>
+              <View style={[styles.status, dealsItself && styles.statusOver]}>
+                {counting && <RoomWords k={k} testID="room-waiting-for">{(dealsItself && waitingFor) || missing}</RoomWords>}
+                {counting && !dealsItself && <View style={styles.dot} />}
+                <BotsComingHint startedAt={botsClockStartedAt} onDue={showBots} k={k} />
+              </View>
             </RoomLine>
           ) : null}
           </Leaves>
@@ -394,14 +397,16 @@ const WORDS_FLOOR = 12.5;
 const COPY_PAD = 6;
 const CODE_CORNER = 13;
 const BOTS_GAP = { over: 3, beside: 10 };
+const DOT = 4;
 const SWITCH = 0.72;
 const SWITCH_SMALL = 0.62;
 /** A key this wide has its words over its switch rather than beside it. */
 const NARROW = 172;
 
 const styles = StyleSheet.create({
-  said: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
-  saidUpright: { flexDirection: "column", gap: 0 },
+  status: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  statusOver: { flexDirection: "column", gap: 0 },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, backgroundColor: Menu.line },
   kind: { alignItems: "flex-end", justifyContent: "center" },
   code: { flexDirection: "row", alignItems: "center" },
   copy: { flex: 1, alignItems: "center" },
