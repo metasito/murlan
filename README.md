@@ -19,9 +19,10 @@ npm run server:dev   # Express + Socket.io (Node's type stripping, no build step
 EXPO_PUBLIC_DOMAIN=<host:port> npm run expo:dev   # Expo dev server, over a tunnel
 ```
 
-`setup` installs the packages, the test browser and the Claude Code plugins `.claude/settings.json`
-turns on, then says what the machine still lacks. The skills, review agents and rules come with the
-clone. A Claude Code session names any missing plugin when it starts. Node is `.node-version`'s; browser
+`setup` installs the packages, the test browser, the Claude Code skills `skills-lock.json` pins and the
+plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still
+lacks. The rules and review agents come with the clone. A Claude Code session names anything missing
+when it starts. Node is `.node-version`'s; browser
 and server tests need Docker; art (`npm run art -- link`) needs [uv](https://docs.astral.sh/uv/), which
 fetches Blender itself.
 

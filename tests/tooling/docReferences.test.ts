@@ -8,8 +8,7 @@ import { fileURLToPath } from "node:url";
 import { isRecordedExclusion } from "../helpers/trackedFiles.ts";
 import { classify } from "../../scripts/lib/commentShape.ts";
 
-// .claude/skills is vendored upstream (the plan's Global Constraints forbid touching it), so a
-// code snippet inside it is not a claim this repo's own docs make. A dated plan in docs/plans/ is
+// A dated plan in docs/plans/ is
 // a record of the tree it was written against: a later move leaves its paths stale by design, and
 // rewriting them would falsify the record. Excluded by `isRecordedExclusion` (tests/helpers), not silently: this comment is the
 // exclusions' record.

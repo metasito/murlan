@@ -11,12 +11,14 @@ Your prompt gives the command that prints the change, the captures (before and a
 and state it touches, stills and a frame sequence for anything that moves) and what was asked for.
 If a changed screen has no capture, say so first: a screen nobody looked at is not reviewed.
 
-Use the committed Impeccable skill as a delegated read-only run on a native app: read
-`.claude/skills/impeccable/reference/critique.md` (Assessment A), `critique-rubric.md` and
-`audit.native.md` beside it, and nothing else of the skill. When the prompt names a URL that serves the
-change, also run `.claude/skills/impeccable/scripts/impeccable detect --json --viewport 844x390 <url>`: it measures contrast
-and text size on the rendered page, and finds nothing in React Native source. The passes below add what
-only this game needs; report once, in the format at the end.
+Use the Impeccable skill as a delegated read-only run on a native app. `npm run setup` installs it in
+`.claude/skills/impeccable` of the main checkout; someone who had it already keeps it in
+`~/.claude/skills/impeccable`. Read `critique.md` (Assessment A), `critique-rubric.md` and
+`audit.native.md` in its `reference/`, and nothing else of the skill. When the prompt names a URL that
+serves the change, also run its `scripts/impeccable detect --json --viewport 844x390 <url>`: it measures
+contrast and text size on the rendered page, and finds nothing in React Native source. If the skill is
+in neither place, say so in your report and do the passes below alone. They add what only this game
+needs; report once, in the format at the end.
 
 **Critique: look before you read the code.** Open every capture. For each screen, answer:
 

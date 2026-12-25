@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { marketplaces, missingPlugins, wantedPlugins } from "../../scripts/lib/claudePlugins.mjs";
+import { marketplaces, missingPlugins, missingSkills, wantedPlugins } from "../../scripts/lib/claudeTools.mjs";
 import { readStore, toolchainFindings } from "../../scripts/toolchain.mjs";
 
 const wantedBrowsers = [{ name: "chromium", revision: "1248" }, { name: "chromium-headless-shell", revision: "1248" }, { name: "ffmpeg", revision: "1013" }];
@@ -78,7 +78,7 @@ test("--inform exits 0 and says so when the check itself cannot run, as with no 
     mkdirSync(path.join(dir, "deploy"));
     cpSync(new URL("../../scripts/toolchain.mjs", import.meta.url), path.join(dir, "scripts", "toolchain.mjs"));
     cpSync(new URL("../../scripts/lib/entry.mjs", import.meta.url), path.join(dir, "scripts", "lib", "entry.mjs"));
-    cpSync(new URL("../../scripts/lib/claudePlugins.mjs", import.meta.url), path.join(dir, "scripts", "lib", "claudePlugins.mjs"));
+    cpSync(new URL("../../scripts/lib/claudeTools.mjs", import.meta.url), path.join(dir, "scripts", "lib", "claudeTools.mjs"));
     cpSync(new URL("../../deploy/runtime.json", import.meta.url), path.join(dir, "deploy", "runtime.json"));
     const run = (...args: string[]) => spawnSync(process.execPath, [path.join(dir, "scripts", "toolchain.mjs"), ...args], { encoding: "utf8", cwd: dir, timeout: 30_000 });
     const informed = run("--inform");
@@ -94,10 +94,31 @@ test("a plugin counts as installed for the whole machine or for this checkout, n
   const installed = { plugins: { "a@m": [{ scope: "user" }], "b@m": [{ scope: "project", projectPath: "/repo" }], "c@m": [{ scope: "project", projectPath: "/other" }] } };
   const missing = missingPlugins(["a@m", "b@m", "c@m", "d@m"], installed, "/repo");
   assert.deepEqual(missing, ["c@m", "d@m"]);
-  assert.match(toolchainFindings({ ...asPinned, pluginsMissing: missing })[0]!.text, /c@m, d@m.*npm run setup -- --plugins/);
+  assert.match(toolchainFindings({ ...asPinned, claudeMissing: missing })[0]!.text, /c@m, d@m.*npm run setup -- --claude/);
 });
 
 const repoRoot = path.resolve(import.meta.dirname, "../..");
+
+test("a pinned skill counts as installed in the checkout or among the user's own, and an empty folder does not", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "skills-"));
+  try {
+    writeFileSync(path.join(dir, "skills-lock.json"), JSON.stringify({ skills: { mine: {}, theirs: {}, emptied: {}, absent: {} } }));
+    for (const folder of ["repo/mine", "user/theirs", "repo/emptied"]) mkdirSync(path.join(dir, folder), { recursive: true });
+    for (const folder of ["repo/mine", "user/theirs"]) writeFileSync(path.join(dir, folder, "SKILL.md"), "");
+    assert.deepEqual(missingSkills(dir, [path.join(dir, "repo"), path.join(dir, "user")]), ["emptied", "absent"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("every pinned skill names the commit and the hash its install is checked against", () => {
+  const { skills } = JSON.parse(readFileSync(path.join(repoRoot, "skills-lock.json"), "utf8")) as { skills: Record<string, { commit?: string; computedHash?: string }> };
+  assert.ok(Object.keys(skills).length > 0, "no skill is pinned");
+  for (const [name, { commit, computedHash }] of Object.entries(skills)) {
+    assert.match(commit ?? "", /^[0-9a-f]{40}$/, name);
+    assert.match(computedHash ?? "", /^[0-9a-f]{64}$/, name);
+  }
+});
 
 test("setup knows a marketplace for every plugin the settings turn on", () => {
   const known = marketplaces(repoRoot).map((repo) => repo.split("/")[1]);

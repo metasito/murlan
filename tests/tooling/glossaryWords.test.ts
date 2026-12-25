@@ -10,7 +10,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 
 // Third-party text checked in as it was received: the design prototypes, the vendored skills, the lockfile.
-const VENDORED = ["tests/e2e/fixtures/", ".claude/skills/", "package-lock.json"];
+const VENDORED = ["tests/e2e/fixtures/", "package-lock.json"];
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
 
 const AVOID_LINE = /^_Avoid_:\s*(.*)$/;

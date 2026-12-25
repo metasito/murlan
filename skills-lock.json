@@ -1,17 +1,22 @@
 {
-  "version": 1,
   "skills": {
     "impeccable": {
-      "source": "pbakaus/impeccable",
-      "sourceType": "github",
+      "commit": "dfc1d237aa85aace4f0a0b5d3dfd14a41626803a",
+      "computedHash": "ac25b83e833ee452f5113d953c4f76a98727ab562df1456204f0ee44ddf75e23",
+      "installMode": "copy",
+      "ref": "main",
       "skillPath": ".claude/skills/impeccable/SKILL.md",
-      "version": "4.13.20"
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
     },
     "react-native-best-practices": {
-      "source": "software-mansion-labs/skills",
-      "sourceType": "github",
+      "commit": "c957b4e0874ec9b907911478a0d44508e12e6787",
+      "computedHash": "23e2193a08aa5d63240e92dd2a4028d93354a92b785f5325b5442e0a6f542571",
+      "installMode": "copy",
       "skillPath": "skills/react-native-best-practices/SKILL.md",
-      "computedHash": "f113938fa59e811e434aa48d4eb459fd492ae8e5babe46e881a16d683b42c8fe"
+      "source": "software-mansion-labs/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

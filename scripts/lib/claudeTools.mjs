@@ -1,8 +1,30 @@
-// The Claude Code plugins `.claude/settings.json` turns on. Committing one does not install it: each
-// clone does, with `npm run setup`.
-import { readFileSync } from "node:fs";
+// The Claude Code plugins `.claude/settings.json` turns on and the skills `skills-lock.json` pins. The
+// repository holds only those references: each clone installs them, with `npm run setup`.
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+const userDir = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
+
+/** The checkout tools are installed in: a worktree of it uses that one's. */
+export function mainCheckout(root) {
+  try {
+    return path.dirname(execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim());
+  } catch {
+    return root;
+  }
+}
+
+/**
+ * The pinned skills found neither in the checkout nor among the user's own.
+ * @param {string} root
+ * @param {string[]} places
+ */
+export function missingSkills(root, places = [path.join(mainCheckout(root), ".claude", "skills"), path.join(userDir(), "skills")]) {
+  const { skills } = JSON.parse(readFileSync(path.join(root, "skills-lock.json"), "utf8"));
+  return Object.keys(skills).filter((name) => !places.some((place) => existsSync(path.join(place, name, "SKILL.md"))));
+}
 
 const settings = (root) => JSON.parse(readFileSync(path.join(root, ".claude", "settings.json"), "utf8"));
 
@@ -33,7 +55,7 @@ export function missingPlugins(wanted, installed, root) {
 
 /** What Claude Code records as installed here; nothing, when it has never run. */
 export function installedPlugins() {
-  const file = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "plugins", "installed_plugins.json");
+  const file = path.join(userDir(), "plugins", "installed_plugins.json");
   try {
     return JSON.parse(readFileSync(file, "utf8"));
   } catch (err) {
