@@ -22,8 +22,9 @@ export const PODIUM = {
   hangs: 0.5,
   plate: { over: 3, padY: 3, name: 20, points: 28, radius: 10, wide: 18 },
   name: 15,
-  total: 24,
-  gain: 17,
+  /** What the round brought, and beside it what that makes of what is played for. */
+  gain: 25,
+  total: 14,
   /** Between a plate and the key that takes the table on. */
   key: 12,
   note: 26,

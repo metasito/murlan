@@ -459,7 +459,7 @@ export function MatchBoard({
           <WinnerColumn winner={winner} seated={winners} own={mine && figures[mine.key]?.[0]} unit={u} from={box.y + box.h} ending={ending} />
         </View>
       )}
-      <View pointerEvents="box-none" style={{ width: right * u }}>
+      <View pointerEvents="box-none" style={[styles.right, { width: right * u }]}>
         <View {...a11yHidden()} pointerEvents="none">
           {rating && (
             <Animated.View style={[styles.beyond, { height: (title.h + sub.h) * u }, titled]}>
@@ -611,6 +611,7 @@ const styles = StyleSheet.create({
   glint: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   side: { position: "absolute", overflow: "hidden" },
   board: { position: "absolute", flexDirection: "row", justifyContent: "center" },
+  right: { justifyContent: "center" },
   column: { flex: 1, alignItems: "center", justifyContent: "center" },
   beside: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },
   medal: { position: "absolute" },

@@ -68,6 +68,7 @@ export interface Podium extends Pick<PodiumPlace, "unit" | "note"> {
   window: TableLayout["window"];
   standing: Standing[];
   groups: Together[];
+  target: number | undefined;
 }
 
 /** A round just finished. */
@@ -79,6 +80,8 @@ interface Finished {
   viewerId: string | undefined;
   teams: boolean;
   rows: readonly PillRow[] | undefined;
+  /** What the match is played to. */
+  target: number | undefined;
   layout: TableLayout;
   cloth: Rect;
   /** The score pill's left edge, which a note stands short of. */
@@ -103,6 +106,7 @@ function podiumOf(i: Finished): Podium {
     id: [i.finishingOrder.join(), i.rows?.map((r) => `${r.key}${r.total}`).join(), layout.window.width, layout.window.height].join("|"),
     unit,
     note,
+    target: i.target,
     window: layout.window,
     standing: members.flatMap((group, g) =>
       group.map(({ seat, order }, at) => ({ ...stands[g][at], name: players[seat].name, look: i.looks[seat], order, side: sideOf(seat), mine: mineAt(seat), reconnecting: !!i.disconnectedSeats[seat] }))
@@ -196,7 +200,7 @@ function StandingPortrait({ who, seat, of, clock, window }: { who: Standing; sea
   );
 }
 
-function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: number; mine: boolean; unit: number; clock: SharedValue<number> }) {
+function Points({ row, target, order, mine, unit: u, clock }: { row: PillRow; target: number | undefined; order: number; mine: boolean; unit: number; clock: SharedValue<number> }) {
   const { before, total: after } = row;
   const [total, setTotal] = useState(before);
   useAnimatedReaction(
@@ -211,12 +215,16 @@ function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: num
     return { opacity: Math.min(1, k), transform: [{ scale: k }] };
   });
   const h = PODIUM.plate.points * u;
+  const small = [styles.number, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h }];
   return (
     <View style={[styles.points, { height: h, gap: GAP * u }]}>
-      <TableText testID={mine ? "round-result-total" : "podium-total"} style={[styles.number, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h }]}>{`${total}`}</TableText>
       <Animated.View style={pop}>
         <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : after === before ? styles.nothing : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
       </Animated.View>
+      <View style={styles.sum}>
+        <TableText testID={mine ? "round-result-total" : "podium-total"} style={small}>{`${total}`}</TableText>
+        {target !== undefined && <TableText style={small}>{`/${target}`}</TableText>}
+      </View>
     </View>
   );
 }
@@ -226,7 +234,7 @@ const DOT = 9;
 /** How much of white a gain of nothing is written in. */
 const NOTHING = 0.8;
 
-function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock: SharedValue<number> }) {
+function Plate({ group, target, unit: u, clock }: { group: Together; target: number | undefined; unit: number; clock: SharedValue<number> }) {
   const still = usePrefersReducedMotion();
   const { t, tn } = useTranslation();
   const { plate: at, order, orders, mine, team, names, row, away } = group;
@@ -245,7 +253,7 @@ function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock
               {names}
             </TableText>
           </View>
-          {row && <Points row={row} order={order} mine={mine} unit={u} clock={clock} />}
+          {row && <Points row={row} target={target} order={order} mine={mine} unit={u} clock={clock} />}
         </View>
       </View>
       {away && <SeatAwaySpoken username={away.username} returning={away.clock !== undefined} />}
@@ -255,12 +263,12 @@ function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock
 
 /** The end of a round: everybody in the frame of the menu's cards on the table's middle, with the medal of their place and their points. */
 export function RoundPodium({ podium, seats, clock, veil }: { podium: Podium; seats: TableLayout["seats"]; clock: SharedValue<number>; veil: ReturnType<typeof a11yHidden> }) {
-  const { standing, groups, unit, window } = podium;
+  const { standing, groups, target, unit, window } = podium;
   return (
     <View testID="round-podium" pointerEvents="none" {...veil} style={[StyleSheet.absoluteFill, styles.podium]}>
       <A11yVeil veil={veil}>
         {groups.map((group) => (
-          <Plate key={group.key} group={group} unit={unit} clock={clock} />
+          <Plate key={group.key} group={group} target={target} unit={unit} clock={clock} />
         ))}
       </A11yVeil>
       {standing.map((who) => (
@@ -290,6 +298,7 @@ const styles = StyleSheet.create({
   away: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },
   dim: { opacity: SEAT_AWAY },
   points: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  sum: { flexDirection: "row" },
   number: { fontFamily: Font.tableBold, fontVariant: ["tabular-nums"] },
   ink: { color: TableLook.ivory },
   mineInk: { color: Enamel.ivory.ink },

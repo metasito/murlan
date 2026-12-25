@@ -845,6 +845,7 @@ export function GameTable({
           viewerId: ownId,
           teams: isTeamMode,
           rows: pillStandings?.rows,
+          target: matchScore?.target,
           layout,
           cloth,
           noteFrom: scoreBox.x + scoreBox.w,

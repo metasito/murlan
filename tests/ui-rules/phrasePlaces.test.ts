@@ -238,7 +238,7 @@ describe("a phrase on the table", () => {
     assert.ok(chosen.h > 10 && chosen.y + chosen.h <= rects.hand!.y + 1, `${JSON.stringify(chosen)} over ${JSON.stringify(rects.hand)}`);
   });
 
-  test("under the match board the four seats share one row, each with its name, clear of the board, the menu key and the glass's edge", () => {
+  test("over the match board the four seats share one row, each with its name, clear of the board, the menu key and the glass's edge", () => {
     const broken: string[] = [];
     for (const c of cases()) {
       const layout = tableLayout(c);
