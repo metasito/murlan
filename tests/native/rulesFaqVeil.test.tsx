@@ -5,7 +5,8 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { targetsFor } from '@/lib/game/gameEngine';
+import { comboName } from '@/lib/comboName';
+import { targetsFor, type CombinationType } from '@/lib/game/gameEngine';
 import { setLocale, SUPPORTED_LOCALES, type TranslationKey } from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
 import { catalogs } from '@/shared/i18n';
@@ -27,6 +28,24 @@ const HIDDEN = { includeHiddenElements: true };
 
 // Upright every answer is under its question; lying down only the one asked for is drawn.
 beforeEach(() => setWindow({ width: 390, height: 844 }));
+
+describe('the ways to play cards', () => {
+  it('show the same cards on their keys as large beside them', async () => {
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
+    const view = await render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <RulesScreen />
+      </SafeAreaProvider>
+    );
+    await fireEvent.press(screen.getByLabelText(locale['rules.viewCombos']));
+    type Node = ReturnType<typeof screen.getByRole>;
+    const pictures = (node: Node): number => (/Image/.test(node.type) ? 1 : 0) + node.children.reduce((sum, child) => sum + (typeof child === 'string' ? 0 : pictures(child)), 0);
+    // A card's stock is one, and its face's picture another.
+    const onKey = (type: CombinationType) => pictures(screen.getByRole('radio', { name: comboName(type, (key) => locale[key]) }));
+    expect((['bomb', 'royal_straight', 'pair'] as const).map(onKey)).toEqual([4 + 4, 5 + 3, 2]);
+    await view.unmount();
+  });
+});
 
 describe('the rules FAQ', () => {
   it('veils a collapsed answer and unveils it once opened', async () => {
