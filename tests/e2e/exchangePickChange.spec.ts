@@ -9,9 +9,10 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { exchangeSave } from "./helpers/offlineSeed";
-import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
+import { heldAtExchangePrompt } from "./helpers/exchangePrompt";
 import { HAND_ZONE, TABLE } from "./helpers/selectors.ts";
 import { tap } from "./helpers/press";
+import { jumpUntil } from "./helpers/virtualClock";
 
 /** Two cards in the 3–10 giveback range, so both are valid picks. */
 const FIVE_SPOKEN = "5 di Cuori";
@@ -37,7 +38,7 @@ const midExchangeSave = () =>
  * cards are now — there is no second copy of them in a dialog any more.
  */
 async function openExchange(page: Page, baseURL: string) {
-  await resumeToExchangePrompt(page, baseURL, midExchangeSave());
+  await heldAtExchangePrompt(page, baseURL, midExchangeSave());
   return page.locator(TABLE);
 }
 
@@ -61,7 +62,7 @@ test("changing the exchange pick before confirming gives the last card chosen", 
   // this same confirm triggers, so the exchange announcement is picked out
   // by the leg it always states: "Dai ... a <loser>".
   const alert = page.getByRole("alert", { name: /Dai .+ a Luan/ });
-  await expect(alert).toBeVisible({ timeout: 15_000 });
+  await jumpUntil(page, () => alert.isVisible(), "the announcement");
   const label = (await alert.getAttribute("aria-label")) ?? "";
   expect(label, "the second pick has to be the one announced as given").toContain(
     `Dai ${NINE_SPOKEN} a Luan`
@@ -73,13 +74,15 @@ test("changing the exchange pick before confirming gives the last card chosen", 
   // Ground truth in the actual hand, once the announcement has cleared itself:
   // the nine left, the five did not. Nothing dismisses it any more — it sits on
   // the felt for a reading beat and goes.
-  await expect(alert).toBeHidden({ timeout: 20_000 });
+  await jumpUntil(page, () => alert.isHidden(), "the announcement clears itself", 20_000);
 
   const hand = page.locator(HAND_ZONE);
-  await expect(
-    hand.getByRole("button", { name: FIVE_SPOKEN, exact: true }),
+  // The opening notice hides the hand from the tree until it lifts.
+  await jumpUntil(
+    page,
+    () => hand.getByRole("button", { name: FIVE_SPOKEN, exact: true }).isVisible(),
     "the card not chosen last stays in the winner's hand"
-  ).toBeVisible();
+  );
   await expect(
     hand.getByRole("button", { name: NINE_SPOKEN, exact: true }),
     "the card chosen last is the one actually given away"

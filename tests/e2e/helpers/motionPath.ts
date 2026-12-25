@@ -5,14 +5,17 @@ import type { Page } from "@playwright/test";
 import { E2E_REAL_EXCHANGE_KEY } from "../../../lib/storageKeys.ts";
 import { giveExchangeCard, passIsOffered, playAnyLegal } from "./bot.ts";
 import { EXCHANGE_GIVE_PREFIX, YOUR_TURN_PREFIX } from "./labels.ts";
-import { dismissStartAnnouncement } from "./navigation.ts";
+import { clearOpeningNotice } from "./heldGame.ts";
 import { tap } from "./press.ts";
+import { installVirtualClock, waitOnHeldClock } from "./virtualClock.ts";
 import { TABLE, TABLE_DEALING, TABLE_STATE } from "./selectors.ts";
 
 type Kind = "deal" | "landed" | "announce" | "announced" | "play";
 type Seen = { kind: Kind; at: number };
 
 const STALL_MS = 20_000;
+/** A device at a third of the display's rate: every flight, deal and exchange still spans many of its frames. */
+const FRAME_MS = 48;
 /** A deal waits out the whole round before it; `announced` waits out the ceremony and the viewer's give. */
 const GATE_MS: Record<Kind, number> = { deal: 40_000, landed: 10_000, announce: 10_000, announced: 20_000, play: 15_000 };
 
@@ -46,65 +49,51 @@ function recordMotion(sel: { table: string; dealing: string }) {
   requestAnimationFrame(sample);
 }
 
-/** Motion on, the e2e hold dropped and the recorder armed: call before the app loads, after the `consoleErrors` fixture. */
+/** The clock held, motion on, the e2e hold dropped and the recorder armed: call before the app loads, after the `consoleErrors` fixture. */
 export async function onShippedMotion(page: Page): Promise<void> {
+  await installVirtualClock(page, 1612);
+  waitOnHeldClock(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_REAL_EXCHANGE_KEY);
   await page.addInitScript(recordMotion, { table: TABLE, dealing: TABLE_DEALING });
 }
 
 const edges = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __motion: Seen[] }).__motion.map((s) => `${s.kind}@${Math.round(s.at)}`).join(" "));
+  page.evaluate(() => ({ seen: (window as unknown as { __motion: Seen[] }).__motion, now: performance.now() }));
 
-/** The index of the `nth` `kind` after `from`, waited for no longer than its own gate. */
-async function gate(page: Page, round: number, kind: Kind, from: number, nth = 1): Promise<number> {
-  try {
-    const found = await page.waitForFunction(
-      ({ kind, from, nth }) => {
-        const seen = (window as unknown as { __motion: Seen[] }).__motion;
-        let count = 0;
-        for (let i = from + 1; i < seen.length; i++) {
-          // An object, because index 0 is falsy and `waitForFunction` would keep polling.
-          if (seen[i].kind === kind && ++count === nth) return { i };
-        }
-        return null;
-      },
-      { kind, from, nth },
-      { timeout: GATE_MS[kind], polling: 100 }
-    );
-    return ((await found.jsonValue()) as { i: number }).i;
-  } catch {
-    throw new Error(`round ${round}: no "${kind}" within ${GATE_MS[kind]} ms. Edges seen: ${await edges(page)}`);
-  }
-}
+const told = (seen: Seen[]) => `Edges seen: ${seen.map((s) => `${s.kind}@${Math.round(s.at)}`).join(" ")}`;
 
 /**
- * The `deal`th deal this page has animated lands, its exchange (from round 2 on) shows and
- * leaves, and then a card is played.
+ * The first play of `round` once the `deal`th deal this page has animated has landed, its exchange (from round 2 on)
+ * shown and left, and that card been played; null while a gate still has time. Throws on an edge out of its order, or
+ * later than its gate allows. `since` is when the round before it was done.
  */
-async function roundGates(page: Page, round: number, deal: number): Promise<void> {
-  const dealt = await gate(page, round, "deal", -1, deal);
-  const landed = await gate(page, round, "landed", dealt);
-  if (deal === 1) {
-    // A resumed table's first deal follows the seeded round's last play, which flies before it.
-    const early = await page.evaluate(
-      ({ from, to }) => (window as unknown as { __motion: Seen[] }).__motion.slice(from, to).some((s) => s.kind === "play"),
-      { from: round === 1 ? 0 : dealt, to: landed }
-    );
-    if (early) {
-      throw new Error(`round ${round}: a card flew before the table's first deal landed. Edges seen: ${await edges(page)}`);
-    }
+function roundDone({ seen, now }: { seen: Seen[]; now: number }, round: number, deal: number, since: number): Seen | null {
+  const gate = (kind: Kind, after: number, nth = 1): number | null => {
+    const index = seen.map((s, i) => (i > after && s.kind === kind ? i : -1)).filter((i) => i >= 0)[nth - 1];
+    const waited = (index === undefined ? now : seen[index].at) - (after < 0 ? since : seen[after].at);
+    if (waited > GATE_MS[kind]) throw new Error(`round ${round}: no "${kind}" within ${GATE_MS[kind]} ms. ${told(seen)}`);
+    return index ?? null;
+  };
+  const dealt = gate("deal", -1, deal);
+  const landed = dealt === null ? null : gate("landed", dealt);
+  if (dealt === null || landed === null) return null;
+  // A resumed table's first deal follows the seeded round's last play, which flies before it.
+  if (deal === 1 && seen.slice(round === 1 ? 0 : dealt, landed).some((s) => s.kind === "play")) {
+    throw new Error(`round ${round}: a card flew before the table's first deal landed. ${told(seen)}`);
   }
   let before = landed;
   if (round > 1) {
     // The overlay mounts with the deal; it only starts once the deal lands (`GameTable.tsx` `go`).
-    const announce = await gate(page, round, "announce", dealt);
-    before = await gate(page, round, "announced", Math.max(announce, landed));
+    const announce = gate("announce", dealt);
+    const announced = announce === null ? null : gate("announced", Math.max(announce, landed));
+    if (announced === null) return null;
+    before = announced;
   }
-  const play = await gate(page, round, "play", landed);
-  if (play < before) {
-    throw new Error(`round ${round}: a card was played while the exchange was still on the table. Edges seen: ${await edges(page)}`);
-  }
+  const play = gate("play", landed);
+  if (play === null) return null;
+  if (play < before) throw new Error(`round ${round}: a card was played while the exchange was still on the table. ${told(seen)}`);
+  return seen[play];
 }
 
 /** A player moves once the deal has landed and the exchange has left the felt; the state sentence says "your turn" before either. */
@@ -122,19 +111,20 @@ function settledTable(page: Page): Promise<boolean> {
  * the round out fast. `driveGameToCompletion` searches every combination before it passes, which
  * takes a round past the budget of a spec playing three.
  */
-async function playOn(page: Page, stop: () => boolean): Promise<void> {
+async function playOn(page: Page, stop: () => Promise<boolean>): Promise<void> {
   const table = page.locator(TABLE);
   const pass = page.getByTestId("btn-passa");
   let last: string | null = null;
-  let since = Date.now();
-  while (!stop()) {
-    await dismissStartAnnouncement(page);
+  let since = 0;
+  while (!(await stop())) {
+    await clearOpeningNotice(page);
+    const now = await page.evaluate(() => performance.now());
     const desc = await table.getAttribute(TABLE_STATE, { timeout: 2_000 }).catch(() => null);
     if (desc !== last) {
       last = desc;
-      since = Date.now();
-    } else if (Date.now() - since > STALL_MS) {
-      throw new Error(`the table sat ${STALL_MS} ms on "${desc}"`);
+      since = now;
+    } else if (now - since > STALL_MS) {
+      throw new Error(`the table sat ${STALL_MS} ms on "${desc}". ${told((await edges(page)).seen)}`);
     }
     const mine = desc?.startsWith(YOUR_TURN_PREFIX) ?? false;
     let acted = false;
@@ -156,7 +146,7 @@ async function playOn(page: Page, stop: () => boolean): Promise<void> {
           return wake && table?.getAttribute(dealing) === "false" && !document.querySelector('[data-testid="exchange-announce"]');
         },
         { sel: TABLE, attr: TABLE_STATE, dealing: TABLE_DEALING, was: desc, wake: mine && !acted },
-        { timeout: 3_000, polling: 100 }
+        { timeout: 3_000, polling: FRAME_MS }
       )
       .catch(() => {});
   }
@@ -167,16 +157,11 @@ async function playOn(page: Page, stop: () => boolean): Promise<void> {
  * `from` is the round of the page's first deal: a resumed table opens with none.
  */
 export async function playRounds(page: Page, from: number, to: number): Promise<void> {
-  let done = false;
-  // Caught here and thrown after the gates: a stuck deal also stalls the driver, and the gate names it.
-  const drive = playOn(page, () => done).then(
-    () => null,
-    (err: unknown) => err
-  );
-  for (let round = from; round <= to; round++) {
-    await roundGates(page, round, round - from + 1);
-  }
-  done = true;
-  const err = await drive;
-  if (err) throw err;
+  let round = from;
+  let since = 0;
+  await playOn(page, async () => {
+    const at = await edges(page);
+    for (let done; round <= to && (done = roundDone(at, round, round - from + 1, since)); round++) since = done.at;
+    return round > to;
+  });
 }
