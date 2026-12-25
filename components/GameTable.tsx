@@ -1491,26 +1491,28 @@ export function GameTable({
               </View>
             </View>
 
-            <Animated.View testID="hand-zone" style={[sharedTableStyles.handSection, layout.placed.handZone, arrival && standing]}>
+            <View testID="hand-zone" style={[sharedTableStyles.handSection, layout.placed.handZone]}>
               {!spectating && (
-                <Animated.View
-                  testID="passa-slot"
-                  pointerEvents={passaLight.pointerEvents}
-                  {...a11yVeiled(!keys.passa)}
-                  style={[styles.handButton, layout.placed.passa, passaLight.style]}
-                >
-                  <PassaButton
-                    canPass={canPass}
-                    turn={passKey !== "idle"}
-                    onlyMove={passIsOnlyMove}
-                    flashStyle={passaFlashStyle}
-                    rejectX={passaRejectX}
-                    onPress={handlePass}
-                    a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
-                    size={actionBtn}
-                    width={buttons.gioca.w}
-                    scale={keyScale(scale)}
-                  />
+                <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
+                  <Animated.View
+                    testID="passa-slot"
+                    pointerEvents={passaLight.pointerEvents}
+                    {...a11yVeiled(!keys.passa)}
+                    style={[styles.handButton, layout.placed.passa, passaLight.style]}
+                  >
+                    <PassaButton
+                      canPass={canPass}
+                      turn={passKey !== "idle"}
+                      onlyMove={passIsOnlyMove}
+                      flashStyle={passaFlashStyle}
+                      rejectX={passaRejectX}
+                      onPress={handlePass}
+                      a11yLabel={passKey === "lead" ? t("gameTable.passA11yLead") : t("gameTable.passA11yLabel")}
+                      size={actionBtn}
+                      width={buttons.gioca.w}
+                      scale={keyScale(scale)}
+                    />
+                  </Animated.View>
                 </Animated.View>
               )}
 
@@ -1583,31 +1585,33 @@ export function GameTable({
               )}
 
               {!spectating && (
-                <Animated.View
-                  testID="gioca-slot"
-                  pointerEvents={giocaLight.pointerEvents}
-                  {...a11yVeiled(!keys.gioca)}
-                  style={[styles.handButton, layout.placed.gioca, giocaLight.style]}
-                >
-                  <GiocaControl
-                    store={shownSelection}
-                    facts={giocaFacts}
-                    giveTo={exchangeIsMine ? exchangeLoserName : null}
-                    lit={handUp}
-                    rejectX={giocaRejectX}
-                    rejectPlay={rejectPlay}
-                    refused={refuses(float) ? refused : null}
-                    onRefuse={showRefusal}
-                    onPlay={onPlay}
-                    onGive={onExchangeGive}
-                    clock={keys.gioca && (shownTurnIsMine || exchange.open) ? { countdown, timed: turn.clock.active } : null}
-                    size={actionBtn}
-                    width={buttons.gioca.w}
-                    scale={keyScale(scale)}
-                  />
+                <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
+                  <Animated.View
+                    testID="gioca-slot"
+                    pointerEvents={giocaLight.pointerEvents}
+                    {...a11yVeiled(!keys.gioca)}
+                    style={[styles.handButton, layout.placed.gioca, giocaLight.style]}
+                  >
+                    <GiocaControl
+                      store={shownSelection}
+                      facts={giocaFacts}
+                      giveTo={exchangeIsMine ? exchangeLoserName : null}
+                      lit={handUp}
+                      rejectX={giocaRejectX}
+                      rejectPlay={rejectPlay}
+                      refused={refuses(float) ? refused : null}
+                      onRefuse={showRefusal}
+                      onPlay={onPlay}
+                      onGive={onExchangeGive}
+                      clock={keys.gioca && (shownTurnIsMine || exchange.open) ? { countdown, timed: turn.clock.active } : null}
+                      size={actionBtn}
+                      width={buttons.gioca.w}
+                      scale={keyScale(scale)}
+                    />
+                  </Animated.View>
                 </Animated.View>
               )}
-            </Animated.View>
+            </View>
           </Animated.View>
           </A11yVeil>
         </Animated.View>
