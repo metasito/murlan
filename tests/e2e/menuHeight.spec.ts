@@ -12,6 +12,9 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+import { button, cutKeys, GUIDE_AND_ROOM_PLACES, LOCALES, lyingDown, nothingTouches, OPENED_IN, SETTLE_CEILING_MS, WORDS } from "./helpers/menuPlaces";
+import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import type { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 
 test.use({ reducedMotion: "reduce" });
@@ -22,9 +25,6 @@ const PHONE_LANDSCAPE = PHONES.find((p) => p.name === "iPhone 12")!;
 const PHONE_PORTRAIT = { width: PHONE_LANDSCAPE.height, height: PHONE_LANDSCAPE.width };
 const TABLET_LANDSCAPE = { width: 1112, height: 834 };
 const TABLET_PORTRAIT = { width: 834, height: 1112 };
-
-/** Long enough for a resize to reach a commit on a loaded runner. */
-const SETTLE_CEILING_MS = 2_000;
 
 interface Screen {
   name: string;
@@ -242,3 +242,55 @@ test("a menu and its dialog are drawn larger on a desktop, and a drag still foll
   await tapPoint(page, 8, HD.height / 2);
   await expect(slider, "a press beside the dialog did not close it").toBeHidden();
 });
+
+/** How far each scroller of the page in front goes on past its foot, where it does. */
+const goesPastItsFoot = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("*")]
+      .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.getBoundingClientRect().height > 0 && el.scrollHeight > el.clientHeight + 1)
+      .map((el) => `${el.dataset.testid ?? "a scroller"} holds ${el.scrollHeight} in ${el.clientHeight}`)
+  );
+
+for (const locale of LOCALES) {
+  test(`settings and personalise do not scroll lying down, signed out and in, in ${locale}`, async ({ page, baseURL }) => {
+    test.setTimeout(240_000);
+    const say = (key: keyof typeof en) => WORDS[locale][key];
+    const told: string[] = [];
+    const look = async (view: string) => {
+      for (const size of lyingDown(locale)) {
+        await page.setViewportSize(size);
+        await settled(page, SETTLE_CEILING_MS);
+        for (const fault of [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))]) told.push(`${view} ${size.width}x${size.height}: ${fault}`);
+      }
+    };
+    const both = async (who: string) => {
+      await page.goto("/");
+      await button(page, say("home.settingsA11yLabel")).click();
+      await page.getByRole("tab", { name: say("settings.viewHelp") }).waitFor();
+      await look(`${who}, settings`);
+      await page.getByRole("tab", { name: say("settings.viewHelp") }).click();
+      await look(`${who}, help and account`);
+      await button(page, say("settings.reportBug")).click();
+      await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor();
+      await look(`${who}, report`);
+      await page.goto("/profile");
+      if (who === "signed in") await page.getByRole("tab", { name: say("home.customize") }).click();
+      await page.getByTestId("profile-look").waitFor();
+      await look(`${who}, personalise`);
+    };
+    await page.setViewportSize(OPENED_IN);
+    await openApp(page, baseURL!);
+    await registerNewAccount(page, uniqueUsername("still"));
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
+    await both("signed in");
+    await page.context().clearCookies();
+    await page.evaluate(([key, value]) => {
+      window.localStorage.clear();
+      window.localStorage.setItem(key, value);
+    }, [LOCALE_KEY, locale]);
+    await both("signed out");
+    expect(told).toEqual([]);
+  });
+}
+
+nothingTouches("the rules, the lesson, the settings or a room", GUIDE_AND_ROOM_PLACES);

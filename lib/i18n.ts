@@ -24,6 +24,7 @@ import {
   catalogs,
   interpolate,
   isLocale,
+  loadCatalog,
   translate,
   type Locale,
   type TranslationKey,
@@ -50,6 +51,8 @@ export const LOCALE_LABELS: Record<Locale, string> = {
 
 
 let currentLocale: Locale = DEFAULT_LOCALE;
+/** The last language asked for: an earlier one whose words come later never replaces it. */
+let wanted: Locale = DEFAULT_LOCALE;
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -84,15 +87,49 @@ export function getLocale(): Locale {
   return currentLocale;
 }
 
-/** Sets the active locale and persists it as an explicit player override. */
-export async function setLocale(locale: Locale): Promise<void> {
-  if (locale === currentLocale) return;
+function speak(locale: Locale) {
+  if (wanted !== locale || currentLocale === locale) return;
   currentLocale = locale;
   notify();
+}
+
+/**
+ * Sets the active locale once its words are here, and persists it as an explicit player override.
+ * Until then the old one stays on screen; rejects when they cannot be fetched.
+ */
+export async function setLocale(locale: Locale): Promise<void> {
+  if (locale === currentLocale && locale === wanted) return;
+  wanted = locale;
+  const words = loadCatalog(locale);
+  if (words) await words;
+  if (wanted !== locale) return;
+  speak(locale);
   try {
     await AsyncStorage.setItem(STORAGE_KEY, locale);
   } catch {
     // Persistence is best-effort; the in-memory locale still applies this session.
+  }
+}
+
+/** Has every language's words ready, for a player about to choose one. */
+export function fetchCatalogs(): void {
+  for (const locale of SUPPORTED_LOCALES) loadCatalog(locale)?.catch(() => {});
+}
+
+const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** How long the first screen waits for its language before it opens in English. */
+const FIRST_WORDS_MS = 4_000;
+const RETRIES_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 32_000];
+
+async function speakOnceHere(locale: Locale): Promise<void> {
+  for (const wait of [0, ...RETRIES_MS]) {
+    if (wait) await after(wait);
+    try {
+      await loadCatalog(locale);
+      return speak(locale);
+    } catch {
+      // The next wait asks again.
+    }
   }
 }
 
@@ -106,12 +143,11 @@ let initPromise: Promise<Locale> | null = null;
 export function initLocale(): Promise<Locale> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    try {
-      const saved = await AsyncStorage.getItem(STORAGE_KEY);
-      currentLocale = isLocale(saved) ? saved : detectDeviceLocale();
-    } catch {
-      currentLocale = detectDeviceLocale();
-    }
+    const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+    const locale = isLocale(saved) ? saved : detectDeviceLocale();
+    wanted = locale;
+    if (loadCatalog(locale)) await Promise.race([speakOnceHere(locale), after(FIRST_WORDS_MS)]);
+    else currentLocale = locale;
     notify();
     return currentLocale;
   })();

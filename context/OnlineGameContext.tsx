@@ -15,7 +15,7 @@ import { useNotification, type NotificationData } from "@/context/NotificationCo
 import { awaySummaryNotice } from "@/context/awaySummary";
 import { t, translateServerPayload, useTranslation, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
-import { resendIntent } from "@/shared/rejoin";
+import { notAnAnswer, resendIntent } from "@/shared/rejoin";
 import { send, undelivered, type IntentEvent, type IntentOutcome, type SendArgs } from "@/lib/sendIntent";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor } from "@/lib/game/gameEngine";
 import {
@@ -585,16 +585,20 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         if (outcome.ok && !watchRef.current && isWatched(gameStateRef.current)) watchRef.current = ask;
         if (outcome.ok && watchRef.current === ask) watchAskRef.current = null;
         // Down, the next connect asks again, and that newer ask is then the one to judge.
-        if (!undelivered(outcome) || watchAskRef.current !== ask || !socket?.connected) return outcome;
+        const failed = undelivered(outcome) || notAnAnswer(outcome.code);
+        if (!failed || watchAskRef.current !== ask || !socket?.connected) return outcome;
         watchAskRef.current = null;
-        if (watchRef.current !== ask) return outcome;
-        watchRef.current = null;
-        if (isWatched(gameStateRef.current)) resetTable();
-        else setIsSpectator(false);
+        if (watchRef.current === ask) {
+          watchRef.current = null;
+          if (isWatched(gameStateRef.current)) resetTable();
+          else setIsSpectator(false);
+        }
+        // The table's own failure comes in the ack alone, and `deliver` has told only what never landed.
+        if (outcome.code && !undelivered(outcome)) refuse({ code: outcome.code, message: t("common.unknownError") });
         return outcome;
       });
     },
-    [deliver, resetTable, socket]
+    [deliver, refuse, resetTable, socket]
   );
 
   useEffect(() => {
