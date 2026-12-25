@@ -6,6 +6,7 @@ import { validate, validateQuery } from "../../server/http/validate.ts";
 import { on, onSignedIn } from "../../server/http/mount.ts";
 import { LoginSchema, UserSearchQuery } from "../../shared/httpSchemas.ts";
 import { routeSources } from "../helpers/routeSources.ts";
+import { served } from "../helpers/served.ts";
 
 const Body = z.object({ name: z.string(), age: z.number().optional() });
 const limiter: RequestHandler = (_req, _res, next) => next();
@@ -48,21 +49,16 @@ test("no route file restates a schema as a cast on req.body", () => {
   }
 });
 
-test("validateQuery answers the route's own code and hands the handler the parsed query", async () => {
+test("validateQuery answers the route's own code and hands the handler the parsed query", async (t) => {
   const app = express();
   app.get("/", validateQuery(UserSearchQuery, "INVALID_USERNAME"), (req, res) => {
     res.json(req.query);
   });
-  const server = app.listen(0);
-  await new Promise((resolve) => server.once("listening", resolve));
-  const { port } = server.address() as { port: number };
-  try {
-    const refused = await fetch(`http://127.0.0.1:${port}/?username=`);
-    assert.equal(refused.status, 400);
-    assert.deepEqual(Object.keys(await refused.json()).sort(), ["code", "message", "params"]);
-    const passed = await fetch(`http://127.0.0.1:${port}/?username=ana&extra=1`);
-    assert.deepEqual(await passed.json(), { username: "ana" });
-  } finally {
-    await new Promise((resolve) => server.close(resolve));
-  }
+  const { request, close } = await served(app);
+  t.after(close);
+  const refused = await request("/?username=");
+  assert.equal(refused.status, 400);
+  assert.deepEqual(Object.keys(JSON.parse(String(refused.body))).sort(), ["code", "message", "params"]);
+  const passed = await request("/?username=ana&extra=1");
+  assert.deepEqual(JSON.parse(String(passed.body)), { username: "ana" });
 });

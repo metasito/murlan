@@ -1,5 +1,6 @@
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { freshMemory } from "../../server/game/tableState.ts";
+import { startRound } from "../../lib/game/gameEngine.ts";
 import { midRound, seated } from "../support/game.ts";
 
 /**
@@ -35,6 +36,12 @@ export function onlineTable(
     ...overrides,
   } as OnlineGameState;
 }
+
+/** Ana, account `ana`, dealt a first round against a seat with nobody in it. */
+export const dealtTable = (roomId: string, overrides: Partial<OnlineGameState> = {}): OnlineGameState => {
+  const seats = ["Ana", "B1"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
+  return onlineTable({ roomId, playerMap: { 0: "ana" }, gameState: startRound(seats, "free_for_all"), ...overrides });
+};
 
 /** Alice, Carl and Dee playing on beside the bot that has Drita's seat, 1, which is hers to reclaim. */
 export function tableDritaLeft(

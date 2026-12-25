@@ -25,76 +25,49 @@ import { logger } from "../../server/shared/logger.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
+import { turns } from "../helpers/turns.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 
 test("a lock query that throws once does not give the room up", async (t) => {
-  const clients: EventEmitter[] = [];
-  let lockQueries = 0;
-  let throwNext = false;
-  t.mock.method(Client.prototype, "connect", async function (this: EventEmitter) {
-    clients.push(this);
-  });
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async (sql: string) => {
-    if (!/pg_try_advisory_lock/.test(sql)) return { rows: [] };
-    lockQueries++;
-    if (throwNext) {
-      throwNext = false;
-      throw new Error("Query read timeout");
-    }
-    return { rows: [{ locked: true }] };
-  });
-  const lost: string[] = [];
-  reopenOwnership({ onRoomLost: (roomId) => lost.push(roomId), rows: activeGameStore });
-  t.after(() => closeOwnership());
+  const pg = fakePostgres(t);
+  const lost = openOwnership(t);
+  const asked = () => pg.sent(/pg_try_advisory_lock/).length;
 
   assert.equal(await claimRoom("reclaim-room"), true);
 
-  throwNext = true;
-  clients[0].emit("error", new Error("Connection terminated unexpectedly"));
-  await eventually(() => lockQueries >= 3, "the reclaim asking for the lock again after the failed query");
+  pg.fail = /pg_try_advisory_lock/;
+  pg.clients[0].emit("error", new Error("Connection terminated unexpectedly"));
+  await eventually(() => asked() >= 2, "the reclaim's failed query");
+  pg.fail = null;
+  const failed = asked();
+  await eventually(() => asked() > failed, "the reclaim asking for the lock again after the failed query");
 
   assert.deepEqual(lost, [], "a failed lock query was read as the room being held elsewhere");
   assert.equal(ownsRoom("reclaim-room"), true);
-  assert.ok(lockQueries >= 3, "the reclaim never asked for the lock again after the failed query");
 });
 
 test("a release while the room's delete is pending does not unlock it early", async (t) => {
-  let unlocks = 0;
-  t.mock.method(Client.prototype, "connect", async () => {});
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async (sql: string) => {
-    if (/pg_advisory_unlock/.test(sql)) unlocks++;
-    if (/pg_try_advisory_lock/.test(sql)) return { rows: [{ locked: true }] };
-    return { rows: [] };
-  });
-  reopenOwnership({ onRoomLost: () => {}, rows: activeGameStore });
-  t.after(() => closeOwnership());
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  const unlocks = () => pg.sent(/pg_advisory_unlock/).length;
 
   assert.equal(await claimRoom("dying-room"), true);
   let deleteLands!: () => void;
   const released = releaseRoomAfter("dying-room", new Promise<void>((r) => (deleteLands = r)));
 
   await releaseRoom("dying-room");
-  assert.equal(unlocks, 0, "the room was unlocked before its row delete landed");
+  assert.equal(unlocks(), 0, "the room was unlocked before its row delete landed");
 
   deleteLands();
   await released;
-  assert.equal(unlocks, 1);
+  assert.equal(unlocks(), 1);
   assert.equal(ownsRoom("dying-room"), false);
 });
 
 test("an earlier pending release does not unlock under a later one", async (t) => {
-  let unlocks = 0;
-  t.mock.method(Client.prototype, "connect", async () => {});
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async (sql: string) => {
-    if (/pg_advisory_unlock/.test(sql)) unlocks++;
-    if (/pg_try_advisory_lock/.test(sql)) return { rows: [{ locked: true }] };
-    return { rows: [] };
-  });
-  reopenOwnership({ onRoomLost: () => {}, rows: activeGameStore });
-  t.after(() => closeOwnership());
+  const pg = fakePostgres(t);
+  openOwnership(t);
+  const unlocks = () => pg.sent(/pg_advisory_unlock/).length;
 
   assert.equal(await claimRoom("twice-dying-room"), true);
   let firstLands!: () => void;
@@ -104,12 +77,12 @@ test("an earlier pending release does not unlock under a later one", async (t) =
 
   firstLands();
   await first;
-  assert.equal(unlocks, 0, "the first release unlocked while the second delete was still pending");
+  assert.equal(unlocks(), 0, "the first release unlocked while the second delete was still pending");
   assert.equal(ownsRoom("twice-dying-room"), true);
 
   secondLands();
   await second;
-  assert.equal(unlocks, 1);
+  assert.equal(unlocks(), 1);
   assert.equal(ownsRoom("twice-dying-room"), false);
 });
 
@@ -181,10 +154,7 @@ function fakePostgres(t: import("node:test").TestContext) {
   return pg;
 }
 
-/** Lets promise chains and the connections they open run to a rest; timers are mocked, so no waiting. */
-async function settle() {
-  for (let i = 0; i < 50; i++) await new Promise((resolve) => setImmediate(resolve));
-}
+const settle = () => turns(50);
 
 function openOwnership(t: import("node:test").TestContext, lost: string[] = []) {
   reopenOwnership({ onRoomLost: (roomId) => lost.push(roomId), rows: activeGameStore });

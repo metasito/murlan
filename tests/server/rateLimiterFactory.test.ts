@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import ts from "typescript";
 import express from "express";
-import type { AddressInfo } from "node:net";
 import { createClient } from "redis";
 import { connectRateLimits, routeLimiter } from "../../server/http/rateLimit.ts";
 import { closeRedis, keyspace, redisReady } from "../../server/store/redis.ts";
@@ -15,6 +14,7 @@ import { trackedFiles } from "../helpers/trackedFiles.ts";
 import { routeSources } from "../helpers/routeSources.ts";
 import { LIMITERS } from "../helpers/routeLimiters.ts";
 import { dropKeyspace } from "../helpers/redisKeys.ts";
+import { served } from "../helpers/served.ts";
 import { hasDatabase, scopedDatabaseUrl, skipMessage } from "../helpers/testServer.ts";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -143,7 +143,7 @@ describe("every route limiter counts in Redis, under a key that names nobody", {
       app.post("/", limiter as express.RequestHandler, (_req, res) => {
         res.status(400).json({});
       });
-      const { url, close } = await serve(app);
+      const { url, close } = await served(app);
       try {
         const res = await fetch(url, {
           method: "POST",
@@ -198,17 +198,6 @@ test("server/http/rateLimit.ts is the only file under server/ that calls rateLim
   assert.deepEqual(callers, [], `these build a limiter by hand: ${callers.join(", ")}`);
 });
 
-/** `close` must be awaited, or node:test holds the port and never exits. */
-async function serve(app: express.Express) {
-  const server = app.listen(0);
-  await new Promise((resolve) => server.once("listening", resolve));
-  const { port } = server.address() as AddressInfo;
-  return {
-    url: `http://127.0.0.1:${port}/`,
-    close: () => new Promise((resolve) => server.close(resolve)),
-  };
-}
-
 function limited(limiter: express.RequestHandler) {
   const app = express();
   app.get("/", limiter, (_req, res) => {
@@ -218,7 +207,7 @@ function limited(limiter: express.RequestHandler) {
 }
 
 test("a limiter from the factory sends standard headers and no legacy ones", async () => {
-  const { url, close } = await serve(limited(routeLimiter({ name: freshName(), windowMs: 60_000, defaultMax: 1, message: { code: "RATE_LIMITED" } })));
+  const { url, close } = await served(limited(routeLimiter({ name: freshName(), windowMs: 60_000, defaultMax: 1, message: { code: "RATE_LIMITED" } })));
   try {
     const first = await fetch(url);
     assert.equal(first.status, 200);
@@ -236,8 +225,8 @@ test("a limiter from the factory sends standard headers and no legacy ones", asy
 test("the env var is read per request: set after the limiter is built, it applies", async () => {
   const two = routeLimiter({ name: freshName(), windowMs: 60_000, defaultMax: 9, envVar: "MURLAN_TEST_RATE_LIMIT", message: {} });
   const fallback = routeLimiter({ name: freshName(), windowMs: 60_000, defaultMax: 1, envVar: "MURLAN_TEST_RATE_LIMIT", message: {} });
-  const a = await serve(limited(two));
-  const b = await serve(limited(fallback));
+  const a = await served(limited(two));
+  const b = await served(limited(fallback));
   try {
     process.env.MURLAN_TEST_RATE_LIMIT = "2";
     assert.equal((await fetch(a.url)).status, 200);
@@ -265,7 +254,7 @@ test("keyBy: session gives each account its own budget", async () => {
   app.get("/", routeLimiter({ name: freshName(), windowMs: 60_000, defaultMax: 1, keyBy: "session", message: {} }), (_req, res) => {
     res.json({ ok: true });
   });
-  const { url, close } = await serve(app);
+  const { url, close } = await served(app);
   const get = (user: string) => fetch(url, { headers: { "x-test-user": user } });
 
   try {
@@ -284,7 +273,7 @@ test("keyBy: email and username key on the submitted value, case-folded", async 
     app.post("/", routeLimiter({ name: freshName(), windowMs: 60_000, defaultMax: 1, keyBy, message: {} }), (_req, res) => {
       res.json({ ok: true });
     });
-    const { url, close } = await serve(app);
+    const { url, close } = await served(app);
     const post = (value: string) =>
       fetch(url, {
         method: "POST",

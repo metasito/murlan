@@ -5,14 +5,12 @@ import assert from "node:assert/strict";
 import { enterTable, ownsRoom } from "../../server/game/gameOwnership.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
-import { startRound } from "../../lib/game/gameEngine.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { claimedRoom } from "../helpers/heldRoom.ts";
-import { onlineTable } from "../helpers/onlineTable.ts";
+import { dealtTable } from "../helpers/onlineTable.ts";
 
 const ROOM = "owner-epoch-room";
-const SEATS = ["Ana", "B1"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
 
 afterEach(() => {
   clearRoomTimers(ROOM);
@@ -20,7 +18,7 @@ afterEach(() => {
 });
 
 const table = () => {
-  const game = onlineTable({ roomId: ROOM, playerMap: { 0: "ana" }, gameState: startRound(SEATS, "free_for_all") });
+  const game = dealtTable(ROOM);
   activeGames.set(ROOM, game);
   return game;
 };
