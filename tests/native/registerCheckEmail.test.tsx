@@ -101,7 +101,7 @@ describe('registering to an address this device did not end up signed in with', 
     await fillAndSubmitRegister();
 
     await waitFor(() => expect(screen.getByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeTruthy());
-    expect(screen.queryByText(locale['auth.unknownError'])).toBeNull();
+    expect(screen.queryByText(locale['auth.serverSilent'])).toBeNull();
     view.unmount();
   });
 
@@ -137,7 +137,7 @@ describe('a network hiccup right after registering', () => {
     const view = await mount();
     await fillAndSubmitRegister();
 
-    await waitFor(() => expect(screen.getByText(locale['auth.unknownError'])).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(locale['auth.serverSilent'])).toBeTruthy());
     expect(screen.queryByText(locale['auth.checkEmailTitle'], { includeHiddenElements: true })).toBeNull();
     expect(mockReplace).not.toHaveBeenCalled();
     await view.unmount();

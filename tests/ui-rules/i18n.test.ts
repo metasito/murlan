@@ -484,7 +484,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 50, it: 48, sq: 52 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 48, it: 46, sq: 50 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -1209,6 +1209,7 @@ describe("a count is never interpolated into a noun", () => {
   const NOT_A_PLURAL: Record<string, string> = {
     "common.pointsAbbrev": "an abbreviation, the same word for any number",
     "lobby.playerName": "an ordinal label, not a quantity",
+    "lobby.playerNameShort": "an ordinal label, not a quantity",
     "profile.formAveragePlacement": "an average, not a count of things",
     "replay.speedValue": "a speed multiplier",
     "replay.moveOf": "a position in a sequence",

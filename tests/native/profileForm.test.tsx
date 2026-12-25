@@ -49,10 +49,12 @@ const match = (id: string, daysAgo: number, placement: number, playerCount = 4) 
 type View = Awaited<ReturnType<typeof renderApp>>;
 const openEarned = (view: View) => fireEvent.press(view.getByRole('tab', { name: t('profile.achievementsTitle') }));
 /** The account is looked after in the settings, which the profile leads to. */
-const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.verifyEmailTitle' = 'profile.accountDoor') => {
+const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.verifyEmailTitle' | 'profile.addEmailTitle' = 'profile.accountDoor') => {
   if (door === 'profile.accountDoor') await fireEvent.press(view.getByTestId('btn-rename'));
   await fireEvent.press(view.getByLabelText(t(door)));
 };
+
+const refusedFields = (view: View) => view.queryAllByTestId('field-refused', { includeHiddenElements: true });
 
 async function show(history: unknown[]) {
   const answer = (path: string, body: unknown) => route('GET', path, { body });
@@ -183,6 +185,23 @@ describe('the account controls', () => {
       expect(view.getByTestId('current-password-error').props.children).toBe(t('server.WRONG_CURRENT_PASSWORD'))
     );
     expect(view.queryByTestId('change-password-error')).toBeNull();
+    // The form's own way: the edge of the refused field alone is red.
+    expect(refusedFields(view)).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('put a refused e-mail address under its field, whose edge is red', async () => {
+    const refusal = { code: 'EMAIL_INVALID', message: '', params: {} };
+    route('POST', '/api/auth/add-email', { status: 400, body: { ...refusal, fields: { email: refusal } } });
+    user = { id: 'u1', username: 'Ana', email: null };
+    const view = await show([]);
+    await openAccount(view, 'profile.addEmailTitle');
+    await fireEvent.press(view.getByRole('button', { name: `Ana. ${t('profile.addEmailTitle')}` }));
+    await fireEvent.changeText(view.getByTestId('input-add-email'), 'ana@example.test');
+    const saves = view.getAllByLabelText(t('common.save'));
+    await fireEvent.press(saves[saves.length - 1]);
+    await waitFor(() => expect(view.getByTestId('add-email-error')).toHaveTextContent(t('server.EMAIL_INVALID')));
+    expect(refusedFields(view)).toHaveLength(1);
     await view.unmount();
   });
 
