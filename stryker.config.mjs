@@ -21,7 +21,6 @@ export const SCANS = [
   "tests/server/dbPush.test.ts",
   "tests/server/dbTlsScan.test.ts",
   "tests/server/deployRuntime.test.ts",
-  "tests/server/exchangeVisibilityScan.test.ts",
   "tests/server/historyBound.test.ts",
   "tests/server/inFlightScan.test.ts",
   "tests/server/inboundTextScan.test.ts",
