@@ -276,8 +276,10 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
         })(),
         (async () => {
           await pickUpFrom(stays, 1, 200, -120);
-          await loadAgain(stays);
+          // Let go before the new page listens: react-native-web warns of a release whose press it never saw.
+          await stays.reload({ waitUntil: "commit" });
           await stays.mouse.up();
+          await stays.getByTestId("game-table").waitFor({ timeout: 30_000 });
           await expect.poll(() => names(stays).then((n) => n.toSorted()), { message: "the hand it had, after the page was loaded again", timeout: 15_000 }).toEqual(theirs.toSorted());
         })(),
       ]);
