@@ -1,5 +1,5 @@
 // The table's settings come with the screens behind home, which every way to a table passes (docs/BUNDLE.md).
-import { createElement, useEffect, type ComponentProps } from "react";
+import { createElement, Fragment, useEffect, type ComponentProps } from "react";
 import { innerChunk } from "@/components/menuChunks";
 import { chunk, useChunk } from "@/lib/chunk";
 import type * as Sheet from "./settingsSheet";
@@ -13,10 +13,10 @@ export function GameSettingsSheet(props: ComponentProps<typeof Sheet.GameSetting
   useEffect(() => {
     if (failed) onClose();
   }, [failed, onClose]);
-  return loaded && createElement(loaded.GameSettingsSheet, props);
+  return loaded ? createElement(loaded.GameSettingsSheet, props) : createElement(Fragment);
 }
 
 export function SheetSwitch(props: ComponentProps<typeof Sheet.SheetSwitch>) {
   const { loaded } = useChunk(sheet);
-  return loaded && createElement(loaded.SheetSwitch, props);
+  return loaded ? createElement(loaded.SheetSwitch, props) : createElement(Fragment);
 }

@@ -6,8 +6,8 @@ made by `scripts/sounds/music.py`: one tune in D minor turning to F, 96 to the m
 
 | File | Plays on | Arrangement | Length | Loudness |
 |---|---|---|---|---|
-| `menu.webm` | every menu screen | the whole tune, 32 bars: pizzicato strings, the harpsichord's lute stop, clarinet, muted trumpet, electric piano, double bass, tuba, soft kit, timpani | 80 s | -18 LUFS |
-| `hand.webm` | the table, while a round is live | 40 bars without the tune: bass, crossstick and hi-hat, a thin chord now and then, the motif three times, far off | 100 s | -22.5 LUFS |
+| `menu.webm` | every menu screen | the tune and its middle part, 16 bars: pizzicato strings, the harpsichord's lute stop, clarinet, muted trumpet, electric piano, double bass, tuba, soft kit, timpani | 40 s | -18 LUFS |
+| `hand.webm` | the table, while a round is live | 24 bars without the tune: bass, crossstick and hi-hat, a thin chord now and then, the motif once, far off | 60 s | -22.5 LUFS |
 
 The match's own flourish, `assets/sounds/match_won.mp3`, is the same motif for the whole band, and comes from the same script.
 
@@ -38,8 +38,8 @@ ffmpeg with libopus has to be on the path. Neither is needed to build the app: t
 - **`webm.py` writes the container itself.** The encoder is fed the end of the loop before its start, and that run-in is
   declared as pre-skip. Opus's 312-sample pre-skip is 6.5 ms, which ffmpeg's 1 ms timestamp scale cannot hold: from Chromium 156 the
   decode trims the rounded 7 ms and breaks the join. On a 0.5 ms scale it is exact, and every decoder returns
-  3,840,000 and 4,800,000 samples.
-- `START` moves where in the ring the file begins, until the encoded join is well under the test's limit.
+  1,920,000 and 2,880,000 samples.
+- **Each form ends on the chord that leads back to its first bar** (A7 to D minor), so the seam is also where a listener expects a new start.
 
 **WebM, not Ogg**: Safari decodes WebM Opus from 17.0 and Ogg Opus only from 18.4. **Not MP3**: encoder delay and frame padding make
 a gap at every join.
@@ -48,9 +48,26 @@ a gap at every join.
 
 iOS and Android decode the music with react-native-audio-api, whose bundled miniaudio reads FLAC and MP3 but
 not WebM, Ogg or ALAC once FFmpeg is off (ADR 0009, `docs/adr/`). Web keeps WebM (`lib/device/musicTracks.web.ts`).
-Each `native/*.flac` is the same master as the matching `*.webm`, 48 kHz, 16-bit, stereo. Lossless, so there is no
-quantization noise near the join and no encoder delay to declare or lose; Opus in MP4 and AAC in M4A were both
-measured and failed at the join (#178). It costs about 16.7 MB, once in each native bundle and never over the wire.
+Each `native/*.flac` is the same master as the matching `*.webm`, 48 kHz, 16-bit, stereo. FLAC has no encoder delay
+to declare or lose; Opus in MP4 and AAC in M4A were both measured and failed at the join (#178).
+
+`thin.py` makes the FLACs small before FLAC sees them: 24 times a second it zeroes as many of the lowest bits as the
+music hides, shapes that rounding like the music's own spectrum, and lets it rise above 13 kHz. The two files
+are 3.7 MB, against 9.6 MB unthinned, once in each native bundle and never over the wire. The rounding's median distance
+under the music is 35 dB or more below 1 kHz, 24 dB or more from 1 to 4 kHz, 17 dB or more from 4 to 8 kHz.
+
+## Memory
+
+A decoded loop is 48,000 x 2 channels x 4 bytes a second. The engines keep only the loop that plays: another is decoded when
+a screen asks for it, while the old one plays on, and the old one is let go when the crossfade ends.
+
+| | Loops | With the 26 s of effects (5.0 MB) |
+|---|---|---|
+| Resting, menu | 15.4 MB | 20.4 MB |
+| Resting, table | 23.0 MB | 28.0 MB |
+| Peak, from the new loop's decode to the end of the 0.6 s crossfade | 38.4 MB | 43.4 MB |
+
+These are the decoded samples' sizes, not a reading from a phone; `engineStats().resident` counts the loops held.
 
 The subfolder keeps a FLAC from sharing an Android raw-resource name with its WebM (a probe build failed on
 `menu.flac` beside `menu.webm`).
