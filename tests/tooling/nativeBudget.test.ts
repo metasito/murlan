@@ -105,7 +105,7 @@ test("each native shard uploads the list from the runner's temp directory, and a
     if (prior === undefined) delete process.env.RUNNER_TEMP;
     else process.env.RUNNER_TEMP = prior;
   }
-  const uploads = (loadWorkflow("ci.yml").jobs.native.steps ?? []).filter((s) => s.uses === "./.github/actions/upload");
+  const uploads = (loadWorkflow("ci.yml").jobs.native.steps ?? []).filter((s) => s.uses?.startsWith("actions/upload-artifact@"));
   assert.deepEqual(
     uploads.map(({ with: w }) => ({ name: w?.name, path: w?.path, "if-no-files-found": w?.["if-no-files-found"] })).find((w) => w.name === "over-budget-native-${{ matrix.shard }}"),
     { name: "over-budget-native-${{ matrix.shard }}", path: "${{ runner.temp }}/over-budget.json", "if-no-files-found": "error" },

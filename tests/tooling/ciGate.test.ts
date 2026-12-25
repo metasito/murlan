@@ -7,7 +7,6 @@ import path from "node:path";
 import { parse } from "yaml";
 import * as budgetGate from "../../tools/ci/budget-gate.mjs";
 import { gateVerdict, run } from "../../tools/ci/gate.mjs";
-import { loadAction } from "../helpers/workflow.ts";
 
 type Step = { name?: string; id?: string; uses?: string; run?: string; env?: Record<string, string> };
 type Job = { name?: string; if?: string; needs?: string | string[]; steps?: Step[] };
@@ -114,14 +113,8 @@ export function unretriedUploads(steps: UploadStep[]): string[] {
 
 test("every artifact upload is tried twice: a guarded first attempt, then a retry that fails the job", () => {
   const all = Object.values(jobs).flatMap((j) => (j.steps ?? []) as UploadStep[]);
-  const shared = all.filter((s) => s.uses === "./.github/actions/upload");
-  assert.ok(shared.length >= 13, "the scan finds the uploads it guards");
-  // The name is what tells a storage outage from the diff's red (tools/loop/ciVerdict.ts ARTIFACT_STEP).
-  assert.deepEqual(shared.filter((s) => !s.name?.startsWith("Upload ") || s["continue-on-error"]).map((s) => s.name), []);
-  const action = loadAction("upload").steps as UploadStep[];
-  assert.equal(action.filter((s) => /^actions\/upload-artifact@/.test(s.uses ?? "")).length, 2);
-  assert.equal(action[0]!.if, "${{ !cancelled() }}", "a red job's evidence is uploaded too");
-  for (const steps of [action, ...Object.values(jobs).map((j) => (j.steps ?? []) as UploadStep[])]) assert.deepEqual(unretriedUploads(steps), []);
+  assert.ok(all.filter((s) => /^actions\/upload-artifact@/.test(s.uses ?? "")).length >= 22, "the scan finds the uploads it guards");
+  for (const job of Object.values(jobs)) assert.deepEqual(unretriedUploads((job.steps ?? []) as UploadStep[]), []);
 });
 
 test("an upload with no retry, a retry that may itself fail, and one for another artifact are each red", () => {

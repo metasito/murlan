@@ -18,7 +18,11 @@ test("ci.yml keeps a report only from a green weekly run, and e2e-timings.yml re
   const report = ci.jobs["browser-report"];
   const uploads = Object.values(ci.jobs).flatMap((j) => (j.steps ?? []).filter((s) => s.with?.name === WEEKLY_REPORT));
   assert.equal(report.env?.KEEP_REPORT, MEASURED);
-  assert.deepEqual(uploads.map((s) => [s.if, s.with?.path]), [["${{ env.KEEP_REPORT == 'true' }}", "merged-report.json"]]);
+  const [first, again] = uploads;
+  assert.equal(uploads.length, 2);
+  assert.equal(first.if, "${{ env.KEEP_REPORT == 'true' }}");
+  assert.equal(again.if, `\${{ !cancelled() && steps.${first.id}.outcome == 'failure' }}`);
+  for (const s of uploads) assert.equal(s.with?.path, "merged-report.json");
   assert.match(step(workflow.jobs.commit, "report").run ?? "", new RegExp(`/actions/runs/\\$RUN/artifacts\\?name=${WEEKLY_REPORT}"`));
   assert.match(step(workflow.jobs.commit, "Fetch the merged report").run ?? "", new RegExp(`^gh run download "\\$RUN" --name ${WEEKLY_REPORT} --dir "\\$RUNNER_TEMP/report"$`));
 });
