@@ -322,21 +322,25 @@ jobs:
       # each step has a limit of its own, together under the job's, which no `continue-on-error` covers.
       - name: Does this change run the browser tests?
         id: shards
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         continue-on-error: true
-        run: node tools/ci/scope.mjs "${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+        run: node tools/ci/scope.mjs ${{ github.event.pull_request.base.sha }} >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/install
         id: deps
         if: fromJSON(steps.shards.outputs.jobs || '{}')['browser']
         continue-on-error: true
         timeout-minutes: 3
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # metro.config.js keys each entry on its inputs, so an older cache is safe and only slower: the
+      # daily run on main writes a new one below, and the app's modules stay as fresh as that.
+      - id: metro
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.deps.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 1
         with:
           path: /tmp/metro-cache
-          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}-${{ github.run_id }}
+          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
       - name: Export the browser tests' bundle
         id: web
         if: steps.deps.outcome == 'success'
@@ -344,26 +348,21 @@ jobs:
         timeout-minutes: 2
         run: node scripts/e2e-server.mjs --export
       - name: Upload e2e-web
-        id: up-web
         if: steps.web.outcome == 'success'
+        timeout-minutes: 2
+        uses: ./.github/actions/upload
+        with:
+          name: e2e-web
+          path: dist-e2e/
+          retention-days: 1
+      - name: Keep Metro's cache
+        if: steps.web.outcome == 'success' && (github.event.schedule || steps.metro.outputs.cache-matched-key == '')
         continue-on-error: true
         timeout-minutes: 1
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          name: e2e-web
-          path: dist-e2e/
-          if-no-files-found: error
-          retention-days: 1
-      - name: Upload e2e-web again after a failed attempt
-        if: ${{ !cancelled() && steps.up-web.outcome == 'failure' }}
-        timeout-minutes: 1
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
-          name: e2e-web
-          path: dist-e2e/
-          if-no-files-found: error
-          retention-days: 1
+          path: /tmp/metro-cache
+          key: ${{ steps.metro.outputs.cache-primary-key }}
 
   # The three checks that need the Postgres service, and only those: jest and
   # eslint are their own jobs so this one's ~150s of tests stops standing in
@@ -470,21 +469,10 @@ jobs:
         run: |
           printf '%s' "$TIMINGS" > "$RUNNER_TEMP/verify-timings.json"
           node tools/ci/verify-shard.mjs run ${{ matrix.shard }} ${{ strategy.job-total }} "$RUNNER_TEMP/verify-timings.json"
-      - name: Keep the runner's own results for CI gate
+      - name: Upload test-results-verify-${{ matrix.shard }}-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
-        id: up1
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: test-results-verify-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload test-results-verify-${{ matrix.shard }}-${{ github.run_attempt }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up1.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: test-results-verify-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-results/
           if-no-files-found: error
@@ -523,38 +511,16 @@ jobs:
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
       - name: Upload test-results-native-${{ matrix.shard }}-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
-        id: up2
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: test-results-native-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload test-results-native-${{ matrix.shard }}-${{ github.run_attempt }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up2.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: test-results-native-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-results/
           if-no-files-found: error
           retention-days: 7
       # Read by the loop's land gate (tools/loop/ciVerdict.ts): a step's warning annotations stop at ten.
       - name: Upload over-budget-native-${{ matrix.shard }}
-        id: up3
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: over-budget-native-${{ matrix.shard }}
-          path: ${{ runner.temp }}/over-budget.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload over-budget-native-${{ matrix.shard }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up3.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: over-budget-native-${{ matrix.shard }}
           path: ${{ runner.temp }}/over-budget.json
           if-no-files-found: error
@@ -598,19 +564,8 @@ jobs:
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
       - name: Upload test-results-harness-0-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
-        id: up4
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: test-results-harness-0-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload test-results-harness-0-${{ github.run_attempt }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up4.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: test-results-harness-0-${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-results/
           if-no-files-found: error
@@ -642,22 +597,11 @@ jobs:
         run: |
           files=$(grep -lE 'skip: .*(win32|onWindows)' tools/loop/tests/*.test.ts)
           [ -n "$files" ] || { echo "::error::No loop test skips off win32 — the selection pattern is stale."; exit 1; }
-          node scripts/nodeTest.mjs --test --test-timeout=120000 --test-force-exit --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/ci/results-node-reporter.mjs --test-reporter-destination=stderr $files
+          node scripts/nodeTest.mjs --test --test-timeout=120000 --test-force-exit --test-reporter=./tools/ci/results-failures-reporter.mjs --test-reporter-destination=stdout --test-reporter=./tools/ci/results-node-reporter.mjs --test-reporter-destination=stderr $files
       - name: Upload test-results-harness-windows-0-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
-        id: up5
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: test-results-harness-windows-0-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload test-results-harness-windows-0-${{ github.run_attempt }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up5.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: test-results-harness-windows-0-${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-results/
           if-no-files-found: error
@@ -853,12 +797,12 @@ jobs:
         env:
           TIMINGS: ${{ needs.scope.outputs.timings }}
         run: printf '%s' "$TIMINGS" > tests/e2e/timings.json
-      # Keyed on the dependencies alone, so it is written once and never grows: node_modules is
-      # most of the bundle's 2078 modules, and metro.config.js keys each entry on its inputs.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # For a shard that has to build its own bundle; the secret scan's job is what writes it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/metro-cache
-          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
+          key: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}-${{ github.run_id }}
+          restore-keys: metro-${{ hashFiles('package-lock.json', 'patches/**', 'metro.config.js', 'babel.config.js') }}
 
       # No `--with-deps`: every package it asks for is already the newest
       # version on this image, and it spends an 11.4 MB apt index fetch to say
@@ -907,7 +851,7 @@ jobs:
       # wait gives up on a bundle about to arrive and then pays for an export as well.
       - name: Wait for the web bundle
         id: bundle
-        if: github.event_name == 'pull_request'
+        if: github.event_name != 'push'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -937,38 +881,16 @@ jobs:
           E2E_SKIP_BUILD: ${{ steps.web.outcome == 'success' && '1' || '' }}
       - name: Upload test-results-browser-${{ matrix.shard }}-${{ github.run_attempt }}
         if: ${{ !cancelled() }}
-        id: up6
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: test-results-browser-${{ matrix.shard }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/test-results/
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload test-results-browser-${{ matrix.shard }}-${{ github.run_attempt }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up6.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: test-results-browser-${{ matrix.shard }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/test-results/
           if-no-files-found: error
           retention-days: 7
       # Read by the loop's land gate (tools/loop/ciVerdict.ts): a step's warning annotations stop at ten.
       - name: Upload over-budget-browser-${{ matrix.shard }}
-        id: up7
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: over-budget-browser-${{ matrix.shard }}
-          path: ${{ runner.temp }}/over-budget.json
-          if-no-files-found: error
-          retention-days: 30
-      - name: Upload over-budget-browser-${{ matrix.shard }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up7.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: over-budget-browser-${{ matrix.shard }}
           path: ${{ runner.temp }}/over-budget.json
           if-no-files-found: error
@@ -980,24 +902,12 @@ jobs:
       # The path is the config file's own directory — the blob reporter writes
       # relative to that, not to the working directory the run was launched
       # from.
-      - name: Keep this shard's report
+      - name: Upload blob-report-${{ matrix.shard }}
         if: ${{ !cancelled() }}
-        id: up8
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
           name: blob-report-${{ matrix.shard }}
           path: tests/e2e/blob-report/
-          if-no-files-found: error
-          retention-days: 1
-      - name: Upload blob-report-${{ matrix.shard }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up8.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
-          name: blob-report-${{ matrix.shard }}
-          path: tests/e2e/blob-report/
-          if-no-files-found: error
           retention-days: 1
 
       # The HTML reporter copies every attachment into playwright-report/data/
@@ -1007,21 +917,10 @@ jobs:
       # `outputDir` is then the only place the traces and videos exist. Missing
       # is not an error — a failure in the build or webServer leaves nothing,
       # and the step above is what asserts the suite ran at all.
-      - name: Keep the raw Playwright output when the suite goes red
+      - name: Upload playwright-test-results-${{ matrix.shard }}
         if: failure()
-        id: up9
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
-          name: playwright-test-results-${{ matrix.shard }}
-          path: tests/e2e/test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload playwright-test-results-${{ matrix.shard }} again after a failed attempt
-        if: ${{ !cancelled() && steps.up9.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
           name: playwright-test-results-${{ matrix.shard }}
           path: tests/e2e/test-results/
           if-no-files-found: ignore
@@ -1095,26 +994,13 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: merged-report.json
         run: $RUNNER_TEMP/pw/node_modules/.bin/playwright merge-reports --reporter html,json ./all-blob-reports
 
-      # The report is screenshots, videos and trace zips, which deflate barely shrinks.
-      - name: Keep the Playwright report
-        if: ${{ !cancelled() }}
-        id: up10
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # Read to find out why a shard is red. It is screenshots, videos and trace zips, which deflate barely shrinks.
+      - name: Upload playwright-report
+        if: ${{ !cancelled() && needs.browser.result != 'success' }}
+        uses: ./.github/actions/upload
         with:
           name: playwright-report
           path: playwright-report/
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
-      - name: Upload playwright-report again after a failed attempt
-        if: ${{ !cancelled() && steps.up10.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
-          name: playwright-report
-          path: playwright-report/
-          if-no-files-found: error
           retention-days: 7
           compression-level: 0
 
@@ -1130,45 +1016,21 @@ jobs:
 
       # What the next run on this branch, or on any branch after main, splits by (scope's plan),
       # so balance follows the suite without a commit per merge. A red shard is not a measurement.
-      - name: Keep the timings for the next run
+      - name: Upload e2e-timings
         if: ${{ needs.browser.result == 'success' }}
-        id: up11
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
           name: e2e-timings
           path: tests/e2e/timings.json
-          if-no-files-found: error
-          retention-days: 90
-      - name: Upload e2e-timings again after a failed attempt
-        if: ${{ !cancelled() && steps.up11.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
-          name: e2e-timings
-          path: tests/e2e/timings.json
-          if-no-files-found: error
           retention-days: 90
 
       # What e2e-timings.yml commits main's timings from.
-      - name: Keep the merged report for the weekly timings commit
+      - name: Upload weekly-e2e-report
         if: ${{ env.KEEP_REPORT == 'true' }}
-        id: up12
-        continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/upload
         with:
           name: weekly-e2e-report
           path: merged-report.json
-          if-no-files-found: error
-          retention-days: 7
-      - name: Upload weekly-e2e-report again after a failed attempt
-        if: ${{ !cancelled() && steps.up12.outcome == 'failure' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          overwrite: true
-          name: weekly-e2e-report
-          path: merged-report.json
-          if-no-files-found: error
           retention-days: 7
 
       # At this run's prices for the specs the pull request touched, main's for the rest

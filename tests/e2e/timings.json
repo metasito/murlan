@@ -31,7 +31,6 @@
   "handBudget.spec.ts": 5.9,
   "handClearance.spec.ts": 26.4,
   "handFit.spec.ts": 61.5,
-  "handFitLarge.spec.ts": 45,
   "handParity.spec.ts": 29.7,
   "handParityLarge.spec.ts": 24.2,
   "handResizeNoPop.spec.ts": 5.8,

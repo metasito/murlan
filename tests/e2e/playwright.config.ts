@@ -62,7 +62,8 @@ export default defineConfig({
     locale: "it-IT",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    // The trace already films a failure; a video records every passing test too, for about a third of its time.
+    video: "off",
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
