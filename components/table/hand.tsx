@@ -284,11 +284,8 @@ function CardItemBase({
   tabStop,
   turns,
 }: CardItemProps) {
-  const { bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
+  const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
-  // Drawn on a whole point from the row's middle: between two, its upright edge is blurred on one screen and sharp on another.
-  const edge = restX - cardW / 2;
-  const left = place.left + Math.round(edge) - edge;
   const reduceMotion = usePrefersReducedMotion();
   const halo = useSharedValue(0);
   useEffect(() => {
