@@ -33,7 +33,7 @@ const SURFACES = {
 } as const;
 
 test("the notice palette holds every shape, each with a tone", () => {
-  assert.deepEqual(Object.keys(NoticePalette).sort(), ["bar", "chip", "float", "panel", "pill"]);
+  assert.deepEqual(Object.keys(NoticePalette).sort(), ["bar", "chip", "float", "pill"]);
   for (const tones of Object.values(NoticePalette)) assert.ok(Object.keys(tones).length > 0);
 });
 

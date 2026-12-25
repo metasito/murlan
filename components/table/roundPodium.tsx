@@ -20,7 +20,7 @@ import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnd
 import { Colors, Enamel, Font, Layer, TableLook, TeamColor, withAlpha, type Team } from "@/lib/theme";
 import { vacatedOf } from "@/shared/protocol";
 import { MedalFace, medalPictures } from "./medal";
-import { ReconnectingMark, VacatedMark } from "./notices/seatMarks";
+import { SeatAwaySpoken } from "./notices/seatMarks";
 import { turnStyle } from "./arrivalModel";
 import { PODIUM, podiumAt, podiumClears, podiumGone, podiumPlace, podiumPose, podiumStamp, podiumWords, type PodiumPlace, type PodiumStand } from "./roundPodiumModel";
 import { fetchPictures } from "@/lib/pictures";
@@ -240,21 +240,15 @@ function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock
       <View {...a11yGroup(spoken)}>
         <View {...a11yHidden()}>
           <View style={[styles.names, { height: plate.name * u, gap: GAP * u }]}>
-            {!away && team && <View style={{ width: DOT * u, height: DOT * u, borderRadius: (DOT * u) / 2, backgroundColor: TeamColor[team] }} />}
-            {!away && (
-              <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
-                {names}
-              </TableText>
-            )}
+            {team && <View style={{ width: DOT * u, height: DOT * u, borderRadius: (DOT * u) / 2, backgroundColor: TeamColor[team] }} />}
+            <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
+              {names}
+            </TableText>
           </View>
           {row && <Points row={row} order={order} mine={mine} unit={u} clock={clock} />}
         </View>
       </View>
-      {away && (
-        <View style={[styles.away, { top: plate.padY * u, height: plate.name * u }]}>
-          {away.clock ? <ReconnectingMark {...away.clock} scale={u} room={at.w} /> : <VacatedMark username={away.username} scale={u} room={at.w} />}
-        </View>
-      )}
+      {away && <SeatAwaySpoken username={away.username} returning={away.clock !== undefined} />}
     </Animated.View>
   );
 }

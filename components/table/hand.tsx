@@ -17,7 +17,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
-import { Colors, Layer, Motion, motionMs, Scrim, Shadow, Spacing, TableLook } from "@/lib/theme";
+import { Colors, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
@@ -98,13 +98,15 @@ const RESIZE_EASING = Easing.inOut(Easing.quad);
 // behind it show through: six of them together read as a rendering fault
 // rather than as six cards that cannot be given, and the felt shows through
 // the lot. An opaque veil recedes the card and stacks with nothing.
-const UNGIVEABLE_DIM = Scrim.medium;
+const UNGIVEABLE_DIM = withAlpha(TableLook.ink, 0.4);
+/** How far an ungiveable card sinks into the row, at scale 1. */
+const UNGIVEABLE_SINK = 8;
+const sunk = (exchangeState: number, scale: number) => {
+  "worklet";
+  return Math.max(0, -exchangeState) * UNGIVEABLE_SINK * scale;
+};
 const REFUSED_NUDGE = 4;
 const RECEIVED_EDGE_W = 2;
-// `filter` reaches react-native-web as raw CSS and react-native's own
-// processFilter parses the same string, so the string form is the only one that
-// works on both — an array serialises to `[object Object]` on web.
-const UNGIVEABLE_FILTER = { filter: "grayscale(1)" } as const;
 // The giveable halo: a flat fill behind the card, wider than it by a fixed
 // rim, never painted on the card's own face — a fan exposes only a sliver of
 // most cards in the run, mostly the top-left index, and that is the one thing
@@ -459,21 +461,21 @@ function CardItemBase({
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
     return {
       opacity: posed.opacity,
-      transform: [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
+      transform: [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty + sunk(exchangeState.value, size.scale) }, { rotate: `${p.rot}deg` }, { scale: p.scale }],
     };
   });
   const registryPlace = rects?.place;
   const rectOf = (p: CardPose, liftNow: number, glowNow: number, panNow: number, motionNow: TableMotion) => {
     "worklet";
     if (!registryPlace) return null;
-    const card = { left, bottom, w: cardW, h: cardH, tail, tx: p.tx, ty: p.ty, rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow, glow: glowNow };
+    const card = { left, bottom, w: cardW, h: cardH, tail, tx: p.tx, ty: p.ty + sunk(exchangeState.value, size.scale), rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow, glow: glowNow };
     return designRect(handCard(registryPlace, card, panShown(panNow, registryPlace.panLimit)), registryPlace.felt, motionNow);
   };
   useCardRect(
     rects?.table ?? null,
     `hand:${cardId}`,
     true,
-    [dealing, arcTilt, tilt, press, shift, liftY, hidden, dealClock, resizeFrom, resizing, glow, registryPlace, tip, homeAt, by, hold, lean, land],
+    [dealing, arcTilt, tilt, press, shift, liftY, hidden, dealClock, resizeFrom, resizing, glow, registryPlace, tip, homeAt, by, hold, lean, land, exchangeState],
     () => {
       "worklet";
       const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
@@ -519,7 +521,6 @@ function CardItemBase({
         // centre and bend the fan.
         { left, bottom, zIndex: held ? HELD_Z + held.order : zIndex, width: cardW, height: cardH },
         aStyle,
-        giveable === false && UNGIVEABLE_FILTER,
       ]}
     >
       {held && <HeldMarks carry={carry} homeAt={homeAt} armed={held.armed} cardW={cardW} cardH={cardH} />}

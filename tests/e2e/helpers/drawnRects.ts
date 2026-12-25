@@ -11,7 +11,7 @@ const NAME_SEL = ':is([data-testid="seat-name"], [data-testid="seat-card-count"]
 export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   menu: { sel: '[data-testid="control-rail"] > div:first-child [role="button"]', fit: "same" },
   hudTurn: { sel: '[data-testid="notice-turn"]', fit: "words" },
-  pileNote: { sel: '[data-testid="notice-pileNote"]', fit: "words" },
+  slab: { sel: '[data-testid="exchange-slab"]', fit: "same" },
   scorePill: { sel: '[data-testid="score-pill-plate"]', fit: "same" },
   seatTop: { sel: '[data-testid="top-seat"] [data-testid="seat-ring"]', fit: "same" },
   seatLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-ring"]', fit: "same" },
@@ -28,7 +28,7 @@ export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   gioca: { sel: '[data-testid="btn-gioca-box"]', fit: "same" },
   hand: { sel: '[data-testid="hand-row"] [data-testid="card-box"]', fit: "same" },
 };
-export const BADGE_SEL = ':is([data-testid="notice-passed"], [data-testid="notice-reconnecting"], [data-testid="notice-vacated"])';
+export const BADGE_SEL = '[data-testid="notice-passed"]';
 /** The seats' rings, names and badges: what a badge moves, and the badge itself. */
 export const BADGES: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   ...Object.fromEntries((["seatTop", "seatLeft", "seatRight", "nameTop", "nameLeft", "nameRight"] as const).map((name) => [name, DRAWN[name]!])),
@@ -41,7 +41,7 @@ export const CORNER_KEYS: Partial<Record<RectName, { sel: string; fit: Fit }>> =
   menu: DRAWN.menu,
   reactions: { sel: '[data-testid="reaction-trigger"]', fit: "same" },
 };
-export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; texts: { turn: string; note: string }; /** The score pill's words as the table's own `onLayout` reports them; none off a match. */ score: PillWords }
+export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; sentence: string; /** The score pill's words as the table's own `onLayout` reports them; none off a match. */ score: PillWords }
 
 /** Each rect as the union of what its selector matched; a scrolled hand as the part its window shows. */
 export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: string; fit: Fit }>>): Promise<Drawn> {
@@ -114,15 +114,12 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
     const window = document.querySelector('[data-testid="hand-window"]');
     const c = window && getComputedStyle(window).overflowX !== "visible" ? window.getBoundingClientRect() : null;
     const total = document.querySelector<HTMLElement>('[data-testid="score-pill-total"]');
+    const placed = total?.previousElementSibling?.firstElementChild as HTMLElement | null | undefined;
     return {
       boxes,
-      score: total ? { place: (total.previousElementSibling?.firstElementChild as HTMLElement | undefined)?.offsetWidth, total: total.offsetWidth } : {},
+      score: total ? { ...(placed && { place: placed.offsetWidth }), total: total.offsetWidth } : {},
       clip: c && { x: c.left, y: c.top, w: c.width, h: c.height },
-      // An icon's glyph is a private-use character in the words; the scenes name the icon apart from them.
-      texts: {
-        turn: (document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
-        note: (document.querySelector('[data-testid="notice-pileNote"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
-      },
+      sentence: document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "",
     };
   }, rects as Record<string, { sel: string; fit: Fit }>) as Promise<Drawn>;
 }

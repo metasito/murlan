@@ -11,8 +11,11 @@ import { InPageModal } from "@/components/pageLayer";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
 import { OrientationProvider, WindowZoom } from "@/lib/device/orientation";
+import { byTestId, focusFirstIn } from "@/lib/focus";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
+
+const ROOT = "modal-orientation-root";
 
 export function AppModal({
   visible = true,
@@ -83,7 +86,8 @@ export function AppModal({
       supportedOrientations={["portrait", "landscape"]}
       accessibilityLabel={accessibilityLabel}
     >
-      <OrientationProvider testID="modal-orientation-root">
+      <OrientationProvider testID={ROOT}>
+        <TakesFocus open={visible} />
         <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && shown]}>
         {/* A responder rather than a Pressable: react-native-web gives a Pressable a tab index, and
             its modal focuses the first element that takes focus, which would be this hidden one. */}
@@ -105,6 +109,12 @@ export function AppModal({
       </OrientationProvider>
     </Modal>
   );
+}
+
+/** Inside what the modal holds, which stands in the page only after the modal itself does. */
+function TakesFocus({ open }: { open: boolean }) {
+  useEffect(() => (open ? focusFirstIn(byTestId(ROOT)) : undefined), [open]);
+  return null;
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1 } });

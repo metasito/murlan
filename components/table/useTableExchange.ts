@@ -37,7 +37,7 @@ export interface TableExchange {
   exchangeSpoken: string | null;
   /** The winner's ask, which stands above the hand rather than in the chip. */
   exchangePrompt: string | null;
-  /** What the last-played pill says while a traded card rests, or the winner has nothing to give back. */
+  /** What the slab says while a traded card rests, or the winner has nothing to give back. */
   pillNote: PillNote | null;
 }
 

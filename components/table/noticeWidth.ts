@@ -3,8 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, NOTICES, panelLine, VOTE_GLYPH, stackedHeight, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
-import { IconSize } from "../../lib/tokens.ts";
+import { noticeBox, noticeRun, NOTICES, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
 import { actionBtnSize, KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "../seatLayout.ts";
@@ -37,12 +36,11 @@ function glyphs(box: NoticeBox, role: NoticeRole, scale: number) {
   const run = noticeRun(box, role);
   const face = TEXT_METRICS.faces[run.face];
   const strong = role === "strong";
-  const line = role === "main" || role === "sub" ? panelLine(role, scale) : null;
-  const size = line ? line.fontSize : strong ? box.strongFontSize : box.fontSize;
-  const tracking = line ? line.tracking : role === "badge" ? mockupPx(BADGE.tracking, scale) : role === "key" ? mockupPx(NOTICE_KEY.tracking, scale) : strong ? box.strongTracking : box.tracking;
+  const size = strong ? box.strongFontSize : box.fontSize;
+  const tracking = strong ? box.strongTracking : box.tracking;
   const advances: Readonly<Record<string, number>> = face.advances;
   const digits: Readonly<Record<string, number>> = face.tabularDigits;
-  return { upem: face.upem, widest: face.widestGlyph, digit: face.tabularDigit, digits, tabular: run.tabular, advances, upper: run.upper, size, tracking };
+  return { upem: face.upem, widest: face.widestGlyph, digit: face.tabularDigit, digits, tabular: run.tabular, advances, upper: false, size, tracking };
 }
 
 /**
@@ -122,17 +120,7 @@ function runWidth(kind: NoticeKind, locale: NoticeLocale, box: NoticeBox, id: st
     measured.fallback.reduce((sum, cp) => sum + (TEXT_METRICS.fallbackEm as Readonly<Record<string, number>>)[cp]! * g.size, 0) +
     measured.chars * (g.tracking + (pricing === "snapped" ? SNAP_PER_GLYPH : 0)) +
     slots.reduce((sum, words) => sum + wordsWidth(g, locale, words, pricing), 0);
-  return role === "key" ? text + 2 * mockupPx(NOTICE_KEY.padX, scale) : text;
-}
-
-/**
- * The widest `count` digits a notice's words may read in its own face, where a run set without
- * tabular figures changes width as it ticks and is priced at its widest.
- */
-export function widestDigits(kind: NoticeKind, scale: number, count: number): string {
-  const { advances, digits, tabular } = glyphs(noticeBox(kind, scale), "text", scale);
-  const drawn = tabular ? digits : advances;
-  return [..."0123456789"].reduce((a, b) => (drawn[b]! > drawn[a]! ? b : a)).repeat(count);
+  return text;
 }
 
 /** What the words and marks need, the plate's border and padding round them and a `gap` between: more than it may be wide where they are cut. */
@@ -156,40 +144,10 @@ export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: numbe
   return Math.min(noticeNeed(kind, locale, scale, content, pricing, room), noticeBox(kind, scale, room).maxWidth ?? Infinity);
 }
 
-const isKey = (part: NoticePart) => "runs" in part && part.runs.some((r) => r.run.startsWith("key:"));
-
-/** How many lines a link's `words` take in the sentence's `room`, their dot before them. */
-export function linkLines(locale: NoticeLocale, scale: number, words: string, room: number): number {
-  const box = noticeBox("turn", scale);
-  const wide = faceWordsWidth("bold", { size: box.fontSize, tracking: 0, upper: false }, locale, words);
-  return wide + 2 * box.padX + box.dot + box.gap > room ? 2 : 1;
-}
-
-/** The plate of the table's sentence in its `room`. An action's key stands under the words, and the plate is as tall as the lines they take. */
+/** The plate of the table's sentence in its `room`. */
 export function sentencePlate(locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): { w: number; h: number } {
-  const box = noticeBox("turn", scale, room);
-  const words = content.filter((part) => !isKey(part));
-  const key = content.filter(isKey);
-  const w = Math.max(...[words, key].filter((line) => line.length > 0).map((line) => noticeWidth("turn", locale, scale, line, pricing, room)));
-  return { w, h: key.length === 0 ? box.height ?? 0 : stackedHeight(scale, noticeNeed("turn", locale, scale, words) > (room ?? Infinity) ? 2 : 1) };
+  return { w: noticeWidth("turn", locale, scale, content, pricing, room), h: noticeBox("turn", scale, room).height ?? 0 };
 }
 
 /** `TableNotice`'s plate border, which `box-sizing` counts inside the width. */
 export const PLATE_BORDER = 1;
-
-/** The widest the vote to end the match may be drawn, its flag and its count with it. */
-export function endMatchVoteWidth(locale: NoticeLocale, scale: number, pricing: Pricing = "snapped"): number {
-  const box = noticeBox("endMatchVote", scale);
-  const badge = runtimeWidth("endMatchVote", locale, box, "badge", scale, undefined, pricing) + 2 * mockupPx(BADGE.padX, scale);
-  return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + 2 * box.gap + runWidth("endMatchVote", locale, box, "text:game.endMatchVoteShort", [], scale, pricing) + badge;
-}
-
-/** The username a vacated badge names: whole where the badge fits `room` at snapped advances, else cut to fit, with an ellipsis. */
-export function vacatedName(username: string, locale: NoticeLocale, scale: number, room: number): string {
-  const fits = (name: string) => noticeWidth("vacated", locale, scale, [{ runs: [{ run: "text:game.seatLeft", slots: [name] }] }]) <= room;
-  if (fits(username)) return username;
-  const chars = [...username];
-  let n = chars.length - 1;
-  while (n > 0 && !fits(`${chars.slice(0, n).join("")}…`)) n--;
-  return `${chars.slice(0, n).join("")}…`;
-}

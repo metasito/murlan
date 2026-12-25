@@ -1,4 +1,4 @@
-import { Easing, FadeInDown, FadeInLeft, FadeInUp, Keyframe } from "react-native-reanimated";
+import { Easing, FadeOut, FadeInDown, FadeInLeft, FadeInUp, Keyframe } from "react-native-reanimated";
 import { Motion } from "@/lib/theme";
 
 /** How everything that opens over a screen arrives: a short way out of the side it belongs to. */
@@ -14,3 +14,6 @@ export const Lands = new Keyframe({
   30: { opacity: 1, transform: [{ translateY: 6 }, { scale: 0.974 }], easing: Easing.out(Easing.quad) },
   100: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }], easing: Easing.out(Easing.cubic) },
 }).duration(Motion.duration.shift);
+
+/** What landed so goes faster than it came. */
+export const Leaves = FadeOut.duration(Motion.duration.tap);

@@ -129,6 +129,8 @@ const roomAbove = () => {
   const { transform } = getAnimatedStyle(screen.getByTestId('match-room', HIDDEN)) as { transform: { translateY?: number }[] };
   return -transform[0].translateY! / METRICS.frame.height;
 };
+/** Grown from anywhere but its foot, the room above the window leaves a strip of itself along the top of the table. */
+const growsFromItsFoot = () => expect(StyleSheet.flatten(screen.getByTestId('match-room', HIDDEN).props.style)).toMatchObject({ transformOrigin: '50% 100%' });
 const tap = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
@@ -149,6 +151,7 @@ describe.each<[Screen, string]>([
     const view = await mount(where);
     await advance(closing - 100);
     expect(roomAbove()).toBeGreaterThan(1);
+    growsFromItsFoot();
     expect(pressable(againID)).toBe(false);
 
     await advance(settled);

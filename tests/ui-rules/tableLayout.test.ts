@@ -26,10 +26,10 @@ import {
 import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { topBandHeight } from "../../components/tableFrame.ts";
-import { noticeBox, stackedHeight, tableNoteKind } from "../../components/table/noticeModel.ts";
-import { linkLines, noticeWidth, type NoticeContent } from "../../components/table/noticeWidth.ts";
+import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
+import { noticeWidth } from "../../components/table/noticeWidth.ts";
 import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
-import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
+import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
 import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, seatLines, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
@@ -195,20 +195,17 @@ test("the menu key, the score and the reactions key each take a 48 point touch, 
         }
 });
 
-test("under the row a vote stands at the left and the table's sentence at the right, between the top seat's hand and a side seat's hat, over the pile", () => {
+test("under the row the table's sentence stands at the right, between the top seat's hand and a side seat's hat, over the pile", () => {
   for (const { width, height } of TOP_WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = tableLayout({ width, height, insets, reactions: true });
       const what = `${width}×${height} at ${name}`;
       const half = drawnFanBounds(l.scale).topW / 2;
-      const [left, right] = [l.votes, l.sentence];
-      assert.ok(left.x >= l.anchors.left.x + figureReach(l.scale, "left").half && left.x + left.w <= l.anchors.top.x - half, `${what}: the vote`);
+      const right = l.sentence;
       assert.equal(intersects(right, l.corners.reactions!), false, `${what}: the sentence meets the reactions key`);
       assert.ok(right.x >= l.anchors.top.x + half && right.x + right.w <= l.anchors.right.x - figureReach(l.scale, "right").half, `${what}: the sentence`);
       const pileTop = l.anchors.pile.y - CARD_H(l.scale * FIELD_SCALE) / 2;
-      const lost = right.y + stackedHeight(l.furniture, 1);
-      assert.ok(right.y >= l.topRow.y + (l.topRow.h + SEAT_LINE.nameH * l.furniture) / 2 && lost <= pileTop, `${what}: a lost link's plate ends at ${lost}, over a pile from ${pileTop}`);
-      assert.ok(left.y >= l.topRow.y + l.topRow.h && left.y + left.h <= pileTop, `${what}: the vote's touch`);
+      assert.ok(right.y >= l.topRow.y + (l.topRow.h + SEAT_LINE.nameH * l.furniture) / 2 && right.y + right.h <= pileTop, `${what}: the sentence ends at ${right.y + right.h}, over a pile from ${pileTop}`);
     }
 });
 
@@ -554,24 +551,32 @@ test("at every table, a note at the round's result has room for its own height b
 
 describe("the table's sentence has room for every state it can carry", () => {
   const SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const;
-  const key: NoticeContent = [{ runs: [{ run: "key:common.retry" }] }];
   for (const locale of SUPPORTED_LOCALES)
-    test(`the viewer's own link on one line, and a lost one's on two at most with Retry whole under it, over the pile: ${locale}`, () => {
+    test(`the viewer's own link, on one line: ${locale}`, () => {
       for (const [width, height] of SIZES)
         // No phone under 812 points long has a notch, and no tablet a cutout.
         for (const insets of width < 812 || height > 500 ? [INSETS["0/0"]] : [INSETS["0/0"], INSETS["62/21/62"]]) {
-          const layout = tableLayout({ width, height, insets });
-          const { furniture: u, sentence: { w: room, y } } = layout;
-          const where = `${width}x${height} ${insets.left}`;
-          for (const { name, turn } of LINK_SCENES.filter((s) => s.name !== "onlineGame.connectionLost")) assert.ok(noticeWidth("turn", locale, u, turn) <= room, `${where}: ${name} in ${room}`);
-          assert.ok(noticeWidth("turn", locale, u, key) <= room, `${where}: Retry is ${noticeWidth("turn", locale, u, key)} in ${room}`);
-          const words = translate(locale, "onlineGame.connectionLost");
-          const lines = linkLines(locale, u, words, room);
-          const longest = words.split(" ").reduce((a, b) => (b.length > a.length ? b : a));
-          assert.equal(linkLines(locale, u, longest, room), 1, `${where}: ${longest} is broken`);
-          const foot = y + stackedHeight(u, lines);
-          const pile = layout.anchors.pile.y - CARD_H(layout.scale * FIELD_SCALE) / 2;
-          assert.ok(foot <= pile, `${where}: a plate to ${foot} over a pile from ${pile}`);
+          const { furniture: u, sentence: { w: room } } = tableLayout({ width, height, insets });
+          for (const { name, turn } of LINK_SCENES) assert.ok(noticeWidth("turn", locale, u, turn) <= room, `${width}x${height} ${insets.left}: ${name} in ${room}`);
         }
     });
+});
+
+const PASSED = ["me", "right", "top", "left"].map((id) => ({ id, name: id, type: "bot", hand: [] })) as unknown as Player[];
+
+test("the exchange's slab ends over the resting hand and begins on the cloth, whatever it is for, and lifts a passed card with it", () => {
+  for (const { width, height } of WINDOWS)
+    for (const [name, insets] of Object.entries(INSETS)) {
+      const l = tableLayout({ width, height, insets });
+      const at = `${width}×${height} at ${name}`;
+      for (const what of ["pass", "ask"] as const) {
+        const { x, y, w, h } = l.exchangeSlab[what];
+        assert.ok(y >= l.slab.y - 0.01 && x >= l.slab.x - 0.01 && x + w <= l.slab.x + l.slab.w + 0.01, `${at}: ${what} leaves the cloth's slab`);
+        assert.ok(y + h <= l.playWord.y + l.playWord.h - CLEAR.apart + 0.01, `${at}: ${what} ends at ${y + h}, a hand rests from ${l.playWord.y + l.playWord.h}`);
+      }
+      const card = l.anchors.pile.y - l.exchangeSlab.lift - CARD_H(l.scale * FIELD_SCALE) / 2;
+      assert.ok(card < l.exchangeSlab.pass.y && card + CARD_H(l.scale * FIELD_SCALE) < l.exchangeSlab.pass.y + l.exchangeSlab.pass.h, `${at}: the passed card is off its slab`);
+      const seating = { viewerSeat: 0, players: PASSED, opponents: arrangeOpponents(PASSED, 0) };
+      assert.equal(readExchangeLegs({ winnerIdx: 0, loserIdx: 2 } as never, l, seating).receive.rest.y, -l.exchangeSlab.lift, `${at}: the card rests elsewhere`);
+    }
 });

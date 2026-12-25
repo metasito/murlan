@@ -367,12 +367,12 @@ describe("readExchangeLegs", () => {
       origins
     );
 
-  test("every leg rests face up on the pile's own centre, at a played card's size", () => {
+  test("every leg rests face up on its slab over the pile's centre, at a played card's size", () => {
     for (const [winner, loser] of [[0, 2], [1, 3], [2, 1], [3, 0]]) {
       const { receive, give } = legs(winner, loser);
       for (const leg of [receive, give]) {
         const p = legPose(LEG.rest, leg);
-        assert.deepEqual({ x: p.x, y: p.y, scale: p.scale, face: p.face }, { x: 0, y: 0, scale: 1, face: true }, `${winner}>${loser}`);
+        assert.deepEqual({ x: p.x, y: p.y, scale: p.scale, face: p.face }, { x: 0, y: -LAYOUT.exchangeSlab.lift, scale: 1, face: true }, `${winner}>${loser}`);
       }
     }
   });

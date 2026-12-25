@@ -140,7 +140,7 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'game-top-bar': 'table',
   'score-pill-layer': 'table',
   'match-board-layer': 'table',
-  'end-match-vote': 'table',
+  'end-match-call': 'table',
   'round-vote': 'table',
   'left-table': 'table',
   'float-status': 'table',
@@ -160,11 +160,11 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
 const GATED: Fixture[] = ['table', 'scoreOpen', 'refusal'];
 
 /** Drawn only once the round's ending shows them, so what they would say is read off their own veil. */
-const DRAWN_BY_ENDING = new Set(['round-vote', 'left-table']);
+const DRAWN_BY_ENDING = new Set(['round-vote']);
 
 /** Children a fixture must draw, so a fixture that stops drawing them cannot pass by not looking. */
 const DRAWS: Record<Fixture, string[]> = {
-  table: ['score-pill-layer', 'end-match-vote', 'round-vote', 'float-status', 'the-cover'],
+  table: ['score-pill-layer', 'end-match-call', 'round-vote', 'float-status', 'the-cover'],
   scoreOpen: ['score-pill-layer', 'round-vote'],
   refusal: ['left-table', 'float-status'],
   matchEnd: ['score-pill-layer', 'match-board-layer', 'round-vote'],

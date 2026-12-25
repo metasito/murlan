@@ -1,14 +1,13 @@
-// tests/native/endMatchVoteBanner.test.tsx — the end-match vote banner
+// tests/native/endMatchVoteBanner.test.tsx — the end-match vote in the table's settings
 // (#896): a stray tap must not end the match unscored, the accessible name
 // must say what the control does rather than repeat its own hint, and the
 // live tally must land on a node of its own rather than inside the control.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { fireEvent, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
-import { NoticePalette } from '@/lib/theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { en as locale } from '@/locales/en';
 import { aThreePlayed, state } from '../support/game';
@@ -52,7 +51,7 @@ const stateWith = (over: Partial<GameState>): GameState => state({
 jest.mock('@/components/GameTable', () => {
   const react = require('react') as typeof import('react');
   const rn = require('react-native') as typeof import('react-native');
-  const { EndMatchVote } = require('@/components/table/notices/netNotes') as typeof import('@/components/table/notices/netNotes');
+  const { EndMatchCall, EndMatchVote } = require('@/components/table/notices/netNotes') as typeof import('@/components/table/notices/netNotes');
   const { tableLayout } = require('@/components/tableLayout') as typeof import('@/components/tableLayout');
   return {
     GameTable: (props: {
@@ -61,6 +60,7 @@ jest.mock('@/components/GameTable', () => {
     }) =>
       react.createElement(rn.View, null, [
         props.endMatchVote ? react.createElement(EndMatchVote, { key: 'vote', ...props.endMatchVote, scale: 1 }) : null,
+        props.endMatchVote ? react.createElement(EndMatchCall, { key: 'call', ...props.endMatchVote, at: { x: 0, y: 0, w: 200, h: 36 }, scale: 1, away: true }) : null,
         react.createElement(
           rn.View,
           { key: 'overlays' },
@@ -100,7 +100,7 @@ const mount = async (ui: React.ReactElement, tally: Tally | null = null) => {
 const votes = (view: Awaited<ReturnType<typeof mount>>) =>
   view.socket().sentAs('game:end_match_vote').map((v) => v.wants);
 
-describe('the end-match vote banner, a seat vacated', () => {
+describe('the end-match vote, a seat vacated', () => {
   it('names what tapping it does, not its own hint, before anyone has voted', async () => {
     const view = await mount(screenUnderTest());
 
@@ -145,25 +145,25 @@ describe('the end-match vote banner, a seat vacated', () => {
       .replace('{{votes}}', '1')
       .replace('{{total}}', '2');
     const button = view.getByRole('button', { name: locale['game.endMatchWithdrawButton'] });
-    // G2's count shape: the sentence is the live region's alone, outside the
-    // control, so it is announced as it changes; the plate shows the count.
-    expect(view.getAllByText(tallyText, { includeHiddenElements: true })).toHaveLength(1);
-    expect(within(button).queryAllByText(tallyText, { includeHiddenElements: true })).toHaveLength(0);
-    expect(within(button).getByText('1/2', { includeHiddenElements: true })).toBeTruthy();
+    // The sentence is the live region's alone, outside the control, so it is
+    // announced as it changes; the key shows the count.
+    expect(view.getAllByLabelText(tallyText, { includeHiddenElements: true })).toHaveLength(1);
+    expect(within(button).queryAllByLabelText(tallyText, { includeHiddenElements: true })).toHaveLength(0);
+    expect(within(button).getByText(`${locale['game.endMatchVoteShort']} 1/2`, { includeHiddenElements: true })).toBeTruthy();
 
     await view.unmount();
   });
 
-  it('is one notice plate, lit once the viewer has voted, so a second tap visibly withdraws', async () => {
-    const edge = (view: Awaited<ReturnType<typeof mount>>) =>
-      StyleSheet.flatten(view.getByTestId('notice-endMatchVote', { includeHiddenElements: true }).props.style).borderColor;
+  it('fills its flag once the viewer has voted, so a second tap visibly withdraws', async () => {
+    const glyph = (name: 'flag' | 'flag-outline') => String.fromCodePoint(Number(Ionicons.glyphMap[name]));
+    const flags = (view: Awaited<ReturnType<typeof mount>>) =>
+      (['flag', 'flag-outline'] as const).map((name) => within(view.getByTestId('end-match-vote')).queryAllByText(glyph(name), { includeHiddenElements: true }).length);
     const idle = await mount(screenUnderTest());
-    expect(edge(idle)).toBe(NoticePalette.pill.neutral.edge);
+    expect(flags(idle)).toEqual([0, 1]);
     await idle.unmount();
 
     const voted = await mount(screenUnderTest(), { votes: ['alice'], total: 2 });
-    expect(edge(voted)).toBe(NoticePalette.pill.lit.edge);
-    expect(voted.getAllByTestId('notice-endMatchVote', { includeHiddenElements: true })).toHaveLength(1);
+    expect(flags(voted)).toEqual([1, 0]);
     await voted.unmount();
   });
 

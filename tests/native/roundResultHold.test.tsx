@@ -174,7 +174,8 @@ describe('the round result, held offline', () => {
     await advance(16);
     expect(screen.queryByTestId('round-podium', HIDDEN)).toBeNull();
     expect(screen.getByTestId('side-seat-left')).toBeTruthy();
-    expect(panelOpen()).toBe(1);
+    expect(screen.getByTestId('left-table')).toBeTruthy();
+    expect(panelOpen()).toBe(0);
     await view.unmount();
   });
 

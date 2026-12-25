@@ -1,9 +1,7 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type ComponentProps, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, {
   cancelAnimation,
-  Easing,
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
@@ -11,55 +9,40 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { a11yHidden } from "@/lib/a11y";
-import { Colors, IconSize, type IconStep, makeShadow, NoticePalette, Type, withAlpha } from "@/lib/theme";
+import { NoticePalette } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useLoop, useOwnedValue } from "@/lib/motion";
 import { DIAGNOSTICS, diag, type DiagRows } from "@/lib/diagnostics";
 import { clocked } from "./noticeClock";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
 import {
   NOTICES,
-  BADGE,
-  noticeBlink,
   noticeBox,
-  noticeGlow,
   noticeRise,
   noticeTiming,
-  mockupPx,
   NOTICE_FACES,
-  NOTICE_KEY,
   noticeRun,
-  panelLine,
-  stackedHeight,
   type KindTone,
   type NoticeBox,
   type NoticeKind,
   type NoticeShape,
-  type PanelLine,
 } from "./noticeModel";
 import { PLATE_BORDER } from "./noticeWidth";
-import { PILL_SHADOW } from "./scorePillModel";
 
 type Paint = {
   fill: string;
   edge: string;
   ink: string;
   strong: string;
-  glow?: { color: string; opacity: number };
-  dot?: { color: string; glow?: number };
-  quiet?: string;
-  hairline?: string;
+  dot?: { color: string };
 };
 
-const PLATE_SHADOW = withAlpha(Colors.shadow, PILL_SHADOW.alpha);
 // A one-off: how often diagnostics read the calm dot, not a motion the player sees.
 // `noticeTiming` already answers the app's preference. Left to the root's ReduceMotion.Always, a
 // sequence skips every leg but its last, and a float never shows at all.
 const ANSWERED = ReduceMotion.Never;
 
-const Ink = createContext<{ kind: NoticeKind; paint: Paint; box: NoticeBox; dotGlow: number; scale: number } | null>(null);
+const Ink = createContext<{ paint: Paint; box: NoticeBox } | null>(null);
 
 /** Which stage a notice's diagnostics rows come from: the bench's gallery, or the table when unset. */
 export const NoticeSource = createContext<DiagRows["notice"]["src"]>(undefined);
@@ -86,7 +69,6 @@ export function TableNotice<K extends NoticeKind>({
   tone,
   scale,
   room,
-  stacked,
   shown = true,
   still = false,
   hold: readFor,
@@ -98,8 +80,6 @@ export function TableNotice<K extends NoticeKind>({
   scale: number;
   /** The widest the table lets the plate be; its words give way to the clock and the dot. */
   room?: number;
-  /** Puts its action's key under its words, which take this many lines, in place of beside them. */
-  stacked?: number;
   shown?: boolean;
   /** Shown on the frame it mounts and gone on the frame it hides: for a notice another clock times. */
   still?: boolean;
@@ -112,7 +92,6 @@ export function TableNotice<K extends NoticeKind>({
   const shape: NoticeShape = NOTICES[kind].shape;
   const paint = (NoticePalette[shape] as Record<string, Paint>)[tone];
   const box = useMemo(() => noticeBox(kind, scale, room), [kind, scale, room]);
-  const glow = noticeGlow(kind, tone, scale);
   const reduceMotion = usePrefersReducedMotion();
   const { enter, hold, exit } = noticeTiming(shape, reduceMotion);
   const rise = noticeRise(scale, reduceMotion);
@@ -173,36 +152,26 @@ export function TableNotice<K extends NoticeKind>({
     transform: [{ translateY: (1 - risen.value) * rise }],
   }));
 
-  const ink = useMemo(() => ({ kind, paint, box, dotGlow: glow.dot, scale }), [kind, paint, box, glow.dot, scale]);
-  const panel = shape === "panel";
-  const onCloth = "strip" in NOTICES[kind];
+  const ink = useMemo(() => ({ paint, box }), [paint, box]);
   const plated = shape === "bar" && box.radius > 0;
-  const unit = mockupPx(1, scale);
-  const { offsetY, blur } = PILL_SHADOW.lifted;
   return (
     <Animated.View
       testID={`notice-${kind}`}
       pointerEvents="none"
       style={[
-        panel ? styles.panel : styles.plate,
+        styles.plate,
         {
-          height: stacked ? stackedHeight(scale, stacked) : box.height,
+          height: box.height,
           paddingHorizontal: box.padX,
           paddingVertical: box.padY,
           gap: box.gap,
           borderRadius: box.radius,
           borderColor: paint.edge,
         },
-        stacked !== undefined && styles.stacked,
-        !plated && !onCloth && { backgroundColor: paint.fill },
+        !plated && { backgroundColor: paint.fill },
         box.minHeight !== undefined && { minHeight: box.minHeight },
         box.maxWidth !== undefined && { maxWidth: box.maxWidth },
-        box.width !== undefined && { width: box.width },
-        (shape === "bar" || onCloth) && styles.bare,
-        paint.glow && makeShadow(paint.glow.color, 0, 0, paint.glow.opacity, glow.plate, 0),
-        panel && !onCloth && {
-          boxShadow: `${paint.hairline ? `inset 0px ${unit}px 0px ${paint.hairline}, ` : ""}0px ${offsetY * unit}px ${blur * unit}px ${PILL_SHADOW.spread * unit}px ${PLATE_SHADOW}`,
-        },
+        shape === "bar" && styles.bare,
         motion,
       ]}
     >
@@ -218,49 +187,11 @@ export function useInk(what: string) {
   return ink;
 }
 
-export function NoticeDot({ testID, blink = false }: { testID?: string; blink?: boolean }) {
-  const { paint, box, dotGlow } = useInk("NoticeDot");
-  const timing = noticeBlink(usePrefersReducedMotion());
-  const opacity = useOwnedValue(1);
-  const blinking = blink && timing !== null;
-  // `noticeBlink` already answers the app's preference.
-  useLoop(
-    opacity,
-    blinking ? () => ({ cycle: withTiming(timing.dim, { duration: timing.half, easing: Easing.inOut(Easing.ease), reduceMotion: ReduceMotion.Never }), reverse: true, reduceMotion: ReduceMotion.Never }) : null
-  );
-  useEffect(() => {
-    if (!blinking) opacity.set(1);
-  }, [blinking, opacity]);
-  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+export function NoticeDot({ testID }: { testID?: string }) {
+  const { paint, box } = useInk("NoticeDot");
   const dot = paint.dot;
   if (!dot) throw new Error("this notice's tone paints no dot");
-  return (
-    <Animated.View
-      testID={testID}
-      style={[
-        { width: box.dot, height: box.dot, borderRadius: box.dot / 2, backgroundColor: dot.color },
-        dot.glow !== undefined && makeShadow(dot.color, 0, 0, dot.glow, dotGlow, 0),
-        fade,
-      ]}
-    />
-  );
-}
-
-export function NoticeLine({ line, children }: { line: PanelLine; children: ReactNode }) {
-  const { paint, box, scale } = useInk("a panel part");
-  const type = panelLine(line, scale);
-  const run = noticeRun(box, line);
-  return (
-    <TableText
-      style={[
-        styles.line,
-        NOTICE_FACES[run.face],
-        { color: line === "sub" ? (paint.quiet ?? paint.ink) : paint.ink, fontSize: type.fontSize, letterSpacing: type.tracking },
-      ]}
-    >
-      {children}
-    </TableText>
-  );
+  return <View testID={testID} style={{ width: box.dot, height: box.dot, borderRadius: box.dot / 2, backgroundColor: dot.color }} />;
 }
 
 export function NoticeText({
@@ -302,77 +233,18 @@ export function NoticeText({
   );
 }
 
-/** A gold key inside the plate's run, naming the action a press on the plate takes. */
-export function NoticeKey({ testID, children }: { testID?: string; children: ReactNode }) {
-  const { box, scale } = useInk("NoticeKey");
-  const run = noticeRun(box, "key");
-  return (
-    <TableText
-      numberOfLines={1}
-      testID={testID}
-      style={[
-        styles.text,
-        NOTICE_FACES[run.face],
-        run.upper && styles.keyCase,
-        {
-          color: Colors.badgeInk,
-          backgroundColor: Colors.action,
-          fontSize: box.fontSize,
-          lineHeight: box.lineHeight,
-          letterSpacing: mockupPx(NOTICE_KEY.tracking, scale),
-          paddingHorizontal: mockupPx(NOTICE_KEY.padX, scale),
-          paddingVertical: mockupPx(NOTICE_KEY.padY, scale),
-          borderRadius: mockupPx(NOTICE_KEY.radius, scale),
-          overflow: "hidden",
-        },
-      ]}
-    >
-      {children}
-    </TableText>
-  );
-}
-
-/** A glyph beside the plate's words, one icon step in mockup px. */
-export function NoticeGlyph({ name, step }: { name: ComponentProps<typeof Ionicons>["name"]; step: IconStep }) {
-  const { paint, scale } = useInk("NoticeGlyph");
-  return <Ionicons name={name} size={mockupPx(IconSize[step], scale)} color={paint.strong} {...a11yHidden()} />;
-}
-
-/** A count on gold at the plate's end, as `#turn u`. */
-export function NoticeBadge({ children }: { children: ReactNode }) {
-  const { box, scale } = useInk("NoticeBadge");
-  const run = noticeRun(box, "badge");
-  return (
-    <View
-      style={[
-        styles.badge,
-        { paddingHorizontal: mockupPx(BADGE.padX, scale), paddingVertical: mockupPx(BADGE.padY, scale), borderRadius: mockupPx(BADGE.radius, scale) },
-      ]}
-    >
-      <TableText style={[NOTICE_FACES[run.face], run.tabular && styles.strong, { color: Colors.badgeInk, fontSize: box.fontSize, letterSpacing: mockupPx(BADGE.tracking, scale) }]}>
-        {children}
-      </TableText>
-    </View>
-  );
-}
-
 
 const styles = StyleSheet.create({
-  keyCase: { textTransform: Type.key.textTransform },
   plate: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: PLATE_BORDER,
   },
-  stacked: { flexDirection: "column", justifyContent: "center" },
-  panel: { borderWidth: PLATE_BORDER },
   bare: { borderWidth: 0 },
-  line: { ...NOTICE_FACES.regular },
   text: {
     ...NOTICE_FACES.regular,
     flexShrink: 1,
     minWidth: 0,
   },
   strong: { fontVariant: ["tabular-nums"] },
-  badge: { backgroundColor: Colors.action },
 });

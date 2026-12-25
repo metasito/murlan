@@ -35,7 +35,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/actions.tsx", 1, "PASSA, GIOCA, the way on and Riprova are one TableKey, which takes `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `BOARD.keys.h * u` face inside a box grown to the floor"],
-  ["components/table/notices/netNotes.tsx", 1, "the end-match vote paints a pill notice inside a box grown to the floor"],
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
   ["components/rooms/InviteSheet.tsx", 1, "an invite row takes `{ height: ROW_H }` inline, and ROW_H is the token"],
 ];
@@ -52,7 +51,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/PlayerMenu.tsx", 1, "a friend's row, the list's width up to its menu", "friends, a friend"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
   ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
-  ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
   ["components/screens/ProfileScreen.tsx", 1, "a door row, the card's full width", "profile"],
   ["components/RulesQuestions.tsx", 2, "an FAQ question, a labelled row", "rules, questions"],
 ];
@@ -453,8 +451,7 @@ test("a second control in a classified file is not absorbed by its entry", () =>
 test("the vote grows its own box to the floor rather than borrow hitSlop", () => {
   const source = read("components/table/notices/netNotes.tsx");
   assert.doesNotMatch(source, /hitSlop=/,"react-native-web ignores hitSlop on a Pressable");
-  assert.match(source, /style=\{pressDim\(styles\.endMatchVote\)\}/);
-  assert.match(source, /endMatchVote: \{ minHeight: TOUCH_TARGET_MIN,/);
+  assert.match(source, /testID="end-match-vote"[^>]*style=\{\{ height: physicalTouchTarget\(s\) \}\}/);
 });
 
 test("an invite row is a touch target", () => {

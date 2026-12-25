@@ -84,8 +84,8 @@ const step = async (ms: number) => {
 };
 const words = (testID: string, line: string) =>
   within(screen.getByTestId(testID, { includeHiddenElements: true })).queryAllByText(line, { includeHiddenElements: true }).length;
-const pileNote = (line: string) => (screen.queryByTestId('notice-pileNote', { includeHiddenElements: true }) ? words('notice-pileNote', line) : 0);
-const turnPill = (line: string) => words('game-hud-stack', line);
+/** How often the exchange's slab on the cloth draws `line`. */
+const slab = (line: string) => (screen.queryByTestId('exchange-slab', { includeHiddenElements: true }) ? words('exchange-slab', line) : 0);
 
 describe('a one-way exchange on the table', () => {
   beforeEach(() => {
@@ -95,11 +95,11 @@ describe('a one-way exchange on the table', () => {
     jest.useRealTimers();
   });
 
-  it('draws the receive, with the card said on the label under the pile', async () => {
+  it('draws the receive, with the card said on its slab', async () => {
     const r = await render(table(oneWay(), { viewerSeat: 2 }));
     await step(DEAL_END + Motion.exchange.beat + LEG.rest + 96);
-    expect(pileNote(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
-    expect(turnPill(t('exchange.chipTitle'))).toBe(0);
+    expect(slab(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
+    expect(slab(t('exchange.lastGives'))).toBeGreaterThan(0);
     expect(screen.getByLabelText(t('exchange.chipTitle'))).toBeTruthy();
     await r.unmount();
   });
@@ -108,15 +108,15 @@ describe('a one-way exchange on the table', () => {
     ['the winner', 0, t('exchange.chipOneWayYou')],
     ['the loser', 1, t('exchange.chipOneWay', { name: WINNER })],
     ['a seat outside the exchange', 2, t('exchange.chipOneWay', { name: WINNER })],
-  ])('says to %s that the winner has nothing to give back, on the label and the chip, once the receive is read', async (_who, viewerSeat, chip) => {
+  ])('says to %s that the winner has nothing to give back, on the slab, once the receive is read', async (_who, viewerSeat, chip) => {
     const line = t('exchange.pillNothing');
     const r = await render(table(oneWay(), { viewerSeat }));
     await step(DEAL_END + choiceOpensAt(false) - 96);
-    expect(pileNote(line)).toBe(0);
-    expect(turnPill(chip)).toBe(0);
+    expect(slab(line)).toBe(0);
+    expect(slab(chip)).toBe(0);
     await step(192);
-    expect(pileNote(line)).toBeGreaterThan(0);
-    expect(turnPill(chip)).toBeGreaterThan(0);
+    expect(slab(line)).toBeGreaterThan(0);
+    expect(slab(chip)).toBeGreaterThan(0);
     await r.unmount();
   });
 
@@ -178,7 +178,7 @@ describe('a two-way exchange on the same label and pill', () => {
       </SafeAreaProvider>
     );
     await step(dealEndMs(counts(s), Motion.duration.reveal) + Motion.exchange.beat + LEG.rest + 96);
-    expect(pileNote(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
+    expect(slab(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
     await r.unmount();
   });
 });

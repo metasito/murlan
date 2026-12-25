@@ -23,7 +23,6 @@ import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
 
 const LABEL_FS = 19;
 /** Smaller than the one-word keys': the retry's words are the longest a key carries. */
-const RETRY_LABEL_FS = 13;
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = KEY_SIDE;
 /** How much larger GIOCA stands for a moment as it comes alive. */
@@ -208,15 +207,6 @@ export function OnwardKey({ ready, clock, onTouch, onPress, testID, a11yLabel, s
   );
 }
 
-/** The way back while the link is lost: GIOCA's place, its outlined face, since a tap here is a retry and no play. */
-export function RetryKey({ onPress, label, size, width, scale }: KeySize & { onPress: () => void; label: string }) {
-  return (
-    <TableKey testID="btn-retry" tone="off" onPress={onPress} a11yLabel={label} size={size} width={width} scale={scale}>
-      <TableText style={[styles.label, styles.offLabel, styles.retryLabel, { fontSize: tableFontSize(RETRY_LABEL_FS, scale) }]}>{label}</TableText>
-    </TableKey>
-  );
-}
-
 export function PassaButton({
   canPass,
   turn,
@@ -292,5 +282,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: KEY_BORDER,
   },
   asks: { color: Colors.white },
-  retryLabel: { color: Enamel.slab.ink, textAlign: "center", paddingHorizontal: Spacing.xs },
 });

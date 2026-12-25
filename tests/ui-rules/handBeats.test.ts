@@ -55,12 +55,13 @@ test("at the peak of every beat a hand keeps the table's rules", () => {
     for (const [inset, insets] of Object.entries(INSETS))
       for (const cards of [1, 5, 7, 13])
         for (const pile of [0, 5, 13]) {
-          const seat = { name: "Besnik", cards, badge: { kind: "reconnecting", seconds: 60 } as const };
+          const seat = { name: "Besnik", cards, badge: { kind: "passed" } as const };
           const state: TableState = {
             seats: { top: seat, left: seat, right: seat },
             hand: { cards: 13, onTurn: false, faceDown: false },
             pile,
-            chips: { turn: [], note: pile ? undefined : [{ runs: [{ run: "text:exchange.pillNothing" }] }] },
+            exchange: pile ? undefined : "ask",
+            chips: { turn: [] },
           };
           const table = tableRects({ width, height, insets, locale: "it", state });
           const { layout } = table;

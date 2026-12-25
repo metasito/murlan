@@ -15,13 +15,12 @@ import { test, expect, isExpectedNoise } from "./fixtures";
 import { dismissStartAnnouncement, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
-import { stage } from "./helpers/tableStage";
 import { sweepSizes } from "./helpers/tapTargets";
 import { openOnlineTable } from "./helpers/onlineTable";
 import { driveSeats, tableDescription, toggle } from "./helpers/bot";
 import { PAST_HOLD_MS, tap } from "./helpers/press";
 import { EXCHANGE_PREFIX, GIVEBACK_RANK_WORDS, YOUR_TURN_PREFIX } from "./helpers/labels";
-import { HAND_CARDS } from "./helpers/selectors";
+import { HAND_CARD_BOXES, HAND_CARDS } from "./helpers/selectors";
 import { settled } from "./helpers/settle";
 import { createDeck } from "../../lib/game/gameEngine";
 import { Reconnect } from "../../lib/tokens";
@@ -36,18 +35,15 @@ const BACK = "Di nuovo online";
 const OFFLINE = "Senza Internet";
 const GREY = `grayscale(${Reconnect.grey}) brightness(${1 - Reconnect.darken * Reconnect.grey})`;
 const TURN = '[data-testid="notice-turn"]';
-/** The turn pill's approved paint in each link state. */
-const PAINT = {
-  lost: { ink: "rgb(255, 207, 198)", dot: "rgb(224, 128, 111)" },
-  back: { ink: "rgb(212, 236, 206)", dot: "rgb(143, 191, 138)" },
-};
+/** The paint of the table's sentence once the link is back. */
+const BACK_PAINT = { ink: "rgb(212, 236, 206)", dot: "rgb(143, 191, 138)" };
 /** How far apart a shade's or an edge's channels stand; a glow's colour is further. */
 const NEUTRAL = 24;
 /**
  * The turn pill's paint, read whole in the first frame it says `words`: an own turn takes the pill
  * over as soon as the link is back, so a second read may find another pill.
  */
-async function expectPlate(page: Page, words: string, want: (typeof PAINT)["lost"], timeout: number) {
+async function expectPlate(page: Page, words: string, want: typeof BACK_PAINT, timeout: number) {
   const read = await page.waitForFunction(
     ([pill, words]) => {
       const plate = document.querySelector(pill);
@@ -100,8 +96,8 @@ async function expectRetryFits(page: Page) {
             line.right = right;
           }
         }
-        text.nodeValue = own;
         const { left, right, top, bottom } = el.getBoundingClientRect();
+        text.nodeValue = own;
         return { key: { left, right, top, bottom }, lines: Object.values(lines), broken };
       }, words);
       const at = `"${words}" at ${size.width}x${size.height}`;
@@ -184,30 +180,33 @@ test("online — a dropped connection says so, and the table comes back", async 
     // The whole point: a disconnect is a speed bump, not a cliff. The
     // player is told, and the table stays on screen rather than being replaced
     // by an error or left silently frozen.
-    await expect(page.getByTestId("notice-turn").getByText(RECONNECTING)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByTestId("link-down").getByText(RECONNECTING)).toBeVisible({ timeout: 45_000 });
     await expect(table).toBeVisible();
     expect(await greyOf(), "the table holds its breath, with no fade under reduced motion").toBe(GREY);
     await page.emulateMedia({ reducedMotion: "no-preference" });
 
     const retry = page.getByRole("button", { name: `${LOST}, ${RETRY}` });
-    await expect(retry, "still down past the give-up, the pill offers Riprova").toBeVisible({ timeout: 30_000 });
+    await expect(retry, "still down past the give-up, the slab offers Riprova").toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("link-down").getByText(LOST)).toBeVisible();
     expect(await greyOf(), "the table stays grey once it gives up").toBe(GREY);
-    await sweepSizes(page, "turn pill, connection lost");
-    const key = page.getByTestId("btn-retry");
-    await expect(key, "the key rail offers Riprova beside the pill").toBeVisible();
-    await expect(page.getByTestId("btn-gioca"), "Riprova takes GIOCA's place").toHaveCount(0);
-    const box = (await key.boundingBox())!;
+    await sweepSizes(page, "the lost link's slab", [], [`${LOST}, ${RETRY}`]);
+    await expect(page.getByTestId("btn-gioca"), "GIOCA keeps its place").toBeVisible();
+    const box = (await page.getByTestId("btn-retry").boundingBox())!;
     const viewport = page.viewportSize()!;
     expect(Math.min(box.width, box.height), "a thumb-sized key").toBeGreaterThanOrEqual(44);
     expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
-    const hand = (await page.getByTestId("hand-slot").boundingBox())!;
-    expect(box.x + box.width <= hand.x || box.x >= hand.x + hand.width, "beside the hand, never over it").toBe(true);
-    await expectPlate(page, LOST, PAINT.lost, 5_000);
+    const cards = await page.locator(HAND_CARD_BOXES).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+    expect(cards.length, "a hand to stand clear of").toBeGreaterThan(0);
+    expect(cards.filter((c) => box.x < c.x + c.width && c.x < box.x + box.width && box.y < c.y + c.height && c.y < box.y + box.height), "over the cloth, never over the hand").toEqual([]);
 
     await setDeviceOffline(context, page, true);
-    await expect(page.getByTestId("notice-turn").getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
-    const offTable = await stage(page).plate('[data-testid="notice-offline"]');
-    expect(offTable?.opacity, "the pill off the table yields to the table").toBe(0);
+    await expect(page.getByTestId("link-down").getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
+    const seen = await page.getByTestId("notice-offline").evaluate((el) => {
+      let k = 1;
+      for (let at: Element | null = el; at; at = at.parentElement) k *= Number(getComputedStyle(at).opacity);
+      return k;
+    });
+    expect(seen, "the banner off the table yields to the table").toBe(0);
     // The app keeps its own retry going under the give-up, one every 5 s at most, and an attempt of
     // its own reaching the server would bring the table back before Riprova is pressed, taking the
     // button with it. An attempt starts no other until it fails, and a socket left unconnected here
@@ -224,12 +223,12 @@ test("online — a dropped connection says so, and the table comes back", async 
     pressed = true;
     await Promise.all([
       // Watched from before the press: the pill may say it for a few frames only.
-      expectPlate(page, BACK, PAINT.back, 30_000),
+      expectPlate(page, BACK, BACK_PAINT, 30_000),
       retry.click().then(() => expect.poll(() => held.length, "Riprova opens a socket of its own").toBe(2)),
     ]);
     await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeHidden({ timeout: 10_000 });
     await expect(page.getByTestId("btn-retry"), "Riprova goes with the lost link").toHaveCount(0);
-    await expect(page.getByTestId("btn-gioca"), "GIOCA returns with the link").toBeVisible();
+    await expect(page.getByTestId("btn-gioca"), "GIOCA is there with the link").toBeVisible();
     expect(await greyOf(), "the colour comes back").toBe("none");
     await expect(table).toBeVisible();
 
@@ -255,12 +254,12 @@ async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; mend: (
       down = true;
       for (const ws of open) await ws.close();
       open.clear();
-      await expect(page.getByTestId("notice-turn").getByText(RECONNECTING), "the table says that the link is gone").toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("link-down").getByText(RECONNECTING), "the table says that the link is gone").toBeVisible({ timeout: 20_000 });
     },
     mend: async () => {
       down = false;
       for (const ws of waiting.splice(0)) ws.connectToServer();
-      await expect(page.getByTestId("notice-turn").getByText(RECONNECTING)).toBeHidden({ timeout: 30_000 });
+      await expect(page.getByTestId("link-down").getByText(RECONNECTING)).toBeHidden({ timeout: 30_000 });
     },
   };
 }

@@ -190,16 +190,16 @@ export function readExchangeLegs(
     return { at: fanCard(dir, seat, layout, seating, live), face: false };
   };
   // The receiving hand draws no slot for the card until it lands, so it arrives at the row's centre and descends from there.
-  const leg = (giver: number, receiver: number, card: Card | undefined, rest = restPoint()): LegPoints => {
+  const leg = (giver: number, receiver: number, card: Card | undefined, asideX = 0): LegPoints => {
     const from = end(giver, card, poses);
     const to = end(receiver, receiver === giver ? card : undefined);
-    return { from: from.at, fromFace: from.face, rest, to: to.at, toFace: to.face };
+    return { from: from.at, fromFace: from.face, rest: { ...restPoint(asideX), y: -layout.exchangeSlab.lift }, to: to.at, toFace: to.face };
   };
   const loser = announced.loserIdx;
   return {
     receive: leg(loser, announced.winnerIdx, announced.cardReceived),
     give: leg(announced.winnerIdx, loser, announced.cardGiven),
-    jokers: JOKERS.map((card, i) => leg(loser, loser, card, restPoint(i === 0 ? -JOKER_SPREAD : JOKER_SPREAD))),
+    jokers: JOKERS.map((card, i) => leg(loser, loser, card, i === 0 ? -JOKER_SPREAD : JOKER_SPREAD)),
   };
 }
 
@@ -210,6 +210,39 @@ export function oneWayWords(t: TFn, winner: { name: string; isViewer: boolean })
   const chip = winner.isViewer ? t("exchange.chipOneWayYou") : t("exchange.chipOneWay", { name: winner.name });
   const note = t("exchange.pillNothing");
   return { chip, note, spoken: `${chip}. ${note}` };
+}
+
+/** One of the two an exchange is between, and the place the round before gave them. */
+interface Trade { seat: number; place: number }
+
+/** What the exchange's slab says: a card passed between two players, or somebody who chooses, or cannot. */
+export type ExchangeSays =
+  | { kind: "pass"; ends: [Trade, Trade]; sentence: string; sentenceID?: string; note: PillNote | null }
+  | { kind: "ask"; who: Trade; /** The choice is open. */ asks: boolean; sentence: string; note: PillNote | null };
+
+/** The slab for what is shown, null while a deal still runs. `across` says how far to the right a seat's player sits, so that each stands at the slab's end nearer to them. */
+export function exchangeSays(input: {
+  shown: ExchangeAnnounceData | null;
+  stages: ExchangeStages;
+  notes: Pick<ReturnType<typeof exchangeNotes>, "chip" | "pillNote" | "prompt">;
+  seats: number;
+  across: (seat: number) => number;
+  t: TFn;
+}): ExchangeSays | null {
+  const { shown, stages, notes, seats, across, t } = input;
+  if (!shown) return null;
+  const first: Trade = { seat: shown.winnerIdx, place: 1 };
+  const last: Trade = { seat: shown.loserIdx, place: seats };
+  const giving = airborne(stages.give);
+  if (airborne(stages.receive) || giving) {
+    const [from, to] = giving ? [first, last] : [last, first];
+    const ends: [Trade, Trade] = across(from.seat) > across(to.seat) ? [to, from] : [from, to];
+    if (shown.twoJokers) return { kind: "pass", ends, sentence: t("exchangeAnnouncement.noExchangeText"), sentenceID: notes.pillNote?.testID, note: null };
+    return { kind: "pass", ends, sentence: t(giving ? "exchange.firstAnswers" : "exchange.lastGives"), note: notes.pillNote };
+  }
+  const said = notes.prompt ?? notes.chip;
+  if (said === null) return null;
+  return { kind: "ask", who: notes.prompt === null ? first : last, asks: !shown.oneWay, sentence: said, note: notes.pillNote };
 }
 
 const NOTE_ID = "exchange-pill-note";

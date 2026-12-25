@@ -1,12 +1,8 @@
-// What the table's two HUD pills say in each state the table can be in, read off the functions the
-// table itself calls, with a `t` that returns the key instead of the words, so the content is the
-// catalogue keys the metrics measure and no mapping from state to words is written here.
+// The states a table is held to its rects in, and what its sentence and its slab say there.
 import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
 import { passedSeats } from "../../components/passes.ts";
-import { exchangeNotes, type ExchangeView } from "../../components/table/exchangeModel.ts";
-import type { ExchangeAnnounceData } from "../../lib/game/sharedGameFlow.ts";
-import { createDeck, type Card, type GameState } from "../../lib/game/gameEngine.ts";
-import type { TFn, TranslationKey } from "../../lib/i18n.ts";
+import type { GameState } from "../../lib/game/gameEngine.ts";
+import type { TranslationKey } from "../../lib/i18n.ts";
 import { CAPTURE_VIEWER_SEAT, captureGameState, type CaptureState } from "../../lib/captureStates.ts";
 import { seatDirection, type OpponentSide } from "../../components/seatLayout.ts";
 import type { TableState } from "../../components/tableRects.ts";
@@ -23,9 +19,6 @@ export function scoreWords(locale: Locale, window: { width: number; height: numb
   return pricedWords(layout.furniture, locale, { ...says, total }, 1, "snapped");
 }
 
-export const tagged = ((key: TranslationKey, params?: Record<string, string | number>) =>
-  `⟦${key}⟧${Object.values(params ?? {}).map((v) => `⟨${v}⟩`).join("")}`) as TFn;
-
 /** `⟦key⟧⟨slot⟩…` as the one text of one role it is drawn as: its runs, each with the words its slots are filled with. */
 export function runsOf(tag: string, role: "text" | "strong"): NoticePart {
   const runs: CatalogueRun[] = [];
@@ -36,78 +29,13 @@ export function runsOf(tag: string, role: "text" | "strong"): NoticePart {
   return { runs };
 }
 
-const DECK = createDeck();
-const card = (rank: string): Card => DECK.find((c) => c.rank === rank && c.suit !== null)!;
-
-export interface ChipScene {
-  name: string;
-  turn: NoticeContent;
-  /** What the exchange says under the pile, when it says anything. */
-  note: NoticeContent | null;
-}
-
 const DOT: NoticePart = { dot: true };
-const ICON: NoticePart = { icon: true };
 
-/** The viewer's own link as the table says it, a dot before the words; `lost` has its key after them. */
-export const LINK_SCENES: readonly { name: string; turn: NoticeContent }[] = [
-  ...(["offlineBanner.text", "onlineGame.reconnecting", "onlineGame.backOnline"] as const).map((key) => ({ name: key, turn: [DOT, runsOf(`⟦${key}⟧`, "text")] })),
-  { name: "onlineGame.connectionLost", turn: [DOT, runsOf("⟦onlineGame.connectionLost⟧", "text"), { runs: [{ run: "key:common.retry" }] }] },
-];
+/** What the table's sentence says of the viewer's own link; while it is down a slab says it, over a table at rest. */
+export const LINK_SCENES: readonly { name: string; turn: NoticeContent }[] = [{ name: "onlineGame.backOnline", turn: [DOT, runsOf("⟦onlineGame.backOnline⟧", "text")] }];
 
-/** Each chair's view of an open exchange between two players called `name`. */
-const views = (name: string): Record<"winner" | "loser" | "watcher", ExchangeView> => {
-  const player = { name } as never;
-  const open = { open: true, winner: player, loser: player, cardFromLoser: card("3") } as const;
-  return {
-    winner: { ...open, viewerIsWinner: true, viewerIsLoser: false, winnerSeat: 0 },
-    loser: { ...open, viewerIsWinner: false, viewerIsLoser: true, winnerSeat: 1 },
-    watcher: { ...open, viewerIsWinner: false, viewerIsLoser: false, winnerSeat: 1 },
-  };
-};
-const CLOSED: ExchangeView = { open: false, viewerIsWinner: false, viewerIsLoser: false, winner: null, loser: null };
-
-/** Every exchange the table announces, from each chair, as the pair of pills it draws together. */
-export function exchangeScenes(name: string, cards: { received: Card; given?: Card } = { received: card("K") }, locale: Locale = "it"): ChipScene[] {
-  // A card is named in a slot, as a word of the locale: a Joker's name, which a slot cannot carry as a key.
-  const t = ((key: TranslationKey, params?: Record<string, string | number>) => (key.startsWith("cardView.") ? catalogs[locale][key] : tagged(key, params))) as TFn;
-  const players = [{ name }, { name }, { name }];
-  const out: ChipScene[] = [];
-  const announce = (winnerIdx: number, loserIdx: number, extra: Partial<ExchangeAnnounceData>): ExchangeAnnounceData => ({
-    winnerName: name,
-    loserName: name,
-    winnerIdx,
-    loserIdx,
-    twoJokers: false,
-    oneWay: false,
-    ...extra,
-  });
-  for (const [seat, view] of Object.entries(views(name)) as ["winner" | "loser" | "watcher", ExchangeView][]) {
-    const winnerIdx = seat === "winner" ? 0 : 1;
-    const loserIdx = seat === "loser" ? 0 : 2;
-    const shapes: [string, ExchangeAnnounceData][] = [
-      ["twoJokers", announce(winnerIdx, loserIdx, { twoJokers: true })],
-      ["oneWay", announce(winnerIdx, loserIdx, { oneWay: true, cardReceived: cards.received })],
-      ["give", announce(winnerIdx, loserIdx, { cardReceived: cards.received, cardGiven: cards.given ?? card("4") })],
-    ];
-    for (const [shape, shown] of shapes) {
-      // The choice opens only once the received card has landed (`choiceOpensAt`), so the card's note and the choice never share a stage.
-      for (const { label, stages, live } of [
-        { label: "receive", stages: { key: "", receive: "rest", give: "waiting", ready: false }, live: view },
-        { label: "choice", stages: { key: "", receive: "landed", give: "waiting", ready: true }, live: view },
-      ] as const) {
-        const { chip, pillNote } = exchangeNotes({ shown, stages, live: shown.twoJokers ? CLOSED : live, players, viewerSeat: 0, spectating: false, t });
-        if (chip === null && pillNote === null) continue;
-        out.push({
-          name: `${shape} as ${seat}, ${label}`,
-          turn: chip === null ? [] : [runsOf(chip, "text")],
-          note: pillNote ? (pillNote.joker ? [ICON, runsOf(pillNote.text, "text")] : [runsOf(pillNote.text, "text")]) : null,
-        });
-      }
-    }
-  }
-  return out;
-}
+/** What an exchange has its slab for. */
+export const EXCHANGES = ["pass", "ask"] as const;
 
 export interface DrawnTable {
   game: GameState;
@@ -161,23 +89,9 @@ export function wordsOf(content: NoticeContent, locale: Locale): string {
     .join("");
 }
 
-/**
- * The pills a table draws, picked by the words they read: the content whose words are the plate's
- * text, with the clock's digits as they read when it was measured. An exchange's pills are the ones
- * `exchangeScenes` says for a table whose every seat is called `exchangeName`. Null for a pill whose
- * words no scene here says.
- */
-export function drawnChips(
-  table: DrawnTable,
-  locale: Locale,
-  read: { turn: string; note: string },
-  exchangeName?: string,
-  exchangeCards?: { received: Card; given?: Card }
-): { turn: NoticeContent | null; note: NoticeContent | null } {
-  const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards, locale);
-  const turn = read.turn === "" ? [] : [...LINK_SCENES, ...exchange].map((s) => s.turn).find((c) => wordsOf(c, locale) === read.turn);
-  const note = read.note === "" ? [] : exchange.flatMap((s) => (s.note ? [s.note] : [])).filter((n) => wordsOf(n, locale) === read.note);
-  return { turn: turn ?? null, note: note[0] ?? null };
+/** The sentence a table draws, picked by the words it reads; null for words no scene here says. */
+export function drawnSentence(locale: Locale, read: string): NoticeContent | null {
+  return read === "" ? [] : (LINK_SCENES.map((s) => s.turn).find((c) => wordsOf(c, locale) === read) ?? null);
 }
 
 /** The tablets the table's rects are held to beside the phones: a 4:3 screen and the largest iPad. */

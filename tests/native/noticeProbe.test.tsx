@@ -38,7 +38,7 @@ afterEach(() => {
 const stillPill = () => {
   const { TableNotice, NoticeText } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
   return (
-    <TableNotice kind="turn" tone="neutral" scale={1} still>
+    <TableNotice kind="turn" tone="ok" scale={1} still>
       <NoticeText>combo</NoticeText>
     </TableNotice>
   );
@@ -91,7 +91,7 @@ describe('a diagnostics build times every notice in UI frames', () => {
   it('a pill already showing records no second entrance when its effect re-runs for another prop', async () => {
     const { TableNotice, NoticeText } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
     const pill = (still: boolean) => (
-      <TableNotice kind="turn" tone="neutral" scale={1} still={still}>
+      <TableNotice kind="turn" tone="ok" scale={1} still={still}>
         <NoticeText>combo</NoticeText>
       </TableNotice>
     );

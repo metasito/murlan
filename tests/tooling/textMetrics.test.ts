@@ -13,7 +13,6 @@ import ts from "typescript";
 import { OUT, TABLE_TEXT, renderTextMetrics, textMetrics } from "../../scripts/build-text-metrics.mjs";
 import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import { RECONNECT_CODES } from "../../components/table/connectionNote.ts";
-import { COMBO_NAME_KEYS } from "../../lib/comboName.ts";
 import { SUPPORTED_LOCALES, catalogs } from "../../shared/i18n.ts";
 import { urgentThresholdSeconds } from "../../components/turnTimerUi.ts";
 import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
@@ -56,8 +55,8 @@ test("the committed metrics are what the served fonts and locales shape to now",
 
 test("every locale is measured for every key the spec names, and the spec is not empty", () => {
   assert.deepEqual(Object.keys(TEXT_METRICS.runs).sort(), [...SUPPORTED_LOCALES].sort());
-  const floor = Object.values(COMBO_NAME_KEYS).length;
-  assert.ok(spec.size >= floor, `the spec names ${spec.size} keys, under the ${floor} its owners export`);
+  for (const [kind, roles] of Object.entries(TABLE_TEXT)) assert.ok(Object.values(roles).flat().length > 0, `${kind} names no key`);
+  for (const code of RECONNECT_CODES) assert.ok(spec.has(`server.${code}`), `the spec lost ${code}`);
   for (const locale of SUPPORTED_LOCALES) {
     const runs = runsOf(TEXT_METRICS, locale);
     assert.equal(runs.length, specKeys.length, `${locale} measures ${runs.length} of ${specKeys.length} runs`);
@@ -149,8 +148,31 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "lib/i18n.ts": { why: "the translator itself", keys: ["common.unknownError"], opaque: ["tn: t(pluralKey(base, count), { count, ...params })"] },
 };
 
+const SLAB_WORDS = "a ClothSlab's words, which wrap in a slab that grows with them";
+const LINE_WORDS = "a LineSlab's one line, cut to the room of the table's sentence";
 /** Words a notice's source translates that are not a Text run it draws, with what carries them instead. */
 const NOT_A_RUN: Record<string, string> = {
+  "exchange.chipOneWayYou": SLAB_WORDS,
+  "exchange.chipOneWay": SLAB_WORDS,
+  "exchange.pillNothing": SLAB_WORDS,
+  "exchangeAnnouncement.noExchangeText": SLAB_WORDS,
+  "exchange.firstAnswers": SLAB_WORDS,
+  "exchange.lastGives": SLAB_WORDS,
+  "exchange.pileYouGive": SLAB_WORDS,
+  "exchange.pileGivesYou": SLAB_WORDS,
+  "exchange.pileGives": SLAB_WORDS,
+  "exchange.waitingForYou": SLAB_WORDS,
+  "exchange.watching": SLAB_WORDS,
+  "onlineGame.connectionLost": SLAB_WORDS,
+  "onlineGame.reconnecting": SLAB_WORDS,
+  "offlineBanner.text": SLAB_WORDS,
+  "onlineGame.leftTableTitle": SLAB_WORDS,
+  "onlineGame.leftTableBody": SLAB_WORDS,
+  "gameTable.watching": LINE_WORDS,
+  "game.endMatchVoteShort": LINE_WORDS,
+  "common.retry": "a BoardButton's label, a control on the slab",
+  "gameTable.seatReconnecting": "spoken to a screen reader, never drawn",
+  "game.seatLeft": "spoken to a screen reader, never drawn",
   "onlineGame.leftTableLeave": "a BoardButton's label, a control beside the notice",
   "onlineGame.leftTableReclaim": "a BoardButton's label, a control beside the notice",
   "game.endMatchVoteHint": "the vote's accessibility hint",

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "react-native";
 import { TableText } from "./TableText";
-import { PassedMark, ReconnectingMark, VacatedMark } from "./notices/seatMarks";
+import { PassedMark, SeatAwaySpoken } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
 import { besidePartner, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
 import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
@@ -30,7 +30,7 @@ import { useLandingReaction } from "./useLandingReaction";
 import { isBombTier } from "@/components/impact";
 import { useClockFade } from "./useClockFade";
 import { useSeatComing, type SeatComing } from "./arrival";
-import { useSecondsLeft, type CountdownClock } from "./countdown";
+import { useCountdown, useSecondsLeft, type CountdownClock } from "./countdown";
 import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
 import Svg, { Path } from "react-native-svg";
@@ -155,7 +155,10 @@ export function CountdownRing({
   leaving,
   scale,
   fade,
+  waits = false,
 }: {
+  /** The time somebody has to come back in: ivory to its end, with no alarm. */
+  waits?: boolean;
   size: number;
   clock: CountdownClock;
   /** The seat has handed the turn on and the ring is fading where it stands. */
@@ -182,6 +185,12 @@ export function CountdownRing({
       pulse.value = 1;
     }
     if (held) return;
+    // As it is cut, it shows how much is left; without motion it stands there.
+    if (waits) {
+      swept.value = Math.min(ranMs / (seconds * 1000), 1);
+      if (!reduceMotion) swept.value = withTiming(1, { duration: Math.max(seconds * 1000 - ranMs, 0), easing: Easing.linear });
+      return () => cancelAnimation(swept);
+    }
     const leftMs = Math.max(seconds * 1000 - ranMs, 0);
     const urgentFor = urgentThresholdSeconds(seconds);
     const calmMs = Math.max(Math.max(seconds - urgentFor, 0) * 1000 - ranMs, 0);
@@ -205,7 +214,7 @@ export function CountdownRing({
       cancelAnimation(pulse);
       pulse.value = 1;
     };
-  }, [key, seconds, held, reduceMotion, swept, urgent, pulse, elapsedMs]);
+  }, [key, seconds, held, waits, reduceMotion, swept, urgent, pulse, elapsedMs]);
 
   // Each part of the ring turns out of its own clip: a transform the compositor runs, where an animated
   // stroke prop re-rasterises the SVG every frame. Drawn clockwise and mirrored, so the time gives way to the left.
@@ -222,18 +231,20 @@ export function CountdownRing({
   const part = (from: number, to: number, gold: typeof lastGold, red: typeof lastRed, testID: string) => (
     <>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, gold]}>
-        <OpenRing box={box} stroke={stroke} colour={TableLook.gold} from={from} to={to} />
+        <OpenRing box={box} stroke={stroke} colour={waits ? TableLook.ivory : TableLook.gold} from={from} to={to} />
       </Animated.View>
-      <Animated.View testID={testID} pointerEvents="none" style={[StyleSheet.absoluteFill, red]}>
-        <OpenRing box={box} stroke={stroke} colour={TableLook.red} from={from} to={to} />
-      </Animated.View>
+      {!waits && (
+        <Animated.View testID={testID} pointerEvents="none" style={[StyleSheet.absoluteFill, red]}>
+          <OpenRing box={box} stroke={stroke} colour={TableLook.red} from={from} to={to} />
+        </Animated.View>
+      )}
     </>
   );
   const c = box / 2;
   const whole = { width: box, height: box };
 
   return (
-    <Animated.View testID="seat-turn-clock" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * scale, left: -SEAT_RING * scale }, whole, pulseStyle]}>
+    <Animated.View testID={waits ? "seat-away-clock" : "seat-turn-clock"} pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * scale, left: -SEAT_RING * scale }, whole, pulseStyle]}>
       <OpenRing box={box} stroke={RING_GROOVE * scale} colour={Enamel.track.lit} />
       <View style={[seatStyles.ring, whole, RING_SET]}>
         <View style={[seatStyles.ringClip, { left: 0, width: c, height: box }]}>
@@ -249,6 +260,13 @@ export function CountdownRing({
       </View>
     </Animated.View>
   );
+}
+
+/** The grace of a seat whose player is away, running down round its medal in the ring its turn is counted in. */
+function AwayRing({ seconds, resetKey, size, scale }: { seconds: number; resetKey: string; size: number; scale: number }) {
+  const clock = useCountdown({ seconds, resetKey, running: true });
+  const fade = useSharedValue(1);
+  return <CountdownRing waits size={size} clock={clock} leaving={false} scale={scale} fade={fade} />;
 }
 
 /** From where the two clips meet to where the ring's two ends stand level at the foot, mirrored. */
@@ -287,7 +305,10 @@ function SeatRing({
   look,
   ending,
   seats,
+  away,
 }: {
+  /** The grace its player is away on. */
+  away?: { seconds: number; resetKey: string };
   look: FigureOf;
   ending?: SharedValue<number>;
   seats: number;
@@ -383,6 +404,7 @@ function SeatRing({
             <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
           </View>
           {clock.shown && <CountdownRing size={size} clock={clock.shown} leaving={!countdown} scale={u} fade={clock.opacity} />}
+          {away && !clock.shown && <AwayRing key={away.resetKey} {...away} size={size} scale={u} />}
         </Figure>
       </Animated.View>
       </Animated.View>
@@ -526,8 +548,11 @@ export const OpponentSeat = memo(function OpponentSeat({
   seats = SEATS_MAX,
   coming,
   out,
+  watched = false,
   ...marking
 }: SlotMark & {
+  /** The hand lies on the table beside it, before a viewer who only watches. */
+  watched?: boolean;
   /** The round's ending clock, which a finished seat's medal shines on. */
   ending?: SharedValue<number>;
   /** How many sit at the table: its last place wins no medal. */
@@ -583,17 +608,16 @@ export const OpponentSeat = memo(function OpponentSeat({
   const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
-  // The clock ticks inside the mark, whose room is priced at the grace's widest seconds.
-  const says: SeatMarkState | null = reconnecting ? { kind: "reconnecting", seconds: reconnecting.seconds } : passed ? { kind: "passed" } : vacated ? { kind: "vacated" } : null;
-  const { rect: row, size: nameSize } = seatNameRow(roomBeside(besidePartner(nameLine, partner, scale), player.name, says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
-  const under = says && seatMarkRow(markLine, row, player.name, says, scale, locale, osFontScale).rect;
-  const markRoom = markLine.right - (place === "top" && under ? under.x : markLine.left);
+  const says: SeatMarkState | null = passed ? { kind: "passed" } : null;
+  const { rect: row, size: nameSize } = seatNameRow(roomBeside(besidePartner(nameLine, partner, scale), says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
+  const under = says && seatMarkRow(markLine, row, says, scale, locale, osFontScale).rect;
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   const come = useSeatComing(coming, at);
   const away = useSeatOut(out, at);
   return (
-    <Animated.View testID={place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
-      {hand > 0 && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
+    <Animated.View testID={watched ? "watched-seat" : place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
+      {(reconnecting !== undefined || vacated) && <SeatAwaySpoken username={player.name} returning={reconnecting !== undefined} />}
+      {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       <SeatRing
         name={player.name}
         seat={marking.seat ?? -1}
@@ -610,6 +634,7 @@ export const OpponentSeat = memo(function OpponentSeat({
         look={look}
         ending={ending}
         seats={seats}
+        away={reconnecting}
       />
       {!focusMode && partner && (
         <View
@@ -647,13 +672,7 @@ export const OpponentSeat = memo(function OpponentSeat({
       )}
       {!focusMode && says && under && (
         <View pointerEvents="none" style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }]}>
-          {says.kind === "passed" ? (
-            <PassedMark scale={u} />
-          ) : reconnecting ? (
-            <ReconnectingMark seconds={reconnecting.seconds} resetKey={reconnecting.resetKey} scale={u} room={markRoom} />
-          ) : (
-            <VacatedMark username={player.name} scale={u} room={markRoom} />
-          )}
+          <PassedMark scale={u} />
         </View>
       )}
     </Animated.View>

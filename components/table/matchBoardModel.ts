@@ -20,7 +20,7 @@ export const BOARD = {
   frameTall: 1.4,
   column: 204,
   plate: { below: 10, padY: 5, padX: 8, radius: 10 },
-  rating: { text: 13, value: 17, between: 6, lead: 1.25 },
+  rating: { text: 13, value: 22, between: 6, lead: 1.25 },
   apart: 26,
   right: 360,
   title: { h: 44, text: 36 },

@@ -345,16 +345,14 @@ export const NoticePalette = {
       edge: TableLook.gold,
       ink: TableLook.gold,
       strong: TableLook.gold,
-      glow: { color: TableLook.gold, opacity: 0.28 },
-      dot: { color: TableLook.gold, glow: 1 },
+      dot: { color: TableLook.gold },
     },
     urgent: {
       fill: TableLook.ink,
       edge: Colors.ember,
       ink: Colors.emberLabel,
       strong: Colors.emberCount,
-      glow: { color: Colors.emberGlow, opacity: 0.5 },
-      dot: { color: Colors.emberDot, glow: 1 },
+      dot: { color: Colors.emberDot },
     },
     ok: { fill: TableLook.ink, edge: Colors.onlineEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
     bad: { fill: TableLook.ink, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
@@ -373,9 +371,6 @@ export const NoticePalette = {
   float: {
     neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.gold },
     bad: { fill: TableLook.ink, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-  },
-  panel: {
-    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.gold, quiet: TableLook.quiet, hairline: 'rgba(243,224,166,0.1)' },
   },
 } as const;
 
@@ -538,6 +533,8 @@ export const Layer = {
   rail: 20,
   /** Darkens the table and its HUD on iOS while the viewer's link is held, where `brightness()` cannot: over the rail, under every hint. */
   greyScrim: 25,
+  /** What the table says over its cloth once it has stopped: over the scrim, so that it alone keeps its colour. */
+  slab: 26,
   hint: 30,
   /**
    * The turn countdown, and nothing else. A layer that holds the table covers
@@ -721,8 +718,8 @@ export const Motion = {
   nativeThrow: { card: 480, stagger: 60 },
   /** The exchange's legs, giver → pile → receiver, and the holds between them: the owner's "Through the pile" (tests/e2e/fixtures/exchange-legs, PLAN). */
   exchange: { beat: 344, lift: 500, fly: 1000, tuck: 1000, highlight: 1500, giveWait: 420, read: 900, descend: 500 },
-  /** A notice's mark or float fading in and out, and the lost connection's dot blinking while it is tried again. */
-  mark: { enter: 100, exit: 100, blink: 900 },
+  /** A notice's mark or float fading in and out. */
+  mark: { enter: 100, exit: 100 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
   /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, and its word from its lead to its end. */
@@ -773,30 +770,34 @@ export const RoundEnding = {
 export const MatchEnding = {
   room: 500,
   roomFor: 520,
-  frame: 560,
+  /** Once the room has come down over the place it drops into. */
+  frame: 700,
   frameFor: 450,
   /** How far what drops in or is dealt goes past its place: `Motion.spring.dealt`'s. */
   over: 1.25,
-  title: 860,
+  title: 940,
   titleFor: 200,
   /** A win's moulded words are stamped down once the frame has landed. */
-  stamp: 1010,
-  row: 800,
+  stamp: 1150,
+  row: 900,
   rowStep: 60,
   rowFor: 280,
-  gain: 880,
+  gain: 980,
   gainStep: 60,
   countFor: 500,
-  actions: 1000,
+  actions: 1020,
   actionsFor: 180,
   /** The winner's one hop, and the glint that crosses their frame with it. */
-  cheer: 1160,
+  cheer: 1280,
   cheerFor: 560,
   /** The gold medal is pressed onto their frame. */
-  medal: 1330,
+  medal: 1400,
   /** The viewer who lost settles beside them. */
-  beside: 860,
+  beside: 1000,
   besideFor: 400,
+  /** The rating counts up to what the match made of it. */
+  rate: 1300,
+  rateFor: 700,
 } as const;
 
 /**

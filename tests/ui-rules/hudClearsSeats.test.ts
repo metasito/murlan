@@ -1,4 +1,4 @@
-// The HUD's end-of-round panels: the round's result covers no seat, the open standings no seat, and leave the sentence and the reactions tray their side.
+// The HUD's panels: the slab over the cloth covers no seat, the open standings no seat, and leave the sentence and the reactions tray their side.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
@@ -64,13 +64,13 @@ test("the standings, open on four seats, stop short of the menu key, the top sea
   }
 });
 
-test("a viewer's lost seat has its panel centred on the pile inside the pile band, and covers no seat, name or fan", () => {
+test("the slab over the cloth is centred on the pile inside the pile band, and covers no seat, name or fan", () => {
   for (const [w, h] of WINDOWS) {
     const { layout, rects } = table(w, h);
-    const { seatLost: result, pileBand, anchors } = layout;
+    const { slab: result, pileBand, anchors } = layout;
     assert.ok(Math.abs(result.x + result.w / 2 - anchors.pile.x) < 0.5, `${w}×${h}: off the pile's centre`);
     assert.ok(result.y >= pileBand.y && result.y + result.h <= pileBand.y + pileBand.h + 0.5, `${w}×${h}: out of the pile band`);
-    assert.ok(result.w >= 200, `${w}×${h}: a ${result.w} wide slot`);
-    assert.deepEqual(covered(result, rects), [], `${w}×${h}: the result at ${JSON.stringify(result)}`);
+    assert.ok(result.w >= 200, `${w}×${h}: a ${result.w} wide slab`);
+    assert.deepEqual(covered(result, rects), [], `${w}×${h}: the slab at ${JSON.stringify(result)}`);
   }
 });

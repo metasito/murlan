@@ -130,7 +130,7 @@ function TurnClock({ box, k, seconds }: { box: Rect; k: number; seconds: number 
     <>
       <KeyClock clock={countdown} timed width={box.w} height={box.h} corner={KEY_CORNER * k} scale={k} />
       <View style={styles.at}>
-        <WindowTurnChip countdown={countdown} active scale={k} room={box.w} chipText={null} spokenSeat={t("gameTable.a11yYourTurn")} />
+        <WindowTurnChip countdown={countdown} active scale={k} room={box.w} spokenSeat={t("gameTable.a11yYourTurn")} />
       </View>
     </>
   );

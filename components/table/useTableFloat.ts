@@ -58,6 +58,14 @@ export function useTableFloat(i: {
   const noteGone = useCallback(() => {
     if (shownNotice) takeNotice(shownNotice);
   }, [shownNotice, takeNotice]);
+  // A note the player has had time to read is not said again by the banner once something covers the table.
+  useEffect(() => {
+    if (!shownNotice) return;
+    const since = performance.now();
+    return () => {
+      if (performance.now() - since >= noticeDuration(shownNotice) / 2) takeNotice(shownNotice);
+    };
+  }, [shownNotice, takeNotice]);
   // A later float that replaces the note ends it as surely as its fade does.
   useEffect(() => {
     if (float?.kind !== "note") noteGone();

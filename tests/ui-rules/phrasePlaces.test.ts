@@ -19,7 +19,7 @@ import { PHRASES } from "../../shared/reactions.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
-import { exchangeScenes, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
+import { LINK_SCENES, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
 
 const DIRECTIONS: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 const VIEWPORTS = [...WINDOWS, ...PHONES, ...TABLETS, { width: 1280, height: 800 }];
@@ -63,13 +63,13 @@ const podium = (layout: ReturnType<typeof tableLayout>) => [[1, 1, 1, 1], [2, 2]
 
 /** The table at its fullest, and what `tableRects` does not name: the band a chosen card rises through. */
 function covered(c: Case, stage: TableStage): [string, Rect][] {
-  const full = { name: NAME, cards: 13, badge: { kind: "reconnecting", seconds: 60 } } as const;
+  const full = { name: NAME, cards: 13, badge: { kind: "passed" } } as const;
   const state: TableState = {
     seats: { top: full, left: full, right: full },
     hand: { cards: 18, onTurn: true, faceDown: false },
     pile: 13,
     chips: {
-      turn: exchangeScenes(NAME, undefined, c.locale).find((s) => s.name.startsWith("oneWay as watcher"))!.turn,
+      turn: LINK_SCENES[0].turn,
       score: scoreWords(c.locale, c, { total: 100, target: 101, place: 2 }),
     },
   };

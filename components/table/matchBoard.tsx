@@ -19,7 +19,7 @@ import { Colors, Enamel, Font, Layer, LastCard, TableLook, TeamColor, TEAM_RING,
 import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
+import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRated, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
 import { roundRowTotal } from "@/lib/timeline/roundEnding";
 import { tn, useTranslation, type Locale } from "@/lib/i18n";
 import { nameFit } from "@/components/nameFit";
@@ -129,7 +129,19 @@ export function MatchRoom({ mode, height, ending }: { mode: HomeMode; height: nu
   );
 }
 
-function MatchRatingLines({ rating, unit: u }: { rating: MatchRating; unit: number }) {
+/** `rating` as the match leaves it, counted there from what it was before. */
+function RatingCount({ rating, delta, ending }: { rating: number; delta: number; ending: SharedValue<number> }) {
+  const [shown, setShown] = useState(rating - delta);
+  useAnimatedReaction(
+    () => Math.round(rating - delta * (1 - matchRated(ending.value))),
+    (now, was) => {
+      if (now !== was) scheduleOnRN(setShown, now);
+    }
+  );
+  return <>{shown}</>;
+}
+
+function MatchRatingLines({ rating, unit: u, ending }: { rating: MatchRating; unit: number; ending: SharedValue<number> }) {
   const { t } = useTranslation();
   const { rating: px } = BOARD;
   const small = { fontSize: tableFontSize(px.text, u), lineHeight: tableFontSize(px.text, u) * px.lead };
@@ -147,7 +159,7 @@ function MatchRatingLines({ rating, unit: u }: { rating: MatchRating; unit: numb
                   {signed(rating.delta)}
                 </TableText>
               )}
-              {rating.rating === undefined ? null : `${rating.delta === undefined ? "" : " → "}${rating.rating}`}
+              {rating.rating === undefined ? null : <>{rating.delta === undefined ? "" : "  "}<RatingCount rating={rating.rating} delta={rating.delta ?? 0} ending={ending} /></>}
             </TableText>
           </View>
           {rating.provisionalLeft ? (
@@ -317,7 +329,7 @@ function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: 
       {winner.rating && (
         <Animated.View style={[{ maxWidth: BOARD.column * u, marginTop: plate.below * u + (named ? 0 : hangs) }, rated]}>
           <Slab k={u} corner={plate.radius} style={{ alignItems: "center", paddingVertical: plate.padY * u, paddingHorizontal: plate.padX * u }}>
-            <MatchRatingLines rating={winner.rating} unit={u} />
+            <MatchRatingLines rating={winner.rating} unit={u} ending={ending} />
           </Slab>
         </Animated.View>
       )}
