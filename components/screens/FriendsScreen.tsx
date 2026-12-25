@@ -9,6 +9,7 @@ import { FIGURE_APART, figureWidth, FrameKey, FriendFigure, HAT } from "@/compon
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ModalBanner } from "@/components/ModalBanner";
+import { useDeviceOffline } from "@/components/OfflineBanner";
 import { usePage } from "@/components/pageFrame";
 import { Note } from "@/components/parts/Note";
 import { PlayerSheet, type PlayerStep } from "@/components/PlayerMenu";
@@ -297,12 +298,14 @@ export function FriendsScreen() {
   }
   const page = usePage();
   const text = useTextRoom();
+  const offline = useDeviceOffline();
 
   const loading = lists.some((list) => list.isLoading);
   const online = friends.filter((friend) => onlineIds.has(friend.id));
   const count = (searchResult ? 1 : 0) + gameInvites.length + requests.length + friends.length + sentRequests.length;
   // One failure for the page, whichever of its lists did not come.
-  const failed = lists.filter((list) => list.isError);
+  // Without a connection the title says so, and pressing "again" would change nothing.
+  const failed = offline && count > 0 ? [] : lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
   const { row, w, places } = figureSize(page, text, count, failed.length > 0 && !loading ? KEY_LINE_H : LINE_H);
   const nobody = !loading && count === 0;

@@ -37,12 +37,12 @@ function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {
  * Every screen about an account: whose it is, large, and beside them in the room itself what is asked, in one column.
  * `words` is what the figure says about it, and `lines` what those may come to, so that nothing moves as they change; `wide` a column with room for two fields side by side.
  */
-export function AccountPage({ title, tabs, room, name = "", mood, words, lines = 1, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; lines?: number; wide?: boolean; children: ReactNode }) {
+export function AccountPage({ title, tabs, room, name = "", mood, words, alert = false, lines = 1, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; /** The words are why the form was refused. */ alert?: boolean; lines?: number; wide?: boolean; children: ReactNode }) {
   const page = usePage();
   const { lying, spare } = page;
   const said = words !== undefined && (
     <View style={[styles.says, { minHeight: lines * LINE_H }, !lying && styles.wordsBeside]}>
-      <Text style={styles.words}>{words}</Text>
+      <Text style={styles.words} accessibilityRole={alert ? "alert" : undefined} accessibilityLiveRegion={alert ? "polite" : undefined}>{words}</Text>
     </View>
   );
   return (
@@ -85,7 +85,7 @@ export function AccountKeys({ children }: { children: ReactNode }) {
 }
 
 /** A password, unseen until its eye is pressed. */
-export function PasswordField({ label, hint, error, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
+export function PasswordField({ label, hint, error, refused, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; refused?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -95,7 +95,7 @@ export function PasswordField({ label, hint, error, invalid, ref, onSeen, ...inp
     onSeen?.(focused && shown);
   };
   return (
-    <FormField label={label} icon="lock-closed-outline" error={error}>
+    <FormField label={label} icon="lock-closed-outline" error={error} refused={refused}>
       <TextInput
         autoCapitalize="none"
         returnKeyType="done"

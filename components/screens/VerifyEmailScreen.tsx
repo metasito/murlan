@@ -4,7 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { leaveScreen } from "@/lib/goHome";
 import { AccountKeys, AccountPage, AccountSaid } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
-import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { EmailInput, FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { useAuth } from "@/context/AuthContext";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
@@ -91,13 +91,9 @@ export function VerifyEmailScreen() {
   return (
     <AccountPage title={t("verifyEmail.title")} name={user?.username} words={t("verifyEmail.body")}>
       <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
-        <TextInput
-          style={fieldStyles.labelled}
+        <EmailInput
           value={email}
           onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
           accessibilityLabel={t("auth.emailLabel")}
           {...a11yInvalid(errors.bad("email"))}
           testID="input-verify-email-address"

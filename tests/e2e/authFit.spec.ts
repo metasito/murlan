@@ -1,5 +1,5 @@
 // The account form on a landscape phone, in each language: the submit button holds its whole label
-// on one line, and each field's rule or refusal is whole, inside the card and can be scrolled to.
+// on one line, and each field's rule or refusal is whole, inside the card and can be scrolled to while it is typed in.
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
@@ -93,10 +93,13 @@ for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
       await page.getByLabel(t("auth.emailLabel"), { exact: true }).fill("nope");
       await page.getByLabel(t("auth.passwordLabel"), { exact: true }).fill("abc");
       await page.getByRole("button", { name: t("auth.submitRegister"), exact: true }).last().click();
-      await expect(page.getByTestId("field-error")).toHaveCount(3);
+      await expect(page.locator('input[aria-invalid="true"]')).toHaveCount(3);
       await onEach(async (size) => {
+        await page.getByLabel(t("auth.usernameLabel"), { exact: true }).focus();
         await noteFits(page, t("server.USERNAME_TOO_SHORT", { min: USERNAME_MIN }), `${size}: the username refusal`);
+        await page.getByLabel(t("auth.emailLabel"), { exact: true }).focus();
         await noteFits(page, t("server.EMAIL_INVALID"), `${size}: the email refusal`);
+        await page.getByLabel(t("auth.passwordLabel"), { exact: true }).focus();
         await noteFits(page, t("server.PASSWORD_TOO_SHORT", { min: PASSWORD_MIN }), `${size}: the password refusal`);
         await submitFits(page, t("auth.submitRegister"), `${size}: the refused sign-up button`);
       });

@@ -91,13 +91,14 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
   const { title, w } = layout.words;
   const fits = nameSize([said], { w, size: title });
-  const size = Math.max(title * INVITE_LEAST, fits);
+  // A long name goes over to a line of its own, as large as it fits there.
+  const size = fits >= title * INVITE_LEAST ? fits : Math.max(FontSize.xs, Math.min(title * INVITE_LEAST, nameSize([from], { w, size: title })));
   const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
   return (
     <>
     <A11yStatus label={said} />
     <View testID="home-invite" style={{ minHeight: title * TITLE_LEADING }} {...a11yGroup(said)}>
-      <View style={[styles.inviteLine, { gap: size * INVITE_SPACE }]} {...a11yHidden()}>
+      <View style={[styles.inviteLine, { columnGap: size * INVITE_SPACE }]} {...a11yHidden()}>
         {!!before && <Text numberOfLines={1} style={[styles.inviteText, line]}>{before}</Text>}
         <Text numberOfLines={1} style={[styles.inviteText, styles.inviteName, line]}>{from}</Text>
         {!!after && <Text numberOfLines={1} style={[styles.inviteText, line]}>{after}</Text>}
@@ -452,13 +453,13 @@ const ARRIVE_AFTER = 0.3;
 /** Where the logo goes as the camera passes it, in windows, how far it turns, and how much larger it grows. */
 const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
-const NOTICE_TEXT = 13;
+const NOTICE_TEXT = 14;
 const NOTICE_LEADING = 1.25;
 const WORD_KEY_H = 38;
-/** The invitation is never set smaller than this share of a title, and its spaces, in its own font size. */
+/** The invitation keeps to one line down to this share of a title, and its spaces, in its own font size. */
 const INVITE_LEAST = 0.6;
 const INVITE_SPACE = 0.25;
-/** Stands for the inviter in the sentence, so that a long name gives way and the rest does not. */
+/** Stands for the inviter in the sentence, so that a long name goes over to a line of its own. */
 const NAME_HERE = "\u0000";
 const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map((words) => words.trim());
 /** Home has been still for this long before it fetches what it does not show yet. */
@@ -481,8 +482,8 @@ const styles = StyleSheet.create({
 
   noticeTitle: { fontFamily: Font.small, color: Menu.words },
   noticeText: { fontFamily: Font.textStrong, color: Menu.line },
-  inviteLine: { flexDirection: "row" },
-  inviteName: { flexShrink: 1 },
+  inviteLine: { flexDirection: "row", flexWrap: "wrap" },
+  inviteName: { maxWidth: "100%" },
   inviteText: { flexShrink: 0, fontFamily: Font.display, color: Menu.words },
   wordKey: { alignSelf: "flex-start" },
   wordKeyText: { paddingHorizontal: Spacing.md },

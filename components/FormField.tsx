@@ -1,7 +1,8 @@
-import React, { ReactNode, useState } from "react";
-import { View, Text, StyleSheet, Platform, Pressable } from "react-native";
+import React, { type ReactNode, type Ref, useState } from "react";
+import { View, Text, StyleSheet, Platform, Pressable, TextInput, type TextInputInstance, type TextInputProps } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated from "react-native-reanimated";
+import { fitSize } from "@/components/nameFit";
 import { Note } from "@/components/parts/Note";
 import { useShake } from "@/components/parts/useShake";
 import { useOnSlab } from "@/components/Panel";
@@ -28,7 +29,7 @@ export function FormField({
   icon,
   hint,
   error,
-  refused = error,
+  refused: marked,
   children,
 }: {
   /** Omitted where the heading over the field already says it. */
@@ -43,6 +44,7 @@ export function FormField({
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
+  const refused = marked ?? error;
   const no = useShake(refused);
   return (
     <View style={styles.field}>
@@ -56,6 +58,42 @@ export function FormField({
       </Animated.View>
       {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
+  );
+}
+
+/** An address is set smaller before any of it goes out of sight; past that its end stands there, until it is typed in. */
+export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
+  const [w, setW] = useState(0);
+  const [typing, setTyping] = useState(false);
+  const room = w - TEXT_INSET - Spacing.wide;
+  const size = typing || w === 0 ? EMAIL.full : fitSize(value.length, room, EMAIL);
+  const cut = !typing && w > 0 && value.length * EMAIL.letter * size > room;
+  return (
+    <>
+      <TextInput
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        {...input}
+        ref={ref}
+        value={value}
+        style={[fieldStyles.labelled, { fontSize: size }, cut && styles.under]}
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        onFocus={(e) => {
+          setTyping(true);
+          input.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setTyping(false);
+          input.onBlur?.(e);
+        }}
+      />
+      {cut && (
+        <View pointerEvents="none" style={styles.end} {...a11yHidden()}>
+          <Text style={[styles.endWords, { fontSize: size }]}>{value}</Text>
+        </View>
+      )}
+    </>
   );
 }
 
@@ -124,6 +162,9 @@ const FIELD_H = 52;
 const LABEL_TOP = 7;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
 
+/** A letter of an address is about this much of its size wide. */
+const EMAIL = { letter: 0.56, least: 13, full: FontSize.md };
+
 const input = {
   flex: 1,
   // A web <input> will not shrink below its intrinsic width, which pushes a trailing control out of the row.
@@ -157,6 +198,10 @@ const styles = StyleSheet.create({
   },
   rowFocused: { outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
   refused: { borderRadius: Radius.md, boxShadow: EnamelEdge.refused },
+  under: { color: "transparent" },
+  end: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, top: LABEL_TOP + LABEL_H, bottom: Spacing.xs, overflow: "hidden", justifyContent: "center" },
+  // Wider than any address, so that it never breaks, and held at its end.
+  endWords: { position: "absolute", right: 0, width: 2000, textAlign: "right", fontFamily: Font.text, color: Colors.text },
   hint: { ...Type.body, color: Menu.line, paddingHorizontal: Spacing.xxs },
   error: { ...Type.body, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   onWall: { color: Menu.words },

@@ -3,7 +3,7 @@ import { TextInput, type TextInputInstance } from "react-native";
 import { router } from "expo-router";
 import { AccountKeys, AccountPage, PasswordField } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
-import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { EmailInput, FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
@@ -71,15 +71,11 @@ export function RecoverScreen() {
       {requesting ? (
         <>
           <FormField label={t("recover.emailLabel")} icon="mail-outline" error={errors.fields.email}>
-            <TextInput
-              style={fieldStyles.labelled}
+            <EmailInput
               value={email}
               onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
               placeholder={t("recover.emailPlaceholder")}
               placeholderTextColor={Colors.textMuted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
               autoComplete="email"
               textContentType="emailAddress"
               returnKeyType="done"

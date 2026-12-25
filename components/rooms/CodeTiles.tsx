@@ -87,8 +87,9 @@ export function CodeBoard({ box, k, wrong = false, children }: { box: Box; k: nu
       </Animated.View>
       <Animated.View style={[{ marginLeft: out }, board, unrolled]}>
         <Sunk corner={CORNER * k} />
-        {wrong && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: CORNER * k, boxShadow: EnamelEdge.refused }]} />}
         {children}
+        {/* Over the letters, whose own shadows fall below the board. */}
+        {wrong && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: CORNER * k, boxShadow: EnamelEdge.refused }]} />}
       </Animated.View>
     </View>
   );
@@ -126,7 +127,7 @@ export function CodeTiles({ box, k, value, onChange, field, open = true, wrong, 
       <CodeBoard box={box} k={k} wrong={wrong !== undefined}>
         <View style={[styles.row, { padding: PAD * k, gap: GAP * k }]} {...a11yHidden()}>
           {Array.from({ length: ROOM_CODE_LENGTH }, (_, i) => (
-            <View key={i} testID="code-hollow" style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && i === next && styles.next]}>
+            <View key={i} testID="code-hollow" style={[styles.hollow, { width: w, height: h, borderRadius: KEY_CORNER * k }, focused && wrong === undefined && i === next && styles.next]}>
               {value[i] ? <Letter text={value[i]} w={w} h={h - SIDE * k} k={k} /> : null}
             </View>
           ))}

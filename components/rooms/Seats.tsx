@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";
+import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
 import { fitSize, nameFit } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
@@ -15,7 +15,6 @@ import { TrackLabel } from "@/components/parts/Track";
 import { useLeft, useStandsHere } from "@/components/rooms/leaving";
 import { useFlight } from "@/components/rooms/Arriving";
 import { PairTray } from "@/components/rooms/PairTray";
-import { FreePlace } from "@/components/rooms/SunkPlace";
 import { useLane } from "@/components/rooms/useLane";
 import type { TableDraft } from "@/components/rooms/useTableSetup";
 import { SEATS, seatX, type SeatsBox } from "@/components/rooms/roomLayout";
@@ -27,7 +26,7 @@ import { BOT_PERSONALITIES, difficultyLabelKey, getBotPersonality, type BotPerso
 import { teamForSeat, type BotDifficulty, type GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Motion, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
 
@@ -35,13 +34,11 @@ const LEADING = 1.25;
 const PERSPECTIVE = 7;
 const TRAY_IN = 6;
 
-/** Where home has what flies: the big figure on the front card, and the player's own face among the links. */
+/** Where home has what flies: the big figure on the front card. */
 export interface SeatsFrom {
   home: HomeLayout;
   /** The front card's object is a player, so it stays in sight all the way and becomes the bot in its hat. */
   hero: boolean;
-  /** Home shows the player's own face. A guest has none there, and is dealt with the others. */
-  face: boolean;
 }
 
 /** The front card's figure in card widths (components/HomeCards.tsx draws it so), as the double lies on it. */
@@ -152,8 +149,6 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
 
   const beat = `seat${seat}` as Beat;
   const front = home?.home.cards;
-  const face = home && ownFace(home.home);
-  const mine = seat === 0 && !!home?.face;
   const place = useAnimatedStyle(() => {
     const on = here.get();
     let cx = lane.get();
@@ -162,19 +157,17 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
     let ry = 0;
     let rz = (1 - on) * 10;
     let opacity = clamp01(on * 2.4);
-    if (flight && front && face) {
+    if (flight && front) {
       const clock = flight.clock.get();
       const heading = flight.heading.get();
       const e = beatAt(beat, clock, heading);
       const hop = Math.sin(Math.PI * clamp01(e));
       const start = front.places[0];
-      if (mine) {
-        cx = mix(face.x, cx, e);
-        cy = mix(face.y, cy, e) - hop * 34 * k;
-        size = mix(face.w / w, size, e);
-        ry = (1 - e) * -14 + hop * 40;
-        rz = (1 - e) * -3 - hop * 12;
-        opacity = clamp01(e * 9);
+      if (seat === 0) {
+        // The player's own comes up where it stays: from home's row of links it would cross the words and the button.
+        const up = clamp01((e - 0.5) * 2);
+        size = mix(0.86, 1, up);
+        opacity = up;
       } else {
         const swell = 1 + 0.22 * Math.sin(Math.PI * Math.min(1, beatAt("dolly", clock, heading) * 1.25));
         cx = mix(start.x, cx, e);
@@ -263,7 +256,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
   const size = { width: w, height: box.keyY + box.keyH };
   const next = bot && BOT_PERSONALITIES[(BOT_PERSONALITIES.findIndex((p) => p.id === bot.id) + 1) % BOT_PERSONALITIES.length];
   return (
-    <Animated.View testID="room-place" style={[styles.seat, size, { zIndex: !flight ? SEATS - slot : hero ? SEATS + 1 : seat === 0 && !mine ? 0 : SEATS - slot, transformOrigin: [w / 2, (w * CARD_TALL) / 2, 0] }, place]} {...a11yHidden(leaving)}>
+    <Animated.View testID="room-place" style={[styles.seat, size, { zIndex: !flight ? SEATS - slot : hero ? SEATS + 1 : SEATS - slot, transformOrigin: [w / 2, (w * CARD_TALL) / 2, 0] }, place]} {...a11yHidden(leaving)}>
       {bot && next ? (
         <Pressable
           testID="room-bot"
@@ -300,7 +293,6 @@ export function Seats({
   k,
   home,
   onPersonality,
-  onCount,
 }: {
   /** What the first seat is called where its player gave no name. */
   me?: string;
@@ -311,7 +303,6 @@ export function Seats({
   /** Where they come from while the camera is on its way. */
   home: SeatsFrom | null;
   onPersonality: (seat: number, id: BotPersonalityId) => void;
-  onCount: (count: number) => void;
 }) {
   const { t } = useTranslation();
   const flight = useFlight();
@@ -330,7 +321,9 @@ export function Seats({
   const teams = gameMode === "teams";
   const count = players.length;
   const slotOf = (seat: number) => (teams ? TEAM_SLOTS[seat] : seat);
-  const xOf = (seat: number) => seatX(box, slotOf(seat), teams);
+  // Fewer than the table holds stand in the middle of it: nobody else can come.
+  const spare = teams ? 0 : ((SEATS - count) / 2) * (box.w + box.gap);
+  const xOf = (seat: number) => seatX(box, slotOf(seat), teams) + spare;
   const inset = Math.min(TRAY_IN * k, box.gap * 0.3);
   const looks = [...looksAt(players), ...looksAt(cast).slice(count)];
   useStandsHere(players.map((_, seat) => ({ x: xOf(seat) - box.w / 2, y: box.y, w: box.w })));
@@ -355,9 +348,6 @@ export function Seats({
             {t("lobby.playersLabel")}
           </TrackLabel>
         )}
-        {Array.from({ length: SEATS - count }, (_, i) => count + i).map((seat) => (
-          <EmptyPlace key={seat} seat={seat} x={xOf(seat)} box={box} label={t("lobby.playerCountOptionA11yLabel", { n: seat + 1 })} onPress={() => onCount(seat + 1)} />
-        ))}
       </SeatsLabel>
       {cast.map((player, seat) => (
         <SeatBody
@@ -386,23 +376,6 @@ export function Seats({
   );
 }
 
-/** A place nobody has taken. Pressing it deals somebody in. */
-function EmptyPlace({ x, seat, box: { w, y }, label, onPress }: { x: number; seat: number; box: SeatsBox; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={() => {
-        uiFeedback("selection");
-        onPress();
-      }}
-      accessibilityLabel={label}
-      {...a11yState({ role: "button" })}
-      style={pressDim([styles.empty, { left: x - w / 2, top: y, width: w, height: w * CARD_TALL }])}
-    >
-      <FreePlace w={w} seat={seat} />
-    </Pressable>
-  );
-}
-
 function SeatsLabel({ flight, children }: { flight: Flight | null; children: React.ReactNode }) {
   const gone = useLeft();
   const words = useAnimatedStyle(() => ({ opacity: flight ? beatAt("words", flight.clock.get(), flight.heading.get()) : gone ? 1 - gone.get() : 1 }));
@@ -416,7 +389,6 @@ function SeatsLabel({ flight, children }: { flight: Flight | null; children: Rea
 const styles = StyleSheet.create({
   seat: { position: "absolute", left: 0, top: 0 },
   bot: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
-  empty: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, position: "absolute" },
   name: { textAlign: "center", fontFamily: Font.title, color: Enamel.slab.ink },
   key: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   level: { fontFamily: Font.small, color: Enamel.slab.ink },
