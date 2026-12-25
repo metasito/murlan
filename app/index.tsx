@@ -131,7 +131,7 @@ export default function HomeScreen() {
   // out and says neither.
   const unknown = (authLoading || unanswered) && !user;
   const tutorialDecided = useRef(false);
-  const { hasSavedGame, resumeGame, resetGame } = useLocalSession();
+  const { hasSavedGame: savedNow, resumeGame, resetGame } = useLocalSession();
   const { showNotification } = useNotification();
   const { invites: gameInvites, accept: acceptInvite, dismiss: dismissInvite, shownHere } = useInvites();
   const { t, locale } = useTranslation();
@@ -160,6 +160,9 @@ export default function HomeScreen() {
   // trust is the one it is looked at.
   const homeFocused = useIsFocused();
   useConnectionClaim(homeFocused);
+  // The table's first and last moves change it while home stands behind them: a whole screen nobody sees, drawn in their frame.
+  const [hasSavedGame, setHasSavedGame] = useState(savedNow);
+  if (homeFocused && hasSavedGame !== savedNow) setHasSavedGame(savedNow);
   const brand = useNamePlace(homeFocused, brandPlace(layout, width, insets));
   useEffect(() => {
     let cancelled = false;

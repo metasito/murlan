@@ -15,19 +15,19 @@ import { useGameSession, useGameTable } from "./GameContext";
 
 /** The hand and the ways to spend a turn. */
 export function useLocalTable() {
-  const { gameState, playCards, passTurn, runBotTurn } = useGameTable();
+  const { gameState, restored, playCards, passTurn, runBotTurn } = useGameTable();
   return useMemo(
-    () => ({ gameState, playCards, passTurn, runBotTurn }),
-    [gameState, playCards, passTurn, runBotTurn]
+    () => ({ gameState, restored, playCards, passTurn, runBotTurn }),
+    [gameState, restored, playCards, passTurn, runBotTurn]
   );
 }
 
 /** Starting a match, abandoning one, and picking up the one that was interrupted. Its own context: a move wakes none of its readers. */
 export function useLocalSession() {
-  const { setupGame, resetGame, hasSavedGame, resumeGame, restored, bootSettled } = useGameSession();
+  const { setupGame, resetGame, hasSavedGame, resumeGame, bootSettled } = useGameSession();
   return useMemo(
-    () => ({ setupGame, resetGame, hasSavedGame, resumeGame, restored, bootSettled }),
-    [setupGame, resetGame, hasSavedGame, resumeGame, restored, bootSettled]
+    () => ({ setupGame, resetGame, hasSavedGame, resumeGame, bootSettled }),
+    [setupGame, resetGame, hasSavedGame, resumeGame, bootSettled]
   );
 }
 

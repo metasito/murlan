@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
@@ -48,7 +48,7 @@ export function TurnChip({
 // tick re-renders a single chip and not the whole board — which, with hands of
 // up to 18 cards, matters. It is also the only place that holds both halves of
 // what a reader has to hear, since the seconds never leave this component's state.
-export function WindowTurnChip({
+export const WindowTurnChip = memo(function WindowTurnChip({
   countdown,
   active,
   scale,
@@ -125,7 +125,7 @@ export function WindowTurnChip({
       <View {...a11yGroup(label)}>{plate}</View>
     </>
   );
-}
+});
 
 const styles = StyleSheet.create({
   words: { alignItems: "flex-end" },

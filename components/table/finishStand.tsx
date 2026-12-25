@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withDelay, withSequence, withTiming, type EasingFunction } from "react-native-reanimated";
 import { tableFontSize } from "@/components/cardFaceModel";
@@ -62,11 +62,14 @@ export function FinishStand({ place, seats, name, look, height, room, foot, scal
   const grows = Math.max(0, Math.min(PROUD * u, (room - foot - AIR * u) / (1 + FIGURE_OVER_MEDAL)) - size);
   const proud = useOwnedValue(0);
   const moves = motionMs("shake", reduceMotion);
+  const fresh = useRef(arrives);
   useEffect(() => {
-    if (!arrives || moves === 0) return;
+    if (!fresh.current) return;
+    fresh.current = false;
+    if (moves === 0) return;
     const to = (k: number, easing: EasingFunction) => withTiming(k, { duration: moves, easing, reduceMotion: ReduceMotion.Never });
     proud.set(withDelay(wait, withSequence(ReduceMotion.Never, to(1, Easing.out(Easing.back(1.4))), withDelay(Hold.word, to(0, Easing.inOut(Easing.cubic)), ReduceMotion.Never)), ReduceMotion.Never));
-  }, [arrives, moves, wait, proud]);
+  }, [moves, wait, proud]);
   const figured = useAnimatedStyle(() => ({ transform: [{ translateY: (-proud.value * grows) / 2 }, { scale: 1 + (proud.value * grows) / size }] }));
   const aside = useAnimatedStyle(() => ({ transform: [{ translateX: (proud.value * grows) / 2 }, { translateY: (-proud.value * grows) / 2 }] }));
   const standing = useAnimatedStyle(() => ({ opacity: at.value, transform: [{ translateY: (1 - at.value) * RISE * u }] }));

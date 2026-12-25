@@ -14,6 +14,20 @@ export function shallowEqual<T extends object | null | undefined>(a: T, b: T): b
   );
 }
 
+const isPlain = (v: object) => Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype;
+
+/** The same plain data all the way down; anything else, a shared value's own object included, is itself or nothing. */
+export function sameData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (!isPlain(a) || !isPlain(b) || Array.isArray(a) !== Array.isArray(b) || "_isReanimatedSharedValue" in a) return false;
+  const ka = Object.keys(a);
+  return (
+    ka.length === Object.keys(b).length &&
+    ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameData((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  );
+}
+
 /**
  * A `React.memo` comparator over the union of both sides' props, each compared by `Object.is` except
  * the ones named, which take their own test or are `"ignore"`d. A prop nobody names is compared, so
