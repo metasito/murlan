@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
   signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
-  abreast: { flex: 1, flexDirection: "row", alignItems: "center" },
+  abreast: { flex: 1, flexDirection: "row", alignItems: "flex-start" },
   known: { flex: 1 },
   label: { ...Type.body, color: Colors.text },
   close: { lineHeight: FontSize.sm * 1.2 },

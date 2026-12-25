@@ -152,8 +152,8 @@ describe('the profile trend panels', () => {
     await act(() => i18n.setLocale('it'));
     const view = await show([match('a', 1, 1), match('b', 2, 4), match('c', 3, 3, 4, 'teams')], 128);
     const said = (table: number | string) => within(view.getByTestId(`form-table-${table}`)).getAllByText(/./, { includeHiddenElements: true }).map((text) => text.props.children);
-    const place = translate('it', 'profile.formAveragePlacement');
-    expect([2, 3, 4, 'teams'].map(said)).toEqual([[2, place, '–'], [3, place, '–'], [4, place, '2,5'], ['2 vs 2', place, '3,0']]);
+    expect([2, 3, 4, 'teams'].map(said)).toEqual([[2, '–'], [3, '–'], [4, '2,5'], ['2 vs 2', '3,0']]);
+    expect(view.getAllByText(translate('it', 'profile.formAveragePlacement'), { includeHiddenElements: true })).toHaveLength(1);
     expect(view.getByText(translate('it', 'profile.formSpan_other', { count: 3 }))).toBeTruthy();
     await act(() => i18n.setLocale(DEFAULT_LOCALE));
     await view.unmount();

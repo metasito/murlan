@@ -1129,7 +1129,7 @@ export const sq: Record<keyof typeof en, string> = {
   "profile.formDistributionLabel": "Ku mbaron",
   "profile.formPlacementRowA11yLabel_one": "{{position}}: {{n}} nga 1 ndeshje",
   "profile.formPlacementRowA11yLabel_other": "{{position}}: {{n}} nga {{count}} ndeshje",
-  "profile.formByPlayersLabel": "Sipas numrit të lojtarëve",
+  "profile.formByPlayersLabel": "Sipas lojtarëve",
   "profile.formByPlayersRowA11yLabel": "{{players}}: {{played}} të luajtura, {{won}} të fituara, vendi mesatar {{avg}}",
   "profile.formAveragePlacement": "vendi mesatar",
   "profile.formSpan_one": "Raundi yt i fundit",

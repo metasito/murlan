@@ -16,15 +16,15 @@ import type { RoundHistoryDto, UserStatsDto } from "@/shared/http";
 
 /** A figure's tile. */
 export const FIGURE_H = 76;
-const ROW_H = 22;
+const ROW_H = 21;
 /** The board of places: its name and a row for each of the four. */
 const BOARD_H = 5 * ROW_H + 2 * Spacing.sm;
 /** How much taller all of it stands on a page with room. */
 const TALLER = 1.35;
 const KEY_W = 34;
 const VALUE_W = 28;
-/** "2 vs 2", and an average place. */
-const TABLE_W = 46;
+/** A letter of the longest table's name ("2 vs 2"), which every row keeps room for, and an average place. */
+const TABLE_LETTER_W = 7.6;
 const AVERAGE_W = 24;
 /** The line that names how far back the boards go. */
 const SPAN_H = 18;
@@ -62,6 +62,7 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
   const text = useTextRoom();
   const letters = useFontScale();
   if (stats.roundsPlayed === 0) return <NoRounds />;
+  const pairs = t("quickmatch.mode2v2Label");
   const figures = [
     { value: stats.roundsPlayed, label: t("profile.statRoundsPlayed") },
     { value: stats.roundsWon, label: t("profile.statRoundsWon") },
@@ -102,7 +103,10 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
             ))}
           </Slab>
           <Slab style={[styles.board, lying && styles.share]}>
-            <SectionLabel>{t("profile.formByPlayersLabel")}</SectionLabel>
+            <View style={styles.row}>
+              <SectionLabel>{t("profile.formByPlayersLabel")}</SectionLabel>
+              <Text style={styles.words} {...a11yHidden()}>{t("profile.formAveragePlacement")}</Text>
+            </View>
             {byTable(history).map(({ table, played, won, averagePlacement, share }) => {
               const teams = table === "teams";
               const average = averagePlacement === null ? NONE : decimal(averagePlacement, locale);
@@ -111,13 +115,12 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
                   key={table}
                   testID={`form-table-${table}`}
                   style={[styles.row, { minHeight: ROW_H * text * grown }, played === 0 && styles.never]}
-                  {...a11yGroup(t("profile.formByPlayersRowA11yLabel", { players: teams ? t("quickmatch.mode2v2Label") : tn("history.players", table), played, won, avg: average }))}
+                  {...a11yGroup(t("profile.formByPlayersRowA11yLabel", { players: teams ? pairs : tn("history.players", table), played, won, avg: average }))}
                 >
-                  <Text style={[styles.words, { width: TABLE_W * letters }]} {...a11yHidden()}>{teams ? t("quickmatch.mode2v2Label") : table}</Text>
+                  <Text style={[styles.words, { width: pairs.length * TABLE_LETTER_W * letters }]} {...a11yHidden()}>{teams ? pairs : table}</Text>
                   <View style={styles.track}>
                     <View style={[styles.bar, styles.average, { width: `${Math.round(share * 100)}%` }]} />
                   </View>
-                  <Text style={styles.words} {...a11yHidden()}>{t("profile.formAveragePlacement")}</Text>
                   <Text style={[styles.words, styles.times, { width: AVERAGE_W * letters }]} {...a11yHidden()}>{average}</Text>
                 </View>
               );
@@ -133,7 +136,7 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
 const styles = StyleSheet.create({
   page: { gap: Spacing.sm, justifyContent: "center", paddingBottom: LIP },
   figures: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
-  tile: { alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.xs, paddingVertical: Spacing.sm },
+  tile: { alignItems: "center", justifyContent: "center", padding: Spacing.xs },
   figured: { flexShrink: 1, alignItems: "center" },
   inLine: { flexDirection: "row", gap: Spacing.sm },
   besideIt: { flexShrink: 1, textAlign: "left" },

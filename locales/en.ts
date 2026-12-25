@@ -1129,7 +1129,7 @@ export const en = {
   "profile.formDistributionLabel": "Where you finish",
   "profile.formPlacementRowA11yLabel_one": "{{position}}: {{n}} of 1 match",
   "profile.formPlacementRowA11yLabel_other": "{{position}}: {{n}} of {{count}} matches",
-  "profile.formByPlayersLabel": "By table size",
+  "profile.formByPlayersLabel": "By players",
   "profile.formByPlayersRowA11yLabel": "{{players}}: {{played}} played, {{won}} won, average finish {{avg}}",
   "profile.formAveragePlacement": "average place",
   "profile.formSpan_one": "Your last round",

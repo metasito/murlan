@@ -1123,7 +1123,7 @@ export const it: Record<keyof typeof en, string> = {
   "profile.formDistributionLabel": "Dove arrivi",
   "profile.formPlacementRowA11yLabel_one": "{{position}}: {{n}} su 1 partita",
   "profile.formPlacementRowA11yLabel_other": "{{position}}: {{n}} su {{count}} partite",
-  "profile.formByPlayersLabel": "Per numero di giocatori",
+  "profile.formByPlayersLabel": "Per giocatori",
   "profile.formByPlayersRowA11yLabel": "{{players}}: {{played}} giocate, {{won}} vinte, piazzamento medio {{avg}}",
   "profile.formAveragePlacement": "posto medio",
   "profile.formSpan_one": "La tua ultima smazzata",

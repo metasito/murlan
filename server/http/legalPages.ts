@@ -22,9 +22,9 @@ const FACES = [...new Set([Font.display, Font.title, Font.name, Font.text])]
 const CSS = `
   ${FACES}
   :root { color-scheme: dark; }
-  body { margin: 0; color: ${Menu.words}; background: ${RoomGround.online[1]} linear-gradient(160deg, ${RoomGround.online.join(", ")}) fixed; }
+  body { margin: 0; padding: 0 1rem; color: ${Menu.words}; background: ${RoomGround.online[1]} linear-gradient(160deg, ${RoomGround.online.join(", ")}) fixed; }
   header, main { box-sizing: border-box; max-width: 46rem; margin: 0 auto; }
-  header { display: flex; align-items: center; gap: 14px; padding: 16px 1rem 12px; }
+  header { display: flex; align-items: center; gap: 14px; padding: 16px 0 12px; }
   .title { margin: 0; font: 1.75rem/1.15 "${Font.display}", system-ui, sans-serif; }
   a.back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: ${Enamel.slab.ink};
     background: linear-gradient(${Enamel.slab.lit}, ${Enamel.slab.foot}); box-shadow: inset 0 1px 0 ${Enamel.slab.lip}, 0 3px 0 ${Enamel.slab.side}; }
