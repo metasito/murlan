@@ -8,7 +8,7 @@ import { JESTER } from "@/components/parts/figureModel";
 import { frameWidth, SHADE_H } from "@/components/parts/Frame";
 import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
-import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { LIP, SlabKey, SlabText } from "@/components/parts/Slab";
 import { useTextRoom } from "@/components/textRoom";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import type { Card } from "@/lib/game/gameEngine";
@@ -27,9 +27,8 @@ export interface SettingsAction {
   testID?: string;
 }
 
-const KEY = { least: 46, most: 60 };
-/** The last key's own side, under the page's foot. */
-const SIDE = Spacing.xs;
+/** Beside the account's figure a key is no higher than `most`, and beside the fan, where they stand from the first line to the last, than `help`. */
+const KEY = { least: 46, most: 60, help: 84 };
 const WORDS = { alone: 17, shared: 15, narrow: FontSize.sm };
 const FINAL_W = 190;
 /** A key narrower than this has less air beside its icon. */
@@ -39,6 +38,8 @@ const PORTRAIT_UPRIGHT = 92;
 const GOLD_H = 56;
 const INVITE_W = 360;
 const FAN_H = { least: 96, most: 230 };
+/** The line under the help's keys. */
+export const VERSION_H = 16;
 const FAN: Card[] = (["10", "J", "Q", "K", "A"] as const).map((rank) => ({ id: `fan_${rank}`, rank, suit: "hearts", isJoker: false }));
 
 function ActionKey({ action, alone, w, h, final = false }: { action: SettingsAction; /** In a row of its own. */ alone: boolean; w: number; h: number; final?: boolean }) {
@@ -46,8 +47,8 @@ function ActionKey({ action, alone, w, h, final = false }: { action: SettingsAct
   const narrow = w < NARROW;
   return (
     <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={{ height: h, width: w }}>
-      <View style={[styles.icon, alone && styles.airy, narrow && styles.close]} {...a11yHidden()}>{icon}</View>
-      <View style={[styles.word, alone && styles.first, narrow && styles.close]}>
+      <View style={[styles.icon, !narrow && styles.airy, narrow && styles.close]} {...a11yHidden()}>{icon}</View>
+      <View style={[styles.word, !narrow && styles.airyWord, narrow && styles.close]}>
         <SlabText size={alone ? WORDS.alone : narrow ? WORDS.narrow : WORDS.shared} lines={2} align="left" color={final ? Colors.dangerDim : Colors.text}>{word}</SlabText>
       </View>
     </SlabKey>
@@ -55,11 +56,11 @@ function ActionKey({ action, alone, w, h, final = false }: { action: SettingsAct
 }
 
 /** The keys in their rows, as high as the page lets them be, over what stands at its foot. */
-function Rows({ page, rows, footH, children }: { page: Page; rows: readonly SettingsAction[][]; /** What the foot takes with the air over it. */ footH: number; children: React.ReactNode }) {
+function Rows({ page, rows, most = KEY.most, footH, children }: { page: Page; rows: readonly SettingsAction[][]; most?: number; /** What the foot takes with the air over it. */ footH: number; children: React.ReactNode }) {
   const text = useTextRoom();
   const { lying, h: room, slab, across } = page;
   const w = lying ? slab : across;
-  const h = Math.max(KEY.least * text, Math.min(KEY.most * text, (room - SIDE - footH) / rows.length - Spacing.sm));
+  const h = Math.max(KEY.least * text, Math.min(most * text, (room - LIP - footH) / rows.length - Spacing.sm));
   return (
     <View style={[styles.keys, { width: w }]}>
       {rows.map((row) => (
@@ -72,21 +73,21 @@ function Rows({ page, rows, footH, children }: { page: Page; rows: readonly Sett
   );
 }
 
-const beside = ({ lying, h }: Page) => [styles.page, lying ? [styles.lying, { minHeight: h - SIDE }] : styles.upright];
+const beside = ({ lying, h }: Page) => [styles.page, lying ? [styles.lying, { minHeight: h - LIP }] : styles.upright];
 
 /** Whose account this is, and what can be done with it, the one thing that is final on its own under the others; without one, the way to it. */
 export function AccountKeys({ page, user, rows, last, onSignIn }: { page: Page; user: { username: string; email?: string | null } | null; rows: readonly SettingsAction[][]; last: SettingsAction; onSignIn: () => void }) {
   const { t } = useTranslation();
   const text = useTextRoom();
   const { lying } = page;
-  const w = lying ? frameWidth(page, Math.max(SHADE_H, PLATE_H * text + SIDE)) : PORTRAIT_UPRIGHT;
+  const w = lying ? frameWidth(page, Math.max(SHADE_H, PLATE_H * text + LIP)) : PORTRAIT_UPRIGHT;
   const plate = lying ? page.w : page.across - w - Spacing.wide;
   const who = user?.username ?? t("settings.guest");
   const state = user ? user.email || t("settings.signedIn") : t("settings.noAccount");
   const lastH = KEY.least * text;
   return (
     <View style={beside(page)}>
-      <View testID="settings-whose" style={[styles.whose, lying ? styles.standing : styles.beside, lying && { height: page.h - SIDE }]} {...a11yGroup(`${who}, ${state}`)}>
+      <View testID="settings-whose" style={[styles.whose, lying ? styles.standing : styles.beside, lying && { height: page.h - LIP }]} {...a11yGroup(`${who}, ${state}`)}>
         <Portrait name={user?.username ?? JESTER} w={w} />
         <View style={[styles.under, { width: plate }]} {...a11yHidden()}>
           <PortraitName name={who} room={plate} />
@@ -116,7 +117,7 @@ export function HelpKeys({ page, rows, foot, onTutorial }: { page: Page; rows: r
   const { t } = useTranslation();
   const text = useTextRoom();
   const { lying, w, h } = page;
-  const fan = Math.max(FAN_H.least, Math.min(FAN_H.most, lying ? h - SIDE - GOLD_H * text - Spacing.wide : w * 0.5));
+  const fan = Math.max(FAN_H.least, Math.min(FAN_H.most, lying ? h - LIP - GOLD_H * text - Spacing.wide : w * 0.5));
   return (
     <View style={beside(page)}>
       <View style={styles.whose}>
@@ -129,8 +130,8 @@ export function HelpKeys({ page, rows, foot, onTutorial }: { page: Page; rows: r
           testID="settings-tutorial"
         />
       </View>
-      <Rows page={page} rows={rows} footH={(FontSize.sm * 2 + Spacing.md) * text}>
-        <View style={styles.foot}>{foot}</View>
+      <Rows page={page} rows={rows} most={lying ? KEY.help : KEY.most} footH={foot ? VERSION_H * text : 0}>
+        {foot}
       </Rows>
     </View>
   );
@@ -139,9 +140,9 @@ export function HelpKeys({ page, rows, foot, onTutorial }: { page: Page; rows: r
 const styles = StyleSheet.create({
   icon: { marginLeft: Spacing.cosy },
   airy: { marginLeft: Spacing.md },
-  word: { flexShrink: 1, marginLeft: Spacing.sm, marginRight: Spacing.cosy },
   /** A row's words begin at one edge under one another. */
-  first: { flexGrow: 1, marginLeft: Spacing.cosy },
+  word: { flexGrow: 1, flexShrink: 1, marginLeft: Spacing.sm, marginRight: Spacing.cosy },
+  airyWord: { marginLeft: Spacing.cosy },
   close: { marginLeft: Spacing.slim, marginRight: 0 },
   page: { flexGrow: 1 },
   lying: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
@@ -154,7 +155,6 @@ const styles = StyleSheet.create({
   keys: { gap: Spacing.sm },
   row: { flexDirection: "row", gap: Spacing.sm },
   last: { flexDirection: "row", justifyContent: "flex-end", paddingTop: Spacing.sm },
-  foot: { paddingTop: Spacing.xs },
   invite: { alignItems: "center", gap: Spacing.lg },
   why: { ...Type.body, fontSize: FontSize.lg, lineHeight: FontSize.lg * 1.4, color: Menu.words, textAlign: "center", maxWidth: INVITE_W },
   goldRow: { alignSelf: "center", width: "100%", maxWidth: INVITE_W },

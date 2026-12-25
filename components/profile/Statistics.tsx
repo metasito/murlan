@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import type { Page } from "@/components/pageFrame";
-import { Slab } from "@/components/parts/Slab";
+import { LIP, Slab } from "@/components/parts/Slab";
 import { EmptyBlock } from "@/components/StateBlock";
 import { SectionLabel } from "@/components/SectionLabel";
 import { useTextRoom } from "@/components/textRoom";
@@ -30,15 +30,15 @@ const AVERAGE_W = 24;
 const SPAN_H = 18;
 const NONE = "–";
 
-/** Three stand side by side on a phone: past this a word breaks inside itself. */
-export const FIGURE_LARGER = { value: 1.4, label: 1.4 };
+/** Three figures stand side by side on a phone up to this size of letters: past it a word would break inside itself. */
+export const ABREAST_UP_TO = 1.4;
 
-/** A figure over what it counts. */
-export function Figured({ value, label }: { value: string; label: string }) {
+/** A figure over what it counts, or with `line` beside it. */
+export function Figured({ value, label, line = false }: { value: string; label: string; line?: boolean }) {
   return (
-    <View style={styles.figured} {...a11yHidden()}>
-      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={FIGURE_LARGER.value} style={styles.value}>{value}</Text>
-      <Text numberOfLines={2} maxFontSizeMultiplier={FIGURE_LARGER.label} style={styles.label}>{label}</Text>
+    <View style={[styles.figured, line && styles.inLine]} {...a11yHidden()}>
+      <Text numberOfLines={1} adjustsFontSizeToFit={!line} style={styles.value}>{value}</Text>
+      <Text numberOfLines={2} style={[styles.label, line && styles.besideIt]}>{label}</Text>
     </View>
   );
 }
@@ -71,7 +71,7 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
   // The boards count the rounds the history still has; where the figures over them count more, they say so.
   const spanned = history.length < stats.roundsPlayed;
   const spanH = spanned ? SPAN_H + Spacing.xs : 0;
-  const grown = lying && history.length > 0 ? Math.max(1, Math.min(TALLER, h / ((FIGURE_H + Spacing.sm + spanH + BOARD_H) * text))) : 1;
+  const grown = lying && history.length > 0 ? Math.max(1, Math.min(TALLER, (h - LIP) / ((FIGURE_H + Spacing.sm + spanH + BOARD_H) * text))) : 1;
   const columns = lying ? figures.length : 2;
   const w = (across - (columns - 1) * Spacing.sm) / columns;
   return (
@@ -131,10 +131,12 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
 }
 
 const styles = StyleSheet.create({
-  page: { gap: Spacing.sm, justifyContent: "center" },
+  page: { gap: Spacing.sm, justifyContent: "center", paddingBottom: LIP },
   figures: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
   tile: { alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.xs, paddingVertical: Spacing.sm },
   figured: { flexShrink: 1, alignItems: "center" },
+  inLine: { flexDirection: "row", gap: Spacing.sm },
+  besideIt: { flexShrink: 1, textAlign: "left" },
   value: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
   label: { ...Type.body, color: Colors.text, textAlign: "center" },
   spanned: { gap: Spacing.xs },

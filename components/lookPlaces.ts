@@ -39,8 +39,6 @@ const CLOTH = { w: { least: 78, most: 112, share: 0.145 }, tall: 0.68, least: 40
 export const SAMPLE = { w: 480, h: 320 };
 const GAP = { columns: 28, rows: 14 };
 const NAME_H = 74;
-/** Between the table's rim and the chosen back's upper corner. */
-const UNDER_RIM = 8;
 
 interface Room {
   w: number;
@@ -50,6 +48,8 @@ interface Room {
   lying: boolean;
   backs: number;
   cloths: number;
+  /** How far the table's rail comes down into the page: lying down, everything on the cloth begins under it. */
+  rail: number;
   /** How much taller the names stand for the player's text size. */
   text?: number;
 }
@@ -61,7 +61,7 @@ function gridOf(count: number, across: number, at: Box, gap: number, rowGap = ga
   return Array.from({ length: count }, (_, i) => ({ x: at.x + (i % across) * (w + gap), y: at.y + Math.floor(i / across) * (h + rowGap), w, h }));
 }
 
-export function lookPlaces({ w, h, foot, lying, backs, cloths, text = 1 }: Room): LookPlaces {
+export function lookPlaces({ w, h, foot, lying, backs, cloths, rail, text = 1 }: Room): LookPlaces {
   const nameH = CLOTH.name * text;
   const across = lying ? CLOTH.across : cloths / CLOTH.across;
   const rows = Math.ceil(cloths / across);
@@ -76,21 +76,21 @@ export function lookPlaces({ w, h, foot, lying, backs, cloths, text = 1 }: Room)
   const deckAt = (all: number) => Array.from({ length: backs }, (_, i) => ({ x: (i + 0.5) * cell - backW / 2, y: all + foot - stands, w: backW, h: backH }));
 
   if (lying) {
-    const all = Math.max(h, gridH(CLOTH.least));
-    const swatch = Math.min(each * CLOTH.tall, (all - (rows - 1) * CLOTH.between) / rows - nameH);
+    const all = Math.max(h, rail + gridH(CLOTH.least));
+    const swatch = Math.min(each * CLOTH.tall, (all - rail - (rows - 1) * CLOTH.between) / rows - nameH);
     const room = all + foot - stands;
-    const ch = Math.min(CHOSEN.most * TALL, (room - UNDER_RIM) / LEANT);
+    const ch = Math.min(CHOSEN.most * TALL, (room - rail) / LEANT);
     const cw = ch / TALL;
     const x = deckW * (1 - CHOSEN.aside) - cw;
-    // From the page's first line to its last, as far as the rows still read as one block.
-    const apart = Math.min(CLOTH.apart, (all - rows * (swatch + nameH)) / (rows - 1));
+    // From the rail to the page's last line, as far as the rows still read as one block.
+    const apart = Math.min(CLOTH.apart, (all - rail - rows * (swatch + nameH)) / (rows - 1));
     const grid = rows * (swatch + nameH) + (rows - 1) * apart;
     return {
       h: all,
       name: { x: 0, y: (room - NAME_H * text) / 2, w: x - GAP.columns, h: NAME_H * text },
-      chosen: { x, y: (room + UNDER_RIM - ch) / 2, w: cw, h: ch },
+      chosen: { x, y: (room + rail - ch) / 2, w: cw, h: ch },
       deck: deckAt(all),
-      cloths: gridOf(cloths, across, { x: w - clothsW, y: (all - grid) / 2, w: clothsW, h: grid }, CLOTH.between, apart),
+      cloths: gridOf(cloths, across, { x: w - clothsW, y: rail + (all - rail - grid) / 2, w: clothsW, h: grid }, CLOTH.between, apart),
       swatch,
     };
   }

@@ -12,7 +12,7 @@ const STRIP_H = 48;
 export const STRIP = { place: 32, number: 52, end: Spacing.xs };
 const GAP = Spacing.slim;
 /** How much of the next strip shows under the last whole one, going out of sight. */
-const PEEK = 16;
+const PEEK = Spacing.cosy;
 /** The next ones are asked for this many strips before the end. */
 const AHEAD = 3;
 

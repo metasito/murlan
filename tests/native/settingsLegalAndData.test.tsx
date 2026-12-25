@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking, Share, Text } from 'react-native';
+import { Linking, Share, StyleSheet, Text } from 'react-native';
 import Constants from 'expo-constants';
 
 import { renderApp } from './harness/renderApp';
@@ -33,6 +33,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useBanner } from '@/context/NotificationContext';
 import { getApiUrl } from '@/lib/query-client';
 import { en as locale } from '@/locales/en';
+import { FontSize } from '@/lib/theme';
 import { setWindow } from './harness/env';
 
 const SIGNED_IN = { id: 'u1', username: 'Ana', tutorialSeenAt: null };
@@ -140,6 +141,6 @@ describe('the version line', () => {
   it("names the app's version", async () => {
     expect(Constants.expoConfig?.version).toBe(VERSION);
     await mount(SIGNED_IN);
-    expect(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION))).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION)).props.style).fontSize).toBe(FontSize.xs);
   });
 });

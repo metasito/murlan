@@ -14,7 +14,7 @@ import { Panel } from "@/components/Panel";
 import { frameWidth, SHADE_H } from "@/components/parts/Frame";
 import { OwnCard } from "@/components/parts/OwnCard";
 import { PortraitName } from "@/components/parts/Portrait";
-import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { LIP, SlabKey, SlabText } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
 import { Placing } from "@/components/PlaceMedal";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
@@ -23,7 +23,7 @@ import { useRoomMode } from "@/components/roomMode";
 import { Strip } from "@/components/parts/Strip";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { MedalWall } from "@/components/profile/MedalWall";
-import { Figured, FIGURE_LARGER, NoRounds, Statistics } from "@/components/profile/Statistics";
+import { ABREAST_UP_TO, Figured, NoRounds, Statistics } from "@/components/profile/Statistics";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
@@ -31,6 +31,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useFontScale } from "@/lib/device/orientation";
 import { serverErrorMessage } from "@/lib/apiError";
 import { useTranslation } from "@/lib/i18n";
 import { positionLabel } from "@/lib/placement";
@@ -56,6 +57,8 @@ const GROWN = 1.35;
 const BESIDE_H = H.rating + H.figure + H.form + 2 * Spacing.sm;
 /** The narrowest an upright window draws the card. */
 const CARD_LEAST = 84;
+/** The same with their figures under one another, where the letters are too large for a row: in points of the usual size. */
+const STACKED = { rating: 100, known: 132 };
 const PLACING = 32;
 /** Narrower than this a rating has no room for its season. */
 const SEASON_FROM = 430;
@@ -65,15 +68,18 @@ const More = () => <Ionicons name="chevron-forward-outline" size={IconSize.m} co
 /** What the player is rated, which opens the ranking. */
 function RatingKey({ rating, w, h }: { rating?: RatingDto; w: number; h: number }) {
   const { t, tn } = useTranslation();
+  const letters = useFontScale();
+  const stacked = letters > ABREAST_UP_TO && rating !== undefined;
   const words = rating && ratingWords(rating, t, tn);
   return (
-    <SlabKey label={words ? `${t("ladder.open")}. ${words.spoken}` : t("ladder.open")} onPress={() => router.push("/(online)/leaderboard")} style={{ height: h }}>
+    <SlabKey label={words ? `${t("ladder.open")}. ${words.spoken}` : t("ladder.open")} onPress={() => router.push("/(online)/leaderboard")} style={{ height: stacked ? STACKED.rating * letters : h }}>
       <View style={styles.key}>
         <Ionicons name="trophy-outline" size={IconSize.l} color={Colors.text} {...a11yHidden()} />
-        {rating && <Text maxFontSizeMultiplier={FIGURE_LARGER.value} style={styles.rating} {...a11yHidden()}>{rating.rating}</Text>}
+        {rating && !stacked && <Text style={styles.rating} {...a11yHidden()}>{rating.rating}</Text>}
         <View style={styles.words} {...a11yHidden()}>
+          {stacked && <Text style={styles.rating}>{rating.rating}</Text>}
           {!(words && w < SEASON_FROM) && <Text numberOfLines={1} style={styles.strong}>{words ? words.season : t("ladder.open")}</Text>}
-          {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} maxFontSizeMultiplier={FIGURE_LARGER.label} style={[styles.label, styles.close]}>{words.rounds}</Text>}
+          {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} style={[styles.label, styles.close]}>{words.rounds}</Text>}
         </View>
         <More />
       </View>
@@ -84,6 +90,8 @@ function RatingKey({ rating, w, h }: { rating?: RatingDto; w: number; h: number 
 /** The three figures a player is known by, which open the rest of them. */
 function KnownKey({ stats, h }: { stats: UserStatsDto; h: number }) {
   const { t } = useTranslation();
+  const letters = useFontScale();
+  const stacked = letters > ABREAST_UP_TO;
   const { roundsPlayed, roundsWon, matchesWon, bombsPlayed } = stats;
   const known = [
     { value: `${Math.round((roundsWon / roundsPlayed) * 100)}%`, label: t("profile.statWinRate") },
@@ -91,9 +99,11 @@ function KnownKey({ stats, h }: { stats: UserStatsDto; h: number }) {
     { value: String(bombsPlayed), label: t("profile.statBombsPlayed") },
   ];
   return (
-    <SlabKey testID="profile-known" label={`${t("profile.statsOpenA11yLabel")}. ${known.map(({ value, label }) => `${label}: ${value}`).join(", ")}`} onPress={() => router.push({ pathname: "/profile", params: { view: NUMBERS } })} style={{ height: h }}>
+    <SlabKey testID="profile-known" label={`${t("profile.statsOpenA11yLabel")}. ${known.map(({ value, label }) => `${label}: ${value}`).join(", ")}`} onPress={() => router.push({ pathname: "/profile", params: { view: NUMBERS } })} style={{ height: stacked ? STACKED.known * letters : h }}>
       <View style={styles.key}>
-        {known.map(({ value, label }) => <View key={label} style={styles.known}><Figured value={value} label={label} /></View>)}
+        <View style={stacked ? styles.words : styles.abreast}>
+          {known.map(({ value, label }) => <View key={label} style={!stacked && styles.known}><Figured value={value} label={label} line={stacked} /></View>)}
+        </View>
         <More />
       </View>
     </SlabKey>
@@ -290,7 +300,7 @@ function Profile() {
   const { lying, h } = laid;
   const w = lying ? page.slab : page.across;
   // Beside the card the three have its height, as far as that suits them; what else stands there takes from it.
-  const grown = lying && !unproved ? Math.max(1, Math.min(GROWN, (h - 2 * Spacing.sm) / ((BESIDE_H - 2 * Spacing.sm) * text))) : 1;
+  const grown = lying && !unproved ? Math.max(1, Math.min(GROWN, (h - LIP - 2 * Spacing.sm) / ((BESIDE_H - 2 * Spacing.sm) * text))) : 1;
   const entering = reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel);
 
   const views = [
@@ -389,11 +399,12 @@ const styles = StyleSheet.create({
   beside: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
   under: { gap: Spacing.md },
   earned: { justifyContent: "center" },
-  board: { gap: Spacing.sm },
+  board: { gap: Spacing.sm, paddingBottom: LIP },
   own: { alignItems: "center" },
   named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
   signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
+  abreast: { flex: 1, flexDirection: "row", alignItems: "center" },
   known: { flex: 1 },
   label: { ...Type.body, color: Colors.text },
   close: { lineHeight: FontSize.sm * 1.2 },
