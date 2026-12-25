@@ -157,12 +157,16 @@ export function ScorePill({
   const idle = useSharedValue(ROUND_IDLE);
   const clock = ending ?? idle;
   const shownOpen = useDerivedValue(() => Math.max(progress.value, opens ? roundOpen(clock.value, ROUND_STEPS) : 0));
+  // Its rows are built the first time it opens, by a press or by the round's end.
+  const [filled, setFilled] = useState(open);
+  if (open && !filled) setFilled(true);
   // A window that changed since the panel opened measures the chip afresh, so the fit follows it, back in the first window too.
   const openedIn = useSharedValue(anchor.centreX);
   const windowAt = anchor.centreX;
   useAnimatedReaction(
     () => ({ up: shownOpen.value > 0, now: liveFit }),
-    ({ up, now }) => {
+    ({ up, now }, prev) => {
+      if (up && !prev?.up) scheduleOnRN(setFilled, true);
       if (!up) openedIn.set(windowAt);
       else if (openedIn.value !== windowAt) openedIn.set(MOVED);
       if (!up || openedIn.value !== windowAt) fit.set(now);
@@ -170,8 +174,6 @@ export function ScorePill({
   );
   const held = useDerivedValue(() => ({ ...anchor, fit: fit.value }));
   const [down, setDown] = useState(false);
-  const [filled, setFilled] = useState(false);
-  if (!filled && (open || ending !== undefined)) setFilled(true);
   const u = anchor.unit;
   const touch = topRowTouch(anchor.scale);
   const mineRow = standings.rows.find((r) => r.mine);
