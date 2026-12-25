@@ -26,6 +26,8 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { useNotification } from "@/context/NotificationContext";
+import { holdsLiveTable } from "@/lib/tableHandles";
+import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
@@ -46,7 +48,10 @@ export default function GameScreen() {
   /** Already on the way home: a second way there would put a new home over the one the camera comes up into. */
   const going = useRef(false);
   useEffect(() => {
-    if (!gameState && !going.current) router.replace("/");
+    if (gameState || going.current) return;
+    going.current = true;
+    // Both tables have this address, and one loaded again starts here: the online one is asked for before home is.
+    holdsLiveTable().then((live) => router.replace(live ? TABLE_AGAIN : "/"), () => router.replace("/"));
   }, [gameState]);
 
   const { showNotification } = useNotification();

@@ -298,6 +298,7 @@ export const sq: Record<keyof typeof en, string> = {
   "home.lockedFriends": "Hyr për të luajtur me miq",
   "home.inviteWaiting": "{{name}} të fton",
   "home.inviteJoin": "Bashkohu",
+  "home.inviteNotNow": "Jo tani",
   "home.ownRoom": "Dhoma jote",
   "home.modeOnlineLine": "Lojtarë të vërtetë, pikë dhe renditje.",
   "home.modeFriends": "Me miq",

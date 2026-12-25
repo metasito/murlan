@@ -27,14 +27,17 @@ async function drag(page: Page, cards: number) {
   await page.mouse.up();
 }
 
-test("a press, a drag and the arrow keys each bring their card to the front, and a drag plays nothing", async ({ page, baseURL }) => {
+test("a drag and the arrow keys each bring their card to the front and play nothing, and a press on one that waits goes into its room and comes back to it", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
   await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!);
   await front(page, copy["quickmatch.title"]);
 
   await page.locator(TILE).nth(1).click();
+  await page.waitForURL(/\/lobby\?mode=bot/);
+  await page.getByRole("button", { name: copy["common.back"] }).click();
   await front(page, copy["lobby.titleVsBot"]);
+  await settled(page, SETTLE_MS);
   await page.keyboard.press("ArrowRight");
   await front(page, copy["lobby.titlePassPlay"]);
   await page.keyboard.press("ArrowRight");
@@ -95,7 +98,8 @@ test("a press on the way into the room is not lost: back turns round, start deal
   test.setTimeout(90_000);
   await page.setViewportSize(LANDSCAPE);
   await openApp(page, baseURL!);
-  await page.locator(TILE).nth(1).click();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   await front(page, copy["lobby.titleVsBot"]);
   await settled(page, SETTLE_MS);
   /** Presses the first `name` in sight, or the first once the address is the room's. */

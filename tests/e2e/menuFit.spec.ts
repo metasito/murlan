@@ -472,7 +472,8 @@ const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Pr
 
 async function bring(page: Page, waiting: number): Promise<void> {
   await page.goto("/");
-  await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).click();
+  await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).waitFor();
+  for (let i = 0; i <= waiting; i++) await page.keyboard.press("ArrowRight");
   await atRest(page, '[data-testid="home-play"]');
 }
 

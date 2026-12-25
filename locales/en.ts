@@ -289,6 +289,7 @@ export const en = {
   "home.lockedFriends": "Sign in to play with friends",
   "home.inviteWaiting": "{{name}} invites you",
   "home.inviteJoin": "Join",
+  "home.inviteNotNow": "Not now",
   "home.ownRoom": "Your own room",
   "home.modeOnlineLine": "Real players, points and a ranking.",
   "home.modeFriends": "With friends",

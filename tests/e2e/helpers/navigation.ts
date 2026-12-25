@@ -51,13 +51,12 @@ export async function openApp(page: Page, baseURL: string): Promise<void> {
 
 const VISIBLE = " >> visible=true";
 
-/** From home: brings the way to play called `label` to the front if it waits, and presses the button. */
+/** From home: goes into the way to play called `label`, by its card where it waits and by the button where it is in front. */
 export async function openWay(page: Page, label: string): Promise<void> {
   const waiting = page.locator(`[data-testid="home-mode-tile"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
   const action = page.locator(`[data-testid="home-hero"]${VISIBLE}`).and(page.getByRole("button", { name: label }));
   await waiting.or(action).waitFor();
-  if ((await waiting.count()) > 0) await waiting.click();
-  await action.click();
+  await waiting.or(action).click();
 }
 
 export type LobbyMode = "bot" | "local";

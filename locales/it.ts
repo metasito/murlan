@@ -282,6 +282,7 @@ export const it: Record<keyof typeof en, string> = {
   "home.lockedFriends": "Accedi per giocare con gli amici",
   "home.inviteWaiting": "Ti invita {{name}}",
   "home.inviteJoin": "Entra",
+  "home.inviteNotNow": "Non ora",
   "home.ownRoom": "La tua stanza",
   "home.modeOnlineLine": "Giocatori veri, punti e classifica.",
   "home.modeFriends": "Con amici",
