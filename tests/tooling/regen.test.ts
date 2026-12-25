@@ -111,7 +111,7 @@ test("rows measured on another tree, as a pull request's merge with a moved main
 });
 
 test("ci.yml keeps the survey's output dir as the artifact regen downloads", () => {
-  const uploads = allSteps(loadWorkflow("ci.yml")).filter((s) => s.uses?.startsWith("actions/upload-artifact@"));
+  const uploads = allSteps(loadWorkflow("ci.yml")).filter((s) => s.uses === "./.github/actions/upload");
   const kept = uploads.filter((s) => s.with?.name === `${RESULTS_ARTIFACT.prefix}\${{ matrix.shard }}`);
   assert.ok(kept.length > 0, `no upload names ${RESULTS_ARTIFACT.prefix}<shard>: rename RESULTS_ARTIFACT with it`);
   for (const step of kept) assert.equal(step.with?.path, RESULTS_ARTIFACT.path, String(step.name));
