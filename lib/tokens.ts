@@ -772,30 +772,33 @@ export const RoundEnding = {
 export const MatchEnding = {
   room: 500,
   roomFor: 520,
-  /** Once the room has come down over the place it drops into. */
-  frame: 700,
+  /** From over the window, as the room comes down the same way. */
+  frame: 570,
   frameFor: 450,
   /** How far what drops in or is dealt goes past its place: `Motion.spring.dealt`'s. */
   over: 1.25,
-  title: 940,
-  titleFor: 200,
+  /** The winner smiles as the frame comes to rest, before a word is said. */
+  smile: 990,
+  title: 1020,
+  titleFor: 160,
   /** A win's moulded words are stamped down once the frame has landed. */
-  stamp: 1150,
-  row: 900,
-  rowStep: 60,
+  stamp: 1020,
+  /** The list and the keys come together, after the word. */
+  row: 1060,
+  rowStep: 30,
   rowFor: 280,
-  gain: 980,
-  gainStep: 60,
+  gain: 1140,
+  gainStep: 40,
   countFor: 500,
-  actions: 1020,
-  actionsFor: 180,
+  actions: 1060,
+  actionsFor: 140,
   /** The winner's one hop, and the glint that crosses their frame with it. */
-  cheer: 1280,
+  cheer: 1200,
   cheerFor: 560,
   /** The gold medal is pressed onto their frame. */
-  medal: 1400,
+  medal: 1320,
   /** The viewer who lost settles beside them. */
-  beside: 1000,
+  beside: 1020,
   besideFor: 400,
   /** The rating counts up to what the match made of it. */
   rate: 1300,

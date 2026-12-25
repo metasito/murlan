@@ -43,6 +43,10 @@ const textUnit = (scale: number, osFontScale: number) => keyScale(scale) * Math.
 /** Whether the seat's mark goes on from its name on the same line, rather than under it. */
 const besideName = (line: SeatLine) => line.centre === null || line.beside === true;
 
+/** The least room, in points of the furniture, in which a mark goes on from a name: with less the name stands alone. */
+const MARK_BESIDE = 130;
+export const marksSeat = (line: SeatLine, scale: number): boolean => !besideName(line) || line.right - line.left >= MARK_BESIDE * keyScale(scale);
+
 /** The room of a seat's name with its `mark` beside it on one line: what the mark leaves it, and the least share of the line. */
 export function roomBeside(line: SeatLine, mark: SeatMarkState | null, scale: number, locale: NoticeLocale, osFontScale = 1): SeatLine {
   if (!besideName(line) || mark === null) return line;

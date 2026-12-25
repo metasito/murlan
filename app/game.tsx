@@ -20,7 +20,6 @@ import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { riseInto } from "@/components/rooms/flightPlan";
 import { RoomModeProvider } from "@/components/roomMode";
-import { TurnClockRow } from "@/components/TurnClockRow";
 import { e2e } from "@/lib/e2eConfig";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
@@ -123,7 +122,6 @@ export default function GameScreen() {
       }
       turnTimer={driver.turnTimer}
       autoPassed={driver.autoPassed}
-      sheetExtra={(scale) => <TurnClockRow scale={scale} />}
       exchangeAnnouncement={{
         visible: exchangeAnnouncing,
         data: exchangeAnnounceData,

@@ -78,6 +78,12 @@ export function matchRated(e: number): number {
   return easeOut(clamp01((e - P.rate) / P.rateFor));
 }
 
+/** Whether the winner has seen that they won. */
+export function matchSmile(e: number): boolean {
+  "worklet";
+  return e >= P.smile;
+}
+
 /** The winner's hop, 0 before it and 1 once they stand again. */
 export function matchCheer(e: number): number {
   "worklet";

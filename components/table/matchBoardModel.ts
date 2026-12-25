@@ -7,20 +7,22 @@ import { SEATS_MAX } from "../../shared/seats.ts";
 export const BOARD = {
   /** The winner's frame, as tall as the board, and the narrower ones two winners or more stand in side by side. */
   frame: [200, 104, 62, 45],
-  /** The widest a frame stands over the viewer's rating, over the winner's name, and over both. */
-  frameOver: { rating: 150, name: 174, both: 120 },
+  /** The widest a frame stands over a note on the viewer's rating, over the winner's name, and over both. */
+  frameOver: { note: 150, name: 174, both: 120 },
   /** The winner's frame with the viewer's own beside it, and that one. */
   beside: { winner: 126, own: 64 },
   /** The gold medal on the frame's foot, in frame widths, and how much of it hangs under. */
   medal: { w: 0.32, hangs: 0.1 },
   /** The name under a winner's frame where the viewer is not the winner. */
-  name: { over: 6, h: 28, padX: 8, text: 17 },
+  name: { over: 8, h: 20, text: 16 },
   framesApart: 14,
   /** The frame's own height over its width. */
   frameTall: 1.4,
   column: 204,
   plate: { below: 10, padY: 5, padX: 8, radius: 10 },
-  rating: { text: 13, value: 22, between: 6, lead: 1.25 },
+  note: { text: 14, lead: 1.25 },
+  /** What the match did to the viewer's rating, at the right end of the headline: the change, and under it what it came to. */
+  rating: { w: 76, change: 28, value: 22, between: 4, lead: 1.15 },
   /** Between the winner and the list, and how wide the list and its keys are: the most, and the least on a narrow cloth. */
   apart: { most: 26, least: 18 },
   right: { most: 360, least: 297 },
@@ -28,9 +30,9 @@ export const BOARD = {
   /** A win's moulded words, which stand up out of the title's line. */
   won: { h: 60, over: 4 },
   sub: { h: 24, text: 19, under: 8 },
-  list: { pad: 5, row: 36, rowRadius: 10, padX: 12, between: 10, place: 14, figure: 24, text: 16, total: 18, gain: 15, totalW: 24 },
+  list: { pad: 4, row: 36, rowRadius: 10, padX: 12, between: 10, place: 14, figure: 24, text: 16, total: 18, gain: 15, totalW: 24 },
   /** `on`: how wide the way on is, for one of the way home. */
-  keys: { on: 1.8, h: 44, over: 12, between: 12, text: 17, padX: 16, mark: 6 },
+  keys: { on: 1.8, h: 58, over: 10, between: 12, text: 18, padX: 16, mark: 6 },
   stops: 15,
 } as const;
 
@@ -73,8 +75,8 @@ export function dealtAt(rows: readonly { mine: boolean }[]): number[] {
 }
 
 /** How wide each of `winners` frames stands, in points of the board; `beside` one of them stands the viewer's own. */
-export function winnerFrame(winners: number, rated: boolean, named: boolean, beside = false): number {
+export function winnerFrame(winners: number, noted: boolean, named: boolean, beside = false): number {
   const w = Math.min(beside ? BOARD.beside.winner : Infinity, BOARD.frame[Math.min(Math.max(winners, 1), BOARD.frame.length) - 1]);
-  const { both, name, rating } = BOARD.frameOver;
-  return Math.min(w, named ? (rated ? both : name) : rated ? rating : w);
+  const { both, name, note } = BOARD.frameOver;
+  return Math.min(w, named ? (noted ? both : name) : noted ? note : w);
 }

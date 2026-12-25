@@ -42,7 +42,7 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 };
 
 /** A control under its own name, standing in the room. The control says the name aloud. */
-function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
+export function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
   const lying = useIsLandscape();
   return (
     <View testID={`settings-row-${label}`} style={style}>
@@ -55,7 +55,7 @@ function Named({ label, note, k, style, children }: { label: string; note?: stri
   );
 }
 
-function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel: string; value: number; onChange: (value: number) => void; k: number }) {
+export function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel: string; value: number; onChange: (value: number) => void; k: number }) {
   const { t } = useTranslation();
   return (
     <Named label={label} k={k} style={styles.volume}>
@@ -71,7 +71,7 @@ function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.Co
 }
 
 /** A setting that is on or off: the whole key is the switch. */
-function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode }) {
+export function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode }) {
   return (
     <SlabKey testID={`settings-row-${label}`} role="switch" checked={on} label={a11yLabel} hint={a11yHint} feedback="selection" k={k} onPress={() => onChange(!on)} style={styles.switch}>
       <View style={styles.switchRow}>

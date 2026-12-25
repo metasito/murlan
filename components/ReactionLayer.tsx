@@ -29,7 +29,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { PHRASE_TAIL, phrasePlace, phraseSet, reactionPlace } from "@/components/phrasePlaces";
 import { inRows, inTwo, PHRASE_ROWS, TRAY, trayPlace } from "@/components/trayPlace";
 import type { Rect, TableLayout, TableStage } from "@/components/tableLayout";
-import { PHRASE_TTL_MS, useTableReactions, type TableEmoji, type TablePhrase } from "@/lib/reactions";
+import { OWN_PHRASE_MS, PHRASE_TTL_MS, useTableReactions, type TableEmoji, type TablePhrase } from "@/lib/reactions";
 import { REACTIONS, type Phrase, type Reaction } from "@/shared/reactions";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { a11yDialog, a11yHidden, A11yArriving } from "@/lib/a11y";
@@ -183,6 +183,7 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
   const y = useSharedValue(reduceMotion ? 0 : PHRASE_RISE);
   const opacity = useSharedValue(0);
   const words = t(PHRASE_KEYS[said.phrase]);
+  const lasts = direction === "bottom" && !watching ? OWN_PHRASE_MS : PHRASE_TTL_MS;
 
   useEffect(() => {
     const fade = motionMs("shift", reduceMotion);
@@ -190,10 +191,10 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
     opacity.value = withSequence(
       ReduceMotion.Never,
       withTiming(1, timing),
-      withDelay(PHRASE_TTL_MS - 2 * fade, withTiming(0, timing), ReduceMotion.Never)
+      withDelay(lasts - 2 * fade, withTiming(0, timing), ReduceMotion.Never)
     );
     if (!reduceMotion) y.value = withTiming(0, timing);
-  }, [opacity, reduceMotion, y]);
+  }, [opacity, reduceMotion, y, lasts]);
 
   const aStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: y.value }],
@@ -229,6 +230,7 @@ export function FloatingReactions({
   viewerSeat,
   playerCount,
   blocked,
+  hidden = false,
   stands,
   ...table
 }: {
@@ -236,6 +238,8 @@ export function FloatingReactions({
   playerCount: number;
   /** The accounts the reader has blocked; nobody is shown while they are not known. */
   blocked: ReadonlySet<string> | undefined;
+  /** Nobody but the reader themselves is shown. */
+  hidden?: boolean;
   /** Each side's player on the round's podium, while they stand there. */
   stands?: Stands;
 } & PhraseTable) {
@@ -245,7 +249,7 @@ export function FloatingReactions({
   if (!blocked) return null;
   return (
     <>
-      {reactions.filter((r) => !blocked.has(r.userId)).map((r) => {
+      {reactions.filter((r) => !blocked.has(r.userId) && !(hidden && (table.watching || r.fromSeat !== viewerSeat))).map((r) => {
         const direction = seatDirection(r.fromSeat, viewerSeat, playerCount);
         return r.phrase === undefined ? (
           <Reacted key={r.id} reaction={r} direction={direction} stand={stands?.[direction]} {...table} />

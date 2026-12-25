@@ -21,6 +21,7 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { SheetSwitch } from "@/components/table/settingsSheet";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
@@ -96,6 +97,7 @@ export default function OnlineGameScreen() {
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
   const blocked = useBlockedIds();
+  const [phrasesHidden, setPhrasesHidden] = useState(false);
   const catchUp = useCatchUp(ownLink, gameState);
   const error = useServerError("table");
 
@@ -250,6 +252,7 @@ export default function OnlineGameScreen() {
         onDismiss: acknowledgeExchange,
       }}
       railExtra={isSpectator ? undefined : (knob, tray) => <ReactionTrigger tray={tray} {...knob} />}
+      sheetExtra={(scale) => <SheetSwitch icon="chatbubble-ellipses-outline" label={t("gameSettingsSheet.hidePhrases")} a11yHint={t("gameSettingsSheet.hidePhrasesA11yHint")} on={phrasesHidden} onChange={setPhrasesHidden} scale={scale} />}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}
@@ -313,6 +316,7 @@ export default function OnlineGameScreen() {
           >
             <FloatingReactions
               blocked={blocked}
+              hidden={phrasesHidden}
               viewerSeat={viewerSeat}
               playerCount={gameState.players.length}
               watching={isSpectator}

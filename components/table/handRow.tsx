@@ -23,6 +23,7 @@ const NO_DROP: PlayActions = { onPlay: () => {}, onRefuse: () => {}, rejectPlay:
 export function HandRow({
   facts,
   turnShown,
+  handOnTurn,
   lit,
   viewerSeat,
   arrangement,
@@ -37,6 +38,8 @@ export function HandRow({
   facts: TableFacts;
   /** The turn as the table shows it, which waits out the deal. */
   turnShown: boolean;
+  /** The hand is as large as it is on the turn. */
+  handOnTurn: boolean;
   /** The viewer has something to do with the hand (`handRaised`). */
   lit: boolean;
   /** Null for a spectator, whose hand is backs and is nobody's to arrange. */
@@ -127,6 +130,7 @@ export function HandRow({
         availW={geometry.availW}
         roomW={geometry.roomW}
         isMyTurn={turnShown && !facts.isFinished}
+        large={handOnTurn && !facts.isFinished}
         lit={lit}
         scale={geometry.scale}
         // Off whenever a card is held back or lent: the fan is drawn

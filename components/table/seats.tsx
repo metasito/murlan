@@ -3,7 +3,7 @@ import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "re
 import { TableText } from "./TableText";
 import { AwayMark, PassedMark, SeatAwaySpoken } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
-import { besidePartner, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
+import { besidePartner, marksSeat, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
 import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
@@ -30,7 +30,7 @@ import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 import { isBombTier } from "@/components/impact";
 import { useClockFade } from "./useClockFade";
-import { useSeatComing, type SeatComing } from "./arrival";
+import { useSeatComing, useStanding, type SeatComing } from "./arrival";
 import { useCountdown, useSecondsLeft, type CountdownClock } from "./countdown";
 import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
@@ -617,11 +617,12 @@ export const OpponentSeat = memo(function OpponentSeat({
   const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
-  const says: SeatMarkState | null = reconnecting ? { kind: "away" } : passed ? { kind: "passed" } : null;
+  const says: SeatMarkState | null = !marksSeat(markLine, scale) ? null : reconnecting ? { kind: "away" } : passed ? { kind: "passed" } : null;
   const { rect: row, size: nameSize } = seatNameRow(roomBeside(besidePartner(nameLine, partner, scale), says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
   const under = says && seatMarkRow(markLine, row, says, scale, locale, osFontScale).rect;
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   const come = useSeatComing(coming, at);
+  const standing = useStanding(coming);
   const away = useSeatOut(out, at);
   const ring = (
     <SeatRing
@@ -650,20 +651,20 @@ export const OpponentSeat = memo(function OpponentSeat({
       {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       {watched ? <View style={{ transformOrigin: "top left", transform: [{ scale: at.w / seatDisc(scale, place) }] }}>{ring}</View> : ring}
       {!focusMode && partner && (
-        <View
+        <Animated.View
           testID="seat-partner"
           pointerEvents="none"
           {...a11yGroup(t("seat.partnerA11yLabel", { name: player.name }))}
-          style={[seatStyles.words, { left: nameLine.left - at.x, top: row.y - at.y, height: row.h }]}
+          style={[seatStyles.words, { left: nameLine.left - at.x, top: row.y - at.y, height: row.h }, coming && standing]}
         >
           <Ionicons name="people-outline" size={tableFontSize(IconSize.m, u)} color={TableLook.ivory} {...a11yHidden()} />
-        </View>
+        </Animated.View>
       )}
       {!focusMode && (
-        <View
+        <Animated.View
           testID="seat-line"
           pointerEvents="none"
-          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, nameless && seatStyles.covered]}
+          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, coming && standing, nameless && seatStyles.covered]}
         >
           <View style={seatStyles.named}>
           <TableText
@@ -681,7 +682,7 @@ export const OpponentSeat = memo(function OpponentSeat({
           ) : (
             <View style={{ flexShrink: 0, width: (SEAT_COUNT.gap + seatCountBox(held === 1).w) * u }} />
           ))}
-        </View>
+        </Animated.View>
       )}
       {!focusMode && says && under && (
         <View pointerEvents="none" {...a11yHidden(says.kind === "away")} style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }]}>

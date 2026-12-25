@@ -60,7 +60,7 @@ jest.mock('@/components/GameTable', () => {
     }) =>
       react.createElement(rn.View, null, [
         props.endMatchVote ? react.createElement(EndMatchVote, { key: 'vote', ...props.endMatchVote, scale: 1 }) : null,
-        props.endMatchVote ? react.createElement(EndMatchCall, { key: 'call', ...props.endMatchVote, at: { x: 0, y: 0, w: 200, h: 36 }, scale: 1, away: true }) : null,
+        props.endMatchVote ? react.createElement(EndMatchCall, { key: 'call', ...props.endMatchVote, at: { x: 0, y: 0, w: 200, h: 36 }, scale: 1, stands: false }) : null,
         react.createElement(
           rn.View,
           { key: 'overlays' },

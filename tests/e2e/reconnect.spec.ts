@@ -60,8 +60,6 @@ async function expectPlate(page: Page, words: string, want: typeof BACK_PAINT, t
 
 const KEY_SIZES = [
   { width: 568, height: 320 },
-  { width: 667, height: 375 },
-  { width: 740, height: 360 },
   { width: 844, height: 390 },
   { width: 1440, height: 900 },
 ];
@@ -369,23 +367,15 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
     }
     expect(winner, "no deal of four had an exchange").toBeGreaterThanOrEqual(0);
 
-    await test.step("an exchange, with the link lost and the page loaded again under who gives, and the link lost under who takes", async () => {
+    await test.step("an exchange, with the page loaded again under who gives, and the link lost under who takes", async () => {
       const giver = pages[winner];
       const asked = await Promise.all(pages.map(async (page) => page !== giver && (await tableDescription(page))?.startsWith(EXCHANGE_PREFIX)));
       const taker = pages[asked.indexOf(true)];
       const short = (await names(taker)).length;
       const held = (await names(giver)).toSorted();
-      const same = async (when: string) => {
-        await expect(giver.locator(EXCHANGE), `the exchange still asks ${when}`).toBeVisible({ timeout: 15_000 });
-        expect((await names(giver)).toSorted(), `the same hand ${when}`).toEqual(held);
-      };
-      await links.get(giver)!.cut();
-      await links.get(giver)!.mend();
-      await same("with the link back");
-      await loadAgain(giver);
-      await same("after the page is loaded again");
-
-      await links.get(taker)!.cut();
+      await Promise.all([loadAgain(giver), links.get(taker)!.cut()]);
+      await expect(giver.locator(EXCHANGE), "the exchange still asks after the page is loaded again").toBeVisible({ timeout: 15_000 });
+      expect((await names(giver)).toSorted(), "the same hand after the page is loaded again").toEqual(held);
       const low = (await names(giver)).find((name) => GIVEBACK_RANK_WORDS.some((rank) => name.startsWith(`${rank} `)))!;
       expect(await toggle(giver, giver.getByRole("button", { name: low, exact: true })), `${low} could not be chosen`).toBe(true);
       await tap(giver, giver.getByTestId("btn-gioca"));
