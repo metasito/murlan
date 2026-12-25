@@ -55,6 +55,8 @@ const FLOOR_GRACE_MS = 1000;
 const AWAY = 160;
 /** Long enough that the longest notice (sq's away-summary body, on the smallest phone) wraps whole. */
 const LINES_MAX = 6;
+/** And of the short one a narrow place shows: the end of a long name is cut, not dropped to a third line over the page. */
+const BRIEF_LINES = 2;
 /** In less room than this the words have all of it, and run on in one piece. */
 const NARROW = 230;
 const WIDEST = 520;
@@ -176,7 +178,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
             </Mark>
           )}
           {narrow ? (
-            <Text style={[styles.words, styles.close]} numberOfLines={LINES_MAX} {...a11yHidden()}>
+            <Text style={[styles.words, styles.close]} numberOfLines={notification?.brief && notification.brief !== notification.message ? BRIEF_LINES : LINES_MAX} {...a11yHidden()}>
               {!notification?.brief && <Text style={styles.title}>{notification?.title ?? ""}</Text>}
               {!notification?.brief && "  "}
               <Text>{notification?.brief ?? notification?.message ?? ""}</Text>
@@ -239,6 +241,6 @@ const styles = StyleSheet.create({
   title: { fontFamily: Font.name },
   close: { lineHeight: NARROW_LINE_H },
   /** Its mark stands in the middle of a target wider than it, which may lie over the end of the words. */
-  near: { marginLeft: -Spacing.cosy },
+  near: { marginLeft: -Spacing.xs },
   closeBtn: { alignItems: "center", justifyContent: "center" },
 });
