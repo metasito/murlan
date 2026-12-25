@@ -585,7 +585,6 @@ export const sq: Record<keyof typeof en, string> = {
   "replay.playA11yLabel": "Luaj",
   "replay.playAgainA11yLabel": "Luaj nga fillimi",
   "replay.pauseA11yLabel": "Pauzë",
-  "replay.restartA11yLabel": "Rifillo",
   "replay.loadErrorTitle": "Replay i padisponueshëm",
   "replay.loadErrorBody": "Ky raund nuk është më i disponueshëm.",
   "replay.loadFailedTitle": "Replay-i nuk u ngarkua",

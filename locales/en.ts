@@ -585,7 +585,6 @@ export const en = {
   "replay.playA11yLabel": "Play",
   "replay.playAgainA11yLabel": "Play again from the start",
   "replay.pauseA11yLabel": "Pause",
-  "replay.restartA11yLabel": "Restart",
   "replay.loadErrorTitle": "Replay unavailable",
   "replay.loadErrorBody": "This round is no longer available.",
   "replay.loadFailedTitle": "Couldn't load this replay",

@@ -578,7 +578,6 @@ export const it: Record<keyof typeof en, string> = {
   "replay.playA11yLabel": "Riproduci",
   "replay.playAgainA11yLabel": "Riproduci dall'inizio",
   "replay.pauseA11yLabel": "Pausa",
-  "replay.restartA11yLabel": "Ricomincia",
   "replay.loadErrorTitle": "Replay non disponibile",
   "replay.loadErrorBody": "Questa smazzata non è più disponibile.",
   "replay.loadFailedTitle": "Impossibile caricare il replay",

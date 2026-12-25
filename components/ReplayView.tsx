@@ -5,6 +5,7 @@
 // seat and no hand, so every seat draws face-down and no action button exists.
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { queryKey, useApi } from "@/lib/queries";
 import { GameTable } from "@/components/GameTable";
@@ -15,16 +16,20 @@ import { ApiError } from "@/lib/apiError";
 import {
   ReplayTransport,
   ReplayMoveList,
+  useTransportSize,
   REPLAY_SPEEDS,
 } from "@/components/ReplayControls";
 import {
   replayMoveCount,
   replayStateAt,
   replayMoments,
-  nextMoment,
   isReadableReplay,
+  type ReplayDto,
 } from "@/lib/game/replay";
+import type { GameState } from "@/lib/game/gameEngine";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
+import { handCountOf } from "@/shared/protocol";
 import { useAuth } from "@/context/AuthContext";
 
 /** A replay has no actions; the table's handlers are wired to nothing. */
@@ -33,6 +38,17 @@ const NOOP = () => {};
 /** Gap between moves when a replay plays itself: one combination read, and a whole round not a sitting. */
 const STEP_MS = 1200;
 
+/** The table's seats with the place of each that is out by now, which is its medal. */
+function placed(replay: ReplayDto, state: GameState): GameState {
+  return {
+    ...state,
+    players: state.players.map((player, seat) => {
+      const place = replay.finishingOrder.indexOf(player.id);
+      return handCountOf(player) === 0 && place >= 0 ? { ...player, finishPosition: place + 1 } : player;
+    }),
+  };
+}
+
 export function ReplayView() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,9 +56,14 @@ export function ReplayView() {
   const [index, setIndex] = useState(-1);
   // Every mover but a step forward and playback is a scrub, which the table shows without a move's feedback.
   const [scrubbed, setScrubbed] = useState(false);
-  const [playRequested, setPlayRequested] = useState(false);
+  const reduceMotion = usePrefersReducedMotion();
+  // It opens running; under reduced motion nothing moves until it is asked to.
+  const [playAsked, setPlayRequested] = useState<boolean | null>(null);
+  const playRequested = playAsked ?? !reduceMotion;
   const [speedIndex, setSpeedIndex] = useState(0);
   const [movesOpen, setMovesOpen] = useState(false);
+  const { h: barH, moves: movesPlace } = useTransportSize();
+  const moves = movesOpen ? movesPlace : { w: 0, over: false };
 
   const { data, isError, isLoading, error, refetch } = useApi(queryKey("replays/:id", { id: id ?? "" }), {
     enabled: !!id,
@@ -59,13 +80,13 @@ export function ReplayView() {
   const playing = playRequested && !atEnd;
 
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !replay) return;
     const timer = setTimeout(() => {
       setScrubbed(false);
       setIndex((i) => i + 1);
     }, STEP_MS / speed);
     return () => clearTimeout(timer);
-  }, [playing, index, speed]);
+  }, [playing, index, speed, replay]);
 
   const clamp = useCallback((next: number) => Math.max(-1, Math.min(next, total - 1)), [total]);
 
@@ -121,14 +142,16 @@ export function ReplayView() {
   const moments = useMemo(() => (named ? replayMoments(named) : []), [named]);
 
   const state = useMemo(
-    () => (named ? replayStateAt(named, index) : null),
+    () => (named ? placed(named, replayStateAt(named, index)) : null),
     [named, index]
   );
 
   if (isLoading) {
     return (
       <ReplayShell>
-        <LoadingBlock label={t("replay.loadingA11yLabel")} />
+        <LoadingBlock label={t("replay.loadingA11yLabel")}>
+          <View />
+        </LoadingBlock>
       </ReplayShell>
     );
   }
@@ -166,7 +189,7 @@ export function ReplayView() {
       onQuit={leaveScreen}
       onExchangeGive={NOOP}
       banners={refreshFailure}
-      dock={
+      dock={{ h: barH, bar: (
         <ReplayTransport
           index={index}
           total={total}
@@ -177,20 +200,15 @@ export function ReplayView() {
           movesOpen={movesOpen}
           onScrub={scrubTo}
           onStep={step}
-          onRestart={restart}
           onTogglePlay={togglePlay}
           onCycleSpeed={() => setSpeedIndex((i) => (i + 1) % REPLAY_SPEEDS.length)}
-          onJump={() => {
-            const moment = nextMoment(moments, index);
-            if (moment) scrubTo(moment.index);
-          }}
           onQuit={leaveScreen}
           onToggleMoves={() => setMovesOpen((open) => !open)}
           t={t}
         />
-      }
-      overlays={(veiled) =>
-        movesOpen ? (
+      ),
+        side: moves.over ? 0 : moves.w,
+        aside: movesOpen && (
           <ReplayMoveList
             replay={named}
             index={index}
@@ -198,11 +216,12 @@ export function ReplayView() {
             onClose={() => setMovesOpen(false)}
             viewerSeat={viewerSeat}
             watching={watching}
+            w={moves.w}
+            over={moves.over}
             t={t}
-            veiled={veiled}
           />
-        ) : null
-      }
+        ),
+      }}
     />
   );
 }
