@@ -50,10 +50,11 @@ export function FormField({
 }) {
   const [focused, setFocused] = useState(false);
   const refused = marked ?? error;
+  const text = useFontScale();
   const no = useShake(refused);
   return (
     <View style={styles.field}>
-      <Animated.View style={[styles.row, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
+      <Animated.View testID="field-row" style={[styles.row, { minHeight: label ? fieldH(text) : FIELD_H }, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
         <Label value={label}>{children}</Label>
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
@@ -77,7 +78,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
     const to = over ? 1 : 0;
     if (up.get() !== to) up.set(reduceMotion ? to : withTiming(to, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }));
   }, [over, reduceMotion, up]);
-  const down = (FIELD_H - LABEL_H * text) / 2 - LABEL_TOP;
+  const down = (fieldH(text) - LABEL_H * text) / 2 - LABEL_TOP;
   const moved = useAnimatedStyle(() => {
     const at = up.get();
     return { transform: [{ translateY: (1 - at) * down }, { scale: 1 + (1 - at) * (AT_REST - 1) }] };
@@ -90,7 +91,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
         ref={ref}
         value={value}
         placeholder={typing ? placeholder : undefined}
-        style={[fieldStyles.labelled, style]}
+        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, style]}
         onFocus={(e) => {
           setTyping(true);
           onFocus?.(e);
@@ -111,7 +112,8 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
 export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
   const [w, setW] = useState(0);
   const [typing, setTyping] = useState(false);
-  const room = w - TEXT_INSET - Spacing.wide;
+  const text = useFontScale();
+  const room = (w - TEXT_INSET - Spacing.wide) / text;
   const size = typing || w === 0 ? EMAIL.full : fitSize(value.length, room, EMAIL);
   const cut = !typing && w > 0 && value.length * EMAIL.letter * size > room;
   return (
@@ -135,7 +137,7 @@ export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps,
         }}
       />
       {cut && (
-        <View pointerEvents="none" style={styles.end} {...a11yHidden()}>
+        <View pointerEvents="none" style={[styles.end, { top: LABEL_TOP + LABEL_H * text }]} {...a11yHidden()}>
           <Text style={[styles.endWords, { fontSize: size }]}>{value}</Text>
         </View>
       )}
@@ -200,7 +202,11 @@ export function FormLink({ label, onPress, disabled = false, busyLabel }: {
 const TWO_ACROSS = "42%";
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
+const TYPED_LEADING = 1.3;
 const LABEL_TOP = 5;
+/** As high as the label over a line of what is typed, both as large as the player's text. */
+const fieldH = (text: number) => FIELD_H + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
+const wordsTop = (text: number) => LABEL_TOP + LABEL_H * text - Spacing.xs;
 /** How much larger the label is in the empty field, as large as what is typed there. */
 const AT_REST = FontSize.md / FontSize.sm;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
@@ -211,22 +217,19 @@ const LABEL_MOST = "68%";
 /** A letter of an address is about this much of its size wide. */
 const EMAIL = { letter: 0.56, least: 13, full: FontSize.md };
 
-const input = {
-  flex: 1,
-  // A web <input> will not shrink below its intrinsic width, which pushes a trailing control out of the row.
-  minWidth: 0,
-  alignSelf: "stretch",
-  paddingLeft: TEXT_INSET,
-  paddingRight: Spacing.wide,
-  fontFamily: Font.text,
-  fontSize: FontSize.md,
-  color: Colors.text,
-  ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
-} as const;
-
 export const fieldStyles = StyleSheet.create({
-  input,
-  labelled: { ...input, paddingTop: LABEL_TOP + LABEL_H - Spacing.xs },
+  input: {
+    flex: 1,
+    // A web <input> will not shrink below its intrinsic width, which pushes a trailing control out of the row.
+    minWidth: 0,
+    alignSelf: "stretch",
+    paddingLeft: TEXT_INSET,
+    paddingRight: Spacing.wide,
+    fontFamily: Font.text,
+    fontSize: FontSize.md,
+    color: Colors.text,
+    ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
+  },
 });
 
 const styles = StyleSheet.create({
@@ -241,12 +244,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     ...Surface.sunk,
     borderRadius: Radius.md,
-    minHeight: FIELD_H,
   },
   rowFocused: { outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
   refused: { borderRadius: Radius.md, boxShadow: EnamelEdge.refused },
   under: { color: "transparent" },
-  end: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, top: LABEL_TOP + LABEL_H, bottom: Spacing.xs, overflow: "hidden", justifyContent: "center" },
+  end: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, bottom: Spacing.xs, overflow: "hidden", justifyContent: "center" },
   // Wider than any address, so that it never breaks, and held at its end.
   endWords: { position: "absolute", right: 0, width: 2000, textAlign: "right", fontFamily: Font.text, color: Colors.text },
   hint: { ...Type.body, color: Menu.line, paddingHorizontal: Spacing.xxs },
