@@ -113,7 +113,11 @@ export const MUTATE = ["lib/game/**/*.ts", "server/game/**/*.ts"];
 export const nodeArgs = [...NO_BACKGROUND_JIT, "--test-force-exit", "--test-reporter=tap", "-r", "{{hookFile}}", "{{testFile}}"];
 
 export default {
-  testRunner: "tap",
+  testRunner: "murlan-tap",
+  plugins: ["@stryker-mutator/*", path.join(import.meta.dirname, "tools/ci/strykerTapRunner.mjs")],
+  // Stryker adds the initial run's overhead to every mutant's limit, and the parallel run reports none;
+  // it was 112 s run one file at a time. A shorter limit would file a slow survivor as caught.
+  timeoutMS: 120_000,
   tap: { testFiles, nodeArgs },
   mutate: MUTATE,
   coverageAnalysis: "perTest",
