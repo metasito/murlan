@@ -41,7 +41,7 @@ export function KeyFace({
   const corner = { borderRadius: KEY_CORNER * k };
   return (
     <View testID={testID} style={[corner, { backgroundColor: side }, style]}>
-      <Animated.View style={[styles.face, hugs ? styles.hugs : styles.fills, corner, hugs ? { marginBottom: SIDE * k } : { bottom: SIDE * k }, { borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
+      <Animated.View style={[styles.face, hugs ? style && styles.whole : styles.fills, corner, hugs ? { marginBottom: SIDE * k } : { bottom: SIDE * k }, { borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
         {children}
       </Animated.View>
     </View>
@@ -132,8 +132,8 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   fills: { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" },
-  // Not `flex: 1`: Yoga gives that a basis of 0, so on a phone the key has no height of its own.
-  hugs: { flexGrow: 1 },
+  // Only in a height it is given: in none, a phone's layout makes `flex: 1` no height at all, and `flexGrow` all there is on the page.
+  whole: { flexGrow: 1 },
   face: { alignItems: "center", justifyContent: "center" },
   text: { fontFamily: Font.display, textAlign: "center" },
 });
