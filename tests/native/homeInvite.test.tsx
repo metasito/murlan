@@ -11,7 +11,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
-import { keepWay } from '@/components/rooms/flightPlan';
+import { keepWay } from '@/components/rooms/way';
 import HomeScreen from '@/app/index';
 import { useBanner } from '@/context/NotificationContext';
 import { useInvites } from '@/context/SocketContext';

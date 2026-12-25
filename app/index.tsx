@@ -20,7 +20,7 @@ import { beatAt } from "@/components/parts/camera";
 import { Room } from "@/components/parts/Room";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
-import { lastWay } from "@/components/rooms/flightPlan";
+import { lastWay } from "@/components/rooms/way";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
 import { SettingsSlot } from "@/components/menuSlots";

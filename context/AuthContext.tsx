@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { forgetWay } from "@/components/rooms/flightPlan";
+import { forgetWay } from "@/components/rooms/way";
 import { setReportingAccount } from "@/lib/errorReporting";
 import NetInfo from "@react-native-community/netinfo";
 import { api, requestOf, withTimeout, type Reply } from "@/lib/query-client";
