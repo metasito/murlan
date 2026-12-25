@@ -13,10 +13,10 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Reading, Spacing } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
-import { type NotificationType, type NotificationData } from "@/context/NotificationContext";
+import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { notificationGlyph } from "@/components/notificationGlyph";
 import { A11yStatus, a11yHidden, a11yVeiled, useA11yHint } from "@/lib/a11y";
@@ -62,8 +62,6 @@ const LINE_H = 19;
 /** Where the words have a narrow place to themselves, three lines of them end above what stands under the name. */
 const NARROW_LINE_H = 17;
 const SLAB_H = 48;
-/** Of reading time, for what is longer than a slab's own. */
-const LETTER_MS = 40;
 
 export default function NotificationBanner({ notification, onDismiss, over }: Props) {
   const { t } = useTranslation();
@@ -76,8 +74,8 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
   const { box, zoom, beside } = useBannerPlace(over);
   const { top } = box;
   const narrow = box.width / zoom < NARROW;
-  // What waits to be pressed would otherwise have no way out but its own.
-  const crossed = notification?.sticky === true;
+  // A press on what waits or leads somewhere is no way to put it away.
+  const crossed = notification?.sticky === true || notification?.onPress !== undefined;
   useTakesNamePlace(over === "name" && !beside && notification !== null);
   const away = useSharedValue(1);
   const opacity = useSharedValue(0);
@@ -103,7 +101,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
 
   useEffect(() => {
     if (notification) {
-      const visibleDuration = notification.duration ?? Math.max(Reading.slab, (notification.title.length + notification.message.length) * LETTER_MS);
+      const visibleDuration = noticeDuration(notification);
       const sticky = notification.sticky === true;
       // The hold is reading time, not motion: under the system's reduced motion
       // Reanimated skips a delay not marked `Never`, and the banner flashes.

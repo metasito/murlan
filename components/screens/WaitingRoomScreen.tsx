@@ -38,6 +38,7 @@ import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, modeFits, type MatchLength } from 
 import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
+import { queryKey, useApi } from "@/lib/queries";
 import { getApiUrl } from "@/lib/query-client";
 import { Enamel, Font, Highlight, IconSize, Motion, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
@@ -115,6 +116,7 @@ export function WaitingRoomScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { onlineIds } = usePresence();
+  const friends = useApi(queryKey("friends")).data;
   const { room, hasGame, isSpectator, leaveRoom, startGame, setRoomVisibility } = useOnlineRoom();
   const { connected, rejoinFailed, clearError } = useOnlineConnection();
   const link = useLinkWords();
@@ -289,6 +291,7 @@ export function WaitingRoomScreen() {
             seeking={dealsItself && hasEmptySeats && !underway}
             linked={!dealsItself}
             onlineIds={onlineIds}
+            friendIds={new Set(friends?.map(({ id }) => id))}
           />
           <Leaves>
           {isHost && setting && !dealsItself ? (

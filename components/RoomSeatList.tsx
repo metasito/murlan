@@ -49,6 +49,7 @@ export interface RoomSeatListProps {
   linked?: boolean;
   /** Those whose line is known to stand: friends alone, and the player. */
   onlineIds?: ReadonlySet<string>;
+  friendIds?: ReadonlySet<string>;
 }
 
 const NOBODY: ReadonlySet<string> = new Set();
@@ -78,6 +79,7 @@ export function RoomSeatList({
   seeking = false,
   linked = false,
   onlineIds = NOBODY,
+  friendIds = NOBODY,
 }: RoomSeatListProps) {
   const { t } = useTranslation();
   // How far into this list's own lifetime the lapsed ones reach. The server
@@ -119,7 +121,7 @@ export function RoomSeatList({
   const [met, setMet] = useState<ReadonlySet<string>>(() => new Set());
   const arrived = players.filter(({ userId }) => onlineIds.has(userId) && !met.has(userId));
   if (arrived.length > 0) setMet(new Set([...met, ...arrived.map(({ userId }) => userId)]));
-  const gone = (userId: string) => met.has(userId) && !onlineIds.has(userId);
+  const gone = (userId: string) => friendIds.has(userId) && met.has(userId) && !onlineIds.has(userId);
 
   const seatedRef = useRef<Set<string> | null>(null);
   useEffect(() => {
