@@ -561,7 +561,7 @@ export const Layer = {
 export const TABLE_FONT_SCALE_MAX = 1.2;
 
 export const Radius = {
-  sm: 8, md: 12, key: 14, lg: 20, xl: 32, full: 9999,
+  sm: 8, md: 12, key: 15, lg: 20, xl: 32, full: 9999,
 };
 
 /** Every size words are set in on a menu, whatever they are fitted to (`stepDown`). Nothing that is read is set smaller than `sm`; `xs` is for a mark that is seen, a count or a badge. */

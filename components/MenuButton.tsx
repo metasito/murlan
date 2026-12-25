@@ -1,17 +1,21 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Pressable, Text, StyleSheet, View,
   ViewStyle, ActivityIndicator, GestureResponderEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated from 'react-native-reanimated';
+import { keyStep } from '@/components/nameFit';
+import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
 import { useSink } from '@/components/parts/press';
-import { Enamel, Font, FontSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { useFontScale } from '@/lib/device/orientation';
+import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'ivory';
-type Size = 'xs' | 'sm' | 'md' | 'lg';
+/** `md` on a page, `sm` in a dialog and beside a line of words. */
+type Size = 'sm' | 'md';
 
 interface MenuButtonProps {
   label: string;
@@ -38,18 +42,17 @@ interface MenuButtonProps {
 
 /** Which enamel a button is made of. */
 const TONE = { primary: 'gold', danger: 'red', secondary: 'slab', ghost: 'slab', ivory: 'ivory' } as const satisfies Record<Variant, string>;
-const evenly = ({ face, lip }: { face: string; lip: string }) => [face, face, lip] as const;
-/** From its head to its foot, and the light on its upper edge. */
-const FACE = {
+/** The enamels that shade from head to foot, with the light on their upper edge; the plain ones are `KeyFace`'s. */
+const SHADED = {
   slab: [Enamel.slab.lit, Enamel.slab.foot, Enamel.slab.lip],
   ivory: [Enamel.ivory.lit, Enamel.ivory.foot, Enamel.ivory.lit],
-  gold: evenly(Enamel.gold),
-  red: evenly(Enamel.red),
-  off: evenly(Enamel.off),
 } as const;
-/** How much of a button's foot shows its side, and the light on its upper edge. */
-const SIDE = { key: 4, slab: 3 };
+/** How much of a black key's foot shows its side, and the light on a shaded key's upper edge. */
+const SLAB_SIDE = 3;
 const LIP = 1.5;
+const LEADING = 1.2;
+const KEY = { sm: { h: 48, words: FontSize.lg }, md: { h: 56, words: FontSize.xl } };
+const PAD = { full: Spacing.sm, own: Spacing.lg };
 
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
@@ -62,9 +65,29 @@ export function MenuButton({
   const hintProps = useA11yHint(reasonText ?? hint);
   const tone = dead ? 'off' : TONE[variant];
   const dark = tone === 'slab';
-  const side = (dark ? SIDE.slab : SIDE.key) * k;
+  const side = (dark ? SLAB_SIDE : KEY_SIDE) * k;
   const { sunk, sink } = useSink(side - 1);
   const ink = Enamel[tone].ink;
+  const [w, setW] = useState(0);
+  const text = useFontScale();
+  const h = KEY[size].h * k;
+  const pad = fullWidth ? PAD.full : PAD.own;
+  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / text / k, KEY[size].words) * k : KEY[size].words * k;
+  const face = (
+    <View style={[styles.face, { minHeight: h - side, paddingHorizontal: pad }]}>
+      {loading ? (
+        <ActivityIndicator color={ink} />
+      ) : (
+        <>
+          {/* The caller builds the icon, so the hide goes on a wrapper. */}
+          {icon ? <View {...a11yHidden()}>{icon}</View> : null}
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words, lineHeight: words * LEADING, color: ink }]} numberOfLines={2}>
+            {label}
+          </Text>
+        </>
+      )}
+    </View>
+  );
 
   const button = (
     <Pressable
@@ -82,21 +105,17 @@ export function MenuButton({
       style={[styles.shell, fullWidth && styles.fullWidth, loading && styles.loading, style]}
     >
       {hintProps.node}
-      <View {...a11yHidden()} style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
-        <Animated.View style={[styles.face, sizeStyles[size], fullWidth && styles.filled, k !== 1 && { minHeight: sizeStyles[size].minHeight * k, paddingVertical: sizeStyles[size].paddingVertical * k }, sunk]}>
-          <LinearGradient colors={[FACE[tone][0], FACE[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: FACE[tone][2] }]} />
-          {loading ? (
-            <ActivityIndicator color={ink} />
-          ) : (
-            <>
-              {/* The caller builds the icon, so the hide goes on a wrapper. */}
-              {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-              <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, labelSizes[size], { color: ink }, k !== 1 && { fontSize: labelSizes[size].fontSize * k }]} numberOfLines={2}>
-                {label}
-              </Text>
-            </>
-          )}
-        </Animated.View>
+      <View {...a11yHidden()} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {tone === 'slab' || tone === 'ivory' ? (
+          <View style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
+            <Animated.View style={sunk}>
+              <LinearGradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: SHADED[tone][2] }]} />
+              {face}
+            </Animated.View>
+          </View>
+        ) : (
+          <KeyFace tone={tone} k={k} sunk={sunk} hugs>{face}</KeyFace>
+        )}
       </View>
     </Pressable>
   );
@@ -113,8 +132,7 @@ const styles = StyleSheet.create({
   shell: { minHeight: TOUCH_TARGET_MIN, justifyContent: 'center' },
   fullWidth: { width: '100%' },
   body: { borderRadius: Radius.key },
-  face: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
-  filled: { paddingHorizontal: Spacing.sm },
+  face: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   lip: { borderRadius: Radius.key, borderTopWidth: LIP },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
@@ -123,18 +141,4 @@ const styles = StyleSheet.create({
   main: { fontFamily: Font.display },
   loading: { opacity: Opacity.disabled },
   reason: { ...Type.body, textAlign: 'center', marginTop: Spacing.xxs },
-});
-
-const sizeStyles = StyleSheet.create({
-  xs: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.xs, paddingHorizontal: Spacing.cosy },
-  sm: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.snug, paddingHorizontal: Spacing.lg },
-  md: { minHeight: 52, paddingVertical: Spacing.snug, paddingHorizontal: Spacing.xl },
-  lg: { minHeight: 60, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl },
-});
-
-const labelSizes = StyleSheet.create({
-  xs: { fontSize: FontSize.sm },
-  sm: { fontSize: FontSize.md },
-  md: { fontSize: FontSize.lg },
-  lg: { fontSize: FontSize.xl },
 });

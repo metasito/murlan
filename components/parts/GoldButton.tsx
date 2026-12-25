@@ -4,10 +4,10 @@ import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, Font, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Radius, TOUCH_TARGET_MIN } from "@/lib/theme";
 
-export const KEY_CORNER = 15;
-const SIDE = 5;
+export const KEY_CORNER = Radius.key;
+export const SIDE = 5;
 const LIP = 1.5;
 const LEADING = 1.2;
 
@@ -129,8 +129,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
-  fills: { position: "absolute", left: 0, right: 0, top: 0 },
+  fills: { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" },
   hugs: { flex: 1 },
-  face: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  face: { alignItems: "center", justifyContent: "center" },
   text: { fontFamily: Font.display, textAlign: "center" },
 });
