@@ -5,6 +5,7 @@
 import type { Box } from "../homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { SEATS } from "./roomLayout.ts";
+import { underFrame } from "../parts/underFrame.ts";
 import { stageChrome, type Chrome, type Insets, type Title } from "./stageChrome.ts";
 
 export interface PlacesLayout {
@@ -41,11 +42,9 @@ export type RowLayout = Pick<PlacesLayout, "k" | "landscape" | "places">;
 
 const CARD_TALL = 1.4;
 function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): PlacesLayout {
-  const nameSize = Math.max(15, 17 * k);
   const keyH = 28 * Math.max(1, k);
   // What the name and the key under it leave above the line, with the hollow of a pair around them, on a window where neither gets smaller.
-  const w = Math.min(134 * k, Math.min(146 * kv, 190 * kv - nameSize * 1.25 - keyH - 6 * k) / CARD_TALL);
-  const nameY = Math.min(151 * kv, w * CARD_TALL + 6 * k);
+  const w = Math.min(134 * k, Math.min(146 * kv, 196 * kv - underFrame(0, 0, k).keyY - keyH) / CARD_TALL);
   const left = span * 0.56;
   const between = 20 * k;
   const barY = at(308);
@@ -63,9 +62,7 @@ function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): Pl
       span,
       w,
       gap: Math.min(44 * k, (span - SEATS * w) / (SEATS - 1)),
-      nameY,
-      nameSize,
-      keyY: nameY + nameSize * 1.25,
+      ...underFrame(w, CARD_TALL, k),
       keyH,
     },
     line: { x: safe, y: at(283), w: span, h: 20 * kv },
@@ -91,9 +88,7 @@ function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): Place
       span,
       w,
       gap: Math.min(52 * u, (span - SEATS * w) / (SEATS - 1)),
-      nameY: w * CARD_TALL + 14 * u,
-      nameSize: 25 * u,
-      keyY: w * CARD_TALL + 52 * u,
+      ...underFrame(w, CARD_TALL, k),
       keyH: 42 * u,
     },
     line: { x, y: at(588), w: span, h: 40 * u },
@@ -104,9 +99,8 @@ function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): Place
 }
 
 function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): PlacesLayout {
-  const nameSize = Math.max(14, 17 * k);
   const keyH = 28 * Math.max(1, k);
-  const tall = Math.min(152 * kv, (214 - 28) * kv - nameSize * 1.25 - keyH);
+  const tall = Math.min(152 * kv, 190 * kv - underFrame(0, 0, k).keyY - keyH);
   const w = Math.min(span * 0.36, tall / CARD_TALL);
   return {
     landscape,
@@ -121,9 +115,7 @@ function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): 
       span,
       w,
       gap: Math.min(56 * k, span - 2 * w),
-      nameY: tall + 4 * kv,
-      nameSize,
-      keyY: tall + 4 * kv + nameSize * 1.25,
+      ...underFrame(w, CARD_TALL, k),
       keyH,
     },
     line: { x: safe, y: at(494), w: span, h: 48 * kv },

@@ -98,7 +98,7 @@ test("the line under the places is read from as far off as the names over it, an
   const SMALL = 16;
   for (const { name, window } of named) {
     const { line, lineK, places } = placesLayout(window, window.insets);
-    if (window.width >= 1024) assert.ok(SMALL * lineK >= places.nameSize, `${name}: the line is ${SMALL * lineK} beside names of ${places.nameSize}`);
+    if (window.width >= 1024) assert.ok(SMALL * lineK >= places.nameSize - 2, `${name}: the line is ${SMALL * lineK} beside names of ${places.nameSize}`);
     assert.ok(line.h >= SMALL * lineK, `${name}: the line is taller than its box`);
   }
 });

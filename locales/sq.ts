@@ -903,7 +903,6 @@ export const sq: Record<keyof typeof en, string> = {
   "room.unrankedFriend": "E paklasifikuar: luan me një mik",
   "room.youSuffix": " (ti)",
   "room.hostBadge": "Pritësi",
-  "room.lineLost": "Pa lidhje",
   "room.waitingSeat": "Duke pritur…",
   "room.seatHeldFor": "Vend i rezervuar për {{username}}",
   "room.waitingForPlayers": "Duke pritur lojtarë",

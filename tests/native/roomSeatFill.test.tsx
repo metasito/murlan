@@ -99,7 +99,7 @@ describe("a seat filling in the room", () => {
 });
 
 describe("a friend in the room whose line drops", () => {
-  const OFF = t("room.lineLost");
+  const OFF = t("seat.offline");
   it("is named as such until it stands again, and only where it once stood", async () => {
     // Cem is no friend: nobody is told of his line, so nothing is said of it.
     const view = await renderApp(seatList([ANA, BEN, CEM], new Set([BEN.userId])));

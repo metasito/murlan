@@ -144,7 +144,7 @@ export function RoomSeatList({
   const lookAt = (seat: number) => looks[known.findIndex((one) => one.seat === seat)];
   const size = Math.max(KEY_WORDS.floor, KEY_WORDS.size * k);
 
-  const lost = players.filter(({ userId }) => gone(userId)).map(({ username }) => `${username}: ${t("room.lineLost")}`);
+  const lost = players.filter(({ userId }) => gone(userId)).map(({ username }) => `${username}: ${t("seat.offline")}`);
 
   return (
     <>
@@ -190,7 +190,7 @@ export function RoomSeatList({
           const mine = player.userId === myUserId;
           const words = player.username + (mine && !hosts ? t("room.youSuffix") : "");
           const away = gone(player.userId);
-          const note = away ? t("room.lineLost") : hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
+          const note = away ? t("seat.offline") : hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
           return {
             ...seat,
             player: { name: player.username, look: lookAt(seatIndex) },

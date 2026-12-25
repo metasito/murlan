@@ -903,7 +903,6 @@ export const en = {
   "room.unrankedFriend": "Not ranked: you play with a friend",
   "room.youSuffix": " (you)",
   "room.hostBadge": "Host",
-  "room.lineLost": "Offline",
   "room.waitingSeat": "Waiting…",
   "room.seatHeldFor": "Held for {{username}}",
   "room.waitingForPlayers": "Waiting for players",

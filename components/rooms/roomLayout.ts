@@ -5,6 +5,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Box } from "../homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
+import { underFrame } from "../parts/underFrame.ts";
 import { stageChrome, type Chrome, type Insets, type Title } from "./stageChrome.ts";
 
 export interface TrackRow {
@@ -54,7 +55,7 @@ function lying({ landscape, k, kv, at, x: safe, span: all, back, title }: Chrome
   const w = Math.min((span - 24 * k) / SEATS, 97 * k, (118 * kv) / CARD_TALL);
   const keyH = Math.max(28, 28 * k);
   const keyY = 186 * kv - keyH;
-  const nameSize = Math.max(16, 17 * k);
+  const nameSize = underFrame(0, 0, k).nameSize;
   const over = (label: number, top: number) => Math.min(at(label), at(top) - LABEL_H * Math.max(1, k));
   const row = (label: number, top: number, h: number): TrackRow => ({ labelY: over(label, top), track: { x: safe, y: at(top), w: left, h: Math.max(TOUCH_TARGET_MIN, h * kv) } });
   return {
@@ -92,7 +93,7 @@ function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): RoomL
     back,
     title,
     rows: [row(0, 0.41), row(0.41, 0.37), row(0.78, 0.22)],
-    seats: { labelY: at(118), x, y: at(148), span, w, gap: gapOf(span, w), nameY: w * CARD_TALL + 14 * u, nameSize: 25 * u, keyY: w * CARD_TALL + 52 * u, keyH: 42 * u },
+    seats: { labelY: at(118), x, y: at(148), span, w, gap: gapOf(span, w), nameY: w * CARD_TALL + 14 * u, nameSize: underFrame(0, 0, k).nameSize, keyY: w * CARD_TALL + 52 * u, keyH: 42 * u },
     action: { x: x + span * 0.22, y: at(716), w: span * 0.56, h: 74 * u },
   };
 }
@@ -100,7 +101,7 @@ function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): RoomL
 function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): RoomLayout {
   const w = Math.min((span - 24 * k) / SEATS, (112 * kv) / CARD_TALL);
   const keyH = Math.max(28, 30 * k);
-  const nameSize = Math.max(14, 16 * k);
+  const nameSize = underFrame(0, 0, k).nameSize;
   const nameY = w * CARD_TALL + 8 * kv;
   const row = (label: number, y: number, h: number): TrackRow => ({ labelY: at(label), track: { x: safe, y: at(y), w: span, h: Math.max(TOUCH_TARGET_MIN, h * kv) } });
   return {

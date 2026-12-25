@@ -4,10 +4,10 @@ import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
-import { fitSize, nameFit, nameFits } from "@/components/nameFit";
+import { fitSize, nameFits } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
-import { FIGURE_AT, Portrait } from "@/components/parts/Portrait";
+import { FIGURE_AT, Portrait, PortraitName } from "@/components/parts/Portrait";
 import { figuresAt, TEAM_SLOTS, type Figure } from "@/components/parts/figureModel";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
@@ -26,11 +26,11 @@ import { BOT_PERSONALITIES, difficultyLabelKey, getBotPersonality, type BotPerso
 import { teamForSeat, type BotDifficulty, type GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
+import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
 
-const LEADING = 1.25;
 const PERSPECTIVE = 7;
 const TRAY_IN = 6;
 
@@ -217,10 +217,8 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
   const name = called === t("lobby.playerName", { n }) && !nameFits(called, nameRoom(box)) ? t("lobby.playerNameShort", { n }) : called;
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
-      <View style={{ position: "absolute", top: box.nameY - box.nameSize * 0.07, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(name, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
-          {name}
-        </Text>
+      <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom(box)) / 2, width: nameRoom(box), alignItems: "center" }}>
+        <PortraitName name={name} room={nameRoom(box)} k={box.nameSize / UNDER_FRAME.name} />
       </View>
       {bot && (
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: box.keyY, height: box.keyH }, sunk]}>
@@ -395,7 +393,6 @@ function SeatsLabel({ flight, children }: { flight: Flight | null; children: Rea
 const styles = StyleSheet.create({
   seat: { position: "absolute", left: 0, top: 0 },
   bot: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
-  name: { textAlign: "center", fontFamily: Font.title, color: Enamel.slab.ink },
   key: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center" },
   level: { fontFamily: Font.small, color: Enamel.slab.ink },
   pips: { flexDirection: "row", alignItems: "flex-end" },

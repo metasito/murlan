@@ -1,10 +1,10 @@
 import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { nameFit } from "@/components/nameFit";
 import { figureOf } from "@/components/parts/figureModel";
 import { FRAME_TALL } from "@/components/parts/Frame";
-import { Portrait } from "@/components/parts/Portrait";
+import { UNDER_FRAME } from "@/components/parts/underFrame";
+import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { wholeOnFocus } from "@/lib/platform";
@@ -60,13 +60,12 @@ export function FriendFigure({
   children?: ReactNode;
 }) {
   const room = w + FIGURE_APART - Spacing.xs;
-  const fit = nameFit(name, room, FontSize.md);
   const figure = (
     <>
       {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * CORNER, top: w * HAT }]} />}
       <Portrait name={name} look={figureOf(name)} w={w} frameStyle={away ? styles.away : undefined} />
       <View style={[styles.words, { width: room, marginTop: UNDER_KEY }]}>
-        <Text style={[styles.name, { fontSize: fit }]} numberOfLines={1} {...(open && a11yHidden())}>{name}</Text>
+        <View {...(open && a11yHidden())}><PortraitName name={name} room={room} /></View>
         {words !== undefined && (
           <View style={[styles.line, { maxWidth: w }]}>
             {mark}
@@ -100,9 +99,8 @@ const styles = StyleSheet.create({
   dark: { position: "absolute", backgroundColor: Enamel.slab.foot },
   away: { opacity: AWAY },
   words: { alignItems: "center", minHeight: WORDS_H },
-  name: { fontFamily: Font.title, color: Enamel.slab.ink, textAlign: "center" },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
-  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.track.ink },
+  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: UNDER_FRAME.line, color: Enamel.track.ink },
   edge: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
   key: { flexGrow: 1, flexBasis: 0, marginHorizontal: Spacing.slim },
 });

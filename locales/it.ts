@@ -896,7 +896,6 @@ export const it: Record<keyof typeof en, string> = {
   "room.unrankedFriend": "Non classificata: giochi con un amico",
   "room.youSuffix": " (tu)",
   "room.hostBadge": "Host",
-  "room.lineLost": "Offline",
   "room.waitingSeat": "In attesa…",
   "room.seatHeldFor": "Riservato a {{username}}",
   "room.waitingForPlayers": "In attesa di giocatori",
