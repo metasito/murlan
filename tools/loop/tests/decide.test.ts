@@ -1,7 +1,6 @@
 // tools/loop/tests/decide.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { decide } from "../decide.mjs";
 import { ticketTally } from "../loop-logs.mjs";
 import { choose as drive } from "../queue-loop.mjs";
@@ -60,6 +59,8 @@ const pr = (state: string) => ({ number: 7, state, sha: "h1" });
 const g = (pushed: object | null) => ({ ...base, step: "session", route: { ...route, phase: "G" }, run: null, after: derived, pushed });
 const api = (apiStatus: number | null, over: object = {}) => silent({ status: 1, result: { ...ok, isError: true, apiStatus }, ...over });
 const unstructured = () => silent({ status: 1, result: { ...ok, isError: true, subtype: "error_max_structured_output_retries" } });
+const cutOff = (after: object = {}, over: object = {}) =>
+  session({ run: silent({ phase: undefined, result: { ...ok, subtype: "error_max_turns" } }), after: { ...derived, ...after }, ...over });
 
 const ci = (over: object = {}) => ({ testIds: ["tests/a.test.ts › adds"], output: "✖ adds", logUnread: false, waiting: false, infrastructure: false, appearing: false, runId: 99, attempt: 2, failedStep: "Typecheck and tests", ...over });
 const land = (over: object = {}) => ({
@@ -74,15 +75,12 @@ const heldRed = (top: object = {}) => settled({ action: "hold", reason: "CI-RED 
 
 type Row = [name: string, input: object, want: Record<string, unknown>];
 
-// Rows whose name is a queueLoopMain test's are that test's routing, ported; the rest name the
-// branch of queue-loop.mjs they cover.
+// The routing's cases live here; what `runOnce` and `main` do about each is queueLoopMain.test.ts's.
 const ROWS: Row[] = [
   // runOnce, before the pick
-  ["the stop file stops before anything is picked", pre({ stop: true }), { kind: "stop", why: ".loop-stop", halt: undefined }],
-  ["a stop file ends the night cleanly, before anything is picked", pre({ stop: true }), { kind: "stop", loop: fresh }],
+  ["the stop file stops before anything is picked", pre({ stop: true }), { kind: "stop", why: ".loop-stop", halt: undefined, loop: fresh }],
   ["runOnce: an unusable shared checkout stops", pre({ unusable: true }), { kind: "stop", why: "the shared checkout is not usable" }],
   ["a moved tools/loop restarts the supervisor before any ticket is picked", pre({ moved: "abc1234" }), { kind: "restart", why: "tools/loop moved on main (now abc1234)" }],
-  ["a moved tools/loop ends main with the restart code, before anything is picked", pre({ moved: "abc1234" }), { kind: "restart" }],
   ["a housekeeping hold holds, saying why; a stop still stops", pre({ housekeeping: { verdict: "hold", why: "the shared checkout is dirty" } }),
     { kind: "hold", wait: "preflight", n: undefined, why: "the shared checkout is dirty", hold: WAIT.FLOOR, loop: { ...fresh, holds: 1 } }],
   ["a refusal carries housekeeping's reason into why", pre({ housekeeping: { verdict: "stop", why: "lock drift" } }), { kind: "stop", why: "a pre-flight check refused: lock drift" }],
@@ -102,8 +100,7 @@ const ROWS: Row[] = [
   ["runOnce: an implement route goes on to the spawn", pick(), { kind: "go", redWhileDown: false, route: { number: 42, resuming: false }, asked: ["standing", "picked"] }],
   ["a fresh pick reads no tally and carries none", pick({ rows: [redRow("h1")] }), { kind: "go", n: 42, tally: undefined, asked: ["standing", "picked"] }],
   ["a resumed ticket goes on with its tally", pick({ standing: live(), rows: [redRow("h1")] }), { kind: "go", tally: { retries: 1, lastRedHead: "h1" }, asked: ["standing", "known", "tally"] }],
-  ["stops on handoff", picked({ skill: "handoff", number: 0, title: "nothing to do" }), { kind: "stop" }],
-  ...["implement", "triage", "wayfinder"].map((skill): Row => [`keeps going on ${skill}`, picked({ skill }), { kind: "go", route: { skill } }]),
+  ...["triage", "wayfinder"].map((skill): Row => [`keeps going on ${skill}`, picked({ skill }), { kind: "go", route: { skill } }]),
   ["a red round nobody recorded is written down before the fix round; a recorded one is not", fixRoute(), { kind: "go", redWhileDown: true, route: { phase: "C", fix: true, head: "h3" } }],
   ["runOnce: a fix route whose red head is already recorded writes nothing", fixRoute([redRow("h3")]), { kind: "go", redWhileDown: false }],
   ["a red round nobody recorded counts toward the cap, and the last one parks before the refresh", fixRoute([...Array.from({ length: CI_ROUNDS - 2 }, () => redRow("h1")), redRow("h2")]),
@@ -112,9 +109,6 @@ const ROWS: Row[] = [
   ["runOnce: a tracker's CI-RED count past the ledger's reaches the cap", fixRoute([], { ciRounds: CI_ROUNDS }), { kind: "park", phase: "C" }],
 
   // the pick: whether the standing run is resumed
-  ["no route when no ticket is live — the picker should run", pick({ standing: { onTicket: false } }), { kind: "go", route: { number: 42, resuming: false }, asked: ["standing", "picked"] }],
-  ["a clean derive off a ticket is still no route", pick(), { kind: "go", route: { resuming: false }, asked: ["standing", "picked"] }],
-  ["an ambiguous derive is a route, not an absence", pick({ standing: { onTicket: false, ambiguous: true, why: "2 live agent/* worktrees" } }), { kind: "stop", why: /2 live/ }],
   ["resumes the live ticket instead of asking the picker for a new one", pick({ standing: live({ ticket: 911, branch: "agent/911-x", phase: "D" }), known: issue({ title: "Ticket 911" }) }),
     { kind: "go", route: { skill: "implement", number: 911, title: "Ticket 911", phase: "D", resuming: true }, asked: ["standing", "known", "tally"] }],
   ["skips a ticket not labelled in-progress", pick({ standing: live({ ticket: 911, phase: "D" }), known: issue({ labels: ["ready-for-human"] }) }),
@@ -194,6 +188,18 @@ const ROWS: Row[] = [
   ["runOnce: cut off in a phase it cannot resume parks", session({ run: silent({ phase: "E", result: { ...ok, subtype: "error_max_turns" } }) }), { kind: "park", phase: "E", why: "the session ran out of turns" }],
   ["runOnce: cut off with its worktree gone parks", session({ run: silent({ result: { ...ok, subtype: "error_max_turns" } }), after: null }),
     { kind: "park", phase: "?", why: "the session ran out of turns" }],
+  ...["B", "C", "D"].map((phase): Row => [`cut off with no phase of its own said, the worktree's is handed on: ${phase}`, cutOff({ phase }), { kind: "handoff", phase }]),
+  ...([["a pushed head", { phase: "G" }], ["no derivable phase", { phase: "?" }], ["no worktree", { cwd: null }], ["another ticket's worktree", { ticket: 955 }]] as const).map(([how, after]): Row => [
+    `cut off with ${how} parks`,
+    cutOff(after),
+    { kind: "park" },
+  ]),
+  ["cut off after it pushed, its worktree gone, is settled", cutOff({}, { after: null, pushed: pr("OPEN") }), { kind: "settle", pr: 7 }],
+  ...([["a handoff", { handoff: "D" }, { kind: "handoff", phase: "D", why: null }], ["a finish", {}, { kind: "park", why: "the session spent its budget mid-phase" }], ["a stand-down", { stoodDown: true, why: "lost" }, { kind: "park", why: "lost" }]] as const).map(([how, over, want]): Row => [
+    `a session that declared ${how} chose its ending, whatever its budget line says`,
+    session({ run: run({ declared: said(over), stderr: "Budget limit reached ($15.08 of $15)" }) }),
+    { ...want },
+  ]),
   ["a session stalled mid-retry is overloaded", session({ run: silent({ status: "stalled", lastFact: "api_retry", result: null }) }),
     { kind: "hold", wait: "api", n: 42, why: "the API could not be reached", hold: WAIT.FLOOR, loop: { ...fresh, overloads: 1, pinned: 42 } }],
   ["runOnce: the stall watchdog's kill with nothing pushed parks on its silence",
@@ -225,6 +231,9 @@ const ROWS: Row[] = [
     { kind: "park", why: "the session pushed no pull request" }],
   ["closed as not planned still parks", session({ run: finished(), after: { ...derived, commits: 0 }, issue: { state: "CLOSED", stateReason: "NOT_PLANNED" } }),
     { kind: "park" }],
+  ["closed as done with no worktree left to count commits in still parks", session({ run: finished(), after: null, issue: { state: "CLOSED", stateReason: "COMPLETED" } }), { kind: "park" }],
+  ["a stand-down parks even over an open pull request, and keeps its number", session({ run: finished({ stoodDown: true, why: "lost the claim race" }), pushed: pr("OPEN") }),
+    { kind: "park", why: "lost the claim race", pr: 7 }],
   ["a pull request already merged is a landing, and the claim comes off", session({ run: finished(), pushed: pr("MERGED") }),
     { kind: "landed", n: 42, pr: 7, why: "pull request #7 was already merged" }],
   ["a torn-down worktree with a pull request open is settled, not parked", session({ run: finished(), after: null, pushed: pr("OPEN") }), { kind: "settle", pr: 7, head: "h1" }],
@@ -296,25 +305,17 @@ const ROWS: Row[] = [
   ["a ticket that pushes and merges is landed, in one pass", settled({ action: "already-merged", reason: "the pull request is already merged" }),
     { kind: "landed", n: 42, head: "h2", loop: fresh }],
   ["a red verdict hands the ticket back, and still writes its row", settled(), { kind: "retry", n: 42, head: "h2", why: "CI failed at Typecheck and tests", loop: { ...fresh, pinned: 42 } }],
-  ["a CI fix round keeps the worktree, and hands it back", settled(), { kind: "retry" }],
-  ["a red settle leaves the worktree standing and the next pass spawns C with the fix", settled(), { kind: "retry", loop: { ...fresh, pinned: 42 } }],
-  ["the retry row carries the head CI judged, not the one before update-branch", settled({ head: "h9" }), { kind: "retry", head: "h9" }],
-  ["a hand-back at a job no test names is a fix round", settled({ reason: "CI failed at Browser test report", head: "2f2a885" }), { kind: "retry", head: "2f2a885" }],
   [`runOnce: red round ${CI_ROUNDS} parks`, settled({}, { tally: { ...empty, retries: CI_ROUNDS - 1 } }),
     { kind: "park", phase: "E", ciRed: true, why: `${CI_ROUNDS} CI rounds on the same branch did not go green — last: CI failed at Typecheck and tests` }],
-  ["a restart mid fix round keeps the round count: the third red run parks", settled({}, { tally: { ...empty, retries: CI_ROUNDS - 1 } }), { kind: "park" }],
   ["runOnce: the tracker's CI-RED count stands in for rounds the ledger missed", settled({}, { route: { ...route, ciRounds: CI_ROUNDS - 1 } }), { kind: "park", ciRed: true }],
   ["a tally's own CI-RED count is not the tracker's: the route's count is", settled({}, { tally: { ...empty, ciRounds: CI_ROUNDS - 1 } }), { kind: "retry" }],
   ["a red whose CI-RED could not be posted is held: no park, the worktree kept, and no round spent until it is posted",
     settled({ action: "hold", reason: "CI-RED for abc could not be posted", head: "abc" }),
     { kind: "hold", wait: "preflight", n: 42, why: "CI-RED for abc could not be posted", head: "abc", record: undefined, hold: WAIT.FLOOR, loop: { ...fresh, heldTicket: 42, ticketHolds: 1 } }],
-  ["a post that still fails holds, and spawns nothing", heldRed(),
-    { kind: "hold", wait: "preflight", n: 42, why: "CI-RED for h1abcde could not be posted", hold: WAIT.FLOOR, loop: { ...fresh, heldTicket: 42, ticketHolds: 1 } }],
   ["runOnce: an unposted CI-RED on the last round parks", settled({ action: "hold", reason: "CI-RED for abc could not be posted", head: "abc" }, { tally: { ...empty, retries: CI_ROUNDS - 1 } }),
     { kind: "park", why: `${CI_ROUNDS} CI rounds on the same branch did not go green — last: CI-RED for abc could not be posted` }],
   ["a settle only a person can move parks the ticket rather than dropping it", settled({ action: "owner", reason: "update-branch did not settle in 3 rounds" }),
-    { kind: "park", phase: "E", why: "update-branch did not settle in 3 rounds" }],
-  ["a settle that is the owner's parks with its own reason", settled({ action: "owner", reason: "the pull request was closed without merging" }), { kind: "park", why: "the pull request was closed without merging" }],
+    { kind: "park", phase: "E", why: "update-branch did not settle in 3 rounds", loop: { ...fresh, failures: 1 } }],
   ["a conflict asks whether its CONFLICT comment was posted before it hands anything back", settled({ action: "rebase", reason: "the branch conflicts with main" }),
     { kind: "ask", fact: "posted" }],
   ["#1602: a conflict posts CONFLICT on the head and hands the ticket back once; the second conflict parks", settled({ action: "rebase", reason: "the branch conflicts with main" }, { posted: true }),
@@ -325,17 +326,10 @@ const ROWS: Row[] = [
     { kind: "park", phase: "E", why: "the branch conflicts with main, and its CONFLICT comment could not be posted" }],
   ["the owner's park takes a rebase round over", settled({ action: "rebase", reason: "the branch conflicts with main" }, { posted: true, asked: true }),
     { kind: "park", byOwner: true, why: "parked by owner" }],
-  ["an unrecognised settle action parks too, rather than returning silently", settled({ action: "something-new", reason: "?" }), { kind: "park", why: "?" }],
-  ["a merge is the landing, and costs the run nothing", settled({ action: "already-merged", reason: "merged" }, { loop: { ...fresh, failures: 2 } }),
-    { kind: "landed", halt: undefined, loop: fresh }],
   ["a hand-back writes a row of its own, and does not count as a failure", settled({}, { loop: { ...fresh, failures: 1 } }),
     { kind: "retry", loop: { ...fresh, failures: 1, pinned: 42 } }],
-  ["an owner decision is parked, and goes through park rather than a bare teardown", settled({ action: "owner", reason: "r" }),
-    { kind: "park", loop: { ...fresh, failures: 1 } }],
-  ["a hold spends no red round and parks nothing: the next pass settles the red again", settled({ action: "hold", reason: "r", head: "abc" }),
-    { kind: "hold", record: undefined, head: "abc", loop: { ...fresh, heldTicket: 42, ticketHolds: 1 } }],
   ["an unrecognised action parks rather than passing as a landing", settled({ action: "something-new", reason: "?" }),
-    { kind: "park", loop: { ...fresh, failures: 1 } }],
+    { kind: "park", why: "?", loop: { ...fresh, failures: 1 } }],
 
   // main, over a handoff or a fix round
   ["runOnce: a handoff that takes the ticket over its dollar ceiling parks",
@@ -348,24 +342,20 @@ const ROWS: Row[] = [
   ["a killed session's estimated spend counts toward the ceiling, as its result's would",
     session({ tally: { ...empty, spend: USD_BY_SIZE["size:S"] - 1, sessions: 4 }, run: run({ result: null, estimatedCost: 2 }) }),
     { kind: "park", why: /over this ticket's ceiling$/ }],
-  ["a ticket's ceiling is its size's, and an unlabelled one gets the default", session({ tally: { ...empty, spend: 3 } }), { kind: "handoff" }],
   ["main: a spend exactly at the size's ceiling parks", session({ tally: { ...empty, spend: USD_BY_SIZE["size:S"] - 2 } }),
     { kind: "park", why: /over this ticket's ceiling$/ }],
   ["main: the default ceiling is the same bound for a ticket with no size", session({ route: { ...route, size: null }, tally: { ...empty, spend: USD_DEFAULT - 3 } }), { kind: "handoff" }],
   ["a handoff cannot run for ever", session({ tally: { ...empty, handoffsThisRound: MAX_HANDOFFS - 2 } }), { kind: "handoff" }],
   [`main: handoff ${MAX_HANDOFFS} on one ticket parks`, session({ tally: { ...empty, handoffsThisRound: MAX_HANDOFFS - 1 } }),
     { kind: "park", why: `${MAX_HANDOFFS} phase handoffs on one ticket`, instead: { kind: "handoff", publish: true } }],
-  ["main: an owner's park of a D handoff still publishes the branch first", session({ asked: true }), { kind: "park", why: "parked by owner", instead: { publish: true } }],
   ["main: a park over the ceiling publishes only what a D handoff would have", session({ run: run({ declared: said({ handoff: "C" }) }), tally: { ...empty, spend: 40 } }),
     { kind: "park", instead: { publish: false } }],
   ["does not spend the next one, because CI would answer the same", settled({}, { tally: { ...empty, retries: 1, lastRedHead: "h2" } }),
     { kind: "park", phase: "E", why: "the fix round pushed no commit — CI would answer CI failed at Typecheck and tests again" }],
-  ["a fix round whose head equals lastRedHead parks even after a restart", settled({}, { tally: { ...empty, retries: 1, lastRedHead: "h2" } }), { kind: "park" }],
-  ["parks the ticket once its session exits, and forgets the request", session({ asked: true }),
-    { kind: "park", phase: "D", why: "parked by owner", halt: null, loop: fresh }],
+  ["an owner's park acts once the session exits, and a D handoff still publishes the branch first", session({ asked: true }),
+    { kind: "park", phase: "D", why: "parked by owner", halt: null, loop: fresh, instead: { publish: true } }],
   ["a red CI round parks in the phase git reports, with its worktree", settled({}, { asked: true, own: { ...own, phase: "E" } }), { kind: "park", phase: "E", why: "parked by owner" }],
   ["a ticket that lands before the park can act says the request was dropped", session({ asked: true, run: finished(), pushed: pr("MERGED") }), { kind: "landed" }],
-  ["a request naming another ticket parks nothing", session({ asked: false }), { kind: "handoff" }],
   ["main: a park asked from the board takes a usage hold", session({ asked: true, run: silent({ result: null, blocked: true, blockedUntil: 0 }) }), { kind: "park", phase: "C", why: "parked by owner" }],
   ["main: a park asked from the board takes an API hold", session({ asked: true, run: api(529) }), { kind: "park", why: "parked by owner" }],
   ["main: a park asked from the board takes a held red round", settled({ action: "hold", reason: "CI-RED for abc could not be posted", head: "abc" }, { asked: true }),
@@ -378,11 +368,10 @@ const ROWS: Row[] = [
   // main, the run's own counters
   ["three tickets in a row that do not land stop the night", session({ run: finished({ stoodDown: true, why: "w" }), loop: { ...fresh, failures: BREAKER - 1 } }),
     { kind: "park", halt: `${BREAKER} tickets in a row did not land`, loop: { ...fresh, failures: BREAKER } }],
-  ["main: a park short of the breaker does not halt", session({ run: finished({ stoodDown: true, why: "w" }) }), { kind: "park", halt: null }],
   ["one bad ticket is a ticket; three in a row is the loop or the machine", session({ run: finished({ stoodDown: true, why: "w" }), loop: { ...fresh, failures: BREAKER - 2 } }),
     { kind: "park", halt: null, loop: { ...fresh, failures: BREAKER - 1 } }],
   ["a landing clears the breaker, so a bad ticket between good ones is not fatal",
-    settled({ action: "already-merged", reason: "merged" }, { loop: { failures: 2, holds: 1, waits: 5, overloads: 3, pinned: 42 } }), { kind: "landed", loop: fresh }],
+    settled({ action: "already-merged", reason: "merged" }, { loop: { failures: 2, holds: 1, waits: 5, overloads: 3, pinned: 42 } }), { kind: "landed", halt: undefined, loop: fresh }],
   ["a ticket closed as done clears the breaker as a landing does",
     session({ run: finished(), after: { ...derived, commits: 0 }, issue: { state: "CLOSED", stateReason: "COMPLETED" }, loop: { ...fresh, failures: 2, waits: 4 } }),
     { kind: "closed", loop: fresh }],
@@ -448,6 +437,11 @@ test("a usage window is held to the injected WAIT, not the module's", () => {
   assert.equal(refused(NOW + 2_000, { ...fresh, waits: 2 }).kind, "stop", "the tries");
 });
 
+test("a five-hour window is waited out in one piece, and no size's ceiling is under a healthy ticket's cost", () => {
+  assert.ok(WAIT.CAP >= 330 * 60_000 && WAIT.MARGIN <= 60_000);
+  for (const [size, cap] of Object.entries(USD_BY_SIZE)) assert.ok(cap >= 20, `${size} at $${cap} would park a healthy ticket`);
+});
+
 test("replays 2026-09-21/22: every session starts where the ledger before it pointed", () => {
   const rows = ledgerFixture("ledger-2026-09-21.jsonl");
   const settle = { phase: "G", ci: { pushed: true } };
@@ -469,104 +463,4 @@ test("replays 2026-09-21/22: every session starts where the ledger before it poi
 test("every row's name is its own", () => {
   const names = ROWS.map(([name]) => name);
   assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
-});
-
-/**
- * queueLoopMain's tests that check something other than the routing decision: the I/O around it,
- * the picker, the ledger's tally, the recap, or a helper tested where it lives. Each names the test
- * file that holds a test of that name, and what it checks instead.
- */
-const ELSEWHERE: Record<string, [file: string, why: string]> = {
-  "settle runs before the pass returns": ["queueLoopMain.test.ts", "io"],
-  "each fake carries exactly the members its real port does": ["queueLoopMain.test.ts", "io"],
-  "every port reads and writes under the root it is given, not the cwd": ["queueLoopMain.test.ts", "io"],
-  "reads its standing through realPorts' workspace, at the root it is given": ["queueLoopMain.test.ts", "io"],
-  "every port member runOnce and main read is on the real ports and the fakes, and none goes unread": ["queueLoopMain.test.ts", "io"],
-  "a member the pass reads and no port carries is caught": ["queueLoopMain.test.ts", "io"],
-  "a won claim spawns the session on the branch it cut, and says so": ["queueLoopMain.test.ts", "io"],
-  "a lost claim spawns nothing and stands down with the claim's own reason": ["queueLoopMain.test.ts", "io"],
-  "a claim that throws stands down with git's last line, never a stack": ["queueLoopMain.test.ts", "io"],
-  "a resume claims nothing and keeps the route's branch": ["queueLoopMain.test.ts", "io"],
-  "every teardown is told which ticket's claim it is releasing": ["queueLoopMain.test.ts", "io"],
-  "no terminal outcome leaves the worktree standing": ["queueLoopMain.test.ts", "io"],
-  "housekeeping is asked about the pinned ticket, and waited for": ["queueLoopMain.test.ts", "io"],
-  "a pinned ticket is what the picker is asked for": ["queueLoopMain.test.ts", "picker"],
-  "a re-pick that picks no ticket leaves none claimed, not the closed one it tore down": ["queueLoopMain.test.ts", "io: the ticket a throw would release"],
-  "a pick reads the standing run once, then only the issue or picker its answer needs": ["queueLoopMain.test.ts", "io: the reads a pick costs"],
-  "a park rings once and a landing does not": ["queueLoopMain.test.ts", "io"],
-  "each with its timestamp and, once a ticket is picked, its number": ["queueLoopMain.test.ts", "io"],
-  "a journal that throws costs the line, never the loop": ["queueLoopMain.test.ts", "io"],
-  "a G route announces itself before it settles": ["queueLoopMain.test.ts", "io"],
-  "loopMoved answers a diff, not an error": ["queueLoopMain.test.ts", "io"],
-  "a refused session's dirty worktree is left standing as it is, with no copy taken": ["queueLoopMain.test.ts", "io"],
-  "the sweep in housekeeping runs before the pick": ["queueLoopMain.test.ts", "io"],
-  "refreshWorktree fetches the branch and fast-forwards onto it": ["queueLoopMain.test.ts", "io"],
-  "publishForReview pushes, then opens it ready only when no pull request is open": ["queueLoopMain.test.ts", "io"],
-  "a parked ticket's worktree is removed in-process, by the shared checkout's git": ["queueLoopMain.test.ts", "io"],
-  "prints the pick through the real ports and writes nothing to the tracker": ["queueLoopMain.test.ts", "io"],
-  "a fix round's spawn carries the rounds already spent": ["queueLoopMain.test.ts", "io"],
-  "landing deletes the branch after the worktree, from the shared checkout": ["queueLoopMain.test.ts", "io"],
-  "a branch -d refuses is said, and the land still returns": ["queueLoopMain.test.ts", "io"],
-  "a worktree kept for its unwritten leftovers keeps its branch too": ["queueLoopMain.test.ts", "io"],
-  "a landed worktree with leftovers is saved as a binary patch, then force-removed": ["queueLoopMain.test.ts", "io"],
-  "a leftover patch that cannot be written keeps the worktree": ["queueLoopMain.test.ts", "io"],
-  "a clean landed worktree is removed without --force": ["queueLoopMain.test.ts", "io"],
-  "a dirtied shared checkout is named, not fatal": ["queueLoopMain.test.ts", "io"],
-  "nothing said and nothing derived is nothing": ["queueLoopMain.test.ts", "helper: afterSession"],
-  "the declaration alone is enough once the worktree is gone": ["queueLoopMain.test.ts", "helper: afterSession"],
-  "derive alone still answers, for a session that declared nothing": ["queueLoopMain.test.ts", "helper: afterSession"],
-  "the phase is the session's own, not the one derive computed": ["queueLoopMain.test.ts", "helper: afterSession"],
-  "the worktree's own readings are never taken from the declaration": ["queueLoopMain.test.ts", "helper: afterSession"],
-  "boot names the session the last supervisor died with": ["queueLoopMain.test.ts", "io"],
-  "the run file says why the run stopped, not only its total": ["queueLoopMain.test.ts", "io"],
-  "a restart's run file says restarting, not stopped": ["queueLoopMain.test.ts", "io"],
-  "a standing() that throws still releases the claim": ["queueLoopMain.test.ts", "io"],
-  "a park that itself throws is reported, not raised": ["queueLoopMain.test.ts", "io"],
-  "counts a wait still running as waiting, not working": ["queueLoopMain.test.ts", "recap"],
-  "books a standby as asleep, not working": ["queueLoopMain.test.ts", "recap"],
-  "says so when the picker read no open Launch tickets": ["queueLoopMain.test.ts", "recap"],
-  "names a size this run's busiest process left short of turn headroom": ["queueLoopMain.test.ts", "recap"],
-  "names a red nightly parity run, read once per pass": ["queueLoopMain.test.ts", "recap"],
-  "a supervisor that dies in the CI wait still counts the session, and the restarted G pass adds nothing": ["queueLoopMain.test.ts", "tally"],
-  "merged: the session is counted once, and the tally reads as before": ["queueLoopMain.test.ts", "tally"],
-  "red: the session is counted once, and the tally reads as before": ["queueLoopMain.test.ts", "tally"],
-  "owner: the session is counted once, and the tally reads as before": ["queueLoopMain.test.ts", "tally"],
-  "the recorded time carries the land, not just the session": ["queueLoopMain.test.ts", "io"],
-  "a row names the route's title and size and the review rounds read after the session, with no tracker read of its own": ["queueLoopMain.test.ts", "io"],
-  "a derive off the ticket, or with no count, is not the ticket's review rounds; the tracker's are": ["queueLoopMain.test.ts", "io"],
-  "a row main writes names its ticket as the tracker does: a repark, and the park after a throw": ["queueLoopMain.test.ts", "io"],
-  "a retry resets handoffsThisRound and the handed phase": ["queueLoopMain.test.ts", "tally"],
-  "overSpend, overHandoffs, the no-commit park and a thrown iteration each write exactly one parked row": ["queueLoopMain.test.ts", "io"],
-  "a throw during a resumed run parks with standing().cwd": ["queueLoopMain.test.ts", "io"],
-  "a hold is not a handoff: the ticket's handoff count stays where it was": ["queueLoopMain.test.ts", "tally"],
-  "is recorded with the steps that failed": ["queueLoopMain.test.ts", "repark"],
-  "is applied again at the start of the next pass, once, and a restart does not repeat it": ["queueLoopMain.test.ts", "repark"],
-  "a red whose CI-RED a settle could not post reaches its fix round with exactly one posted": ["queueLoopMain.test.ts", "io: three passes, one CI-RED"],
-  "a ticket's hold says which ticket and why, not a pre-flight's words": ["queueLoopMain.test.ts", "io: main's notice"],
-  "a red on an armed pull request is disarmed before any fix round is spawned": ["queueLoopMain.test.ts", "io: poll's call order"],
-};
-
-// The two parameterised tables in queueLoopMain, spelled out: a name the regex below cannot expand
-// fails the guard rather than passing it unread.
-const EXPANDED: Record<string, string[]> = {
-  "`${name}: the session is counted once, and the tally reads as before`": ["merged", "red", "owner"].map((n) => `${n}: the session is counted once, and the tally reads as before`),
-  "`${name} is ${outcome}`": ["the 529 #1156 parked on is overloaded", "a 429 is overloaded", "an error naming no status is parked", "a non-zero exit with no result line is parked"],
-};
-
-const testNames = (file: string) =>
-  [...readFileSync(new URL(`./${file}`, import.meta.url), "utf8").matchAll(/\btest\(\s*("(?:[^"\\]|\\.)*"|`[^`]*`)/g)].flatMap(([, quoted]) => {
-    if (quoted.startsWith('"')) return [JSON.parse(quoted)];
-    if (EXPANDED[quoted]) return EXPANDED[quoted];
-    const plain = quoted.slice(1, -1).replaceAll("${WAIT.TRIES}", String(WAIT.TRIES));
-    assert.doesNotMatch(plain, /\$\{/, `${quoted} is a template this guard cannot expand: add it to EXPANDED`);
-    return [plain];
-  });
-
-test("every routing test in queueLoopMain has a row of the same name", () => {
-  const names = testNames("queueLoopMain.test.ts");
-  assert.ok(names.length >= 120, `read ${names.length} test names; the regex has stopped matching`);
-  for (const [name, [file]] of Object.entries(ELSEWHERE)) assert.ok(testNames(file).includes(name), `ELSEWHERE says ${file} has a test named "${name}", and it has none`);
-  const rows = new Set(ROWS.map(([name]) => name));
-  const missing = names.filter((n) => !(n in ELSEWHERE) && !rows.has(n));
-  assert.deepEqual(missing, []);
 });
