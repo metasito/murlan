@@ -77,7 +77,7 @@ export function stageChrome({ width: vw, height: vh }: { width: number; height: 
     const k = Math.min(vw / DRAWN.short, vh / DRAWN.long);
     const top = Math.max(insets.top, 14 * k);
     const kv = (vh - top - Math.max(insets.bottom, 14 * k)) / UPRIGHT_H;
-    return chrome("upright", k, kv, top, sides(false, k, insets), { y: 6, back: 44 * k, gap: 14 * k, size: Math.max(TITLE_LEAST, 26 * k), first: 56, last: 770 });
+    return chrome("upright", k, kv, top, sides(false, k, insets), { y: 6, back: 44 * k, gap: 14 * k, size: Math.max(TITLE_LEAST, 28 * k), first: 56, last: 770 });
   }
   if (vh < BOARD.from) {
     const k = Math.min(vw / DRAWN.long, vh / DRAWN.short);

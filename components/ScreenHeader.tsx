@@ -8,7 +8,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { useNamePlace } from "@/components/bannerPlace";
 import { ModeObject } from "@/components/ModeObject";
 import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
-import { fitSize } from "@/components/nameFit";
+import { fitSize, stepDown } from "@/components/nameFit";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { useFontScale } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -18,7 +18,7 @@ import { useTranslation } from "@/lib/i18n";
 
 const OBJECT = 36;
 /** Of the title's size, where it has a line under it. */
-const OVER_LINE = 0.8;
+const OVER_LINE = 0.82;
 /** The screen's views, beside the title: as wide as this, or this share of the page. */
 const TABS = { w: 320, share: 0.56 };
 /** A letter's share of its size, in the title's wide face. */
@@ -63,8 +63,9 @@ export function ScreenHeader({
     width: room,
     middle: head.y + head.back / 2,
   });
-  const full = head.title * (subtitle ? OVER_LINE : 1);
-  const size = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
+  const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
+  const fit = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
+  const size = fit < full ? stepDown(fit) : full;
   const tall = useFontScale() > 1;
   const bar = (
     <View style={[styles.bar, { minHeight: head.back, marginBottom: page.top - head.y - head.back }]} testID="screen-header">
