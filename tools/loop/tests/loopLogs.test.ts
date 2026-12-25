@@ -199,6 +199,17 @@ describe("ledger", () => {
     assert.deepEqual(read, entry);
   });
 
+  test("what the next session reads off a row is what the ledger was handed", () => {
+    const handoff = { phase: "C", why: "context", said: "resume at the plan" };
+    const { entry } = ledger(memory().io).record(
+      rec({ reviewRounds: 2, head: "judged", handoff, parkFailed: ["comment"], run: { ...run, model: "m", asleepMs: 60, stderr: "died" } }),
+      "r",
+    );
+    const { head, handoff: kept, park_failed, review_rounds, model, asleep_ms, error } = entry;
+    assert.deepEqual([head, kept, park_failed, review_rounds, model, asleep_ms], ["judged", handoff, ["comment"], 2, "m", 60]);
+    assert.deepEqual(error, { status: null, reason: null, stderr: "died" });
+  });
+
   test("the totals count tickets, not sessions, and every session's money", () => {
     const cases: [string[], { tickets: number; landed: number; parked: number }][] = [
       [["landed"], { tickets: 1, landed: 1, parked: 0 }],

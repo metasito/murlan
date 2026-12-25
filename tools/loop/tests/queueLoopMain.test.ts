@@ -113,8 +113,10 @@ describe("runOnce", () => {
   // one did. A worktree left behind is a run derive() resumes on every iteration after.
   test("a landing settles before the pass returns, then releases the claim and removes the worktree", async () => {
     const order: unknown[] = [];
+    const rows: string[] = [];
     const watched = (over: object = {}) =>
       io({
+        record: (row: { outcome: string }) => rows.push(row.outcome),
         spawn: async () => (order.push("spawn"), exit()),
         settle: async () => (order.push("settle"), { action: "already-merged", reason: "merged" }),
         release: (n: number) => order.push(["release", n]),
@@ -141,6 +143,7 @@ describe("runOnce", () => {
     );
     assert.equal(closed.outcome, "closed");
     assert.deepEqual(order, torn);
+    assert.deepEqual(rows, ["pushed", "landed", "landed", "closed"], "every ending is a ledger row");
   });
 
   // #1001, exactly: an exit that tears the worktree down without calling park leaves `in-progress`
