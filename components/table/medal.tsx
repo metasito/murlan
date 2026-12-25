@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -86,7 +86,7 @@ function Medal({ place, seats, size, testID, entrance, beat }: {
       <MedalFace testID={testID} place={place} seats={seats} size={size} />
       <Animated.View pointerEvents="none" style={[styles.face, round]}>
         <Animated.View style={[styles.sheen, { width: band, height: size * 2, left: (size - band) / 2, top: -size / 2 }, sheen]}>
-          <LinearGradient start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} colors={SHEEN} style={StyleSheet.absoluteFill} />
+          <Gradient angle={90} colors={SHEEN} style={StyleSheet.absoluteFill} />
         </Animated.View>
       </Animated.View>
     </Animated.View>

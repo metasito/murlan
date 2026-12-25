@@ -1,6 +1,6 @@
 import React, { type ReactNode } from "react";
 import { Image, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { botDifficultyOf, figureOf, type Figure as FigureOf, type Hat } from "@/components/parts/figureModel";
@@ -113,7 +113,7 @@ export function Figure({
   return (
     <View testID="figure" style={[{ width: size, height: size }, style]} {...a11yHidden()}>
       <View style={[styles.rim, disc, { borderWidth: (MEDAL.edge - MEDAL.rim) * u, boxShadow: `0px ${SHADE.y * u}px ${SHADE.blur * u}px ${TableLook.shade}` }]} />
-      <LinearGradient
+      <Gradient
         testID={testID}
         colors={medal}
         style={{ width: size, height: size, borderRadius: size / 2 }}

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useFontScale } from "@/lib/device/orientation";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { stepDown } from "@/components/nameFit";
@@ -97,7 +97,7 @@ function Words({ option, size, w, k, ink, oneLine }: { /** The key was cut to it
 
 /** The hollow itself, as large as what holds it. */
 export function Sunk({ corner }: { corner: number }) {
-  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner }, sunkEdge]} />;
+  return <Gradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner }, sunkEdge]} />;
 }
 
 /** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */

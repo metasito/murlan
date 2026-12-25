@@ -308,7 +308,6 @@ Total: **137.54 MB** across 56 declared dependencies.
 | bcryptjs | 109.7 KB |
 | helmet | 103.1 KB |
 | pg | 100.2 KB |
-| expo-linear-gradient | 93.3 KB |
 | expo-system-ui | 86.6 KB |
 | pino-http | 83.7 KB |
 | compression | 76.3 KB |

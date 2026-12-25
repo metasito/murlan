@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { clamp, Easing, useAnimatedStyle, ReduceMotion, useDerivedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -220,7 +220,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         <Picture
           testID={`home-card-face-${face.mode}`}
           source={art.front()}
-          instead={<LinearGradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[absoluteBox(FACE, w), { borderRadius: w * CORNER }]} />}
+          instead={<Gradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[absoluteBox(FACE, w), { borderRadius: w * CORNER }]} />}
           style={absoluteBox(FACE, w)}
         />
         <Animated.View style={[absoluteBox(FACE, w), waiting]}>
@@ -241,7 +241,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
                 strip,
               ]}
             >
-              <LinearGradient colors={panel.lit} style={styles.bleed} />
+              <Gradient colors={panel.lit} style={styles.bleed} />
             </Animated.View>}
             <Animated.View style={[styles.bleed, object]}>
               <Animated.View style={[styles.bleed, whole]}>
@@ -262,7 +262,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         )}
         <Animated.View style={[styles.bleed, styles.dim, { borderRadius: w * CORNER }, dim]} />
         <Animated.View style={[styles.bleed, named]}>
-          <LinearGradient
+          <Gradient
             colors={upright ? NAME_SHADE_UPRIGHT : NAME_SHADE}
             style={[styles.nameShade, upright ? { top: 0, bottom: NAME_SHADE_FOOT } : { top: NAME_SHADE_TOP, bottom: 0 }, { borderRadius: w * CORNER }]}
           />

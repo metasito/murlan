@@ -1,7 +1,7 @@
 import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** Everything here in frame widths, from the frame's top left corner. */
@@ -38,7 +38,7 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
   return (
     <View style={{ width: w, height: w * FRAME_TALL }}>
       <Picture source={SHADE_PICTURE()} style={[absoluteBox(SHADE, w), styles.shade]} />
-      <LinearGradient
+      <Gradient
         colors={lit}
         style={{
           position: "absolute",

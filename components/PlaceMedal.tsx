@@ -1,13 +1,14 @@
 import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useFontScale } from "@/lib/device/orientation";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import { a11yHidden } from "@/lib/a11y";
 import { placementMetal, positionLabel } from "@/lib/placement";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, Shadow, Surface } from "@/lib/theme";
 
-const DIAGONAL = { start: { x: 0.15, y: 0 }, end: { x: 0.85, y: 1 } };
+/** Down and a little to the right. */
+const LEANING = 145;
 /** Shares of the diameter: the bezel, and a place's figure. */
 const BEZEL = 0.08;
 const FIGURE = 0.5;
@@ -18,16 +19,16 @@ const HOLLOW_FIGURE = 0.88;
 export function PlaceMedal({ metal, size, children }: { metal: NonNullable<ReturnType<typeof placementMetal>>; size: number; children: ReactNode }) {
   const face = size * (1 - 2 * BEZEL);
   return (
-    <LinearGradient {...DIAGONAL} colors={[metal.light, metal.edge]} style={[styles.centre, styles.lift, { width: size, height: size, borderRadius: size / 2 }]} {...a11yHidden()}>
-      <LinearGradient
-        {...DIAGONAL}
+    <Gradient angle={LEANING} colors={[metal.light, metal.edge]} style={[styles.centre, styles.lift, { width: size, height: size, borderRadius: size / 2 }]} {...a11yHidden()}>
+      <Gradient
+        angle={LEANING}
         colors={[metal.mid, metal.light, metal.mid, metal.deep]}
         locations={[0, 0.3, 0.6, 1]}
         style={[styles.centre, { width: face, height: face, borderRadius: face / 2 }]}
       >
         {typeof children === "string" ? <Text allowFontScaling={false} style={[styles.place, { color: metal.ink, fontSize: size * FIGURE }]}>{children}</Text> : children}
-      </LinearGradient>
-    </LinearGradient>
+      </Gradient>
+    </Gradient>
   );
 }
 

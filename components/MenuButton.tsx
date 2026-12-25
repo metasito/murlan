@@ -3,7 +3,7 @@ import {
   Pressable, Text, StyleSheet, View,
   ViewStyle, ActivityIndicator, GestureResponderEvent,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Gradient } from "@/components/parts/Gradient";
 import Animated from 'react-native-reanimated';
 import { keyStep } from '@/components/nameFit';
 import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
@@ -111,7 +111,7 @@ export function MenuButton({
         {tone === 'slab' || tone === 'ivory' ? (
           <View style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
             <Animated.View style={sunk}>
-              <LinearGradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: SHADED[tone][2] }]} />
+              <Gradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: SHADED[tone][2] }]} />
               {face}
             </Animated.View>
           </View>

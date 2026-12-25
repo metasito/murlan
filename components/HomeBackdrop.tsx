@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import { roomSeen } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
@@ -29,7 +29,7 @@ function Room({ mode, index, turn, front, pictured }: { mode: HomeMode; index: n
   const covers = useAnimatedStyle(() => ({ opacity: roomSeen(index, turn.get()) }));
   return (
     <Animated.View testID={`home-wall-${mode}`} style={[StyleSheet.absoluteFill, covers]}>
-      <LinearGradient colors={Menu.room[mode]} start={LEFT} end={CORNER} style={StyleSheet.absoluteFill} />
+      <Gradient colors={Menu.room[mode]} angle={CORNERWARDS} style={StyleSheet.absoluteFill} />
       {pictured && <RoomPicture mode={mode} front={front} />}
     </Animated.View>
   );
@@ -73,17 +73,16 @@ export function HomeBackdrop({ mode, turn, warm = false, flight }: { mode: HomeM
           <Room key={way} mode={way} index={i} turn={turn ?? still} front={way === mode} pictured={warm || been.includes(way)} />
         ))}
       </Animated.View>
-      <LinearGradient colors={SIDE_SHADE} locations={SIDE_STOPS} start={LEFT} end={RIGHT} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={FOOT_SHADE} locations={FOOT_STOPS} style={StyleSheet.absoluteFill} />
+      <Gradient colors={SIDE_SHADE} locations={SIDE_STOPS} angle={90} style={StyleSheet.absoluteFill} />
+      <Gradient colors={FOOT_SHADE} locations={FOOT_STOPS} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
 
 /** How much larger the room behind the cards grows as the camera passes through it. */
 const NEARER = 0.46;
-const LEFT = { x: 0, y: 0 };
-const RIGHT = { x: 1, y: 0 };
-const CORNER = { x: 1, y: 1 };
+/** From the head's left corner to the foot's right one, on a phone lying down. */
+const CORNERWARDS = 115;
 /** The words keep a quiet, darker side of the room, and the links a darker foot, whatever its colour. */
 const SIDE_SHADE = [withAlpha(Menu.shade, 0.34), withAlpha(Menu.shade, 0.2), withAlpha(Menu.shade, 0)] as const;
 const SIDE_STOPS = [0, 0.3, 0.55] as const;

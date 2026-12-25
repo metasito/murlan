@@ -13,7 +13,7 @@ import { useBackToClose } from "@/lib/useBackGuard";
 import { useEscapeToClose } from "./useDismissKeys";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
 import { Named, SwitchKey, Volume } from "@/components/SettingsParts";
@@ -179,7 +179,7 @@ export function GameSettingsSheet({
                 {rows}
               </ScrollView>
               {hasMore && (
-                <LinearGradient
+                <Gradient
                   testID="settings-rows-fade"
                   pointerEvents="none"
                   colors={[withAlpha(Enamel.ground, 0), Enamel.ground]}

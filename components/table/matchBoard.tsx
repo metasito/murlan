@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -214,7 +214,7 @@ function Glint({ w, ending }: { w: number; ending: SharedValue<number> }) {
       {sides.map((side, i) => (
         <View key={i} style={[styles.side, side]}>
           <Animated.View style={[styles.side, { left: -side.left, top: ((1 - GLINT.h) * tall) / 2 - side.top, width: GLINT.w * w, height: GLINT.h * tall }, across]}>
-            <LinearGradient colors={GLINT_LIGHT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            <Gradient colors={GLINT_LIGHT} angle={90} style={StyleSheet.absoluteFill} />
           </Animated.View>
         </View>
       ))}

@@ -1,6 +1,6 @@
 import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Animated from "react-native-reanimated";
 import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
@@ -23,9 +23,9 @@ const FACE = {
 /** A piece of black enamel: a name's plate, a notice, a long list's ground; of ivory what somebody says or has chosen, and of the gold button's enamel the one key a row is about. Its size is the caller's, its look is not. */
 export function Slab({ k = 1, corner = CORNER, of = "slab", flat = false, style, testID, children }: { k?: number; corner?: number; of?: keyof typeof FACE; /** Laid into another piece, on no side of its own. */ flat?: boolean; style?: StyleProp<ViewStyle>; testID?: string; children?: ReactNode }) {
   return (
-    <LinearGradient testID={testID} colors={FACE[of]} style={[{ borderRadius: corner * k }, !flat && enamelEdge(of, k), style]}>
+    <Gradient testID={testID} colors={FACE[of]} style={[{ borderRadius: corner * k }, !flat && enamelEdge(of, k), style]}>
       {children}
-    </LinearGradient>
+    </Gradient>
   );
 }
 

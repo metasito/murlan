@@ -22,7 +22,7 @@ import {
 } from "@/lib/timeline/roundEnding";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { RowFigures } from "./matchBoard";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Svg, { Path } from "react-native-svg";
 import { TableText } from "./TableText";
 import {
@@ -268,7 +268,7 @@ export const ScorePill = memo(function ScorePill({
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.rest), pillStyle]} />
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.lifted), pillStyle, liftStyle]} />
       <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle, down && { opacity: Opacity.pressed }]}>
-        <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
+        <Gradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
         <Animated.View
           {...a11yHidden()}
           style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (typeof says !== "string" && says.place !== null ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}

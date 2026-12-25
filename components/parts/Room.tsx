@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { roomCloth, roomShape, type RoomShape } from "@/components/parts/roomCloth";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -46,9 +46,9 @@ export function Room({ mode }: { mode: HomeMode }) {
   const cloth = roomCloth(window).y / window.height;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
-      <LinearGradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />
+      <Gradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />
       <Picture testID={`room-${mode}`} source={INSIDE[mode][shape]()} style={styles.inside} />
-      <LinearGradient colors={CALM[mode]} locations={[0, cloth * CALM_FROM, cloth]} style={StyleSheet.absoluteFill} />
+      <Gradient colors={CALM[mode]} locations={[0, cloth * CALM_FROM, cloth]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
