@@ -28,7 +28,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import type { Card, Player } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { clipOverflow } from "@/lib/platform";
+import { clipOverflow, evenLines } from "@/lib/platform";
 import { Enamel, Font, Motion, motionMs, Spacing } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
 import { boxStyle } from "@/components/boxStyle";
@@ -123,7 +123,7 @@ function Words({ said, landing, layout: { words, k } }: { said: Said; landing: S
         {said.tone === "right" && <Mark of="done" />}
         {said.tone === "wrong" && <Mark of="failed" />}
         <ScrollView testID={answer ? "tutorial-answer" : "tutorial-asks"} style={[styles.lines, { maxHeight: words.most }]} {...a11yHidden()}>
-          <Text style={[styles.said, { fontSize: size, lineHeight: size * LEADING }]}>{said.text}</Text>
+          <Text textBreakStrategy="balanced" style={[styles.said, evenLines, { fontSize: size, lineHeight: size * LEADING }]}>{said.text}</Text>
         </ScrollView>
       </Slab>
     </Animated.View>

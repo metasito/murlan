@@ -318,19 +318,18 @@ export function ProfileScreen() {
       {user && view === "me" && (
         <View style={lying ? [styles.beside, { minHeight: h }] : styles.under}>
           <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} onRename={draft === null ? () => setDraft(user.username) : undefined} />
-          <Animated.View key={draft === null ? "me" : "rename"} entering={draft === null ? entering : undefined} style={[styles.board, lying && { width: w }]}>
-            {draft !== null ? (
-              <>
-                <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
-                <AccountKey word={t("profile.accountDoor")} onPress={() => setAccount(true)} />
-              </>
-            ) : (
-              <>
-                {unproved && <AccountKey word={unproved} onPress={() => setAccount(true)} />}
-                {standing}
-              </>
-            )}
-          </Animated.View>
+          {draft !== null ? (
+            // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
+            <View style={[styles.board, lying && { width: w }]}>
+              <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
+              <AccountKey word={t("profile.accountDoor")} onPress={() => setAccount(true)} />
+            </View>
+          ) : (
+            <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
+              {unproved && <AccountKey word={unproved} onPress={() => setAccount(true)} />}
+              {standing}
+            </Animated.View>
+          )}
         </View>
       )}
       {user && view === "earned" && (
