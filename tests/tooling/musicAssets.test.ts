@@ -72,7 +72,7 @@ test("each FLAC is 48 kHz 16-bit stereo, the WebM's length, and not a silent stu
     const bytes = readFileSync(path.join(repoRoot, "assets", "music", "native", `${track}.flac`));
     const info = streamInfo(bytes);
     assert.deepEqual({ ...info, samples: undefined }, { sampleRate: 48000, channels: 2, bits: 16, samples: undefined }, track);
-    assert.equal(info.samples, 1315611, `${track}.flac is not the loop's 27.408562 s at 48 kHz`);
+    assert.equal(info.samples, 1280000, `${track}.flac is not the loop's eight bars, 26.666667 s at 48 kHz`);
     assert.ok(bytes.length / info.samples > 0.3, `${track}.flac compresses like silence`);
   }
 });

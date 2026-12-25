@@ -8,8 +8,7 @@
 // a typecheck and inaudible to a renderer test.
 //
 // Here rather than in `npm test` because measuring it means decoding Opus, and
-// the only decoder this repo has is a browser — the same route
-// scripts/build-sounds.mjs takes. This is the job that already installs one.
+// the only decoder this repo has is a browser. This is the job that already installs one.
 //
 // iOS and Android ship a second container: the same audio, losslessly
 // re-encoded to 48 kHz FLAC (assets/music/README.md, "The native encode").
@@ -92,8 +91,8 @@ test("the WebM music loops join seamlessly", () => {
   for (const track of TRACKS) {
     const m = measured[track];
     // At or under 1x, the wrap is no larger than the waveform's own ordinary
-    // motion and cannot be heard as a click. The menu loop measured 14.2x
-    // before its crossfade was applied, so this is a live threshold.
+    // motion and cannot be heard as a click. A loop moved by a
+    // millisecond in its ring measured 1.1x, so this is a live threshold.
     expect(
       m.ratioP95,
       `${track} steps ${m.ratioP95.toFixed(2)}x the p95 sample step at the loop join ` +

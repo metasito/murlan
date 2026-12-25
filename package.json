@@ -108,7 +108,6 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "@breezystack/lamejs": "^1.2.7",
     "@expo/env": "^2.5.3",
     "@jest/globals": "^30.5.2",
     "@playwright/test": "^1.64.1",
@@ -143,8 +142,8 @@
     "jest-expo": "~58.0.13",
     "mpg123-decoder": "^1.0.3",
     "patch-package": "^8.0.0",
-    "pngjs": "^3.4.0",
     "playwright": "^1.64.1",
+    "pngjs": "^3.4.0",
     "subset-font": "^2.9.0",
     "typescript": "~6.0.3",
     "typescript7": "npm:typescript@~7.0.2",

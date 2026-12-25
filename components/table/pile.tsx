@@ -532,7 +532,7 @@ export interface PileFlightInput {
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
   timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
   /** `at` is a `performance.now()` ms. */
-  playTrickStart: (at?: number) => void;
+  playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };
   handPoses: HandPoses;
@@ -596,7 +596,7 @@ export function usePileFlight({
   const started = useRef(new Set<string>());
   // Non-null while the winning combination is held on the felt for its beat. Its presence is what
   // tells the pile effect the felt is spoken for.
-  const trickHoldRef = useRef<{ timer: ReturnType<typeof setTimeout>; collect: (soundsAt?: number) => void } | null>(
+  const trickHoldRef = useRef<{ timer: ReturnType<typeof setTimeout>; collect: () => void } | null>(
     null
   );
   const prevComboKeyRef = useRef<string>("");
@@ -648,8 +648,8 @@ export function usePileFlight({
   useLayoutEffect(() => {
     // Clearing the felt and announcing a new trick are one beat, whether it
     // happens now or after the winning cards have been held.
-    const openNewTrick = (at?: number) => {
-      playTrickStart(at);
+    const openNewTrick = () => {
+      playTrickStart();
       setTrick(clearTrick);
     };
 
@@ -669,15 +669,15 @@ export function usePileFlight({
         const dir = seatDirection(trickClosedBy, seating.viewerSeat, seating.players.length);
         const hand = dir === "bottom" ? null : fanCard(dir, trickClosedBy, layout, seating);
         const origin = hand ? { dx: hand.x, dy: hand.y } : layout.seatPoint(dir);
-        const collect = (soundsAt?: number) => {
+        const collect = () => {
           trickHoldRef.current = null;
           takenAs.current = { seat: trickClosedBy, nth: (takenAs.current?.nth ?? 0) + 1 };
           setTrick((t) => sweepTrick(t, origin));
-          openNewTrick(soundsAt);
+          openNewTrick();
         };
         const sweepMs = reduceMotion ? 0 : SWEEP_MS;
         if (!playingOut) holdTurn(performance.now() + TRICK_BEAT_MS + sweepMs);
-        trickHoldRef.current = { timer: setTimeout(() => collect(performance.now() + sweepMs), TRICK_BEAT_MS), collect };
+        trickHoldRef.current = { timer: setTimeout(collect, TRICK_BEAT_MS), collect };
         return;
       }
       openNewTrick();

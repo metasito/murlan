@@ -1,5 +1,5 @@
 // What the web and native engines agree on: each keeps only its own context, clock and loading.
-import type { SoundSpec } from "./soundAssets";
+import { TAKES, type SoundFile, type SoundSpec } from "./soundAssets.ts";
 
 export type Bus = "sfx" | "sting" | "music";
 export type AudioState = "running" | "suspended" | "failed";
@@ -87,6 +87,17 @@ export function cueStart(e: Effect<Pcm>, rate: number, ahead: number | null): { 
 /** From a cue's hit, which is what falls on its `at`, to its end. */
 export function msFromHit(e: Effect<Pcm> | undefined, spec: SoundSpec): number {
   return e ? ((e.buffer.duration - e.hit) * 1000) / (spec.rate ?? 1) : 0;
+}
+
+const lastTake = new Map<SoundFile, SoundFile>();
+
+/** What plays for `file`: the next of its takes that are decoded. In turn, not drawn: a seeded deal is drawn from the same `Math.random`. */
+export function takeOf<B extends Pcm>(effects: ReadonlyMap<SoundFile, Effect<B>>, file: SoundFile): Effect<B> | undefined {
+  const takes = (TAKES[file] ?? [file]).filter((t) => effects.has(t));
+  if (takes.length === 0) return undefined;
+  const take = takes[(takes.indexOf(lastTake.get(file) ?? file) + 1) % takes.length];
+  lastTake.set(file, take);
+  return effects.get(take);
 }
 
 const jitter = (spread: number) => 1 + (Math.random() * 2 - 1) * spread;

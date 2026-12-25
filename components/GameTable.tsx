@@ -198,7 +198,7 @@ const { landed: FRAME_LANDED } = matchEndingOnsets(0);
 const NOBODY: readonly Leaving[] = [];
 const NO_POINTS: Record<string, number> = {};
 const NO_DISCONNECTS: Record<number, { seconds: number; resetKey: string }> = {};
-const trickStart = (at?: number) => event([{ kind: "trickStart" }], at);
+const trickStart = () => event([{ kind: "trickStart" }]);
 
 export interface ExchangeAnnouncementSlot {
   visible: boolean;

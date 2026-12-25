@@ -1,12 +1,12 @@
 /**
  * Fails a simulator screenshot of the table where rotated card edges are aliased: along each
- * straight, tilted run where a card meets the felt, the share of lines whose boundary pixels hold
+ * straight, tilted run where a card meets the cloth, the share of lines whose boundary pixels hold
  * an intermediate blend of the two. A staircase has none; an anti-aliased edge has most.
  * Usage: node tools/ci/edgePixels.mjs <png>...
  */
 import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
-import { decodePng } from "./feltPixels.mjs";
 
 export const SOFT_MIN = 0.4;
 const MIN_LINES = 100;
@@ -16,6 +16,64 @@ const DRIFT_MIN = 2;
 const GAP_MAX = 4;
 const BLEND = [0.15, 0.85];
 const [OTHER, CARD, FELT] = [0, 1, 2];
+
+const paeth = (a, b, c) => {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+};
+
+export function decodePng(buffer) {
+  let offset = 8;
+  let header = null;
+  const idat = [];
+  while (offset < buffer.length) {
+    const length = buffer.readUInt32BE(offset);
+    const type = buffer.toString("latin1", offset + 4, offset + 8);
+    const body = buffer.subarray(offset + 8, offset + 8 + length);
+    if (type === "IHDR") header = body;
+    if (type === "IDAT") idat.push(body);
+    if (type === "IEND") break;
+    offset += 12 + length;
+  }
+  if (!header) throw new Error("no IHDR");
+  const width = header.readUInt32BE(0);
+  const height = header.readUInt32BE(4);
+  const [depth, colour, , , interlace] = header.subarray(8);
+  const channels = { 2: 3, 6: 4 }[colour];
+  if (depth !== 8 || !channels || interlace !== 0) {
+    throw new Error(`unsupported PNG: depth ${depth}, colour type ${colour}, interlace ${interlace}`);
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const rows = new Uint8Array(stride * height);
+  for (let y = 0; y < height; y += 1) {
+    const filter = raw[y * (stride + 1)];
+    const src = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const predict = [
+      () => 0,
+      (a) => a,
+      (a, b) => b,
+      (a, b) => (a + b) >> 1,
+      paeth,
+    ][filter];
+    if (!predict) throw new Error(`row ${y}: unknown filter ${filter}`);
+    for (let i = 0; i < stride; i += 1) {
+      const a = i >= channels ? rows[y * stride + i - channels] : 0;
+      const b = y > 0 ? rows[(y - 1) * stride + i] : 0;
+      const c = y > 0 && i >= channels ? rows[(y - 1) * stride + i - channels] : 0;
+      rows[y * stride + i] = (src[i] + predict(a, b, c)) & 0xff;
+    }
+  }
+  const data = new Uint8Array(width * height * 4);
+  for (let p = 0; p < width * height; p += 1) {
+    data.set(rows.subarray(p * channels, p * channels + 3), p * 4);
+    data[p * 4 + 3] = channels === 4 ? rows[p * channels + 3] : 255;
+  }
+  return { width, height, data };
+}
 
 function classify([r, g, b]) {
   const [lo, hi] = [Math.min(r, g, b), Math.max(r, g, b)];
