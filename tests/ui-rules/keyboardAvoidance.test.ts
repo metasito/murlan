@@ -23,6 +23,7 @@ function screenSources(): [string, string][] {
 
 const MENU_LAYOUT = "components/MenuLayout.tsx";
 const ACCOUNT_PAGE = "components/AccountPage.tsx";
+const FORM_FIELD = "components/FormField.tsx";
 
 const openingTags = (src: string) => jsxTags(blankComments(src)).filter((t) => !t.isClose);
 const renders = (src: string, name: string) => openingTags(src).some((t) => t.name === name);
@@ -47,9 +48,19 @@ function trustedWrappers(sources: [string, string][]): string[] {
   return ["KeyboardAvoidingView", "MenuLayout", "MenuFrame", ...(accountPage && renders(accountPage[1], "MenuLayout") ? ["AccountPage"] : [])];
 }
 
-/** Files rendering a <TextInput>, by tag name, so a <TextInputFoo> is not one. */
+/** What a TextInput is called where a form puts one: itself, and every part of FormField.tsx that renders one. */
+function textInputs(sources: [string, string][]): string[] {
+  const parts = sources.find(([file]) => file === FORM_FIELD)?.[1].split(/^export (?=function )/m).slice(1) ?? [];
+  return ["TextInput", ...parts.filter((part) => renders(part, "TextInput")).map((part) => /^function (\w+)/.exec(part)![1])];
+}
+
+/**
+ * Files rendering a text field, by tag name, so a <TextInputFoo> is not one. FormField.tsx is a
+ * part and no screen: whoever renders one of its fields is judged in its place.
+ */
 function filesWithTextInput(sources: [string, string][]): [string, string][] {
-  return sources.filter(([, src]) => renders(src, "TextInput"));
+  const fields = textInputs(sources);
+  return sources.filter(([file, src]) => file !== FORM_FIELD && fields.some((field) => renders(src, field)));
 }
 
 function uncovered(sources: [string, string][]): string[] {
@@ -91,6 +102,16 @@ describe("no text field is left under the keyboard", () => {
     const insideAccount: [string, string] = ["app/plant.tsx", "export default () => <AccountPage><TextInput value={v} /></AccountPage>;"];
     assert.deepEqual(uncovered([aware, account("<View>{children}</View>"), insideAccount]), ["app/plant.tsx"]);
     assert.deepEqual(uncovered([aware, account("<MenuLayout>{children}</MenuLayout>"), insideAccount]), []);
+  });
+
+  test("a field out of FormField.tsx is judged where it is rendered", () => {
+    const layout: [string, string] = [MENU_LAYOUT, "<KeyboardAvoidingView><ScrollView automaticallyAdjustKeyboardInsets /></KeyboardAvoidingView>"];
+    const parts: [string, string] = [FORM_FIELD, "export function Label() {\n  return <Text />;\n}\nexport function Mail() {\n  return <TextInput />;\n}\n"];
+    const plant = (body: string): [string, string] => ["app/plant.tsx", `export default () => ${body};`];
+    assert.deepEqual(uncovered([layout, parts, plant("<View><Mail /></View>")]), ["app/plant.tsx"]);
+    assert.deepEqual(uncovered([layout, parts, plant("<MenuLayout><Mail /></MenuLayout>")]), []);
+    assert.deepEqual(uncovered([layout, parts, plant("<View><Label /></View>")]), []);
+    assert.ok(textInputs(screenSources()).includes("EmailInput"), "FormField.tsx's own field is not found");
   });
 
   test("every screen with a text field renders it inside a keyboard-aware wrapper", () => {

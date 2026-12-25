@@ -14,8 +14,8 @@ const WORD = 22;
 const SENTENCE = 17;
 const SENTENCE_LINES = 2;
 
-/** Home's button as it is set: `sentence` where it says more than the one word for play. */
-export const actionSet = (text: string, sentence: boolean, k: number): ActionWas => ({ text, size: (sentence ? SENTENCE : WORD) * k, lines: sentence ? SENTENCE_LINES : 1 });
+/** Home's button as it is set. */
+export const actionSet = (text: string, k: number): ActionWas => (text.includes(" ") ? { text, size: SENTENCE * k, lines: SENTENCE_LINES } : { text, size: WORD * k, lines: 1 });
 
 /** Home's one button: the thing the card in front does. It goes into the room with the camera, which draws it from then on. */
 export function HomeActionButton({

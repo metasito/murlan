@@ -194,7 +194,6 @@ export const sq: Record<keyof typeof en, string> = {
   "recover.codePlaceholder": "Ngjit kodin këtu",
   "recover.codeA11yLabel": "Kodi i rivendosjes",
   "recover.newPasswordLabel": "Fjalëkalimi i ri",
-  "recover.resetSubmit": "Rivendos fjalëkalimin",
   "recover.resetSaving": "Duke ruajtur…",
   "recover.missingFields": "Shkruaj kodin dhe një fjalëkalim të ri",
   "recover.resetFailed": "Fjalëkalimi nuk u rivendos dot. Provo sërish.",
@@ -312,7 +311,7 @@ export const sq: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------- offlineBanner.*
   "home.serverSilent": "Serveri nuk përgjigjet",
   "offlineBanner.text": "Pa internet",
-  "offlineBanner.homeBody": "Mund të luash kundër bot-ëve derisa të kthehet lidhja.",
+  "offlineBanner.homeBody": "Ndërkohë mund të luash kundër bot-ëve.",
 
   // -------------------------------------------------------- sessionReplaced.*
   "sessionReplaced.title": "Seanca u hap diku tjetër",

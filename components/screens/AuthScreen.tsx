@@ -1,10 +1,10 @@
 import React, { useState, useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { AccountKeys, AccountPage, AccountSaid, lowPage, PasswordField } from "@/components/AccountPage";
+import { AccountKeys, AccountPage, AccountSaid, PasswordField } from "@/components/AccountPage";
 import { useAuth } from "@/context/AuthContext";
 import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { FormField, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
+import { EmailInput, FormField, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
 import { usePage } from "@/components/pageFrame";
 import { MenuButton } from "@/components/MenuButton";
@@ -39,6 +39,9 @@ function Consent() {
   );
 }
 
+/** A page lying down lower than this has not room for three fields, their key and the consent under each other. */
+const THREE_FIELDS = 360;
+
 type Tab = "login" | "register";
 
 /** Whether registration signed this device in — see AuthContext.register. */
@@ -48,19 +51,21 @@ interface CheckEmailState {
 
 export function AuthScreen() {
   const { t } = useTranslation();
-  const low = lowPage(usePage());
-  const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
-  const emailHint = useA11yHint(t("auth.emailA11yHint"));
+  const page = usePage();
   const { login, register, user } = useAuth();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
   const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
+  const across = tab === "register" && page.lying && page.h < THREE_FIELDS;
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [unseen, setUnseen] = useState(false);
   const errors = useFormErrors(["username", "email", "password"]);
+  // Each field gives its own reason to a reader, wherever the page shows it: a swipe onto a field gives it no focus.
+  const usernameHint = useA11yHint(errors.fields.username || t("auth.usernameA11yHint"));
+  const emailHint = useA11yHint(errors.fields.email || t("auth.emailA11yHint"));
   // Seeded from the query param components/screens/RecoverScreen.tsx returns through, once — a
   // later re-render (a field edit, a tab switch) must not resurrect it after
   // the handler below clears it.
@@ -68,9 +73,9 @@ export function AuthScreen() {
     params.notice === "passwordReset" ? t("auth.passwordResetNotice") : null
   );
   const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
-  /** The rule of the field last typed in, in the place of what the page is for: nothing moves as it comes. */
-  const [rule, setRule] = useState<"username" | "password" | null>(null);
-  const says = (field: typeof rule) => setRule(tab === "register" ? field : null);
+  /** The field last typed in, whose rule stands in the place of what the page is for: nothing moves as it comes. */
+  const [asked, setAsked] = useState<"username" | "email" | "password" | null>(null);
+  const says = (field: typeof asked) => setAsked(tab === "register" ? field : null);
   const emailRef = useRef<TextInputInstance>(null);
   const pwdRef = useRef<TextInputInstance>(null);
   const usernameReturn = useReturnFocuses(tab === "register" ? emailRef : pwdRef);
@@ -133,12 +138,17 @@ export function AuthScreen() {
         { value: "register", label: t("auth.tabRegister") },
       ]}
       value={tab}
-      onChange={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setRule(null); }}
+      onChange={(next: Tab) => { setTab(next); errors.dismiss(); setNotice(null); setAsked(null); }}
     />
   );
 
-  const why = rule && !errors.bad(rule)
-    ? t(rule === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: rule === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })
+  // Two to a line there is no room under a field: why it was refused is said over them all.
+  const refusal = across ? (asked && errors.fields[asked]) || Object.values(errors.fields).find(Boolean) : undefined;
+  const under = (field: keyof typeof errors.fields) => ({ error: across ? undefined : errors.fields[field], refused: errors.fields[field] });
+  const why = refusal
+    ? refusal
+    : asked && asked !== "email" && !errors.bad(asked)
+    ? t(asked === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: asked === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })
     : reason
       ? reason.key === "auth.joinCodeKept"
         ? t(reason.key, reason.params)
@@ -176,10 +186,10 @@ export function AuthScreen() {
   );
   const failed = errors.form !== null || Object.keys(errors.fields).length > 0;
   return (
-    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} wide={tab === "register" && low}>
+    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} alert={!!refusal} lines={tab === "register" && (across || !failed) ? 2 : 1} wide={across}>
       {notice && <FormNotice tone="success" text={notice} />}
-      <FormRow across={tab === "register" && low}>
-        <FormField label={t("auth.usernameLabel")} icon="person-outline" error={errors.fields.username}>
+      <FormRow across={across}>
+        <FormField label={t("auth.usernameLabel")} icon="person-outline" {...under("username")}>
           <TextInput
             style={fieldStyles.labelled}
             value={username}
@@ -197,19 +207,15 @@ export function AuthScreen() {
           {usernameHint.node}
         </FormField>
         {tab === "register" && (
-          <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
-            <TextInput
+          <FormField label={t("auth.emailLabel")} icon="mail-outline" {...under("email")}>
+            <EmailInput
               ref={emailRef}
-              style={fieldStyles.labelled}
               value={email}
               onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
               autoComplete="email"
               textContentType="emailAddress"
               {...emailReturn}
-              onFocus={() => says(null)}
+              onFocus={() => says("email")}
               accessibilityLabel={t("auth.emailLabel")}
               {...emailHint.props}
               {...a11yInvalid(errors.bad("email"))}
@@ -220,8 +226,8 @@ export function AuthScreen() {
         <PasswordField
           ref={pwdRef}
           label={t("auth.passwordLabel")}
-          hint={tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint")}
-          error={errors.fields.password}
+          hint={errors.fields.password || (tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint"))}
+          {...under("password")}
           invalid={errors.bad("password")}
           value={password}
           onChangeText={(v) => { setPassword(v); errors.dismiss(); }}
@@ -231,12 +237,12 @@ export function AuthScreen() {
           onFocus={() => says("password")}
           onSeen={setUnseen}
         />
-        {tab === "register" && low && submit}
+        {across && submit}
       </FormRow>
       {errors.form && <FormNotice tone="error" text={errors.form} />}
       {tab === "register" ? (
         <>
-          {!low && submit}
+          {!across && submit}
           <Consent />
         </>
       ) : (

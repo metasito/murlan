@@ -66,7 +66,7 @@ test("account recovery — verify a fresh address, then reset a forgotten passwo
   const resetToken = await readMailToken(email, copy["mail.resetSubject"]);
   await page.getByRole("textbox", { name: "Codice di reimpostazione" }).fill(resetToken);
   await page.getByRole("textbox", { name: "Nuova password" }).fill(newPassword);
-  await page.getByRole("button", { name: "Reimposta password" }).click();
+  await page.getByRole("button", { name: copy["common.save"], exact: true }).click();
 
   // reset-password mints no session (design doc) — back to sign-in, with the
   // notice, never straight into the app.

@@ -1,5 +1,5 @@
 import React, { type ComponentProps, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CARD_TALL, homeLayout } from "@/components/homeCardField";
@@ -8,6 +8,7 @@ import { fitSize } from "@/components/nameFit";
 import type { Flight } from "@/components/parts/camera";
 import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
 import { GoldButton } from "@/components/parts/GoldButton";
+import { Mark } from "@/components/parts/Note";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useTextRoom } from "@/components/textRoom";
 import { tallRoom } from "@/components/textRoomModel";
@@ -26,7 +27,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { teamForSeat } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { Motion } from "@/lib/theme";
+import { Font, Menu, Motion, Spacing } from "@/lib/theme";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 import { boxStyle } from "@/components/boxStyle";
 
@@ -94,6 +95,7 @@ export function HubRoom({
   const typed = code.length === ROOM_CODE_LENGTH;
   const reduceMotion = usePrefersReducedMotion();
   const why = t("onlineLobby.roomCodeA11yHint");
+  const words = WRONG * Math.max(1, k);
   return (
     <RoomStage
       mode="friends"
@@ -139,7 +141,14 @@ export function HubRoom({
       ) : null}
       {!typed || wrong ? (
         <Arriving beat="words" x={join.hint.x} y={join.hint.y} style={[styles.notice, { width: join.hint.w, height: join.hint.h }]}>
-          <RoomWords k={k} role={wrong ? "alert" : undefined}>{wrong ?? why}</RoomWords>
+          {wrong ? (
+            <View style={styles.wrong}>
+              <Mark of="wrong" />
+              <Text accessibilityRole="alert" numberOfLines={2} style={[styles.wrongWords, { fontSize: words, lineHeight: words * WRONG_LEADING }]}>{wrong}</Text>
+            </View>
+          ) : (
+            <RoomWords k={k}>{why}</RoomWords>
+          )}
         </Arriving>
       ) : null}
       {notice ? <View style={[styles.at, styles.notice, { left: layout.notice.x, top: layout.notice.y, width: layout.notice.w, minHeight: layout.notice.h }]}>{notice}</View> : null}
@@ -147,8 +156,13 @@ export function HubRoom({
   );
 }
 
+const WRONG = 16;
+const WRONG_LEADING = 1.25;
+
 const styles = StyleSheet.create({
   at: { position: "absolute" },
   notice: { justifyContent: "center" },
   fill: { flex: 1 },
+  wrong: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm },
+  wrongWords: { flexShrink: 1, fontFamily: Font.title, color: Menu.words },
 });

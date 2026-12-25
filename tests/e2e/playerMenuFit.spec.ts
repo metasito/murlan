@@ -37,6 +37,7 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
   test.setTimeout(2 * 60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route(/\/api\/friends(\?|$)/, (route) => route.fulfill({ json: [FRIEND] }));
+  await page.route(/\/api\/friends\/[^/]+\/record/, (route) => route.fulfill({ json: { won: 0, lost: 0 } }));
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("report"));
   const found: string[] = [];

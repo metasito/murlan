@@ -19,9 +19,9 @@ const COLUMN = { one: 400, two: 540 };
 const FACE_UPRIGHT = 84;
 /** A page lying down this low has its keys, and a form of three fields or more its fields, beside each other. */
 const LOW = 270;
-const LINE_H = 22;
+const LINE_H = 24;
 
-export const lowPage = ({ lying, h }: Page): boolean => lying && h < LOW;
+const lowPage = ({ lying, h }: Page): boolean => lying && h < LOW;
 
 /** Who a name is at the table, who turns up as the name is typed; until there is one, the jester keeps the place. */
 function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {
@@ -35,12 +35,16 @@ function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {
 
 /**
  * Every screen about an account: whose it is, large, and beside them in the room itself what is asked, in one column.
- * `words` is what the figure says about it, `wide` a column with room for two fields side by side.
+ * `words` is what the figure says about it, and `lines` what those may come to, so that nothing moves as they change; `wide` a column with room for two fields side by side.
  */
-export function AccountPage({ title, tabs, room, name = "", mood, words, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; wide?: boolean; children: ReactNode }) {
+export function AccountPage({ title, tabs, room, name = "", mood, words, alert = false, lines = 1, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; /** The words are why the form was refused. */ alert?: boolean; lines?: number; wide?: boolean; children: ReactNode }) {
   const page = usePage();
   const { lying, spare } = page;
-  const said = words !== undefined && <Text style={[styles.words, !lying && styles.wordsBeside]}>{words}</Text>;
+  const said = words !== undefined && (
+    <View style={[styles.says, { minHeight: lines * LINE_H }, !lying && styles.wordsBeside]}>
+      <Text style={styles.words} accessibilityRole={alert ? "alert" : undefined} accessibilityLiveRegion={alert ? "polite" : undefined}>{words}</Text>
+    </View>
+  );
   return (
     <MenuLayout room={room} open header={<ScreenHeader title={title} tabs={tabs} />}>
       <View style={[styles.page, lying && styles.lying]}>
@@ -81,7 +85,7 @@ export function AccountKeys({ children }: { children: ReactNode }) {
 }
 
 /** A password, unseen until its eye is pressed. */
-export function PasswordField({ label, hint, error, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
+export function PasswordField({ label, hint, error, refused, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; refused?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -91,7 +95,7 @@ export function PasswordField({ label, hint, error, invalid, ref, onSeen, ...inp
     onSeen?.(focused && shown);
   };
   return (
-    <FormField label={label} icon="lock-closed-outline" error={error}>
+    <FormField label={label} icon="lock-closed-outline" error={error} refused={refused}>
       <TextInput
         autoCapitalize="none"
         returnKeyType="done"
@@ -133,7 +137,8 @@ const styles = StyleSheet.create({
   columnUpright: { flexGrow: 0, width: "100%", alignSelf: "center" },
   introduced: { flexDirection: "row", alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
   words: { fontFamily: Font.title, fontSize: FontSize.lg, lineHeight: LINE_H, color: Menu.words },
-  wordsBeside: { flex: 1 },
+  says: { justifyContent: "flex-end" },
+  wordsBeside: { flex: 1, justifyContent: "center" },
   told: { gap: Spacing.md },
   sentence: { gap: Spacing.xs },
   title: { ...Type.heading, color: Menu.words },
