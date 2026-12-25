@@ -17,7 +17,7 @@ import { OwnCard } from "@/components/parts/OwnCard";
 import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
 import { Placing } from "@/components/PlaceMedal";
-import { SettingsModal } from "@/components/SettingsModal";
+import { SettingsSlot } from "@/components/menuSlots";
 import { useRoomMode } from "@/components/roomMode";
 import { Strip } from "@/components/parts/Strip";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
@@ -339,7 +339,7 @@ export function ProfileScreen() {
           </Answered>
         </Animated.View>
       )}
-      {account && <SettingsModal visible first="help" room={room} onClose={() => setAccount(false)} />}
+      {account && <SettingsSlot visible first="help" room={room} onClose={() => setAccount(false)} />}
     </MenuLayout>
   );
 }

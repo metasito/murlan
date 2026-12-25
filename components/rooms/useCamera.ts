@@ -4,7 +4,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { router, type Href } from "expo-router";
 import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { awaitReturn, backHome, diveToTable, land, rises, takeRise, type RoomDraft } from "@/components/rooms/flightPlan";
+import { awaitReturn, backHome, diveToTable, keepDraft, keptDraft, land, rises, takeRise, type Landing, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { useSystemBack } from "@/lib/useBackGuard";
@@ -36,9 +36,8 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   /** Whose card the camera goes through, to a table or up from one. */
   const [passing, setPassing] = useState<HomeMode | null>(null);
   const last = useRef<HomeMode>("offline");
-  const draft = useRef<RoomDraft | null>(null);
-  /** What was pressed in the room before the camera had arrived. */
-  const asked = useRef({ start: false, back: false });
+  /** What was pressed in the room before its own screen was there. */
+  const asked = useRef<Omit<Landing, "draft"> & Partial<Pick<Landing, "draft">>>({ start: false, back: false });
   const waiting = useRef<(() => void) | null>(null);
 
   const fly = useCallback(
@@ -72,7 +71,8 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
           fly(-1, home);
           return;
         }
-        if (draft.current) land({ draft: draft.current, start: asked.current.start });
+        const { draft } = asked.current;
+        if (draft) land(Object.assign(asked.current, { draft }));
         router.push(ROOM_AT[last.current]);
       }), CAMERA_MS.drawn
     );
@@ -151,7 +151,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
       router.push(ROOM_AT[mode]);
       return;
     }
-    asked.current = { start: false, back: false };
+    asked.current = { draft: keptDraft(mode), start: false, back: false };
     to.set("room");
     setTrip({ mode, way: "in" });
   };
@@ -161,7 +161,8 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     else if (trip.way === "out") waiting.current = press;
   };
   const onDraft = useCallback((set: RoomDraft) => {
-    draft.current = set;
+    keepDraft(set);
+    asked.current.draft = set;
   }, []);
   const onStart = useCallback(() => {
     asked.current.start = true;

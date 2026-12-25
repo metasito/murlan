@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import { takeLanding, toTable } from "@/components/rooms/flightPlan";
+import { landingOf, toTable } from "@/components/rooms/flightPlan";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
+import { useKeptStart, usePressedBefore, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
 import { TableRoom } from "@/components/rooms/TableRoom";
 import { useTableSetup, type LocalMode } from "@/components/rooms/useTableSetup";
 import { leaveScreen } from "@/lib/goHome";
@@ -14,8 +14,9 @@ export function LobbyScreen() {
   const { t } = useTranslation();
   const { mode: asked, after } = useLocalSearchParams<{ mode: "bot" | "local"; after?: "lesson" }>();
   const mode: LocalMode = asked === "bot" ? "offline" : "passAndPlay";
-  const [landing] = useState(takeLanding);
-  const setup = useTableSetup(mode, landing && "table" in landing.draft ? landing.draft.table : undefined);
+  const [landing] = useState(() => landingOf(mode));
+  const setup = useTableSetup(mode, landing?.draft.table);
+  const pressed = usePressedBefore(landing, (draft) => setup.adopt(draft.table));
   const { setupGame, hasSavedGame, bootSettled } = useLocalSession();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
@@ -41,10 +42,10 @@ export function LobbyScreen() {
     });
   };
 
-  useKeptStart(landing?.start ?? false, bootSettled, start);
+  useKeptStart(pressed.start, bootSettled, start);
   const { players, gameMode, matchLength } = setup;
   const back = useRoomBack({ mode, table: { players, gameMode, matchLength } }, landing !== null, leaveScreen);
-  useRoomLeaving(back, landing !== null);
+  useRoomLeaving(back, landing !== null, pressed.back);
 
   return (
     <RoomScreen fades={after === "lesson"}>

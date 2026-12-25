@@ -6,14 +6,11 @@
 // player actually experiences: that the table says so instead of silently
 // freezing, and that it clears itself once the socket is back.
 //
-// Going offline necessarily fails the socket's reconnects. The fixture watches
-// this spec's own context too, and matches what going offline raises exactly
-// (`isExpectedNoise`); the collector below skips the whole offline window.
+// Going offline necessarily fails the socket's reconnects; `isExpectedNoise` matches exactly what that raises.
 
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { test, expect, isExpectedNoise } from "./fixtures";
-import { dismissStartAnnouncement, openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
-import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
+import { test, expect } from "./fixtures";
+import { dismissStartAnnouncement } from "./helpers/navigation";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
 import { sweepSizes } from "./helpers/tapTargets";
 import { openOnlineTable } from "./helpers/onlineTable";
@@ -115,131 +112,15 @@ async function expectRetryFits(page: Page) {
   await settled(page, 2_000);
 }
 
-async function sitWithBots(page: Page, baseURL: string) {
-  await openApp(page, baseURL);
-  await registerNewAccount(page, uniqueUsername("e2erec"));
-  await goToOnlineLobby(page);
-  await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
-  await fillWithBotsAndStart(page);
-  await expect(page.getByTestId("game-table")).toBeVisible();
-}
-
-test("online — a dropped connection says so, and the table comes back", async ({
-  browser,
-  baseURL,
-}) => {
-  test.setTimeout(4 * 60_000);
-
-  const context = await browser.newContext({ locale: "it-IT" });
-  const page: Page = await context.newPage();
-  await page.emulateMedia({ reducedMotion: "reduce" });
-
-  // Everything the browser reports while the network is up. The offline window
-  // is excluded on purpose — a failed socket connection is the thing under
-  // test, not a defect.
-  let networkDown = false;
-  const errors: string[] = [];
-  page.on("console", (msg) => {
-    if (networkDown) return;
-    if (msg.type() !== "error" && msg.type() !== "warning") return;
-    if (isExpectedNoise(msg.text(), msg.location().url)) return;
-    errors.push(`console.${msg.type()}: ${msg.text()}`);
-  });
-  page.on("pageerror", (err) => {
-    if (networkDown) return;
-    errors.push(`pageerror: ${err.message}`);
-  });
-
-  // Routed from the first document: the route is installed by an init script,
-  // and engine.io-client keeps the WebSocket it found when it loaded.
-  const held: WebSocketRoute[] = [];
-  let holding = false;
-  let pressed = false;
-
-  try {
-    await page.routeWebSocket(/socket\.io/, (ws) => {
-      if (holding) held.push(ws);
-      if (!holding || pressed) ws.connectToServer();
-    });
-    await sitWithBots(page, baseURL!);
-    const table = page.locator('[data-testid="game-table"]');
-
-    const greyOf = () =>
-      page.evaluate((ids) => {
-        const seen = ids.map((id) => {
-          const el = document.querySelector(`[data-testid="${id}"]`);
-          return el ? getComputedStyle(el).filter : "missing";
-        });
-        return new Set(seen).size === 1 ? seen[0] : ids.map((id, i) => `${id}: ${seen[i]}`).join("; ");
-      }, ["table-felt", "game-top-bar", "score-pill-layer", "control-rail-layer", "game-table"]);
-    expect(await greyOf(), "a live table is not grey").toBe("none");
-
-    networkDown = true;
-    await context.setOffline(true);
-
-    // The whole point: a disconnect is a speed bump, not a cliff. The
-    // player is told, and the table stays on screen rather than being replaced
-    // by an error or left silently frozen.
-    await expect(page.getByTestId("link-down").getByText(RECONNECTING)).toBeVisible({ timeout: 45_000 });
-    await expect(table).toBeVisible();
-    expect(await greyOf(), "the table holds its breath, with no fade under reduced motion").toBe(GREY);
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-
-    const retry = page.getByRole("button", { name: `${LOST}, ${RETRY}` });
-    await expect(retry, "still down past the give-up, the slab offers Riprova").toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("link-down").getByText(LOST)).toBeVisible();
-    expect(await greyOf(), "the table stays grey once it gives up").toBe(GREY);
-    await sweepSizes(page, "the lost link's slab", [], [`${LOST}, ${RETRY}`]);
-    await expect(page.getByTestId("btn-gioca"), "GIOCA keeps its place").toBeVisible();
-    const box = (await page.getByTestId("btn-retry").boundingBox())!;
-    const viewport = page.viewportSize()!;
-    expect(Math.min(box.width, box.height), "a thumb-sized key").toBeGreaterThanOrEqual(44);
-    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
-    const cards = await page.locator(HAND_CARD_BOXES).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
-    expect(cards.length, "a hand to stand clear of").toBeGreaterThan(0);
-    expect(cards.filter((c) => box.x < c.x + c.width && c.x < box.x + box.width && box.y < c.y + c.height && c.y < box.y + box.height), "over the cloth, never over the hand").toEqual([]);
-
-    await setDeviceOffline(context, page, true);
-    await expect(page.getByTestId("link-down").getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
-    await expect(page.getByTestId("offline-banner"), "the slab off the table yields to the table").toHaveCSS("opacity", "0");
-    // The app keeps its own retry going under the give-up, one every 5 s at most, and an attempt of
-    // its own reaching the server would bring the table back before Riprova is pressed, taking the
-    // button with it. An attempt starts no other until it fails, and a socket left unconnected here
-    // fails only at socket.io's 20 s `timeout`, so the press waits for the app's attempt to be held:
-    // what reaches the server after the press is Riprova's. Held before the network is back, or one
-    // let through a moment earlier could still open once it is.
-    holding = true;
-    await expect.poll(() => held.length, { message: "the app's own attempt, held", timeout: 10_000 }).toBe(1);
-    await setDeviceOffline(context, page, false);
-    networkDown = false;
-
-    // Back inside the server's grace window, so the seat was never vacated: the
-    // table says so, lets go of the grey and is the same table.
-    pressed = true;
-    await Promise.all([
-      // Watched from before the press: the pill may say it for a few frames only.
-      expectPlate(page, BACK, BACK_PAINT, 30_000),
-      retry.click().then(() => expect.poll(() => held.length, "Riprova opens a socket of its own").toBe(2)),
-    ]);
-    await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeHidden({ timeout: 10_000 });
-    await expect(page.getByTestId("btn-retry"), "Riprova goes with the lost link").toHaveCount(0);
-    await expect(page.getByTestId("btn-gioca"), "GIOCA is there with the link").toBeVisible();
-    expect(await greyOf(), "the colour comes back").toBe("none");
-    await expect(table).toBeVisible();
-
-    expect(errors, "no console errors/warnings outside the offline window").toEqual([]);
-  } finally {
-    await context.close();
-  }
-});
-
 /** The link of one page to the server: cut and let back at once, not at the pace a ping times out. */
-async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; mend: () => Promise<void> }> {
+async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; mend: () => Promise<void>; held: () => number; opened: () => number; letNew: () => void }> {
   const open = new Set<WebSocketRoute>();
   // Held rather than refused: an attempt left alone fails only at socket.io's own `timeout`, longer than a vote is open.
   const waiting: WebSocketRoute[] = [];
   let down = false;
+  let opened = 0;
   await page.routeWebSocket(/socket\.io/, (ws) => {
+    opened++;
     open.add(ws);
     if (down) waiting.push(ws);
     else ws.connectToServer();
@@ -256,7 +137,70 @@ async function cuttable(page: Page): Promise<{ cut: () => Promise<void>; mend: (
       for (const ws of waiting.splice(0)) ws.connectToServer();
       await expect(page.getByTestId("link-down").getByText(RECONNECTING)).toBeHidden({ timeout: 30_000 });
     },
+    held: () => waiting.length,
+    opened: () => opened,
+    /** What is held stays held: only an attempt opened from now on reaches the server. */
+    letNew: () => void (down = false),
   };
+}
+
+/** The table while its link is down, past the give-up and back by Riprova, all inside the server's grace. */
+async function lostAndRetried(page: Page, link: Awaited<ReturnType<typeof cuttable>>) {
+  const table = page.locator('[data-testid="game-table"]');
+  const down = page.getByTestId("link-down");
+  const greyOf = () =>
+    page.evaluate((ids) => {
+      const seen = ids.map((id) => {
+        const el = document.querySelector(`[data-testid="${id}"]`);
+        return el ? getComputedStyle(el).filter : "missing";
+      });
+      return new Set(seen).size === 1 ? seen[0] : ids.map((id, i) => `${id}: ${seen[i]}`).join("; ");
+    }, ["table-felt", "game-top-bar", "score-pill-layer", "control-rail-layer", "game-table"]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await greyOf(), "a live table is not grey").toBe("none");
+  await link.cut();
+  await expect(table).toBeVisible();
+  expect(await greyOf(), "the table holds its breath, with no fade under reduced motion").toBe(GREY);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  const retry = page.getByRole("button", { name: `${LOST}, ${RETRY}` });
+  await expect(retry, "still down past the give-up, the slab offers Riprova").toBeVisible({ timeout: 30_000 });
+  await expect(down.getByText(LOST)).toBeVisible();
+  // The slab lands at a scale of its own.
+  await settled(page, 2_000);
+  expect(await greyOf(), "the table stays grey once it gives up").toBe(GREY);
+  await sweepSizes(page, "the lost link's slab", [], [`${LOST}, ${RETRY}`]);
+  await expect(page.getByTestId("btn-gioca"), "GIOCA keeps its place").toBeVisible();
+  const box = (await page.getByTestId("btn-retry").boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(Math.min(box.width, box.height), "a thumb-sized key").toBeGreaterThanOrEqual(44);
+  expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width && box.y + box.height <= viewport.height, "on screen").toBe(true);
+  const cards = await page.locator(HAND_CARD_BOXES).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect));
+  expect(cards.length, "a hand to stand clear of").toBeGreaterThan(0);
+  expect(cards.filter((c) => box.x < c.x + c.width && c.x < box.x + box.width && box.y < c.y + c.height && c.y < box.y + box.height), "over the cloth, never over the hand").toEqual([]);
+
+  await setDeviceOffline(page.context(), page, true);
+  await expect(down.getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
+  await expect(page.getByTestId("offline-banner"), "the slab off the table yields to the table").toHaveCSS("opacity", "0");
+  await setDeviceOffline(page.context(), page, false);
+  await expect(retry, "the key is back, alone").toHaveCount(1);
+
+  // The app keeps its own retry going under the give-up, and an attempt of its own reaching the server would take
+  // Riprova away before it is pressed. It opens no other while one hangs, so with one held what gets through is Riprova's.
+  await expect.poll(link.held, { message: "the app's own attempt, held", timeout: 10_000 }).toBeGreaterThan(0);
+  const before = link.opened();
+  link.letNew();
+  await Promise.all([
+    // Watched from before the press: the pill may say it for a few frames only.
+    expectPlate(page, BACK, BACK_PAINT, 30_000),
+    retry.click().then(() => expect.poll(link.opened, "Riprova opens a socket of its own").toBe(before + 1)),
+  ]);
+  await expect(page.getByTestId("notice-turn").getByText(BACK)).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByTestId("btn-retry"), "Riprova goes with the lost link").toHaveCount(0);
+  await expect(page.getByTestId("btn-gioca"), "GIOCA is there with the link").toBeVisible();
+  expect(await greyOf(), "the colour comes back").toBe("none");
+  await expect(table).toBeVisible();
 }
 
 const handOf = (page: Page) => page.locator(HAND_CARDS).evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label")!, box: el.getBoundingClientRect() })).sort((a, b) => a.box.x - b.box.x).map(({ name, box }) => ({ name, x: box.x + box.width / 2, y: box.y + box.height / 2 })));
@@ -292,8 +236,8 @@ async function handAnswers(page: Page) {
 
 const motion = (pages: Page[], reducedMotion: "reduce" | "no-preference") => Promise.all(pages.map((page) => page.emulateMedia({ reducedMotion })));
 
-// One match, because a match is what costs the time here. Four accounts: two links are lost over the same half minute, and one player left ends the match.
-test("a match keeps every hand whole through a lost link, a page loaded again and a bot at the seat, from a drag to the next round's exchange, and the retry key holds its words", async ({ browser, baseURL }) => {
+// One match, because a match is what costs the time here. Four accounts: three links are lost over the same half minute, and one player left ends the match.
+test("a match keeps every hand whole through a lost link, a page loaded again and a bot at the seat, from a drag to the next round's exchange, and a lost link says so and comes back by its key", async ({ browser, baseURL }) => {
   test.setTimeout(4 * 60_000);
   const links = new Map<Page, Awaited<ReturnType<typeof cuttable>>>();
   const table = await openOnlineTable(browser, baseURL!, {
@@ -305,7 +249,7 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
   });
   try {
     const [away, others] = [table.page, table.others];
-    const [stays, gone] = others;
+    const [stays, gone, back] = others;
     const pages = [away, ...others];
     const link = links.get(away)!;
     const goneLink = links.get(gone)!;
@@ -342,19 +286,22 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
 
     await test.step("a card thrown while the link is down is played once at most, and never lost", async () => {
       const mine = await names(away);
-      const thrown = await pickUpFrom(away, 0, 0, -170);
+      await pickUpFrom(away, 0, 0, -170);
       await link.cut();
       await away.mouse.up();
       await link.mend();
       await expect
         .poll(async () => {
           const now = await names(away);
+          // Named by what left the hand: a turn that ran out meanwhile plays a card of its own choosing.
+          const left = mine.filter((name) => !now.includes(name));
           const onPile = await stays.locator('[data-testid="pile-card"]').count();
-          return now.length + onPile === mine.length && now.includes(thrown) === (onPile === 0);
+          const said = (await tableDescription(stays)) ?? "";
+          return now.length + left.length === mine.length && left.length <= 1 && onPile === left.length && left.every((name) => said.includes(name));
         }, { message: "the card is in the hand or on the pile, on both sides of the link", timeout: 20_000 })
         .toBe(true);
       // Back to who led: a turn that runs out under one of the others would play from the hand it is about to hold.
-      if (!(await names(away)).includes(thrown)) await Promise.all(others.map((page) => tap(page, page.getByTestId("btn-passa"))));
+      if ((await names(away)).length < mine.length) await Promise.all(others.map((page) => tap(page, page.getByTestId("btn-passa"))));
     });
 
     await test.step("a bot takes the seat in the middle of a drag, and gives it back", async () => {
@@ -365,6 +312,8 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
       await Promise.all([
         expect(vacated, "a bot has each seat").toHaveCount(2, { timeout: 60_000 }),
         expect(gone.getByTestId("btn-retry")).toBeVisible({ timeout: 45_000 }).then(() => expectRetryFits(gone)),
+        // The grace is what the bots are waited for: a third link lost with them is back before it runs out.
+        lostAndRetried(back, links.get(back)!),
       ]);
       await stays.mouse.up();
       await expect.poll(() => names(stays).then((n) => [n.length, n.indexOf(card) > n.length / 2]), "a card held while a seat changes hands goes where it is let go").toEqual([theirs.length, true]);

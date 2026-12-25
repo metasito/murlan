@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { takeQuickLanding } from "@/components/rooms/flightPlan";
+import { landingOf } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
-import { useKeptStart, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
+import { useKeptStart, usePressedBefore, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
 import { Note } from "@/components/parts/Note";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites } from "@/context/SocketContext";
@@ -17,8 +17,9 @@ export function FriendsLobbyScreen() {
   const { connected, clearError } = useOnlineConnection();
   const error = useServerError("lobby");
   const { prompt: pendingInvite, clearPrompt: clearInvite, accepted: acceptedInvite } = useInvites();
-  const [landing] = useState(() => takeQuickLanding("friends"));
-  const [table, setTable] = useState(landing?.quick ?? FIRST_QUICK_MODE);
+  const [landing] = useState(() => landingOf("friends"));
+  const [table, setTable] = useState(landing?.draft.quick ?? FIRST_QUICK_MODE);
+  const pressed = usePressedBefore(landing, (draft) => setTable(draft.quick));
   const [code, setCode] = useState("");
   const [tried, setTried] = useState(false);
   if (room && code) {
@@ -48,7 +49,7 @@ export function FriendsLobbyScreen() {
     if (asking) clearInvite();
   }, [asking, clearInvite]);
 
-  const create = useKeptStart(landing?.start ?? false, connected, () => {
+  const create = useKeptStart(pressed.start, connected, () => {
     const { gameMode, maxPlayers } = QUICK_MODES[table];
     createRoom(gameMode, maxPlayers);
   });
@@ -72,7 +73,7 @@ export function FriendsLobbyScreen() {
   }
 
   const back = useRoomBack({ mode: "friends", quick: table }, landing !== null);
-  useRoomLeaving(back, landing !== null, room === null && !hasGame);
+  useRoomLeaving(back, landing !== null, pressed.back, room === null && !hasGame);
 
   const notice = joiningInvite ? (
     <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>
