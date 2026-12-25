@@ -268,5 +268,5 @@ export function TutorialScreen() {
 const styles = StyleSheet.create({
   lesson: { flex: 1 },
   under: { flexDirection: "row" },
-  right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
+  right: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy, paddingLeft: Spacing.xs },
 });

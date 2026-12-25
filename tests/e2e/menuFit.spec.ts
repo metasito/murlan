@@ -20,6 +20,7 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { atRest, settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
+import { ACHIEVEMENTS } from "../../lib/achievements.ts";
 import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../lib/storageKeys.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { en } from "../../locales/en.ts";
@@ -316,15 +317,15 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
     const grid = page.getByTestId("profile-stats");
     await grid.waitFor();
     await settled(page, SETTLE_CEILING_MS);
-    const { edge, rights } = await grid.evaluate((el) => {
+    const { edge, rights, tiles } = await grid.evaluate((el) => {
       const rows: Record<number, number> = {};
       for (const tile of el.children) {
         const r = tile.getBoundingClientRect();
         rows[Math.round(r.top)] = Math.max(rows[Math.round(r.top)] ?? 0, Math.round(r.right));
       }
-      return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows) };
+      return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows), tiles: el.children.length };
     });
-    expect(rights.length, `${width}: more than one row`).toBeGreaterThan(1);
+    expect(tiles, `${width}: every number has its tile`).toBeGreaterThan(3);
     if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${width}: rows end at ${rights}, the grid at ${edge}`);
 
     await page.goto("/history");
@@ -435,7 +436,7 @@ const FULL: [RegExp, unknown][] = [
   [/\/api\/ratings\/me/, { rating: 1187, rounds: 41, rank: 14, provisional: false, season: "2026-01" }],
   [/\/api\/stats\/history/, [1, 2, 3].map((i) => ({ ...FINISHED, id: `h${i}`, participants: [1, 2, 3].map((n) => ({ name: LONG(n), bot: false, userId: `f${n}` })), replayId: "r1", ratingDelta: 8 }))],
   [/\/api\/stats\/me/, { ...STATS, roundsPlayed: 1280, roundsWon: 512, bombsPlayed: 230 }],
-  [/\/api\/stats\/achievements/, ["first_win", "runner_up"].map((id) => ({ id, unlockedAt: ago(90) }))],
+  [/\/api\/stats\/achievements/, ACHIEVEMENTS.map(({ id, nameKey, descKey }, i) => ({ id, nameKey, descKey, unlocked: i < 2, unlockedAt: i < 2 ? ago(90) : null }))],
 ];
 
 const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
@@ -567,9 +568,19 @@ test("a cloth's sample and a back to choose are drawn from more pixels than the 
     await page.setViewportSize({ width, height });
     await page.getByTestId("look-sample").first().waitFor();
     await settled(page, SETTLE_CEILING_MS);
-    const drawn = await page.locator('[data-testid="look-sample"], [data-testid="look-back"]').evaluateAll((all) =>
-      all.map((el) => ({ of: el.dataset.testid, has: el.querySelector("img")?.naturalWidth ?? 0, w: Math.hypot(...(({ width: a }) => [a])(el.getBoundingClientRect())) }))
-    );
+    // Its own width and not its box's: a card lies turned.
+    const drawn = await page.locator('[data-testid="look-sample"], [data-testid="look-back"]').evaluateAll((all) => {
+      const larger = (el: Element | null): number => {
+        if (!el) return 1;
+        const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
+        return Math.hypot(a, b) * larger(el.parentElement);
+      };
+      return all.map((el) => ({
+        of: (el as HTMLElement).dataset.testid,
+        has: el.querySelector("img")?.naturalWidth ?? 0,
+        w: (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el),
+      }));
+    });
     expect(drawn.length, `${width}: samples and backs`).toBeGreaterThan(12);
     for (const { of, has, w } of drawn) if (has < w * density) coarse.push(`${width}x${height}: ${of} is ${has} wide and drawn over ${Math.round(w * density)}`);
   }

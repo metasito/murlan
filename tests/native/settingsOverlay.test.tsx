@@ -143,7 +143,7 @@ describe('settings modal', () => {
   describe('reporting a bug', () => {
     it('gives the words the page, and what is over the keyboard while that is up', async () => {
       const view = await mount();
-      await setWindow({ width: 844, height: 390 });
+      await setWindow({ width: 844, height: 390, fontScale: 1 });
       await openHelp();
       await fireEvent.press(screen.getByLabelText(locale['settings.reportBug']));
       const high = () => StyleSheet.flatten(screen.getByLabelText(locale['settings.reportBugFieldA11yLabel']).props.style).height;

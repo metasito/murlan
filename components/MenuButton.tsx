@@ -51,7 +51,7 @@ const SHADED = {
 /** How much of a black key's foot shows its side, and the light on a shaded key's upper edge. */
 const SLAB_SIDE = 3;
 const LIP = 1.5;
-const LEADING = 1.2;
+const LEADING = 1.3;
 const KEY = { sm: { h: 48, words: FontSize.lg }, md: { h: 56, words: FontSize.xl } };
 const PAD = { full: Spacing.sm, own: Spacing.lg };
 

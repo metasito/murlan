@@ -30,8 +30,8 @@ import { ratingWords } from "@/lib/ratingWords";
 import { Colors, Enamel, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import type { LeaderboardEntryDto, RatingDto } from "@/shared/http";
 
-/** Beside the list the podium has this share of the page, and more on a small one, for its names, unless a sentence stands beside it. */
-const PODIUM_W = { share: 0.42, small: 0.46, smallTo: 640 };
+/** Beside the list the podium has this share of the page, and more where its names need it and the list has its least to spare. */
+const PODIUM_W = { share: 0.42, names: 334, listLeast: 214 };
 /** How the three stand: the second to the left of the first, the third to the right. */
 const STAND = [1, 0, 2] as const;
 /** The step under each, and the medal set in it. */
@@ -49,7 +49,11 @@ const LIST_LEAST = 3;
 /** Of a letter's size, how high a line of what is said of a rating is. */
 const SAID_LEADING = 1.25;
 /** Of a strip, what is not its name's: with a figure beside it, and where the name has the figure's room too. */
-const STRIP_TAKES = { faced: 194, bare: 154 };
+const STRIP_TAKES = { faced: 194, bare: 154, narrow: 130 };
+/** A list less wide than this has its columns closer. */
+const NARROW = 260;
+const CLOSE_PLACE = 24;
+const CLOSE_NUMBER = 44;
 
 type Entry = LeaderboardEntryDto;
 
@@ -58,8 +62,9 @@ const spoken = (entry: Entry, self: boolean, t: TFn) =>
 
 /** A strip's name in the room it has, and whether there is a figure beside it. */
 function stripName(name: string, w: number) {
+  const bare = w < NARROW ? STRIP_TAKES.narrow : STRIP_TAKES.bare;
   const faced = nameFits(name, w - STRIP_TAKES.faced);
-  return { faced, size: { fontSize: nameStep(name, w - (faced ? STRIP_TAKES.faced : STRIP_TAKES.bare), FontSize.md) } };
+  return { faced, room: w - (faced ? STRIP_TAKES.faced : bare), size: { fontSize: nameStep(name, w - (faced ? STRIP_TAKES.faced : bare), FontSize.md) } };
 }
 
 /** How high the line about the player's rating is, which holds all of it. */
@@ -138,18 +143,19 @@ function WhatCounts({ me }: { me: RatingDto }) {
 function Mine({ me, rank, name, w }: { me: RatingDto; rank?: number; name: string; w: number }) {
   const { t, tn } = useTranslation();
   const { short, spoken: said } = ratingWords(me, t, tn);
-  const { faced, size } = stripName(name, w);
-  const told = rank !== undefined && nameFits(short, w - (faced ? STRIP_TAKES.faced : STRIP_TAKES.bare), FontSize.sm);
+  const { faced, room, size } = stripName(name, w);
+  const close = w < NARROW;
+  const told = rank !== undefined && nameFits(short, room, FontSize.sm);
   return (
     <Strip own testID="ladder-mine" style={styles.strip}>
-      <View style={styles.told} {...a11yGroup(rank === undefined ? said : `${rank}. ${said}`)}>
-        <Text style={[styles.rank, styles.ink]} {...a11yHidden()}>{rank === undefined ? "–" : rank}</Text>
+      <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(rank === undefined ? said : `${rank}. ${said}`)}>
+        <Text style={[styles.rank, close && styles.rankClose, styles.ink]} {...a11yHidden()}>{rank === undefined ? "–" : rank}</Text>
         {faced && <Avatar name={name} size="sm" />}
         <View style={styles.named} {...a11yHidden()}>
           <Text numberOfLines={1} style={[styles.name, styles.ink, size]}>{name}</Text>
           {told && <Text numberOfLines={1} style={[styles.rounds, styles.ink]}>{short}</Text>}
         </View>
-        <Text style={[styles.rating, styles.ink]} {...a11yHidden()}>{me.rating}</Text>
+        <Text style={[styles.rating, close && styles.ratingClose, styles.ink]} {...a11yHidden()}>{me.rating}</Text>
       </View>
       <WhatCounts me={me} />
     </Strip>
@@ -186,7 +192,7 @@ export function RankingScreen() {
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
   const { lying, across, h: pageH } = usePage();
   const h = lying ? pageH : pageH - HEADER_TABS_H;
-  const podiumW = lying ? across * (across < PODIUM_W.smallTo && !nobody && !friendsAlone ? PODIUM_W.small : PODIUM_W.share) : across;
+  const podiumW = lying ? Math.max(across * PODIUM_W.share, nobody || friendsAlone ? 0 : Math.min(PODIUM_W.names, across - ASIDE_GAP - PODIUM_W.listLeast)) : across;
   const w = lying ? across - podiumW - ASIDE_GAP : across;
   const place = board.findIndex((entry) => entry.userId === user?.id);
   const onPodium = place >= 0 && place < STAND.length;
@@ -196,6 +202,7 @@ export function RankingScreen() {
   const rest = board.slice(STAND.length);
   const own = place - STAND.length;
   const [drawn, setDrawn] = useState(DRAWN);
+  const close = w < NARROW;
 
   const list = (
     <>
@@ -229,11 +236,11 @@ export function RankingScreen() {
             const { faced, size } = stripName(entry.username, w);
             return (
               <Strip key={entry.userId} own={self} style={styles.strip}>
-                <View style={styles.told} {...a11yGroup(spoken(entry, self, t))}>
-                  <Text style={[styles.rank, self && styles.ink]} {...a11yHidden()}>{entry.rank}</Text>
+                <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(spoken(entry, self, t))}>
+                  <Text style={[styles.rank, close && styles.rankClose, self && styles.ink]} {...a11yHidden()}>{entry.rank}</Text>
                   {faced && <Avatar name={entry.username} size="sm" />}
                   <Text numberOfLines={1} style={[styles.name, size, self && styles.ink]} {...a11yHidden()}>{entry.username}</Text>
-                  <Text style={[styles.rating, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>
+                  <Text style={[styles.rating, close && styles.ratingClose, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>
                 </View>
                 {self ? <View style={styles.menuSlot} /> : <PlayerMenu player={{ id: entry.userId, username: entry.username }} />}
               </Strip>
@@ -299,6 +306,9 @@ const styles = StyleSheet.create({
   strip: { paddingRight: STRIP.end, gap: Spacing.xs },
   told: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rank: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.textSecondary, width: STRIP.place, textAlign: "center", fontVariant: ["tabular-nums"] },
+  toldClose: { gap: Spacing.xs },
+  rankClose: { width: CLOSE_PLACE },
+  ratingClose: { minWidth: CLOSE_NUMBER },
   name: { ...Type.bodyStrong, flex: 1, minWidth: 0 },
   named: { flex: 1, minWidth: 0 },
   rounds: Type.body,
