@@ -117,6 +117,19 @@ test('past four seconds it opens in English and turns when the words come, after
   expect(i18n.getLocale()).toBe('sq');
 });
 
+test.each(['before', 'after'])('a failed choice leaves the saved language to come, arrived %s the failure', async (when) => {
+  const i18n = await open();
+  await started(i18n, 'it');
+  await act(async () => jest.advanceTimersByTime(4_000));
+  await act(async () => void i18n.setLocale('sq').catch(() => {}));
+  if (when === 'before') await act(async () => mockAsked.it!.arrive());
+  expect(screen.getByText('en:Save')).toBeTruthy();
+  await act(async () => mockAsked.sq!.fail());
+  if (when === 'after') await act(async () => mockAsked.it!.arrive());
+  expect(screen.getByText('it:Salva')).toBeTruthy();
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBe('it');
+});
+
 test('a player who chooses English while it is on its way keeps English', async () => {
   const i18n = await open();
   await started(i18n, 'it');
