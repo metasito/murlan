@@ -68,7 +68,7 @@ export function FriendFigure({
       <View style={[styles.words, { width: room, marginTop: UNDER_KEY }]}>
         <Text style={[styles.name, { fontSize: fit }]} numberOfLines={1} {...(open && a11yHidden())}>{name}</Text>
         {words !== undefined && (
-          <View style={styles.line}>
+          <View style={[styles.line, { maxWidth: w }]}>
             {mark}
             <Text style={styles.state} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
           </View>
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   away: { opacity: AWAY },
   words: { alignItems: "center", minHeight: WORDS_H },
   name: { fontFamily: Font.title, color: Enamel.slab.ink, textAlign: "center" },
-  line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
+  line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.track.ink },
   edge: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
   key: { flexGrow: 1, flexBasis: 0, marginHorizontal: Spacing.slim },

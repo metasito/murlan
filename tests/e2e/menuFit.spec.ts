@@ -390,6 +390,10 @@ for (const locale of ["it", "en", "sq"] as const) {
     await page.getByLabel(say("auth.passwordLabel"), { exact: true }).fill("e2e-test-pw");
     await page.getByRole("button", { name: say("auth.tabRegister"), exact: true }).click();
     await page.waitForURL(/\/verify-email/);
+    await page.route(/\/api\/auth\/resend-verification/, (route) => route.fulfill({ json: { ok: true } }));
+    await button(page, say("verifyEmail.resend")).click();
+    await page.getByText(say("verifyEmail.resendSent").split("{{email}}")[0].trim()).first().waitFor();
+    await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend")]);
     await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
     await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("123456");
     await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
@@ -500,6 +504,70 @@ for (const locale of ["it", "en", "sq"] as const) {
     expect(met).toEqual([]);
   });
 }
+
+/** The figures lying down: every one that is in the window is there whole, and its words with it. */
+const cutFigures = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid="friend-figure"]')].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.right <= 1 || r.left >= innerWidth - 1 || r.bottom <= 1 || r.top >= innerHeight - 1) return [];
+      const name = el.textContent!.slice(0, 24);
+      const boxes = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight }];
+      for (let p = el.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") boxes.push(p.getBoundingClientRect());
+      if (boxes.some((b) => r.right <= b.left + 1 || r.left >= b.right - 1)) return [];
+      const cut = boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1);
+      const words = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1));
+      const wide = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && d.getBoundingClientRect().width > r.width + 1);
+      return [...(cut ? [`${name}: cut by the edge`] : []), ...[...words, ...wide].map((d) => `${name}: "${d.textContent}" is wider than its card`)];
+    })
+  );
+
+test("friends lying down stand whole, however many there are, and the way to the rest is a key", async ({ page, baseURL }) => {
+  test.setTimeout(3 * 60_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("many"));
+  const told: string[] = [];
+  for (const many of [5, 7, 13]) {
+    await page.unrouteAll();
+    await page.route(/\/api\/friends/, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const json = path.endsWith("/sent")
+        ? [{ id: "q2", userId: "u8", username: "Teuta", createdAt: new Date(Date.now() - 3 * 60_000).toISOString() }]
+        : path.endsWith("/friends") ? Array.from({ length: many - 1 }, (_, i) => ({ id: `f${i}`, username: `Amico ${i}`, lastSeen: ago(i * 5) })) : [];
+      return route.fulfill({ json });
+    });
+    await page.goto("/friends");
+    for (const size of WINDOWS.slice(0, 4)) {
+      await page.setViewportSize(size);
+      await page.getByTestId("friend-figure").first().waitFor();
+      await settled(page, SETTLE_CEILING_MS);
+      const on = button(page, it["friends.pageOnA11yLabel"]);
+      for (let turn = 0; turn < many; turn++) {
+        for (const fault of await cutFigures(page)) told.push(`${many} at ${size.width}x${size.height}, page ${turn + 1}: ${fault}`);
+        if (!(await on.isVisible())) break;
+        await on.click();
+        await settled(page, SETTLE_CEILING_MS);
+      }
+      const last = page.getByTestId("friend-figure").filter({ hasText: "Teuta" });
+      if (!(await last.isVisible())) told.push(`${many} at ${size.width}x${size.height}: the last one cannot be come to`);
+    }
+  }
+  expect(told).toEqual([]);
+});
+
+test("the number of what waits stands clear of the word beside it", async ({ page, baseURL }) => {
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("count"));
+  await page.route(/\/api\/friends\/requests/, (route) => route.fulfill({ json: [{ id: "q1", userId: "u9", username: "Teuta", createdAt: ago(3) }] }));
+  await page.goto("/");
+  for (const size of WINDOWS.slice(0, 4)) {
+    await page.setViewportSize(size);
+    await settled(page, SETTLE_CEILING_MS);
+    const link = page.getByTestId("home-friends");
+    const [number, word] = await Promise.all([link.getByText("1", { exact: true }).locator("..").boundingBox(), link.getByText(it["home.friendsLabel"], { exact: true }).boundingBox()]);
+    expect(word!.x - number!.x - number!.width, `at ${size.width}x${size.height}`).toBeGreaterThanOrEqual(6 * 0.9);
+  }
+});
 
 /** How far each scroller of the page in front goes on past its foot, where it does. */
 const scrolls = (page: Page) =>

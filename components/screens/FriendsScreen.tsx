@@ -5,6 +5,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { FormField, fieldStyles } from "@/components/FormField";
+import { PagedRow } from "@/components/PagedRow";
+import { FRAME_TALL } from "@/components/parts/Frame";
 import { FIGURE_APART, figureWidth, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
@@ -38,22 +40,27 @@ interface SearchResult { id: string; username: string }
 
 /** How many places the room has where fewer friends are in it. */
 const PLACES = 4;
-const IN_VIEW = 6;
 const W = { least: 100, most: 150, wide: 600 };
+/** In one row a figure is no narrower than this, unless the window is too low for that. */
+const ROW_LEAST = 90;
 const ONLINE_DOT = 8;
 /** Under a title row, for one line that is not always there, and what it takes with a key in it. */
 const LINE_H = 24;
 const KEY_LINE_H = TOUCH_TARGET_MIN;
 
-/** The figures' width: lying down as many as fit in one row, otherwise in columns. */
-/** `places`: how many there are to see at least, so that a row begun is whole. */
-function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number } {
-  const row = lying && text === 1 && figureWidth(h - line) < W.most;
+/** The figures' width: lying down in one row, as many abreast as there is room for whole, otherwise in columns. `places`: how many there are to see at least, so that a row begun is whole. */
+function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number, line: number): { row: boolean; w: number; places: number; abreast: number } {
+  const row = lying && text === 1;
   const cut = (n: number) => (across - FIGURE_APART * (n - 1)) / n;
-  if (row) return { row, places: PLACES, w: Math.min(figureWidth(h - line), cut(Math.min(IN_VIEW, Math.max(PLACES, count)))) };
+  const fits = (least: number) => Math.max(PLACES, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
+  if (row) {
+    const tall = Math.min(W.most, figureWidth(h - line));
+    const abreast = Math.min(Math.max(PLACES, count), fits(Math.min(ROW_LEAST, tall)));
+    return { row, places: PLACES, abreast, w: Math.min(tall, cut(abreast)) };
+  }
   const least = across > W.wide ? W.most : W.least;
   const abreast = Math.max(2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
-  return { row, places: Math.ceil(Math.max(PLACES, count) / abreast) * abreast, w: Math.min(W.most, cut(abreast)) };
+  return { row, places: Math.ceil(Math.max(PLACES, count) / abreast) * abreast, abreast, w: Math.min(W.most, cut(abreast)) };
 }
 
 export function FriendsScreen() {
@@ -301,13 +308,17 @@ export function FriendsScreen() {
   const offline = useDeviceOffline();
 
   const loading = lists.some((list) => list.isLoading);
-  const online = friends.filter((friend) => onlineIds.has(friend.id));
-  const count = (searchResult ? 1 : 0) + gameInvites.length + requests.length + friends.length + sentRequests.length;
+  // Whoever invites stands there with the invitation, and not once more without it.
+  const inviting = new Set(gameInvites.map(({ from }) => from));
+  const others = friends.filter(({ username }) => !inviting.has(username));
+  const friendNamed = new Map(friends.map((friend) => [friend.username, friend]));
+  const count = (searchResult ? 1 : 0) + gameInvites.length + requests.length + others.length + sentRequests.length;
   // One failure for the page, whichever of its lists did not come.
   // Without a connection the title says so, and pressing "again" would change nothing.
   const failed = offline && count > 0 ? [] : lists.filter((list) => list.isError);
   const missing = failed.some((list) => list.data === undefined);
-  const { row, w, places } = figureSize(page, text, count, failed.length > 0 && !loading ? KEY_LINE_H : LINE_H);
+  const online = others.filter((friend) => onlineIds.has(friend.id));
+  const { row, w, places, abreast } = figureSize(page, text, count, failed.length > 0 && !loading ? KEY_LINE_H : LINE_H);
   const nobody = !loading && count === 0;
   const field = adding ?? (nobody && failed.length === 0);
   // Gold is the most urgent thing there is to do here, and nothing else.
@@ -326,10 +337,13 @@ export function FriendsScreen() {
     />
   );
 
+  const statusOf = (friend: (typeof friends)[number]) => (onlineIds.has(friend.id) ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) }));
+  const recordOf = (friend: (typeof friends)[number]) => ({ label: t("friendRecord.openA11yLabel", { username: friend.username, status: statusOf(friend) }), testID: "friend-row", onPress: () => show(friend, "record") });
+
   const figures = (
     <>
       {searchResult && (
-        <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
+        <FriendFigure key={searchResult.id} name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
           <FrameKey
             label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
             words={t("friends.add")}
@@ -338,12 +352,15 @@ export function FriendsScreen() {
           />
         </FriendFigure>
       )}
-      {gameInvites.map((invite) => (
-        <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })}>
-          <IconButton name="close-outline" label={t("friends.dismissInviteA11yLabel", { username: invite.from })} onPress={() => dismissGameInvite(invite.roomCode)} />
-          <FrameKey plain={urgent !== "join"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
-        </FriendFigure>
-      ))}
+      {gameInvites.map((invite) => {
+        const friend = friendNamed.get(invite.from);
+        return (
+          <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })} open={friend && recordOf(friend)}>
+            <IconButton name="close-outline" label={t("friends.dismissInviteA11yLabel", { username: invite.from })} onPress={() => dismissGameInvite(invite.roomCode)} />
+            <FrameKey plain={urgent !== "join"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
+          </FriendFigure>
+        );
+      })}
       {requests.map((r) => (
         <View key={r.id} testID="incoming-request">
           <FriendFigure name={r.username} w={w} words={t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}>
@@ -352,25 +369,24 @@ export function FriendsScreen() {
           </FriendFigure>
         </View>
       ))}
-      {[...online, ...friends.filter((friend) => !onlineIds.has(friend.id))].map((friend) => {
+      {[...online, ...others.filter((friend) => !onlineIds.has(friend.id))].map((friend) => {
         const here = onlineIds.has(friend.id);
-        const status = here ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) });
         return (
           <FriendFigure
             key={friend.id}
             name={friend.username}
             w={w}
             away={!here}
-            words={here ? status : relativeTimeLine(friend.lastSeen, t, tn)}
+            words={here ? t("friends.online") : relativeTimeLine(friend.lastSeen, t, tn)}
             mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
-            open={{ label: t("friendRecord.openA11yLabel", { username: friend.username, status }), testID: "friend-row", onPress: () => show(friend, "record") }}
+            open={recordOf(friend)}
           >
             {here && <FrameKey plain={urgent !== "invite"} label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
           </FriendFigure>
         );
       })}
       {sentRequests.map((r) => (
-        <FriendFigure key={r.id} name={r.username} w={w} away words={t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}>
+        <FriendFigure key={r.id} name={r.username} w={w} away words={t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn).replaceAll(" ", "\u00a0") })}>
           <FrameKey plain label={t("friends.cancelRequestA11yLabel", { username: r.username })} words={t("common.cancel")} onPress={() => cancelMutation.mutate(r.id)} />
         </FriendFigure>
       ))}
@@ -445,15 +461,7 @@ export function FriendsScreen() {
         <View style={styles.middle}><EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} /></View>
       ) : row ? (
         <View style={styles.middle}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={[styles.row, { marginLeft: -page.left, marginRight: -page.right }]}
-            contentContainerStyle={[styles.places, { paddingLeft: page.left, paddingRight: page.right }]}
-            keyboardShouldPersistTaps="handled"
-          >
-            {figures}
-          </ScrollView>
+          {count > abreast ? <PagedRow w={w} abreast={abreast} middle={w * (HAT + FRAME_TALL / 2)}>{figures}</PagedRow> : <View style={styles.places}>{figures}</View>}
         </View>
       ) : (
         <View style={[styles.places, styles.columns]}>{figures}</View>
@@ -494,7 +502,6 @@ const styles = StyleSheet.create({
   field: { flex: 1 },
   keys: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
   middle: { flex: 1, justifyContent: "center" },
-  row: { flexGrow: 0 },
   places: { flexGrow: 1, flexDirection: "row", justifyContent: "center", gap: FIGURE_APART },
   columns: { flexWrap: "wrap", rowGap: Spacing.lg },
 });

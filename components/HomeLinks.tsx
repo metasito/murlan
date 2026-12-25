@@ -52,7 +52,9 @@ const GAP = 28;
 const GLYPH_GAP = 7;
 const NAME_MAX = 96;
 const SINK = { travel: 2, shrink: 0.03 };
-const BADGE = 18;
+const BADGE = 16;
+/** Over the glyph's empty upper right corner, and so far past it that the word can keep 6 from it. */
+const BADGE_OUT = { up: 5, right: 5, clear: 6 };
 const BADGE_MAX = 9;
 const TEXT_MIN = 14;
 const TEXT = 15;
@@ -69,6 +71,7 @@ interface LinkProps {
   glyph?: keyof typeof GLYPHS;
   /** Stands where the glyph would. */
   face?: ReactNode;
+  /** Left out where nothing is counted. */
   badge?: number;
   /** Why it is off, when it is. */
   offReason?: string;
@@ -76,9 +79,11 @@ interface LinkProps {
   onPress: () => void;
 }
 
-function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReason, strong = false, onPress, layout, beside }: LinkProps & { layout: HomeLayout; /** Its word beside the glyph, not under it. */ beside: boolean }) {
+function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, strong = false, onPress, layout, beside }: LinkProps & { layout: HomeLayout; /** Its word beside the glyph, not under it. */ beside: boolean }) {
   const { k } = layout;
   const off = offReason !== undefined;
+  // The room for a number is there before the number is, so that nothing moves as it comes.
+  const counted = badge !== undefined;
   const { sunk, sink } = useSink(SINK.travel, SINK.shrink);
   const size = beside ? linkTall(k) : UPRIGHT_GLYPH;
   return (
@@ -95,14 +100,14 @@ function HomeLink({ text, label = text, testID, glyph, face, badge = 0, offReaso
       {...a11yState({ role: "button", disabled: off })}
       style={[beside ? styles.link : styles.uprightLink, off && styles.off]}
     >
-      <Animated.View style={[beside ? [styles.linkInner, { gap: GLYPH_GAP * k }] : styles.uprightInner, sunk]}>
+      <Animated.View style={[beside ? [styles.linkInner, { gap: Math.max(GLYPH_GAP * k, counted ? BADGE_OUT.right + BADGE_OUT.clear : 0) }] : styles.uprightInner, sunk]}>
       <View {...a11yHidden()}>
         {face ?? (
           <Svg width={size} height={size} viewBox={GLYPH_BOX} preserveAspectRatio="xMidYMid meet" fill="none" stroke={Menu.words} strokeWidth={GLYPH_STROKE} strokeLinecap="round" strokeLinejoin="round">
             {glyph ? GLYPHS[glyph] : null}
           </Svg>
         )}
-        {badge > 0 ? (
+        {badge ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText}>
               {badge > BADGE_MAX ? `${BADGE_MAX}+` : String(badge)}
@@ -249,9 +254,8 @@ const styles = StyleSheet.create({
   strong: { fontFamily: Font.small },
   badge: {
     position: "absolute",
-    // Low enough to stand clear of the gold key over the row on the lowest phone.
-    top: -Spacing.xs,
-    right: -BADGE / 2,
+    top: -BADGE_OUT.up,
+    right: -BADGE_OUT.right,
     minWidth: BADGE,
     minHeight: BADGE,
     borderRadius: Radius.full,

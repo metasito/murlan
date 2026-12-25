@@ -1,0 +1,60 @@
+import React, { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { FIGURE_APART } from "@/components/FriendFigure";
+import { IconButton } from "@/components/IconButton";
+import { usePage } from "@/components/pageFrame";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useTranslation } from "@/lib/i18n";
+import { TOUCH_TARGET_MIN } from "@/lib/theme";
+
+/** More figures than stand abreast: a page of them at a time, always whole ones, with the way to the next in the page's own margins. */
+export function PagedRow({ w, abreast, middle, children }: { w: number; abreast: number; /** The height the keys stand at, from the row's upper edge. */ middle: number; /** A fragment of them. */ children: ReactElement<{ children: ReactNode }> }) {
+  const { t } = useTranslation();
+  const { left, right } = usePage();
+  const reduceMotion = usePrefersReducedMotion();
+  const row = useRef<ScrollViewInstance>(null);
+  const [at, setAt] = useState(0);
+  const figures = React.Children.toArray(children.props.children);
+  const step = w + FIGURE_APART;
+  const last = Math.max(0, figures.length - abreast);
+  const here = Math.min(at, last);
+  // A window that changes size keeps its place in the row, at the edge of a figure as before.
+  const place = useRef(0);
+  useEffect(() => {
+    place.current = here;
+  });
+  useEffect(() => row.current?.scrollTo({ x: place.current * step, animated: false }), [step]);
+  const turn = (by: 1 | -1) => row.current?.scrollTo({ x: Math.max(0, Math.min(last, here + by * abreast)) * step, animated: !reduceMotion });
+  const key = (by: 1 | -1) => (
+    <View style={[styles.key, { top: middle - TOUCH_TARGET_MIN / 2 }, by < 0 ? { left: -(left + TOUCH_TARGET_MIN) / 2 } : { right: -(right + TOUCH_TARGET_MIN) / 2 }]}>
+      <IconButton name={by < 0 ? "chevron-back-outline" : "chevron-forward-outline"} label={t(by < 0 ? "friends.pageBackA11yLabel" : "friends.pageOnA11yLabel")} onPress={() => turn(by)} />
+    </View>
+  );
+  return (
+    <View>
+      <ScrollView
+        ref={row}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}
+        onScroll={(e) => setAt(Math.round(e.nativeEvent.contentOffset.x / step))}
+        style={[styles.row, { width: abreast * step }]}
+        testID="paged-row"
+      >
+        {figures.map((figure, i) => (
+          <View key={React.isValidElement(figure) ? figure.key : i} style={styles.place}>{figure}</View>
+        ))}
+      </ScrollView>
+      {here > 0 && key(-1)}
+      {here < last && key(1)}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexGrow: 0, alignSelf: "center" },
+  place: { paddingHorizontal: FIGURE_APART / 2 },
+  key: { position: "absolute" },
+});
