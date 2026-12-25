@@ -800,8 +800,10 @@ describe("a test file that passed always exits", () => {
       const env = scrubbedEnv();
       for (const [where, routed] of runs) {
         assert.equal(routed.length, 1, `${where} is not one routed run`);
+        // The suites' reporter prints nothing for a file that passed, the leak check's count included.
+        const argv = argvOf(routed[0]).map((a) => (a.endsWith("/results-failures-reporter.mjs") ? "--test-reporter=spec" : a));
         const run = await new Promise<{ code: unknown; out: string }>((resolve) =>
-          execFile(process.execPath, [...argvOf(routed[0]), probe], { cwd: repoRoot, env, timeout: 60_000 }, (err, stdout, stderr) =>
+          execFile(process.execPath, [...argv, probe], { cwd: repoRoot, env, timeout: 60_000 }, (err, stdout, stderr) =>
             resolve({ code: err ? err.code : 0, out: stdout + stderr })
           )
         );
