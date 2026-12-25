@@ -2,7 +2,7 @@
 // (tests/e2e/fixtures/exchange-legs, "Through the pile"), frame by frame on the virtual clock.
 import type { Page } from "@playwright/test";
 import { expect } from "../fixtures";
-import { installVirtualClock, step, stepFrames, stepUntil } from "./virtualClock";
+import { installVirtualClock, jumpFrames, stepUntil, waitOnHeldClock } from "./virtualClock";
 import { HAND_CARDS, SEAT_LIT } from "./selectors";
 import { exchangeSave, resumeOnVirtualClock } from "./offlineSeed";
 import type { OfflineSave } from "../../../lib/offlineSave";
@@ -31,6 +31,7 @@ export interface Frame {
   facts: PillFacts;
   hand: string[];
   dealt: number;
+  announcing: boolean;
 }
 
 export const save = (winner: number, loser: number, holding: string[][]) =>
@@ -39,6 +40,7 @@ export const save = (winner: number, loser: number, holding: string[][]) =>
 /** `botGives`: the winner on move is a bot, and the hold on bots would keep it from giving back. */
 export async function open(page: Page, baseURL: string, seed: OfflineSave, botGives = false) {
   await installVirtualClock(page, 1259);
+  waitOnHeldClock(page);
   await resumeOnVirtualClock(page, baseURL, seed, undefined, { holdTurn: !botGives });
 }
 
@@ -81,6 +83,7 @@ function readFrame({ fliers, hand, seatLit }: { fliers: string[]; hand: string; 
     glow: [...document.querySelectorAll('[data-testid="hand-received-highlight"]')].some((el) => seen(el) > 0),
     hand: [...document.querySelectorAll(hand)].map((el) => el.getAttribute("aria-label") ?? ""),
     dealt: document.querySelectorAll('[data-testid="dealt-back"]').length,
+    announcing: document.querySelector('[data-testid="exchange-announce"]') !== null,
   };
 }
 
@@ -90,18 +93,15 @@ const READ = `(() => {
   return { ...f, facts: f.label ? (${String(readPillFacts)})(${JSON.stringify(NEIGHBOUR_IDS)}) : ${JSON.stringify(NO_FACTS)} };
 })()`;
 
-export async function run(page: Page, ms: number, frames: Frame[]) {
-  frames.push(...(await stepFrames<Frame>(page, Math.ceil(ms / FRAME), READ)));
-}
+/** What a run waits for, over the frames read so far, and the frames it reads on past it. */
+const AFTER = 20;
+const gone = (was: string) => `out.length > ${AFTER} && out.slice(0, -${AFTER}).some((f) => ${was}) && !out.slice(-${AFTER}).some((f) => ${was})`;
+export const GLOW_GONE = gone("f.glow");
+export const CEREMONY_GONE = gone("f.announcing || f.glow");
 
-/** A press the hand reads as a tap: it measures the press on the clock this spec holds. */
-export async function press(page: Page, locator: ReturnType<Page["locator"]>) {
-  const box = (await locator.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await step(page, 8 * FRAME);
-  await page.mouse.up();
-  await step(page);
+/** Frame by frame until `done`, or for `ms`. */
+export async function run(page: Page, ms: number, frames: Frame[], done?: string) {
+  frames.push(...(await jumpFrames<Frame>(page, Math.ceil(ms / FRAME), READ, done)));
 }
 
 export const near = (a: Pt, b: Pt, pt: number) => Math.hypot(a.x - b.x, a.y - b.y) <= pt;
