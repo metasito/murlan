@@ -508,6 +508,8 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.a11yHandSelected_other": "{{count}} selezionate.",
   "scorePill.place": "{{position}} posto",
   "scorePill.of": "/{{target}} punti",
+  "scorePill.us": "Voi",
+  "scorePill.them": "Loro {{points}}",
   "scorePill.standings": "Punti",
   "scorePill.race": "Partita a {{target}} punti",
   "scorePill.a11yLabel_one": "Hai {{count}} punto su {{target}}, {{position}} posto.",
@@ -535,7 +537,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftHint": "Per mancini",
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
   "gameSettingsSheet.exit": "Lascia la partita",
-  "gameSettingsSheet.footnote": "Cambia carte e tavolo dal menu.",
 
   // ------------------------------------------------------------- offlineGame.*
   "offlineGame.quitConfirmBody": "La partita andrà persa: non potrai riprenderla.",

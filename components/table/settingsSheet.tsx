@@ -31,7 +31,6 @@ const SHEET_W = 476;
 const COLUMN_W = 196;
 const EXIT_W = 190;
 const TITLE_LEADING = 1.25;
-const FOOT_LEADING = 1.35;
 /** How much of the row list's own foot fades to nothing, the scroll affordance
  * that stands in for a scrollbar the sheet never shows. */
 const ROWS_FADE_H = 32;
@@ -80,7 +79,6 @@ export function GameSettingsSheet({
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const exitSize = tableFontSize(FontSize.md, scale);
-  const footSize = tableFontSize(FontSize.xs, scale);
 
   const rows = (
     <SettingsColumns least={COLUMN_W * scale} gap={Spacing.lg * scale}>
@@ -128,8 +126,8 @@ export function GameSettingsSheet({
             },
           ]}
         >
-          <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, paddingHorizontal: Spacing.md * scale, paddingTop: Spacing.xs * scale, paddingBottom: Spacing.cosy * scale, gap: Spacing.sm * scale }]}>
-            <TableText numberOfLines={1} style={[sheetStyles.title, { marginTop: Spacing.xs * scale, fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
+          <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, padding: Spacing.wide * scale, gap: Spacing.sm * scale }]}>
+            <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
               {t("gameSettingsSheet.title")}
             </TableText>
 
@@ -155,12 +153,7 @@ export function GameSettingsSheet({
               )}
             </View>
 
-            <View style={[sheetStyles.end, { gap: Spacing.md * scale }]}>
-              <TableText
-                style={[sheetStyles.foot, { fontSize: footSize, lineHeight: footSize * FOOT_LEADING }]}
-              >
-                {t("gameSettingsSheet.footnote")}
-              </TableText>
+            <View style={sheetStyles.end}>
               <GoldButton testID="settings-exit" tone="redOff" k={scale} text={t("gameSettingsSheet.exit")} size={exitSize} onPress={onExit} style={{ minWidth: EXIT_W * scale, minHeight: target }}>
                 <View style={[sheetStyles.exit, { gap: Spacing.sm * scale }]}>
                   <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
@@ -195,10 +188,9 @@ const sheetStyles = StyleSheet.create({
     minHeight: 0,
     overflow: "hidden",
   },
-  end: { flexShrink: 0, flexDirection: "row", alignItems: "center" },
+  end: { flexShrink: 0, flexDirection: "row", justifyContent: "flex-end" },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
   exit: { flexDirection: "row", alignItems: "center" },
   exitLabel: { fontFamily: Font.tableBold, color: Enamel.redOff.ink, flexShrink: 1 },
-  foot: { fontFamily: Font.tableText, color: Colors.textMuted, flex: 1 },
 });

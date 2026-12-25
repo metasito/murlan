@@ -35,6 +35,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const SIZED_AT_RUNTIME: [string, number, string][] = [
   ["components/table/actions.tsx", 1, "PASSA, GIOCA, the way on and Riprova are one TableKey, which takes `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `BOARD.keys.h * u` face inside a box grown to the floor"],
+  ["components/ReactionLayer.tsx", 1, "a key of the tray is `TRAY.key * k` high and at least as wide, which tests/ui-rules/phrasePlaces.test.ts holds to the floor"],
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
   ["components/FriendFigure.tsx", 1, "a friend's figure is as wide as its frame, which figureWidth and its callers' least hold over the floor"],
 ];

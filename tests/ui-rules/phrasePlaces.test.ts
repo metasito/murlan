@@ -4,10 +4,12 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { phrasePlace, reactionPlace } from "../../components/phrasePlaces.ts";
-import { chosenRect, heldRect, phraseBubble, phraseRect, trayRects } from "../../components/shownRects.ts";
+import { chosenRect, heldRect, phraseBubble, phraseRect, trayRect } from "../../components/shownRects.ts";
 import { CARD_W, FIELD_SCALE, INDEX_W } from "../../components/cardFaceModel.ts";
 import { chosenLift } from "../../components/handLayout.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
+import { TRAY, trayPlace } from "../../components/trayPlace.ts";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
 import { scorePillBox } from "../../components/table/scorePillModel.ts";
@@ -34,7 +36,7 @@ const SHOWN = 25;
 const OVER_PASSA = 8;
 /** From here up a window's safe part has room for a full reaction. */
 const ROOMY = { width: 667 };
-/** What four reactions in a row need beside the pile. */
+/** What the tray needs beside the pile at its narrowest. */
 const NEEDED = 200;
 /** How much lower the hand's ends stand than its middle, at least. */
 const ARC = 3;
@@ -179,24 +181,23 @@ describe("a phrase on the table", () => {
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
-  test("the tray they are picked from stands round its key: on the glass, over no key of a play nor the hand, and clear of a pile of five", () => {
+  test("the tray they are picked from stands round its key: on the glass, over no key of a play nor the hand, and off every index of a pile of five", () => {
     const broken: string[] = [];
     for (const c of cases()) {
       const { rects, layout } = tableRects({ ...c, reactions: true, state: { seats: { top: null, left: null, right: null }, hand: { cards: 14, onTurn: true, faceDown: false }, pile: 5, chips: { turn: [] } } });
-      const parts = trayRects(layout, c.locale);
-      const wide = Math.max(...parts.map((r) => r.x + r.w)) - rects.pile!.x - rects.pile!.w;
+      const tray = trayRect(layout, c.locale);
+      const { k, columns } = trayPlace(layout, c.locale);
+      if (Math.min(TRAY.key * k, ...columns) < TOUCH_TARGET_MIN) broken.push(`${c.label}: a key under a finger's size`);
+      const wide = tray.x + tray.w - rects.pile!.x - rects.pile!.w;
       const say = (what: string) => broken.push(`${c.label}: ${what}`);
-      if (parts.some((a, i) => parts.slice(i + 1).some((b) => intersects(a, b)))) say("its parts overlap");
-      for (const tray of parts) {
-        for (const name of ["passa", "gioca", "menu", "reactions"] as const) if (intersects(tray, rects[name]!)) say(`over ${name} by ${Math.min(tray.y + tray.h - rects[name]!.y, rects[name]!.y + rects[name]!.h - tray.y).toFixed(1)}`);
-        // The tray is over the hand's end, and the hand's box is as high as its middle.
-        if (tray.y + tray.h > rects.hand!.y + ARC) say(`over the hand by ${(tray.y + tray.h - rects.hand!.y).toFixed(1)}`);
-        // Two cutouts of an iPhone's on a window narrower than any iPhone leave the last card its index.
-        const p = rects.pile!;
-        const shown = wide < NEEDED ? p.w - CARD_W(layout.scale * FIELD_SCALE) * (1 - INDEX_W) : p.w;
-        if (intersects(tray, { ...p, w: shown })) say(`over the pile by ${(p.x + shown - tray.x).toFixed(1)}`);
-        if (tray.x < c.insets.left || tray.x + tray.w > c.width - c.insets.right || tray.y < 0 || tray.y + tray.h > c.height) say("off the glass");
-      }
+      for (const name of ["passa", "gioca", "menu", "reactions"] as const) if (intersects(tray, rects[name]!)) say(`over ${name} by ${Math.min(tray.y + tray.h - rects[name]!.y, rects[name]!.y + rects[name]!.h - tray.y).toFixed(1)}`);
+      // The tray is over the hand's end, and the hand's box is as high as its middle.
+      if (tray.y + tray.h > rects.hand!.y + ARC) say(`over the hand by ${(tray.y + tray.h - rects.hand!.y).toFixed(1)}`);
+      // The last card keeps its index; two cutouts of an iPhone's on a window narrower than any iPhone leave it none.
+      const p = rects.pile!;
+      const shown = p.w - CARD_W(layout.scale * FIELD_SCALE) * (wide < NEEDED ? 1 : 1 - INDEX_W);
+      if (intersects(tray, { ...p, w: shown })) say(`over the pile by ${(p.x + shown - tray.x).toFixed(1)}`);
+      if (tray.x < c.insets.left || tray.x + tray.w > c.width - c.insets.right || tray.y < 0 || tray.y + tray.h > c.height) say("off the glass");
     }
     assert.deepEqual(broken.slice(0, SHOWN), [], `${broken.length} broken`);
   });

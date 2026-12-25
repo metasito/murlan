@@ -17,7 +17,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
-import { Colors, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
+import { Colors, Layer, Motion, motionMs, Shadow, Spacing, TableLook, TablePlain, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
@@ -35,6 +35,7 @@ import { useTableKeys } from "./useTableKeys";
 import { DEAL_FLIGHT_MS, dealLeaveMs } from "@/lib/timeline/dealTimeline";
 import { clipOverflow, webDeps } from "@/lib/platform";
 import { dealEase, handDealArc, handTurn, handTurnMs } from "@/components/table/dealPose";
+import { useCloth } from "@/components/table/cloth";
 import { CARD_W, cardRadius, FIELD_SCALE, handCardSize, type HandCardSize } from "@/components/cardFaceModel";
 import type { CardFrom } from "@/components/flightPose";
 import { readHandArrival } from "@/components/table/exchangeModel";
@@ -99,9 +100,10 @@ const RESIZE_EASING = Easing.inOut(Easing.quad);
 // behind it show through: six of them together read as a rendering fault
 // rather than as six cards that cannot be given, and the felt shows through
 // the lot. An opaque veil recedes the card and stacks with nothing.
-const UNGIVEABLE_DIM = withAlpha(TableLook.ink, 0.4);
+// In the shade of its own room, never black: that greys white paper.
+const UNGIVEABLE_DIM = 0.42;
 /** How far an ungiveable card sinks into the row, at scale 1. */
-const UNGIVEABLE_SINK = 8;
+const UNGIVEABLE_SINK = 12;
 const sunk = (exchangeState: number, scale: number) => {
   "worklet";
   return Math.max(0, -exchangeState) * UNGIVEABLE_SINK * scale;
@@ -577,10 +579,7 @@ function CardItemBase({
       )}
       {unlit && <View testID="hand-unlit" pointerEvents="none" style={[handStyles.unlit, { bottom: -tail, borderRadius: cardRadius(cardW) }]} />}
       {giveable === false && (
-        <Animated.View
-          pointerEvents="none"
-          style={[handStyles.ungiveableVeil, { bottom: -tail, borderRadius: cardRadius(cardW) }, veilStyle]}
-        />
+        <RoomShade style={[{ bottom: -tail, borderRadius: cardRadius(cardW) }, veilStyle]} />
       )}
     </Animated.View>
   );
@@ -597,6 +596,12 @@ export const cardItemPropsEqual = propsEqualExcept<CardItemProps>({
 
 const CardItem = React.memo(CardItemBase, cardItemPropsEqual);
 CardItem.displayName = "CardItem";
+
+/** The shade of the room, over a card that cannot be given. */
+function RoomShade({ style }: { style: React.ComponentProps<typeof Animated.View>["style"] }) {
+  const room = TablePlain[useCloth()].room;
+  return <Animated.View pointerEvents="none" style={[handStyles.ungiveableVeil, { backgroundColor: withAlpha(room, UNGIVEABLE_DIM) }, style]} />;
+}
 
 /** The back of a card that turns over in the hand, until it is seen from its other side. */
 function TurningBack({ card, clock, order, scale, tail }: { card: Card; clock: SharedValue<number>; order: number; scale: number; tail: number }) {
@@ -1174,10 +1179,10 @@ const handStyles = StyleSheet.create({
   // constant leaves a crescent of undimmed face at each of the four corners —
   // four bright specks on a card that is meant to have receded.
   ungiveableVeil: {
+    backgroundColor: withAlpha(TablePlain.verde.room, UNGIVEABLE_DIM),
     position: "absolute",
     top: 0, left: 0, right: 0, bottom: 0,
     zIndex: VEIL_Z,
-    backgroundColor: UNGIVEABLE_DIM,
   },
   unlit: { ...StyleSheet.absoluteFill, zIndex: VEIL_Z, backgroundColor: TableLook.unlit },
   // Behind the card (`GIVEABLE_HALO_Z` is `Layer.felt`, under `cardLayer`'s

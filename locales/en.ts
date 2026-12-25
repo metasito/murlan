@@ -515,6 +515,8 @@ export const en = {
   "gameTable.a11yHandSelected_other": "{{count}} selected.",
   "scorePill.place": "{{position}} place",
   "scorePill.of": "/{{target}} points",
+  "scorePill.us": "Us",
+  "scorePill.them": "Them {{points}}",
   "scorePill.standings": "Points",
   "scorePill.race": "Match to {{target}} points",
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, {{position}} place.",
@@ -542,7 +544,6 @@ export const en = {
   "gameSettingsSheet.playOnLeftHint": "For left-handers",
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
   "gameSettingsSheet.exit": "Leave the match",
-  "gameSettingsSheet.footnote": "Change cards and table in the menu.",
 
   // ------------------------------------------------------------- offlineGame.*
   "offlineGame.quitConfirmBody": "The match will be lost: you can't resume it.",

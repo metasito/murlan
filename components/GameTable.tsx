@@ -448,7 +448,7 @@ export function GameTable({
   const holdingForStart = openingPending && !openingSpent;
 
   const { withdrawn: tableWithdrawn, inView: tableInView, veil } = tableVeils({ settingsOpen, tableCovered, portrait, holdingForStart });
-  const tableNotice = useTableNotice(tableInView);
+  const tableNotice = useTableNotice(tableInView || (settingsOpen && !tableCovered && !portrait), settingsOpen);
   const behindVeil = a11yVeiled(veil.table);
   const behindSheetOnly = a11yVeiled(veil.sheetOnly);
   const behindCoverOnly = a11yVeiled(veil.coverOnly);
@@ -628,13 +628,14 @@ export function GameTable({
   const pillDrawn = pillStandings !== undefined && !matchScore?.single;
   const total = pillStandings?.mine?.total;
   const place = pillStandings?.rows.some((row) => row.total > 0) ? pillStandings.mine?.place : null;
+  const them = pillStandings?.teams ? pillStandings.rows.find((row) => !row.mine)?.total : undefined;
   const target = matchScore?.target;
   const scoreAtRest = React.useMemo(() => {
     const { brief } = layout.pill;
-    const says = pillSays(total === undefined || target === undefined || place === undefined ? undefined : { place, total, target }, brief, t);
+    const says = pillSays(total === undefined || target === undefined || place === undefined ? undefined : { place, total, target, them }, brief, t);
     const priced = pillDrawn ? pricedWords(layout.pill.scale, locale, says, fontScale) : {};
     return pillAround(layout.pill, measuredWords(priced, scoreWidths));
-  }, [layout, scoreWidths, pillDrawn, total, target, place, locale, t, fontScale]);
+  }, [layout, scoreWidths, pillDrawn, total, target, place, them, locale, t, fontScale]);
   const pillRows = pillStandings ? pillStandings.rows.length : layout.pill.rows;
   const liveFit = pillFit(scoreAtRest, layout.standings.right, layout.standings.foot, pillRows);
   const scoreBox = scorePillBox(0, scoreAtRest);

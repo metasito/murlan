@@ -24,6 +24,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { DealArrivals } from "./deal";
+import { standsIn } from "./saidActs";
 import { useFigureAct } from "./useFigureAct";
 import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
@@ -306,7 +307,10 @@ function SeatRing({
   ending,
   seats,
   away,
+  partner,
 }: {
+  /** Plays on the viewer's side: an ivory rim, where the others' is black. */
+  partner: boolean;
   /** The grace its player is away on. */
   away?: { seconds: number; resetKey: string };
   look: FigureOf;
@@ -378,6 +382,7 @@ function SeatRing({
     "worklet";
     if (isBombTier(l.tier) && !l.catchUp && l.by !== seat) play("recoil");
   });
+  useEffect(() => standsIn(seat, play), [seat, play]);
   const before = useRef({ passed, won });
   useEffect(() => {
     const was = before.current;
@@ -399,6 +404,7 @@ function SeatRing({
       <Animated.View style={[StyleSheet.absoluteFill, acting]}>
         {lit && <View testID="seat-glow" pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: size / 2, boxShadow: `0px 0px ${GLOW.blur * u}px ${GLOW.spread * u}px ${GLOW.light}` }]} />}
         <Figure name={name} look={look} size={size} stature={SEAT_STATURE[side]} unit={u} mood={mood} out={passed} waits={waits} testID="seat-disc">
+          {partner && <View testID="seat-partner-rim" pointerEvents="none" style={[seatStyles.partnerRim, { inset: -PARTNER_RIM * u, borderRadius: size / 2 + PARTNER_RIM * u, borderWidth: PARTNER_RIM * u }]} />}
           {/* Shown and hidden, never built: an SVG made anew on every bot's turn is what the move would wait for. */}
           <View testID="seat-turn-ring" pointerEvents="none" style={[seatStyles.ring, { top: -SEAT_RING * u, left: -SEAT_RING * u, opacity: lit && !clock.shown ? 1 : 0 }]}>
             <OpenRing box={ringBox} stroke={RING_STROKE * u} colour={TableLook.gold} />
@@ -635,6 +641,7 @@ export const OpponentSeat = memo(function OpponentSeat({
         ending={ending}
         seats={seats}
         away={reconnecting}
+        partner={partner}
       />
       {!focusMode && partner && (
         <View
@@ -681,6 +688,8 @@ export const OpponentSeat = memo(function OpponentSeat({
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
+/** The medal's own dark rim, in a partner's ivory. */
+const PARTNER_RIM = 3;
 const COUNT_FS = 14;
 const LAST_FS = 16;
 const LAST_EDGE = 1.5;
@@ -699,6 +708,7 @@ const seatStyles = StyleSheet.create({
   gold: { color: TableLook.gold },
   ring: { position: "absolute", top: 0 },
   ringClip: { position: "absolute", top: 0, overflow: "hidden" },
+  partnerRim: { position: "absolute", borderColor: TableLook.ivory },
   goldRing: { position: "absolute", borderColor: TableLook.gold },
   medal: { position: "absolute" },
   seconds: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },

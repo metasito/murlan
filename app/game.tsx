@@ -29,7 +29,7 @@ import { awaySummaryNotice } from "@/context/awaySummary";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
 
-const HAND_OFF_W = 132;
+const HAND_OFF_W = 104;
 
 export default function GameScreen() {
   const { t } = useTranslation();

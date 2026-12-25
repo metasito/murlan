@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,6 +8,7 @@ import { GoldButton } from "@/components/parts/GoldButton";
 import { Portrait } from "@/components/parts/Portrait";
 import { Sunk } from "@/components/parts/Track";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
+import { useTableNotice } from "@/context/NotificationContext";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -23,6 +25,11 @@ export function MatchStopped({ seats, gone, sentence, onHome }: { seats: readonl
   const { width, height } = useOrientedWindow();
   const insets = useSafeAreaInsets();
   const reduceMotion = usePrefersReducedMotion();
+  // Who went and what became of their seat is what this page says.
+  const { notice, take } = useTableNotice(true);
+  useEffect(() => {
+    if (notice?.type === "game_info") take(notice);
+  }, [notice, take]);
   const k = tableScale({ width, height });
   const room = width - insets.left - insets.right - 2 * PAGE.side;
   const w = Math.min(PAGE.frame * k, (room - PAGE.apart * (seats.length - 1)) / seats.length, (height * PAGE.tall) / FRAME_TALL);

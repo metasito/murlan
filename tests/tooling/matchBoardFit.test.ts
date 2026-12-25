@@ -30,7 +30,7 @@ const TARGETS = [11, 16, 21, 26, 31, 41, 51];
 const UNITS = [320, 360, 390, 412, 600, 900].map((edge) => pillUnit(tableScale({ width: edge * 2, height: edge })));
 
 /** The score pill's own small size (`PX.small`). */
-const PANEL_SMALL = 12;
+const PANEL_SMALL = 13;
 
 /** A run's width at unit `u`: its glyphs at the table's floored size. */
 function width(face: Face, text: string, size: number, u: number): number {
@@ -52,7 +52,7 @@ const MEASURED = [
   "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.ratingLabel", "matchBoard.provisional",
 ];
 /** The resting pill's words, which `tests/ui-rules/scorePillGeometry.test.ts` prices against its width in every language. */
-const PRICED_AT_REST = ["scorePill.place", "scorePill.of"];
+const PRICED_AT_REST = ["scorePill.place", "scorePill.of", "scorePill.us", "scorePill.them"];
 const SPOKEN_ONLY = [
   "scorePill.standings", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
   "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",

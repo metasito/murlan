@@ -85,9 +85,10 @@ const WORDS_ROOM = 400;
 // The open panel's own px, multiplied by `anchor.unit`.
 const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };
 
-/** The closed pill's words: the viewer's place once anybody has points, theirs and what they race to, or its title where they hold no seat. */
-export function pillSays(mine: { place: number | null; total: number; target: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string | null; total: number; of: string } | string {
+/** The closed pill's words: the viewer's place once anybody has points, theirs and what they race to; two teams' points, theirs first; or its title where they hold no seat. */
+export function pillSays(mine: { place: number | null; total: number; target: number; them?: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string | null; total: number; of: string } | string {
   if (!mine) return t("scorePill.standings");
+  if (mine.them !== undefined) return { place: t("scorePill.us"), total: mine.total, of: brief ? ` – ${mine.them}` : `  ${t("scorePill.them", { points: mine.them })}` };
   const position = mine.place === null ? null : positionLabel(mine.place, t);
   return { place: position !== null && !brief ? t("scorePill.place", { position }) : position, total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
 }
@@ -243,7 +244,8 @@ export function ScorePill({
   const scored = standings.rows.some((row) => shownOf(row).total > 0);
   const small = tableFontSize(PX.small, u);
   const k = anchor.scale;
-  const says = pillSays(mineShown ? { ...mineShown, place: scored ? mineShown.place : null, target } : undefined, anchor.brief, t);
+  const other = standings.teams ? standings.rows.find((row) => !row.mine) : undefined;
+  const says = pillSays(mineShown ? { ...mineShown, place: scored ? mineShown.place : null, target, them: other && shownOf(other).total } : undefined, anchor.brief, t);
 
   return (
     <Animated.View style={[styles.hit, hitStyle]} pointerEvents={away ? "none" : "auto"} {...a11yHidden(away)}>
@@ -263,7 +265,7 @@ export function ScorePill({
         <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
         <Animated.View
           {...a11yHidden()}
-          style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (mineShown && scored ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
+          style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (typeof says !== "string" && says.place !== null ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
         >
           {typeof says !== "string" ? (
             <>

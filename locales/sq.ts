@@ -515,6 +515,8 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.a11yHandSelected_other": "{{count}} të zgjedhura.",
   "scorePill.place": "vendi {{position}}",
   "scorePill.of": "/{{target}} pikë",
+  "scorePill.us": "Ju",
+  "scorePill.them": "Ata {{points}}",
   "scorePill.standings": "Pikët",
   "scorePill.race": "Deri në {{target}} pikë",
   "scorePill.a11yLabel_one": "Ke {{count}} pikë nga {{target}}, vendi {{position}}.",
@@ -542,7 +544,6 @@ export const sq: Record<keyof typeof en, string> = {
   "gameSettingsSheet.playOnLeftHint": "Për mëngjarashët",
   "gameSettingsSheet.playOnLeftA11yHint": "Këmbe KALO dhe LUAJ që LUAJ të bjerë nën gishtin e madh të majtë",
   "gameSettingsSheet.exit": "Largohu nga ndeshja",
-  "gameSettingsSheet.footnote": "Letrat dhe tavolina ndryshohen në meny.",
 
   // ------------------------------------------------------------- offlineGame.*
   "offlineGame.quitConfirmBody": "Ndeshja do të humbasë: nuk mund ta vazhdosh më.",
