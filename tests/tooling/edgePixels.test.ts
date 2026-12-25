@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { decodePng } from "../../tools/ci/feltPixels.mjs";
-import { SOFT_MIN, edgeVerdict } from "../../tools/ci/edgePixels.mjs";
+import { crc32, deflateSync } from "node:zlib";
+import { SOFT_MIN, decodePng, edgeVerdict } from "../../tools/ci/edgePixels.mjs";
 
 const W = 160;
 const H = 160;
@@ -75,3 +75,55 @@ for (const [name, where] of [
     assert.ok(verdict.lines >= 200, `scored ${verdict.lines} lines`);
     assert.ok(verdict.score >= SOFT_MIN, `score ${verdict.score}`);
   });
+
+function chunk(type: string, body: Buffer): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(body.length);
+  head.write(type, 4, "latin1");
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])));
+  return Buffer.concat([head, body, crc]);
+}
+
+const paeth = (a: number, b: number, c: number) => {
+  const p = a + b - c;
+  const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
+  return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+};
+
+function encodePng({ width: W, height: H, data }: { width: number; height: number; data: Uint8Array }, filter: (y: number) => number, channels = 4): Buffer {
+  const stride = W * channels;
+  const px = (y: number, i: number) =>
+    y < 0 || i < 0 ? 0 : data[(y * W + Math.floor(i / channels)) * 4 + (i % channels)];
+  const rows: number[] = [];
+  for (let y = 0; y < H; y += 1) {
+    const f = filter(y);
+    rows.push(f);
+    for (let i = 0; i < stride; i += 1) {
+      const [x, a, b, c] = [px(y, i), px(y, i - channels), px(y - 1, i), px(y - 1, i - channels)];
+      const predicted = [0, a, b, (a + b) >> 1, paeth(a, b, c)][f];
+      rows.push((x - predicted) & 0xff);
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(W, 0);
+  ihdr.writeUInt32BE(H, 4);
+  ihdr.set([8, channels === 4 ? 6 : 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.from(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test("each PNG row filter decodes to the pixels it encoded", () => {
+  const drawn = card(5, true);
+  for (const f of [0, 1, 2, 3, 4]) {
+    const image = decodePng(encodePng(drawn, () => f));
+    assert.deepEqual([image.width, image.height], [drawn.width, drawn.height]);
+    assert.deepEqual(image.data, drawn.data, `filter ${f}`);
+  }
+  assert.deepEqual(decodePng(encodePng(drawn, (y) => y % 5)).data, drawn.data, "mixed filters");
+  assert.deepEqual(decodePng(encodePng(drawn, (y) => y % 5, 3)).data, drawn.data, "RGB without alpha");
+});

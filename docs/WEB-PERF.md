@@ -488,7 +488,7 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 What blocks a pull request is `tests/e2e/skiaPerf.spec.ts`. It runs in the browser shards, so
 `CI gate` holds it. The setup:
 
-- the Skia felt on SwiftShader, motion on, 4x CPU throttle;
+- the table once its cloth is painted, whatever draws it (`clothPainted`), motion on, 4x CPU throttle;
 - 874x402 at DPR 1, seeded, on the virtual clock.
 
 It reads two 240-frame windows. One is the settled table. The other is the viewer's throw with the
@@ -500,27 +500,28 @@ three bots answering. Each window is held to `tests/e2e/helpers/skiaPerfBudgets.
 - `readPixels` calls;
 - style writes anywhere under `game-root`;
 - through the turn, style writes inside the cards, between a floor and a ceiling;
-- the frames the felt drew in: at rest a ceiling, through the turn a floor;
 - the elements in the document (`domNodes`) and those a computed transform moves (`transformed`),
   the most any frame counted, each between a floor of about 90% of what it measured and its budget.
+
+At rest every draw, readback and style count is 0. Through the turn the table's state sentence must
+change at the throw and at each bot's move, and the bots must hold fewer cards after it.
 
 A slow runner steps the same frames as a fast one, so these counts do not move with the runner.
 
 Nothing timed gates, for the reasons in § Why this recorder does not gate CI. Script ms, task ms and
-long tasks go into the `skia perf at 4x` annotation only. Script ms would not catch much anyway.
+long tasks go into the `table perf at 4x` annotation only. Script ms would not catch much anyway.
 Under the virtual clock a frame's callbacks run inside `page.evaluate`, and CDP's `ScriptDuration`
 misses that work: a planted 1.5M `Math.sin` a frame moved it by 2%. **A regression that only burns
 CPU, with no extra draw, readback or style write, passes this gate.** Catching it would need a time
 budget, and this runner cannot hold one.
 
 The budgets and the spec are targets (rule 52), set by
-`docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md`. A budget moves in a pull request of
+`docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md`, their numbers by
+`docs/adr/0025-the-old-tables-targets-retire.md`. A budget moves in a pull request of
 its own, touching nothing under `app/`, `components/` or `lib/`, and `@rotonmeta` owns both files.
 
-The gate's `domNodes` and `transformed` are read on its own table (Skia felt, DPR 1, seed 1255), not
-the recorder's: 1,079 and 280 at rest, 1,299 and 344 through the turn, where the recorder's settled
-tables read 1,020 to 1,363 and 202 to 350. Their headroom is less than one card (§ What a card
-costs in the document).
+The gate's `domNodes` and `transformed` are read on its own table (DPR 1, seed 1255), not the
+recorder's. Their headroom is less than one card (§ What a card costs in the document).
 
 Not covered: DPR 3, where SwiftShader had not finished the rest window after six minutes. The
 recorder's 3x case (§ The Skia felt at 3x) prints figures there and holds no budget.

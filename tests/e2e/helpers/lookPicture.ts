@@ -1,7 +1,7 @@
 // The one way the approved look draws a table scene (docs/adr/0022): look.spec.ts and lookScreens.spec.ts both import it.
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
-import { UNLIT_AIR } from "./tableTrace";
+import { clothPainted, UNLIT_AIR } from "./tableTrace";
 import { stepFrames, STEP_MS, stepUntil } from "./virtualClock";
 
 export const SEED = 1255;
@@ -13,7 +13,7 @@ export const EXACT = { animations: "allow", threshold: 0, maxDiffPixels: 0 } as 
 /** Card edges and dimmed card backs round either way by 1 of 255, run to run: 0.0038 is the smallest threshold that allows it. */
 export const LOOK_THRESHOLD = 0.0038;
 
-/** The scene `open` builds, once the Skia felt is drawn and `move` has run for `frames`. */
+/** The scene `open` builds, once its cloth is painted and `move` has run for `frames`. */
 export async function drawTable(
   page: Page,
   open: () => Promise<void>,
@@ -21,9 +21,9 @@ export async function drawTable(
   frames = SETTLE
 ): Promise<void> {
   await open();
-  await stepUntil(page, () => page.evaluate(() => ((globalThis as { murlanShadowBuilds?: number }).murlanShadowBuilds ?? 0) > 0), "the Skia felt's shadows");
-  const felt = await stepFrames<string | undefined>(page, SETTLE, "window.murlanTrace.frames.at(-1)?.felt");
-  expect(felt.at(-1), "the felt drawn").toBe("skia");
+  await stepUntil(page, () => clothPainted(page), "the cloth painted");
+  await stepFrames(page, SETTLE);
+  expect(await clothPainted(page), "the cloth still painted once settled").toBe(true);
   if (move) {
     await move();
     await stepFrames(page, frames);
