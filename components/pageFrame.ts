@@ -1,15 +1,11 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTextRoom } from "@/components/textRoom";
-import { useIsLandscape, useOrientedWindow } from "@/lib/device/orientation";
-import { SCREEN_HEADER_H, Spacing } from "@/lib/theme";
+import { stageChrome } from "@/components/rooms/stageChrome";
+import { useIsLandscape, useOrientedWindow, useZoom } from "@/lib/device/orientation";
+import { Spacing } from "@/lib/theme";
 
-export const CONTENT_H_PAD = 20;
-/** A window lying down keeps this clear at both sides and over the title row, and this under the slab. */
-export const WIDE_MARGIN = 46;
-export const WIDE_TOP = 16;
-export const WIDE_FOOT = 14;
-/** The widest a menu's page grows on a large window. */
-export const MENU_MAX_W = 840;
+/** The widest a page grows on a large window. */
+const ACROSS_MAX = 1060;
 /** The thing beside the slab: as wide as this, or this share of the page, as long as the slab keeps the width its words need. */
 const ASIDE = { w: 204, share: 0.28, least: 140 };
 const SLAB_NEEDS = 286;
@@ -30,6 +26,8 @@ export interface Page {
   foot: number;
   /** From side to side, for a screen with no slab. */
   across: number;
+  /** The title row: where it begins, the way back's size and what is between that and the title, the title's size, and how large a key's edge is drawn. */
+  head: { y: number; back: number; gap: number; title: number; k: number };
   /** Where what is under the title row begins. */
   top: number;
   /** The slab's own width. */
@@ -38,27 +36,23 @@ export interface Page {
   right: number;
 }
 
-/** The middle of the title row, from the window's upper edge. */
-export const titleMiddle = ({ top, lying }: Page): number => top - (lying ? Spacing.cosy : Spacing.xs) - SCREEN_HEADER_H / 2;
-
-/** What a page keeps free at either side. */
-export function pageSides(lying: boolean, { left, right }: { left: number; right: number }): { left: number; right: number } {
-  const margin = lying ? WIDE_MARGIN : CONTENT_H_PAD;
-  return { left: Math.max(left + CONTENT_H_PAD, margin), right: Math.max(right + CONTENT_H_PAD, margin) };
-}
-
 export function usePage(): Page {
   const lying = useIsLandscape();
   const insets = useSafeAreaInsets();
   const { width, height } = useOrientedWindow();
   const needs = SLAB_NEEDS * useTextRoom();
-  const { left, right } = pageSides(lying, insets);
-  const across = Math.min(width, MENU_MAX_W) - left - right;
+  // A page is drawn over `zoom` of the window's points each, and its head stands where a room's does in the window.
+  const zoom = useZoom();
+  const { k, span, back, title, first, last } = stageChrome({ width: width * zoom, height: height * zoom }, insets);
+  // A room lying down has nothing above it to keep clear of; a page may.
+  const lower = Math.max(0, insets.top - back.y);
+  const across = Math.min(ACROSS_MAX, span / zoom);
   const spared = across - ASIDE_GAP - needs;
   const wished = Math.min(ASIDE.w, across * ASIDE.share);
-  const top = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD) + SCREEN_HEADER_H + (lying ? Spacing.cosy : Spacing.xs);
+  const top = (first + lower) / zoom;
   const w = lying ? Math.max(ASIDE.least, Math.min(wished, spared)) : across;
-  const foot = Math.max(insets.bottom, lying ? WIDE_FOOT : CONTENT_H_PAD);
+  const foot = Math.max(insets.bottom / zoom, height - last / zoom);
+  const side = (width - across) / 2;
   return {
     lying,
     spare: lying && spared >= wished,
@@ -66,9 +60,10 @@ export function usePage(): Page {
     h: height - top - foot,
     foot,
     across,
+    head: { y: (back.y + lower) / zoom, back: back.h / zoom, gap: (title.x - back.x - back.w) / zoom, title: title.size / zoom, k: k / zoom },
     top,
     slab: lying ? across - ASIDE_GAP - w : across,
-    left,
-    right,
+    left: side,
+    right: side,
   };
 }

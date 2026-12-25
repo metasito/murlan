@@ -427,8 +427,8 @@ export const Spacing = {
 // own box is the whole target.
 export const TOUCH_TARGET_MIN = 44;
 
-/** Every menu screen's header, its hairline included: the back target and nothing more. */
-export const SCREEN_HEADER_H = TOUCH_TARGET_MIN + 1;
+/** Every menu screen's header on a phone: the back target and nothing more. */
+export const SCREEN_HEADER_H = TOUCH_TARGET_MIN;
 
 // How long a press lasts before it is a hold. react-native-gesture-handler's
 // own default, the number the thumb has learned elsewhere: shorter starts
