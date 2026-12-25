@@ -12,7 +12,7 @@ import { useTranslation } from "@/lib/i18n";
 
 export function LobbyScreen() {
   const { t } = useTranslation();
-  const { mode: asked } = useLocalSearchParams<{ mode: "bot" | "local" }>();
+  const { mode: asked, after } = useLocalSearchParams<{ mode: "bot" | "local"; after?: "lesson" }>();
   const mode: LocalMode = asked === "bot" ? "offline" : "passAndPlay";
   const [landing] = useState(takeLanding);
   const setup = useTableSetup(mode, landing && "table" in landing.draft ? landing.draft.table : undefined);
@@ -47,7 +47,7 @@ export function LobbyScreen() {
   useRoomLeaving(back, landing !== null);
 
   return (
-    <RoomScreen>
+    <RoomScreen fades={after === "lesson"}>
       <TableRoom mode={mode} setup={setup} ready={bootSettled} success={!hasSavedGame} onBack={back} onStart={start} />
       <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
     </RoomScreen>

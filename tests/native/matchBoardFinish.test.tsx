@@ -18,10 +18,14 @@ describe('what the match board is headed', () => {
   it.each([
     [2, 4, '2nd place', 'You · 2nd of 4'],
     [3, 3, '3rd place', 'You · 3rd of 3'],
-    [2, 2, '2nd place', 'You · 2nd of 2'],
   ])('lost, the viewer is told place %i of %i first', async (place, of, title, words) => {
     expect(matchTitleText(lost(place, of), t)).toBe(title);
     expect(matchWinnerSpoken(lost(place, of), t)).toContain(words);
+  });
+
+  it('lost between two, it names who won', () => {
+    expect(matchTitleText(lost(2, 2), t)).toBe(t('matchBoard.winsName', { name: 'Luan' }));
+    expect(matchWinnerSpoken(lost(2, 2), t)).toContain('You · 2nd of 2');
   });
 
   it('won, it says so', async () => {

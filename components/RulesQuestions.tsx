@@ -21,11 +21,15 @@ const LINE = 20;
 /** Of the page lying down, what the questions have beside the answer. */
 const LIST = 0.43;
 const ROW = { least: 46, pad: Spacing.sm };
+/** On a page this tall the answer is set this large, as the board it stands on is. */
+const ROOMY = 400;
+const ANSWER_LARGE = 16;
 
 /** The questions beside the answer to the one pressed: neither moves the other. */
 export function QuestionsView({ page: { across, h }, questions }: { page: Page; questions: readonly Question[] }) {
   const [open, setOpen] = useState(0);
   const { question, answer, id } = questions[open];
+  const roomy = h >= ROOMY;
   const room = h - 2 * ROW.pad;
   const rowH = room / Math.max(1, Math.floor(room / (ROW.least * useTextRoom())));
   return (
@@ -42,7 +46,7 @@ export function QuestionsView({ page: { across, h }, questions }: { page: Page; 
               }}
               accessibilityLabel={item.question}
               {...a11yState({ role: "button", expanded: chosen })}
-              style={[styles.row, { height: rowH }]}
+              style={pressDim([styles.row, { height: rowH }])}
             >
               <View style={[styles.rowFace, chosen && styles.chosen]}>
                 <Text numberOfLines={2} style={[styles.asked, chosen && styles.askedNow]} {...a11yHidden()}>{item.question}</Text>
@@ -54,7 +58,7 @@ export function QuestionsView({ page: { across, h }, questions }: { page: Page; 
       <ScrollPanel key={id} style={styles.sheet} within={styles.told}>
         <Text accessibilityRole="header" style={styles.heading}>{question}</Text>
         <View testID={id}>
-          <Text style={styles.answer}>{answer}</Text>
+          <Text style={[styles.answer, roomy && styles.answerLarge]}>{answer}</Text>
         </View>
       </ScrollPanel>
     </View>
@@ -129,5 +133,6 @@ const styles = StyleSheet.create({
   question: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: TOUCH_TARGET_MIN, gap: Spacing.cosy },
   measured: { position: "absolute", top: 0, left: 0, right: 0 },
   answer: { fontFamily: Font.text, fontSize: FontSize.md, lineHeight: LINE, color: Colors.textSecondary },
+  answerLarge: { fontSize: ANSWER_LARGE, lineHeight: ANSWER_LARGE * 1.5 },
   under: { paddingBottom: Spacing.wide },
 });

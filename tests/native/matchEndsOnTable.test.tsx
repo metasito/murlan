@@ -218,6 +218,18 @@ describe('New match on the board', () => {
     await view.unmount();
   });
 
+  it('brings the table back up from under the board, on a style that never leaves it', async () => {
+    const view = await mount('offline');
+    const table = () => getAnimatedStyle(screen.getByTestId('game-table', HIDDEN)).transform as unknown as Record<string, unknown>[];
+    expect(table()).toEqual([{ translateY: 0 }]);
+    await advance(settled + 100);
+    expect(table().length).toBeGreaterThan(1);
+    await fireEvent.press(screen.getByTestId('btn-new-match', HIDDEN));
+    await advance(100);
+    expect(table()).toEqual([{ translateY: 0 }]);
+    await view.unmount();
+  });
+
   it('Home leaves the finished table offline', async () => {
     const view = await mount('offline');
     await advance(settled + 100);

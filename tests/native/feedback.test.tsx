@@ -27,7 +27,7 @@ describe('feedback', () => {
     event([{ kind: 'pass' }, { kind: 'trickWon', mine: true }]);
     await settle();
     expect(sounds()).toEqual(['trick_win']);
-    expect(haptics()).toEqual(['impactLight']);
+    expect(haptics()).toEqual(['impactMedium']);
   });
 
   it('a sting ducks the music 9 dB over 60 ms at its start, and returns over 400 ms at its end', async () => {

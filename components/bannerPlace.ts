@@ -12,7 +12,7 @@ export type BannerOver = "table" | "home" | "room" | "page" | "tabbed";
 
 const ROOMS = new Set(["lobby", "(online)", "room", "quickmatch"]);
 /** Pages whose title row has a track at its far end. */
-const TABBED = new Set(["auth"]);
+const TABBED = new Set(["auth", "profile", "rules", "leaderboard"]);
 
 export function bannerOver(pathname: string, segments: readonly string[]): BannerOver {
   if (isTableRoute(pathname)) return "table";

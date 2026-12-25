@@ -27,7 +27,9 @@ export interface SettingsAction {
 }
 
 const KEY_H = 46;
-const ASKED_H = 60;
+const ASKED_H = 56;
+/** The last key's own side, under the page's foot. */
+const SIDE = Spacing.xs;
 const WORDS = { asked: 17, rest: 15 };
 const FINAL_W = 190;
 const COLUMNS = 2;
@@ -41,9 +43,9 @@ function ActionKey({ action, large, style }: { action: SettingsAction; large: bo
   const text = useTextRoom();
   return (
     <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={[{ height: (large ? ASKED_H : KEY_H) * text }, style]}>
-      <View {...a11yHidden()}>{icon}</View>
+      <View style={styles.icon} {...a11yHidden()}>{icon}</View>
       <View style={styles.word}>
-        <SlabText size={large ? WORDS.asked : WORDS.rest} lines={2} color={rank === "final" ? Colors.dangerDim : Colors.text}>{word}</SlabText>
+        <SlabText size={large ? WORDS.asked : WORDS.rest} lines={2} align="left" color={rank === "final" ? Colors.dangerDim : Colors.text}>{word}</SlabText>
       </View>
     </SlabKey>
   );
@@ -54,7 +56,7 @@ function Whose({ name, page }: { name: string | null; page: Page }) {
   const { t } = useTranslation();
   const { lying } = page;
   const text = useTextRoom();
-  const w = lying ? frameWidth(page, PLATE_H * text + Spacing.wide) : PORTRAIT_UPRIGHT;
+  const w = lying ? frameWidth(page, PLATE_H * text + Spacing.wide + SIDE) : PORTRAIT_UPRIGHT;
   const plate = lying ? page.w : page.across - w - Spacing.wide;
   const who = name ?? t("settings.guest");
   const state = t(name === null ? "settings.noAccount" : "settings.signedIn");
@@ -82,7 +84,7 @@ export function SettingsKeys({ actions, name, page, foot }: { actions: readonly 
   const columns = !even && w >= ONE_ROW_FROM ? rest.length : COLUMNS;
   const widthOf = (n: number) => (w - (n - 1) * Spacing.sm) / n;
   return (
-    <View style={[styles.page, lying ? [styles.lying, { minHeight: h }] : styles.upright]}>
+    <View style={[styles.page, lying ? [styles.lying, { minHeight: h - SIDE }] : styles.upright]}>
       <Whose name={name} page={page} />
       <View style={[styles.keys, { width: w }, !lying && styles.fills]}>
         <View style={styles.row}>
@@ -101,7 +103,8 @@ export function SettingsKeys({ actions, name, page, foot }: { actions: readonly 
 }
 
 const styles = StyleSheet.create({
-  word: { flexShrink: 1, marginLeft: Spacing.sm },
+  icon: { marginLeft: Spacing.cosy },
+  word: { flexShrink: 1, marginLeft: Spacing.sm, marginRight: Spacing.cosy },
   page: { flexGrow: 1 },
   lying: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
   upright: { gap: Spacing.lg },
@@ -113,7 +116,7 @@ const styles = StyleSheet.create({
   keys: { gap: Spacing.sm },
   fills: { flexGrow: 1 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.sm },
-  last: { flexDirection: "row", alignItems: "center", paddingTop: Spacing.md },
+  last: { flexDirection: "row", alignItems: "center", paddingTop: Spacing.sm },
   atFoot: { marginTop: "auto" },
   foot: { flex: 1 },
 });

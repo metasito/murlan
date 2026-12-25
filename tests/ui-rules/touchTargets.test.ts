@@ -33,9 +33,9 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
  * off a style the scan does see, one indirection away.
  */
 const SIZED_AT_RUNTIME: [string, number, string][] = [
-  ["components/table/actions.tsx", 1, "PASSA, GIOCA and Riprova are one TableKey, which takes `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
+  ["components/table/actions.tsx", 1, "PASSA, GIOCA, the way on and Riprova are one TableKey, which takes `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
   ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `BOARD.keys.h * u` face inside a box grown to the floor"],
-  ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
+  ["components/table/notices/netNotes.tsx", 1, "the end-match vote paints a pill notice inside a box grown to the floor"],
   ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
   ["components/FriendFigure.tsx", 1, "a friend's figure is as wide as its frame, which figureWidth and its callers' least hold over the floor"],
 ];
@@ -449,11 +449,10 @@ test("a second control in a classified file is not absorbed by its entry", () =>
   assert.equal(after, before + 1, "the scan counts nodes, so an extra one cannot hide behind an entry");
 });
 
-// Measured on web by tests/e2e/tapTargetsVotes.spec.ts; this pins that each vote takes the growth.
-test("the votes grow their own box to the floor rather than borrow hitSlop", () => {
+// Measured on web by tests/e2e/tapTargetsVotes.spec.ts; this pins that the vote takes the growth.
+test("the vote grows its own box to the floor rather than borrow hitSlop", () => {
   const source = read("components/table/notices/netNotes.tsx");
   assert.doesNotMatch(source, /hitSlop=/,"react-native-web ignores hitSlop on a Pressable");
-  assert.match(source, /style=\{pressDim\(reach\("roundVote", scale\)\)\}/);
   assert.match(source, /style=\{pressDim\(styles\.endMatchVote\)\}/);
   assert.match(source, /endMatchVote: \{ minHeight: TOUCH_TARGET_MIN,/);
 });

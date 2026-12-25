@@ -7,7 +7,7 @@ import { CardView, HeldCardArt, warmCardArt } from "@/components/CardView";
 import { figuresAt } from "@/components/parts/figureModel";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
 import { Slab } from "@/components/parts/Slab";
-import { Verdict } from "@/components/parts/Verdict";
+import { Mark } from "@/components/parts/Note";
 import { fanPoint, heldCardH } from "@/components/fanGeometry";
 import { REFAN_EASING } from "@/components/table/hand";
 import { PassaButton } from "@/components/table/actions";
@@ -16,9 +16,10 @@ import { KeyClock } from "@/components/table/keyClock";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { OpponentSeat } from "@/components/table/seats";
 import { TablePicture, TurnLight } from "@/components/table/tablePicture";
+import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
 import { TutorialCard } from "@/components/TutorialCard";
-import { LessonPile, type Felt } from "@/components/tutorial/LessonPile";
+import { LEFT, LessonPile, type Felt } from "@/components/tutorial/LessonPile";
 import { stageLayout, type Held, type StageLayout } from "@/components/tutorial/stageLayout";
 import type { Rect } from "@/components/tableLayout";
 import { A11yStatus, a11yHidden, a11yToolbar } from "@/lib/a11y";
@@ -111,7 +112,7 @@ function Words({ said, layout: { words, k } }: { said: Said; layout: StageLayout
   return (
     <View pointerEvents="box-none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }]}>
       <Slab k={k} style={[styles.plate, { gap: Spacing.sm * k, paddingHorizontal: Spacing.md * k, paddingVertical: Spacing.sm * k }]}>
-        {answer && <Verdict right={said.tone === "right"} />}
+        {answer && <Mark of={said.tone === "right" ? "done" : "failed"} />}
         <ScrollView testID={answer ? "tutorial-answer" : "tutorial-asks"} style={[styles.lines, { maxHeight: words.most }]} {...a11yHidden()}>
           <Text style={[styles.said, { fontSize: size, lineHeight: size * LEADING }]}>{said.text}</Text>
         </ScrollView>
@@ -162,6 +163,7 @@ export function TutorialStage({
   said,
   held,
   passed,
+  won,
   felt: lies,
   played,
   given,
@@ -177,6 +179,8 @@ export function TutorialStage({
   held: number;
   /** The opponent has passed. */
   passed: boolean;
+  /** Which move of the lesson gave the opponent a trick; 0 for none. */
+  won: number;
   felt: Felt;
   /** What has just been played out of the hand. */
   played: readonly Card[];
@@ -190,6 +194,7 @@ export function TutorialStage({
   onGoOn?: () => void;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  const landing = useSharedValue<LandingSignal>(NO_LANDING);
   useEffect(warmCardArt, []);
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
   const { k, lying, table, felt, seat, keys, header: head } = layout;
@@ -218,9 +223,9 @@ export function TutorialStage({
       <HeldCardArt />
       <View style={[styles.at, { left: head.x, top: head.y, width: head.w }]}>{header}</View>
       <View pointerEvents="none" style={[styles.at, boxStyle(seat.at)]}>
-        <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} scale={k} />
+        <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} won={won} landing={landing} seat={LEFT} scale={k} />
       </View>
-      <LessonPile table={felt} opponent={DEA} held={held} felt={lies} origins={origins} />
+      <LessonPile table={felt} opponent={DEA} held={held} felt={lies} origins={origins} landing={landing} />
       {given && from && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
           <Taken from={{ dx: from.x + pileX - fanX, dy: from.y + pileY - fanY, scale: cardH / takenH }} style={{ left: fanX - CARD_W(takenAt) / 2, top: fanY - takenH / 2 }}>
