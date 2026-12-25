@@ -29,9 +29,8 @@ let mockArrives: boolean | undefined;
 async function mockChunk(name: string) {
   if (!mockArrives) throw new Error('Loading chunk failed');
   const { Text } = require('react-native') as typeof import('react-native');
-  return function Arrived() {
-    return <Text>{name}</Text>;
-  };
+  const Arrived = () => <Text>{name}</Text>;
+  return Object.assign(Arrived, { tableSettings: { GameSettingsSheet: Arrived } });
 }
 jest.mock('@/components/menuChunks', () => ({
   innerChunk: () => mockChunk('the rooms'),
@@ -41,6 +40,7 @@ jest.mock('@/components/menuChunks', () => ({
 }));
 
 import { RulesSlot, SettingsSlot } from '@/components/menuSlots.web';
+import { GameSettingsSheet } from '@/components/table/settingsSheetSlot.web';
 import { useSettingsDoor } from '@/components/useSettingsDoor';
 
 const say = (key: Parameters<typeof translate>[1]) => translate(DEFAULT_LOCALE, key);
@@ -58,6 +58,22 @@ it('a screen on its way, and one that failed to load, says which it is, and the 
   await fireEvent.press(view.getByLabelText(say('common.retry')));
   expect(mockReload).toHaveBeenCalledTimes(1);
   await view.unmount();
+});
+
+it('the table\'s settings give the table back when they cannot be had, and stand there once they can', async () => {
+  const onClose = jest.fn();
+  const sheet = <GameSettingsSheet rail={60} topPad={0} bottomPad={0} room={600} scale={1} onClose={onClose} onExit={() => {}} />;
+  const shut = await renderApp(sheet);
+  await act(async () => {});
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await shut.unmount();
+  mockArrives = true;
+  const open = await renderApp(sheet);
+  await act(async () => {});
+  expect(open.getByText('the rooms')).toBeTruthy();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  await open.unmount();
+  mockArrives = undefined;
 });
 
 it('settings that failed to load say so on a page of their own, and open once they can be had', async () => {
