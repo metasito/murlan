@@ -76,13 +76,6 @@ function slotTurn(n: number): number {
   return (((n - 1) / 2) * SLOT_ROT * Math.PI) / 180;
 }
 
-/** How far below its slot's centre a card of `n` plays reaches, its outermost card at the turn `pileSlots` gives it. */
-export function pileReachBelow(n: number, cardW: number, cardH: number): number {
-  "worklet";
-  const turn = slotTurn(n);
-  return (cardH * Math.cos(turn) + cardW * Math.sin(turn)) / 2;
-}
-
 /** A play lies turned about the pile's middle, its foot to the seat it came from; a wide one turns less, so its ends stay on the cloth. */
 const LEAN: Record<FlyDirection, number> = { left: 6, right: -6, top: 0, bottom: 0 };
 const LEAN_PER_CARD = 0.3;
@@ -105,15 +98,6 @@ export function fieldSlots(n: number, dir: FlyDirection, cardW: number, cardH: n
 
 /** How far the play `over` one reaches past its left side. */
 export const reachesPast = (over: { at: number; reach: number }, under: { at: number; reach: number }): number => Math.max(0, under.at - under.reach - (over.at - over.reach));
-
-/** How far over the pile's middle a play of `n` cards reaches, whichever side it was thrown from. */
-export function fieldReachAbove(n: number, cardW: number, cardH: number, roomW: number): number {
-  const over = ({ y, rot }: CardSlot) => {
-    const turn = (Math.abs(rot) * Math.PI) / 180;
-    return (cardH * Math.cos(turn) + cardW * Math.sin(turn)) / 2 - y;
-  };
-  return Math.max(...(["left", "right"] as const).flatMap((dir) => fieldSlots(n, dir, cardW, cardH, roomW).slots.map(over)));
-}
 
 /** The beaten play's place beside the one that beat it, in shares of a card, and what a hard landing adds to it: out to the left and never up, where the top seat's hand hangs. */
 const BEATEN = { x: 0.3, y: 0.02, deg: 4 };

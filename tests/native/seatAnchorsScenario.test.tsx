@@ -48,7 +48,6 @@ const ctx = (showTable: BenchContext['showTable'] = () => advance(0)): BenchCont
   sleep: (ms) => advance(ms),
   frames: () => {},
   armFrames: async () => {},
-  feltSample: () => Promise.reject(new Error('seatAnchors samples no felt')),
   gallery: {},
   showNotice: () => {},
 });

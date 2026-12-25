@@ -21,9 +21,8 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     const baked = webps(out);
     const stock = ["stock", "stock_held", "stock_held_out", "stock_held_end"];
     const expected = [
-      ...Object.keys(CardBacks).flatMap((id) => [`back_${id}`, `foil_${id}`, `glint_${id}`]),
+      ...Object.keys(CardBacks).map((id) => `back_${id}`),
       ...stock,
-      "gloss_spot",
     ].flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort();
     assert.deepEqual(baked, expected);
     assert.deepEqual(webps(committedDir), baked);

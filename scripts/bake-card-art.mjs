@@ -1,4 +1,4 @@
-// Bakes the card backs, their foil masks and glints and the face's plastic stock into assets/images/cards/.
+// Bakes the card backs and the face's plastic stock into assets/images/cards/.
 //
 //   node scripts/bake-card-art.mjs [outDir]
 //
@@ -9,9 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { CardBacks, CardFaceGradient, CardGloss, TableLook } from "../lib/tokens.ts";
-import { SPOT_STOPS } from "../components/table/glossStops.ts";
-import { foilGlintColor } from "../components/table/cardGloss.ts";
+import { CardBacks, CardFaceGradient, TableLook } from "../lib/tokens.ts";
 import { BAKED, CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "../components/cardFaceModel.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -144,8 +142,6 @@ const drawHeldStock = (lost) => (canvas, w, h) => {
   if (lost > 0) canvas.drawRRect(sheet(0, 0, corner), paint("fill", color([0, 0, 0], lost)));
 };
 
-const drawFoil = (canvas, ww, hh) => line(canvas, color([255, 255, 255]), ww, hh);
-
 function drawStock(canvas, w, h) {
   const p = new CK.Paint();
   p.setShader(CK.Shader.MakeLinearGradient(
@@ -154,48 +150,15 @@ function drawStock(canvas, w, h) {
   canvas.drawRect(CK.XYWHRect(0, 0, w, h), p);
 }
 
-// At full alpha: the overlay's opacity carries the mockup's `.3·L`, so the mid stop is `.1 / .3` of it.
-function drawGlossSpot(canvas, w) {
-  const p = new CK.Paint();
-  p.setShader(CK.Shader.MakeRadialGradient(
-    [w / 2, w / 2], w / 2,
-    SPOT_STOPS.map((s) => color(rgb(s.color), s.alpha)),
-    SPOT_STOPS.map((s) => s.at), CK.TileMode.Clamp, undefined, 1,
-  ));
-  canvas.drawRect(CK.XYWHRect(0, 0, w, w), p);
-}
-
-// A back's foil glint as native draws it (`FoilGlint`): the glint colour screened over the back's own pixels, through its foil.
-// Drawn plainly at an opacity, it is exactly that screen at that alpha, with no mask view or blend at draw time.
-function glint(spec) {
-  return (w, h) => {
-    const back = pixels(w, h, drawBack(spec), 0);
-    const foil = pixels(w, h, drawFoil, 0);
-    const tint = rgb(foilGlintColor(spec.ink));
-    const out = new Uint8Array(back.length);
-    for (let i = 0; i < out.length; i += 4) {
-      if (!foil[i + 3]) continue;
-      for (let c = 0; c < 3; c++) out[i + c] = Math.round(255 - ((255 - tint[c]) * (255 - back[i + c])) / 255);
-      out[i + 3] = foil[i + 3];
-    }
-    return encode(w, h, out);
-  };
-}
-
 /** A hand's card runs on past the screen's edge (`HandRow.tail`), by about this much of its face. */
 const HELD_LENGTH = 1.2;
 
 const drawn = (draw, grain) => (w, h) => render(w, h, draw, grain);
 
 const jobs = [
-  ...Object.entries(CardBacks).flatMap(([id, spec]) => [
-    [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawBack(spec), 0)],
-    [`foil_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawFoil, 0)],
-    [`glint_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), glint(spec)],
-  ]),
+  ...Object.entries(CardBacks).map(([id, spec]) => [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawBack(spec), 0)]),
   ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawn(drawStock, GRAIN)],
   ...Object.entries(HELD_LOST).map(([name, lost]) => [name, CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, drawn(drawHeldStock(lost), GRAIN)]),
-  ["gloss_spot", 2 * CardGloss.spot.radius * BASE_SCALE, 2 * CardGloss.spot.radius * BASE_SCALE, drawn(drawGlossSpot, 0)],
 ];
 
 mkdirSync(outDir, { recursive: true });

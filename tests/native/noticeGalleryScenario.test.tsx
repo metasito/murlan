@@ -28,9 +28,6 @@ it('noticeGallery shows every fixture five times and once more under reduced mot
     sleep: async () => {},
     frames: (on) => void log.push(`frames ${on}`),
     armFrames: async (on) => void log.push(`arm ${on}`),
-    feltSample: async () => {
-      throw new Error('unused');
-    },
     gallery: { turn: ['a', 'b'], passFloat: ['c'] },
     showNotice: (shot: NoticeShot | null) =>
       void log.push(shot ? `show ${shot.kind} ${shot.fixture} ${motion.getMotionPreference()}` : 'hide'),

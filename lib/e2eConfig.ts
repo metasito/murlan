@@ -10,15 +10,6 @@ import { E2E_AWAY_SUMMARY_KEY, E2E_MATCH_RATING_KEY, E2E_NO_FLIGHT_KEY, E2E_OPEN
 
 export const E2E_FAST = process.env.EXPO_PUBLIC_E2E_FAST === "1";
 
-/** `run`, recorded as a `performance` measure called `name` in an e2e build (tests/e2e/webPerf.spec.ts reads them); a plain call anywhere else. */
-export function e2eMeasure<T>(name: string, run: () => T): T {
-  if (!E2E_FAST) return run();
-  const start = performance.now();
-  const out = run();
-  performance.measure(name, { start, end: performance.now() });
-  return out;
-}
-
 /**
  * A key the e2e harness wrote before the bundle evaluated. The build gate short-circuits: no build
  * outside the harness reads the store at all.

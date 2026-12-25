@@ -2,7 +2,6 @@ import { useEffect, useRef, useSyncExternalStore, type RefObject } from "react";
 import type { ViewInstance } from "react-native";
 import orientation from "@/modules/murlan-orientation";
 import type { DiagRow } from "./types";
-import type { LampSide, Pixels } from "./lampLegibility";
 
 export type { DiagRow, DiagRows } from "./types";
 
@@ -47,19 +46,8 @@ export function jsFromWall(): (wall: number) => number {
   return (wall) => wall + offset;
 }
 
-export interface TableAnchors {
-  width: number;
-  height: number;
-  /** Each seat's anchor, in the felt box's points. */
-  anchors: Readonly<Record<LampSide, { x: number; y: number }>>;
-}
-
 export interface BenchHandles {
   cardPress?: (id: string) => void;
-  feltSnapshot?: () => Promise<Pixels | null>;
-  feltOpaque?: (on: boolean) => void;
-  lampFreeze?: (amount: number) => void;
-  tableAnchors?: () => TableAnchors;
 }
 
 export const benchHandles: BenchHandles = {};

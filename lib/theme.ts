@@ -94,21 +94,6 @@ export function cardShadow(kind: keyof typeof CARD_LAYERS): Record<string, any> 
   return makeLayeredShadow(CARD_LAYERS[kind], CARD_ELEVATION[kind]);
 }
 
-const contacts: Partial<Record<"face" | "back", { s: number; style: { boxShadow: string } }>> = {};
-
-/**
- * A table card's contact alone, at the table's scale `s`, as the browser harness knows it. Only where
- * `boxShadow` is drawn (`cardContacts`): `elevation`, the only fallback, paints a card over its later siblings.
- */
-export function cardContact(kind: "face" | "back", s: number): { boxShadow: string } {
-  const last = contacts[kind];
-  if (last?.s === s) return last.style;
-  const { color, offsetY, opacity, radius } = contactLayer(CardShadow.alpha[kind]);
-  const style = { boxShadow: shadowCss("0px", `${offsetY * s}px`, radius * s, color, opacity) };
-  contacts[kind] = { s, style };
-  return style;
-}
-
 /** How high a piece of enamel stands on its own side. */
 const EDGE = 3;
 /** The edges of the enamel's pieces, `k` times as large, and of a groove cut into one. */

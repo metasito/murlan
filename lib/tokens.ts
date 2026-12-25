@@ -265,13 +265,6 @@ export const CardFaceGradient = [
   Colors.cardPaperEdge,
 ] as const;
 
-// The Lantern Table mockup's `gloss()`, in design points at reach 1 (components/table/cardGloss.ts).
-export const CardGloss = {
-  spot: { radius: 85, color: '#FFF8E8', alpha: 0.3, mid: { at: 0.3, color: '#FFF4DE', alpha: 0.1 } },
-  // The materials mockup's `drawBack` glint, over a back's foil ink only (`foilGlint`).
-  foil: { gold: '#FFEEBE', silver: '#E8F0FF', reach: 260, travel: 0.75, width: 0.42, alpha: { edge: 0.1, floor: 0.3, lit: 0.7 } },
-} as const;
-
 // The won round's top card: the card-glow mockup's `.card.hi`.
 export const RoundMoment = {
   litRingPt: 2,
