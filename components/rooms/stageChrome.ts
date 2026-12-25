@@ -32,8 +32,8 @@ export interface Chrome {
   x: number;
   span: number;
   back: Box;
-  /** Beside the way back; it ends after `share` of the span. */
-  title: (share?: number) => Title;
+  /** Beside the way back, to the far edge. */
+  title: Title;
 }
 
 /** The windows the design is drawn for, short side and long side. */
@@ -62,7 +62,7 @@ export function stageChrome({ width: vw, height: vh }: { width: number; height: 
       x,
       span,
       back: { x, y: at(head.y), w: back, h: back },
-      title: (share = 1) => ({ x: x + title, y: at(head.y) + (back - head.size * ROOM_TITLE_LEADING) / 2, w: span * share - title, size: head.size }),
+      title: { x: x + title, y: at(head.y) + (back - head.size * ROOM_TITLE_LEADING) / 2, w: span - title, size: head.size },
     };
   };
   if (vw <= vh) {

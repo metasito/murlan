@@ -30,6 +30,8 @@ export interface PlacesLayout {
     keyH: number;
   };
   line: Box;
+  /** How large that line's words are drawn: on a tablet they are read from further off than the rest grows. */
+  lineK: number;
   left: Box;
   action: Box;
 }
@@ -52,7 +54,7 @@ function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): Pl
     landscape,
     k,
     back,
-    title: title(0.46),
+    title,
     top: { x: safe + span * 0.52, y: back.y, w: span * 0.48, h: back.h },
     places: {
       x: safe,
@@ -67,6 +69,7 @@ function lying({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): Pl
       keyH,
     },
     line: { x: safe, y: at(283), w: span, h: 20 * kv },
+    lineK: k,
     left: { x: safe, y: barY, w: left - between, h: barH },
     action: { x: safe + left, y: barY, w: span - left, h: barH + 4 * k },
   };
@@ -79,7 +82,7 @@ function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): Place
     landscape,
     k,
     back,
-    title: title(0.5),
+    title,
     top: { x: x + span * 0.56, y: back.y, w: span * 0.44, h: 66 * u },
     places: {
       x,
@@ -94,6 +97,7 @@ function board({ landscape, k, kv: u, at, x, span, back, title }: Chrome): Place
       keyH: 42 * u,
     },
     line: { x, y: at(588), w: span, h: 40 * u },
+    lineK: 1.65 * u,
     left: { x, y: at(662), w: left - 28 * u, h: 80 * u },
     action: { x: x + left, y: at(662), w: span - left, h: 86 * u },
   };
@@ -108,7 +112,7 @@ function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): 
     landscape,
     k,
     back,
-    title: title(),
+    title,
     top: { x: safe, y: at(548), w: span, h: Math.max(TOUCH_TARGET_MIN, 60 * kv) },
     places: {
       x: safe,
@@ -123,6 +127,7 @@ function upright({ landscape, k, kv, at, x: safe, span, back, title }: Chrome): 
       keyH,
     },
     line: { x: safe, y: at(494), w: span, h: 48 * kv },
+    lineK: k,
     left: { x: safe, y: at(622), w: span, h: Math.max(TOUCH_TARGET_MIN, 58 * kv) },
     action: { x: safe, y: at(696), w: span, h: Math.max(48, 60 * kv) },
   };

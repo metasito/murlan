@@ -3,7 +3,7 @@ import { Text, StyleSheet, Pressable } from "react-native";
 import { IconButton } from "@/components/IconButton";
 import { Mark } from "@/components/parts/Note";
 import { Slab } from "@/components/parts/Slab";
-import { useBannerPlace, type BannerOver } from "@/components/bannerPlace";
+import { useBannerPlace, useTakesNamePlace, type BannerOver } from "@/components/bannerPlace";
 import { zoomed } from "@/lib/device/orientation";
 import Animated, {
   useSharedValue,
@@ -54,7 +54,9 @@ const FLOOR_GRACE_MS = 1000;
 /** How far over its place it waits, unseen, past the height it hangs at: off the window whatever stands above it. */
 const AWAY = 160;
 /** Long enough that the longest notice (sq's away-summary body, on the smallest phone) wraps whole. */
-const LINES_MAX = 5;
+const LINES_MAX = 6;
+/** In less room than this the words have all of it: no mark, and no cross where a press on them does the same. */
+const NARROW = 230;
 const WIDEST = 520;
 const LINE_H = 19;
 
@@ -66,7 +68,11 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
     t(notification?.onPress ? "notificationBanner.openA11yHint" : "notificationBanner.dismissA11yHint")
   );
   const [pressed, setPressed] = useState(false);
-  const { left, top, width, zoom } = useBannerPlace(over);
+  const { zoom, ...place } = useBannerPlace(over);
+  const { top } = place;
+  const narrow = place.width / zoom < NARROW;
+  const crossed = !narrow || !!notification?.onPress;
+  useTakesNamePlace(over === "name" && notification !== null);
   const away = useSharedValue(1);
   const opacity = useSharedValue(0);
   const reduceMotion = usePrefersReducedMotion();
@@ -77,12 +83,16 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
   const slideDur = reduceMotion ? 0 : SLIDE_DURATION;
 
   // Must precede the effect that reads them — the React Compiler skips any component that mutates a value an effect captured.
-  function handlePress() {
+  function close() {
     away.value = withTiming(1, { duration: slideDur });
     opacity.value = withTiming(0, { duration: slideDur * 0.75 }, (finished) => {
       if (finished) scheduleOnRN(onDismiss);
     });
-    if (notification) notification.onPress?.();
+  }
+
+  function handlePress() {
+    close();
+    notification?.onPress?.();
   }
 
   useEffect(() => {
@@ -136,13 +146,13 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
     <Animated.View
       testID="notification-banner"
       pointerEvents={notification ? "box-none" : "none"}
-      style={[styles.container, { left, top, width }, animStyle]}
+      style={[styles.container, place, animStyle]}
       // The banner never unmounts, so with nothing to announce its close button
       // is an invisible control a screen reader still finds. `pointerEvents`
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <Slab style={[styles.banner, pressed && styles.bannerPressed, zoomed(zoom)]}>
+      <Slab style={[styles.banner, over === "table" && styles.overTable, crossed && styles.crossed, pressed && styles.bannerPressed, zoomed(zoom)]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -156,23 +166,27 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
           {...dismissHint.props}
         >
           {dismissHint.node}
-          <Mark of={MARK[notification?.type ?? "game_info"] ?? "news"}>
-            <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.s} color={Enamel.slab.ink} {...a11yHidden()} />
-          </Mark>
+          {!narrow && (
+            <Mark of={MARK[notification?.type ?? "game_info"] ?? "news"}>
+              <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.s} color={Enamel.slab.ink} {...a11yHidden()} />
+            </Mark>
+          )}
           <Text style={styles.words} numberOfLines={LINES_MAX} {...a11yHidden()}>
             <Text style={styles.title}>{notification?.title ?? ""}</Text>
             {"  "}
             <Text>{notification?.message ?? ""}</Text>
           </Text>
         </Pressable>
-        <IconButton
-          name="close-outline"
-          label={t("notificationBanner.closeA11yLabel")}
-          onPress={handlePress}
-          size="m"
-          color={Enamel.slab.ink}
-          style={styles.closeBtn}
-        />
+        {crossed && (
+          <IconButton
+            name="close-outline"
+            label={t("notificationBanner.closeA11yLabel")}
+            onPress={close}
+            size="m"
+            color={Enamel.slab.ink}
+            style={styles.closeBtn}
+          />
+        )}
       </Slab>
     </Animated.View>
   );
@@ -182,16 +196,19 @@ const styles = StyleSheet.create({
   container: {
     position: "absolute",
     zIndex: Layer.banner,
+    justifyContent: "center",
   },
-  /** As wide as what it says, in the middle of the place it has. */
+  /** As wide as what it says, from where the name begins. */
   banner: {
     maxWidth: "100%",
-    alignSelf: "center",
+    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: Spacing.cosy,
+    paddingHorizontal: Spacing.cosy,
     gap: Spacing.xs,
   },
+  overTable: { alignSelf: "center" },
+  crossed: { paddingRight: 0 },
   body: {
     flexShrink: 1,
     maxWidth: WIDEST,

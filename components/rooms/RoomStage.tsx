@@ -3,8 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNamePlace } from "@/components/bannerPlace";
 import { homeLayout, type Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { GoldButton, GoldText } from "@/components/parts/GoldButton";
@@ -19,6 +21,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
+import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
 import { along, mix } from "@/lib/timeline/easing";
 
@@ -46,7 +49,6 @@ export interface StageAction {
 }
 
 const ACTION_SIZE = 22;
-const UNDER = { share: 0.5, floor: 13 };
 /** What does not fit on one line goes over two, smaller. */
 const TWO_LINES = 0.76;
 /** With a quieter line in its lower half, which is this much of the button and this far up. */
@@ -57,27 +59,29 @@ const LETTER = 0.64;
 /** How deep the inside stands before the camera is there. */
 const INSIDE_FROM = 0.16;
 
-function Title({ text, was, under, flight, room }: { text: string; was: string; under?: string; flight: Flight | null; room: StageLayout }) {
-  const { title } = room;
+function Title({ text, was, flight, room }: { text: string; was: string; flight: Flight | null; room: StageLayout }) {
+  const { title, back } = room;
+  const inFront = useInFront() && !flight;
+  // What lasts is said under the title: a slab in its place would take the name away for as long.
+  useConnectionClaim(inFront);
+  const offline = useDeviceOffline();
+  const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2 });
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
   const gone = useLeft();
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
   // Each stands where it is read, and neither crosses what flies between the two.
   const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.6, 0.85) : 1 }));
   const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1) : 0 }));
-  const underSize = Math.max(UNDER.floor, title.size * UNDER.share);
   const letters = (size: number) => [styles.title, { fontSize: size, lineHeight: size * ROOM_TITLE_LEADING }];
   return (
     <Animated.View style={[styles.titleBox, { left: title.x, top: title.y, width: title.w }, leaving]}>
+      <Animated.View style={named}>
       <Animated.View style={now}>
         <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={letters(title.size)}>
           {text}
         </Text>
-        {under ? (
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.under, { fontSize: underSize, lineHeight: underSize * ROOM_TITLE_LEADING }]}>
-            {under}
-          </Text>
-        ) : null}
+        {offline && <OfflineLine />}
+      </Animated.View>
       </Animated.View>
       {flight ? (
         <Animated.View style={[styles.was, { left: words.x - title.x, top: words.y - title.y, width: words.w }, before]} {...a11yHidden()}>
@@ -152,7 +156,6 @@ export function RoomStage({
   layout,
   title,
   titleWas = title,
-  under,
   backLabel,
   flight = null,
   was = null,
@@ -166,8 +169,6 @@ export function RoomStage({
   title: string;
   /** What home calls it, where that is something else. */
   titleWas?: string;
-  /** A quieter line under the title. */
-  under?: string;
   backLabel?: string;
   flight?: Flight | null;
   was?: ActionWas | null;
@@ -196,7 +197,7 @@ export function RoomStage({
             </SlabKey>
           </Arriving>
           {children}
-          <Title text={title} was={titleWas} under={under} flight={flight} room={layout} />
+          <Title text={title} was={titleWas} flight={flight} room={layout} />
           {action && <Action action={action} was={was} flight={flight} room={layout} crossed={crossed} />}
           </TallRoom>
           </View>
@@ -213,7 +214,6 @@ const styles = StyleSheet.create({
   titleBox: { position: "absolute" },
   was: { position: "absolute" },
   title: { fontFamily: Font.display, color: Menu.words },
-  under: { fontFamily: Font.textStrong, color: Menu.line },
   action: { position: "absolute", left: 0, top: 0 },
   note: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center", pointerEvents: "none" },
   middle: { alignItems: "center", justifyContent: "center" },

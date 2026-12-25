@@ -38,6 +38,9 @@ export interface Page {
   right: number;
 }
 
+/** The middle of the title row, from the window's upper edge. */
+export const titleMiddle = ({ top, lying }: Page): number => top - (lying ? Spacing.cosy : Spacing.xs) - SCREEN_HEADER_H / 2;
+
 /** What a page keeps free at either side. */
 export function pageSides(lying: boolean, { left, right }: { left: number; right: number }): { left: number; right: number } {
   const margin = lying ? WIDE_MARGIN : CONTENT_H_PAD;

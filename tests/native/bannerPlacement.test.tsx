@@ -2,23 +2,26 @@
 // the game table's HUD, a room's or a page's way back, or home's logo.
 //
 // It is a sibling of the whole navigator, over every screen, and moves none of them.
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const LANDSCAPE = { width: 844, height: 390, scale: 2, fontScale: 1 };
 const PORTRAIT = { width: 390, height: 844, scale: 2, fontScale: 1 };
 
-import { bannerOver, type BannerOver } from '@/components/bannerPlace';
-import { homeLayout } from '@/components/homeCardField';
-import NotificationBanner from '@/components/NotificationBanner';
+import Animated from 'react-native-reanimated';
+import { useNamePlace } from '@/components/bannerPlace';
+import { brandPlace, homeLayout } from '@/components/homeCardField';
+import NotificationBanner, { type NotificationData } from '@/components/NotificationBanner';
 import { pageSides } from '@/components/pageFrame';
 import { stageChrome } from '@/components/rooms/stageChrome';
 import { CHIP_H } from '@/components/seatLayout';
 import { tableScale } from '@/components/cardFaceModel';
+import { t } from '@/lib/i18n';
 import { TOUCH_TARGET_MIN } from '@/lib/theme';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { setWindow } from './harness/env';
 
 const INSETS = { top: 24, left: 47, right: 34, bottom: 0 };
@@ -62,54 +65,45 @@ describe('the notification banner', () => {
     await r.unmount();
   });
 
+  // Everything a page shows begins under that row, so nothing it says or offers is covered.
   it.each([
-    [844, 390],
-    [667, 375],
-    [568, 320],
-    [390, 844],
-    [320, 568],
-  ])('leaves the way back and home\'s logo alone at %s by %s, inside the window', async (width, height) => {
+    ['a page', 844, 390],
+    ['a page', 568, 320],
+    ['a page', 390, 844],
+    ['a room', 844, 390],
+    ['a room', 568, 320],
+    ['a room', 390, 844],
+    ['home', 844, 390],
+    ['home', 390, 844],
+  ] as const)('stands where the name of %s is, %s by %s, and the name gives way to it', async (what, width, height) => {
     const window = { width, height };
     const insets = { top: 0, left: 0, right: 0, bottom: 0 };
     await setWindow({ ...window, scale: 2, fontScale: 1 });
-    const place = async (over: BannerOver) => {
-      const r = await render(
-        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, ...window }, insets }}>
-          <NotificationBanner notification={null} onDismiss={noop} over={over} />
-        </SafeAreaProvider>
-      );
-      const { left, top, width: w } = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; top: number; width: number };
-      await r.unmount();
-      expect(left).toBeGreaterThanOrEqual(0);
-      expect(left + w).toBeLessThanOrEqual(width);
-      return { left, top };
-    };
-    const { back } = stageChrome(window, insets);
-    // Beside the way back, and lying down beside the title too.
-    const [room, page] = [await place('room'), await place('page')];
-    if (width > height) {
-      expect(room.left).toBeGreaterThan(back.x + back.w);
-      expect(page.left).toBeGreaterThan(pageSides(true, insets).left + TOUCH_TARGET_MIN);
-    } else {
-      expect(room.left).toBeGreaterThan(back.x + back.w);
-      expect(page.left).toBeGreaterThan(pageSides(false, insets).left + TOUCH_TARGET_MIN);
-    }
-    const home = await place('home');
-    const { logo } = homeLayout(window, insets);
-    if (width > height) expect(home.left).toBeGreaterThan(logo.x + logo.w);
-    else expect(home.top).toBeGreaterThan(logo.y + logo.h);
-  });
+    const { back, title } = stageChrome(window, insets);
+    const place = what === 'home'
+      ? brandPlace(homeLayout(window, insets), width, insets)
+      : what === 'a room'
+        ? { left: title.x, width: title.w, middle: back.y + back.h / 2 }
+        : { left: pageSides(width > height, insets).left + TOUCH_TARGET_MIN, width: 200, middle: 30 };
+    const Name = () => <Animated.View testID="name" style={useNamePlace(true, place)} />;
+    const at = (notification: NotificationData | null) => (
+      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, ...window }, insets }}>
+        <Name />
+        <NotificationBanner over="name" notification={notification} onDismiss={noop} />
+      </SafeAreaProvider>
+    );
+    const seen = () => (getAnimatedStyle(screen.getByTestId('name', HIDDEN)) as { opacity: number }).opacity;
+    const r = await render(at(null));
+    await waitFor(() => expect(seen()).toBe(1));
+    const box = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; top: number; width: number; minHeight: number };
+    expect([box.left, box.width]).toEqual([place.left, place.width]);
+    expect(box.top + box.minHeight / 2).toBeCloseTo(Math.max(place.middle, box.top + TOUCH_TARGET_MIN / 2));
+    if (what === 'a room') expect(box.left).toBeGreaterThanOrEqual(back.x + back.w);
+    expect(box.left + box.width).toBeLessThanOrEqual(width);
 
-  it('knows a screen by its route', () => {
-    expect(bannerOver('/', [])).toBe('home');
-    expect(bannerOver('/', ['(online)'])).toBe('room');
-    expect(bannerOver('/room', ['(online)', 'room'])).toBe('room');
-    expect(bannerOver('/lobby', ['lobby'])).toBe('room');
-    expect(bannerOver('/friends', ['friends'])).toBe('tabbed');
-    expect(bannerOver('/history', ['history'])).toBe('page');
-    expect(bannerOver('/auth', ['auth'])).toBe('tabbed');
-    expect(bannerOver('/leaderboard', ['(online)', 'leaderboard'])).toBe('tabbedLying');
-    expect(bannerOver('/game', ['(online)', 'game'])).toBe('table');
+    await r.rerender(at({ type: 'game_info', title: 'Segnalazione inviata', message: 'Grazie' }));
+    await waitFor(() => expect(seen()).toBe(0));
+    await r.unmount();
   });
 
   it('is rendered with no notification to show', async () => {
@@ -149,6 +143,22 @@ describe('the notification banner', () => {
     // Two, because the banner offers two things: pressing the body runs the
     // notification's own action, and the close button dismisses without it.
     expect(screen.queryAllByRole('button', { includeHiddenElements: false })).toHaveLength(2);
+
+    await r.unmount();
+  });
+
+  it('goes at its cross without taking the player where its words would', async () => {
+    await setWindow(LANDSCAPE);
+    const onPress = jest.fn();
+    const r = await render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <NotificationBanner over="name" notification={{ type: 'friend_request', title: 'Richiesta', message: 'Da Teuta', onPress }} onDismiss={noop} />
+      </SafeAreaProvider>
+    );
+    await fireEvent.press(screen.getByRole('button', { name: t('notificationBanner.closeA11yLabel') }));
+    expect(onPress).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Richiesta. Da Teuta' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
 
     await r.unmount();
   });
