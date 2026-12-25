@@ -16,16 +16,17 @@ const SE = PHONES.find((p) => p.name === "iPhone SE")!;
 test.describe("a seat whose player is away is drawn in the solver's rects: online", () => {
   const SIDES = { top: '[data-testid="top-seat"]', left: '[data-testid="side-seat-left"]', right: '[data-testid="side-seat-right"]' } as const;
 
-  /** The seats as the page draws them: who sits, and whether they are on the way back or a bot plays for them. */
+  /** The seats as the page draws them: who sits, the mark beside or under their name, and whether they are on the way back or a bot plays for them. */
   const seated = (page: Page) =>
     page.evaluate((sides) => {
-      const out: Record<string, { name: string; cards: number; away: "reconnecting" | "vacated" | "bare" }> = {};
+      const out: Record<string, { name: string; cards: number; badge?: { kind: "away" | "passed" }; away: "reconnecting" | "vacated" | "bare" }> = {};
       for (const [dir, sel] of Object.entries(sides)) {
         const seat = document.querySelector(sel);
         const name = seat?.querySelector('[data-testid="seat-name"]')?.textContent;
         if (!seat || !name) continue;
         const has = (id: string) => seat.querySelector(`[data-testid="${id}"]`) !== null;
-        out[dir] = { name, cards: Number(seat.querySelector('[data-testid="seat-card-count"]')?.textContent ?? 0), away: has("seat-away-clock") ? "reconnecting" : has("seat-vacated-chip") ? "vacated" : "bare" };
+        const kind = (["away", "passed"] as const).find((k) => has(`notice-${k}`));
+        out[dir] = { name, badge: kind && { kind }, cards: Number(seat.querySelector('[data-testid="seat-card-count"]')?.textContent ?? 0), away: has("seat-away-clock") ? "reconnecting" : has("seat-vacated-chip") ? "vacated" : "bare" };
       }
       return out;
     }, SIDES);
@@ -58,7 +59,7 @@ test.describe("a seat whose player is away is drawn in the solver's rects: onlin
         locale: "it",
         reactions: true,
         state: {
-          seats: { top: null, left: null, right: null, ...Object.fromEntries(Object.entries(seats).map(([dir, seat]) => [dir, { name: seat.name, cards: seat.cards }])) },
+          seats: { top: null, left: null, right: null, ...Object.fromEntries(Object.entries(seats).map(([dir, seat]) => [dir, { name: seat.name, cards: seat.cards, badge: seat.badge }])) },
           hand: { cards: 0, onTurn: false, faceDown: false },
           pile: 0,
           chips: { turn: [], score },
