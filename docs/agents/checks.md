@@ -1,8 +1,8 @@
 # Checks
 
 Which check catches what a change needs and what it costs, the local ports, and an index of the
-traps that pass every check and still ship broken. Rules live in `docs/agents/RULES.md`; this file and the ones it links are the *why* and the
-*gotcha*. Open a linked file only when its trigger applies.
+traps that pass every check and still ship broken. Rules live in `docs/agents/RULES.md`. Open a linked file only when its
+trigger applies.
 
 ## Shell
 
@@ -36,9 +36,8 @@ Node major or a missing Playwright build, and names a build that is an alias or 
 | A target or the target guard | rule 52 (`docs/agents/target-freeze.md`) | a target moved beside the code | nothing | — |
 
 `node --test` over `tests/**/*.test.ts` is one command for the first two rows —
-`tests/integration/` folds in and self-skips without `DATABASE_URL` or `REDIS_URL`. A unit test
-lives beside what it exercises: `tests/engine/`, `tests/bots/`, `tests/server/`, `tests/ui-rules/`,
-`tests/tooling/` — none sits at the top of `tests/` (`tests/tooling/repoLayout.test.ts`).
+`tests/integration/` folds in and self-skips without `DATABASE_URL` or `REDIS_URL`. Where a new
+test goes is `docs/MAP.md`.
 `npm run test:tooling` runs `tests/tooling/` alone; a directory handed to `node --test` fails on Node 22, so
 nothing shows that form (`tests/tooling/testInvocationForm.test.ts`).
 

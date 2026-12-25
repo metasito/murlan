@@ -62,13 +62,15 @@ invisible constraint (an ordering that prevents a race, a platform quirk); a *wh
 approach is wrong and someone will "fix" it back; a contract the types can't carry; a pointer to the
 authority. Name which of the four before you write it; if you cannot, it does not go in.
 
-Never: restating the line below, or any history of what it was or when it was fixed — rule 20
-already covers explaining a fix here instead of in the commit message.
+Never: restating the line below, or the history of a fix (rule 20).
 
 A change adding more comment lines than code is explaining itself instead of being clear.
 
 ## Working agreement
 
+- **Every change follows rules 54–57** (`docs/agents/RULES.md`): code is reviewed by an agent that did
+  not write it, anything a player sees also by `ui-review`, a large job is planned whole and split
+  across sub-agents, and tokens go to deciding, not finding.
 - **Design first** for anything touching storage, the socket protocol, or many files.
 - **Send independent commands together**: one `Bash` call joined by `&&`, or several tool calls
   in one message. Each turn re-reads the whole conversation; split only where a command needs the
@@ -91,8 +93,7 @@ written down; nothing here restates it (`tests/tooling/rulesAreSingleSourced.tes
 **In a loop process (`$LOOP_TURNS` is set)**, if this session opened with a live run described to
 you, read `.claude/commands/queue.md` and resume at the phase it names — do not restart the
 ticket, and do not ask whether to continue. Any other session gets one informational line about
-the run, which is the loop's, and carries on with what it was asked. The loop keeps no state file:
-a `SessionStart` hook derives the run from git and the tracker.
+the run, which is the loop's, and carries on with what it was asked.
 
 No file is off limits to the loop, and no file count is: what decides whether a change lands is
 the review that read it. The invariants here, in `components/CLAUDE.md` and in `server/CLAUDE.md`
