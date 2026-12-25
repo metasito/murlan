@@ -349,7 +349,7 @@ describe("the plan prices each spec by its latest green run", () => {
 
   test("a first run with a new 200 s spec, and no run of the branch before it, reds", () => {
     // A share above the guess, so only the spec's measured price can red it.
-    const { stable, timings } = planned({ committed: at(30), main: [at(30)] }, ["branch"]);
+    const { stable, timings } = planned({ committed: at(20), main: [at(20)] }, ["branch"]);
     const measured = { ...timings, "new.spec.ts": 200 };
 
     assert.deepEqual(fitProblems([...SUITE, "new.spec.ts"], stable), []);
