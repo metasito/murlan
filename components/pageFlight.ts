@@ -10,6 +10,7 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { event } from "@/lib/device/feedback";
 import { leaveScreen, leavesScreenWith } from "@/lib/goHome";
 import { useOwnedValue } from "@/lib/motion";
 import { useInFront } from "@/lib/useInFront";
@@ -72,6 +73,8 @@ const rest = (flight: Flight, at: number) => {
 function run(flights: readonly Flight[], heading: 1 | -1, done: () => void): void {
   const end = heading > 0 ? CAMERA_MS.in : CAMERA_MS.out;
   const duration = heading > 0 ? PAGE_MS.in : PAGE_MS.out;
+  // Not for a page alone: it takes the place of its own waiting, whose flight was heard.
+  if (flights.length > 1) event([{ kind: "camera", ms: duration }]);
   flights.forEach(({ clock }, i) =>
     clock.set(
       withTiming(end, { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {

@@ -1,11 +1,13 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { LANDING_PULSES, MOMENTS, cueFor, isCombo, landingPulsesFor, mix, type Moment, type MomentKind } from "../../lib/device/moments.ts";
-import { SOUNDS } from "../../lib/device/soundAssets.ts";
+import { SOUNDS, TAKES } from "../../lib/device/soundAssets.ts";
+import { CAMERA_MS, PAGE_MS } from "../../components/parts/camera.ts";
+import { SWEEP_MS } from "../../components/table/trick.ts";
 
 const KINDS: MomentKind[] = [
   "landing", "roundOver", "matchOver", "trickWon", "trickStart", "select", "deselect",
-  "reject", "give", "pass", "deal", "exchange", "turn", "clockRunningOut", "reconnected", "seatFill", "roomFull",
+  "reject", "give", "pass", "deal", "exchange", "turn", "clockRunningOut", "reconnected", "seatFill", "roomFull", "camera", "opening", "invited", "count",
 ];
 const tapAt = (tap: string, atMs = 0) => ({ tap, atMs });
 const sound = (batch: Moment[], t = 0, played: ReturnType<typeof mix>["played"] = []) => mix(batch, t, played).sound?.id ?? null;
@@ -119,7 +121,7 @@ describe("every moment maps", () => {
     assert.deepEqual(cueFor({ kind: "reject" }), { sound: "reject", bus: "sfx", haptics: [tapAt("rigid")] });
     assert.deepEqual(cueFor({ kind: "give" }), { sound: "play", bus: "sfx", haptics: [tapAt("medium")] });
     assert.deepEqual(cueFor({ kind: "turn" }), { sound: "turn", bus: "sfx", haptics: [tapAt("light")] });
-    const soundOnly = { pass: "pass", deal: "deal", trickStart: "trick_start", reconnected: "reconnected", seatFill: "seat_fill", roomFull: "room_full" } as const;
+    const soundOnly = { pass: "pass", deal: "deal", trickStart: "trick_start", reconnected: "reconnected", seatFill: "seat_fill", roomFull: "room_full", invited: "invited" } as const;
     for (const [kind, id] of Object.entries(soundOnly)) {
       assert.deepEqual(cueFor({ kind } as Moment), { sound: id, bus: "sfx", haptics: [] });
     }
@@ -133,6 +135,38 @@ describe("every moment maps", () => {
     assert.deepEqual(cueFor({ kind: "trickWon", mine: false }), { sound: "trick_win_theirs", bus: "sfx", haptics: [] });
     assert.equal(SOUNDS.trick_win_theirs.file, SOUNDS.trick_win.file);
     assert.ok(SOUNDS.trick_win_theirs.gain < SOUNDS.trick_win.gain);
+  });
+
+  test("the menu's camera is the table's sweep far off, lower the longer it flies, and felt by nobody", () => {
+    const rates = [CAMERA_MS.in, CAMERA_MS.out, SWEEP_MS, PAGE_MS.in, PAGE_MS.out].map((ms) => {
+      const { rate, ...cue } = cueFor({ kind: "camera", ms });
+      assert.deepEqual(cue, { sound: "camera", bus: "sfx", haptics: [] });
+      assert.equal(mix([{ kind: "camera", ms }], 0, []).sound?.rate, rate);
+      return rate!;
+    });
+    assert.deepEqual(rates.map((r) => Math.round(r * 100)), [80, 92, 100, 133, 140]);
+    assert.equal(SOUNDS.camera.file, SOUNDS.trick_start.file);
+    assert.ok(SOUNDS.camera.gain <= SOUNDS.trick_start.gain / 2);
+  });
+
+  test("the opening's last note is quieter than the room it is borrowed from, and felt by nobody", () => {
+    assert.deepEqual(cueFor({ kind: "opening" }), { sound: "opening", bus: "sfx", haptics: [] });
+    assert.equal(SOUNDS.opening.file, SOUNDS.room_full.file);
+    assert.ok(SOUNDS.opening.gain <= SOUNDS.room_full.gain / 2);
+  });
+
+  test("points count up in at most five ticks, each a hair higher, the last as the count ends", () => {
+    for (const [points, ticks] of [[1, 1], [3, 3], [5, 5], [40, 5]]) {
+      const { sound: id, rate, steps } = cueFor({ kind: "count", ms: 500, points });
+      const rates = [...steps!.map((s) => s.rate), rate!];
+      assert.equal(id, "count");
+      assert.equal(rates.length, ticks);
+      rates.slice(1).forEach((r, i) => assert.ok(r > rates[i] && r < rates[i] * 1.04));
+      assert.ok(steps!.every((s) => s.sound === "count" && s.beforeMs > 0 && s.beforeMs < 500));
+    }
+    assert.equal(cueFor({ kind: "count", ms: 500, points: 0 }).sound, null);
+    assert.equal(SOUNDS.count.file in TAKES, false);
+    assert.ok(SOUNDS.count.gain <= SOUNDS.select.gain / 2);
   });
 
   test("the clock running out is felt as well as heard, and never as the auto-pass's warn", () => {
@@ -166,6 +200,14 @@ describe("one event sounds one thing", () => {
     assert.deepEqual(dealt.played.map((p) => p.id), ["deal"]);
     const sounding = mix([{ kind: "turn" }], 590.5, [], 368);
     assert.equal(mix([{ kind: "deal" }], 600, sounding.played, 600).sound, null);
+  });
+
+  test("the menu's own two never sound with anything else", () => {
+    for (const kind of KINDS.filter((k) => k !== "camera" && k !== "opening")) {
+      const other = { kind, ms: 500, points: 3, cards: 1, bomb: false, mine: true, outcome: "won" } as unknown as Moment;
+      assert.equal(sound([{ kind: "camera", ms: 360 }, { kind: "opening" }, other]), cueFor(other).sound, kind);
+    }
+    assert.equal(sound([{ kind: "camera", ms: 360 }, { kind: "opening" }]), "opening");
   });
 
   test("a landing 50 ms after a select still sounds", () => {
