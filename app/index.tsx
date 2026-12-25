@@ -71,8 +71,9 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
   const body = t("offlineBanner.homeBody");
   const text = NOTICE_TEXT * Math.max(1, layout.k);
   const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
+  const { lineW } = layout.words;
   return (
-    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.lineW * NOTICE_W }}>
+    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(lineW, Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
       <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
         <Text style={styles.noticeTitle}>{title}.</Text> {body}
@@ -458,6 +459,8 @@ const NOTICE_TEXT = 14;
 const NOTICE_LEADING = 1.25;
 /** It fills its lines, where the sentence of a way to play ends short of the front card by itself. */
 const NOTICE_W = 0.88;
+/** Narrower than this it takes a fourth line, which has no room on a small phone. */
+const NOTICE_EMS = 11;
 const WORD_KEY_H = 38;
 /** The invitation keeps to one line down to this share of a title, and its spaces, in its own font size. */
 const INVITE_LEAST = 0.6;
