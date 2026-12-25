@@ -4,12 +4,12 @@ import type { Box } from "@/components/homeCardField";
 import { Arriving } from "@/components/rooms/Arriving";
 import { Font, Menu } from "@/lib/theme";
 
-const SIZE = { small: 14, large: 22 };
+const SIZE = { least: 14, small: 16, large: 22 };
 const LEADING = 1.25;
 
 /** A sentence of a room, on the wall itself. */
 export function RoomWords({ children, k = 1, large = false, lines = 2, testID, role }: { children: string; k?: number; large?: boolean; lines?: number; testID?: string; role?: "alert" }) {
-  const size = Math.max(SIZE.small, (large ? SIZE.large : SIZE.small) * k);
+  const size = Math.max(SIZE.least, (large ? SIZE.large : SIZE.small) * k);
   return (
     <Text
       testID={testID}
@@ -35,6 +35,6 @@ const styles = StyleSheet.create({
   line: { alignItems: "center", justifyContent: "center", pointerEvents: "box-none" },
   inside: { alignItems: "center" },
   words: { textAlign: "center" },
-  small: { fontFamily: Font.textStrong, color: Menu.line },
+  small: { flexShrink: 1, fontFamily: Font.textStrong, color: Menu.line },
   large: { fontFamily: Font.title, color: Menu.words },
 });

@@ -21,7 +21,7 @@ const notClient: Record<string, string> = {
   scripts: "build and CI scripts",
   tools: "build and CI scripts",
   docs: "research scripts, never bundled",
-  "index.ts": "the bundle's entry, which only loads others",
+  "entry.ts": "the bundle's entry, which only loads others",
   "drizzle.config.ts": "the schema tool's config",
   node_modules: "installed packages",
   dist: "build output",

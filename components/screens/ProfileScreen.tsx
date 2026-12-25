@@ -1,112 +1,130 @@
 import React, { useState } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  Pressable,
-} from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/context/AuthContext";
-import { useNotification } from "@/context/NotificationContext";
-import { Colors, Font, IconSize, Spacing, Radius, FontSize, Type, Motion, pressDim, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
-import { HEADER_TABS_H, ScreenHeader } from "@/components/ScreenHeader";
-import { SlabKey, SlabText } from "@/components/parts/Slab";
-import { Track } from "@/components/parts/Track";
-import { nameFit } from "@/components/nameFit";
-import { MenuLayout } from "@/components/MenuLayout";
-import { usePage, type Page } from "@/components/pageFrame";
-import { useTextRoom } from "@/components/textRoom";
-import { frameWidth } from "@/components/parts/Frame";
-import { LookGround, lookFits, LookStage } from "@/components/LookTable";
-import { Placing } from "@/components/PlaceMedal";
-import { OwnCard } from "@/components/parts/OwnCard";
-import { useSettings } from "@/context/SettingsContext";
-import { MenuCard } from "@/components/MenuCard";
-import { AppModal } from "@/components/AppModal";
-import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
-import { markStale, queryKey, stale, useApi } from "@/lib/queries";
-import {
-  recentForm,
-  placementDistribution,
-  byPlayerCount,
-  newestFirst,
-  RECENT_FORM_LIMIT,
-} from "@/lib/profileStats";
-import { MenuButton } from "@/components/MenuButton";
+import { FormField, fieldStyles } from "@/components/FormField";
 import { IconButton } from "@/components/IconButton";
-import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
-import { getLocale, useTranslation } from "@/lib/i18n";
-import { relativeTime } from "@/lib/relativeTime";
-import type { TranslationKey } from "@/lib/i18n";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { RatingSummary } from "@/components/RatingSummary";
-import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
+import { LookGround, lookFits, LookStage } from "@/components/LookTable";
+import { MenuButton } from "@/components/MenuButton";
+import { MenuLayout } from "@/components/MenuLayout";
+import { nameFit } from "@/components/nameFit";
+import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
+import { Panel } from "@/components/Panel";
+import { frameWidth } from "@/components/parts/Frame";
+import { OwnCard } from "@/components/parts/OwnCard";
+import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
+import { Track } from "@/components/parts/Track";
+import { Placing } from "@/components/PlaceMedal";
+import { SettingsModal } from "@/components/SettingsModal";
+import { useRoomMode } from "@/components/roomMode";
+import { Strip } from "@/components/parts/Strip";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
-import { HistoryRow } from "@/components/HistoryRow";
+import { NoRounds, ProfileNumbers } from "@/components/profile/ProfileNumbers";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { useTextRoom } from "@/components/textRoom";
+import { useAuth } from "@/context/AuthContext";
+import { useSettings } from "@/context/SettingsContext";
+import { a11yGroup, a11yHidden, a11yInvalid } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { serverErrorMessage } from "@/lib/apiError";
-import { useFormErrors } from "@/lib/useFormErrors";
-import { FieldError, FormField, fieldStyles } from "@/components/FormField";
-import { api } from "@/lib/query-client";
-import { PASSWORD_MIN } from "@/shared/passwordLength";
-import { USERNAME_MAX } from "@/shared/username";
-import { placementColor, positionLabel } from "@/lib/placement";
+import { useTranslation } from "@/lib/i18n";
+import { positionLabel } from "@/lib/placement";
+import { newestFirst, RECENT_FORM_LIMIT, recentForm } from "@/lib/profileStats";
+import { markStale, queryKey, stale, useApi } from "@/lib/queries";
+import { ratingWords } from "@/lib/ratingWords";
+import { Colors, Font, FontSize, IconSize, Motion, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
+import type { RatingDto, RoundHistoryDto } from "@/shared/http";
+import { USERNAME_MAX } from "@/shared/username";
 
-/** How many hands the card lists before the door out to the rest. */
-const HISTORY_ROWS_SHOWN = 5;
+type Shown = "me" | "earned" | "look";
 
-
-/** The floor a stat tile and an achievement row read at. Neither takes a press. */
-const READABLE_ROW_H = 44;
-const STAT_ROW_H = 32;
-const FORM_KEY_W = 34;
-const FORM_VALUE_W = 28;
-const MODAL_INPUT_H = 52;
-
-
-const OWN_CARD_UPRIGHT = 84;
 /** Under the player's card: their name and the key beside it. */
 const NAME_H = 56;
+/** What a card as high as the page leaves under itself: its shadow falls further than the name does. */
+const SHADE_H = 68;
 /** Its face is wider than the one names are fitted for. */
 const NAME_FACE = 0.85;
 /** The key to an account, small in the title row. */
 const SIGN_IN = { w: 176, words: 14 };
-const PLACING = 34;
+/** The three things beside the card, or under it upright. */
+const H = { rating: 60, figure: 84, form: 68 };
+const BESIDE_H = H.rating + H.figure + H.form + 2 * Spacing.sm;
+/** The narrowest an upright window draws the card. */
+const CARD_LEAST = 84;
+const PLACING = 32;
+/** Narrower than this a rating has no room for its season. */
+const SEASON_FROM = 430;
 
 /** One of the three figures a player is known by. */
-function Figure({ value, label }: { value: string; label: string }) {
+function Known({ value, label, h }: { value: string; label: string; h: number }) {
   return (
-    <View style={styles.figure} {...a11yGroup(`${label}: ${value}`)}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.figureValue} {...a11yHidden()}>{value}</Text>
-      <Text style={styles.figureLabel} {...a11yHidden()}>{label}</Text>
+    <View style={styles.known} {...a11yGroup(`${label}: ${value}`)}>
+      <Slab style={[styles.plate, { minHeight: h }]}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value} {...a11yHidden()}>{value}</Text>
+        <Text numberOfLines={2} style={[styles.label, styles.middle]} {...a11yHidden()}>{label}</Text>
+      </Slab>
     </View>
   );
 }
 
-function StatRow({ value, label }: { value: number; label: string }) {
+const More = () => <Ionicons name="chevron-forward-outline" size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />;
+
+/** What the player is rated, which opens the ranking. */
+function RatingKey({ rating, w, h }: { rating?: RatingDto; w: number; h: number }) {
+  const { t, tn } = useTranslation();
+  const words = rating && ratingWords(rating, t, tn);
   return (
-    <View style={styles.statRow} {...a11yGroup(`${label}: ${value}`)}>
-      <Text style={styles.statLabel} {...a11yHidden()}>{label}</Text>
-      <Text style={styles.statValue} {...a11yHidden()}>{value}</Text>
-    </View>
+    <SlabKey label={words ? `${t("ladder.open")}. ${words.spoken}` : t("ladder.open")} onPress={() => router.push("/(online)/leaderboard")} style={{ height: h }}>
+      <View style={styles.key}>
+        <Ionicons name="trophy-outline" size={IconSize.l} color={Colors.accentText} {...a11yHidden()} />
+        {rating && <Text style={styles.rating} {...a11yHidden()}>{rating.rating}</Text>}
+        <View style={styles.words} {...a11yHidden()}>
+          {!(words && w < SEASON_FROM) && <Text numberOfLines={1} style={styles.strong}>{words ? words.season : t("ladder.open")}</Text>}
+          {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} style={[styles.label, styles.close]}>{words.rounds}</Text>}
+        </View>
+        <More />
+      </View>
+    </SlabKey>
   );
 }
 
-/** The signed-in player, and the one control that changes who they are. */
-function UserCard({ user, room, editing, onDone }: { user: { username: string }; /** What the name has beside its key. */ room: number; editing: boolean; onDone: () => void }) {
+/** Where the last rounds ended, which opens all of them. */
+function FormKey({ history, w, h }: { history: RoundHistoryDto[]; w: number; h: number }) {
+  const { t, tn } = useTranslation();
+  const text = useTextRoom();
+  const room = w - 2 * Spacing.wide - IconSize.m - Spacing.sm;
+  const fits = Math.min(RECENT_FORM_LIMIT, Math.floor((room + Spacing.xs) / (PLACING * text + Spacing.xs)));
+  const shown = newestFirst(history).slice(0, fits);
+  const results = recentForm(history, fits).map((place) => positionLabel(place, t)).join(", ");
+  return (
+    <SlabKey label={`${t("history.doorA11yLabel", { n: history.length })}. ${t("profile.formRecentA11yLabel", { results })}`} onPress={() => router.push("/(online)/history")} style={{ height: h }}>
+      <View style={styles.key}>
+        <View style={styles.words} {...a11yHidden()}>
+          <Text numberOfLines={1} style={styles.label}>{tn("profile.formSampleNote", shown.length)}</Text>
+          <View style={styles.medals}>
+            {shown.map((hand) => <Placing key={hand.id} placement={hand.placement} seats={hand.playerCount} size={PLACING} />)}
+          </View>
+        </View>
+        <More />
+      </View>
+    </SlabKey>
+  );
+}
+
+/** Another name for the player, which is another figure: their card changes as it is typed. */
+function Rename({ username, draft, tight, onDraft, onDone }: { username: string; /** On the shortest phones. */ tight: boolean; draft: string; onDraft: (name: string) => void; onDone: () => void }) {
   const { t } = useTranslation();
   const { rename } = useAuth();
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState(user.username);
   const [error, setError] = useState<string | null>(null);
 
   const { busy: saving, submit: save, field: saveField } = useGuardedSubmit(async () => {
     const name = draft.trim();
-    if (name === user.username) {
+    if (name === username) {
       onDone();
       return;
     }
@@ -120,24 +138,14 @@ function UserCard({ user, room, editing, onDone }: { user: { username: string };
     }
   });
 
-  if (!editing) {
-    return (
-      <View style={styles.name} {...a11yGroup(t("profile.loggedInAs", { username: user.username }))}>
-        <Text style={[styles.username, { fontSize: nameFit(user.username, room * NAME_FACE, Type.heading.fontSize) }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
-          {user.username}
-        </Text>
-      </View>
-    );
-  }
-
   return (
-    <View style={styles.renameCard}>
+    <Panel style={[styles.rename, tight && styles.tight]}>
       <FormField label={t("auth.usernameLabel")} icon="person-outline" error={error ?? undefined}>
         <TextInput
           style={fieldStyles.input}
           value={draft}
-          onChangeText={(v) => {
-            setDraft(v);
+          onChangeText={(name) => {
+            onDraft(name);
             setError(null);
           }}
           placeholder={t("profile.renamePlaceholder")}
@@ -153,325 +161,88 @@ function UserCard({ user, room, editing, onDone }: { user: { username: string };
           testID="input-rename"
         />
       </FormField>
-
-      <View style={styles.renameActions}>
-        <View style={styles.modalAction}>
-          <MenuButton
-            label={t("common.cancel")}
-            variant="ghost"
-            style={styles.renameKey}
-            onPress={() => onDone()}
-            disabled={saving}
-          />
+      <Text style={styles.label}>{t("profile.renameFigure")}</Text>
+      <View style={styles.actions}>
+        <View style={styles.action}>
+          <MenuButton label={t("common.cancel")} variant="ghost" style={styles.actionKey} onPress={onDone} disabled={saving} />
         </View>
-        <View style={styles.modalAction}>
-          <MenuButton
-            label={saving ? t("profile.renameSaving") : t("common.save")}
-            style={styles.renameKey}
-            onPress={save}
-            disabled={saving}
-          />
+        <View style={styles.action}>
+          <MenuButton label={saving ? t("profile.renameSaving") : t("common.save")} style={styles.actionKey} onPress={save} disabled={saving} />
         </View>
       </View>
-    </View>
+    </Panel>
   );
 }
 
-/**
- * A logged-in user who still knows their current password sets a new one.
- * Requires the current password (a live session alone is not proof of intent
- * to change a credential — server/http/routes/auth.ts's change-password route) and
- * clears every other session for the account on success.
- */
-function ChangePasswordCard() {
-  const { t } = useTranslation();
-  const { changePassword } = useAuth();
-  const { showNotification } = useNotification();
-  const [open, setOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const errors = useFormErrors(["currentPassword", "newPassword"]);
-
-  const { busy: saving, submit, field: submitField } = useGuardedSubmit(async () => {
-    errors.dismiss();
-    try {
-      await changePassword(currentPassword, newPassword);
-      setOpen(false);
-      setCurrentPassword("");
-      setNewPassword("");
-      showNotification({
-        type: "done",
-        title: t("profile.passwordChangedTitle"),
-        message: t("profile.passwordChangedBody"),
-      });
-    } catch (e: unknown) {
-      errors.refuse(e, t("profile.changePasswordFailed"));
-    }
-  });
-
-  function close() {
-    if (saving) return;
-    setOpen(false);
-    setCurrentPassword("");
-    setNewPassword("");
-    errors.dismiss();
-  }
-
+/** The way to what is said of the account in the settings. */
+function AccountKey({ word, onPress }: { word: string; onPress: () => void }) {
   return (
-    <>
-      <MenuCard title={t("profile.securityTitle")}>
-        <MenuButton
-          label={t("profile.changePasswordAction")}
-          variant="secondary"
-          onPress={() => setOpen(true)}
-        />
-      </MenuCard>
-
-      <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.changePasswordModalTitle")}>
-        <View style={styles.modalBackdrop} pointerEvents="box-none">
-          <DialogCard title={t("profile.changePasswordModalTitle")}>
-            <TextInput
-              style={styles.modalInput}
-              value={currentPassword}
-              onChangeText={(v) => { setCurrentPassword(v); errors.dismiss(); }}
-              placeholder={t("profile.changePasswordCurrentPlaceholder")}
-              placeholderTextColor={Colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="current-password"
-              textContentType="password"
-              accessibilityLabel={t("profile.changePasswordCurrentA11yLabel")}
-              editable={!saving}
-              {...a11yInvalid(!!errors.fields.currentPassword)}
-              testID="input-current-password"
-            />
-            {errors.fields.currentPassword && (
-              <FieldError text={errors.fields.currentPassword} testID="current-password-error" />
-            )}
-            <TextInput
-              style={styles.modalInput}
-              value={newPassword}
-              onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
-              placeholder={t("profile.changePasswordNewPlaceholder")}
-              placeholderTextColor={Colors.textMuted}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="new-password"
-              textContentType="newPassword"
-              returnKeyType="done"
-              accessibilityLabel={t("profile.changePasswordNewA11yLabel")}
-              {...submitField}
-              {...a11yInvalid(!!errors.fields.newPassword)}
-              testID="input-new-password"
-            />
-            {errors.fields.newPassword ? (
-              <FieldError text={errors.fields.newPassword} testID="change-password-field-error" />
-            ) : (
-              <Text style={styles.modalHint}>{t("auth.passwordRule", { min: PASSWORD_MIN })}</Text>
-            )}
-
-            {errors.form && (
-              <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="change-password-error">
-                {errors.form}
-              </Text>
-            )}
-
-            <View style={styles.modalActions}>
-              <View style={styles.modalAction}>
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
-              </View>
-              <View style={styles.modalAction}>
-                <MenuButton
-                  label={saving ? t("profile.changePasswordSaving") : t("common.save")}
-                  onPress={submit}
-                  disabled={saving || !currentPassword || !newPassword}
-                />
-              </View>
-            </View>
-          </DialogCard>
-        </View>
-      </AppModal>
-    </>
+    <Strip label={word} onPress={onPress}>
+      <Ionicons name="mail-outline" size={IconSize.m} color={Colors.text} {...a11yHidden()} />
+      <Text numberOfLines={1} style={[styles.strong, styles.words]} {...a11yHidden()}>{word}</Text>
+      <More />
+    </Strip>
   );
 }
 
-/**
- * The non-blocking nudge for an account that predates the email requirement
- * (#863, `lib/emailNudge.ts`) — never a login wall, never an `Alert`. Submitting
- * mints an `email_verify` token and sends it through the same machinery signup
- * uses; server/http/routes/auth.ts's `POST auth/verify-email` (reached from the emailed
- * link, not from this screen) is what redeems it and makes the card disappear
- * on the next `GET auth/me`.
- */
-function AddEmailCard() {
-  const { t } = useTranslation();
-  const { addEmail } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const { busy: saving, submit, field: submitField } = useGuardedSubmit(async () => {
-    setError(null);
-    try {
-      await addEmail(email.trim());
-      setOpen(false);
-      setEmail("");
-      // A freshly-added address has nothing verified yet — straight into the
-      // screen that redeems the code rather than leaving the player to find
-      // the card below on their own.
-      router.push("/verify-email");
-    } catch (e: unknown) {
-      setError(serverErrorMessage(e, t("profile.addEmailFailed")));
-    }
-  });
-
-  function close() {
-    if (saving) return;
-    setOpen(false);
-    setEmail("");
-    setError(null);
-  }
-
-  return (
-    <>
-      <MenuCard title={t("profile.addEmailTitle")}>
-        <Text style={styles.addEmailBody}>{t("profile.addEmailBody")}</Text>
-        <MenuButton
-          label={t("profile.addEmailAction")}
-          variant="secondary"
-          onPress={() => setOpen(true)}
-        />
-      </MenuCard>
-
-      <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.addEmailModalTitle")}>
-        <View style={styles.modalBackdrop} pointerEvents="box-none">
-          <DialogCard title={t("profile.addEmailModalTitle")}>
-            <TextInput
-              style={styles.modalInput}
-              value={email}
-              onChangeText={(v) => { setEmail(v); setError(null); }}
-              placeholder={t("profile.addEmailPlaceholder")}
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              textContentType="emailAddress"
-              returnKeyType="done"
-              accessibilityLabel={t("profile.addEmailA11yLabel")}
-              {...submitField}
-              testID="input-add-email"
-            />
-
-            {error && (
-              <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="add-email-error">
-                {error}
-              </Text>
-            )}
-
-            <View style={styles.modalActions}>
-              <View style={styles.modalAction}>
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
-              </View>
-              <View style={styles.modalAction}>
-                <MenuButton
-                  label={saving ? t("profile.addEmailSaving") : t("common.save")}
-                  onPress={submit}
-                  disabled={saving || !email.trim()}
-                />
-              </View>
-            </View>
-          </DialogCard>
-        </View>
-      </AppModal>
-    </>
-  );
-}
-
-/**
- * #893: the state a player returns to the app in, having read the
- * verification mail on another device — an address is on the row, but
- * nothing has redeemed its token yet.
- */
-function VerifyEmailCard({ email }: { email: string }) {
-  const { t } = useTranslation();
-  const [resending, setResending] = useState(false);
-  const [resent, setResent] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function resend() {
-    setResending(true);
-    setError(null);
-    try {
-      await api("POST auth/resend-verification", { body: { locale: getLocale() } });
-      setResent(true);
-    } catch (e: unknown) {
-      setResent(false);
-      setError(serverErrorMessage(e, t("profile.verifyEmailResendFailed")));
-    }
-    setResending(false);
-  }
-
-  return (
-    <MenuCard title={t("profile.verifyEmailTitle")}>
-      <Text style={styles.addEmailBody}>{t("profile.verifyEmailBody", { email })}</Text>
-
-      {error && (
-        <Text style={styles.modalError} accessibilityLiveRegion="polite" testID="verify-email-resend-error">
-          {error}
-        </Text>
-      )}
-      {resent && !error && (
-        <Text style={styles.verifyEmailResentNotice} accessibilityLiveRegion="polite">
-          {t("profile.verifyEmailResendSuccess")}
-        </Text>
-      )}
-
-      <View style={styles.stackedActions}>
-        <MenuButton
-          label={t("profile.verifyEmailEnterCode")}
-          onPress={() => router.push("/verify-email")}
-        />
-        <MenuButton
-          label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")}
-          variant="secondary"
-          onPress={resend}
-          disabled={resending}
-        />
-      </View>
-    </MenuCard>
-  );
-}
-
-/** The player themself. */
-function Own({ user, page }: { user: { username: string }; page: Page }) {
+/** The player themself: the card that turns, and the name they go by. */
+function Own({ username, drawn, page, onRename }: { username: string; /** The name the figure is drawn for. */ drawn: string; page: Page; onRename?: () => void }) {
   const { t } = useTranslation();
   const { cardBack } = useSettings();
-  const { lying, w } = page;
-  const [renaming, setRenaming] = useState(false);
+  const text = useTextRoom();
+  const { lying, w: room, h } = page;
+  const w = lying ? frameWidth(page, SHADE_H * text) : Math.max(CARD_LEAST, frameWidth({ w: room, h: h - BESIDE_H * text - Spacing.md }, NAME_H * text));
   return (
-    <View style={[styles.own, !lying && !renaming && styles.ownUpright]}>
-      {renaming ? null : (
-        <OwnCard name={user.username} back={cardBack} w={lying ? frameWidth(page, NAME_H) : OWN_CARD_UPRIGHT} label={t("profile.turnCardA11yLabel")} />
-      )}
-      <View style={[styles.named, renaming && styles.renaming]}>
-        <UserCard key={String(renaming)} user={user} room={w - TOUCH_TARGET_MIN - Spacing.sm} editing={renaming} onDone={() => setRenaming(false)} />
-        {!renaming && <IconButton name="pencil-outline" label={t("profile.renameA11yLabel")} onPress={() => setRenaming(true)} testID="btn-rename" />}
+    <View style={[styles.own, lying && { width: room, height: h, justifyContent: "center", alignSelf: "flex-start" }]}>
+      <OwnCard name={drawn} back={cardBack} w={w} label={t("profile.turnCardA11yLabel")} />
+      <View style={styles.named}>
+        <View style={styles.name} {...a11yGroup(t("profile.loggedInAs", { username }))}>
+          <Text style={[styles.username, { fontSize: nameFit(drawn, (room - TOUCH_TARGET_MIN - Spacing.sm) * NAME_FACE, Type.heading.fontSize) }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
+            {drawn}
+          </Text>
+        </View>
+        {onRename && <IconButton name="pencil-outline" label={t("profile.renameA11yLabel")} onPress={onRename} testID="btn-rename" />}
       </View>
     </View>
+  );
+}
+
+type Asked = Pick<ReturnType<typeof useApi>, "isError" | "isLoading" | "refetch">;
+
+/** What a view waits for: one thing said about it, however many answers it is made of. Without the `first` of them there is nothing to show. */
+function Answered({ first, others, has, says, children }: { first: Asked; others: Asked[]; has: boolean; says: { loading: string; title: string; retry: string }; children: React.ReactNode }) {
+  const { t } = useTranslation();
+  if (first.isLoading) return <LoadingBlock label={says.loading} />;
+  const failed = [first, ...others].filter((query) => query.isError);
+  return (
+    <>
+      {has && children}
+      {failed.length > 0 && (
+        <ErrorBlock
+          stale={has}
+          title={says.title}
+          retry={{ label: t("common.retry"), a11yLabel: says.retry, onPress: () => failed.forEach((query) => void query.refetch()) }}
+        />
+      )}
+    </>
   );
 }
 
 export function ProfileScreen() {
-  const { t, tn } = useTranslation();
+  const { t } = useTranslation();
   // `loading` matters here in a way it never did inside the `(online)` group,
   // whose layout held a spinner until the session resolved. Outside it, `user`
   // is null for the first frames of every cold load, and a signed-in player
   // would be told they have no account until the session comes back.
   const { user, loading } = useAuth();
   const reduceMotion = usePrefersReducedMotion();
+  const text = useTextRoom();
+  const page = usePage();
+
+  const room = useRoomMode();
+  const [account, setAccount] = useState(false);
+  /** What is still wanted of the player's e-mail address. */
+  const unproved = user && (shouldShowVerifyEmailCard(user) ? t("profile.verifyEmailTitle") : shouldShowAddEmailCard(user) ? t("profile.addEmailTitle") : undefined);
 
   const signedIn = !!user;
   const signedOut = !user && !loading;
@@ -479,42 +250,56 @@ export function ProfileScreen() {
   const historyQuery = useApi(queryKey("stats/history"), { enabled: signedIn });
   const achievementsQuery = useApi(queryKey("stats/achievements"), { enabled: signedIn });
   const ratingQuery = useApi(queryKey("ratings/me"), { enabled: signedIn });
-
   const stats = statsQuery.data;
-  const page = usePage();
-  const placing = Math.min(PLACING, (page.slab - 2 * Spacing.md) / RECENT_FORM_LIMIT - Spacing.xs);
-  const [view, setView] = useState<"me" | "look">("me");
-  // Signed out, home's door here is Customise, so the screen is that alone.
-  const look = signedOut || view === "look";
-  const large = useTextRoom();
-  const tabsH = signedIn && !page.lying ? HEADER_TABS_H : 0;
-  const laid = { ...page, top: page.top + tabsH, h: page.h - tabsH };
   const history = historyQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
-  const rating = ratingQuery.data;
-  const unlockedCount = achievements.filter((a) => a.unlocked).length;
+
+  const [view, setView] = useState<Shown>("me");
+  /** The name being typed, while it is. */
+  const [draft, setDraft] = useState<string | null>(null);
+  // Signed out, home's door here is Customise, so the screen is that alone.
+  const look = signedOut || view === "look";
+  const tabsH = signedIn && !page.lying ? HEADER_TABS_H : 0;
+  const laid = { ...page, top: page.top + tabsH, h: page.h - tabsH };
+  const { lying, h } = laid;
+  const w = lying ? page.slab : page.across;
   const winRate = stats && stats.roundsPlayed > 0 ? Math.round((stats.roundsWon / stats.roundsPlayed) * 100) : 0;
-
-  const achievementsTitle = achievementsQuery.isSuccess
-    ? `${t("profile.achievementsTitle")} · ${unlockedCount}/${achievements.length}`
-    : t("profile.achievementsTitle");
-
   const entering = reduceMotion ? undefined : FadeIn.duration(Motion.duration.travel);
 
-  const account = user && (
-    <>
-      <ChangePasswordCard />
-      {shouldShowAddEmailCard(user) && <AddEmailCard />}
-      {shouldShowVerifyEmailCard(user) && <VerifyEmailCard email={user.email!} />}
-    </>
+  const views = [
+    { value: "me", label: t("profile.title") },
+    { value: "earned", label: t("profile.achievementsTitle") },
+    { value: "look", label: t("home.customize") },
+  ] as const;
+  const turnTo = (next: Shown) => {
+    setDraft(null);
+    setView(next);
+  };
+
+  const fresh = stats?.roundsPlayed === 0;
+
+  const standing = (
+    <Answered first={statsQuery} others={[ratingQuery, historyQuery]} has={stats !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
+      {!(fresh && lying && h < RENAME_AIRY_H) && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text} />}
+      {fresh ? (
+        <NoRounds />
+      ) : (
+        <View style={styles.knownBy}>
+          <Known value={`${winRate}%`} label={t("profile.statWinRate")} h={H.figure * text} />
+          <Known value={String(stats?.matchesWon)} label={t("profile.statMatchesWon")} h={H.figure * text} />
+          <Known value={String(stats?.bombsPlayed)} label={t("profile.statBombsPlayed")} h={H.figure * text} />
+        </View>
+      )}
+      {history.length > 0 && <FormKey history={history} w={w} h={H.form * text} />}
+    </Answered>
   );
 
   return (
     <MenuLayout
       header={
         <ScreenHeader
-          title={look ? t("home.customize") : t("profile.title")}
-          tabs={signedIn ? <Track views options={[{ value: "me", label: t("profile.title") }, { value: "look", label: t("home.customize") }]} value={view} onChange={setView} a11yLabel={t("profile.title")} /> : undefined}
+          title={signedOut ? t("home.customize") : t("profile.title")}
+          tabs={signedIn ? <Track views options={views} value={view} onChange={turnTo} a11yLabel={t("profile.title")} /> : undefined}
           right={
             signedOut ? (
               <SlabKey label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} style={styles.signIn}>
@@ -524,378 +309,69 @@ export function ProfileScreen() {
           }
         />
       }
-      open={look || !user}
-      scrollable={!look || !lookFits(laid, large)}
+      open
+      scrollable={!look || !lookFits(laid, text)}
       ground={look ? <LookGround page={laid} /> : undefined}
-      aside={(page) => user && !look && <Own user={user} page={page} />}
     >
-        {loading && !user && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
-        {look && <LookStage page={laid} />}
-        {user && !look && (
-          <>
-          <Animated.View entering={entering} style={styles.first}>
-            <View style={styles.standing}>
-              <View style={styles.rating}>
-                {ratingQuery.isLoading && <LoadingBlock label={t("ladder.loadingA11yLabel")} />}
-                {rating && <RatingSummary rating={rating} />}
-                {ratingQuery.isError && (
-                  <ErrorBlock
-                    stale={rating !== undefined}
-                    title={t("ladder.errorTitle")}
-                    retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => ratingQuery.refetch() }}
-                  />
-                )}
-              </View>
-              <IconButton name="trophy-outline" label={t("ladder.open")} onPress={() => router.push("/(online)/leaderboard")} />
+      {loading && !user && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
+      {look && <LookStage page={laid} />}
+      {user && view === "me" && (
+        <View style={lying ? [styles.beside, { minHeight: h }] : styles.under}>
+          <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} onRename={draft === null ? () => setDraft(user.username) : undefined} />
+          {draft !== null ? (
+            // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
+            <View style={[styles.board, lying && { width: w }]}>
+              <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
+              <AccountKey word={t("profile.accountDoor")} onPress={() => setAccount(true)} />
             </View>
-            {statsQuery.isLoading && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
-            {statsQuery.isError && (
-              <ErrorBlock
-                stale={statsQuery.data !== undefined}
-                title={t("profile.statsErrorTitle")}
-                retry={{ label: t("common.retry"), a11yLabel: t("profile.retryStatsA11yLabel"), onPress: () => statsQuery.refetch() }}
-              />
-            )}
-            {stats && stats.roundsPlayed === 0 && (
-              <EmptyBlock
-                title={t("profile.statsEmptyTitle")}
-                body={t("profile.statsEmptyBody")}
-                action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
-              />
-            )}
-            {stats && stats.roundsPlayed > 0 && (
-              <View style={styles.figures}>
-                <Figure value={`${winRate}%`} label={t("profile.statWinRate")} />
-                <Figure value={String(stats.matchesWon)} label={t("profile.statMatchesWon")} />
-                <Figure value={String(stats.bombsPlayed)} label={t("profile.statBombsPlayed")} />
-              </View>
-            )}
-            {history.length > 0 && (
-              <View style={styles.recent}>
-                <Text style={styles.formNote}>{tn("profile.formSampleNote", Math.min(history.length, RECENT_FORM_LIMIT))}</Text>
-                <View
-                  style={styles.formStrip}
-                  {...a11yGroup(
-                    t("profile.formRecentA11yLabel", {
-                      results: recentForm(history)
-                        .map((p) => positionLabel(p, t))
-                        .join(", "),
-                    })
-                  )}
-                >
-                  {newestFirst(history).slice(0, RECENT_FORM_LIMIT).map((hand, i) => (
-                    <Placing key={i} placement={hand.placement} seats={hand.playerCount} size={placing} />
-                  ))}
-                </View>
-              </View>
-            )}
-          </Animated.View>
-          {stats && stats.roundsPlayed > 0 && (
-            <Animated.View entering={entering}>
-              <MenuCard title={t("profile.statsTitle")}>
-                <View testID="profile-stats">
-                  <StatRow value={stats.roundsPlayed} label={t("profile.statRoundsPlayed")} />
-                  <StatRow value={stats.roundsWon} label={t("profile.statRoundsWon")} />
-                  <StatRow value={stats.currentStreak} label={t("profile.statCurrentStreak")} />
-                  <StatRow value={stats.bestStreak} label={t("profile.statBestStreak")} />
-                  <StatRow value={stats.dailyStreak} label={t("profile.statDailyStreak")} />
-                </View>
-              </MenuCard>
+          ) : (
+            <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
+              {unproved && <AccountKey word={unproved} onPress={() => setAccount(true)} />}
+              {standing}
             </Animated.View>
           )}
-          {history.length > 0 && (
-            <Animated.View entering={entering}>
-              <MenuCard title={t("profile.formTitle")}>
-                <Text style={styles.formLabel}>{t("profile.formDistributionLabel")}</Text>
-                {placementDistribution(history).map((slice) => {
-                  const posText = positionLabel(slice.placement, t);
-                  return (
-                    <View
-                      key={slice.placement}
-                      style={styles.formBarRow}
-                      {...a11yGroup(
-                        tn("profile.formPlacementRowA11yLabel", history.length, {
-                          position: posText,
-                          n: slice.played,
-                        })
-                      )}
-                    >
-                      <Text style={styles.formBarKey} {...a11yHidden()}>{posText}</Text>
-                      <View style={styles.formBarTrack}>
-                        <View
-                          style={[
-                            styles.formBarFill,
-                            {
-                              width: `${Math.round(slice.share * 100)}%`,
-                              backgroundColor: placementColor(slice.placement),
-                            },
-                          ]}
-                        />
-                      </View>
-                      <Text style={styles.formBarValue} {...a11yHidden()}>{slice.played}</Text>
-                    </View>
-                  );
-                })}
-
-                <Text style={styles.formLabel}>{t("profile.formByPlayersLabel")}</Text>
-                {byPlayerCount(history).map((slice) => (
-                  <View
-                    key={slice.playerCount}
-                    style={styles.formCountRow}
-                    {...a11yGroup(
-                      t("profile.formByPlayersRowA11yLabel", {
-                        players: tn("history.players", slice.playerCount),
-                        played: slice.played,
-                        won: slice.won,
-                        avg: slice.averagePlacement,
-                      })
-                    )}
-                  >
-                    <Text style={styles.formCountKey} {...a11yHidden()}>
-                      {tn("history.players", slice.playerCount)}
-                    </Text>
-                    <Text style={styles.formCountValue} {...a11yHidden()}>
-                      {t("profile.formAveragePlacement", { n: slice.averagePlacement })}
-                    </Text>
-                  </View>
-                ))}
-              </MenuCard>
-            </Animated.View>
-          )}
-          <Animated.View entering={entering}>
-            <MenuCard title={t("history.cardTitle")}>
-              {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
-              {historyQuery.isError && (
-                <ErrorBlock
-                  stale={historyQuery.data !== undefined}
-                  title={t("history.errorTitle")}
-                  retry={{ label: t("common.retry"), a11yLabel: t("history.retryA11yLabel"), onPress: () => historyQuery.refetch() }}
-                />
-              )}
-              {historyQuery.isSuccess && history.length === 0 && (
-                <EmptyBlock
-                  title={t("history.emptyTitle")}
-                  body={t("history.emptyBody")}
-                />
-              )}
-              {history.length > 0 && (
-                <View style={styles.listBlock}>
-                  {history.slice(0, HISTORY_ROWS_SHOWN).map((h) => (
-                    <HistoryRow key={h.id} hand={h} />
-                  ))}
-                  {history.length > HISTORY_ROWS_SHOWN && (
-                    <Pressable
-                      style={pressDim(styles.doorRow)}
-                      onPress={() => router.push("/(online)/history")}
-                      accessibilityRole="button"
-                      accessibilityLabel={t("history.doorA11yLabel", {
-                        n: history.length,
-                      })}
-                    >
-                      <Text style={styles.doorText} {...a11yHidden()}>
-                        {t("history.door", { count: history.length })}
-                      </Text>
-                      <Ionicons
-                        name="chevron-forward-outline"
-                        size={IconSize.m}
-                        color={Colors.accentText}
-                        {...a11yHidden()}
-                      />
-                    </Pressable>
-                  )}
-                </View>
-              )}
-            </MenuCard>
-          </Animated.View>
-          <Animated.View entering={entering}>
-            <MenuCard title={achievementsTitle}>
-              {achievementsQuery.isLoading && <LoadingBlock label={t("profile.achievementsLoadingA11yLabel")} />}
-              {achievementsQuery.isError && (
-                <ErrorBlock
-                  stale={achievementsQuery.data !== undefined}
-                  title={t("profile.achievementsErrorTitle")}
-                  retry={{ label: t("common.retry"), a11yLabel: t("profile.retryAchievementsA11yLabel"), onPress: () => achievementsQuery.refetch() }}
-                />
-              )}
-              {achievements.length > 0 && (
-                <View style={styles.listBlock}>
-                  {achievements.map((a) => {
-                    const name = t(a.nameKey as TranslationKey);
-                    const desc = t(a.descKey as TranslationKey);
-                    const statusText = a.unlocked
-                      ? t("profile.achievementUnlockedOn", { time: relativeTime(a.unlockedAt, t, tn) })
-                      : t("profile.achievementLockedLabel");
-                    const rowLabel = `${name}. ${desc}. ${statusText}`;
-                    return (
-                      <View
-                        key={a.id}
-                        style={[styles.achievementRow, !a.unlocked && styles.achievementRowLocked]}
-                        {...a11yGroup(rowLabel)}
-                      >
-                        <View
-                          style={[styles.achievementIcon, a.unlocked && styles.achievementIconUnlocked]}
-                          {...a11yHidden()}
-                        >
-                          <Ionicons
-                            name={a.unlocked ? "trophy-outline" : "lock-closed-outline"}
-                            size={IconSize.m}
-                            color={a.unlocked ? Colors.iconInk : Colors.textMuted}
-                            {...a11yHidden()}
-                          />
-                        </View>
-                        <View style={styles.rowInfo} {...a11yHidden()}>
-                          <Text style={[styles.achievementName, !a.unlocked && styles.achievementNameLocked]}>
-                            {name}
-                          </Text>
-                          <Text style={styles.achievementDesc}>{desc}</Text>
-                          {a.unlocked && <Text style={styles.achievementUnlockedText}>{statusText}</Text>}
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
-            </MenuCard>
-          </Animated.View>
-          {account}
-          </>
-        )}
+        </View>
+      )}
+      {user && view === "earned" && (
+        <Animated.View entering={entering} style={[styles.earned, lying && { minHeight: h }]}>
+          <Answered first={achievementsQuery} others={[statsQuery, historyQuery]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
+            <ProfileNumbers page={laid} stats={stats} history={history} achievements={achievements} />
+          </Answered>
+        </Animated.View>
+      )}
+      {account && <SettingsModal visible first="help" room={room} onClose={() => setAccount(false)} />}
     </MenuLayout>
   );
 }
 
+/** What a new name takes with its air. */
+const RENAME_AIRY_H = 252;
+
 const styles = StyleSheet.create({
-  addEmailBody: {
-    ...Type.body,
-    lineHeight: FontSize.sm * 1.4,
-    marginBottom: Spacing.sm,
-  },
-  verifyEmailResentNotice: { ...Type.caption, color: Colors.success, marginBottom: Spacing.sm },
-  own: { alignItems: "center", gap: Spacing.sm },
-  ownUpright: { flexDirection: "row", flexWrap: "wrap", gap: Spacing.md },
-  named: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, maxWidth: "100%" },
-  renaming: { alignSelf: "stretch" },
+  beside: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
+  under: { gap: Spacing.md },
+  earned: { justifyContent: "center" },
+  board: { gap: Spacing.sm },
+  own: { alignItems: "center" },
+  named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
-  signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
-  first: { gap: Spacing.sm, marginBottom: Spacing.lg },
-  standing: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  rating: { flex: 1 },
-  renameCard: { flex: 1, gap: Spacing.sm },
-  renameKey: { paddingHorizontal: Spacing.xs },
-  renameActions: { flexDirection: "row", gap: Spacing.xs },
-  stackedActions: { gap: Spacing.sm },
   username: Type.heading,
-
-  modalBackdrop: dialogBackdrop,
-  modalInput: {
-    minHeight: MODAL_INPUT_H,
-    paddingHorizontal: Spacing.wide,
-    borderRadius: Radius.md,
-    ...Surface.sunk,
-    fontFamily: Font.text,
-    fontSize: FontSize.md,
-    color: Colors.text,
-  },
-  modalHint: { ...Type.caption, color: Colors.textMuted },
-  modalError: { ...Type.caption, color: Colors.dangerDim },
-  modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
-  modalAction: { flex: 1 },
-
-
-  figures: { flexDirection: "row", gap: Spacing.sm },
-  figure: { flex: 1, gap: Spacing.xxs },
-  figureValue: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
-  figureLabel: Type.caption,
-  recent: { gap: Spacing.sm },
-  statRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: STAT_ROW_H },
-  statLabel: { ...Type.body, color: Colors.textSecondary },
-  statValue: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
-
-  formNote: {
-    ...Type.caption,
-    color: Colors.textMuted,
-  },
-  formLabel: {
-    ...Type.caption,
-    color: Colors.headingText,
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xs,
-  },
-  formStrip: {
-    flexDirection: "row",
-    gap: Spacing.xs,
-    alignItems: "center",
-  },
-  formBarRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.xs,
-  },
-  formBarKey: {
-    ...Type.caption,
-    width: FORM_KEY_W,
-  },
-  formBarTrack: {
-    flex: 1,
-    height: Spacing.sm,
-    borderRadius: Radius.sm,
-    ...Surface.sunk,
-  },
-  formBarFill: {
-    height: Spacing.sm,
-    borderRadius: Radius.sm,
-  },
-  formBarValue: {
-    ...Type.caption,
-    color: Colors.textMuted,
-    width: FORM_VALUE_W,
-    textAlign: "right",
-  },
-  formCountRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: Spacing.xs,
-  },
-  formCountKey: {
-    ...Type.caption,
-  },
-  formCountValue: {
-    ...Type.caption,
-    color: Colors.textMuted,
-  },
-  listBlock: { gap: Spacing.sm },
-  doorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.xs,
-    minHeight: TOUCH_TARGET_MIN,
-  },
-  doorText: { ...Type.label, color: Colors.accentText },
-
-  rowInfo: { flex: 1, gap: Spacing.xxs },
-
-  achievementRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    paddingVertical: Spacing.xs,
-    gap: Spacing.sm,
-    minHeight: READABLE_ROW_H,
-  },
-  achievementRowLocked: { opacity: 0.7 },
-  achievementIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.full,
-    ...Surface.sunk,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  achievementIconUnlocked: { backgroundColor: Colors.mark },
-  achievementName: { ...Type.bodyStrong },
-  achievementNameLocked: { color: Colors.textSecondary },
-  achievementDesc: { ...Type.caption, lineHeight: 16, marginTop: Spacing.xxs },
-  achievementUnlockedText: { ...Type.caption, color: Colors.accentText, marginTop: Spacing.xxs },
+  signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
+  knownBy: { flexDirection: "row", gap: Spacing.sm },
+  known: { flex: 1 },
+  plate: { alignItems: "center", justifyContent: "center", paddingHorizontal: Spacing.xs, paddingVertical: Spacing.sm },
+  value: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
+  label: { ...Type.body, color: Colors.text },
+  close: { lineHeight: FontSize.sm * 1.2 },
+  middle: { textAlign: "center" },
+  strong: { ...Type.bodyStrong, fontSize: FontSize.md },
+  key: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.cosy, paddingHorizontal: Spacing.wide },
+  words: { flex: 1, alignItems: "flex-start", gap: Spacing.xxs },
+  rating: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.accentText, fontVariant: ["tabular-nums"] },
+  medals: { flexDirection: "row", gap: Spacing.xs },
+  rename: { padding: Spacing.wide, gap: Spacing.sm },
+  tight: { padding: Spacing.sm, gap: Spacing.slim },
+  actions: { flexDirection: "row", gap: Spacing.sm },
+  action: { flex: 1 },
+  actionKey: { paddingHorizontal: Spacing.xs },
 });

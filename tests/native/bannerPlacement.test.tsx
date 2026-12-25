@@ -85,14 +85,14 @@ describe('the notification banner', () => {
       return { left, top };
     };
     const { back } = stageChrome(window, insets);
-    // Beside the way back lying down, below it upright, where the row has no room.
+    // Beside the way back, and lying down beside the title too.
     const [room, page] = [await place('room'), await place('page')];
     if (width > height) {
       expect(room.left).toBeGreaterThan(back.x + back.w);
       expect(page.left).toBeGreaterThan(pageSides(true, insets).left + TOUCH_TARGET_MIN);
     } else {
-      expect(room.top).toBeGreaterThan(back.y + back.h);
-      expect(page.top).toBeGreaterThan(TOUCH_TARGET_MIN);
+      expect(room.left).toBeGreaterThan(back.x + back.w);
+      expect(page.left).toBeGreaterThan(pageSides(false, insets).left + TOUCH_TARGET_MIN);
     }
     const home = await place('home');
     const { logo } = homeLayout(window, insets);
@@ -105,8 +105,10 @@ describe('the notification banner', () => {
     expect(bannerOver('/', ['(online)'])).toBe('room');
     expect(bannerOver('/room', ['(online)', 'room'])).toBe('room');
     expect(bannerOver('/lobby', ['lobby'])).toBe('room');
-    expect(bannerOver('/friends', ['friends'])).toBe('page');
+    expect(bannerOver('/friends', ['friends'])).toBe('tabbed');
+    expect(bannerOver('/history', ['history'])).toBe('page');
     expect(bannerOver('/auth', ['auth'])).toBe('tabbed');
+    expect(bannerOver('/leaderboard', ['(online)', 'leaderboard'])).toBe('tabbedLying');
     expect(bannerOver('/game', ['(online)', 'game'])).toBe('table');
   });
 

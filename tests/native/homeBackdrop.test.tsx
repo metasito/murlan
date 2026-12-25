@@ -1,9 +1,11 @@
-// tests/native/homeBackdrop.test.tsx — the home menu's room: one picture asked for at a time, and
-// the old one kept until the new one has covered it, with its own colour where it has no picture.
+// tests/native/homeBackdrop.test.tsx — the home menu's room: only the pictures that have been in
+// front are asked for, and the old room stays until the new one has covered it, with its own colour where it has no picture.
 import { describe, it, expect } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { HomeBackdrop } from '@/components/HomeBackdrop';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import type { HomeMode } from '@/components/homeMenuModel';
 
 const HIDDEN = { includeHiddenElements: true };
@@ -12,7 +14,6 @@ const mounted = () => MODES.flatMap((mode) => screen.queryAllByTestId(`home-room
 const load = async (mode: HomeMode) => {
   await fireEvent(screen.getAllByTestId(`home-room-${mode}`, HIDDEN).at(-1)!, 'load');
 };
-const settle = () => act(() => new Promise<void>((done) => setTimeout(done, 900)));
 
 describe('the home backdrop', () => {
   it("asks only for the chosen mode's picture", async () => {
@@ -20,23 +21,24 @@ describe('the home backdrop', () => {
     expect(mounted()).toEqual(['friends']);
   });
 
-  it('keeps the old room until the new one has covered it, whether or not its picture comes', async () => {
-    await render(<HomeBackdrop mode="online" />);
-    await load('online');
-    await screen.rerender(<HomeBackdrop mode="offline" />);
-    expect(mounted()).toEqual(['online', 'offline']);
-    await settle();
-    expect(mounted()).toEqual(['offline']);
+  it('asks for every picture once home has been still for a while', async () => {
+    await render(<HomeBackdrop mode="friends" warm />);
+    expect(mounted()).toEqual(MODES);
   });
 
-  it('ends on the last mode chosen when an earlier picture arrives late', async () => {
-    await render(<HomeBackdrop mode="online" />);
+  it('keeps the old room until the new one has covered it, whether or not its picture comes', async () => {
+    const { result } = await renderHook(() => useSharedValue(0));
+    const turn = result.current;
+    await render(<HomeBackdrop mode="online" turn={turn} />);
     await load('online');
-    await screen.rerender(<HomeBackdrop mode="friends" />);
-    await screen.rerender(<HomeBackdrop mode="passAndPlay" />);
-    await load('passAndPlay');
-    await settle();
-    expect(mounted()).toEqual(['passAndPlay']);
+    const seen = (mode: HomeMode) => Number(getAnimatedStyle(screen.getByTestId(`home-wall-${mode}`, HIDDEN)).opacity);
+    await act(async () => turn.set(0.4));
+    await waitFor(() => expect(seen('friends')).toBeCloseTo(0.4));
+    expect(seen('online')).toBe(1);
+    await screen.rerender(<HomeBackdrop mode="friends" turn={turn} />);
+    expect(mounted()).toEqual(['online', 'friends']);
+    await act(async () => turn.set(1));
+    await waitFor(() => expect(seen('friends')).toBe(1));
   });
 
   it('is nothing to a screen reader', async () => {

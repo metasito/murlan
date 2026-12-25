@@ -3,18 +3,16 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated from "react-native-reanimated";
 import { SlabKey } from "@/components/parts/Slab";
-import { Lands } from "@/components/sheetMotion";
+import { useLanding } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { Colors, Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const CARD_MAX_W = 420;
 const CLOSE = 36;
 
-/** The dimming a dialog stands on, which lets the screen under it show. */
+/** Where a dialog stands, on the ground AppModal darkens under it. */
 export const dialogBackdrop: ViewStyle = {
   flex: 1,
-  backgroundColor: Colors.overlay,
   justifyContent: "center",
   alignItems: "center",
   padding: Spacing.lg,
@@ -50,9 +48,9 @@ export function DialogCard({ title, titleLines, close, lead, style, children }: 
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
-  const reduceMotion = usePrefersReducedMotion();
+  const lands = useLanding();
   return (
-    <Animated.View entering={reduceMotion ? undefined : Lands} style={[styles.card, style]} accessibilityViewIsModal accessibilityRole="none">
+    <Animated.View style={[styles.card, style, lands]} accessibilityViewIsModal accessibilityRole="none">
       <DialogTitle title={title} lines={titleLines} close={close} lead={lead} />
       {children}
     </Animated.View>

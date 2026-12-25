@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated, { interpolateColor, useAnimatedStyle, withSpring, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
@@ -33,7 +34,7 @@ const KEY_SIDE = 3;
 /** The longest word decides how much more than an equal share an option gets: this much of the difference. */
 const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
-const LETTER = { word: 0.56, line: 0.48, detail: 0.46 };
+const LETTER = { word: 0.56, line: 0.53, detail: 0.46 };
 const SIZE = { word: 18, lineFloor: 12.5, overDetail: 16.5, wrapped: 15, digit: 24, digitFloor: 20, detail: 13.5, detailFloor: 12 };
 const LEADING = 1.2;
 const NEARLY = 0.9;
@@ -71,11 +72,19 @@ function cutsOf(options: readonly TrackOption<unknown>[]): number[] {
   return [0, ...wants.map((want) => (at += (1 - BY_WORDS) / options.length + (BY_WORDS * want) / all))];
 }
 
-function Option({ box, rowH, x, y, children }: { box: { x: number; y: number; w: number }; rowH: number; x: SharedValue<number>; y: SharedValue<number>; children: (ink: object) => React.ReactNode }) {
-  const ink = useAnimatedStyle(() => ({
-    color: interpolateColor(Math.min(1, Math.max(Math.abs(x.get() - box.x) / (box.w * 0.6), Math.abs(y.get() - box.y) / (rowH * 0.6))), [0, 1], [Enamel.ivory.ink, Enamel.track.ink]),
-  }));
-  return <View style={[styles.words, { maxWidth: box.w }]}>{children(ink)}</View>;
+function Words({ option, size, k, ink }: { option: TrackOption<unknown>; size: ReturnType<typeof sizesOf>; k: number; ink: string }) {
+  return (
+    <>
+      <Text {...a11yHidden()} numberOfLines={2} adjustsFontSizeToFit style={[styles.label, { fontSize: size.label, lineHeight: size.label * LEADING, color: ink }]}>
+        {option.label}
+      </Text>
+      {option.detail ? (
+        <Text {...a11yHidden()} numberOfLines={size.detailLines} adjustsFontSizeToFit style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k, color: ink }]}>
+          {option.detail}
+        </Text>
+      ) : null}
+    </>
+  );
 }
 
 /** The hollow itself, as large as what holds it. */
@@ -139,16 +148,25 @@ export function Track<T extends string | number>({
   const y = useOwnedValue(to.y);
   const w = useOwnedValue(to.w);
   const { sunk, sink } = useSink(2 * k);
-  const seated = useRef({ width, value });
+  const [rested, setRested] = useState(value);
+  // On its way the key has the words of what it passes printed on it, up to its edge.
+  const sliding = rested !== value && !reduceMotion;
+  const seated = useRef(width);
   useEffect(() => {
     // A window that changes size moves the key with its track; only a choice makes it slide.
-    const slides = seated.current.width === width && seated.current.value !== value && !reduceMotion;
-    seated.current = { width, value };
-    x.set(slides ? withSpring(to.x, Motion.spring.key) : to.x);
+    const slides = sliding && seated.current === width;
+    seated.current = width;
+    const there = () => setRested(value);
+    x.set(slides ? withSpring(to.x, Motion.spring.key, (finished) => {
+      "worklet";
+      if (finished) scheduleOnRN(there);
+    }) : to.x);
     y.set(slides ? withSpring(to.y, Motion.spring.key) : to.y);
     w.set(slides ? withSpring(to.w, Motion.spring.key) : to.w);
-  }, [reduceMotion, to.w, to.x, to.y, value, w, width, x, y]);
+    if (!slides) there();
+  }, [sliding, to.w, to.x, to.y, value, w, width, x, y]);
   const key = useAnimatedStyle(() => ({ width: w.get(), transform: [{ translateX: x.get() }, { translateY: y.get() }] }));
+  const held = useAnimatedStyle(() => ({ transform: [{ translateX: -x.get() }, { translateY: -y.get() }] }));
 
   return (
     <View testID={testID} style={[{ width: given ?? "100%", height }, style]} onLayout={given === undefined ? (e) => setMeasured(e.nativeEvent.layout.width) : undefined} accessibilityRole={views ? "tablist" : "radiogroup"} accessibilityLabel={a11yLabel}>
@@ -175,23 +193,26 @@ export function Track<T extends string | number>({
             {...a11yRoving(i === chosen)}
             style={[styles.option, { left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }]}
           >
-            <Option box={box} rowH={rowH} x={x} y={y}>
-              {(ink) => (
-                <>
-                  <Animated.Text {...a11yHidden()} numberOfLines={2} adjustsFontSizeToFit style={[styles.label, { fontSize: size.label, lineHeight: size.label * LEADING }, ink]}>
-                    {option.label}
-                  </Animated.Text>
-                  {option.detail ? (
-                    <Animated.Text {...a11yHidden()} numberOfLines={size.detailLines} adjustsFontSizeToFit style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k }, ink]}>
-                      {option.detail}
-                    </Animated.Text>
-                  ) : null}
-                </>
-              )}
-            </Option>
+            <View style={[styles.words, { maxWidth: box.w }]}>
+              <Words option={option} size={size} k={k} ink={i === chosen && !sliding ? Enamel.ivory.ink : Enamel.track.ink} />
+            </View>
           </Pressable>
         );
       })}
+      {sliding && (
+        <Animated.View pointerEvents="none" style={[styles.key, styles.clip, { top: pad, height: keyH, borderRadius: KEY_CORNER * k }, key]} {...a11yHidden()}>
+          <Animated.View style={held}>
+            {options.map((option, i) => {
+              const box = boxOf(i);
+              return (
+                <View key={String(option.value)} style={[styles.printed, { left: box.x, top: box.y - pad, width: box.w, height: rowH }]}>
+                  <Words option={option} size={size} k={k} ink={Enamel.ivory.ink} />
+                </View>
+              );
+            })}
+          </Animated.View>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -213,6 +234,8 @@ export function TrackLabel({ k = 1, style, children }: { k?: number; style?: Sty
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   key: { position: "absolute", left: 0 },
+  clip: { overflow: "hidden" },
+  printed: { position: "absolute", alignItems: "center", justifyContent: "center" },
   option: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, position: "absolute", alignItems: "center", justifyContent: "center" },
   words: { alignItems: "center", justifyContent: "center" },
   label: { fontFamily: Font.title, textAlign: "center" },

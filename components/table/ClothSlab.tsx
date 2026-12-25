@@ -5,7 +5,7 @@ import Animated from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { Slab, SlabKey } from "@/components/parts/Slab";
-import { Lands, Leaves } from "@/components/sheetMotion";
+import { Leaves, useLanding } from "@/components/sheetMotion";
 import type { Rect } from "@/components/tableLayout";
 import { A11yStatus, A11yVeil, a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -33,15 +33,15 @@ export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, not
   children?: ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  const lands = useLanding();
   const px = CLOTH_SLAB;
   return (
     <Animated.View
       testID={testID}
       pointerEvents="box-none"
       {...veil}
-      entering={reduceMotion ? undefined : Lands}
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.place, boxStyle(at)]}
+      style={[styles.place, boxStyle(at), lands]}
     >
       <A11yVeil veil={veil}>
         {alert && <A11yStatus label={[sentence, note].filter(Boolean).join(". ")} role="alert" live="assertive" />}
@@ -72,6 +72,7 @@ export function SlabWords({ scale: u, sentence, sentenceID, note, noteID, start 
 /** One line with its mark, against the right end of the table's place for sentences; a key where there is something to do about it. */
 export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: { at: Rect; scale: number; testID: string; icon: Glyph; text: string; label?: string; onPress?: () => void }) {
   const reduceMotion = usePrefersReducedMotion();
+  const lands = useLanding();
   const px = LINE_SLAB;
   const words = (
     <View style={[styles.line, { height: px.h * u, paddingHorizontal: px.side * u, gap: px.apart * u }]}>
@@ -83,9 +84,8 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
     <Animated.View
       testID={testID}
       pointerEvents="box-none"
-      entering={reduceMotion ? undefined : Lands}
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.linePlace, boxStyle(at)]}
+      style={[styles.linePlace, boxStyle(at), lands]}
     >
       {onPress ? (
         <SlabKey k={u} corner={px.corner} label={label ?? text} onPress={onPress} face={px.h * u} style={{ maxWidth: at.w }}>{words}</SlabKey>

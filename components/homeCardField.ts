@@ -107,8 +107,10 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   const linksH = Math.max(TOUCH_TARGET_MIN, 42 * k);
   const linksY = vh - linksH - 8 * k;
   const foot = linksY + (linksH - linkTall(k)) / 2 - Math.max(8, 10 * k);
-  const w = Math.min((foot - 17 * k) / CARD_TALL, vw * 0.283);
-  const cx = 427 * k + slackX;
+  // A tablet's extra height goes to the cards first, then to what is read.
+  const roomy = clamp01((vh / vw - LYING.h / LYING.w) / 0.22);
+  const w = Math.min((foot - 17 * k) / CARD_TALL, vw * (0.283 + 0.054 * roomy));
+  const cx = 427 * k + slackX - 18 * k * roomy;
   const cy = Math.min(vh * 0.481, foot - (w * CARD_TALL) / 2);
   const edge = cx + w / 2;
   const step = (vw - safe - edge) / BEHIND;
@@ -126,7 +128,7 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
     landscape: true,
     k,
     logo: { x: safe - LOGO_LETTERS_X * logoH, y: slackY * 0.22 + 15 * k, w: logoH * LOGO_ASPECT, h: logoH },
-    words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title, under, line: Math.max(13.5, 15 * k), lineW: Math.min(250 * k, wordsW - frontClear(k)) },
+    words: { x: safe, y: wordsY, w: wordsW, h: actionY - wordsY, title, under, line: Math.max(13.5, 15 * k * (1 + 0.15 * roomy)), lineW: Math.min(250 * k, wordsW - frontClear(k)) },
     action: { x: safe, y: actionY, w: 196 * k, h: Math.max(48, 56 * k) },
     links: { x: safe, y: linksY, w: vw - 2 * safe, h: linksH },
     cards: {
@@ -229,6 +231,16 @@ export function undealt(u: number, deal: number): number {
   "worklet";
   const left = 1 - clamp01((deal - (BEHIND - Math.max(0, u)) * DEAL_GAP) / (1 - BEHIND * DEAL_GAP));
   return left * left * left;
+}
+
+/** How much of room `index` is seen over the rooms before it, while the hand is turned to `turn`: two neighbours cross without a third behind them. */
+export function roomSeen(index: number, turn: number): number {
+  "worklet";
+  const share = (i: number) => Math.max(0, 1 - Math.abs(placesBehind(i, turn)));
+  let under = 0;
+  for (let i = 0; i < index; i++) under += share(i);
+  const own = share(index);
+  return own > 0 ? own / (own + under) : 0;
 }
 
 /** How far to turn from `turn` to bring `index` to the front: the nearer way round. */

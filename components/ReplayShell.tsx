@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import { MenuLayout } from "@/components/MenuLayout";
+import { usePage } from "@/components/pageFrame";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTranslation } from "@/lib/i18n";
 
@@ -10,9 +12,12 @@ import { useTranslation } from "@/lib/i18n";
  */
 export function ReplayShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const { h } = usePage();
   return (
-    <MenuLayout header={<ScreenHeader title={t("replay.title")} backLabel={t("replay.back")} />}>
-      {children}
+    <MenuLayout header={<ScreenHeader title={t("replay.title")} backLabel={t("replay.back")} />} open>
+      <View style={[styles.said, { minHeight: h }]}>{children}</View>
     </MenuLayout>
   );
 }
+
+const styles = StyleSheet.create({ said: { justifyContent: "center" } });

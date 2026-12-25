@@ -147,7 +147,7 @@ function Lying({ back, thrown, at }: { back: CardBackId; thrown: boolean; at: Lo
   return (
     <Animated.View style={[styles.at, { left: chosen.x, top: chosen.y }, pose]}>
       <CardView card={STAND_IN} faceDown backId={back} scale={chosen.w / CARD_BACK_W(1)} decorative />
-      <Image source={LARGE[back]()} resizeMode="stretch" fadeDuration={0} style={[StyleSheet.absoluteFill, styles.large, { borderRadius: cardRadius(chosen.w) }]} {...a11yHidden()} />
+      <Image source={LARGE[back]()} resizeMode="stretch" fadeDuration={0} style={[styles.large, { borderRadius: cardRadius(chosen.w) }]} {...a11yHidden()} />
     </Animated.View>
   );
 }
@@ -162,7 +162,7 @@ export function LookStage({ page }: { page: Page }) {
   return (
     <View style={{ width: page.across, height: at.h }}>
       <View pointerEvents="none" style={[styles.at, styles.named, !page.lying && styles.over, boxStyle(at.name)]} {...a11yHidden()}>
-        <Text numberOfLines={1} style={[styles.name, { fontSize: fitSize(back.length, at.name.w, NAME) }]}>{back}</Text>
+        <Text testID="look-name" numberOfLines={1} style={[styles.name, { fontSize: fitSize(back.length, at.name.w, NAME) }]}>{back}</Text>
         <Text numberOfLines={2} style={styles.what}>{t("profile.lookCardBack")}</Text>
       </View>
       <View testID="look-table" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
@@ -181,7 +181,7 @@ const styles = StyleSheet.create({
   named: { justifyContent: "center" },
   over: { alignItems: "center" },
   name: { fontFamily: Font.display, color: Menu.words },
-  large: { width: "100%", height: "100%" },
+  large: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
   what: { ...Type.body, color: Menu.words },
   spot: { overflow: "hidden" },
 });

@@ -8,6 +8,10 @@ import { Platform, type TextStyle, type ViewStyle } from "react-native";
 export const clipOverflow: ViewStyle | null =
   Platform.OS === "web" ? ({ overflow: "clip" } as unknown as ViewStyle) : null;
 
+/** A sentence's lines as long as each other, so that no word is left alone on the last; Android has it from `textBreakStrategy`. */
+export const evenLines: TextStyle | null =
+  Platform.OS === "web" ? ({ textWrap: "balance" } as unknown as TextStyle) : null;
+
 /**
  * iOS hosts a view's `filter` in SwiftUI: `grayscale()` draws only through the filters
  * `plugins/withSwiftUIFilters.js` turns on, and `brightness()` as a blend that cannot see a Skia
@@ -25,3 +29,16 @@ export const webDeps = (deps: unknown[]): unknown[] | undefined => (Platform.OS 
 
 /** Words set as `faceWordsWidth` prices them, glyph by glyph: kerned, a pill drawn at its price would shrink once measured. */
 export const UNKERNED = Platform.OS === "web" ? ({ fontKerning: "none" } as unknown as TextStyle) : null;
+
+/** Web only: what scrolls goes out of sight over these many points at its head and foot, whatever it stands on. Native has no mask to do it with, and cuts it. */
+export const fadedEdges = (head: number, foot: number): ViewStyle | null =>
+  Platform.OS === "web" && (head > 0 || foot > 0)
+    ? ({ maskImage: `linear-gradient(transparent, #000 ${head}px, #000 calc(100% - ${foot}px), transparent)` } as unknown as ViewStyle)
+    : null;
+
+/**
+ * Web only, on a thing in a scroller that holds what can be focused: the browser leaves a focused key where it is once
+ * 32 points of it show, so a player who tabs along would be on half a key.
+ */
+export const wholeOnFocus: object | null =
+  Platform.OS === "web" ? { onFocus: (e: { currentTarget: Element }) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" }) } : null;

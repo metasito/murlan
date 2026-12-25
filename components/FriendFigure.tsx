@@ -1,0 +1,108 @@
+import React, { type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { nameFit } from "@/components/nameFit";
+import { figureOf } from "@/components/parts/figureModel";
+import { FRAME_TALL } from "@/components/parts/Frame";
+import { Portrait } from "@/components/parts/Portrait";
+import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { a11yHidden } from "@/lib/a11y";
+import { wholeOnFocus } from "@/lib/platform";
+import { Enamel, Font, FontSize, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+
+/** How far a hat stands out over its frame, and a frame's corner, both of the frame's width. */
+export const HAT = 0.2;
+const CORNER = 0.092;
+/** The name and two lines under the frame, and how far they stand below the key on its edge. */
+const WORDS_H = 52;
+const UNDER_KEY = 26;
+const KEY_FACE = 36;
+/** What is left of a frame's light where its player is not here. */
+const AWAY = 0.45;
+export const FIGURE_APART = 14;
+
+/** How wide a friend's figure is where it has this height for all of it. */
+export const figureWidth = (h: number) => (h - WORDS_H - UNDER_KEY) / (FRAME_TALL + HAT);
+
+/** The one thing to do with a friend, on the lower edge of their frame. */
+export function FrameKey({ label, words, done = false, plain = false, disabled = false, onPress }: { label: string; words: string; /** Done a moment ago: a tick for its words. */ done?: boolean; plain?: boolean; disabled?: boolean; onPress: () => void }) {
+  const gold = !plain && !done;
+  const ink = gold ? Enamel.gold.ink : Enamel.slab.ink;
+  return (
+    <SlabKey label={label} onPress={onPress} disabled={disabled || done} gold={gold} face={KEY_FACE} style={styles.key}>
+      {done ? <Ionicons name="checkmark" size={IconSize.m} color={ink} {...a11yHidden()} /> : <SlabText size={FontSize.sm} color={ink}>{words}</SlabText>}
+    </SlabKey>
+  );
+}
+
+/**
+ * Somebody who is not at a table: their figure, their name and one line about them. Where they are not
+ * here the frame goes dark in its own colour and the figure stays; `children` stand on the frame.
+ */
+export function FriendFigure({
+  name,
+  w,
+  away = false,
+  words,
+  mark,
+  open,
+  children,
+}: {
+  name: string;
+  w: number;
+  away?: boolean;
+  /** The line under the name. */
+  words?: string;
+  /** Before that line. */
+  mark?: ReactNode;
+  /** A press on the figure. */
+  open?: { label: string; testID?: string; onPress: () => void };
+  children?: ReactNode;
+}) {
+  const room = w + FIGURE_APART - Spacing.xs;
+  const fit = nameFit(name, room, FontSize.md);
+  const figure = (
+    <>
+      {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * CORNER, top: w * HAT }]} />}
+      <Portrait name={name} look={figureOf(name)} w={w} frameStyle={away ? styles.away : undefined} />
+      <View style={[styles.words, { width: room, marginTop: UNDER_KEY }]}>
+        <Text style={[styles.name, { fontSize: fit }]} numberOfLines={1} {...(open && a11yHidden())}>{name}</Text>
+        {words !== undefined && (
+          <View style={styles.line}>
+            {mark}
+            <Text style={styles.state} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
+          </View>
+        )}
+      </View>
+    </>
+  );
+  const box = [styles.figure, { width: w, paddingTop: w * HAT }];
+  return (
+    <View testID="friend-figure" {...wholeOnFocus}>
+      {open ? (
+        <Pressable onPress={open.onPress} style={pressDim(box)} accessibilityRole="button" accessibilityLabel={open.label} testID={open.testID}>
+          {figure}
+        </Pressable>
+      ) : (
+        <View style={box}>{figure}</View>
+      )}
+      {children && (
+        <View pointerEvents="box-none" style={[styles.edge, { top: w * (HAT + FRAME_TALL) - TOUCH_TARGET_MIN / 2 }]}>
+          {children}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  figure: { alignItems: "center", minHeight: TOUCH_TARGET_MIN },
+  dark: { position: "absolute", backgroundColor: Enamel.slab.foot },
+  away: { opacity: AWAY },
+  words: { alignItems: "center", minHeight: WORDS_H },
+  name: { fontFamily: Font.title, color: Enamel.slab.ink, textAlign: "center" },
+  line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
+  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.track.ink },
+  edge: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
+  key: { flexGrow: 1, flexBasis: 0, marginHorizontal: Spacing.slim },
+});

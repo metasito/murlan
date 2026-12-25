@@ -31,7 +31,6 @@ const RANDOM = "a parameter: on native, the worklets that call this pass the UI 
 const EXCUSED: Record<string, string> = {
   "react-native-reanimated: clamp": LIBRARY,
   "react-native-reanimated: defineAnimation": LIBRARY,
-  "react-native-reanimated: interpolateColor": LIBRARY,
   "react-native-reanimated: withDelay": LIBRARY,
   "react-native-reanimated: withSequence": LIBRARY,
   "react-native-reanimated: withSpring": LIBRARY,

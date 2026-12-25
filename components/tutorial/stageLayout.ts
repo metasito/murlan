@@ -2,12 +2,14 @@
 // held hand, and upright, where no table is drawn, two rows on the floor of the room.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "../cardFaceModel.ts";
+import { CARD_H, CARD_W, FIELD_SCALE, handCardSize, type HandCardSize } from "../cardFaceModel.ts";
 import { layoutHandRow } from "../handLayout.ts";
 import { SEAT_LINE, seatDisc, type SeatLine } from "../seatLayout.ts";
 import { seatLines, tableLayout, type Rect, type TableLayout } from "../tableLayout.ts";
 
 const APART = 10;
+/** The hand the lesson begins with. */
+const WIDEST = 18;
 /** The key that skips stands a little out of its row, above and below. */
 const HEADER_TOP = 3;
 /** Upright a chosen card rises into this. */
@@ -19,6 +21,8 @@ const OVER_KEYS = 18;
 /** Three lines on their plate. */
 const WORDS_H = 80;
 const WORDS_W = 540;
+/** On a large table they stand as high as its round corners, and as much narrower. */
+const CORNER = 40;
 /** Larger text takes this much of what is over the hand. */
 const MOST = 0.62;
 /** What a seat's hat takes over its medal. */
@@ -53,11 +57,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const k = table.scale;
   const lying = width > height;
   const { gioca: play, passa: pass } = table.buttons;
-  const size = handCardSize(k, true, false);
-  const drawn = (lying ? size.h : table.handCardH) / CARD_H(1);
-  const cardH = CARD_H(drawn);
-  const cardW = CARD_W(drawn);
-  const fan = (n: number) =>
+  const row = (n: number, size: HandCardSize) =>
     layoutHandRow({
       ids: Array.from({ length: n }, (_, i) => String(i)),
       size,
@@ -66,6 +66,13 @@ export function stageLayout(window: { width: number; height: number }, insets: {
       ceiling: table.handCeiling,
       raise: table.handRaise,
     });
+  // The table scrolls a hand wider than its window; a lesson draws it smaller, so that every card is in sight.
+  const fullSize = handCardSize(k, true, false);
+  const size = handCardSize(k * Math.min(1, table.handWindow.w / row(WIDEST, fullSize).totalW), true, false);
+  const drawn = (lying ? size.h : table.handCardH) / CARD_H(1);
+  const cardH = CARD_H(drawn);
+  const cardW = CARD_W(drawn);
+  const fan = (n: number) => row(n, size);
   const floor = height - table.tableBox.bottom - table.handRaise;
   const span = width - table.tableBox.left - table.tableBox.right;
   const rowsFoot = Math.min(play.y, pass.y) - OVER_KEYS * k;
@@ -80,12 +87,12 @@ export function stageLayout(window: { width: number; height: number }, insets: {
     });
   };
   const held = (n: number): Held[] => {
-    const row = fan(n);
-    return row.cards.map(({ left, bottom, shift, rot }) => ({ x: table.handWindow.x + table.handWindow.w / 2 + row.left + left + shift, y: floor - bottom - cardH, rot }));
+    const { cards, left: from } = fan(n);
+    return cards.map(({ left, bottom, shift, rot }) => ({ x: table.handWindow.x + table.handWindow.w / 2 + from + left + shift, y: floor - bottom - cardH, rot }));
   };
   const headerFoot = table.corners.menu.y + table.corners.menu.h;
   const bottom = rowsFoot - cardH * (1 + ROW.shown) - LIFT * k;
-  const wordsW = Math.min(lying ? table.rim.w - 2 * table.frame.pad : span, WORDS_W * k);
+  const wordsW = Math.min(lying ? table.rim.w - 2 * table.frame.pad - CORNER * Math.max(0, k - 1) : span, WORDS_W * k);
   const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - headerFoot - APART * k;
   const u = table.furniture;
   const disc = seatDisc(k, "left");

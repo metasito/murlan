@@ -5,8 +5,8 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
-import { pileReachBelow, type CardFrom } from "./flightPose.ts";
+import { CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize, tableScale } from "./cardFaceModel.ts";
+import type { CardFrom } from "./flightPose.ts";
 import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
@@ -126,8 +126,6 @@ export interface TableLayout {
   pile: Rect;
   /** The hand zone at its designed place, its row on its floor, its buttons on `keyFoot`. */
   handZone: Rect;
-  /** One key's height of table width, standing on the hand zone's top edge or, where the pile reaches lower, under the pile's foot: clear of every seat's plate and fan, and over the hand zone's empty padding. */
-  dock: Rect;
   /** The span the hand row is drawn in between PASSA and GIOCA, centred on the hand zone, over its padding: a row wider than it scrolls under it. */
   handWindow: Rect;
   /** How far above the hand window's floor a hand card may reach, lifted: the pile's foot, `PILE_HAND_GAP` short. The pile stands high enough for the whole lift unless the middle band is too short. */
@@ -180,15 +178,12 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const midBand = { x: frame.tableLeft, y: midTop, w: tableW, h: midH };
   const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h };
   const lifted = handCardSize(scale, true, false);
-  const reachOf = (size: HandCardSize) =>
-    layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)), size, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }).reach;
-  const handReach = reachOf(lifted);
+  const handReach = layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)), size: lifted, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }).reach;
   const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
   const handGap = PILE_HAND_GAP * scale;
   const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
   const liftClear = chosenTop - handGap - pileHalfH;
   const handTop = handFloor - handVisibleH(handCardH);
-  const backsTop = handFloor - reachOf(handCardSize(scale, false, true));
   const rim = rimOf(frame, width, height, scale);
   const halfway = (midTop + handTop) / 2;
   const highest = midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2;
@@ -210,7 +205,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
   const table = { x: tableBox.left, y: tableBox.top, w: width - tableBox.left - tableBox.right, h: height - tableBox.top - tableBox.bottom };
-  const knob = physicalTouchTarget(u);
   const chipsBottom = rowFoot + frame.pad;
   const { keyW } = frame;
   const leftBtn = { x: frame.keyIn, y: btnY, w: keyW, h: btn };
@@ -305,7 +299,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     pileBand,
     pile,
     handZone,
-    dock: { x: frame.tableLeft, y: Math.max(backsTop - handGap - knob, pileY + pileReachBelow(WIDEST_DEAL, CARD_W(scale * FIELD_SCALE), 2 * pileHalfH)), w: tableW, h: knob },
     handWindow,
     handCeiling: handFloor - pileFoot,
     placed: {

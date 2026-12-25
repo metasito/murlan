@@ -21,7 +21,9 @@ export interface Cut {
   end: number;
 }
 
-const FLIGHT_S = 0.95;
+const FLIGHT_S = 1.35;
+/** So near its end the clock's own rounding decides whether it has got there. */
+const LANDED_S = 1e-6;
 /** The first launch builds the logo; every later one finds it built and drops the hat on it. */
 export const WHOLE: Cut = { from: 0, reveal: 2.75, end: 2.75 + FLIGHT_S };
 export const SHORT: Cut = { from: 0.62, reveal: 1.95, end: 1.95 + FLIGHT_S };
@@ -128,12 +130,11 @@ export function logoAt(t: number, reveal: number) {
   const since = t - reveal;
   const rock = -1.5 * ring(t - HAT_LANDS, 3.6, 6);
   if (since <= 0) return { home: 0, turn: rock, dip: 0, finished: clamp01((t - reveal + MERGE_S) / MERGE_S) };
-  const home = 1 - Math.exp(-6.2 * since) * (Math.cos(5.6 * since) + 1.1 * Math.sin(5.6 * since));
-  const landed = clamp01((t - reveal) / FLIGHT_S);
+  const home = 1 - Math.exp(-4.4 * since) * (Math.cos(4 * since) + 1.1 * Math.sin(4 * since));
   return {
-    home: landed === 1 ? 1 : home,
-    turn: 5 * Math.sin(Math.PI * clamp01(since / 0.55)),
-    dip: 9 * Math.sin(Math.PI * clamp01(since / 0.5)),
+    home: since >= FLIGHT_S - LANDED_S ? 1 : home,
+    turn: 5 * Math.sin(Math.PI * clamp01(since / 0.78)),
+    dip: 9 * Math.sin(Math.PI * clamp01(since / 0.7)),
     finished: 1,
   };
 }

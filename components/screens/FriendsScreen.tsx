@@ -1,70 +1,61 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  TextInput,
-  AppState,
-} from "react-native";
-import { useLargeRow } from "@/components/textRoom";
+import { AppState, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
-import { uiFeedback } from "@/lib/device/feedback";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { SectionLabel } from "@/components/SectionLabel";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { markStale, queryKey, useApi, type ApiKey, type ListRead, type Row } from "@/lib/queries";
-import { useInvites, usePresence } from "@/context/SocketContext";
-import { useNotification } from "@/context/NotificationContext";
-import { useOnlineConnection, useServerError } from "@/context/onlineGameHooks";
-import { ApiError, serverErrorMessage } from "@/lib/apiError";
-import { api } from "@/lib/query-client";
-import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, FigureAway, Font, IconSize, Spacing, FontSize, Radius, Reading, Surface, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
-import { MenuLayout } from "@/components/MenuLayout";
-import { usePage } from "@/components/pageFrame";
-import { ModeObject } from "@/components/ModeObject";
-import { Note } from "@/components/parts/Note";
-import { MenuCard } from "@/components/MenuCard";
+import { AppModal } from "@/components/AppModal";
+import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { FormField, fieldStyles } from "@/components/FormField";
-import { MenuButton } from "@/components/MenuButton";
-import { Avatar } from "@/components/Avatar";
-import { figureOf } from "@/components/parts/figureModel";
-import { Portrait } from "@/components/parts/Portrait";
-import { PresenceDot } from "@/components/PresenceDot";
-import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
-import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
+import { FIGURE_APART, figureWidth, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
 import { IconButton } from "@/components/IconButton";
-import { PlayerMenu } from "@/components/PlayerMenu";
-import { useTranslation } from "@/lib/i18n";
-import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
-import { registerForPush } from "@/lib/device/pushRegistration";
+import { MenuLayout } from "@/components/MenuLayout";
+import { ModalBanner } from "@/components/ModalBanner";
+import { usePage } from "@/components/pageFrame";
+import { Note } from "@/components/parts/Note";
+import { PlayerSheet, type PlayerStep } from "@/components/PlayerMenu";
+import { PresenceDot } from "@/components/PresenceDot";
+import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
+import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { useTextRoom } from "@/components/textRoom";
+import { useNotification } from "@/context/NotificationContext";
+import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
+import { useInvites, usePresence } from "@/context/SocketContext";
 import { A11yStatus, a11yHidden, useA11yHint } from "@/lib/a11y";
-
+import { ApiError, serverErrorMessage } from "@/lib/apiError";
+import { uiFeedback } from "@/lib/device/feedback";
+import { registerForPush } from "@/lib/device/pushRegistration";
+import { useTranslation } from "@/lib/i18n";
+import { markStale, queryKey, useApi, type ApiKey, type ListRead, type Row } from "@/lib/queries";
+import { api } from "@/lib/query-client";
+import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
+import { Colors, FontSize, Reading, Spacing, Type } from "@/lib/theme";
+import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
+import { useInFront } from "@/lib/useInFront";
 
 interface SearchResult { id: string; username: string }
 
-function SectionHeader({ title, count }: { title: string; count?: number }) {
-  return (
-    <View style={styles.sectionHeader}>
-      <SectionLabel>{title}</SectionLabel>
-      {count !== undefined && (
-        <View style={styles.badge} testID="section-count">
-          <Text style={styles.badgeText}>{count}</Text>
-        </View>
-      )}
-    </View>
-  );
-}
+/** How many places the room has where fewer friends are in it. */
+const PLACES = 4;
+const IN_VIEW = 6;
+const W = { least: 100, most: 150, wide: 600 };
+const ONLINE_DOT = 8;
+/** Under a title row, for one line that is not always there. */
+const LINE_H = 24;
 
-/** The direction inside PENDING. Quieter than a section, and never a count. */
-function GroupLabel({ text }: { text: string }) {
-  return <Text style={styles.groupLabel} accessibilityRole="header">{text}</Text>;
+/** The figures' width: lying down as many as fit in one row, otherwise in columns. */
+/** `places`: how many there are to see at least, so that a row begun is whole. */
+function figureSize({ lying, h, across }: ReturnType<typeof usePage>, text: number, count: number): { row: boolean; w: number; places: number } {
+  const row = lying && text === 1 && figureWidth(h - LINE_H) < W.most;
+  const cut = (n: number) => (across - FIGURE_APART * (n - 1)) / n;
+  if (row) return { row, places: PLACES, w: Math.min(figureWidth(h - LINE_H), cut(Math.min(IN_VIEW, Math.max(PLACES, count)))) };
+  const least = across > W.wide ? W.most : W.least;
+  const abreast = Math.max(2, Math.floor((across + FIGURE_APART) / (least + FIGURE_APART)));
+  return { row, places: Math.ceil(Math.max(PLACES, count) / abreast) * abreast, w: Math.min(W.most, cut(abreast)) };
 }
 
 export function FriendsScreen() {
   const { t, tn } = useTranslation();
-  const large = useLargeRow();
   const searchHint = useA11yHint(t("friends.searchA11yHint"));
   const { onlineIds, refresh } = usePresence();
   const {
@@ -72,6 +63,7 @@ export function FriendsScreen() {
     dismiss: dismissGameInvite,
     accept: acceptInvite,
     accepted: acceptedInvite,
+    send: sendInvite,
   } = useInvites();
   const { clearError } = useOnlineConnection();
   const joinError = useServerError("lobby");
@@ -91,24 +83,15 @@ export function FriendsScreen() {
     }
   }, [joinError, clearError, notifyError]);
 
-  const {
-    data: friendsData,
-    isLoading: friendsLoading,
-    isError: friendsErrored,
-    refetch: refetchFriends,
-  } = useApi(queryKey("friends"), { refetchOnWindowFocus: true });
-  const friends = friendsData ?? [];
+  const friendsQuery = useApi(queryKey("friends"), { refetchOnWindowFocus: true });
+  const friends = friendsQuery.data ?? [];
 
   const [heldId, setHeldId] = useState<string | null>(null);
   const requestsQuery = useApi(queryKey("friends/requests"), { refetchOnWindowFocus: true });
   const sentQuery = useApi(queryKey("friends/sent"), { refetchOnWindowFocus: true });
   const requests = (requestsQuery.data ?? []).filter((r) => r.id !== heldId);
   const sentRequests = sentQuery.data ?? [];
-  const pendingLoading = requestsQuery.isLoading || sentQuery.isLoading;
-  const pendingErrored = requestsQuery.isError || sentQuery.isError;
-  const pendingStale = [requestsQuery, sentQuery].filter((q) => q.isError).every((q) => q.data !== undefined);
-
-  const pendingCount = requests.length + sentRequests.length;
+  const lists = [friendsQuery, requestsQuery, sentQuery];
 
   const blocked = useApi(queryKey("blocks")).data ?? [];
 
@@ -217,11 +200,36 @@ export function FriendsScreen() {
     onSuccess: () => markStale(qc, [queryKey("blocks")]),
   });
 
+  const [adding, setAdding] = useState<boolean | null>(null);
   function clearSearch() {
     setSearchQuery("");
     setSearchResult(null);
     setSearchDone(false);
+    setSearchError(null);
   }
+  function openField(open: boolean) {
+    clearSearch();
+    setAdding(open);
+  }
+
+  // Without a table there is nothing to ask a friend to: one is opened for them first.
+  const { room, createRoom } = useOnlineRoom();
+  const wanted = useRef<string | null>(null);
+  const waiting = room?.status === "waiting" ? room.code : null;
+  function invite(friendId: string) {
+    if (waiting) {
+      void sendInvite(friendId, waiting);
+      return;
+    }
+    wanted.current = friendId;
+    createRoom("free_for_all", QUICK_MODES[FIRST_QUICK_MODE].maxPlayers);
+  }
+  useEffect(() => {
+    const friendId = wanted.current;
+    if (!waiting || !friendId) return;
+    wanted.current = null;
+    void sendInvite(friendId, waiting);
+  }, [sendInvite, waiting]);
 
   const { busy: searchLoading, submit: handleSearchUsername, field: searchField } = useGuardedSubmit(async () => {
     if (!searchQuery.trim()) return;
@@ -264,6 +272,11 @@ export function FriendsScreen() {
       refresh();
     }, [refresh])
   );
+  // Whoever was asked is not asked again for a table opened from somewhere else.
+  const inFront = useInFront();
+  useEffect(() => {
+    if (!inFront) wanted.current = null;
+  }, [inFront]);
 
   // Asked here rather than at launch: the only notification the app sends is
   // an invite from someone on this screen, so this is where the permission
@@ -274,391 +287,210 @@ export function FriendsScreen() {
   }, []);
 
   const searchEmpty = !searchQuery.trim();
+  const [showBlocked, setShowBlocked] = useState(false);
+  const [about, setAbout] = useState<{ player: SearchResult; friend: boolean } | null>(null);
+  const [step, setStep] = useState<PlayerStep | null>(null);
+  function show(player: SearchResult, first: "menu" | "record") {
+    setAbout({ player, friend: first === "record" });
+    setStep(first);
+  }
   const page = usePage();
-  const framed = !page.lying || page.h >= FRAMED_FROM;
+  const text = useTextRoom();
 
-  const faces = (
-    <View>
-      <SectionHeader
-        title={t("friends.sectionFriends")}
-        count={friends.length > 0 ? friends.length : undefined}
-      />
-      {friends.length === 0 || friendsErrored ? (
-        <MenuCard padding="sm" style={styles.section}>
-          <View style={styles.band}>
-            {friendsLoading && <LoadingBlock label={t("common.loading")} />}
-            {!friendsLoading && friendsErrored && (
-              <ErrorBlock
-                stale={friendsData !== undefined}
-                title={t("friends.loadErrorTitle")}
-                retry={{ label: t("common.retry"), a11yLabel: t("friends.loadRetryA11yLabel"), onPress: () => refetchFriends() }}
-              />
-            )}
-            {!friendsLoading && !friendsErrored && friends.length === 0 && (
-              <EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} />
-            )}
-          </View>
-        </MenuCard>
-      ) : null}
-      <View style={framed && styles.faces}>
-        {friends.map((item) => {
-          const isOnline = onlineIds.has(item.id);
-          const statusText = isOnline ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(item.lastSeen, t, tn) });
-          const look = figureOf(item.username);
-          return (
-            <View key={item.id} style={framed && styles.friend}>
-              <PlayerMenu
-                player={item}
-                onRemoveFriend={() => removeMutation.mutate(item.id)}
-                menuStyle={framed ? styles.friendMenu : styles.rowMenu}
-                friendRow={{
-                  a11yLabel: t("friendRecord.openA11yLabel", { username: item.username, status: statusText }),
-                  face: (
-                    <View style={!framed && styles.friendRow}>
-                      {framed ? <Portrait name={item.username} look={isOnline ? look : { ...look, medal: FigureAway }} w={FACE_W} /> : <Avatar name={item.username} size="lg" />}
-                      <View style={framed ? styles.friendWords : styles.rowInfo}>
-                        <Text style={styles.rowName} numberOfLines={1}>{item.username}</Text>
-                        <View style={styles.rowStatus}>
-                          {isOnline && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
-                          <Text style={[styles.rowSub, isOnline && styles.rowSubOnline]} numberOfLines={2}>
-                            {isOnline ? statusText : relativeTimeLine(item.lastSeen, t, tn)}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-                  ),
-                }}
-              />
-            </View>
-          );
-        })}
-      </View>
-    </View>
+  const loading = lists.some((list) => list.isLoading);
+  const online = friends.filter((friend) => onlineIds.has(friend.id));
+  const count = (searchResult ? 1 : 0) + gameInvites.length + requests.length + friends.length + sentRequests.length;
+  const { row, w, places } = figureSize(page, text, count);
+  // One failure for the page, whichever of its lists did not come.
+  const failed = lists.filter((list) => list.isError);
+  const missing = failed.some((list) => list.data === undefined);
+  const nobody = !loading && count === 0;
+  const field = adding ?? (nobody && failed.length === 0);
+  // Gold is the most urgent thing there is to do here, and nothing else.
+  const urgent = searchResult ? "add" : gameInvites.length > 0 ? "join" : requests.length > 0 ? "accept" : "invite";
+
+  const error = failed.length > 0 && !loading && (
+    <ErrorBlock
+      stale={!missing}
+      line={count > 0}
+      title={t(friendsQuery.isError ? "friends.loadErrorTitle" : "friends.pendingLoadErrorTitle")}
+      retry={{
+        label: t("common.retry"),
+        a11yLabel: t(friendsQuery.isError ? "friends.loadRetryA11yLabel" : "friends.pendingLoadRetryA11yLabel"),
+        onPress: () => failed.forEach((list) => void list.refetch()),
+      }}
+    />
   );
 
-  // Always rendered, in both directions: a request that only has a home once it exists is a place nobody
-  // can find before they need it. The count is everything in the section, like the friends count; only the
-  // home button's badge is a task counter, and that one reads incoming alone.
-  const pending = (
+  const figures = (
     <>
-      <SectionHeader
-        title={t("friends.sectionPending")}
-        count={pendingCount > 0 ? pendingCount : undefined}
-      />
-      <MenuCard padding="sm" style={styles.section}>
-        <View style={styles.band}>
-          {pendingLoading && <LoadingBlock label={t("common.loading")} />}
-          {!pendingLoading && pendingErrored && (
-            <ErrorBlock
-              stale={pendingStale}
-              title={t("friends.pendingLoadErrorTitle")}
-              retry={{
-                label: t("common.retry"),
-                a11yLabel: t("friends.pendingLoadRetryA11yLabel"),
-                onPress: () => { requestsQuery.refetch(); sentQuery.refetch(); },
-              }}
-            />
-          )}
-          {!pendingLoading && !pendingErrored && requests.length === 0 && sentRequests.length === 0 && (
-            <Text style={styles.nothing}>{t("friends.emptyPendingTitle")}</Text>
-          )}
-          {requests.length > 0 && (
-            <>
-              <GroupLabel text={t("friends.pendingIncoming")} />
-              {requests.map((r) => (
-                <View key={r.id} style={styles.requestRow} testID="incoming-request">
-                  <View style={[styles.row, large?.row]}>
-                    <Avatar name={r.username} size="lg" />
-                    <View style={[styles.rowInfo, large?.words]}>
-                      <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
-                      <Text style={styles.rowSub} numberOfLines={1}>
-                        {t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.requestActions}>
-                    <MenuButton
-                      label={t("friends.decline")}
-                      onPress={() => handleDecline(r)}
-                      variant="secondary"
-                      size="sm"
-                      fullWidth={false}
-                      style={styles.requestBtn}
-                      accessibilityLabel={t("friends.declineRequestA11yLabel", { username: r.username })}
-                    />
-                    <MenuButton
-                      label={t("friends.accept")}
-                      onPress={() => handleAccept(r.id)}
-                      size="sm"
-                      fullWidth={false}
-                      style={styles.requestBtn}
-                      accessibilityLabel={t("friends.acceptRequestA11yLabel", { username: r.username })}
-                    />
-                  </View>
-                </View>
-              ))}
-            </>
-          )}
-
-          {sentRequests.length > 0 && (
-            <>
-              <GroupLabel text={t("friends.pendingOutgoing")} />
-              {sentRequests.map((r) => (
-                <View key={r.id} style={[styles.row, large?.row]}>
-                  <Avatar name={r.username} size="lg" />
-                  <View style={[styles.rowInfo, large?.words]}>
-                    <Text style={styles.rowName} numberOfLines={1}>{r.username}</Text>
-                    <Text style={styles.rowSub} numberOfLines={2}>
-                      {t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}
-                    </Text>
-                  </View>
-                  <IconButton name="close-outline" label={t("friends.cancelRequestA11yLabel", { username: r.username })} onPress={() => cancelMutation.mutate(r.id)} />
-                </View>
-              ))}
-            </>
-          )}
+      {searchResult && (
+        <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
+          <FrameKey
+            label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
+            words={t("friends.add")}
+            disabled={addLoading}
+            onPress={handleSendRequestToFound}
+          />
+        </FriendFigure>
+      )}
+      {gameInvites.map((invite) => (
+        <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })}>
+          <IconButton name="close-outline" label={t("friends.dismissInviteA11yLabel", { username: invite.from })} onPress={() => dismissGameInvite(invite.roomCode)} />
+          <FrameKey plain={urgent !== "join"} label={t("friends.joinInviteA11yLabel", { username: invite.from })} words={t("friends.join")} onPress={() => acceptInvite(invite.roomCode)} />
+        </FriendFigure>
+      ))}
+      {requests.map((r) => (
+        <View key={r.id} testID="incoming-request">
+          <FriendFigure name={r.username} w={w} words={t("friends.requestAge", { time: relativeTime(r.createdAt, t, tn) })}>
+            <IconButton name="close-outline" label={t("friends.declineRequestA11yLabel", { username: r.username })} onPress={() => handleDecline(r)} />
+            <FrameKey plain={urgent !== "accept"} label={t("friends.acceptRequestA11yLabel", { username: r.username })} words={t("friends.accept")} onPress={() => handleAccept(r.id)} />
+          </FriendFigure>
         </View>
-      </MenuCard>
+      ))}
+      {[...online, ...friends.filter((friend) => !onlineIds.has(friend.id))].map((friend) => {
+        const here = onlineIds.has(friend.id);
+        const status = here ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) });
+        return (
+          <FriendFigure
+            key={friend.id}
+            name={friend.username}
+            w={w}
+            away={!here}
+            words={here ? status : relativeTimeLine(friend.lastSeen, t, tn)}
+            mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
+            open={{ label: t("friendRecord.openA11yLabel", { username: friend.username, status }), testID: "friend-row", onPress: () => show(friend, "record") }}
+          >
+            {here && <FrameKey plain={urgent !== "invite"} label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
+          </FriendFigure>
+        );
+      })}
+      {sentRequests.map((r) => (
+        <FriendFigure key={r.id} name={r.username} w={w} away words={t("friends.awaitingSince", { time: relativeTime(r.createdAt, t, tn) })}>
+          <FrameKey plain label={t("friends.cancelRequestA11yLabel", { username: r.username })} words={t("common.cancel")} onPress={() => cancelMutation.mutate(r.id)} />
+        </FriendFigure>
+      ))}
+      {Array.from({ length: Math.max(0, places - count) }, (_, i) => (
+        <View key={i} style={{ paddingTop: w * HAT }}>
+          <FreePlace w={w} seat={(count + i) % PLACES} />
+        </View>
+      ))}
     </>
   );
 
-  return (
-    <MenuLayout
-      room="friends"
-      header={<ScreenHeader title={t("friends.title")} />}
-      aside={({ lying, w, h }) => lying && <View style={styles.object}><ModeObject mode="friends" size={Math.min(w, h) * OBJECT} /></View>}
-    >
-      {acceptedInvite !== null && (
-        <View style={styles.joining}>
-          <Note of="waiting">{t("onlineLobby.joiningInvite")}</Note>
-        </View>
-      )}
-
-      <View>
-        <View>
-          {gameInvites.length > 0 && (
-            <>
-              <SectionHeader title={t("friends.sectionGameInvites")} count={gameInvites.length} />
-              <MenuCard padding="sm" style={styles.section}>
-                <View style={styles.band}>
-                  {gameInvites.map((invite) => (
-                    <View key={invite.roomCode} style={styles.requestRow}>
-                      <View style={[styles.row, large?.row]}>
-                        <Avatar name={invite.from} size="lg" />
-                        <View style={[styles.rowInfo, large?.words]}>
-                          <Text style={styles.rowName} numberOfLines={1}>{invite.from}</Text>
-                          <Text style={styles.rowSub} numberOfLines={2}>{t("friends.roomLabel", { code: invite.roomCode })}</Text>
-                        </View>
-                        <IconButton name="close-outline" label={t("friends.dismissInviteA11yLabel", { username: invite.from })} onPress={() => dismissGameInvite(invite.roomCode)} />
-                      </View>
-                      <MenuButton
-                        label={t("friends.join")}
-                        onPress={() => acceptInvite(invite.roomCode)}
-                        haptic="medium"
-                        size="sm"
-                        accessibilityLabel={t("friends.joinInviteA11yLabel", { username: invite.from })}
-                      />
-                    </View>
-                  ))}
-                </View>
-              </MenuCard>
-            </>
-          )}
-
-          {requests.length > 0 && pending}
-
-          <SectionHeader title={t("friends.sectionAddFriend")} />
-          <MenuCard style={styles.section}>
-            <View style={styles.searchBody}>
-              <View style={styles.inputRow}>
-                <View style={styles.inputField}>
-                  <FormField icon="person-outline">
-                    <TextInput
-                      style={fieldStyles.input}
-                      value={searchQuery}
-                      onChangeText={(v) => {
-                        setSearchQuery(v);
-                        setSearchDone(false);
-                        setSearchResult(null);
-                        setSearchError(null);
-                      }}
-                      placeholder={t("friends.usernamePlaceholder")}
-                      placeholderTextColor={Colors.textMuted}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      maxLength={30}
-                      returnKeyType="search"
-                      accessibilityLabel={t("friends.searchByUsername")}
-                      {...searchHint.props}
-                      {...searchField}
-                    />
-                  </FormField>
-                </View>
-                {searchHint.node}
-                <IconButton
-                  name="search"
-                  label={t("friends.searchButtonA11yLabel")}
-                  onPress={handleSearchUsername}
-                  disabled={searchLoading || searchEmpty}
-                  gold={!searchEmpty}
-                />
-              </View>
-
-              <A11yStatus
-                nonce={searchNonce}
-                label={
-                  !searchDone
-                    ? ""
-                    : searchResult
-                      ? t("friends.foundA11yLabel", { username: searchResult.username })
-                      : (searchError ?? "")
-                }
-              />
-              {searchDone && searchResult && (
-                <View style={[styles.row, styles.searchResult]}>
-                  <Avatar name={searchResult.username} size="lg" />
-                  <View style={[styles.rowInfo, large?.words]}>
-                    <Text style={styles.rowName} numberOfLines={1}>{searchResult.username}</Text>
-                  </View>
-                  <PlayerMenu player={searchResult} onBlocked={clearSearch} />
-                  <IconButton
-                    name="person-add"
-                    label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
-                    onPress={handleSendRequestToFound}
-                    disabled={addLoading}
-                    gold
-                  />
-                </View>
-              )}
-
-              {searchDone && searchError && (
-                <View style={styles.searchErrorRow} {...a11yHidden()}>
-                  <Ionicons name="alert-circle-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />
-                  <Text style={styles.searchErrorText}>{searchError}</Text>
-                </View>
-              )}
-            </View>
-          </MenuCard>
-
-          {faces}
-
-          {requests.length === 0 && pending}
-
-          {/* Only once there is someone to unblock. */}
-          {blocked.length > 0 && (
-            <>
-              <SectionHeader title={t("friends.sectionBlocked")} count={blocked.length} />
-              <MenuCard padding="sm" style={styles.section}>
-                <View style={styles.band}>
-                  {blocked.map((b) => (
-                    <View key={b.id} style={[styles.row, large?.row]}>
-                      <Avatar name={b.username} size="lg" />
-                      <View style={[styles.rowInfo, large?.words]}>
-                        <Text style={styles.rowName} numberOfLines={1}>{b.username}</Text>
-                      </View>
-                      <MenuButton
-                        label={t("friends.unblock")}
-                        onPress={() => unblockMutation.mutate(b.id)}
-                        variant="secondary"
-                        size="sm"
-                        fullWidth={false}
-                        style={styles.rowPill}
-                        accessibilityLabel={t("friends.unblockA11yLabel", { username: b.username })}
-                      />
-                    </View>
-                  ))}
-                </View>
-              </MenuCard>
-            </>
-          )}
-        </View>
+  const blockedKey = blocked.length > 0 && <IconButton name="ellipsis-horizontal-outline" label={t("friends.sectionBlocked")} onPress={() => setShowBlocked(true)} />;
+  const search = (
+    <View style={styles.search}>
+      <View style={styles.field}>
+        <FormField icon="person-outline" refused={searchDone ? (searchError ?? undefined) : undefined}>
+          <TextInput
+            style={fieldStyles.input}
+            value={searchQuery}
+            onChangeText={(v) => {
+              setSearchQuery(v);
+              setSearchDone(false);
+              setSearchResult(null);
+              setSearchError(null);
+            }}
+            placeholder={t("friends.usernamePlaceholder")}
+            placeholderTextColor={Colors.textMuted}
+            autoFocus={adding === true}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={30}
+            returnKeyType="search"
+            accessibilityLabel={t("friends.searchByUsername")}
+            {...searchHint.props}
+            {...searchField}
+          />
+        </FormField>
+        {searchHint.node}
       </View>
+      <IconButton name="search" label={t("friends.searchButtonA11yLabel")} onPress={handleSearchUsername} disabled={searchLoading || searchEmpty} gold={!searchEmpty && !searchResult} />
+      {count > 0 ? <IconButton name="close-outline" label={t("common.close")} onPress={() => openField(false)} /> : blockedKey}
+    </View>
+  );
+
+  const keys = (
+    <View style={styles.keys}>
+      {blockedKey}
+      <IconButton name="person-add" label={t("friends.sectionAddFriend")} onPress={() => openField(true)} />
+    </View>
+  );
+
+  const line =
+    acceptedInvite !== null ? <Note of="waiting">{t("onlineLobby.joiningInvite")}</Note>
+    : searchDone && searchError ? <Text style={styles.wrong} {...a11yHidden()}>{searchError}</Text>
+    : count > 0 ? error
+    : null;
+
+  return (
+    <MenuLayout room="friends" open scrollable={!row} header={<ScreenHeader title={t("friends.title")} tabs={field ? search : undefined} right={field ? undefined : keys} />}>
+      <A11yStatus
+        nonce={searchNonce}
+        label={!searchDone ? "" : searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : (searchError ?? "")}
+      />
+      <View style={styles.line}>{line}</View>
+      {loading && count === 0 ? (
+        <LoadingBlock label={t("common.loading")}>
+          <View style={styles.places}>{Array.from({ length: PLACES }, (_, seat) => <SunkPlace key={seat} w={w} />)}</View>
+        </LoadingBlock>
+      ) : nobody && error ? (
+        <View style={styles.middle}>{error}</View>
+      ) : nobody ? (
+        <View style={styles.middle}><EmptyBlock title={t("friends.emptyFriendsTitle")} body={t("friends.emptyFriendsBody")} /></View>
+      ) : row ? (
+        <View style={styles.middle}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={[styles.row, { marginLeft: -page.left, marginRight: -page.right }]}
+            contentContainerStyle={[styles.places, { paddingLeft: page.left, paddingRight: page.right }]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {figures}
+          </ScrollView>
+        </View>
+      ) : (
+        <View style={[styles.places, styles.columns]}>{figures}</View>
+      )}
+      {about && (
+        <PlayerSheet
+          key={about.player.id}
+          player={about.player}
+          step={step}
+          onStep={setStep}
+          onBlocked={about.friend ? undefined : clearSearch}
+          onRemoveFriend={about.friend ? () => removeMutation.mutate(about.player.id) : undefined}
+          onInvite={about.friend && onlineIds.has(about.player.id) ? () => invite(about.player.id) : undefined}
+        />
+      )}
+      <AppModal visible={showBlocked && blocked.length > 0} onRequestClose={() => setShowBlocked(false)} onBackdropPress={() => setShowBlocked(false)} accessibilityLabel={t("friends.sectionBlocked")}>
+        <View style={dialogBackdrop} pointerEvents="box-none">
+          <DialogCard title={t("friends.sectionBlocked")} close={{ label: t("common.close"), onPress: () => setShowBlocked(false) }}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
+              {blocked.map((b) => (
+                <FriendFigure key={b.id} name={b.username} w={W.least} away>
+                  <FrameKey plain label={t("friends.unblockA11yLabel", { username: b.username })} words={t("friends.unblock")} onPress={() => unblockMutation.mutate(b.id)} />
+                </FriendFigure>
+              ))}
+            </ScrollView>
+          </DialogCard>
+        </View>
+        <ModalBanner />
+      </AppModal>
     </MenuLayout>
   );
 }
 
-/** Of the room beside the slab. */
-const OBJECT = 0.92;
-const ONLINE_DOT = 8;
-const FACE_W = 90;
-/** Lying down, the height that shows the first friends' frames whole under the search; on less they stand in rows. */
-const FRAMED_FROM = 290;
-/** A friend's place: the frame, and the key to their menu beside the name under it. */
-const FRIEND_W = 124;
-const COUNT_MIN_W = 22;
-
 const styles = StyleSheet.create({
-  joining: { marginBottom: Spacing.sm },
-  object: { alignItems: "center" },
-  section: { marginBottom: Spacing.md },
-  band: { paddingHorizontal: Spacing.xs },
-
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingLeft: Spacing.xs,
-    marginBottom: Spacing.xs,
-  },
-  badge: {
-    minWidth: COUNT_MIN_W,
-    alignItems: "center",
-    backgroundColor: Colors.fillStrong,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.slim,
-    paddingVertical: Spacing.xxs,
-  },
-  badgeText: {
-    fontFamily: Font.title,
-    fontSize: FontSize.xs,
-    color: Colors.accentText,
-    fontVariant: ["tabular-nums"],
-  },
-  groupLabel: {
-    ...Type.caption,
-    color: Colors.textSecondary,
-    marginTop: Spacing.sm,
-    marginBottom: Spacing.xxs,
-  },
-
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: LIST_ROW_MIN_H,
-    gap: Spacing.cosy,
-  },
-  faces: { flexDirection: "row", flexWrap: "wrap", columnGap: Spacing.sm, rowGap: Spacing.md, marginBottom: Spacing.md },
-  friend: { width: FRIEND_W },
-  friendWords: { gap: Spacing.xxs, marginTop: Spacing.sm, paddingRight: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
-  friendMenu: { position: "absolute", right: 0, bottom: 0 },
-  friendRow: { flexDirection: "row", alignItems: "center", minHeight: LIST_ROW_MIN_H, gap: Spacing.cosy, paddingRight: TOUCH_TARGET_MIN },
-  rowMenu: { position: "absolute", right: 0, top: (LIST_ROW_MIN_H - TOUCH_TARGET_MIN) / 2 },
-  rowInfo: { flex: 1, gap: Spacing.xxs },
-  rowName: { ...Type.bodyStrong, fontSize: FontSize.md },
-  rowStatus: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
-  nothing: { ...Type.body, color: Colors.textMuted, paddingVertical: Spacing.sm },
-  requestRow: { paddingVertical: Spacing.xs, gap: Spacing.xs },
-  requestActions: { flexDirection: "row", justifyContent: "flex-end", gap: Spacing.sm },
-  requestBtn: { flex: 1 },
-  rowSub: { ...Type.caption, flexShrink: 1 },
-  rowSubOnline: { color: Colors.success },
-  rowPill: { paddingHorizontal: Spacing.md },
-
-  searchBody: { gap: Spacing.sm },
-  inputRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
-  inputField: { flex: 1 },
-  searchResult: {
-    ...Surface.sunk,
-    borderRadius: Radius.md,
-    paddingLeft: Spacing.sm,
-  },
-  searchErrorRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.slim,
-  },
-  searchErrorText: {
-    ...Type.caption,
-    color: Colors.textSecondary,
-  },
+  line: { minHeight: LINE_H, alignItems: "center", justifyContent: "center" },
+  wrong: { ...Type.body, fontSize: FontSize.md, color: Colors.text },
+  search: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  field: { flex: 1 },
+  keys: { flexDirection: "row", alignItems: "center", gap: Spacing.xs },
+  middle: { flex: 1, justifyContent: "center" },
+  row: { flexGrow: 0 },
+  places: { flexGrow: 1, flexDirection: "row", justifyContent: "center", gap: FIGURE_APART },
+  columns: { flexWrap: "wrap", rowGap: Spacing.lg },
 });

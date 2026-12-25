@@ -42,7 +42,7 @@ export function Comes({ beat, style, children }: { beat: Beat; style?: StyleProp
 /** The room a page stands in, and the camera's way into it: past the screen it was opened from, and back. */
 export function PageRoom({ mode: named, ground, children }: { /** Without one, the room of the screen it was opened from. */ mode?: HomeMode; /** What it stands on instead of the room's own floor, from edge to edge. */ ground?: ReactNode; children: ReactNode }) {
   const { arrival, departure, through, mode } = usePageFlight(named, useContext(InPageModal));
-  const room = useAnimatedStyle(() => ({ opacity: through ? beatAt("room", arrival.clock.get(), arrival.heading.get()) : 1 }));
+  const room = useAnimatedStyle(() => ({ opacity: through ? beatAt("floor", arrival.clock.get(), arrival.heading.get()) : 1 }));
   return (
     <RoomModeProvider mode={mode}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, room]}>

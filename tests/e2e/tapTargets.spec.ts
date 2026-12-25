@@ -286,9 +286,7 @@ for (const size of SIZES) {
     await page.getByRole("button", { name: "Guarda" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Stanza non trovata" })).toBeVisible();
     await settled(page, 1500);
-    await sweepSizes(page, "online lobby, error banner", [], [copy["common.close"]]);
-    await page.getByRole("button", { name: copy["common.close"] }).click();
-    await settled(page, 1500);
+    await sweepSizes(page, "online lobby, no such room", [], ["Guarda"]);
 
     // The waiting room carries the most controls of any menu screen, and it lays them out
     // differently in each orientation.
@@ -364,10 +362,15 @@ for (const size of SIZES) {
       await sweepSizes(otherPage, "friends, incoming request", [], [accept, decline]);
 
       await otherPage.getByRole("button", { name: accept }).click();
-      const remove = copy["playerMenu.openA11yLabel"].replace("{{username}}", sender);
-      await otherPage.getByRole("button", { name: remove }).scrollIntoViewIfNeeded({ timeout: 15_000 });
+      const friend = otherPage.getByTestId("friend-row");
+      await friend.scrollIntoViewIfNeeded({ timeout: 15_000 });
       await settled(otherPage, 2500);
-      await sweepSizes(otherPage, "friends, a friend", [], [remove.slice(0, 50), `${sender}, `]);
+      await sweepSizes(otherPage, "friends, a friend", [], [`${sender}, `]);
+      await friend.click();
+      await otherPage.getByRole("button", { name: copy["playerMenu.openA11yLabel"].replace("{{username}}", sender) }).waitFor();
+      await settled(otherPage, 1500);
+      await sweepSizes(otherPage, "friends, a friend's sheet", [], [copy["playerMenu.openA11yLabel"].replace("{{username}}", sender).slice(0, 50)]);
+      await otherPage.getByRole("dialog").getByRole("button", { name: copy["common.close"], exact: true }).click();
 
       await openApp(page, baseURL!);
       await goToOnlineLobby(page);

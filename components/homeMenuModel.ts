@@ -8,6 +8,7 @@
 export type HomeAction =
   | "returnToTable"
   | "resume"
+  | "join"
   | "offline"
   | "friends"
   | "online"
@@ -35,6 +36,8 @@ export interface HomeMenu {
   actionNeedsAccount: boolean;
   /** The button resumes a saved match, so starting another is offered beside it. */
   offersNewMatch: boolean;
+  /** The button takes a friend's invitation, so a room of one's own is offered beside it. */
+  offersOwnRoom: boolean;
   /** Every way to play, in `WAYS_TO_PLAY`'s order, the front one among them. */
   cards: HomeCard[];
 }
@@ -47,6 +50,8 @@ export function homeMenu(has: {
   account: boolean;
   activeRoom?: boolean;
   offline?: boolean;
+  /** A friend is asking this player to their room. */
+  invited?: boolean;
   /** The card the player brought to the front, until then none. */
   chosen?: HomeMode | null;
 }): HomeMenu {
@@ -58,15 +63,16 @@ export function homeMenu(has: {
   }));
   // A table still holding a seat outranks a save: it is the only one of the two where waiting does
   // anything to the other players.
-  const first: HomeMode = has.activeRoom ? "online" : has.savedGame || has.offline ? "offline" : "online";
+  const first: HomeMode = has.activeRoom ? "online" : has.invited && !has.offline ? "friends" : has.savedGame || has.offline ? "offline" : "online";
   const front = cards.find((card) => card.mode === has.chosen && !card.unreachable)?.mode ?? first;
   const action: HomeAction =
-    front === "online" && has.activeRoom ? "returnToTable" : front === "offline" && has.savedGame ? "resume" : front;
+    front === "online" && has.activeRoom ? "returnToTable" : front === "offline" && has.savedGame ? "resume" : front === "friends" && has.invited && has.account ? "join" : front;
   return {
     front,
     action,
     actionNeedsAccount: action === front && cards.some((card) => card.mode === front && card.locked),
     offersNewMatch: action === "resume",
+    offersOwnRoom: action === "join",
     cards,
   };
 }

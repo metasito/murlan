@@ -113,6 +113,12 @@ export function cardContact(kind: "face" | "back", s: number): { boxShadow: stri
 const EDGE = 3;
 /** The edges of the enamel's pieces, `k` times as large, and of a groove cut into one. */
 export const EnamelEdge = {
+  /** Along the foot of a field whose words were refused. */
+  refused: `0px 3px 0px ${Enamel.red.face}`,
+  /** Let into the wall: a frame's outline and the window in it, of a place `w` wide, and the hollow two partners share. */
+  pressed: (w: number) => `inset 0px ${w * 0.03}px ${w * 0.05}px rgba(0,0,0,0.55), 0px 1.5px 0px rgba(255,255,255,0.22)`,
+  window: (w: number) => `inset 0px ${w * 0.04}px ${w * 0.1}px rgba(0,0,0,0.5), 0px 1px 0px rgba(255,255,255,0.16)`,
+  tray: (own: boolean) => `inset 0px 0px 0px 1.5px ${own ? "rgba(255,255,255,0.75)" : "rgba(0,0,0,0.7)"}, inset 0px 4px 9px rgba(0,0,0,0.45), 0px 1px 0px rgba(255,255,255,0.16)`,
   slab: (k: number) => `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${EDGE * k}px 0px ${Enamel.slab.side}`,
   gold: (k: number) => `inset 0px 1px 0px ${Enamel.gold.lip}, 0px ${EDGE * k}px 0px ${Enamel.gold.side}`,
   ivory: (k: number, side = EDGE) => `0px ${side * k}px 0px ${Enamel.ivory.side}`,

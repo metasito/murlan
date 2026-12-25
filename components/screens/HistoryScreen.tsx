@@ -1,146 +1,85 @@
-// Every hand the player still has, a page at a time.
-//
-// Paging is client-side: `round_history` is capped at
-// MAX_HISTORY_ROWS_PER_USER per account, and the profile already fetches every
-// row for its trend panels, so this screen pages over a list it is holding
-// anyway.
-import React, { useRef, useState } from "react";
-import { View, Text, StyleSheet, type ScrollViewInstance } from "react-native";
+import React, { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { queryKey, useApi } from "@/lib/queries";
-import { MenuLayout } from "@/components/MenuLayout";
-import { PageFace } from "@/components/PageFace";
-import type { Page } from "@/components/pageFrame";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { MenuButton } from "@/components/MenuButton";
-import { LoadingBlock, ErrorBlock, EmptyBlock } from "@/components/StateBlock";
 import { HistoryRow } from "@/components/HistoryRow";
+import { MenuLayout } from "@/components/MenuLayout";
+import { usePage } from "@/components/pageFrame";
+import { Sunk } from "@/components/parts/Track";
+import { StripList } from "@/components/parts/Strip";
 import { Placing } from "@/components/PlaceMedal";
-import { useAuth } from "@/context/AuthContext";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
+import { useTranslation } from "@/lib/i18n";
 import { positionLabel } from "@/lib/placement";
 import { placementDistribution } from "@/lib/profileStats";
+import { queryKey, useApi } from "@/lib/queries";
+import { Colors, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import type { RoundHistoryDto } from "@/shared/http";
-import { Colors, Font, FontSize, Spacing, Type } from "@/lib/theme";
-import { useTranslation } from "@/lib/i18n";
 
-/** Rows per page. Chosen to fill a phone in portrait without spilling. */
-const PAGE_SIZE = 10;
-
-const PLACING = 34;
-const TIMES_H = 22;
-/** Under the portrait: the medals, how often under each, and the gap over them. */
-const TALLY_H = PLACING + TIMES_H + Spacing.wide;
+/** How many rounds are drawn at first, and how many more each time their end comes near. */
+const DRAWN = 12;
+const PLACING = 26;
 /** Any table seats more than a podium place, so every place of the first three is a medal here. */
 const FULL = 4;
 
-/** The player, and how often each place was theirs. */
-function Tally({ name, hands, page }: { name?: string; hands: RoundHistoryDto[]; page: Page }) {
+/** How often each place was the player's. */
+function Tally({ hands }: { hands: RoundHistoryDto[] }) {
   const { t, tn } = useTranslation();
   return (
-    <PageFace page={page} name={name} under={TALLY_H}>
-      <View style={styles.places}>
-        {placementDistribution(hands).map(({ placement, played }) => (
-          <View key={placement} style={styles.place} {...a11yGroup(tn("profile.formPlacementRowA11yLabel", hands.length, { position: positionLabel(placement, t), n: played }))}>
-            <Placing placement={placement} seats={FULL} size={PLACING} />
-            <Text style={styles.times} {...a11yHidden()}>{played}</Text>
-          </View>
-        ))}
-      </View>
-    </PageFace>
+    <View style={styles.tally}>
+      <Sunk corner={Radius.md} />
+      {placementDistribution(hands).map(({ placement, played }) => (
+        <View key={placement} style={styles.place} {...a11yGroup(tn("profile.formPlacementRowA11yLabel", hands.length, { position: positionLabel(placement, t), n: played }))}>
+          <Placing placement={placement} seats={FULL} size={PLACING} />
+          <Text style={styles.times} {...a11yHidden()}>{played}</Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
+/** Every round the player still has, newest first. */
 export function HistoryScreen() {
   const { t } = useTranslation();
-  const { user } = useAuth();
   const historyQuery = useApi(queryKey("stats/history"));
   const history = historyQuery.data ?? [];
-
-  const pageCount = Math.max(1, Math.ceil(history.length / PAGE_SIZE));
-  const [page, setPage] = useState(0);
-  // Clamped rather than stored safely: a refetch can shrink the list under a
-  // page the reader is already on, and an out-of-range page renders empty.
-  const current = Math.min(page, pageCount - 1);
-  const rows = history.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
-  const pageLabel = t("history.pageLabel", { page: current + 1, total: pageCount });
-
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  function goTo(next: number) {
-    setPage(next);
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }
+  const [drawn, setDrawn] = useState(DRAWN);
+  const { lying, h } = usePage();
+  const tally = history.length > 0 && <Tally hands={history} />;
 
   return (
-    <MenuLayout scrollRef={scrollRef} header={<ScreenHeader title={t("history.title")} />} aside={(page) => page.lying && <Tally name={user?.username} hands={history} page={page} />}>
-        <View>
-          {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
-
-          {historyQuery.isError && (
-            <ErrorBlock
-              stale={historyQuery.data !== undefined}
-              title={t("history.errorTitle")}
-              retry={{ label: t("common.retry"), a11yLabel: t("history.retryA11yLabel"), onPress: () => historyQuery.refetch() }}
-            />
-          )}
-
-          {historyQuery.isSuccess && history.length === 0 && (
-            <EmptyBlock
-              title={t("history.emptyTitle")}
-              body={t("history.emptyBody")}
-              action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
-            />
-          )}
-
-          {rows.length > 0 && (
-            <View>
-              {rows.map((h) => (
-                <HistoryRow key={h.id} hand={h} />
-              ))}
-            </View>
-          )}
-
-          {/* A single page needs no controls: there is nowhere else to go. */}
-          {pageCount > 1 && (
-            <View style={styles.pager}>
-              <MenuButton
-                label={t("history.prev")}
-                onPress={() => goTo(current - 1)}
-                disabled={current === 0}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                accessibilityLabel={t("history.prevA11yLabel")}
-              />
-              <Text style={styles.pageText} accessibilityRole="text">
-                {pageLabel}
-              </Text>
-              <MenuButton
-                label={t("history.next")}
-                onPress={() => goTo(current + 1)}
-                disabled={current >= pageCount - 1}
-                variant="secondary"
-                size="sm"
-                fullWidth={false}
-                accessibilityLabel={t("history.nextA11yLabel")}
-              />
-            </View>
-          )}
-        </View>
+    <MenuLayout header={<ScreenHeader title={t("history.title")} right={lying && tally} />} open scrollable={false}>
+      <View style={[styles.page, history.length === 0 && { minHeight: h }]}>
+        {!lying && tally}
+        {historyQuery.isLoading && <LoadingBlock label={t("history.loadingA11yLabel")} />}
+        {historyQuery.isError && (
+          <ErrorBlock
+            stale={historyQuery.data !== undefined}
+            title={t("history.errorTitle")}
+            retry={{ label: t("common.retry"), a11yLabel: t("history.retryA11yLabel"), onPress: () => historyQuery.refetch() }}
+          />
+        )}
+        {historyQuery.isSuccess && history.length === 0 && (
+          <EmptyBlock
+            title={t("history.emptyTitle")}
+            body={t("history.emptyBody")}
+            action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
+          />
+        )}
+        {history.length > 0 && (
+          <StripList testID="history-list" h={lying ? h : h - TOUCH_TARGET_MIN - Spacing.sm} count={history.length} onNear={() => setDrawn((n) => Math.min(history.length, n + DRAWN))}>
+            {history.slice(0, drawn).map((hand) => <HistoryRow key={hand.id} hand={hand} />)}
+          </StripList>
+        )}
+      </View>
     </MenuLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  places: { flexDirection: "row", justifyContent: "center", gap: Spacing.sm },
-  place: { alignItems: "center" },
-  times: { lineHeight: TIMES_H, fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
-  pager: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: Spacing.sm,
-    marginTop: Spacing.sm,
-  },
-  pageText: { ...Type.label, color: Colors.textSecondary, fontVariant: ["tabular-nums"] },
+  page: { gap: Spacing.sm, justifyContent: "center" },
+  tally: { height: TOUCH_TARGET_MIN, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.wide, paddingHorizontal: Spacing.cosy },
+  place: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
+  times: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.text, fontVariant: ["tabular-nums"] },
 });

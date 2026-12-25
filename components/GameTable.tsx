@@ -302,8 +302,8 @@ export interface GameTableProps {
   sheetExtra?: (scale: number) => React.ReactNode;
   /** Transient strips under the top bar (the replay's transport). */
   banners?: React.ReactNode;
-  /** A strip standing on the hand zone's top edge, clear of every seat (the replay's transport). */
-  dock?: React.ReactNode;
+  /** What stands under the whole table, `h` high to the window's edge with the home bar's margin in it: the table is laid out over it, and beside `aside`, which has `side` of the window's right. */
+  dock?: { h: number; bar: React.ReactNode; side: number; aside: React.ReactNode };
   /** The server's refusal, floated while it stands (online only). */
   error?: ServerError | null;
   /** How many times the viewer's turn was passed for them: each new count floats the pass under its own title. */
@@ -387,13 +387,20 @@ export function GameTable({
 }: GameTableProps) {
   const { t, tn, locale } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width: W, height: H } = useOrientedWindow();
+  const { width: windowW, height: windowH } = useOrientedWindow();
   const portrait = usePortraitInterface();
+  const dockH = dock && !portrait ? dock.h : 0;
+  const H = windowH - dockH;
+  const side = dockH > 0 ? dock!.side : 0;
+  const W = windowW - side;
+  // The dock and what stands beside the table keep those margins themselves.
+  const rightInset = side ? 0 : insets.right;
+  const bottomInset = dockH ? 0 : insets.bottom;
   const { playOnLeft, focusMode } = useTableChoices();
   const reactions = railExtra !== undefined;
   const layout = React.useMemo(
-    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: insets.bottom, left: insets.left, right: insets.right }, playOnLeft, reactions }),
-    [W, H, insets.top, insets.bottom, insets.left, insets.right, playOnLeft, reactions]
+    () => tableLayout({ width: W, height: H, insets: { top: insets.top, bottom: bottomInset, left: insets.left, right: rightInset }, playOnLeft, reactions }),
+    [W, H, insets.top, bottomInset, insets.left, rightInset, playOnLeft, reactions]
   );
   const { scale, furniture, corners, buttons } = layout;
   const cloth = React.useMemo(() => clothOf(layout.rim), [layout.rim]);
@@ -1138,7 +1145,7 @@ export function GameTable({
   return (
     <CardTableProvider value={cardTable}>
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
-      <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
+      <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
           <TablePicture rim={layout.rim} rise={arrival && !matchOnTable ? rise : clothSinking}>
             <TurnLight places={layout.turnLight} on={lightOn} />
@@ -1153,7 +1160,7 @@ export function GameTable({
 
       {arrival && <LeavingRoom arrival={arrival} height={H} portraits={leavers} />}
 
-      <Animated.View testID="game-layer" style={[styles.game, clipOverflow, TABLE_Z]}>
+      <Animated.View testID="game-layer" style={[styles.game, { bottom: dockH, right: side }, clipOverflow, TABLE_Z]}>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
         <A11yStatus testID="table-summary" live="off" label={tableA11yLabel} veiled={tableWithdrawn} />
         {/* Drawn by the pile alone: a reader finds the last play where it lies. */}
@@ -1340,16 +1347,6 @@ export function GameTable({
           <A11yVeil veil={behindVeil}>{banners}</A11yVeil>
         </View>
 
-        {dock && (
-          <View
-            testID="dock"
-            {...behindVeil}
-            style={[styles.dock, boxStyle(layout.dock)]}
-          >
-            <A11yVeil veil={behindVeil}>{dock}</A11yVeil>
-          </View>
-        )}
-
 
         <BombFlash at={anchors.pile} tint={dust} landing={landingSignal} />
         <ParticleLayer room={layout.window} scale={scale} dust={dust} landing={landingSignal} layer={matchOnTable ? Layer.matchPieces : Layer.particles} ref={effects} />
@@ -1491,7 +1488,7 @@ export function GameTable({
               <A11yVeil veil={handVeil}>
               <FinishStatus place={wentOut && !gameState.roundOver ? viewer.finishPosition! : null} />
               {wentOut ? (
-                <View style={[styles.finishedRow, { height: dock ? layout.handZone.y + layout.handZone.h - layout.dock.y - layout.dock.h : handVisibleH(handCardH) }]}>
+                <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
                   <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
                 </View>
               ) : (
@@ -1586,6 +1583,16 @@ export function GameTable({
 
         <RotateOverlay up={portrait} />
       </Animated.View>
+      {dock && dockH > 0 && (
+        <Animated.View testID="dock" pointerEvents={settingsOpen ? "none" : "box-none"} {...behindVeil} style={[styles.dock, { height: dockH }, edgeGreyStyle]}>
+          <A11yVeil veil={behindVeil}>{dock.bar}</A11yVeil>
+        </Animated.View>
+      )}
+      {dock && dockH > 0 && (
+        <View {...behindSheetOnly} style={[styles.aside, { bottom: dockH }]}>
+          <A11yVeil veil={behindSheetOnly}>{dock.aside}</A11yVeil>
+        </View>
+      )}
     </View>
     </CardTableProvider>
   );
@@ -1601,7 +1608,8 @@ const styles = StyleSheet.create({
     zIndex: BANNER_BAND_Z,
     pointerEvents: "box-none",
   },
-  dock: { position: "absolute", justifyContent: "center", zIndex: BANNER_BAND_Z, pointerEvents: "box-none" },
+  dock: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Layer.table },
+  aside: { position: "absolute", top: 0, right: 0, zIndex: Layer.sheet, pointerEvents: "box-none" },
   voteSpot: { position: "absolute", zIndex: BANNER_BAND_Z },
   resultSpot: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   menuDot: { position: "absolute", right: "9%", top: "9%", backgroundColor: TableLook.gold },

@@ -5,7 +5,7 @@ import { boxStyle } from "@/components/boxStyle";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Slab } from "@/components/parts/Slab";
-import { Lands, Leaves } from "@/components/sheetMotion";
+import { Leaves, useLanding } from "@/components/sheetMotion";
 import type { Rect } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -67,7 +67,6 @@ export function ExchangeSlab({ says, figures, places, ask, scale: u, pulse, veil
   pulse: number;
   veiled: boolean;
 }) {
-  const reduceMotion = usePrefersReducedMotion();
   const refused = useRefusal(pulse);
   if (says.kind === "ask") {
     return (
@@ -86,15 +85,21 @@ export function ExchangeSlab({ says, figures, places, ask, scale: u, pulse, veil
       </View>
     );
   }
+  return <PassSlab says={says} figures={figures} at={places.pass} scale={u} />;
+}
+
+/** A card on its way between the two at the slab's ends. */
+function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays, { kind: "pass" }>; figures: readonly Seated[]; at: Rect; scale: number }) {
+  const reduceMotion = usePrefersReducedMotion();
+  const lands = useLanding();
   const px = CLOTH_SLAB;
   return (
     <Animated.View
       testID="exchange-slab"
       pointerEvents="none"
       {...a11yHidden()}
-      entering={reduceMotion ? undefined : Lands}
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.place, boxStyle(places.pass)]}
+      style={[styles.place, boxStyle(at), lands]}
     >
       <Slab k={u} corner={px.corner} style={[StyleSheet.absoluteFill, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
         <View style={styles.ends}>

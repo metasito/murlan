@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { MenuLayout } from "@/components/MenuLayout";
-import { usePage } from "@/components/pageFrame";
+import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { Track } from "@/components/parts/Track";
 import { CombosView, ValuesView } from "@/components/RulesCards";
 import { QuestionItem, QuestionsView, type Question } from "@/components/RulesQuestions";
-import { HEADER_TABS_H, ScreenHeader } from "@/components/ScreenHeader";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { useTextRoom } from "@/components/textRoom";
 import { hasFinePointer } from "@/lib/accessibility";
 import { dealCards, targetsFor } from "@/lib/game/gameEngine";

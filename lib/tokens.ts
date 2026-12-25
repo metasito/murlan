@@ -232,9 +232,6 @@ export const FigureMedals = [
   ['#7FBDF5', '#23609C'],
 ] as const;
 
-/** A portrait's light while the player is away. */
-export const FigureAway = ['#4A4C58', '#1A1B21'] as const;
-
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
 export const PodiumMetal = {
   gold: { light: '#FFF1BF', mid: Colors.podiumGold, deep: '#8F6A1E', edge: '#6B4C12', ink: '#3A2705' },
@@ -493,7 +490,7 @@ export const Enamel = {
   ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
   gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
   /** Beside the gold key, the way on that is not the likelier one. */
-  quiet: { face: '#24252B', side: '#060608', lip: '#5A5B66', ink: '#FFFFFF' },
+  quiet: { face: '#F3EEE7', side: '#A8A199', lip: '#FFFFFF', ink: '#0C0C10' },
   red:   { face: DANGER, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
   /** `shut` is the word on a key the rules forbid now. */
   off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)', shut: '#7C7E88' },
@@ -502,6 +499,9 @@ export const Enamel = {
   /** A figure's eyes: a bot's light through its visor, a person's are ink. */
   eyes:  { bot: '#FFF1D6', person: '#17171C' },
 } as const;
+
+/** How dark the wall is where something is pressed into it. */
+export const SunkRoom = { rim: 'rgba(0,0,0,0.3)', window: 'rgba(0,0,0,0.14)', tray: 'rgba(0,0,0,0.2)' } as const;
 
 /** The inside of each way to play's card, from its light to its far corner: what stands under its picture. */
 export const RoomGround = {

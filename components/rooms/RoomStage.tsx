@@ -66,8 +66,8 @@ function Title({ text, was, under, flight, room }: { text: string; was: string; 
     return { opacity: gone ? 1 - gone.get() : 1, transform: [{ translateX: mix(words.x - title.x, 0, e) }, { translateY: mix(words.y - title.y, 0, e) }, { scale: mix(words.title / title.size, 1, e) }] };
   });
   const same = was === text;
-  const now = useAnimatedStyle(() => ({ opacity: !flight || same ? 1 : along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.12, 0.3) }));
-  const before = useAnimatedStyle(() => ({ opacity: flight && !same ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.04, 0.2) : 0 }));
+  const now = useAnimatedStyle(() => ({ opacity: !flight || same ? 1 : along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.14, 0.34) }));
+  const before = useAnimatedStyle(() => ({ opacity: flight && !same ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1) : 0 }));
   const underSize = Math.max(UNDER.floor, title.size * UNDER.share);
   const letters = [styles.title, { fontSize: title.size, lineHeight: title.size * ROOM_TITLE_LEADING }];
   return (

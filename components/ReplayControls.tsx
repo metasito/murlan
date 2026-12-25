@@ -6,39 +6,53 @@
 // number and renders the one it is given, so there is no second copy of
 // "where we are" to drift.
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Platform,
   View,
   Text,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
-  type AccessibilityProps,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import Svg, { Path } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cardRankText } from "@/lib/cardNames";
-import type { ReplayDto, ReplayMoment } from "@/lib/game/replay";
-import { Colors, FontSize, IconSize, Layer, Radius, pressDim, Shadow, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { nextMoment, type ReplayDto, type ReplayMoment } from "@/lib/game/replay";
+import { Colors, Enamel, FontSize, IconSize, Radius, pressDim, Shadow, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { a11yHidden, a11yValue } from "@/lib/a11y";
-import { ICON_PLATE, IconButton } from "@/components/IconButton";
+import { IconButton } from "@/components/IconButton";
+import { suitMarksPath } from "@/components/cardFaceModel";
+import { useByKey } from "@/components/useByKey";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { TFn } from "@/lib/i18n";
 import { comboMark, comboName } from "@/lib/comboName";
 import { playerLabel } from "@/components/table/noticeModel";
 import { viewerOwnsSeat } from "@/components/seatLayout";
-import { COUNTER_W, transportPlan } from "@/components/replayDock";
+import { transportSize } from "@/components/replayDock";
+import { useOrientedWindow } from "@/lib/device/orientation";
+import { useMoreBelow } from "@/components/useMoreBelow";
+import { fadedEdges } from "@/lib/platform";
 import { clamp01 } from "@/lib/timeline/easing";
 
+/** The bar on a phone: its line lies along its top edge, and is taken hold of over it. */
+const EDGE = 14;
+const EDGE_TO_KEYS = 12;
 const SCRUB_TRACK_H = 6;
-const SCRUB_THUMB = 16;
+const SCRUB_THUMB = 18;
 const SCRUB_THUMB_RING = 2;
-const MARKER_W = 2;
-const MOVE_PANEL_W = 260;
+const MARK = 18;
+const PLAY_W = 64;
+const SPEED_W = 48;
+const MOVES_W = 118;
 const MOVE_NUM_W = 28;
+const FADE = 16;
+const SPADE = suitMarksPath("spades", [{ x: 0.5, y: 0.5, size: 0.66, flipped: false }]);
 
 /** Autoplay rates, cycled by one button rather than spent on a picker. */
 export const REPLAY_SPEEDS = [1, 2, 0.5] as const;
@@ -73,34 +87,43 @@ function clampRatio(value: number): number {
   return clamp01(value);
 }
 
-function ScrubBar({
-  index,
-  total,
-  moments,
-  onScrub,
-  t,
-}: {
-  index: number;
-  total: number;
-  moments: ReplayMoment[];
-  onScrub: (index: number) => void;
-  t: TFn;
-}) {
+/** A bomb or a royal straight: a black suit, or a star, on a gold disc. */
+function GrandMark({ of, k }: { of: "bomb" | "royal"; k: number }) {
+  const size = MARK * k;
+  return (
+    <View testID={`mark-${of}`} style={[styles.grand, { width: size, height: size }]} {...a11yHidden()}>
+      {of === "bomb" ? (
+        <Svg width={size} height={size} viewBox="0 0 1 1" preserveAspectRatio="none">
+          <Path fill={Enamel.gold.ink} d={SPADE} />
+        </Svg>
+      ) : (
+        <Ionicons name="star" size={IconSize.s * k} color={Enamel.gold.ink} {...a11yHidden()} />
+      )}
+    </View>
+  );
+}
+
+function ScrubBar({ index, total, moments, k, onScrub, t }: { index: number; total: number; moments: ReplayMoment[]; k: number; onScrub: (index: number) => void; t: TFn }) {
   const [width, setWidth] = useState(0);
+  const knob = SCRUB_THUMB * k;
+  const track = SCRUB_TRACK_H * k;
+  const mark = MARK * k;
+  const { byKey, focus } = useByKey();
 
   // -1 is the opening position, so the bar spans total + 1 stops.
   const progress = total > 0 ? clampRatio((index + 1) / total) : 0;
+  const next = nextMoment(moments, index);
 
   const scrubTo = (event: GestureResponderEvent) => {
-    const travel = width - SCRUB_THUMB;
+    const travel = width - knob;
     if (travel <= 0 || total <= 0) return;
-    onScrub(Math.round(clampRatio((event.nativeEvent.locationX - SCRUB_THUMB / 2) / travel) * total) - 1);
+    onScrub(Math.round(clampRatio((event.nativeEvent.locationX - knob / 2) / travel) * total) - 1);
   };
 
   return (
     <View
       testID="scrub-hit"
-      style={styles.scrubHit}
+      style={[styles.scrubHit, styles.ringless, { height: TOUCH_TARGET_MIN * k, top: ((EDGE_TO_KEYS - TOUCH_TARGET_MIN) * k), paddingBottom: EDGE_TO_KEYS * k - track }]}
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       onStartShouldSetResponder={() => true}
       onMoveShouldSetResponder={() => true}
@@ -112,6 +135,7 @@ function ScrubBar({
       accessibilityRole="adjustable"
       accessibilityLabel={t("replay.scrubA11yLabel")}
       {...a11yValue({ min: 0, max: total, now: index + 1, text: positionText(index, total, t) })}
+      {...focus}
       {...scrubKeys({
         ArrowLeft: index - 1,
         ArrowDown: index - 1,
@@ -119,73 +143,44 @@ function ScrubBar({
         ArrowUp: index + 1,
         Home: -1,
         End: total - 1,
+        ...(next && { PageDown: next.index }),
       }, onScrub)}
-      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }, ...(next ? [{ name: "jump", label: t("replay.jumpA11yLabel") }] : [])]}
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === "increment") onScrub(index + 1);
         if (event.nativeEvent.actionName === "decrement") onScrub(index - 1);
+        if (event.nativeEvent.actionName === "jump" && next) onScrub(next.index);
       }}
     >
-      <View testID="scrub-track" style={styles.scrubTrack} pointerEvents="none">
-        <View style={[styles.scrubFill, { width: `${progress * 100}%` }]} />
-        {moments.map((moment) => (
-          <View
-            key={`${moment.kind}-${moment.index}`}
-            style={[
-              styles.marker,
-              moment.kind === "end" ? styles.markerEnd : styles.markerBomb,
-              { left: `${total > 0 ? clampRatio((moment.index + 1) / total) * 100 : 0}%` },
-            ]}
-            {...a11yHidden()}
-          >
-            {moment.kind !== "end" && (
-              <Ionicons name="flame" size={IconSize.s} color={Colors.accentText} style={styles.markerFlame} {...a11yHidden()} />
-            )}
+      <View testID="scrub-track" style={[styles.scrubTrack, { height: track, marginHorizontal: knob / 2 }]} pointerEvents="none">
+        <View style={[styles.scrubFill, { width: `${progress * 100}%`, height: track }]} />
+        {moments.filter((moment) => moment.kind !== "end").map((moment) => (
+          <View key={moment.index} style={[styles.mark, { top: (track - mark) / 2, marginLeft: -mark / 2, left: `${clampRatio((moment.index + 1) / total) * 100}%` }]}>
+            <GrandMark of={moment.kind === "bomb" ? "bomb" : "royal"} k={k} />
           </View>
         ))}
-        <View testID="scrub-thumb" style={[styles.thumb, { left: `${progress * 100}%` }]} {...a11yHidden()} />
+        <View testID="scrub-thumb" style={[styles.thumb, { width: knob, height: knob, top: (track - knob) / 2, marginLeft: -knob / 2, left: `${progress * 100}%` }, byKey && styles.thumbRing]} {...a11yHidden()} />
       </View>
     </View>
   );
 }
 
-/** A transport key showing a word rather than a glyph. */
-function TextButton({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
-  return (
-    <SlabKey label={label} onPress={onPress} feedback="selection" face={ICON_PLATE}>
-      <View style={styles.word}>
-        <SlabText size={FontSize.sm}>{text}</SlabText>
-      </View>
-    </SlabKey>
-  );
+/** `transportSize` of this window. */
+export function useTransportSize(): ReturnType<typeof transportSize> {
+  const { width, height } = useOrientedWindow();
+  const { bottom, right } = useSafeAreaInsets();
+  return transportSize({ width, height, bottom, right });
 }
 
 /**
- * The transport's own chrome around the shared control. Each prop is passed
- * through by name rather than spread: the icon subset resolver follows a prop
- * back to its call sites, and it cannot see through a spread.
+ * One key of the bar. Each prop is passed by name rather than spread: the icon subset resolver
+ * follows a prop back to its call sites, and it cannot see through a spread.
  */
-function TransportKey({
-  name,
-  label,
-  onPress,
-  primary = false,
-}: {
-  name: React.ComponentProps<typeof Ionicons>["name"];
-  label: string;
-  onPress: () => void;
-  /** The one key the transport is about — play or pause — lit gold like a primary button. */
-  primary?: boolean;
-}) {
+function TransportKey({ name, label, onPress, k, primary = false }: { name: React.ComponentProps<typeof Ionicons>["name"]; label: string; onPress: () => void; k: number; /** The one key the bar is about. */ primary?: boolean }) {
   return (
-    <IconButton
-      name={name}
-      label={label}
-      onPress={onPress}
-      haptic="selection"
-      size="m"
-      gold={primary}
-    />
+    <SlabKey k={k} label={label} onPress={onPress} feedback="selection" gold={primary} style={{ width: (primary ? PLAY_W : TOUCH_TARGET_MIN) * k, height: TOUCH_TARGET_MIN * k }}>
+      <Ionicons name={name} size={(primary ? IconSize.l : IconSize.m) * k} color={primary ? Enamel.gold.ink : Enamel.slab.ink} {...a11yHidden()} />
+    </SlabKey>
   );
 }
 
@@ -199,10 +194,8 @@ export function ReplayTransport({
   movesOpen,
   onScrub,
   onStep,
-  onRestart,
   onTogglePlay,
   onCycleSpeed,
-  onJump,
   onToggleMoves,
   onQuit,
   t,
@@ -216,53 +209,49 @@ export function ReplayTransport({
   movesOpen: boolean;
   onScrub: (index: number) => void;
   onStep: (delta: number) => void;
-  onRestart: () => void;
   onTogglePlay: () => void;
   onCycleSpeed: () => void;
-  onJump: () => void;
   onToggleMoves: () => void;
   onQuit: () => void;
   t: TFn;
 }) {
-  const [width, setWidth] = useState(0);
-  const compact = width > 0 && transportPlan(width).compact;
+  const { k, h } = useTransportSize();
+  const insets = useSafeAreaInsets();
+  const gap = Spacing.sm * k;
+  const word = { height: TOUCH_TARGET_MIN * k };
+  const speedWord = t("replay.speedValue", { n: speed });
   return (
-    <View
-      testID="transport"
-      style={[styles.transport, compact && styles.transportCompact]}
-      onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-    >
-        <TransportKey name="arrow-back-outline" label={t("common.back")} onPress={onQuit} />
-        {!compact && (
-          <TransportKey name="play-skip-back-outline" label={t("replay.restartA11yLabel")} onPress={onRestart} />
-        )}
-        <TransportKey name="chevron-back-outline" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
+    <View testID="transport" style={[styles.transport, { height: h, paddingTop: EDGE_TO_KEYS * k, paddingBottom: insets.bottom, paddingLeft: insets.left + EDGE * k, paddingRight: insets.right + EDGE * k }]}>
+      <View style={styles.side}>
+        <TransportKey k={k} name="arrow-back-outline" label={t("common.back")} onPress={onQuit} />
+      </View>
+      <View style={[styles.keys, { gap }]}>
+        <TransportKey k={k} name="chevron-back-outline" label={t("replay.prevA11yLabel")} onPress={() => onStep(-1)} />
         <TransportKey
-          name={playing ? "pause" : "play"}
+          k={k}
+          name={playing ? "pause" : atEnd ? "refresh-outline" : "play"}
           label={t(playing ? "replay.pauseA11yLabel" : atEnd ? "replay.playAgainA11yLabel" : "replay.playA11yLabel")}
           onPress={onTogglePlay}
           primary
         />
-        <TransportKey name="chevron-forward-outline" label={t("replay.nextA11yLabel")} onPress={() => onStep(1)} />
-        <TextButton
-          label={t("replay.speedA11yLabel", { value: t("replay.speedValue", { n: speed }) })}
-          text={t("replay.speedValue", { n: speed })}
-          onPress={onCycleSpeed}
-        />
-        {moments.length > 0 && !compact && (
-          <TransportKey name="flash-outline" label={t("replay.jumpA11yLabel")} onPress={onJump} />
-        )}
-        <TransportKey
-          name={movesOpen ? "list-circle-outline" : "list-outline"}
-          label={movesOpen ? t("replay.moveListCloseA11yLabel") : t("replay.movesToggleA11yLabel")}
+        <TransportKey k={k} name="chevron-forward-outline" label={t("replay.nextA11yLabel")} onPress={() => onStep(1)} />
+      </View>
+      <View style={[styles.side, styles.last, { gap }]}>
+        <SlabKey k={k} label={t("replay.speedA11yLabel", { value: speedWord })} onPress={onCycleSpeed} feedback="selection" style={[word, { width: SPEED_W * k }]}>
+          <SlabText size={FontSize.sm * k}>{speedWord}</SlabText>
+        </SlabKey>
+        <SlabKey
+          k={k}
+          label={`${positionText(index, total, t)}. ${t(movesOpen ? "replay.moveListCloseA11yLabel" : "replay.movesToggleA11yLabel")}`}
+          expanded={movesOpen}
           onPress={onToggleMoves}
-        />
-        {!compact && (
-          <Text style={styles.counter}>
-            {positionText(index, total, t)}
-          </Text>
-        )}
-        <ScrubBar index={index} total={total} moments={moments} onScrub={onScrub} t={t} />
+          feedback="selection"
+          style={[word, { width: MOVES_W * k }]}
+        >
+          <SlabText size={FontSize.sm * k}>{positionText(index, total, t)}</SlabText>
+        </SlabKey>
+      </View>
+      <ScrubBar index={index} total={total} moments={moments} k={k} onScrub={onScrub} t={t} />
     </View>
   );
 }
@@ -274,8 +263,9 @@ export function ReplayMoveList({
   onClose,
   viewerSeat,
   watching,
+  w,
+  over,
   t,
-  veiled,
 }: {
   replay: ReplayDto;
   index: number;
@@ -283,8 +273,10 @@ export function ReplayMoveList({
   onClose: () => void;
   viewerSeat: number;
   watching: boolean;
+  w: number;
+  /** It lies over the table, which has no room beside it. */
+  over: boolean;
   t: TFn;
-  veiled?: AccessibilityProps;
 }) {
   const rows = useMemo(
     () =>
@@ -299,16 +291,23 @@ export function ReplayMoveList({
     [replay, viewerSeat, watching, t]
   );
 
+  const list = useRef<ScrollViewInstance>(null);
+  const { hasPast, hasMore, scroller } = useMoreBelow(FADE);
+  // It opens on the move the table shows, two of the ones before it over it.
+  const toCurrent = () => list.current?.scrollTo({ y: Math.max(0, index - 2) * TOUCH_TARGET_MIN, animated: false });
+
+  const { right } = useSafeAreaInsets();
+
   return (
-    <View testID="move-list" {...veiled} style={styles.movePanel}>
+    <View testID="move-list" style={[styles.movePanel, over && styles.moveOver, { width: w, paddingRight: right + Spacing.sm }]}>
       <View style={styles.movePanelHead}>
         <Text style={styles.movePanelTitle}>{t("replay.moveListTitle")}</Text>
-        <TransportKey name="close-outline" label={t("replay.moveListCloseA11yLabel")} onPress={onClose} />
+        <IconButton name="close-outline" label={t("replay.moveListCloseA11yLabel")} onPress={onClose} haptic="selection" />
       </View>
       {rows.length === 0 ? (
         <Text style={styles.moveEmpty}>{t("replay.moveListEmpty")}</Text>
       ) : (
-        <ScrollView style={styles.moveScroll}>
+        <ScrollView ref={list} {...scroller} onLayout={(e) => { scroller.onLayout(e); toCurrent(); }} style={[styles.moveScroll, fadedEdges(hasPast ? FADE : 0, hasMore ? FADE : 0)]}>
           {rows.map((row) => (
             <Pressable
               key={row.i}
@@ -327,20 +326,17 @@ export function ReplayMoveList({
               <Text style={styles.moveNum} {...a11yHidden()}>
                 {row.i + 1}
               </Text>
+              <View style={styles.moveSaid}>
               <Text style={styles.moveName} numberOfLines={1} {...a11yHidden()}>
                 {row.name}
               </Text>
-              {row.mark && (
-                <Ionicons
-                  name={row.mark === "bomb" ? "flame" : "star"}
-                  size={IconSize.s}
-                  color={Colors.accentText}
-                  {...a11yHidden()}
-                />
-              )}
-              <Text style={styles.moveAction} numberOfLines={1} {...a11yHidden()}>
-                {row.action}
-              </Text>
+                <View style={styles.moveDone}>
+                  {row.mark && <GrandMark of={row.mark} k={1} />}
+                  <Text style={[styles.moveAction, row.mark && styles.moveGrand]} numberOfLines={1} {...a11yHidden()}>
+                    {row.action}
+                  </Text>
+                </View>
+              </View>
             </Pressable>
           ))}
         </ScrollView>
@@ -350,73 +346,27 @@ export function ReplayMoveList({
 }
 
 const styles = StyleSheet.create({
-  transport: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingHorizontal: Spacing.md,
-    borderRadius: Radius.key,
-    ...Surface.ground,
-  },
-  transportCompact: { gap: Spacing.xs, paddingHorizontal: Spacing.sm },
-  word: { paddingHorizontal: Spacing.sm },
-  counter: {
-    ...Type.caption,
-    color: Colors.textSecondary,
-    marginLeft: Spacing.xs,
-    minWidth: COUNTER_W,
-    fontVariant: ["tabular-nums"],
-  },
-  scrubHit: {
-    flex: 1,
-    minWidth: 0,
-    height: TOUCH_TARGET_MIN,
-    justifyContent: "center",
-  },
-  scrubTrack: {
-    height: SCRUB_TRACK_H,
-    marginHorizontal: SCRUB_THUMB / 2,
-    borderRadius: Radius.full,
-    ...Surface.sunk,
-  },
-  scrubFill: {
-    height: SCRUB_TRACK_H,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.mark,
-  },
-  marker: {
-    position: "absolute",
-    width: MARKER_W,
-    top: -SCRUB_TRACK_H,
-    bottom: -SCRUB_TRACK_H,
-    borderRadius: Radius.full,
-  },
-  markerBomb: { backgroundColor: Colors.mark },
-  markerFlame: { position: "absolute", top: -IconSize.s, left: -(IconSize.s - MARKER_W) / 2 },
-  markerEnd: { backgroundColor: Colors.textMuted },
+  transport: { flexDirection: "row", alignItems: "flex-start", ...Surface.ground, borderWidth: 0, borderRadius: 0 },
+  side: { flex: 1, flexDirection: "row" },
+  last: { justifyContent: "flex-end" },
+  keys: { flexDirection: "row" },
+  scrubHit: { position: "absolute", left: 0, right: 0, justifyContent: "flex-end" },
+  ringless: Platform.select({ web: { outlineStyle: "none" } as object, default: {} }),
+  thumbRing: { borderColor: Colors.text, outlineWidth: SCRUB_THUMB_RING, outlineColor: Colors.bg, outlineStyle: "solid" },
+  scrubTrack: { borderRadius: Radius.full, ...Surface.sunk },
+  scrubFill: { borderRadius: Radius.full, backgroundColor: Colors.mark },
+  mark: { position: "absolute" },
+  grand: { borderRadius: Radius.full, backgroundColor: Enamel.gold.face, borderWidth: 1, borderColor: Colors.bg, alignItems: "center", justifyContent: "center" },
   thumb: {
     position: "absolute",
-    top: (SCRUB_TRACK_H - SCRUB_THUMB) / 2,
-    width: SCRUB_THUMB,
-    height: SCRUB_THUMB,
     borderRadius: Radius.full,
     backgroundColor: Colors.scrubKnob,
     borderWidth: SCRUB_THUMB_RING,
     borderColor: Colors.bg,
-    marginLeft: -SCRUB_THUMB / 2,
     ...Shadow.raised,
   },
-  movePanel: {
-    position: "absolute",
-    zIndex: Layer.sheet,
-    right: Spacing.md,
-    top: Spacing.md,
-    bottom: Spacing.md,
-    width: MOVE_PANEL_W,
-    borderRadius: Radius.lg,
-    ...Surface.ground,
-    padding: Spacing.sm,
-  },
+  movePanel: { flex: 1, padding: Spacing.sm, ...Surface.ground, borderWidth: 0, borderRadius: 0 },
+  moveOver: { borderTopLeftRadius: Radius.lg, borderBottomLeftRadius: Radius.lg },
   movePanelHead: {
     flexDirection: "row",
     alignItems: "center",
@@ -441,24 +391,24 @@ const styles = StyleSheet.create({
   },
   moveRowCurrent: Surface.sunk,
   moveNum: {
-    ...Type.caption,
+    ...Type.body,
     color: Colors.textMuted,
     minWidth: MOVE_NUM_W,
     textAlign: "right",
     fontVariant: ["tabular-nums"],
   },
   moveName: {
-    ...Type.caption,
+    ...Type.body,
     color: Colors.text,
     flexShrink: 1,
   },
-  moveAction: {
-    ...Type.caption,
-    color: Colors.accentText,
-    flexShrink: 1,
-  },
+  /** What was done stands beside who did it, or under them where the two are longer than the list. */
+  moveSaid: { flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: Spacing.sm },
+  moveDone: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
+  moveAction: { ...Type.body, color: Colors.textSecondary, flexShrink: 1 },
+  moveGrand: { color: Colors.accentText },
   moveEmpty: {
-    ...Type.caption,
+    ...Type.body,
     color: Colors.textMuted,
     marginTop: Spacing.sm,
   },

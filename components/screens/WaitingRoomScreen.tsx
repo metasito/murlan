@@ -37,11 +37,11 @@ import { useTranslation } from "@/lib/i18n";
 import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { getApiUrl } from "@/lib/query-client";
-import { Enamel, Font, Highlight, IconSize, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Highlight, IconSize, Motion, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
-const COPIED_FOR_MS = 1200;
+const COPIED_FOR_MS = 1500;
 
 /**
  * How long the host waits before bots are offered at all. Not a `Motion` step
@@ -193,12 +193,16 @@ export function WaitingRoomScreen() {
   const modeName = modeLabel(room.gameMode, t);
   // A table the matchmaker made belongs to online play; one a player opened, to friends.
   const mode: HomeMode = dealsItself ? "online" : "friends";
+  // At a table of strangers for each other, only a friend beside you takes the ranking away.
+  const withFriend = dealsItself && !hasEmptySeats && room.gameMode !== "teams";
   // The server judges the people seated; only this host's choice of bots has not reached it yet.
   const formatText = !room.rankedFor
     ? modeName
     : seatsAtStart === room.players.length && room.rankedFor.includes(user?.id ?? "")
       ? t("room.rankedFormat", { mode: modeName })
-      : t("room.unrankedFormat", { mode: modeName });
+      : withFriend
+        ? t("room.unrankedFriend")
+        : t("room.unrankedFormat", { mode: modeName });
 
   // The button's face is the only feedback there is, and the haptic below is silent on web. Its
   // accessible name does not follow: renaming a live control to a past-tense status makes it
@@ -257,17 +261,17 @@ export function WaitingRoomScreen() {
   const starts = isHost && setting && (canStart || !dealsItself);
   const action: StageAction | null = starts
     ? {
-        text: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t("room.startGame"),
-        hint: notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined,
+        text: teamsNeedFour ? t("room.needsFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t("room.startGame"),
+        hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined,
         feedback: "medium",
         disabled: !canStart && !begun,
         note: coming(Enamel[canStart ? "gold" : "off"].ink),
         onPress: handleStart,
       }
     : null;
-  const said = !connected ? "connecting" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor ? "waiting" : "kind";
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
+  const said = !connected ? "connecting" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor && !alone ? "waiting" : "kind";
   const { k, top, code, share, bots } = layout;
   // Until somebody or a bot sits down there is no other way on.
   const botsNext = !fillWithBots && !canStart;
@@ -277,7 +281,7 @@ export function WaitingRoomScreen() {
 
   return (
     <RoomScreen>
-      <RoomStage mode={mode} layout={layout} title={t("room.title")} under={formatText} backLabel={t("room.leaveA11yLabel")} action={action} onBack={handleLeave}>
+      <RoomStage mode={mode} layout={layout} title={t("room.title")} backLabel={t("room.leaveA11yLabel")} action={action} onBack={handleLeave}>
         <View testID="room-body" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <RoomSeatList
             maxSeats={maxSeats}
@@ -308,18 +312,26 @@ export function WaitingRoomScreen() {
               />
             </View>
           ) : null}
-          <RoomLine box={alone ? { ...layout.line, y: layout.action.y, h: layout.action.h } : layout.line}>
-            {said === "connecting" ? (
-              <RoomWords k={k} role="alert">{t("onlineLobby.connecting")}</RoomWords>
-            ) : said === "unrecorded" ? (
-              <RoomWords k={k} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
-            ) : said === "bots" ? (
-              <RoomWords k={k}>{t(botBlurbKey(botPersonality))}</RoomWords>
-            ) : said === "waiting" && waitingFor ? (
-              <RoomWords k={k} large={alone} testID="room-waiting-for">{waitingFor}</RoomWords>
-            ) : (
-              <RoomKindNote visibility={room.visibility} k={k} />
-            )}
+          {alone && waitingFor ? (
+            <RoomLine box={{ ...layout.line, y: layout.action.y, h: layout.action.h }}>
+              <RoomWords k={k} large testID="room-waiting-for">{waitingFor}</RoomWords>
+            </RoomLine>
+          ) : null}
+          <RoomLine box={layout.line}>
+            <View style={[styles.said, !layout.landscape && styles.saidUpright]}>
+              {said === "kind" || (dealsItself && said !== "connecting") ? <RoomWords k={k}>{formatText}</RoomWords> : null}
+              {said === "connecting" ? (
+                <RoomWords k={k} role="alert">{t("onlineLobby.connecting")}</RoomWords>
+              ) : said === "unrecorded" ? (
+                <RoomWords k={k} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
+              ) : said === "bots" ? (
+                <RoomWords k={k}>{t(botBlurbKey(botPersonality))}</RoomWords>
+              ) : said === "waiting" && waitingFor ? (
+                <RoomWords k={k} testID="room-waiting-for">{waitingFor}</RoomWords>
+              ) : (
+                <RoomKindNote visibility={room.visibility} k={k} />
+              )}
+            </View>
           </RoomLine>
           <View style={absoluteBox(code)}>
             <CodeKey code={room.code} copied={copied} k={k} box={code} onPress={handleCopyCode} />
@@ -375,6 +387,8 @@ const SWITCH_SMALL = 0.62;
 const NARROW = 172;
 
 const styles = StyleSheet.create({
+  said: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  saidUpright: { flexDirection: "column", gap: 0 },
   coming: { fontFamily: Font.textStrong },
   code: { flexDirection: "row", alignItems: "center" },
   copy: { flex: 1, alignItems: "center" },

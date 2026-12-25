@@ -7,17 +7,18 @@ import { useTranslation } from "@/lib/i18n";
 import { Colors, Enamel, EnamelEdge, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 const DISC = 26;
+const GLYPH = { done: "checkmark", failed: "alert", wrong: "close" } as const;
 
-/** What a sentence is about, before its first word: a gold disc for what is done, a red one for what failed, the glyph it is given on plain enamel for news. */
-export function Mark({ of, children }: { of: "done" | "failed" | "waiting" | "news"; children?: ReactNode }) {
+/** What a sentence is about, before its first word: a gold disc for what is done, a red one for what failed or is not so, the glyph it is given on plain enamel for news. */
+export function Mark({ of, children }: { of: "done" | "failed" | "wrong" | "waiting" | "news"; children?: ReactNode }) {
   return (
-    <View style={[styles.disc, of !== "waiting" && styles[of]]} {...a11yHidden()}>
+    <View style={[styles.disc, of !== "waiting" && styles[of === "wrong" ? "failed" : of]]} {...a11yHidden()}>
       {of === "waiting" ? (
         <ActivityIndicator size="small" color={Colors.accentText} />
       ) : of === "news" ? (
         children
       ) : (
-        <Ionicons name={of === "done" ? "checkmark" : "alert"} size={IconSize.s} color={Enamel[of === "done" ? "gold" : "red"].ink} {...a11yHidden()} />
+        <Ionicons name={GLYPH[of]} size={IconSize.s} color={Enamel[of === "done" ? "gold" : "red"].ink} {...a11yHidden()} />
       )}
     </View>
   );
