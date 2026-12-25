@@ -31,7 +31,7 @@ it('the join field keeps a whole code out of a loose paste, and Join waits for o
   const join = () => screen.queryByRole('button', { name: en['onlineLobby.enter'] });
 
   await fireEvent.changeText(field(), 'abc12');
-  expect(join()).toBeNull();
+  expect(join()).toBeDisabled();
   await fireEvent.changeText(field(), '  abc1234');
   expect(field().props.value).toBe('ABC123');
   expect(join()).toBeEnabled();
