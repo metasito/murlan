@@ -109,6 +109,11 @@ export default function OnlineGameScreen() {
   // The table is closed once somebody has left nobody to play against, whatever is missing to the target.
   const matchOver = matchState.over || (playerLeft !== null && placementPointsCurrent);
   const matchIsOver = matchOver || uncounted;
+  const [overSeen, setOverSeen] = useState(matchOver);
+  if (matchOver !== overSeen) {
+    setOverSeen(matchOver);
+    if (matchOver) setPhrasesHidden(false);
+  }
   const requestLeave = useCallback(
     () =>
       matchIsOver

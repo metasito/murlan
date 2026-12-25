@@ -1,5 +1,5 @@
 // What the web and native engines agree on: each keeps only its own context, clock and loading.
-import { TAKES, type SoundFile, type SoundSpec } from "./soundAssets.ts";
+import { TAKES, type SoundFile, type SoundId, type SoundSpec } from "./soundAssets.ts";
 
 export type Bus = "sfx" | "sting" | "music";
 export type AudioState = "running" | "suspended" | "failed";
@@ -153,4 +153,29 @@ export function fadeOut(voice: Voice, t: number): number {
   const end = t + UNTIL_TAU_S * FADE_TAUS;
   voice.source.stop(end);
   return end;
+}
+
+interface Sent<S> { source: S; startsAt: number }
+
+/** Every voice of a sound that a `cut` may stop, on the engine's own clock: those yet to start, or the last one sent if all have. */
+export class SentVoices<S extends { stop(t: number): unknown }> {
+  private readonly sent = new Map<SoundId, Sent<S>[]>();
+
+  add(id: SoundId, source: S, startsAt: number, now: number): void {
+    this.sent.set(id, [...this.waiting(id, now), { source, startsAt }]);
+  }
+
+  cut(id: SoundId, now: number): void {
+    const waiting = this.waiting(id, now);
+    for (const { source } of waiting.length > 0 ? waiting : (this.sent.get(id) ?? []).slice(-1)) {
+      try {
+        source.stop(now);
+      } catch {}
+    }
+    this.sent.delete(id);
+  }
+
+  private waiting(id: SoundId, now: number): Sent<S>[] {
+    return (this.sent.get(id) ?? []).filter((v) => v.startsAt > now);
+  }
 }
