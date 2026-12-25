@@ -138,12 +138,13 @@ test("the replay screen renders the correct transport icon in both its paused an
   await page.getByRole("button", { name: /^Guarda:/ }).first().click({ timeout: 15_000 });
   await page.waitForURL(/replay/, { timeout: 15_000 });
 
-  await expect(page.getByRole("button", { name: "Pausa" })).toBeVisible();
-  await assertAllGlyphsRender(page, "replay — playing (pause)", 5);
-
-  await page.getByRole("button", { name: "Pausa" }).click();
+  // With motion reduced, as here, it opens standing.
   await expect(page.getByRole("button", { name: "Riproduci" })).toBeVisible();
   await assertAllGlyphsRender(page, "replay — paused (play)", 5);
+
+  await page.getByRole("button", { name: "Riproduci" }).click();
+  await expect(page.getByRole("button", { name: "Pausa" })).toBeVisible();
+  await assertAllGlyphsRender(page, "replay — playing (pause)", 5);
 
   await page.getByTestId("scrub-hit").press("End");
   await expect(page.getByRole("button", { name: copy["replay.playAgainA11yLabel"] })).toBeVisible();

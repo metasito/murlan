@@ -57,7 +57,7 @@ const BESIDE_H = H.rating + H.figure + H.form + 2 * Spacing.sm;
 const CARD_LEAST = 84;
 const PLACING = 32;
 /** Narrower than this a rating has no room for its season. */
-const SEASON_FROM = 340;
+const SEASON_FROM = 430;
 
 /** One of the three figures a player is known by. */
 function Known({ value, label, h }: { value: string; label: string; h: number }) {
@@ -276,10 +276,12 @@ export function ProfileScreen() {
     setView(next);
   };
 
+  const fresh = stats?.roundsPlayed === 0;
+
   const standing = (
     <Answered first={statsQuery} others={[ratingQuery, historyQuery]} has={stats !== undefined} says={{ loading: t("profile.statsLoadingA11yLabel"), title: t("profile.statsErrorTitle"), retry: t("profile.retryStatsA11yLabel") }}>
-      <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text} />
-      {stats?.roundsPlayed === 0 ? (
+      {!(fresh && lying && h < RENAME_AIRY_H) && <RatingKey rating={ratingQuery.data} w={w} h={H.rating * text} />}
+      {fresh ? (
         <NoRounds />
       ) : (
         <View style={styles.knownBy}>
@@ -316,7 +318,7 @@ export function ProfileScreen() {
       {user && view === "me" && (
         <View style={lying ? [styles.beside, { minHeight: h }] : styles.under}>
           <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} onRename={draft === null ? () => setDraft(user.username) : undefined} />
-          <Animated.View key={draft === null ? "me" : "rename"} entering={entering} style={[styles.board, lying && { width: w }]}>
+          <Animated.View key={draft === null ? "me" : "rename"} entering={draft === null ? entering : undefined} style={[styles.board, lying && { width: w }]}>
             {draft !== null ? (
               <>
                 <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />

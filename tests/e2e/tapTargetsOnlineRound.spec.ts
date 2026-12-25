@@ -38,7 +38,8 @@ test("no control is undersized after an online hand — phone landscape", async 
 
   await replayRow.click();
   await page.waitForURL(/replay/, { timeout: 15_000 });
-  await page.getByRole("button", { name: "Pausa" }).click();
+  // With motion reduced it opens standing.
+  await expect(page.getByRole("button", { name: "Riproduci" })).toBeVisible();
   await page.getByTestId("scrub-hit").press("Home");
   await settled(page, 2500);
   await expect(page.getByRole("button", { name: "Mossa successiva" })).toBeVisible();
@@ -74,6 +75,9 @@ async function expectScrubKeys(page: Page, bar: { x: number; width: number }) {
   await expect(scrub).toHaveAttribute("aria-valuenow", last);
 }
 
+/** The table's own cut leaves 0.73 of an upright card, and the row's arc and lean take some of it at its ends. */
+const HAND_IN_SIGHT = 0.6;
+
 async function expectTransportClear(page: Page) {
   const dock = await page.getByTestId("transport").boundingBox();
   expect(dock, "the replay transport is drawn").not.toBeNull();
@@ -93,7 +97,14 @@ async function expectTransportClear(page: Page) {
   for (let n = 0; n < (await cards.count()); n++) boxes.push([`pile card ${n}`, (await cards.nth(n).boundingBox())!]);
   const watched = page.getByTestId("hand-slot").getByTestId("card-box-back");
   expect(await watched.count(), "the watched hand is drawn").toBeGreaterThan(0);
-  for (let n = 0; n < (await watched.count()); n++) boxes.push([`watched card ${n}`, (await watched.nth(n).boundingBox())!]);
+  // The table ends where the bar begins, and cuts the hand there as the window's foot cuts it in play.
+  const foot = await page.getByTestId("game-layer").evaluate((el) => (getComputedStyle(el).overflowY === "visible" ? Infinity : el.getBoundingClientRect().bottom));
+  for (let n = 0; n < (await watched.count()); n++) {
+    const card = (await watched.nth(n).boundingBox())!;
+    const height = Math.min(card.height, Math.floor(foot - card.y));
+    expect(height / card.height, `how much of watched card ${n} is in sight`).toBeGreaterThan(HAND_IN_SIGHT);
+    boxes.push([`watched card ${n}`, { ...card, height }]);
+  }
   for (const [name, box] of boxes) {
     const apart = dock!.y >= box.y + box.height || dock!.y + dock!.height <= box.y || dock!.x >= box.x + box.width || dock!.x + dock!.width <= box.x;
     expect(apart, `the replay transport overlaps ${name}`).toBe(true);

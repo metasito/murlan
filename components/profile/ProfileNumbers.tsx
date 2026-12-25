@@ -28,6 +28,8 @@ const KEY_W = 34;
 const VALUE_W = 28;
 /** The numbers' share of a page that lies down. */
 const NUMBERS = 0.42;
+/** On a narrower share there is no room to say that there are none yet: the profile itself says it. */
+const NONE_FROM = 280;
 
 /** Beside another it scrolls by itself; under it the page does. */
 function Board({ lying, style, children }: { lying: boolean; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
@@ -88,7 +90,9 @@ export function ProfileNumbers({ page, stats, history, achievements }: { page: P
   const { t, tn } = useTranslation();
   const { lying, h, across } = page;
   const text = useTextRoom();
-  const earnedW = lying ? across * (1 - NUMBERS) - ASIDE_GAP : across;
+  const none = stats?.roundsPlayed === 0;
+  const alone = lying && none && across * NUMBERS < NONE_FROM;
+  const earnedW = lying && !alone ? across * (1 - NUMBERS) - ASIDE_GAP : across;
   const row = (earnedW >= TWO_LINES_FROM ? ROW.two : ROW.three) * text;
   const unlocked = achievements.filter((a) => a.unlocked);
   return (
@@ -101,7 +105,7 @@ export function ProfileNumbers({ page, stats, history, achievements }: { page: P
           </StripList>
         </View>
       )}
-      {stats?.roundsPlayed === 0 && (
+      {none && !alone && (
         <View style={lying && [styles.none, { width: across * NUMBERS }]}>
           <NoRounds />
         </View>

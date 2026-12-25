@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
-import { nameFit } from "@/components/nameFit";
+import { nameFit, nameFits } from "@/components/nameFit";
 import { ASIDE_GAP, HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait } from "@/components/parts/Portrait";
@@ -36,6 +36,8 @@ const STAND = [1, 0, 2] as const;
 /** The step under each, and the medal set in it. */
 const STEPS = [{ h: 82, medal: 34 }, { h: 68, medal: 30 }, { h: 58, medal: 26 }] as const;
 const NAME_H = 24;
+/** A name too long for one line of its place has two. */
+const NAME_LINE = 16;
 /** A figure's hat stands this much of its frame's width out of it. */
 const HAT = 0.1;
 /** Of its column a frame takes this much, and the first's no more than this. */
@@ -46,15 +48,25 @@ const RANK_W = 26;
 const FIGURES_W = 48;
 /** From here on a strip has room for what is said of the player's rounds. */
 const WORDS_FROM = 380;
-/** Under this the player's own name has their figure's room. */
-const FACE_FROM = 300;
-/** Of a strip, what is not its name's. */
-const STRIP_TAKES = 190;
+/** Of a strip, what is not its name's: with a figure beside it, and where the name has the figure's room too. */
+const STRIP_TAKES = { faced: 190, bare: 150 };
 
 type Entry = LeaderboardEntryDto;
 
 const spoken = (entry: Entry, self: boolean, t: TFn) =>
   t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
+
+/** A name in the room it has, whole: smaller first, then in two lines. */
+function named(name: string, room: number) {
+  const whole = nameFits(name, room);
+  return { numberOfLines: whole ? 1 : 2, style: [{ fontSize: nameFit(name, room, FontSize.md) }, !whole && styles.twoLines] };
+}
+
+/** A strip's name, and whether there is a figure beside it. */
+function stripName(name: string, w: number) {
+  const faced = nameFits(name, w - STRIP_TAKES.faced);
+  return { faced, ...named(name, w - (faced ? STRIP_TAKES.faced : STRIP_TAKES.bare)) };
+}
 
 /** How wide a frame the podium has room for, and how high it is with that. */
 function podiumSize(w: number, h: number, text: number): { column: number; face: number; tall: number } {
@@ -74,10 +86,11 @@ function Podium({ entries, selfId, size: { column, face } }: { entries: readonly
         const entry = entries[place];
         const step = STEPS[place];
         const self = entry !== undefined && entry.userId === selfId;
-        const portrait = entry && (
+        const name = entry && named(entry.username, column);
+        const portrait = name && (
           <View style={[styles.framed, { width: column }]}>
             <Portrait name={entry.username} w={face} />
-            <Text numberOfLines={1} style={[styles.podiumName, { height: NAME_H * text, fontSize: nameFit(entry.username, column, FontSize.md) }, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
+            <Text numberOfLines={name.numberOfLines} style={[styles.podiumName, { minHeight: NAME_H * text }, name.style, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
           </View>
         );
         return (
@@ -107,13 +120,14 @@ function Mine({ me, rank, name, w }: { me: RatingDto; rank?: number; name: strin
   const { season, rounds, spoken: said } = ratingWords(me, t, tn);
   const close = () => setAsked(false);
   const place = rank === undefined ? "–" : String(rank);
+  const { faced, numberOfLines, style } = stripName(name, w);
   return (
     <>
       <Strip own testID="ladder-mine" style={styles.strip}>
         <View style={styles.told} {...a11yGroup(rank === undefined ? said : `${rank}. ${said}`)}>
           <Text style={[styles.rank, styles.ink]} {...a11yHidden()}>{place}</Text>
-          {w >= FACE_FROM && <Avatar name={name} size="sm" />}
-          <Text numberOfLines={1} style={[styles.name, styles.ink, { fontSize: nameFit(name, w - STRIP_TAKES, FontSize.md) }]} {...a11yHidden()}>{name}</Text>
+          {faced && <Avatar name={name} size="sm" />}
+          <Text numberOfLines={numberOfLines} style={[styles.name, styles.ink, style]} {...a11yHidden()}>{name}</Text>
           {rank !== undefined && w >= WORDS_FROM && <Text numberOfLines={2} style={[styles.rounds, styles.ink]} {...a11yHidden()}>{rounds}</Text>}
           <Text style={[styles.rating, styles.ink]} {...a11yHidden()}>{me.rating}</Text>
         </View>
@@ -181,12 +195,13 @@ export function RankingScreen() {
         <StripList testID="ladder-list" h={(lying ? h : h - podium.tall - Spacing.md) - mineH} count={rest.length}>
           {rest.map((entry) => {
             const self = entry.userId === user?.id;
+            const { faced, numberOfLines, style } = stripName(entry.username, w);
             return (
               <Strip key={entry.userId} style={styles.strip}>
                 <View style={styles.told} {...a11yGroup(spoken(entry, self, t))}>
                   <Text style={styles.rank} {...a11yHidden()}>{entry.rank}</Text>
-                  <Avatar name={entry.username} size="sm" />
-                  <Text numberOfLines={1} style={[styles.name, { fontSize: nameFit(entry.username, w - STRIP_TAKES, FontSize.md) }, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
+                  {faced && <Avatar name={entry.username} size="sm" />}
+                  <Text numberOfLines={numberOfLines} style={[styles.name, style, self && styles.gold]} {...a11yHidden()}>{entry.username}</Text>
                   <Text style={[styles.rating, self && styles.gold]} {...a11yHidden()}>{entry.rating}</Text>
                 </View>
                 {self ? <View style={styles.menuSlot} /> : <PlayerMenu player={{ id: entry.userId, username: entry.username }} />}
@@ -253,6 +268,7 @@ const styles = StyleSheet.create({
   told: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rank: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.textSecondary, width: RANK_W, textAlign: "center", fontVariant: ["tabular-nums"] },
   name: { ...Type.bodyStrong, flex: 1 },
+  twoLines: { lineHeight: NAME_LINE },
   rounds: { ...Type.body, flexShrink: 1, textAlign: "right" },
   rating: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, minWidth: FIGURES_W, textAlign: "right", fontVariant: ["tabular-nums"] },
   gold: { color: Colors.accentTextBright },

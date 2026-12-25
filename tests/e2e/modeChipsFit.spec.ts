@@ -427,7 +427,7 @@ test("every card back and felt shows its whole name on a phone, in en, it and sq
         // A felt's name stands under it; a back's in large beside the card it is drawn on, once it is chosen.
         if (backs.includes(word)) await choice.click();
         // To the fraction of a pixel: `scrollWidth` rounds, and a word half a pixel too wide is already drawn cut.
-        const spare = await (backs.includes(word) ? page.getByTestId("profile-look") : choice).getByText(word, { exact: true }).first().evaluate((el) => {
+        const spare = await (backs.includes(word) ? page.getByTestId("look-name").and(page.getByText(word, { exact: true })) : choice.getByText(word, { exact: true })).evaluate((el) => {
           const words = document.createRange();
           words.selectNodeContents(el);
           return el.getBoundingClientRect().width - words.getBoundingClientRect().width;

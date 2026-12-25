@@ -11,7 +11,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { Opening } from "@/components/Opening";
 import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
-import { zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, zoomedScreen } from "@/lib/device/orientation";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
@@ -72,7 +72,7 @@ export function RootLayoutNav() {
     <View style={{ flex: 1 }}>
       {/* Reanimated reads only the OS flag for every animation left at ReduceMotion.System. */}
       <ReducedMotionConfig mode={reduceMotion ? ReduceMotion.Always : ReduceMotion.Never} />
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }} screenLayout={zoomedScreen}>
+      <Stack screenOptions={SCREENS} screenLayout={zoomedScreen}>
         <Stack.Screen name="index" />
         <Stack.Screen name="lobby" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
         <Stack.Screen name="rules" />

@@ -28,6 +28,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import type { Card, Player } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
+import { clipOverflow } from "@/lib/platform";
 import { Enamel, Font, Motion, motionMs, Spacing } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
 import { boxStyle } from "@/components/boxStyle";
@@ -220,7 +221,7 @@ export function TutorialStage({
   const takenAt = takenH / CARD_H(1);
   const from = given && origins.get(given.id);
   return (
-    <View testID="menu-content" style={[StyleSheet.absoluteFill, styles.stage]} role="main" onStartShouldSetResponder={() => onGoOn !== undefined} onResponderRelease={onGoOn}>
+    <View testID="menu-content" style={[StyleSheet.absoluteFill, styles.stage, clipOverflow]} role="main" onStartShouldSetResponder={() => onGoOn !== undefined} onResponderRelease={onGoOn}>
       {lying ? (
         <TablePicture rim={table.rim}>
           <TurnLight places={table.turnLight} on={played.length > 0 ? null : "bottom"} />
