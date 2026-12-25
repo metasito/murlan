@@ -1131,7 +1131,9 @@ export const en = {
   "profile.formPlacementRowA11yLabel_other": "{{position}}: {{n}} of {{count}} matches",
   "profile.formByPlayersLabel": "By table size",
   "profile.formByPlayersRowA11yLabel": "{{players}}: {{played}} played, {{won}} won, average finish {{avg}}",
-  "profile.formAveragePlacement": "avg {{n}}",
+  "profile.formAveragePlacement": "average place",
+  "profile.formSpan_one": "Your last round",
+  "profile.formSpan_other": "Your last {{count}} rounds",
 
   "profile.achievementsTitle": "Medals",
   "profile.medalsLine": "{{count}} feats at the table, each worth a medal.",

@@ -216,6 +216,9 @@ export function translateServerPayload(payload: ServerPayload): string {
   return payload.message ?? t("common.unknownError");
 }
 
+/** One digit after the comma, or after the point where the language has one. */
+export const decimal = (n: number, locale: Locale): string => n.toFixed(1).replace(".", locale === "en" ? "." : ",");
+
 /** React hook: re-renders the caller whenever the active locale changes. */
 export function useTranslation() {
   const locale = useSyncExternalStore(subscribe, getLocale, () => DEFAULT_LOCALE);

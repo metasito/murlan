@@ -8,10 +8,10 @@ import { SectionLabel } from "@/components/SectionLabel";
 import { useTextRoom } from "@/components/textRoom";
 import { useFontScale } from "@/lib/device/orientation";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
-import { useTranslation } from "@/lib/i18n";
+import { decimal, useTranslation } from "@/lib/i18n";
 import { placementColor, positionLabel } from "@/lib/placement";
-import { byPlayerCount, placementDistribution } from "@/lib/profileStats";
-import { Colors, Font, FontSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { byTable, placementDistribution } from "@/lib/profileStats";
+import { Colors, Font, FontSize, Menu, Opacity, Radius, Spacing, Surface, Type } from "@/lib/theme";
 import type { RoundHistoryDto, UserStatsDto } from "@/shared/http";
 
 /** A figure's tile. */
@@ -23,6 +23,12 @@ const BOARD_H = 5 * ROW_H + 2 * Spacing.sm;
 const TALLER = 1.35;
 const KEY_W = 34;
 const VALUE_W = 28;
+/** "2 vs 2", and an average place. */
+const TABLE_W = 46;
+const AVERAGE_W = 24;
+/** The line that names how far back the boards go. */
+const SPAN_H = 18;
+const NONE = "–";
 
 /** Three stand side by side on a phone: past this a word breaks inside itself. */
 export const FIGURE_LARGER = { value: 1.4, label: 1.4 };
@@ -51,7 +57,7 @@ export function NoRounds() {
 
 /** What the player's rounds come to: the figures, and under them where the last rounds ended and at which tables. */
 export function Statistics({ page, stats, history }: { page: Page; stats: UserStatsDto; history: RoundHistoryDto[] }) {
-  const { t, tn } = useTranslation();
+  const { t, tn, locale } = useTranslation();
   const { lying, h, across } = page;
   const text = useTextRoom();
   const letters = useFontScale();
@@ -62,7 +68,10 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
     { value: stats.currentStreak, label: t("profile.statCurrentStreak") },
     { value: stats.bestStreak, label: t("profile.statBestStreak") },
   ];
-  const grown = lying && history.length > 0 ? Math.max(1, Math.min(TALLER, h / ((FIGURE_H + Spacing.sm + BOARD_H) * text))) : 1;
+  // The boards count the rounds the history still has; where the figures over them count more, they say so.
+  const spanned = history.length < stats.roundsPlayed;
+  const spanH = spanned ? SPAN_H + Spacing.xs : 0;
+  const grown = lying && history.length > 0 ? Math.max(1, Math.min(TALLER, h / ((FIGURE_H + Spacing.sm + spanH + BOARD_H) * text))) : 1;
   const columns = lying ? figures.length : 2;
   const w = (across - (columns - 1) * Spacing.sm) / columns;
   return (
@@ -77,6 +86,8 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
         ))}
       </View>
       {history.length > 0 && (
+        <View style={styles.spanned}>
+        {spanned && <Text style={styles.span}>{tn("profile.formSpan", history.length)}</Text>}
         <View style={[styles.boards, lying && styles.beside]}>
           <Slab style={[styles.board, lying && styles.share]}>
             <SectionLabel>{t("profile.formDistributionLabel")}</SectionLabel>
@@ -92,17 +103,27 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
           </Slab>
           <Slab style={[styles.board, lying && styles.share]}>
             <SectionLabel>{t("profile.formByPlayersLabel")}</SectionLabel>
-            {byPlayerCount(history).map(({ playerCount, played, won, averagePlacement }) => (
-              <View
-                key={playerCount}
-                style={[styles.row, { minHeight: ROW_H * text * grown }]}
-                {...a11yGroup(t("profile.formByPlayersRowA11yLabel", { players: tn("history.players", playerCount), played, won, avg: averagePlacement }))}
-              >
-                <Text style={styles.words} {...a11yHidden()}>{tn("history.players", playerCount)}</Text>
-                <Text style={styles.words} {...a11yHidden()}>{t("profile.formAveragePlacement", { n: averagePlacement })}</Text>
-              </View>
-            ))}
+            {byTable(history).map(({ table, played, won, averagePlacement, share }) => {
+              const teams = table === "teams";
+              const average = averagePlacement === null ? NONE : decimal(averagePlacement, locale);
+              return (
+                <View
+                  key={table}
+                  testID={`form-table-${table}`}
+                  style={[styles.row, { minHeight: ROW_H * text * grown }, played === 0 && styles.never]}
+                  {...a11yGroup(t("profile.formByPlayersRowA11yLabel", { players: teams ? t("quickmatch.mode2v2Label") : tn("history.players", table), played, won, avg: average }))}
+                >
+                  <Text style={[styles.words, { width: TABLE_W * letters }]} {...a11yHidden()}>{teams ? t("quickmatch.mode2v2Label") : table}</Text>
+                  <View style={styles.track}>
+                    <View style={[styles.bar, styles.average, { width: `${Math.round(share * 100)}%` }]} />
+                  </View>
+                  <Text style={styles.words} {...a11yHidden()}>{t("profile.formAveragePlacement")}</Text>
+                  <Text style={[styles.words, styles.times, { width: AVERAGE_W * letters }]} {...a11yHidden()}>{average}</Text>
+                </View>
+              );
+            })}
           </Slab>
+        </View>
         </View>
       )}
     </View>
@@ -116,13 +137,17 @@ const styles = StyleSheet.create({
   figured: { flexShrink: 1, alignItems: "center" },
   value: { fontFamily: Font.title, fontSize: FontSize.hero, lineHeight: FontSize.hero, color: Colors.text, fontVariant: ["tabular-nums"] },
   label: { ...Type.body, color: Colors.text, textAlign: "center" },
+  spanned: { gap: Spacing.xs },
+  span: { ...Type.bodyStrong, lineHeight: SPAN_H, color: Menu.words },
   boards: { gap: Spacing.sm },
   beside: { flexDirection: "row", alignItems: "stretch" },
   board: { paddingHorizontal: Spacing.wide, paddingVertical: Spacing.sm },
   share: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.sm },
   words: { ...Type.body, color: Colors.text, flexShrink: 1 },
+  never: { opacity: Opacity.disabled },
   times: { textAlign: "right", fontVariant: ["tabular-nums"] },
+  average: { backgroundColor: Colors.text },
   track: { flex: 1, height: Spacing.sm, borderRadius: Radius.sm, ...Surface.sunk },
   bar: { height: Spacing.sm, borderRadius: Radius.sm },
 });

@@ -1125,7 +1125,9 @@ export const it: Record<keyof typeof en, string> = {
   "profile.formPlacementRowA11yLabel_other": "{{position}}: {{n}} su {{count}} partite",
   "profile.formByPlayersLabel": "Per numero di giocatori",
   "profile.formByPlayersRowA11yLabel": "{{players}}: {{played}} giocate, {{won}} vinte, piazzamento medio {{avg}}",
-  "profile.formAveragePlacement": "media {{n}}",
+  "profile.formAveragePlacement": "posto medio",
+  "profile.formSpan_one": "La tua ultima smazzata",
+  "profile.formSpan_other": "Le tue ultime {{count}} smazzate",
 
   "profile.achievementsTitle": "Medaglie",
   "profile.medalsLine": "{{count}} imprese al tavolo, ognuna vale una medaglia.",
