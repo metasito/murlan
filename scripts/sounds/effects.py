@@ -12,6 +12,7 @@ import numpy as np
 import soundfile as sf
 from scipy import signal
 
+import band
 import sources
 from dsp import bell, lufs, pass_filter, shelf, through
 from sources import CASINO, DRUMS, ROOT, SR, STRUCK, VSCO, load, midi
@@ -23,10 +24,11 @@ rng = np.random.default_rng(11)
 
 # Integrated loudness before the lift below, and how loud the loudest 50 ms is through a phone's small speaker.
 LEVELS = {
-    "select": (-29, -27.35), "play": (-26.5, -23.25), "combo": (-23.5, -18.35), "pass": (-26, -26.05), "bomb": (-20.1, -21.0),
+    "select": (-29, -27.35), "play": (-26.5, -23.25), "combo": (-23.2, -19.6), "pass": (-26, -26.05), "bomb": (-19.2, -21.0),
     "deal": (-26, -21.60), "exchange": (-26, -20.15), "turn": (-21.5, -14.95), "clock_running_out": (-25, -16.75),
-    "round_won": (-20.5, -14.45), "round_lost": (-22, -20.05), "round_neutral": (-25.8, -26.45), "match_won": (-18.8, -13.25),
+    "round_won": (-20.5, -14.45), "round_lost": (-22, -20.05), "round_neutral": (-25.8, -26.45), "match_won": (-17.6, -40),
     "match_lost": (-19.8, -16.35), "trick_start": (-25, -22.15), "trick_win": (-22.8, -20.85), "reject": (-20.5, -17.25),
+    "climb": (-22.5, -21), "run": (-21.6, -18.6), "run_long": (-20.7, -17.6), "royal": (-18.4, -15.4),
     "seat_fill": (-23, -19.95), "room_full": (-20.5, -16.65), "reconnected": (-22.5, -17.65),
 }  # fmt: skip
 TAKES = {"select": 4, "play": 4, "combo": 2, "pass": 2}
@@ -210,7 +212,7 @@ def play(i):
 
 
 def combo(i):
-    m = Mix(0.42)
+    m = Mix(0.46)
     fan = [
         [(0, 0.0, 0.08), (3, 0.017, 0.09), (1, 0.036, 1.0), (2, 0.071, 0.5), (3, 0.098, 0.28)],
         [(3, 0.0, 0.08), (1, 0.019, 0.09), (0, 0.040, 1.0), (4, 0.068, 0.42), (2, 0.100, 0.30)],
@@ -220,7 +222,66 @@ def combo(i):
         y, hit = card(which, 0.012 if t else 0.02, 0.15, 0.034)
         m.add(through(y, shelf(240, -3.5, "low"), shelf(3200, 4)), t + (0.02 - hit), gain)
         weight = t + 0.02 if gain == 1 else weight
+    m.add(dying(plucked("D4", "A4"), 0.09, 0.3), weight - 0.002, 0.42)
     return m.add(felt(i, 0.04, 0.16), weight, 0.32).add(thump(190, 110, 0.03, 0.2, 0.012), weight, 0.16).add(swish(0.13, 0.7, 70 + i), 0, 0.05).x
+
+
+def player(name, note, level, sec, release=0.2):
+    """One note of the band that plays the music (band.py)."""
+    if name not in _instruments:
+        _instruments.update(band.insts())
+    x = _instruments[name].note(midi(note), level, sec, release).mean(1)
+    return x / np.abs(x).max() * level
+
+
+def plucked(*notes, level=0.7, sec=0.5, roll=0.0):
+    """Violas pizzicato with the harpsichord's lute stop, low to high."""
+    m = Mix(sec + 0.3 + roll * len(notes))
+    for i, n in enumerate(notes):
+        m.add(player("via", n, level, sec), i * roll).add(player("lute", n, level, sec), i * roll + 0.002, 0.3)
+    return m.x / len(notes) ** 0.5
+
+
+def climb():
+    """The note of one card of a run, on the way up to its landing."""
+    return dying(plucked("A4", sec=0.3), 0.08, 0.3)
+
+
+def fan_down(m, cards, at):
+    for k, (which, gain) in enumerate(cards):
+        y, hit = card(which, 0.012, 0.13, 0.03)
+        m.add(through(y, shelf(3200, 3)), at + k * 0.024 - hit, gain)
+    return m.add(felt(0, 0.05, 0.2), at, 0.3)
+
+
+def run():
+    """Five cards or more: the slap, and the chord the climb arrives on."""
+    m = fan_down(Mix(0.9), ((1, 0.8), (0, 0.4), (3, 0.3)), 0.02)
+    m.add(plucked("D4", "F4", "A4", "D5", sec=0.5, roll=0.012), 0.018, 0.75).add(player("cello", "D3", 0.7, 0.5), 0.018, 0.4)
+    return fades(room(m.x, 0.5, 0.16)[: int(0.62 * SR)], 0.0001, 0.3)
+
+
+def run_long():
+    """Twelve cards or more: the same chord wider, and the muted trumpet over it."""
+    m = fan_down(Mix(1.3), ((1, 0.8), (0, 0.45), (3, 0.35), (2, 0.3)), 0.02)
+    m.add(plucked("D4", "F4", "A4", "D5", sec=0.6, roll=0.012), 0.018, 0.75).add(player("cello", "D3", 0.8, 0.6), 0.018, 0.5)
+    m.add(player("trH", "A4", 0.6, 0.1, 0.08), 0.03, 0.34).add(player("trH", "D5", 0.6, 0.32, 0.2), 0.17, 0.42)
+    m.add(plucked("D4", "A4", "D5", sec=0.5, roll=0.01), 0.17, 0.45)
+    return fades(room(m.x, 0.6, 0.18)[: int(0.95 * SR)], 0.0001, 0.4)
+
+
+def royal():
+    """The bow (music.py) in little, its leap on the heavy pulse of `LANDING_PULSES.bomb` and its B on the light one."""
+    m = fan_down(Mix(2.2), ((1, 0.7), (0, 0.45), (3, 0.4), (2, 0.35), (4, 0.3)), 0.02)
+    tune = (("D4", 0, 0.1), ("D4", 0.097, 0.1), ("A4", 0.194, 0.16), ("B4", 0.354, 0.09), ("C5", 0.45, 0.13), ("E4", 0.6, 0.11), ("D5", 0.74, 0.6))
+    for note, t, sec in tune:
+        m.add(plucked(note, level=0.8, sec=sec + 0.3), 0.018 + t, 0.6).add(player("cello", note[0] + "3", 0.7, sec + 0.2), 0.018 + t, 0.35)
+        m.add(player("trH", note, 0.7, sec, 0.12), 0.018 + t, 0.34)
+    for notes, t in ((("D4", "F4", "A4"), 0), (("F4", "A4", "D5"), 0.194), (("D4", "F4", "A4", "D5"), 0.74)):
+        m.add(plucked(*notes, sec=0.6, roll=0.008), 0.018 + t, 0.5)
+    for note, t, level in (("D2", 0, 0.7), ("A2", 0.194, 0.6), ("D2", 0.74, 0.9)):
+        m.add(player("tuba", note, 0.7, 0.3), 0.018 + t, 0.3 * level).add(player("bass", note, 0.8, 0.5), 0.018 + t, 0.5 * level)
+    return fades(room(m.x, 0.7, 0.2)[: int(1.6 * SR)], 0.0001, 0.6)
 
 
 def pass_(i):
@@ -319,19 +380,6 @@ def round_lost():
 
 def round_neutral():
     return fades(Mix(0.36).add(octave("G4", 0.6, 0.2)).add(octave("F4", 0.6, 0.2), 0.105).x, 0.0001, 0.14)
-
-
-def match_won():
-    m = Mix(2.9)
-    tune = (("C5", 0, 0.6, 0.4), ("F5", 0.14, 0.66, 0.4), ("A5", 0.28, 0.74, 0.5), ("G5", 0.50, 0.62, 0.3), ("A5", 0.64, 0.7, 0.3), ("C6", 0.80, 1.0, 1.5))
-    for note, t, level, sec in tune:
-        m.add(tone(note, level, sec), t)
-    for note, t, level in (("F3", 0, 0.6), ("A#2", 0.28, 0.62), ("C3", 0.50, 0.55), ("F2", 0.80, 0.8), ("F3", 0.80, 0.55)):
-        m.add(low(note, level, 1.1 if t >= 0.8 else 0.4), t)
-    m.add(chord(("A3", "D4", "F4"), 0.3, 0.35), 0.28).add(chord(("A3", "C4", "E4", "G4", "C5"), 0.62, 1.3), 0.80)
-    for i, note in enumerate(("F5", "A5", "C6", "F6", "A6")):
-        m.add(chime(note, 0.24 - 0.02 * i, 0.9), 0.92 + i * 0.075)
-    return room(m.x, 0.96)[: int(2.45 * SR)]
 
 
 def match_lost():

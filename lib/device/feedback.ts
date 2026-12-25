@@ -21,8 +21,8 @@ export type UiFeedbackKind = TapHaptic | "seatFill" | "roomFull";
 const STING_DUCK_GAIN = 0.355;
 const STING_DUCK_IN_MS = 60;
 const STING_DUCK_OUT_MS = 400;
-/** The loops are mastered about 10 LU over the card sounds: this brings them under without costing the slider its range. */
-const MUSIC_HEADROOM = 0.5;
+/** The menu's loop is mastered some 7 LU over the card sounds and the table's 2: this brings both under without costing the slider its range. */
+const MUSIC_HEADROOM = 0.7;
 const UI_SOUNDS = { seatFill: "seat_fill", roomFull: "room_full" } as const;
 
 let soundVolume = 1;

@@ -1,10 +1,18 @@
 """The recordings everything is made from, and a sampler that plays an instrument out of them.
 
-All three collections are CC0 1.0. SOUND_SOURCES names the folder they are cloned into, each at its commit:
+Every collection is CC0 1.0 for what is made with it (assets/music/README.md). SOUND_SOURCES names the folder they are cloned into, each at its commit:
 
     git clone https://github.com/sgossner/VCSL && git -C VCSL checkout c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
     git clone https://github.com/sgossner/VSCO-2-CE && git -C VSCO-2-CE checkout 440300901dfe9275fd84e0b7763af1f8443ae62e
     git clone https://github.com/iwenzhou/kenney && git -C kenney checkout b7729283e47d38f203d85560cfda5b2c1fd6fc7e
+
+and, for the band, from https://github.com/sfzinstruments/<name>:
+
+    karoryfer.meatbass ac9e859564bda286ab5ec672d00ff1aa2fef2895
+    karoryfer-bigcat.cello 6fd75fbfc1dbb3109bf26220ba1adea46188a18b
+    karoryfer.war-tuba 5b62dd6ef6b00281bb734769e44a63f5e013018a
+    virtuosity_drums 9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
+    jlearman.jRhodes3d 4508215a0ec6613a2af19d6f4dc7b329e0e7bba0
 """
 
 import glob

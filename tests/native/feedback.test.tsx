@@ -58,9 +58,9 @@ describe('feedback', () => {
     freshMusic();
     const trim = () => gainAt(musicBus().outputs[0], ctxTime(performance.now()) + 2);
     setMusicVolume(1);
-    expect(trim()).toBeCloseTo(0.5, 2);
+    expect(trim()).toBeCloseTo(0.7, 2);
     setMusicVolume(0.5);
-    expect(trim()).toBeCloseTo(0.25, 2);
+    expect(trim()).toBeCloseTo(0.35, 2);
   });
 
   it('the music switch after a sting waits for the sting to end', async () => {

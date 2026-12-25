@@ -33,7 +33,7 @@ describe('a straight', () => {
 
   it('is heard as each card touches, each step a little higher and all of them under the landing', async () => {
     await thrown(STRAIGHT);
-    const [landing] = effects().filter((n) => soundOf(n) === 'combo');
+    const [landing] = effects().filter((n) => soundOf(n) === 'run');
     const steps = climb();
     expect(steps.map((n) => landing.startedAt! - n.startedAt!)).toEqual([4, 3, 2, 1].map((k) => expect.closeTo(k * STEP_S, 3)));
     const rates = steps.map((n) => n.playbackRate.value);
@@ -44,9 +44,9 @@ describe('a straight', () => {
 
   it('climbs no further than thirteen cards, the landing the last of them', async () => {
     const at = performance.now() + 1500;
-    event([{ kind: 'landing', cards: 14, bomb: false, mine: false, stepMs: 60 }], at);
+    event([{ kind: 'landing', cards: 14, bomb: false, mine: false, grade: { run: 3, cards: 14, suit: null }, stepMs: 60 }], at);
     await settle();
-    expect(startsOf('combo')).toEqual([expect.closeTo(ctxAt(at), 3)]);
+    expect(startsOf('runLong')).toEqual([expect.closeTo(ctxAt(at), 3)]);
     expect(startsOf('climb')).toEqual(Array.from({ length: 12 }, (_, i) => expect.closeTo(ctxAt(at - (12 - i) * 60), 3)));
   });
 
@@ -63,7 +63,7 @@ describe('a straight', () => {
     await thrown(STRAIGHT, true);
     await setMotion('on');
     await thrown(STRAIGHT);
-    expect(startsOf('combo')).toHaveLength(2);
+    expect(startsOf('run')).toHaveLength(2);
     expect(climb()).toEqual([]);
   });
 

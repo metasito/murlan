@@ -132,14 +132,24 @@ function landingKind(m: Landing): LandingKind {
 const comboGain = (cards: number): number =>
   COMBO_GAIN_PAIR + ((1 - COMBO_GAIN_PAIR) * (Math.min(cards, COMBO_FULL_CARDS) - 2)) / (COMBO_FULL_CARDS - 2);
 
-const CLIMB_CARDS = 13;
-/** A quarter tone a card. */
-const CLIMB_RISE = 2 ** (1 / 24);
+/** Semitones from the climb's A4, backwards from the last card before the landing: down D minor pentatonic from the D5 the landing's chord ends on. */
+const CLIMB = [3, 0, -2, -4, -7, -9, -12, -14, -16, -19, -21, -24];
+const climbRate = (beforeLanding: number): number => 2 ** (CLIMB[beforeLanding] / 12);
 
 function climb({ cards, bomb, stepMs }: Landing): { steps?: readonly Step[] } {
   if (bomb || !stepMs) return {};
-  const n = Math.min(cards, CLIMB_CARDS) - 1;
-  return { steps: Array.from({ length: n }, (_, i) => ({ sound: "climb", beforeMs: (n - i) * stepMs, rate: CLIMB_RISE ** i })) };
+  const n = Math.min(cards - 1, CLIMB.length);
+  return { steps: Array.from({ length: n }, (_, i) => ({ sound: "climb", beforeMs: (n - i) * stepMs, rate: climbRate(n - 1 - i) })) };
+}
+
+const RUN_FROM = 5;
+const RUN_LONG_FROM = 12;
+const RUN_GAIN_SHORTEST = 0.8;
+
+/** A straight's landing, grander the longer it is. */
+function runCue(cards: number): Pick<Cue, "sound" | "gain"> {
+  if (cards >= RUN_LONG_FROM) return { sound: "runLong" };
+  return { sound: "run", gain: RUN_GAIN_SHORTEST + ((1 - RUN_GAIN_SHORTEST) * (cards - RUN_FROM)) / (RUN_LONG_FROM - 1 - RUN_FROM) };
 }
 
 /** A landing that closes the match pulses nothing of its own: `matchOver`'s lead tap is on its contact. */
@@ -176,9 +186,10 @@ export const MOMENTS = {
     priority: 70,
     cue: (m) => {
       const kind = landingKind(m);
-      if (kind === "bomb") return { sound: "bomb", bus: "sting", haptics: [] };
+      if (kind === "bomb") return { sound: m.grade?.suit ? "royal" : "bomb", bus: "sting", haptics: [] };
       const hit = { ...sfx(kind), ...climb(m) };
       if (kind === "goingOut") return { ...hit, under: "goingOutCard" };
+      if (m.grade?.run) return { ...hit, ...runCue(m.cards) };
       return kind === "combo" ? { ...hit, gain: comboGain(m.cards) } : hit;
     },
   },
