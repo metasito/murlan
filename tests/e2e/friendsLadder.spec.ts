@@ -89,13 +89,14 @@ test("a long name is whole on the ladder, on a small phone each way up", async (
 test("the viewer's own strip says their name, once on screen, wherever the list is", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await openApp(page, baseURL!);
-  await registerNewAccount(page, uniqueUsername("e2elown"));
+  const own = uniqueUsername("e2elown").padEnd(LONG_NAME.length, "m");
+  await registerNewAccount(page, own);
   const { id } = (await (await page.request.get(`${baseURL}/api/auth/me`)).json()) as { id: string };
   await page.route("**/api/ratings/me", (route) => route.fulfill({ json: { season: "2026-08", rating: 1000, rounds: 5, provisional: true } }));
   let place = 6;
   await page.route("**/api/ratings/leaderboard", (route) =>
     route.fulfill({
-      json: Array.from({ length: 30 }, (_, i) => ({ rank: i + 1, userId: i === place ? id : `other-${i}`, username: i === place ? LONG_NAME : `Player${i}`, rating: 1500 - i, rounds: 40 })),
+      json: Array.from({ length: 30 }, (_, i) => ({ rank: i + 1, userId: i === place ? id : `other-${i}`, username: i === place ? own : `Player${i}`, rating: 1500 - i, rounds: 40 })),
     })
   );
   const mine = page.getByTestId("ladder-mine");
@@ -110,7 +111,7 @@ test("the viewer's own strip says their name, once on screen, wherever the list 
     }
     return seen;
   };
-  const named = () => mine.last().getByText(LONG_NAME, { exact: true }).evaluate((el) => el.clientWidth);
+  const named = () => mine.last().getByText(own, { exact: true }).evaluate((el) => el.clientWidth);
   for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
     for (place of [6, 26]) {
       await page.setViewportSize(viewport);
