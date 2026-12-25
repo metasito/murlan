@@ -7,6 +7,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
 import { AppModal } from "@/components/AppModal";
+import { AddEmailDialog, ChangePasswordDialog, VerifyEmailDialog } from "@/components/AccountDialogs";
 import { BugForm } from "@/components/BugForm";
 import { ModalBanner } from "@/components/ModalBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
@@ -22,11 +23,14 @@ import { SettingsControls } from "@/components/SettingsControls";
 import { SettingsKeys, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
+import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { api } from "@/lib/query-client";
 import { useTranslation } from "@/lib/i18n";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, Enamel, IconSize, Radius, Spacing, Type } from "@/lib/theme";
+
+type SettingsView = "game" | "help";
 
 interface Props {
   visible: boolean;
@@ -35,14 +39,14 @@ interface Props {
   onRules?: () => void;
   /** Whose room it opens in. */
   room?: HomeMode;
+  /** What it opens on: what a player sets, unless they come for their account. */
+  first?: SettingsView;
 }
 
 /** The controls as they are drawn on a phone lying down stand in this much; more draws them larger, up to `most`. */
 const CONSOLE = { h: 262, least: 0.9, most: 1.35 };
 
-type SettingsView = "game" | "help";
-
-export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }: Props) {
+export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM, first = "game" }: Props) {
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
   const { showNotification, notifyError } = useNotification();
@@ -53,8 +57,9 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   const accountDeleted = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const { t } = useTranslation();
-  const [view, setView] = useState<SettingsView>("game");
+  const [view, setView] = useState(first);
   const [bugOpen, setBugOpen] = useState(false);
+  const [asked, setAsked] = useState<"password" | "addEmail" | "verifyEmail" | null>(null);
   const [bugText, setBugText] = useState("");
 
   async function handleLogout() {
@@ -108,6 +113,12 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
     }
   }
 
+  function toCode() {
+    setAsked(null);
+    onClose();
+    router.push("/verify-email");
+  }
+
   function confirmLogout() {
     setConfirming({
       title: t("settings.logoutConfirmTitle"),
@@ -140,12 +151,19 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
   const actions: SettingsAction[] = [
     ...(onRules ? [{ icon: <Ionicons name="book-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked" as const, word: t("home.howToPlay"), onPress: onRules, testID: "home-how-to-play" }] : []),
     { icon: <Ionicons name="chatbubble-ellipses-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "asked", word: t("settings.reportBug"), hint: t("settings.reportBugA11yHint"), onPress: () => setBugOpen(true) },
+    ...(user
+      ? [
+          ...(shouldShowVerifyEmailCard(user) ? [{ icon: null, rank: "theirs" as const, word: t("profile.verifyEmailTitle"), onPress: () => setAsked("verifyEmail") }] : []),
+          ...(shouldShowAddEmailCard(user) ? [{ icon: null, rank: "theirs" as const, word: t("profile.addEmailTitle"), onPress: () => setAsked("addEmail") }] : []),
+          { icon: <Ionicons name="lock-closed-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "account" as const, word: t("profile.changePasswordAction"), onPress: () => setAsked("password") },
+          { icon: <Ionicons name="download-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, rank: "account" as const, word: exporting ? t("settings.exporting") : t("settings.exportDataShort"), label: t("settings.exportData"), hint: t("settings.exportDataA11yHint"), busy: exporting, onPress: handleExport },
+          { icon: <Ionicons name="log-out-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout },
+        ]
+      : []),
     { icon: <Ionicons name="shield-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.privacyShort"), label: t("legal.privacyPolicy"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("privacy") },
     { icon: <Ionicons name="document-text-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.termsShort"), label: t("legal.terms"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("terms") },
     ...(user
       ? [
-          { icon: <Ionicons name="download-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: exporting ? t("settings.exporting") : t("settings.exportDataShort"), label: t("settings.exportData"), hint: t("settings.exportDataA11yHint"), busy: exporting, onPress: handleExport },
-          { icon: <Ionicons name="log-out-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.logout"), label: t("settings.logoutA11yLabel"), busy: loggingOut, onPress: confirmLogout },
           { icon: <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />, word: deleting ? t("settings.deleting") : t("settings.deleteAccount"), label: t("settings.deleteAccount"), hint: t("settings.deleteAccountA11yHint"), busy: deleting, rank: "final" as const, onPress: confirmDelete },
         ]
       : []),
@@ -172,6 +190,13 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM }
           )}
         </PageRoom>
         <ModalBanner over="tabbed" />
+        {user && (
+          <>
+            <ChangePasswordDialog open={asked === "password"} onClose={() => setAsked(null)} />
+            <AddEmailDialog open={asked === "addEmail"} onClose={() => setAsked(null)} onAdded={toCode} />
+            {user.email && <VerifyEmailDialog open={asked === "verifyEmail"} onClose={() => setAsked(null)} email={user.email} onCode={toCode} />}
+          </>
+        )}
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
         <OfflineBanner over="tabbed" overTable />
       </GestureHandlerRootView>

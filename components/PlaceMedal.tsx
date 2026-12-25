@@ -1,4 +1,4 @@
-import React from "react";
+import React, { type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useFontScale } from "@/lib/device/orientation";
 import { LinearGradient } from "expo-linear-gradient";
@@ -14,8 +14,8 @@ const FIGURE = 0.5;
 /** The place in a hollow, against the one cut in a medal. */
 const HOLLOW_FIGURE = 0.88;
 
-/** A podium place on a list, struck in the metal the table's medals are, with the place cut into it. */
-export function PlaceMedal({ metal, size, children }: { metal: NonNullable<ReturnType<typeof placementMetal>>; size: number; children: string }) {
+/** A podium place on a list, struck in the metal the table's medals are, with the place, or a glyph, cut into it. */
+export function PlaceMedal({ metal, size, children }: { metal: NonNullable<ReturnType<typeof placementMetal>>; size: number; children: ReactNode }) {
   const face = size * (1 - 2 * BEZEL);
   return (
     <LinearGradient {...DIAGONAL} colors={[metal.light, metal.edge]} style={[styles.centre, styles.lift, { width: size, height: size, borderRadius: size / 2 }]} {...a11yHidden()}>
@@ -25,7 +25,7 @@ export function PlaceMedal({ metal, size, children }: { metal: NonNullable<Retur
         locations={[0, 0.3, 0.6, 1]}
         style={[styles.centre, { width: face, height: face, borderRadius: face / 2 }]}
       >
-        <Text allowFontScaling={false} style={[styles.place, { color: metal.ink, fontSize: size * FIGURE }]}>{children}</Text>
+        {typeof children === "string" ? <Text allowFontScaling={false} style={[styles.place, { color: metal.ink, fontSize: size * FIGURE }]}>{children}</Text> : children}
       </LinearGradient>
     </LinearGradient>
   );

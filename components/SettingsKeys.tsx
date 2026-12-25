@@ -13,7 +13,7 @@ import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, FontSize, Menu, Radius, Spacing, Type } from "@/lib/theme";
 
 export interface SettingsAction {
-  icon: React.ReactElement;
+  icon: React.ReactElement | null;
   /** What stands on the key. */
   word: string;
   /** What it is called in full, where that is more. */
@@ -21,8 +21,8 @@ export interface SettingsAction {
   hint?: string;
   onPress: () => void;
   busy?: boolean;
-  /** `asked`: what players come here for, before and larger than the rest. `final`: not to be undone, apart from the others, in red. */
-  rank?: "asked" | "final";
+  /** `asked`: what players come here for, before and larger than the rest. `theirs`: still wanted of their account, on the plate with their name. `account`: the rest of it. `final`: not to be undone, apart from the others, in red. */
+  rank?: "asked" | "theirs" | "account" | "final";
   testID?: string;
 }
 
@@ -33,18 +33,18 @@ const SIDE = Spacing.xs;
 const WORDS = { asked: 17, rest: 15 };
 const FINAL_W = 190;
 const COLUMNS = 2;
-/** From here on the lesser keys stand in one row. */
-const ONE_ROW_FROM = 480;
+/** A key narrower than this has less air beside its icon. */
+const NARROW = 124;
 const PLATE_H = 58;
 const PORTRAIT_UPRIGHT = 92;
 
-function ActionKey({ action, large, style }: { action: SettingsAction; large: boolean; style: object }) {
+function ActionKey({ action, large, w }: { action: SettingsAction; large: boolean; w: number }) {
   const { icon, word, label = word, hint, onPress, busy, rank, testID } = action;
   const text = useTextRoom();
   return (
-    <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={[{ height: (large ? ASKED_H : KEY_H) * text }, style]}>
-      <View style={styles.icon} {...a11yHidden()}>{icon}</View>
-      <View style={styles.word}>
+    <SlabKey testID={testID} label={label} hint={hint} onPress={onPress} feedback="selection" disabled={busy} busy={busy} style={{ height: (large ? ASKED_H : KEY_H) * text, width: w }}>
+      <View style={[styles.icon, w < NARROW && styles.close]} {...a11yHidden()}>{icon}</View>
+      <View style={[styles.word, w < NARROW && styles.close]}>
         <SlabText size={large ? WORDS.asked : WORDS.rest} lines={2} align="left" color={rank === "final" ? Colors.dangerDim : Colors.text}>{word}</SlabText>
       </View>
     </SlabKey>
@@ -52,7 +52,7 @@ function ActionKey({ action, large, style }: { action: SettingsAction; large: bo
 }
 
 /** Whose account this is: their figure, their name, and whether they are signed in. */
-function Whose({ name, page }: { name: string | null; page: Page }) {
+function Whose({ name, page, wanted }: { name: string | null; page: Page; wanted?: SettingsAction }) {
   const { t } = useTranslation();
   const { lying } = page;
   const text = useTextRoom();
@@ -60,14 +60,24 @@ function Whose({ name, page }: { name: string | null; page: Page }) {
   const plate = lying ? page.w : page.across - w - Spacing.wide;
   const who = name ?? t("settings.guest");
   const state = t(name === null ? "settings.noAccount" : "settings.signedIn");
+  const named = <Text numberOfLines={1} style={[styles.name, { fontSize: nameFit(who, plate - 2 * Spacing.cosy, FontSize.lg) }]}>{who}</Text>;
   return (
-    <View testID="settings-whose" style={[styles.whose, !lying && styles.beside]} {...a11yGroup(`${who}, ${state}`)}>
+    <View testID="settings-whose" style={[styles.whose, !lying && styles.beside, lying && { height: page.h - SIDE }]} {...(!wanted && a11yGroup(`${who}, ${state}`))}>
       <Portrait name={name ?? JESTER} w={w} />
-      <View style={[styles.plate, { width: plate, minHeight: PLATE_H * text }]} {...a11yHidden()}>
-        <Sunk corner={Radius.md} />
-        <Text numberOfLines={1} style={[styles.name, { fontSize: nameFit(who, plate - 2 * Spacing.cosy, FontSize.lg) }]}>{who}</Text>
-        <Text numberOfLines={1} style={styles.state}>{state}</Text>
-      </View>
+      {wanted ? (
+        <SlabKey label={`${who}. ${wanted.word}`} onPress={wanted.onPress} feedback="selection" style={{ width: plate, height: PLATE_H * text }}>
+          <View style={styles.wanted} {...a11yHidden()}>
+            {named}
+            <Text numberOfLines={1} style={styles.state}>{wanted.word}</Text>
+          </View>
+        </SlabKey>
+      ) : (
+        <View style={[styles.plate, { width: plate, minHeight: PLATE_H * text }]} {...a11yHidden()}>
+          <Sunk corner={Radius.md} />
+          {named}
+          <Text numberOfLines={1} style={styles.state}>{state}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -76,26 +86,31 @@ function Whose({ name, page }: { name: string | null; page: Page }) {
 export function SettingsKeys({ actions, name, page, foot }: { actions: readonly SettingsAction[]; /** The player's, signed in. */ name: string | null; page: Page; /** Beside the last key, where that has a row to itself. */ foot?: React.ReactNode }) {
   const { lying, h } = page;
   const asked = actions.filter(({ rank }) => rank === "asked");
+  const account = actions.filter(({ rank }) => rank === "account");
   const rest = actions.filter(({ rank }) => rank === undefined);
   const last = actions.find(({ rank }) => rank === "final");
   const w = lying ? page.slab : page.across;
   // A guest has as few of the one as of the other, and none of them weighs more.
-  const even = rest.length <= COLUMNS;
-  const columns = !even && w >= ONE_ROW_FROM ? rest.length : COLUMNS;
+  const even = account.length === 0;
   const widthOf = (n: number) => (w - (n - 1) * Spacing.sm) / n;
   return (
     <View style={[styles.page, lying ? [styles.lying, { minHeight: h - SIDE }] : styles.upright]}>
-      <Whose name={name} page={page} />
+      <Whose name={name} page={page} wanted={actions.find(({ rank }) => rank === "theirs")} />
       <View style={[styles.keys, { width: w }, !lying && styles.fills]}>
         <View style={styles.row}>
-          {asked.map((action) => <ActionKey key={action.word} action={action} large style={{ width: widthOf(COLUMNS) }} />)}
+          {asked.map((action) => <ActionKey key={action.word} action={action} large w={widthOf(COLUMNS)} />)}
         </View>
+        {account.length > 0 && (
+          <View style={styles.row}>
+            {account.map((action) => <ActionKey key={action.word} action={action} large={false} w={widthOf(account.length)} />)}
+          </View>
+        )}
         <View style={styles.row}>
-          {rest.map((action) => <ActionKey key={action.word} action={action} large={even} style={{ width: widthOf(columns) }} />)}
+          {rest.map((action) => <ActionKey key={action.word} action={action} large={even} w={widthOf(rest.length)} />)}
         </View>
         <View style={[styles.last, !lying && styles.atFoot]}>
           <View style={styles.foot}>{foot}</View>
-          {last && <ActionKey action={last} large={false} style={{ width: FINAL_W }} />}
+          {last && <ActionKey action={last} large={false} w={FINAL_W} />}
         </View>
       </View>
     </View>
@@ -105,13 +120,15 @@ export function SettingsKeys({ actions, name, page, foot }: { actions: readonly 
 const styles = StyleSheet.create({
   icon: { marginLeft: Spacing.cosy },
   word: { flexShrink: 1, marginLeft: Spacing.sm, marginRight: Spacing.cosy },
+  close: { marginLeft: Spacing.slim, marginRight: 0 },
   page: { flexGrow: 1 },
   lying: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
   upright: { gap: Spacing.lg },
-  whose: { alignItems: "center", gap: Spacing.wide },
+  whose: { alignItems: "center", justifyContent: "center", gap: Spacing.wide },
   beside: { flexDirection: "row" },
   plate: { justifyContent: "center", paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
   name: { fontFamily: Font.title, color: Menu.words, textAlign: "center" },
+  wanted: { flex: 1, alignItems: "center", justifyContent: "center" },
   state: { ...Type.caption, color: Colors.text, textAlign: "center" },
   keys: { gap: Spacing.sm },
   fills: { flexGrow: 1 },

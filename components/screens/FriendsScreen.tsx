@@ -33,7 +33,6 @@ import { figureOf } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { PresenceDot } from "@/components/PresenceDot";
 import { ErrorBlock, EmptyBlock, LoadingBlock } from "@/components/StateBlock";
-import { LIST_ROW_MIN_H } from "@/components/HistoryRow";
 import { IconButton } from "@/components/IconButton";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { useTranslation } from "@/lib/i18n";
@@ -578,6 +577,7 @@ export function FriendsScreen() {
 }
 
 /** Of the room beside the slab. */
+const LIST_ROW_MIN_H = 56;
 const OBJECT = 0.92;
 const ONLINE_DOT = 8;
 const FACE_W = 90;

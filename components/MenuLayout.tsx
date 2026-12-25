@@ -27,8 +27,6 @@ interface MenuFrameProps {
   header?: React.ReactNode;
   /** The one large thing a screen is known by, given the room there is: beside the slab lying down, over it upright. It never scrolls, and without it the slab has its room. */
   aside?: (page: Page) => React.ReactNode;
-  /** The thing is itself read, and not only what the screen is known by: it has more of the page. */
-  asideRead?: boolean;
   /** What is under the title row stands in the room itself, keys and tracks on no slab, and has all of it. */
   open?: boolean;
   /** What stands at the head of the slab while the rest of it scrolls. */
@@ -54,10 +52,10 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, asideRead = false, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
   const insets = useSafeAreaInsets();
   const { hasMore, hasPast, scroller } = useMoreBelow(MORE_BELOW_H);
-  const page = usePage(asideRead ? "read" : "thing");
+  const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
   const roomy = lying && page.h >= ROOMY;

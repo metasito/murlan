@@ -694,6 +694,16 @@ describe("no key outlives its last reader", () => {
       needle: '`${base}${Math.abs(count) === 1 ? "_one" : "_other"}`',
     },
     {
+      covers: (key) => /^tutorial\.beat\.(open|respond|pass|pair|triple|straight|royal)\.title$/.test(key),
+      where: "lib/tutorial/beats.ts",
+      needle: "`tutorial.beat.${id}.title`",
+    },
+    {
+      covers: (key) => /^tutorial\.beat\.(open|respond|pass|pair|triple|straight|royal)\.instruction$/.test(key),
+      where: "lib/tutorial/beats.ts",
+      needle: "`tutorial.beat.${id}.instruction`",
+    },
+    {
       covers: (key) => /^rules\.faq\.q\d+$/.test(key),
       where: "components/RulesScreen.tsx",
       needle: "`rules.faq.q${n}`",
@@ -1205,7 +1215,6 @@ describe("a count is never interpolated into a noun", () => {
     "roundOverOverlay.nextRoundWaiting": "a fraction of votes",
     "roundOverOverlay.waitingA11yLabel": "a fraction of votes",
     "friends.timeMinutesAgo": "an abbreviated unit, the same for any number",
-    "history.door": "shown only past HISTORY_ROWS_SHOWN (5) rows",
     "history.doorA11yLabel": "shown only past HISTORY_ROWS_SHOWN (5) rows",
     "ladder.roundsLabel": "shown only from PROVISIONAL_ROUNDS (5) rounds",
     "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",

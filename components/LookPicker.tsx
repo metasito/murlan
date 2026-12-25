@@ -9,7 +9,6 @@ import { PictureChoice } from "@/components/parts/PictureChoice";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
 import { MiniTable } from "@/components/table/miniTable";
 import { useSettings } from "@/context/SettingsContext";
-import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { CARD_BACK_IDS, cardBackNameKey, TABLE_FELT_IDS, tableFeltNameKey } from "@/lib/cosmetics";
 import type { Card } from "@/lib/game/gameEngine";
