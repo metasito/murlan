@@ -3,7 +3,7 @@
 // scenarios) registration.
 
 import type { Page } from "@playwright/test";
-import { TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
+import { E2E_NO_FLIGHT_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { it } from "../../../locales/it.ts";
 import { usernameProblem } from "../../../shared/username.ts";
 import { DEFAULT_MATCH_LENGTH, type MatchLength } from "../../../lib/game/gameEngine.ts";
@@ -39,11 +39,14 @@ const HOME_SCREEN_MS = 45_000;
  * every recorded failure was a home-screen click, and why they burned the full
  * timeout rather than arriving late. Seeding the answer the decision reads
  * removes the race instead of racing it faster.
+ *
+ * `flies` lets the menu's camera take its time between home, a room, a page and the table; without it
+ * each is there at once, for a spec that is there for something else.
  */
-export async function openApp(page: Page, baseURL: string): Promise<void> {
-  await page.addInitScript((key: string) => {
-    window.localStorage.setItem(key, "1");
-  }, TUTORIAL_SEEN_KEY);
+export async function openApp(page: Page, baseURL: string, o: { flies?: boolean } = {}): Promise<void> {
+  await page.addInitScript((keys) => {
+    for (const key of keys) window.localStorage.setItem(key, "1");
+  }, o.flies ? [TUTORIAL_SEEN_KEY] : [TUTORIAL_SEEN_KEY, E2E_NO_FLIGHT_KEY]);
   await page.goto(baseURL);
   // `networkidle` is the bundle arriving, not the app being interactive. The one button home always has is.
   await page.getByTestId("home-hero").waitFor({ state: "visible", timeout: HOME_SCREEN_MS });
