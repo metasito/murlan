@@ -123,6 +123,16 @@ describe('Start in the lobby, against the real session', () => {
     await view.unmount();
   });
 
+  it('pressed again while its table opens, deals nothing more and asks nothing about the match it has just dealt', async () => {
+    const view = await mount(<><LobbyScreen /><Probe /></>);
+    await start();
+    await waitFor(() => expect(screen.getByTestId('saved').props.children).toBe('true'));
+    await start();
+    expect(screen.queryByText(locale['lobby.replaceSavedTitle'])).toBeNull();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
   it('cannot be pressed before the stored match has been read', async () => {
     const old = await storeOldMatch();
     const read = holdSavedMatchRead();

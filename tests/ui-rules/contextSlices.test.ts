@@ -105,8 +105,8 @@ const VIA: Record<string, string> = {
 };
 
 const LOCAL: Record<string, string[]> = {
-  useLocalTable: ["gameState", "playCards", "passTurn", "runBotTurn"],
-  useLocalSession: ["setupGame", "resetGame", "hasSavedGame", "resumeGame", "restored", "bootSettled"],
+  useLocalTable: ["gameState", "restored", "playCards", "passTurn", "runBotTurn"],
+  useLocalSession: ["setupGame", "resetGame", "hasSavedGame", "resumeGame", "bootSettled"],
   useLocalMatch: ["match", "startNextRound", "startNewMatch"],
   useLocalExchange: [
     "exchangeAnnouncing", "exchangeAnnounceData", "chooseExchangeCard", "acknowledgeExchange",

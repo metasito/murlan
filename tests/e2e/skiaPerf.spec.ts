@@ -5,6 +5,7 @@ import type { CDPSession, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { botMove, heldTurnTable, playLowest, tableNow } from "./helpers/seededTables";
 import { installVirtualClock, stepThen, stepUntil, STEP_MS } from "./helpers/virtualClock";
+import { PHONE_CPU_RATE } from "./helpers/phones";
 import { countRenders, startRenderCounts, TAKE_RENDER_COUNTS, type RenderCounts } from "./helpers/renderCounters";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { BUDGETS, type WindowBudget } from "./helpers/skiaPerfBudgets";
@@ -12,8 +13,6 @@ import { clothPainted } from "./helpers/tableTrace";
 
 const VIEWPORT = { width: 874, height: 402 };
 const SEED = 1255;
-/** Lighthouse's mobile CPU preset. */
-const PHONE_CPU_RATE = 4;
 const SETTLE = 120;
 const WINDOW = 240;
 /** By frame of the turn's window: the three bots answer the viewer's throw. */
