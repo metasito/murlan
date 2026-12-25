@@ -16,6 +16,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 
 const look = (f: ReturnType<typeof figureOf>) => `${f.hat} ${f.medal[0]}`;
 const distinct = (seats: AtTable[]) => new Set(figuresAt(seats).map(look)).size;
+const HATS = 5;
 const person = (name: string): AtTable => ({ name, type: "human" });
 const bot = (name: string): AtTable => ({ name, type: "bot" });
 
@@ -50,7 +51,7 @@ test("a person is a person whatever they are called, a bot a bot, and a bot in a
 
 test("the players of one phone wear the hats in the order of their seats, whatever they are called", () => {
   const seats = figuresAt(["Arta", "Besa", "Ilir", "Dea"].map(guestAt));
-  assert.deepEqual(seats.map((f) => f.hat), ["crown", "horns", "nightcap", "crown"]);
+  assert.deepEqual(seats.map((f) => f.hat), ["crown", "horns", "nightcap", "cone"]);
   assert.deepEqual(figuresAt(["a", "b", "c", "d"].map(guestAt)), seats);
 });
 
@@ -64,10 +65,8 @@ test("the players of one phone, named by the app, differ in every language", () 
 
 test("every hat and every medal is reached", () => {
   const met = Array.from({ length: 500 }, (_, i) => figureOf(`player${i}`));
-  assert.equal(new Set(met.map((f) => `${f.hat} ${f.medal[0]}`)).size, 3 * FigureMedals.length);
+  assert.equal(new Set(met.map((f) => `${f.hat} ${f.medal[0]}`)).size, HATS * FigureMedals.length);
 });
-
-const HATS = 3;
 
 function assertTable(names: string[], people: number) {
   const figures = figuresAt(names.map((name, seat) => (seat < people ? person(name) : bot(name))));

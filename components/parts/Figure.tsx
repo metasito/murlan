@@ -16,11 +16,15 @@ const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
     crown: () => require("../../assets/images/table/bust_right.webp") as number,
     horns: () => require("../../assets/images/table/bust_top.webp") as number,
     nightcap: () => require("../../assets/images/table/bust_left.webp") as number,
+    cone: () => require("../../assets/images/table/bot_cone.webp") as number,
+    topper: () => require("../../assets/images/table/bot_topper.webp") as number,
   },
   person: {
     crown: () => require("../../assets/images/table/person_crown.webp") as number,
     horns: () => require("../../assets/images/table/person_horns.webp") as number,
     nightcap: () => require("../../assets/images/table/person_nightcap.webp") as number,
+    cone: () => require("../../assets/images/table/person_cone.webp") as number,
+    topper: () => require("../../assets/images/table/person_topper.webp") as number,
   },
 };
 
@@ -28,8 +32,8 @@ const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
 const BUST_IN_MEDALS = { w: 100 / 64, h: 116 / 64, x: 50 / 64, y: 80 / 64 };
 /** The middle between its eyes in that picture, from its corner, and the width its eyes are drawn for, all in medals. */
 const EYES: Record<FigureOf["who"], Record<Hat, { x: number; y: number }>> = {
-  bot: { crown: { x: 48 / 64, y: 86.5 / 64 }, horns: { x: 49.5 / 64, y: 86.5 / 64 }, nightcap: { x: 48.7 / 64, y: 86.7 / 64 } },
-  person: { crown: { x: 45.3 / 64, y: 86.3 / 64 }, horns: { x: 55.2 / 64, y: 86 / 64 }, nightcap: { x: 47 / 64, y: 86 / 64 } },
+  bot: { crown: { x: 48 / 64, y: 86.5 / 64 }, horns: { x: 49.5 / 64, y: 86.5 / 64 }, nightcap: { x: 48.7 / 64, y: 86.7 / 64 }, cone: { x: 45.3 / 64, y: 86.3 / 64 }, topper: { x: 55.2 / 64, y: 86 / 64 } },
+  person: { crown: { x: 45.3 / 64, y: 86.3 / 64 }, horns: { x: 55.2 / 64, y: 86 / 64 }, nightcap: { x: 47 / 64, y: 86 / 64 }, cone: { x: 45.3 / 64, y: 86.3 / 64 }, topper: { x: 55.2 / 64, y: 86 / 64 } },
 };
 const EYES_FOR = 60.85 / 64;
 /** Where on the medal a figure's chest stays however large it stands, in medals from the top. */

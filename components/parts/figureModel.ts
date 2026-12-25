@@ -2,8 +2,7 @@ import { BOT_PERSONALITIES } from "../../lib/game/botPersonalities.ts";
 import type { BotDifficulty } from "../../lib/game/gameEngine.ts";
 import { FigureMedals } from "../../lib/tokens.ts";
 
-/** The three hats there are. */
-export type Hat = "crown" | "horns" | "nightcap";
+export type Hat = "crown" | "horns" | "nightcap" | "cone" | "topper";
 
 export interface Figure {
   hat: Hat;
@@ -17,7 +16,7 @@ export interface Figure {
 export const JESTER = "";
 const MASTER: Figure = { hat: "crown", who: "bot", medal: FigureMedals[1] };
 
-const HATS: readonly Hat[] = ["crown", "horns", "nightcap"];
+const HATS: readonly Hat[] = ["crown", "horns", "nightcap", "cone", "topper"];
 
 /** FNV-1a. */
 function hashOf(text: string): number {

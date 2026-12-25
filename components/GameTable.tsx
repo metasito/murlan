@@ -134,7 +134,7 @@ import { useHandOrder } from "@/components/useHandOrder";
 import { useSameCards } from "@/components/useSameCards";
 import { PileLayer, usePileFlight } from "@/components/table/pile";
 import { topPlay } from "@/components/table/trick";
-import { HeldCardArt, warmCardArt } from "@/components/CardView";
+import { HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { BombFlash } from "@/components/table/bombFlash";
 import { PlayWord, playWordOf } from "@/components/table/playWord";
 import { isGrandTier } from "@/components/impact";
@@ -953,10 +953,8 @@ export function GameTable({
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
-  useEffect(() => {
-    warmCardArt();
-    installInputStyles();
-  }, []);
+  useWarmCardArt();
+  useEffect(installInputStyles, []);
   useLandscapeLock();
   const dealMs = deal.endMs - deal.startMs;
   const { feltMs } = deal;
