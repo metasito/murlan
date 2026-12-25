@@ -131,6 +131,7 @@ export function useRoundEnding({
     const from = landed + (match ? MatchEnding : RoundEnding).gain;
     if (performance.now() < from) event([{ kind: "count", ms: countsFor, points }], from + countsFor);
   }, [ended, landed, points, match, reduceMotion, countsFor]);
+  useEffect(() => (ended ? () => withdraw("count") : undefined), [ended]);
 
   useEffect(() => {
     if (ended || !pileEmpty) return;

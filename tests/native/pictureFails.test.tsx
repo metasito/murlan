@@ -42,6 +42,21 @@ it('a picture that never comes is asked for three times and no more', async () =
   expect(screen.getByTestId('figure-initial', all)).toHaveTextContent('B');
 });
 
+it('a word that is fading keeps its own name when the next play is thrown over it', async () => {
+  const landing = makeMutable(NO_LANDING);
+  const at = { centreX: 400, y: 200, h: 66 };
+  const view = await render(<PlayWord play={8} at={at} landing={landing} />);
+  await act(async () => fireLanding(landing, { cards: 8, tier: 'straight', key: 'a', grade: { run: 2, cards: 8, suit: null } }));
+  await pass(320);
+  await view.rerender(<PlayWord play="bomb" at={at} landing={landing} />);
+  await pass(16);
+  const seen = (id: string) => getAnimatedStyle(screen.getByTestId(id, all)).opacity;
+  expect([seen('run-word'), seen('bomb-word')]).toEqual([1, 0]);
+  await act(async () => fireLanding(landing, { cards: 4, tier: 'bomb', key: 'b' }));
+  await pass(320);
+  expect([seen('run-word'), seen('bomb-word')]).toEqual([0, 1]);
+});
+
 it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal straight'], [12, 'run-word', 'Straight 12'], [8, 'run-word', '8']] as const)('a %s is named in plain letters without its moulded word', async (play, picture, name) => {
   const landing = makeMutable(NO_LANDING);
   await render(<PlayWord play={play} at={{ centreX: 400, y: 200, h: 66 }} landing={landing} />);

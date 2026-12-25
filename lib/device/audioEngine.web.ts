@@ -1,7 +1,7 @@
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, takeOf, voiced,
+  BUSES, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, takeOf, voiced,
   type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
@@ -31,7 +31,7 @@ const nodes = {} as Record<Bus, { trim: GainNode; gain: GainNode }>;
 const fetched = new Map<number, Promise<ArrayBuffer | null>>();
 const decoded = new Map<number, Promise<AudioBuffer | null>>();
 const effects = new Map<SoundFile, Effect<AudioBuffer>>();
-const lastVoice = new Map<SoundId, AudioBufferSourceNode>();
+const sent = new SentVoices<AudioBufferSourceNode>();
 const stats = { plays: 0, dropped: 0, rebuilds: 0 };
 
 // A failure forgets itself, so the next gesture asks again.
@@ -144,7 +144,7 @@ export function play(id: SoundId, o: PlayOptions = {}): void {
   source.start(t, offset);
   const until = o.until === undefined ? Infinity : when(c, o.until);
   if (until < t + (effect.buffer.duration - offset) / rate) fadeOut({ source, gain }, Math.max(t, until));
-  lastVoice.set(id, source);
+  sent.add(id, source, t, now);
   stats.plays++;
 }
 
@@ -210,12 +210,7 @@ export function setBusTrim(bus: Bus, gain: number): void {
 }
 
 export function cut(id: SoundId): void {
-  const c = ctx;
-  const source = lastVoice.get(id);
-  if (!c || !source) return;
-  try {
-    source.stop(c.currentTime);
-  } catch {}
+  if (ctx) sent.cut(id, ctx.currentTime);
 }
 
 export function durationMs(id: SoundId): number {

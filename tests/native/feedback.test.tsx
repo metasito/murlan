@@ -175,6 +175,29 @@ describe('feedback', () => {
     expect(effects()[0].stoppedAt).toBeUndefined();
   });
 
+  it('a count taken back stops every tick that has yet to start, and no other', async () => {
+    event([{ kind: 'count', ms: 500, points: 6 }], performance.now() + 700);
+    await settle(400);
+    const now = ctxTime(performance.now());
+    const ticks = effects();
+    const [sounded, ahead] = [ticks.filter((n) => n.startedAt! <= now), ticks.filter((n) => n.startedAt! > now)];
+    expect([sounded.length, ahead.length].every((n) => n > 0)).toBe(true);
+    withdraw('count');
+    expect(ahead.every((n) => n.stoppedAt !== undefined)).toBe(true);
+    expect(sounded.every((n) => n.stoppedAt === undefined)).toBe(true);
+  });
+
+  it('a straight whose landing yields takes the climb to it back as well', async () => {
+    const at = performance.now() + 700;
+    event([{ kind: 'landing', cards: 5, bomb: false, mine: false, stepMs: 60 }], at);
+    await settle();
+    expect(effects().length).toBeGreaterThan(2);
+    const climb = effects();
+    event([{ kind: 'roundOver', outcome: 'won' }], at);
+    await settle();
+    expect(climb.every((n) => n.stoppedAt !== undefined)).toBe(true);
+  });
+
   it('music plays the track the route asks for, once', async () => {
     backgroundMusic('menu');
     backgroundMusic('menu');
