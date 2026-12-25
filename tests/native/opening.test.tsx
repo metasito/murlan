@@ -7,6 +7,7 @@ import { Text } from 'react-native';
 import { openingChunk } from '@/components/openingChunk';
 import { renderApp } from './harness/renderApp';
 import { setStoredMotion } from './harness/env';
+import * as feedback from '@/lib/device/feedback';
 
 let mockPath = '/';
 jest.mock('expo-router', () => ({ usePathname: () => mockPath, router: { push: jest.fn() } }));
@@ -129,13 +130,30 @@ describe('the opening', () => {
     await r.unmount();
   });
 
-  it('only fades for a player who asked for less motion', async () => {
+  it('sounds once, when the logo has landed', async () => {
+    const event = jest.spyOn(feedback, 'event');
+    const r = await open();
+    await wait(100);
+    await act(async () => film!.onStart());
+    await act(async () => film!.onReveal());
+    expect(event).not.toHaveBeenCalled();
+    await act(async () => film!.onEnd());
+    await wait(600);
+    expect(event.mock.calls).toEqual([[[{ kind: 'opening' }]]]);
+    event.mockRestore();
+    await r.unmount();
+  });
+
+  it('only fades, in silence, for a player who asked for less motion', async () => {
+    const event = jest.spyOn(feedback, 'event');
     await setStoredMotion('on');
     const r = await open();
     await wait(100);
     expect(stage()).toBe('done');
     await wait(400);
     expect(film_()).toBeNull();
+    expect(event).not.toHaveBeenCalled();
+    event.mockRestore();
     await r.unmount();
   });
 });

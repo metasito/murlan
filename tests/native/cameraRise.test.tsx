@@ -5,9 +5,11 @@ import { act, renderHook } from '@testing-library/react-native';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
-import { CAMERA_MS } from '@/components/parts/camera';
+import { CAMERA_MS, PAGE_MS } from '@/components/parts/camera';
 import { riseInto } from '@/components/rooms/flightPlan';
 import { useCamera } from '@/components/rooms/useCamera';
+import * as feedback from '@/lib/device/feedback';
+import { setMotion } from './harness/env';
 
 beforeEach(() => void jest.useFakeTimers());
 afterEach(() => void jest.useRealTimers());
@@ -43,4 +45,24 @@ it('stands in the card from the first render of a home that is looked at from th
 it('is at rest in a home nobody came back to from a table', async () => {
   const camera = await renderHook(() => useCamera(true, true, () => {}));
   expect([camera.result.current.flight.heading.get(), camera.result.current.flight.to.get()]).toEqual([1, 'room']);
+});
+
+it('is heard once a flight, and never by a player who asked for less motion', async () => {
+  const event = jest.spyOn(feedback, 'event');
+  const camera = await renderHook(() => useCamera(true, true, () => {}));
+  await act(async () => camera.result.current.dive('offline', () => {}));
+  await act(async () => void jest.advanceTimersByTime(PAGE_MS.in + 200));
+  expect(event.mock.calls).toEqual([[[{ kind: 'camera', ms: PAGE_MS.in }]]]);
+  await camera.unmount();
+
+  event.mockClear();
+  await setMotion('on');
+  const calm = await renderHook(() => useCamera(true, true, () => {}));
+  const open = jest.fn();
+  await act(async () => calm.result.current.dive('offline', open));
+  await act(async () => calm.result.current.enter('online'));
+  await act(async () => void jest.advanceTimersByTime(2000));
+  expect(open).toHaveBeenCalled();
+  expect(event).not.toHaveBeenCalled();
+  event.mockRestore();
 });
