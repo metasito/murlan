@@ -12,13 +12,13 @@ import path from "node:path";
 import { CardBacks, CardFaceGradient, CardGloss, TableLook } from "../lib/tokens.ts";
 import { SPOT_STOPS } from "../components/table/glossStops.ts";
 import { foilGlintColor } from "../components/table/cardGloss.ts";
-import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "../components/cardFaceModel.ts";
+import { BAKED, CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "../components/cardFaceModel.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.resolve(process.argv[2] ?? path.join(repoRoot, "assets", "images", "cards"));
 
 // @1x covers a card drawn at up to twice the table's base scale.
-const BASE_SCALE = 2;
+const BASE_SCALE = BAKED.table;
 const DENSITIES = [["", 1], ["@2x", 2], ["@3x", 3]];
 const QUALITY = 90;
 const GRAIN = 4;
@@ -205,9 +205,10 @@ for (const [name, w, h, produce] of jobs) {
   }
 }
 
-/** One back shown as a page's subject: a single density, three times the table's sharpest. */
-const LARGE_SCALE = BASE_SCALE * 9;
+/** The same for a card drawn past the table's own size, each in a single density. */
 mkdirSync(path.join(outDir, "large"), { recursive: true });
-for (const [id, spec] of Object.entries(CardBacks)) {
-  writeFileSync(path.join(outDir, "large", `back_${id}.webp`), render(CARD_BACK_W(LARGE_SCALE), CARD_BACK_H(LARGE_SCALE), drawBack(spec, LARGE_HAT), 0));
-}
+const large = (name, w, h, draw, grain) => writeFileSync(path.join(outDir, "large", `${name}.webp`), render(w, h, draw, grain));
+for (const [id, spec] of Object.entries(CardBacks)) large(`back_${id}`, CARD_BACK_W(BAKED.largeBack), CARD_BACK_H(BAKED.largeBack), drawBack(spec, LARGE_HAT), 0);
+const [stockW, stockH] = [CARD_W(BAKED.largeStock), CARD_H(BAKED.largeStock)];
+large("stock", stockW, stockH, drawStock, GRAIN);
+for (const [name, lost] of Object.entries(HELD_LOST)) large(name, stockW, stockH * HELD_LENGTH, drawHeldStock(lost), GRAIN);
