@@ -163,6 +163,9 @@ function timeoutsAsked(file: string, text: string): { expr: string; why: string;
 
 const script = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts.test as string;
 
+/** The suites' own reporter prints nothing of a file that passed, and the leak check counts what each file printed. */
+const heard = (argv: string[]) => argv.map((a) => (a.endsWith("/results-failures-reporter.mjs") ? "--test-reporter=spec" : a));
+
 /** Only what a child needs to find node and a temp dir: whatever else the parent's run was given (a shard, a context) is not the planted run's. */
 const CHILD_ENV_KEYS = ["PATH", "HOME", "USERPROFILE", "TMPDIR", "TEMP", "TMP", "SystemRoot", "SYSTEMROOT", "LANG", "LC_ALL"];
 const scrubbedEnv = (extra: Record<string, string> = {}): NodeJS.ProcessEnv => {
@@ -399,7 +402,7 @@ describe("a test file that hangs on its way out fails npm test by name", () => {
     const { dir, glob } = planted({ "hangsOnExit.test.mjs": hangsOnExit, "exits.test.mjs": passes });
     try {
       const env = { ...quiet(), MURLAN_TEST_FILE_DEADLINE_MS: "2000", MURLAN_TEST_RUN_IDLE_MS: "15000", MURLAN_TEST_EXIT_GRACE_MS: "1000" };
-      const { code, out } = await run([...script.split(" ").slice(1, -1), glob], env, 2);
+      const { code, out } = await run([...heard(script.split(" ").slice(1, -1)), glob], env, 2);
       assert.equal(code, 1, out);
       assert.match(out, /hangsOnExit\.test\.mjs: hung after its tests finished, killed 1s into its exit/);
       assert.doesNotMatch(out, /exits\.test\.mjs: hung/);
@@ -800,10 +803,8 @@ describe("a test file that passed always exits", () => {
       const env = scrubbedEnv();
       for (const [where, routed] of runs) {
         assert.equal(routed.length, 1, `${where} is not one routed run`);
-        // The suites' reporter prints nothing for a file that passed, the leak check's count included.
-        const argv = argvOf(routed[0]).map((a) => (a.endsWith("/results-failures-reporter.mjs") ? "--test-reporter=spec" : a));
         const run = await new Promise<{ code: unknown; out: string }>((resolve) =>
-          execFile(process.execPath, [...argv, probe], { cwd: repoRoot, env, timeout: 60_000 }, (err, stdout, stderr) =>
+          execFile(process.execPath, [...heard(argvOf(routed[0])), probe], { cwd: repoRoot, env, timeout: 60_000 }, (err, stdout, stderr) =>
             resolve({ code: err ? err.code : 0, out: stdout + stderr })
           )
         );
