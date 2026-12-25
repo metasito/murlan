@@ -196,7 +196,7 @@ export const en = {
   "settings.viewGame": "Game",
   "settings.viewAccount": "Account",
   "settings.viewHelp": "Help",
-  "settings.tutorialAgain": "Play the tutorial again",
+  "settings.tutorialAgain": "Replay the tutorial",
   "settings.guest": "Guest",
   "settings.noAccount": "No account",
   "settings.signInWhy": "With an account you play online, find your friends and keep your medals.",

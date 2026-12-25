@@ -2,19 +2,18 @@ import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MenuButton } from "@/components/MenuButton";
-import { nameFit } from "@/components/nameFit";
 import { ASIDE_GAP, type Page } from "@/components/pageFrame";
 import { CardFan } from "@/components/parts/CardFan";
 import { JESTER } from "@/components/parts/figureModel";
 import { frameWidth } from "@/components/parts/Frame";
-import { Portrait } from "@/components/parts/Portrait";
+import { Portrait, PortraitName } from "@/components/parts/Portrait";
+import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
-import { Sunk } from "@/components/parts/Track";
 import { useTextRoom } from "@/components/textRoom";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import type { Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, IconSize, Menu, Radius, Spacing, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, Menu, Spacing, Type } from "@/lib/theme";
 
 export interface SettingsAction {
   icon: React.ReactElement;
@@ -35,7 +34,7 @@ const WORDS = { alone: 17, shared: 15, narrow: FontSize.sm };
 const FINAL_W = 190;
 /** A key narrower than this has less air beside its icon. */
 const NARROW = 124;
-const PLATE_H = 58;
+const PLATE_H = UNDER_FRAME.gap + (UNDER_FRAME.name + UNDER_FRAME.line) * UNDER_FRAME.leading;
 const PORTRAIT_UPRIGHT = 92;
 const GOLD_H = 56;
 const INVITE_W = 360;
@@ -80,18 +79,17 @@ export function AccountKeys({ page, user, rows, last, onSignIn }: { page: Page; 
   const { t } = useTranslation();
   const text = useTextRoom();
   const { lying } = page;
-  const w = lying ? frameWidth(page, PLATE_H * text + Spacing.wide + SIDE) : PORTRAIT_UPRIGHT;
+  const w = lying ? frameWidth(page, PLATE_H * text + SIDE) : PORTRAIT_UPRIGHT;
   const plate = lying ? page.w : page.across - w - Spacing.wide;
   const who = user?.username ?? t("settings.guest");
   const state = user ? user.email || t("settings.signedIn") : t("settings.noAccount");
   const lastH = KEY.least * text;
   return (
     <View style={beside(page)}>
-      <View testID="settings-whose" style={[styles.whose, !lying && styles.beside, lying && { height: page.h - SIDE }]} {...a11yGroup(`${who}, ${state}`)}>
+      <View testID="settings-whose" style={[styles.whose, lying ? styles.standing : styles.beside, lying && { height: page.h - SIDE }]} {...a11yGroup(`${who}, ${state}`)}>
         <Portrait name={user?.username ?? JESTER} w={w} />
-        <View style={[styles.plate, { width: plate, minHeight: PLATE_H * text }]} {...a11yHidden()}>
-          <Sunk corner={Radius.md} />
-          <Text numberOfLines={1} style={[styles.name, { fontSize: nameFit(who, plate - 2 * Spacing.cosy, FontSize.lg) }]}>{who}</Text>
+        <View style={[styles.under, { width: plate }]} {...a11yHidden()}>
+          <PortraitName name={who} room={plate} />
           <Text numberOfLines={1} ellipsizeMode="middle" style={styles.state}>{state}</Text>
         </View>
       </View>
@@ -150,9 +148,9 @@ const styles = StyleSheet.create({
   upright: { gap: Spacing.lg },
   whose: { alignItems: "center", justifyContent: "center", gap: Spacing.wide },
   beside: { flexDirection: "row" },
-  plate: { justifyContent: "center", paddingHorizontal: Spacing.cosy, paddingVertical: Spacing.sm },
-  name: { fontFamily: Font.title, color: Menu.words, textAlign: "center" },
-  state: { ...Type.body, color: Colors.text, textAlign: "center" },
+  standing: { gap: UNDER_FRAME.gap },
+  under: { alignItems: "center" },
+  state: { ...Type.body, lineHeight: UNDER_FRAME.line * UNDER_FRAME.leading, color: Colors.text, textAlign: "center" },
   keys: { gap: Spacing.sm },
   row: { flexDirection: "row", gap: Spacing.sm },
   last: { flexDirection: "row", justifyContent: "flex-end", paddingTop: Spacing.sm },

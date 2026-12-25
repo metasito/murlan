@@ -9,11 +9,11 @@ import { IconButton } from "@/components/IconButton";
 import { LookGround, lookFits, LookStage } from "@/components/LookTable";
 import { MenuButton } from "@/components/MenuButton";
 import { MenuLayout } from "@/components/MenuLayout";
-import { nameFit } from "@/components/nameFit";
 import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Panel } from "@/components/Panel";
 import { frameWidth } from "@/components/parts/Frame";
 import { OwnCard } from "@/components/parts/OwnCard";
+import { PortraitName } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
 import { Placing } from "@/components/PlaceMedal";
@@ -50,8 +50,6 @@ const NUMBERS = "numbers";
 const NAME_H = 56;
 /** What a card as high as the page leaves under itself: its shadow falls further than the name does. */
 const SHADE_H = 68;
-/** Its face is wider than the one names are fitted for. */
-const NAME_FACE = 0.85;
 /** The key to an account, small in the title row. */
 const SIGN_IN = { w: 176, words: 14 };
 /** The three things beside the card, or under it upright. */
@@ -207,9 +205,7 @@ function Own({ username, drawn, page, onRename }: { username: string; /** The na
       <OwnCard name={drawn} back={cardBack} w={w} label={t("profile.turnCardA11yLabel")} />
       <View style={styles.named}>
         <View style={styles.name} {...a11yGroup(t("profile.loggedInAs", { username }))}>
-          <Text style={[styles.username, { fontSize: nameFit(drawn, (room - TOUCH_TARGET_MIN - Spacing.sm) * NAME_FACE, Type.heading.fontSize) }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
-            {drawn}
-          </Text>
+          <View {...a11yHidden()}><PortraitName name={drawn} room={room - TOUCH_TARGET_MIN - Spacing.sm} /></View>
         </View>
         {onRename && <IconButton name="pencil-outline" label={t("profile.renameA11yLabel")} onPress={onRename} testID="btn-rename" />}
       </View>
@@ -394,7 +390,6 @@ const styles = StyleSheet.create({
   own: { alignItems: "center" },
   named: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.sm, maxWidth: "100%", height: NAME_H },
   name: { flexShrink: 1 },
-  username: Type.heading,
   signIn: { width: SIGN_IN.w, height: TOUCH_TARGET_MIN },
   known: { flex: 1 },
   label: { ...Type.body, color: Colors.text },

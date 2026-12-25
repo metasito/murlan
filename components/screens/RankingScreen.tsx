@@ -9,7 +9,8 @@ import { MenuLayout } from "@/components/MenuLayout";
 import { nameStep, nameFits, nameWidth } from "@/components/nameFit";
 import { ASIDE_GAP, HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";
-import { Portrait } from "@/components/parts/Portrait";
+import { Portrait, PortraitName } from "@/components/parts/Portrait";
+import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { Slab } from "@/components/parts/Slab";
 import { STRIP, Strip, StripList, useStripH } from "@/components/parts/Strip";
 import { Track } from "@/components/parts/Track";
@@ -35,9 +36,7 @@ const PODIUM_W = { share: 0.42, small: 0.46, smallTo: 640 };
 const STAND = [1, 0, 2] as const;
 /** The step under each, and the medal set in it. */
 const STEPS = [{ h: 82, medal: 34 }, { h: 68, medal: 30 }, { h: 58, medal: 26 }] as const;
-const NAME_H = 24;
-/** A name on the podium has its own column, and a little of the gap on either side. */
-const PODIUM_NAME_LEAST = 12;
+const NAME_H = UNDER_FRAME.gap + UNDER_FRAME.name * UNDER_FRAME.leading;
 const NAME_OUT = Spacing.xxs;
 /** A figure's hat stands this much of its frame's width out of it. */
 const HAT = 0.1;
@@ -91,7 +90,7 @@ function Podium({ entries, selfId, size: { column, face } }: { entries: readonly
         const portrait = entry && (
           <View style={[styles.framed, { width: column }]}>
             <Portrait name={entry.username} w={face} />
-            <Text numberOfLines={1} style={[styles.podiumName, { width: nameW, maxWidth: nameW, height: NAME_H * text, fontSize: nameStep(entry.username, nameW, FontSize.md, PODIUM_NAME_LEAST) }]} {...a11yHidden()}>{entry.username}</Text>
+            <View style={[styles.podiumName, { minHeight: NAME_H * text }]} {...a11yHidden()}><PortraitName name={entry.username} room={nameW} /></View>
           </View>
         );
         return (
@@ -294,7 +293,7 @@ const styles = StyleSheet.create({
   fills: { flexShrink: 1 },
   podium: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.sm },
   framed: { alignItems: "center" },
-  podiumName: { ...Type.bodyStrong, marginHorizontal: -NAME_OUT, textAlign: "center", textAlignVertical: "center", lineHeight: NAME_H },
+  podiumName: { marginHorizontal: -NAME_OUT, paddingTop: UNDER_FRAME.gap },
   step: { justifyContent: "center", borderBottomLeftRadius: Radius.sm, borderBottomRightRadius: Radius.sm },
   podiumRating: { fontSize: FontSize.lg, minWidth: 0, textAlign: "center" },
   strip: { paddingRight: STRIP.end, gap: Spacing.xs },

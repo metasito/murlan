@@ -226,7 +226,7 @@ export const sq: Record<keyof typeof en, string> = {
   "settings.motionFull": "Të plota",
   "settings.motionA11yLabel": "Sasia e animacionit",
   "settings.turnClock": "Koha e radhës",
-  "settings.turnClockSubtitle": "Vetëm kundër bot-ëve",
+  "settings.turnClockSubtitle": "Vetëm me bot-ë",
   "settings.turnClockStandard": "Standarde",
   "settings.turnClockRelaxed": "E qetë",
   "settings.turnClockOff": "Pa kohë",

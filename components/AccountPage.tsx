@@ -4,19 +4,23 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { FieldInput, FormField } from "@/components/FormField";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { MenuLayout } from "@/components/MenuLayout";
-import { ASIDE_GAP, usePage, type Page } from "@/components/pageFrame";
+import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Comes } from "@/components/PageRoom";
 import type { Mood } from "@/components/parts/Eyes";
 import { JESTER } from "@/components/parts/figureModel";
 import { frameWidth } from "@/components/parts/Frame";
 import { Portrait } from "@/components/parts/Portrait";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { useTextRoom } from "@/components/textRoom";
 import { a11yGroup, a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, FontSize, Hold, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const COLUMN = { one: 400, two: 540 };
-const FACE_UPRIGHT = 84;
+/** Upright the face stands over the form as large as that leaves it, and only on a short window beside the words. */
+const FACE_UPRIGHT = { beside: 84, over: 110 };
+/** What a form of two fields takes with its words and keys, and one of three. */
+const FORM_H = { two: 290, three: 390 };
 /** A page lying down this low has its keys, and a form of three fields or more its fields, beside each other. */
 const LOW = 270;
 const LINE_H = 24;
@@ -37,12 +41,15 @@ function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {
  * Every screen about an account: whose it is, large, and beside them in the room itself what is asked, in one column.
  * `words` is what the figure says about it, and `lines` what those may come to, so that nothing moves as they change; `wide` a column with room for two fields side by side.
  */
-export function AccountPage({ title, tabs, room, name = "", mood, words, alert = false, lines = 1, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; /** The words are why the form was refused. */ alert?: boolean; lines?: number; wide?: boolean; children: ReactNode }) {
+export function AccountPage({ title, tabs, room, name = "", mood, words, alert = false, lines = 1, three = false, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; /** The words are why the form was refused. */ alert?: boolean; lines?: number; /** The form has three fields. */ three?: boolean; wide?: boolean; children: ReactNode }) {
   const page = usePage();
-  const { lying, spare } = page;
+  const { lying, spare, w, h } = page;
+  const text = useTextRoom();
+  const over = frameWidth({ w, h: h - (tabs ? HEADER_TABS_H : 0) }, (three ? FORM_H.three : FORM_H.two) * text);
+  const large = !lying && over >= FACE_UPRIGHT.over;
   const said = words !== undefined && (
-    <View style={[styles.says, { minHeight: lines * LINE_H }, !lying && styles.wordsBeside]}>
-      <Text style={styles.words} accessibilityRole={alert ? "alert" : undefined} accessibilityLiveRegion={alert ? "polite" : undefined}>{words}</Text>
+    <View style={[styles.says, { minHeight: lines * LINE_H }, !lying && !large && styles.wordsBeside]}>
+      <Text style={[styles.words, large && styles.wordsUnder]} accessibilityRole={alert ? "alert" : undefined} accessibilityLiveRegion={alert ? "polite" : undefined}>{words}</Text>
     </View>
   );
   return (
@@ -53,8 +60,8 @@ export function AccountPage({ title, tabs, room, name = "", mood, words, alert =
         ) : null}
         <Comes beat="board" style={[styles.column, { maxWidth: wide ? COLUMN.two : COLUMN.one }, !lying && styles.columnUpright]}>
           {lying ? said : (
-            <View style={styles.introduced}>
-              <Face name={name} mood={mood} w={FACE_UPRIGHT} />
+            <View style={large ? styles.over : styles.introduced}>
+              <Face name={name} mood={mood} w={large ? over : FACE_UPRIGHT.beside} />
               {said}
             </View>
           )}
@@ -135,6 +142,8 @@ const styles = StyleSheet.create({
   column: { flexGrow: 1, flexShrink: 1, gap: Spacing.sm },
   columnUpright: { flexGrow: 0, width: "100%", alignSelf: "center" },
   introduced: { flexDirection: "row", alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
+  over: { alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
+  wordsUnder: { textAlign: "center" },
   words: { fontFamily: Font.title, fontSize: FontSize.lg, lineHeight: LINE_H, color: Menu.words },
   says: { justifyContent: "flex-end" },
   wordsBeside: { flex: 1, justifyContent: "center" },
