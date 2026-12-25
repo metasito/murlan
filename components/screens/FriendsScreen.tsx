@@ -11,7 +11,7 @@ import { MenuLayout } from "@/components/MenuLayout";
 import { ModalBanner } from "@/components/ModalBanner";
 import { usePage } from "@/components/pageFrame";
 import { Note } from "@/components/parts/Note";
-import { PlayerMenu } from "@/components/PlayerMenu";
+import { PlayerSheet, type PlayerStep } from "@/components/PlayerMenu";
 import { PresenceDot } from "@/components/PresenceDot";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
@@ -288,6 +288,12 @@ export function FriendsScreen() {
 
   const searchEmpty = !searchQuery.trim();
   const [showBlocked, setShowBlocked] = useState(false);
+  const [about, setAbout] = useState<{ player: SearchResult; friend: boolean } | null>(null);
+  const [step, setStep] = useState<PlayerStep | null>(null);
+  function show(player: SearchResult, first: "menu" | "record") {
+    setAbout({ player, friend: first === "record" });
+    setStep(first);
+  }
   const page = usePage();
   const text = useTextRoom();
 
@@ -319,20 +325,14 @@ export function FriendsScreen() {
   const figures = (
     <>
       {searchResult && (
-        <PlayerMenu
-          player={searchResult}
-          onBlocked={clearSearch}
-          figure={(open) => (
-            <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: open }}>
-              <FrameKey
-                label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
-                words={t("friends.add")}
-                disabled={addLoading}
-                onPress={handleSendRequestToFound}
-              />
-            </FriendFigure>
-          )}
-        />
+        <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
+          <FrameKey
+            label={t("friends.sendRequestA11yLabel", { username: searchResult.username })}
+            words={t("friends.add")}
+            disabled={addLoading}
+            onPress={handleSendRequestToFound}
+          />
+        </FriendFigure>
       )}
       {gameInvites.map((invite) => (
         <FriendFigure key={invite.roomCode} name={invite.from} w={w} words={t("friends.roomLabel", { code: invite.roomCode })}>
@@ -350,27 +350,19 @@ export function FriendsScreen() {
       ))}
       {[...online, ...friends.filter((friend) => !onlineIds.has(friend.id))].map((friend) => {
         const here = onlineIds.has(friend.id);
-        const ask = here ? () => invite(friend.id) : undefined;
         const status = here ? t("friends.online") : t("friends.seenAgo", { time: relativeTime(friend.lastSeen, t, tn) });
         return (
-          <PlayerMenu
+          <FriendFigure
             key={friend.id}
-            player={friend}
-            onRemoveFriend={() => removeMutation.mutate(friend.id)}
-            onInvite={ask}
-            figure={(open) => (
-              <FriendFigure
-                name={friend.username}
-                w={w}
-                away={!here}
-                words={here ? status : relativeTimeLine(friend.lastSeen, t, tn)}
-                mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
-                open={{ label: t("friendRecord.openA11yLabel", { username: friend.username, status }), testID: "friend-row", onPress: open }}
-              >
-                {ask && <FrameKey plain={urgent !== "invite"} label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={ask} />}
-              </FriendFigure>
-            )}
-          />
+            name={friend.username}
+            w={w}
+            away={!here}
+            words={here ? status : relativeTimeLine(friend.lastSeen, t, tn)}
+            mark={here && <PresenceDot testID="friend-online-mark" size={ONLINE_DOT} online />}
+            open={{ label: t("friendRecord.openA11yLabel", { username: friend.username, status }), testID: "friend-row", onPress: () => show(friend, "record") }}
+          >
+            {here && <FrameKey plain={urgent !== "invite"} label={t("room.inviteA11yLabel", { username: friend.username })} words={t("room.invite")} onPress={() => invite(friend.id)} />}
+          </FriendFigure>
         );
       })}
       {sentRequests.map((r) => (
@@ -461,6 +453,17 @@ export function FriendsScreen() {
         </View>
       ) : (
         <View style={[styles.places, styles.columns]}>{figures}</View>
+      )}
+      {about && (
+        <PlayerSheet
+          key={about.player.id}
+          player={about.player}
+          step={step}
+          onStep={setStep}
+          onBlocked={about.friend ? undefined : clearSearch}
+          onRemoveFriend={about.friend ? () => removeMutation.mutate(about.player.id) : undefined}
+          onInvite={about.friend && onlineIds.has(about.player.id) ? () => invite(about.player.id) : undefined}
+        />
       )}
       <AppModal visible={showBlocked && blocked.length > 0} onRequestClose={() => setShowBlocked(false)} onBackdropPress={() => setShowBlocked(false)} accessibilityLabel={t("friends.sectionBlocked")}>
         <View style={dialogBackdrop} pointerEvents="box-none">

@@ -286,9 +286,7 @@ for (const size of SIZES) {
     await page.getByRole("button", { name: "Guarda" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Stanza non trovata" })).toBeVisible();
     await settled(page, 1500);
-    await sweepSizes(page, "online lobby, error banner", [], [copy["common.close"]]);
-    await page.getByRole("button", { name: copy["common.close"] }).click();
-    await settled(page, 1500);
+    await sweepSizes(page, "online lobby, no such room", [], ["Guarda"]);
 
     // The waiting room carries the most controls of any menu screen, and it lays them out
     // differently in each orientation.

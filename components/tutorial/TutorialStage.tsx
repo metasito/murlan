@@ -1,6 +1,6 @@
-import React, { useEffect, useState, type ReactNode } from "react";
+import React, { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
 import { CardView, HeldCardArt, warmCardArt } from "@/components/CardView";
@@ -52,7 +52,10 @@ const DEALT_APART = 18;
 /** What the lesson has to say now: one thing at a time. */
 export interface Said {
   text: string;
-  tone: "asks" | "right" | "wrong";
+  /** `other`: a play the table would take, though not the one that is asked for. */
+  tone: "asks" | "right" | "other" | "wrong";
+  /** What it is about is still on its way to the cloth. */
+  waits?: boolean;
 }
 
 export interface StageKey {
@@ -106,18 +109,23 @@ function Holding({ at, children }: { at: Held; children: ReactNode }) {
 }
 
 /** The lesson's one sentence: what to do, or how it went. */
-function Words({ said, layout: { words, k } }: { said: Said; layout: StageLayout }) {
+function Words({ said, landing, layout: { words, k } }: { said: Said; landing: SharedValue<LandingSignal>; layout: StageLayout }) {
+  const { waits = false } = said;
+  const asked = useSharedValue(-1);
+  useLayoutEffect(() => asked.set(landing.get().seq), [asked, landing]);
+  const shown = useAnimatedStyle(() => ({ opacity: !waits || (asked.get() >= 0 && landing.get().seq > asked.get()) ? 1 : 0 }));
   const answer = said.tone !== "asks";
   const size = WORDS * Math.max(1, k);
   return (
-    <View pointerEvents="box-none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }]}>
+    <Animated.View pointerEvents="box-none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }, shown]}>
       <Slab k={k} style={[styles.plate, { gap: Spacing.sm * k, paddingHorizontal: Spacing.md * k, paddingVertical: Spacing.sm * k }]}>
-        {answer && <Mark of={said.tone === "right" ? "done" : "failed"} />}
+        {said.tone === "right" && <Mark of="done" />}
+        {said.tone === "wrong" && <Mark of="failed" />}
         <ScrollView testID={answer ? "tutorial-answer" : "tutorial-asks"} style={[styles.lines, { maxHeight: words.most }]} {...a11yHidden()}>
           <Text style={[styles.said, { fontSize: size, lineHeight: size * LEADING }]}>{said.text}</Text>
         </ScrollView>
       </Slab>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -255,7 +263,7 @@ export function TutorialStage({
           );
         })}
       </View>
-      <Words said={said} layout={layout} />
+      <Words key={said.text} said={said} landing={landing} layout={layout} />
       {pass && <PassKey box={keys.pass} k={k} action={pass} />}
       <PlayKey box={keys.play} k={k} clockSeconds={clockSeconds} action={play} />
       <A11yStatus label={said.text} role={said.tone === "wrong" ? "alert" : "text"} />

@@ -30,7 +30,7 @@ import { noticeBox, stackedHeight, tableNoteKind } from "../../components/table/
 import { linkLines, noticeWidth, type NoticeContent } from "../../components/table/noticeWidth.ts";
 import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
-import { transportPlan, MIN_SCRUB_W } from "../../components/replayDock.ts";
+import { transportSize } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
 import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, seatLines, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
@@ -266,39 +266,25 @@ test("the widest deal the table is laid out for is the widest the engine deals",
   assert.equal(WIDEST_DEAL, Math.max(...([2, 3, 4] as const).map((seats) => Math.max(...dealCards(seats).hands.map((h) => h.length)))));
 });
 
-describe("the replay dock", () => {
-  const DOCK_WINDOWS = [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const;
-  for (const [width, height] of DOCK_WINDOWS) {
-    test(`${width}×${height}: below the pile, clear of every side seat, and the scrub bar keeps its width`, () => {
+describe("the table over the replay's bar", () => {
+  for (const [width, windowH] of [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const) {
+    test(`${width}×${windowH}: every play clears the watched hand, and every seat stands over the bar`, () => {
+      const height = windowH - transportSize({ width, height: windowH, bottom: 0 }).h;
       const l = phoneTable(width, height, NO_INSETS);
-      const pileBottom = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2;
-      assert.ok(l.dock.y >= pileBottom - 1e-6, `the dock starts ${pileBottom - l.dock.y} above the pile's foot`);
       const size = handCardSize(l.scale, false, true);
       const watched = layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, n) => String(n)), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: Infinity });
-      const over = l.handZone.y + l.handZone.h - watched.reach - (l.dock.y + l.dock.h);
-      assert.ok(Math.abs(over - PILE_HAND_GAP * l.scale) < 1e-6, `the dock stands ${over} above the watched hand`);
-      for (const side of ["left", "right"] as const) {
-        const seat = l.seats[side];
-        const apart = l.dock.y >= seat.y + seat.h || l.dock.y + l.dock.h <= seat.y;
-        assert.ok(apart, `the dock overlaps the ${side} seat`);
+      const backs = l.handZone.y + l.handZone.h - watched.reach;
+      const [w, h] = [CARD_W(l.scale * FIELD_SCALE), CARD_H(l.scale * FIELD_SCALE)];
+      for (let n = 1; n <= WIDEST_DEAL; n++) {
+        for (const slot of pileSlots(n, w, l.frame.fieldRoomW, h)) {
+          const r = (slot.rot * Math.PI) / 180;
+          const foot = l.anchors.pile.y + slot.y + (h * Math.cos(r) + w * Math.abs(Math.sin(r))) / 2;
+          assert.ok(backs >= foot - 1e-6, `${n} cards: a card's corner reaches ${foot - backs} into the watched hand`);
+        }
       }
-      assert.ok(l.dock.y >= l.topBand.y + l.topBand.h - 1e-6, "the dock is clear of the top seat's band");
-      assert.ok(transportPlan(l.dock.w).scrubW >= MIN_SCRUB_W, `the scrub bar is ${transportPlan(l.dock.w).scrubW} wide`);
+      for (const side of ["left", "right"] as const) assert.ok(l.seats[side].y + l.seats[side].h <= height, `the ${side} seat reaches under the bar`);
+      assert.ok(l.buttons.passa.y + l.buttons.passa.h <= height, "the watched player's name reaches under the bar");
     });
-  }
-});
-
-test("the dock clears the pile's cards at every turn pileSlots gives them, up to the widest play", () => {
-  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const) {
-    const l = phoneTable(width, height, NO_INSETS);
-    const [w, h] = [CARD_W(l.scale * FIELD_SCALE), CARD_H(l.scale * FIELD_SCALE)];
-    for (let n = 1; n <= WIDEST_DEAL; n++) {
-      for (const slot of pileSlots(n, w, l.frame.fieldRoomW, h)) {
-        const r = (slot.rot * Math.PI) / 180;
-        const foot = l.anchors.pile.y + slot.y + (h * Math.cos(r) + w * Math.abs(Math.sin(r))) / 2;
-        assert.ok(l.dock.y >= foot - 1e-6, `${width}×${height}, ${n} cards: a card's corner reaches ${foot - l.dock.y} into the dock`);
-      }
-    }
   }
 });
 

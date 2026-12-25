@@ -38,7 +38,6 @@ const LEGACY: Record<string, number | { n: number; why: string }> = {
   "tests/e2e/profileSignedOut.spec.ts": 1,
   "tests/e2e/resultCutout.spec.ts": 1,
   "tests/e2e/seatFans.spec.ts": 3,
-  "tests/e2e/tutorialSkip.spec.ts": 1,
   "tests/e2e/webPerf.spec.ts": 7,
 };
 

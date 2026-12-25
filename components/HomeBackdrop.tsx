@@ -27,17 +27,17 @@ export function warmRooms(): void {
 const seen = new Set<HomeMode>();
 
 /** Its own plain colour, which needs nothing from the network, and its picture over that once it is in. */
-function Room({ mode, index, turn, pictured }: { mode: HomeMode; index: number; turn: SharedValue<number>; pictured: boolean }) {
+function Room({ mode, index, turn, front, pictured }: { mode: HomeMode; index: number; turn: SharedValue<number>; front: boolean; pictured: boolean }) {
   const covers = useAnimatedStyle(() => ({ opacity: roomSeen(index, turn.get()) }));
   return (
     <Animated.View testID={`home-wall-${mode}`} style={[StyleSheet.absoluteFill, covers]}>
       <LinearGradient colors={Menu.room[mode]} start={LEFT} end={CORNER} style={StyleSheet.absoluteFill} />
-      {pictured && <RoomPicture mode={mode} />}
+      {pictured && <RoomPicture mode={mode} front={front} />}
     </Animated.View>
   );
 }
 
-function RoomPicture({ mode }: { mode: HomeMode }) {
+function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
   const reduceMotion = usePrefersReducedMotion();
   const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
   const shown = useAnimatedStyle(() => ({ opacity: picture.get() }));
@@ -52,7 +52,7 @@ function RoomPicture({ mode }: { mode: HomeMode }) {
       onError={onError}
       onLoad={() => {
         onLoad?.();
-        if (!seen.has(mode)) picture.set(withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }));
+        if (!seen.has(mode)) picture.set(!front ? 1 : withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }));
         seen.add(mode);
       }}
     />
@@ -72,7 +72,7 @@ export function HomeBackdrop({ mode, turn, warm = false, flight }: { mode: HomeM
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <Animated.View style={[StyleSheet.absoluteFill, nearer]}>
         {WAYS_TO_PLAY.map((way, i) => (
-          <Room key={way} mode={way} index={i} turn={turn ?? still} pictured={warm || been.includes(way)} />
+          <Room key={way} mode={way} index={i} turn={turn ?? still} front={way === mode} pictured={warm || been.includes(way)} />
         ))}
       </Animated.View>
       <LinearGradient colors={SIDE_SHADE} locations={SIDE_STOPS} start={LEFT} end={RIGHT} style={StyleSheet.absoluteFill} />

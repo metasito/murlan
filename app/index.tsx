@@ -96,9 +96,10 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
 function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const { t } = useTranslation();
   const said = t("home.inviteWaiting", { name: from });
-  const [before, after] = t("home.inviteWaiting", { name: NAME_HERE }).split(NAME_HERE).map((words) => words.trim());
+  const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
   const { title, w } = layout.words;
-  const size = Math.max(title * INVITE_LEAST, nameSize([said], { w, size: title }));
+  const fits = nameSize([said], { w, size: title });
+  const size = Math.max(title * INVITE_LEAST, fits);
   const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
   return (
     <>
@@ -225,7 +226,8 @@ export default function HomeScreen() {
   const settled = stage === "done";
   const cloth = useChosenCloth();
   useEffect(() => {
-    if (!settled || !rooms) return;
+    // Nothing is fetched or drawn behind a game.
+    if (!settled || !rooms || !homeFocused) return;
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
@@ -234,7 +236,7 @@ export default function HomeScreen() {
       fetchPictures([...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]);
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
-  }, [cloth, height, locale, offline, rooms, settled, width]);
+  }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
@@ -467,6 +469,7 @@ const INVITE_LEAST = 0.6;
 const INVITE_SPACE = 0.25;
 /** Stands for the inviter in the sentence, so that a long name gives way and the rest does not. */
 const NAME_HERE = "\u0000";
+const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map((words) => words.trim());
 /** Home has been still for this long before it fetches what it does not show yet. */
 const WARM_AFTER_MS = 1500;
 

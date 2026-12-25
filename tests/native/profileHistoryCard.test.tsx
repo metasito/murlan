@@ -1,10 +1,8 @@
-// tests/native/profileHistoryCard.test.tsx — the profile's one card of recent
-// rounds: who was at the table, and which of them can still be watched.
+// tests/native/profileHistoryCard.test.tsx — the profile's key to the rounds played: the last
+// places on it, how many rounds stand behind it, and what it does when a refresh fails.
 //
-// Its own file rather than a describe inside profileForm.test.tsx: this
-// harness renders the whole profile screen, and a render left un-unmounted
-// corrupts every later one in the same file (docs/agents/traps.md). Two
-// suites over one screen is one suite too many to keep honest.
+// Its own file rather than a describe inside profileForm.test.tsx: a render left un-unmounted
+// corrupts every later one in the same file (docs/agents/traps.md).
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
 const mockPush = jest.fn();
@@ -29,12 +27,7 @@ const t = (key: string, params?: TranslationParams) =>
   translate(DEFAULT_LOCALE, key as TranslationKey, params);
 
 
-interface Participant {
-  name: string | null;
-  bot: boolean;
-}
-
-const hand = (id: string, participants: Participant[], replayId: string | null) => ({
+const hand = (id: string) => ({
   id,
   userId: 'u1',
   finishedAt: new Date(Date.UTC(2026, 7, 19)).toISOString(),
@@ -43,24 +36,13 @@ const hand = (id: string, participants: Participant[], replayId: string | null) 
   playerCount: 3,
   points: 1,
   opponents: [],
-  participants,
-  replayId,
+  participants: [],
+  replayId: null,
 });
 
-/** The label a watchable row carries, whatever summary it wraps. */
-const WATCH_LABEL = new RegExp(t('history.watchA11yLabel', { summary: '' }));
-/** How a row opens its list of seats, whatever the copy says. */
-const WITH_PREFIX = new RegExp(`, ${t('history.with', { names: '' })}`);
-
-/**
- * A row's seats are asserted on its accessibility label, not on its text: the
- * words themselves sit under `a11yHidden()` so the row reads as one node, and
- * the label is the only place a screen reader ever meets them.
- */
-const seats = (names: string) =>
-  new RegExp(
-    t('history.with', { names }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  );
+const hands = (n: number) => Array.from({ length: n }, (_, i) => hand(`h${i}`));
+/** The key says how many rounds it opens before it says their places. */
+const door = (n: number) => new RegExp(`^${t('history.doorA11yLabel', { n })}`);
 
 async function show(history: unknown[]) {
   const answer = (path: string, body: unknown) => route('GET', path, { body });
@@ -89,111 +71,32 @@ beforeEach(() => {
   mockPush.mockClear();
 });
 
-describe('the recent-rounds card', () => {
-  it('names who was at the table, bots and humans alike', async () => {
-    const view = await show([
-      hand('a', [{ name: 'Bea', bot: false }, { name: 'Luan', bot: true }], null),
-    ]);
-    await act(async () => {});
-
-    expect(await view.findByLabelText(seats('Bea, Luan'))).toBeTruthy();
+describe('the key to the rounds', () => {
+  it('is absent for a player with no rounds', async () => {
+    const view = await show([]);
+    expect(view.queryByTestId('profile-form')).toBeNull();
     await view.unmount();
   });
 
-  // A seat whose name is gone is said to be gone. The bot and the deleted
-  // account are different sentences because they are different facts, and the
-  // server sends neither — it does not know the reader's language.
-  it('names a seat it cannot resolve rather than inventing one', async () => {
-    const view = await show([
-      hand('a', [{ name: null, bot: true }, { name: null, bot: false }], null),
-    ]);
-    await act(async () => {});
-
-    const names = `${t('history.botSeat')}, ${t('history.unknownSeat')}`;
-    expect(await view.findByLabelText(seats(names))).toBeTruthy();
-    await view.unmount();
-  });
-
-  it('says nothing about the table when the row carries no seats', async () => {
-    const view = await show([hand('a', [], null)]);
-    await act(async () => {});
-
-    expect(view.queryByLabelText(WITH_PREFIX)).toBeNull();
-    await view.unmount();
-  });
-
-  it('offers a watchable round as one labelled control, and plays it', async () => {
-    const view = await show([hand('a', [{ name: 'Bea', bot: false }], 'r1')]);
-    await act(async () => {});
-
-    await fireEvent.press(await view.findByLabelText(WATCH_LABEL));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(online)/replay', params: { id: 'r1' } });
-    await view.unmount();
-  });
-
-  // The floor: without this, the assertions above would pass just as well on a
-  // card that offered every row, watchable or not.
-  it('offers nothing on a round whose replay is gone', async () => {
-    const view = await show([hand('a', [{ name: 'Bea', bot: false }], null)]);
-    await act(async () => {});
-
-    expect(view.queryByLabelText(WATCH_LABEL)).toBeNull();
-    await view.unmount();
-  });
-
-  // Counted on the participants line, which only this card draws: the trend
-  // panels above it render placements and points of their own.
-  it('shows five rounds at most, however many are held', async () => {
-    const view = await show(
-      Array.from({ length: 8 }, (_, i) => hand(`h${i}`, [{ name: 'Bea', bot: false }], null))
-    );
-    await act(async () => {});
-
-    expect(view.getAllByLabelText(seats('Bea'))).toHaveLength(5);
-    await view.unmount();
-  });
-});
-
-/**
- * The door out to the full list. It appears only when there is something
- * behind it — five rounds are all of them, and a door onto nothing is a dead
- * end the reader has to discover by walking through it.
- */
-describe('the door out of the card', () => {
-  it('is absent when the card already shows every round', async () => {
-    const view = await show(
-      Array.from({ length: 5 }, (_, i) => hand(`h${i}`, [], null))
-    );
-    await act(async () => {});
-
-    expect(view.queryByLabelText(t('history.doorA11yLabel', { n: 5 }))).toBeNull();
-    await view.unmount();
-  });
-
-  it('says how many rounds are behind it, and opens them', async () => {
-    const view = await show(
-      Array.from({ length: 8 }, (_, i) => hand(`h${i}`, [], null))
-    );
-    await act(async () => {});
-
-    await fireEvent.press(
-      await view.findByLabelText(t('history.doorA11yLabel', { n: 8 }))
-    );
+  it('says how many rounds are behind it and what the last ones came to, and opens them', async () => {
+    const view = await show(hands(8));
+    const key = view.getByLabelText(door(8));
+    expect(key.props.accessibilityLabel).toContain(t('result.position2'));
+    await fireEvent.press(key);
     expect(mockPush).toHaveBeenCalledWith('/(online)/history');
     await view.unmount();
   });
 });
 
-describe('a failed refresh of the card', () => {
-  it('keeps the rounds it has and says only that it could not refresh', async () => {
-    const view = await show([hand('a', [{ name: 'Bea', bot: false }], null)]);
+describe('a failed refresh of the rounds', () => {
+  it('keeps the key it has and says only that it could not refresh', async () => {
+    const view = await show(hands(1));
     route('GET', '/api/stats/history', { status: 500 });
     await act(() => queryClient.refetchQueries({ queryKey: ['/api/stats/history'] }));
     await view.findByText(t('common.refreshFailed'));
 
-    expect(await view.findByLabelText(seats('Bea'))).toBeTruthy();
+    expect(view.getByLabelText(door(1))).toBeTruthy();
     expect(view.queryByText(t('history.errorTitle'))).toBeNull();
-    expect(view.getByText(t('common.refreshFailed'))).toBeTruthy();
     await view.unmount();
   });
 });

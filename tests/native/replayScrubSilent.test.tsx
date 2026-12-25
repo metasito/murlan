@@ -77,7 +77,7 @@ describe('a replay reaching the pass that closed a trick', () => {
 
   it('stays silent when it jumps there from the move list', async () => {
     const view = await show();
-    await fireEvent.press(view.getByLabelText(t('replay.movesToggleA11yLabel')));
+    await fireEvent.press(view.getByLabelText(new RegExp(t('replay.movesToggleA11yLabel'))));
     await fireEvent.press(view.getByLabelText(/^Move 2:/));
     await settle();
     expect(startsOf('trick_win_theirs')).toHaveLength(0);

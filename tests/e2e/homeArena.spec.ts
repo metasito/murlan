@@ -165,7 +165,7 @@ test("offline, the bots lead, Online is disabled with its reason, and home says 
   }
 });
 
-test("offline, the floating pill comes back on a screen opened from home", async ({ page, context, baseURL }) => {
+test("offline, every screen opened from home says so in its title row", async ({ page, context, baseURL }) => {
   await page.setViewportSize(PORTRAIT);
   await openApp(page, baseURL!);
   await setDeviceOffline(context, page, true);
@@ -178,7 +178,7 @@ test("offline, the floating pill comes back on a screen opened from home", async
   await page.waitForURL(/\/auth/);
   await page.getByRole("button", { name: copy["auth.forgotPassword"] }).click();
   await page.waitForURL(/\/recover/);
-  await expect.poll(() => pillShown(page), "the pill stays hidden over a screen opened from home").toBe(1);
+  await expect(page.locator('[data-testid="offline-line"]:visible'), "and so does a screen opened from that one").toBeVisible();
   await setDeviceOffline(context, page, false);
 });
 

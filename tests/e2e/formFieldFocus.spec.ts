@@ -1,5 +1,5 @@
 // A focused form field rings its whole row in gold and the input draws no outline of its own; a
-// failed sign-in lands in the one inline error, on black enamel with the mark of danger.
+// failed sign-in marks both fields in the colour of danger and says why once, under them.
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it } from "../../locales/it";
@@ -8,7 +8,7 @@ import { Colors, Enamel } from "../../lib/tokens";
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
 const RING = rgb(Colors.focusRing);
 
-test("focus rings the row, and a sign-in error is the danger-scrim banner", async ({ page, baseURL, browserErrors }) => {
+test("focus rings the row, and a refused sign-in marks both fields in the colour of danger", async ({ page, baseURL, browserErrors }) => {
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
   await page.waitForURL(/\/auth/);
@@ -46,12 +46,13 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
 
   await page.getByRole("textbox", { name: "Password" }).fill("wrong-password-1");
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
-  const banner = page.getByTestId("form-error");
-  await expect(banner).toBeVisible();
-  const marked = await banner.evaluate((el) => [...el.querySelectorAll("div")].map((part) => getComputedStyle(part).backgroundColor));
-  expect(marked, "nothing on the banner is in the colour of danger").toContain(rgb(Enamel.red.face));
-  const box = await banner.boundingBox();
-  expect(box!.width).toBeGreaterThan(200);
+  const said = page.getByTestId("field-error");
+  await expect(said).toBeVisible();
+  expect((await said.boundingBox())!.width).toBeGreaterThan(200);
+  for (const field of [input, password]) {
+    const marks = await field.evaluate((el) => [...el.parentElement!.children].map((part) => getComputedStyle(part).boxShadow));
+    expect(marks.join(), "a refused field is not marked in the colour of danger").toContain(rgb(Enamel.red.face));
+  }
 
   // The refused sign-in is the one console error this test provokes; anything else still fails it.
   expect(browserErrors.entries).toHaveLength(1);
@@ -80,6 +81,9 @@ test("the username being changed is ringed once, and a form's Cancel sits level 
   await level("rename");
   await page.getByRole("button", { name: it["common.cancel"], exact: true }).click();
 
+  await page.goto(baseURL!);
+  await page.getByRole("button", { name: it["home.settingsA11yLabel"], exact: true }).locator("visible=true").first().click();
+  await page.getByRole("tab", { name: it["settings.viewHelp"], exact: true }).click();
   await page.getByRole("button", { name: it["profile.changePasswordAction"], exact: true }).click();
   await level("change password");
 });

@@ -46,13 +46,11 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
  * `sweepSizes` call in `tests/e2e/tapTargets.spec.ts` that measures it on a rendered screen.
  */
 const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
-  ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
   ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
   ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
   ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
-  ["components/screens/ProfileScreen.tsx", 1, "a door row, the card's full width", "profile"],
   ["components/RulesQuestions.tsx", 2, "an FAQ question, a labelled row", "rules, questions"],
 ];
 

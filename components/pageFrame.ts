@@ -10,8 +10,8 @@ export const WIDE_TOP = 16;
 export const WIDE_FOOT = 14;
 /** The widest a menu's page grows on a large window. */
 export const MENU_MAX_W = 840;
-/** The thing beside the slab: as wide as this, or this share of the page, as long as the slab keeps the width its words need. One that is itself what the screen is read for has more. */
-const ASIDE = { thing: { w: 204, share: 0.28 }, read: { w: 290, share: 0.4 }, least: 140 };
+/** The thing beside the slab: as wide as this, or this share of the page, as long as the slab keeps the width its words need. */
+const ASIDE = { w: 204, share: 0.28, least: 140 };
 const SLAB_NEEDS = 286;
 /** The row of a screen's views under its title, where the window stands upright. */
 export const HEADER_TABS_H = 60;
@@ -44,7 +44,7 @@ export function pageSides(lying: boolean, { left, right }: { left: number; right
   return { left: Math.max(left + CONTENT_H_PAD, margin), right: Math.max(right + CONTENT_H_PAD, margin) };
 }
 
-export function usePage(aside: "thing" | "read" = "thing"): Page {
+export function usePage(): Page {
   const lying = useIsLandscape();
   const insets = useSafeAreaInsets();
   const { width, height } = useOrientedWindow();
@@ -52,7 +52,7 @@ export function usePage(aside: "thing" | "read" = "thing"): Page {
   const { left, right } = pageSides(lying, insets);
   const across = Math.min(width, MENU_MAX_W) - left - right;
   const spared = across - ASIDE_GAP - needs;
-  const wished = Math.min(ASIDE[aside].w, across * ASIDE[aside].share);
+  const wished = Math.min(ASIDE.w, across * ASIDE.share);
   const top = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD) + SCREEN_HEADER_H + (lying ? Spacing.cosy : Spacing.xs);
   const w = lying ? Math.max(ASIDE.least, Math.min(wished, spared)) : across;
   const foot = Math.max(insets.bottom, lying ? WIDE_FOOT : CONTENT_H_PAD);

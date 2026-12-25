@@ -426,7 +426,7 @@ function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: numb
 // ─── OpponentSeat ─────────────────────────────────────────────────────────────
 
 /** The count beside a name: the cards held, red on the last one, or the place of a seat that went out without a medal. */
-function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean; place?: number; scale: number }) {
+export function SeatCount({ cards, last, place, scale }: { cards: number; last: boolean; place?: number; scale: number }) {
   const { t } = useTranslation();
   const u = keyScale(scale);
   const box = seatCountBox(last);

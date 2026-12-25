@@ -94,7 +94,7 @@ describe('tutorial beats on the table the player will meet', () => {
     await press(screen.getByTestId('tutorial-card-5_diamonds'));
     await press(screen.getByLabelText(t('tutorial.giveback')));
     await press(screen.getByLabelText(t('tutorial.beat.exchange.cta')));
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/lobby', params: { mode: 'bot' } });
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/lobby', params: { mode: 'bot', after: 'lesson' } }));
     await r.unmount();
   });
 

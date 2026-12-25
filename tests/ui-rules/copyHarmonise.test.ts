@@ -30,7 +30,7 @@ describe("copy findings hold in every locale", () => {
     });
 
     test(`${name}: history speaks of rounds throughout`, () => {
-      for (const key of ["history.cardTitle", "history.emptyTitle", "history.emptyBody"]) {
+      for (const key of ["history.title", "history.emptyTitle", "history.emptyBody"]) {
         assert.doesNotMatch(c[key], /\b(?:matches|match|partit[ae]|ndeshj\p{L}*)\b/iu, key);
       }
     });

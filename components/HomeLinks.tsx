@@ -243,13 +243,14 @@ const styles = StyleSheet.create({
   columns: { flex: 2 },
   uprightLink: { alignItems: "center", justifyContent: "center", minHeight: TOUCH_TARGET_MIN },
   linkInner: { flexDirection: "row", alignItems: "center" },
-  uprightInner: { alignItems: "center", gap: Spacing.xs },
+  uprightInner: { alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
   off: { opacity: Opacity.disabled },
   text: { fontFamily: Font.textStrong, color: Menu.words },
   strong: { fontFamily: Font.small },
   badge: {
     position: "absolute",
-    top: -BADGE / 2,
+    // Low enough to stand clear of the gold key over the row on the lowest phone.
+    top: -Spacing.xs,
     right: -BADGE / 2,
     minWidth: BADGE,
     minHeight: BADGE,

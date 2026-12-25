@@ -8,16 +8,18 @@ import { useOrientedWindow, windowZoom } from "@/lib/device/orientation";
 import { SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** What a banner floats over the head of. */
-export type BannerOver = "table" | "home" | "room" | "page" | "tabbed";
+export type BannerOver = "table" | "home" | "room" | "page" | "tabbed" | "tabbedLying";
 
 const ROOMS = new Set(["lobby", "(online)", "room", "quickmatch"]);
 /** Pages whose title row has a track or keys at its far end. */
-const TABBED = new Set(["auth", "profile", "rules", "leaderboard", "friends"]);
+const TABBED = new Set(["auth", "profile", "rules", "friends"]);
+/** The same, but upright its track stands further down. */
+const TABBED_LYING = new Set(["leaderboard"]);
 
 export function bannerOver(pathname: string, segments: readonly string[]): BannerOver {
   if (isTableRoute(pathname)) return "table";
   const leaf = segments.filter((segment) => segment !== "index").at(-1);
-  return leaf === undefined ? "home" : ROOMS.has(leaf) ? "room" : TABBED.has(leaf) ? "tabbed" : "page";
+  return leaf === undefined ? "home" : ROOMS.has(leaf) ? "room" : TABBED.has(leaf) ? "tabbed" : TABBED_LYING.has(leaf) ? "tabbedLying" : "page";
 }
 
 const EDGE = Spacing.cosy;
@@ -38,13 +40,14 @@ export function useBannerPlace(over: BannerOver): { left: number; top: number; w
     const layout = window.width > window.height ? tableLayout({ ...window, insets }) : null;
     return { left: EDGE, top: bannerTop(layout, insets.top) + GAP, width: window.width - 2 * EDGE, zoom: windowZoom(window) };
   }
-  const zoom = windowZoom(window, over === "page" || over === "tabbed");
+  const zoom = windowZoom(window, over !== "home" && over !== "room");
   const width = window.width / zoom;
   const height = window.height / zoom;
   const lying = width > height;
+  const tabs = over === "tabbed" || (over === "tabbedLying" && lying);
   const strip = (from: number, to: number, top: number) => ({ left: from * zoom, top: top * zoom, width: (to - from) * zoom, zoom });
   const beside = (from: number, to: number, top: number, row: number) =>
-    over === "tabbed" ? strip(lying ? from : EDGE, lying ? to : width - EDGE, top + row + GAP)
+    tabs ? strip(lying ? from : EDGE, lying ? to : width - EDGE, top + row + GAP)
     : lying ? strip(from + (to - from) * TITLE, to, top)
     : strip(from + TOUCH_TARGET_MIN + GAP, width - EDGE, top);
   if (over === "home") {
@@ -57,5 +60,5 @@ export function useBannerPlace(over: BannerOver): { left: number; top: number; w
   }
   const { left, right } = pageSides(lying, insets);
   const x = Math.max(0, width - MENU_MAX_W) / 2;
-  return beside(x + left, x + Math.min(width, MENU_MAX_W) - right, Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD), SCREEN_HEADER_H + (over === "tabbed" && !lying ? HEADER_TABS_H : 0));
+  return beside(x + left, x + Math.min(width, MENU_MAX_W) - right, Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD), SCREEN_HEADER_H + (tabs && !lying ? HEADER_TABS_H : 0));
 }
