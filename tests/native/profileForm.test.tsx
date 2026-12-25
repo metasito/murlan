@@ -6,11 +6,13 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 
 let mockAsked: { view?: string } = {};
+const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
-  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }),
+  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: mockReplace }),
   useLocalSearchParams: () => mockAsked,
   useIsFocused: () => true,
+  useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
 import React from 'react';
@@ -224,6 +226,19 @@ describe('the account controls', () => {
     await fireEvent.press(saves[saves.length - 1]);
     await waitFor(() => expect(view.getByTestId('add-email-error')).toHaveTextContent(t('server.EMAIL_INVALID')));
     expect(refusedFields(view)).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('say that the account is gone and lead to the sign-in once it is deleted', async () => {
+    route('DELETE', '/api/users/me', { body: {} });
+    const view = await show([]);
+    await openAccount(view);
+    await fireEvent.press(view.getByLabelText(t('settings.deleteAccount')));
+    await act(async () => {
+      fireEvent.press(view.getByTestId('confirm-accept', { includeHiddenElements: true }));
+    });
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/auth'));
+    expect(shown.map(({ title }) => title)).toContain(t('settings.deletedTitle'));
     await view.unmount();
   });
 

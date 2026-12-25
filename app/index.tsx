@@ -272,7 +272,7 @@ export default function HomeScreen() {
   useStandsUnderPages(menu.front, flight);
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
-      settings.leave();
+      settings.leave(to);
       router.push(to);
     });
   const logoGone = useAnimatedStyle(() => {
