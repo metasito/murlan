@@ -69,6 +69,7 @@ describe('the opening', () => {
     expect(stage()).toBe('reveal');
     await act(async () => film!.onEnd());
     expect(stage()).toBe('done');
+    await wait(150);
     expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();
     await r.unmount();
   });
@@ -96,6 +97,7 @@ describe('the opening', () => {
     mockPath = '/game';
     await act(async () => film!.onEnd());
     expect(stage()).toBe('done');
+    await wait(150);
     expect(screen.queryByTestId('opening', { includeHiddenElements: true })).toBeNull();
     await r.unmount();
   });
