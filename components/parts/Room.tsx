@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
-import { roomShape, type RoomShape } from "@/components/parts/roomCloth";
+import { roomCloth, roomShape, type RoomShape } from "@/components/parts/roomCloth";
 import { LinearGradient } from "expo-linear-gradient";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -40,21 +40,24 @@ export function warmInsides(modes: readonly HomeMode[], window: { width: number;
 
 /** The inside of a way to play's card, as large as the window: what every screen behind the menu stands in. */
 export function Room({ mode }: { mode: HomeMode }) {
-  const shape = roomShape(useOrientedWindow());
+  const window = useOrientedWindow();
+  const shape = roomShape(window);
+  const cloth = roomCloth(window).y / window.height;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <LinearGradient colors={RoomGround[mode]} style={StyleSheet.absoluteFill} />
       <Picture testID={`room-${mode}`} source={INSIDE[mode][shape]()} style={styles.inside} />
-      <LinearGradient colors={CALM[mode]} locations={CALM_STOPS} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={CALM[mode]} locations={[0, cloth * CALM_FROM, cloth]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }
 
-/** The steps of the room are quiet behind the title row, as if the wall's own shade fell over them. */
+/** The steps of the room are quiet behind the title row, as if the wall's own shade fell over them; the cloth is left as it is. */
 const CALM = Object.fromEntries(
   (Object.keys(Menu.foot) as HomeMode[]).map((mode) => [mode, [Menu.foot[mode], withAlpha(Menu.foot[mode], 0.86), withAlpha(Menu.foot[mode], 0)]])
 ) as unknown as Record<HomeMode, readonly [string, string, string]>;
-const CALM_STOPS = [0, 0.13, 0.22] as const;
+/** From where down to the cloth that shade gives way, in shares of the way. */
+const CALM_FROM = 0.62;
 
 const styles = StyleSheet.create({
   inside: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" },
