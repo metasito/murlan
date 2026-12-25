@@ -14,7 +14,7 @@ import { Enamel, Font, FontSize, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN }
 export const HAT = 0.2;
 const CORNER = 0.092;
 /** The name and two lines under the frame, and how far they stand below the key on its edge. */
-const WORDS_H = 52;
+const WORDS_H = 54;
 const UNDER_KEY = 26;
 const KEY_FACE = 36;
 /** The side of the key that says no, and how far its target stands out of the frame. */

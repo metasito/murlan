@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
+import { Opening } from '@/components/Opening';
+import { setOpeningStage } from '@/components/openingStage';
+import { PAGE_MS } from '@/components/parts/camera';
+import { useCamera } from '@/components/rooms/useCamera';
 import { OnwardKey } from '@/components/table/actions';
 import { TurnChip } from '@/components/table/notices/hud';
 import { CLOCK_RUNNING_OUT_SECONDS } from '@/components/turnTimerUi';
@@ -14,6 +18,7 @@ import type { OwnLink } from '@/lib/ownLink';
 import { choiceOpensAt } from '@/lib/timeline/exchangeTimeline';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
 import { bootFeedback, ctxTime, effects, settle, soundOf, sounds } from './helpers/feedback';
+import { renderApp } from './harness/renderApp';
 import { botRound, playBotRound } from './helpers/botRound';
 import { aThreePlayed } from '../support/game';
 
@@ -23,7 +28,7 @@ const SEVEN_H: Card = { id: '7_hearts', rank: '7', suit: 'hearts', isJoker: fals
 const FIVE_H: Card = { id: '5_hearts', rank: '5', suit: 'hearts', isJoker: false };
 const TWO_S: Card = { id: '2_spades', rank: '2', suit: 'spades', isJoker: false };
 const seat = (id: string, hand: Card[]): Player => ({ id, name: id, hand, type: 'human' });
-type Extra = { placementPoints?: Record<string, number>; matchOver?: boolean; matchWinners?: string[]; ownLink?: OwnLink };
+type Extra = { placementPoints?: Record<string, number>; matchOver?: boolean; matchWinners?: string[]; matchScore?: { scores: Record<string, number>; target: number }; onRoundLanded?: () => void; ownLink?: OwnLink };
 
 const human = (turn: number, exchange = false): GameState => ({
   players: [seat('player_0', [SEVEN_H, FIVE_H]), seat('player_1', [TWO_S])],
@@ -77,6 +82,8 @@ async function roundEnd(x: (last: GameState) => Extra): Promise<string[]> {
   const scores = Object.fromEntries(last.finishingOrder.map((id, i) => [id, i]));
   return heard(table(states[states.length - 2]), async (r) => {
     await act(async () => r.rerender(table(last, { placementPoints: scores, ...x(last) })));
+    await settle(600);
+    await settle(100);
   });
 }
 
@@ -105,6 +112,41 @@ const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]
   },
   seatFill: { sounds: ['seat_fill'], run: () => heard(voteNote(1, false), async (r) => { await r.rerender(voteNote(2, false)); }) },
   roomFull: { sounds: ['room_full'], run: () => heard(voteNote(2, false), async (r) => { await r.rerender(voteNote(3, true)); }) },
+  camera: {
+    sounds: ['camera'],
+    run: async () => {
+      const before = sounds().length;
+      const camera = await renderHook(() => useCamera(true, true, noop));
+      await act(async () => camera.result.current.dive('offline', noop));
+      await settle(PAGE_MS.in + 200);
+      await camera.unmount();
+      return heardIds(before);
+    },
+  },
+  opening: {
+    sounds: ['opening'],
+    run: async () => {
+      setOpeningStage('covered');
+      const before = sounds().length;
+      const r = await render(<SafeAreaProvider initialMetrics={METRICS}><Opening /></SafeAreaProvider>);
+      await settle(8000);
+      await r.unmount();
+      return heardIds(before);
+    },
+  },
+  invited: {
+    sounds: ['invited'],
+    run: async () => {
+      const view = await renderApp(<></>, { user: { id: 'u1', username: 'Ana' }, online: true, connected: true });
+      await settle(200);
+      const before = sounds().length;
+      await view.socket().deliver('friend:invite', { from: 'Besi', roomCode: 'ABCDEF' });
+      await settle(200);
+      await view.unmount();
+      return heardIds(before);
+    },
+  },
+  count: { sounds: ['count'], run: () => roundEnd((last) => ({ onRoundLanded: noop, matchScore: { target: 21, scores: Object.fromEntries(last.finishingOrder.map((id, i) => [id, i])) } })) },
   clockRunningOut: {
     sounds: ['clockRunningOut'],
     run: () => heard(<TurnChip seconds={CLOCK_RUNNING_OUT_SECONDS + 3} active resetKey="t" scale={1} spokenSeat="" />, () => settle(2000)),

@@ -10,6 +10,7 @@ import { wordBox } from "@/components/openingPlace";
 import { setOpeningStage, useOpening } from "@/components/openingStage";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { event } from "@/lib/device/feedback";
 import { useOrientedWindow, WindowZoom } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { readStoredSettings } from "@/lib/storedSettings";
@@ -42,11 +43,15 @@ function OpeningStageView() {
   const mark = useOwnedValue(1);
   const still = useAnimatedStyle(() => ({ opacity: mark.get() }));
 
+  const uncovered = () => {
+    setGone(true);
+    if (home && !reduceMotion) event([{ kind: "opening" }]);
+  };
   /** Never at once: home draws its own logo a frame after it is told to, and there would be none till then. */
   const fadeAway = (duration: number) =>
     shown.set(
       withTiming(0, { duration, reduceMotion: ReduceMotion.Never }, (faded) => {
-        if (faded) scheduleOnRN(setGone, true);
+        if (faded) scheduleOnRN(uncovered);
       })
     );
   const leave = () => {

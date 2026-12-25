@@ -131,7 +131,8 @@ async function raiseBanner(page: Page, target: string): Promise<void> {
 async function coveredControls(page: Page): Promise<string[]> {
   await settled(page, STILL_MS, BANNER);
   await settled(page, STILL_MS);
-  const banner = (await bannerOn(page).boundingBox())!;
+  // The slab itself: the box it hangs in is as tall as the row and lets every press through.
+  const banner = (await bannerOn(page).locator("> *").first().boundingBox())!;
   const covered = [...(await controls(page)), ...(await seenWords(page))].filter((c) => overlaps(c.box, banner));
   return covered.map((c) => `${c.label} @ y=${Math.round(c.box.y)}, under the banner at y=${Math.round(banner.y)}…${Math.round(banner.y + banner.height)}`);
 }

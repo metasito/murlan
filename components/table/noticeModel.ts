@@ -31,7 +31,7 @@ export type NoticeSelector = keyof typeof MOCKUP;
 
 /** The table's sentence and the line under a seat's name, in points at scale 1. */
 const LINES = {
-  turn: { height: 36, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true, lines: 2, leading: 1.1 },
+  turn: { height: 43, padX: 12, gapX: 7, radius: TOP_ROW_RADIUS, font: 15, strongFont: 16, bold: true, lines: 2, leading: 1.1 },
   seat: { height: SEAT_LINE.markH, padX: 7, gapX: 0, radius: 5, font: 13, strongFont: 13, bold: false, lines: 1, leading: undefined },
 } as const;
 
@@ -121,6 +121,7 @@ export function selectorBox(selector: NoticeSelector, scale: number): NoticeBox 
 
 /** Under this much room, in points, the table's sentence takes a third line. */
 const SENTENCE_NARROW = 118;
+const SENTENCE_TALL = { height: 45.5, leading: 1 };
 
 /** Under this much room, in points at scale 1, a refusal's words are a size smaller. */
 const REFUSAL_NARROW = { room: 143, font: 12 } as const;
@@ -129,7 +130,7 @@ const REFUSAL_NARROW = { room: 143, font: 12 } as const;
 export function noticeBox(kind: NoticeKind, scale: number, room?: number): NoticeBox {
   const fitted = asLine(NOTICES[kind], selectorBox(NOTICES[kind].selector, scale), scale);
   const box = room === undefined ? fitted : { ...fitted, maxWidth: Math.min(room, fitted.maxWidth ?? room) };
-  if (kind === "turn" && room !== undefined && room < SENTENCE_NARROW) Object.assign(box, { lines: 3, height: LINES.turn.height * 1.5 * scale });
+  if (kind === "turn" && room !== undefined && room < SENTENCE_NARROW) Object.assign(box, { lines: 3, height: SENTENCE_TALL.height * scale, lineHeight: box.fontSize * SENTENCE_TALL.leading });
   if (kind === "rejectFloat" && room !== undefined && room < REFUSAL_NARROW.room * scale) {
     const fontSize = tableFontSize(at(REFUSAL_NARROW.font, 1), scale);
     Object.assign(box, { fontSize, strongFontSize: fontSize, lineHeight: fontSize * REJECT.leading });

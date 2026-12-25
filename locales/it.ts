@@ -312,8 +312,8 @@ export const it: Record<keyof typeof en, string> = {
   "notificationBanner.openA11yHint": "Tocca per aprirla",
   "notificationBanner.closeA11yLabel": "Chiudi notifica",
   // ---------------------------------------------------------- notifications.*
-  "notifications.friendRequestTitle": "Richiesta di amicizia",
-  "notifications.friendRequestBody": "{{name}} ti ha inviato una richiesta di amicizia",
+  "notifications.friendRequestTitle": "Nuova richiesta",
+  "notifications.friendRequestBody": "{{name}} ti chiede l'amicizia",
   "notifications.friendAcceptedTitle": "Amicizia accettata",
   "notifications.friendAcceptedBody": "{{name}} ha accettato la tua richiesta",
   "notifications.gameInviteTitle": "{{name}} ti invita a giocare",
@@ -423,7 +423,7 @@ export const it: Record<keyof typeof en, string> = {
   // Shared by both modes: offline the client enforces the response deadline,
   // online the server announces its own.
   "game.moveNotDelivered": "La tua mossa non è arrivata al tavolo. Controlla la connessione e riprova.",
-  "game.autoPassTitle": "Passaggio automatico",
+  "game.autoPassTitle": "Tempo scaduto: passi",
   "game.autoPlayTitle": "Giocata automatica",
   "game.autoPlayed": "{{username}} non risponde: giocata automatica",
   "game.seatLeft": "{{username}} non c'è, un bot gioca al suo posto",
@@ -470,7 +470,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.need.bomb": "Serve una bomba",
   "gameTable.need.royal": "Serve scala reale più alta",
   "gameTable.need.card": "Serve {{card}}",
-  "gameTable.need.other": "Così non vale",
+  "gameTable.need.other": "Non vale",
   "gameTable.need.choose": "Scegli le carte",
   "gameTable.playA11yValid": "Gioca le carte selezionate",
   "gameTable.playA11yUnavailable": "Gioca – non disponibile: {{reason}}",
@@ -537,11 +537,11 @@ export const it: Record<keyof typeof en, string> = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Impostazioni",
   "gameSettingsSheet.focusMode": "Modalità focus",
-  "gameSettingsSheet.focusModeHint": "Solo le carte",
   "gameSettingsSheet.focusModeA11yHint": "Nascondi nomi, conteggi e chip; lascia le carte e l'anello del turno",
   "gameSettingsSheet.playOnLeft": "Gioca a sinistra",
-  "gameSettingsSheet.playOnLeftHint": "Per mancini",
   "gameSettingsSheet.playOnLeftA11yHint": "Scambia PASSA e GIOCA in modo che GIOCA sia sotto il pollice sinistro",
+  "gameSettingsSheet.hidePhrases": "Nascondi le frasi",
+  "gameSettingsSheet.hidePhrasesA11yHint": "Le frasi e le reazioni degli altri restano nascoste fino alla fine della partita",
   "gameSettingsSheet.exit": "Lascia la partita",
 
   // ------------------------------------------------------------- offlineGame.*

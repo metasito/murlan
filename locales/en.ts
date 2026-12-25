@@ -430,7 +430,7 @@ export const en = {
 
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Your move did not reach the table. Check your connection and try again.",
-  "game.autoPassTitle": "Auto-pass",
+  "game.autoPassTitle": "Time is up: you pass",
   "game.autoPlayTitle": "Auto-play",
   "game.autoPlayed": "{{username}} is not answering: auto-play",
   "game.seatLeft": "{{username}} is away, a bot plays for them",
@@ -544,11 +544,11 @@ export const en = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Settings",
   "gameSettingsSheet.focusMode": "Focus mode",
-  "gameSettingsSheet.focusModeHint": "Cards only",
   "gameSettingsSheet.focusModeA11yHint": "Hide names, counts and chips; keep the cards and the seat ring",
   "gameSettingsSheet.playOnLeft": "Play on the left",
-  "gameSettingsSheet.playOnLeftHint": "For left-handers",
   "gameSettingsSheet.playOnLeftA11yHint": "Swap PASS and PLAY so PLAY falls under your left thumb",
+  "gameSettingsSheet.hidePhrases": "Hide phrases",
+  "gameSettingsSheet.hidePhrasesA11yHint": "The phrases and reactions of the others stay hidden until the match ends",
   "gameSettingsSheet.exit": "Leave the match",
 
   // ------------------------------------------------------------- offlineGame.*

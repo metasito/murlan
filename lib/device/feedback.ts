@@ -88,8 +88,8 @@ function fire(moments: Moment[], placed: number | undefined, now: number): void 
   const lead = Math.max(0, ...out.haptics.map((h) => -h.atMs));
   const t0 = lead > 0 ? Math.max(at ?? now, now + lead) : at;
   if (out.sound && soundVolume > 0) {
-    const { id, bus, gain, under, steps, endsAt } = out.sound;
-    play(id, { at: t0, bus, gain, until: endsAt });
+    const { id, bus, gain, rate, under, steps, endsAt } = out.sound;
+    play(id, { at: t0, bus, gain, rate, until: endsAt });
     if (under) play(under, { at: t0, bus });
     for (const s of steps ?? []) play(s.sound, { at: (t0 ?? now) - s.beforeMs, bus, rate: s.rate });
     trace("sound", id, t0 ?? now, now);
@@ -172,11 +172,11 @@ export function silence(id: "clockRunningOut"): boolean {
 }
 
 /** Takes back a cue sent ahead for `kind` that has yet to start; one already sounding plays out. Its haptics cannot be taken back. */
-export function withdraw(kind: "exchange" | "deal"): void {
+export function withdraw(kind: "exchange" | "deal" | "count"): void {
   const now = performance.now();
   const ahead = (at: number | undefined) => at !== undefined && at > now;
   pending = pending.filter((p) => !(ahead(p.at) && p.moments.every((m) => m.kind === kind)));
-  const id = cueFor({ kind }).sound;
+  const id = kind === "count" ? kind : cueFor({ kind }).sound;
   if (id && waiting(id, now)) takeBack(id, now);
 }
 

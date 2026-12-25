@@ -98,7 +98,7 @@ async function finger(
     toY?: number;
     end?: "touchEnd" | "touchCancel";
     /** Run with the finger still down at the end of its way. */
-    beforeEnd?: () => Promise<void>;
+    beforeEnd?: (move: (x: number) => Promise<void>) => Promise<void>;
   }
 ): Promise<void> {
   const cdp = await page.context().newCDPSession(page);
@@ -121,7 +121,12 @@ async function finger(
     await page.waitForTimeout(16);
   }
   await page.waitForTimeout(100);
-  await beforeEnd?.();
+  await beforeEnd?.(async (x) => {
+    for (let i = 1; i <= steps; i++) {
+      await send("touchMove", to + ((x - to) * i) / steps, toY);
+      await page.waitForTimeout(16);
+    }
+  });
   await send(end, to);
 }
 
@@ -221,18 +226,30 @@ test.describe("a hand the phone holds whole", () => {
       `sliding from ${first.label} to ${last.label} picked ${picked.join(", ") || "nothing"}`
     ).toEqual(new Set(before.slice(0, PICKED).map((c) => c.label)));
     expect((await handRow(page)).map((c) => c.label), "a slide rearranged the hand").toEqual(before.map((c) => c.label));
+
+    // Back over cards it took in the same touch, the finger gives them back.
+    await finger(page, { from: stripMid(PICKED - 1), to: stripMid(0), y: first.y, holdMs: 0 });
+    await expect(page.locator(HAND_SELECTED)).toHaveCount(0);
+    await finger(page, {
+      from: stripMid(0),
+      to: stripMid(PICKED - 1),
+      y: first.y,
+      holdMs: 0,
+      beforeEnd: (move) => move(stripMid(1)),
+    });
+    await expect(page.locator(HAND_SELECTED), "sliding back keeps the cards up to the finger").toHaveCount(2);
   });
 });
 
 // Where a finger lets go is where the card is drawn, so only a laid-out page can say that it flew from there.
 const PHONES = [
-  { name: "844x390", viewport: { width: 844, height: 390 }, playOnLeft: false },
-  { name: "667x375, left-handed", viewport: { width: 667, height: 375 }, playOnLeft: true },
+  { name: "844x390", viewport: { width: 844, height: 390 }, playOnLeft: false, home: false },
+  { name: "667x375, left-handed", viewport: { width: 667, height: 375 }, playOnLeft: true, home: true },
 ];
 
-for (const { name, viewport, playOnLeft } of PHONES) {
+for (const { name, viewport, playOnLeft, home } of PHONES) {
   test.describe(`cards dragged out of the hand, ${name}`, () => {
-const HELD = '[data-testid="held-shadow"]';
+    const HELD = '[data-testid="held-shadow"]';
     const FLYING = '[data-testid="flying-card"]';
     /** Over the cloth, clear of the hand. */
     const CLOTH = { x: viewport.width / 2 + 30, y: viewport.height * 0.42 };
@@ -297,7 +314,8 @@ const HELD = '[data-testid="held-shadow"]';
       await expectBack(page, left);
     });
 
-    test("one goes home when it is let go low, taken away, or cannot be played, and the picked ones come along: to one slot in their own order, and to the table together", async ({ page, baseURL }) => {
+    // The way home is one code path at every size, and the narrower phone has the closer cards.
+    if (home) test("one goes home when it is let go low, taken away, or cannot be played, and the picked ones come along: to one slot in their own order, and to the table together", async ({ page, baseURL }) => {
       test.setTimeout(120_000);
       const before = await openHand(page, baseURL!, { holding: PAIR_HAND, pile: { cards: ["3_clubs", "3_hearts"], by: 3 } });
       const card = before[4];

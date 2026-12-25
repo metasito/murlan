@@ -60,8 +60,9 @@ test.describe("the aria twins reach the DOM", () => {
     await expect(seats(2)).toHaveAttribute("tabindex", "-1");
     await seats(4).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(seats(2)).toBeChecked();
-    await expect(seats(2)).toBeFocused();
+    const pairs = page.getByRole("radio", { name: "2 vs 2", exact: true });
+    await expect(pairs).toBeChecked();
+    await expect(pairs).toBeFocused();
     await page.keyboard.press("ArrowLeft");
     await expect(seats(4)).toBeChecked();
     await seats(3).focus();

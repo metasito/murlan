@@ -70,18 +70,18 @@ export function MenuButton({
   const ink = Enamel[tone].ink;
   const [w, setW] = useState(0);
   const text = useFontScale();
-  const h = KEY[size].h * k;
-  const pad = fullWidth ? PAD.full : PAD.own;
-  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / text / k, KEY[size].words) * k : KEY[size].words * k;
+  const { h, words: full } = KEY[size];
+  const pad = (fullWidth ? PAD.full : PAD.own) * k;
+  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / (text * k), full) : full;
   const face = (
-    <View style={[styles.face, { minHeight: h - side, paddingHorizontal: pad }]}>
+    <View style={[styles.face, { minHeight: h * k - side, paddingHorizontal: pad }]}>
       {loading ? (
         <ActivityIndicator color={ink} />
       ) : (
         <>
           {/* The caller builds the icon, so the hide goes on a wrapper. */}
           {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words, lineHeight: words * LEADING, color: ink }]} numberOfLines={2}>
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: words * k * LEADING, color: ink }]} numberOfLines={2}>
             {label}
           </Text>
         </>

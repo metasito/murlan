@@ -13,7 +13,7 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 
 // Reduced motion collapses the card's flight to a single timer, so the pile
 // reaches its settled state on a tick rather than on a spring callback.
-import { bootFeedback, startsOf } from './helpers/feedback';
+import { bootFeedback, ctxTime, startsOf } from './helpers/feedback';
 import { newEpoch } from './mocks/audioApi';
 import { GameTable } from '@/components/GameTable';
 import { SWEEP_MS, TRICK_BEAT_MS, TRICK_TAKEN_MS } from '@/components/table/trick';
@@ -264,6 +264,22 @@ describe('the pass that closes a trick', () => {
       });
       expect(screen.queryByTestId('sweep-cards')).toBeNull();
 
+      await r.unmount();
+    });
+
+    it('sounds the sweep as the cards leave, not once they have arrived', async () => {
+      const r = await render(table(LED));
+      await act(async () => {
+        jest.advanceTimersByTime(1500);
+      });
+      newEpoch();
+      const closedAt = performance.now();
+      await act(async () => r.rerender(table(CLOSED)));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(TRICK_TAKEN_MS);
+      });
+      const [sweep] = startsOf('trick_start');
+      expect(sweep - ctxTime(closedAt + TRICK_BEAT_MS)).toBeLessThan(0.05);
       await r.unmount();
     });
 

@@ -4,13 +4,13 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { CARD_H, FIELD_SCALE } from "./cardFaceModel.ts";
+import { CARD_H } from "./cardFaceModel.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
 import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
-import type { Rect, TableLayout, TableStage } from "./tableLayout.ts";
+import { pileScale, type Rect, type TableLayout, type TableStage } from "./tableLayout.ts";
 import { FontSize, Spacing } from "../lib/tokens.ts";
 
 export interface PhrasePlace {
@@ -33,7 +33,7 @@ const PHRASE_FS = { at: 14.5, least: 13, under: 0.95 };
 export const PHRASE_GROWS = 1.1;
 const LINE = 1.15;
 /** How far a tilted card of the pile reaches over the pile's own height, at scale 1. */
-const PILE_TILT_OUT = 4;
+const PILE_TILT_OUT = 3;
 /** How far a bubble's tail stands out of it. */
 export const PHRASE_TAIL = 6;
 
@@ -49,7 +49,7 @@ const BOARD_ORDER: readonly FlyDirection[] = ["bottom", "left", "top", "right"];
 /** How far in from a side seat's middle its figure and its hand reach over the cloth. */
 const sideIn = ({ scale }: Pick<TableLayout, "scale">) => Math.max(drawnFanBounds(scale).sideReach, figureReach(scale, "left").half) + Spacing.xs;
 /** How far the pile reaches from its middle, up and down. */
-const pileHalf = (scale: number) => CARD_H(scale * FIELD_SCALE) / 2 + PILE_TILT_OUT * scale;
+const pileHalf = (scale: number) => CARD_H(scale * pileScale(1)) / 2 + PILE_TILT_OUT * scale;
 const topHalf = (scale: number) => drawnFanBounds(scale).topW / 2 + Spacing.xs;
 
 /** How far a tilted end card of the widest hand reaches out of the window the hand is drawn in, at most, in points of the furniture. */
@@ -161,7 +161,7 @@ export function reactionPlace(layout: TableLayout, dir: FlyDirection, stage: Tab
   const said = layout.sentence.y + layout.sentence.h + 1;
   const rightSize = beside ? size : Math.max(REACTION.least, Math.min(size, anchors.pile.y - reach - said));
   const at = {
-    top: { x: anchors.top.x - topHalf(scale) - size, y: topRow.y + topRow.h + Spacing.xxs },
+    top: { x: anchors.top.x - topHalf(scale) - size, y: topRow.y + topRow.h },
     left: { x: leftX, y: level },
     right: { x: anchors.right.x - sideIn(layout) - rightSize, y: Math.max(level, said) },
   }[dir];

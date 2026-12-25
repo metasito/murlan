@@ -6,7 +6,7 @@ import { localFiles } from "./assetFiles";
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, voiced,
+  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, takeOf, voiced,
   type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
@@ -261,7 +261,7 @@ const isLate = (at: number | undefined) => at !== undefined && at < performance.
 export function play(id: SoundId, o: PlayOptions = {}): void {
   const g = graph;
   const spec = SOUNDS[id];
-  const effect = effects.get(spec.file);
+  const effect = takeOf(effects, spec.file);
   const dropped = !running(g) || !effect || isLate(o.at);
   if (DIAGNOSTICS) {
     const leadMs = o.at === undefined ? 0 : outputLead().ms;

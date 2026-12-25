@@ -327,8 +327,8 @@ export const sq: Record<keyof typeof en, string> = {
   "notificationBanner.openA11yHint": "Prek për ta hapur",
   "notificationBanner.closeA11yLabel": "Mbyll njoftimin",
   // ---------------------------------------------------------- notifications.*
-  "notifications.friendRequestTitle": "Kërkesë miqësie",
-  "notifications.friendRequestBody": "{{name}} të dërgoi një kërkesë miqësie",
+  "notifications.friendRequestTitle": "Kërkesë e re",
+  "notifications.friendRequestBody": "{{name}} të kërkon miqësinë",
   "notifications.friendAcceptedTitle": "Miqësia u pranua",
   "notifications.friendAcceptedBody": "{{name}} pranoi kërkesën tënde",
   "notifications.gameInviteTitle": "{{name}} të fton të luash",
@@ -430,7 +430,7 @@ export const sq: Record<keyof typeof en, string> = {
 
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Lëvizja jote nuk arriti në tavolinë. Kontrollo lidhjen dhe provo sërish.",
-  "game.autoPassTitle": "Kalim automatik",
+  "game.autoPassTitle": "Koha mbaroi: kalon",
   "game.autoPlayTitle": "Lojë automatike",
   "game.autoPlayed": "{{username}} nuk përgjigjet: lojë automatike",
   "game.seatLeft": "{{username}} s'është, një bot luan në vend",
@@ -544,11 +544,11 @@ export const sq: Record<keyof typeof en, string> = {
   // ----------------------------------------------------- gameSettingsSheet.*
   "gameSettingsSheet.title": "Cilësimet",
   "gameSettingsSheet.focusMode": "Modaliteti fokus",
-  "gameSettingsSheet.focusModeHint": "Vetëm letrat",
   "gameSettingsSheet.focusModeA11yHint": "Fshih emrat, numërimet dhe çipet; lër letrat dhe unazën e radhës",
   "gameSettingsSheet.playOnLeft": "Luaj majtas",
-  "gameSettingsSheet.playOnLeftHint": "Për mëngjarashët",
   "gameSettingsSheet.playOnLeftA11yHint": "Këmbe KALO dhe LUAJ që LUAJ të bjerë nën gishtin e madh të majtë",
+  "gameSettingsSheet.hidePhrases": "Fshih frazat",
+  "gameSettingsSheet.hidePhrasesA11yHint": "Frazat dhe reagimet e të tjerëve mbeten të fshehura deri në fund të ndeshjes",
   "gameSettingsSheet.exit": "Largohu nga ndeshja",
 
   // ------------------------------------------------------------- offlineGame.*

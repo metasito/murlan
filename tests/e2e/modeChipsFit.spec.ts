@@ -231,12 +231,12 @@ test("quick match's tables and the room's places stand centred on a desktop wind
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("desk"));
   await page.setViewportSize(DESKTOP);
-  const even = async (name: string, labels: (string | RegExp)[]) => {
+  const even = async (name: string, labels: (string | RegExp)[], most = (narrowest: number) => narrowest + 1) => {
     const keys = labels.map((label) => page.getByRole("radio", { name: label }).locator("visible=true"));
     await keys[0]!.waitFor();
     await expect(async () => {
       const widths = await Promise.all(keys.map(async (key) => (await key.boundingBox())!.width));
-      expect(Math.max(...widths) - Math.min(...widths), `${name}: the keys differ in width`).toBeLessThanOrEqual(1);
+      expect(Math.max(...widths), `${name}: the keys differ in width`).toBeLessThanOrEqual(most(Math.min(...widths)));
     }).toPass({ timeout: 10_000 });
   };
   const tables = TABLES.map((key) => new RegExp(`^${it[key]}`));
@@ -256,7 +256,8 @@ test("quick match's tables and the room's places stand centred on a desktop wind
   }).toPass({ timeout: 10_000 });
   for (const size of [DESKTOP, { width: 667, height: 375 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
-    await even(`the room at ${size.width}`, MATCH_LENGTHS.map((length) => chipName(it[MATCH_LENGTH_TITLE[length]])));
+    // The longest word has a little more than an equal share (`cutsOf`, components/parts/Track.tsx).
+    await even(`the room at ${size.width}`, MATCH_LENGTHS.map((length) => chipName(it[MATCH_LENGTH_TITLE[length]])), (narrowest) => narrowest * 1.1);
   }
 });
 

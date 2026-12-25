@@ -28,7 +28,7 @@ import {
   tableScale,
 } from "../../components/cardFaceModel.ts";
 import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
-import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
+import { PILE_HAND_GAP, pileScale } from "../../components/tableLayout.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, MIN_STRIP_PT, minReadableStep, risen, SELECT_TILT } from "../../components/handLayout.ts";
@@ -179,7 +179,7 @@ describe("a chosen card on your own turn", () => {
         const table = phoneTable(phone.width, phone.height, insets);
         const size = handCardSize(table.scale, true, false);
         const zoneMid = table.handZone.y + table.handZone.h / 2;
-        const pileFoot = table.anchors.pile.y + CARD_H(table.scale * FIELD_SCALE) / 2;
+        const pileFoot = table.anchors.pile.y + CARD_H(table.scale * pileScale(1)) / 2;
         for (const { n } of [...DEALS, { n: 1 }]) {
           const ids = Array.from({ length: n }, (_, i) => `c${i}`);
           const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, ceiling: table.handCeiling });

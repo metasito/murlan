@@ -71,15 +71,15 @@ export function SlabWords({ scale: u, sentence, sentenceID, note, noteID, start 
   );
 }
 
-/** One line with its mark, against the right end of the table's place for sentences; a key where there is something to do about it. */
+/** A few words with their mark, against the right end of the table's place for sentences; a key where there is something to do about it. */
 export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: { at: Rect; scale: number; testID: string; icon: Glyph; text: string; label?: string; onPress?: () => void }) {
   const reduceMotion = usePrefersReducedMotion();
   const lands = useLanding();
   const px = LINE_SLAB;
   const words = (
-    <View style={[styles.line, { height: px.h * u, paddingHorizontal: px.side * u, gap: px.apart * u }]}>
+    <View style={[styles.line, { height: at.h, paddingHorizontal: px.side * u, gap: px.apart * u }]}>
       <Ionicons name={icon} size={tableFontSize(IconSize.s, u)} color={onPress ? TableLook.gold : TableLook.ivory} {...a11yHidden()} />
-      <TableText numberOfLines={1} {...a11yHidden(onPress !== undefined)} style={[styles.lineText, { fontSize: tableFontSize(px.text, u) }]}>{text}</TableText>
+      <TableText numberOfLines={2} {...a11yHidden(onPress !== undefined)} style={[styles.lineText, { fontSize: tableFontSize(px.text, u), lineHeight: Math.max(px.line * u, tableFontSize(px.text, u) + 1) }]}>{text}</TableText>
     </View>
   );
   return (
@@ -91,7 +91,7 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
     >
       <Animated.View pointerEvents="box-none" style={lands}>
         {onPress ? (
-          <SlabKey k={u} corner={px.corner} label={label ?? text} onPress={onPress} face={px.h * u} style={{ maxWidth: at.w }}>{words}</SlabKey>
+          <SlabKey k={u} corner={px.corner} label={label ?? text} onPress={onPress} face={at.h} style={{ maxWidth: at.w }}>{words}</SlabKey>
         ) : (
           <Slab k={u} corner={px.corner} style={{ maxWidth: at.w }}>{words}</Slab>
         )}

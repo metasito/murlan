@@ -65,7 +65,6 @@ function transport(overrides: Partial<React.ComponentProps<typeof ReplayTranspor
       onTogglePlay={NOOP}
       onCycleSpeed={NOOP}
       onToggleMoves={NOOP}
-      onQuit={NOOP}
       t={t}
       {...overrides}
     />
@@ -232,16 +231,6 @@ describe('the replay move list', () => {
     );
 
     expect(view.getByText(t('replay.moveListEmpty'))).toBeTruthy();
-  });
-});
-
-describe('leaving a replay', () => {
-  it('carries a visible back key that quits', async () => {
-    const onQuit = jest.fn();
-    const view = await transport({ onQuit });
-
-    await fireEvent.press(view.getByLabelText(t('common.back')));
-    expect(onQuit).toHaveBeenCalledTimes(1);
   });
 });
 

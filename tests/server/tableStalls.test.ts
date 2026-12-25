@@ -508,6 +508,36 @@ describe("the next-round vote deadline", () => {
     assert.equal(lastVoteState(emitted)?.remainingMs, 9_750, "the rejoining client sees a full clock, or whole seconds");
   });
 
+  test("a deadline the database fails is held again, and deals once the database answers", async (t) => {
+    const { rt, emitted, game, clock, expiries } = await roundJustEnded(t);
+    let down = true;
+    t.mock.method(roomStore, "getRoomById", async () => {
+      if (down) throw new Error("database down");
+      return room;
+    });
+    await vote(rt, "ana");
+
+    clock.advance(30_000);
+    await Promise.all(expiries);
+    assert.equal(expiries.length, 1);
+    assert.equal(game.playerMap[1], undefined, "besi still holds the seat past the deadline");
+    assert.equal(game.gameState.roundOver, true, "the round dealt without the room's settings");
+    assert.equal(deadline("voteDeadline", ROOM), clock.now() + 30_000, "ana waits on a table nothing will deal");
+    assert.equal(lastVoteState(emitted)?.remainingMs, 30_000, "ana was never told the new deadline");
+
+    clock.advance(30_000);
+    await Promise.all(expiries);
+    assert.equal(expiries.length, 2, "a second failure is held again too");
+    assert.ok(pending("voteDeadline", ROOM));
+
+    down = false;
+    clock.advance(30_000);
+    await Promise.all(expiries);
+    assert.equal(game.gameState.roundOver, false, "the database came back and the table still did not deal");
+    assert.equal(game.playerMap[0], "ana");
+    assert.ok(!pending("voteDeadline", ROOM));
+  });
+
   test("a table where nobody voted loses every human seat", async (t) => {
     const { clock, expiries } = await roundJustEnded(t);
 

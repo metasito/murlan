@@ -304,6 +304,8 @@ settled tables above sit at 1,020 to 1,363.
 - **First load:** 957.2 KB of gzipped JS in three files (Metro's runtime, a 1.5 KB common chunk, the
   entry; 951.1 KB when it was one file, before main's #2236), against `bundle-budget.mjs`'s 965 KB (7.8 KB
   headroom); deferred JS 159.9 KB in five files. § Zod in the client has what moved it.
+  With Italian and Albanian downloaded when chosen (`shared/catalogs.web.ts`), 916.9 KB against 951.4 KB
+  for the tree before it, and the ceiling 930 KB; whoever plays in one of the two downloads 19 KB more.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
@@ -477,7 +479,7 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 | Candidate | Probe | Measured | Verdict |
 |---|---|---|---|
 | Reanimated `insertRule` | `PERF_URL=http://127.0.0.1:<port> npx playwright test --config tests/e2e/playwright.perf.config.ts -g insertRule --workers=1` against a production export (`node scripts/e2e-server.mjs --play`); counts only inserts into the `ReanimatedCSSStyleTag` sheet, and fails if no `@keyframes` reached it | 485 inserts, all `@keyframes`, each name once, 455 deletes, 14.7 ms/s of insertRule's own time (~9 ms each at 4x), 1.5% of the round's ~990 ms/s; an earlier run counting every sheet read 14.2 and 15.7 ms/s, so the time sits in Reanimated's sheet. A `replaceSync` or `textContent` write would not be seen | no change |
-| Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 18.6 s mono, 3.6 MB; each music loop 27.4 s stereo, 10.5 MB; `RESIDENT_TRACKS` = 2 (`lib/device/audioEngine.ts:14`) keeps two, 21.0 MB; 24.6 MB in all | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
+| Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 17.7 s mono, 3.4 MB; each music loop 26.7 s stereo, 10.2 MB; `RESIDENT_TRACKS` = 2 (`lib/device/audioEngine.ts:14`) keeps two, 20.5 MB; 23.9 MB in all | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
 | Particle buffers | none yet: native only; the device probe is #2255 | `PARTICLE_BUDGET` = 200 (`components/table/particles.ts:34`) slots in each of the three buffers (`components/table/particleLayer.tsx:204`, `:211`, `:217`): 3 x 200 = 600 callbacks each time the buffers are filled; how often that is on a device is what #2255 measures | undecided: #2255 |
 | Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 7 to 9 us, p95 12 to 18 us a `game:state` frame at full speed | no change |
 | Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 7.3 KB, p95 9.7 KB, largest 11.0 KB over 2,667 moves of three matches; the move log (at most 9.5 KB, 99 moves) restarts each deal, so the row does not grow with the match | no change |
@@ -488,7 +490,7 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 What blocks a pull request is `tests/e2e/skiaPerf.spec.ts`. It runs in the browser shards, so
 `CI gate` holds it. The setup:
 
-- the Skia felt on SwiftShader, motion on, 4x CPU throttle;
+- the table once its cloth is painted, whatever draws it (`clothPainted`), motion on, 4x CPU throttle;
 - 874x402 at DPR 1, seeded, on the virtual clock.
 
 It reads two 240-frame windows. One is the settled table. The other is the viewer's throw with the
@@ -500,27 +502,28 @@ three bots answering. Each window is held to `tests/e2e/helpers/skiaPerfBudgets.
 - `readPixels` calls;
 - style writes anywhere under `game-root`;
 - through the turn, style writes inside the cards, between a floor and a ceiling;
-- the frames the felt drew in: at rest a ceiling, through the turn a floor;
 - the elements in the document (`domNodes`) and those a computed transform moves (`transformed`),
   the most any frame counted, each between a floor of about 90% of what it measured and its budget.
+
+At rest every draw, readback and style count is 0. Through the turn the table's state sentence must
+change at the throw and at each bot's move, and the bots must hold fewer cards after it.
 
 A slow runner steps the same frames as a fast one, so these counts do not move with the runner.
 
 Nothing timed gates, for the reasons in § Why this recorder does not gate CI. Script ms, task ms and
-long tasks go into the `skia perf at 4x` annotation only. Script ms would not catch much anyway.
+long tasks go into the `table perf at 4x` annotation only. Script ms would not catch much anyway.
 Under the virtual clock a frame's callbacks run inside `page.evaluate`, and CDP's `ScriptDuration`
 misses that work: a planted 1.5M `Math.sin` a frame moved it by 2%. **A regression that only burns
 CPU, with no extra draw, readback or style write, passes this gate.** Catching it would need a time
 budget, and this runner cannot hold one.
 
 The budgets and the spec are targets (rule 52), set by
-`docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md`. A budget moves in a pull request of
+`docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md`, their numbers by
+`docs/adr/0025-the-old-tables-targets-retire.md`. A budget moves in a pull request of
 its own, touching nothing under `app/`, `components/` or `lib/`, and `@rotonmeta` owns both files.
 
-The gate's `domNodes` and `transformed` are read on its own table (Skia felt, DPR 1, seed 1255), not
-the recorder's: 1,079 and 280 at rest, 1,299 and 344 through the turn, where the recorder's settled
-tables read 1,020 to 1,363 and 202 to 350. Their headroom is less than one card (§ What a card
-costs in the document).
+The gate's `domNodes` and `transformed` are read on its own table (DPR 1, seed 1255), not the
+recorder's. Their headroom is less than one card (§ What a card costs in the document).
 
 Not covered: DPR 3, where SwiftShader had not finished the rest window after six minutes. The
 recorder's 3x case (§ The Skia felt at 3x) prints figures there and holds no budget.

@@ -5,7 +5,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { phrasePlace, reactionPlace } from "../../components/phrasePlaces.ts";
 import { chosenRect, heldRect, phraseBubble, phraseRect, trayRect } from "../../components/shownRects.ts";
-import { CARD_W, FIELD_SCALE, INDEX_W } from "../../components/cardFaceModel.ts";
+import { CARD_W, INDEX_W } from "../../components/cardFaceModel.ts";
 import { chosenLift } from "../../components/handLayout.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import { TRAY, trayPlace } from "../../components/trayPlace.ts";
@@ -15,7 +15,7 @@ import type { EdgeInsets } from "../../components/tableFrame.ts";
 import { scorePillBox } from "../../components/table/scorePillModel.ts";
 import { podiumPlace } from "../../components/table/roundPodiumModel.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
-import { tableLayout, type TableStage } from "../../components/tableLayout.ts";
+import { pileScale, tableLayout, type TableStage } from "../../components/tableLayout.ts";
 import { SUPPORTED_LOCALES, type Locale } from "../../shared/i18n.ts";
 import { PHRASES } from "../../shared/reactions.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
@@ -209,7 +209,7 @@ describe("a phrase on the table", () => {
       if (tray.y + tray.h > rects.hand!.y + ARC) say(`over the hand by ${(tray.y + tray.h - rects.hand!.y).toFixed(1)}`);
       // The last card keeps its index; two cutouts of an iPhone's on a window narrower than any iPhone leave it none.
       const p = rects.pile!;
-      const shown = p.w - CARD_W(layout.scale * FIELD_SCALE) * (wide < NEEDED ? 1 : 1 - INDEX_W);
+      const shown = p.w - CARD_W(layout.scale * pileScale(5)) * (wide < NEEDED ? 1 : 1 - INDEX_W);
       if (intersects(tray, { ...p, w: shown })) say(`over the pile by ${(p.x + shown - tray.x).toFixed(1)}`);
       if (tray.x < c.insets.left || tray.x + tray.w > c.width - c.insets.right || tray.y < 0 || tray.y + tray.h > c.height) say("off the glass");
     }

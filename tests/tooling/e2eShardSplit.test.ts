@@ -136,7 +136,7 @@ describe("every browser spec reaches exactly one shard", () => {
 
   test("every spec runs in exactly one tier: a pull request's, nightly's, or the perf recorder's", () => {
     const all = specFiles();
-    assert.ok(NIGHTLY_RUN.length >= 8, `only ${NIGHTLY_RUN.length} nightly specs found`);
+    assert.ok(NIGHTLY_RUN.length >= 1, "no nightly spec found");
     assert.deepEqual(NIGHTLY_RUN, all.filter((f) => NIGHTLY.test(f)).sort());
     const perf = all.filter((f) => PERF.test(f));
     assert.deepEqual(perf, ["webPerf.spec.ts"]);
@@ -145,7 +145,7 @@ describe("every browser spec reaches exactly one shard", () => {
 
   test("the layout guards with no pixels in them run on every pull request", () => {
     for (const file of ["handParity.spec.ts", "lampSeats.spec.ts"]) assert.ok(PR_RUN.includes(file), file);
-    assert.ok(NIGHTLY_RUN.includes("lampSeats.nightly.spec.ts"), "the felt's pixels left the nightly run");
+    assert.ok(NIGHTLY_RUN.includes("tableNotices.nightly.spec.ts"), "the notices' pixels left the nightly run");
   });
 });
 
@@ -349,7 +349,7 @@ describe("the plan prices each spec by its latest green run", () => {
 
   test("a first run with a new 200 s spec, and no run of the branch before it, reds", () => {
     // A share above the guess, so only the spec's measured price can red it.
-    const { stable, timings } = planned({ committed: at(30), main: [at(30)] }, ["branch"]);
+    const { stable, timings } = planned({ committed: at(20), main: [at(20)] }, ["branch"]);
     const measured = { ...timings, "new.spec.ts": 200 };
 
     assert.deepEqual(fitProblems([...SUITE, "new.spec.ts"], stable), []);

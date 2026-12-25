@@ -65,10 +65,12 @@ test("the front card stands at the pile's end of a side hand", () => {
   }
 });
 
-test("the last card is held apart: larger than a hand's, and nearly upright", () => {
+test("the last card is held apart: larger than a hand's, up out of it, and nearly upright", () => {
   for (const side of SIDES) {
     const [last, one] = [heldFan(side, 1, 1).backs[0]!, heldFan(side, 2, 1).backs[0]!];
     assert.ok(last.h > 1.1 * one.h);
+    const head = (back: typeof last) => Math.min(...back.corners.map(([, y]) => y));
+    assert.ok(head(last) < head(one) - (side === "top" ? 1 : 3), `${side}: its head stands at ${head(last)}, a hand's at ${head(one)}`);
     assert.ok(Math.abs(last.turn) > 1 && Math.abs(last.turn) < 6, `${side}: turned ${last.turn}`);
   }
 });

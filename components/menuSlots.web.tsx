@@ -9,7 +9,7 @@ import { PageShell } from "@/components/PageShell";
 import type { SettingsModal } from "@/components/SettingsModal";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { chunk, useChunk } from "@/lib/chunk";
-import { useTranslation } from "@/lib/i18n";
+import { fetchCatalogs, useTranslation } from "@/lib/i18n";
 import type { TranslationKey } from "@/shared/i18n";
 
 const settings = chunk(settingsChunk);
@@ -63,6 +63,9 @@ export function SettingsSlot(props: ComponentProps<typeof SettingsModal>) {
   const [failing, setFailing] = useState<ConfirmRequest | null>(null);
   const wanted = visible && !loaded;
   const missed = useRef(() => {});
+  useEffect(() => {
+    if (visible) fetchCatalogs();
+  }, [visible]);
   useEffect(() => {
     missed.current = () => {
       onClose();

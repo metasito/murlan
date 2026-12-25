@@ -9,7 +9,6 @@ import { along, frame, table, type Pose } from './helpers/dealTable';
 
 const HIDDEN = { includeHiddenElements: true };
 const room = () => screen.queryByTestId('leaving-room', HIDDEN);
-const menuKey = () => (getAnimatedStyle(screen.getByTestId('control-rail-layer', HIDDEN)) as { opacity: number }).opacity;
 const topSeat = () => getAnimatedStyle(screen.getByTestId('top-seat', HIDDEN)) as Pose;
 const fromRoom = () => bringToTable({ mode: 'offline', seats: [0, 1, 2, 3].map((i) => ({ x: 424 + 97 * i, y: 99, w: 84 })) });
 
@@ -27,10 +26,12 @@ describe('a table opened out of a room', () => {
     expect(room()).not.toBeNull();
     await frame();
     expect(topSeat().opacity).toBe(0);
-    expect(menuKey()).toBe(0);
+    const written = ['hand-zone', 'seat-line'];
+    const shown = () => written.flatMap((id) => screen.getAllByTestId(id, HIDDEN).map((node) => (getAnimatedStyle(node) as { opacity: number }).opacity));
+    expect(shown()).toEqual(Array(4).fill(0));
     for (let t = 0; t < ARRIVAL_FOR + 128; t += 16) await frame();
     expect(room()).toBeNull();
-    expect(menuKey()).toBe(1);
+    expect(shown()).toEqual(Array(4).fill(1));
     const seat = topSeat();
     expect(seat.opacity).toBe(1);
     expect(along(seat, 'translateX')).toBeCloseTo(0);

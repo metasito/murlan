@@ -5,9 +5,9 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
+import { CARD_H, FIELD_SCALE, HAND_SCALE, HAND_SCALE_ON_TURN, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
-import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, OVER_INSET, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
+import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, OVER_INSET, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
 import { roomCloth } from "./parts/roomCloth.ts";
@@ -22,6 +22,16 @@ export const PILE_MIN_H = 80;
 
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
+/** What the table's sentence leaves the top seat of the head row: its name and count, and what became of it too where the row ends at the margin. */
+const NAME_KEEPS = { beside: 100, marked: 165 };
+
+/** The most cards of a play that lie as large as in the hand. */
+const NEAR = 5;
+/** What the cards of a play of `n` are drawn at on the cloth, over the table's own scale. */
+export function pileScale(n: number): number {
+  "worklet";
+  return n <= NEAR ? HAND_SCALE_ON_TURN : FIELD_SCALE;
+}
 /** The air between the float and the highest card of the hand, at scale 1. */
 const FLOAT_OVER_HAND = 3;
 /** How far under the table's top line a side seat's middle stands, in points of the furniture. */
@@ -118,7 +128,7 @@ export interface TableLayout {
   turnWord: { open: WordPlace; under: WordPlace };
   /** The row the menu key, the score and the reactions key are drawn in, margin to margin. */
   topRow: Rect;
-  /** Where the table's sentences stand, against its right edge: under the top seat's words, between its hand and the right seat's hat, which the reactions key stands outside of. */
+  /** Where the table's sentences stand, against its right edge: the right end of the head row, beside the reactions key. The top seat's words keep clear of it while one does (`seatLines`). */
   sentence: Rect;
   /** The menu key's box at the top left, and the reactions key's at the top right where the table has one: drawn as tall as the row in the middle of a full touch target. */
   corners: { menu: Rect; reactions: Rect | null };
@@ -170,7 +180,7 @@ export interface TableLayout {
  * The bands are the drawn cap's (`topBandHeight`), never a count's, so no seat moves as a hand
  * shrinks. docs/adr/0002-a-play-leaves-the-seat-it-was-thrown-from.md §1.
  */
-export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean; reactions?: boolean }): TableLayout {
+export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean; reactions?: boolean; margin?: number }): TableLayout {
   const { width, height, playOnLeft = false, reactions = false } = i;
   const scale = tableScale(i);
   const frame = computeTableFrame({ ...i, scale });
@@ -191,7 +201,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h };
   const lifted = handCardSize(scale, true, false);
   const handReach = highestReach((cards) => layoutHandRow({ ids: Array.from({ length: cards }, (_, i) => String(i)), size: lifted, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }), lifted);
-  const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
+  const pileHalfH = CARD_H(scale * pileScale(1)) / 2;
   const handGap = PILE_HAND_GAP * scale;
   const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
   const liftClear = chosenTop - handGap - pileHalfH;
@@ -242,10 +252,11 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const topHalf = Math.max(seats.top.w, topW) / 2 + frame.pad;
   const beside = { from: anchors.left.x + figure.half + frame.pad, to: x - topHalf };
   const pill = pillAnchorFor({ left: frame.rail, openLeft: beside.from, top: topRow.y, centreX: x, room: seats.top.x - SEAT_SECONDS.out.top * u - CLEAR.apart - frame.rail }, u);
-  const sentenceX = x + topHalf - frame.pad + CLEAR.apart;
-  const sentenceW = anchors.right.x - figure.half - CLEAR.apart - sentenceX;
-  const nameFoot = topRow.y + (row + SEAT_COUNT.last.h * u) / 2;
-  const sentence = { x: sentenceX, y: nameFoot + CLEAR.apart, w: sentenceW, h: noticeBox("turn", u, sentenceW).height ?? 0 };
+  const headLeft = x + SEAT_LINE.top.x * u;
+  const headRight = reactions ? width - frame.tableRight - (touch + row) / 2 - SEAT_LINE.top.toKey * u : width - frame.tableRight;
+  const sentenceX = headLeft + (reactions ? NAME_KEEPS.beside : NAME_KEEPS.marked) * u;
+  const sentenceH = noticeBox("turn", u, headRight - sentenceX).height ?? 0;
+  const sentence = { x: sentenceX, y: topRow.y + (row - sentenceH) / 2, w: headRight - sentenceX, h: sentenceH };
   const fansApart = Math.min(anchors.pile.x - frame.tableLeft - sideColumn, width - frame.tableRight - sideColumn - anchors.pile.x) - frame.pad;
   const slabW = Math.min(CLOTH_SLAB.w * u, 2 * fansApart);
   const slab = { x: anchors.pile.x - slabW / 2, y: pileBand.y, w: slabW, h: pileBand.h };
@@ -259,7 +270,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const refusedHalf = Math.min(pileY - anchors.top.y - topReach, chosenTop - pileY) - CLEAR.apart;
-  const passed = { from: pileY - pileHalfH + EXCHANGE_SLAB.under * u, to: pileY + pileHalfH + EXCHANGE_SLAB.foot * u };
+  const passedHalfH = CARD_H(scale * FIELD_SCALE) / 2;
+  const passed = { from: pileY - passedHalfH + EXCHANGE_SLAB.under * u, to: pileY + passedHalfH + EXCHANGE_SLAB.foot * u };
   const lift = Math.max(0, passed.to - (handFloor - handReach - CLEAR.apart));
   const exchangeSlab = {
     lift,
@@ -335,13 +347,13 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
 
 /**
  * Where a seat's words stand: its name with its count, and what became of it, on the line under a side seat's name and beside the top seat's. A side seat's run from
- * the safe edge to its own hand; the top seat's from its medal to the reactions key, or to the margin where there is none.
+ * the safe edge to its own hand; the top seat's from its medal to the reactions key, to the margin where there is none, or to the table's sentence while one is `heard`.
  */
-export function seatLines(layout: TableLayout, dir: OpponentSide): { name: SeatLine; mark: SeatLine } {
+export function seatLines(layout: TableLayout, dir: OpponentSide, heard = false): { name: SeatLine; mark: SeatLine } {
   const { anchors, corners, frame, furniture: u, topRow, window } = layout;
   const at = anchors[dir];
   if (dir === "top") {
-    const room = { left: at.x + SEAT_LINE.top.x * u, right: corners.reactions ? corners.reactions.x - SEAT_LINE.top.toKey * u : window.width - frame.tableRight, centre: null, y: topRow.y + topRow.h / 2 };
+    const room = { left: at.x + SEAT_LINE.top.x * u, right: heard ? layout.sentence.x - CLEAR.apart : corners.reactions ? corners.reactions.x - SEAT_LINE.top.toKey * u : window.width - frame.tableRight, centre: null, y: topRow.y + topRow.h / 2 };
     return { name: room, mark: room };
   }
   const { rim } = layout;

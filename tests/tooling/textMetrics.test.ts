@@ -150,7 +150,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
 };
 
 const SLAB_WORDS = "a ClothSlab's words, which wrap in a slab that grows with them";
-const LINE_WORDS = "a LineSlab's one line, cut to the room of the table's sentence";
+const LINE_WORDS = "a LineSlab's words, on up to two lines in the room of the table's sentence";
 /** Words a notice's source translates that are not a Text run it draws, with what carries them instead. */
 const NOT_A_RUN: Record<string, string> = {
   "exchange.chipOneWayYou": SLAB_WORDS,
@@ -171,6 +171,7 @@ const NOT_A_RUN: Record<string, string> = {
   "onlineGame.leftTableBody": SLAB_WORDS,
   "gameTable.watching": LINE_WORDS,
   "game.endMatchVoteShort": LINE_WORDS,
+  "game.endMatchVoted": LINE_WORDS,
   "common.retry": "a BoardButton's label, a control on the slab",
   "gameTable.seatReconnecting": "spoken to a screen reader, never drawn",
   "game.seatLeft": "spoken to a screen reader, never drawn",

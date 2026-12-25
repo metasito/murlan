@@ -12,6 +12,7 @@ import { useSound } from "@/components/SettingsRows";
 import { Slider } from "@/components/Slider";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { TurnClockTrack } from "@/components/TurnClockRow";
+import { useNotification } from "@/context/NotificationContext";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion, type MotionPreference } from "@/lib/accessibility";
@@ -42,7 +43,7 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 };
 
 /** A control under its own name, standing in the room. The control says the name aloud. */
-function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
+export function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
   const lying = useIsLandscape();
   return (
     <View testID={`settings-row-${label}`} style={style}>
@@ -55,7 +56,7 @@ function Named({ label, note, k, style, children }: { label: string; note?: stri
   );
 }
 
-function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel: string; value: number; onChange: (value: number) => void; k: number }) {
+export function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel: string; value: number; onChange: (value: number) => void; k: number }) {
   const { t } = useTranslation();
   return (
     <Named label={label} k={k} style={styles.volume}>
@@ -71,7 +72,7 @@ function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.Co
 }
 
 /** A setting that is on or off: the whole key is the switch. */
-function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode }) {
+export function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode }) {
   return (
     <SlabKey testID={`settings-row-${label}`} role="switch" checked={on} label={a11yLabel} hint={a11yHint} feedback="selection" k={k} onPress={() => onChange(!on)} style={styles.switch}>
       <View style={styles.switchRow}>
@@ -130,8 +131,12 @@ function ShakeKey({ k, style }: { k: number; style: object }) {
   );
 }
 
-function handleLocale(setLocale: (next: Locale) => unknown, next: Locale) {
-  void setLocale(next);
+async function handleLocale(setLocale: (next: Locale) => Promise<void>, next: Locale, missed: () => void) {
+  try {
+    await setLocale(next);
+  } catch {
+    return missed();
+  }
   // The server renders a push with no client in the loop, so this device's
   // language has to be re-registered here or the next invite arrives in the
   // old one. A no-op on every platform that cannot receive a push.
@@ -141,6 +146,7 @@ function handleLocale(setLocale: (next: Locale) => unknown, next: Locale) {
 /** Everything a player sets, at once: what is one of three on the left, what is more or less and on or off on the right. */
 export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
+  const { notifyError } = useNotification();
   const { motion, setMotion, fourColourSuits, setFourColourSuits } = useSettings();
   const { sounds, music, vibration } = useSound();
   const text = Math.max(1, useFontScale());
@@ -169,7 +175,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
     <View style={[styles.console, lying && [styles.lying, { maxHeight: together }]]}>
       <View style={[styles.column, lying && styles.side]}>
         <Named label={t("settings.language")} k={k}>
-          <Track k={k} height={track} options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={(next) => handleLocale(setLocale, next)} a11yLabel={t("settings.language")} />
+          <Track k={k} height={track} options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={(next) => void handleLocale(setLocale, next, () => notifyError(t("common.inlineError")))} a11yLabel={t("settings.language")} />
         </Named>
         <Named label={t("settings.turnClock")} note={t("settings.turnClockSubtitle")} k={k}>
           <TurnClockTrack k={k} height={CLOCK_H * k * text} />

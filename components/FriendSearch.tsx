@@ -1,5 +1,6 @@
 import React, { type ComponentProps, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { FormField, fieldStyles } from "@/components/FormField";
 import { FigurePlace, FrameKey } from "@/components/FriendFigure";
 import { IconButton } from "@/components/IconButton";
@@ -9,8 +10,8 @@ import { a11yHidden, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Enamel, Font, FontSize, Menu, Spacing, Type } from "@/lib/theme";
 
-/** Of the place's width. */
-const PLUS = { long: 0.34, thick: 0.085 };
+/** Its side in the place's width, and its stroke in the drawing's own points. */
+const PLUS = { long: 0.42, thick: 5 };
 /** Narrower than this a key has no room for whom it adds. */
 const KEY_SAYS_WHOM = 102;
 const WORDS_MOST = 480;
@@ -25,9 +26,9 @@ export function AddPlace({ w, onPress }: { w: number; onPress: () => void }) {
     <FigurePlace w={w} stands={<FrameKey wide label={label} words={w < KEY_SAYS_WHOM ? t("friends.add") : label} onPress={onPress} />}>
       <Pressable onPress={onPress} focusable={false} {...a11yHidden()}>
         <SunkPlace w={w}>
-          {[0, 90].map((turn) => (
-            <View key={turn} style={[styles.bar, { width: w * PLUS.long, height: w * PLUS.thick, borderRadius: w * PLUS.thick, transform: [{ rotate: `${turn}deg` }] }]} />
-          ))}
+          <Svg width={w * PLUS.long} height={w * PLUS.long} viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet">
+            <Path d="M12 3v18M3 12h18" stroke={Enamel.ivory.foot} strokeWidth={PLUS.thick} strokeLinecap="round" />
+          </Svg>
         </SunkPlace>
       </Pressable>
     </FigurePlace>
@@ -115,7 +116,6 @@ export function FriendSearch({
 }
 
 const styles = StyleSheet.create({
-  bar: { position: "absolute", backgroundColor: Enamel.ivory.foot },
   search: { alignSelf: "center", alignItems: "center", width: "100%", maxWidth: WORDS_MOST, gap: Spacing.md },
   beside: { flexDirection: "row", maxWidth: undefined, justifyContent: "center", gap: Spacing.xl },
   words: { alignSelf: "stretch", justifyContent: "center", gap: Spacing.sm },

@@ -203,11 +203,11 @@ for (const size of SIZES) {
 
     await openWay(page, copy["lobby.titleVsBot"]);
     await settled(page, 1500);
-    await expectNoBuriedControls(page, "offline lobby, 4 players", 13);
+    await expectNoBuriedControls(page, "offline lobby, 4 players", 12);
 
     await page.getByRole("radio", { name: "2 giocatori", exact: true }).click();
     await settled(page, 1200);
-    await expectNoBuriedControls(page, "offline lobby, 2 players", 11);
+    await expectNoBuriedControls(page, "offline lobby, 2 players", 10);
 
     await sweepSizes(page, "offline lobby");
     await page.getByRole("button", { name: copy["lobby.start"], exact: true }).scrollIntoViewIfNeeded();

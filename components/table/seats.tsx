@@ -3,7 +3,7 @@ import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "re
 import { TableText } from "./TableText";
 import { AwayMark, PassedMark, SeatAwaySpoken } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
-import { besidePartner, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
+import { besidePartner, marksSeat, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
 import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
 import type { Rect } from "@/components/tableLayout";
 import { HeldHand } from "./heldHand";
@@ -30,7 +30,7 @@ import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
 import { isBombTier } from "@/components/impact";
 import { useClockFade } from "./useClockFade";
-import { useSeatComing, type SeatComing } from "./arrival";
+import { useSeatComing, useStanding, type SeatComing } from "./arrival";
 import { useCountdown, useSecondsLeft, type CountdownClock } from "./countdown";
 import { ClockBead } from "./keyClock";
 import type { RingFlash } from "./ExchangeLegs";
@@ -195,21 +195,17 @@ export function CountdownRing({
     const leftMs = Math.max(seconds * 1000 - ranMs, 0);
     const urgentFor = urgentThresholdSeconds(seconds);
     const calmMs = Math.max(Math.max(seconds - urgentFor, 0) * 1000 - ranMs, 0);
-    // The delay is the clock itself, not motion: under the system's reduced
-    // motion Reanimated would skip it and turn the ring red at once.
-    urgent.value = withDelay(
-      calmMs,
-      withTiming(1, { duration: motionMs("shift", reduceMotion) }),
-      ReduceMotion.Never
-    );
-    if (!reduceMotion) {
-      swept.value = withTiming(1, { duration: leftMs, easing: Easing.linear });
+    if (!reduceMotion) swept.value = withTiming(1, { duration: leftMs, easing: Easing.linear });
+    // A timer and no `withDelay`, which writes its value, and so works out every style that reads it, each frame it waits.
+    const alarm = setTimeout(() => {
+      urgent.value = withTiming(1, { duration: motionMs("shift", reduceMotion) });
+      if (reduceMotion) return;
       const dim = { duration: RING_PULSE_MS / 2, easing: Easing.inOut(Easing.sin) };
-      const urgentMs = urgentFor * 1000;
-      const beats = repeatTimes(withSequence(withTiming(RING_PULSE_LOW, dim), withTiming(1, dim)), pulseRepeats(urgentMs, leftMs));
-      if (beats !== null) pulse.value = withDelay(calmMs, beats, ReduceMotion.Never);
-    }
+      const beats = repeatTimes(withSequence(withTiming(RING_PULSE_LOW, dim), withTiming(1, dim)), pulseRepeats(urgentFor * 1000, leftMs));
+      if (beats !== null) pulse.value = beats;
+    }, calmMs);
     return () => {
+      clearTimeout(alarm);
       cancelAnimation(swept);
       cancelAnimation(urgent);
       cancelAnimation(pulse);
@@ -219,8 +215,10 @@ export function CountdownRing({
 
   // Each part of the ring turns out of its own clip: a transform the compositor runs, where an animated
   // stroke prop re-rasterises the SVG every frame. Drawn clockwise and mirrored, so the time gives way to the left.
-  const firstTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(swept.value * RING_SPAN, RING_FIRST + RING_CAP)}deg` }] }));
-  const lastTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(swept.value * RING_SPAN - RING_FIRST, 0)}deg` }] }));
+  // It turns by half a pixel of the screen, so that most frames draw nothing.
+  const step = 180 / (Math.PI * box * PixelRatio.get());
+  const firstTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.min(Math.round((swept.value * RING_SPAN) / step) * step, RING_FIRST + RING_CAP)}deg` }] }));
+  const lastTurn = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(Math.round((swept.value * RING_SPAN) / step) * step - RING_FIRST, 0)}deg` }] }));
   // One style per view: an animated style drives only one of the views it is given.
   const lastRed = useAnimatedStyle(() => ({ opacity: urgent.value }));
   const firstRed = useAnimatedStyle(() => ({ opacity: urgent.value }));
@@ -617,11 +615,12 @@ export const OpponentSeat = memo(function OpponentSeat({
   const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
-  const says: SeatMarkState | null = reconnecting ? { kind: "away" } : passed ? { kind: "passed" } : null;
+  const says: SeatMarkState | null = !marksSeat(markLine, scale) ? null : reconnecting ? { kind: "away" } : passed ? { kind: "passed" } : null;
   const { rect: row, size: nameSize } = seatNameRow(roomBeside(besidePartner(nameLine, partner, scale), says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
   const under = says && seatMarkRow(markLine, row, says, scale, locale, osFontScale).rect;
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   const come = useSeatComing(coming, at);
+  const standing = useStanding(coming);
   const away = useSeatOut(out, at);
   const ring = (
     <SeatRing
@@ -650,20 +649,20 @@ export const OpponentSeat = memo(function OpponentSeat({
       {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
       {watched ? <View style={{ transformOrigin: "top left", transform: [{ scale: at.w / seatDisc(scale, place) }] }}>{ring}</View> : ring}
       {!focusMode && partner && (
-        <View
+        <Animated.View
           testID="seat-partner"
           pointerEvents="none"
           {...a11yGroup(t("seat.partnerA11yLabel", { name: player.name }))}
-          style={[seatStyles.words, { left: nameLine.left - at.x, top: row.y - at.y, height: row.h }]}
+          style={[seatStyles.words, { left: nameLine.left - at.x, top: row.y - at.y, height: row.h }, coming && standing]}
         >
           <Ionicons name="people-outline" size={tableFontSize(IconSize.m, u)} color={TableLook.ivory} {...a11yHidden()} />
-        </View>
+        </Animated.View>
       )}
       {!focusMode && (
-        <View
+        <Animated.View
           testID="seat-line"
           pointerEvents="none"
-          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, nameless && seatStyles.covered]}
+          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, coming && standing, nameless && seatStyles.covered]}
         >
           <View style={seatStyles.named}>
           <TableText
@@ -681,7 +680,7 @@ export const OpponentSeat = memo(function OpponentSeat({
           ) : (
             <View style={{ flexShrink: 0, width: (SEAT_COUNT.gap + seatCountBox(held === 1).w) * u }} />
           ))}
-        </View>
+        </Animated.View>
       )}
       {!focusMode && says && under && (
         <View pointerEvents="none" {...a11yHidden(says.kind === "away")} style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }]}>
@@ -720,7 +719,8 @@ const seatStyles = StyleSheet.create({
   medal: { position: "absolute" },
   seconds: { position: "absolute", bottom: 0, justifyContent: "center" },
   count: { flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TableLook.ivory },
-  countLast: { backgroundColor: LastCard.fill, borderColor: LastCard.edge },
+  // It swells away from the name before it.
+  countLast: { backgroundColor: LastCard.fill, borderColor: LastCard.edge, transformOrigin: "left center" },
   countText: { fontFamily: Font.tableBold, color: TableLook.onIvory, fontVariant: ["tabular-nums"] },
   countTextLast: { color: LastCard.ink },
 });

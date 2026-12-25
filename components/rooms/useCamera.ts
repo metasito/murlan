@@ -6,6 +6,7 @@ import { CAMERA_MS, PAGE_MS, TAKEN_MS, type Bound, type Flight } from "@/compone
 import type { HomeMode } from "@/components/homeMenuModel";
 import { awaitReturn, backHome, diveToTable, keepDraft, keepWay, keptDraft, land, rises, takeRise, type Landing, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { event } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
 import { useSystemBack } from "@/lib/useBackGuard";
 
@@ -43,10 +44,12 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   const fly = useCallback(
     (to: 1 | -1, arrived: () => void, ms?: number) => {
       const length = to > 0 ? CAMERA_MS.in : CAMERA_MS.out;
+      const duration = ms ?? length;
+      event([{ kind: "camera", ms: duration }]);
       heading.set(to);
       clock.set(0);
       clock.set(
-        withTiming(length, { duration: ms ?? length, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
+        withTiming(length, { duration, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (finished) => {
           "worklet";
           if (finished) scheduleOnRN(arrived);
         })

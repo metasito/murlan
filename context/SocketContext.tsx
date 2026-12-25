@@ -36,7 +36,7 @@ import { SessionReplacedNotice } from "@/components/SessionReplacedNotice";
 import { t, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { DRAINING_SPREAD_MS, reconnectWaitMs } from "@/lib/reconnectDelay";
-import { uiFeedback } from "@/lib/device/feedback";
+import { event, uiFeedback } from "@/lib/device/feedback";
 import { sendInvite, undelivered } from "@/lib/sendIntent";
 import type { FriendRequestAccepted, FriendRequestIncoming, GameInviteDto } from "@/shared/http";
 
@@ -529,6 +529,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
     };
 
     const onInvite = ({ from, roomCode }: { from: string; roomCode: string }) => {
+      event([{ kind: "invited" }]);
       setPendingInvite({ from, roomCode });
       unhideGameInvite(roomCode);
       markStale(qc, [queryKey("friends/invites")]);

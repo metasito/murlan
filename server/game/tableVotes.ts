@@ -4,7 +4,7 @@ import { payload } from "../shared/payload.ts";
 import { OK, refuse, type Outcome } from "../shared/refusal.ts";
 import { logger } from "../shared/logger.ts";
 import { activeGames, seatedVoters, type OnlineGameState } from "./gameRoom.ts";
-import { endMatchByAgreement } from "./roundOver.ts";
+import { armVoteDeadline, endMatchByAgreement } from "./roundOver.ts";
 import { vacateSeat } from "./gameTurn.ts";
 import { seatOfUser } from "./onlineGameLogic.ts";
 import { castEndMatchVote } from "./seatLedger.ts";
@@ -233,5 +233,10 @@ export async function expireVoteDeadline(rt: TableRuntime, roomId: string): Prom
     logger.info({ roomId, vacated: silent }, "Next-round vote deadline expired");
   } catch (err) {
     logger.error({ err, roomId }, "Vote deadline handler failed");
+    // Every seat left may have voted already, so no vote, leave or other timer is due to deal this table.
+    const game = activeGames.get(roomId);
+    if (!game || !game.gameState.roundOver || isDealing(game) || game.matchOver || rematchRefused(game)) return;
+    armVoteDeadline(rt, roomId);
+    emitVoteState(rt.out.room(roomId), game);
   }
 }

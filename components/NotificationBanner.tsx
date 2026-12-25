@@ -59,6 +59,8 @@ const LINES_MAX = 6;
 const NARROW = 230;
 const WIDEST = 520;
 const LINE_H = 19;
+/** Where the words have a narrow place to themselves, three lines of them end above what stands under the name. */
+const NARROW_LINE_H = 17;
 const SLAB_H = 48;
 /** Of reading time, for what is longer than a slab's own. */
 const LETTER_MS = 40;
@@ -176,7 +178,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
             </Mark>
           )}
           {narrow ? (
-            <Text style={styles.words} numberOfLines={LINES_MAX} {...a11yHidden()}>
+            <Text style={[styles.words, styles.close]} numberOfLines={LINES_MAX} {...a11yHidden()}>
               <Text style={styles.title}>{notification?.title ?? ""}</Text>
               {"  "}
               <Text>{notification?.message ?? ""}</Text>
@@ -234,5 +236,6 @@ const styles = StyleSheet.create({
   said: { flexShrink: 1 },
   words: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: LINE_H, color: Enamel.slab.ink },
   title: { fontFamily: Font.name },
+  close: { lineHeight: NARROW_LINE_H },
   closeBtn: { alignItems: "center", justifyContent: "center" },
 });
