@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useDerivedValue, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
@@ -60,7 +60,7 @@ const GLIDE = Easing.inOut(Easing.quad);
 const SPREAD = 0.35;
 
 /** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. It spreads once at a seat that comes down to its last card, and only then moves on. */
-export function TurnLight({ places, on, lasts = "" }: { places: TableLayout["turnLight"]; on: FlyDirection | null; /** The seats that hold one card, a space between them. */ lasts?: string }) {
+export const TurnLight = memo(function TurnLight({ places, on, lasts = "" }: { places: TableLayout["turnLight"]; on: FlyDirection | null; /** The seats that hold one card, a space between them. */ lasts?: string }) {
   const reduceMotion = usePrefersReducedMotion();
   const art = CLOTH_ART[useCloth()];
   const light = { seat: art.seat(), hand: art.hand() };
@@ -114,7 +114,7 @@ export function TurnLight({ places, on, lasts = "" }: { places: TableLayout["tur
       <Animated.Image key={`hand${handLight.asked}`} onError={handLight.onError} testID="hand-light" source={light.hand} resizeMode="stretch" style={[styles.at, boxStyle(places.bottom), handStyle]} {...a11yHidden()} />
     </>
   );
-}
+});
 
 /** The cloth going dark under a bomb on its way down. */
 export function ClothDark({ dark }: { dark: SharedValue<number> }) {

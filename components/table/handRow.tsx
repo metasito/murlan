@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useMemo, useState } from "react";
+import { propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { SharedValue } from "react-native-reanimated";
 import { A11yStatus } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
@@ -16,25 +17,7 @@ import type { HandSelection } from "./useSelection";
 
 const NO_DROP: PlayActions = { onPlay: () => {}, onRefuse: () => {}, rejectPlay: () => {} };
 
-/**
- * The viewer's own row: the hand as the exchange leaves it on the table, arranged, and announced.
- * Its own module so a test mocking `StraightHand` off `./hand` still sees every render of it.
- */
-export function HandRow({
-  facts,
-  turnShown,
-  handOnTurn,
-  lit,
-  viewerSeat,
-  arrangement,
-  exchange,
-  deal,
-  geometry,
-  selection,
-  moves,
-  rejectX,
-  drop,
-}: {
+interface HandRowProps {
   facts: TableFacts;
   /** The turn as the table shows it, which waits out the deal. */
   turnShown: boolean;
@@ -67,7 +50,27 @@ export function HandRow({
   rejectX: SharedValue<number>;
   /** How a drag onto the table plays, and the light it is told by; absent where GIOCA is not there to be pressed. */
   drop?: PlayActions & { facts: TableFacts; armed: SharedValue<boolean> };
-}) {
+}
+
+/**
+ * The viewer's own row: the hand as the exchange leaves it on the table, arranged, and announced.
+ * Its own module so a test mocking `StraightHand` off `./hand` still sees every render of it.
+ */
+export const HandRow = memo(function HandRow({
+  facts,
+  turnShown,
+  handOnTurn,
+  lit,
+  viewerSeat,
+  arrangement,
+  exchange,
+  deal,
+  geometry,
+  selection,
+  moves,
+  rejectX,
+  drop,
+}: HandRowProps) {
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
   const { arranged: shownHand, moveTo, order } = arrangement;
@@ -156,4 +159,4 @@ export function HandRow({
       />
     </HandStatus>
   );
-}
+}, propsEqualExcept<HandRowProps>({ exchange: shallowEqual, deal: shallowEqual, geometry: shallowEqual, moves: shallowEqual, selection: shallowEqual, drop: shallowEqual }));

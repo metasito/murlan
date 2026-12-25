@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { propsEqualExcept, sameData } from "@/lib/memo";
 import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "react-native";
 import { TableText } from "./TableText";
 import { AwayMark, PassedMark, SeatAwaySpoken } from "./notices/seatMarks";
@@ -708,7 +709,7 @@ export const OpponentSeat = memo(function OpponentSeat({
       )}
     </Animated.View>
   );
-});
+}, propsEqualExcept({ player: sameData }));
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
