@@ -27,7 +27,6 @@ const LANDSCAPE = { width: 844, height: 390 };
 
 const HERO = '[data-testid="home-hero"]';
 const TILE = '[data-testid="home-mode-tile"]';
-const HOW_TO_PLAY = '[data-testid="home-how-to-play"]';
 const SETTINGS = '[data-testid="home-account-settings"]';
 const FRONT = '[data-testid="home-front-card"]';
 
@@ -171,10 +170,15 @@ test("offline, the floating pill comes back on a screen opened from home", async
   await openApp(page, baseURL!);
   await setDeviceOffline(context, page, true);
   await expect(page.locator('[data-testid="home-offline-banner"]')).toBeVisible();
-  await page.locator(SETTINGS).click();
-  await page.locator(HOW_TO_PLAY).click();
+  await page.getByTestId("home-rules").click();
   await page.waitForURL(/\/rules/);
-  await expect.poll(() => pillShown(page), "the pill stays hidden over a screen home opened").toBe(1);
+  await expect(page.locator('[data-testid="offline-line"]:visible'), "a page with a track says it in its title row").toBeVisible();
+  await page.goBack();
+  await page.getByRole("button", { name: copy["auth.submitLogin"], exact: true }).first().click();
+  await page.waitForURL(/\/auth/);
+  await page.getByRole("button", { name: copy["auth.forgotPassword"] }).click();
+  await page.waitForURL(/\/recover/);
+  await expect.poll(() => pillShown(page), "the pill stays hidden over a screen opened from home").toBe(1);
   await setDeviceOffline(context, page, false);
 });
 

@@ -9,13 +9,12 @@ import { Font, Menu } from "@/lib/theme";
 const LINE_LEADING = 1.35;
 /** A line of text has this much air of its own above its letters, in its own size. */
 const LINE_AIR = 0.27;
-/** How far the words travel for one card turned, in widths of their own column: past it, so two titles never cross. */
-const TRAVEL = 1.12;
-/** The column shows this much to its left, in the design's points: a letter leans out of its box, and the hand overshoots a little. */
-const BLEED = 10;
+/** How far the words go for one card turned, in the design's points, and the share of that turn after which they are gone: the next ones come only then. */
+const TRAVEL = 36;
+const GONE = 0.48;
 
 export interface HomeWording {
-  title: string;
+  title: string | ReactNode;
   /** A sentence, or the notice or control that stands in its place. */
   under: string | ReactNode;
 }
@@ -23,22 +22,26 @@ export interface HomeWording {
 function Wording({ wording, index, front, turn, layout, flight }: { wording: HomeWording; index: number; front: boolean; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
   const titled = useAnimatedStyle(() => ({ opacity: atHome(flight) }));
   const lined = useAnimatedStyle(() => ({ opacity: flight.to.get() === "room" ? 1 - beatAt("home", flight.clock.get(), flight.heading.get()) : atHome(flight) }));
-  const { w, title, under, line, lineW } = layout.words;
+  const { title, under, line, lineW } = layout.words;
   const slide = useAnimatedStyle(() => {
     const u = placesBehind(index, turn.get());
-    return { opacity: Math.abs(u) < 1 ? 1 : 0, transform: [{ translateX: u * w * TRAVEL }] };
+    return { opacity: Math.max(0, 1 - Math.abs(u) / GONE), transform: [{ translateX: u * TRAVEL * layout.k }] };
   });
   return (
-    <Animated.View pointerEvents={front ? "box-none" : "none"} style={[styles.wording, { left: BLEED * layout.k }, slide]} {...a11yHidden(!front)}>
+    <Animated.View pointerEvents={front ? "box-none" : "none"} style={[styles.wording, slide]} {...a11yHidden(!front)}>
       <Animated.View style={titled}>
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={[styles.title, { fontSize: title, lineHeight: title * TITLE_LEADING }]}
-      >
-        {wording.title}
-      </Text>
+      {typeof wording.title === "string" ? (
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={[styles.title, { fontSize: title, lineHeight: title * TITLE_LEADING }]}
+        >
+          {wording.title}
+        </Text>
+      ) : front ? (
+        wording.title
+      ) : null}
       </Animated.View>
       <Animated.View pointerEvents="box-none" style={lined}>
       {typeof wording.under === "string" ? (
@@ -58,9 +61,8 @@ function Wording({ wording, index, front, turn, layout, flight }: { wording: Hom
 /** Each way to play's title and what stands under it, riding with the cards. Only the front one's are read out. */
 export function HomeWords({ words, front, turn, layout, flight }: { words: readonly HomeWording[]; front: number; turn: SharedValue<number>; layout: HomeLayout; flight: Flight }) {
   const { x, y, w, h } = layout.words;
-  const bleed = BLEED * layout.k;
   return (
-    <View style={[styles.column, { left: x - bleed, top: y, width: w + bleed, height: h }]}>
+    <View style={[styles.column, { left: x, top: y, width: w, height: h }]}>
       {words.map((wording, index) => (
         <Wording key={index} wording={wording} index={index} front={index === front} turn={turn} layout={layout} flight={flight} />
       ))}
@@ -69,8 +71,8 @@ export function HomeWords({ words, front, turn, layout, flight }: { words: reado
 }
 
 const styles = StyleSheet.create({
-  column: { position: "absolute", overflow: "hidden", pointerEvents: "box-none" },
-  wording: { position: "absolute", right: 0, top: 0 },
+  column: { position: "absolute", pointerEvents: "box-none" },
+  wording: { position: "absolute", left: 0, right: 0, top: 0 },
   title: { fontFamily: Font.display, color: Menu.words },
   line: { fontFamily: Font.textStrong, color: Menu.line },
 });

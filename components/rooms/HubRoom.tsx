@@ -4,6 +4,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CARD_TALL, homeLayout } from "@/components/homeCardField";
 import { HOME_MODES } from "@/components/homeModes";
+import { fitSize } from "@/components/nameFit";
 import type { Flight } from "@/components/parts/camera";
 import { figureOf, TEAM_SLOTS } from "@/components/parts/figureModel";
 import { GoldButton } from "@/components/parts/GoldButton";
@@ -29,6 +30,10 @@ import { Motion } from "@/lib/theme";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 import { boxStyle } from "@/components/boxStyle";
 
+/** What stands over a half, in a track label's own measure, as large as its half has room for. */
+const HEAD = { size: 18, least: 14, letter: 0.5 };
+const headline = (words: string, room: number, k: number) => fitSize(words.length, room, { letter: HEAD.letter, least: HEAD.least, full: HEAD.size * Math.max(1, k) }) / HEAD.least;
+
 const WORDS = 20;
 const WATCH = 16;
 const LEAST_GAP = 10;
@@ -41,6 +46,7 @@ export function HubRoom({
   code = "",
   onCode = () => {},
   field,
+  wrong,
   notice,
   flight = null,
   was = null,
@@ -56,6 +62,8 @@ export function HubRoom({
   onCode?: (code: string) => void;
   /** The code's own way to be sent. */
   field?: ComponentProps<typeof CodeTiles>["field"];
+  /** Why the code opened nothing. */
+  wrong?: string;
   /** What is happening, or has gone wrong. */
   notice?: ReactNode;
   flight?: Flight | null;
@@ -99,7 +107,7 @@ export function HubRoom({
     >
       {home && flight && <FlyingObject mode="friends" home={home} flight={flight} />}
       <Arriving beat="words" x={create.places.x} y={create.labelY}>
-        <TrackLabel k={k}>{t(desc)}</TrackLabel>
+        <TrackLabel k={headline(t(desc), create.places.w, k)}>{t(desc)}</TrackLabel>
       </Arriving>
       <Places layout={row} places={places} slots={teams ? TEAM_SLOTS : undefined} pairs={teams} from={home && { home, mine: 0 }} />
       <Arriving beat="row0" x={create.track.x} y={create.track.y}>
@@ -114,9 +122,9 @@ export function HubRoom({
         />
       </Arriving>
       <Arriving beat="words" x={join.x} y={join.labelY}>
-        <TrackLabel k={k}>{t("onlineLobby.joinRoomTitle")}</TrackLabel>
+        <TrackLabel k={headline(t("onlineLobby.joinRoomTitle"), join.w, k)}>{t("onlineLobby.joinRoomTitle")}</TrackLabel>
       </Arriving>
-      <CodeTiles box={join.code} k={k} value={code} onChange={onCode} field={field} open={!flight} label={t("onlineLobby.roomCodeA11yLabel")} hint={why} />
+      <CodeTiles box={join.code} k={k} value={code} onChange={onCode} field={field} wrong={wrong} open={!flight} label={t("onlineLobby.roomCodeA11yLabel")} hint={why} />
       {typed ? (
         <>
           <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(Motion.duration.shift)} style={[styles.at, boxStyle(join.watch)]}>
@@ -128,11 +136,12 @@ export function HubRoom({
             <GoldButton text={t("onlineLobby.enter")} size={WORDS * k} k={k} feedback="medium" onPress={onJoin} style={styles.fill} />
           </Animated.View>
         </>
-      ) : (
-        <Arriving beat="words" x={join.hint.x} y={join.hint.y} style={{ width: join.hint.w }}>
-          <RoomWords k={k}>{why}</RoomWords>
+      ) : null}
+      {!typed || wrong ? (
+        <Arriving beat="words" x={join.hint.x} y={join.hint.y} style={[styles.notice, { width: join.hint.w, height: join.hint.h }]}>
+          <RoomWords k={k} role={wrong ? "alert" : undefined}>{wrong ?? why}</RoomWords>
         </Arriving>
-      )}
+      ) : null}
       {notice ? <View style={[styles.at, styles.notice, { left: layout.notice.x, top: layout.notice.y, width: layout.notice.w, minHeight: layout.notice.h }]}>{notice}</View> : null}
     </RoomStage>
   );

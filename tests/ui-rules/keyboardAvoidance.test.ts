@@ -22,6 +22,7 @@ function screenSources(): [string, string][] {
 }
 
 const MENU_LAYOUT = "components/MenuLayout.tsx";
+const ACCOUNT_PAGE = "components/AccountPage.tsx";
 
 const openingTags = (src: string) => jsxTags(blankComments(src)).filter((t) => !t.isClose);
 const renders = (src: string, name: string) => openingTags(src).some((t) => t.name === name);
@@ -41,7 +42,9 @@ function isKeyboardAware(src: string): boolean {
 function trustedWrappers(sources: [string, string][]): string[] {
   const menuLayout = sources.find(([file]) => file === MENU_LAYOUT);
   assert.ok(menuLayout, `expected ${MENU_LAYOUT} to exist`);
-  return ["KeyboardAvoidingView", ...(isKeyboardAware(menuLayout[1]) ? ["MenuLayout", "MenuFrame"] : [])];
+  if (!isKeyboardAware(menuLayout[1])) return ["KeyboardAvoidingView"];
+  const accountPage = sources.find(([file]) => file === ACCOUNT_PAGE);
+  return ["KeyboardAvoidingView", "MenuLayout", "MenuFrame", ...(accountPage && renders(accountPage[1], "MenuLayout") ? ["AccountPage"] : [])];
 }
 
 /** Files rendering a <TextInput>, by tag name, so a <TextInputFoo> is not one. */
@@ -83,6 +86,11 @@ describe("no text field is left under the keyboard", () => {
     const insideLayout: [string, string] = ["app/plant.tsx", "export default () => <MenuLayout><TextInput value={v} /></MenuLayout>;"];
     assert.deepEqual(uncovered([layoutDecoy, insideLayout]), ["app/plant.tsx"]);
     assert.deepEqual(uncovered([aware, insideLayout]), []);
+
+    const account = (body: string): [string, string] => [ACCOUNT_PAGE, `export const AccountPage = () => ${body};`];
+    const insideAccount: [string, string] = ["app/plant.tsx", "export default () => <AccountPage><TextInput value={v} /></AccountPage>;"];
+    assert.deepEqual(uncovered([aware, account("<View>{children}</View>"), insideAccount]), ["app/plant.tsx"]);
+    assert.deepEqual(uncovered([aware, account("<MenuLayout>{children}</MenuLayout>"), insideAccount]), []);
   });
 
   test("every screen with a text field renders it inside a keyboard-aware wrapper", () => {

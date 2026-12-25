@@ -1,9 +1,8 @@
-import React, { useState } from "react";
-import { View, Text, TextInput, StyleSheet } from "react-native";
+import React, { useRef, useState } from "react";
+import { TextInput, type TextInputInstance } from "react-native";
 import { router } from "expo-router";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { MenuLayout } from "@/components/MenuLayout";
-import { PageFace } from "@/components/PageFace";
+import { AccountKeys, AccountPage, lowPage, PasswordField } from "@/components/AccountPage";
+import { usePage } from "@/components/pageFrame";
 import { MenuButton } from "@/components/MenuButton";
 import { FormField, FormRow, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
@@ -11,8 +10,8 @@ import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
 import { useFormErrors } from "@/lib/useFormErrors";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
-import { Colors, Spacing } from "@/lib/theme";
-import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
+import { Colors } from "@/lib/theme";
+import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 
 type Step = "request" | "reset";
 
@@ -28,11 +27,16 @@ export function RecoverScreen() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const errors = useFormErrors(["email", "newPassword"]);
+  const errors = useFormErrors(["email", "token", "newPassword"]);
+  const [unseen, setUnseen] = useState(false);
+  /** The password has been typed in, so its rule stands over the fields. */
+  const [ruled, setRuled] = useState(false);
+  const passwordRef = useRef<TextInputInstance>(null);
+  const codeReturn = useReturnFocuses(passwordRef);
 
   const request = useGuardedSubmit(async () => {
     if (!email.trim()) {
-      errors.say(t("recover.missingEmail"));
+      errors.at(["email"], t("recover.missingEmail"));
       return;
     }
     errors.dismiss();
@@ -40,13 +44,14 @@ export function RecoverScreen() {
       await api("POST auth/request-password-reset", { body: { email: email.trim(), locale: getLocale() } });
       setStep("reset");
     } catch (e: unknown) {
-      errors.refuse(e, t("recover.requestFailed"));
+      errors.refuse(e, t("recover.requestFailed"), ["email"]);
     }
   });
 
   const reset = useGuardedSubmit(async () => {
-    if (!code.trim() || !newPassword.trim()) {
-      errors.say(t("recover.missingFields"));
+    const missing = [...(code.trim() ? [] : (["token"] as const)), ...(newPassword.trim() ? [] : (["newPassword"] as const))];
+    if (missing.length > 0) {
+      errors.at(missing, t("recover.missingFields"));
       return;
     }
     errors.dismiss();
@@ -56,114 +61,95 @@ export function RecoverScreen() {
       // thing to prove, not this request.
       router.replace({ pathname: "/auth", params: { notice: "passwordReset" } });
     } catch (e: unknown) {
-      errors.refuse(e, t("recover.resetFailed"));
+      errors.refuse(e, t("recover.resetFailed"), ["token"]);
     }
   });
 
+  const requesting = step === "request";
+  const low = lowPage(usePage());
+  const rule = t("auth.passwordRule", { min: PASSWORD_MIN });
   return (
-    <MenuLayout header={<ScreenHeader title={t("recover.title")} />} aside={(page) => page.spare && <PageFace page={page} />}>
-          {step === "request" ? (
-            <View style={styles.form}>
-              <Text style={fieldStyles.body}>{t("recover.requestIntro")}</Text>
-
-              <FormField label={t("recover.emailLabel")} icon="mail-outline" error={errors.fields.email}>
-                <TextInput
-                  style={fieldStyles.input}
-                  value={email}
-                  onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-                  placeholder={t("recover.emailPlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  keyboardType="email-address"
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  returnKeyType="done"
-                  {...request.field}
-                  {...a11yInvalid(!!errors.fields.email)}
-                  accessibilityLabel={t("recover.emailLabel")}
-                  testID="input-recover-email"
-                />
-              </FormField>
-
-              {errors.form && <FormNotice tone="error" text={errors.form} />}
-
-              <MenuButton
-                label={request.busy ? t("recover.requestSaving") : t("recover.requestSubmit")}
-                onPress={request.submit}
-                variant="primary"
-                loading={request.busy}
-                accessibilityLabel={t("recover.requestSubmit")}
+    <AccountPage title={t("recover.title")} mood={unseen ? "shut" : undefined} words={requesting ? t("recover.requestIntro") : ruled && !errors.bad("newPassword") ? rule : t("recover.noticeBody")}>
+      {requesting ? (
+        <>
+          <FormField label={t("recover.emailLabel")} icon="mail-outline" error={errors.fields.email}>
+            <TextInput
+              style={fieldStyles.labelled}
+              value={email}
+              onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
+              placeholder={t("recover.emailPlaceholder")}
+              placeholderTextColor={Colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              returnKeyType="done"
+              {...request.field}
+              {...a11yInvalid(errors.bad("email"))}
+              accessibilityLabel={t("recover.emailLabel")}
+              testID="input-recover-email"
+            />
+          </FormField>
+          {errors.form && <FormNotice tone="error" text={errors.form} />}
+          <AccountKeys>
+            <MenuButton
+              label={request.busy ? t("recover.requestSaving") : t("recover.requestSubmit")}
+              onPress={request.submit}
+              variant="primary"
+              loading={request.busy}
+              accessibilityLabel={t("recover.requestSubmit")}
+            />
+            <FormLink label={t("recover.haveCodeAlready")} onPress={() => { errors.dismiss(); setStep("reset"); }} />
+          </AccountKeys>
+        </>
+      ) : (
+        <>
+          <FormRow across={low}>
+            <FormField label={t("recover.codeLabel")} icon="key-outline" error={errors.fields.token}>
+              <TextInput
+                style={fieldStyles.labelled}
+                value={code}
+                onChangeText={(v) => { setCode(v); errors.dismiss(); }}
+                placeholder={t("recover.codePlaceholder")}
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                {...codeReturn}
+                {...a11yInvalid(errors.bad("token"))}
+                accessibilityLabel={t("recover.codeA11yLabel")}
+                testID="input-recover-code"
               />
-              <FormLink
-                label={t("recover.haveCodeAlready")}
-                onPress={() => { errors.dismiss(); setStep("reset"); }}
-              />
-            </View>
-          ) : (
-            <View style={styles.form}>
-              <Text style={fieldStyles.body}>{t("recover.noticeBody")}</Text>
-
-              <FormRow>
-                <FormField label={t("recover.codeLabel")} icon="key-outline">
-                  <TextInput
-                    style={fieldStyles.input}
-                    value={code}
-                    onChangeText={(v) => { setCode(v); errors.dismiss(); }}
-                    placeholder={t("recover.codePlaceholder")}
-                    placeholderTextColor={Colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    returnKeyType="next"
-                    accessibilityLabel={t("recover.codeA11yLabel")}
-                    testID="input-recover-code"
-                  />
-                </FormField>
-
-                <FormField
-                  label={t("recover.newPasswordLabel")}
-                  icon="lock-closed-outline"
-                  hint={t("auth.passwordRule", { min: PASSWORD_MIN })}
-                  error={errors.fields.newPassword}
-                >
-                  <TextInput
-                    style={fieldStyles.input}
-                    value={newPassword}
-                    onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
-                    placeholder={t("recover.newPasswordPlaceholder")}
-                    placeholderTextColor={Colors.textMuted}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoComplete="new-password"
-                    textContentType="newPassword"
-                    returnKeyType="done"
-                    {...reset.field}
-                    {...a11yInvalid(!!errors.fields.newPassword)}
-                    accessibilityLabel={t("recover.newPasswordLabel")}
-                    testID="input-recover-new-password"
-                  />
-                </FormField>
-              </FormRow>
-
-              {errors.form && <FormNotice tone="error" text={errors.form} />}
-
-              <MenuButton
-                label={reset.busy ? t("recover.resetSaving") : t("recover.resetSubmit")}
-                onPress={reset.submit}
-                variant="primary"
-                loading={reset.busy}
-                accessibilityLabel={t("recover.resetSubmit")}
-              />
-              <FormLink
-                label={t("recover.backToEmail")}
-                onPress={() => { errors.dismiss(); setCode(""); setStep("request"); }}
-              />
-            </View>
-          )}
-    </MenuLayout>
+            </FormField>
+            <PasswordField
+              ref={passwordRef}
+              label={t("recover.newPasswordLabel")}
+              hint={rule}
+              error={errors.fields.newPassword}
+              invalid={errors.bad("newPassword")}
+              value={newPassword}
+              onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}
+              autoComplete="new-password"
+              textContentType="newPassword"
+              {...reset.field}
+              onFocus={() => setRuled(true)}
+              onSeen={setUnseen}
+              testID="input-recover-new-password"
+            />
+          </FormRow>
+          {errors.form && <FormNotice tone="error" text={errors.form} />}
+          <AccountKeys>
+            <MenuButton
+              label={reset.busy ? t("recover.resetSaving") : t("recover.resetSubmit")}
+              onPress={reset.submit}
+              variant="primary"
+              loading={reset.busy}
+              accessibilityLabel={t("recover.resetSubmit")}
+            />
+            <FormLink label={t("recover.backToEmail")} onPress={() => { errors.dismiss(); setCode(""); setStep("request"); }} />
+          </AccountKeys>
+        </>
+      )}
+    </AccountPage>
   );
 }
-
-const styles = StyleSheet.create({
-  form: { gap: Spacing.cosy },
-});

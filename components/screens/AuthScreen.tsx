@@ -1,46 +1,45 @@
-import React, { useEffect, useState, useRef } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  type TextInputInstance,
-  StyleSheet,
-  Pressable,
-} from "react-native";
+import React, { useState, useRef } from "react";
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { AccountKeys, AccountPage, AccountSaid, lowPage, PasswordField } from "@/components/AccountPage";
 import { useAuth } from "@/context/AuthContext";
-import { Colors, Hold, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { FormField, FormKey, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
+import { Font, FontSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { FormField, FormLink, FormNotice, FormRow, fieldStyles } from "@/components/FormField";
 import { Track } from "@/components/parts/Track";
-import { MenuLayout } from "@/components/MenuLayout";
 import { usePage } from "@/components/pageFrame";
-import { frameWidth } from "@/components/parts/Frame";
 import { MenuButton } from "@/components/MenuButton";
 import { useTranslation } from "@/lib/i18n";
 import { useFormErrors } from "@/lib/useFormErrors";
 import { a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
-import { EmptyBlock } from "@/components/StateBlock";
 import { authReasonFor, destinationAfterAuth } from "@/lib/authRedirect";
 import { useGuardedSubmit, useReturnFocuses } from "@/lib/useGuardedSubmit";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
-import { JESTER } from "@/components/parts/figureModel";
-import { Portrait } from "@/components/parts/Portrait";
 import { PASSWORD_MIN } from "@/shared/passwordLength";
 import { USERNAME_MAX, USERNAME_MIN } from "@/shared/username";
 
-type Tab = "login" | "register";
-
-/** Who a name is at the table, which turns up as the name is typed; until there is one, the jester keeps the place. */
-function NewFace({ name, w }: { name: string; w: number }) {
-  const [shown, setShown] = useState(name);
-  useEffect(() => {
-    const settled = setTimeout(() => setShown(name), Hold.glance);
-    return () => clearTimeout(settled);
-  }, [name]);
-  return <Portrait name={shown || JESTER} w={w} />;
+/** What creating an account agrees to, with the two pages opened from their own names in the sentence. */
+function Consent() {
+  const { t } = useTranslation();
+  const openLegalPage = useOpenLegalPage();
+  const pages = [["terms", t("legal.terms")], ["privacy", t("legal.privacyPolicy")]] as const;
+  const [before = "", between = "", after = ""] = pages.reduce<string[]>((parts, [, name]) => [...parts.slice(0, -1), ...parts[parts.length - 1]!.split(name)], [t("legal.agreeOnRegister")]);
+  const link = ([page, name]: (typeof pages)[number]) => (
+    <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={name} style={pressDim(styles.link)}>
+      <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{name}</Text>
+    </Pressable>
+  );
+  return (
+    <View testID="consent" style={styles.consent}>
+      <Text style={styles.consentWords}>{before}</Text>
+      {link(pages[0])}
+      <Text style={styles.consentWords}>{between}</Text>
+      {link(pages[1])}
+      <Text style={styles.consentWords}>{after}</Text>
+    </View>
+  );
 }
+
+type Tab = "login" | "register";
 
 /** Whether registration signed this device in — see AuthContext.register. */
 interface CheckEmailState {
@@ -49,22 +48,18 @@ interface CheckEmailState {
 
 export function AuthScreen() {
   const { t } = useTranslation();
-  const { lying, spare } = usePage();
+  const low = lowPage(usePage());
   const usernameHint = useA11yHint(t("auth.usernameA11yHint"));
   const emailHint = useA11yHint(t("auth.emailA11yHint"));
   const { login, register, user } = useAuth();
-  const openLegalPage = useOpenLegalPage();
   const params = useLocalSearchParams<{ notice?: string; next?: string }>();
   const afterAuth = destinationAfterAuth(params.next);
   const reason = authReasonFor(params.next);
   const [tab, setTab] = useState<Tab>("login");
-  const passwordHint = useA11yHint(
-    tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint")
-  );
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPwd, setShowPwd] = useState(false);
+  const [unseen, setUnseen] = useState(false);
   const errors = useFormErrors(["username", "email", "password"]);
   // Seeded from the query param components/screens/RecoverScreen.tsx returns through, once — a
   // later re-render (a field edit, a tab switch) must not resurrect it after
@@ -73,7 +68,7 @@ export function AuthScreen() {
     params.notice === "passwordReset" ? t("auth.passwordResetNotice") : null
   );
   const [checkEmail, setCheckEmail] = useState<CheckEmailState | null>(null);
-  /** The rule of the field last typed in: under the fields, so nothing over it moves as it comes. */
+  /** The rule of the field last typed in, in the place of what the page is for: nothing moves as it comes. */
   const [rule, setRule] = useState<"username" | "password" | null>(null);
   const says = (field: typeof rule) => setRule(tab === "register" ? field : null);
   const emailRef = useRef<TextInputInstance>(null);
@@ -84,8 +79,13 @@ export function AuthScreen() {
   const { busy: loading, submit: handleSubmit, field: submitField } = useGuardedSubmit(async () => {
     errors.dismiss();
     setNotice(null);
-    if (!username.trim() || !password.trim() || (tab === "register" && !email.trim())) {
-      errors.say(t(tab === "register" ? "auth.missingFieldsRegister" : "auth.missingFields"));
+    const missing = [
+      ...(username.trim() ? [] : (["username"] as const)),
+      ...(tab === "register" && !email.trim() ? (["email"] as const) : []),
+      ...(password.trim() ? [] : (["password"] as const)),
+    ];
+    if (missing.length > 0) {
+      errors.at(missing, t(tab === "register" ? "auth.missingFieldsRegister" : "auth.missingFields"));
       return;
     }
     try {
@@ -111,7 +111,7 @@ export function AuthScreen() {
         router.push({ pathname: "/verify-email", params: { email: email.trim() } });
       }
     } catch (e: unknown) {
-      errors.refuse(e, t("auth.unknownError"));
+      errors.refuse(e, t("auth.unknownError"), tab === "login" ? ["username", "password"] : undefined);
     }
   });
 
@@ -137,195 +137,125 @@ export function AuthScreen() {
     />
   );
 
-  const why = reason
-    ? reason.key === "auth.joinCodeKept"
-      ? t(reason.key, reason.params)
-      : t(reason.key)
-    : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister");
-  const faced = spare || !lying;
+  const why = rule && !errors.bad(rule)
+    ? t(rule === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: rule === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })
+    : reason
+      ? reason.key === "auth.joinCodeKept"
+        ? t(reason.key, reason.params)
+        : t(reason.key)
+      : t(tab === "login" ? "auth.subtitle" : "auth.subtitleRegister");
+  const title = t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister");
 
-  return (
-    <MenuLayout
-      header={
-        <ScreenHeader
-          title={t(tab === "login" ? "auth.tabLogin" : "auth.tabRegister")}
-          tabs={tabs}
-        />
-      }
-      aside={(page) => faced && (
-        <View style={[styles.aside, lying && styles.asideWide]}>
-          <NewFace name={username.trim()} w={lying ? frameWidth(page, WORDS_H) : FACE_UPRIGHT} />
-          <Text style={[styles.subtitle, !lying && styles.subtitleBeside]}>{why}</Text>
-        </View>
-      )}
-    >
-      {checkEmail ? (
-        // Read from the account rather than from what was true when this state was set: returning
-        // here after verifying must not still ask for something already done.
-        <EmptyBlock
-          title={t(user?.emailVerified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
-          body={t(user?.emailVerified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
+  if (checkEmail) {
+    // Read from the account rather than from what was true when this state was set: returning
+    // here after verifying must not still ask for something already done.
+    const verified = user?.emailVerified;
+    const on = t(checkEmail.signedIn ? "auth.checkEmailContinue" : "auth.checkEmailBackToSignIn");
+    return (
+      <AccountPage title={title} room={reason?.room} name={username.trim()} mood={verified ? "glad" : undefined}>
+        <AccountSaid
+          title={t(verified ? "auth.checkEmailVerifiedTitle" : "auth.checkEmailTitle")}
+          body={t(verified ? "auth.checkEmailVerifiedBody" : "auth.checkEmailBody")}
         >
-          <FormRow>
-            <MenuButton
-              label={checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")}
-              onPress={continueFromCheckEmail}
-              variant="primary"
-              accessibilityLabel={
-                checkEmail.signedIn ? t("auth.checkEmailContinue") : t("auth.checkEmailBackToSignIn")
-              }
+          <AccountKeys>
+            <MenuButton label={on} onPress={continueFromCheckEmail} variant="primary" />
+            {!verified && <FormLink label={t("auth.checkEmailVerifyNow")} onPress={() => router.push({ pathname: "/verify-email", params: { email } })} />}
+          </AccountKeys>
+        </AccountSaid>
+      </AccountPage>
+    );
+  }
+
+  const submit = (
+    <MenuButton
+      label={t(tab === "login" ? "auth.submitLogin" : "auth.submitRegister")}
+      onPress={handleSubmit}
+      variant="primary"
+      loading={loading}
+    />
+  );
+  const failed = errors.form !== null || Object.keys(errors.fields).length > 0;
+  return (
+    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} wide={tab === "register" && low}>
+      {notice && <FormNotice tone="success" text={notice} />}
+      <FormRow across={tab === "register" && low}>
+        <FormField label={t("auth.usernameLabel")} icon="person-outline" error={errors.fields.username}>
+          <TextInput
+            style={fieldStyles.labelled}
+            value={username}
+            onChangeText={(v) => { setUsername(v); errors.dismiss(); }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            textContentType="username"
+            {...usernameReturn}
+            onFocus={() => says("username")}
+            accessibilityLabel={t("auth.usernameLabel")}
+            {...usernameHint.props}
+            {...a11yInvalid(errors.bad("username"))}
+          />
+          {usernameHint.node}
+        </FormField>
+        {tab === "register" && (
+          <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
+            <TextInput
+              ref={emailRef}
+              style={fieldStyles.labelled}
+              value={email}
+              onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
+              {...emailReturn}
+              onFocus={() => says(null)}
+              accessibilityLabel={t("auth.emailLabel")}
+              {...emailHint.props}
+              {...a11yInvalid(errors.bad("email"))}
             />
-            {!user?.emailVerified && (
-              <FormKey long>
-                <FormLink
-                  label={t("auth.checkEmailVerifyNow")}
-                  onPress={() => router.push({ pathname: "/verify-email", params: { email } })}
-                  wide
-                />
-              </FormKey>
-            )}
-          </FormRow>
-        </EmptyBlock>
+            {emailHint.node}
+          </FormField>
+        )}
+        <PasswordField
+          ref={pwdRef}
+          label={t("auth.passwordLabel")}
+          hint={tab === "register" ? t("auth.passwordRule", { min: PASSWORD_MIN }) : t("auth.passwordA11yHint")}
+          error={errors.fields.password}
+          invalid={errors.bad("password")}
+          value={password}
+          onChangeText={(v) => { setPassword(v); errors.dismiss(); }}
+          autoComplete={tab === "login" ? "current-password" : "new-password"}
+          textContentType={tab === "login" ? "password" : "newPassword"}
+          {...submitField}
+          onFocus={() => says("password")}
+          onSeen={setUnseen}
+        />
+        {tab === "register" && low && submit}
+      </FormRow>
+      {errors.form && <FormNotice tone="error" text={errors.form} />}
+      {tab === "register" ? (
+        <>
+          {!low && submit}
+          <Consent />
+        </>
       ) : (
-        <View style={styles.form}>
-          {notice && <FormNotice tone="success" text={notice} />}
-          {!faced && <Text style={fieldStyles.body}>{why}</Text>}
-          <FormRow>
-              <FormField
-                label={t("auth.usernameLabel")}
-                icon="person-outline"
-                error={errors.fields.username}
-              >
-                  <TextInput
-                    style={fieldStyles.input}
-                    value={username}
-                    onChangeText={(v) => { setUsername(v); errors.dismiss(); }}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    autoComplete="username"
-                    textContentType="username"
-                    {...usernameReturn}
-                    onFocus={() => says("username")}
-                    accessibilityLabel={t("auth.usernameLabel")}
-                    {...usernameHint.props}
-                    {...a11yInvalid(!!errors.fields.username)}
-                  />
-                  {usernameHint.node}
-              </FormField>
-              {tab === "register" && (
-                <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
-                    <TextInput
-                      ref={emailRef}
-                      style={fieldStyles.input}
-                      value={email}
-                      onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      keyboardType="email-address"
-                      autoComplete="email"
-                      textContentType="emailAddress"
-                      {...emailReturn}
-                      onFocus={() => says(null)}
-                      accessibilityLabel={t("auth.emailLabel")}
-                      {...emailHint.props}
-                      {...a11yInvalid(!!errors.fields.email)}
-                    />
-                    {emailHint.node}
-                </FormField>
-              )}
-              <FormField
-                label={t("auth.passwordLabel")}
-                icon="lock-closed-outline"
-                error={errors.fields.password}
-              >
-                  <TextInput
-                    ref={pwdRef}
-                    style={fieldStyles.input}
-                    value={password}
-                    onChangeText={(v) => { setPassword(v); errors.dismiss(); }}
-                    secureTextEntry={!showPwd}
-                    autoCapitalize="none"
-                    autoComplete={tab === "login" ? "current-password" : "new-password"}
-                    textContentType={tab === "login" ? "password" : "newPassword"}
-                    returnKeyType="done"
-                    accessibilityLabel={t("auth.passwordLabel")}
-                    {...passwordHint.props}
-                    {...a11yInvalid(!!errors.fields.password)}
-                    {...submitField}
-                    onFocus={() => says("password")}
-                  />
-                  {passwordHint.node}
-                  <Pressable
-                    onPress={() => setShowPwd((v) => !v)}
-                    style={pressDim(styles.eyeBtn)}
-                    accessibilityRole="button"
-                    accessibilityLabel={showPwd ? t("auth.hidePasswordA11yLabel") : t("auth.showPasswordA11yLabel")}
-                  >
-                    <Ionicons
-                      name={showPwd ? "eye-off-outline" : "eye-outline"}
-                      size={IconSize.m}
-                      color={Colors.textMuted}
-                      {...a11yHidden()}
-                    />
-                  </Pressable>
-              </FormField>
-            <FormKey long={tab === "register"}>
-              <MenuButton
-                label={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-                onPress={handleSubmit}
-                variant="primary"
-                loading={loading}
-                accessibilityLabel={tab === "login" ? t("auth.submitLogin") : t("auth.submitRegister")}
-              />
-            </FormKey>
-            {tab === "login" && (
-              <FormKey long>
-                <FormLink wide label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
-              </FormKey>
-            )}
-          </FormRow>
-
-          {rule && !errors.fields[rule] && <Text style={styles.rule}>{t(rule === "username" ? "auth.usernameRule" : "auth.passwordRule", { min: rule === "username" ? USERNAME_MIN : PASSWORD_MIN, max: USERNAME_MAX })}</Text>}
-          {errors.form && <FormNotice tone="error" text={errors.form} />}
-
-          {tab === "register" && (
-            <View style={styles.legal}>
-              <Text style={styles.legalBody}>{t("legal.agreeOnRegister")}</Text>
-              <View style={styles.legalLinks}>
-                <FormLink size="xs" label={t("legal.terms")} onPress={() => void openLegalPage("terms")} />
-                <FormLink size="xs" label={t("legal.privacyPolicy")} onPress={() => void openLegalPage("privacy")} />
-              </View>
-            </View>
-          )}
-        </View>
+        <AccountKeys>
+          {submit}
+          <FormLink label={t("auth.forgotPassword")} onPress={() => router.push("/recover")} />
+        </AccountKeys>
       )}
-    </MenuLayout>
+    </AccountPage>
   );
 }
 
-const FACE_UPRIGHT = 84;
-/** Under the portrait: two lines and the gap over them. */
-const WORDS_H = 52;
-const CAPTION_LINE_H = 17;
+const CONSENT_LINE_H = 20;
+/** What a name in the sentence lacks of a finger's height, over and under its line. */
+const REACH = (TOUCH_TARGET_MIN - CONSENT_LINE_H) / 2;
 
 const styles = StyleSheet.create({
-  aside: { flexDirection: "row", alignItems: "center", gap: Spacing.md, paddingTop: Spacing.sm },
-  asideWide: { flexDirection: "column", gap: Spacing.cosy },
-  subtitle: { ...Type.body, textAlign: "center" },
-  subtitleBeside: { flex: 1, textAlign: "left" },
-  form: { gap: Spacing.sm },
-  rule: { ...Type.caption, lineHeight: CAPTION_LINE_H, paddingHorizontal: Spacing.xxs },
-  // Overlaps the input's right padding (components/FormField.tsx), so the glyph sits where the row's edge would put it.
-  eyeBtn: {
-    width: TOUCH_TARGET_MIN,
-    height: TOUCH_TARGET_MIN,
-    alignSelf: "center",
-    marginLeft: Spacing.snug - Spacing.wide,
-    marginRight: Spacing.wide - Spacing.snug,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  legal: { gap: Spacing.xs },
-  legalBody: { ...Type.caption, lineHeight: CAPTION_LINE_H, textAlign: "center" },
-  legalLinks: { flexDirection: "row", justifyContent: "center", gap: Spacing.sm },
+  consent: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", marginTop: Spacing.xs },
+  consentWords: { ...Type.body, lineHeight: CONSENT_LINE_H, color: Menu.line },
+  link: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, marginVertical: -REACH, justifyContent: "center" },
+  linkWords: { fontFamily: Font.textStrong, fontSize: FontSize.sm, color: Menu.words, textDecorationLine: "underline" },
 });

@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import NetInfo from "@react-native-community/netinfo";
 import { useBannerPlace, type BannerOver } from "@/components/bannerPlace";
 import { Mark } from "@/components/parts/Note";
 import { Slab } from "@/components/parts/Slab";
+import { PresenceDot } from "@/components/PresenceDot";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { zoomed } from "@/lib/device/orientation";
@@ -14,6 +15,7 @@ import { Enamel, Font, FontSize, Layer, Motion, Spacing, TOUCH_TARGET_MIN } from
 
 /** On the narrowest phone at the largest letters. */
 const LINES_MAX = 3;
+const DOT = 8;
 
 export function useDeviceOffline(): boolean {
   const [isOffline, setIsOffline] = useState(false);
@@ -57,6 +59,24 @@ export function useConnectionClaim(claim: boolean) {
   }, [claim]);
 }
 
+/** Whether the floating slab stands on the screen in front: the device is offline, and nothing there says so itself. */
+export function useOfflineBanner(): boolean {
+  const offline = useDeviceOffline();
+  const said = useSyncExternalStore(watch, claimed, claimed);
+  return offline && !said;
+}
+
+/** The same said inside a screen's own title row, whose far end is taken: under the title, where it covers no key. */
+export function OfflineLine() {
+  const { t } = useTranslation();
+  return (
+    <View testID="offline-line" accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.line}>
+      <PresenceDot size={DOT} online={false} style={styles.dot} />
+      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.words}>{t("offlineBanner.text")}</Text>
+    </View>
+  );
+}
+
 /** The slab every notice is, for as long as it holds. `overTable`: drawn where no claiming screen can carry it, such as the settings sheet opened over one. */
 export function OfflineBanner({ over, overTable = false }: { over: BannerOver; overTable?: boolean }) {
   const { t } = useTranslation();
@@ -92,5 +112,7 @@ export function OfflineBanner({ over, overTable = false }: { over: BannerOver; o
 const styles = StyleSheet.create({
   band: { position: "absolute", zIndex: Layer.alert, alignItems: "center" },
   slab: { maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: Spacing.sm, minHeight: TOUCH_TARGET_MIN, paddingHorizontal: Spacing.cosy },
+  line: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
+  dot: { backgroundColor: Enamel.red.face },
   words: { flexShrink: 1, fontFamily: Font.name, fontSize: FontSize.sm, color: Enamel.slab.ink },
 });

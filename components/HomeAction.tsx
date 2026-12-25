@@ -1,11 +1,13 @@
 import React from "react";
 import { StyleSheet } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, { FadeIn, useAnimatedStyle } from "react-native-reanimated";
 import type { Box } from "@/components/homeCardField";
 import { atHome, type Flight } from "@/components/parts/camera";
-import { GoldButton } from "@/components/parts/GoldButton";
+import { GoldButton, GoldText } from "@/components/parts/GoldButton";
 import type { ActionWas } from "@/components/rooms/RoomStage";
 import { boxStyle } from "@/components/boxStyle";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { Motion } from "@/lib/theme";
 
 const WORD = 22;
 /** A sentence in the button is set smaller than its one word, over two lines where it needs them. */
@@ -32,10 +34,15 @@ export function HomeActionButton({
   flight: Flight;
   onPress: () => void;
 }) {
+  const reduceMotion = usePrefersReducedMotion();
   const here = useAnimatedStyle(() => ({ opacity: atHome(flight) }));
   return (
     <Animated.View style={[styles.box, boxStyle(box), here]}>
-      <GoldButton testID="home-hero" {...set} k={k} label={label} onPress={onPress} style={styles.fill} />
+      <GoldButton testID="home-hero" {...set} k={k} label={label} onPress={onPress} style={styles.fill}>
+        <Animated.View key={set.text} entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.notice)}>
+          <GoldText {...set} />
+        </Animated.View>
+      </GoldButton>
     </Animated.View>
   );
 }

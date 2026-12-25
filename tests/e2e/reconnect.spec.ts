@@ -206,8 +206,7 @@ test("online — a dropped connection says so, and the table comes back", async 
 
     await setDeviceOffline(context, page, true);
     await expect(page.getByTestId("notice-turn").getByText(OFFLINE), "the device offline outranks the reconnect").toBeVisible();
-    const offTable = await stage(page).plate('[data-testid="notice-offline"]');
-    expect(offTable?.opacity, "the pill off the table yields to the table").toBe(0);
+    await expect(page.getByTestId("offline-banner"), "the slab off the table yields to the table").toHaveCSS("opacity", "0");
     // The app keeps its own retry going under the give-up, one every 5 s at most, and an attempt of
     // its own reaching the server would bring the table back before Riprova is pressed, taking the
     // button with it. An attempt starts no other until it fails, and a socket left unconnected here

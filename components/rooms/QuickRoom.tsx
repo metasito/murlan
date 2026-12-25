@@ -77,7 +77,7 @@ export function QuickRoom({
       action={
         searching
           ? { text: t("common.cancel"), tone: "red", onPress: onCancel ?? onBack }
-          : { text: t(refused ? "common.retry" : "quickmatch.start"), label: refused ? undefined : `${t("quickmatch.start")}. ${t("quickmatch.modeCardA11yLabel", { mode: t(label), players: String(maxPlayers), description: t(desc) })}`, feedback: "medium", onPress: onSearch }
+          : { text: t(refused ? "common.retry" : "quickmatch.start"), label: refused ? undefined : `${t("quickmatch.start")}. ${t("quickmatch.modeCardA11yLabel", { mode: t(label), description: t(desc) })}`, feedback: "medium", onPress: onSearch }
       }
       onBack={onBack}
     >
@@ -100,7 +100,7 @@ export function QuickRoom({
               options={QUICK_MODE_IDS.map((id) => ({
                 value: id,
                 label: shortLabel(id, t),
-                a11yLabel: t("quickmatch.modeCardA11yLabel", { mode: t(QUICK_MODES[id].label), players: String(QUICK_MODES[id].maxPlayers), description: t(QUICK_MODES[id].desc) }),
+                a11yLabel: t("quickmatch.modeCardA11yLabel", { mode: t(QUICK_MODES[id].label), description: t(QUICK_MODES[id].desc) }),
               }))}
               value={mode}
               onChange={onMode}

@@ -136,7 +136,7 @@ describe('a refresh that fails over rounds already shown', () => {
     const view = await show({ status: 500 });
     await act(async () => {});
 
-    expect(view.getByText(t('history.errorTitle'))).toBeTruthy();
+    expect(view.getByLabelText(new RegExp(`^${t('history.errorTitle')}`))).toBeTruthy();
     expect(view.queryByText(t('common.refreshFailed'))).toBeNull();
     await view.unmount();
   });

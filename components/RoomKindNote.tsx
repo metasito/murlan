@@ -4,7 +4,7 @@ import { t } from "@/lib/i18n";
 import { Font, IconSize, Menu, Spacing } from "@/lib/theme";
 import { a11yHidden } from "@/lib/a11y";
 
-const SIZE = 14;
+const SIZE = { full: 16, least: 14 };
 
 type RoomVisibility = "public" | "private";
 
@@ -23,7 +23,7 @@ const COPY = {
 export function RoomKindNote({ visibility, k = 1 }: { visibility: RoomVisibility; /** How large the room is drawn. */ k?: number }) {
   const copy = COPY[visibility];
   if (!copy) return null;
-  const fontSize = SIZE * Math.max(1, k);
+  const fontSize = Math.max(SIZE.least, SIZE.full * k);
 
   return (
     <View style={styles.note}>

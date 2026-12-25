@@ -8,7 +8,7 @@ import { keyboardBehavior } from '@/lib/device/keyboard';
 import { clipOverflow } from '@/lib/platform';
 import { BackdropFade } from '@/components/BackdropFade';
 import { ASIDE_GAP, CONTENT_H_PAD, MENU_MAX_W, usePage, WIDE_FOOT, WIDE_TOP, type Page } from '@/components/pageFrame';
-import { useDeviceOffline } from '@/components/OfflineBanner';
+import { useOfflineBanner } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { SlabFade } from '@/components/ScrollPanel';
@@ -54,16 +54,16 @@ interface MenuLayoutProps extends MenuFrameProps {
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
 export function MenuFrame({ children, header, aside: thing, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
   const insets = useSafeAreaInsets();
-  const { hasMore, hasPast, scroller } = useMoreBelow(MORE_BELOW_H);
   const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
   const roomy = lying && page.h >= ROOMY;
   // Text past what a slab beside or under its thing can hold: the whole page scrolls, as tall as it is.
   const onSlab = !!header && scrollable && !open;
+  const { hasMore, hasPast, scroller } = useMoreBelow(MORE_BELOW_H, { head: onSlab });
   const tall = useTextRoom() > 1 && onSlab;
   const beside = lying && !!aside;
-  const offline = useDeviceOffline();
+  const offline = useOfflineBanner();
 
   const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
   const paddingBottom = Math.max(insets.bottom, header && lying ? WIDE_FOOT : CONTENT_H_PAD);

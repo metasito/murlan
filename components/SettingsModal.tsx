@@ -15,10 +15,10 @@ import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { MenuFrame } from "@/components/MenuLayout";
 import { PageRoom } from "@/components/PageRoom";
-import { usePage } from "@/components/pageFrame";
+import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { Sunk, Track } from "@/components/parts/Track";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
-import { HEADER_TABS_H, ScreenHeader } from "@/components/ScreenHeader";
+import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsControls } from "@/components/SettingsControls";
 import { SettingsKeys, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
@@ -198,7 +198,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM, 
           </>
         )}
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
-        <OfflineBanner over="tabbed" overTable />
+        {bugOpen && <OfflineBanner over="page" overTable />}
       </GestureHandlerRootView>
     </AppModal>
   );

@@ -106,14 +106,15 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
   const above = useContext(NavigationContext);
   const [navigation] = useState(() => above);
   const seen = useInFront();
-  const own = { clock: useOwnedValue(0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
+  const [stands] = useState(() => reduceMotion || front() === undefined);
+  const own = { clock: useOwnedValue(stands ? CAMERA_MS.in : 0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
   const passing = { clock: useOwnedValue(0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
   const [arrival] = useState<Flight>(() => own);
   const [departure] = useState<Flight>(() => passing);
   const [mode] = useState(() => named ?? front()?.mode() ?? NEUTRAL_ROOM);
   // A page that replaces another never sees that one: which it is over is known only once it is there itself.
   const over = WEB || modal;
-  const [through, setThrough] = useState(() => over && !reduceMotion && front() !== undefined);
+  const [through, setThrough] = useState(() => over && !stands);
   const [flown, setFlown] = useState(false);
   const calm = useRef(reduceMotion);
   useLayoutEffect(() => {

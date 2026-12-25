@@ -12,7 +12,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
 import { OrientationProvider, WindowZoom } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
-import { Motion } from "@/lib/theme";
+import { Colors, Motion } from "@/lib/theme";
 
 export function AppModal({
   visible = true,
@@ -70,7 +70,9 @@ export function AppModal({
         })
       );
   }, [fades, seen, visible]);
-  const shown = useAnimatedStyle(() => ({ opacity: seen.get() }));
+  const dark = useAnimatedStyle(() => ({ opacity: seen.get() }));
+  // Solid all the way in, and gone while the ground is still dark: its words never stand over those under it.
+  const held = useAnimatedStyle(() => ({ opacity: leaving ? Math.max(0, 2 * seen.get() - 1) : 1 }));
   if (!opened && !visible) return null;
   return (
     <Modal
@@ -84,7 +86,8 @@ export function AppModal({
       accessibilityLabel={accessibilityLabel}
     >
       <OrientationProvider testID="modal-orientation-root">
-        <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && shown]}>
+        {!page && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ground, fades && dark]} {...a11yHidden()} />}
+        <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && held]} {...a11yHidden(leaving)}>
         {/* A responder rather than a Pressable: react-native-web gives a Pressable a tab index, and
             its modal focuses the first element that takes focus, which would be this hidden one. */}
         {onBackdropPress && (
@@ -107,4 +110,4 @@ export function AppModal({
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({ fill: { flex: 1 }, ground: { backgroundColor: Colors.overlay } });

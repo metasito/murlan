@@ -484,7 +484,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 53, it: 52, sq: 56 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 51, it: 50, sq: 54 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {

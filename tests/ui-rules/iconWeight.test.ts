@@ -27,6 +27,8 @@ const ALLOWED: Record<string, [number, typeof GOLD_CTA | typeof SMALL_MARK]> = {
   "components/table/notices/hud.tsx star": [1, SMALL_MARK],
   "components/parts/Note.tsx checkmark": [1, SMALL_MARK],
   "components/parts/Note.tsx alert": [1, SMALL_MARK],
+  "components/parts/Note.tsx close": [1, SMALL_MARK],
+  "components/FriendFigure.tsx checkmark": [1, SMALL_MARK],
   "components/table/notices/netNotes.tsx flag": [1, SMALL_MARK],
   "components/table/notices/tableLines.tsx checkmark-circle": [1, SMALL_MARK],
 };

@@ -1,20 +1,21 @@
-import React, { type ReactNode } from "react";
+import React, { useEffect, type ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Animated from "react-native-reanimated";
+import Animated, { Easing, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { SlabKey } from "@/components/parts/Slab";
-import { Lands } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { Colors, Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { useOwnedValue } from "@/lib/motion";
+import { Enamel, IconSize, Motion, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const CARD_MAX_W = 420;
 const CLOSE = 36;
+/** It lands from a little smaller and lower, solid after this part of the way. */
+const LANDING = { lower: 14, smaller: 0.06, solid: 0.2 };
 
-/** The dimming a dialog stands on, which lets the screen under it show. */
+/** Where a dialog stands, on the ground AppModal darkens under it. */
 export const dialogBackdrop: ViewStyle = {
   flex: 1,
-  backgroundColor: Colors.overlay,
   justifyContent: "center",
   alignItems: "center",
   padding: Spacing.lg,
@@ -51,8 +52,17 @@ export function DialogCard({ title, titleLines, close, lead, style, children }: 
   children: ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
+  // Not `entering`: on the web a Keyframe fixes the card's place and size for good once it has played, and its body can still change.
+  const landed = useOwnedValue(reduceMotion ? 1 : 0);
+  useEffect(() => {
+    if (!reduceMotion) landed.set(withTiming(1, { duration: Motion.duration.shift, easing: Easing.out(Easing.cubic) }));
+  }, [landed, reduceMotion]);
+  const lands = useAnimatedStyle(() => {
+    const left = 1 - landed.get();
+    return { opacity: Math.min(1, landed.get() / LANDING.solid), transform: [{ translateY: left * LANDING.lower }, { scale: 1 - left * LANDING.smaller }] };
+  });
   return (
-    <Animated.View entering={reduceMotion ? undefined : Lands} style={[styles.card, style]} accessibilityViewIsModal accessibilityRole="none">
+    <Animated.View style={[styles.card, style, lands]} accessibilityViewIsModal accessibilityRole="none">
       <DialogTitle title={title} lines={titleLines} close={close} lead={lead} />
       {children}
     </Animated.View>

@@ -5,7 +5,7 @@ import { homeMenu, WAYS_TO_PLAY, type HomeMode } from "../../components/homeMenu
 
 const BOOL = [false, true];
 const STATES = BOOL.flatMap((savedGame) =>
-  BOOL.flatMap((account) => BOOL.flatMap((activeRoom) => BOOL.map((offline) => ({ savedGame, account, activeRoom, offline }))))
+  BOOL.flatMap((account) => BOOL.flatMap((activeRoom) => BOOL.flatMap((offline) => BOOL.map((invited) => ({ savedGame, account, activeRoom, offline, invited })))))
 );
 const CHOICES: (HomeMode | null)[] = [null, ...WAYS_TO_PLAY];
 const describe = (state: object) => JSON.stringify(state);
@@ -26,10 +26,12 @@ test("the card in front is the one the player chose, unless it cannot be reached
     }
 });
 
-test("before the player chooses, a held table leads, then a save, then the bots with no network, then Online", () => {
+test("before the player chooses, a held table leads, then an invitation, then a save, then the bots with no network, then Online", () => {
   const lead = (state: object) => homeMenu({ savedGame: false, account: true, ...state });
   assert.equal(lead({ activeRoom: true, savedGame: true, offline: true }).action, "returnToTable");
-  assert.equal(lead({ savedGame: true, offline: true }).action, "resume");
+  assert.equal(lead({ activeRoom: true, invited: true }).action, "returnToTable");
+  assert.equal(lead({ invited: true, savedGame: true }).action, "join");
+  assert.equal(lead({ savedGame: true, offline: true, invited: true }).action, "resume");
   assert.equal(lead({ offline: true }).action, "offline");
   assert.equal(lead({}).action, "online");
 });
@@ -40,6 +42,15 @@ test("resume is the button only on the bots' card and only with something to res
       const menu = homeMenu({ ...state, chosen });
       assert.equal(menu.action === "resume", menu.front === "offline" && state.savedGame, describe({ ...state, chosen }));
       assert.equal(menu.offersNewMatch, menu.action === "resume", describe({ ...state, chosen }));
+    }
+});
+
+test("an invitation is the button only on the friends' card, with a room of one's own beside it", () => {
+  for (const state of STATES)
+    for (const chosen of CHOICES) {
+      const menu = homeMenu({ ...state, chosen });
+      assert.equal(menu.action === "join", menu.front === "friends" && state.invited && state.account, describe({ ...state, chosen }));
+      assert.equal(menu.offersOwnRoom, menu.action === "join", describe({ ...state, chosen }));
     }
 });
 

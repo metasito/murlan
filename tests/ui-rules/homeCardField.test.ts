@@ -10,6 +10,7 @@ import {
   linkTall,
   nameSize,
   placesBehind,
+  roomSeen,
   TITLE_LEADING,
   turnsTo,
   type Box,
@@ -103,6 +104,16 @@ test("the hand turns without end either way, by the nearer way round", () => {
       assert.ok(Math.abs(by) <= 2, `turn ${turn} to card ${index} goes ${by}`);
       assert.equal(frontAt(turn + by), index);
     }
+  }
+});
+
+test("a room comes in as its card does: two neighbours cross, wherever they stand in the order, and nothing shows between them", () => {
+  for (let turn = -5; turn <= 5; turn += 0.05) {
+    const seen = [0, 1, 2, 3].map((index) => roomSeen(index, turn));
+    // What a layer leaves uncovered is what those under it show.
+    const shown = seen.map((own, i) => seen.slice(i + 1).reduce((left, over) => left * (1 - over), own));
+    const share = (index: number) => Math.max(0, 1 - Math.abs(placesBehind(index, turn)));
+    shown.forEach((part, index) => assert.ok(Math.abs(part - share(index)) < 1e-6, `turn ${turn}, room ${index}: ${part}, not ${share(index)}`));
   }
 });
 

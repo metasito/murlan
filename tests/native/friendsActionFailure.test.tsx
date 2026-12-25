@@ -83,6 +83,7 @@ describe('a refused friend action is undone and reported', () => {
   it('remove puts the friend back and shows the error', async () => {
     route('DELETE', '/api/friends/f1', REFUSED);
     const view = await mount();
+    await fireEvent.press(screen.getByRole('button', { name: /^Besi, / }));
     await fireEvent.press(screen.getByLabelText('More for Besi: report, remove or block'));
     await fireEvent.press(screen.getByLabelText(/remove besi/i));
     await fireEvent.press(screen.getByLabelText(/remove besi/i));

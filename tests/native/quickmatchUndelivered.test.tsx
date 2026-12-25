@@ -31,7 +31,7 @@ const mount = async () => {
   return view;
 };
 
-const ONE_VS_ONE = new RegExp(`^${en['quickmatch.mode2Label']},`);
+const ONE_VS_ONE = new RegExp(`^${en['quickmatch.mode2Label']}\\.`);
 const pickOneVsOne = async () => {
   await act(async () => void fireEvent.press(screen.getByRole('radio', { name: ONE_VS_ONE })));
   await act(async () => void fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${en['quickmatch.start']}`) })));
