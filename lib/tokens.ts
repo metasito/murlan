@@ -564,9 +564,9 @@ export const Radius = {
   sm: 8, md: 12, key: 14, lg: 20, xl: 32, full: 9999,
 };
 
-/** Nothing that is read is set smaller than `sm`; `xs` is for a mark that is seen, a count or a badge. */
+/** Every size words are set in on a menu, whatever they are fitted to (`stepDown`). Nothing that is read is set smaller than `sm`; `xs` is for a mark that is seen, a count or a badge. */
 export const FontSize = {
-  xs: 12, sm: 14, md: 15, lg: 18, xl: 22, xxl: 28, hero: 36,
+  xs: 12, sm: 14, md: 16, lg: 18, xl: 22, xxl: 28, hero: 36,
 };
 
 // Ionicons strokes are 1/16 of the glyph, so the four sizes are the four stroke weights (#2243 option A).

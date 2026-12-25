@@ -6,7 +6,7 @@ import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { ModeObject } from "@/components/ModeObject";
 import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
-import { fitSize } from "@/components/nameFit";
+import { fitStep } from "@/components/nameFit";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { useFontScale } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
@@ -54,7 +54,7 @@ export function ScreenHeader({
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
   const full = large ? FontSize.xxl : FontSize.xl;
-  const size = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
+  const size = room && title ? fitStep(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
   const tall = useFontScale() > 1;
   const bar = (
     <View style={[styles.bar, large && styles.barWide]} testID="screen-header">

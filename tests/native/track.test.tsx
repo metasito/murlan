@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 
 import { Track } from '@/components/parts/Track';
-import { TOUCH_TARGET_MIN } from '@/lib/theme';
+import { FontSize, TOUCH_TARGET_MIN } from '@/lib/theme';
 
 const OPTIONS = [
   { value: 'match', label: 'MATCH', detail: 'first to 100' },
@@ -34,6 +34,22 @@ describe('Track', () => {
     const view = await render(<Track options={[2, 3].map((n) => ({ value: n, label: String(n), a11yLabel: `${n} players` }))} value={2} onChange={() => {}} />);
     expect(view.getAllByRole('radio')[0].props.accessibilityLabel).toBe('2 players');
     await view.unmount();
+  });
+
+  it('sets its words in one of the sizes there are, whatever room they have', async () => {
+    const steps = Object.values(FontSize);
+    for (const options of [OPTIONS, ['Gioco', 'Account', 'Aiuto'], ['Përshtatëse', 'E shpejtë', 'Me katër ngjyra'], ['2', '3', '4']]) {
+      const said = options.map((o) => (typeof o === 'string' ? { value: o, label: o, detail: undefined } : o));
+      for (const width of [180, 236, 320, 377, 480]) {
+        for (const k of [0.87, 1, 1.156, 1.6]) {
+          const view = await render(<Track options={said} value={said[0].value} onChange={() => {}} width={width} k={k} />);
+          for (const { label, detail } of said)
+            for (const words of [label, detail])
+              if (words) expect(steps).toContain(StyleSheet.flatten(view.getByText(words, { includeHiddenElements: true }).props.style).fontSize);
+          await view.unmount();
+        }
+      }
+    }
   });
 
   it('stands its options in rows where it is given columns, a finger high each', async () => {
