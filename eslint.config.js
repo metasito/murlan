@@ -98,6 +98,7 @@ module.exports = defineConfig([
       ".claude/workflows/**",
       // Installed by `npm run setup`, not written here.
       ".claude/skills/**",
+      ".agents/**",
       // An agent's worktree is a second checkout living inside this one, build output and all.
       // Without this, one agent running anywhere turns everyone else's lint red.
       ".claude/worktrees/**",
