@@ -2,13 +2,24 @@
 // their own: one that cannot be had says so and leaves the player a way on, never a dead button.
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent } from '@testing-library/react-native';
+import { act, fireEvent, renderHook } from '@testing-library/react-native';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import { renderApp } from './harness/renderApp';
 
 const mockReload = jest.fn(async () => {});
 jest.mock('expo', () => ({ ...(jest.requireActual('expo') as object), reloadAppAsync: () => mockReload() }));
+let mockFocused = true;
+const mockMoved = new Set<(e: object) => void>();
+const mockNavigation = {
+  isFocused: () => mockFocused,
+  addListener: (_: string, on: (e: object) => void) => {
+    mockMoved.add(on);
+    return () => mockMoved.delete(on);
+  },
+};
 jest.mock('expo-router', () => ({
+  useIsFocused: () => mockFocused,
+  useNavigation: () => mockNavigation,
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => ({}),
 }));
@@ -30,6 +41,7 @@ jest.mock('@/components/menuChunks', () => ({
 }));
 
 import { RulesSlot, SettingsSlot } from '@/components/menuSlots.web';
+import { useSettingsDoor } from '@/components/useSettingsDoor';
 
 const say = (key: Parameters<typeof translate>[1]) => translate(DEFAULT_LOCALE, key);
 
@@ -63,4 +75,29 @@ it('settings that failed to load close again and offer the page, and open once t
   expect(again.getByText('the settings')).toBeTruthy();
   expect(onClose).toHaveBeenCalledTimes(1);
   await again.unmount();
+});
+
+it('the settings come back after the page opened out of them, and not once the player went on from there', async () => {
+  const { result, rerender, unmount } = await renderHook(() => useSettingsDoor());
+  const goes = async (...to: string[]) => {
+    for (const name of to) {
+      mockFocused = name === 'index';
+      await act(async () => mockMoved.forEach((on) => on({ data: { state: { index: 0, routes: [{ name }] } } })));
+      await rerender({});
+    }
+  };
+  expect(result.current.asked).toBe(false);
+  for (const [ways, back] of [
+    [['tutorial', 'index'], true],
+    [['tutorial', 'lobby', 'index'], false],
+    [['tutorial', '(online)', 'index'], false],
+  ] as const) {
+    await act(async () => result.current.open());
+    await act(async () => result.current.leave('/tutorial'));
+    expect(result.current.visible).toBe(false);
+    await goes(...ways);
+    expect(result.current.visible).toBe(back);
+  }
+  expect(result.current.asked).toBe(true);
+  await unmount();
 });

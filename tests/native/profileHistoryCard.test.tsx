@@ -10,6 +10,7 @@ jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: (...args: unknown[]) => mockPush(...args), replace: jest.fn() },
   useLocalSearchParams: () => ({}),
   useIsFocused: () => true,
+  useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
 import React from 'react';
