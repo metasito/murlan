@@ -13,7 +13,7 @@ import type { AchievementStatusDto } from "@/shared/http";
 
 const LINE_H = 17;
 const NAME_H = 20;
-const HEAD_H = { lying: 26, upright: 40 };
+const HEAD_H = { lying: 26, upright: 44 };
 /** The one chosen: its name, and how it is won beside that, or upright under it. */
 const CHOSEN_H = { lying: 26, upright: 60 };
 const COLUMNS = { lying: 5, upright: 2 };
@@ -70,7 +70,7 @@ export function MedalWall({ page, achievements }: { page: Page; achievements: Ac
     <View style={[styles.page, { minHeight: h }]}>
       <View style={[styles.head, { minHeight: HEAD_H[way] * text }]}>
         <Text style={styles.line}>{t("profile.medalsLine", { count })}</Text>
-        <Text style={styles.count} accessibilityLabel={t("profile.medalsWonA11yLabel", { n: won, count })}>{t("profile.medalsWon", { n: won, count })}</Text>
+        <Text numberOfLines={1} style={styles.count} accessibilityLabel={t("profile.medalsWonA11yLabel", { n: won, count })}>{t("profile.medalsWon", { n: won, count })}</Text>
       </View>
       {!told && (
         <View testID="medal-shown" style={[styles.shown, lying && styles.shownWide, { minHeight: CHOSEN_H[way] * text }]} {...a11yHidden()}>
@@ -104,8 +104,8 @@ export function MedalWall({ page, achievements }: { page: Page; achievements: Ac
 const styles = StyleSheet.create({
   page: { gap: Spacing.sm, justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.wide },
-  line: { ...Type.body, fontSize: FontSize.md, color: Menu.words, flexShrink: 1 },
-  count: { fontFamily: Font.title, fontSize: FontSize.lg, color: Menu.words, fontVariant: ["tabular-nums"] },
+  line: { ...Type.body, fontSize: FontSize.md, lineHeight: 20, color: Menu.words, flexShrink: 1 },
+  count: { flexShrink: 0, fontFamily: Font.title, fontSize: FontSize.lg, color: Menu.words, fontVariant: ["tabular-nums"] },
   shown: { gap: Spacing.xxs },
   shownWide: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
   wall: { flexDirection: "row", flexWrap: "wrap", columnGap: GAP.column, rowGap: GAP.row },

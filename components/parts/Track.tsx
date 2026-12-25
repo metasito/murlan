@@ -45,6 +45,8 @@ const TWO_LINES_FULL = 0.8;
 const DETAIL_GAP = 3;
 /** Of a key's height, what two lines fill of it at most. */
 const TWO_LINES_TALL = 0.8;
+/** The same for one line over its second. */
+const DETAILED_TALL = 0.88;
 /** Between a label and both ends of its key together, and the least of it before a label is set smaller than what is read. */
 const ENDS = { roomy: 16, least: 7 };
 /** Between a label of several words and each end of its key: on less it goes over two lines. */
@@ -65,7 +67,9 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
     if (label.length < DIGITS) return SIZE.digit * large;
     const lineIn = (ends: number) => (widths[i] - ends * k) / (label.length * LETTER.line);
     const line = Math.max(lineIn(ENDS.roomy), Math.min(FontSize.sm * text, lineIn(ENDS.least)));
-    if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.min(SIZE.word * large, line);
+    // Over a second line of its own the first has what that leaves of the key.
+    const over = detail ? (DETAILED_TALL * inside - DETAIL_GAP * k) / LEADING - SIZE.detail * text : Infinity;
+    if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.max(SIZE.lineFloor * text, Math.min(SIZE.word * large, line, over));
     const overTwo = (2 * TWO_LINES_FULL * (widths[i] - 6 * k)) / (label.length * LETTER.line);
     return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), overTwo, detail ? Infinity : (TWO_LINES_TALL * inside) / (2 * LEADING));
   });
