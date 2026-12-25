@@ -333,6 +333,7 @@ export function FriendsScreen() {
 
   const error = failed.length > 0 && !loading && (
     <ErrorBlock
+      page
       stale={!missing}
       line={count > 0}
       title={t(friendsQuery.isError ? "friends.loadErrorTitle" : "friends.pendingLoadErrorTitle")}
