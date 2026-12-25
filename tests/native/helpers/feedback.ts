@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { act } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import { SOUNDS, SOUND_FILES, type SoundId } from '@/lib/device/soundAssets';
+import { SOUNDS, SOUND_FILES, TAKES, type SoundFile, type SoundId } from '@/lib/device/soundAssets';
 import { TRACKS } from '@/lib/device/musicTracks';
 import { turboHapticsState } from '../mocks/turboHaptics';
 import { audioApiState, valueAt, type MockNode } from '../mocks/audioApi';
@@ -25,7 +25,10 @@ export const fileOf = (n: MockNode) => {
 };
 
 export function soundOf(n: MockNode): SoundId | undefined {
-  const file = fileOf(n);
+  const heard = fileOf(n);
+  const file = Object.keys(TAKES).find((f) => TAKES[f as SoundFile]!.includes(heard as SoundFile)) ?? heard;
+  const oneTake = (Object.keys(SOUNDS) as SoundId[]).find((id) => heard !== file && SOUNDS[id].file === heard && SOUNDS[id].gain === voiceGain(n));
+  if (oneTake) return oneTake;
   const ids = (Object.keys(SOUNDS) as SoundId[]).filter((id) => SOUNDS[id].file === file);
   const unpitched = ids.filter((id) => SOUNDS[id].rate === undefined);
   return (

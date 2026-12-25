@@ -78,7 +78,9 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
   test is where you find out.
 - **`locales/en.ts`, `it.ts` and `sq.ts`** back every `t()` call (components/CLAUDE.md's
   translation-coverage rule); `DEFAULT_LOCALE` and every fallback in `lib/i18n.ts` resolve to
-  English.
+  English. `shared/catalogs.ts` holds all three; on web `metro.config.js` answers with
+  `shared/catalogs.web.ts`, which has English and downloads another when it is chosen, so a client
+  reads a string through `translate` and never through `catalogs`.
 
 ## 2. Data flow
 

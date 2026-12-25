@@ -12,6 +12,7 @@ import { useSound } from "@/components/SettingsRows";
 import { Slider } from "@/components/Slider";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { TurnClockTrack } from "@/components/TurnClockRow";
+import { useNotification } from "@/context/NotificationContext";
 import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion, type MotionPreference } from "@/lib/accessibility";
@@ -130,8 +131,12 @@ function ShakeKey({ k, style }: { k: number; style: object }) {
   );
 }
 
-function handleLocale(setLocale: (next: Locale) => unknown, next: Locale) {
-  void setLocale(next);
+async function handleLocale(setLocale: (next: Locale) => Promise<void>, next: Locale, missed: () => void) {
+  try {
+    await setLocale(next);
+  } catch {
+    return missed();
+  }
   // The server renders a push with no client in the loop, so this device's
   // language has to be re-registered here or the next invite arrives in the
   // old one. A no-op on every platform that cannot receive a push.
@@ -141,6 +146,7 @@ function handleLocale(setLocale: (next: Locale) => unknown, next: Locale) {
 /** Everything a player sets, at once: what is one of three on the left, what is more or less and on or off on the right. */
 export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
+  const { notifyError } = useNotification();
   const { motion, setMotion, fourColourSuits, setFourColourSuits } = useSettings();
   const { sounds, music, vibration } = useSound();
   const text = Math.max(1, useFontScale());
@@ -170,7 +176,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
     <View style={[styles.console, lying && [styles.lying, { maxHeight: together }]]}>
       <View style={[styles.column, lying && styles.side]}>
         <Named label={t("settings.language")} k={k}>
-          <Track k={k} height={track} options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={(next) => handleLocale(setLocale, next)} a11yLabel={t("settings.language")} />
+          <Track k={k} height={track} options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={(next) => void handleLocale(setLocale, next, () => notifyError(t("common.inlineError")))} a11yLabel={t("settings.language")} />
         </Named>
         <Named label={t("settings.turnClock")} note={t("settings.turnClockSubtitle")} k={k}>
           <TurnClockTrack k={k} height={clock} />

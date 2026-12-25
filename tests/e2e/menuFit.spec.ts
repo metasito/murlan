@@ -17,22 +17,17 @@ import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { goToOnlineLobby, createRoom } from "./helpers/online";
-import { atRest, settled } from "./helpers/settle";
+import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
-import { ACHIEVEMENTS } from "../../lib/achievements.ts";
-import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../lib/storageKeys.ts";
-import { USERNAME_MAX } from "../../shared/username.ts";
+import { button, cutKeys, FINISHED, LOCALES, lyingDown, nothingTouches, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, STATS, WORDS } from "./helpers/menuPlaces";
+import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 
-const WORDS = { en, it, sq };
-
 /** The smallest handset the layout suite claims, read rather than restated. */
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
-
-const SETTLE_CEILING_MS = 2_000;
 
 interface Screen {
   name: string;
@@ -293,15 +288,6 @@ test.describe(`every control is reachable on an ${SMALLEST.name}`, () => {
   }
 });
 
-const FINISHED = {
-  id: "h1", userId: "me", finishedAt: "2026-01-01T00:00:00.000Z", gameMode: "free_for_all", placement: 1, playerCount: 4, points: 3,
-  opponents: [], participants: [{ name: "Ana", bot: false }], replayId: null, ratingDelta: null, abandoned: false,
-};
-const STATS = {
-  userId: "me", roundsPlayed: 12, roundsWon: 5, matchesWon: 2, currentStreak: 1, bestStreak: 3, dailyStreak: 2, bombsPlayed: 4,
-  updatedAt: "2026-01-01T00:00:00.000Z",
-};
-
 test("/profile's stats fill their grid and a played round names its mode whole, in Albanian", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await openApp(page, baseURL!);
@@ -335,31 +321,6 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   expect(failures).toEqual([]);
 });
 
-/** Every one in `whole` that is not wholly in sight as the page opens, and every key an edge cuts, but where a list `goesOn` under its fold. */
-async function cutKeys(page: Page, whole: string[], goesOn: boolean): Promise<string[]> {
-  return page.evaluate(([whole, goesOn]) => {
-    const told: string[] = [];
-    const found = new Set<string>();
-    for (const el of document.querySelectorAll('[role="button"], [role="switch"], [role="tab"], input')) {
-      const box = el.getBoundingClientRect();
-      if (box.width === 0 || getComputedStyle(el).visibility === "hidden" || el.closest('[data-testid="notification-banner"], [aria-hidden="true"]')) continue;
-      let top = Math.max(0, box.top);
-      let bottom = Math.min(innerHeight, box.bottom);
-      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
-        if (getComputedStyle(p).overflowY === "visible") continue;
-        const over = p.getBoundingClientRect();
-        top = Math.max(top, over.top);
-        bottom = Math.min(bottom, over.bottom);
-      }
-      const seen = Math.max(0, bottom - top);
-      const name = (el.getAttribute("aria-label") ?? el.textContent ?? "").trim();
-      if (seen > box.height - 1) found.add(name);
-      else if (seen > 1 && !goesOn) told.push(`"${name}" shows ${Math.round(seen)} of its ${Math.round(box.height)}`);
-    }
-    return [...told, ...whole.filter((name) => !found.has(name)).map((name) => `"${name}" is out of sight`)];
-  }, [whole, goesOn] as const);
-}
-
 /** An account that has done nothing yet, whom one friend waits for. */
 const NOTHING: [RegExp, unknown][] = [
   [/\/api\/friends\/requests/, [{ id: "q1", userId: "u9", username: "Teuta", createdAt: "2026-01-01T00:00:00.000Z" }]],
@@ -368,13 +329,13 @@ const NOTHING: [RegExp, unknown][] = [
   [/\/api\/(friends|blocks|ratings|stats)/, []],
 ];
 
-for (const locale of ["it", "en", "sq"] as const) {
+for (const locale of LOCALES) {
   test(`no key is cut where a screen has nothing yet, or only a message, in ${locale}`, async ({ page, baseURL }) => {
     test.setTimeout(240_000);
     const say = (key: keyof typeof en) => WORDS[locale][key];
     const failures: string[] = [];
     const look = async (state: string, whole: string[], goesOn = false) => {
-      for (const size of WINDOWS.slice(0, 3)) {
+      for (const size of lyingDown(locale)) {
         await page.setViewportSize(size);
         await settled(page, SETTLE_CEILING_MS);
         failures.push(...(await cutKeys(page, whole, goesOn)).map((told) => `${state} ${size.width}x${size.height}: ${told}`));
@@ -421,144 +382,7 @@ for (const locale of ["it", "en", "sq"] as const) {
   });
 }
 
-/** Every kind of window: the shortest phone lying down, two larger, a tablet, and a phone upright. */
-const WINDOWS = [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 1180, height: 820 }, { width: 390, height: 844 }];
-const ago = (hours: number) => new Date(Date.UTC(2026, 0, 2) - hours * 3_600_000).toISOString();
-/** As long as a name may be, in wide letters. */
-const LONG = (i: number) => `Wilhelmina_Mammola_${i}`.padEnd(USERNAME_MAX, "mw");
-const FULL: [RegExp, unknown][] = [
-  [/\/api\/friends\/requests/, [{ id: "q1", userId: "u9", username: LONG(9), createdAt: ago(3) }]],
-  [/\/api\/friends\/sent/, [{ id: "q2", userId: "u8", username: LONG(8), createdAt: ago(30) }]],
-  [/\/api\/friends\/invites/, []],
-  [/\/api\/friends(\?|$)/, [1, 2, 3, 4].map((i) => ({ id: `f${i}`, username: LONG(i), lastSeen: ago(i * 5) }))],
-  [/\/api\/blocks/, [{ id: "b1", username: LONG(7) }]],
-  [/\/api\/ratings\/(leaderboard|friends)/, [1, 2, 3, 4, 5, 6].map((i) => ({ rank: i, userId: `f${i}`, username: LONG(i), rating: 1420 - i * 31, rounds: 90 - i * 7 }))],
-  [/\/api\/ratings\/me/, { rating: 1187, rounds: 41, rank: 14, provisional: false, season: "2026-01" }],
-  [/\/api\/stats\/history/, [1, 2, 3].map((i) => ({ ...FINISHED, id: `h${i}`, participants: [1, 2, 3].map((n) => ({ name: LONG(n), bot: false, userId: `f${n}` })), replayId: "r1", ratingDelta: 8 }))],
-  [/\/api\/stats\/me/, { ...STATS, roundsPlayed: 1280, roundsWon: 512, bombsPlayed: 230 }],
-  [/\/api\/stats\/achievements/, ACHIEVEMENTS.map(({ id, nameKey, descKey }, i) => ({ id, nameKey, descKey, unlocked: i < 2, unlockedAt: i < 2 ? ago(90) : null }))],
-];
-
-const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
-const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Promise<unknown>][] = [
-  ["home, online", (page) => page.goto("/")],
-  ["home, second card", (page) => bring(page, 0)],
-  ["home, third card", (page) => bring(page, 1)],
-  ["home, fourth card", (page) => bring(page, 2)],
-  ["against bots", (page) => page.goto("/lobby?mode=bot")],
-  ["pass and play", (page) => page.goto("/lobby?mode=local")],
-  ["quick match", (page) => page.goto("/quickmatch")],
-  ["friends", (page) => page.goto("/friends")],
-  ["ranking", (page) => page.goto("/leaderboard")],
-  ["profile", (page) => page.goto("/profile")],
-  ["profile, numbers", (page) => page.goto("/profile?view=numbers")],
-  ["profile, goals", async (page, say) => { await page.goto("/profile"); await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
-  ["history", (page) => page.goto("/history")],
-  ["rules", (page) => page.goto("/rules")],
-  ["rules, combinations", async (page, say) => { await page.goto("/rules"); await page.getByRole("tab", { name: say("rules.viewCombos"), exact: true }).click(); }],
-  ["rules, questions", async (page, say) => { await page.goto("/rules"); await page.getByRole("tab", { name: say("rules.viewQuestions"), exact: true }).click(); }],
-  ["tutorial, first page", async (page) => { await page.evaluate((key) => window.localStorage.removeItem(key), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
-  ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "pair"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
-  ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "exchange"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
-  ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
-  ["settings, account", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); await page.getByRole("tab", { name: say("settings.viewAccount") }).click(); }],
-  ["settings, help", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
-  ["hub", (page) => page.goto("/(online)")],
-  ["waiting room", async (page, say) => { await page.goto("/(online)"); await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
-  ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],
-];
-
-async function bring(page: Page, waiting: number): Promise<void> {
-  await page.goto("/");
-  await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).click();
-  await atRest(page, '[data-testid="home-play"]');
-}
-
-async function overlapsOf(page: Page, places: typeof PLACES, locale: keyof typeof WORDS): Promise<string[]> {
-  const met: string[] = [];
-  for (const [place, open] of places) {
-    await page.setViewportSize(WINDOWS[2]);
-    await open(page, (key) => WORDS[locale][key]);
-    for (const size of WINDOWS) {
-      await page.setViewportSize(size);
-      await settled(page, SETTLE_CEILING_MS);
-      for (const pair of await drawnOverlaps(page)) met.push(`${locale} ${place} ${size.width}x${size.height}: ${pair}`);
-    }
-  }
-  return met;
-}
-
-for (const locale of ["it", "en", "sq"] as const) {
-  test(`nothing drawn on a menu screen touches another thing, in ${locale}, with the longest names`, async ({ page, baseURL }) => {
-    test.setTimeout(400_000);
-    await openApp(page, baseURL!);
-    await registerNewAccount(page, uniqueUsername("Wm").padEnd(USERNAME_MAX, "mw"));
-    await page.route(/\/api\//, (route) => {
-      const hit = route.request().method() === "GET" && FULL.find(([url]) => url.test(route.request().url()));
-      return hit ? route.fulfill({ json: hit[1] }) : route.continue();
-    });
-    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
-    const met = await overlapsOf(page, PLACES, locale);
-    expect(met).toEqual([]);
-  });
-}
-
-/** How far each scroller of the page in front goes on past its foot, where it does. */
-const scrolls = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("*")]
-      .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.getBoundingClientRect().height > 0 && el.scrollHeight > el.clientHeight + 1)
-      .map((el) => `${el.dataset.testid ?? "a scroller"} holds ${el.scrollHeight} in ${el.clientHeight}`)
-  );
-
-for (const locale of ["it", "en", "sq"] as const) {
-  test(`settings and personalise do not scroll lying down, signed out and in, in ${locale}`, async ({ page, baseURL }) => {
-    test.setTimeout(240_000);
-    const say = (key: keyof typeof en) => WORDS[locale][key];
-    const told: string[] = [];
-    const look = async (view: string) => {
-      for (const size of WINDOWS.slice(0, 4)) {
-        await page.setViewportSize(size);
-        await settled(page, SETTLE_CEILING_MS);
-        for (const fault of [...(await scrolls(page)), ...(await cutKeys(page, [], false))]) told.push(`${view} ${size.width}x${size.height}: ${fault}`);
-      }
-    };
-    const both = async (who: string) => {
-      await page.goto("/");
-      await button(page, say("home.settingsA11yLabel")).click();
-      await page.getByRole("tab", { name: say("settings.viewHelp") }).waitFor();
-      await look(`${who}, settings`);
-      await page.getByRole("tab", { name: say("settings.viewAccount") }).click();
-      await look(`${who}, account`);
-      await page.getByRole("tab", { name: say("settings.viewHelp") }).click();
-      await look(`${who}, help`);
-      await button(page, say("settings.reportBug")).click();
-      await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor();
-      await look(`${who}, report`);
-      await page.goto("/profile");
-      if (who === "signed in") {
-        await page.getByRole("tab", { name: say("profile.achievementsTitle") }).click();
-        await page.getByTestId("profile-achievements").waitFor();
-        await look(`${who}, medals`);
-      }
-      if (who === "signed in") await page.getByRole("tab", { name: say("home.customize") }).click();
-      await page.getByTestId("profile-look").waitFor();
-      await look(`${who}, personalise`);
-    };
-    await page.setViewportSize(WINDOWS[2]);
-    await openApp(page, baseURL!);
-    await registerNewAccount(page, uniqueUsername("still"));
-    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
-    await both("signed in");
-    await page.context().clearCookies();
-    await page.evaluate(([key, value]) => {
-      window.localStorage.clear();
-      window.localStorage.setItem(key, value);
-    }, [LOCALE_KEY, locale]);
-    await both("signed out");
-    expect(told).toEqual([]);
-  });
-}
+nothingTouches("home or a page of the player's", PLAYER_PLACES);
 
 test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ page, baseURL }) => {
   await openApp(page, baseURL!);
@@ -588,7 +412,7 @@ test("a cloth's sample and a back to choose are drawn from more pixels than the 
 });
 
 test("a way to play cards has air on either side of its name, in Albanian", async ({ page, baseURL }) => {
-  await page.setViewportSize(WINDOWS[2]);
+  await page.setViewportSize(OPENED_IN);
   await openApp(page, baseURL!);
   await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
   await page.goto("/rules");
@@ -608,7 +432,7 @@ test("a way to play cards has air on either side of its name, in Albanian", asyn
 });
 
 test("two things that do touch are told", async ({ page, baseURL }) => {
-  await page.setViewportSize(WINDOWS[2]);
+  await page.setViewportSize(OPENED_IN);
   await openApp(page, baseURL!);
   await page.goto("/lobby?mode=bot");
   await button(page, it["lobby.start"]).waitFor();

@@ -3,7 +3,7 @@ import type { PulseStrength, TapHaptic } from "./hapticsEngine";
 import type { SoundId } from "./soundAssets";
 
 type Outcome = "won" | "lost" | "neutral" | "draw";
-type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull";
+type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull" | "opening" | "invited";
 
 export type Moment =
   | ({ kind: "landing" } & Landing)
@@ -17,6 +17,10 @@ export type Moment =
   | { kind: "deal"; endsAt?: number; feltMs?: readonly number[] }
   /** `leadMs`: how long before the ticks start the warning is felt. */
   | { kind: "clockRunningOut"; leadMs?: number }
+  /** `ms`: how long the camera is on its way from one screen of the menu to the next. */
+  | { kind: "camera"; ms: number }
+  /** Points or a rating counting up for `ms`, sent for when it ends: a few ticks on the way, the last on the end. */
+  | { kind: "count"; ms: number; points: number }
   | { [K in Plain]: { kind: K } }[Plain];
 export type MomentKind = Moment["kind"];
 export type LandingKind = "play" | "combo" | "goingOut" | "bomb";
@@ -52,6 +56,7 @@ interface Step {
 interface CueMix {
   bus: Bus;
   gain?: number;
+  rate?: number;
   /** Sounds with it, at the same hit. */
   under?: SoundId;
   /** Heard on the way to the hit. */
@@ -98,6 +103,20 @@ export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
     { strength: "light", offsetMs: 354 },
   ],
 };
+
+const COUNT_TICKS = 5;
+const COUNT_RISE = 1.025;
+
+function ticking(ms: number, points: number): Cue {
+  const last = Math.min(COUNT_TICKS, Math.floor(points)) - 1;
+  if (last < 0) return { sound: null, bus: "sfx", haptics: [] };
+  const steps: Step[] = Array.from({ length: last }, (_, i) => ({ sound: "count", beforeMs: ((last - i) * ms) / (last + 1), rate: COUNT_RISE ** i }));
+  return { ...sfx("count"), rate: COUNT_RISE ** last, steps };
+}
+
+/** The flight that the camera's sweep, at its own pitch, is as long as; it is no higher or lower than these. */
+const SWEEP = { ms: 480, rates: [0.8, 1.4] } as const;
+const sweepRate = (ms: number): number => Math.min(SWEEP.rates[1], Math.max(SWEEP.rates[0], SWEEP.ms / ms));
 
 export const isCombo = (cards: number): boolean => cards > 1;
 
@@ -163,10 +182,14 @@ export const MOMENTS = {
   reconnected: { priority: 52, cue: () => sfx("reconnected") },
   roomFull: { priority: 48, afterSting: true, cue: () => sfx("room_full") },
   seatFill: { priority: 47, afterSting: true, cue: () => sfx("seat_fill") },
+  invited: { priority: 46, afterSting: true, cue: () => sfx("invited") },
+  count: { priority: 28, cue: (m) => ticking(m.ms, m.points) },
   deal: { priority: 50, cue: (m) => ({ ...sfx("deal", (m.feltMs ?? []).map((atMs) => ({ tap: "light", atMs }))), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
   trickStart: { priority: 45, cue: () => sfx("trick_start") },
   turn: { priority: 40, cue: () => sfx("turn", tap("light")) },
   clockRunningOut: { priority: 35, cue: (m) => sfx("clockRunningOut", [{ tap: "medium", atMs: 0 - (m.leadMs ?? 0) }]) },
+  opening: { priority: 18, cue: () => sfx("opening") },
+  camera: { priority: 15, cue: (m) => ({ ...sfx("camera"), rate: sweepRate(m.ms) }) },
   give: { priority: 30, input: true, cue: () => sfx("play", tap("medium")) },
   reject: { priority: 25, input: true, cue: () => sfx("reject", tap("rigid")) },
   select: { priority: 20, input: true, cue: () => sfx("select", tap("selection")) },
@@ -194,7 +217,7 @@ export function mix(
   const top = ranked.find((r) => r.cue.sound !== null);
   // A started sound cannot be taken back, so it holds its window; one still waiting yields to a higher one.
   const masked = !!top && !top.spec.input && near.some((p) => p.priority > top.spec.priority || p.at <= now);
-  const how = top && { bus: top.cue.bus, gain: top.cue.gain, under: top.cue.under, endsAt: top.cue.endsAt, ...(top.cue.steps && { steps: top.cue.steps }) };
+  const how = top && { bus: top.cue.bus, gain: top.cue.gain, ...(top.cue.rate !== undefined && { rate: top.cue.rate }), under: top.cue.under, endsAt: top.cue.endsAt, ...(top.cue.steps && { steps: top.cue.steps }) };
   const sound = top?.cue.sound && how && !masked ? { id: top.cue.sound, ...how } : null;
   const withdrawn = sound && top ? near.filter((p) => p.priority < top.spec.priority && p.at > now) : [];
   const pulsed = batch.some((m) => m.kind === "landing" && landingPulsesFor(m).length > 0);
