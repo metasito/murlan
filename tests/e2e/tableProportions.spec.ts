@@ -71,7 +71,7 @@ for (const phone of PHONES)
       await page.setViewportSize({ width: phone.width, height: phone.height });
       const save = offlineSave({ seats, hand: DEAL_SIZE[seats] });
       await open(page, baseURL!, save, "it", insets);
-      await check(page, `${phone.name}, ${seats} players`, phone, insets, "it", gameTable(save.gameState), undefined, true);
+      await check(page, `${phone.name}, ${seats} players`, phone, insets, "it", gameTable(save.gameState), { keepsRules: true });
 
       const b = await boxes(page);
       if (!b.pile || !b.hand) throw new Error("the table never rendered");

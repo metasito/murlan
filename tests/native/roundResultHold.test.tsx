@@ -74,13 +74,13 @@ afterEach(() => {
 });
 
 describe('the round result, held offline', () => {
-  it('stays up with everybody on the podium, the standings closed, over where the viewer finished, with no tap', async () => {
+  it('stays up with everybody on the podium, the standings closed, with where the viewer finished said, with no tap', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(LONG_AFTER);
     expect(standing()).toBe(4);
     expect(panelOpen()).toBe(0);
-    expect(screen.getAllByText('You finished 1st', HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/^You finished 1st/, HIDDEN).length).toBeGreaterThan(0);
     expect(within(screen.getByTestId('round-result-continue', HIDDEN)).getByText('Next', HIDDEN)).toBeTruthy();
     expect(onContinue).not.toHaveBeenCalled();
     await view.unmount();
@@ -174,7 +174,8 @@ describe('the round result, held offline', () => {
     await advance(16);
     expect(screen.queryByTestId('round-podium', HIDDEN)).toBeNull();
     expect(screen.getByTestId('side-seat-left')).toBeTruthy();
-    expect(panelOpen()).toBe(1);
+    expect(screen.getByTestId('left-table')).toBeTruthy();
+    expect(panelOpen()).toBe(0);
     await view.unmount();
   });
 
@@ -182,7 +183,7 @@ describe('the round result, held offline', () => {
     const view = await render(table(jest.fn(), LAST));
     await advance(close);
     expect(screen.queryByTestId('round-result-trophy', HIDDEN)).toBeNull();
-    expect(screen.getAllByText('You finished 4th', HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/^You finished 4th/, HIDDEN).length).toBeGreaterThan(0);
     await view.unmount();
   });
 
@@ -264,11 +265,11 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
-  it('the key stands with the headline, says what the round gave, and moves on', async () => {
+  it('the key stands once the points are counted, says what the round gave, and moves on', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(close);
-    expect(getAnimatedStyle(screen.getByTestId('round-result', HIDDEN)).display).toBe('flex');
+    expect(getAnimatedStyle(screen.getByTestId('round-onward', HIDDEN)).display).toBe('flex');
     await fireEvent.press(screen.getByRole('button', { name: 'You finished 1st. 3 points this round, 10 in all. Next', ...HIDDEN }));
     expect(onContinue).toHaveBeenCalledTimes(1);
     await view.unmount();
@@ -286,13 +287,13 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
-  it('online, the vote holds it and the headline is there, and the key is the vote', async () => {
+  it('online, the vote holds it, where the viewer finished is said, and the key is the vote', async () => {
     const view = await render(
       table(null, FIRST, { onRoundLanded: undefined, roundVote: { voted: false, votes: 0, total: 4, onPress: noop } })
     );
     await advance(LONG_AFTER);
     expect(standing()).toBe(4);
-    expect(screen.getAllByText('You finished 1st', HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/^You finished 1st/, HIDDEN).length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('ready-mark-open', HIDDEN)).toHaveLength(4);
     expect(screen.queryByTestId('round-result-continue')).toBeNull();
     await view.unmount();

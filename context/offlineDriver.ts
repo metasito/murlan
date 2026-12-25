@@ -8,6 +8,7 @@ import type { TableHand } from "@/components/GameTable";
 import { isOneWay, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import { E2E_FAST, e2e, exchangeHold } from "@/lib/e2eConfig";
 import { flushSync } from "@/lib/flushSync";
+import { roundUnplayed } from "@/lib/game/gameEngine";
 import { turnOf } from "@/lib/game/moves";
 import { deviceIsShared, offlineTurnSeconds, playingOut, thinkLeft, turnSchedule, type Gate } from "@/lib/game/turnSchedule";
 import { roundResultDealMs } from "@/lib/timeline/roundEnding";
@@ -92,7 +93,8 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   }, [passTurn, runBotTurn]);
 
   const [roundLandedAt, setRoundLandedAt] = useState<number | null>(null);
-  const dealAfter = roundResultDealMs(usePrefersReducedMotion());
+  const reduceMotion = usePrefersReducedMotion();
+  const dealAfter = roundResultDealMs(reduceMotion);
   const roundEnding = gameState?.roundOver === true && !match.over;
   if (!roundEnding && roundLandedAt !== null) setRoundLandedAt(null);
   useEffect(() => {
@@ -108,6 +110,12 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   // is still up, so an update that records no move cannot restart the "thinking" timer. Each gate
   // lifts on the table's own event, never on a time computed here.
   const [dealing, setDealing] = useState(false);
+  /** Whether the table has told of this round's deal at all: it does so in an effect of its own, after the state that deals. */
+  const [dealTold, setDealTold] = useState(false);
+  const onDealing = useCallback((now: boolean) => {
+    setDealing(now);
+    if (now) setDealTold(true);
+  }, []);
   const [inAir, setInAir] = useState(false);
   const exchangeOpen = gameState?.exchangePhase?.kind === "open";
   const [exchangeReady, setExchangeReady] = useState(false);
@@ -121,11 +129,14 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   // next one takes it; a new round finds it on the table.
   const [holder, setHolder] = useState<{ seat: number; roundEnded: boolean } | null>(null);
   const roundOver = gameState?.roundOver === true;
+  if (roundOver && dealTold) setDealTold(false);
   if (holder && holder.roundEnded !== roundOver) setHolder(roundOver ? { ...holder, roundEnded: true } : null);
   const phase = gameState?.exchangePhase;
   const givenBack = exchangeAnnouncing && phase?.kind === "settled" && !isOneWay(phase);
   const shared = gameState !== null && deviceIsShared(gameState, isBot);
   const handOffTo = slot?.gates.includes("handoff") && slot.seat !== holder?.seat && !givenBack ? slot.seat : null;
+  // The cards are dealt in everybody's sight, face down; whom the device goes to is asked over a table that rests.
+  const dealt = !dealing && (dealTold || reduceMotion || gameState === null || !roundUnplayed(gameState));
   const viewerSeat = holder?.seat ?? handOffTo ?? gameState?.players.findIndex((p) => p.type === "human") ?? -1;
   const onReveal = () => {
     if (handOffTo !== null) setHolder({ seat: handOffTo, roundEnded: false });
@@ -171,10 +182,10 @@ export function useOfflineDriver(asking = false): OfflineDriver {
   return {
     viewerSeat,
     hand: handOffTo !== null ? "covered" : shared && holder === null ? "backs" : "faces",
-    handOff: handOffTo !== null ? { to: handOffTo, onReveal } : null,
+    handOff: handOffTo !== null && dealt ? { to: handOffTo, onReveal } : null,
     autoPassed,
     onExchangeReady,
-    onDealing: setDealing,
+    onDealing,
     onMenuOpen: setMenuOpen,
     onRoundLanded: roundEnding ? setRoundLandedAt : undefined,
     onPlayOutThrow: gameState && playingOut(gameState, "offline", isBot) ? setInAir : undefined,

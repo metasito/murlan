@@ -1,29 +1,14 @@
 import { useEffect, useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
-import { pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { useTranslation } from "@/lib/i18n";
 import { clockRunningOut, silence } from "@/lib/device/feedback";
-import type { PillNote } from "../exchangeModel";
-import { chipConnection, type ConnectionNote } from "../connectionNote";
+import { chipConnection, linkIsDown, type ConnectionNote } from "../connectionNote";
 import { urgentThresholdSeconds, CLOCK_RUNNING_OUT_SECONDS } from "@/components/turnTimerUi";
-import { NoticeDot, NoticeKey, NoticeText, TableNotice } from "../TableNotice";
-import { NoticeIcon } from "../noticeIcon";
+import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
 import { noticeBox } from "../noticeModel";
-import { linkLines } from "../noticeWidth";
 import { useCountdown, useSecondsLeft, wholeSeconds, type CountdownClock } from "../countdown";
 
-const CONNECTION_TONE = { offline: "bad", reconnecting: "neutral", reconnected: "ok", back: "ok", lost: "bad" } as const;
-
-/** What an exchange's card did, under the pile it rests on. */
-export function PileNote({ scale, room, note }: { scale: number; room?: number; note: PillNote }) {
-  return (
-    <TableNotice kind="pileNote" tone="lit" scale={scale} room={room} still>
-      {note.joker && <NoticeIcon name="star" testID="pile-note-joker" />}
-      <NoticeText testID={note.testID}>{note.text}</NoticeText>
-    </TableNotice>
-  );
-}
 
 type TurnChipProps = {
   active: boolean;
@@ -34,8 +19,6 @@ type TurnChipProps = {
   scale: number;
   /** The room its words have (`layout.sentence`), against whose right edge the plate stands: they wrap or ellipsize in it, the clock stays. */
   room?: number;
-  /** What the plate reads, null while there is nothing to say: then it is not drawn. */
-  chipText: string | null;
   /** The turn as a sentence, which is what the group's name opens with. */
   spokenSeat: string;
   /** Outranks the seat state (`chipConnection`). */
@@ -70,13 +53,12 @@ export function WindowTurnChip({
   active,
   scale,
   room,
-  chipText,
   spokenSeat,
   connection: carried = null,
   revealed = true,
   warns = true,
 }: TurnChipProps & { countdown: CountdownClock }) {
-  const { tn, locale } = useTranslation();
+  const { tn } = useTranslation();
   const connection = chipConnection(carried, active);
   const seconds = countdown.seconds;
   const timeLeft = useSecondsLeft(countdown, active);
@@ -120,20 +102,17 @@ export function WindowTurnChip({
     : active && revealed
       ? `${spokenSeat} ${tn("gameTable.a11ySecondsLeft", timeLeft)}`
       : spokenSeat;
-  const tone = connection ? CONNECTION_TONE[connection.state] : "neutral";
-  const words = connection ? connection.text : chipText;
-  const action = connection?.action;
+  const words = connection && !linkIsDown(connection) ? connection.text : null;
   const box = noticeBox("turn", scale, room);
   const height = box.height ?? 0;
   // The plate draws the words the group's name, or the button's, already says; without one the name keeps its place.
   const plate = words === null ? <View style={{ width: room, height }} /> : (
     <View {...a11yHidden()} style={styles.words}>
-      <TableNotice kind="turn" tone={tone} scale={scale} room={room} stacked={action && linkLines(locale, scale, connection.text, room ?? Infinity)}>
+      <TableNotice kind="turn" tone="ok" scale={scale} room={room}>
         <View style={[styles.line, { gap: box.gap }]}>
-          {connection && <NoticeDot testID="turn-chip-dot" blink={connection.state === "reconnecting"} />}
+          <NoticeDot testID="turn-chip-dot" />
           <NoticeText>{words}</NoticeText>
         </View>
-        {action && <NoticeKey testID="turn-chip-retry">{action.label}</NoticeKey>}
       </TableNotice>
     </View>
   );
@@ -143,19 +122,7 @@ export function WindowTurnChip({
           region announces rather than being landed on (CLAUDE.md), and
           `accessible` seals every descendant into one leaf on iOS. */}
       <A11yStatus label={announce} live={connection?.state === "offline" ? "assertive" : "polite"} />
-      {action ? (
-        <Pressable
-          testID="turn-chip-action"
-          onPress={action.onPress}
-          accessibilityRole="button"
-          accessibilityLabel={`${connection.text}, ${action.label}`}
-          style={pressDim(styles.target)}
-        >
-          {plate}
-        </Pressable>
-      ) : (
-        <View {...a11yGroup(label)}>{plate}</View>
-      )}
+      <View {...a11yGroup(label)}>{plate}</View>
     </>
   );
 }
@@ -163,5 +130,4 @@ export function WindowTurnChip({
 const styles = StyleSheet.create({
   words: { alignItems: "flex-end" },
   line: { flexDirection: "row", alignItems: "center", flexShrink: 1 },
-  target: { minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
 });

@@ -4,7 +4,6 @@ import { test, expect } from "./fixtures";
 import { offlineSave } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
 import { INSETS } from "../helpers/phoneTable";
-import { DRAWN } from "./helpers/drawnRects";
 import { check, open } from "./helpers/tableRectsCheck";
 import { catalogs } from "../../shared/i18n";
 import { gameTable, TABLETS } from "../helpers/tableScenes";
@@ -26,7 +25,7 @@ test.describe("play on the left is drawn in the solver's rects", () => {
       await page.getByRole("switch", { name: catalogs.it["gameSettingsSheet.playOnLeft"] }).click();
       await knob.click();
       await expect(page.getByTestId("settings-sheet")).toHaveCount(0);
-      await check(page, `${vp.name}, play on the left`, vp, insets, "it", gameTable(save.gameState), undefined, true, undefined, DRAWN, true);
+      await check(page, `${vp.name}, play on the left`, vp, insets, "it", gameTable(save.gameState), { keepsRules: true, playOnLeft: true });
     });
   }
 });

@@ -19,7 +19,7 @@ import { Colors, Enamel, Font, Layer, LastCard, TableLook, TeamColor, TEAM_RING,
 import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
+import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRated, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
 import { roundRowTotal } from "@/lib/timeline/roundEnding";
 import { tn, useTranslation, type Locale } from "@/lib/i18n";
 import { nameFit } from "@/components/nameFit";
@@ -129,7 +129,19 @@ export function MatchRoom({ mode, height, ending }: { mode: HomeMode; height: nu
   );
 }
 
-function MatchRatingLines({ rating, unit: u }: { rating: MatchRating; unit: number }) {
+/** `rating` as the match leaves it, counted there from what it was before. */
+function RatingCount({ rating, delta, ending }: { rating: number; delta: number; ending: SharedValue<number> }) {
+  const [shown, setShown] = useState(rating - delta);
+  useAnimatedReaction(
+    () => Math.round(rating - delta * (1 - matchRated(ending.value))),
+    (now, was) => {
+      if (now !== was) scheduleOnRN(setShown, now);
+    }
+  );
+  return <>{shown}</>;
+}
+
+function MatchRatingLines({ rating, unit: u, ending }: { rating: MatchRating; unit: number; ending: SharedValue<number> }) {
   const { t } = useTranslation();
   const { rating: px } = BOARD;
   const small = { fontSize: tableFontSize(px.text, u), lineHeight: tableFontSize(px.text, u) * px.lead };
@@ -147,7 +159,7 @@ function MatchRatingLines({ rating, unit: u }: { rating: MatchRating; unit: numb
                   {signed(rating.delta)}
                 </TableText>
               )}
-              {rating.rating === undefined ? null : `${rating.delta === undefined ? "" : " → "}${rating.rating}`}
+              {rating.rating === undefined ? null : <>{rating.delta === undefined ? "" : "  "}<RatingCount rating={rating.rating} delta={rating.delta ?? 0} ending={ending} /></>}
             </TableText>
           </View>
           {rating.provisionalLeft ? (
@@ -317,7 +329,7 @@ function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: 
       {winner.rating && (
         <Animated.View style={[{ maxWidth: BOARD.column * u, marginTop: plate.below * u + (named ? 0 : hangs) }, rated]}>
           <Slab k={u} corner={plate.radius} style={{ alignItems: "center", paddingVertical: plate.padY * u, paddingHorizontal: plate.padX * u }}>
-            <MatchRatingLines rating={winner.rating} unit={u} />
+            <MatchRatingLines rating={winner.rating} unit={u} ending={ending} />
           </Slab>
         </Animated.View>
       )}
@@ -370,7 +382,7 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
       <TableText testID={won ? "match-winner-name" : undefined} numberOfLines={1} style={[styles.who, ink, text]}>{name}</TableText>
       {gains && (
         <Animated.View style={pop}>
-          <TableText testID="match-gain" style={[styles.sum, row.gain === 0 ? [ink, styles.nothing] : row.mine ? ink : styles.gain, { fontSize: tableFontSize(px.gain, u) }]}>{`+${row.gain}`}</TableText>
+          <TableText testID="match-gain" style={[styles.sum, row.mine ? ink : row.gain === 0 ? styles.nothing : styles.gain, { fontSize: tableFontSize(px.gain, u) }]}>{`+${row.gain}`}</TableText>
         </Animated.View>
       )}
       <TableText testID={at === 0 ? "match-first-total" : undefined} style={[styles.sum, ink, { minWidth: px.totalW * u, fontSize: tableFontSize(px.total, u) }]}>{total}</TableText>
@@ -379,8 +391,8 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
 }
 
 const DEALT_FROM = 22;
-/** How much of its ink a gain of nothing keeps. */
-const NOTHING = 0.55;
+/** How much of white a gain of nothing is written in. */
+const NOTHING = 0.6;
 
 /**
  * The end of a match, standing in its room in the table's place: who won in the metal frame, the viewer's own
@@ -590,7 +602,7 @@ function SlabFace({ unit: u, height, sunk, children }: { unit: number; height: n
 
 const styles = StyleSheet.create({
   awaited: { position: "absolute", opacity: 0 },
-  room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces },
+  room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces, transformOrigin: "50% 100%" },
   glint: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   side: { position: "absolute", overflow: "hidden" },
   board: { position: "absolute", flexDirection: "row", justifyContent: "center" },
@@ -598,7 +610,7 @@ const styles = StyleSheet.create({
   beside: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center" },
   medal: { position: "absolute" },
   gain: { color: Colors.accentTextBright },
-  nothing: { opacity: NOTHING },
+  nothing: { color: withAlpha(Colors.white, NOTHING) },
   frames: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   rating: { alignItems: "center", alignSelf: "stretch" },
   frameName: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center" },

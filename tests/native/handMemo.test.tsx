@@ -196,6 +196,7 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     tail: [0, 12],
     unlit: [false, true],
     tabStop: [false, true],
+    turns: [undefined, { value: 0 }],
   };
   const equal = cardItemPropsEqual as (a: object, b: object) => boolean;
   const base = Object.fromEntries(keys.map((k) => [k, PAIRS[k]?.[0]]));

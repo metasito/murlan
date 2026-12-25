@@ -287,33 +287,18 @@ export const Handoff = {
 
 // The bomb's beat after its landing: the mockup's `bombFx` and `flash` (#1263).
 export const BombFx = {
-  /** White at the impact, the cloth's light round it, and nothing of it past `reach`: shares of the way to the farthest corner. */
-  flash: { core: 'rgba(255,255,255,0.9)', bloom: 0.36, bloomAt: 0.2, reach: 0.5 },
+  /** The cloth lit from under the cards, and nothing of it past `reach`: shares of the way to the farthest corner. */
+  flash: { core: 0.85, bloom: 0.36, bloomAt: 0.2, reach: 0.5 },
   flashMs: 280,
   /** The least between two flashes, for a player light can hurt. */
   flashGapMs: 1000,
-  sparks: ['#FFFFFF', '#FFC72C', '#FFF0B8'],
-  sparkCount: 26,
-  sparkSizes: [0.9, 1.4, 2],
-  sparkLifeSec: [0.4, 0.95],
-  ember: '#FFC72C',
-  pieceCount: 11,
+  pieceCount: 16,
   /** Their radii; one in every `nearEvery` comes up toward the eye, growing by `nearGrow` a second. */
   pieceSizes: [8, 13],
   nearEvery: 4,
   nearGrow: 16,
   pieceLifeSec: [0.8, 1.25],
-  emberCount: 18,
-  emberLifeSec: [0.7, 1.3],
 } as const;
-
-/** One of a bomb's rings, drawn as lines about it, `off` points from its middle: a soft swell to its crest, and the hollow behind. */
-export const RingLook = [
-  { off: 0, width: 36, col: 'rgba(255,255,255,0.07)' },
-  { off: 0, width: 24, col: 'rgba(255,255,255,0.08)' },
-  { off: 0, width: 12, col: 'rgba(255,255,255,0.1)' },
-  { off: -18, width: 14, col: 'rgba(0,0,0,0.12)' },
-] as const;
 
 /** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
 export const SuitPieces = {
@@ -357,16 +342,14 @@ export const NoticePalette = {
       edge: TableLook.gold,
       ink: TableLook.gold,
       strong: TableLook.gold,
-      glow: { color: TableLook.gold, opacity: 0.28 },
-      dot: { color: TableLook.gold, glow: 1 },
+      dot: { color: TableLook.gold },
     },
     urgent: {
       fill: TableLook.ink,
       edge: Colors.ember,
       ink: Colors.emberLabel,
       strong: Colors.emberCount,
-      glow: { color: Colors.emberGlow, opacity: 0.5 },
-      dot: { color: Colors.emberDot, glow: 1 },
+      dot: { color: Colors.emberDot },
     },
     ok: { fill: TableLook.ink, edge: Colors.onlineEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
     bad: { fill: TableLook.ink, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
@@ -385,9 +368,6 @@ export const NoticePalette = {
   float: {
     neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.gold },
     bad: { fill: TableLook.ink, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-  },
-  panel: {
-    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.gold, quiet: TableLook.quiet, hairline: 'rgba(243,224,166,0.1)' },
   },
 } as const;
 
@@ -544,7 +524,7 @@ export const Layer = {
   /** A seat's hand, held up before its own figure. */
   seatHand: 1,
   table: 2,
-  /** Dust, sparks and rings off the cloth: out from under the cards, before the table in the tree at its own layer. */
+  /** Dust, suit pieces and a bomb's light off the cloth: out from under the cards, before the table in the tree at its own layer. */
   particles: 2,
   moment: 10,
   /** A won match's suit pieces: over the room the match ends in, under the board that stands in it. */
@@ -553,9 +533,9 @@ export const Layer = {
   rail: 20,
   /** Darkens the table and its HUD on iOS while the viewer's link is held, where `brightness()` cannot: over the rail, under every hint. */
   greyScrim: 25,
+  /** What the table says over its cloth once it has stopped: over the scrim, so that it alone keeps its colour. */
+  slab: 26,
   hint: 30,
-  /** A bomb's flash: over the table, its hand and its keys, for as long as it lasts. */
-  flash: 35,
   /**
    * The turn countdown, and nothing else. A layer that holds the table covers
    * the cards and the buttons on purpose, but a clock the seat is being charged
@@ -738,12 +718,12 @@ export const Motion = {
   nativeThrow: { card: 480, stagger: 60 },
   /** The exchange's legs, giver → pile → receiver, and the holds between them: the owner's "Through the pile" (tests/e2e/fixtures/exchange-legs, PLAN). */
   exchange: { beat: 344, lift: 500, fly: 1000, tuck: 1000, highlight: 1500, giveWait: 420, read: 900, descend: 500 },
-  /** A notice's mark or float fading in and out, and the lost connection's dot blinking while it is tried again. */
-  mark: { enter: 100, exit: 100, blink: 900 },
+  /** A notice's mark or float fading in and out. */
+  mark: { enter: 100, exit: 100 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
-  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, its rings of light, and its word from its lead to its end. */
-  landing: { breath: 280, bombLight: 620, wave: { ms: 760, apart: 130 }, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, and its word from its lead to its end. */
+  landing: { breath: 280, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */
@@ -790,30 +770,34 @@ export const RoundEnding = {
 export const MatchEnding = {
   room: 500,
   roomFor: 520,
-  frame: 560,
+  /** Once the room has come down over the place it drops into. */
+  frame: 700,
   frameFor: 450,
   /** How far what drops in or is dealt goes past its place: `Motion.spring.dealt`'s. */
   over: 1.25,
-  title: 860,
+  title: 940,
   titleFor: 200,
   /** A win's moulded words are stamped down once the frame has landed. */
-  stamp: 1010,
-  row: 800,
+  stamp: 1150,
+  row: 900,
   rowStep: 60,
   rowFor: 280,
-  gain: 880,
+  gain: 980,
   gainStep: 60,
   countFor: 500,
-  actions: 1000,
+  actions: 1020,
   actionsFor: 180,
   /** The winner's one hop, and the glint that crosses their frame with it. */
-  cheer: 1160,
+  cheer: 1280,
   cheerFor: 560,
   /** The gold medal is pressed onto their frame. */
-  medal: 1330,
+  medal: 1400,
   /** The viewer who lost settles beside them. */
-  beside: 860,
+  beside: 1000,
   besideFor: 400,
+  /** The rating counts up to what the match made of it. */
+  rate: 1300,
+  rateFor: 700,
 } as const;
 
 /**

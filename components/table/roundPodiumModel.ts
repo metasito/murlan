@@ -24,9 +24,6 @@ export const PODIUM = {
   name: 15,
   total: 24,
   gain: 17,
-  /** Over the line, and how high it is whatever the podium's size. */
-  lineOver: 5,
-  line: 34,
   /** Between a plate and the key that takes the table on. */
   key: 12,
   note: 26,
@@ -47,8 +44,6 @@ export interface PodiumPlace {
   stands: PodiumStand[][];
   /** Each group's name and points. */
   plates: Rect[];
-  /** What the viewer is told, and the vote beside it. */
-  line: Rect;
   /** What the table says meanwhile. */
   note: Rect;
 }
@@ -64,20 +59,19 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const lead = P.frame * P.lead;
   const plateH = 2 * P.plate.padY + P.plate.name + P.plate.points;
   const under = lead * P.medal * P.hangs + P.plate.over;
-  const tall = lead * (P.hat + P.tall) + P.raise + under + plateH + P.lineOver;
-  const lineH = P.line * furniture;
+  const tall = lead * (P.hat + P.tall) + P.raise + under + plateH;
   const from = { x: cloth.x + P.edge.x * furniture, y: cloth.y + P.edge.y * furniture };
   const floor = Math.min(cloth.y + cloth.h, window.height - frame.surplus - frame.bottomPad);
-  const room = { w: cloth.w - 2 * P.edge.x * furniture, h: floor - from.y };
+  const room = { w: cloth.w - 2 * P.edge.x * furniture, h: floor - P.edge.y * furniture - from.y };
   // The key on stands where GIOCA does: the plates end over it, or on this side of it.
   const mid = from.x + room.w / 2;
   const key = buttons.gioca;
   const beside = (key.x > mid ? key.x - mid : mid - key.x - key.w) - P.key * furniture;
   const over = key.y - P.key * furniture - from.y;
   const high = (h: number) => Math.min(furniture, h / tall);
-  const above = Math.min(room.w / wide, high(Math.min(room.h - lineH, over)));
-  const unit = Math.max(above, Math.min((2 * beside) / (wide + P.plate.wide), high(room.h - lineH)));
-  const free = Math.min(room.h - lineH, unit === above ? over : Infinity);
+  const above = Math.min(room.w / wide, high(Math.min(room.h, over)));
+  const unit = Math.max(above, Math.min(room.w / wide, (2 * beside) / (wide + P.plate.wide), high(room.h)));
+  const free = unit === above ? Math.min(room.h, over) : room.h;
   const top = from.y + Math.max(0, (free - tall * unit) / 2);
   const foot = top + (lead * (P.hat + P.tall) + P.raise) * unit;
   const plateY = foot + under * unit;
@@ -100,13 +94,11 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
     x += (apart - P.apart) * unit;
     return group;
   });
-  const lineY = plateY + (plateH + P.lineOver) * unit;
   const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid);
   return {
     unit,
     stands,
     plates,
-    line: { x: mid - Math.min(beside, room.w / 2), y: lineY, w: 2 * Math.min(beside, room.w / 2), h: floor - lineY },
     note: { x: mid - half, y: frame.tableTop, w: 2 * half, h: P.note * furniture },
   };
 }

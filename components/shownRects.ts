@@ -85,7 +85,6 @@ export function chosenRect(layout: TableLayout, cards: number): Rect {
 }
 
 /** The open tray's two parts, beside its key and under it. */
-export function trayRects(layout: TableLayout, locale: NoticeLocale): Rect[] {
-  const { beside, under } = trayPlace(layout, locale);
-  return [beside, under];
+export function trayRect(layout: TableLayout, locale: NoticeLocale): Rect {
+  return trayPlace(layout, locale).box;
 }

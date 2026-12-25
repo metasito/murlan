@@ -28,34 +28,15 @@ export const OUT = path.join(ROOT, "components", "table", "textMetrics.generated
 
 /** The catalogue keys each notice kind draws, by the `noticeRun` role that sets them. */
 export const TABLE_TEXT = {
-  pileNote: {
-    text: ["exchange.pileGives", "exchange.pileYouGive", "exchange.pileGivesYou", "exchange.pillNothing", "exchangeAnnouncement.noExchangeText"],
-  },
   turn: {
     text: [
-      "exchange.chipOneWay",
-      "exchange.chipOneWayYou",
-      "exchange.waitingForYou",
-      "exchange.watching",
-      "offlineBanner.text",
-      "onlineGame.connectionLost",
       "onlineGame.backOnline",
-      "onlineGame.reconnecting",
       ...RECONNECT_CODES.map((code) => `server.${code}`),
     ],
-    key: ["common.retry"],
-  },
-  offline: { text: ["offlineBanner.text"] },
-  leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
-  roundResult: {
-    main: ["gameTable.roundFinished", "gameTable.roundFinishedNamed", "result.position1", "result.position2", "result.position3", "result.position4"],
   },
   passed: { text: ["gameShared.passedLabel"] },
-  reconnecting: { text: ["gameTable.seatReconnecting"] },
-  vacated: { text: ["game.seatLeft"] },
   passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
-  endMatchVote: { text: ["game.endMatchVoteShort"] },
 };
 
 // Browsers drop optional ligatures from a letter-spaced run, and every notice is letter-spaced.
@@ -131,7 +112,7 @@ export async function textMetrics({
           const template = catalog[key];
           if (typeof template !== "string") throw new Error(`locales/${locale}.ts has no "${key}", which the ${kind} notice draws`);
           const { runs: literal, slots } = templateParts(template);
-          const cased = literal.filter((r) => r !== "").map((r) => (set.upper ? r.toLocaleUpperCase(locale) : r));
+          const cased = literal.filter((r) => r !== "");
           const glyphs = cased.flatMap((r) => shapeRun(loaded[set.face], r, set.tabular));
           for (const g of glyphs) {
             if (g.gid !== 0) continue;
@@ -140,7 +121,6 @@ export async function textMetrics({
           }
           runs[locale][kind][`${role}:${key}`] = {
             face: set.face,
-            upper: set.upper,
             tabular: set.tabular,
             units: glyphs.reduce((sum, g) => sum + (g.gid === 0 ? 0 : g.advance), 0),
             chars: cased.reduce((sum, r) => sum + [...r].length, 0),

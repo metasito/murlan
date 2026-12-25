@@ -1,25 +1,19 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
-import { Layer, Motion } from "@/lib/theme";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { A11yStatus, a11yGroup, a11yHidden, a11yVeiled } from "@/lib/a11y";
+import { Layer } from "@/lib/theme";
+import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { NoticeDot, NoticeText, TableNotice } from "../TableNotice";
 import { NoticeIcon } from "../noticeIcon";
-import { ClothWord } from "../clothWord";
-import type { Rect, WordPlace } from "@/components/tableLayout";
+import type { Rect } from "@/components/tableLayout";
 import { mockupPx, tableNoteKind } from "../noticeModel";
 import { notificationGlyph } from "@/components/notificationGlyph";
 import { refusalMs, refuses, type Float, type FloatNote } from "../floatModel";
 import type { SelectionStore } from "../selection";
 
-
 export type { Float };
 
 /** Any width past the widest float, G2's toast: the slot only centres it. */
 const FLOAT_SLOT = 440;
-const PULSE_SCALE = 1.08;
-const PULSE_DIM = 0.45;
 
 export function PassFloat({ text, scale }: { text: string; scale: number }) {
   return (
@@ -51,36 +45,6 @@ function Refusal({ text, scale, place, choice, onGone }: { text: string; scale: 
   return (
     <View pointerEvents="none" {...a11yHidden()} style={[styles.refusal, { left: room.x, top: room.y, width: room.w, height: room.h }]}>
       <RejectFloat text={text} scale={scale} room={room.w} onGone={onGone} />
-    </View>
-  );
-}
-
-/** The exchange's ask, in the words that call a turn and in their place: a name too long for the `room` is cut at its end. */
-export function GivePrompt({ text, at, room, scale, veiled, pulse = 0 }: { text: string; at: WordPlace; room: number; scale: number; veiled: boolean; pulse?: number }) {
-  const reduceMotion = usePrefersReducedMotion();
-  const beat = useSharedValue(1);
-  const dim = useSharedValue(1);
-  useEffect(() => {
-    if (pulse === 0) return;
-    const leg = Motion.duration.tap;
-    if (reduceMotion) {
-      dim.value = withSequence(ReduceMotion.Never, withTiming(PULSE_DIM, { duration: leg }), withTiming(1, { duration: leg }), withTiming(PULSE_DIM, { duration: leg }), withTiming(1, { duration: leg }));
-    } else {
-      beat.value = withSequence(withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }), withTiming(PULSE_SCALE, { duration: leg }), withTiming(1, { duration: leg }));
-    }
-    return () => {
-      cancelAnimation(beat);
-      cancelAnimation(dim);
-    };
-  }, [pulse, reduceMotion, beat, dim]);
-  const beatStyle = useAnimatedStyle(() => ({ opacity: dim.value, transform: [{ scale: beat.value }] }));
-  return (
-    <View testID="exchange-prompt" pointerEvents="none" {...a11yGroup(text)} {...a11yVeiled(veiled)} style={[styles.slot, { width: room, height: at.h, left: at.centreX - room / 2, top: at.y }]}>
-      <Animated.View testID="exchange-prompt-pulse" {...a11yHidden()} style={beatStyle}>
-        <ClothWord mine numberOfLines={1} scale={scale} height={at.h}>
-          {text}
-        </ClothWord>
-      </Animated.View>
     </View>
   );
 }
