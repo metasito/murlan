@@ -8,7 +8,6 @@ import "./musicSwitch";
 import "./soak";
 import "./landingSync";
 import "./seatAnchors";
-import "./lampVariants";
 import "./threadLoad";
 import "./noticeGallery";
 import "./sustained";

@@ -1101,7 +1101,6 @@ export function GameTable({
         }
       : null;
 
-  useBenchHandle("tableAnchors", () => ({ width: W, height: H, anchors }));
   const seatTable: SeatTable = {
     onMoveSeat,
     passed,

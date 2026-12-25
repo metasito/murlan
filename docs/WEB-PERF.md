@@ -60,8 +60,6 @@ its own, so neither the census nor the trace runs inside `round-4x`.
 A production export carries no `murlanTrace`, so under `PERF_URL` the render counter's own check
 (the planted loop) skips.
 
-and under `PERF_SKIA=1` two more, `idle-dpr3` and `turn-dpr3` (§ The Skia felt at 3x).
-
 `deal` records for three seconds from the click that starts the game, which is
 the burst worth measuring: every card in the hand animates in at once. `idle`
 records a settled table as the control — the difference between the two is the
@@ -104,16 +102,12 @@ refuses to publish a number unless the hand's order actually changed.
 | `domNodes` | elements in the document |
 | `taskMsPerS`, `scriptMsPerS` | main-thread and script milliseconds a second, CDP's `Performance.getMetrics` `TaskDuration` and `ScriptDuration` |
 | `styleMsPerS`, `layoutMsPerS` | of `taskMsPerS`, style recalculation and layout, `RecalcStyleDuration` and `LayoutDuration`; what is left of the task time is paint, compositing, garbage collection and the rest, which these metrics do not split |
-| `feltFps`, `particlesFps` | `PERF_SKIA` only: frames a second the Skia felt's and the motes' canvas drew in (`tests/e2e/helpers/renderCounters.ts`) |
-| `cardStylesPerS` | `PERF_SKIA` only: style writes a second inside cards' own views |
-| `felts` | `PERF_SKIA` only: which felt the trace saw draw through the window |
-| `feltKs` | `PERF_SKIA` only: the k the Skia felt reported drawing at through the window (`feltK` in `lib/e2eTrace.ts`) |
 | `load` | the one-minute load average when the line was printed (rule 51) |
 
 `turn-4x` is the 2.5 s after the viewer's seeded lead on the `idle-4x` table: the throw, its
-landing, the lamp's glide to the next seat and the bots behind it.
+landing and the bots behind it.
 
-**The Skia felt is gone since ADR-0024, so nothing under `PERF_SKIA` has a subject any more**; what
+**The Skia felt is gone since ADR-0024, and `PERF_SKIA` and its cases with it**; what
 follows describes the figures recorded before it. `PERF_SKIA=1 npm run perf:web` recorded the Skia felt
 instead of the fallback. This browser draws WebGL on SwiftShader, where the table kept its fallback felt, and only an e2e build lets a spec ask for Skia anyway, so this
 mode runs against the e2e build, never `PERF_URL`, and fails a window whose trace saw any felt but
@@ -167,7 +161,7 @@ remaining 632 (64%) is paint, layerization and compositing, garbage collection a
 `Performance.getMetrics` does not split (a trace does: § What a round's time is spent on). `turn-4x` splits 406 script, 176 style, 9 layout and 402
 the rest; the settled `idle-4x` 136, 165, 2 and 517. So the round is not mostly script, and moving
 JavaScript off the interaction path would reach about a quarter of it; style and the unsplit
-paint and compositing share are the larger part. At rest the research case `bisect` says which
+paint and compositing share are the larger part. At rest the research case `bisect`, gone with the ambient groups, said which
 ambient group pays: in this run, switching the gloss's animations off alone (330 elements) took a
 settled 1x table's main thread from 141 to 2 ms a second.
 
@@ -225,7 +219,7 @@ These rounds predate #2192, whose held hands replaced the fans and their gloss w
 transforms. Its 162 transformed elements are not compositor layers. A census takes 58 to 75 ms of
 the page at 4x.
 
-**Which suspect owns how much.** `PERF_HIDE=<suspect>` hides one suspect with `display: none` in
+**Which suspect owns how much.** `PERF_HIDE=<suspect>` (`fans` or `control`; the gloss and the motes are gone) hides one suspect with `display: none` in
 every other 10 s window of `round-4x`, so both kinds of window share one round and one machine
 load, and prints `round-4x-ablation`. `PERF_HIDE=control` hides nothing and reads the design's own
 bias. The first window is always a hidden one and holds the deal. `display: none` takes away the
@@ -353,7 +347,7 @@ Two things worth carrying forward:
 ### The Skia felt
 
 `PERF_SKIA=1` against an e2e build where the felt redraws once its light has moved half a design point
-(`FELT_STEP`, `components/table/lampRig.ts`), 874x402, DPR 1, motion on, 2026-11-07, the median of three runs at
+(`FELT_STEP`, `lampRig.ts`), 874x402, DPR 1, motion on, 2026-11-07, the median of three runs at
 load average 1.2 to 4.2. SwiftShader draws the felt on the CPU, so read these against each other and
 against a run of another build on the same machine, never as a phone's. They are not comparable with
 the baseline above: a different build, felt and pixel ratio, and the counters and trace running.
