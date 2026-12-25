@@ -34,6 +34,7 @@ import {
   HAND_ZONE_ALIGN,
   arrangeOpponents,
   viewerOwnsSeat,
+  OPPONENT_SIDES,
   type OpponentSide,
   seatDirection,
   topRowTouch,
@@ -1111,6 +1112,7 @@ export function GameTable({
   });
   const watched = spectating && !wentOut ? watchedSeat(layout) : null;
   const seatWords = { top: seatLines(layout, "top"), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
+  const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const clockAt = (seat: number) => (turn.clockSeat === seat ? countdown : undefined);
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
@@ -1145,7 +1147,7 @@ export function GameTable({
     ? NOBODY
     : players.flatMap((p, seat): Leaving[] => {
         const from = arrival.seats[seat];
-        const place = (["top", "left", "right"] as const).find((side) => opponents[side]?.seat === seat);
+        const place = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);
         if (!from || (seat !== viewerSeat && !place)) return [];
         const at = place && layout.seats[place];
         const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : { x: W / 2, y: H + from.w, w: from.w };
@@ -1164,7 +1166,7 @@ export function GameTable({
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
           <TablePicture rim={layout.rim} rise={arrival && !roomUp ? rise : clothSinking}>
-            <TurnLight places={layout.turnLight} on={lightOn} />
+            <TurnLight places={layout.turnLight} on={lightOn} lasts={lasts} />
           </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />

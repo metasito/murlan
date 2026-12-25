@@ -5,7 +5,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
+import { CARD_H, FIELD_SCALE, HAND_SCALE, HAND_SCALE_ON_TURN, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
 import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, OVER_INSET, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
@@ -22,6 +22,13 @@ export const PILE_MIN_H = 80;
 
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
+/** The most cards of a play that lie as large as in the hand. */
+const NEAR = 5;
+/** What the cards of a play of `n` are drawn at on the cloth, over the table's own scale. */
+export function pileScale(n: number): number {
+  "worklet";
+  return n <= NEAR ? HAND_SCALE_ON_TURN : FIELD_SCALE;
+}
 /** The air between the float and the highest card of the hand, at scale 1. */
 const FLOAT_OVER_HAND = 3;
 /** How far under the table's top line a side seat's middle stands, in points of the furniture. */
@@ -191,7 +198,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h };
   const lifted = handCardSize(scale, true, false);
   const handReach = highestReach((cards) => layoutHandRow({ ids: Array.from({ length: cards }, (_, i) => String(i)), size: lifted, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }), lifted);
-  const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
+  const pileHalfH = CARD_H(scale * pileScale(1)) / 2;
   const handGap = PILE_HAND_GAP * scale;
   const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
   const liftClear = chosenTop - handGap - pileHalfH;
@@ -259,7 +266,8 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
   const refusedHalf = Math.min(pileY - anchors.top.y - topReach, chosenTop - pileY) - CLEAR.apart;
-  const passed = { from: pileY - pileHalfH + EXCHANGE_SLAB.under * u, to: pileY + pileHalfH + EXCHANGE_SLAB.foot * u };
+  const passedHalfH = CARD_H(scale * FIELD_SCALE) / 2;
+  const passed = { from: pileY - passedHalfH + EXCHANGE_SLAB.under * u, to: pileY + passedHalfH + EXCHANGE_SLAB.foot * u };
   const lift = Math.max(0, passed.to - (handFloor - handReach - CLEAR.apart));
   const exchangeSlab = {
     lift,

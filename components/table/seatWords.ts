@@ -28,7 +28,7 @@ const placed = (line: SeatLine, need: number, h: number): Priced => {
 export const seatCountBox = (last: boolean) => (last ? SEAT_COUNT.last : SEAT_COUNT);
 
 /** The least share of its size a name is set at before it is cut, and its least size; and the least of a line it leaves to a mark beside it. */
-const NAME_LEAST = { share: 0.8, size: 10, ofLine: 0.45 };
+const NAME_LEAST = { share: 0.8, size: 12, ofLine: 0.45 };
 
 /** What became of a seat, in words: what else can is told by its figure. `away`: its player's line has dropped. */
 export type SeatMarkState = { kind: "passed" | "away" };

@@ -88,12 +88,14 @@ describe("handRoom", () => {
   // takes the whole window for it, never more than the finger asks.
   for (const availW of [304, 378, 548, 572, 636, 838]) {
     for (const n of [9, 13, 14, 18]) {
-      test(`n=${n} availW=${availW}: under a finger's step, the near hand takes the window`, () => {
+      test(`n=${n} availW=${availW}: under a finger's step, the near hand takes the window, less the keys' air while its strips stay wide`, () => {
         const roomW = availW * 0.7;
         const { step, totalW, scrollable } = row(n, near, roomW, availW);
         if (scrollable) return;
         if (step < Math.min(TOUCH_TARGET_MIN, near.w * MAX_STEP_RATIO) - 1e-9) {
-          assert.ok(Math.abs(totalW - availW) < 1e-6, `spans ${totalW} of ${availW} at step ${step}`);
+          assert.ok(totalW <= availW + 1e-6 && totalW >= availW - 16 - 1e-6, `spans ${totalW} of ${availW} at step ${step}`);
+          if (totalW < availW - 1e-6) assert.ok(step >= 38 - 1e-6, `leaves the keys ${availW - totalW} at step ${step}`);
+          if (step > 38 + 1e-6) assert.ok(availW - totalW >= 16 - 1e-6, `leaves the keys only ${availW - totalW} at step ${step}`);
         } else {
           const need = Math.max(roomW * near.reach, TOUCH_TARGET_MIN * (n - 1) + near.w);
           assert.ok(totalW <= need + 1e-6, `spans ${totalW} past the ${need} the finger needs`);

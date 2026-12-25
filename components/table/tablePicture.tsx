@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withDelay, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
 import { clothOf, RIM_ART, SUIT_GLOW } from "./clothRect";
@@ -54,8 +54,10 @@ const SUIT_LIGHT_FOR = Motion.landing.bombLight;
 
 const GLIDE = Easing.inOut(Easing.quad);
 
-/** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. */
-export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on: FlyDirection | null }) {
+const SPREAD = 0.35;
+
+/** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. It spreads once at a seat that comes down to its last card, and only then moves on. */
+export function TurnLight({ places, on, lasts = "" }: { places: TableLayout["turnLight"]; on: FlyDirection | null; /** The seats that hold one card, a space between them. */ lasts?: string }) {
   const reduceMotion = usePrefersReducedMotion();
   const art = CLOTH_ART[useCloth()];
   const light = { seat: art.seat(), hand: art.hand() };
@@ -69,14 +71,26 @@ export function TurnLight({ places, on }: { places: TableLayout["turnLight"]; on
   const y = useOwnedValue(to.y);
   const seat = useOwnedValue(on !== null && on !== "bottom" ? 1 : 0);
   const hand = useOwnedValue(on === "bottom" ? 1 : 0);
+  const spread = useOwnedValue(0);
+  const had = useRef(lasts);
+  const stays = useRef(0);
+  useEffect(() => {
+    const called = lasts.includes(lastOn) && !had.current.includes(lastOn);
+    had.current = lasts;
+    if (!called || reduceMotion) return;
+    stays.current = performance.now() + Motion.lastCard;
+    const half = { duration: Motion.lastCard / 2, easing: GLIDE, reduceMotion: ReduceMotion.Never };
+    spread.set(withSequence(withTiming(1, half), withTiming(0, half)));
+  }, [lasts, lastOn, reduceMotion, spread]);
   useEffect(() => {
     const timing = { duration: motionMs("turnLight", reduceMotion), easing: GLIDE, reduceMotion: ReduceMotion.Never };
-    x.set(withTiming(to.x, timing));
-    y.set(withTiming(to.y, timing));
-    seat.set(withTiming(on !== null && on !== "bottom" ? 1 : 0, timing));
+    const glide = (share: number) => withDelay(Math.max(0, stays.current - performance.now()), withTiming(share, timing), ReduceMotion.Never);
+    x.set(glide(to.x));
+    y.set(glide(to.y));
+    seat.set(glide(on !== null && on !== "bottom" ? 1 : 0));
     hand.set(withTiming(on === "bottom" ? 1 : 0, timing));
   }, [on, to.x, to.y, reduceMotion, x, y, seat, hand]);
-  const seatStyle = useAnimatedStyle(() => ({ opacity: seat.value, transform: [{ translateX: x.value }, { translateY: y.value }] }));
+  const seatStyle = useAnimatedStyle(() => ({ opacity: seat.value, transform: [{ translateX: x.value }, { translateY: y.value }, { scale: 1 + SPREAD * spread.value }] }));
   const handStyle = useAnimatedStyle(() => ({ opacity: hand.value }));
   return (
     <>

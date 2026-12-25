@@ -53,13 +53,17 @@ export function heldSize(size: HandCardSize, n: number, availW: number): HandCar
  * hard edge between the keys. The far hand is the same hand further away, so its room is the near
  * room scaled by the card: a fan that only grew its cards on the turn, and not its span, would
  * overlap harder as it came closer. The room shrinks with the count, so a card played never
- * stretches the hand wider.
+ * stretches the hand wider. It leaves the keys beside it `KEY_AIR` more while its strips stay `EASY_STRIP` wide.
  */
 export function handRoom(n: number, roomW: number, size: HandCardSize, availW: number): number {
   const finger = TOUCH_TARGET_MIN * Math.max(0, n - 1) + nearCardW(size);
-  const near = Math.min(Math.max(roomW * HAND_NEAR_RATIO, finger), availW);
+  const within = Math.min(availW, Math.max(availW - 2 * KEY_AIR, EASY_STRIP * Math.max(0, n - 1) + nearCardW(size)));
+  const near = Math.min(Math.max(roomW * HAND_NEAR_RATIO, finger), within);
   return (near * size.reach) / HAND_NEAR_RATIO;
 }
+
+const KEY_AIR = 8;
+const EASY_STRIP = 38;
 
 /**
  * The widest a hand ever steps, as a share of a card: past it the cards stop

@@ -720,7 +720,8 @@ const seatStyles = StyleSheet.create({
   medal: { position: "absolute" },
   seconds: { position: "absolute", bottom: 0, justifyContent: "center" },
   count: { flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TableLook.ivory },
-  countLast: { backgroundColor: LastCard.fill, borderColor: LastCard.edge },
+  // It swells away from the name before it.
+  countLast: { backgroundColor: LastCard.fill, borderColor: LastCard.edge, transformOrigin: "left center" },
   countText: { fontFamily: Font.tableBold, color: TableLook.onIvory, fontVariant: ["tabular-nums"] },
   countTextLast: { color: LastCard.ink },
 });

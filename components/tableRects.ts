@@ -4,7 +4,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
+import { CARD_H, CARD_W, handCardSize } from "./cardFaceModel.ts";
 import { fieldSlots } from "./flightPose.ts";
 import { fanCorners } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
@@ -14,7 +14,7 @@ import { sentencePlate, type NoticeContent, type NoticeLocale } from "./table/no
 import { besidePartner, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
-import { seatLines, tableLayout, watchedSeat, type Rect, type TableLayout } from "./tableLayout.ts";
+import { pileScale, seatLines, tableLayout, watchedSeat, type Rect, type TableLayout } from "./tableLayout.ts";
 
 export type { Rect };
 
@@ -165,8 +165,8 @@ export function tableRects(input: {
     return rect;
   };
 
-  const fieldW = CARD_W(scale * FIELD_SCALE);
-  const fieldH = CARD_H(scale * FIELD_SCALE);
+  const fieldW = CARD_W(scale * pileScale(state.pile));
+  const fieldH = CARD_H(scale * pileScale(state.pile));
   const pileCards = (state.pile > 0 ? fieldSlots(state.pile, state.pileFrom ?? "bottom", fieldW, fieldH, frame.fieldRoomW).slots : []).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
 
   const row = layoutHandRow({
