@@ -38,7 +38,6 @@ import {
   seatDirection,
   topRowTouch,
   CLEAR,
-  SEAT_LINE,
 } from "@/components/seatLayout";
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
@@ -51,6 +50,7 @@ import { turnOf } from "@/lib/game/moves";
 import { tableVeils } from "@/components/table/tableVeils";
 import type { ServerError } from "@/context/OnlineGameContext";
 import { useTableNotice } from "@/context/NotificationContext";
+import { trayPlace } from "@/components/trayPlace";
 import {
   EndMatchCall,
   EndMatchVote,
@@ -1126,7 +1126,7 @@ export function GameTable({
           at={layout.seats[place]}
           nameLine={seatWords[place].name}
           markLine={seatWords[place].mark}
-          nameless={tray.open && place === "right"}
+          nameless={tray.open && place === "right" && trayPlace(layout, locale).covers}
           scale={scale}
           countdown={clockAt(opponent.seat)}
           focusMode={focusMode}
@@ -1548,8 +1548,8 @@ export function GameTable({
                     {...seatView(viewerSeat, viewer, seatTable)}
                     dealArrivals={deal.arrivalsFor(viewerSeat)}
                     at={watched.at}
-                    nameLine={watched.name}
-                    markLine={{ ...watched.name, y: watched.at.y - SEAT_LINE.markH * furniture }}
+                    nameLine={watched.line}
+                    markLine={watched.line}
                     scale={scale}
                     countdown={clockAt(viewerSeat)}
                     focusMode={focusMode}

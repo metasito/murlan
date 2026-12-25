@@ -51,6 +51,7 @@ export type NoticeSpec = { [S in NoticeShape]: Spec<S> }[NoticeShape];
 export const NOTICES = {
   turn: { shape: "bar", selector: ".chip", tones: ["ok"], line: "turn" },
   passed: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
+  away: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
   passFloat: { shape: "float", selector: ".floatchip", tones: ["neutral"] },
   rejectFloat: { shape: "float", selector: "#n-reject", tones: ["bad"] },
   errorToast: { shape: "float", selector: "#n-toast", tones: ["bad"] },

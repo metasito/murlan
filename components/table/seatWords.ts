@@ -27,29 +27,34 @@ const placed = (line: SeatLine, need: number, h: number): Priced => {
 /** The count's box: a seat's `last` card is said louder. */
 export const seatCountBox = (last: boolean) => (last ? SEAT_COUNT.last : SEAT_COUNT);
 
-/** What became of a seat, in words: what else can is told by its figure. */
-export type SeatMarkState = { kind: "passed" };
+/** The least share of its size a name is set at before it is cut, and its least size; and the least of a line it leaves to a mark beside it. */
+const NAME_LEAST = { share: 0.8, size: 10, ofLine: 0.45 };
+
+/** What became of a seat, in words: what else can is told by its figure. `away`: its player's line has dropped. */
+export type SeatMarkState = { kind: "passed" | "away" };
+
+const MARK_RUN = { passed: "text:gameShared.passedLabel", away: "text:seat.offline" } as const;
 
 const markNeed = (mark: SeatMarkState, u: number, locale: NoticeLocale, pricing: Pricing): number =>
-  noticeWidth(mark.kind, locale, u, [{ runs: [{ run: "text:gameShared.passedLabel" }] }], pricing);
+  noticeWidth(mark.kind, locale, u, [{ runs: [{ run: MARK_RUN[mark.kind] }] }], pricing);
 
 const textUnit = (scale: number, osFontScale: number) => keyScale(scale) * Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
 
-/** The room of a seat's name with its `mark` beside it on one line: what the mark leaves it, and half the line at least. */
+/** Whether the seat's mark goes on from its name on the same line, rather than under it. */
+const besideName = (line: SeatLine) => line.centre === null || line.beside === true;
+
+/** The room of a seat's name with its `mark` beside it on one line: what the mark leaves it, and the least share of the line. */
 export function roomBeside(line: SeatLine, mark: SeatMarkState | null, scale: number, locale: NoticeLocale, osFontScale = 1): SeatLine {
-  if (line.centre !== null || mark === null) return line;
+  if (!besideName(line) || mark === null) return line;
   const room = line.right - line.left - SEAT_COUNT.gap * keyScale(scale);
   const need = markNeed(mark, textUnit(scale, osFontScale), locale, "snapped");
-  return { ...line, right: line.left + Math.max(room - need, room / 2) };
+  return { ...line, right: line.left + Math.max(room - need, NAME_LEAST.ofLine * room) };
 }
 
 /** What the mark of a viewer's `partner` leaves their name, which it stands before. A partner sits opposite, whose line runs from its left end. */
 export function besidePartner(line: SeatLine, partner: boolean, scale: number): SeatLine {
   return partner && line.centre === null ? { ...line, left: line.left + (PARTNER_MARK.w + PARTNER_MARK.gap) * keyScale(scale) } : line;
 }
-
-/** The least share of its size a name is set at before it is cut, and its least size. */
-const NAME_LEAST = { share: 0.8, size: 10 };
 
 /** A seat's name and the `size` it is set at, with the count of its `cards` beside it, or alone on null. A name longer than its room is set smaller, then cut; the count never is. */
 export function seatNameRow(line: SeatLine, name: string, cards: number | null, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced & { size: number } {
@@ -63,12 +68,12 @@ export function seatNameRow(line: SeatLine, name: string, cards: number | null, 
   return { ...placed(line, at(size, pricing) + count, SEAT_LINE.nameH * u), size };
 }
 
-/** The mark of the seat whose name is drawn at `named`: beside it at the top seat, centred under it at a side one, for as long as its own words keep to the room. What its price leaves blank may pass the edge. */
+/** The mark of the seat whose name is drawn at `named`: beside it on a line that goes on, centred under it at a side seat, for as long as its own words keep to the room. What its price leaves blank may pass the edge. */
 export function seatMarkRow(line: SeatLine, named: Rect, mark: SeatMarkState, scale: number, locale: NoticeLocale, osFontScale = 1, pricing: Pricing = "snapped"): Priced {
   const u = textUnit(scale, osFontScale);
   const h = SEAT_LINE.markH * keyScale(scale);
-  if (line.centre === null) {
-    const at = { ...line, left: named.x + named.w + SEAT_COUNT.gap * keyScale(scale), y: named.y + named.h / 2 };
+  if (besideName(line)) {
+    const at = { ...line, centre: null, left: named.x + named.w + SEAT_COUNT.gap * keyScale(scale), y: named.y + named.h / 2 };
     return placed(at, markNeed(mark, u, locale, pricing), h);
   }
   const room = line.right - line.left;

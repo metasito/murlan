@@ -326,7 +326,7 @@ export function ReactionPanel({
   layout: TableLayout;
 }) {
   const { t, locale } = useTranslation();
-  const { box, k, columns, fontSize, broken, air } = trayPlace(layout, locale);
+  const { box, keyAt, k, columns, fontSize, broken, air } = trayPlace(layout, locale);
   const reduceMotion = usePrefersReducedMotion();
   const [walked, setWalked] = useState(false);
   const walk = { onFocus: () => setWalked(true), onBlur: () => setWalked(false) };
@@ -342,7 +342,7 @@ export function ReactionPanel({
   useEffect(() => {
     if (!reduceMotion) clock.set(withTiming(DEALT, { duration: DEALT, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   }, [clock, reduceMotion]);
-  // Out of its own key, which stands over its right end.
+  // Out of its own key, which stands over its right end or beside it.
   const grows = useAnimatedStyle(() => {
     const grown = eased(clamp01(clock.value / GROWS), "out");
     return { opacity: Math.min(1, 3 * grown), transform: [{ scale: GROWS_FROM + (1 - GROWS_FROM) * grown }] };
@@ -370,7 +370,7 @@ export function ReactionPanel({
   return (
     <>
       <View testID="reaction-tray-outside" {...a11yHidden()} onStartShouldSetResponder={() => true} onResponderRelease={onClose} style={[styles.outside, { top: layout.chipsBottom, height: layout.handZone.y - layout.chipsBottom }]} />
-      <Animated.View testID={PANEL_TESTID} style={[styles.panel, { right: layout.window.width - box.x - box.w, top: box.y }, grows]} {...a11yDialog(t("reactionLayer.triggerA11yLabel"))}>
+      <Animated.View testID={PANEL_TESTID} style={[styles.panel, { right: layout.window.width - box.x - box.w, top: box.y, transformOrigin: [keyAt, 0, 0] }, grows]} {...a11yDialog(t("reactionLayer.triggerA11yLabel"))}>
         <Slab k={k} style={[styles.tray, { padding: air.pad * k, gap: air.gap * k }]}>
           <View>
             {inRows(REACTIONS, TRAY.across).map((row, at) => (
@@ -413,7 +413,7 @@ const GROWS = Motion.duration.shift;
 const GROWS_FROM = 0.8;
 
 const styles = StyleSheet.create({
-  panel: { position: "absolute", zIndex: Layer.held, transformOrigin: "top right" },
+  panel: { position: "absolute", zIndex: Layer.held },
   outside: { position: "absolute", left: 0, right: 0, zIndex: Layer.held },
   // The pictures come first to a reader and a keyboard, and stand at the key's side.
   tray: { flexDirection: "row-reverse" },

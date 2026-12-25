@@ -35,6 +35,7 @@ export const TABLE_TEXT = {
     ],
   },
   passed: { text: ["gameShared.passedLabel"] },
+  away: { text: ["seat.offline"] },
   passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
 };

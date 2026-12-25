@@ -319,6 +319,16 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
+      "away": {
+        "text:seat.offline": {
+          "face": "regular",
+          "tabular": false,
+          "units": 2659,
+          "chars": 7,
+          "fallback": [],
+          "slots": []
+        }
+      },
       "passFloat": {
         "text:gameShared.passedLabel": {
           "face": "regular",
@@ -379,6 +389,16 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
+      "away": {
+        "text:seat.offline": {
+          "face": "regular",
+          "tabular": false,
+          "units": 2659,
+          "chars": 7,
+          "fallback": [],
+          "slots": []
+        }
+      },
       "passFloat": {
         "text:gameShared.passedLabel": {
           "face": "regular",
@@ -435,6 +455,16 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 1953,
           "chars": 5,
+          "fallback": [],
+          "slots": []
+        }
+      },
+      "away": {
+        "text:seat.offline": {
+          "face": "regular",
+          "tabular": false,
+          "units": 3313,
+          "chars": 9,
           "fallback": [],
           "slots": []
         }

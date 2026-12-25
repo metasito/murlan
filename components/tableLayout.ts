@@ -7,7 +7,7 @@
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, FIELD_SCALE, HAND_SCALE, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
 import type { CardFrom } from "./flightPose.ts";
-import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
+import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, OVER_INSET, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
 import { roomCloth } from "./parts/roomCloth.ts";
@@ -352,17 +352,24 @@ export function seatLines(layout: TableLayout, dir: OpponentSide): { name: SeatL
   return { name: { ...room, y: at.y + SEAT_LINE.side.name * u }, mark: { ...room, y: at.y + SEAT_LINE.side.mark * u } };
 }
 
-/** Under a watched seat's medal: its name's middle, and that one over the table's foot, in points of the furniture. */
-const WATCHED = { name: 15, foot: 11 };
+/** Under a watched seat's medal: its name's middle, and that one over the table's foot, in points of the furniture; and what the outer card of a wide hand turns past its window. */
+const WATCHED = { name: 15, foot: 11, turned: 3 };
 
-/** The viewer's own seat where the viewer only watches: in PASSA's place, its name right under its medal, since its hand lies beside it. */
-export function watchedSeat({ buttons: { passa }, seats, handWindow, frame, window, furniture: u }: TableLayout): { at: Rect; name: SeatLine } {
-  const { w } = seats.left;
-  const centre = passa.x + passa.w / 2;
-  const y = passa.y + passa.h - WATCHED.foot * u;
+/** The viewer's own seat where the viewer only watches: in PASSA's place, its name right under its medal, since its hand lies beside it. Where the table is too low for that under the side seat's words, it stands lower, and then smaller. */
+export function watchedSeat({ anchors, buttons: { passa }, seats, handWindow, frame, window, furniture: u, scale }: TableLayout): { at: Rect; line: SeatLine } {
+  const above = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + CLEAR.apart;
+  const tall = 0.5 + figureReach(scale, "left", 1).over;
+  const stands = passa.y + passa.h - WATCHED.foot * u;
+  const lowest = window.height - frame.surplus - frame.bottomPad * OVER_INSET - CLEAR.edge - (SEAT_LINE.nameH / 2) * u;
+  const y = Math.max(stands, Math.min(lowest, above + tall * seats.left.w + WATCHED.name * u));
+  const w = Math.min(seats.left.w, (y - WATCHED.name * u - above) / tall);
+  // The bead of its last seconds stands off its side, clear of the glass.
+  const reach = CLEAR.edge + (0.5 + (SEAT_SECONDS.out.side * u) / seats.left.w) * w;
+  const centre = Math.min(Math.max(passa.x + passa.w / 2, frame.leftPad + reach), window.width - frame.rightPad - reach);
   const left = passa.x < handWindow.x;
-  const room = left ? { left: frame.leftPad + CLEAR.edge, right: handWindow.x } : { left: handWindow.x + handWindow.w, right: window.width - frame.rightPad - CLEAR.edge };
-  return { at: { x: centre - w / 2, y: y - WATCHED.name * u - w, w, h: w }, name: { ...room, centre, y } };
+  const off = CLEAR.apart + WATCHED.turned * u;
+  const room = left ? { left: frame.leftPad + CLEAR.edge, right: handWindow.x - off } : { left: handWindow.x + handWindow.w + off, right: window.width - frame.rightPad - CLEAR.edge };
+  return { at: { x: centre - w / 2, y: y - WATCHED.name * u - w, w, h: w }, line: { ...room, centre, y, beside: true } };
 }
 
 export interface Seating {
