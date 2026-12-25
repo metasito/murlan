@@ -97,9 +97,11 @@ test("a plugin counts as installed for the whole machine or for this checkout, n
   assert.match(toolchainFindings({ ...asPinned, pluginsMissing: missing })[0]!.text, /c@m, d@m.*npm run setup -- --plugins/);
 });
 
+const repoRoot = path.resolve(import.meta.dirname, "../..");
+
 test("setup knows a marketplace for every plugin the settings turn on", () => {
-  const known = marketplaces(process.cwd()).map((repo) => repo.split("/")[1]);
-  const wanted = wantedPlugins(process.cwd());
+  const known = marketplaces(repoRoot).map((repo) => repo.split("/")[1]);
+  const wanted = wantedPlugins(repoRoot);
   assert.ok(wanted.length > 0, "the settings turn on no plugin");
   assert.deepEqual(wanted.filter((id) => !known.includes(id.split("@")[1]!)), []);
 });
