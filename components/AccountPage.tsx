@@ -21,7 +21,7 @@ const FACE_UPRIGHT = 84;
 const LOW = 270;
 const LINE_H = 24;
 
-export const lowPage = ({ lying, h }: Page): boolean => lying && h < LOW;
+const lowPage = ({ lying, h }: Page): boolean => lying && h < LOW;
 
 /** Who a name is at the table, who turns up as the name is typed; until there is one, the jester keeps the place. */
 function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {

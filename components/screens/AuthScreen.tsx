@@ -180,7 +180,7 @@ export function AuthScreen() {
   );
   const failed = errors.form !== null || Object.keys(errors.fields).length > 0;
   return (
-    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} lines={tab === "register" ? 2 : 1} wide={across}>
+    <AccountPage title={title} tabs={tabs} room={reason?.room} name={username.trim()} mood={unseen ? "shut" : failed ? "sour" : undefined} words={why} lines={tab === "register" && !failed ? 2 : 1} wide={across}>
       {notice && <FormNotice tone="success" text={notice} />}
       <FormRow across={across}>
         <FormField label={t("auth.usernameLabel")} icon="person-outline" error={errors.fields.username}>
