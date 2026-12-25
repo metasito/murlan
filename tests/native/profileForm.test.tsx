@@ -20,6 +20,8 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { TranslationKey, TranslationParams } from '@/shared/i18n';
 import * as i18n from '@/lib/i18n';
+import { signOf } from '@/components/profile/goalSigns';
+import { ACHIEVEMENTS } from '@/lib/achievements';
 import { PASSWORD_MIN } from '@/shared/passwordLength';
 
 import type { AuthUser } from '@/context/AuthContext';
@@ -155,6 +157,15 @@ describe('the profile trend panels', () => {
     expect(view.getByText(translate('it', 'profile.formSpan_other', { count: 3 }))).toBeTruthy();
     await act(() => i18n.setLocale(DEFAULT_LOCALE));
     await view.unmount();
+  });
+});
+
+describe('a medal', () => {
+  it('has its sign cut into it in its first frame, whichever goal it is for, and one of its own for each there is', async () => {
+    const signs = [...ACHIEVEMENTS.map(({ id }) => id), 'a_goal_of_tomorrow'].map((id) => JSON.stringify(signOf(id, 'ink', 'ground')));
+    expect(signs).toHaveLength(ACHIEVEMENTS.length + 1);
+    expect(new Set(signs).size).toBe(signs.length);
+    expect(signs).not.toContain('null');
   });
 });
 

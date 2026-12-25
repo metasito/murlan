@@ -106,4 +106,7 @@ const SIGNS: Record<string, (ink: string, ground: string) => ReactNode> = {
   ),
 };
 
-export const signOf = (id: string, ink: string, ground: string): ReactNode => (Object.hasOwn(SIGNS, id) ? SIGNS[id](ink, ground) : null);
+const SPADE = suitMarksPath("spades", [{ x: 12, y: 12, size: 17, flipped: false }]);
+
+/** The server may know a goal this build does not yet: its medal has the game's own suit, and is never blank. */
+export const signOf = (id: string, ink: string, ground: string): ReactNode => (Object.hasOwn(SIGNS, id) ? SIGNS[id](ink, ground) : <Path d={SPADE} />);
