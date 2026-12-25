@@ -2,7 +2,7 @@
 // docs/agents/checks.md, "Node's TypeScript loader".
 import { Hold, Motion } from "../tokens.ts";
 import { DEAL_GATE_OFFSET_MS, dealEndMs } from "./dealTimeline.ts";
-import { clamp01, mix } from "./easing.ts";
+import { clamp01, eased, mix } from "./easing.ts";
 
 interface Point { x: number; y: number; rot: number }
 interface From extends Point { scale: number }
@@ -14,7 +14,9 @@ export type LegStage = "waiting" | "flying" | "rest" | "tuck" | "landed";
 export interface LegTimes { rest: number; tuck: number; end: number }
 
 const X = Motion.exchange;
-const ARC = 30;
+/** A card goes aside first and up or down after, so that it passes under what stands at either side of its place: the shares of the way each takes. */
+const ASIDE = 0.55;
+const UP_FROM = 0.3;
 const ease = (k: number) => {
   "worklet";
   return 1 - Math.pow(1 - clamp01(k), 3);
@@ -70,10 +72,11 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
     };
   }
   if (t < times.rest) {
-    const e = ease((t - X.lift) / X.fly);
+    const k = (t - X.lift) / X.fly;
+    const e = ease(k / ASIDE);
     return {
       x: mix(from.x, rest.x, e),
-      y: mix(from.y, rest.y, e) - ARC * Math.sin(Math.PI * e),
+      y: mix(from.y, rest.y, eased(clamp01((k - UP_FROM) / (1 - UP_FROM)), "inOut")),
       rot: mix(from.rot, rest.rot, e),
       scale: rest.scale,
       visible: true,
@@ -82,12 +85,13 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
     };
   }
   const k = (t - times.tuck) / X.tuck;
-  const e = ease(k);
+  const e = ease(k / ASIDE);
+  const down = eased(k, "inOut");
   return {
     x: mix(rest.x, to.x, e),
-    y: mix(rest.y, to.y, e),
+    y: mix(rest.y, to.y, down),
     rot: mix(rest.rot, to.rot, e),
-    scale: mix(rest.scale, to.scale, e),
+    scale: mix(rest.scale, to.scale, down),
     visible: true,
     face: p.toFace || k < 0.5,
     flip: p.toFace ? 1 : turn(k),

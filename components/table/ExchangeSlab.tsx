@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { cancelAnimation, FadeIn, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { Portrait } from "@/components/parts/Portrait";
@@ -108,8 +108,12 @@ function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays,
               <Trader key={end.seat} named who={figures[end.seat]} place={end.place} seats={figures.length} scale={u} />
             ))}
           </View>
-          <View style={styles.foot}>
-            <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
+          <View style={[styles.foot, { height: (px.line + px.noteLine) * u }]}>
+            {says.said && (
+              <Animated.View entering={reduceMotion ? undefined : FadeIn.duration(Motion.duration.notice)}>
+                <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
+              </Animated.View>
+            )}
           </View>
         </Slab>
       </Animated.View>

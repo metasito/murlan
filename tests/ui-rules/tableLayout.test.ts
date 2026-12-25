@@ -365,23 +365,19 @@ describe("throws and exchange legs start from the layout's seat points", () => {
   test("an exchange", () => {
     const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
     const legs = readExchangeLegs(announced, odd, seating, own);
-    assert.deepEqual(legs.receive.from, fanFrom("top", 2));
+    assert.ok(legs.receive.from.x < 0, "between two who sit across, a card goes from left to right");
+    assert.deepEqual({ ...legs.give.to, x: -legs.give.to.x }, legs.receive.from);
     assert.deepEqual(legs.receive.to, ownSlotFrom(POINTS.bottom, undefined));
     assert.deepEqual(legs.give.from, ownSlotFrom(POINTS.bottom, own.get("x")));
-    assert.deepEqual(legs.give.to, fanFrom("top", 2));
   });
 
-  test("a throw and an exchange leg leave from the live pose, the throw from round the gap it left, and a leg lands at rest", () => {
+  test("a throw leaves from the live pose, round the gap it left", () => {
     const pair = { type: "pair", cards: [card("x")], strength: 5 } as Combination;
     const up = { lift: 1, low: 0 };
     const poses = new Map([["top", () => up]] as const);
-    const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
-    const legs = readExchangeLegs(announced, odd, seating, own, poses);
     const live = readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating, own, poses).from[0];
     near([live], [thrown(fanFrom("top", 2, up, 1), 1)], "live");
-    assert.deepEqual(legs.receive.from, fanFrom("top", 2, up));
-    assert.notDeepEqual(legs.receive.from, fanFrom("top", 2));
-    assert.deepEqual(legs.give.to, fanFrom("top", 2));
+    assert.notDeepEqual(live, readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating, own).from[0]);
   });
 
   test("the pile a throw lands on is the layout's", () => {

@@ -1119,6 +1119,7 @@ export function GameTable({
     notes: { chip: exchangeChip, pillNote, prompt: exchangePrompt },
     seats: players.length,
     across: (seat) => anchors[seatDirection(seat, viewerSeat, players.length)].x,
+    hand: viewerSeat,
     t,
   });
   const watched = spectating && !wentOut ? watchedSeat(layout) : null;
