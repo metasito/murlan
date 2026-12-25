@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, withSequence, withTiming } from "react-nati
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSuitColors } from "@/components/CardView";
 import { suitMarksPath } from "@/components/cardFaceModel";
+import { stepDown } from "@/components/nameFit";
 import { Slab, SlabKey, SlabText } from "@/components/parts/Slab";
 import { Sunk, Track, TrackLabel } from "@/components/parts/Track";
 import { useSound } from "@/components/SettingsRows";
@@ -31,7 +32,7 @@ const SWITCH = { least: 46, most: 64 };
 const APART = 40;
 /** Between the two sides of the console. */
 const COLUMNS_GAP = 24;
-const WORDS = 15;
+const WORDS = FontSize.md;
 const NAME = { least: 14, leading: 1.2 };
 
 const MOTION_CHOICES: MotionPreference[] = ["system", "on", "off"];
@@ -42,7 +43,7 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 };
 
 /** A control under its own name, standing in the room. The control says the name aloud. */
-function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
+export function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
   const lying = useIsLandscape();
   return (
     <View testID={`settings-row-${label}`} style={style}>
@@ -55,7 +56,7 @@ function Named({ label, note, k, style, children }: { label: string; note?: stri
   );
 }
 
-function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel: string; value: number; onChange: (value: number) => void; k: number }) {
+export function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel: string; value: number; onChange: (value: number) => void; k: number }) {
   const { t } = useTranslation();
   return (
     <Named label={label} k={k} style={styles.volume}>
@@ -71,13 +72,13 @@ function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: React.Co
 }
 
 /** A setting that is on or off: the whole key is the switch. */
-function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode }) {
+export function SwitchKey({ icon, label, a11yLabel = label, a11yHint, on, onChange, k, sign }: { icon: React.ComponentProps<typeof Ionicons>["name"]; label: string; a11yLabel?: string; a11yHint: string; on: boolean; onChange: (on: boolean) => void; k: number; /** In the icon's place: the thing itself, as the switch leaves it. */ sign?: React.ReactNode }) {
   return (
     <SlabKey testID={`settings-row-${label}`} role="switch" checked={on} label={a11yLabel} hint={a11yHint} feedback="selection" k={k} onPress={() => onChange(!on)} style={styles.switch}>
       <View style={styles.switchRow}>
         <View style={styles.sign}>{sign ?? <Ionicons name={icon} size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />}</View>
         <View style={styles.switchWords}>
-          <SlabText size={WORDS * Math.max(1, k)} lines={2} align="left">{label}</SlabText>
+          <SlabText size={stepDown(WORDS * Math.max(1, k))} lines={2} align="left">{label}</SlabText>
         </View>
         <SwitchVisual on={on} />
       </View>

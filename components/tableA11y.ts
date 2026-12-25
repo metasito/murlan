@@ -128,16 +128,24 @@ export interface TableNews extends TableA11yInput {
 /** At this many cards or fewer, a play is followed by how many its player has left. */
 const COUNT_SPOKEN_AT = 3;
 
+/** What is said, and the others' moves since the viewer's last turn: a quick table replaces a move's words before a reader has got to them, so the turn repeats them. */
+export interface TableSaid {
+  text: string;
+  since: readonly string[];
+}
+
 /**
- * What changed on the way from `prev` to `next`: the play or the pass, then whose turn it is. A
- * state not one move from the last (the first one, a deal, a rewind, a catch-up, another player at
- * the same device) says where the table stands instead. The viewer's own pass is the float's to say.
+ * What changed on the way from `prev` to `next`: the play or the pass, then whose turn it is, and as the
+ * viewer's comes round, all that was played since their last. A state not one move from the last (the first
+ * one, a deal, a rewind, a catch-up, another player at the same device) says where the table stands instead.
+ * The viewer's own pass is the float's to say.
  */
-export function announceTable(prev: TableNews | null, next: TableNews, strings: TableA11yStrings): string {
+export function announceTable(prev: TableNews | null, next: TableNews, strings: TableA11yStrings, since: readonly string[] = []): TableSaid {
   const turn = turnSentence(next, strings);
-  const stands = () => [turn, next.lastPlay && playSentence(next.lastPlay, strings)].filter(Boolean).join(" ");
   const steps = prev ? next.move.seq - prev.move.seq : -1;
-  if (!prev || prev.viewerSeat !== next.viewerSeat || steps < 0 || steps > 1) return stands();
+  if (!prev || prev.viewerSeat !== next.viewerSeat || steps < 0 || steps > 1) {
+    return { text: [turn, next.lastPlay && playSentence(next.lastPlay, strings)].filter(Boolean).join(" "), since: [] };
+  }
   const parts: string[] = [];
   if (steps === 1 && next.move.kind === "play" && next.lastPlay) {
     parts.push(playSentence(next.lastPlay, strings));
@@ -148,6 +156,10 @@ export function announceTable(prev: TableNews | null, next: TableNews, strings: 
     if (!next.mover.isViewer) parts.push(strings.playerPassed(next.mover.name));
     if (!next.lastPlay && !next.roundOver) parts.push(strings.emptyTable);
   }
-  if (turn !== turnSentence(prev, strings)) parts.push(turn);
-  return parts.join(" ");
+  const heard = steps === 1 && next.mover.isViewer ? [] : [...since, ...parts];
+  const said = next.isMyTurn && steps === 1 ? heard : parts;
+  return {
+    text: (turn === turnSentence(prev, strings) ? said : [...said, turn]).join(" "),
+    since: next.isMyTurn || next.roundOver ? [] : heard,
+  };
 }

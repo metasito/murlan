@@ -215,7 +215,7 @@ export const TableLook = {
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
   /** What lies over a figure that is out of the trick, and how much of it. */
-  out: { tint: '#24262C', of: 0.6, waits: 0.14 },
+  out: { tint: '#24262C', of: 0.34, waits: 0.14 },
   /** Over the hand while there is nothing to do with it. */
   unlit: 'rgba(0,0,0,0.08)',
   /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
@@ -299,6 +299,16 @@ export const BombFx = {
   nearGrow: 16,
   pieceLifeSec: [0.8, 1.25],
 } as const;
+
+/** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
+const ROYAL_SUITS = {
+  spades: { deep: '#17181F', piece: '#2B2E3A' },
+  hearts: { deep: '#C8180E', piece: '#EE2A1F' },
+  clubs: { deep: '#17181F', piece: '#2B2E3A' },
+  diamonds: { deep: '#C8180E', piece: '#EE2A1F' },
+} as const;
+/** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
+export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], gold: '#FFC31F', suits: ROYAL_SUITS } as const;
 
 /** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
 export const SuitPieces = {
@@ -561,12 +571,12 @@ export const Layer = {
 export const TABLE_FONT_SCALE_MAX = 1.2;
 
 export const Radius = {
-  sm: 8, md: 12, key: 14, lg: 20, xl: 32, full: 9999,
+  sm: 8, md: 12, key: 15, lg: 20, xl: 32, full: 9999,
 };
 
-/** Nothing that is read is set smaller than `sm`; `xs` is for a mark that is seen, a count or a badge. */
+/** Every size words are set in on a menu, whatever they are fitted to (`stepDown`). Nothing that is read is set smaller than `sm`; `xs` is for a mark that is seen, a count or a badge. */
 export const FontSize = {
-  xs: 12, sm: 14, md: 15, lg: 18, xl: 22, xxl: 28, hero: 36,
+  xs: 12, sm: 14, md: 16, lg: 18, xl: 22, xxl: 28, hero: 36,
 };
 
 // Ionicons strokes are 1/16 of the glyph, so the four sizes are the four stroke weights (#2243 option A).
@@ -723,9 +733,11 @@ export const Motion = {
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
   /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, and its word from its lead to its end. */
-  landing: { breath: 280, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  landing: { breath: 280, groove: 480, royal: 1000, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
+  /** The seat's light spreading as its player comes down to one card, once. */
+  lastCard: 600,
   /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */
   handResize: 120,
   /** The hand closing the gap a played card leaves. Off the ladder, a beat longer than travel so the eye follows it; at once under reduced motion. */
@@ -770,34 +782,39 @@ export const RoundEnding = {
 export const MatchEnding = {
   room: 500,
   roomFor: 520,
-  /** Once the room has come down over the place it drops into. */
-  frame: 700,
+  /** From over the window, as the room comes down the same way. */
+  frame: 570,
   frameFor: 450,
   /** How far what drops in or is dealt goes past its place: `Motion.spring.dealt`'s. */
   over: 1.25,
-  title: 940,
-  titleFor: 200,
+  /** The winner smiles as the frame comes to rest, before a word is said. */
+  smile: 990,
+  title: 1020,
+  titleFor: 160,
   /** A win's moulded words are stamped down once the frame has landed. */
-  stamp: 1150,
-  row: 900,
-  rowStep: 60,
+  stamp: 1020,
+  /** The list and the keys come together, after the word. */
+  row: 1060,
+  rowStep: 30,
   rowFor: 280,
-  gain: 980,
-  gainStep: 60,
-  countFor: 500,
-  actions: 1020,
-  actionsFor: 180,
+  gain: 1110,
+  gainStep: 30,
+  countFor: 400,
+  /** The last point of the list and of the viewer's rating is counted, and the medal is down. */
+  counted: 1600,
+  actions: 1060,
+  actionsFor: 140,
   /** The winner's one hop, and the glint that crosses their frame with it. */
-  cheer: 1280,
+  cheer: 1200,
   cheerFor: 560,
-  /** The gold medal is pressed onto their frame. */
-  medal: 1400,
+  /** The gold medal begins to be pressed onto their frame. */
+  medal: 1600 - Motion.landing.word.stamp,
   /** The viewer who lost settles beside them. */
-  beside: 1000,
+  beside: 1020,
   besideFor: 400,
   /** The rating counts up to what the match made of it. */
-  rate: 1300,
-  rateFor: 700,
+  rate: 1110,
+  rateFor: 490,
 } as const;
 
 /**

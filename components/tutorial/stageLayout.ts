@@ -2,10 +2,10 @@
 // held hand, and upright, where no table is drawn, two rows on the floor of the room.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { CARD_H, CARD_W, FIELD_SCALE, handCardSize, type HandCardSize } from "../cardFaceModel.ts";
+import { CARD_H, CARD_W, handCardSize, type HandCardSize } from "../cardFaceModel.ts";
 import { layoutHandRow } from "../handLayout.ts";
 import { SEAT_LINE, seatDisc, type SeatLine } from "../seatLayout.ts";
-import { seatLines, tableLayout, type Rect, type TableLayout } from "../tableLayout.ts";
+import { pileScale, seatLines, tableLayout, type Rect, type TableLayout } from "../tableLayout.ts";
 
 const APART = 10;
 /** The hand the lesson begins with. */
@@ -104,7 +104,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   const seat = lying
     ? { at: table.seats.left, nameLine: lines.name, markLine: lines.mark }
     : { at: upright, nameLine: line(SEAT_LINE.side.name), markLine: line(SEAT_LINE.side.mark) };
-  const cardOnFelt = CARD_H(k * FIELD_SCALE);
+  const cardOnFelt = CARD_H(k * pileScale(1));
   const pileH = lying ? cardOnFelt : Math.min(cardOnFelt, room / 2);
   const pile = lying ? table.anchors.pile : { x: width / 2, y: Math.max(seat.markLine.y + (SEAT_LINE.markH / 2 + APART) * u, table.anchors.pile.y - pileH) + pileH / 2 };
   const said = lying

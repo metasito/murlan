@@ -101,13 +101,13 @@ const gate = () => screen.queryByTestId('start-reason-gate', { includeHiddenElem
 /**
  * Mounting the table schedules the sweep rather than drawing it, so counting
  * the clocks straight after `render` counts whatever the machine happened to
- * have reached. Running what the mount queued settles it the same way on any
- * machine.
+ * have reached. A few frames run what the mount queued, the same way on any
+ * machine, and leave the clock's own timer waiting.
  */
 async function renderSettled(ui: React.ReactElement) {
   await render(ui);
   await act(async () => {
-    jest.runOnlyPendingTimers();
+    jest.advanceTimersByTime(50);
   });
 }
 
@@ -418,6 +418,7 @@ describe("a seat's turn clock", () => {
     expect(left).toBeLessThanOrEqual(ONLINE_TIMER.seconds);
     await screen.unmount();
     await renderSettled(table(state(EXCHANGE(0)), OFFLINE_TIMER));
+    await act(async () => void jest.runOnlyPendingTimers());
     expect(keyClockSeconds(OFFLINE_TIMER.seconds)).toBe(OFFLINE_TIMER.seconds);
     expect(spoken()).toEqual([]);
   });

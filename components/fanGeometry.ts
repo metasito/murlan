@@ -19,8 +19,8 @@ export const FAN = {
   perspective: 420,
   thick: 0.4,
 } as const;
-/** The last card, held alone: nearer, so larger, with its head no higher before the face, and squarer to the table; its turns in degrees. */
-const ALONE = { scale: 1.2, yaw: 0.6, tilt: { side: 4, top: 3 } } as const;
+/** The last card, held alone: nearer, so larger, `up` as many points of the furniture as leave the eyes free, and squarer to the table; its turns in degrees. */
+const ALONE = { scale: 1.2, up: { side: 4, top: 1.6 }, yaw: 0.6, tilt: { side: 4, top: 3 } } as const;
 /** The count that opens a hand all the way; past it the cards only stand closer. */
 const FULL = 13;
 
@@ -131,7 +131,7 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const h = inHand * (alone ? ALONE.scale : 1);
   const w = h * (CARD_BACK_W(1) / CARD_BACK_H(1));
   const spread = fanSpread(n);
-  const held = chain(translate(0, (1 - FAN.foot) * (h - inHand)), perspective(FAN.perspective * u), rotateX(-FAN.pitch), rotateY(mirror * hold.yaw * (alone ? ALONE.yaw : 1)));
+  const held = chain(translate(0, (1 - FAN.foot) * (h - inHand) - (alone ? ALONE.up[side === "top" ? "top" : "side"] * u : 0)), perspective(FAN.perspective * u), rotateX(-FAN.pitch), rotateY(mirror * hold.yaw * (alone ? ALONE.yaw : 1)));
   // On the back behind it, at its outer side; the last card's falls on what is behind the hand.
   const fall = alone ? { x: 0, y: 4 * u, blur: 6 * u, alpha: 0.55 } : { x: -1.1 * mirror * u, y: 0.7 * u, blur: 2 * u, alpha: 0.5 };
   const casts = [{ x: 0, y: 0, blur: 0.6 * u, alpha: 0.8 }, fall];

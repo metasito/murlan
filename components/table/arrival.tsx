@@ -6,7 +6,7 @@ import { FRAME_TALL } from "@/components/parts/Frame";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Room } from "@/components/parts/Room";
-import { ARRIVAL_FOR, hung, lookedDown, roomPose, seatPose, tablePose, takeArrival, turnStyle, type PortraitPlace, type TableArrival } from "@/components/table/arrivalModel";
+import { ARRIVAL_FOR, lookedDown, roomPose, seatPose, tablePose, takeArrival, turnStyle, type PortraitPlace, type TableArrival, written } from "@/components/table/arrivalModel";
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -14,7 +14,6 @@ import { useDuring, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { Layer } from "@/lib/theme";
 import { matchRoom } from "@/lib/timeline/matchEnding";
-import { clamp01 } from "@/lib/timeline/easing";
 
 export interface Arrival extends TableArrival {
   clock: SharedValue<number>;
@@ -83,16 +82,10 @@ export function useTableSinking(ending: SharedValue<number>, height: number) {
   return useAnimatedStyle(() => leaning(1 - matchRoom(ending.value), height));
 }
 
-/** What hangs from the top edge, let down once the table stands. */
-export function useHung(arrival: Arrival | null, drop: number) {
-  const clock = arrival?.clock;
-  return useAnimatedStyle(() => (clock ? { transform: [{ translateY: (hung(clock.value) - 1) * drop }] } : {}));
-}
-
 /** What is written on the table or stands at its edge, once the table lies still under the camera. */
-export function useStanding(arrival: Arrival | null) {
+export function useStanding(arrival: { clock: SharedValue<number> } | null | undefined) {
   const clock = arrival?.clock;
-  return useAnimatedStyle(() => (clock ? { opacity: clamp01(hung(clock.value)) } : {}));
+  return useAnimatedStyle(() => ({ opacity: clock ? written(clock.value) : 1 }));
 }
 
 export interface SeatComing {

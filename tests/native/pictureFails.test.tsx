@@ -4,6 +4,7 @@ import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { makeMutable } from 'react-native-reanimated';
 import { Figure } from '@/components/parts/Figure';
+import { runGrade } from '@/lib/playGrade';
 import { PlayWord } from '@/components/table/playWord';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { getAnimatedStyle } from './harness/animatedStyle';
@@ -41,11 +42,11 @@ it('a picture that never comes is asked for three times and no more', async () =
   expect(screen.getByTestId('figure-initial', all)).toHaveTextContent('B');
 });
 
-it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal straight']] as const)('a %s is named in plain letters without its moulded word', async (play, picture, name) => {
+it.each([['bomb', 'bomb-word', 'Bomb'], ['royal_straight', 'royal-word', 'Royal straight'], [12, 'run-word', 'Straight 12'], [8, 'run-word', '8']] as const)('a %s is named in plain letters without its moulded word', async (play, picture, name) => {
   const landing = makeMutable(NO_LANDING);
   await render(<PlayWord play={play} at={{ centreX: 400, y: 200, h: 66 }} landing={landing} />);
   await fail(picture);
-  await act(async () => fireLanding(landing, { cards: 4, tier: play, key: 'b' }));
+  await act(async () => fireLanding(landing, typeof play === 'number' ? { cards: play, tier: 'straight', key: 'b', grade: { run: runGrade(play), cards: play, suit: null } } : { cards: 4, tier: play, key: 'b' }));
   await pass(320);
   expect(screen.getByText(name, all)).toBeTruthy();
   expect(getAnimatedStyle(screen.getByTestId('bomb-word-plain', all)).opacity).toBe(1);

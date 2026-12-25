@@ -4,17 +4,17 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
+import { CARD_H, CARD_W, handCardSize } from "./cardFaceModel.ts";
 import { fieldSlots } from "./flightPose.ts";
 import { fanCorners } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
 import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
 import { sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
-import { besidePartner, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
+import { besidePartner, marksSeat, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
 import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
-import { seatLines, tableLayout, watchedSeat, type Rect, type TableLayout } from "./tableLayout.ts";
+import { pileScale, seatLines, tableLayout, watchedSeat, type Rect, type TableLayout } from "./tableLayout.ts";
 
 export type { Rect };
 
@@ -131,6 +131,7 @@ export function tableRects(input: {
 
   const { sentence } = layout;
   const said = state.chips.turn;
+  const heard = said.length > 0;
   const plate = said.length > 0 ? sentencePlate(locale, u, said, "snapped", sentence.w) : null;
   const overcount: TableRects["overcount"] = {};
   const capped: TableRects["capped"] = {};
@@ -149,7 +150,8 @@ export function tableRects(input: {
   const named = (dir: OpponentSide, as: RectName): Rect | null => {
     const who = state.seats[dir];
     if (!who) return null;
-    const line = roomBeside(besidePartner(seatLines(layout, dir).name, who.partner === true, scale), who.badge ?? null, scale, locale);
+    const room = seatLines(layout, dir, heard).name;
+    const line = roomBeside(besidePartner(room, who.partner === true, scale), marksSeat(room, scale) ? who.badge ?? null : null, scale, locale);
     const { rect, need } = seatNameRow(line, who.name, who.cards || null, scale, locale);
     overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards || null, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
@@ -157,16 +159,16 @@ export function tableRects(input: {
   };
   const badged = (dir: OpponentSide, as: RectName, under: Rect | null): Rect | null => {
     const who = state.seats[dir];
-    if (!who?.badge || !under) return null;
-    const line = seatLines(layout, dir).mark;
+    const line = seatLines(layout, dir, heard).mark;
+    if (!who?.badge || !under || !marksSeat(line, scale)) return null;
     const { rect, need } = seatMarkRow(line, under, who.badge, scale, locale);
     overcount[as] = rect.w - Math.min(seatMarkRow(line, under, who.badge, scale, locale, 1, "linear").need, rect.w);
     capped[as] = need > rect.w + EPS;
     return rect;
   };
 
-  const fieldW = CARD_W(scale * FIELD_SCALE);
-  const fieldH = CARD_H(scale * FIELD_SCALE);
+  const fieldW = CARD_W(scale * pileScale(state.pile));
+  const fieldH = CARD_H(scale * pileScale(state.pile));
   const pileCards = (state.pile > 0 ? fieldSlots(state.pile, state.pileFrom ?? "bottom", fieldW, fieldH, frame.fieldRoomW).slots : []).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
 
   const row = layoutHandRow({
@@ -221,7 +223,7 @@ export function tableRects(input: {
 
   const names = { top: named("top", "nameTop"), left: named("left", "nameLeft"), right: named("right", "nameRight") };
   const badges = { top: badged("top", "badgeTop", names.top), left: badged("left", "badgeLeft", names.left), right: badged("right", "badgeRight", names.right) };
-  const heard = plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h);
+  const spoken = plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h);
   const passed = state.exchange === undefined ? null : layout.exchangeSlab[state.exchange];
   /** A name's line from its partner's mark on, as tall as the count on it: a last card's is the larger. */
   const call = (dir: OpponentSide) => {
@@ -240,7 +242,7 @@ export function tableRects(input: {
       menuKey: key(corners.menu),
       reactionsKey: key(corners.reactions),
       score: box(pill.x, pill.y, pill.w, pill.h + SLAB_SIDE * u),
-      sentence: heard,
+      sentence: spoken,
       slab: passed,
       refusal: state.refused && state.pile === 0 ? layout.refusal : null,
       passaKey: own ? null : { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
@@ -278,7 +280,7 @@ export function tableRects(input: {
       window: box(0, 0, width, height),
       menu: corners.menu,
       reactions: corners.reactions,
-      hudTurn: heard,
+      hudTurn: spoken,
       slab: passed,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
       seatTop: state.seats.top && layout.seats.top,

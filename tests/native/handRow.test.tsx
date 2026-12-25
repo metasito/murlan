@@ -50,7 +50,7 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
   return (
     <HandRow
       facts={facts}
-      turnShown={false} lit
+      turnShown={false} handOnTurn={false} lit
       moves={moves}
       rejectX={makeMutable(0)}
       viewerSeat={0}

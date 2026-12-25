@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { dealtAt } from "../../components/table/matchBoardModel.ts";
-import { MatchEnding } from "../../lib/tokens.ts";
+import { MatchEnding, Motion } from "../../lib/tokens.ts";
 import { ROUND_IDLE, roundRowCount, roundRowTotal } from "../../lib/timeline/roundEnding.ts";
-import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchEndingOnsets, matchFrame, matchGain, matchMedal, matchRoom, matchRow, matchStamp, matchTitle } from "../../lib/timeline/matchEnding.ts";
+import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchSmile, matchEndingOnsets, matchFrame, matchGain, matchMedal, matchRated, matchRoom, matchRow, matchStamp, matchTitle } from "../../lib/timeline/matchEnding.ts";
 
 const SEATS = [0, 1, 2, 3];
 /** The last play is read for this long before anything covers it, and the keys take a press by this. */
@@ -24,6 +24,8 @@ test("the camera has looked up into the room before anything in it is written or
   assert.equal(matchRoom(MatchEnding.room + MatchEnding.roomFor), 1);
   assert.ok(matchEndingOnsets(4).landed >= MatchEnding.room + MatchEnding.roomFor - 16);
   assert.ok(MatchEnding.stamp >= matchEndingOnsets(4).landed);
+  assert.ok(MatchEnding.smile < MatchEnding.stamp && !matchSmile(MatchEnding.smile - 1) && matchSmile(matchEndingOnsets(4).landed), "the winner smiles before a word is said");
+  assert.ok(MatchEnding.row > MatchEnding.stamp && MatchEnding.row === MatchEnding.actions, "the list and the keys come together, after the word");
   assert.ok(matchRoom(MatchEnding.row) > 0.6, "the first row is dealt onto the bare table");
 });
 
@@ -62,6 +64,9 @@ test("the winner hops once, after the frame has landed and the words are down, a
 test("the gold medal is pressed on after the frame has landed, and the viewer who lost is beside it, by the time the board settles", () => {
   const { landed, settled } = matchEndingOnsets(4);
   assert.ok(MatchEnding.medal > landed && matchMedal(settled) >= 300, `${matchMedal(settled)} ms of the medal's stamp`);
+  assert.equal(matchMedal(MatchEnding.counted), Motion.landing.word.stamp, "the medal is down as the last point is counted");
+  assert.equal(matchRated(MatchEnding.counted), 1);
+  assert.ok(SEATS.every((order) => roundRowCount(MatchEnding.counted, order, MATCH_STEPS) === 1));
   assert.equal(matchBeside(MatchEnding.beside), 0);
   assert.equal(matchBeside(settled), 1);
   assert.equal(matchGain(settled, 3), 1);

@@ -146,7 +146,7 @@ test("nothing on the table stands on anything else: every two things drawn are c
           const played = [{ turn: [] }, { turn: [], refused: true }, ...LINK_SCENES];
           const asked = EXCHANGES.map((exchange) => ({ turn: [], exchange }));
           for (const who of SEATED)
-            for (const [pile, pileFrom] of [[0, "bottom"], [5, "left"], [13, "right"]] as const)
+            for (const [pile, pileFrom] of [[0, "bottom"], [5, "left"], [5, "right"], [13, "right"]] as const)
               for (const { turn, exchange, refused } of (pile === 0 ? [...played, ...asked] : played) as { turn: NoticeContent; exchange?: TableState["exchange"]; refused?: boolean }[]) {
                 looked++;
                 const table = tableRects({ ...at, state: { seats: { top: who, left: who, right: who }, hand: { cards: 13, onTurn: true, faceDown: false }, pile, pileFrom, refused, exchange, chips: { turn, score } } });

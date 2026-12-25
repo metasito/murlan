@@ -28,7 +28,7 @@ export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   gioca: { sel: '[data-testid="btn-gioca-box"]', fit: "same" },
   hand: { sel: '[data-testid="hand-row"] [data-testid="card-box"]', fit: "same" },
 };
-export const BADGE_SEL = '[data-testid="notice-passed"]';
+export const BADGE_SEL = ':is([data-testid="notice-passed"], [data-testid="notice-away"])';
 /** The seats' rings, names and badges: what a badge moves, and the badge itself. */
 export const BADGES: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   ...Object.fromEntries((["seatTop", "seatLeft", "seatRight", "nameTop", "nameLeft", "nameRight"] as const).map((name) => [name, DRAWN[name]!])),

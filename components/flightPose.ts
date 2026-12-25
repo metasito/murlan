@@ -84,8 +84,10 @@ export function pileReachBelow(n: number, cardW: number, cardH: number): number 
 }
 
 /** A play lies turned about the pile's middle, its foot to the seat it came from; a wide one turns less, so its ends stay on the cloth. */
-const LEAN: Record<FlyDirection, number> = { left: 4, right: -4, top: 0, bottom: 0 };
+const LEAN: Record<FlyDirection, number> = { left: 6, right: -6, top: 0, bottom: 0 };
 const LEAN_PER_CARD = 0.3;
+/** How far to its side of the table it lies, in shares of a card. Up and down there is no room to spare. */
+const TOWARDS: Record<FlyDirection, number> = { left: -0.35, right: 0.35, top: 0, bottom: 0 };
 
 function leanTo(dir: FlyDirection, slots: CardSlot[]): CardSlot[] {
   const turn = LEAN[dir] / (1 + LEAN_PER_CARD * (slots.length - 1));
@@ -93,11 +95,16 @@ function leanTo(dir: FlyDirection, slots: CardSlot[]): CardSlot[] {
   return slots.map((s) => ({ x: s.x * Math.cos(r) - s.y * Math.sin(r), y: s.x * Math.sin(r) + s.y * Math.cos(r), rot: s.rot + turn }));
 }
 
-/** Where a play's `n` cards of `cardW` by `cardH` lie on the felt, thrown from `dir`, and how far they reach to either side of the pile's middle. */
-export function fieldSlots(n: number, dir: FlyDirection, cardW: number, cardH: number, roomW: number): { slots: CardSlot[]; reach: number } {
+/** Where a play's `n` cards of `cardW` by `cardH` lie on the felt, thrown from `dir`: `at` from the pile's middle, reaching `reach` to either side of that. */
+export function fieldSlots(n: number, dir: FlyDirection, cardW: number, cardH: number, roomW: number): { slots: CardSlot[]; at: number; reach: number } {
   const slots = leanTo(dir, pileSlots(n, cardW, roomW, cardH));
-  return { slots, reach: (slots[n - 1].x - slots[0].x + cardW) / 2 };
+  const reach = (slots[n - 1].x - slots[0].x + cardW) / 2;
+  const at = Math.sign(TOWARDS[dir]) * Math.min(Math.abs(TOWARDS[dir]) * cardW, Math.max(0, (roomW - (slots[n - 1].x - slots[0].x) - drawnWidth(n, cardW, cardH)) / 2));
+  return { slots: slots.map((s) => ({ ...s, x: s.x + at })), at, reach };
 }
+
+/** How far the play `over` one reaches past its left side. */
+export const reachesPast = (over: { at: number; reach: number }, under: { at: number; reach: number }): number => Math.max(0, under.at - under.reach - (over.at - over.reach));
 
 /** How far over the pile's middle a play of `n` cards reaches, whichever side it was thrown from. */
 export function fieldReachAbove(n: number, cardW: number, cardH: number, roomW: number): number {
@@ -113,7 +120,7 @@ const BEATEN = { x: 0.3, y: 0.02, deg: 4 };
 const KNOCKED = { x: 0.6, y: 0.05, deg: 8 };
 const TURN_PER_CARD = 0.2;
 
-/** `under`: 1 lying beaten; `knock`: how far past that it was struck; `beyond`: how far the play over it reaches past its side, in points. */
+/** `under`: 1 lying beaten; `knock`: how far past that it was struck; `beyond`: `reachesPast` of the play over it, in points. */
 export function beatenPose(under: number, knock: number, card: { w: number; h: number; n: number; beyond: number }): { x: number; y: number; rot: number } {
   "worklet";
   return {
@@ -123,13 +130,18 @@ export function beatenPose(under: number, knock: number, card: { w: number; h: n
   };
 }
 
+/** What the outer cards of a play of `n` take in width, turned as `pileSlots` turns them. */
+function drawnWidth(n: number, cardW: number, cardH: number): number {
+  "worklet";
+  const turn = slotTurn(n);
+  return cardW * Math.cos(turn) + cardH * Math.sin(turn);
+}
+
 /** `roomW` bounds the cards as drawn: the outer two are turned `SLOT_ROT` a step, which takes their corners past their slots. */
 export function pileSlots(n: number, cardW: number, roomW: number, cardH: number): CardSlot[] {
   "worklet";
   const wanted = (n <= 2 ? 34 : n <= 4 ? 28 : 24) * (cardW / MOCKUP_CARD_W);
-  const turn = slotTurn(n);
-  const drawnW = cardW * Math.cos(turn) + cardH * Math.sin(turn);
-  const gap = n > 1 ? Math.min(wanted, (roomW - drawnW) / (n - 1)) : 0;
+  const gap = n > 1 ? Math.min(wanted, (roomW - drawnWidth(n, cardW, cardH)) / (n - 1)) : 0;
   const out: CardSlot[] = [];
   for (let i = 0; i < n; i++) {
     const c = i - (n - 1) / 2;

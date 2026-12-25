@@ -18,7 +18,6 @@ import {
   handVisibleH,
   KEY_ASPECT,
   keyScale,
-  SEAT_LINE,
   SEAT_RING,
   topRowTouch,
   type FlyDirection,
@@ -28,16 +27,16 @@ import { readExchangeLegs } from "../../components/table/exchangeModel.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { topBandHeight } from "../../components/tableFrame.ts";
 import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
-import { noticeWidth } from "../../components/table/noticeWidth.ts";
+import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
-import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
+import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { transportSize } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
-import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, seatLines, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
+import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { intersects } from "../../components/tableRects.ts";
 import { phoneTable } from "../helpers/phoneTable.ts";
-import { LINK_SCENES, TABLETS } from "../helpers/tableScenes.ts";
+import { TABLETS } from "../helpers/tableScenes.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
 const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -196,17 +195,16 @@ test("the menu key, the score and the reactions key each take a 48 point touch, 
         }
 });
 
-test("under the row the table's sentence stands at the right, between the top seat's hand and a side seat's hat, over the pile", () => {
+test("the table's sentence stands in the head row, beside the reactions key, clear of a side seat's hat and of the top seat's name", () => {
   for (const { width, height } of TOP_WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
       const l = tableLayout({ width, height, insets, reactions: true });
       const what = `${width}×${height} at ${name}`;
-      const half = drawnFanBounds(l.scale).topW / 2;
       const right = l.sentence;
       assert.equal(intersects(right, l.corners.reactions!), false, `${what}: the sentence meets the reactions key`);
-      assert.ok(right.x >= l.anchors.top.x + half && right.x + right.w <= l.anchors.right.x - figureReach(l.scale, "right").half, `${what}: the sentence`);
-      const pileTop = l.anchors.pile.y - CARD_H(l.scale * FIELD_SCALE) / 2;
-      assert.ok(right.y >= l.topRow.y + (l.topRow.h + SEAT_LINE.nameH * l.furniture) / 2 && right.y + right.h <= pileTop, `${what}: the sentence ends at ${right.y + right.h}, over a pile from ${pileTop}`);
+      const said = seatLines(l, "top", true).name;
+      assert.ok(said.right <= right.x - CLEAR.apart && said.right - said.left >= 60, `${what}: the top seat's name has ${said.right - said.left} beside the sentence`);
+      assert.ok(right.y >= CLEAR.edge && right.y + right.h <= l.anchors.right.y - figureReach(l.scale, "right").over - CLEAR.apart, `${what}: the sentence ends at ${right.y + right.h}`);
     }
 });
 
@@ -245,8 +243,8 @@ test("a chosen card rises its whole lift wherever the middle band has room, and 
       const size = handCardSize(l.scale, true, false);
       const what = `${width}×${height} at ${name}`;
       const handFloor = l.handWindow.y + l.handWindow.h;
-      const pileFoot = l.anchors.pile.y + CARD_H(l.scale * FIELD_SCALE) / 2 + PILE_HAND_GAP * l.scale;
-      const atBandTop = l.anchors.pile.y <= l.midBand.y + Math.max(PILE_MIN_H, CARD_H(l.scale * FIELD_SCALE)) / 2 + 1e-6;
+      const pileFoot = l.anchors.pile.y + CARD_H(l.scale * pileScale(1)) / 2 + PILE_HAND_GAP * l.scale;
+      const atBandTop = l.anchors.pile.y <= l.midBand.y + Math.max(PILE_MIN_H, CARD_H(l.scale * pileScale(1))) / 2 + 1e-6;
       for (const n of [13, WIDEST_DEAL]) {
         const row = layoutHandRow({ ids: Array.from({ length: n }, (_, i) => `c${i}`), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: l.handCeiling });
         const full = chosenLift(row.size.h, Infinity);
@@ -279,8 +277,8 @@ describe("the table over the replay's bar", () => {
       const size = handCardSize(l.scale, false, true);
       const watched = layoutHandRow({ ids: Array.from({ length: WIDEST_DEAL }, (_, n) => String(n)), size, roomW: l.frame.handRoomW, availW: l.handWindow.w, ceiling: Infinity });
       const backs = l.handZone.y + l.handZone.h - watched.reach;
-      const [w, h] = [CARD_W(l.scale * FIELD_SCALE), CARD_H(l.scale * FIELD_SCALE)];
       for (let n = 1; n <= WIDEST_DEAL; n++) {
+        const [w, h] = [CARD_W(l.scale * pileScale(n)), CARD_H(l.scale * pileScale(n))];
         for (const slot of pileSlots(n, w, l.frame.fieldRoomW, h)) {
           const r = (slot.rot * Math.PI) / 180;
           const foot = l.anchors.pile.y + slot.y + (h * Math.cos(r) + w * Math.abs(Math.sin(r))) / 2;
@@ -338,13 +336,30 @@ describe("throws and exchange legs start from the layout's seat points", () => {
     scale: heldFan(dir, 13, odd.scale).backs[0]!.h / CARD_H(odd.scale * FIELD_SCALE),
   });
 
+  /** As thrown: its size is a share of what it lies at among `n`. */
+  const thrown = (from: CardFrom, n: number): CardFrom => ({ ...from, scale: (from.scale * FIELD_SCALE) / pileScale(n) });
+  const near = (now: readonly CardFrom[], want: readonly CardFrom[], what: string) => {
+    assert.equal(now.length, want.length, what);
+    now.forEach((from, i) => (["x", "y", "rot", "scale"] as const).forEach((k) => assert.ok(Math.abs(from[k] - want[i][k]) < 1e-9, `${what}, ${k} of card ${i}: ${from[k]}, not ${want[i][k]}`)));
+  };
+
   test("a throw", () => {
     const pair = { type: "pair", cards: [card("x"), card("y")], strength: 5 } as Combination;
     const mine = readThrownPlay({ combo: pair, playedBy: 0 }, odd, seating, own);
-    assert.deepEqual(mine.from, [ownSlotFrom(POINTS.bottom, own.get("x")), ownSlotFrom(POINTS.bottom, undefined)]);
+    near(mine.from, [thrown(ownSlotFrom(POINTS.bottom, own.get("x")), 2), thrown(ownSlotFrom(POINTS.bottom, undefined), 2)], "mine");
     for (const [seatIdx, dir] of [[1, "right"], [2, "top"], [3, "left"]] as const) {
-      assert.deepEqual(readThrownPlay({ combo: pair, playedBy: seatIdx }, odd, seating).from, Array(2).fill(fanFrom(dir, seatIdx, undefined, 2)), dir);
+      near(readThrownPlay({ combo: pair, playedBy: seatIdx }, odd, seating).from, Array(2).fill(thrown(fanFrom(dir, seatIdx, undefined, 2), 2)), dir);
     }
+    const run = { type: "straight", cards: ["a", "b", "c", "d", "e", "f"].map(card), strength: 5 } as Combination;
+    near(readThrownPlay({ combo: run, playedBy: 0 }, odd, seating, own).from, Array(6).fill(ownSlotFrom(POINTS.bottom, undefined)), "a long run");
+  });
+
+  test("up to five cards lie as large as the hand on turn holds them, and leave it at that size", () => {
+    const held = handCardSize(real.scale, true, false).w;
+    for (let n = 1; n <= 5; n++) assert.equal(CARD_W(real.scale * pileScale(n)), held, `${n} cards`);
+    assert.equal(pileScale(6), FIELD_SCALE);
+    const from = ownSlotFrom(POINTS.bottom, { x: 0, y: 0, rot: 0, scale: held / CARD_W(real.scale * FIELD_SCALE) });
+    assert.ok(Math.abs(thrown(from, 3).scale - 1) < 1e-9);
   });
 
   test("an exchange", () => {
@@ -363,7 +378,7 @@ describe("throws and exchange legs start from the layout's seat points", () => {
     const announced = { winnerName: "", loserName: "", winnerIdx: 0, loserIdx: 2, twoJokers: false, oneWay: false, cardReceived: card("t"), cardGiven: card("x") };
     const legs = readExchangeLegs(announced, odd, seating, own, poses);
     const live = readThrownPlay({ combo: pair, playedBy: 2 }, odd, seating, own, poses).from[0];
-    assert.deepEqual(live, fanFrom("top", 2, up, 1));
+    near([live], [thrown(fanFrom("top", 2, up, 1), 1)], "live");
     assert.deepEqual(legs.receive.from, fanFrom("top", 2, up));
     assert.notDeepEqual(legs.receive.from, fanFrom("top", 2));
     assert.deepEqual(legs.give.to, fanFrom("top", 2));
@@ -548,12 +563,17 @@ test("at every table, a note at the round's result has room for its own height b
 describe("the table's sentence has room for every state it can carry", () => {
   const SIZES = [[568, 320], [667, 375], [844, 390], [932, 430], [1024, 768], [1440, 900]] as const;
   for (const locale of SUPPORTED_LOCALES)
-    test(`the viewer's own link, on one line: ${locale}`, () => {
-      for (const [width, height] of SIZES)
+    test(`the viewer's own link, in whole words: ${locale}`, () => {
+      for (const [w, height] of SIZES)
         // No phone under 812 points long has a notch, and no tablet a cutout.
-        for (const insets of width < 812 || height > 500 ? [INSETS["0/0"]] : [INSETS["0/0"], INSETS["62/21/62"]]) {
-          const { furniture: u, sentence: { w: room } } = tableLayout({ width, height, insets });
-          for (const { name, turn } of LINK_SCENES) assert.ok(noticeWidth("turn", locale, u, turn) <= room, `${width}x${height} ${insets.left}: ${name} in ${room}`);
+        for (const insets of w < 812 || height > 500 ? [INSETS["0/0"]] : [INSETS["0/0"], INSETS["62/21/62"]]) {
+          const { furniture: u, sentence: { w: room } } = tableLayout({ width: w, height, insets, reactions: true });
+          const box = noticeBox("turn", u, room);
+          const inner = room - 2 * box.padX - box.dot - box.gap;
+          const width = (words: string) => faceWordsWidth("bold", { size: box.fontSize, tracking: 0, upper: false }, locale, words);
+          const said = translate(locale, "onlineGame.backOnline").split(" ");
+          const lines = said.reduce<string[]>((set, word) => (set.length > 0 && width(`${set.at(-1)} ${word}`) <= inner ? [...set.slice(0, -1), `${set.at(-1)} ${word}`] : [...set, word]), []);
+          assert.ok(lines.length <= box.lines && box.lines * box.lineHeight! <= box.height! && lines.every((line) => width(line) <= inner), `${w}x${height} ${insets.left}: ${said} in ${inner}`);
         }
     });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -15,11 +16,11 @@ import { roomPose } from "@/components/table/arrivalModel";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
 import { MedalFace, medalPicture } from "./medal";
-import { Colors, Enamel, Font, Layer, LastCard, TableLook, TeamColor, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, IconSize, Layer, LastCard, PodiumMetal, TableLook, TeamColor, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRated, matchRoom, matchRow, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
+import { MATCH_STEPS, matchActions, matchBeside, matchCheer, matchFrame, matchGain, matchMedal, matchRated, matchRoom, matchRow, matchSmile, matchStamp, matchTitle } from "@/lib/timeline/matchEnding";
 import { roundRowTotal } from "@/lib/timeline/roundEnding";
 import { tn, useTranslation, type Locale } from "@/lib/i18n";
 import { nameFit } from "@/components/nameFit";
@@ -143,31 +144,27 @@ function RatingCount({ rating, delta, ending }: { rating: number; delta: number;
   return <>{shown}</>;
 }
 
-function MatchRatingLines({ rating, unit: u, ending }: { rating: MatchRating; unit: number; ending: SharedValue<number> }) {
-  const { t } = useTranslation();
+/** What is said of the viewer's rating in words: that it is not final, or why the match did nothing to it. */
+function ratingNote(rating: MatchRating | undefined, t: ReturnType<typeof useTranslation>["t"]): string {
+  if (!rating) return "";
+  if (!("delta" in rating)) return noRatingNote(rating, t);
+  return rating.provisionalLeft ? tn("matchBoard.provisional", rating.provisionalLeft) : "";
+}
+
+type Counted = Extract<MatchRating, { delta: number | undefined }>;
+const counted = (rating: MatchRating | undefined): Counted | null => (rating && "delta" in rating && (rating.delta !== undefined || rating.rating !== undefined) ? rating : null);
+
+function RatingChange({ rating: { delta, rating }, unit: u, ending }: { rating: Counted; unit: number; ending: SharedValue<number> }) {
   const { rating: px } = BOARD;
-  const small = { fontSize: tableFontSize(px.text, u), lineHeight: tableFontSize(px.text, u) * px.lead };
+  const set = (size: number) => ({ fontSize: size * u, lineHeight: size * u * px.lead });
   return (
-    <View testID="match-rating-slot" style={styles.rating}>
-      {!("delta" in rating) ? (
-        <TableText style={[styles.quiet, small]}>{noRatingNote(rating, t)}</TableText>
-      ) : (
-        <>
-          <View style={[styles.ratingRow, { gap: px.between * u }]}>
-            <TableText style={[styles.quiet, small]}>{t("matchBoard.ratingLabel")}</TableText>
-            <TableText testID="match-rating" style={[styles.ratingLine, { fontSize: tableFontSize(px.value, u), lineHeight: tableFontSize(px.value, u) * px.lead }]}>
-              {rating.delta === undefined ? null : (
-                <TableText testID="match-rating-delta" style={rating.delta < 0 ? styles.ratingLoss : styles.ratingGain}>
-                  {signed(rating.delta)}
-                </TableText>
-              )}
-              {rating.rating === undefined ? null : <>{rating.delta === undefined ? "" : "  "}<RatingCount rating={rating.rating} delta={rating.delta ?? 0} ending={ending} /></>}
-            </TableText>
-          </View>
-          {rating.provisionalLeft ? (
-            <TableText style={[styles.quiet, small]}>{tn("matchBoard.provisional", rating.provisionalLeft)}</TableText>
-          ) : null}
-        </>
+    <View testID="match-rating" style={[styles.rating, { width: px.w * u }]}>
+      {delta !== undefined && <TableText testID="match-rating-delta" style={[styles.ratingLine, delta < 0 ? styles.ratingLoss : styles.ratingGain, set(px.change)]}>{signed(delta)}</TableText>}
+      {rating !== undefined && (
+        <View style={[styles.ratingRow, { gap: px.between * u }]}>
+          <Ionicons name="trophy-outline" size={IconSize.s * u} color={PodiumMetal.gold.ink} />
+          <TableText style={[styles.ratingLine, set(px.value)]}><RatingCount rating={rating} delta={delta ?? 0} ending={ending} /></TableText>
+        </View>
       )}
     </View>
   );
@@ -272,35 +269,35 @@ function OwnBeside({ who, unit: u, ending }: { who: Seated; unit: number; ending
   return (
     <Animated.View testID="match-own-portrait" style={settles}>
       <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={BOARD.beside.own * u} mood="sour" />
-      <NamePlate name={t("gameShared.you")} w={BOARD.beside.own * u} unit={u} />
+      <FrameName name={t("gameShared.you")} w={BOARD.beside.own * u} unit={u} />
     </Animated.View>
   );
 }
 
 const BESIDE_FROM = 16;
 
-function NamePlate({ name: said, w, unit: u, testID, under = 0 }: { name: string; w: number; unit: number; testID?: string; under?: number }) {
-  const { name, plate } = BOARD;
+function FrameName({ name: said, w, unit: u, testID, under = 0 }: { name: string; w: number; unit: number; testID?: string; under?: number }) {
+  const { name } = BOARD;
   return (
-    <Slab k={u} corner={plate.radius} style={{ marginTop: name.over * u + under, width: w, height: name.h * u, paddingHorizontal: name.padX * u, justifyContent: "center" }}>
-      <TableText testID={testID} numberOfLines={1} style={[styles.frameName, { fontSize: nameFit(said, w - 2 * name.padX * u, tableFontSize(name.text, u)) }]}>
-        {said}
-      </TableText>
-    </Slab>
+    <TableText testID={testID} numberOfLines={1} style={[styles.frameName, { marginTop: name.over * u + under, width: w, lineHeight: name.h * u, fontSize: nameFit(said, w, tableFontSize(name.text, u)) }]}>
+      {said}
+    </TableText>
   );
 }
 
-/** The winner in the metal frame of the menu's cards, or everyone who shares the win, dropped in from above, by name where it is not the viewer; under them what the match did to the viewer's rating. */
+/** The winner in the metal frame of the menu's cards, or everyone who shares the win, dropped in from above, by name where it is not the viewer; under them what there is to say of the viewer's rating. */
 function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: MatchWinner; seated: readonly Seated[]; own: Seated | undefined; unit: number; from: number; ending: SharedValue<number> }) {
   const shown = seated.slice(0, BOARD.frame.length);
   const named = !winner.mine;
-  const w = winnerFrame(shown.length, winner.rating !== undefined, named, own !== undefined) * u;
+  const { t } = useTranslation();
+  const note = ratingNote(winner.rating, t);
+  const w = winnerFrame(shown.length, note !== "", named, own !== undefined) * u;
   const hangs = shown.length === 1 ? w * BOARD.medal.w * BOARD.medal.hangs : 0;
   const [glad, setGlad] = useState(false);
   useAnimatedReaction(
-    () => matchCheer(ending.value) > 0,
-    (cheers, was) => {
-      if (cheers !== was) scheduleOnRN(setGlad, cheers);
+    () => matchSmile(ending.value),
+    (smiles, was) => {
+      if (smiles !== was) scheduleOnRN(setGlad, smiles);
     }
   );
   const across = shown.length * w + (shown.length - 1) * BOARD.framesApart * u;
@@ -310,7 +307,7 @@ function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: 
   });
   const rated = useAnimatedStyle(() => ({ opacity: matchTitle(ending.value) }));
   const hopping = useAnimatedStyle(() => hopPose(matchCheer(ending.value), w));
-  const { plate } = BOARD;
+  const { plate, note: small } = BOARD;
   return (
     <View testID="match-winner" style={[styles.column, { width: BOARD.column * u }]}>
       <View style={[styles.beside, { gap: BOARD.framesApart * u }]}>
@@ -320,7 +317,7 @@ function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: 
             <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={w} mood={glad ? "glad" : "calm"} figureStyle={hopping} />
             {winner.mine && <Glint w={w} ending={ending} />}
             {named && (
-              <NamePlate testID="match-frame-name" name={who.name} w={w} unit={u} under={hangs} />
+              <FrameName testID="match-frame-name" name={who.name} w={w} unit={u} under={hangs} />
             )}
             {hangs > 0 && <MatchMedal w={w} ending={ending} />}
           </View>
@@ -328,10 +325,10 @@ function WinnerColumn({ winner, seated, own, unit: u, from, ending }: { winner: 
       </Animated.View>
       {own && <OwnBeside who={own} unit={u} ending={ending} />}
       </View>
-      {winner.rating && (
+      {note !== "" && (
         <Animated.View style={[{ maxWidth: BOARD.column * u, marginTop: plate.below * u + (named ? 0 : hangs) }, rated]}>
           <Slab k={u} corner={plate.radius} style={{ alignItems: "center", paddingVertical: plate.padY * u, paddingHorizontal: plate.padX * u }}>
-            <MatchRatingLines rating={winner.rating} unit={u} ending={ending} />
+            <TableText testID="match-rating-note" style={[styles.quiet, { fontSize: tableFontSize(small.text, u), lineHeight: tableFontSize(small.text, u) * small.lead }]}>{note}</TableText>
           </Slab>
         </Animated.View>
       )}
@@ -448,9 +445,11 @@ export function MatchBoard({
   const turns = dealtAt(standings.rows);
   const gains = standings.rows.some((row) => row.before > 0);
   const heading = matchTitleText(winner, t);
+  const rating = counted(winner.rating);
+  const headW = right - (rating ? BOARD.rating.w : 0);
   const plainTitle = (
     <Animated.View style={[styles.heading, titled]}>
-      <TableText testID="match-title" numberOfLines={1} style={[styles.title, { height: title.h * u, lineHeight: title.h * u, fontSize: nameFit(heading, right * u, title.text * u) }]}>{heading}</TableText>
+      <TableText testID="match-title" numberOfLines={1} style={[styles.title, { height: title.h * u, lineHeight: title.h * u, fontSize: nameFit(heading, headW * u, title.text * u) }]}>{heading}</TableText>
     </Animated.View>
   );
   return (
@@ -463,6 +462,11 @@ export function MatchBoard({
       )}
       <View pointerEvents="box-none" style={{ width: right * u }}>
         <View {...a11yHidden()} pointerEvents="none">
+          {rating && (
+            <Animated.View style={[styles.beyond, { height: (title.h + sub.h) * u }, titled]}>
+              <RatingChange rating={rating} unit={u} ending={ending} />
+            </Animated.View>
+          )}
           {winner.mine ? <WonWord unit={u} ending={ending} instead={plainTitle} /> : plainTitle}
           <Animated.View style={titled}>
             <TableText numberOfLines={1} style={[styles.sub, { height: sub.h * u, lineHeight: sub.h * u, marginBottom: sub.under * u, fontSize: tableFontSize(sub.text, u) }]}>
@@ -614,9 +618,10 @@ const styles = StyleSheet.create({
   gain: { color: Colors.accentTextBright },
   nothing: { color: withAlpha(Colors.white, NOTHING) },
   frames: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  rating: { alignItems: "center", alignSelf: "stretch" },
+  rating: { alignItems: "flex-end" },
+  beyond: { position: "absolute", right: 0, top: 0, justifyContent: "center", transformOrigin: "right center" },
   frameName: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center" },
-  ratingRow: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  ratingRow: { flexDirection: "row", alignItems: "center" },
   ratingLine: { fontFamily: Font.tableBold, color: Colors.text, textAlign: "center", fontVariant: ["tabular-nums"] },
   ratingGain: { color: Colors.accentText },
   ratingLoss: { color: LastCard.ink },

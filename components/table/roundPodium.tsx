@@ -7,7 +7,7 @@ import { stampedWord } from "@/components/impact";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { FRAME_TALL, framePictures } from "@/components/parts/Frame";
 import { Portrait, portraitPictures } from "@/components/parts/Portrait";
-import { SEAT_AWAY, type FlyDirection, type OpponentSide } from "@/components/seatLayout";
+import { OPPONENT_SIDES, SEAT_AWAY, type FlyDirection, type OpponentSide } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import { a11yGroup, a11yHidden, A11yVeil } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -97,7 +97,7 @@ function podiumOf(i: Finished): Podium {
   const keys = [...new Set(finished.map((f) => f.key))];
   const members = keys.map((key) => finished.filter((f) => f.key === key));
   const { unit, note, stands, plates } = podiumPlace(layout, i.cloth, members.map((m) => m.length), i.noteFrom);
-  const sideOf = (seat: number) => (["top", "left", "right"] as const).find((side) => i.sides[side]?.seat === seat) ?? null;
+  const sideOf = (seat: number) => OPPONENT_SIDES.find((side) => i.sides[side]?.seat === seat) ?? null;
   const mineAt = (seat: number) => players[seat].id === i.viewerId;
   return {
     id: [i.finishingOrder.join(), i.rows?.map((r) => `${r.key}${r.total}`).join(), layout.window.width, layout.window.height].join("|"),
