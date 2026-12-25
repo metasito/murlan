@@ -14,22 +14,23 @@ import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { Enamel, Font, Motion } from "@/lib/theme";
+import { inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 
 const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
   bot: {
-    crown: () => require("../../assets/images/room/bot_crown.webp") as number,
-    horns: () => require("../../assets/images/room/bot_horns.webp") as number,
-    nightcap: () => require("../../assets/images/room/bot_nightcap.webp") as number,
-    cone: () => require("../../assets/images/room/bot_cone.webp") as number,
-    topper: () => require("../../assets/images/room/bot_topper.webp") as number,
+    crown: inTwo(312, () => require("../../assets/images/room/bot_crown.webp") as number, () => require("../../assets/images/room/large/bot_crown.webp") as number),
+    horns: inTwo(312, () => require("../../assets/images/room/bot_horns.webp") as number, () => require("../../assets/images/room/large/bot_horns.webp") as number),
+    nightcap: inTwo(312, () => require("../../assets/images/room/bot_nightcap.webp") as number, () => require("../../assets/images/room/large/bot_nightcap.webp") as number),
+    cone: inTwo(312, () => require("../../assets/images/room/bot_cone.webp") as number, () => require("../../assets/images/room/large/bot_cone.webp") as number),
+    topper: inTwo(312, () => require("../../assets/images/room/bot_topper.webp") as number, () => require("../../assets/images/room/large/bot_topper.webp") as number),
   },
   person: {
-    crown: () => require("../../assets/images/room/person_crown.webp") as number,
-    horns: () => require("../../assets/images/room/person_horns.webp") as number,
-    nightcap: () => require("../../assets/images/room/person_nightcap.webp") as number,
-    cone: () => require("../../assets/images/room/person_cone.webp") as number,
-    topper: () => require("../../assets/images/room/person_topper.webp") as number,
+    crown: inTwo(312, () => require("../../assets/images/room/person_crown.webp") as number, () => require("../../assets/images/room/large/person_crown.webp") as number),
+    horns: inTwo(312, () => require("../../assets/images/room/person_horns.webp") as number, () => require("../../assets/images/room/large/person_horns.webp") as number),
+    nightcap: inTwo(312, () => require("../../assets/images/room/person_nightcap.webp") as number, () => require("../../assets/images/room/large/person_nightcap.webp") as number),
+    cone: inTwo(312, () => require("../../assets/images/room/person_cone.webp") as number, () => require("../../assets/images/room/large/person_cone.webp") as number),
+    topper: inTwo(312, () => require("../../assets/images/room/person_topper.webp") as number, () => require("../../assets/images/room/large/person_topper.webp") as number),
   },
 };
 

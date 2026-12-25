@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import { roomSeen } from "@/components/homeCardField";
@@ -9,16 +9,23 @@ import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { usePicture } from "@/lib/pictures";
+import { useOrientedWindow } from "@/lib/device/orientation";
+import { inTwo, useSharpest } from "@/lib/sharp";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 
 const ROOMS: Record<HomeMode, () => number> = {
-  online: () => require("../assets/images/home/room_online.webp") as number,
-  friends: () => require("../assets/images/home/room_friends.webp") as number,
-  offline: () => require("../assets/images/home/room_bots.webp") as number,
-  passAndPlay: () => require("../assets/images/home/room_passAndPlay.webp") as number,
+  online: inTwo(2532, () => require("../assets/images/home/room_online.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/room_online.webp") as number : null),
+  friends: inTwo(2532, () => require("../assets/images/home/room_friends.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/room_friends.webp") as number : null),
+  offline: inTwo(2532, () => require("../assets/images/home/room_bots.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/room_bots.webp") as number : null),
+  passAndPlay: inTwo(2532, () => require("../assets/images/home/room_passAndPlay.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/room_passAndPlay.webp") as number : null),
 };
 
 export const backdropPicture = (mode: HomeMode) => ROOMS[mode]();
+
+/** How wide a room's picture is to its height: it covers the window. */
+const ROOM_WIDE = 2532 / 1170;
+/** How large that picture is drawn, in windows. */
+const DRAWN = 1.5;
 
 /** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */
 const seen = new Set<HomeMode>();
@@ -38,12 +45,14 @@ function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
   const reduceMotion = usePrefersReducedMotion();
   const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
   const shown = useAnimatedStyle(() => ({ opacity: picture.get() }));
-  const { asked, onError, onLoad } = usePicture(ROOMS[mode]());
+  const { width, height } = useOrientedWindow();
+  const source = useSharpest(ROOMS[mode](), DRAWN * Math.max(width, height * ROOM_WIDE));
+  const { asked, onError, onLoad } = usePicture(source);
   return (
     <Animated.Image
       key={asked}
       testID={`home-room-${mode}`}
-      source={ROOMS[mode]()}
+      source={source}
       resizeMode="cover"
       style={[styles.room, shown]}
       onError={onError}
@@ -91,5 +100,5 @@ const FOOT_STOPS = [0.74, 1] as const;
 
 const styles = StyleSheet.create({
   // Drawn the other way round and larger, so that the suit pressed into it lies behind the cards and no edge of it under the words.
-  room: { position: "absolute", left: "-36%", top: "-20%", width: "150%", height: "150%", transform: [{ scaleX: -1 }] },
+  room: { position: "absolute", left: "-36%", top: "-20%", width: `${100 * DRAWN}%`, height: `${100 * DRAWN}%`, transform: [{ scaleX: -1 }] },
 });

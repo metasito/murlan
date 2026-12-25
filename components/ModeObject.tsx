@@ -1,14 +1,16 @@
+import { Platform } from "react-native";
 import React from "react";
 import { Picture } from "@/components/parts/Picture";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { inTwo } from "@/lib/sharp";
 import { a11yHidden } from "@/lib/a11y";
 
 /** The thing each way to play is known by. */
 export const MODE_OBJECT: Record<HomeMode, () => number> = {
-  online: () => require("../assets/images/home/object_online.webp") as number,
-  friends: () => require("../assets/images/home/object_friends.webp") as number,
-  offline: () => require("../assets/images/home/object_bots.webp") as number,
-  passAndPlay: () => require("../assets/images/home/object_passAndPlay.webp") as number,
+  online: inTwo(475, () => require("../assets/images/home/object_online.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/object_online.webp") as number : null),
+  friends: inTwo(550, () => require("../assets/images/home/object_friends.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/object_friends.webp") as number : null),
+  offline: inTwo(543, () => require("../assets/images/home/object_bots.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/object_bots.webp") as number : null),
+  passAndPlay: inTwo(426, () => require("../assets/images/home/object_passAndPlay.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/object_passAndPlay.webp") as number : null),
 };
 
 /** Where that thing stands on its card, in card widths from the card's top left corner, and its size on the front one. */

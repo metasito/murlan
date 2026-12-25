@@ -17,6 +17,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
+import { inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** A picture of the thing a card stands for, and where it sits: all in card widths, from the card's top left corner. */
@@ -38,37 +39,37 @@ interface HomeCardArt {
 
 const ART: Record<HomeMode, HomeCardArt> = {
   online: {
-    front: () => require("../assets/images/home/front_online.webp") as number,
-    waiting: () => require("../assets/images/home/wait_online.webp") as number,
+    front: inTwo(605, () => require("../assets/images/home/front_online.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/front_online.webp") as number : null),
+    waiting: inTwo(605, () => require("../assets/images/home/wait_online.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/wait_online.webp") as number : null),
     object: { picture: MODE_OBJECT.online, box: OBJECT_ON_CARD.online.box },
     size: OBJECT_ON_CARD.online.size,
     fits: 0.93,
   },
   friends: {
-    front: () => require("../assets/images/home/front_friends.webp") as number,
-    waiting: () => require("../assets/images/home/wait_friends.webp") as number,
+    front: inTwo(605, () => require("../assets/images/home/front_friends.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/front_friends.webp") as number : null),
+    waiting: inTwo(605, () => require("../assets/images/home/wait_friends.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/wait_friends.webp") as number : null),
     object: { picture: MODE_OBJECT.friends, box: OBJECT_ON_CARD.friends.box },
     size: OBJECT_ON_CARD.friends.size,
     fits: 0.95,
   },
   offline: {
-    front: () => require("../assets/images/home/front_bots.webp") as number,
-    waiting: () => require("../assets/images/home/wait_bots.webp") as number,
+    front: inTwo(605, () => require("../assets/images/home/front_bots.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/front_bots.webp") as number : null),
+    waiting: inTwo(605, () => require("../assets/images/home/wait_bots.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/wait_bots.webp") as number : null),
     object: { picture: MODE_OBJECT.offline, box: OBJECT_ON_CARD.offline.box },
-    short: { picture: () => require("../assets/images/home/object_bots_head.webp") as number, box: [-0.0843, -0.1071, 1.1829, 1.3171] },
+    short: { picture: inTwo(331, () => require("../assets/images/home/object_bots_head.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/object_bots_head.webp") as number : null), box: [-0.0843, -0.1071, 1.1829, 1.3171] },
     size: OBJECT_ON_CARD.offline.size,
     fits: 1.06,
   },
   passAndPlay: {
-    front: () => require("../assets/images/home/front_passAndPlay.webp") as number,
-    waiting: () => require("../assets/images/home/wait_passAndPlay.webp") as number,
+    front: inTwo(605, () => require("../assets/images/home/front_passAndPlay.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/front_passAndPlay.webp") as number : null),
+    waiting: inTwo(605, () => require("../assets/images/home/wait_passAndPlay.webp") as number, Platform.OS === "web" ? () => require("../assets/images/home/large/wait_passAndPlay.webp") as number : null),
     object: { picture: MODE_OBJECT.passAndPlay, box: OBJECT_ON_CARD.passAndPlay.box },
     size: OBJECT_ON_CARD.passAndPlay.size,
     fits: 0.86,
   },
 };
 
-const SHADOW = () => require("../assets/images/home/shadow.webp") as number;
+const SHADOW = inTwo(360, () => require("../assets/images/home/shadow.webp") as number, () => require("../assets/images/home/large/shadow.webp") as number);
 
 /** The pictures' own margins and corners, in card widths. */
 const FACE = { x: -0.04, y: -0.04, w: 1.08, h: 1.48 };
@@ -222,7 +223,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
           style={absoluteBox(FACE, w)}
         />
         <Animated.View style={[absoluteBox(FACE, w), waiting]}>
-          <Picture source={art.waiting()} style={styles.whole} />
+          <Picture source={art.waiting()} w={w * FACE.w} style={styles.whole} />
         </Animated.View>
         <View
           style={[

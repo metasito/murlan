@@ -7,24 +7,25 @@ import { botDifficultyOf, figureOf, type Figure as FigureOf, type Hat } from "@/
 import { a11yHidden } from "@/lib/a11y";
 import { nameInitial } from "@/lib/game/initials";
 import { usePicture } from "@/lib/pictures";
+import { inTwo, useSharpest } from "@/lib/sharp";
 import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
 
 const WEB = Platform.OS === "web";
 
 const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
   bot: {
-    crown: () => require("../../assets/images/table/bust_right.webp") as number,
-    horns: () => require("../../assets/images/table/bust_top.webp") as number,
-    nightcap: () => require("../../assets/images/table/bust_left.webp") as number,
-    cone: () => require("../../assets/images/table/bot_cone.webp") as number,
-    topper: () => require("../../assets/images/table/bot_topper.webp") as number,
+    crown: inTwo(300, () => require("../../assets/images/table/bust_right.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bust_right.webp") as number : null),
+    horns: inTwo(300, () => require("../../assets/images/table/bust_top.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bust_top.webp") as number : null),
+    nightcap: inTwo(300, () => require("../../assets/images/table/bust_left.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bust_left.webp") as number : null),
+    cone: inTwo(300, () => require("../../assets/images/table/bot_cone.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bot_cone.webp") as number : null),
+    topper: inTwo(300, () => require("../../assets/images/table/bot_topper.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bot_topper.webp") as number : null),
   },
   person: {
-    crown: () => require("../../assets/images/table/person_crown.webp") as number,
-    horns: () => require("../../assets/images/table/person_horns.webp") as number,
-    nightcap: () => require("../../assets/images/table/person_nightcap.webp") as number,
-    cone: () => require("../../assets/images/table/person_cone.webp") as number,
-    topper: () => require("../../assets/images/table/person_topper.webp") as number,
+    crown: inTwo(300, () => require("../../assets/images/table/person_crown.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_crown.webp") as number : null),
+    horns: inTwo(300, () => require("../../assets/images/table/person_horns.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_horns.webp") as number : null),
+    nightcap: inTwo(300, () => require("../../assets/images/table/person_nightcap.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_nightcap.webp") as number : null),
+    cone: inTwo(300, () => require("../../assets/images/table/person_cone.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_cone.webp") as number : null),
+    topper: inTwo(300, () => require("../../assets/images/table/person_topper.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_topper.webp") as number : null),
   },
 };
 
@@ -97,9 +98,9 @@ export function Figure({
 }) {
   const { hat, who, medal } = look ?? figureOf(name);
   const u = unit ?? size / MEDAL.size;
-  const picture = BUST[who][hat]();
-  const { asked, missing, onError, onLoad } = usePicture(picture);
   const tall = size * stature;
+  const picture = useSharpest(BUST[who][hat](), tall * BUST_IN_MEDALS.w);
+  const { asked, missing, onError, onLoad } = usePicture(picture);
   const dark = out ? TableLook.out.of : waits ? TableLook.out.waits : 0;
   const shaded = WEB && dark > 0 ? { filter: darkened(dark) } : undefined;
   const eyes = EYES[who][hat];
