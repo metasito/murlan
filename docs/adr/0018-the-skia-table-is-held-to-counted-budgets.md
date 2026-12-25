@@ -1,6 +1,6 @@
 # 0018. The Skia table is held to counted budgets, and to no time budget
 
-**Status:** Accepted
+**Status:** Accepted; budgets re-measured, and the felt's frame counts replaced, by ADR-0025
 **Date:** 2026-11-08
 
 ## Context

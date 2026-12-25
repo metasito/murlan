@@ -29,10 +29,9 @@ const GESTURE_TESTIDS = ["card-box", "btn-gioca", "btn-passa"];
  */
 const INSTANT_ON_PURPOSE: [string, string][] = [
   [
-    "tests/e2e/skiaFallback.nightly.spec.ts",
+    "tests/e2e/helpers/seededTables.ts",
     "the page's clock is paused (helpers/virtualClock.ts), so no app time passes between down and up however long the real wait: a held press would read exactly as this one does",
   ],
-  ["tests/e2e/helpers/seededTables.ts", "the same paused clock, for the plays the seeded tables make"],
   ["tests/e2e/flightOrigin.spec.ts", "the same paused clock, selecting the cards whose slots the throw must start from"],
 ];
 

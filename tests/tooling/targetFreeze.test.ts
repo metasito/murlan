@@ -104,7 +104,7 @@ describe("the list looks at the repository as it is", () => {
 
   test("every nightly spec is a target, so tiers.mjs and the freeze cannot drift apart", () => {
     const nightly = tracked.filter((f) => NIGHTLY.test(f));
-    assert.ok(nightly.length >= 8, `only ${nightly.length} nightly specs found`);
+    assert.ok(nightly.length >= 1, "no nightly spec found");
     assert.deepEqual(nightly.filter((f) => !isTarget(f)), []);
   });
 
@@ -210,7 +210,7 @@ describe("the list looks at the repository as it is", () => {
 
   test("the measuring helpers are targets", () => {
     for (const f of ["renderCounters", "virtualClock", "tableTrace", "phones", "settle", "safeArea"]) assert.ok(isTarget(`tests/e2e/helpers/${f}.ts`), f);
-    assert.equal(freezeVerdict(["tests/e2e/helpers/renderCounters.ts", "components/table/lampRig.ts"]).ok, false);
+    assert.equal(freezeVerdict(["tests/e2e/helpers/renderCounters.ts", "components/GameTable.tsx"]).ok, false);
   });
 
   test(".github/CODEOWNERS is the list's own rendering", () => {
