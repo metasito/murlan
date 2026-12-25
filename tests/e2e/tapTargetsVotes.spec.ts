@@ -31,7 +31,7 @@ test("the next-round vote is a full touch target, on screen under the round's he
 
   await page.setViewportSize(SMALL_PHONE);
   await settled(page, 2500);
-  await expect(page.getByTestId("notice-roundResult"), "the headline stands over the vote").toBeVisible();
+  await expect(page.getByTestId("podium-mine"), "the viewer's place and points stand with the vote").toBeVisible();
   const box = await vote.boundingBox();
   if (!box) throw new Error("the vote is not laid out");
   expect(box.y + box.height, "the vote is on screen").toBeLessThanOrEqual(SMALL_PHONE.height);

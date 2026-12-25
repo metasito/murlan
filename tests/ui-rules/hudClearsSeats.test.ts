@@ -2,11 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { intersects, tableRects, type Rect } from "../../components/tableRects.ts";
-import { pileReachBelow } from "../../components/flightPose.ts";
-import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
-import { figureReach, handVisibleH } from "../../components/seatLayout.ts";
-import { noticeBox, panelLine } from "../../components/table/noticeModel.ts";
-import { roundRowScale, roundRowWidth, type NoticeLocale } from "../../components/table/noticeWidth.ts";
+import { figureReach } from "../../components/seatLayout.ts";
 import { pillAround, pillFit, pillOpen, scorePillBox } from "../../components/table/scorePillModel.ts";
 import { scoreWords } from "../helpers/tableScenes.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
@@ -76,33 +72,5 @@ test("a viewer's lost seat has its panel centred on the pile inside the pile ban
     assert.ok(result.y >= pileBand.y && result.y + result.h <= pileBand.y + pileBand.h + 0.5, `${w}×${h}: out of the pile band`);
     assert.ok(result.w >= 200, `${w}×${h}: a ${result.w} wide slot`);
     assert.deepEqual(covered(result, rects), [], `${w}×${h}: the result at ${JSON.stringify(result)}`);
-  }
-});
-
-test("the round's result holds its strip between the pile and the hand, with room for its line", () => {
-  for (const [w, h] of WINDOWS) {
-    const { layout, rects } = table(w, h);
-    const { result, anchors, scale, handCardH, handWindow } = layout;
-    const box = noticeBox("roundResult", scale);
-    const LINE = 1.3;
-    const tall = 2 * box.padY + 2 + panelLine("main", scale).fontSize * LINE;
-    const top = result.y + result.h - tall;
-    const pileFoot = anchors.pile.y + pileReachBelow(1, CARD_W(scale * FIELD_SCALE), CARD_H(scale * FIELD_SCALE));
-    assert.ok(top >= pileFoot, `${w}×${h}: the result from ${top} covers a pile down to ${pileFoot}`);
-    assert.ok(result.y + result.h <= handWindow.y + handWindow.h - handVisibleH(handCardH), `${w}×${h}: the result meets the hand`);
-    assert.ok(Math.abs(result.x + result.w / 2 - anchors.pile.x) < 0.5, `${w}×${h}: off the pile's centre`);
-    assert.deepEqual(covered({ ...result, y: top, h: tall }, rects), [], `${w}×${h}`);
-  }
-});
-
-test("the round's result fits its strip in every language, at the table's scale", () => {
-  const locales: NoticeLocale[] = ["en", "it", "sq"];
-  for (const [w, h] of [...WINDOWS, [568, 320], [874, 402], [1024, 768], [1366, 1024]] as const) {
-    const { layout } = table(w, h);
-    for (const locale of locales) {
-      assert.equal(roundRowScale(locale, layout.scale, layout.result.w), layout.scale, `${w}×${h} ${locale}: the result is drawn smaller`);
-      const wide = roundRowWidth(locale, layout.scale);
-      assert.ok(wide <= layout.result.w, `${w}×${h} ${locale}: ${wide} wide in ${layout.result.w}`);
-    }
   }
 });

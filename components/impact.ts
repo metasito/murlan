@@ -1,4 +1,4 @@
-// The impact a landing earns: its tier, the table's shake, the light out of the carved suit, a bomb's rings and word and
+// The impact a landing earns: its tier, the table's shake, the light out of the carved suit, a bomb's word and
 // the landed group's wobble.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
@@ -143,7 +143,7 @@ export function tableShake(elapsedMs: number, tier: ImpactTier): TableShake {
   return { x, y, rot, scale: 1 + near };
 }
 
-const { breath: BREATH_FOR, bombLight: BOMB_LIGHT_FOR, wave: WAVE, word: WORD } = Motion.landing;
+const { breath: BREATH_FOR, bombLight: BOMB_LIGHT_FOR, word: WORD } = Motion.landing;
 
 /** How much larger than the carved suit a grand play presses it into the cloth, and in how long. */
 const PRESSED = { bomb: 1.35, royal: 1.6, from: 0.25, ms: 120 };
@@ -166,18 +166,6 @@ export function landingLight(elapsedMs: number, tier: ImpactTier): { opacity: nu
 export function dustOf(tier: ImpactTier): number {
   "worklet";
   return LADDER[tier].dust;
-}
-
-/** A bomb's rings, and how long until the last has gone. */
-export const WAVE_COUNT = 2;
-export const WAVES_MS = WAVE.ms + (WAVE_COUNT - 1) * WAVE.apart;
-
-/** A bomb's ring `i`, `elapsedMs` after its landing: `scale` is the share of its whole way out it stands at. */
-export function shockWave(elapsedMs: number, i: number): { opacity: number; scale: number } {
-  "worklet";
-  const k = (elapsedMs - i * WAVE.apart) / WAVE.ms;
-  if (k <= 0 || k >= 1) return { opacity: 0, scale: 0 };
-  return { opacity: (1 - 0.35 * i) * Math.min(1, k * 12) * Math.pow(1 - k, 1.3), scale: 0.06 + 0.94 * (1 - Math.pow(1 - k, 2.4)) };
 }
 
 /** How dark the cloth is while a bomb falls, and as it lifts again after `contact`. */

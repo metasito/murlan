@@ -61,7 +61,6 @@ export const NOTICES = {
   turn: { shape: "bar", selector: ".chip", tones: ["neutral", "ok", "bad"], line: "turn" },
   offline: { shape: "pill", selector: "#n-offline", tones: ["solid"] },
   leftTable: { shape: "panel", selector: "#panel", tones: ["neutral"] },
-  roundResult: { shape: "panel", selector: "#panel", tones: ["neutral"], strip: true },
   passed: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
   reconnecting: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
   vacated: { shape: "bar", selector: ".chip", tones: ["quiet"], line: "seat" },
@@ -178,15 +177,6 @@ export function tableNoteKind(stripH: number, scale: number): "tableNote" | "tab
 export function tableNoteRowH(scale: number): number {
   const box = noticeBox("tableNoteRow", scale);
   return 2 * (box.padY + 1) + (box.lineHeight ?? box.fontSize);
-}
-
-const RESULT_LINE = 1.3;
-/** The smaller of the two lines the band over the hand is kept free for, whatever is said in it. */
-const RESULT_UNDER = 10;
-
-/** The height of the band over the hand. */
-export function resultRowH(scale: number): number {
-  return 2 * (noticeBox("roundResult", scale).padY + 1) + (panelLine("main", scale).fontSize + tableFontSize(RESULT_UNDER, scale)) * RESULT_LINE;
 }
 
 /** A count on gold at a plate's end, in the mockup's px; the vote's glyph is one icon step. */

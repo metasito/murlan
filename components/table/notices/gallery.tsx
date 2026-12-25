@@ -1,25 +1,15 @@
 import type { ReactElement } from "react";
-import { useSharedValue } from "react-native-reanimated";
-import { roundEndingOnsets } from "@/lib/timeline/roundEnding";
-import { SEATS_MAX } from "@/shared/seats";
 import type { KindTone, NoticeKind } from "../noticeModel";
 import { ErrorToast, PassFloat, RejectFloat, TableNoteFloat } from "./floats";
 import { EmptyHandLine } from "./tableLines";
 import { OfflinePill, PileNote, TurnChip } from "./hud";
 import { EndMatchVote, LeftTable } from "./netNotes";
-import { RoundResultNote } from "./panels";
 import { PassedMark, ReconnectingMark, VacatedMark } from "./seatMarks";
 
 /** Room enough for a table note's title over its words. */
 const ROOMY = { w: 2000, h: 400 };
 /** A strip too short for that, as wide as any plate. */
 const SHORT = { w: 2000, h: 0 };
-
-/** The result as its ending holds it. */
-function SettledResult({ place, name, scale }: { place: number; name?: string; scale: number }) {
-  const ending = useSharedValue(roundEndingOnsets(SEATS_MAX).close);
-  return <RoundResultNote place={place} name={name} scale={scale} spoken="" ending={ending} />;
-}
 
 const turn = (scale: number, chipText: string | null = null) => ({
   scale,
@@ -75,13 +65,6 @@ export const NOTICE_GALLERY = {
       tone: "neutral",
       render: (scale) => <LeftTable scale={scale} live reclaiming={false} onReclaim={() => {}} onLeave={() => {}} />,
     },
-  ],
-  roundResult: [
-    { name: "you finished first", tone: "neutral", render: (scale) => <SettledResult place={1} scale={scale} /> },
-    { name: "you finished second", tone: "neutral", render: (scale) => <SettledResult place={2} scale={scale} /> },
-    { name: "you finished third", tone: "neutral", render: (scale) => <SettledResult place={3} scale={scale} /> },
-    { name: "somebody at a shared phone finished first", tone: "neutral", render: (scale) => <SettledResult place={1} name="Besnik" scale={scale} /> },
-    { name: "you finished last", tone: "neutral", render: (scale) => <SettledResult place={4} scale={scale} /> },
   ],
   passed: [{ name: "a seat passed", tone: "quiet", render: (scale) => <PassedMark scale={scale} /> }],
   reconnecting: [

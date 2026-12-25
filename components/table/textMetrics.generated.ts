@@ -478,67 +478,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "roundResult": {
-        "main:gameTable.roundFinished": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4646,
-          "chars": 11,
-          "fallback": [],
-          "slots": [
-            "position"
-          ]
-        },
-        "main:gameTable.roundFinishedNamed": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 3277,
-          "chars": 8,
-          "fallback": [],
-          "slots": [
-            "name",
-            "position"
-          ]
-        },
-        "main:result.position1": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 729,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position2": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 926,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position3": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 956,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position4": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 963,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "passed": {
         "text:gameShared.passedLabel": {
           "face": "regular",
@@ -809,67 +748,6 @@ export const TEXT_METRICS = {
           "slots": []
         }
       },
-      "roundResult": {
-        "main:gameTable.roundFinished": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5460,
-          "chars": 13,
-          "fallback": [],
-          "slots": [
-            "position"
-          ]
-        },
-        "main:gameTable.roundFinishedNamed": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 3775,
-          "chars": 10,
-          "fallback": [],
-          "slots": [
-            "name",
-            "position"
-          ]
-        },
-        "main:result.position1": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1218,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position2": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1655,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position3": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1521,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position4": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1530,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "passed": {
         "text:gameShared.passedLabel": {
           "face": "regular",
@@ -1136,67 +1014,6 @@ export const TEXT_METRICS = {
           "tabular": false,
           "units": 21787,
           "chars": 56,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "roundResult": {
-        "main:gameTable.roundFinished": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9512,
-          "chars": 21,
-          "fallback": [],
-          "slots": [
-            "position"
-          ]
-        },
-        "main:gameTable.roundFinishedNamed": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2715,
-          "chars": 7,
-          "fallback": [],
-          "slots": [
-            "name",
-            "position"
-          ]
-        },
-        "main:result.position1": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 729,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position2": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 926,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position3": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 956,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position4": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 963,
-          "chars": 2,
           "fallback": [],
           "slots": []
         }

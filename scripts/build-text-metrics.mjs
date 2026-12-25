@@ -47,9 +47,6 @@ export const TABLE_TEXT = {
   },
   offline: { text: ["offlineBanner.text"] },
   leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
-  roundResult: {
-    main: ["gameTable.roundFinished", "gameTable.roundFinishedNamed", "result.position1", "result.position2", "result.position3", "result.position4"],
-  },
   passed: { text: ["gameShared.passedLabel"] },
   reconnecting: { text: ["gameTable.seatReconnecting"] },
   vacated: { text: ["game.seatLeft"] },

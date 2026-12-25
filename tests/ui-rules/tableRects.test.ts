@@ -14,7 +14,7 @@ import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
 import type { NoticeContent } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS } from "../helpers/tableMatrix.ts";
-import { capturedTable, exchangeScenes, LINK_SCENES, scoreWords, TABLETS, voteScene } from "../helpers/tableScenes.ts";
+import { capturedTable, exchangeScenes, LINK_SCENES, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
 
 const VIEWPORTS = [...PHONES, ...TABLETS];
 
@@ -64,7 +64,7 @@ function* cases(): Generator<Case> {
           locale,
           state: { ...state, chips: { ...state.chips, score } },
         });
-        for (const s of states) for (const { turn } of [{ turn: [] }, voteScene(), ...LINK_SCENES]) yield at(s.id, { ...s.base, chips: { turn } });
+        for (const s of states) for (const { turn } of [{ turn: [] }, ...LINK_SCENES]) yield at(s.id, { ...s.base, chips: { turn } });
         for (const base of EXTREMES) yield at("extreme", { ...base, chips: { turn: [] } });
         for (const scene of exchangeScenes(LONGEST_USERNAME, undefined, locale).filter((s) => !s.name.startsWith("oneWay"))) yield at(`longest username, exchange ${scene.name}`, { ...DEALT, chips: { turn: scene.turn } });
         for (const scene of exchangeScenes(LONGEST_BOT, undefined, locale)) yield at(`exchange ${scene.name}`, { ...DEALT, chips: { turn: scene.turn, note: scene.note ?? undefined } });
@@ -144,7 +144,7 @@ test("nothing on the table stands on anything else: every two things drawn are c
         for (const online of [true, false]) {
           const at = { width, height, insets, locale, playOnLeft: online, reactions: online };
           const score = scoreWords(locale, at, LONGEST_SCORE);
-          const played = [{ turn: [] }, { turn: [], refused: true }, voteScene(), ...LINK_SCENES];
+          const played = [{ turn: [] }, { turn: [], refused: true }, ...LINK_SCENES];
           const asked = exchangeScenes(LONGEST_USERNAME, undefined, locale).filter((s) => !s.name.startsWith("oneWay"));
           for (const who of SEATED)
             for (const [pile, pileFrom] of [[0, "bottom"], [5, "left"], [13, "right"]] as const)
@@ -185,7 +185,7 @@ describe("the rules see what they are for", () => {
 
   test("a clean table is clean, and every rule names rects that exist", () => {
     const t = solved();
-    const badged = tableRects({ ...tablet, state: { ...state, seats: badgedSeats(BADGES[0]), chips: { turn: voteScene().turn } } });
+    const badged = tableRects({ ...tablet, state: { ...state, seats: badgedSeats(BADGES[0]), chips: { turn: LINK_SCENES[0].turn } } });
     assert.deepEqual(brokenRules(t), []);
     for (const name of new Set([...TABLE_RULES.inside, ...TABLE_RULES.apart.flat()])) assert.ok(t.rects[name] ?? badged.rects[name], name);
   });

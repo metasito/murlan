@@ -2,7 +2,6 @@
 // table itself calls, with a `t` that returns the key instead of the words, so the content is the
 // catalogue keys the metrics measure and no mapping from state to words is written here.
 import type { CatalogueRun, NoticeContent, NoticePart } from "../../components/table/noticeWidth.ts";
-import { turnPresentation } from "../../components/turnTimerUi.ts";
 import { passedSeats } from "../../components/passes.ts";
 import { exchangeNotes, type ExchangeView } from "../../components/table/exchangeModel.ts";
 import type { ExchangeAnnounceData } from "../../lib/game/sharedGameFlow.ts";
@@ -47,33 +46,8 @@ export interface ChipScene {
   note: NoticeContent | null;
 }
 
-const CLOCK: NoticePart = { runtime: "strong" };
 const DOT: NoticePart = { dot: true };
 const ICON: NoticePart = { icon: true };
-
-/** The sentence of a round whose vote is counting, with the clock beside it: the only one of the turn's own states that has words. */
-export function voteScene(): { name: string; turn: NoticeContent } {
-  const { text } = turnPresentation({
-    roundOver: true,
-    matchOver: false,
-    dealing: false,
-    shownTurnIsMine: false,
-    onMoveName: "",
-    exchange: { chip: null, spoken: null, open: false, winnerSeat: null },
-    shownTurnSeat: null,
-    isBot: () => false,
-    vote: { seconds: 30, resetKey: "", voted: false },
-    isMyTurn: false,
-    isFinished: false,
-    isNewTrick: false,
-    holdingForStart: false,
-    held: false,
-    turnToken: "",
-    t: tagged,
-  }).chip;
-  if (text === null) throw new Error("a counting vote says nothing");
-  return { name: "vote", turn: [runsOf(text, "text"), CLOCK] };
-}
 
 /** The viewer's own link as the table says it, a dot before the words; `lost` has its key after them. */
 export const LINK_SCENES: readonly { name: string; turn: NoticeContent }[] = [
@@ -201,10 +175,7 @@ export function drawnChips(
   exchangeCards?: { received: Card; given?: Card }
 ): { turn: NoticeContent | null; note: NoticeContent | null } {
   const exchange = exchangeName === undefined ? [] : exchangeScenes(exchangeName, exchangeCards, locale);
-  const digits = read.turn.match(/\d+$/)?.[0];
-  const turn = read.turn === "" ? [] : [voteScene(), ...LINK_SCENES, ...exchange]
-    .map((s) => [...s.turn.filter((part) => part !== CLOCK), ...(digits ? [{ runtime: "strong", text: digits } as const] : [])])
-    .find((c) => wordsOf(c, locale) === read.turn);
+  const turn = read.turn === "" ? [] : [...LINK_SCENES, ...exchange].map((s) => s.turn).find((c) => wordsOf(c, locale) === read.turn);
   const note = read.note === "" ? [] : exchange.flatMap((s) => (s.note ? [s.note] : [])).filter((n) => wordsOf(n, locale) === read.note);
   return { turn: turn ?? null, note: note[0] ?? null };
 }

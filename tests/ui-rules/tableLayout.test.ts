@@ -532,7 +532,7 @@ describe("the middle band, the hand zone and the hand window", () => {
   });
 });
 
-test("at every table, a note at the round's result has room for its own height between the side fans and the result", () => {
+test("at every table, a note at the round's result has room for its own height between the side fans, over the hand", () => {
   let tables = 0;
   for (const { width, height } of WINDOWS)
     for (const [name, insets] of Object.entries(INSETS)) {
@@ -546,7 +546,7 @@ test("at every table, a note at the round's result has room for its own height b
       assert.ok(drawn <= h, `${at}: a ${kind} ${drawn} high in ${h}`);
       const { sideReach } = drawnFanBounds(l.scale);
       assert.ok(x >= l.anchors.left.x + sideReach && x + w <= l.anchors.right.x - sideReach, `${at}: the note's room meets a side fan`);
-      assert.ok(y + h <= l.result.y + 0.01, `${at}: the note's room runs into the result`);
+      assert.ok(y + h <= l.handZone.y + 0.01, `${at}: the note's room runs into the hand`);
       tables++;
     }
   assert.ok(tables > 20);

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { phrasePlace, reactionPlace } from "../../components/phrasePlaces.ts";
 import { chosenRect, heldRect, phraseBubble, phraseRect, trayRects } from "../../components/shownRects.ts";
 import { CARD_W, FIELD_SCALE, INDEX_W } from "../../components/cardFaceModel.ts";
+import { chosenLift } from "../../components/handLayout.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
@@ -77,9 +78,9 @@ function covered(c: Case, stage: TableStage): [string, Rect][] {
   const standing: readonly RectName[] = ["menu", "reactions", "scorePill", "hudTurn"];
   const named = Object.entries(rects).filter(([name, r]) => r && !["window", "handZone"].includes(name) && (stage === "play" || standing.includes(name as RectName))) as [string, Rect][];
   const hand = rects.hand!;
-  const { result } = layout;
-  if (stage === "play") return [...named, ["a chosen card", { x: hand.x, y: result.y, w: hand.w, h: hand.y + hand.h - result.y }]];
-  return [...named, ...podium(layout).flatMap(({ stands, plates, line }) => [...stands.flat().map((s): [string, Rect] => ["a portrait", s.frame]), ...plates.map((p): [string, Rect] => ["a plate", p]), ["the line", line] as [string, Rect]])];
+  const chosen = hand.y - chosenLift(layout.handCardH, Infinity);
+  if (stage === "play") return [...named, ["a chosen card", { x: hand.x, y: chosen, w: hand.w, h: hand.y + hand.h - chosen }]];
+  return [...named, ...podium(layout).flatMap(({ stands, plates }) => [...stands.flat().map((s): [string, Rect] => ["a portrait", s.frame]), ...plates.map((p): [string, Rect] => ["a plate", p])] as [string, Rect][])];
 }
 
 describe("a phrase on the table", () => {

@@ -71,7 +71,6 @@ import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type Mat
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
 import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
-import { roundRowScale } from "@/components/table/noticeWidth";
 import { measuredWords, pillAround, pillFit, pillOpen, pricedWords, scorePillBox, scorePillHitBox, type PillWords } from "@/components/table/scorePillModel";
 import { matchBoardFor, pillRace, pillRowName, scorePillStandings } from "@/lib/game/scorePill";
 import { useTranslation } from "@/lib/i18n";
@@ -90,10 +89,10 @@ import {
   harnessState,
 } from "@/components/table/chrome";
 import { KnobGlyph } from "@/components/table/knobGlyph";
-import { RoundResultNote, roundResultSpoken } from "@/components/table/notices/panels";
+import { RoundResultSpoken, roundResultSpoken } from "@/components/table/notices/panels";
 import { RoundOnward } from "@/components/table/roundOnward";
 import { lastPlayLabel, tableStrings, topBarLabel } from "@/components/table/spokenLabels";
-import { panelParts, playerLabel } from "@/components/table/noticeModel";
+import { playerLabel } from "@/components/table/noticeModel";
 import { canBeatPileOf, type TableFacts } from "@/lib/table/stagedPlay";
 import {
   createSelectionStore,
@@ -113,7 +112,7 @@ import { designScale } from "@/components/table/designScale";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { usePlayOutGate } from "@/components/table/usePlayOutGate";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
-import { roundNoteShown, roundVoteShown } from "@/lib/timeline/roundEnding";
+import { roundVoteShown } from "@/lib/timeline/roundEnding";
 import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
 import { installInputStyles } from "@/components/table/inputStyles";
 import { HAND_STOP } from "@/components/table/useTableKeys";
@@ -185,8 +184,6 @@ const OPENING_ROOM = 0.92;
 const NO_DISMISS = () => {};
 /** With this many cards left somebody may soon be out, and the medals are fetched. */
 const NEARLY_OUT = 4;
-/** How far below its place the round's result rises from, at scale 1. */
-const NOTE_RISE = 8;
 const { landed: FRAME_LANDED } = matchEndingOnsets(0);
 const NOBODY: readonly Leaving[] = [];
 const NO_POINTS: Record<string, number> = {};
@@ -747,6 +744,7 @@ export function GameTable({
     canPass,
     lastMove: gameState.lastMove,
     viewerSeat,
+    spectating,
     pileIsOurs: onViewersSide(players, players[gameState.lastPlayedBy]?.id, sideId, isTeamMode),
     scrubbed,
     roundOver: gameState.roundOver,
@@ -861,14 +859,7 @@ export function GameTable({
     const shown = roundVoteShown(roundEnding.clock.value);
     return { opacity: shown, display: shown > 0 ? "flex" : "none" };
   });
-  const resultLine = podiumNow?.line ?? layout.result;
-  const rowScale = roundRowScale(locale, scale, resultLine.w, roundName);
   const roundSpoken = roundPlace > 0 ? roundResultSpoken(roundPlace, pillStandings?.rows.find((r) => r.mine), t, tn, roundName) : "";
-  const noteRise = NOTE_RISE * scale;
-  const roundNoteStyle = useAnimatedStyle(() => {
-    const shown = roundNoteShown(roundEnding.clock.value);
-    return { opacity: shown, display: shown > 0 ? "flex" : "none", transform: [{ translateY: (1 - shown) * noteRise }] };
-  });
   const [leftTableLive, setLeftTableLive] = useState(false);
   useAnimatedReaction(
     () => roundVoteShown(roundEnding.clock.value) >= 1,
@@ -1270,34 +1261,9 @@ export function GameTable({
         {podium && <RoundPodium podium={podium} seats={layout.seats} clock={roundEnding.clock} veil={behindVeil} />}
 
         {resultOnTable && (
-          <View
-            {...behindVeil}
-            pointerEvents="box-none"
-            style={[
-              styles.voteSpot,
-              styles.resultSpot,
-              { ...boxStyle(resultLine), gap: panelParts(rowScale).rowGap },
-            ]}
-          >
-            <A11yVeil veil={behindVeil}>
-              {roundPlace > 0 && (
-                <Animated.View testID="round-result" pointerEvents="box-none" style={roundNoteStyle}>
-                  <RoundResultNote
-                    place={roundPlace}
-                    scale={rowScale}
-                    room={resultLine.w}
-                    name={roundName}
-                    spoken={roundSpoken}
-                    ending={roundEnding.clock}
-                  />
-                </Animated.View>
-              )}
-            </A11yVeil>
-          </View>
-        )}
-        {resultOnTable && (
           <View {...behindVeil} pointerEvents="box-none" style={[styles.voteSpot, styles.resultSpot, { left: layout.buttons.gioca.x, top: layout.buttons.gioca.y }]}>
             <A11yVeil veil={behindVeil}>
+              {roundPlace > 0 && <RoundResultSpoken spoken={roundSpoken} ending={roundEnding.clock} />}
               <RoundOnward
                 vote={roundVote}
                 clock={countdown}
@@ -1397,7 +1363,8 @@ export function GameTable({
         )}
 
 
-        <ParticleLayer room={layout.window} cloth={cloth} scale={scale} dust={dust} landing={landingSignal} layer={matchOnTable ? Layer.matchPieces : Layer.particles} ref={effects} />
+        <BombFlash at={anchors.pile} tint={dust} landing={landingSignal} />
+        <ParticleLayer room={layout.window} scale={scale} dust={dust} landing={landingSignal} layer={matchOnTable ? Layer.matchPieces : Layer.particles} ref={effects} />
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.
             `dataSet` and not `accessibilityLabel`: this sentence is the browser
@@ -1597,7 +1564,6 @@ export function GameTable({
 
 
         <PlayWord play={playWordOf(lastPlayedCombination?.type)} at={layout.playWord} landing={landingSignal} />
-        <BombFlash at={anchors.pile} tint={dust} landing={landingSignal} />
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray, podiumNow ? standsOf(podiumNow) : undefined)}</A11yVeil>
 

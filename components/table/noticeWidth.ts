@@ -184,18 +184,6 @@ export function endMatchVoteWidth(locale: NoticeLocale, scale: number, pricing: 
   return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + 2 * box.gap + runWidth("endMatchVote", locale, box, "text:game.endMatchVoteShort", [], scale, pricing) + badge;
 }
 
-/** The widest the round's result may be drawn, in any place. */
-export function roundRowWidth(locale: NoticeLocale, scale: number, name?: string): number {
-  const box = noticeBox("roundResult", scale);
-  const run = (id: string, slots: string[] = []) => runWidth("roundResult", locale, box, id, slots, scale, "snapped");
-  return 2 * box.padX + (name === undefined ? run("main:gameTable.roundFinished") : run("main:gameTable.roundFinishedNamed", [name])) + Math.max(...[1, 2, 3, 4].map((n) => run(`main:result.position${n}`)));
-}
-
-/** The scale it is drawn at: the table's, or what fits its room. */
-export function roundRowScale(locale: NoticeLocale, scale: number, room: number, name?: string): number {
-  return scale * Math.min(1, room / roundRowWidth(locale, scale, name));
-}
-
 /** The username a vacated badge names: whole where the badge fits `room` at snapped advances, else cut to fit, with an ellipsis. */
 export function vacatedName(username: string, locale: NoticeLocale, scale: number, room: number): string {
   const fits = (name: string) => noticeWidth("vacated", locale, scale, [{ runs: [{ run: "text:game.seatLeft", slots: [name] }] }]) <= room;

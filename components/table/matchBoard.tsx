@@ -590,7 +590,7 @@ function SlabFace({ unit: u, height, sunk, children }: { unit: number; height: n
 
 const styles = StyleSheet.create({
   awaited: { position: "absolute", opacity: 0 },
-  room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces },
+  room: { ...StyleSheet.absoluteFill, zIndex: Layer.matchPieces, transformOrigin: "50% 100%" },
   glint: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
   side: { position: "absolute", overflow: "hidden" },
   board: { position: "absolute", flexDirection: "row", justifyContent: "center" },

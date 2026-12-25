@@ -6,13 +6,13 @@
 
 import type { Player } from "@/lib/game/gameEngine";
 import { CARD_H, CARD_W, FIELD_SCALE, HAND_SCALE, handCardSize, type HandCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
-import { fieldReachAbove, pileReachBelow, type CardFrom } from "./flightPose.ts";
+import { pileReachBelow, type CardFrom } from "./flightPose.ts";
 import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow } from "./handLayout.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, type PillAnchor } from "./table/scorePillModel.ts";
-import { noticeBox, pileNoteBelowPile, resultRowH, tableNoteRowH } from "./table/noticeModel.ts";
+import { noticeBox, pileNoteBelowPile, tableNoteRowH } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, sideColumnW, topBandHeight, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
@@ -87,9 +87,7 @@ export interface TableLayout {
   bannerBand: { left: number; right: number };
   /** Where a vote stands under the score, clear of the left seat's hat and of the top seat's hand. Its plate hangs from the top edge, and the rest is its touch. */
   votes: Rect;
-  /** The round's result and the vote beside it: at the foot of the strip between the pile and the hand. */
-  result: Rect;
-  /** The room a note no seat says stands in: over the pile's foot in play, clear above the round's `result`, and in the keys' row under the match board, which takes the keys away. */
+  /** The room a note no seat says stands in: over the pile's foot, a row of it whole once the round is over, and in the keys' row under the match board, which takes the keys away. */
   noteRoom: Record<TableStage, Rect>;
   /** The panel of a viewer whose seat was given away, centred on the pile, clear of every seat. */
   seatLost: Rect;
@@ -200,9 +198,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
   const { topW, topReach } = drawnFanBounds(scale);
   const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
-  const resultH = resultRowH(scale);
-  const resultY = handTop - handGap - resultH;
-  const noteH = Math.ceil(tableNoteRowH(scale));
   const row = topRowH(u);
   const touch = topRowTouch(u);
   const topRow = { x: frame.tableLeft, y: Math.max(frame.topPad + frame.surplus + CLEAR.edge, frame.tableTop + TOP_ROW_FOOT * u - row), w: tableW, h: row };
@@ -253,11 +248,10 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
   const onCloth = { x: rim.x + frame.pad, w: rim.w - 2 * frame.pad };
   const strip = { x: frame.tableLeft + frame.pad, w: tableW - 2 * frame.pad };
-  const result = { ...strip, y: resultY, h: resultH };
-  const overResult = Math.min(pileFoot, result.y - handGap - noteH);
+  const noteTop = Math.min(pileFoot, handZone.y - Math.ceil(tableNoteRowH(scale)));
   const noteRoom = {
     play: { ...onCloth, y: pileFoot, h: handZone.y - pileFoot },
-    result: { ...onCloth, y: overResult, h: result.y - handGap - overResult },
+    result: { ...onCloth, y: noteTop, h: handZone.y - noteTop },
     board: { ...strip, y: gioca.y, h: gioca.h },
   };
   const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
@@ -282,7 +276,6 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
     votes: { x: beside.from, y: rowFoot + frame.pad / 2, w: besideW, h: knob },
-    result,
     noteRoom,
     seatLost,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },

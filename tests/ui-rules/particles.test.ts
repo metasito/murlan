@@ -112,12 +112,6 @@ describe("what a landing throws", () => {
     }
   });
 
-  test("the light runs along a straight from its lowest card to its highest", () => {
-    const run = thrown("straight", 5).filter((p) => p.shape === "ember");
-    assert.ok(run.length >= 15);
-    for (let i = 1; i < run.length; i++) assert.ok(run[i].x > run[i - 1].x && run[i].delay! > run[i - 1].delay!);
-  });
-
   test("a bomb throws all four suits, before its dust, so what a tired phone leaves out is the dust", () => {
     const all = thrown("bomb", 4);
     const suits = new Set(all.map((p) => p.shape).filter((shape) => ["spades", "hearts", "clubs", "diamonds"].includes(shape!)));

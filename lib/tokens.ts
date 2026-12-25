@@ -290,33 +290,18 @@ export const Handoff = {
 
 // The bomb's beat after its landing: the mockup's `bombFx` and `flash` (#1263).
 export const BombFx = {
-  /** White at the impact, the cloth's light round it, and nothing of it past `reach`: shares of the way to the farthest corner. */
-  flash: { core: 'rgba(255,255,255,0.9)', bloom: 0.36, bloomAt: 0.2, reach: 0.5 },
+  /** The cloth lit from under the cards, and nothing of it past `reach`: shares of the way to the farthest corner. */
+  flash: { core: 0.85, bloom: 0.36, bloomAt: 0.2, reach: 0.5 },
   flashMs: 280,
   /** The least between two flashes, for a player light can hurt. */
   flashGapMs: 1000,
-  sparks: ['#FFFFFF', '#FFC72C', '#FFF0B8'],
-  sparkCount: 26,
-  sparkSizes: [0.9, 1.4, 2],
-  sparkLifeSec: [0.4, 0.95],
-  ember: '#FFC72C',
-  pieceCount: 11,
+  pieceCount: 16,
   /** Their radii; one in every `nearEvery` comes up toward the eye, growing by `nearGrow` a second. */
   pieceSizes: [8, 13],
   nearEvery: 4,
   nearGrow: 16,
   pieceLifeSec: [0.8, 1.25],
-  emberCount: 18,
-  emberLifeSec: [0.7, 1.3],
 } as const;
-
-/** One of a bomb's rings, drawn as lines about it, `off` points from its middle: a soft swell to its crest, and the hollow behind. */
-export const RingLook = [
-  { off: 0, width: 36, col: 'rgba(255,255,255,0.07)' },
-  { off: 0, width: 24, col: 'rgba(255,255,255,0.08)' },
-  { off: 0, width: 12, col: 'rgba(255,255,255,0.1)' },
-  { off: -18, width: 14, col: 'rgba(0,0,0,0.12)' },
-] as const;
 
 /** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
 export const SuitPieces = {
@@ -545,7 +530,7 @@ export const Layer = {
   /** A seat's hand, held up before its own figure. */
   seatHand: 1,
   table: 2,
-  /** Dust, sparks and rings off the cloth: out from under the cards, before the table in the tree at its own layer. */
+  /** Dust, suit pieces and a bomb's light off the cloth: out from under the cards, before the table in the tree at its own layer. */
   particles: 2,
   moment: 10,
   /** A won match's suit pieces: over the room the match ends in, under the board that stands in it. */
@@ -555,8 +540,6 @@ export const Layer = {
   /** Darkens the table and its HUD on iOS while the viewer's link is held, where `brightness()` cannot: over the rail, under every hint. */
   greyScrim: 25,
   hint: 30,
-  /** A bomb's flash: over the table, its hand and its keys, for as long as it lasts. */
-  flash: 35,
   /**
    * The turn countdown, and nothing else. A layer that holds the table covers
    * the cards and the buttons on purpose, but a clock the seat is being charged
@@ -743,8 +726,8 @@ export const Motion = {
   mark: { enter: 100, exit: 100, blink: 900 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
-  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, its rings of light, and its word from its lead to its end. */
-  landing: { breath: 280, bombLight: 620, wave: { ms: 760, apart: 130 }, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, and its word from its lead to its end. */
+  landing: { breath: 280, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */

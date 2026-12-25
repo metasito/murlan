@@ -1,9 +1,9 @@
 // The table's keys: GIOCA, PASSA, and Riprova while the link is lost.
 //
 // Their face and their press are the shared key's; what is the table's is the size, the refusal and the turn round GIOCA.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet, Pressable, View, type ViewStyle } from "react-native";
-import Animated, { useAnimatedStyle, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withTiming, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { KeyFace, KEY_CORNER, KEY_TRAVEL, type KeyTone } from "@/components/parts/GoldButton";
 import { useSink } from "@/components/parts/press";
 import { KeyClock } from "./keyClock";
@@ -11,10 +11,12 @@ import { useClockFade } from "./useClockFade";
 import { useVoteTallyCues, type VoteTally } from "./useVoteTallyCues";
 import type { CountdownClock } from "./countdown";
 import { TableText } from "./TableText";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
 import { a11yHidden, a11yShortcuts, a11yState } from "@/lib/a11y";
 import { KEY_SHORTCUTS } from "./tableKeys";
 import { useTranslation } from "@/lib/i18n";
-import { Enamel, Font, Highlight, Layer, Radius, Spacing, TableLook, withAlpha } from "@/lib/theme";
+import { Colors, Enamel, Font, Highlight, Layer, motionMs, Radius, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
@@ -26,6 +28,9 @@ const RETRY_LABEL_FS = 13;
 const SIDE = KEY_SIDE;
 /** How much larger GIOCA stands for a moment as it comes alive. */
 const SWELL = 0.04;
+/** What of its light the words of a move keep while nobody has asked for them, and how long a refused press lights them. */
+const ASKS = 0.7;
+const REFUSED_FOR = 1200;
 /** The ring round a key that is the viewer's to press but has nothing to play yet. */
 const WAITING = withAlpha(TableLook.ivory, 0.55);
 /** The mark of one player ready to go on. */
@@ -93,6 +98,7 @@ export function GiocaButton({
   a11yLabel,
   label,
   sub,
+  refused,
   clock,
   size,
   width,
@@ -112,10 +118,19 @@ export function GiocaButton({
   label: string;
   /** What the tap would play or give, or what the move asks for instead, under the label. */
   sub: string | null;
+  /** The last press refused, while what it asked for stands under the label: a new one lights those words. */
+  refused: object | null;
 }) {
   const ready = face === "ready";
   const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, { scale: 1 + SWELL * swell.value }] }));
   const { shown: ring, opacity: ringFade } = useClockFade(clock, () => "mine");
+  const reduceMotion = usePrefersReducedMotion();
+  const lit = useOwnedValue(0);
+  useEffect(() => {
+    const ms = motionMs("tap", reduceMotion);
+    lit.set(refused ? withSequence(ReduceMotion.Never, withTiming(1, { duration: ms }), withDelay(REFUSED_FOR, withTiming(0, { duration: ms }))) : 0);
+  }, [refused, reduceMotion, lit]);
+  const asking = useAnimatedStyle(() => ({ opacity: ASKS + (1 - ASKS) * lit.value }));
 
   return (
     <TableKey
@@ -137,9 +152,11 @@ export function GiocaButton({
     >
       <TableText style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{label}</TableText>
       {sub !== null && (
-        <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
-          {sub}
-        </TableText>
+        <Animated.View style={!ready && asking}>
+          <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
+            {sub}
+          </TableText>
+        </Animated.View>
       )}
     </TableKey>
   );
@@ -274,6 +291,6 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
     paddingHorizontal: KEY_BORDER,
   },
-  asks: { color: Enamel.track.ink },
+  asks: { color: Colors.white },
   retryLabel: { color: Enamel.slab.ink, textAlign: "center", paddingHorizontal: Spacing.xs },
 });
