@@ -1,4 +1,5 @@
-import React, { useMemo, useState, useSyncExternalStore, type ComponentProps } from "react";
+import React, { memo, useMemo, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { propsEqualExcept, shallowEqual } from "@/lib/memo";
 import { View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import { useTranslation } from "@/lib/i18n";
@@ -64,7 +65,7 @@ export function HandStatus({
 export interface Refused { need: string }
 
 /** GIOCA with what it stages: the play and why it is refused, or the exchange's pick. */
-export function GiocaControl({
+export const GiocaControl = memo(function GiocaControl({
   store,
   facts,
   giveTo,
@@ -150,4 +151,4 @@ export function GiocaControl({
       scale={scale}
     />
   );
-}
+}, propsEqualExcept({ clock: shallowEqual }));
