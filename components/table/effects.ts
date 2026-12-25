@@ -19,5 +19,5 @@ export interface EffectsProps {
 
 export function landedOf(l: LandingPayload, scale: number): Landed {
   "worklet";
-  return { tier: l.tier, cards: l.cards, x: l.x, y: l.y, w: l.span, h: CARD_H(scale * pileScale(l.cards)) };
+  return { tier: l.tier, grade: l.grade, cards: l.cards, x: l.x, y: l.y, w: l.span, h: CARD_H(scale * pileScale(l.cards)) };
 }

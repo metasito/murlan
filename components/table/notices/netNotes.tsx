@@ -69,7 +69,7 @@ export function EndMatchCall({ at, scale, stands, ...vote }: Omit<OnCloth, "veil
   const words = voted ? mine : short;
   return (
     <>
-      <A11yStatus label={tally} />
+      <A11yStatus testID="end-match-tally" label={tally} />
       {stands && <LineSlab at={at} scale={scale} testID="end-match-call" icon={voted ? "checkmark-outline" : "flag-outline"} text={votes > 0 ? `${words} ${votes}/${total}` : words} label={label} onPress={onPress} />}
     </>
   );

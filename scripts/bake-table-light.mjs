@@ -1,12 +1,13 @@
 // Bakes the table's lights into assets/images/table/, each once per cloth and in the cloth's own light: the two that
-// say whose turn it is, and the carved suit's; and once for all of them the light in that suit's groove.
+// say whose turn it is, and the carved suit's; and once for all of them the light in that suit's groove, and each suit as a
+// royal straight presses it in, with the light in its own.
 //
 //   node scripts/bake-table-light.mjs
 import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FeltGradients, over, TableLook } from "../lib/tokens.ts";
+import { FeltGradients, over, RoyalFx, TableLook } from "../lib/tokens.ts";
 import { suitMarksPath } from "../components/cardFaceModel.ts";
 import { GROOVE_PIXELS, SUIT_GLOW } from "../components/table/clothRect.ts";
 
@@ -27,14 +28,17 @@ const SUIT = { w: 185, h: 199, tint: 0.5, strength: 0.7, soft: 6.5 };
 /** The groove's light, widest and faintest first: how wide it is drawn, how far it falls into the cloth and how bright, and under it the shade of the lip it is pressed under. */
 const GROOVE = { shade: { wide: 2.6, soft: 0.9, strength: 0.42, up: 1.7 }, lights: [{ wide: 11, soft: 5, strength: 0.42 }, { wide: 4.4, soft: 1.5, strength: 0.6 }, { wide: 1.9, soft: 0.35, strength: 1 }] };
 
+/** A royal straight's suit laid into the cloth: lit along its foot, and under the shade of the cloth's edge at its head. */
+const INLAY = { lit: 0.16, deep: 0.45, edge: { wide: 9, soft: 3.5, strength: 0.55, down: 2.5 } };
+
 /** A canvas as large as the suit with `SUIT_GLOW` round it, scaled to the suit's own path. */
-function onSuit(pixels, draw) {
+function onSuit(pixels, draw, of = "spades") {
   const { w, h } = SUIT;
   const surface = CK.MakeSurface((w + 2 * SUIT_GLOW) * pixels, (h + 2 * SUIT_GLOW) * pixels);
   const canvas = surface.getCanvas();
   canvas.clear(CK.TRANSPARENT);
   canvas.scale(pixels, pixels);
-  const suit = CK.Path.MakeFromSVGString(suitMarksPath("spades", [{ x: 0, y: 0, size: 100, flipped: false }]));
+  const suit = CK.Path.MakeFromSVGString(suitMarksPath(of, [{ x: 0, y: 0, size: 100, flipped: false }]));
   const [x0, y0, x1, y1] = suit.getBounds();
   const [kx, ky] = [w / (x1 - x0), h / (y1 - y0)];
   canvas.translate(SUIT_GLOW - x0 * kx, SUIT_GLOW - y0 * ky);
@@ -53,7 +57,7 @@ const bakeSuit = (lit) =>
     canvas.drawPath(suit, light);
   });
 
-const bakeGroove = () =>
+const bakeGroove = (colour, of) =>
   onSuit(GROOVE_PIXELS, (canvas, suit, unit) => {
     const run = ({ wide, soft, strength }, colour) => {
       const paint = new CK.Paint();
@@ -70,12 +74,35 @@ const bakeGroove = () =>
     canvas.translate(0, -shade.up / unit);
     run(shade, "#000000");
     canvas.restore();
-    for (const light of lights) run(light, over(TableLook.lamp, "#FFFFFF", 0.35));
-  });
+    for (const light of lights) run(light, colour);
+  }, of);
+
+const bakeInlay = (colour, of) =>
+  onSuit(GROOVE_PIXELS, (canvas, suit, unit) => {
+    const [x0, y0, , y1] = suit.getBounds();
+    const fill = new CK.Paint();
+    fill.setAntiAlias(true);
+    fill.setShader(CK.Shader.MakeLinearGradient([x0, y0], [x0, y1], [rgba(over(colour, "#000000", INLAY.deep), 1), rgba(over(colour, "#FFFFFF", INLAY.lit), 1)], null, CK.TileMode.Clamp));
+    canvas.drawPath(suit, fill);
+    const { wide, soft, strength, down } = INLAY.edge;
+    const edge = new CK.Paint();
+    edge.setAntiAlias(true);
+    edge.setStyle(CK.PaintStyle.Stroke);
+    edge.setStrokeWidth(wide / unit);
+    edge.setColor(rgba("#000000", strength));
+    edge.setMaskFilter(CK.MaskFilter.MakeBlur(CK.BlurStyle.Normal, soft / unit, true));
+    canvas.clipPath(suit, CK.ClipOp.Intersect, true);
+    canvas.translate(0, down / unit);
+    canvas.drawPath(suit, edge);
+  }, of);
 
 const rgba = (hex, a) => CK.Color(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), a);
 
-writeFileSync(path.join(OUT, "light_groove.webp"), bakeGroove().encodeToBytes(CK.ImageFormat.WEBP, 82));
+writeFileSync(path.join(OUT, "light_groove.webp"), bakeGroove(over(TableLook.lamp, "#FFFFFF", 0.35)).encodeToBytes(CK.ImageFormat.WEBP, 82));
+for (const [of, { deep }] of Object.entries(RoyalFx.suits)) {
+  writeFileSync(path.join(OUT, `royal_${of}.webp`), bakeInlay(deep, of).encodeToBytes(CK.ImageFormat.WEBP, 82));
+  writeFileSync(path.join(OUT, `outline_${of}.webp`), bakeGroove(over(RoyalFx.gold, "#FFFFFF", 0.25), of).encodeToBytes(CK.ImageFormat.WEBP, 78));
+}
 for (const [felt, [lit]] of Object.entries(FeltGradients)) {
   writeFileSync(path.join(OUT, `light_suit_${felt}.webp`), bakeSuit(lit).encodeToBytes(CK.ImageFormat.WEBP, 88));
   for (const [name, { w, h, warm, strength, narrow }] of Object.entries(LIGHTS)) {

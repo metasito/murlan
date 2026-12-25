@@ -300,6 +300,16 @@ export const BombFx = {
   pieceLifeSec: [0.8, 1.25],
 } as const;
 
+/** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
+const ROYAL_SUITS = {
+  spades: { deep: '#17181F', piece: '#2B2E3A' },
+  hearts: { deep: '#C8180E', piece: '#EE2A1F' },
+  clubs: { deep: '#17181F', piece: '#2B2E3A' },
+  diamonds: { deep: '#C8180E', piece: '#EE2A1F' },
+} as const;
+/** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
+export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], gold: '#FFC31F', suits: ROYAL_SUITS } as const;
+
 /** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
 export const SuitPieces = {
   thrown: 26,
@@ -723,7 +733,7 @@ export const Motion = {
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
   /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, and its word from its lead to its end. */
-  landing: { breath: 280, groove: 480, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  landing: { breath: 280, groove: 480, royal: 1000, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The seat's light spreading as its player comes down to one card, once. */

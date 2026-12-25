@@ -23,6 +23,7 @@ import { readFlightFromDom } from "./flightTrace";
 import type { Card, Combination, LastMove } from "@/lib/game/gameEngine";
 import { CARD_W, CARD_H, cardRadius } from "@/components/cardFaceModel";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
+import { playGrade } from "@/lib/playGrade";
 import { bombDark, isGrandTier, knockOf, landingTier, LAND_WOBBLE_MS, landWobble, playForce, throwHeight, type PlayForce } from "@/components/impact";
 import { comboKey } from "@/components/passes";
 import { moveSince } from "@/lib/game/moves";
@@ -208,10 +209,11 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
     return { transform: [{ scale: w.scale }, { rotate: `${w.rot}deg` }] };
   });
 
-  const darkens = armed !== null && isGrandTier(armed.force) && !still && !spec.catchUp;
+  const run = armed === null || isGrandTier(armed.force) ? 0 : armed.landing.grade.run;
+  const darkens = armed !== null && (isGrandTier(armed.force) || run === 3) && !still && !spec.catchUp;
   const { contact } = spec;
   useAnimatedReaction(
-    () => (darkens ? bombDark(clock.elapsed.value, contact) : -1),
+    () => (darkens ? bombDark(clock.elapsed.value, contact, run) : -1),
     (now, was) => {
       if (now >= 0 && now !== was) dark.set(now);
     }
@@ -716,11 +718,13 @@ export function usePileFlight({
       closesRound: roundOver,
     };
     const climbs = (combo.type === "straight" || combo.type === "royal_straight") && !spec.catchUp && !reduceMotion;
-    moment({ kind: "landing", ...landed, ...(climbs && { stepMs: throwStaggerMs(false, spec.native) }) });
+    const grade = playGrade(combo);
+    moment({ kind: "landing", ...landed, grade, ...(climbs && { stepMs: throwStaggerMs(false, spec.native) }) });
 
     const landing: LandingPayload = {
       by: lastPlayedBy,
       tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),
+      grade,
       cards: thrown.cards.length,
       span: 2 * reach,
       x: thrown.pile.x + at,

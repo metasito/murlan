@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { playWordPose, isGrandTier } from "@/components/impact";
@@ -8,51 +8,63 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { COMBO_NAME_KEYS } from "@/lib/comboName";
 import type { CombinationType } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { usePicture } from "@/lib/pictures";
+import { fetchPictures, usePicture } from "@/lib/pictures";
+import type { PlayGrade } from "@/lib/playGrade";
 import { Layer, Motion } from "@/lib/theme";
 import { ClothWord } from "./clothWord";
-import { BOMB_ART, ROYAL_ART } from "./tableArt";
+import { BOMB_ART, LONG_RUN_ART, playPictures, ROYAL_ART, RUN_COUNT_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingClock } from "./useLandingReaction";
 
 const WORD_FOR = Motion.landing.word.end;
 /** What a word set in letters is drawn at, a share of its picture's height. */
 const PLAIN = 0.6;
+/** A run's count is this share of a word's height, and stands this share of its own width past its cards' end. */
+const COUNT = { h: 0.62, past: 0.5 };
 
 type Named = "bomb" | "royal_straight";
 const ART = { bomb: BOMB_ART, royal_straight: ROYAL_ART };
+/** A play by name, or a run by its length. */
+export type Stamped = Named | number;
 
-/** The word a play is stamped with, or null for one that has none. */
-export const playWordOf = (type: CombinationType | undefined): Named | null => (type === "bomb" || type === "royal_straight" ? type : null);
+/** What a play is stamped with, or null for one that has nothing. */
+export const playWordOf = (type: CombinationType | undefined, grade: PlayGrade | null): Stamped | null =>
+  type === "bomb" || type === "royal_straight" ? type : grade && grade.run >= 2 ? grade.cards : null;
 
-/** A bomb's or a royal straight's name, stamped over the foot of its cards as they land. The word outlasts its `play`, whose answer may land under it. */
-export function PlayWord({ play, at, landing }: { play: Named | null; at: WordPlace; landing: SharedValue<LandingSignal> }) {
+/** A bomb's, a royal straight's or a long run's name, stamped over the foot of its cards as they land; a run of seven to nine has its count alone, at its cards' end. It outlasts its `play`, whose answer may land under it. */
+export function PlayWord({ play, at, landing }: { play: Stamped | null; at: WordPlace; landing: SharedValue<LandingSignal> }) {
   const { t, locale } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const { elapsed } = useLandingClock(landing, WORD_FOR, (l) => {
     "worklet";
-    return isGrandTier(l.tier) && !l.catchUp;
+    return (isGrandTier(l.tier) || l.grade.run >= 2) && !l.catchUp;
   });
-  const style = useAnimatedStyle(() => {
-    const { opacity, scale } = playWordPose(elapsed.value, reduceMotion);
-    return { opacity, transform: [{ scale }] };
-  });
+  useEffect(() => fetchPictures(playPictures(locale)), [locale]);
   const [word, setWord] = useState(play ?? "bomb");
   if (play !== null && play !== word) setWord(play);
-  const { art, aspect } = ART[word][locale];
-  const w = Math.min(at.h * aspect, (at.h * PLAY_WORD.w) / PLAY_WORD.h);
+  const counted = typeof word === "number" && word in RUN_COUNT_ART;
+  const { art, aspect } = typeof word === "number" ? (RUN_COUNT_ART[word] ?? LONG_RUN_ART[locale][word]!) : ART[word][locale];
+  const most = counted ? COUNT.h : 1;
+  const w = Math.min(most * at.h * aspect, (at.h * PLAY_WORD.w) / PLAY_WORD.h);
   const h = w / aspect;
+  const { centreX } = at;
+  const style = useAnimatedStyle(() => {
+    const { opacity, scale } = playWordPose(elapsed.value, reduceMotion);
+    const { x, span } = landing.value;
+    return { opacity, transform: [{ translateX: counted ? x + span / 2 + (COUNT.past - 0.5) * w - centreX : 0 }, { scale }] };
+  });
   const { asked, missing, onError, onLoad } = usePicture(art());
+  const name = typeof word === "number" ? (counted ? `${word}` : `${t(COMBO_NAME_KEYS.straight)} ${word}`) : t(COMBO_NAME_KEYS[word]);
   return (
     <View pointerEvents="none" style={[styles.at, { left: at.centreX - w / 2, top: at.y + at.h - h }]} {...a11yHidden()}>
       {missing && (
         <Animated.View testID="bomb-word-plain" style={[StyleSheet.absoluteFill, styles.plain, style]}>
-          <ClothWord mine numberOfLines={1} scale={(PLAIN * at.h) / PLAY_WORD.h} height={h}>
-            {t(COMBO_NAME_KEYS[word])}
+          <ClothWord mine numberOfLines={1} scale={(PLAIN * most * at.h) / PLAY_WORD.h} height={h}>
+            {name}
           </ClothWord>
         </Animated.View>
       )}
-      <Animated.Image key={`${word}${asked}`} onError={onError} onLoad={onLoad} testID={word === "bomb" ? "bomb-word" : "royal-word"} source={art()} resizeMode="stretch" style={[{ width: w, height: h }, style]} />
+      <Animated.Image key={`${word}${asked}`} onError={onError} onLoad={onLoad} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : "run-word"} source={art()} resizeMode="stretch" style={[{ width: w, height: h }, style]} />
     </View>
   );
 }

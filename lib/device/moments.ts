@@ -1,6 +1,7 @@
 import type { Bus } from "./audioShared";
 import type { PulseStrength, TapHaptic } from "./hapticsEngine";
 import type { SoundId } from "./soundAssets";
+import type { PlayGrade } from "../playGrade";
 
 type Outcome = "won" | "lost" | "neutral" | "draw";
 type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull" | "opening" | "invited";
@@ -35,6 +36,8 @@ export interface Landing {
   closesRound?: boolean;
   /** A straight's cards touch down this far apart, the last on the landing itself. */
   stepMs?: number;
+  /** How long a run it is, and of which one suit. */
+  grade?: PlayGrade;
 }
 
 export interface PulseStep {

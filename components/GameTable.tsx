@@ -137,6 +137,8 @@ import { topPlay } from "@/components/table/trick";
 import { HeldCardArt, warmCardArt } from "@/components/CardView";
 import { BombFlash } from "@/components/table/bombFlash";
 import { PlayWord, playWordOf } from "@/components/table/playWord";
+import { isGrandTier } from "@/components/impact";
+import { playGrade } from "@/lib/playGrade";
 import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
 import { LastSeconds } from "@/components/table/keyClock";
 import { YourTurn } from "@/components/table/yourTurn";
@@ -555,6 +557,7 @@ export function GameTable({
   );
   const canPass = passKey === "pass";
   const { lastPlayedCombination, openingCard } = gameState;
+  const grade = lastPlayedCombination && playGrade(lastPlayedCombination);
   const facts = React.useMemo<TableFacts>(
     () => ({
       hand: sortedHand,
@@ -1178,9 +1181,9 @@ export function GameTable({
             <TurnLight places={layout.turnLight} on={lightOn} lasts={lasts} />
           </TablePicture>
           <ClothDark dark={clothDark} />
-          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} />
+          <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={playWordOf(top?.combo.type) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
           {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
         </Animated.View>
       </Animated.View>
@@ -1609,7 +1612,7 @@ export function GameTable({
         </Animated.View>
 
 
-        <PlayWord play={playWordOf(lastPlayedCombination?.type)} at={layout.playWord} landing={landingSignal} />
+        <PlayWord play={playWordOf(lastPlayedCombination?.type, grade)} at={layout.playWord} landing={landingSignal} />
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray, podiumNow ? standsOf(podiumNow) : undefined)}</A11yVeil>
 

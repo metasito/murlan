@@ -5,6 +5,7 @@
 
 import type { Combination } from "@/lib/game/gameEngine";
 import { LANDING_PULSES } from "../lib/device/moments.ts";
+import type { RunGrade } from "../lib/playGrade";
 import { Motion } from "../lib/tokens.ts";
 
 // ─── Flight and impact timing ─────────────────────────────────────────────────
@@ -99,7 +100,7 @@ export function landingTier(input: {
   /** The viewer won what this landing closes: the match when `matchOver`, else the round. A pending outcome is not a win. */
   viewerWon: boolean;
 }): ImpactTier {
-  if (isBombTier(input.force) || !input.roundOver || !input.viewerWon) return input.force;
+  if (isGrandTier(input.force) || !input.roundOver || !input.viewerWon) return input.force;
   return input.matchOver ? "matchWon" : "roundWon";
 }
 
@@ -143,17 +144,24 @@ export function tableShake(elapsedMs: number, tier: ImpactTier): TableShake {
   return { x, y, rot, scale: 1 + near };
 }
 
-const { breath: BREATH_FOR, groove: GROOVE_FOR, bombLight: BOMB_LIGHT_FOR, word: WORD } = Motion.landing;
+const { breath: BREATH_FOR, groove: GROOVE_FOR, royal: ROYAL_FOR, bombLight: BOMB_LIGHT_FOR, word: WORD } = Motion.landing;
 
 /** How much larger than the carved suit a grand play presses it into the cloth, and in how long. */
 const PRESSED = { bomb: 1.35, royal: 1.6, from: 0.25, ms: 120 };
 
+/** The light of a run by its grade, where that is more than its rung's. */
+const RUN_LIGHT = [0, 0, 0.68, 0.8] as const;
+function lightOf(tier: ImpactTier, run: RunGrade): number {
+  "worklet";
+  return Math.max(LADDER[tier].light, RUN_LIGHT[run]);
+}
+
 /** The carved suit's light `elapsedMs` after a landing: a swell as bright as the play is strong, or the whole suit pressed large into the cloth. */
-export function landingLight(elapsedMs: number, tier: ImpactTier): { opacity: number; scale: number } {
+export function landingLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0): { opacity: number; scale: number } {
   "worklet";
   const grand = isGrandTier(tier);
   const left = 1 - Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : BREATH_FOR));
-  const { light } = LADDER[tier];
+  const light = lightOf(tier, run);
   if (left === 0) return { opacity: 0, scale: 1 };
   if (grand) {
     const over = PRESSED.from * Math.pow(1 - Math.min(1, elapsedMs / PRESSED.ms), 2);
@@ -162,22 +170,56 @@ export function landingLight(elapsedMs: number, tier: ImpactTier): { opacity: nu
   return { opacity: light * Math.pow(left, 1.6), scale: 1.03 - 0.06 * left };
 }
 
-/** How wide the lit groove stands as a play lands, 1 the carved suit itself: out from under a play that would cover it. A grand play's runs on over the cloth. */
+/** How wide the lit groove stands as a play lands, 1 the carved suit itself: out from under a play that would cover it. */
 const GROOVE_AT: Partial<Record<ImpactTier, number>> = { triple: 1.12, straight: 1.32, roundWon: 1.12, matchWon: 1.32 };
-const GROOVE = { least: 0.62, held: 0.3, press: 0.86, pressMs: 90, runs: { bomb: 2.5, royal: 2.9 } };
+const GROOVE = { least: 0.62, held: 0.3, press: 0.86, pressMs: 90 };
+/** A run's light goes round with its cards, from the first to the last. */
+const RUN_LIT_MS = 180;
 
-/** The light in the carved suit's groove `elapsedMs` after a landing: it leaps to the play's own strength, stands a moment and sinks back; out of a grand play it swells large over the cloth. */
-export function grooveLight(elapsedMs: number, tier: ImpactTier): { opacity: number; scale: number } {
+/** The light in the carved suit's groove `elapsedMs` after a landing: it leaps to the play's own strength, stands a moment and sinks back. `lit`: how much of it burns yet, from the left. */
+export function grooveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0): { opacity: number; scale: number; lit: number } {
   "worklet";
   const grand = isGrandTier(tier);
   const at = Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : GROOVE_FOR));
-  if (at === 1) return { opacity: 0, scale: 1 };
-  const { light } = LADDER[tier];
+  if (at === 1) return { opacity: 0, scale: 1, lit: 1 };
+  const light = lightOf(tier, run);
   const left = Math.min(1, (1 - at) / (1 - GROOVE.held));
   const opacity = (GROOVE.least + (1 - GROOVE.least) * light) * Math.pow(left, 1.4);
-  if (grand) return { opacity, scale: 1 + ((isBombTier(tier) ? GROOVE.runs.bomb : GROOVE.runs.royal) - 1) * (1 - Math.pow(1 - at, 2.2)) };
+  if (grand) return { opacity, scale: landingLight(elapsedMs, tier).scale, lit: 1 };
   const pressed = 1 - Math.pow(1 - Math.min(1, elapsedMs / GROOVE.pressMs), 2);
-  return { opacity, scale: (GROOVE_AT[tier] ?? 1) * (GROOVE.press + (1 - GROOVE.press) * pressed) };
+  return { opacity, scale: (run > 0 ? GROOVE_AT.straight! : (GROOVE_AT[tier] ?? 1)) * (GROOVE.press + (1 - GROOVE.press) * pressed), lit: run > 0 ? Math.min(1, elapsedMs / RUN_LIT_MS) : 1 };
+}
+
+/** The outline that runs over the cloth, from the groove to `rim`, where it meets the table's; `strong` as it sets out. */
+const WAVE = { from: 1.32, rim: 3.1, after: 90, out: 330, back: 200, strong: { run: 0.62, great: 0.8, grand: 0.95 } };
+
+/** The suit's outline on its way over the cloth `elapsedMs` after a landing: out of a grand play and a long run to the rim, and off it back into the groove for the longest runs. */
+export function waveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0): { opacity: number; scale: number } {
+  "worklet";
+  const { from, rim, after, out, back, strong } = WAVE;
+  if (isGrandTier(tier)) {
+    const at = Math.min(1, elapsedMs / BOMB_LIGHT_FOR);
+    return { opacity: strong.grand * Math.pow(1 - at, 1.3), scale: 1 + (rim - 1) * (1 - Math.pow(1 - at, 2)) };
+  }
+  const gone = elapsedMs - after;
+  const great = run === 3;
+  if (run < 2 || gone < 0 || gone >= out + (great ? back : 0)) return { opacity: 0, scale: 1 };
+  if (gone < out) {
+    const at = gone / out;
+    return { opacity: great ? strong.great * (1 - 0.6 * at) : strong.run * (1 - at), scale: from + (rim - from) * (1 - Math.pow(1 - at, 2)) };
+  }
+  const at = (gone - out) / back;
+  return { opacity: strong.great * (0.4 + 0.6 * at) * Math.min(1, (1 - at) * 4), scale: rim - (rim - from) * at * at };
+}
+
+/** The played suit pressed into the cloth by a royal straight, a longer one's larger, `elapsedMs` after it lands. */
+const ROYAL = { size: 1.3, more: 0.05, held: 0.45 };
+export function royalPress(elapsedMs: number, cards: number): { opacity: number; scale: number } {
+  "worklet";
+  const at = Math.min(1, elapsedMs / ROYAL_FOR);
+  if (at === 1) return { opacity: 0, scale: 1 };
+  const over = PRESSED.from * Math.pow(1 - Math.min(1, elapsedMs / PRESSED.ms), 2);
+  return { opacity: Math.min(1, (1 - at) / (1 - ROYAL.held)), scale: (ROYAL.size + ROYAL.more * Math.max(0, cards - 5)) * (1 + over) };
 }
 
 /** How strongly a landing raises the cloth's dust, 1 the most. */
@@ -186,10 +228,14 @@ export function dustOf(tier: ImpactTier): number {
   return LADDER[tier].dust;
 }
 
-/** How dark the cloth is while a bomb falls, and as it lifts again after `contact`. */
-export function bombDark(elapsedMs: number, contact: number): number {
+/** How much of a grand play's dark the cloth takes under the longest runs. */
+const RUN_DARK = 0.42;
+
+/** How dark the cloth is while a grand play or one of the longest runs falls, and as it lifts again after `contact`. */
+export function bombDark(elapsedMs: number, contact: number, run: RunGrade = 0): number {
   "worklet";
-  const { peak, clears } = Motion.landing.dark;
+  const { clears } = Motion.landing.dark;
+  const peak = Motion.landing.dark.peak * (run === 3 ? RUN_DARK : 1);
   if (elapsedMs < contact) return peak * Math.pow(elapsedMs / contact, 2);
   return peak * (1 - Math.min(1, (elapsedMs - contact) / clears));
 }

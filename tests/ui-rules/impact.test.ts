@@ -9,6 +9,8 @@ import {
   LAND_WOBBLE_MS,
   bombDark,
   playWordPose,
+  royalPress,
+  waveLight,
   dustOf,
   knockOf,
   grooveLight,
@@ -22,6 +24,7 @@ import {
   type PlayForce,
 } from "../../components/impact.ts";
 import { LANDING_PULSES } from "../../lib/device/moments.ts";
+import type { RunGrade } from "../../lib/playGrade.ts";
 import { Motion } from "../../lib/tokens.ts";
 import { blankComments, blankCommentsAndStrings } from "../helpers/sourceScan.ts";
 
@@ -288,10 +291,35 @@ test("every landing lights the carved suit's groove, the stronger the play the b
   });
   for (const tier of ["single", "pair"] as const) assert.equal(grooveLight(200, tier).scale, 1, `${tier}'s light runs in the groove itself`);
   assert.equal(grooveLight(Motion.landing.groove, "straight").opacity, 0);
-  for (const tier of ["bomb", "royal_straight"] as const) {
-    assert.equal(grooveLight(Motion.landing.bombLight, tier).opacity, 0);
-    assert.ok(grooveLight(300, tier).scale > 1.8 && grooveLight(300, tier).opacity > 0.4, `${tier} swells out of the cards while it is seen`);
-  }
+  assert.equal(grooveLight(Motion.landing.bombLight, "bomb").opacity, 0);
+});
+
+test("a run lights the groove from the left as its cards land, a longer one brighter, and the bomb brighter than any", () => {
+  assert.equal(grooveLight(0, "straight", 1).lit, 0);
+  assert.equal(grooveLight(Motion.landing.groove / 2, "straight", 1).lit, 1);
+  assert.equal(grooveLight(0, "bomb").lit, 1);
+  const lights = [grooveLight(0, "straight", 1), grooveLight(0, "straight", 2), grooveLight(0, "straight", 3), grooveLight(0, "bomb")];
+  lights.slice(1).forEach(({ opacity }, i) => assert.ok(opacity > lights[i].opacity, `${i}`));
+});
+
+test("the outline runs over the cloth off a run of seven and up and off a grand play, comes back off one of ten, and is gone before the play's word", () => {
+  const seen = (tier: ImpactTier, run: RunGrade) => Array.from({ length: Motion.landing.word.end }, (_, ms) => waveLight(ms, tier, run)).filter((w) => w.opacity > 0);
+  assert.equal(seen("pair", 0).length + seen("straight", 1).length, 0, "a short run's light stays in its groove");
+  const [long, great, bomb] = [seen("straight", 2), seen("straight", 3), seen("bomb", 0)];
+  const peak = (of: typeof long) => Math.max(...of.map((w) => w.opacity));
+  const reach = (of: typeof long) => Math.max(...of.map((w) => w.scale));
+  assert.ok(peak(long) < peak(great) && peak(great) < peak(bomb));
+  for (const lights of [long, great, bomb]) assert.ok(reach(lights) > 2.9);
+  assert.ok(long.at(-1)!.scale > 2.9, "it runs out at the rim");
+  assert.ok(great.at(-1)!.scale < 1.6, "it comes home");
+  for (const [tier, run] of [["straight", 2], ["straight", 3], ["bomb", 0], ["royal_straight", 1]] as const) assert.equal(waveLight(Motion.landing.royal, tier, run).opacity, 0);
+});
+
+test("a royal straight presses its suit in as large as it is long, longer than a bomb's light stands, and is over with its word", () => {
+  assert.ok(royalPress(200, 8).scale > royalPress(200, 5).scale);
+  assert.ok(royalPress(Motion.landing.bombLight, 5).opacity > 0);
+  assert.equal(royalPress(Motion.landing.royal, 13).opacity, 0);
+  assert.ok(Motion.landing.royal <= Motion.landing.word.end);
 });
 });
 

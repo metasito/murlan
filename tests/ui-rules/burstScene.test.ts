@@ -5,7 +5,7 @@ import { burstIdle, createBurstScene, landInto, stepBurst, throwInto } from "../
 import type { Landed } from "../../components/table/particles.ts";
 import { mulberry32 } from "../support/game.ts";
 
-const land = (tier: Landed["tier"]): Landed => ({ tier, cards: 4, x: 422, y: 175, w: 150, h: 88 });
+const land = (tier: Landed["tier"]): Landed => ({ tier, grade: { run: 0, cards: 4, suit: null }, cards: 4, x: 422, y: 175, w: 150, h: 88 });
 
 test("a scene with nothing flying is idle, a spawn wakes it, and a spent one leaves it idle", () => {
   const scene = createBurstScene();
