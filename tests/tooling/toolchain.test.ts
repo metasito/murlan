@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { marketplaces, missingPlugins, wantedPlugins } from "../../scripts/lib/claudePlugins.mjs";
 import { readStore, toolchainFindings } from "../../scripts/toolchain.mjs";
 
 const wantedBrowsers = [{ name: "chromium", revision: "1248" }, { name: "chromium-headless-shell", revision: "1248" }, { name: "ffmpeg", revision: "1013" }];
@@ -77,6 +78,7 @@ test("--inform exits 0 and says so when the check itself cannot run, as with no 
     mkdirSync(path.join(dir, "deploy"));
     cpSync(new URL("../../scripts/toolchain.mjs", import.meta.url), path.join(dir, "scripts", "toolchain.mjs"));
     cpSync(new URL("../../scripts/lib/entry.mjs", import.meta.url), path.join(dir, "scripts", "lib", "entry.mjs"));
+    cpSync(new URL("../../scripts/lib/claudePlugins.mjs", import.meta.url), path.join(dir, "scripts", "lib", "claudePlugins.mjs"));
     cpSync(new URL("../../deploy/runtime.json", import.meta.url), path.join(dir, "deploy", "runtime.json"));
     const run = (...args: string[]) => spawnSync(process.execPath, [path.join(dir, "scripts", "toolchain.mjs"), ...args], { encoding: "utf8", cwd: dir, timeout: 30_000 });
     const informed = run("--inform");
@@ -86,4 +88,18 @@ test("--inform exits 0 and says so when the check itself cannot run, as with no 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a plugin counts as installed for the whole machine or for this checkout, never for another folder", () => {
+  const installed = { plugins: { "a@m": [{ scope: "user" }], "b@m": [{ scope: "project", projectPath: "/repo" }], "c@m": [{ scope: "project", projectPath: "/other" }] } };
+  const missing = missingPlugins(["a@m", "b@m", "c@m", "d@m"], installed, "/repo");
+  assert.deepEqual(missing, ["c@m", "d@m"]);
+  assert.match(toolchainFindings({ ...asPinned, pluginsMissing: missing })[0]!.text, /c@m, d@m.*npm run setup -- --plugins/);
+});
+
+test("setup knows a marketplace for every plugin the settings turn on", () => {
+  const known = marketplaces(process.cwd()).map((repo) => repo.split("/")[1]);
+  const wanted = wantedPlugins(process.cwd());
+  assert.ok(wanted.length > 0, "the settings turn on no plugin");
+  assert.deepEqual(wanted.filter((id) => !known.includes(id.split("@")[1]!)), []);
 });

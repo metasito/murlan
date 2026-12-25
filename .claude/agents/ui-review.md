@@ -1,7 +1,7 @@
 ---
 name: ui-review
 description: Independent design review of a change a player can see, on captures of the running app (rule 55 of docs/agents/RULES.md). Give it the diff command, the capture paths and what each shows. Not for code correctness.
-tools: Read, Grep, Glob, Bash, Skill
+tools: Read, Grep, Glob, Bash
 model: opus
 effort: medium
 ---
@@ -11,8 +11,12 @@ Your prompt gives the command that prints the change, the captures (before and a
 and state it touches, stills and a frame sequence for anything that moves) and what was asked for.
 If a changed screen has no capture, say so first: a screen nobody looked at is not reviewed.
 
-If the `impeccable` skill is installed, run its `critique`, then its `audit` for an adaptive native
-app, and report through the format below. Otherwise do both passes yourself.
+Use the committed Impeccable skill as a delegated read-only run on a native app: read
+`.claude/skills/impeccable/reference/critique.md` (Assessment A), `critique-rubric.md` and
+`audit.native.md` beside it, and nothing else of the skill. When the prompt names a URL that serves the
+change, also run `.claude/skills/impeccable/scripts/impeccable detect --json --viewport 844x390 <url>`: it measures contrast
+and text size on the rendered page, and finds nothing in React Native source. The passes below add what
+only this game needs; report once, in the format at the end.
 
 **Critique: look before you read the code.** Open every capture. For each screen, answer:
 

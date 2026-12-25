@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { installedPlugins, missingPlugins, wantedPlugins } from "./lib/claudePlugins.mjs";
 import { isInvokedDirectly } from "./lib/entry.mjs";
 
 const FINGERPRINT_BYTES = 1 << 20;
@@ -20,10 +21,11 @@ const BROWSER_DIRS = { chromium: "chromium", "chromium-headless-shell": "chromiu
  *   browserState: (dir: string) => "present" | { aliasOf: string } | { copyOf: string } | "missing",
  *   dockerUp: boolean,
  *   unreadable?: Map<string, string>,
+ *   pluginsMissing?: string[],
  * }} facts
  * @returns {{ level: "error" | "warn", text: string }[]}
  */
-export function toolchainFindings({ node, wantNodeMajor, wantedBrowsers, browserState, dockerUp, unreadable = new Map() }) {
+export function toolchainFindings({ node, wantNodeMajor, wantedBrowsers, browserState, dockerUp, unreadable = new Map(), pluginsMissing = [] }) {
   const findings = [];
   if (Number(node.split(".")[0]) !== wantNodeMajor) {
     findings.push({ level: "error", text: `Node ${node} runs here; deploy/runtime.json and .node-version pin ${wantNodeMajor}. Tests and plants can pass here and fail in CI.` });
@@ -42,6 +44,7 @@ export function toolchainFindings({ node, wantNodeMajor, wantedBrowsers, browser
   }
   for (const [dir, why] of unreadable) findings.push({ level: "warn", text: `${dir} in the browser store cannot be read (${why}): it was left out of the comparison of builds.` });
   if (!dockerUp) findings.push({ level: "warn", text: "the docker daemon is not answering; e2e and the integration stack need it (start it by hand in a cloud container)." });
+  if (pluginsMissing.length > 0) findings.push({ level: "warn", text: `Claude Code plugins this repository uses are not installed here (${pluginsMissing.join(", ")}): \`npm run setup -- --plugins\`, then restart Claude Code.` });
   return findings;
 }
 
@@ -107,6 +110,7 @@ function report(inform) {
     wantedBrowsers: browsers.filter((b) => b.name in BROWSER_DIRS),
     browserState,
     unreadable,
+    pluginsMissing: missingPlugins(wantedPlugins(root), installedPlugins(), root),
     dockerUp: spawnSync("docker", ["info"], { stdio: "ignore", timeout: inform ? 2_000 : 15_000 }).status === 0,
   });
 }

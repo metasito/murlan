@@ -99,3 +99,8 @@ backups/
 # Per-ticket stream logs and the run's own report. Large, local, and never reviewed.
 .loop-logs/
 .loop-stop
+
+# Impeccable's run snapshots; its settings are committed
+/.impeccable/*
+!/.impeccable/config.json
+__pycache__/

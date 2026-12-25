@@ -52,8 +52,7 @@ Verify against source before changing any.
 ## Design
 
 A module offers decisions, not steps: when it offers steps, callers re-derive the decision and
-the copies drift. `docs/agents/RULES.md` 47–50 hold the line; the loop's review blocks a merge on
-a breach of 47–49.
+the copies drift (rules 47–50).
 
 ## Comments
 
@@ -64,13 +63,13 @@ authority. Name which of the four before you write it; if you cannot, it does no
 
 Never: restating the line below, or the history of a fix (rule 20).
 
-A change adding more comment lines than code is explaining itself instead of being clear.
-
 ## Working agreement
 
 - **Every change follows rules 54–57** (`docs/agents/RULES.md`): code is reviewed by an agent that did
   not write it, anything a player sees also by `ui-review`, a large job is planned whole and split
   across sub-agents, and tokens go to deciding, not finding.
+- **A plugin's skill works inside these rules** (superpowers, ponytail, mattpocock-skills): where they
+  disagree the rules win, and a skill never stops unattended work to ask.
 - **Design first** for anything touching storage, the socket protocol, or many files.
 - **Send independent commands together**: one `Bash` call joined by `&&`, or several tool calls
   in one message. Each turn re-reads the whole conversation; split only where a command needs the
