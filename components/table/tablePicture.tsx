@@ -3,25 +3,28 @@ import { Image, StyleSheet, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useDerivedValue, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
-import { clothOf, RIM_ART, SUIT_GLOW } from "./clothRect";
+import { clothCopyFor, clothOf, CLOTH_COPIES, RIM_ART, SUIT_GLOW, TABLE_ART, type ClothCopy } from "./clothRect";
 import { grooveLight, landingLight, royalPress, waveLight, type ImpactTier } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import type { TableFeltId } from "@/lib/cosmetics";
 import { useOwnedValue } from "@/lib/motion";
 import type { Suit } from "@/lib/game/gameEngine";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { usePicture } from "@/lib/pictures";
 import { webDeps } from "@/lib/platform";
+import { useBrought, useDensity } from "@/lib/sharp";
 import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
 import { useCloth } from "./cloth";
-import { CLOTH_ART, GROOVE_ART, ROYAL_SUIT_ART } from "./tableArt";
+import { GROOVE_ART, ROYAL_SUIT_ART, SUIT_LIGHT_ART, TABLE_COPIES } from "./tableArt";
+import { turnGlow } from "./turnGlow";
 import type { LandingSignal } from "./useFlightClock";
 import type { PlayGrade } from "@/lib/playGrade";
 import { useLandingClock } from "./useLandingReaction";
 import { boxStyle } from "@/components/boxStyle";
 
 /** The picture's size, and in it the rim, its left and top edges, and the carved suit's middle and size, all in the picture's own units. */
-const ART = { ...RIM_ART, w: 1000, h: 880, rimX: 212, rimY: 128, suitY: 136, suitW: 185, suitH: 199, suitGlow: SUIT_GLOW };
+const ART = { ...RIM_ART, ...TABLE_ART, suitY: 136, suitW: 185, suitH: 199, suitGlow: SUIT_GLOW };
 
 /** How wide the rim is of a table whose picture reaches `h` down from it. */
 export const rimWideFor = (h: number) => (h / (ART.h - ART.rimY)) * ART.rimW;
@@ -33,7 +36,11 @@ export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect;
   const unit = rim.w / ART.rimW;
   const corner = ART.corner * unit;
   const { room, cloth } = TablePlain[id];
-  const picture = CLOTH_ART[id].table();
+  const copies = TABLE_COPIES[id];
+  const fit = clothCopyFor(rim, useOrientedWindow(), useDensity());
+  const { of, picture: drawn } = useBrought<{ of: ClothCopy; picture: () => number }>({ of: fit, picture: copies[fit] }, { of: "whole", picture: copies.whole });
+  const picture = drawn();
+  const piece = CLOTH_COPIES[of];
   const { asked, onError } = usePicture(picture);
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: room }, rise]}>
@@ -44,7 +51,7 @@ export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect;
         source={picture}
         onError={onError}
         resizeMode="stretch"
-        style={[styles.at, { left: rim.x - ART.rimX * unit, top: rim.y - ART.rimY * unit, width: ART.w * unit, height: ART.h * unit }]}
+        style={[styles.at, { left: rim.x + (piece.x - ART.rimX) * unit, top: rim.y + (piece.y - ART.rimY) * unit, width: piece.w * unit, height: piece.h * unit }]}
         {...a11yHidden()}
       />
       {children}
@@ -62,10 +69,7 @@ const SPREAD = 0.35;
 /** The light that says whose turn it is: one glides to the seat `on` the move, and gives way to a warmer one under the viewer's hand. It spreads once at a seat that comes down to its last card, and only then moves on. */
 export function TurnLight({ places, on, lasts = "" }: { places: TableLayout["turnLight"]; on: FlyDirection | null; /** The seats that hold one card, a space between them. */ lasts?: string }) {
   const reduceMotion = usePrefersReducedMotion();
-  const art = CLOTH_ART[useCloth()];
-  const light = { seat: art.seat(), hand: art.hand() };
-  const seatLight = usePicture(light.seat);
-  const handLight = usePicture(light.hand);
+  const cloth = useCloth();
   const [lastOn, setLastOn] = useState(on ?? "bottom");
   if (on !== null && on !== lastOn) setLastOn(on);
   const home = places.top;
@@ -110,8 +114,8 @@ export function TurnLight({ places, on, lasts = "" }: { places: TableLayout["tur
   const handStyle = useAnimatedStyle(() => ({ opacity: hand.value }));
   return (
     <>
-      <Animated.Image key={`seat${seatLight.asked}`} onError={seatLight.onError} testID="turn-light" source={light.seat} resizeMode="stretch" style={[styles.at, boxStyle(home), seatStyle]} {...a11yHidden()} />
-      <Animated.Image key={`hand${handLight.asked}`} onError={handLight.onError} testID="hand-light" source={light.hand} resizeMode="stretch" style={[styles.at, boxStyle(places.bottom), handStyle]} {...a11yHidden()} />
+      <Animated.View testID="turn-light" style={[styles.at, boxStyle(home), turnGlow(cloth, "seat"), seatStyle]} />
+      <Animated.View testID="hand-light" style={[styles.at, boxStyle(places.bottom), turnGlow(cloth, "hand"), handStyle]} />
     </>
   );
 }
@@ -177,7 +181,7 @@ function RoyalSuit({ suit, box, landed }: { suit: Suit; box: { left: number; top
 export function ClothLight({ rim, landing, armed, deal, royal }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number }; /** The suit of the royal straight on the pile. */ royal: Suit | null }) {
   const reduceMotion = usePrefersReducedMotion();
   const answer = motionMs("tap", reduceMotion);
-  const light = CLOTH_ART[useCloth()];
+  const suitLight = SUIT_LIGHT_ART[useCloth()]();
   const ready = useOwnedValue(0);
   useAnimatedReaction(
     () => armed.value,
@@ -209,7 +213,7 @@ export function ClothLight({ rim, landing, armed, deal, royal }: { rim: Rect; la
       testID="suit-light-cloth"
       style={[styles.at, styles.clip, { ...boxStyle(cloth), borderTopLeftRadius: cloth.corner, borderTopRightRadius: cloth.corner }]}
     >
-      <Animated.Image testID="suit-light" source={light.suit()} resizeMode="stretch" style={[styles.at, box, style]} {...a11yHidden()} />
+      <Animated.Image testID="suit-light" source={suitLight} resizeMode="stretch" style={[styles.at, box, style]} {...a11yHidden()} />
       <Groove testID="suit-groove" picture={GROOVE_ART()} box={box} of={null} landed={landed} />
       {pressed && <RoyalSuit suit={pressed} box={box} landed={landed} />}
     </View>

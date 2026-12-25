@@ -1,0 +1,34 @@
+// The copy of a table's picture that a window is drawn from: enough pixels, no edge in sight, and no larger than it need be.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { clothCopyFor, CLOTH_COPIES, RIM_ART } from "../../components/table/clothRect.ts";
+import { tableLayout } from "../../components/tableLayout.ts";
+
+const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+const WINDOWS = [
+  { width: 568, height: 320, density: 2, copy: "whole" },
+  { width: 844, height: 390, density: 3, copy: "table" },
+  { width: 1920, height: 1080, density: 1, copy: "table" },
+  { width: 2560, height: 1440, density: 1, copy: "tableLarge" },
+  { width: 1440, height: 900, density: 2, copy: "tableLarge" },
+] as const;
+
+for (const { width, height, density, copy } of WINDOWS) {
+  test(`a table at ${width}x${height}, density ${density}`, () => {
+    const { rim } = tableLayout({ width, height, insets: NO_INSETS });
+    assert.equal(clothCopyFor(rim, { width, height }, density), copy);
+    assert.ok(CLOTH_COPIES[copy].px >= (rim.w / RIM_ART.rimW) * density);
+  });
+}
+
+test("the head of a table drawn past both sides of the window has a copy of its own", () => {
+  const window = { width: 1920, height: 1080 };
+  const w = window.width * 1.36;
+  const rim = { x: (window.width - w) / 2, y: 80, w, h: window.height };
+  assert.equal(clothCopyFor(rim, window, 1), "head");
+  assert.equal(clothCopyFor(rim, window, 2), "headLarge");
+});
+
+test("where only the whole picture reaches the window's edges, it is drawn", () => {
+  assert.equal(clothCopyFor({ x: 60, y: 200, w: 270, h: 640 }, { width: 390, height: 844 }, 3), "whole");
+});

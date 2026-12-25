@@ -12,7 +12,9 @@ owner asked for one simple table that adapts to every screen.
 
 1. The table is a rounded table in a dark room, seen from above: a metal rim, the cloth in the
    player's chosen colour, one carved suit. One still picture per colour,
-   `assets/images/table/cloth_*.webp`, loaded when that colour is on screen.
+   `assets/images/table/cloth_*.webp`, loaded when that colour is on screen, and pieces of it kept
+   sharper in `assets/images/table/sharp/`: `clothCopyFor` picks one by the window and its density,
+   and the whole picture stands until it is decoded. Rendered and finished by `scripts/art/table/`.
 2. `components/table/tablePicture.tsx` lays the room and the rounded cloth in plain colour under
    the picture, so the table stands before it loads and without it.
 3. `tableLayout`'s `rim` places it. The seats stand outside the rim, their hands on the cloth, and
