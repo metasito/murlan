@@ -12,5 +12,6 @@ export { QuickmatchScreen } from "./QuickmatchScreen";
 export { RankingScreen } from "./RankingScreen";
 export { RecoverScreen } from "./RecoverScreen";
 export { VerifyEmailScreen } from "./VerifyEmailScreen";
+export { SettingsModal } from "../SettingsModal";
 export { WaitingRoomScreen } from "./WaitingRoomScreen";
 export * as rooms from "../rooms/rooms";
