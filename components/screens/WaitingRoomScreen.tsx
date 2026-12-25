@@ -15,6 +15,7 @@ import { RoomSeatList } from "@/components/RoomSeatList";
 import { CodeKeys } from "@/components/rooms/CodeTiles";
 import { InviteSheet } from "@/components/rooms/InviteSheet";
 import { waitingLayout } from "@/components/rooms/placesLayout";
+import { useLinkWords } from "@/components/rooms/useLinkWords";
 import { RoomLine, RoomWords } from "@/components/rooms/RoomLine";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
 import { Leaves } from "@/components/rooms/leaving";
@@ -22,6 +23,7 @@ import { RoomStage, type StageAction } from "@/components/rooms/RoomStage";
 import { SwitchVisual } from "@/components/SwitchVisual";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
+import { usePresence } from "@/context/SocketContext";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { guardsRoomBack } from "@/context/onlineRouting";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
@@ -122,8 +124,10 @@ function CodeKey({ code, copied, k, box, onPress }: { code: string; copied: bool
 export function WaitingRoomScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { onlineIds } = usePresence();
   const { room, hasGame, isSpectator, leaveRoom, startGame, setRoomVisibility } = useOnlineRoom();
   const { connected, rejoinFailed, clearError } = useOnlineConnection();
+  const link = useLinkWords();
   const error = useServerError("room");
   const { notifyError } = useNotification();
 
@@ -262,7 +266,7 @@ export function WaitingRoomScreen() {
   const action: StageAction | null = starts
     ? {
         text: teamsNeedFour ? t("room.needsFour") : notEnoughPlayers ? t("room.waitingForPlayers") : t("room.startGame"),
-        hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : !connected ? t("onlineLobby.connecting") : undefined,
+        hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : (link.words ?? undefined),
         feedback: "medium",
         disabled: !canStart && !begun,
         note: coming(Enamel[canStart ? "gold" : "off"].ink),
@@ -271,7 +275,7 @@ export function WaitingRoomScreen() {
     : null;
   // Nothing to press under the places, so what is waited for stands there, large.
   const alone = !action && !!waitingFor && !hostIsWaiting;
-  const said = !connected ? "connecting" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor && !alone ? "waiting" : "kind";
+  const said = link.words ? "link" : unrecorded ? "unrecorded" : fillWithBots && hasEmptySeats ? "bots" : waitingFor && !alone ? "waiting" : "kind";
   const { k, top, code, share, bots } = layout;
   // Until somebody or a bot sits down there is no other way on.
   const botsNext = !fillWithBots && !canStart;
@@ -294,6 +298,7 @@ export function WaitingRoomScreen() {
             onInvite={showInvitePanel ? () => setInviting(true) : undefined}
             seeking={dealsItself && hasEmptySeats && !underway}
             linked={!dealsItself}
+            onlineIds={onlineIds}
           />
           <Leaves>
           {isHost && setting && !dealsItself ? (
@@ -319,17 +324,17 @@ export function WaitingRoomScreen() {
           ) : null}
           <RoomLine box={layout.line}>
             <View style={[styles.said, !layout.landscape && styles.saidUpright]}>
-              {said === "kind" || (dealsItself && said !== "connecting") ? <RoomWords k={k}>{formatText}</RoomWords> : null}
-              {said === "connecting" ? (
-                <RoomWords k={k} role="alert">{t("onlineLobby.connecting")}</RoomWords>
+              {said === "kind" || (dealsItself && said !== "link") ? <RoomWords k={layout.lineK}>{formatText}</RoomWords> : null}
+              {link.words ? (
+                <RoomWords k={layout.lineK} role="alert">{link.words}</RoomWords>
               ) : said === "unrecorded" ? (
-                <RoomWords k={k} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
+                <RoomWords k={layout.lineK} testID="bots-unrecorded-note" role="alert">{t("room.botsUnrecordedNote")}</RoomWords>
               ) : said === "bots" ? (
-                <RoomWords k={k}>{t(botBlurbKey(botPersonality))}</RoomWords>
+                <RoomWords k={layout.lineK}>{t(botBlurbKey(botPersonality))}</RoomWords>
               ) : said === "waiting" && waitingFor ? (
-                <RoomWords k={k} testID="room-waiting-for">{waitingFor}</RoomWords>
+                <RoomWords k={layout.lineK} testID="room-waiting-for">{waitingFor}</RoomWords>
               ) : (
-                <RoomKindNote visibility={room.visibility} k={k} />
+                <RoomKindNote visibility={room.visibility} k={layout.lineK} />
               )}
             </View>
           </RoomLine>

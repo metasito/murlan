@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hubLayout } from "../../components/rooms/hubLayout.ts";
-import { placeAt, waitingLayout } from "../../components/rooms/placesLayout.ts";
+import { placeAt, placesLayout, waitingLayout } from "../../components/rooms/placesLayout.ts";
 import { roomLayout, SEATS, seatX } from "../../components/rooms/roomLayout.ts";
 import type { Box } from "../../components/homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
@@ -91,6 +91,15 @@ test("the online room's places, lines and keys stand clear of each other and ins
       const { back, top, line, code, share, bots, action } = room;
       standClear(`${name} for ${count}${pairs ? " in teams" : ""}`, window, { back, top, line, code, share, bots, action, ...seats }, ["back", "code", "share", "bots", "action"]);
     }
+  }
+});
+
+test("the line under the places is read from as far off as the names over it, and has the height for one row", () => {
+  const SMALL = 16;
+  for (const { name, window } of named) {
+    const { line, lineK, places } = placesLayout(window, window.insets);
+    if (window.width >= 1024) assert.ok(SMALL * lineK >= places.nameSize, `${name}: the line is ${SMALL * lineK} beside names of ${places.nameSize}`);
+    assert.ok(line.h >= SMALL * lineK, `${name}: the line is taller than its box`);
   }
 });
 

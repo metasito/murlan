@@ -99,6 +99,7 @@ export function TableRoom({
         me={mode === "offline" && !user ? t("gameShared.you") : undefined}
         players={setup.players}
         gameMode={setup.gameMode}
+        pairNames={mode === "offline" ? [t("scorePill.us"), t("scorePill.them")] : undefined}
         box={room.seats}
         k={k}
         home={flight && { home: homeLayout(window, insets), hero: mode === "offline" }}

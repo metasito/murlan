@@ -48,6 +48,8 @@ export interface PlaceView {
   player?: { name: string; look: Figure; difficulty?: BotDifficulty };
   /** Under the portrait: the name, or what an empty place waits for. */
   words?: string;
+  /** Whoever sits here has lost their line: the frame goes dark, and they may still come back to it. */
+  away?: boolean;
   /** This place is kept for somebody. */
   held?: boolean;
   team?: Team;
@@ -80,7 +82,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const h = w * CARD_TALL;
   const at = placeAt(layout, slot, count, pairs);
   const { x, y, words: worded } = useLane(at);
-  const { player, words, held, team, press } = view;
+  const { player, words, held, team, press, away = false } = view;
   const { sunk, sink } = useSink(2 * layout.k);
   const still = seated || reduceMotion;
   const here = useOwnedValue(still ? 1 : 0);
@@ -140,7 +142,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       </Animated.View>
       {player ? (
         <Animated.View testID={view.testID && `${view.testID}-figure`} style={[StyleSheet.absoluteFill, portrait]} {...a11yHidden()}>
-          <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} />
+          <Portrait name={player.name} look={player.look} difficulty={player.difficulty} w={w} frameStyle={away ? styles.away : undefined} />
         </Animated.View>
       ) : (
         <Animated.View style={landed} {...a11yHidden()}>
@@ -258,7 +260,10 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
   );
 }
 
+const AWAY = 0.45;
+
 const styles = StyleSheet.create({
+  away: { opacity: AWAY },
   place: { position: "absolute", left: 0, top: 0, pointerEvents: "box-none" },
   face: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN, alignItems: "center", justifyContent: "center" },
   whole: { flex: 1 },

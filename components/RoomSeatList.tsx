@@ -7,7 +7,7 @@ import { figuresAt, TEAM_SLOTS } from "@/components/parts/figureModel";
 import { Slab } from "@/components/parts/Slab";
 import { KEY_W, KEY_WORDS, Places, type PlaceView } from "@/components/rooms/Places";
 import { waitingLayout } from "@/components/rooms/placesLayout";
-import { a11yHidden } from "@/lib/a11y";
+import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { useTextRoom } from "@/components/textRoom";
 import { tallRoom } from "@/components/textRoomModel";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -47,7 +47,11 @@ export interface RoomSeatListProps {
   seeking?: boolean;
   /** Friends close a chain between them. */
   linked?: boolean;
+  /** Those whose line is known to stand: friends alone, and the player. */
+  onlineIds?: ReadonlySet<string>;
 }
+
+const NOBODY: ReadonlySet<string> = new Set();
 
 /** The key about a player who has a word beside it. */
 const MORE_ASPECT = 1.5;
@@ -73,6 +77,7 @@ export function RoomSeatList({
   onInvite,
   seeking = false,
   linked = false,
+  onlineIds = NOBODY,
 }: RoomSeatListProps) {
   const { t } = useTranslation();
   // How far into this list's own lifetime the lapsed ones reach. The server
@@ -109,6 +114,13 @@ export function RoomSeatList({
     return () => clearTimeout(timer);
   }, [seatHolds, lapsedMs]);
 
+  // The room itself says nothing until it gives the seat up; a friend's line is known the moment it drops. Only one
+  // seen online here can be missed: presence tells of nobody but friends.
+  const [met, setMet] = useState<ReadonlySet<string>>(() => new Set());
+  const arrived = players.filter(({ userId }) => onlineIds.has(userId) && !met.has(userId));
+  if (arrived.length > 0) setMet(new Set([...met, ...arrived.map(({ userId }) => userId)]));
+  const gone = (userId: string) => met.has(userId) && !onlineIds.has(userId);
+
   const seatedRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     const seated = new Set(players.map((p) => `${p.seatIndex}:${p.userId}`));
@@ -132,76 +144,83 @@ export function RoomSeatList({
   const lookAt = (seat: number) => looks[known.findIndex((one) => one.seat === seat)];
   const size = Math.max(KEY_WORDS.floor, KEY_WORDS.size * k);
 
+  const lost = players.filter(({ userId }) => gone(userId)).map(({ username }) => `${username}: ${t("room.lineLost")}`);
+
   return (
-    <Places
-      layout={layout}
-      slots={teams ? TEAM_SLOTS : undefined}
-      pairs={teams}
-      seeking={seeking}
-      linked={linked}
-      places={seated.map((player, seatIndex): PlaceView => {
-        const heldFor = player
-          ? undefined
-          : (seatHolds ?? []).find((hold) => hold.seatIndex === seatIndex && hold.expiresInMs > lapsedMs)?.username;
-        const name = names[seatIndex];
-        const seat = {
-          id: `${seatIndex}:${player?.userId ?? (bots ? "bot" : "")}`,
-          testID: `room-seat-${seatIndex}`,
-          // The engine's own rule rather than a copy of it: a teams room of
-          // anything but four seats has no 2-v-2 to split into.
-          team: teamForSeat(seatIndex, maxSeats, mode) ?? undefined,
-        };
-        if (!player && bots && name) {
-          const { difficulty } = getBotPersonality(bots.personality);
-          const level = t(difficultyLabelKey(difficulty));
+    <>
+      <A11yStatus label={lost.join(". ")} />
+      <Places
+        layout={layout}
+        slots={teams ? TEAM_SLOTS : undefined}
+        pairs={teams}
+        seeking={seeking}
+        linked={linked}
+        places={seated.map((player, seatIndex): PlaceView => {
+          const heldFor = player
+            ? undefined
+            : (seatHolds ?? []).find((hold) => hold.seatIndex === seatIndex && hold.expiresInMs > lapsedMs)?.username;
+          const name = names[seatIndex];
+          const seat = {
+            id: `${seatIndex}:${player?.userId ?? (bots ? "bot" : "")}`,
+            testID: `room-seat-${seatIndex}`,
+            // The engine's own rule rather than a copy of it: a teams room of
+            // anything but four seats has no 2-v-2 to split into.
+            team: teamForSeat(seatIndex, maxSeats, mode) ?? undefined,
+          };
+          if (!player && bots && name) {
+            const { difficulty } = getBotPersonality(bots.personality);
+            const level = t(difficultyLabelKey(difficulty));
+            return {
+              ...seat,
+              player: { name, look: lookAt(seatIndex), difficulty },
+              words: name,
+              press: { label: t("lobby.difficultyA11yLabel", { name, difficulty: level }), words: level, feedback: "selection", onPress: () => bots.onChange(nextPersonality(bots.personality)) },
+            };
+          }
+          if (!player) {
+            return {
+              ...seat,
+              held: !!heldFor,
+              words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : undefined,
+              a11yLabel: heldFor ? undefined : t("room.waitingSeat"),
+              press: onInvite && !heldFor ? { label: t("room.invite"), words: t("room.invite"), onPress: onInvite } : undefined,
+            };
+          }
+          const hosts = hostUserId === player.userId;
+          const mine = player.userId === myUserId;
+          const words = player.username + (mine && !hosts ? t("room.youSuffix") : "");
+          const away = gone(player.userId);
+          const note = away ? t("room.lineLost") : hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
           return {
             ...seat,
-            player: { name, look: lookAt(seatIndex), difficulty },
-            words: name,
-            press: { label: t("lobby.difficultyA11yLabel", { name, difficulty: level }), words: level, feedback: "selection", onPress: () => bots.onChange(nextPersonality(bots.personality)) },
+            player: { name: player.username, look: lookAt(seatIndex) },
+            words,
+            away,
+            a11yLabel: note ? `${words}. ${note}` : words,
+            foot: (
+              <>
+                {note && (
+                  <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
+                    {note}
+                  </Text>
+                )}
+                {!mine && !isBotSeatKey(player.userId) && (
+                  <PlayerMenu
+                    player={{ id: player.userId, username: player.username }}
+                    menuStyle={styles.menu}
+                    opener={
+                      <Slab k={k} style={[styles.more, { width: note ? at.keyH * MORE_ASPECT : at.w * KEY_W, height: at.keyH }]}>
+                        <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
+                      </Slab>
+                    }
+                  />
+                )}
+              </>
+            ),
           };
-        }
-        if (!player) {
-          return {
-            ...seat,
-            held: !!heldFor,
-            words: heldFor ? t("room.seatHeldFor", { username: heldFor }) : undefined,
-            a11yLabel: heldFor ? undefined : t("room.waitingSeat"),
-            press: onInvite && !heldFor ? { label: t("room.invite"), words: t("room.invite"), onPress: onInvite } : undefined,
-          };
-        }
-        const hosts = hostUserId === player.userId;
-        const mine = player.userId === myUserId;
-        const words = player.username + (mine && !hosts ? t("room.youSuffix") : "");
-        const note = hosts ? t("room.hostBadge") + (mine ? t("room.youSuffix") : "") : undefined;
-        return {
-          ...seat,
-          player: { name: player.username, look: lookAt(seatIndex) },
-          words,
-          a11yLabel: note ? `${words}. ${note}` : words,
-          foot: (
-            <>
-              {note && (
-                <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
-                  {note}
-                </Text>
-              )}
-              {!mine && !isBotSeatKey(player.userId) && (
-                <PlayerMenu
-                  player={{ id: player.userId, username: player.username }}
-                  menuStyle={styles.menu}
-                  opener={
-                    <Slab k={k} style={[styles.more, { width: note ? at.keyH * MORE_ASPECT : at.w * KEY_W, height: at.keyH }]}>
-                      <Ionicons name="ellipsis-horizontal-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />
-                    </Slab>
-                  }
-                />
-              )}
-            </>
-          ),
-        };
-      })}
-    />
+        })}
+      />
+    </>
   );
 }
 

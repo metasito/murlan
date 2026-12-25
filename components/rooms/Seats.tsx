@@ -77,12 +77,6 @@ const KEY_PAD = 8;
 const NAME_APART = 2;
 const nameRoom = ({ w, gap }: SeatsBox) => w + gap - NAME_APART;
 
-/** Cut short, "Giocatore 2" and "Giocatore 3" read the same: its last word goes under the others where nothing else stands there. */
-const nameRows = (name: string, room: number, clear: boolean): string[] => {
-  const at = name.lastIndexOf(" ");
-  return !clear || at < 1 || nameFits(name, room) ? [name] : [name.slice(0, at), name.slice(at + 1)];
-};
-
 function wordsIn({ w }: SeatsBox, k: number, levels: readonly string[]): SeatWords {
   const letters = Math.max(...levels.map((level) => level.length));
   const large = Math.max(1, k);
@@ -218,13 +212,14 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
   const big = useAnimatedStyle(() => ({ opacity: flight && hero ? 1 - turned(beatAt(beat, flight.clock.get(), flight.heading.get())) : 0 }));
 
   const level = bot && t(difficultyLabelKey(bot.difficulty));
-  const rows = nameRows(called, nameRoom(box), !bot);
-  const longest = rows.reduce((a, b) => (b.length > a.length ? b : a));
+  // Cut short, "Giocatore 2" and "Giocatore 3" read the same.
+  const n = seat + 1;
+  const name = called === t("lobby.playerName", { n }) && !nameFits(called, nameRoom(box)) ? t("lobby.playerNameShort", { n }) : called;
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY - box.nameSize * 0.07, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
-        <Text numberOfLines={rows.length} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(longest, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
-          {rows.join("\n")}
+        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(name, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
+          {name}
         </Text>
       </View>
       {bot && (
@@ -297,6 +292,7 @@ export function Seats({
   me,
   players,
   gameMode,
+  pairNames,
   box,
   k,
   home,
@@ -306,6 +302,8 @@ export function Seats({
   me?: string;
   players: readonly PlayerSetupConfig[];
   gameMode: GameMode;
+  /** The first player's own pair and the other, where one of them is the viewer's. */
+  pairNames?: readonly [string, string];
   box: SeatsBox;
   k: number;
   /** Where they come from while the camera is on its way. */
@@ -346,7 +344,7 @@ export function Seats({
               key={seat}
               own={seat === 0}
               box={{ x: xOf(seat) - box.w / 2 - inset, y: box.labelY - inset, w: seatX(box, 1, true) - seatX(box, 0, true) + box.w + 2 * inset, h: box.y + box.keyY + box.keyH - box.labelY + 2 * inset }}
-              name={t("lobby.team", { team: teamForSeat(seat, count, gameMode) ?? "A" })}
+              name={pairNames?.[seat] ?? t("lobby.team", { team: teamForSeat(seat, count, gameMode) ?? "A" })}
               nameY={inset}
               k={k}
             />

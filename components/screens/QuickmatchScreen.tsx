@@ -4,11 +4,13 @@ import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { QuickRoom } from "@/components/rooms/QuickRoom";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
 import { useKeptStart, usePressedBefore, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
+import { useLinkWords } from "@/components/rooms/useLinkWords";
 import { useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 
 export function QuickmatchScreen() {
   const { quickmatch, leaveRoom } = useOnlineRoom();
   const error = useServerError("lobby");
+  const link = useLinkWords();
   const [landing] = useState(() => landingOf("online"));
   const [mode, setMode] = useState(landing?.draft.quick ?? FIRST_QUICK_MODE);
   const pressed = usePressedBefore(landing, (draft) => setMode(draft.quick));
@@ -26,6 +28,10 @@ export function QuickmatchScreen() {
 
   useKeptStart(pressed.start, true, search);
 
+  const start = () => {
+    if (link.silent) link.again();
+    search();
+  };
   const cancel = useCallback(() => {
     leaveRoom();
     setSearching(false);
@@ -39,7 +45,7 @@ export function QuickmatchScreen() {
 
   return (
     <RoomScreen>
-      <QuickRoom mode={mode} onMode={setMode} searching={searching && !error} refused={error?.text} onBack={back} onSearch={search} onCancel={cancel} />
+      <QuickRoom mode={mode} onMode={setMode} searching={searching && !error} refused={error?.text} link={link} onBack={back} onSearch={start} onCancel={cancel} />
     </RoomScreen>
   );
 }
