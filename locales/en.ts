@@ -185,7 +185,6 @@ export const en = {
   "recover.codePlaceholder": "Paste the code here",
   "recover.codeA11yLabel": "Reset code",
   "recover.newPasswordLabel": "New password",
-  "recover.resetSubmit": "Reset password",
   "recover.resetSaving": "Saving…",
   "recover.missingFields": "Enter the code and a new password",
   "recover.resetFailed": "The password could not be reset. Try again.",

@@ -132,11 +132,11 @@ export function RecoverScreen() {
           {errors.form && <FormNotice tone="error" text={errors.form} />}
           <AccountKeys>
             <MenuButton
-              label={reset.busy ? t("recover.resetSaving") : t("recover.resetSubmit")}
+              label={reset.busy ? t("recover.resetSaving") : t("common.save")}
               onPress={reset.submit}
               variant="primary"
               loading={reset.busy}
-              accessibilityLabel={t("recover.resetSubmit")}
+              accessibilityLabel={t("common.save")}
             />
             <FormLink label={t("recover.backToEmail")} onPress={() => { errors.dismiss(); setCode(""); setStep("request"); }} />
           </AccountKeys>

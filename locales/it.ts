@@ -178,7 +178,6 @@ export const it: Record<keyof typeof en, string> = {
   "recover.codePlaceholder": "Incolla qui il codice",
   "recover.codeA11yLabel": "Codice di reimpostazione",
   "recover.newPasswordLabel": "Nuova password",
-  "recover.resetSubmit": "Reimposta password",
   "recover.resetSaving": "Salvataggio…",
   "recover.missingFields": "Inserisci il codice e una nuova password",
   "recover.resetFailed": "Non è stato possibile reimpostare la password. Riprova.",

@@ -312,7 +312,7 @@ describe('app/recover', () => {
       fireEvent.changeText(screen.getByLabelText(locale['recover.newPasswordLabel']), 'a-new-password');
     });
     await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: locale['recover.resetSubmit'] }));
+      fireEvent.press(screen.getByRole('button', { name: locale['common.save'] }));
     });
 
     expect(accountCalls()).toContainEqual(['POST', '/api/auth/reset-password', {

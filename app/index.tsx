@@ -91,8 +91,8 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
   const { title, w } = layout.words;
   const fits = nameSize([said], { w, size: title });
-  // A long name goes over to a line of its own, as large as it fits there.
-  const size = fits >= title * INVITE_LEAST ? fits : Math.max(FontSize.xs, Math.min(title * INVITE_LEAST, nameSize([from], { w, size: title })));
+  // A long name goes over to a line of its own: the two stand in the height of a title.
+  const size = fits >= title * INVITE_LEAST ? fits : Math.max(FontSize.xs, nameSize([from], { w: w * NAME_SURE, size: title / 2 }));
   const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
   return (
     <>
@@ -459,6 +459,8 @@ const WORD_KEY_H = 38;
 /** The invitation keeps to one line down to this share of a title, and its spaces, in its own font size. */
 const INVITE_LEAST = 0.6;
 const INVITE_SPACE = 0.25;
+/** A name of capitals and digits is wider than its letters are counted. */
+const NAME_SURE = 0.88;
 /** Stands for the inviter in the sentence, so that a long name goes over to a line of its own. */
 const NAME_HERE = "\u0000";
 const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map((words) => words.trim());

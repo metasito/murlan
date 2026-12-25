@@ -194,7 +194,6 @@ export const sq: Record<keyof typeof en, string> = {
   "recover.codePlaceholder": "Ngjit kodin këtu",
   "recover.codeA11yLabel": "Kodi i rivendosjes",
   "recover.newPasswordLabel": "Fjalëkalimi i ri",
-  "recover.resetSubmit": "Rivendos fjalëkalimin",
   "recover.resetSaving": "Duke ruajtur…",
   "recover.missingFields": "Shkruaj kodin dhe një fjalëkalim të ri",
   "recover.resetFailed": "Fjalëkalimi nuk u rivendos dot. Provo sërish.",
