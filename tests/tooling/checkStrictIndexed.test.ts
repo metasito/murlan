@@ -13,10 +13,17 @@ import { REPO_ROOT, areasOf, runStrictIndexedCheck } from "../../scripts/checkSt
 // tsconfig `include` globs resolve relative to the config file's own
 // directory, so a scratch config has to live inside the repo — an OS temp
 // dir would resolve every include pattern against itself instead.
-function scratchConfig(name: string, contents: object): string {
-  const configPath = path.join(REPO_ROOT, name);
-  writeFileSync(configPath, JSON.stringify({ extends: "./tsconfig.json", ...contents }));
-  return configPath;
+function checkScratch(name: string, contents: object): { ok: boolean; message: string } {
+  const configPath = path.join(REPO_ROOT, `scratch.strictIndexed.${name}.json`);
+  writeFileSync(
+    configPath,
+    JSON.stringify({ extends: "./tsconfig.json", compilerOptions: { noUncheckedIndexedAccess: true }, ...contents })
+  );
+  try {
+    return runStrictIndexedCheck(configPath);
+  } finally {
+    rmSync(configPath, { force: true });
+  }
 }
 
 describe("noUncheckedIndexedAccess ratchet", () => {
@@ -41,72 +48,21 @@ describe("noUncheckedIndexedAccess ratchet", () => {
     assert.equal(ok, true, message);
   });
 
-  // Floor, part two: an empty include list must fail, not pass vacuously.
-  test("fails when the include list is empty", () => {
-    const configPath = scratchConfig("scratch.strictIndexed.empty.json", {
-      compilerOptions: { noUncheckedIndexedAccess: true },
-      include: [],
-    });
-    try {
-      const { ok, message } = runStrictIndexedCheck(configPath);
+  // Floor, part two: a config that checks nothing must fail, not pass vacuously. The excluded area
+  // is the most convincing of these: it is on disk, and tsc exits reporting nothing.
+  const vacuous: [string, string, object, RegExp][] = [
+    ["the include list is empty", "empty", { include: [] }, /include list is empty/],
+    ["an include area matches no files", "noMatch", { include: ["nowhere-under-this-repo/**/*.ts"] }, /matched no files/],
+    ["the config excludes every file in an area", "excluded", { include: ["server/**/*.ts"], exclude: ["server/**/*.ts"] }, /matched no files/],
+    ["tsc rejects the config outright", "broken", { extends: "./tsconfig.nonexistent.json", include: ["server/**/*.ts"] }, /tsc rejected the config/],
+  ];
+  for (const [name, file, contents, want] of vacuous) {
+    test(`fails when ${name}`, () => {
+      const { ok, message } = checkScratch(file, contents);
       assert.equal(ok, false);
-      assert.match(message, /include list is empty/);
-    } finally {
-      rmSync(configPath, { force: true });
-    }
-  });
-
-  // Floor, part two: an include list that names no real files — a moved or
-  // misspelled area — must fail the same way an empty list does.
-  test("fails when an include area matches no files", () => {
-    const configPath = scratchConfig("scratch.strictIndexed.noMatch.json", {
-      compilerOptions: { noUncheckedIndexedAccess: true },
-      include: ["nowhere-under-this-repo/**/*.ts"],
+      assert.match(message, want);
     });
-    try {
-      const { ok, message } = runStrictIndexedCheck(configPath);
-      assert.equal(ok, false);
-      assert.match(message, /matched no files/);
-    } finally {
-      rmSync(configPath, { force: true });
-    }
-  });
-
-  // Floor, part two: an area that exists on disk but that tsc compiles none
-  // of — an `exclude` that swallows it, an `include` glob that stops matching
-  // — is the vacuous pass in its most convincing costume. tsc exits reporting
-  // nothing, so only asking it what it would compile can tell the two apart.
-  test("fails when the config excludes every file in an area", () => {
-    const configPath = scratchConfig("scratch.strictIndexed.excluded.json", {
-      compilerOptions: { noUncheckedIndexedAccess: true },
-      include: ["server/**/*.ts"],
-      exclude: ["server/**/*.ts"],
-    });
-    try {
-      const { ok, message } = runStrictIndexedCheck(configPath);
-      assert.equal(ok, false);
-      assert.match(message, /matched no files/);
-    } finally {
-      rmSync(configPath, { force: true });
-    }
-  });
-
-  // Floor, part two: a config tsc cannot even read produces no path-prefixed
-  // diagnostic, so the scoping filter would drop every word of it.
-  test("fails when tsc rejects the config outright", () => {
-    const configPath = scratchConfig("scratch.strictIndexed.broken.json", {
-      extends: "./tsconfig.nonexistent.json",
-      compilerOptions: { noUncheckedIndexedAccess: true },
-      include: ["server/**/*.ts"],
-    });
-    try {
-      const { ok, message } = runStrictIndexedCheck(configPath);
-      assert.equal(ok, false);
-      assert.match(message, /tsc rejected the config/);
-    } finally {
-      rmSync(configPath, { force: true });
-    }
-  });
+  }
 
   // Floor, part two: a deliberately-added unchecked index in a ratcheted
   // area must fail the check, not slip past it.
@@ -122,17 +78,12 @@ describe("noUncheckedIndexedAccess ratchet", () => {
       path.join(fixtureDir, "unchecked.ts"),
       "export function readFirst(xs: number[]): number {\n  return xs[0] + 1;\n}\n"
     );
-    const configPath = scratchConfig("scratch.strictIndexed.newViolation.json", {
-      compilerOptions: { noUncheckedIndexedAccess: true },
-      include: [`${fixtureName}/**/*.ts`],
-    });
     try {
-      const { ok, message } = runStrictIndexedCheck(configPath);
+      const { ok, message } = checkScratch("newViolation", { include: [`${fixtureName}/**/*.ts`] });
       assert.equal(ok, false);
       assert.match(message, /unchecked\.ts/);
       assert.match(message, /error\(s\) under noUncheckedIndexedAccess/);
     } finally {
-      rmSync(configPath, { force: true });
       rmSync(fixtureDir, { recursive: true, force: true });
     }
   });

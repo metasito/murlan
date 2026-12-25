@@ -1,5 +1,5 @@
 // tools/loop/tests/ticker.test.ts
-import { test, describe } from "node:test";
+import { test, describe, type TestContext } from "node:test";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -17,17 +17,7 @@ const SHOW = `${ESC}[?25h`;
 
 const fake = (isTTY = true, columns: number | undefined = 80, rows = 40) => {
   const wrote: string[] = [];
-  return {
-    isTTY,
-    columns,
-    rows,
-    getColorDepth: () => 8,
-    write: (s: string) => {
-      wrote.push(s);
-      return true;
-    },
-    wrote,
-  };
+  return { isTTY, columns, rows, getColorDepth: () => 8, write: (s: string) => Boolean(wrote.push(s)), wrote };
 };
 const all = (out: { wrote: string[] }) => out.wrote.join("");
 /** Everything a terminal would not show: CSI and OSC sequences, and the carriage returns. */
@@ -36,48 +26,52 @@ const visible = (s: string) =>
     .replace(new RegExp(`${ESC}\\]8;;[^${BEL}]*${BEL}`, "g"), "")
     .replace(new RegExp(`${ESC}\\[[0-9;?]*[a-zA-Z]`, "g"), "")
     .replace(/\r/g, "");
+const last = (out: { wrote: string[] }) => visible(out.wrote.at(-1) ?? "");
 
 /** How many rows a write moves the cursor down: one per separator, none for the trailing `\r`. */
 const down = (s: string) => (s.match(/\r\n/g) ?? []).length;
 const up = (s: string) =>
   [...s.matchAll(new RegExp(`${ESC}\\[([0-9]+)A`, "g"))].reduce((n, m) => n + Number(m[1]), 0);
 
+/** A board on a fake terminal and a mocked clock, over a run directory of its own. */
+const board = (t: TestContext, out = fake()) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+  const err = fake(out.isTTY);
+  const dir = mkdtempSync(join(tmpdir(), "ticker-"));
+  const opened: string[] = [];
+  const copied: string[] = [];
+  const tick = ticker(out as never, err as never, (x: string) => opened.push(x), (x: string) => copied.push(x), dir);
+  t.after(() => {
+    tick.stop();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return { out, err, dir, tick, opened, copied, on: (file: string) => existsSync(join(dir, file)) };
+};
+
 describe("ticker", () => {
-  test("a phase opens as a block and closes as one finished row", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+  test("a phase opens as a block and closes as one finished row, in the state the caller gives it", (t) => {
+    const { out, tick } = board(t);
     tick.start("C");
     assert.match(visible(all(out)), /build/, "the open phase is on screen");
     tick.close();
     assert.match(visible(all(out)), /✓ {2}build/);
-  });
-
-  // The flicker, measured. Erasing and then drawing is two writes with an empty row between them,
-  // and at eight frames a second that blank is what a person sees.
-  test("a frame is one write, never an erase followed by a draw", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    ticker(out as never).start("C");
-    t.mock.timers.tick(1_200);
-    for (const w of out.wrote) {
-      if (w.includes(ERASE)) assert.ok(w.length > ERASE.length, `erase alone: ${JSON.stringify(w)}`);
-    }
+    tick.start("D");
+    tick.close("failed");
+    assert.match(visible(all(out)), /✗ {2}review/);
+    assert.ok(!all(out).includes(BEL), "a board with no ticket on it wrote a title");
   });
 
   // `[2K` clears the whole row the cursor sits on, so a row written and then erased is a row that
-  // was never on screen. The board rendered completely blank on exactly this.
-  test("every row is erased before its text, never after", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+  // was never on screen; and an erase in a write of its own is a blank a person sees as flicker.
+  test("every row is erased before its text, in the same write", (t) => {
+    const { out, tick } = board(t);
     tick.start("C");
     tick.said("building");
+    t.mock.timers.tick(1_200);
     for (const chunk of out.wrote) {
+      if (chunk.includes(ERASE)) assert.ok(chunk.length > ERASE.length, `erase alone: ${JSON.stringify(chunk)}`);
       for (const row of chunk.split("\r\n")) {
-        const erase = row.indexOf(ERASE);
-        if (erase === -1) continue;
-        const text = visible(row.slice(0, erase)).trim();
+        const text = visible(row.slice(0, Math.max(0, row.indexOf(ERASE)))).trim();
         assert.equal(text, "", `text written before its own erase: ${JSON.stringify(row)}`);
       }
     }
@@ -85,49 +79,36 @@ describe("ticker", () => {
 
   // Raw mode turns off the translation that would otherwise supply the carriage return, and
   // without it every row starts one indent further right than the last.
-  test("rows are joined with a carriage return, so the block does not walk right", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const err = fake();
-    const tick = ticker(out as never, err as never);
+  test("every newline has its carriage return, whichever way the line reached the terminal", (t) => {
+    const { out, err, tick } = board(t);
     tick.start("C");
-    // Every way a line reaches the terminal while the block is up: the block itself, a permanent
-    // line printed above it, a finished phase, and the child's mirrored stderr.
     tick.say("picking");
     tick.said("building");
     tick.warn("a warning");
     tick.close();
     for (const chunk of [...out.wrote, ...err.wrote]) {
-      const bare = chunk.split("\r\n").join("");
-      assert.ok(!bare.includes("\n"), `a bare newline in ${JSON.stringify(chunk)}`);
+      assert.ok(!chunk.replaceAll("\r\n", "").includes("\n"), `a bare newline in ${JSON.stringify(chunk)}`);
     }
   });
 
   // `[<n>A` counts rows. A frame that ends lower than it began walks down the screen one row a
   // frame until the whole terminal is phase lines.
   test("a frame moves the cursor down only by what the block grew", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+    const { out, tick } = board(t);
     tick.start("C");
     const first = down(out.wrote.at(-1) ?? "");
     out.wrote.length = 0;
-    let drift = 0;
     for (let i = 0; i < 20; i += 1) {
       t.mock.timers.tick(140);
       tick.call("Bash", `step ${i}`);
     }
-    for (const chunk of out.wrote) drift += down(chunk) - up(chunk);
-    const last = down(out.wrote.at(-1) ?? "");
-    assert.equal(drift, last - first, "the block walked down the screen a row at a time");
+    const drift = out.wrote.reduce((n, chunk) => n + down(chunk) - up(chunk), 0);
+    assert.equal(drift, down(out.wrote.at(-1) ?? "") - first, "the block walked down the screen a row at a time");
   });
 
   // A block that scrolls the terminal as it is drawn moves its own origin out from under the
   // next frame, and every frame after it erases the wrong rows.
-  // Collapsed as well as expanded. The collapsed block is nine rows whatever the window is, and
-  // the version of this test that only pressed `e` first passed against a collapsed branch that
-  // ignored `out.rows` entirely.
-  test("the block never grows taller than the window", (t) => {
+  test("the block never grows taller than the window, collapsed or expanded", (t) => {
     t.mock.timers.enable({ apis: ["setInterval", "Date"] });
     for (const rows of [6, 9, 12, 40]) {
       for (const expand of [false, true]) {
@@ -137,10 +118,7 @@ describe("ticker", () => {
         if (expand) tick.key("e");
         for (let i = 0; i < 60; i += 1) tick.call("Bash", `step ${i}`);
         tick.said("a sentence the session wrote");
-        assert.ok(
-          down(out.wrote.at(-1) ?? "") < rows,
-          `${expand ? "expanded" : "collapsed"} block filled a ${rows}-row window`,
-        );
+        assert.ok(down(out.wrote.at(-1) ?? "") < rows, `${expand ? "expanded" : "collapsed"} block filled a ${rows}-row window`);
       }
     }
   });
@@ -149,9 +127,7 @@ describe("ticker", () => {
   // wraps every row it draws and the cursor arithmetic never recovers. Below the width the layout
   // needs, there is no block to draw — only the append-only stream.
   test("a window too narrow to lay a row out in gets no block at all", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake(true, 24);
-    const tick = ticker(out as never);
+    const { out, tick } = board(t, fake(true, 24));
     tick.start("C");
     tick.said("building");
     t.mock.timers.tick(1_000);
@@ -164,15 +140,13 @@ describe("ticker", () => {
   // Eight identical repaints a second is eight chances to tear, and the block only moves when the
   // spinner turns or a second ticks.
   test("a redraw with nothing to change writes nothing", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+    const { out, tick } = board(t);
     tick.start("C");
-    // Said twice, not skipped twice: an empty string returns before `draw()` is even reached, so
-    // the comparison this test is named for would never have run.
+    // Said twice, not skipped twice: an empty string returns before `draw()` is even reached.
     tick.said("building");
     const after = out.wrote.length;
     tick.said("building");
+    tick.key("z");
     assert.equal(out.wrote.length, after, "an unchanged block must not be repainted");
     t.mock.timers.tick(REDRAW_MS - 1);
     assert.equal(out.wrote.length, after, "a sub-frame tick repainted an identical block");
@@ -180,131 +154,54 @@ describe("ticker", () => {
     assert.ok(out.wrote.length > after, "the spinner stopped turning");
   });
 
-  // It sits at the end of the spinner, blinking and jumping a column with every frame.
-  test("the cursor is hidden while the block is live and restored when it is not", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+  // An interval that outlives the run holds the event loop open, and a cursor left hidden outlives it too.
+  test("closing or stopping ends the redraw and gives the cursor back, and stopping twice is safe", (t) => {
+    const { out, tick } = board(t);
+    const quiet = (how: string) => {
+      assert.ok(all(out).lastIndexOf(SHOW) > all(out).lastIndexOf(HIDE), `${how} left the cursor hidden`);
+      const after = out.wrote.length;
+      t.mock.timers.tick(5_000);
+      assert.equal(out.wrote.length, after, `${how} left the redraw running`);
+    };
     tick.start("C");
     assert.ok(all(out).includes(HIDE), "the spinner must not blink a cursor at its own tail");
     tick.close();
-    assert.ok(all(out).lastIndexOf(SHOW) > all(out).lastIndexOf(HIDE), "a closed phase gives it back");
-  });
-
-  test("stop() restores the cursor, which is what the exit handler is for", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
-    tick.start("C");
+    quiet("close");
+    tick.start("D");
     tick.stop();
-    assert.ok(all(out).endsWith(SHOW), "an interrupted run must not leave the cursor hidden");
+    quiet("stop");
+    const after = out.wrote.length;
+    tick.stop();
+    tick.close();
+    assert.equal(out.wrote.length, after);
   });
 
-  // The trap: a console.log landing between two redraws leaves the tail of the block in front of
-  // it. Everything the loop prints goes through say(), which takes the block with it.
-  test("a line printed while a phase is open is not written into the block", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+  test("a line printed while a phase is open takes the block down in its own write, and the block comes back under it", (t) => {
+    const { out, tick } = board(t);
     tick.start("C");
     tick.say("something happened");
-    const said = out.wrote.find((w) => w.includes("something happened"));
-    assert.ok(said?.includes(ERASE), "say() must take the block down in its own write");
-    assert.ok(
-      said!.indexOf("something happened") > said!.lastIndexOf(ERASE),
-      "the message was written above the erase that was meant to clear the block",
-    );
+    const said = out.wrote.find((w) => w.includes("something happened")) ?? "";
+    assert.ok(said.includes(ERASE) && said.indexOf("something happened") > said.lastIndexOf(ERASE), JSON.stringify(said));
+    assert.match(visible(all(out)).split("something happened\n")[1] ?? "", /build/);
   });
 
-  test("the message keeps its own line and the block comes back under it", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+  // The child's stderr is the highest-volume writer there is. It goes to stderr, so the erase has
+  // to go out on the stream that owns the rows.
+  test("a warning erases the block and goes to stderr, ending its line whether or not it said to", (t) => {
+    const { out, err, tick } = board(t);
     tick.start("C");
-    tick.say("hello");
-    assert.match(visible(all(out)).split("hello\n")[1] ?? "", /build/);
-  });
-
-  // The child's stderr is mirrored while the block turns, and it is the highest-volume writer
-  // there is. It goes to stderr, so the erase has to go out on the stream that owns the rows.
-  test("a warning erases the block and goes to stderr, not stdout", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const err = fake();
-    const tick = ticker(out as never, err as never);
-    tick.start("C");
+    out.wrote.length = 0;
     tick.warn("a warning");
     assert.ok(!all(out).includes("a warning"), "a warning must not reach stdout");
-    assert.match(visible(all(err)), /a warning\n/);
     assert.ok(all(out).includes(ERASE), "warn() must take the block down before printing");
-    assert.match(visible(out.wrote.at(-1) ?? ""), /build/, "and redraw it after");
-  });
-
-  // A chunk with no trailing newline would otherwise share its row with the redrawn block, and
-  // the next erase takes the whole row.
-  test("a warning that does not end in a newline gets one", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const err = fake(false);
-    const tick = ticker(fake(false) as never, err as never);
-    tick.start("C");
-    tick.warn("no newline here");
-    assert.equal(all(err), "no newline here\n");
+    assert.match(last(out), /build/, "and redraw it after");
     tick.warn("already has one\n");
-    assert.equal(all(err), "no newline here\nalready has one\n");
+    assert.equal(all(err), "a warning\r\nalready has one\r\n");
   });
 
-  // Raw mode turns off the translation that supplies the carriage return, so a warning ending in a
-  // bare newline leaves the cursor at the column it ended on — and the block redrawn under it
-  // starts there too. The child's stderr is the highest-volume writer the board has.
-  test("and at a terminal it gets a carriage return with it", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const err = fake();
-    const tick = ticker(fake() as never, err as never);
-    tick.start("C");
-    tick.warn("no newline here");
-    assert.equal(all(err), "no newline here\r\n");
-  });
-
-  // The trap: an interval that outlives the run holds the event loop open and the loop never exits.
-  test("closing a phase stops the redraw", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
-    tick.start("C");
-    tick.close();
-    const after = out.wrote.length;
-    t.mock.timers.tick(5_000);
-    assert.equal(out.wrote.length, after, "a closed phase must not still be drawing");
-  });
-
-  test("stop() stops the redraw from an open phase too", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
-    tick.start("C");
-    tick.stop();
-    const after = out.wrote.length;
-    t.mock.timers.tick(5_000);
-    assert.equal(out.wrote.length, after);
-  });
-
-  test("stop() is safe to call twice, which an exit handler after a signal does", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
-    tick.start("C");
-    tick.stop();
-    const after = out.wrote.length;
-    tick.stop();
-    assert.equal(out.wrote.length, after);
-  });
-
-  // Two intervals drawing two different phases into one block is the state the old
-  // close-then-start ordering could leave behind, and it reads as the spinner flipping phases.
+  // Two intervals drawing two different phases into one block reads as the spinner flipping phases.
   test("starting a phase closes the one before it, and leaves only its own timer drawing", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
+    const { out, tick } = board(t);
     tick.start("C");
     tick.start("D");
     assert.match(visible(all(out)), /✓ {2}build/);
@@ -315,361 +212,191 @@ describe("ticker", () => {
     assert.doesNotMatch(drawn, /build {2}[0-9]/, "the closed phase's timer is still running");
   });
 
-  test("close on nothing open writes nothing", () => {
-    const out = fake();
-    ticker(out as never).close();
-    assert.equal(out.wrote.length, 0);
-  });
-
-  test("the state is the caller's, so a session that failed does not close on a tick", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
-    tick.start("C");
-    tick.close("failed");
-    assert.match(visible(all(out)), /✗ {2}build/);
-  });
-
-  // The trap: piped to a file or a CI log, cursor control is line noise. It is also the shape the
-  // whole module was built around — right in a terminal, in a pipe, and in a file.
+  // Piped to a file or a CI log, cursor control is line noise.
   test("not a terminal means no cursor control at all", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake(false);
-    const tick = ticker(out as never);
+    const { out, err, tick } = board(t, fake(false));
     tick.start("C");
     tick.call("Bash", "git push");
     t.mock.timers.tick(5_000);
     tick.say("hello");
+    tick.warn("a warning");
     tick.close();
-    const text = all(out);
-    assert.ok(!text.includes(ESC), "no escape sequences outside a terminal");
-    assert.ok(!text.includes("\r"), "no carriage returns outside a terminal");
-    assert.match(text, /hello\n/);
-    assert.match(text, /✓ {2}build/);
+    assert.doesNotMatch(all(out) + all(err), new RegExp(`[${ESC}\r]`));
+    assert.match(all(out), /hello\n/);
+    assert.match(all(out), /✓ {2}build/);
+    assert.equal(all(err), "a warning\n");
   });
 
-  // The trap: a row wider than the terminal wraps, and a carriage return then lands at the start
-  // of the last visual row — the erase misses every row above it and the screen fills with
-  // fragments of the block.
-  test("no row ever exceeds the terminal's width", (t) => {
+  // A row wider than the terminal wraps, and a carriage return then lands at the start of the last
+  // visual row — the erase misses every row above it and the screen fills with fragments.
+  test("no row exceeds the terminal's width, even one resized mid-run, and the clock is never what is cut", (t) => {
     t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    for (const columns of [40, 60, 80, 200]) {
+    const fits = (chunks: string[], columns: number) => {
+      for (const row of chunks.flatMap((chunk) => visible(chunk).split("\n"))) {
+        assert.ok([...row].length < columns, `wrote ${[...row].length} columns into a ${columns}-column terminal`);
+      }
+    };
+    for (const columns of [44, 60, 80, 200]) {
       const out = fake(true, columns);
       const tick = ticker(out as never);
       tick.start("C");
       tick.said("x".repeat(300));
       tick.call("Bash", "y".repeat(300));
-      for (const chunk of out.wrote) {
-        for (const row of visible(chunk).split("\n")) {
-          assert.ok(
-            [...row].length < columns,
-            `wrote ${[...row].length} columns into a ${columns}-column terminal`,
-          );
-        }
-      }
+      t.mock.timers.tick(252_000);
+      fits(out.wrote, columns);
+      assert.match(last(out), /4:12/);
+      out.columns = 42;
+      t.mock.timers.tick(140);
+      fits(out.wrote.slice(-1), 42);
+      assert.ok(tick.theme.width < 42, "the painter kept the width the terminal used to have");
+      tick.stop();
     }
+    const unsized = fake(true, undefined);
+    ticker(unsized as never).start("C");
+    assert.ok(unsized.wrote.length > 0, "a terminal that reports no width is assumed to be wide enough");
+  });
+});
+
+describe("keys", () => {
+  test("e swaps the summary for the stream, and back", (t) => {
+    const { out, tick } = board(t);
+    tick.start("C");
+    tick.call("Bash", "run the loop suite");
+    assert.doesNotMatch(last(out), /events/);
+    tick.key("e");
+    assert.match(last(out), /events/, "e did not expand anything");
+    tick.key("e");
+    assert.doesNotMatch(last(out), /events/, "e did not collapse again");
   });
 
-  // Clipping a whole row takes the timer off the end of it, and the timer is the one thing on the
-  // row a person is reading it for.
-  test("a narrow terminal loses the detail, never the elapsed time", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake(true, 44);
-    const tick = ticker(out as never);
+  // The key and the shell have to agree, and a stop asked for here has to survive this process
+  // dying before it acts on it — which is exactly what the file is for.
+  test("s writes the stop file and says so, and pressing it again takes it back", (t) => {
+    const { out, tick, on } = board(t);
     tick.start("C");
-    tick.said("x".repeat(200));
-    t.mock.timers.tick(252_000);
-    assert.match(visible(out.wrote.at(-1) ?? ""), /4:12/);
+    tick.key("s");
+    assert.ok(on(".loop-stop"), "s did not ask for a stop");
+    assert.match(last(out), /stopping after this/);
+    tick.key("s");
+    assert.ok(!on(".loop-stop"), "s did not take the stop back");
   });
 
-  // A window resized mid-run leaves a board wider than the terminal, and every row of it then
-  // wraps — which is the redraw broken for the rest of the night.
-  test("a window resized mid-run narrows the board with it", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake(true, 80);
-    const tick = ticker(out as never);
+  test("a stop file already on disk is reported as pending, not offered afresh", (t) => {
+    const { out, dir, tick } = board(t);
+    writeFileSync(join(dir, ".loop-stop"), "by hand\n");
+    tick.context({});
     tick.start("C");
-    out.columns = 50;
-    t.mock.timers.tick(140);
-    for (const row of visible(out.wrote.at(-1) ?? "").split("\n")) {
-      assert.ok([...row].length < 50, `${[...row].length} columns after the window went to 50`);
+    assert.match(last(out), /stopping after this/);
+  });
+
+  // The loop reads the stop with `existsSync`, so the disk is the only thing that decides. A
+  // directory where the file should be: both the write and the removal fail, and it is still a stop.
+  test("s reports the disk, not the press", (t) => {
+    const { out, dir, tick, on } = board(t);
+    mkdirSync(join(dir, ".loop-stop"));
+    tick.start("C");
+    tick.key("s");
+    tick.key("s");
+    assert.ok(on(".loop-stop"), "the fixture stopped being a stop");
+    assert.match(last(out), /stopping after this/, "the bar took the stop back while the loop will still stop");
+  });
+
+  test("k asks first, and only y parks", (t) => {
+    const { out, dir, tick, on } = board(t);
+    tick.context({ number: 1142 });
+    tick.start("C");
+    tick.key("k");
+    assert.match(last(out), /park this ticket\?/);
+    tick.key("e");
+    assert.ok(!on(".loop-park"), "a stray key parked the ticket");
+    tick.key("k");
+    tick.key("y");
+    assert.equal(readFileSync(join(dir, ".loop-park"), "utf8").trim(), "1142");
+    assert.match(last(out), /parking after this/);
+    tick.key("k");
+    assert.ok(!on(".loop-park"), "k did not take the park back");
+  });
+
+  test("o, l, t and c act on what the ticket was given, and on nothing before it was named", (t) => {
+    const { out, tick, opened, copied } = board(t);
+    tick.start("C");
+    tick.key("oltc");
+    assert.deepEqual([opened, copied], [[], []]);
+    tick.context({ number: 7, url: "https://x/1004", log: "l.jsonl", branch: "agent/7-x" });
+    tick.set({ session: "abc" });
+    // One chunk, four presses: raw flowing mode delivers whatever arrived in one read.
+    tick.key("oltc");
+    assert.deepEqual(opened, ["https://x/1004", "l.jsonl"]);
+    assert.deepEqual(copied, ["claude --resume abc --fork-session", "agent/7-x\nl.jsonl"]);
+    assert.match(visible(all(out)), /copied/);
+  });
+
+  test("a ticket's pull request stays on p across its next session, and not onto the next ticket", (t) => {
+    const { tick, opened } = board(t);
+    tick.start("C");
+    tick.context({ number: 7 });
+    tick.set({ pr: "https://x/pull/9" });
+    tick.context({ number: 7 });
+    tick.key("p");
+    tick.context({ number: 8 });
+    tick.key("p");
+    assert.deepEqual(opened, ["https://x/pull/9"]);
+  });
+
+  test("w ends a wait early, and the wait counts down in the title", async (t) => {
+    const { out, tick } = board(t);
+    tick.context({ number: 7 });
+    const { woken } = tick.wait("usage resets 14:00", Date.now() + 60 * 60_000);
+    assert.match(all(out), new RegExp(`${ESC}\\]0;#7 ▸ waiting · [^${BEL}]*left`));
+    let done = false;
+    woken.then(() => (done = true));
+    tick.key("w");
+    await Promise.resolve();
+    assert.ok(done, "w did not wake the wait");
+    tick.stop();
+    assert.ok(all(out).includes(`${ESC}]0;${BEL}`), "the title was not cleared");
+  });
+
+  test("a wait says what runs next and shows the run so far, and one taller than the window keeps its key bar", (t) => {
+    const { out, tick } = board(t, fake(true, 80, 24));
+    tick.context({ number: 7 });
+    tick.board({ recap: () => Array.from({ length: 30 }, (_, i) => `recap row ${i}`) });
+    tick.wait("usage resets 14:00", Date.now() + 60_000, "#7 resumes from its worktree");
+    tick.key("r");
+    const frame = last(out);
+    for (const shown of [/waiting/, /then\s+#7 resumes from its worktree/, /recap row 0/, /check now/]) assert.match(frame, shown);
+    assert.doesNotMatch(frame, /\br run\b/, "r offered over a countdown it would hide");
+  });
+
+  test("r swaps the board for the run's recap and back, and the step row has what comes next", (t) => {
+    const { out, tick } = board(t);
+    tick.board({ recap: () => ["run so far"], typical: { D: 360_000 } });
+    tick.start("C");
+    assert.match(last(out), /next\s+review/);
+    assert.doesNotMatch(last(out), /run so far/);
+    tick.key("r");
+    assert.match(last(out), /run so far/);
+    tick.key("r");
+    assert.match(last(out), /next\s+review/);
+  });
+
+  // `process.kill(process.pid, "SIGINT")` does not raise a signal on win32 — libuv terminates
+  // the process outright, so neither the SIGINT handler nor the exit handler runs, the ticket
+  // keeps its in-progress label and the session stays attached to the worktree.
+  test("^C anywhere in a chunk runs the handlers a real signal would", (t) => {
+    const { tick } = board(t);
+    let caught = 0;
+    const onInt = () => {
+      caught += 1;
+    };
+    process.on("SIGINT", onInt);
+    try {
+      tick.start("C");
+      tick.key(`x${String.fromCharCode(3)}`);
+      assert.equal(caught, 1, "the interrupt did not reach the process's own handlers");
+    } finally {
+      process.off("SIGINT", onInt);
     }
-    assert.ok(tick.theme.width < 50, "the painter kept the width the terminal used to have");
-  });
-
-  test("a terminal that reports no width is assumed to be wide enough", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake(true, undefined);
-    ticker(out as never).start("C");
-    assert.ok(out.wrote.length > 0);
-  });
-
-  test("BEL is never part of the block", (t) => {
-    t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-    const out = fake();
-    const tick = ticker(out as never);
-    tick.start("C");
-    tick.close();
-    assert.ok(!all(out).includes(BEL));
-  });
-
-  describe("keys", () => {
-    test("e swaps the summary for the stream, and back", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const tick = ticker(out as never);
-      tick.start("C");
-      tick.call("Bash", "run the loop suite");
-      assert.doesNotMatch(visible(out.wrote.at(-1) ?? ""), /events/);
-      tick.key("e");
-      assert.match(visible(out.wrote.at(-1) ?? ""), /events/, "e did not expand anything");
-      tick.key("e");
-      assert.doesNotMatch(visible(out.wrote.at(-1) ?? ""), /events/, "e did not collapse again");
-    });
-
-    // The key and the shell have to agree, and a stop asked for here has to survive this process
-    // dying before it acts on it — which is exactly what the file is for.
-    test("s writes the stop file, and pressing it again takes it back", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const dir = mkdtempSync(join(tmpdir(), "loop-stop-"));
-      try {
-        const tick = ticker(fake() as never, undefined, undefined, undefined, dir);
-        tick.start("C");
-        tick.key("s");
-        assert.ok(existsSync(join(dir, ".loop-stop")), "s did not ask for a stop");
-        tick.key("s");
-        assert.ok(!existsSync(join(dir, ".loop-stop")), "s did not take the stop back");
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    });
-
-    test("and the bar says a stop is pending", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const dir = mkdtempSync(join(tmpdir(), "loop-stop-"));
-      try {
-        const tick = ticker(out as never, undefined, undefined, undefined, dir);
-        tick.start("C");
-        tick.key("s");
-        assert.match(visible(out.wrote.at(-1) ?? ""), /stopping after this/);
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    });
-
-    // A stop written at the shell before the board opened is still a stop.
-    test("a stop file already on disk is reported as pending, not offered afresh", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const dir = mkdtempSync(join(tmpdir(), "loop-stop-"));
-      try {
-        writeFileSync(join(dir, ".loop-stop"), "by hand\n");
-        const tick = ticker(out as never, undefined, undefined, undefined, dir);
-        tick.context({});
-        tick.start("C");
-        assert.match(visible(out.wrote.at(-1) ?? ""), /stopping after this/);
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    });
-
-    test("o and l open what the ticket was given, and nothing when it was given nothing", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const opened: string[] = [];
-      const tick = ticker(fake() as never, fake() as never, (target: string) => opened.push(target));
-      tick.start("C");
-      tick.key("o");
-      tick.key("l");
-      assert.deepEqual(opened, [], "a key opened something before the ticket was named");
-      tick.context({ url: "https://x/1004", log: ".loop-logs/1004.jsonl" });
-      tick.key("o");
-      tick.key("l");
-      assert.deepEqual(opened, ["https://x/1004", ".loop-logs/1004.jsonl"]);
-    });
-
-    test("k asks first, and only y parks", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const dir = mkdtempSync(join(tmpdir(), "loop-park-"));
-      try {
-        const tick = ticker(out as never, undefined, undefined, undefined, dir);
-        tick.context({ number: 1142 });
-        tick.start("C");
-        tick.key("k");
-        assert.match(visible(out.wrote.at(-1) ?? ""), /park this ticket\?/);
-        tick.key("e");
-        assert.ok(!existsSync(join(dir, ".loop-park")), "a stray key parked the ticket");
-        tick.key("k");
-        tick.key("y");
-        assert.equal(readFileSync(join(dir, ".loop-park"), "utf8").trim(), "1142");
-        assert.match(visible(out.wrote.at(-1) ?? ""), /parking after this/);
-        tick.key("k");
-        assert.ok(!existsSync(join(dir, ".loop-park")), "k did not take the park back");
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    });
-
-    test("w ends a wait early, and the wait counts down in the title", async (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const tick = ticker(out as never);
-      tick.context({ number: 7 });
-      const { woken } = tick.wait("usage resets 14:00", Date.now() + 60 * 60_000);
-      assert.match(all(out), new RegExp(`${ESC}\\]0;#7 ▸ waiting · [^${BEL}]*left`));
-      let done = false;
-      woken.then(() => (done = true));
-      tick.key("w");
-      await Promise.resolve();
-      assert.ok(done, "w did not wake the wait");
-      tick.stop();
-      assert.ok(all(out).includes(`${ESC}]0;${BEL}`), "the title was not cleared");
-    });
-
-    test("a wait says what runs when it ends, and shows the run so far", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const tick = ticker(out as never);
-      tick.board({ recap: () => ["run so far"] });
-      tick.wait("usage resets 14:00", Date.now() + 60_000, "#7 resumes from its worktree");
-      const shown = visible(all(out));
-      assert.match(shown, /then\s+#7 resumes from its worktree/);
-      assert.match(shown, /run so far/);
-      tick.stop();
-    });
-
-    test("a wait taller than the window keeps its key bar, and does not offer r over its countdown", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake(true, 80, 24);
-      const tick = ticker(out as never);
-      tick.context({ number: 7 });
-      tick.board({ recap: () => Array.from({ length: 30 }, (_, i) => `recap row ${i}`) });
-      tick.wait("usage resets 14:00", Date.now() + 60_000, "#7 resumes");
-      tick.key("r");
-      const frame = visible(out.wrote.at(-1) ?? "");
-      assert.match(frame, /check now/);
-      assert.match(frame, /waiting/);
-      assert.ok(!/\br run\b/.test(frame), "r offered over a countdown it would hide");
-      tick.stop();
-    });
-
-    test("r swaps the board for the run's recap and back, and the step row has what comes next", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const tick = ticker(out as never);
-      tick.board({ recap: () => ["run so far"], typical: { D: 360_000 } });
-      tick.start("C");
-      assert.match(visible(all(out)), /next\s+review/);
-      assert.ok(!visible(all(out)).includes("run so far"));
-      tick.key("r");
-      assert.match(visible(out.wrote.at(-1) ?? ""), /run so far/);
-      tick.key("r");
-      assert.match(visible(out.wrote.at(-1) ?? ""), /next\s+review/);
-      tick.stop();
-    });
-
-    test("a ticket's pull request stays on p across its next session, and not onto the next ticket", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const opened: string[] = [];
-      const tick = ticker(fake() as never, fake() as never, (u: string) => opened.push(u));
-      tick.start("C");
-      tick.context({ number: 7 });
-      tick.set({ pr: "https://x/pull/9" });
-      tick.context({ number: 7 });
-      tick.key("p");
-      tick.context({ number: 8 });
-      tick.key("p");
-      assert.deepEqual(opened, ["https://x/pull/9"]);
-    });
-
-    test("t and c copy what they hand over, and say so", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const copied: string[] = [];
-      const tick = ticker(out as never, fake() as never, () => {}, (s: string) => copied.push(s));
-      tick.start("C");
-      tick.key("t");
-      tick.key("c");
-      assert.deepEqual(copied, [], "a key copied something before the ticket was named");
-      tick.context({ number: 7, log: "l.jsonl", branch: "agent/7-x" });
-      tick.set({ session: "abc" });
-      tick.key("t");
-      tick.key("c");
-      assert.deepEqual(copied, ["claude --resume abc --fork-session", "agent/7-x\nl.jsonl"]);
-      assert.match(visible(all(out)), /copied/);
-    });
-
-    // Raw flowing mode delivers whatever arrived in one read, not one keystroke: an autorepeat,
-    // two quick presses or a paste arrive as one chunk. Compared whole, none of them matched —
-    // including the interrupt, which raw mode has already taken off the OS's hands.
-    test("a chunk carrying several keys is several presses", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const opened: string[] = [];
-      const tick = ticker(out as never, fake() as never, (x: string) => opened.push(x));
-      tick.start("C");
-      tick.context({ url: "https://x", log: "x.jsonl" });
-      tick.key("eo");
-      assert.match(visible(out.wrote.at(-1) ?? ""), /events/, "the e in a two-key chunk was lost");
-      assert.deepEqual(opened, ["https://x"], "the o in a two-key chunk was lost");
-    });
-
-    // `process.kill(process.pid, "SIGINT")` does not raise a signal on win32 — libuv terminates
-    // the process outright, so neither the SIGINT handler nor the exit handler runs, the ticket
-    // keeps its in-progress label and the session stays attached to the worktree.
-    test("^C anywhere in a chunk runs the handlers a real signal would", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      let caught = 0;
-      const onInt = () => {
-        caught += 1;
-      };
-      process.on("SIGINT", onInt);
-      try {
-        const tick = ticker(fake() as never);
-        tick.start("C");
-        tick.key(`x${String.fromCharCode(3)}`);
-        assert.equal(caught, 1, "the interrupt did not reach the process's own handlers");
-      } finally {
-        process.off("SIGINT", onInt);
-      }
-    });
-
-    // The bar reported what it had been asked for rather than what happened, so a press whose
-    // write or removal failed left it promising something the loop would not do. The loop
-    // reads the stop with `existsSync`, so the disk is the only thing that decides, and the bar has to say the same.
-    test("s reports the disk, not the press", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const dir = mkdtempSync(join(tmpdir(), "loop-stop-"));
-      // A directory where the file should be: both the write and the removal fail, and the loop
-      // still reads it as a stop.
-      mkdirSync(join(dir, ".loop-stop"));
-      try {
-        const tick = ticker(out as never, fake() as never, undefined, undefined, dir);
-        tick.start("C");
-        tick.key("s");
-        tick.key("s");
-        assert.ok(existsSync(join(dir, ".loop-stop")), "the fixture stopped being a stop");
-        assert.match(
-          visible(out.wrote.at(-1) ?? ""),
-          /stopping after this/,
-          "the bar took the stop back while the loop will still stop",
-        );
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    });
-
-    test("a key nothing is bound to changes nothing", (t) => {
-      t.mock.timers.enable({ apis: ["setInterval", "Date"] });
-      const out = fake();
-      const tick = ticker(out as never);
-      tick.start("C");
-      const after = out.wrote.length;
-      tick.key("z");
-      assert.equal(out.wrote.length, after);
-    });
   });
 });
 

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { armTurn } from "../../server/game/gameTurn.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
@@ -26,33 +27,7 @@ function exchangeTable(loserHoldsBothJokers = false): OnlineGameState {
     dealt: hands,
   });
   assert.equal(gameState.exchangePhase?.kind, loserHoldsBothJokers ? "twoJokers" : "open", "the rematch opens an exchange unless the loser holds both Jokers");
-  const game: OnlineGameState = {
-    roomId: ROOM,
-    joinCode: "AAAAAA",
-    playerMap: {},
-    rematchVotes: new Set(),
-    cumulativeScores: {},
-    maxPlayers: 4,
-    matchTarget: 21,
-    matchLength: "match",
-    roundsPlayed: 1,
-    matchOver: false,
-    ladder: null,
-    roundFlags: {},
-    abandonedSeats: new Map(),
-    botSeatsAtStart: new Set(),
-    releasedSeats: new Set(),
-    vacatedSeats: new Map(),
-    weakSeats: new Set(),
-    endMatchVotes: new Set(),
-    dealFirstSeat: 0,
-    spectators: new Set(),
-    moveLog: null,
-    pendingResults: [],
-    landedResults: new Set(),
-    seq: 0,
-    gameState,
-  };
+  const game = onlineTable({ roomId: ROOM, roundsPlayed: 1, gameState });
   activeGames.set(ROOM, game);
   return game;
 }

@@ -8,8 +8,17 @@ declare global {
   interface Window {
     murlanStepAnimations(ms: number): void;
     murlanStep(ms: number): Promise<void>;
+    murlanJump(ms: number): Promise<void>;
+    murlanTask(): Promise<void>;
+    murlanRealFrame(): Promise<void>;
   }
 }
+
+/**
+ * Tasks yielded after each frame. The paused clock never lets React's scheduler yield mid-work, but a render, the passive
+ * effects of its commit and an update those effects schedule are each a task of their own, all behind the frame.
+ */
+const TASKS_AFTER_FRAME = 3;
 
 /** Animations before timers: one a timer or rAF creates during the step then reads 0, as a browser reads 0 to 15 ms, not the whole step. */
 async function orderedStep(ms: number, animations: (ms: number) => unknown, timers: (ms: number) => Promise<void>): Promise<void> {
@@ -30,7 +39,7 @@ export async function installVirtualClock(page: Page, seed: number): Promise<voi
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Animation.enable");
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
-  const install = (generator: typeof mulberry32, seed: number, ordered: typeof orderedStep) => {
+  const install = (generator: typeof mulberry32, seed: number, ordered: typeof orderedStep, tasksAfter: number) => {
     Math.random = generator(seed);
     // Each animation is paused the first time it is seen and only then seeked: every seek of a running
     // one makes the DevTools Animation domain send its whole keyframe list (75 ms a step at 51 tracks of
@@ -51,10 +60,42 @@ export async function installVirtualClock(page: Page, seed: number): Promise<voi
         else a.currentTime = to;
       }
     };
-    window.murlanStep = async (ms) => {
-      const clock = (globalThis as unknown as { __pwClock?: { controller: { runFor(ms: number): Promise<void> } } }).__pwClock?.controller;
+    interface Controller {
+      runFor(ms: number): Promise<void>;
+      fastForward(ms: number): Promise<void>;
+      _embedder: { setTimeout(task: () => void, ms?: number): () => void };
+    }
+    const controller = () => {
+      const clock = (globalThis as unknown as { __pwClock?: { controller: Controller } }).__pwClock?.controller;
       if (!clock) throw new Error("Playwright's in-page clock is not installed");
-      await ordered(ms, window.murlanStepAnimations, (ms) => clock.runFor(ms));
+      return clock;
+    };
+    window.murlanTask = () =>
+      new Promise((resolve) => {
+        const ch = new MessageChannel();
+        ch.port1.onmessage = () => resolve();
+        ch.port2.postMessage(null);
+      });
+    window.murlanRealFrame = () =>
+      new Promise((resolve) => {
+        const real = (globalThis as unknown as { __pwClock?: { builtins?: { requestAnimationFrame?: typeof requestAnimationFrame } } }).__pwClock?.builtins?.requestAnimationFrame;
+        if (!real) throw new Error("Playwright's in-page clock no longer keeps the browser's own requestAnimationFrame");
+        real(() => resolve());
+      });
+    window.murlanStep = (ms) => ordered(ms, window.murlanStepAnimations, (ms) => controller().runFor(ms));
+    // Playwright yields a real `setTimeout` after every timer it fires, which a browser clamps to 4 ms: a round of
+    // 2,600 timers waited 11 s in them. A browser runs one frame's callbacks back to back, so this does, then yields.
+    window.murlanJump = async (ms) => {
+      const embedder = controller()._embedder;
+      const real = embedder?.setTimeout;
+      if (typeof real !== "function") throw new Error("Playwright's in-page clock no longer yields through _embedder.setTimeout");
+      embedder.setTimeout = (task, delay) => (delay === undefined ? (task(), () => {}) : real(task, delay));
+      try {
+        await ordered(ms, window.murlanStepAnimations, (ms) => controller().fastForward(ms));
+      } finally {
+        embedder.setTimeout = real;
+      }
+      for (let k = 0; k < tasksAfter; k++) await window.murlanTask();
     };
     // `page.clock` fakes performance.now() but not this stamp's performanceTime, which stays on the
     // real clock; the engine maps a moment's `at` through it, so every sound would read seconds late.
@@ -62,7 +103,7 @@ export async function installVirtualClock(page: Page, seed: number): Promise<voi
       return { contextTime: this.currentTime, performanceTime: performance.now() };
     };
   };
-  await page.addInitScript({ content: `(${String(install)})(${String(mulberry32)}, ${seed}, ${String(orderedStep)});` });
+  await page.addInitScript({ content: `(${String(install)})(${String(mulberry32)}, ${seed}, ${String(orderedStep)}, ${TASKS_AFTER_FRAME});` });
   // The blank page's clock runs in real time until the pause, and `pauseAt` throws once it has passed the time it is given.
   await page.clock.install({ time: EPOCH.getTime() - INSTALL_LEAD_MS });
   await page.clock.pauseAt(EPOCH);
@@ -110,27 +151,16 @@ export async function stepThen<T>(page: Page, ms: number | null, read: string): 
 }
 
 /**
- * Tasks yielded after each frame. The paused clock never lets React's scheduler yield mid-work, but a render, the passive
- * effects of its commit and an update those effects schedule are each a task of their own, all behind the frame.
- */
-const TASKS_AFTER_FRAME = 3;
-
-/**
  * `n` frames in one round trip, each its own `murlanStep` followed by `TASKS_AFTER_FRAME` tasks, as a round trip per
  * frame gives React; `read` is evaluated after each. The same log caveat as `stepThen`.
  */
 export function stepFrames<T = null>(page: Page, n: number, read = "null"): Promise<T[]> {
   if (!Number.isInteger(n) || n < 0) throw new Error(`stepFrames: ${n} is not a count of frames`);
   return page.evaluate(`(async () => {
-    const task = () => new Promise((resolve) => {
-      const ch = new MessageChannel();
-      ch.port1.onmessage = () => resolve();
-      ch.port2.postMessage(null);
-    });
     const out = [];
     for (let i = 0; i < ${n}; i++) {
       await globalThis.murlanStep(${STEP_MS});
-      for (let k = 0; k < ${TASKS_AFTER_FRAME}; k++) await task();
+      for (let k = 0; k < ${TASKS_AFTER_FRAME}; k++) await globalThis.murlanTask();
       out.push(${read});
     }
     return out;
@@ -154,6 +184,94 @@ export async function stepUntil(
     await new Promise((r) => setTimeout(r, 20));
   }
   throw new Error(`${what}: not ready after ${realMs} ms`);
+}
+
+/** The longest one jump may be: under every stage of the exchange (`Motion.exchange`), so each arms the next one's own timers. */
+export const JUMP_MS = STEP_MS * 12;
+
+/**
+ * `ms` pass as on a device that drops frames: in jumps, each firing a due timer or rAF once, in one frame,
+ * where `step` runs every one. It reaches a moment cheaply and measures nothing on the way.
+ * The same log caveat as `stepThen`.
+ */
+export async function jump(page: Page, ms: number): Promise<void> {
+  await page.evaluate(
+    async ([ms, most]) => {
+      for (let left = ms; left > 0; left -= most) await window.murlanJump(Math.min(left, most));
+    },
+    [ms, JUMP_MS] as const
+  );
+}
+
+/**
+ * Up to `most` frames, each a `murlanJump` of one frame, with `read` evaluated after each: `stepFrames` without its real 4 ms a
+ * timer, so a timer due inside a frame fires at its end. Ends early once `done`, evaluated with `out`, the readings so far, holds.
+ */
+export function jumpFrames<T = null>(page: Page, most: number, read = "null", done = "false"): Promise<T[]> {
+  if (!Number.isInteger(most) || most < 1) throw new Error(`jumpFrames: ${most} is not a count of frames`);
+  return page.evaluate(`(async () => {
+    const out = [];
+    while (out.length < ${most}) {
+      await globalThis.murlanJump(${STEP_MS});
+      out.push(${read});
+      if (${done}) break;
+    }
+    return out;
+  })()`) as Promise<T[]>;
+}
+
+/**
+ * Runs `action`, whose locators wait on the real clock, with the page's clock jumping on beneath it until it settles. One that
+ * navigates says so: the jumps then wait for its document. Not for a press: the clock would run through it.
+ */
+export async function jumpingUnder<T>(page: Page, action: () => Promise<T>, { navigates = false } = {}): Promise<T> {
+  let settled = false;
+  const loaded = navigates ? page.waitForEvent("load") : null;
+  const running = action().finally(() => (settled = true));
+  // Both are awaited only while the other holds: a jump that throws, or an action that never loads, must fail as itself.
+  for (const p of [loaded, running]) p?.catch(() => {});
+  await Promise.race([loaded, running]);
+  while (!settled) await jump(page, JUMP_MS);
+  return running;
+}
+
+/** Jumps until `ready`, read after each, for `most` ms of the page's own time: a state that comes and goes is never jumped past unread, as it is `jumpingUnder` a poll. */
+export async function jumpUntil(page: Page, ready: () => Promise<boolean>, what: string, most = 15_000): Promise<void> {
+  for (let waited = 0; !(await ready()); waited += JUMP_MS) {
+    if (waited >= most) throw new Error(`${what}: not in ${most} ms on the held clock`);
+    await jump(page, JUMP_MS);
+  }
+}
+
+/**
+ * From here on this page's own waits pass on its held clock, so a helper written for real time (`tap`,
+ * `settled`, `atRest`, a game's driver) presses and waits through it unchanged: `waitForTimeout` jumps its
+ * length, `waitForFunction` jumps `polling` ms between readings and times out on virtual time, and a release is
+ * followed by the frame that answers it. A locator's `waitFor` or an `expect` still polls a page that
+ * stands still: `jumpUntil` or `jumpingUnder` first.
+ */
+export function waitOnHeldClock(page: Page): void {
+  page.waitForTimeout = (ms) => jump(page, ms);
+  page.waitForFunction = ((read: (arg: unknown) => unknown, arg: unknown, { timeout = 30_000, polling }: { timeout?: number; polling?: number | "raf" } = {}) => {
+    const every = typeof polling === "number" ? polling : JUMP_MS;
+    return page.evaluateHandle(`(async () => {
+      const read = ${String(read)};
+      const arg = ${JSON.stringify(arg) ?? "undefined"};
+      for (let waited = 0; ; waited += ${every}) {
+        const seen = await read(arg);
+        if (seen) return seen;
+        if (waited >= ${timeout}) throw new Error("waitForFunction: not in ${timeout} ms on the held clock");
+        await globalThis.murlanJump(${every});
+        // The browser sends a transition's end or a resize with a frame of its own, which jumps alone outrun.
+        await globalThis.murlanRealFrame();
+      }
+    })()`);
+  }) as Page["waitForFunction"];
+  const up = page.mouse.up.bind(page.mouse);
+  page.mouse.up = async (o) => {
+    await up(o);
+    await jump(page, STEP_MS);
+  };
 }
 
 /** `paintedFrames`' in-page hook: `sample` runs at the end of every frame until it returns false. */

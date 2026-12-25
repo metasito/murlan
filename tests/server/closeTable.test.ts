@@ -4,23 +4,19 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { heldRoom } from "../helpers/heldRoom.ts";
-import { onlineTable } from "../helpers/onlineTable.ts";
+import { dealtTable } from "../helpers/onlineTable.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { closeTable, safeTimer } from "../../server/game/gamePersistence.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { logger } from "../../server/shared/logger.ts";
-import { startRound } from "../../lib/game/gameEngine.ts";
 import { eventually } from "../helpers/client.ts";
 
 // One room per test: the first leaves a status write that never settles in its room's queue.
 let ROOM = "";
-const SEATS = ["Ana", "B1"].map((name, i) => ({ name, type: "human" as const, id: `player_${i}` }));
 
 afterEach(() => activeGames.delete(ROOM));
 
-function liveTable() {
-  activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "ana" }, gameState: startRound(SEATS, "free_for_all") }));
-}
+const liveTable = () => activeGames.set(ROOM, dealtTable(ROOM));
 
 test("announced, then marked finished, then the row deleted — and gone from memory at once", async (t) => {
   ROOM = "close-table-hung";

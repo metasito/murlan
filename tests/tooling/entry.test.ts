@@ -47,16 +47,11 @@ describe("isInvokedDirectly", () => {
     }
   });
 
-  test("undefined argv1 — importing the module, not running it", () => {
-    assert.equal(isInvokedDirectly(undefined, moduleUrl), false);
-  });
-
-  test("empty-string argv1", () => {
-    assert.equal(isInvokedDirectly("", moduleUrl), false);
+  test("no argv1, undefined or empty — importing the module, not running it", () => {
+    for (const argv1 of [undefined, ""]) assert.equal(isInvokedDirectly(argv1, moduleUrl), false);
   });
 
   test("a malformed module URL returns false rather than throwing", () => {
-    assert.doesNotThrow(() => isInvokedDirectly(self, "not a url"));
     assert.equal(isInvokedDirectly(self, "not a url"), false);
   });
 });

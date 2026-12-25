@@ -9,6 +9,7 @@ import { flushTelemetry, telemetryRowsDropped } from "../../server/shared/teleme
 import { logger } from "../../server/shared/logger.ts";
 import { register } from "@prometheus-io/client";
 import "../../server/shared/metrics.ts";
+import { turns } from "../helpers/turns.ts";
 
 openDatabase();
 
@@ -16,10 +17,6 @@ interface Call {
   sql: string;
   values: unknown[][];
 }
-
-const ticks = async (n = 20) => {
-  for (let i = 0; i < n; i++) await new Promise((resolve) => setImmediate(resolve));
-};
 
 function captured(t: TestContext, answer: (call: Call) => Promise<unknown> = async () => ({ rows: [] })) {
   const calls: Call[] = [];
@@ -44,10 +41,10 @@ test("250 events are written as one statement of 200 and one of the rest within 
   const calls = captured(t);
 
   for (let i = 0; i < 250; i++) trackEvent("lobby.entered", `user-${i}`);
-  await ticks();
+  await turns();
   assert.deepEqual(calls.map(rowsIn), [200], "200 queued rows waited for the timer, or the rest did not");
   t.mock.timers.tick(1_000);
-  await ticks();
+  await turns();
 
   assert.deepEqual(calls.map(rowsIn), [200, 50]);
   for (const call of calls) {
@@ -63,13 +60,13 @@ test("a few events wait for the second, then go as one statement", async (t) => 
 
   trackEvent("lobby.entered", "a");
   trackEvent("socket.closed", "b", { reason: "transport close" });
-  await ticks();
+  await turns();
   assert.equal(calls.length, 0, "a lone event was written at once");
   t.mock.timers.tick(999);
-  await ticks();
+  await turns();
   assert.equal(calls.length, 0);
   t.mock.timers.tick(1);
-  await ticks();
+  await turns();
   assert.deepEqual(calls.map(userIds), [["a", "b"]]);
 });
 

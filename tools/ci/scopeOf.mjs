@@ -12,7 +12,7 @@
  * `docs/research/` is in tsconfig.json. Derived by `tests/tooling/ciScope.test.ts`, which reds on a path it misses.
  */
 export const ASSERTED_PROSE =
-  /^(docs\/agents\/|docs\/(PRIVACY|TERMS|GAME-RULES|WEB-PERF|ARCHITECTURE|BRIEF|BETA-PLAYTEST|DISCONNECT-POLICY|DEPLOY-RUNBOOK)\.md$|docs\/adr\/README\.md$|docs\/(?!research\/).*\.tsx?$|\.claude\/commands\/|CLAUDE\.md$|CONTEXT\.md$|README\.md$)/;
+  /^(docs\/agents\/|docs\/(PRIVACY|TERMS|GAME-RULES|GAME-DECISIONS|MAP|WEB-PERF|ARCHITECTURE|ARCHITECTURE-ONLINE|BRIEF|BETA-PLAYTEST|DISCONNECT-POLICY|DEPLOY-RUNBOOK)\.md$|docs\/adr\/README\.md$|docs\/(?!research\/).*\.tsx?$|\.claude\/commands\/|CLAUDE\.md$|CONTEXT\.md$|README\.md$)/;
 
 export const PROSE = /^(docs\/|\.claude\/)|\.md$/;
 

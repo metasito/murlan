@@ -1,8 +1,8 @@
 # Issue tracker: GitHub
 
 Issues live in GitHub Issues (`metasito/murlan`); `gh` infers the repo inside a clone. The rules
-for taking, claiming, reading and releasing work are `docs/agents/RULES.md` 22–28. This file is
-the vocabulary, the recipes, and claiming. Before writing an issue body, a wayfinder operation or
+for taking, claiming, reading and releasing work are `docs/agents/RULES.md` 22–28.
+Before writing an issue body, a wayfinder operation or
 a pull-request triage, read `docs/agents/writing-tickets.md`.
 
 ## Labels
@@ -65,20 +65,12 @@ gh api repos/{owner}/{repo}/issues/<n> --jq .issue_dependencies_summary.blocked_
 gh api -X POST repos/{owner}/{repo}/issues/<map>/sub_issues -F sub_issue_id=<child-db-id>
 ```
 
-When a skill says **"publish to the issue tracker"**, create an issue. When it says **"fetch the
-relevant ticket"**, run rule 25's read — title, body and thread together.
-
 ## Picking and claiming
 
-The standard way to work an `implement` route is **`/queue`** (`.claude/commands/queue.md`): it
-claims, builds in a worktree, has the diff reviewed by readers who did not write it, and hands CI
-and the merge to the supervisor. `triage` and `wayfinder` go through `/triage` and `/wayfinder`
-(rule 27), which run `mattpocock-skills:triage` and `mattpocock-skills:wayfinder`; those skills own
-their procedures, and the command files carry only this repo's specifics.
-`mattpocock-skills:implement` is not used: its closing full-suite run contradicts rule 2, so
-`/queue` calls `mattpocock-skills:tdd` directly and reviews through `node tools/loop/brief.mjs review`. Nothing in that pack picks a
-ticket here: its frontier query drops candidates on assignee, and every session authenticates as
-the same GitHub account.
+Each route has its command (rule 27). `/triage` and `/wayfinder` run the `mattpocock-skills` skill of
+that name, which owns the procedure. That pack's `implement` is not used, since its full-suite run
+contradicts rule 2, and nothing in it picks a ticket here: it filters on assignee, and every session
+is the same GitHub account.
 
 - **Pick** — `node tools/loop/next-ticket.mjs`, the single picker (rule 22); a bare issue number
   inspects that ticket without picking it. Its precedence (implement → triage → wayfinder →
@@ -94,8 +86,7 @@ the same GitHub account.
   — always when relabelling `ready-for-human`. A leftover `in-progress` hides the ticket from the
   picker for good.
 - **Stale claim**: `in-progress`, and the branch in the claim comment has no worktree
-  (`git worktree list`) and no open pull request. Say so on the issue, remove `in-progress`, then
-  claim it.
+  (`git worktree list`) and no open pull request. Say so, remove the label, then claim it.
 - **Abandoned branch**: an `agent/<n>-<slug>` branch on origin, in no worktree, with no open pull
   request — residue of a run that ended without landing. `claim.mjs` builds the next worktree on
   top of a branch of the same name, so either resume it or delete it

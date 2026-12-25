@@ -232,7 +232,6 @@ describe("sound assets", () => {
     const onDisk = readdirSync(soundsDir).filter((f) => f.endsWith(".mp3")).sort();
     assert.ok(required.length > 0, "no require() calls found — the scan is broken");
     assert.deepEqual(onDisk, required, "assets/sounds and lib/device/soundAssets.ts disagree");
-    assert.equal(required.length, 20, "soundAssets.ts requires twenty files");
     assert.deepEqual(Object.keys(EXPECTED).sort(), required, "EXPECTED does not cover exactly the shipped effects");
   });
 

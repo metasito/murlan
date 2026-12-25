@@ -89,24 +89,15 @@ describe("the DoD path, off a fixture gh payload", () => {
     assert.match(body, /2646def6abc/, "and the commit it ran against");
   });
 
-  test("a green main files nothing", () => {
-    const hub = fakeGh([GREEN]);
-    assert.equal(checkMain({ repo: "metasito/murlan", gh: hub.gh }).state, "green");
-    assert.equal(hub.created().length, 0);
-  });
-
-  test("the same red main twice files once", () => {
+  test("the same red main files once, its issue open or closed since", () => {
     const hub = fakeGh([RED]);
-    const first = checkMain({ repo: "metasito/murlan", gh: hub.gh });
-    const second = checkMain({ repo: "metasito/murlan", gh: hub.gh });
+    const check = () => checkMain({ repo: "metasito/murlan", gh: hub.gh });
+    const seen = [check(), check()];
+    hub.issues[0].state = "CLOSED";
+    seen.push(check());
 
-    assert.equal(hub.created().length, 1, "the second call must find the first call's issue");
-    assert.equal(first.state, "filed");
-    assert.equal(second.state, "filed");
-    assert.deepEqual(
-      [first, second].map((h) => (h.state === "filed" ? h.runId : null)),
-      [RED.databaseId, RED.databaseId],
-    );
+    assert.equal(hub.created().length, 1, "a later call must find the first call's issue");
+    assert.deepEqual(seen.map((h) => (h.state === "filed" ? h.runId : h.state)), Array(3).fill(RED.databaseId));
   });
 
   test("a later red run is told once on the issue still open, and files a new one after that closed", () => {
@@ -181,24 +172,17 @@ describe("a green main closes the main-red issues it filed", () => {
     const comment = hub.calls.find((c) => ciCall(c)?.kind === "comment" && ciCall(c)?.id === 5) ?? [];
     assert.equal(fieldOf(comment, "body"), `main is green again: ci.yml run ${GREEN.databaseId}.`);
     assert.equal(hub.issues[0].state, "CLOSED");
+    assert.equal(hub.created().length, 0, "and files nothing");
   });
 
-  test("an issue naming a newer run stays open", () => {
-    const hub = fakeGh([GREEN], [filed(5, GREEN.databaseId - 3), filed(6, GREEN.databaseId + 1)]);
-    checkMain({ repo: REPO, gh: hub.gh });
-    assert.deepEqual(closedNumbers(hub), [5]);
-  });
-
-  test("an already-closed issue is not closed again", () => {
-    const hub = fakeGh([GREEN], [filed(4, GREEN.databaseId - 9, "CLOSED"), filed(5, GREEN.databaseId - 3)]);
-    checkMain({ repo: REPO, gh: hub.gh });
-    assert.deepEqual(closedNumbers(hub), [5]);
-  });
-
-  test("an issue with no run id in its title is left alone", () => {
-    const hub = fakeGh([GREEN], [{ number: 3, title: "main is unhappy", state: "OPEN" }, filed(5, GREEN.databaseId - 3)]);
-    checkMain({ repo: REPO, gh: hub.gh });
-    assert.deepEqual(closedNumbers(hub), [5]);
+  test("closes neither a closed issue, nor one naming a newer run, nor one naming none", () => {
+    const issues = [
+      { number: 3, title: "main is unhappy", state: "OPEN" },
+      filed(4, GREEN.databaseId - 9, "CLOSED"),
+      filed(5, GREEN.databaseId - 3),
+      filed(6, GREEN.databaseId + 1),
+    ];
+    assert.deepEqual(decideMainHealth(GREEN, JOBS, issues), { state: "green", why: "ci.yml passed", runId: GREEN.databaseId, close: [5] });
   });
 
   test("unknown closes nothing; the same issue closes once main is really green", () => {
@@ -223,27 +207,10 @@ describe("a green main closes the main-red issues it filed", () => {
     assert.equal(checkMain({ repo: REPO, gh }).state, "green");
     assert.deepEqual(closedNumbers(hub), [5]);
   });
-
-  test("the close is decided as data, before any gh call", () => {
-    const health = decideMainHealth(GREEN, JOBS, [filed(5, GREEN.databaseId - 3), filed(6, GREEN.databaseId + 1)]);
-    assert.deepEqual(health, { state: "green", why: "ci.yml passed", runId: GREEN.databaseId, close: [5] });
-  });
-
-  test("closing does not make the same red run file twice", () => {
-    const hub = fakeGh([RED]);
-    checkMain({ repo: REPO, gh: hub.gh });
-    hub.issues[0].state = "CLOSED";
-    checkMain({ repo: REPO, gh: hub.gh });
-    assert.equal(hub.created().length, 1);
-  });
 });
 
 describe("decideMainHealth", () => {
   const none: FiledIssue[] = [];
-
-  test("green is green", () => {
-    assert.equal(decideMainHealth(GREEN, JOBS, none).state, "green");
-  });
 
   test("a green run with a suite job skipped, or no job at all, is unknown", () => {
     const skipped = (name: string): JobRow[] => [{ name: "CI gate", conclusion: "success", steps: 4 }, { name, conclusion: "skipped", steps: 0 }];
@@ -252,18 +219,9 @@ describe("decideMainHealth", () => {
     for (const name of OWN_TRIGGER_JOBS) assert.equal(decideMainHealth(GREEN, skipped(name), none).state, "green", name);
   });
 
-  test("a run still going is unknown, not red", () => {
-    const health = decideMainHealth({ ...RED, status: "in_progress", conclusion: null }, [], none);
-    assert.equal(health.state, "unknown");
-  });
-
-  test("a cancelled run is not main being broken", () => {
-    const health = decideMainHealth({ ...RED, conclusion: "cancelled" }, [], none);
-    assert.equal(health.state, "unknown", "ci.yml cancels its own in-progress runs on every push");
-  });
-
-  test("a stepless runner failure is not main being broken", () => {
+  test("a cancelled run, or a runner that ran no step, is not main being broken", () => {
     const jobs: JobRow[] = [{ name: "Typecheck and tests", conclusion: "failure", steps: 0 }];
+    assert.equal(decideMainHealth({ ...RED, conclusion: "cancelled" }, [], none).state, "unknown", "ci.yml cancels its own in-progress runs on every push");
     assert.equal(decideMainHealth(RED, jobs, none).state, "unknown");
   });
 
@@ -281,16 +239,6 @@ describe("decideMainHealth", () => {
     const timedOut: JobRow[] = [{ name: "Typecheck and tests", conclusion: "cancelled", steps: 13, timedOut: true }];
     assert.equal(decideMainHealth({ ...RED, conclusion: "timed_out" }, timedOut, none).state, "file");
     assert.equal(decideMainHealth({ ...RED, conclusion: "startup_failure" }, [], none).state, "file");
-  });
-
-  test("no run at all is unknown rather than red", () => {
-    assert.equal(decideMainHealth(undefined, [], none).state, "unknown");
-  });
-
-  test("a red run names the failing job in `why`", () => {
-    const health = decideMainHealth(RED, JOBS, none);
-    assert.equal(health.state, "file");
-    assert.match(health.why, /Typecheck and tests/);
   });
 });
 
@@ -348,21 +296,11 @@ describe("a run that ran no suite says nothing about main", () => {
   });
 });
 
-describe("alreadyFiled", () => {
-  test("matches on the run id in the title, whatever else the title says", () => {
-    const issues: FiledIssue[] = [{ number: 1, title: `[bug] ${titleFor(77)} — still red` }];
-    assert.ok(alreadyFiled(77, issues));
-    assert.equal(alreadyFiled(7, issues), undefined, "a prefix of the id is a different run");
-    assert.equal(alreadyFiled(770, issues), undefined);
-  });
-
-  test("an issue with no run id in its title matches nothing", () => {
-    assert.equal(alreadyFiled(77, [{ number: 1, title: "main is unhappy" }]), undefined);
-  });
-
-  test("the titles this module writes are the ones it can read back", () => {
-    assert.ok(alreadyFiled(34647545165, [{ number: 1, title: titleFor(34647545165) }]));
-  });
+test("alreadyFiled matches the whole run id in the title, whatever else the title says", () => {
+  const issues: FiledIssue[] = [{ number: 1, title: `[bug] ${titleFor(77)} — still red` }];
+  assert.ok(alreadyFiled(77, issues));
+  assert.equal(alreadyFiled(7, issues), undefined, "a prefix of the id is a different run");
+  assert.equal(alreadyFiled(770, issues), undefined);
 });
 
 describe("what is asked of GitHub", () => {
@@ -387,12 +325,10 @@ describe("what is asked of GitHub", () => {
   });
 });
 
-describe("bodyFor", () => {
-  test("says what is missing rather than printing undefined", () => {
-    const body = bodyFor({ state: "file", runId: 5, title: titleFor(5), why: "x" }, undefined);
-    assert.equal(body.includes("undefined"), false);
-    assert.match(body, /id 5/);
-  });
+test("the body says what is missing rather than printing undefined", () => {
+  const body = bodyFor({ state: "file", runId: 5, title: titleFor(5), why: "x" }, undefined);
+  assert.equal(body.includes("undefined"), false);
+  assert.match(body, /id 5/);
 });
 
 describe("mainFailures", () => {

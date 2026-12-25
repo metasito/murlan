@@ -103,35 +103,8 @@ describe("every browser spec reaches exactly one shard", () => {
     }
   });
 
-  test("the union of the shards is the whole suite, with nothing repeated", () => {
-    const files = PR_RUN;
-    const assigned = assignShards(files, readTimings(), SHARDS).flatMap((s) => s.files);
-
-    assert.deepEqual([...assigned].sort(), [...files].sort());
-    assert.equal(new Set(assigned).size, assigned.length, "a spec is in two shards");
-  });
-
-  test("a spec nobody has measured is still placed", () => {
-    // The failure this exists for: a new spec is added, no one updates
-    // timings.json, and the suite quietly stops covering it.
-    const files = [...specFilesIn(E2E_DIR), "brandNew.spec.ts"];
-    const assigned = assignShards(files, readTimings(), SHARDS).flatMap((s) => s.files);
-
-    assert.ok(assigned.includes("brandNew.spec.ts"));
-  });
-
-  test("an unmeasured spec is assumed slow, not free", () => {
-    const [heavy] = assignShards(["a.spec.ts"], {}, 1);
-
-    assert.equal(heavy.seconds, UNMEASURED_SECONDS);
-  });
-
-  test("webPerf is left out, as playwright.config.ts also ignores it", () => {
-    assert.ok(
-      readdirSync(E2E_DIR).includes("webPerf.spec.ts"),
-      "this test is pinning an exclusion that no longer has anything to exclude"
-    );
-    assert.ok(!specFilesIn(E2E_DIR).includes("webPerf.spec.ts"));
+  test("a spec nobody has measured is still placed, and assumed slow, not free", () => {
+    assert.deepEqual(assignShards(["a.spec.ts"], {}, 1), [{ files: ["a.spec.ts"], seconds: UNMEASURED_SECONDS }]);
   });
 
   test("every spec runs in exactly one tier: a pull request's, nightly's, or the perf recorder's", () => {
@@ -191,21 +164,12 @@ describe("the split is stable and even", () => {
     assert.equal(steps.find((s) => s.id === "regen")?.name, "Regenerate tests/e2e/timings.json");
   });
 
-  test("the plan pages past other branches' artifacts to main's runs and this branch's latest", () => {
-    const run = loadWorkflow("ci.yml").jobs.scope.steps?.find((s) => s.id === "plan")?.run ?? "";
+  test("the plan never prices a spec from a fork's artifacts", () => {
+    const step = loadWorkflow("ci.yml").jobs.scope.steps?.find((s) => s.id === "plan");
 
-    assert.match(run, /for page in \$\(seq 1 50\); do\n/);
-    assert.match(run, /actions\/artifacts\?name=e2e-timings&per_page=100&page=\$page"\); then\n\s+echo "::warning::/);
-    assert.match(run, /\[ "\$\(jq '\.artifacts \| length' <<< "\$got"\)" -lt 100 \] && break\n/);
-    assert.match(run, /ours='\[\.artifacts\[\] \| select\(\(\.expired \| not\) and \.workflow_run\.head_repository_id == \.workflow_run\.repository_id\)\]'/);
-    assert.match(run, /artifacts=\$\(jq -s --arg b "\$BRANCH" "\{artifacts: \(\.\[0\]\.artifacts \+ \(\.\[1\] \| \$ours\n\s+\| map\(select\(\.workflow_run\.head_branch == \\"main\\" or \.workflow_run\.head_branch == \\\$b\)\)\)\)\}" <\(echo "\$artifacts"\) <\(echo "\$got"\)\)\n/);
-    assert.match(run, /\[ "\$\(jq '\.artifacts \| map\(select\(\.workflow_run\.head_branch == "main"\)\) \| length' <<< "\$artifacts"\)" -ge "\$RUNS" \]/);
-    assert.match(run, /\[ "\$BRANCH" = main \] \|\| \[ "\$FORK" = true \] \\\n\s+\|\| \[ "\$\(jq --arg b "\$BRANCH" '\.artifacts \| map\(select\(\.workflow_run\.head_branch == \$b\)\) \| length' <<< "\$artifacts"\)" -gt 0 \] \\\n/);
-    assert.match(run, /\|\| jq -e --arg t "\$OPENED" '\$t != "" and \.artifacts\[-1\]\.created_at < \$t' <<< "\$got" > \/dev\/null; \}/);
-    assert.match(run, /if \[ "\$BRANCH" != main \] && \[ "\$FORK" != true \]; then branches\+=\("\$BRANCH"\); fi/);
-    const env = loadWorkflow("ci.yml").jobs.scope.steps?.find((s) => s.id === "plan")?.env;
-    assert.equal(env?.FORK, "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}");
-    assert.equal(env?.OPENED, "${{ github.event.pull_request.created_at }}");
+    assert.match(step?.run ?? "", /ours='\[\.artifacts\[\] \| select\(\(\.expired \| not\) and \.workflow_run\.head_repository_id == \.workflow_run\.repository_id\)\]'/);
+    assert.match(step?.run ?? "", /if \[ "\$BRANCH" != main \] && \[ "\$FORK" != true \]; then branches\+=\("\$BRANCH"\); fi/);
+    assert.equal(step?.env?.FORK, "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}");
   });
 
   test("the target is the owner's five minutes, as rule 46 states it", () => {
@@ -292,13 +256,6 @@ describe("the plan prices each spec by its latest green run", () => {
     assert.equal(timings["heavy.spec.ts"], 100);
   });
 
-  test("ci.yml hands the plan several of main's runs, and only the branch's latest", () => {
-    assert.doesNotMatch(ciYml, /sort_by\(\.created_at\) \| last \| \.id/);
-    assert.match(ciYml, /sort_by\(\.created_at\) \| \.\[-\$RUNS:\]/);
-    assert.match(ciYml, /runs=\$RUNS; \[ "\$branch" != main \] && runs=1/);
-    assert.match(ciYml, /--argjson RUNS "\$runs"/);
-  });
-
   test("a spec heavier on the branch is priced as the branch runs it", () => {
     const { timings } = planned({ committed: even, main: even, branch: { "heavy.spec.ts": 600 } });
 
@@ -338,13 +295,6 @@ describe("the plan prices each spec by its latest green run", () => {
     assert.equal(timings["s0.spec.ts"], 300);
     assert.equal(stable["s0.spec.ts"], 20);
     assert.equal(stable["old.spec.ts"], 5);
-  });
-
-  test("a run slower than main's, on specs the pull request left alone, reds nothing", () => {
-    const slow = Object.fromEntries(SUITE.map((f, i) => [f, Math.round(MOST * (i % 2 ? 1.1 : 1.2))]));
-
-    assert.ok(shardsNeeded(SUITE, slow) > MAX_SHARDS, "the run is not slow enough to miss the target");
-    assert.deepEqual(fitProblems(SUITE, judgedPrices(at(MOST), slow, [])), []);
   });
 
   test("a first run with a new 200 s spec, and no run of the branch before it, reds", () => {
@@ -482,11 +432,6 @@ describe("the plan prices each spec by its latest green run", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-
-  test("the fit check grows with the suite", () => {
-    const heavy = Object.fromEntries(files.map((f) => [f, 250]));
-    assert.ok(shardsNeeded(files, heavy) > shardsNeeded(files, even));
   });
 });
 

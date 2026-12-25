@@ -274,96 +274,54 @@ describe("no CI job pulls an image from Docker Hub", () => {
   });
 
   test("every place an image can be named is read", () => {
-    assert.deepEqual(imageRefs("w.yml", "    services:\n      pg:\n        image: postgres:16\n"), ["postgres:16"]);
-    assert.deepEqual(imageRefs("w.yml", "    container: node:24\n"), ["node:24"]);
-    assert.deepEqual(imageRefs("w.yml", "        image: postgres\n"), ["postgres"]);
-    assert.deepEqual(imageRefs("w.yml", "        image: postgres@sha256:ab12\n"), ["postgres@sha256:ab12"]);
-    assert.deepEqual(imageRefs("w.yml", "      - uses: docker://alpine:3\n"), ["alpine:3"]);
-    assert.deepEqual(imageRefs("w.yml", "    container:\n      image: node:24\n"), ["node:24"]);
-    assert.deepEqual(imageRefs("w.yml", 'env:\n  SCAN_IMAGE: "a/b:1"\n'), ["a/b:1"]);
-    assert.deepEqual(imageRefs("w.yml", "      - run: docker pull redis:7 -q\n"), ["redis:7"]);
-    assert.deepEqual(imageRefs("s.sh", 'docker run --rm -p 5432:5432 -v "$d:/r" mysql:8 x\n'), ["mysql:8"]);
-    assert.deepEqual(
-      imageRefs("s.mjs", 'import "node:fs";\ndocker(["run", "-d",\n  "-p", `${p}:5432`,\n  "postgres:16-alpine",\n]);\n'),
-      ["postgres:16-alpine"],
-    );
-    assert.deepEqual(imageRefs("s.mjs", 'spawnSync("docker", ["run", "--rm", "node:22-alpine", "node", "-v"]);\n'), [
-      "node:22-alpine",
-    ]);
-    assert.deepEqual(imageRefs("s.mjs", 'docker(["run",\n  "postgres",\n]);\n'), ["postgres"]);
-    assert.deepEqual(imageRefs("s.mjs", 'docker(["pull", "-q", IMAGE]);\n'), ["IMAGE"]);
-    assert.deepEqual(imageRefs("s.sh", "docker run --rm -e A=1 postgres psql\n"), ["postgres"]);
-    assert.deepEqual(imageRefs("s.sh", 'docker run -v "$d:/r" "$X_IMAGE" \\\n  detect\n'), ["$X_IMAGE"]);
-    assert.deepEqual(imageRefs("w.yml", "      - run: |\n          docker run --rm \\\n            alpine:3 sh\n"), ["alpine:3"]);
-    assert.deepEqual(imageRefs("s.sh", "docker run -dit alpine:3 sh\n"), ["alpine:3"]);
-    assert.deepEqual(imageRefs("s.sh", "docker run --no-healthcheck -de A=1 -p5432:5432 -eB postgres:16 x\n"), [
-      "postgres:16",
-    ]);
-    assert.deepEqual(imageRefs("s.sh", "docker run --health-cmd pg_isready postgres:16\n"), ["postgres:16"]);
-    assert.deepEqual(imageRefs("s.sh", "docker container run --rm postgres:16\ndocker image pull redis\n"), [
-      "postgres:16",
-      "redis",
-    ]);
-    assert.deepEqual(imageRefs("s.mjs", 'docker(["container", "run", "-dit", "postgres:16"]);\n'), ["postgres:16"]);
-    assert.deepEqual(imageRefs("s.mjs", 'execSync("docker run --rm postgres psql");\n'), ["postgres"]);
-    assert.deepEqual(imageRefs("s.mjs", 'const args = ["run", ...flags, "postgres:16"];\nspawnSync("docker", args);\n'), [
-      "...flags",
-    ]);
-    assert.deepEqual(
-      imageRefs("s.mjs", 'const flags = ["-d"];\nconst IMAGE = "ghcr.io/a/b:1";\ndocker(["run", ...flags, IMAGE]);\n'),
-      ["ghcr.io/a/b:1"],
-    );
-    assert.deepEqual(imageRefs("w.yml", "        image: ${{ matrix.pg }}\n"), ["${{ matrix.pg }}"]);
-    assert.deepEqual(imageRefs("s.sh", "if command -v docker >/dev/null; then docker run --rm postgres:16; fi\n"), [
-      "postgres:16",
-    ]);
-    assert.deepEqual(imageRefs("w.yml", "      - run: docker info && docker run --rm postgres:16\n"), ["postgres:16"]);
-    assert.deepEqual(imageRefs("s.sh", "echo docker up; docker pull redis:7\n"), ["redis:7"]);
-    assert.deepEqual(
-      imageRefs("s.sh", "docker --context x run a:1\ndocker -H tcp://x run b:1\ndocker --log-level debug -D pull c:1\n"),
-      ["a:1", "b:1", "c:1"],
-    );
-    assert.deepEqual(imageRefs("s.mjs", 'spawnSync("docker", ["--context", "x", "run", "postgres:16"]);\n'), ["postgres:16"]);
-    assert.deepEqual(imageRefs("s.mjs", 'execSync("docker run --rm postgres:16"); console.log("ok");\n'), ["postgres:16"]);
-    assert.deepEqual(imageRefs("s.mjs", 'console.log(execSync("docker run --rm postgres psql").toString());\n'), [
-      "postgres",
-    ]);
-    assert.deepEqual(
-      imageRefs("s.sh", `docker run -e "OPTS=a;b" postgres:16\ndocker run --rm -e 'A=x;y' redis:7\ndocker run -e "A=a&b" b:1\n`),
-      ["postgres:16", "redis:7", "b:1"],
-    );
-    assert.deepEqual(imageRefs("s.mjs", 'throw new Error(`failed: ${execSync("docker run postgres:16")}`);\n'), ["postgres:16"]);
-    assert.deepEqual(imageRefs("s.mjs", "console.log(`${execSync('docker run postgres:16')}`);\n"), ["postgres:16"]);
-    assert.deepEqual(
-      imageRefs("s.mjs", 'throw new Error(`x ${execSync("docker run postgres:16", { env: { ...process.env } })}`);\n'),
-      ["postgres:16"],
-    );
-    for (const source of [
-      "execSync(`docker run\n  --rm postgres:16`);\n",
-      "spawnSync('docker', buildArgs('postgres:16'));\n",
-      "const a = [];\na.push('run', 'postgres:16');\nspawnSync('docker', a);\n",
-      'spawnSync("docker", [...base, "run", "postgres:16"]);\n',
-      'spawnSync("docker", [cmd, "postgres:16"]);\n',
-      'let args = ["version"];\nif (x) args = ["run", "postgres:16"];\nspawnSync("docker", args);\n',
-      'const args = ["version"];\nargs.splice(0, 1, "run", "postgres:16");\nspawnSync("docker", args);\n',
-      'const args = ["version"];\nargs[0] = "run";\nargs.push("postgres:16");\nspawnSync("docker", args);\n',
-      'function docker(args) {\n  return run("docker", args);\n}\nfunction up(args) {\n  return docker(args);\n}\nup(["run", "postgres:16"]);\n',
-    ]) {
-      assert.deepEqual(imageRefs("s.mjs", source), [UNREAD], source);
-    }
     const pinned = `mirror.gcr.io/library/postgres:16-alpine@sha256:${"a".repeat(64)}`;
-    assert.deepEqual(imageRefs("s.mjs", `const A = "${pinned}";\nconst B = cacheName(A);\ndocker(["run", B]);\n`), [cacheName(pinned)]);
-    assert.deepEqual(imageRefs("s.mjs", 'const A = "a:1";\nconst B = cacheName(A);\ndocker(["run", B]);\n'), ["B"]);
-    assert.deepEqual(imageRefs("s.mjs", 'const B = cacheName(A);\ndocker(["run", B]);\n'), ["B"]);
-    assert.deepEqual(imageRefs("s.mjs", 'function docker(args) {\n  return run("docker", args);\n}\ndocker(["pull", "a:1"]);\n'), [
-      "a:1",
-    ]);
-    assert.deepEqual(imageRefs("s.mjs", "throw new Error(r.stderr || `docker run failed on port ${port}`);\n"), []);
-    assert.deepEqual(imageRefs("s.mjs", 'docker(["ps"]);\nconst u = "localhost:5432";\n'), []);
-    assert.deepEqual(imageRefs("s.mjs", 'throw new Error(`docker run failed on port ${port}`);\n'), []);
-    assert.deepEqual(imageRefs("s.mjs", 'import "node:fs";\n// docker run "postgres:16"\n'), []);
-    assert.deepEqual(imageRefs("s.mjs", '/*\n docker run "postgres:16"\n*/\nrun("docker", ["pull", "a:1"]); // docker pull b:2\n'), ["a:1"]);
-    assert.deepEqual(imageRefs("w.yml", "  # image: postgres:16\n"), []);
+    const cases: [file: string, source: string, refs: string[]][] = [
+      ["w.yml", "    services:\n      pg:\n        image: postgres:16\n", ["postgres:16"]],
+      ["w.yml", "    container: node:24\n", ["node:24"]],
+      ["w.yml", "        image: postgres\n", ["postgres"]],
+      ["w.yml", "        image: postgres@sha256:ab12\n", ["postgres@sha256:ab12"]],
+      ["w.yml", "        image: ${{ matrix.pg }}\n", ["${{ matrix.pg }}"]],
+      ["w.yml", "      - uses: docker://alpine:3\n", ["alpine:3"]],
+      ["w.yml", 'env:\n  SCAN_IMAGE: "a/b:1"\n', ["a/b:1"]],
+      ["w.yml", "      - run: docker pull redis:7 -q\n", ["redis:7"]],
+      ["w.yml", "      - run: docker info && docker run --rm postgres:16\n", ["postgres:16"]],
+      ["w.yml", "  # image: postgres:16\n", []],
+      ["s.sh", 'docker run --rm -p 5432:5432 -v "$d:/r" mysql:8 x\n', ["mysql:8"]],
+      ["s.sh", 'docker run -v "$d:/r" "$X_IMAGE" \\\n  detect\n', ["$X_IMAGE"]],
+      ["s.sh", "docker run --rm \\\n  alpine:3 sh\n", ["alpine:3"]],
+      ["s.sh", "docker run -dit alpine:3 sh\n", ["alpine:3"]],
+      ["s.sh", "docker run --no-healthcheck -de A=1 -p5432:5432 -eB postgres:16 x\n", ["postgres:16"]],
+      ["s.sh", "docker run --health-cmd pg_isready postgres:16\n", ["postgres:16"]],
+      ["s.sh", "docker container run --rm postgres:16\ndocker image pull redis\n", ["postgres:16", "redis"]],
+      ["s.sh", "if command -v docker >/dev/null; then docker run --rm postgres:16; fi\n", ["postgres:16"]],
+      ["s.sh", "docker --context x run a:1\ndocker -H tcp://x run b:1\ndocker --log-level debug -D pull c:1\n", ["a:1", "b:1", "c:1"]],
+      ["s.sh", `docker run -e "OPTS=a;b" postgres:16\ndocker run --rm -e 'A=x;y' redis:7\ndocker run -e "A=a&b" b:1\n`, ["postgres:16", "redis:7", "b:1"]],
+      ["s.mjs", 'import "node:fs";\ndocker(["run", "-d",\n  "-p", `${p}:5432`,\n  "postgres:16-alpine",\n]);\n', ["postgres:16-alpine"]],
+      ["s.mjs", 'spawnSync("docker", ["run", "--rm", "node:22-alpine", "node", "-v"]);\n', ["node:22-alpine"]],
+      ["s.mjs", 'docker(["pull", "-q", IMAGE]);\n', ["IMAGE"]],
+      ["s.mjs", 'const args = ["run", ...flags, "postgres:16"];\nspawnSync("docker", args);\n', ["...flags"]],
+      ["s.mjs", 'const flags = ["-d"];\nconst IMAGE = "ghcr.io/a/b:1";\ndocker(["run", ...flags, IMAGE]);\n', ["ghcr.io/a/b:1"]],
+      ["s.mjs", 'function docker(args) {\n  return run("docker", args);\n}\ndocker(["pull", "a:1"]);\n', ["a:1"]],
+      ["s.mjs", 'execSync("docker run --rm postgres:16"); console.log("ok");\n', ["postgres:16"]],
+      ["s.mjs", 'console.log(execSync("docker run --rm postgres psql").toString());\n', ["postgres"]],
+      ["s.mjs", "console.log(`${execSync('docker run postgres:16')}`);\n", ["postgres:16"]],
+      ["s.mjs", 'throw new Error(`x ${execSync("docker run postgres:16", { env: { ...process.env } })}`);\n', ["postgres:16"]],
+      ["s.mjs", "throw new Error(r.stderr || `docker run failed on port ${port}`);\n", []],
+      ["s.mjs", 'docker(["ps"]);\nconst u = "localhost:5432";\n', []],
+      ["s.mjs", 'import "node:fs";\n// docker run "postgres:16"\n', []],
+      ["s.mjs", '/*\n docker run "postgres:16"\n*/\nrun("docker", ["pull", "a:1"]); // docker pull b:2\n', ["a:1"]],
+      ["s.mjs", `const A = "${pinned}";\nconst B = cacheName(A);\ndocker(["run", B]);\n`, [cacheName(pinned)]],
+      ["s.mjs", 'const A = "a:1";\nconst B = cacheName(A);\ndocker(["run", B]);\n', ["B"]],
+      ["s.mjs", 'const B = cacheName(A);\ndocker(["run", B]);\n', ["B"]],
+      ["s.mjs", "execSync(`docker run\n  --rm postgres:16`);\n", [UNREAD]],
+      ["s.mjs", "spawnSync('docker', buildArgs('postgres:16'));\n", [UNREAD]],
+      ["s.mjs", "const a = [];\na.push('run', 'postgres:16');\nspawnSync('docker', a);\n", [UNREAD]],
+      ["s.mjs", 'spawnSync("docker", [...base, "run", "postgres:16"]);\n', [UNREAD]],
+      ["s.mjs", 'let args = ["version"];\nif (x) args = ["run", "postgres:16"];\nspawnSync("docker", args);\n', [UNREAD]],
+      ["s.mjs", 'const args = ["version", "postgres:16"];\nargs[0] = "run";\nspawnSync("docker", args);\n', [UNREAD]],
+      ["s.mjs", 'function docker(args) {\n  return run("docker", args);\n}\nfunction up(args) {\n  return docker(args);\n}\nup(["run", "postgres:16"]);\n', [UNREAD]],
+    ];
+    for (const [file, source, refs] of cases) assert.deepEqual(imageRefs(file, source), refs, source);
   });
 
   const manifest = JSON.parse(read("deploy/runtime.json"));

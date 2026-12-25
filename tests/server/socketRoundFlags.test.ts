@@ -8,98 +8,33 @@
 // be a lone joker. The flags are written where every move lands: commitMove.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import type { GameState, Card } from "../../lib/game/gameEngine.ts";
+import type { Card } from "../../lib/game/gameEngine.ts";
 import { autoMoveForSeat } from "../../lib/game/autoMove.ts";
 import { commitMove } from "../../server/game/tableMoves.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
-import { aThreePlayed } from "../support/game.ts";
+import { card, joker, midRound, seat } from "../support/game.ts";
 
 const ROOM = "round-flags-room";
 
 afterEach(() => clearRoomTimers(ROOM));
 
-/** The AFK-forced move for a seat, and the flags committing it leaves on the game. */
-function forcedMoveWithFlags(state: GameState, seat: number) {
-  const auto = autoMoveForSeat(state, seat, "floor");
-  assert.ok(auto, "the forced move must succeed");
+/** Seat 0's only card, led by the AFK-forced-human path, and the flags committing it leaves on the game. */
+function forcedToLead(only: Card) {
+  const state = midRound({ players: [seat(0, [only]), seat(1, [card("4", "hearts")])] });
+  const auto = autoMoveForSeat(state, 0, "floor");
+  assert.ok(auto);
+  assert.deepEqual(auto.move.kind === "play" && auto.move.combo.cards, [only], "the card must actually have been played");
   const game = onlineTable({ roomId: ROOM, playerMap: { 1: "bob" }, gameState: state });
   void commitMove(recordingRuntime().rt, game, auto);
-  return { auto, roundFlags: game.roundFlags };
-}
-
-function baseState(overrides: Partial<GameState> = {}): GameState {
-  return {
-    players: [
-      { id: "player_0", name: "Alice", hand: [], type: "human" },
-      {
-        id: "player_1",
-        name: "Bob",
-        hand: [{ id: "4_hearts", suit: "hearts", rank: "4", isJoker: false }],
-        type: "human",
-      },
-    ],
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: 0,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: false,
-    finishingOrder: [],
-    openingCard: null,
-    playedRanks: aThreePlayed(),
-    lastMove: { seq: 0, kind: "deal" },
-    ...overrides,
-  };
+  return game.roundFlags[0];
 }
 
 test("an AFK-forced lone-joker play sets roundFlags.joker (regression: used to be silently missed)", () => {
-  const joker: Card = { id: "joker_bw", suit: null, rank: "joker_bw", isJoker: true };
-  const state = baseState({
-    players: [
-      { id: "player_0", name: "Alice", hand: [joker], type: "human" },
-      {
-        id: "player_1",
-        name: "Bob",
-        hand: [{ id: "4_hearts", suit: "hearts", rank: "4", isJoker: false }],
-        type: "human",
-      },
-    ],
-  });
-
-  // "floor" is exactly the AFK-forced-human path: a new round with only a
-  // joker in hand forces it out as the minimum legal play.
-  const { auto, roundFlags } = forcedMoveWithFlags(state, 0);
-
-  assert.equal(auto.move?.kind, "play", "the joker must actually have been played");
-  assert.deepEqual(auto.move.kind === "play" && auto.move.combo.cards.map((c) => c.id), ["joker_bw"]);
-  assert.equal(auto.state.players[0].hand.length, 0);
-  assert.deepEqual(roundFlags[0], { bomb: false, joker: true });
+  assert.deepEqual(forcedToLead(joker("bw")), { bomb: false, joker: true });
 });
 
-test("an AFK-forced ordinary single leaves roundFlags empty for that seat", () => {
-  const state = baseState({
-    players: [
-      {
-        id: "player_0",
-        name: "Alice",
-        hand: [{ id: "5_hearts", suit: "hearts", rank: "5", isJoker: false }],
-        type: "human",
-      },
-      {
-        id: "player_1",
-        name: "Bob",
-        hand: [{ id: "4_hearts", suit: "hearts", rank: "4", isJoker: false }],
-        type: "human",
-      },
-    ],
-  });
-
-  const { auto, roundFlags } = forcedMoveWithFlags(state, 0);
-
-  assert.equal(auto.move?.kind, "play");
-  assert.equal(auto.state.players[0].hand.length, 0);
-  assert.equal(roundFlags[0]?.joker ?? false, false);
-  assert.equal(roundFlags[0]?.bomb ?? false, false);
+test("an AFK-forced ordinary single flags neither", () => {
+  assert.deepEqual(forcedToLead(card("5", "hearts")), { bomb: false, joker: false });
 });

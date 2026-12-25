@@ -1,4 +1,16 @@
 {
+  "env": {
+    "DO_NOT_TRACK": "1",
+    "IMPECCABLE_NO_UPDATE_CHECK": "1"
+  },
+  "enabledPlugins": {
+    "mattpocock-skills@claude-plugins-official": true,
+    "ponytail@ponytail": true,
+    "superpowers@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } }
+  },
   "hooks": {
     "PreToolUse": [
       {

@@ -45,39 +45,25 @@ describe("orphans", () => {
     );
   });
 
-  test("never reaps a process whose parent is still alive", () => {
-    assert.deepEqual(orphans([proc({ pid: 7, ppid: 42 })], opts), []);
-  });
-
   /**
-   * The age floor is what separates a session that crashed from one that is
-   * mid-run: a reaper with only the parent test would kill the suite that
-   * invoked it the moment its launcher exited.
+   * The age floor separates a session that crashed from one mid-run. A start time the platform did
+   * not give up reads as 1970, older than any floor, so an unread one has to be spared.
    */
-  test("never reaps a process younger than the age floor", () => {
-    assert.deepEqual(orphans([proc({ pid: 7, ppid: 999, startedAt: NOW - HOUR })], opts), []);
-  });
-
-  /**
-   * A start time the platform did not give up reads as 1970, which is older than any floor.
-   * The guard has to fail closed or it reaps everything it was written to spare.
-   */
-  test("never reaps a process whose start time could not be read", () => {
-    for (const startedAt of [0, NaN, undefined]) {
-      assert.deepEqual(
-        orphans([{ pid: 7, ppid: 999, startedAt } as { pid: number; ppid: number; startedAt: number }], opts),
-        [],
-        `startedAt ${String(startedAt)} must not read as an old process`
-      );
-    }
-  });
-
-  test("never reaps a pid it was told to keep", () => {
-    assert.deepEqual(orphans([proc({ pid: 7, ppid: 999 })], { ...opts, keep: new Set([7]) }), []);
-  });
+  for (const [what, over, keep] of [
+    ["a process whose parent is still alive", { ppid: 42 }],
+    ["a process younger than the age floor", { startedAt: NOW - HOUR }],
+    ["a process whose start time reads 0", { startedAt: 0 }],
+    ["a process whose start time reads NaN", { startedAt: NaN }],
+    ["a process with no start time", { startedAt: undefined }],
+    ["a pid it was told to keep", {}, 7],
+  ] as [string, Parameters<typeof proc>[0], number?][]) {
+    test(`never reaps ${what}`, () => {
+      assert.deepEqual(orphans([proc({ pid: 7, ppid: 999, ...over })], { ...opts, keep: new Set(keep ? [keep] : []) }), []);
+    });
+  }
 });
 
-describe("netstatListeners", () => {
+describe("listening sockets", () => {
   const netstat = [
     "  Proto  Local Address          Foreign Address        State           PID",
     "  TCP    0.0.0.0:5199           0.0.0.0:0              LISTENING       4242",
@@ -100,7 +86,6 @@ describe("netstatListeners", () => {
       { pid: 777, port: 8081 },
     ]);
   });
-
 });
 
 describe("readListeners", () => {
@@ -167,17 +152,13 @@ describe("staleByAge", () => {
     );
   });
 
-  test("leaves anything younger than the age alone", () => {
-    assert.deepEqual(staleByAge([proc({ pid: 7, startedAt: NOW - 3 * HOUR })], opts), []);
-  });
-
-  test("never takes its own caller, however old the session is", () => {
-    assert.deepEqual(staleByAge([proc({ pid: 9, startedAt: NOW - 100 * HOUR })], opts), []);
-  });
-
-  test("never takes a process whose start time could not be read", () => {
-    assert.deepEqual(staleByAge([proc({ pid: 7, startedAt: 0 })], opts), []);
-  });
+  for (const [what, over] of [
+    ["anything younger than the age", { startedAt: NOW - 3 * HOUR }],
+    ["its own caller, however old the session is", { pid: 9, startedAt: NOW - 100 * HOUR }],
+    ["a process whose start time could not be read", { startedAt: 0 }],
+  ] as [string, Parameters<typeof proc>[0]][]) {
+    test(`never takes ${what}`, () => assert.deepEqual(staleByAge([proc({ pid: 7, ...over })], opts), []));
+  }
 });
 
 describe("staleE2eServers", () => {
@@ -282,69 +263,71 @@ describe("checkoutRoot", () => {
   });
 });
 
-describe("ownedByTooling", () => {
-  const roots = toolingRoots({
-    repoRoot: "C:/Users/roton/murlan",
-    env: { LOCALAPPDATA: "C:/Users/roton/AppData/Local" } as unknown as NodeJS.ProcessEnv,
-    platform: "win32",
-  });
-  const owned = (cl: string) => ownedByTooling(cl, roots, "win32");
+const WIN = { platform: "win32" as const };
+const WIN_ROOTS = toolingRoots({
+  repoRoot: "C:/Users/roton/murlan",
+  env: { LOCALAPPDATA: "C:/Users/roton/AppData/Local" } as unknown as NodeJS.ProcessEnv,
+  platform: "win32",
+});
 
-  test("claims a jest worker, which runs out of the repo's own node_modules", () => {
-    assert.equal(
-      owned(String.raw`"C:\Program Files\nodejs\node.exe" C:\Users\roton\murlan\node_modules\jest-worker\build\workers\processChild.js`),
-      true
-    );
-  });
+describe("ownedByTooling and isSessionHost", () => {
+  const JEST_WORKER = String.raw`"C:\Program Files\nodejs\node.exe" C:\Users\roton\murlan\node_modules\jest-worker\build\workers\processChild.js`;
 
   /**
-   * Playwright keeps its browsers in the user's profile, not under the checkout, so a rule that
-   * knew only the repo root would leave every stray browser behind — and the browser is the
-   * process class that actually costs hundreds of megabytes.
+   * Playwright keeps its browsers in the user's profile, not under the checkout, so a rule that knew
+   * only the repo root would leave every stray browser behind.
    */
-  test("claims a Playwright browser, which lives outside the checkout entirely", () => {
-    assert.equal(
-      owned(String.raw`C:\Users\roton\AppData\Local\ms-playwright\chromium_headless_shell-1234\chrome-headless-shell-win64\chrome-headless-shell.exe --headless`),
-      true
-    );
+  test("our own work is claimed as tooling, and is no session host", () => {
+    for (const cl of [
+      JEST_WORKER,
+      String.raw`C:\Users\roton\AppData\Local\ms-playwright\chromium_headless_shell-1234\chrome-headless-shell-win64\chrome-headless-shell.exe --headless`,
+      String.raw`"node" C:\Users\roton\murlan\.worktrees\w465\node_modules\.bin\jest`,
+      String.raw`node C:\Users\roton\murlan\scripts\reap.mjs`,
+    ]) {
+      assert.equal(ownedByTooling(cl, WIN_ROOTS, "win32"), true, cl);
+      assert.equal(isSessionHost(cl, WIN), false, cl);
+    }
   });
 
-  test("claims a process running from a worktree of the repo", () => {
-    assert.equal(
-      owned(String.raw`"node" C:\Users\roton\murlan\.worktrees\w465\node_modules\.bin\jest`),
-      true
-    );
-  });
-
-  /**
-   * The reason this is a path rule and not a list of process names. All three of these were
-   * running on the owner's machine while the reaper was being written.
-   */
-  test("never claims something that merely shares a name with our tooling", () => {
+  /** The reason this is a path rule and not a list of process names. */
+  test("something that merely shares a name with our tooling is never claimed", () => {
     for (const cl of [
       String.raw`"C:\Program Files\Google\Chrome\Application\chrome.exe" --profile-directory=Default`,
       String.raw`C:\Users\roton\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe -m hermes_cli.main gateway run`,
       String.raw`"C:\Program Files (x86)\Microsoft\EdgeWebView\Application\msedgewebview2.exe" --type=renderer`,
     ]) {
-      assert.equal(owned(cl), false, cl.slice(0, 60));
+      assert.equal(ownedByTooling(cl, WIN_ROOTS, "win32"), false, cl);
     }
   });
 
-  /** A command line the platform would not give up names nothing, so it claims nothing. */
-  test("claims nothing when the command line could not be read", () => {
-    for (const cl of [null, undefined, ""]) {
-      assert.equal(ownedByTooling(cl as unknown as string, roots, "win32"), false);
+  /**
+   * A terminal's command line carries the directory it was opened in. Where a process was started is
+   * not what it is running.
+   */
+  test("the terminal, its shell and its console host are session hosts, never tooling, though they name the repo", () => {
+    for (const cl of [
+      String.raw`"C:\Program Files\WindowsApps\Microsoft.WindowsTerminal_1.24.0_x64__8wekyb3d8bbwe\wt.exe" -d C:\Users\roton\murlan`,
+      String.raw`C:\windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -Command cd C:\Users\roton\murlan`,
+      String.raw`\??\C:\windows\system32\conhost.exe 0x4 C:\Users\roton\murlan`,
+    ]) {
+      assert.equal(isSessionHost(cl, WIN), true, cl);
+      assert.equal(ownedByTooling(cl, WIN_ROOTS, "win32"), false, cl);
     }
+  });
+
+  test("a command line that could not be read claims nothing", () => {
+    for (const cl of [null, undefined, ""]) {
+      assert.equal(ownedByTooling(cl as unknown as string, WIN_ROOTS, "win32"), false);
+    }
+    assert.equal(isSessionHost("", WIN), false);
   });
 });
 
 /**
- * The session this reaper runs inside. `node` is the reaper; every link above it is a real
- * one read off the owner's machine, ending — as it always does on Windows — at a launcher
- * that has already exited and so is absent from the table.
+ * The session this reaper runs inside. `node` is the reaper. The terminal's own parent, pid 42320,
+ * is a launcher that has already exited, as it always has on Windows, and so is in no row.
  */
 const SESSION = [
-  { pid: 42320, ppid: 1, name: "<gone>", commandLine: "", startedAt: NOW - 9 * HOUR, absent: true },
   {
     pid: 12148,
     ppid: 42320,
@@ -356,24 +339,18 @@ const SESSION = [
   { pid: 24044, ppid: 9436, name: "claude.exe", commandLine: String.raw`"C:\Users\roton\.local\bin\claude.exe"`, startedAt: NOW - 9 * HOUR },
   { pid: 43240, ppid: 24044, name: "bash.exe", commandLine: String.raw`"C:\Program Files\Git\bin\bash.exe" -c -l "cd C:\Users\roton\murlan && npm run reap"`, startedAt: NOW - 60_000 },
   { pid: 39464, ppid: 43240, name: "node.exe", commandLine: String.raw`node C:\Users\roton\murlan\scripts\reap.mjs`, startedAt: NOW - 5_000 },
-].filter((p) => !p.absent);
+];
 
-const WIN = { platform: "win32" as const };
 const REAP_PID = 39464;
 
 describe("wouldTakeSelf", () => {
   /**
-   * The defect that stopped two unattended runs. `taskkill /T` ends the whole tree, and the
-   * terminal's tree is the session: the reaper, the shell, the agent, the window.
+   * `taskkill /T` ends the whole tree, and the terminal's tree is the session: the reaper, the
+   * shell, the agent, the window. The tree is read downward because a walk up the parents stops at
+   * the first pid the snapshot is missing, and the launcher above a terminal is always missing.
    */
-  test("refuses the terminal hosting the reaper", () => {
-    assert.equal(wouldTakeSelf(SESSION, 12148, REAP_PID), true);
-  });
-
-  test("refuses every link between the terminal and the reaper", () => {
-    for (const pid of [9436, 24044, 43240, 39464]) {
-      assert.equal(wouldTakeSelf(SESSION, pid, REAP_PID), true, `pid ${pid}`);
-    }
+  test("refuses the terminal hosting the reaper, and every link between the two", () => {
+    for (const { pid } of SESSION) assert.equal(wouldTakeSelf(SESSION, pid, REAP_PID), true, `pid ${pid}`);
   });
 
   /**
@@ -393,77 +370,6 @@ describe("wouldTakeSelf", () => {
     assert.equal(wouldTakeSelf([], 700, REAP_PID), true, "no table");
     const blindToSelf = [{ pid: 700, ppid: 99999, name: "node.exe", commandLine: "x", startedAt: NOW }];
     assert.equal(wouldTakeSelf(blindToSelf, 700, REAP_PID), true, "a table missing the reaper's own pid");
-  });
-
-  /**
-   * The whole point of reading the tree downward rather than walking parents upward: the walk
-   * stops at the first pid the snapshot is missing, and on Windows the launcher above a
-   * terminal is always missing. The tree cannot be fooled that way.
-   */
-  test("still refuses the terminal when its own parent is absent from the table", () => {
-    assert.equal(
-      SESSION.some((p) => p.pid === 42320),
-      false,
-      "the fixture must reproduce the broken parent link"
-    );
-    assert.equal(wouldTakeSelf(SESSION, 12148, REAP_PID), true);
-  });
-});
-
-describe("isSessionHost", () => {
-  /**
-   * A terminal's command line carries the directory it was opened in, so `ownedByTooling`
-   * reads `-d C:\Users\roton\murlan` and claims the window as this repo's tooling. Where a
-   * process was started is not what it is running.
-   */
-  test("a terminal opened in the repo is never claimed as tooling", () => {
-    const terminal = SESSION.find((p) => p.pid === 12148)!;
-    const roots = toolingRoots({
-      repoRoot: "C:/Users/roton/murlan",
-      env: { LOCALAPPDATA: "C:/Users/roton/AppData/Local" } as unknown as NodeJS.ProcessEnv,
-      platform: "win32",
-    });
-    assert.match(
-      terminal.commandLine.toLowerCase(),
-      /murlan/,
-      "the command line really does name the repo — that is the trap"
-    );
-    assert.equal(isSessionHost(terminal.commandLine, WIN), true);
-    assert.equal(ownedByTooling(terminal.commandLine, roots, "win32"), false);
-  });
-
-  /** The shell and the console host between the window and the agent, same reasoning. */
-  test("neither is the shell the terminal runs, nor its console host", () => {
-    const roots = toolingRoots({
-      repoRoot: "C:/Users/roton/murlan",
-      env: { LOCALAPPDATA: "C:/Users/roton/AppData/Local" } as unknown as NodeJS.ProcessEnv,
-      platform: "win32",
-    });
-    for (const cl of [
-      String.raw`C:\windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -Command cd C:\Users\roton\murlan`,
-      String.raw`\??\C:\windows\system32\conhost.exe 0x4 C:\Users\roton\murlan`,
-    ]) {
-      assert.equal(ownedByTooling(cl, roots, "win32"), false, cl.slice(0, 60));
-    }
-  });
-
-  test("claims the console host and the shell it runs", () => {
-    assert.equal(isSessionHost(String.raw`\??\C:\windows\system32\conhost.exe 0x4`, WIN), true);
-    assert.equal(
-      isSessionHost(String.raw`C:\windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile`, WIN),
-      true
-    );
-  });
-
-  test("claims nothing that actually runs our work", () => {
-    for (const cl of [
-      String.raw`node C:\Users\roton\murlan\scripts\reap.mjs`,
-      String.raw`"C:\Program Files\nodejs\node.exe" C:\Users\roton\murlan\node_modules\jest-worker\build\workers\processChild.js`,
-      String.raw`C:\Users\roton\AppData\Local\ms-playwright\chromium-1234\chrome-headless-shell.exe --headless`,
-      "",
-    ]) {
-      assert.equal(isSessionHost(cl, WIN), false, cl.slice(0, 50));
-    }
   });
 });
 
@@ -534,16 +440,15 @@ describe("parseWindowsProcessJson", () => {
 });
 
 describe("readProcessTable", () => {
-  test("an answer that is not a table degrades to an empty one, named blind, instead of crashing the sweep", () => {
-    const out = readProcessTable("Impossibile trovare il testo del messaggio...", "pwsh");
-    assert.deepEqual(out.rows, []);
-    assert.match(out.blind ?? "", /pwsh/, "the skip names which binary produced it, not just that one happened");
-  });
-
-  test("a PowerShell that answered nothing, or is missing, is blind, never a machine with no processes", () => {
-    const out = readProcessTable("", "pwsh");
-    assert.deepEqual(out.rows, []);
-    assert.match(out.blind ?? "", /pwsh.*no process table/);
+  test("no answer, or one that is not a table, is blind and names the binary, never a machine with no processes", () => {
+    for (const [answer, says] of [
+      ["Impossibile trovare il testo del messaggio...", /pwsh/],
+      ["", /pwsh.*no process table/],
+    ] as const) {
+      const out = readProcessTable(answer, "pwsh");
+      assert.deepEqual(out.rows, []);
+      assert.match(out.blind ?? "", says);
+    }
   });
 
   test("still reads a well-formed table, and sees", () => {
@@ -585,12 +490,8 @@ describe("worktreeOrphans", () => {
     assert.deepEqual(shared, []);
   });
 
-  test("keeps what it is told to, such as a server holding a port", () => {
+  test("a server not kept for holding a port is taken, a shell that merely sits in the tree is not", () => {
     assert.deepEqual(take(), [30, 34]);
-  });
-
-  test("takes only node, never a shell that merely sits in the tree", () => {
-    assert.ok(!take().includes(33));
   });
 
   test("a worktree path given with forward slashes or a trailing separator matches the same processes", () => {
@@ -647,29 +548,20 @@ describe("the sweep, called in-process as housekeeping calls it", () => {
     assert.equal(took, 1);
   });
 
-  test("a server whose run is alive is left alone", async () => {
-    const run = { pid: 888, ppid: 1, name: "node", commandLine: `node ${checkoutRoot()}/scripts/e2e-server.mjs`, startedAt: Date.now() - 60_000 };
-    const { said, took } = await sweep(orphan(OURS().replace("999999", "888"), 888), 41233, [run]);
-    assert.equal(took, 0, said);
-  });
-
-  test("an unmarked detached server, on any port, is not a leftover", async () => {
-    for (const port of [5000, 41233]) {
-      const { took } = await sweep(orphan(`node ${checkoutRoot()}/server/index.ts`), port);
-      assert.equal(took, 0, `port ${port}`);
-    }
-  });
-
-  test("an orphan that is not ours is left alone", async () => {
-    const { said, took } = await sweep(orphan("node some-other-dev-server.js"), 41233);
-    assert.equal(took, 0, said);
-    assert.doesNotMatch(said, /would clear/);
-  });
-
-  test("a listener of ours that is not the server is left alone", async () => {
-    const { took } = await sweep(orphan(`node ${checkoutRoot()}/serve.js`), 41233);
-    assert.equal(took, 0);
-  });
+  const RUN = { pid: 888, ppid: 1, name: "node", commandLine: `node ${checkoutRoot()}/scripts/e2e-server.mjs`, startedAt: Date.now() - 60_000 };
+  for (const [what, proc, port, others] of [
+    ["a server whose run is alive", orphan(OURS().replace("999999", "888"), 888), 41233, [RUN]],
+    ["an unmarked detached server on the app's own port", orphan(`node ${checkoutRoot()}/server/index.ts`), 5000, []],
+    ["an unmarked detached server on any other port", orphan(`node ${checkoutRoot()}/server/index.ts`), 41233, []],
+    ["an orphan that is not ours", orphan("node some-other-dev-server.js"), 41233, []],
+    ["a listener of ours that is not the server", orphan(`node ${checkoutRoot()}/serve.js`), 41233, []],
+  ] as const) {
+    test(`leaves alone ${what}`, async () => {
+      const { said, took } = await sweep(proc, port, [...others]);
+      assert.equal(took, 0, said);
+      assert.doesNotMatch(said, /would clear/);
+    });
+  }
 
   test("a blind table comes back blind and is said, never read as a clean machine", async () => {
     const said: string[] = [];

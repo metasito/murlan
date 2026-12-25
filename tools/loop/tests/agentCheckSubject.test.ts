@@ -39,10 +39,6 @@ describe("a subject it cannot locate", () => {
   test("no base is a refusal, not a pass", () => {
     assert.match(refusal(checkSubject({ ...reading, baseSha: null })), /origin\/main/);
   });
-
-  test("the subject names the base it judged against", () => {
-    assert.equal(checkSubject(reading).base, "abc1234");
-  });
 });
 
 let root: string | null = null;
@@ -91,15 +87,10 @@ describe("the tree agent:check judges", () => {
       /nothing to judge/,
       "the shared checkout is on main with nothing but a scratch file"
     );
-    assert.equal(readSubject(branch).refuse, undefined, "the branch carries the work");
-  });
-
-  test("the branch's verdict names the branch's tree", () => {
-    assert.equal(readSubject(branch).root, slashes(branch));
-  });
-
-  test("and the base it judged against", () => {
-    assert.equal(readSubject(branch).base, git(shared, "rev-parse", "--short=7", "origin/main").trim());
+    const judged = readSubject(branch);
+    assert.equal(judged.refuse, undefined, "the branch carries the work");
+    assert.equal(judged.root, slashes(branch), "the branch's verdict names the branch's tree");
+    assert.equal(judged.base, git(shared, "rev-parse", "--short=7", "origin/main").trim(), "and the base it judged against");
   });
 
   // Without this, the subject could be resolved for any tree at all and every assertion above

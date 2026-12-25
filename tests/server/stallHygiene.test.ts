@@ -12,8 +12,7 @@ import { roomStore } from "../../server/store/roomStore.ts";
 import { db, pool, openDatabase } from "../../server/store/db.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
-import type { GameState } from "../../lib/game/gameEngine.ts";
-import { emptyRankTally } from "../../lib/game/gameEngine.ts";
+import { seat, state } from "../support/game.ts";
 
 openDatabase();
 
@@ -70,24 +69,10 @@ test("a push service that never answers lets notifyUser return", async (t) => {
 test("a hanging status write still deals the round", async (t) => {
   const { rt, sent } = recordingRuntime({ writers: { updateRoomStatus: () => new Promise(() => {}) } });
   const game = onlineTable({ roomId: "deal-hangs", maxPlayers: 2 });
-  const players = ["player_0", "player_1"].map((id) => ({ id, name: id, hand: [], type: "human" as const }));
-  const state: GameState = {
-    players,
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: -1,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: false,
-    finishingOrder: [],
-    openingCard: null,
-    playedRanks: emptyRankTally(),
-    lastMove: { seq: 0, kind: "deal" },
-  };
   t.after(() => clearRoomTimers("deal-hangs"));
 
   const settled = await Promise.race([
-    dealRound(rt, game, state).then(() => "dealt"),
+    dealRound(rt, game, state({ players: [seat(0), seat(1)] })).then(() => "dealt"),
     new Promise((r) => setTimeout(() => r("stalled"), 200)),
   ]);
   assert.equal(settled, "dealt");

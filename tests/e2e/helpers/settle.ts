@@ -1,6 +1,6 @@
 // Waiting for the screen to stop moving, rather than for a duration.
 
-import { expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 const INTERVAL_MS = 100;
 /** Consecutive identical readings that count as still. */
@@ -22,17 +22,23 @@ const STILL_SAMPLES = 3;
  * what stops a screen that has not rendered at all from settling instantly.
  */
 export async function settled(page: Page, ceilingMs: number, within?: string): Promise<void> {
+  await comesToRest(page, ceilingMs, within);
+}
+
+/** Whether three readings in a row agreed before `ceilingMs`. `page.waitForTimeout` spaces them, so on a page that waits on its held clock (`waitOnHeldClock`) they are that far apart in its time, and so is the ceiling. */
+async function comesToRest(page: Page, ceilingMs: number, within?: string, seenBoxes = false): Promise<boolean> {
   const deadline = Date.now() + ceilingMs;
   let previous = "";
   let still = 0;
 
-  while (Date.now() < deadline) {
-    const reading = await read(page, within);
+  for (let waited = 0; waited < ceilingMs && Date.now() < deadline; waited += INTERVAL_MS) {
+    const reading = await read(page, within, seenBoxes);
     still = reading !== "" && reading === previous ? still + 1 : 0;
-    if (still >= STILL_SAMPLES - 1) return;
+    if (still >= STILL_SAMPLES - 1) return true;
     previous = reading;
     await page.waitForTimeout(INTERVAL_MS);
   }
+  return false;
 }
 
 /**
@@ -49,23 +55,8 @@ export async function settled(page: Page, ceilingMs: number, within?: string): P
  * flare rides the swaying light at opacity 0 until something sets it off.
  */
 export async function atRest(page: Page, within: string, timeoutMs = 15_000): Promise<void> {
-  let previous = "";
-  let still = 0;
-  await expect
-    .poll(
-      async () => {
-        const reading = await read(page, within, true);
-        still = reading !== "" && reading === previous ? still + 1 : 0;
-        previous = reading;
-        return still >= STILL_SAMPLES - 1;
-      },
-      {
-        message: `${within} never came to rest in ${timeoutMs}ms: still moving, or never drawn`,
-        timeout: timeoutMs,
-        intervals: [INTERVAL_MS],
-      }
-    )
-    .toBe(true);
+  if (await comesToRest(page, timeoutMs, within, true)) return;
+  throw new Error(`${within} never came to rest in ${timeoutMs}ms: still moving, or never drawn`);
 }
 
 /**

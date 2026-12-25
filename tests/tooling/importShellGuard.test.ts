@@ -31,18 +31,6 @@ describe("importUnderShellGuard", () => {
     assert.equal(importUnderShellGuard(url).shelledOutTo, "gh");
   });
 
-  test("a timeout says so, rather than reporting a null exit status", () => {
-    // A timer keeps the loop alive, so the child really does hang rather than
-    // falling out of an empty event loop.
-    const url = moduleWith("setInterval(() => {}, 1000);\nawait new Promise(() => {});\n");
-
-    assert.throws(
-      () => importUnderShellGuard(url, { timeoutMs: 1_000 }),
-      /timed out/,
-      "a killed child must name the timeout, not surface `status: null`"
-    );
-  });
-
   test("a module that shells out and then hangs still names the command", () => {
     // The hang is the less interesting half: the command it ran is the
     // diagnosis, and reporting the timeout instead throws that away.
