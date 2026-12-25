@@ -7,6 +7,7 @@ import { ALL_CAPTURE_STATES } from "../../lib/captureStates.ts";
 import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { brokenRules, crowded, DRAWN_NAMES, intersects, RECT_NAMES, TABLE_RULES, tableRects, type TableState } from "../../components/tableRects.ts";
+import { transportSize } from "../../components/replayDock.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
 import type { SeatMarkState } from "../../components/table/seatWords.ts";
 import type { NoticeContent } from "../../components/table/noticeWidth.ts";
@@ -32,7 +33,7 @@ const LONGEST_SCORE = { total: 100, target: 101, place: 2 } as const;
 /** The exchange is announced over a fresh deal: every seat full, the pile empty. */
 const DEALT: Omit<TableState, "chips"> = { seats: FULL, hand: { cards: 13, onTurn: true, faceDown: false }, pile: 0 };
 /** Every seat's mark. */
-const BADGES: readonly SeatMarkState[] = [{ kind: "passed" }];
+const BADGES: readonly SeatMarkState[] = [{ kind: "passed" }, { kind: "away" }];
 const badgedSeats = (badge: SeatMarkState): TableState["seats"] => ({ top: { ...FULL.top, badge }, left: { ...FULL.left, badge }, right: { ...FULL.right, badge } });
 /** More than a table shows, where one seat at a time is on move. */
 const RAISED: TableState["seats"] = { top: { ...FULL.top, onTurn: true }, left: { ...FULL.left, onTurn: true }, right: { ...FULL.right, onTurn: true } };
@@ -157,7 +158,29 @@ test("nothing on the table stands on anything else: every two things drawn are c
               }
         }
   assert.ok(looked > 10_000, `only ${looked} tables`);
-  assert.deepEqual(DRAWN_NAMES.filter((name) => !seen.has(name)), [], "never drawn");
+  assert.deepEqual(DRAWN_NAMES.filter((name) => !seen.has(name) && !name.endsWith("Watched")), [], "never drawn");
+  assert.deepEqual(near.slice(0, 20), [], `${near.length} too near`);
+});
+
+test("a table that is watched keeps the seat in the viewer's place clear of the seat over it, its own words and the hand, over the replay's bar too", () => {
+  const near: string[] = [];
+  const seen = new Set<string>();
+  for (const [width, height] of LOOKED_AT)
+    for (const dock of [0, transportSize({ width, height, bottom: 0, right: 0 }).h])
+      for (const [inset, insets] of Object.entries(INSETS))
+        for (const locale of SUPPORTED_LOCALES)
+          for (const playOnLeft of [false, true])
+            for (const badge of [undefined, ...BADGES])
+              for (const cards of [1, 13, 18]) {
+                const who = { name: LONGEST_BOT, cards: 13, badge };
+                const table = tableRects({
+                  width, height: height - dock, insets: dock ? { ...insets, bottom: 0 } : insets, locale, playOnLeft,
+                  state: { seats: { top: who, left: who, right: who }, hand: { cards, onTurn: false, faceDown: true }, watched: { name: LONGEST_BOT, badge }, pile: 0, chips: { turn: [] } },
+                });
+                for (const name of DRAWN_NAMES) if (table.drawn[name]) seen.add(name);
+                for (const what of crowded(table).filter((what) => what.includes("Watched"))) near.push(`${width}x${height} ${inset} ${locale}${dock ? " replay" : ""}${playOnLeft ? " left" : ""}, ${badge?.kind ?? "seated"} ${cards}: ${what}`);
+              }
+  assert.deepEqual(DRAWN_NAMES.filter((name) => name.endsWith("Watched") && !seen.has(name)), [], "never drawn");
   assert.deepEqual(near.slice(0, 20), [], `${near.length} too near`);
 });
 

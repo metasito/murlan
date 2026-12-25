@@ -1,4 +1,4 @@
-// A target (RULES.md 52), set by docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md.
+// A target (RULES.md 52), set by docs/adr/0018-the-skia-table-is-held-to-counted-budgets.md and moved by docs/adr/0025-the-old-tables-targets-retire.md.
 
 /** Per window of tests/e2e/skiaPerf.spec.ts: between them, every draw and style write the counters see. */
 export interface WindowBudget {
@@ -15,8 +15,6 @@ export interface WindowBudget {
   cardStyles?: number;
   /** Of `cardStyles`, the least a window that played must show: fewer and nothing moved. */
   cardStylesFloor?: number;
-  /** Frames, of the window's, the felt's canvas drew in. */
-  feltFrames?: number;
   /** Elements in the document, the most any frame of the window counted. */
   domNodes: number;
   /** The least `domNodes` a window that saw the table reads: about 90% of what it measured. */
@@ -26,11 +24,8 @@ export interface WindowBudget {
   transformedFloor: number;
 }
 
-/**
- * The turn's 2D, offscreen and readback counts are widened for the felt's two ends (docs/adr/0020-the-table-at-rest-plays-precomputed-tracks.md): a glide
- * bakes its target's two ends offscreen, each read back to the CPU, and a rested table copies end B once. The rest window is unchanged.
- */
+/** One set over two tables, the canvas felt and the still picture: each ceiling is over the higher count, each floor under the lower. */
 export const BUDGETS = {
-  rest: { feltFrames: 89, glDrawsPerFrame: 5.1, canvas2dDraws: 1580, offscreenDraws: 0, readPixels: 0, styleWrites: 0, domNodes: 786, domNodesFloor: 538, transformed: 134, transformedFloor: 108 },
-  turn: { glDrawsPerFrame: 35.5, canvas2dDraws: 11854, offscreenDraws: 12, readPixels: 8, styleWrites: 17700, cardStyles: 16800, cardStylesFloor: 400, domNodes: 1006, domNodesFloor: 642, transformed: 200, transformedFloor: 132 },
+  rest: { glDrawsPerFrame: 0, canvas2dDraws: 0, offscreenDraws: 0, readPixels: 0, styleWrites: 0, domNodes: 652, domNodesFloor: 577, transformed: 127, transformedFloor: 74 },
+  turn: { glDrawsPerFrame: 7.7, canvas2dDraws: 7067, offscreenDraws: 10, readPixels: 6, styleWrites: 2843, cardStyles: 952, cardStylesFloor: 467, domNodes: 766, domNodesFloor: 622, transformed: 155, transformedFloor: 83 },
 } as const satisfies Record<string, WindowBudget>;

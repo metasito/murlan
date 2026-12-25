@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, View, StyleSheet, type TextProps, type ViewProps } from "react-native";
 import { TableText } from "./TableText";
-import { PassedMark, SeatAwaySpoken } from "./notices/seatMarks";
+import { AwayMark, PassedMark, SeatAwaySpoken } from "./notices/seatMarks";
 import { NOTICE_FACES } from "./noticeModel";
 import { besidePartner, roomBeside, seatCountBox, seatMarkRow, seatNameRow, type SeatMarkState } from "./seatWords";
 import { keyScale, SEAT_AWAY, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SEAT_STATURE, seatDisc, seatNameSet, type OpponentSide, type SeatLine } from "@/components/seatLayout";
@@ -617,35 +617,38 @@ export const OpponentSeat = memo(function OpponentSeat({
   const counts = finishPos === undefined ? held > 0 : placementMetal(finishPos, seats) === null;
   const osFontScale = PixelRatio.getFontScale();
   const nameSet = seatNameSet(scale);
-  const says: SeatMarkState | null = passed ? { kind: "passed" } : null;
+  const says: SeatMarkState | null = reconnecting ? { kind: "away" } : passed ? { kind: "passed" } : null;
   const { rect: row, size: nameSize } = seatNameRow(roomBeside(besidePartner(nameLine, partner, scale), says, scale, locale, osFontScale), player.name, counts ? held : null, scale, locale, osFontScale);
   const under = says && seatMarkRow(markLine, row, says, scale, locale, osFontScale).rect;
   const words = { justifyContent: place === "top" ? "flex-start" : "center" } as const;
   const come = useSeatComing(coming, at);
   const away = useSeatOut(out, at);
+  const ring = (
+    <SeatRing
+      name={player.name}
+      seat={marking.seat ?? -1}
+      isActive={isActive}
+      waits={waits}
+      passed={passed}
+      won={won}
+      landing={landing ?? still}
+      finishPos={finishPos}
+      scale={scale}
+      countdown={countdown}
+      mark={mark}
+      side={place}
+      look={look}
+      ending={ending}
+      seats={seats}
+      away={reconnecting}
+      partner={partner}
+    />
+  );
   return (
     <Animated.View testID={watched ? "watched-seat" : place === "top" ? "top-seat" : `side-seat-${place}`} {...a11yHidden(out !== undefined)} style={[!!reconnecting && seatStyles.seatDim, coming && come, out && away]}>
       {(reconnecting !== undefined || vacated) && <SeatAwaySpoken username={player.name} returning={reconnecting !== undefined} />}
       {hand > 0 && !watched && <HeldHand count={hand} side={place} scale={scale} held={held} dealing={hand < held} onTurn={isActive} passed={passed} />}
-      <SeatRing
-        name={player.name}
-        seat={marking.seat ?? -1}
-        isActive={isActive}
-        waits={waits}
-        passed={passed}
-        won={won}
-        landing={landing ?? still}
-        finishPos={finishPos}
-        scale={scale}
-        countdown={countdown}
-        mark={mark}
-        side={place}
-        look={look}
-        ending={ending}
-        seats={seats}
-        away={reconnecting}
-        partner={partner}
-      />
+      {watched ? <View style={{ transformOrigin: "top left", transform: [{ scale: at.w / seatDisc(scale, place) }] }}>{ring}</View> : ring}
       {!focusMode && partner && (
         <View
           testID="seat-partner"
@@ -681,8 +684,8 @@ export const OpponentSeat = memo(function OpponentSeat({
         </View>
       )}
       {!focusMode && says && under && (
-        <View pointerEvents="none" style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }]}>
-          <PassedMark scale={u} />
+        <View pointerEvents="none" {...a11yHidden(says.kind === "away")} style={[seatStyles.words, words, { left: under.x - at.x, top: under.y - at.y, width: under.w, height: under.h }]}>
+          {says.kind === "away" ? <AwayMark scale={u} /> : <PassedMark scale={u} />}
         </View>
       )}
     </Animated.View>

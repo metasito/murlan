@@ -37,6 +37,8 @@ interface MenuButtonProps {
   haptic?: TapHaptic | null;
   /** Why the button is disabled, shown under it and spoken as its hint while it is. */
   reason?: string;
+  /** How much larger than on a phone it is drawn. */
+  k?: number;
 }
 
 /** Which enamel a button is made of. */
@@ -56,7 +58,7 @@ const PAD = { full: Spacing.sm, own: Spacing.lg };
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
   disabled, loading, icon, style, fullWidth = true,
-  accessibilityLabel, hint, testID, busy, reason, haptic = "light",
+  accessibilityLabel, hint, testID, busy, reason, haptic = "light", k = 1,
 }: MenuButtonProps) {
   const isDisabled = !!(disabled || loading);
   const dead = !!disabled && !loading;
@@ -64,16 +66,17 @@ export function MenuButton({
   const hintProps = useA11yHint(reasonText ?? hint);
   const tone = dead ? 'off' : TONE[variant];
   const dark = tone === 'slab';
-  const side = dark ? SLAB_SIDE : KEY_SIDE;
+  const side = (dark ? SLAB_SIDE : KEY_SIDE) * k;
   const { sunk, sink } = useSink(side - 1);
   const ink = Enamel[tone].ink;
+  const corner = Radius.key * k;
   const [w, setW] = useState(0);
   const text = useFontScale();
   const { h, words: full } = KEY[size];
   const pad = fullWidth ? PAD.full : PAD.own;
-  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / text, full) : full;
+  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / text, full * k) : full * k;
   const face = (
-    <View style={[styles.face, { minHeight: h - side, paddingHorizontal: pad }]}>
+    <View style={[styles.face, { minHeight: h * k - side, paddingHorizontal: pad }]}>
       {loading ? (
         <ActivityIndicator color={ink} />
       ) : (
@@ -107,14 +110,14 @@ export function MenuButton({
       {hintProps.node}
       <View {...a11yHidden()} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {tone === 'slab' || tone === 'ivory' ? (
-          <View style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
+          <View style={{ borderRadius: corner, backgroundColor: Enamel[tone].side, paddingBottom: side }}>
             <Animated.View style={sunk}>
-              <LinearGradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: SHADED[tone][2] }]} />
+              <LinearGradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderRadius: corner, borderTopColor: SHADED[tone][2] }]} />
               {face}
             </Animated.View>
           </View>
         ) : (
-          <KeyFace tone={tone} sunk={sunk} hugs>{face}</KeyFace>
+          <KeyFace tone={tone} k={k} sunk={sunk} hugs>{face}</KeyFace>
         )}
       </View>
     </Pressable>
@@ -131,9 +134,8 @@ export function MenuButton({
 const styles = StyleSheet.create({
   shell: { minHeight: TOUCH_TARGET_MIN, justifyContent: 'center' },
   fullWidth: { width: '100%' },
-  body: { borderRadius: Radius.key },
   face: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
-  lip: { borderRadius: Radius.key, borderTopWidth: LIP },
+  lip: { borderTopWidth: LIP },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
   label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.title },

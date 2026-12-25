@@ -1,6 +1,6 @@
 // The table agrees to end a match one player walked out of: everyone still there is taken to the
-// page that says so, whose Home leads to the one lobby, one browser back away from home however many tables
-// were opened from it. Three people, since one walking out on a table of two ends it with no vote.
+// page that says so, whose Home leads home, and the one lobby stays one browser back away from it however many
+// tables were opened. Three people, since one walking out on a table of two ends it with no vote.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
@@ -42,6 +42,8 @@ test("an agreed end tells everyone so, and leaves one lobby behind it — phone 
     }
 
     await page.getByTestId("btn-home").click();
+    await expect(button(page, copy["lobby.titleVsBot"]), "Home leads home").toBeVisible();
+    await goToOnlineLobby(page);
     await createRoom(page, { playerCount: 2, gameMode: "free_for_all" });
     await button(page, copy["room.leaveA11yLabel"]).click();
     await button(page, copy["room.leaveConfirmConfirm"]).click();

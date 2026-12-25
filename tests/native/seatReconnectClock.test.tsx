@@ -63,6 +63,18 @@ describe("a seat's time to come back in (#850 clause 1)", () => {
     await r.unmount();
   });
 
+  it('says in words that the line dropped, over a pass, until the player is back', async () => {
+    const word = () => screen.queryAllByText(t('seat.offline'), HIDDEN).length;
+    const passed = () => screen.queryAllByText(t('gameShared.passedLabel'), HIDDEN).length;
+    const r = await render(seat({ passed: true }));
+    expect([word(), passed()]).toEqual([0, 1]);
+    await r.rerender(seat({ passed: true, reconnecting: { seconds: 60, resetKey: 'a' } }));
+    expect([word(), passed()]).toEqual([1, 0]);
+    await r.rerender(seat({ passed: true }));
+    expect(word()).toBe(0);
+    await r.unmount();
+  });
+
   it('draws nothing for a seat with no grace running', async () => {
     const r = await render(seat({}));
     expect(screen.queryByTestId('seat-away-clock', HIDDEN)).toBeNull();

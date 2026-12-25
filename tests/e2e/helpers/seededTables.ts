@@ -5,16 +5,15 @@ import { cards, offlineSave, resumeOnVirtualClock } from "./offlineSeed";
 import { buildCombination, createDeck } from "../../../lib/game/gameEngine";
 import type { TraceFrame } from "../../../lib/e2eTrace";
 import type { OfflineSave } from "../../../lib/offlineSave";
-import { HAND_CARD_BOXES } from "./selectors.ts";
+import { HAND_CARD_BOXES, TABLE_STATE } from "./selectors.ts";
 import { E2E_MATCH_RATING_KEY } from "../../../lib/storageKeys.ts";
 import { skiaOnSoftware } from "./tableTrace";
-import { installVirtualClock, STEP_MS, stepUntil } from "./virtualClock";
+import { installVirtualClock, stepUntil } from "./virtualClock";
 
 /** The phone every seeded table is measured at. */
 export const STAGE = { width: 874, height: 402 };
 const DPR = 2;
 const SEED = 1255;
-export const CANVASKIT_ROUTE = "**/canvaskit-wasm@*/**";
 
 const SCORES = { player_0: 15, player_1: 11, player_2: 16, player_3: 10 };
 
@@ -120,6 +119,15 @@ const seatTable = async (page: Page, baseURL: string, save: OfflineSave) => {
   );
 };
 
+/** The table's state sentence, the cards the opponents' badges hold, and the cards on the pile, by id. */
+export const tableNow = (page: Page) =>
+  page.evaluate((attr) => ({
+    said: document.querySelector(`[${attr}]`)?.getAttribute(attr) ?? null,
+    held: [...document.querySelectorAll('[data-testid="seat-card-count"]')].reduce((n, b) => n + Number(b.textContent), 0),
+    pile: [...document.querySelectorAll('[id^="card-pile:"]')].map((c) => c.id),
+    flying: document.querySelectorAll('[data-testid="flying-card"]').length,
+  }), TABLE_STATE);
+
 export const pass = (page: Page) => page.evaluate(() => (globalThis as unknown as { murlanPass: () => void }).murlanPass());
 
 export const botMove = (page: Page) => page.evaluate(() => (globalThis as unknown as { murlanBotMove: () => void }).murlanBotMove());
@@ -142,19 +150,3 @@ export async function newSidePage(browser: Browser, baseURL?: string): Promise<P
 /** The frames traced from index `from` on: the trace grows every step, and carrying all of it out each time is quadratic. */
 export const recorded = (page: Page, from = 0) =>
   page.evaluate((from) => (window as unknown as { murlanTrace: { frames: TraceFrame[] } }).murlanTrace.frames.slice(from), from);
-
-export async function traced(page: Page, accept: (f: TraceFrame) => boolean, what: string): Promise<number> {
-  let seen = 0;
-  let t = -1;
-  await stepUntil(
-    page,
-    async () => {
-      const fresh = await recorded(page, seen);
-      seen += fresh.length;
-      return (t = fresh.find(accept)?.t ?? -1) >= 0;
-    },
-    what,
-    { chunkMs: STEP_MS }
-  );
-  return t;
-}

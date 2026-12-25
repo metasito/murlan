@@ -104,7 +104,9 @@ export default function OnlineGameScreen() {
   // A match already decided is left without a question: there is nothing to discard.
   // Nobody left to play against, or everyone agreed to stop, before a round was counted: there is no result to show.
   const uncounted = matchState.roundsPlayed === 0 && (matchState.over ? !matchState.continues : playerLeft !== null);
-  const matchIsOver = matchState.over || uncounted;
+  // The table is closed once somebody has left nobody to play against, whatever is missing to the target.
+  const matchOver = matchState.over || (playerLeft !== null && placementPointsCurrent);
+  const matchIsOver = matchOver || uncounted;
   const requestLeave = useCallback(
     () =>
       matchIsOver
@@ -156,7 +158,7 @@ export default function OnlineGameScreen() {
           seats={gameState.players.map(({ name, type }, seat) => ({ name, type, vacated: vacatedOf(gameState.players[seat]) }))}
           gone={gone}
           sentence={playerLeft ? t("onlineGame.playerLeftBody", { name: playerLeft.username }) : t("onlineGame.agreedEndBody")}
-          onHome={leaveRoom}
+          onHome={() => leaveRoom("menu")}
         />
       </RoomModeProvider>
     );
@@ -171,7 +173,7 @@ export default function OnlineGameScreen() {
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
 
   const viewerSeat = isSpectator ? 0 : mySeatIndex;
-  const roundOnTable = gameState.roundOver && placementPointsCurrent && !matchState.over;
+  const roundOnTable = gameState.roundOver && placementPointsCurrent && !matchOver;
   const myDelta = isSpectator ? undefined : ratingDeltas[myUserId];
   const myRating = ratingsAfter[myUserId];
   // `continues` is false for a match the server closed unscored, which is unrecorded for a
@@ -201,7 +203,7 @@ export default function OnlineGameScreen() {
     <RoomModeProvider mode={mode}>
     <GameTable
       gameState={gameState}
-      matchOver={matchState.over}
+      matchOver={matchOver}
       matchWinners={matchState.winners}
       // Until `game:round_over` lands, `placementPoints` still holds the last round's, and the table decides this one's outcome on them.
       placementPoints={placementPointsCurrent ? placementPoints : undefined}
@@ -209,9 +211,10 @@ export default function OnlineGameScreen() {
       matchActions={
         placementPointsCurrent
           ? {
-              onHome: requestLeave,
-              again: matchState.continues
-                ? {
+              onHome: () => (matchOver ? leaveRoom("menu") : requestLeave()),
+              // A watcher votes for nothing.
+              again: !matchState.continues || playerLeft !== null ? null : isSpectator ? undefined
+                : {
                     testID: "btn-rivincita",
                     onPress: () => voteRematchNow(!votedNext),
                     tally: {
@@ -219,8 +222,7 @@ export default function OnlineGameScreen() {
                       votes: nextRoundVotes.length,
                       total: rematchVoteState?.total ?? gameState.players.length,
                     },
-                  }
-                : null,
+                  },
             }
           : undefined
       }

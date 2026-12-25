@@ -2,7 +2,6 @@
 import type { Browser, Page } from "@playwright/test";
 import { sideContext } from "./seededTables";
 import { openCaptureState, resumeSaved } from "./offlineSeed";
-import { shadowLayers } from "./cardContact";
 import type { OfflineSave } from "../../../lib/offlineSave";
 import type { CaptureState } from "../../../lib/captureStates";
 
@@ -11,6 +10,19 @@ export interface Rect {
   y: number;
   w: number;
   h: number;
+}
+
+export type ShadowLayer = { colour: string; rgb: number[]; alpha: number; black: boolean; x: number; y: number; blur: number; spread: number; inset: boolean };
+
+/** A computed `box-shadow` as its layers, lengths in the order CSS gives them; `none` has none. */
+export function shadowLayers(css: string): ShadowLayer[] {
+  if (css === "none") return [];
+  return css.split(/,(?![^(]*\))/).map((part) => {
+    const colour = /rgba?\([^)]*\)/.exec(part)?.[0] ?? "";
+    const [r, g, b, a = 1] = (/\(([^)]*)\)/.exec(colour)?.[1] ?? "").split(",").map(Number);
+    const [x = NaN, y = NaN, blur = 0, spread = 0] = part.replace(colour, "").match(/-?[\d.]+(?=px)/g)?.map(Number) ?? [];
+    return { colour, rgb: [r, g, b], alpha: a, black: r === 0 && g === 0 && b === 0, x, y, blur, spread, inset: /\binset\b/.test(part) };
+  });
 }
 
 export interface PlatePaint {

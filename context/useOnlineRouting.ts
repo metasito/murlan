@@ -2,12 +2,18 @@ import { useEffect, useRef } from "react";
 import { router, useSegments } from "expo-router";
 import { useInvites } from "./SocketContext";
 import { useOnlineConnection, useOnlineRoom } from "./onlineGameHooks";
+import { goHome } from "@/lib/goHome";
 import { toTable } from "@/components/rooms/flightPlan";
 import { NO_TABLE, opensTable, inviteNavigation, navigationFor, onlineRouteOf, type Navigation, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
 
+function follow(navigation: Navigation): void {
+  if (navigation?.kind === "home") goHome();
+  else if (navigation) router[navigation.kind](navigation.to);
+}
+
 /** Mounted once, inside `OnlineGameProvider`, in `app/(online)/_layout.tsx`: screens only render. */
 export function useOnlineRouting(): void {
-  const { room, hasGame, isSpectator, entrySource, joinRoom } = useOnlineRoom();
+  const { room, hasGame, isSpectator, toMenu, entrySource, joinRoom } = useOnlineRoom();
   const { connected, rejoinFailed, clearRejoinFailed } = useOnlineConnection();
   const { accepted: acceptedInvite, clearAccepted: clearAcceptedInvite, accept: acceptInvite, openWith } = useInvites();
   const here = onlineRouteOf(useSegments());
@@ -32,6 +38,7 @@ export function useOnlineRouting(): void {
       hasGame,
       isSpectator: Boolean(isSpectator),
       rejoinFailed: Boolean(rejoinFailed),
+      toMenu,
     };
     now.current = { facts: next, here };
     const { facts: prev, here: was, left } = seen.current;
@@ -41,7 +48,7 @@ export function useOnlineRouting(): void {
     const navigation = navigationFor(prev, next, here, entrySource);
     seen.current = { facts: next, here, left: navigation ? here : null };
     const go = (facts: OnlineFacts, to: Navigation) => {
-      if (to) router[to.kind](to.to);
+      follow(to);
       if (facts.rejoinFailed) clearRejoinFailed();
     };
     if (!opensTable(navigation)) {
@@ -55,12 +62,12 @@ export function useOnlineRouting(): void {
       seen.current = { facts, here, left: here };
       go(facts, judged ?? navigation);
     });
-  }, [roomId, hasGame, isSpectator, rejoinFailed, here, entrySource, clearRejoinFailed]);
+  }, [roomId, hasGame, isSpectator, rejoinFailed, toMenu, here, entrySource, clearRejoinFailed]);
 
   useEffect(() => {
     openWith((code) => {
       const navigation = inviteNavigation({ roomId, hasGame }, here);
-      if (navigation) router[navigation.kind](navigation.to);
+      follow(navigation);
       acceptInvite(code);
     });
     return () => openWith(null);
@@ -86,6 +93,7 @@ function sameFacts(a: OnlineFacts, b: OnlineFacts): boolean {
     a.roomId === b.roomId &&
     a.hasGame === b.hasGame &&
     a.isSpectator === b.isSpectator &&
-    a.rejoinFailed === b.rejoinFailed
+    a.rejoinFailed === b.rejoinFailed &&
+    a.toMenu === b.toMenu
   );
 }

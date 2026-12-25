@@ -17,6 +17,7 @@ import {
   HAND_ZONE_H,
   handVisibleH,
   KEY_ASPECT,
+  keyScale,
   SEAT_LINE,
   SEAT_RING,
   topRowTouch,
@@ -36,7 +37,7 @@ import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, seatLines, tableLayout, WIDEST_
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { intersects } from "../../components/tableRects.ts";
 import { phoneTable } from "../helpers/phoneTable.ts";
-import { LINK_SCENES } from "../helpers/tableScenes.ts";
+import { LINK_SCENES, TABLETS } from "../helpers/tableScenes.ts";
 import { INSETS, WINDOWS } from "../helpers/tableMatrix.ts";
 
 const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -264,6 +265,13 @@ test("the widest deal the table is laid out for is the widest the engine deals",
 });
 
 describe("the table over the replay's bar", () => {
+  test("its keys grow with the table's own, on every tablet too", () => {
+    for (const { width, height } of [...TABLETS, { width: 1180, height: 820 }, { width: 844, height: 390 }]) {
+      const { k, h } = transportSize({ width, height, bottom: 0 });
+      const table = keyScale(phoneTable(width, height - h, NO_INSETS).scale);
+      assert.ok(k >= 0.9 * table, `${width}×${height}: ${k.toFixed(2)} under a table whose keys are at ${table.toFixed(2)}`);
+    }
+  });
   for (const [width, windowH] of [[568, 320], [667, 375], [844, 390], [956, 440], [1112, 834]] as const) {
     test(`${width}×${windowH}: every play clears the watched hand, and every seat stands over the bar`, () => {
       const height = windowH - transportSize({ width, height: windowH, bottom: 0 }).h;

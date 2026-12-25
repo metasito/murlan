@@ -17,6 +17,7 @@ import { emptyRankTally } from '@/lib/game/gameEngine';
 import type { Card, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
 import { dealEndMs } from '@/lib/timeline/dealTimeline';
 import { Motion } from '@/lib/tokens';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { activate } from './tapHelpers';
 
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
@@ -61,7 +62,7 @@ const counts = (s: GameState) => s.players.map((p) => p.hand.length);
 const DEAL_END = dealEndMs(counts(oneWay()), Motion.duration.reveal);
 const noop = () => {};
 
-const table = (s: GameState, opts: { viewerSeat: number; visible?: boolean; onDismiss?: () => void; onPlay?: (ids: string[]) => void }) => (
+const table = (s: GameState, opts: { viewerSeat: number; before?: GameState; visible?: boolean; onDismiss?: () => void; onPlay?: (ids: string[]) => void }) => (
   <SafeAreaProvider initialMetrics={METRICS}>
     <GameTable
       gameState={s}
@@ -73,7 +74,7 @@ const table = (s: GameState, opts: { viewerSeat: number; visible?: boolean; onDi
       exchangeAnnouncement={
         opts.visible === false
           ? undefined
-          : { visible: true, data: exchangeAnnouncementOf(null, s), onDismiss: opts.onDismiss ?? noop }
+          : { visible: true, data: exchangeAnnouncementOf(opts.before ?? null, s), onDismiss: opts.onDismiss ?? noop }
       }
     />
   </SafeAreaProvider>
@@ -179,6 +180,33 @@ describe('a two-way exchange on the same label and pill', () => {
     );
     await step(dealEndMs(counts(s), Motion.duration.reveal) + Motion.exchange.beat + LEG.rest + 96);
     expect(slab(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
+    await r.unmount();
+  });
+
+  it('gives the loser the turn, its words and the ring of its clock only once the card given back has been told', async () => {
+    const given: GameState = {
+      ...twoWay(),
+      currentTurnIndex: 1,
+      lastMove: { seq: 1, kind: 'giveback', seat: 0 },
+      exchangePhase: { kind: 'settled', winnerIdx: 0, loserIdx: 1, cardFromLoser: TAKEN, cardToLoser: LEAD },
+    };
+    const at = (s: GameState, visible: boolean) => table(s, { viewerSeat: 1, before: twoWay(), visible });
+    const hidden = { includeHiddenElements: true };
+    const wordShows = () => Number((getAnimatedStyle(within(screen.getByTestId('your-turn', hidden)).getByText(t('gameShared.yourTurn'), hidden).parent!) as { opacity?: number }).opacity) > 0;
+    const ringShows = () => screen.queryAllByTestId('key-clock', hidden).some((ring) => Number((getAnimatedStyle(ring) as { opacity?: number }).opacity) > 0);
+    const r = await render(at(twoWay(), true));
+    await step(DEAL_END + choiceOpensAt(false) + 96);
+    await r.rerender(at(given, true));
+    for (let ms = 0; ms < 640; ms += 64) {
+      expect(wordShows()).toBe(false);
+      expect(ringShows()).toBe(false);
+      await step(64);
+    }
+    await r.rerender(at(given, false));
+    // Who starts is said first; one tap clears it.
+    await act(async () => fireEvent.press(screen.getByTestId('start-reason-gate', hidden)));
+    await step(640);
+    expect(ringShows()).toBe(true);
     await r.unmount();
   });
 });
