@@ -133,8 +133,8 @@ export function heldFan(side: OpponentSide, count: number, scale: number): HeldF
   const spread = fanSpread(n);
   const held = chain(translate(0, (1 - FAN.foot) * (h - inHand) - (alone ? ALONE.up[side === "top" ? "top" : "side"] * u : 0)), perspective(FAN.perspective * u), rotateX(-FAN.pitch), rotateY(mirror * hold.yaw * (alone ? ALONE.yaw : 1)));
   // On the back behind it, at its outer side; the last card's falls on what is behind the hand.
-  const fall = alone ? { x: 0, y: 4 * u, blur: 6 * u, alpha: 0.55 } : { x: -1.1 * mirror * u, y: 0.7 * u, blur: 2 * u, alpha: 0.5 };
-  const casts = [{ x: 0, y: 0, blur: 0.6 * u, alpha: 0.8 }, fall];
+  const fall = alone ? { x: 0, y: 4 * u, blur: 6 * u, alpha: 0.55 } : { x: -1.1 * mirror * u, y: 0.7 * u, blur: 2.8 * u, alpha: 0.5 };
+  const casts = [{ x: 0, y: 0, blur: 1 * u, alpha: 0.8 }, fall];
   const box: [number, number][] = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
   const backs = Array.from({ length: n }, (_, i): HeldBack => {
     const turn = mirror * (alone ? ALONE.tilt[side === "top" ? "top" : "side"] : (i / (n - 1) - 0.5) * spread);
