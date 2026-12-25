@@ -21,6 +21,7 @@ export type UiFeedbackKind = TapHaptic | "seatFill" | "roomFull";
 const STING_DUCK_GAIN = 0.355;
 const STING_DUCK_IN_MS = 60;
 const STING_DUCK_OUT_MS = 400;
+const STING_LEFT_FADE_MS = 600;
 /** The menu's loop is mastered some 7 LU over the card sounds and the table's 2: this brings both under without costing the slider its range. */
 const MUSIC_HEADROOM = 0.7;
 const UI_SOUNDS = { seatFill: "seat_fill", roomFull: "room_full" } as const;
@@ -30,6 +31,7 @@ let musicVolume = DEFAULT_MUSIC_VOLUME;
 let hapticsOn = true;
 let track: TrackId | null = null;
 let stingEndsAt = 0;
+let stings: SoundId[] = [];
 let played: Played[] = [];
 let pending: { moments: Moment[]; at?: number; sentAt: number }[] = [];
 const generation = makeMutable(0);
@@ -93,7 +95,11 @@ function fire(moments: Moment[], placed: number | undefined, now: number): void 
     if (under) play(under, { at: t0, bus });
     for (const s of steps ?? []) play(s.sound, { at: (t0 ?? now) - s.beforeMs, bus, rate: s.rate });
     trace("sound", id, t0 ?? now, now);
-    if (bus === "sting") duck(id, t0 ?? now);
+    if (bus === "sting") {
+      if (stingEndsAt <= now) stings = [];
+      stings.push(id);
+      duck(id, t0 ?? now);
+    }
   }
   if (!hapticsOn) return;
   for (const h of out.haptics) {
@@ -180,9 +186,19 @@ export function withdraw(kind: "exchange" | "deal" | "count"): void {
   if (id && waiting(id, now)) takeBack(id, now);
 }
 
+/** A sting belongs to the screen it sounded on: leaving fades it, and nothing on the next screen waits for it. */
+function leaveSting(now: number): void {
+  if (stingEndsAt <= now) return;
+  for (const id of stings) cut(id, STING_LEFT_FADE_MS);
+  played = played.filter((p) => !stings.includes(p.id));
+  stingEndsAt = now;
+  ramp("music", 1, { ms: STING_DUCK_OUT_MS });
+}
+
 export function backgroundMusic(next: TrackId): void {
+  if (track !== null && next !== track) leaveSting(performance.now());
   track = next;
-  if (musicVolume > 0) music(next, { at: Math.max(performance.now(), stingEndsAt) });
+  if (musicVolume > 0) music(next);
 }
 
 export function setSoundVolume(v: number): void {
@@ -212,6 +228,7 @@ export function resetFeedback(): void {
   pending = [];
   played = [];
   stingEndsAt = 0;
+  stings = [];
   track = null;
   setHapticsEnabled(true);
   setSoundVolume(1);

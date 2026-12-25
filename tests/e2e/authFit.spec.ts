@@ -2,6 +2,7 @@
 // on one line, and each field's rule or refusal is whole, inside the card and can be scrolled to while it is typed in.
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { laidOut } from "./helpers/menuPlaces";
 import { openApp } from "./helpers/navigation";
 import { PASSWORD_MIN } from "../../shared/passwordLength.ts";
 import { USERNAME_MAX, USERNAME_MIN } from "../../shared/username.ts";
@@ -77,6 +78,7 @@ for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
       const onEach = async (check: (size: string) => Promise<void>) => {
         for (const phone of PHONES) {
           await page.setViewportSize(phone);
+          await laidOut(page);
           await check(`${locale} ${phone.width}x${phone.height}`);
         }
       };
