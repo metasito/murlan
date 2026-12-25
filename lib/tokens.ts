@@ -354,13 +354,12 @@ export const CardGlow = { color: '#FFD27A', alpha: 0.7, blur: 18 } as const;
 // its one reader).
 export const NoticePalette = {
   pill: {
-    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.gold, warn: Colors.dangerDim, dot: { color: TableLook.gold } },
+    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.gold, dot: { color: TableLook.gold } },
     lit: {
       fill: TableLook.ink,
       edge: TableLook.gold,
       ink: TableLook.gold,
       strong: TableLook.gold,
-      warn: Colors.dangerDim,
       glow: { color: TableLook.gold, opacity: 0.28 },
       dot: { color: TableLook.gold, glow: 1 },
     },
@@ -369,7 +368,6 @@ export const NoticePalette = {
       edge: Colors.ember,
       ink: Colors.emberLabel,
       strong: Colors.emberCount,
-      warn: Colors.emberCount,
       glow: { color: Colors.emberGlow, opacity: 0.5 },
       dot: { color: Colors.emberDot, glow: 1 },
     },
@@ -378,7 +376,7 @@ export const NoticePalette = {
     gold: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.gold, strong: TableLook.gold },
   },
   bar: {
-    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.ivory, warn: TableLook.gold, dot: { color: TableLook.quiet } },
+    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.ivory, dot: { color: TableLook.quiet } },
     ok: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
     bad: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
     quiet: { fill: 'rgba(12,13,20,0.62)', edge: Colors.bgClear, ink: '#E8ECFF', strong: '#E8ECFF' },
@@ -801,16 +799,21 @@ export const MatchEnding = {
   /** A win's moulded words are stamped down once the frame has landed. */
   stamp: 1010,
   row: 800,
-  rowStep: 45,
+  rowStep: 60,
   rowFor: 280,
   gain: 880,
   gainStep: 60,
-  countFor: 350,
+  countFor: 500,
   actions: 1000,
   actionsFor: 180,
   /** The winner's one hop, and the glint that crosses their frame with it. */
   cheer: 1160,
   cheerFor: 560,
+  /** The gold medal is pressed onto their frame. */
+  medal: 1330,
+  /** The viewer who lost settles beside them. */
+  beside: 860,
+  besideFor: 400,
 } as const;
 
 /**

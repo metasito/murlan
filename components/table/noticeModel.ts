@@ -2,7 +2,6 @@
 import { Font, Hold, type IconStep, Motion, motionMs, Radius, type NoticePalette } from "../../lib/tokens.ts";
 import { cardScale, tableFontSize } from "../cardFaceModel.ts";
 import { CHIP_H, SEAT_LINE, TOP_ROW_RADIUS } from "../seatLayout.ts";
-import { CLOCK_CEILING_MS, clockDigits } from "../../shared/clock.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
 
 export type NoticeShape = "pill" | "bar" | "chip" | "float" | "panel";
@@ -72,7 +71,6 @@ export const NOTICES = {
   tableNoteRow: { shape: "float", selector: "#n-note-row", tones: ["neutral", "bad"] },
   emptyHand: { shape: "pill", selector: "#n-empty", tones: ["gold"] },
   endMatchVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },
-  roundVote: { shape: "pill", selector: "#n-vote", tones: ["neutral", "lit"] },
 } as const satisfies Record<string, NoticeSpec>;
 export type NoticeKind = keyof typeof NOTICES;
 export type KindTone<K extends NoticeKind> = (typeof NOTICES)[K]["tones"][number];
@@ -104,16 +102,13 @@ export type NoticeBox = {
 export type RuntimeBound = { chars: number } | { maxWidth: number; lines: number; on: "plate" };
 type RuntimePx = { chars: number } | "plate";
 
-const CLOCK_CHARS = clockDigits(CLOCK_CEILING_MS);
 const TALLY_CHARS = `${SEATS_MAX}/${SEATS_MAX}`.length;
 
 const RUNTIME: { [K in NoticeKind]?: Partial<Record<NoticeRole, RuntimePx>> } = {
-  turn: { strong: { chars: CLOCK_CHARS } },
   rejectFloat: { text: "plate" },
   errorToast: { text: "plate" },
   tableNote: { text: "plate", strong: "plate" },
   tableNoteRow: { text: "plate", strong: "plate" },
-  roundVote: { badge: { chars: TALLY_CHARS } },
   endMatchVote: { badge: { chars: TALLY_CHARS } },
 };
 
@@ -253,7 +248,6 @@ export function pileNoteBelowPile(scale: number): number {
 const PANEL_LINES = {
   main: { font: 17, weight: 700, tracking: 0.3 },
   sub: { font: 13, weight: 600, tracking: 0.4 },
-  hint: { font: 14, weight: 600, tracking: 0 },
 } as const;
 export type PanelLine = keyof typeof PANEL_LINES;
 

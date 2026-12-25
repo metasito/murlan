@@ -40,7 +40,7 @@ const lookOf = (gaze: Gaze, mood: Mood): Look => (mood === "calm" ? CALM[gaze] :
 function Drawn({ w, who, gaze, mood }: { w: number; who: Figure["who"]; gaze: Gaze; mood: Mood }) {
   const { thick, line: drawn } = lookOf(gaze, mood);
   return (
-    <Svg testID={`eyes-${mood}`} width={(ROOM.w * w) / 1000} height={(ROOM.h * w) / 1000} viewBox={`${-ROOM.w / 2} ${-ROOM.h / 2} ${ROOM.w} ${ROOM.h}`}>
+    <Svg testID={`eyes-${mood}`} width={(ROOM.w * w) / 1000} height={(ROOM.h * w) / 1000} preserveAspectRatio="xMidYMid meet" viewBox={`${-ROOM.w / 2} ${-ROOM.h / 2} ${ROOM.w} ${ROOM.h}`}>
       <Path d={drawn(-1) + drawn(1)} stroke={Enamel.eyes[who]} strokeWidth={thick} strokeLinecap="round" fill="none" />
     </Svg>
   );

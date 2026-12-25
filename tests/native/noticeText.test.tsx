@@ -13,7 +13,7 @@ import { NOTICES, NOTICE_FACES, type NoticeKind, type NoticeRole } from '@/compo
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
 import { PileNote, TurnChip } from '@/components/table/notices/hud';
 import { PassFloat } from '@/components/table/notices/floats';
-import { EndMatchVote, RoundVote } from '@/components/table/notices/netNotes';
+import { EndMatchVote } from '@/components/table/notices/netNotes';
 import { TableNotice } from '@/components/table/TableNotice';
 import { BoardButton } from '@/components/table/matchBoard';
 import { GameTable } from '@/components/GameTable';
@@ -23,13 +23,11 @@ import { floatLabels, nextFloat } from '@/components/table/floatModel';
 import { turnPresentation } from '@/components/turnTimerUi';
 import { LINK_PILLS } from '@/lib/ownLink';
 import {
-  TURN_TIMEOUT_MS,
   type Card,
   type Combination,
   type GameState,
   type Player,
 } from '@/lib/game/gameEngine';
-import { CLOCK_CEILING_MS } from '@/shared/clock';
 import { SEATS_MAX } from '@/shared/seats';
 import { Motion } from '@/lib/theme';
 import { bootFeedback } from './helpers/feedback';
@@ -111,7 +109,7 @@ const STYLE = new Map<string, Measured>();
 for (const [kind, runs] of Object.entries(RUNS)) for (const [rk, run] of Object.entries(runs)) STYLE.set(`${kind}|${rk.split(':')[0]}`, run);
 for (const [kind, roles] of Object.entries(DYNAMIC)) for (const [role, run] of Object.entries(roles)) STYLE.set(`${kind}|${role}`, run);
 
-const ROLES = ['text', 'strong', 'key', 'badge', 'main', 'sub', 'hint'] as const satisfies readonly NoticeRole[];
+const ROLES = ['text', 'strong', 'key', 'badge', 'main', 'sub'] as const satisfies readonly NoticeRole[];
 const everyRole: [Exclude<NoticeRole, (typeof ROLES)[number]>] extends [never] ? true : never = true;
 
 const FACE_OF = new Map(Object.entries(NOTICE_FACES).map(([face, f]) => [f.fontFamily as string, face]));
@@ -257,7 +255,7 @@ const presented = (o: Partial<Parameters<typeof turnPresentation>[0]>) =>
   }).chip.text;
 
 const chip = (chipText: string | null, connection: ConnectionNote | null = null, active = false, seconds = 30) => (
-  <TurnChip scale={1} counted chipText={chipText} spokenSeat="" seconds={seconds} resetKey="r" frozen active={active} connection={connection} />
+  <TurnChip scale={1} chipText={chipText} spokenSeat="" seconds={seconds} resetKey="r" frozen active={active} connection={connection} />
 );
 
 async function renderEverything() {
@@ -269,13 +267,6 @@ async function renderEverything() {
     if (notes.chip) await collect(`exchange ${i}'s chip`, chip(presented({ exchange: { chip: notes.chip, spoken: notes.spoken, open: true, winnerSeat: 1 } })));
   }
 
-  const vote = { roundOver: true, vote: { seconds: 30, resetKey: 'v', voted: false } };
-  await collect('the chip, a vote counting', chip(presented(vote)));
-  for (const [name, ms] of [
-    ['the ceiling', CLOCK_CEILING_MS],
-    ['an offline turn', TURN_TIMEOUT_MS],
-  ] as const)
-    await collect(`the clock at ${name}`, chip(presented(vote), null, true, Math.ceil(ms / 1000)));
   const reconnects = RECONNECT_CODES.map((code) => ({ code, params: { username: 'Besnik' } }));
   for (const pill of LINK_PILLS)
     for (const reconnect of reconnects) {
@@ -290,7 +281,6 @@ async function renderEverything() {
 
   const full = { votes: SEATS_MAX, total: SEATS_MAX, onPress: () => {} };
   await collect('every seat voted to end', <EndMatchVote scale={1} voted={false} {...full} />);
-  await collect('every seat is ready', <RoundVote scale={1} voted={false} {...full} />);
 }
 
 const TABLE_METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
@@ -351,12 +341,12 @@ describe('the text metrics are what the notices draw', () => {
   it('a control inside a notice is held to the notice', async () => {
     const caught = seen();
     const view = await render(
-      <TableNotice kind="roundVote" tone="neutral" scale={1}>
+      <TableNotice kind="endMatchVote" tone="neutral" scale={1}>
         <BoardButton label="Unmeasured plate words" testID="planted" onPress={() => {}} live unit={1} />
       </TableNotice>,
     );
     scan('a board button on the vote plate', view.container, true, true, caught);
     await view.unmount();
-    expect(caught.failures).toContain('a board button on the vote plate (roundVote): a Text sits under no role component');
+    expect(caught.failures).toContain('a board button on the vote plate (endMatchVote): a Text sits under no role component');
   });
 });

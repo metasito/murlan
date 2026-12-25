@@ -55,8 +55,12 @@ export function useArrival(): Arrival | null {
 
 const centre = ({ x, y, w }: PortraitPlace) => ({ x: x + w / 2, y: y + (w * FRAME_TALL) / 2, w });
 
+/** Flat under the camera a table takes no part in perspective, which alone would hold it in a layer of its own. */
+const FLAT = { transform: [{ translateY: 0 }] };
+
 function leaning(k: number, height: number) {
   "worklet";
+  if (k === 1) return FLAT;
   const { y, scale, lean } = tablePose(k, height);
   return { transform: [{ perspective: PERSPECTIVE }, { translateY: y }, { rotateX: `${lean}deg` }, { scale }] };
 }
@@ -70,7 +74,11 @@ export function useTableRise(arrival: Arrival | null, height: number) {
   });
 }
 
-/** The table going back down as the camera looks up from it into the room its match ends in; `ending` is `matchRoom`'s clock. */
+/**
+ * The table going back down as the camera looks up from it into the room its match ends in; `ending` is `matchRoom`'s
+ * clock. It stays on its view between matches: on web an animated style taken off a view leaves its last transform there,
+ * and the next match's table out of sight.
+ */
 export function useTableSinking(ending: SharedValue<number>, height: number) {
   return useAnimatedStyle(() => leaning(1 - matchRoom(ending.value), height));
 }

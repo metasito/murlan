@@ -393,7 +393,7 @@ export const sq: Record<keyof typeof en, string> = {
   "result.position3": "3°",
   "result.position4": "4°",
   "roundOverOverlay.nextRoundWaiting": "{{count}}/{{total}} gati",
-  "roundOverOverlay.nextRoundA11yLabel": "Gati për raundin tjetër",
+  "roundOverOverlay.nextRoundA11yLabel": "Vazhdo te raundi tjetër",
   "roundOverOverlay.waitingA11yLabel": "Në pritje të të tjerëve: {{count}} nga {{total}} gati",
   "roundOverOverlay.newMatchA11yLabel": "Fillo një ndeshje të re",
 
@@ -417,7 +417,6 @@ export const sq: Record<keyof typeof en, string> = {
   "gameShared.startReasonDismiss": "Prek për të vazhduar",
   "gameShared.you": "Ti",
   "gameShared.yourTurn": "Radha jote",
-  "gameShared.roundOver": "Raundi mbaroi",
   "gameShared.passedLabel": "Kaloi",
 
   // -------------------------------------------------------------- game.*
@@ -479,6 +478,8 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.a11yDealing": "Letrat po shpërndahen.",
   "gameTable.a11yTurnOf": "Radha e {{name}}.",
   "gameTable.a11yRoundOver": "Raundi mbaroi.",
+  "result.nextRound": "Vazhdo",
+  "gameTable.roundFinishedNamed": "{{name}} mbyll {{position}}",
   "gameTable.roundFinished": "Përfundove në vendin {{position}}",
   "gameTable.roundPointsA11yLabel_one": "{{count}} pikë në këtë raund, {{total}} gjithsej",
   "gameTable.roundPointsA11yLabel_other": "{{count}} pikë në këtë raund, {{total}} gjithsej",
@@ -781,7 +782,6 @@ export const sq: Record<keyof typeof en, string> = {
   "result.matchDrawTitle": "Ndeshje barazim",
   "result.singleRoundFormat": "Një raund",
   "result.home": "Meny",
-  "result.nextRound": "Raundi tjetër",
   "result.newMatch": "Ndeshje e re",
   "result.tableStops": "Tavolina ndalon këtu",
 

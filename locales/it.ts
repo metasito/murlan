@@ -381,7 +381,7 @@ export const it: Record<keyof typeof en, string> = {
   "result.position3": "3°",
   "result.position4": "4°",
   "roundOverOverlay.nextRoundWaiting": "{{count}}/{{total}} pronti",
-  "roundOverOverlay.nextRoundA11yLabel": "Vai alla prossima smazzata",
+  "roundOverOverlay.nextRoundA11yLabel": "Avanti, alla prossima smazzata",
   "roundOverOverlay.waitingA11yLabel": "In attesa degli altri: {{count}} su {{total}} pronti",
   "roundOverOverlay.newMatchA11yLabel": "Inizia una nuova partita",
 
@@ -405,7 +405,6 @@ export const it: Record<keyof typeof en, string> = {
   "gameShared.startReasonDismiss": "Tocca per continuare",
   "gameShared.you": "Tu",
   "gameShared.yourTurn": "Tocca a te",
-  "gameShared.roundOver": "Fine smazzata",
   // Sul posto di un avversario: quel posto ha già risposto al giro in corso.
   // È la dichiarazione del giocatore, non il pulsante ("PASSA") che il
   // giocatore preme, e non concorda con il genere di chi la pronuncia.
@@ -472,6 +471,8 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.a11yDealing": "Si distribuiscono le carte.",
   "gameTable.a11yTurnOf": "Turno di {{name}}.",
   "gameTable.a11yRoundOver": "Smazzata finita.",
+  "result.nextRound": "Avanti",
+  "gameTable.roundFinishedNamed": "{{name}} chiude {{position}}",
   "gameTable.roundFinished": "Hai chiuso {{position}}",
   "gameTable.roundPointsA11yLabel_one": "{{count}} punto in questa smazzata, {{total}} in totale",
   "gameTable.roundPointsA11yLabel_other": "{{count}} punti in questa smazzata, {{total}} in totale",
@@ -774,7 +775,6 @@ export const it: Record<keyof typeof en, string> = {
   "result.matchDrawTitle": "Partita pari",
   "result.singleRoundFormat": "Smazzata singola",
   "result.home": "Menu",
-  "result.nextRound": "Prossima smazzata",
   "result.newMatch": "Nuova partita",
   "result.tableStops": "Il tavolo si ferma qui",
 

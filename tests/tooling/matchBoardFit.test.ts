@@ -48,12 +48,13 @@ const MEASURED = [
   "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon",
   "result.matchOverTitle", "result.matchDrawTitle", "reactionLayer.phrase.goodGame", "result.position1", "result.position2", "result.position3", "result.position4",
   "result.home", "result.newMatch", "result.tableStops", "roundOverOverlay.nextRoundWaiting",
+  "matchBoard.winsName", "gameShared.you",
   "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.ratingLabel", "matchBoard.provisional",
 ];
 /** The resting pill's words, which `tests/ui-rules/scorePillGeometry.test.ts` prices against its width in every language. */
 const PRICED_AT_REST = ["scorePill.place", "scorePill.of"];
 const SPOKEN_ONLY = [
-  "scorePill.standings", "matchBoard.winsName", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
+  "scorePill.standings", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
   "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
 ];
 
@@ -67,6 +68,8 @@ function lineOverflows(locale: Locale, u: number, probe?: string): string[] {
   for (const place of [1, 2, 3, 4] as const) title(t("scorePill.place", { position: t(`result.position${place}`) }));
   for (const target of TARGETS) fits(`race to ${target}`, width("bold", pillRace({ target }, t), BOARD.sub.text, u), BOARD.right);
   fits("good game", width("bold", t("reactionLayer.phrase.goodGame"), BOARD.sub.text, u), BOARD.right);
+  title(t("matchBoard.winsName", { name: "Shpresa" }));
+  fits("the viewer beside the winner", width("bold", t("gameShared.you"), BOARD.name.text, u) + 2 * BOARD.name.padX * u, BOARD.beside.own);
   if (probe) title(probe);
   return over;
 }
@@ -94,7 +97,7 @@ function ratedColumn(locale: Locale, u: number): number {
     lines(t("matchBoard.notRanked")),
     tableFontSize(rating.value, u) * rating.lead + lines(translate(locale, "matchBoard.provisional_other", { count: 12 })),
   );
-  return (winnerFrame(1, true, true) * frameTall + BOARD.name.over + BOARD.name.h + plate.below + 2 * plate.padY) * u + tallest;
+  return (winnerFrame(1, true, true) * frameTall + BOARD.name.over + BOARD.name.h + winnerFrame(1, true, true) * BOARD.medal.w * BOARD.medal.hangs + plate.below + 2 * plate.padY) * u + tallest;
 }
 
 for (const locale of SUPPORTED_LOCALES) {
@@ -142,11 +145,12 @@ test("the winners' frames stand inside their column and the board, however many 
   const tall = matchBoardPlace({ x: 0, y: 0, w: 844, h: 390 }, KEY, 1);
   for (const n of [1, 2, 3, 4]) {
     const w = winnerFrame(n, false, false);
-    const over = winnerFrame(n, false, true) * BOARD.frameTall + BOARD.name.over + BOARD.name.h;
+    const over = winnerFrame(n, false, true) * (BOARD.frameTall + BOARD.medal.w * BOARD.medal.hangs) + BOARD.name.over + BOARD.name.h;
     assert.ok(over * tall.unit <= tall.box.h, `a frame over its name, ${over}`);
     assert.ok(n * w + (n - 1) * BOARD.framesApart <= BOARD.column + BOARD.apart, `${n} frames of ${w}`);
     assert.ok(w * BOARD.frameTall * tall.unit <= tall.box.h, `a frame of ${w}`);
   }
+  assert.ok(winnerFrame(1, false, true, true) + BOARD.framesApart + BOARD.beside.own <= BOARD.column, "the viewer stands out of the column beside the winner");
   assert.ok(winnerFrame(1, false, false) * BOARD.frameTall * tall.unit >= 280, "the winner stands small in the room");
 });
 

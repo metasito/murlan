@@ -93,9 +93,10 @@ describe("an opponent's hand as things happen to its seat", () => {
   const wait = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
   const REST = '[{"translateY":0},{"scale":1}]';
   const LET_DOWN = JSON.stringify([{ translateY: handShift({ lift: 0, low: 1 }, 1).dy }, { scale: 1 }]);
-  const EVENTS = [['its turn', { isActive: true }, REST], ['a pass', { passed: true }, LET_DOWN], ['a play', { cardCount: 6 }, REST]] as const;
+  const RAISED = JSON.stringify([{ translateY: handShift({ lift: 1, low: 0 }, 1).dy }, { scale: handShift({ lift: 1, low: 0 }, 1).s }]);
+  const EVENTS = [['its turn', { isActive: true }, RAISED], ['a pass', { passed: true }, LET_DOWN], ['a play', { cardCount: 6 }, REST]] as const;
 
-  it.each(EVENTS)('moves for %s and settles exactly where it began, or let down after a pass', async (_name, change, settled) => {
+  it.each(EVENTS)('moves for %s and settles exactly where it began, held up while it is on move, let down after a pass', async (_name, change, settled) => {
     const view = await render(seat({}));
     await wait(1000);
     expect(pose()).toBe(REST);

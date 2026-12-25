@@ -215,15 +215,17 @@ function Points({ row, order, mine, unit: u, clock }: { row: PillRow; order: num
   return (
     <View style={[styles.points, { height: h, gap: GAP * u }]}>
       <TableText testID={mine ? "round-result-total" : "podium-total"} style={[styles.number, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.total, u), lineHeight: h }]}>{`${total}`}</TableText>
-      {after > before && <Animated.View style={pop}>
-        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, mine ? styles.mineInk : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
-      </Animated.View>}
+      <Animated.View style={pop}>
+        <TableText testID={mine ? "round-result-gain" : "podium-gain"} style={[styles.number, after === before ? styles.nothing : mine ? styles.mineInk : styles.gain, { fontSize: tableFontSize(PODIUM.gain, u), lineHeight: h }]}>{`+${total - before}`}</TableText>
+      </Animated.View>
     </View>
   );
 }
 
 const GAP = 7;
 const DOT = 9;
+/** How much of its ink a gain of nothing keeps. */
+const NOTHING = 0.55;
 
 function Plate({ group, unit: u, clock }: { group: Together; unit: number; clock: SharedValue<number> }) {
   const still = usePrefersReducedMotion();
@@ -299,4 +301,5 @@ const styles = StyleSheet.create({
   ink: { color: TableLook.ivory },
   mineInk: { color: Enamel.ivory.ink },
   gain: { color: Colors.accentTextBright },
+  nothing: { opacity: NOTHING },
 });
