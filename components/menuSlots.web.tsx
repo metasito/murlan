@@ -15,7 +15,7 @@ import type { TranslationKey } from "@/shared/i18n";
 const settings = chunk(settingsChunk);
 const inner = chunk(innerChunk);
 
-type Asked = { mode?: string };
+type Asked = { mode?: string; view?: string };
 
 // Not `lazy`: its boundary would take the screen's own crashes for a failed download.
 function screenSlot(download: () => Promise<ComponentType>, titleOf: (asked: Asked) => TranslationKey, room?: HomeMode) {
@@ -47,7 +47,7 @@ export const FriendsSlot = screenSlot(async () => (await inner.load()).FriendsSc
 export const FriendsLobbySlot = screenSlot(async () => (await inner.load()).FriendsLobbyScreen, () => "onlineLobby.title", "friends");
 export const HistorySlot = screenSlot(async () => (await inner.load()).HistoryScreen, () => "history.title");
 export const LobbySlot = screenSlot(async () => (await inner.load()).LobbyScreen, ({ mode }) => (mode === "bot" ? "lobby.titleVsBot" : "lobby.titlePassPlay"));
-export const ProfileSlot = screenSlot(async () => (await inner.load()).ProfileScreen, () => "profile.title");
+export const ProfileSlot = screenSlot(async () => (await inner.load()).ProfileScreen, ({ view }) => (view ? "profile.statsTitle" : "profile.title"));
 export const QuickmatchSlot = screenSlot(async () => (await inner.load()).QuickmatchScreen, () => "quickmatch.title", "online");
 export const RankingSlot = screenSlot(async () => (await inner.load()).RankingScreen, () => "ladder.title");
 export const RecoverSlot = screenSlot(async () => (await inner.load()).RecoverScreen, () => "recover.title");

@@ -50,7 +50,6 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
   ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
-  ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
   ["components/RulesQuestions.tsx", 2, "an FAQ question, a labelled row", "rules, questions"],
 ];
 
@@ -235,7 +234,7 @@ const COVERAGE_FLOOR = 60 + 40;
  * uses are counted on their own, against their own floor.
  */
 const SHARED_CONTROLS: Record<string, string[]> = {
-  MenuButton: ["sizeStyles.sm", "sizeStyles.md", "sizeStyles.lg", "styles.shell"],
+  MenuButton: ["styles.shell"],
   "parts/Slab": ["styles.key"],
   Toggle: ["styles.control"],
 };
@@ -338,9 +337,11 @@ test("the scan finds the app's controls, and reads a real box", () => {
     `the reader measured only ${measured} of ${candidates.length} candidates`
   );
   // MenuButton is the in-repo reference for what this project considers a correct control.
-  const md = styleSheetEntries(read("components/MenuButton.tsx")).get("sizeStyles.md");
-  assert.ok(md, "MenuButton no longer declares a md size");
-  assert.deepEqual(declaredBox(md, TOUCH_TARGET_MIN), { width: null, height: 52 });
+  const shell = styleSheetEntries(read("components/MenuButton.tsx")).get("styles.shell");
+  assert.ok(shell, "MenuButton no longer declares its own box");
+  assert.deepEqual(declaredBox(shell, TOUCH_TARGET_MIN), { width: null, height: TOUCH_TARGET_MIN });
+  const heights = [...read("components/MenuButton.tsx").matchAll(/\b(?:sm|md): \{ h: (\d+)/g)].map(([, h]) => Number(h));
+  assert.deepEqual(heights, [48, 56], "the two heights a key is drawn at");
 });
 
 test("a box has to clear the floor in both dimensions, and only its own", () => {

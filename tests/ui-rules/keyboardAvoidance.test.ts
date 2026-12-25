@@ -52,7 +52,16 @@ function trustedWrappers(sources: [string, string][]): string[] {
 /** What a TextInput is called where a form puts one: itself, and every part that renders one. */
 function textInputs(sources: [string, string][]): string[] {
   const parts = sources.filter(([file]) => FIELD_PARTS.includes(file)).flatMap(([, src]) => src.split(/^export (?=function )/m).slice(1));
-  return ["TextInput", ...parts.filter((part) => renders(part, "TextInput")).map((part) => /^function (\w+)/.exec(part)![1])];
+  const fields = ["TextInput"];
+  // A part can be made of another part, whichever stands first in the file.
+  for (let known = 0; known < fields.length; ) {
+    known = fields.length;
+    for (const part of parts) {
+      const [, name] = /^function (\w+)/.exec(part)!;
+      if (!fields.includes(name) && fields.some((field) => renders(part, field))) fields.push(name);
+    }
+  }
+  return fields;
 }
 
 /**
@@ -66,8 +75,15 @@ function filesWithTextInput(sources: [string, string][]): [string, string][] {
 
 function uncovered(sources: [string, string][]): string[] {
   const trusted = trustedWrappers(sources);
+  const wrapped = (src: string) => trusted.some((wrapper) => renders(src, wrapper));
+  // A field in a component of its own is under the wrapper of every screen that renders it.
+  const inPlace = ([file, src]: [string, string]) => {
+    const names = [...src.matchAll(/^export function (\w+)/gm)].map(([, name]) => name);
+    const callers = sources.filter(([other, of]) => other !== file && names.some((name) => renders(of, name)));
+    return callers.length > 0 && callers.every(([, of]) => wrapped(of));
+  };
   return filesWithTextInput(sources)
-    .filter(([, src]) => !trusted.some((wrapper) => renders(src, wrapper)))
+    .filter((source) => !wrapped(source[1]) && !inPlace(source))
     .map(([file]) => file);
 }
 
@@ -107,12 +123,22 @@ describe("no text field is left under the keyboard", () => {
 
   test("a field out of FormField.tsx is judged where it is rendered", () => {
     const layout: [string, string] = [MENU_LAYOUT, "<KeyboardAvoidingView><ScrollView automaticallyAdjustKeyboardInsets /></KeyboardAvoidingView>"];
-    const parts: [string, string] = [FIELD_PARTS[0], "export function Label() {\n  return <Text />;\n}\nexport function Mail() {\n  return <TextInput />;\n}\n"];
+    const parts: [string, string] = [FIELD_PARTS[0], "export function Label() {\n  return <Text />;\n}\nexport function Mail() {\n  return <Typed />;\n}\nexport function Typed() {\n  return <TextInput />;\n}\n"];
     const plant = (body: string): [string, string] => ["app/plant.tsx", `export default () => ${body};`];
     assert.deepEqual(uncovered([layout, parts, plant("<View><Mail /></View>")]), ["app/plant.tsx"]);
     assert.deepEqual(uncovered([layout, parts, plant("<MenuLayout><Mail /></MenuLayout>")]), []);
     assert.deepEqual(uncovered([layout, parts, plant("<View><Label /></View>")]), []);
     assert.ok(textInputs(screenSources()).includes("EmailInput"), "FormField.tsx's own field is not found");
+  });
+
+  test("a field in a component of its own is judged by every screen that renders it", () => {
+    const layout: [string, string] = [MENU_LAYOUT, "<KeyboardAvoidingView><ScrollView automaticallyAdjustKeyboardInsets /></KeyboardAvoidingView>"];
+    const search: [string, string] = ["components/Search.tsx", "export function Search() {\n  return <TextInput />;\n}\n"];
+    const within: [string, string] = ["app/within.tsx", "export default () => <MenuLayout><Search /></MenuLayout>;"];
+    const without: [string, string] = ["app/without.tsx", "export default () => <View><Search /></View>;"];
+    assert.deepEqual(uncovered([layout, search, within]), []);
+    assert.deepEqual(uncovered([layout, search, within, without]), ["components/Search.tsx"]);
+    assert.deepEqual(uncovered([layout, search]), ["components/Search.tsx"]);
   });
 
   test("every screen with a text field renders it inside a keyboard-aware wrapper", () => {

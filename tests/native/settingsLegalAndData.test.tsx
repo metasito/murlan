@@ -50,17 +50,17 @@ function Probe() {
   );
 }
 
-async function mount(user: typeof SIGNED_IN | null) {
+async function mount(user: typeof SIGNED_IN | null, view: 'settings.viewHelp' | 'settings.viewAccount' = 'settings.viewHelp') {
   await setWindow({ width: 568, height: 320 });
   await renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} onRules={() => {}} />
+      <SettingsModal visible onClose={() => {}} onLeave={() => {}} />
     </>,
     user ? { user } : {}
   );
   if (user) await waitFor(() => expect(screen.getByTestId('user').props.children).toBe(user.username));
-  await fireEvent.press(screen.getByLabelText(locale['settings.viewHelp']));
+  await fireEvent.press(screen.getByLabelText(locale[view]));
 }
 
 let opened: jest.SpiedFunction<typeof Linking.openURL>;
@@ -107,7 +107,7 @@ describe('the legal pages', () => {
 
 describe('downloading my data', () => {
   it("opens the server's single-use link in the browser, never the share sheet", async () => {
-    await mount(SIGNED_IN);
+    await mount(SIGNED_IN, 'settings.viewAccount');
     await act(async () => {
       fireEvent.press(screen.getByLabelText(locale['settings.exportData']));
     });
@@ -121,7 +121,7 @@ describe('downloading my data', () => {
 
   it('says so when the server refuses', async () => {
     route('POST', '/api/users/me/export/link', { status: 500, body: 'nope' });
-    await mount(SIGNED_IN);
+    await mount(SIGNED_IN, 'settings.viewAccount');
     await act(async () => {
       fireEvent.press(screen.getByLabelText(locale['settings.exportData']));
     });
@@ -130,7 +130,8 @@ describe('downloading my data', () => {
   });
 
   it('is not offered to a signed-out player', async () => {
-    await mount(null);
+    await mount(null, 'settings.viewAccount');
+    expect(screen.getByLabelText(locale['settings.signIn'])).toBeTruthy();
     expect(screen.queryByLabelText(locale['settings.exportData'])).toBeNull();
   });
 });

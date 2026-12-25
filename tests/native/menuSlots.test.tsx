@@ -50,7 +50,7 @@ it('a screen on its way, and one that failed to load, says which it is, and the 
 
 it('settings that failed to load close again and offer the page, and open once they can be had', async () => {
   const onClose = jest.fn();
-  const view = await renderApp(<SettingsSlot visible onClose={onClose} onRules={() => {}} />);
+  const view = await renderApp(<SettingsSlot visible onClose={onClose} onLeave={() => {}} />);
   await act(async () => {});
   expect(onClose).toHaveBeenCalledTimes(1);
   await fireEvent.press(view.getByLabelText(say('common.retry')));
@@ -58,7 +58,7 @@ it('settings that failed to load close again and offer the page, and open once t
   await view.unmount();
 
   mockArrives = true;
-  const again = await renderApp(<SettingsSlot visible onClose={onClose} onRules={() => {}} />);
+  const again = await renderApp(<SettingsSlot visible onClose={onClose} onLeave={() => {}} />);
   await act(async () => {});
   expect(again.getByText('the settings')).toBeTruthy();
   expect(onClose).toHaveBeenCalledTimes(1);

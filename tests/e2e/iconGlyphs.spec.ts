@@ -91,7 +91,7 @@ test("online screens render every icon glyph, across the states reachable once s
   await assertAllGlyphsRender(page, "profile, no round yet", 4);
   await page.getByRole("tab", { name: copy["profile.achievementsTitle"], exact: true }).click();
   await expect(page.getByTestId("profile-achievements")).toBeVisible();
-  await assertAllGlyphsRender(page, "profile, goals", 10);
+  await expect(page.getByTestId("profile-achievements").locator("svg")).toHaveCount(10);
   await page.goto(`${baseURL}/history`);
   await expect(page.getByText(copy["history.emptyTitle"], { exact: true })).toBeVisible({ timeout: 15_000 });
   await assertAllGlyphsRender(page, "history, no round yet", 1);

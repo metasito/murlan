@@ -99,9 +99,18 @@ function speak(locale: Locale) {
  */
 export async function setLocale(locale: Locale): Promise<void> {
   if (locale === currentLocale && locale === wanted) return;
+  const before = wanted;
   wanted = locale;
   const words = loadCatalog(locale);
-  if (words) await words;
+  try {
+    if (words) await words;
+  } catch (error) {
+    if (wanted === locale) {
+      wanted = before;
+      void speakOnceHere(before);
+    }
+    throw error;
+  }
   if (wanted !== locale) return;
   speak(locale);
   try {

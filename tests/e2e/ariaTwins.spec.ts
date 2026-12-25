@@ -26,8 +26,8 @@ test.describe("the aria twins reach the DOM", () => {
 
     // Named controls rather than a count: an attribute that arrived on something
     // else entirely would satisfy a count and prove nothing about this helper.
-    const help = page.getByRole("tab", { name: copy["settings.viewHelp"] });
-    await expect(help).toHaveAttribute("aria-selected", "false");
+    const account = page.getByRole("tab", { name: copy["settings.viewAccount"] });
+    await expect(account).toHaveAttribute("aria-selected", "false");
 
     // `aria-pressed` is read off the hand in playedRound.spec.ts; every choice here is a radio.
     await expect(page.getByRole("radio", { name: "Italiano" })).toHaveAttribute(
@@ -40,8 +40,8 @@ test.describe("the aria twins reach the DOM", () => {
       await expect(slider, `${attr} never reached the DOM`).toHaveAttribute(attr, /.+/);
     }
 
-    await help.click();
-    await expect(help).toHaveAttribute("aria-selected", "true");
+    await account.click();
+    await expect(account).toHaveAttribute("aria-selected", "true");
     const logout = page.getByRole("button", { name: "Esci da questo account" });
     await expect(logout).toBeVisible();
     await expect(logout).toHaveAttribute("aria-busy", BOOLEAN);

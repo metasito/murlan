@@ -1,6 +1,7 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
+import { setWindow } from './harness/env';
 import { render, fireEvent } from '@testing-library/react-native';
 
 import { Track } from '@/components/parts/Track';
@@ -36,7 +37,17 @@ describe('Track', () => {
     await view.unmount();
   });
 
+  it('keeps every word whole beside a title for text twice as large, and no taller than the row has', async () => {
+    await setWindow({ width: 844, height: 390, fontScale: 2 });
+    const view = await render(<Track views options={['Profilo', 'Medaglie', 'Personalizza'].map((label) => ({ value: label, label }))} value="Profilo" onChange={() => {}} width={320} />);
+    const size = StyleSheet.flatten(view.getByText('Personalizza', { includeHiddenElements: true }).props.style).fontSize;
+    expect('Personalizza'.length * 0.5 * size * 2).toBeLessThan(320 / 3);
+    expect(StyleSheet.flatten(view.getAllByRole('tab')[0].props.style).height).toBeLessThan(70);
+    await view.unmount();
+  });
+
   it('sets its words in one of the sizes there are, whatever room they have', async () => {
+    await setWindow({ width: 844, height: 390, fontScale: 1 });
     const steps = Object.values(FontSize);
     for (const options of [OPTIONS, ['Gioco', 'Account', 'Aiuto'], ['Përshtatëse', 'E shpejtë', 'Me katër ngjyra'], ['2', '3', '4']]) {
       const said = options.map((o) => (typeof o === 'string' ? { value: o, label: o, detail: undefined } : o));

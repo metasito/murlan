@@ -1,5 +1,5 @@
 import React, { useEffect, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from "react-native-reanimated";
 import { CARD_TALL, ownFace, type HomeLayout } from "@/components/homeCardField";

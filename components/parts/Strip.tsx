@@ -8,6 +8,8 @@ import { fadedEdges } from "@/lib/platform";
 import { Spacing } from "@/lib/theme";
 
 const STRIP_H = 48;
+/** The columns every list has alike: the place at its head, the number, and past that a key as wide as a finger with this at its end. */
+export const STRIP = { place: 32, number: 52, end: Spacing.xs };
 const GAP = Spacing.slim;
 /** How much of the next strip shows under the last whole one, going out of sight. */
 const PEEK = 16;

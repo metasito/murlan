@@ -2,7 +2,7 @@
 // ladder says when it is loading or failed, and a finished round refreshes it.
 import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { en as locale } from '@/locales/en';
@@ -88,12 +88,15 @@ describe('the ladder rows', () => {
     await setWindow({ width: 390, height: 844, fontScale: 1 });
     await settled(view, '/api/ratings/leaderboard', locale['ladder.loadingA11yLabel']);
     await settled(view, ME, locale['ladder.meLoadingA11yLabel']);
-    expect(view.getAllByText('Ana', { includeHiddenElements: true })).toHaveLength(2);
+    const own = { includeHiddenElements: true };
+    expect(view.getAllByText('Ana', own)).toHaveLength(1);
     const list = view.getByTestId('ladder-list');
+    expect(within(list).queryByText('Ana', own)).toBeNull();
     const height = StyleSheet.flatten(list.props.style).maxHeight as number;
     const all = (31 - 3) * 54;
     await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: all - height }, contentSize: { width: 300, height: all }, layoutMeasurement: { width: 300, height } } });
-    expect(view.getAllByText('Ana', { includeHiddenElements: true })).toHaveLength(1);
+    expect(view.getAllByText('Ana', own)).toHaveLength(1);
+    expect(within(view.getByTestId('ladder-list')).getByText('Ana', own)).toBeTruthy();
     await view.unmount();
   });
 

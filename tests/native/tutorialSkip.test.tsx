@@ -4,7 +4,7 @@
 // change. Maestro reports the tap COMPLETED, the hierarchy has the node
 // clickable and enabled at the coordinates it hit, and 12k lines of logcat
 // carry no exception — so what has to be established first is whether the
-// press reaches `router.replace` at all. Everything between the press and that
+// press reaches the navigation at all. Everything between the press and that
 // call is `await`ed, and an await that never settles looks exactly like this.
 //
 // The signed-out case is the one the device flows run (`clearState: true`), and
@@ -15,7 +15,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => false) },
 }));
 
 let authUser: { id: string; username: string; tutorialSeenAt: string | null } | null = null;
@@ -73,6 +73,15 @@ describe('skipping the tutorial', () => {
 
     expect(jest.mocked(router.replace)).toHaveBeenCalledWith('/');
     expect(await AsyncStorage.getItem(TUTORIAL_PROGRESS_KEY)).toBeNull();
+    await r.unmount();
+  });
+
+  it('leads back to the screen it was opened from', async () => {
+    jest.mocked(router.canGoBack).mockReturnValueOnce(true);
+    const r = await openTutorial();
+    await pressSkip();
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(router.replace).not.toHaveBeenCalled();
     await r.unmount();
   });
 

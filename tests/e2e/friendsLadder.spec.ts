@@ -119,7 +119,7 @@ test("the viewer's own strip says their name, once on screen, wherever the list 
       await mine.first().waitFor();
       await expect.poll(onScreen, `place ${place + 1} at ${viewport.width}`).toBe(1);
       expect(await named(), `room for the name at ${viewport.width}`).toBeGreaterThan(40);
-      await page.getByTestId("ladder-list").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+      await page.getByTestId("ladder-list").evaluate((el) => { el.scrollTop = el.scrollHeight; });
       await expect.poll(onScreen, `place ${place + 1} at ${viewport.width}, the list at its end`).toBe(1);
     }
   }

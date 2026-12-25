@@ -268,7 +268,7 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
     ["/", copy["settings.title"], () => press(copy["home.settingsA11yLabel"])],
     ["/", copy["profile.changePasswordModalTitle"], async () => {
       await press(copy["home.settingsA11yLabel"]);
-      await page.getByRole("tab", { name: copy["settings.viewHelp"], exact: true }).click();
+      await page.getByRole("tab", { name: copy["settings.viewAccount"], exact: true }).click();
       await press(copy["profile.changePasswordAction"]);
     }],
     ["/leaderboard", "Ana", () => press(copy["playerMenu.openA11yLabel"].replace("{{username}}", "Ana"))],

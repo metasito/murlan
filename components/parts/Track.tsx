@@ -5,6 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { stepDown } from "@/components/nameFit";
+import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
 import { cutsOf, longestWord } from "@/components/parts/trackCuts";
@@ -12,7 +13,7 @@ import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, EnamelEdge, Font, FontSize, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, enamelEdge, Font, FontSize, Motion, sunkEdge, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 export interface TrackOption<T> {
   value: T;
@@ -32,6 +33,8 @@ const PAD = 4;
 const TRACK_H = TOUCH_TARGET_MIN + PAD;
 /** Where an option has a second line. */
 const DETAILED_H = 62;
+/** Beside a title a track gets no taller than this: its words have no more width to grow in. */
+const VIEWS_TALL = 1.3;
 const KEY_SIDE = 3;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
 const LETTER = { word: 0.56, line: 0.53, detail: 0.46 };
@@ -43,6 +46,8 @@ const TWO_LINES_FULL = 0.8;
 const DETAIL_GAP = 3;
 /** Of a key's height, what two lines fill of it at most. */
 const TWO_LINES_TALL = 0.8;
+/** The same for one line over its second. */
+const DETAILED_TALL = 0.88;
 /** Between a label and both ends of its key together, and the least of it before a label is set smaller than what is read. */
 const ENDS = { roomy: 16, least: 7 };
 /** Between a label of several words and each end of its key: on less it goes over two lines. */
@@ -61,12 +66,15 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
     if (label.length < DIGITS) return SIZE.digit * large;
     const lineIn = (ends: number) => (widths[i] - ends * k) / (label.length * LETTER.line);
     const line = Math.max(lineIn(ENDS.roomy), Math.min(FontSize.sm * text, lineIn(ENDS.least)));
-    if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.min(SIZE.word * large, line);
+    // Over a second line of its own the first has what that leaves of the key.
+    const over = detail ? (DETAILED_TALL * inside - DETAIL_GAP * k) / LEADING - SIZE.detail * text : Infinity;
+    if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.max(SIZE.lineFloor * text, Math.min(SIZE.word * large, line, over));
     const overTwo = (2 * TWO_LINES_FULL * (widths[i] - 6 * k)) / (label.length * LETTER.line);
     return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), overTwo, detail ? Infinity : (TWO_LINES_TALL * inside) / (2 * LEADING));
   });
-  // The text setting is laid over these again as they are drawn.
-  return { label: stepDown(Math.min(twoLines ? SIZE.wrapped * large : Infinity, ...label) / text), detail: twoLines ? SIZE.detailFloor : stepDown(detail / text), detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
+  // The text setting is laid over these again as they are drawn, and past it the steps are too far apart.
+  const set = text > 1 ? (size: number) => size / text : stepDown;
+  return { label: set(Math.min(twoLines ? SIZE.wrapped * large : Infinity, ...label)), detail: twoLines ? SIZE.detailFloor : set(detail), detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
 }
 
 function Words({ option, size, w, k, ink }: { option: TrackOption<unknown>; size: ReturnType<typeof sizesOf>; /** The key's. */ w: number; k: number; ink: string }) {
@@ -88,7 +96,7 @@ function Words({ option, size, w, k, ink }: { option: TrackOption<unknown>; size
 
 /** The hollow itself, as large as what holds it. */
 export function Sunk({ corner }: { corner: number }) {
-  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner, boxShadow: EnamelEdge.sunk }]} />;
+  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner }, sunkEdge]} />;
 }
 
 /** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */
@@ -125,7 +133,7 @@ export function Track<T extends string | number>({
   const [measured, setMeasured] = useState(UNMEASURED);
   const width = given ?? measured;
   const text = Math.max(1, useFontScale());
-  const rowH = givenH ?? text * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
+  const rowH = givenH ?? (views ? Math.min(VIEWS_TALL, text) : text) * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
   const across = columns ?? options.length;
   const height = rowH * Math.ceil(options.length / across);
   const pad = PAD * k;
@@ -172,7 +180,7 @@ export function Track<T extends string | number>({
       <Sunk corner={CORNER * k} />
       <Animated.View pointerEvents="none" style={[styles.key, { top: pad, height: keyH }, key]}>
         <Animated.View style={[styles.fill, sunk]}>
-          <Slab of="ivory" k={k} corner={KEY_CORNER} style={[styles.fill, { boxShadow: raised(k) }]} />
+          <Slab of="ivory" k={k} corner={KEY_CORNER} style={[styles.fill, raised(k)]} />
         </Animated.View>
       </Animated.View>
       {options.map((option, i) => {
@@ -190,6 +198,7 @@ export function Track<T extends string | number>({
             accessibilityLabel={option.a11yLabel ?? option.label}
             {...a11yState({ role: views ? "tab" : "radio", selected: i === chosen })}
             {...a11yRoving(i === chosen)}
+            {...IS_KEY}
             style={[styles.option, { left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }]}
           >
             <View style={[styles.words, { maxWidth: box.w }]}>
@@ -216,7 +225,7 @@ export function Track<T extends string | number>({
   );
 }
 
-const raised = (k: number) => `${EnamelEdge.ivory(k)}, 0px ${7 * k}px ${10 * k}px rgba(0,0,0,0.55)`;
+const raised = (k: number) => enamelEdge("ivory", k, { cast: `0px ${7 * k}px ${10 * k}px rgba(0,0,0,0.55)` });
 
 /** What stands over a track, or over anything else that needs a name in a room. */
 export function TrackLabel({ k = 1, style, children }: { k?: number; style?: StyleProp<ViewStyle>; children: string }) {

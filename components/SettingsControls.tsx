@@ -22,14 +22,14 @@ import { registerForPush } from "@/lib/device/pushRegistration";
 import type { Suit } from "@/lib/game/gameEngine";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, FontSize, IconSize, Motion, Spacing } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Motion, Radius, Spacing } from "@/lib/theme";
 
 const TRACK_H = 48;
-const CLOCK_H = 58;
-const PIT_CORNER = 15;
+/** Of the one whose options have a second line. */
+const CLOCK_H = 56;
 const SWITCH = { least: 46, most: 64 };
 /** The most between two of a side's controls: past that they stand together in the middle of the room. */
-const APART = 40;
+const APART = 56;
 /** Between the two sides of the console. */
 const COLUMNS_GAP = 24;
 const WORDS = FontSize.md;
@@ -61,7 +61,7 @@ export function Volume({ icon, label, a11yLabel, value, onChange, k }: { icon: R
   return (
     <Named label={label} k={k} style={styles.volume}>
       <View style={[styles.pit, { height: TRACK_H * k }]}>
-        <Sunk corner={PIT_CORNER * k} />
+        <Sunk corner={Radius.key} />
         <Ionicons name={icon} size={IconSize.m} color={Enamel.track.ink} {...a11yHidden()} />
         <View style={styles.slider}>
           <Slider value={value} onValueChange={onChange} a11yLabel={a11yLabel} valueText={volumeText(t, value)} />
@@ -94,7 +94,7 @@ const MARKS_W = MARK.every + MARK.size;
 function SuitMarks() {
   const colors = useSuitColors();
   return (
-    <Slab of="ivory" corner={8} style={styles.marks}>
+    <Slab of="ivory" corner={Radius.sm} style={styles.marks}>
       <Svg width={MARKS_W} height={MARKS_W}>
         {SUITS.map((suit, i) => (
           <Path key={suit} fill={colors[suit]} d={suitMarksPath(suit, [{ x: (i % 2) * MARK.every + MARK.size / 2, y: Math.floor(i / 2) * MARK.every + MARK.size / 2, size: MARK.size, flipped: false }])} />
@@ -151,12 +151,13 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
   const { sounds, music, vibration } = useSound();
   const text = Math.max(1, useFontScale());
   const track = TRACK_H * k * text;
+  const clock = CLOCK_H * k * text;
   const box = [styles.box, { minHeight: SWITCH.least * text, maxHeight: SWITCH.most * k * text }];
   /** Lying and with two of them, each switch stands beside a track of the other side, as low as it. */
   const paired = lying && !vibration;
   const nameH = Math.max(NAME.least, NAME.least * k) * NAME.leading * text + Spacing.xs;
   const under = { marginTop: paired ? nameH : 0 };
-  const together = 3 * nameH + 2 * track + CLOCK_H * k * text + 2 * APART;
+  const together = 3 * nameH + 2 * track + clock + 2 * APART;
   const beside = (h: number) => (paired ? [under, { height: h }] : box);
   const switches = (
     <>
@@ -165,7 +166,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
           <SwitchKey icon="phone-portrait-outline" {...vibration} k={k} />
         </View>
       )}
-      <ShakeKey k={k} style={beside(CLOCK_H * k * text)} />
+      <ShakeKey k={k} style={beside(clock)} />
       <View style={beside(track)}>
         <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks />} />
       </View>
@@ -178,7 +179,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
           <Track k={k} height={track} options={locales.map((code) => ({ value: code, label: localeLabels[code] }))} value={locale} onChange={(next) => void handleLocale(setLocale, next, () => notifyError(t("common.inlineError")))} a11yLabel={t("settings.language")} />
         </Named>
         <Named label={t("settings.turnClock")} note={t("settings.turnClockSubtitle")} k={k}>
-          <TurnClockTrack k={k} height={CLOCK_H * k * text} />
+          <TurnClockTrack k={k} height={clock} />
         </Named>
         <Named label={t("settings.motion")} k={k}>
           <Track k={k} height={track} options={MOTION_CHOICES.map((v) => ({ value: v, label: t(MOTION_LABELS[v]) }))} value={motion} onChange={setMotion} a11yLabel={t("settings.motionA11yLabel")} />
@@ -200,7 +201,7 @@ const styles = StyleSheet.create({
   lying: { flexGrow: 1, flexDirection: "row", gap: COLUMNS_GAP, marginVertical: "auto" },
   column: { gap: Spacing.md },
   side: { flex: 1, gap: Spacing.sm, justifyContent: "space-between" },
-  name: { flexDirection: "row", alignItems: "baseline", gap: Spacing.sm, marginBottom: Spacing.xs },
+  name: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: Spacing.sm, marginBottom: Spacing.xs },
   airy: { marginBottom: Spacing.cosy },
   label: { flexShrink: 1 },
   note: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.slab.ink },
