@@ -103,6 +103,9 @@ async function hold(page: Page): Promise<void> {
 /** Where the game's own table has its pile. */
 const PILE = tableLayout({ width: TIGHT.width, height: TIGHT.height, insets: { top: 0, bottom: 0, left: 0, right: 0 }, reactions: false }).anchors.pile;
 
+/** How many cards are drawn on the pile. */
+const onPile = (page: Page) => page.getByTestId("pile-area").getByTestId("pile-card").evaluateAll((all) => all.filter((e) => e.checkVisibility({ opacityProperty: true })).length);
+
 const middles = (cards: Locator) =>
   cards.evaluateAll((all) =>
     all.map((e) => {
@@ -161,6 +164,7 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
     }
     for (const id of step.select) await held(page, id).click({ position: CORNER });
     const drawn = await countDrawnCards(page, "menu-content");
+    const lay = await onPile(page);
     await act.focus();
     await page.keyboard.press("Enter");
     await answer.waitFor();
@@ -168,7 +172,10 @@ test("lying down, every step's hand, buttons and answer are on screen, and the k
     await onScreen(i + 1, "answered", [answer]);
     if (step.select.length > 0 && step.act === PLAY) {
       const { before, fewest } = await drawn();
-      if (fewest < before) failures.push(`step ${i + 1}: ${before - fewest} of the cards gone, or without their picture, on the way to the pile`);
+      // The play under the one that is beaten now is covered, and no longer drawn.
+      const buried = lay - ((await onPile(page)) - step.select.length);
+      if (lay > 0 && buried >= lay) failures.push(`step ${i + 1}: what was beaten is not under what beat it`);
+      if (fewest < before - buried) failures.push(`step ${i + 1}: ${before - buried - fewest} of the cards gone, or without their picture, on the way to the pile`);
       const said = (await answer.boundingBox())!;
       const pile = await middles(page.locator('[data-testid="pile-area"] [data-testid="pile-card"]:visible'));
       const top = pile.slice(-step.select.length);
@@ -195,7 +202,7 @@ test("a touch goes on at once, and the way back lays the step anew, with the key
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await atStep(page, 1).waitFor({ timeout: 30_000 });
   await settled(page, SETTLE_CEILING_MS);
-  expect(await outsideWindow([button("Indietro"), button(copy["tutorial.skipA11yLabel"]), button(copy["tutorial.pass"]), button(PLAY)], SHORTEST)).toEqual([]);
+  expect(await outsideWindow([button("Indietro"), button(copy["tutorial.skipA11yLabel"]), button(copy["gameTable.passA11yLabel"]), button(PLAY)], SHORTEST)).toEqual([]);
   await held(page, "3_spades").click({ position: CORNER });
   await button(PLAY).click();
   await page.getByTestId("tutorial-answer").waitFor();
@@ -225,5 +232,5 @@ test("lying down, a step keeps clear of the island and the home bar", async ({ p
   expect(cards.length).toBeGreaterThan(2);
   const sides = { ...NOTCHED, bottom: -Infinity };
   expect(await outsideWindow(cards, sides), "held at the lower edge, clear of the island").toEqual([]);
-  expect(await outsideWindow([page.getByRole("button", { name: PLAY, exact: true }), page.getByRole("button", { name: copy["tutorial.pass"], exact: true })], NOTCHED)).toEqual([]);
+  expect(await outsideWindow([page.getByRole("button", { name: PLAY, exact: true }), page.getByRole("button", { name: copy["gameTable.passA11yLabel"], exact: true })], NOTCHED)).toEqual([]);
 });

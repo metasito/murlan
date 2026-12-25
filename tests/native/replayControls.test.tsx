@@ -11,7 +11,6 @@ import React from 'react';
 import { StyleSheet } from 'react-native';
 import { render as renderBare, fireEvent, act } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { ReplayTransport, ReplayMoveList } from '@/components/ReplayControls';
 import { replayMoments } from '@/lib/game/replay';
 import type { ReplayDto } from '@/lib/game/replay';
@@ -218,9 +217,7 @@ describe('the replay move list', () => {
     for (const row of rows) {
       expect(row.props.accessibilityLabel).not.toMatch(/💣|★/);
     }
-    const drawn = (name: 'flame' | 'star') => String.fromCodePoint(Number(Ionicons.glyphMap[name]));
-    expect(view.getAllByText(drawn('flame'), { includeHiddenElements: true })).toHaveLength(1);
-    expect(view.getAllByText(drawn('star'), { includeHiddenElements: true })).toHaveLength(1);
+    for (const mark of ['mark-bomb', 'mark-royal']) expect(view.getAllByTestId(mark, { includeHiddenElements: true })).toHaveLength(1);
   });
 
   it('says so rather than rendering an empty panel when a round has no moves', async () => {

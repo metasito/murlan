@@ -420,11 +420,14 @@ test("every card back and felt shows its whole name on a phone, in en, it and sq
     await page.setViewportSize({ width: 375, height: 667 });
     await openApp(page, baseURL!);
     await page.locator('[data-testid="home-account-profile"] >> visible=true').first().click();
-    const words = [...CARD_BACK_IDS.map((id) => L[cardBackNameKey(id)]), ...TABLE_FELT_IDS.map((id) => L[tableFeltNameKey(id)])];
+    const backs = CARD_BACK_IDS.map((id) => L[cardBackNameKey(id)]);
     await expect(async () => {
-      for (const word of words) {
+      for (const word of [...backs, ...TABLE_FELT_IDS.map((id) => L[tableFeltNameKey(id)])]) {
+        const choice = page.getByRole("radio", { name: word, exact: true });
+        // A felt's name stands under it; a back's in large beside the card it is drawn on, once it is chosen.
+        if (backs.includes(word)) await choice.click();
         // To the fraction of a pixel: `scrollWidth` rounds, and a word half a pixel too wide is already drawn cut.
-        const spare = await page.getByRole("radio", { name: word, exact: true }).getByText(word, { exact: true }).evaluate((el) => {
+        const spare = await (backs.includes(word) ? page.getByTestId("profile-look") : choice).getByText(word, { exact: true }).first().evaluate((el) => {
           const words = document.createRange();
           words.selectNodeContents(el);
           return el.getBoundingClientRect().width - words.getBoundingClientRect().width;

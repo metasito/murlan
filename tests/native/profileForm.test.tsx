@@ -7,6 +7,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
+  useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }),
   useLocalSearchParams: () => ({}),
 }));
 
@@ -200,7 +201,7 @@ describe('the account controls', () => {
     jest.spyOn(i18n, 'getLocale').mockReturnValue('it');
     const view = await show([]);
     await openAccount(view, 'profile.verifyEmailTitle');
-    await fireEvent.press(view.getByRole('button', { name: t('profile.verifyEmailTitle') }));
+    await fireEvent.press(view.getByRole('button', { name: `Ana. ${t('profile.verifyEmailTitle')}` }));
     await act(async () => {
       fireEvent.press(view.getByLabelText(t('profile.verifyEmailResend')));
     });

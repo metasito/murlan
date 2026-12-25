@@ -80,6 +80,9 @@ test("the username being changed is ringed once, and a form's Cancel sits level 
   await level("rename");
   await page.getByRole("button", { name: it["common.cancel"], exact: true }).click();
 
+  await page.goto(baseURL!);
+  await page.getByRole("button", { name: it["home.settingsA11yLabel"], exact: true }).locator("visible=true").first().click();
+  await page.getByRole("tab", { name: it["settings.viewHelp"], exact: true }).click();
   await page.getByRole("button", { name: it["profile.changePasswordAction"], exact: true }).click();
   await level("change password");
 });

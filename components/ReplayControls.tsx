@@ -91,7 +91,7 @@ function clampRatio(value: number): number {
 function GrandMark({ of, k }: { of: "bomb" | "royal"; k: number }) {
   const size = MARK * k;
   return (
-    <View style={[styles.grand, { width: size, height: size }]} {...a11yHidden()}>
+    <View testID={`mark-${of}`} style={[styles.grand, { width: size, height: size }]} {...a11yHidden()}>
       {of === "bomb" ? (
         <Svg width={size} height={size} viewBox="0 0 1 1" preserveAspectRatio="none">
           <Path fill={Enamel.gold.ink} d={SPADE} />

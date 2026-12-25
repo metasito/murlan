@@ -306,13 +306,14 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("stats"));
   await page.route(/\/api\/stats\/(me|history)(\?|$)/, (route) =>
-    route.fulfill({ json: route.request().url().includes("history") ? [FINISHED] : STATS })
+    route.fulfill({ json: route.request().url().includes("history") ? [{ ...FINISHED, gameMode: "teams" }] : STATS })
   );
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
   const failures: string[] = [];
   for (const { width, height } of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize({ width, height });
     await page.goto("/profile");
+    await page.getByRole("tab", { name: sq["profile.achievementsTitle"], exact: true }).click();
     const grid = page.getByTestId("profile-stats");
     await grid.waitFor();
     await settled(page, SETTLE_CEILING_MS);
@@ -327,6 +328,7 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
     expect(rights.length, `${width}: more than one row`).toBeGreaterThan(1);
     if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${width}: rows end at ${rights}, the grid at ${edge}`);
 
+    await page.goto("/history");
     const { text, shown, needed } = await page.getByTestId("history-mode").first().evaluate((el) => ({ text: el.textContent, shown: [el.clientWidth, el.clientHeight], needed: [el.scrollWidth, el.scrollHeight] }));
     if (needed.some((size, i) => size > shown[i]! + 1)) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
   }
@@ -449,6 +451,7 @@ const PLACES: [string, (page: Page, say: (key: keyof typeof en) => string) => Pr
   ["friends", (page) => page.goto("/friends")],
   ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
+  ["profile, goals", async (page, say) => { await page.goto("/profile"); await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
   ["history", (page) => page.goto("/history")],
   ["rules", (page) => page.goto("/rules")],
   ["rules, combinations", async (page, say) => { await page.goto("/rules"); await page.getByRole("tab", { name: say("rules.viewCombos"), exact: true }).click(); }],

@@ -15,7 +15,7 @@ import { useSettings } from "@/context/SettingsContext";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion, type MotionPreference } from "@/lib/accessibility";
 import { volumeText } from "@/lib/audioLevel";
-import { useFontScale } from "@/lib/device/orientation";
+import { useFontScale, useIsLandscape } from "@/lib/device/orientation";
 import { registerForPush } from "@/lib/device/pushRegistration";
 import type { Suit } from "@/lib/game/gameEngine";
 import { useTranslation, type Locale, type TranslationKey } from "@/lib/i18n";
@@ -42,9 +42,10 @@ const MOTION_LABELS: Record<MotionPreference, TranslationKey> = {
 
 /** A control under its own name, standing in the room. The control says the name aloud. */
 function Named({ label, note, k, style, children }: { label: string; note?: string; k: number; style?: object; children: React.ReactNode }) {
+  const lying = useIsLandscape();
   return (
     <View testID={`settings-row-${label}`} style={style}>
-      <View style={styles.name} {...a11yHidden()}>
+      <View style={[styles.name, !lying && styles.airy]} {...a11yHidden()}>
         <TrackLabel k={k} style={styles.label}>{label}</TrackLabel>
         {note ? <Text numberOfLines={1} style={styles.note}>{note}</Text> : null}
       </View>
@@ -193,6 +194,7 @@ const styles = StyleSheet.create({
   column: { gap: Spacing.md },
   side: { flex: 1, gap: Spacing.sm, justifyContent: "space-between" },
   name: { flexDirection: "row", alignItems: "baseline", gap: Spacing.sm, marginBottom: Spacing.xs },
+  airy: { marginBottom: Spacing.cosy },
   label: { flexShrink: 1 },
   note: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.slab.ink },
   volumes: { flexDirection: "row", gap: Spacing.cosy },

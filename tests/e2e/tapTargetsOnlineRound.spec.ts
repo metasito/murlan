@@ -28,14 +28,18 @@ test("no control is undersized after an online hand — phone landscape", async 
   await sweepSizes(page, "match over");
 
   await page.goto(`${baseURL!}/profile`);
+  await settled(page, 2500);
+  await sweepSizes(page, "profile, after a round");
+  await page.goto(`${baseURL!}/history`);
   const replayRow = page.getByRole("button", { name: /^Guarda:/ }).first();
   await expect(replayRow).toBeVisible({ timeout: 15_000 });
   await settled(page, 2500);
-  await sweepSizes(page, "profile, after a round");
+  await sweepSizes(page, "history, after a round");
 
   await replayRow.click();
   await page.waitForURL(/replay/, { timeout: 15_000 });
-  await expect(page.getByRole("button", { name: "Riproduci" })).toBeVisible();
+  await page.getByRole("button", { name: "Pausa" }).click();
+  await page.getByTestId("scrub-hit").press("Home");
   await settled(page, 2500);
   await expect(page.getByRole("button", { name: "Mossa successiva" })).toBeVisible();
   await page.getByRole("button", { name: "Mossa successiva" }).click();
