@@ -4,13 +4,13 @@
     "slug": "murlan",
     "owner": "rotonmeta",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "landscape",
     "icon": "./assets/images/icon.png",
     "scheme": "murlan",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.murlan.cardgame",
+      "bundleIdentifier": "com.metasito.murlan",
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -40,7 +40,7 @@
       }
     },
     "android": {
-      "package": "com.murlan.cardgame",
+      "package": "com.metasito.murlan",
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",

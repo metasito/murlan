@@ -10,7 +10,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { Opening } from "@/components/Opening";
 import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
-import { SCREENS, zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
@@ -51,6 +51,7 @@ export function RootLayoutNav() {
   const over = isTableRoute(pathname) ? "table" : "name";
   const reduceMotion = usePrefersReducedMotion();
   const [opens] = useState(() => beginOpening(pathname));
+  useLandscapeApp();
 
   // The reporter is a plain module, so the route reaches it by being pushed
   // rather than read — a crash in a timer has no hook to call.

@@ -47,8 +47,8 @@ Verify against source before changing any.
   `generic`, for which a name is prohibited. A container holding a control is not grouped at all:
   on iOS the control would be sealed inside the leaf.
 - **`components/AppModal.tsx` is the app's only `<Modal>`, and it declares
-  `supportedOrientations` including landscape**, or iOS rotates to portrait behind it and every tap
-  lands on nothing (guards in `eslint.guards.cjs` pin both).
+  `supportedOrientations` landscape and nothing else**, or iOS rotates to portrait behind it and every
+  tap lands on nothing (guards in `eslint.guards.cjs` pin both).
 - **`NotificationBanner` never returns null, and animates by callback chain** — parallel
   `withTiming` calls overwrite the slide-in.
 - **`OfflineBanner` flags offline only on `state.isConnected === false`**; `null` means unknown.
@@ -74,5 +74,5 @@ Verify against source before changing any.
 - **Strings are keyed in `en`, `it` and `sq`, per rule 19.** English (`locales/en.ts`) is the
   source of truth; `it.ts` and `sq.ts` are `Record<keyof typeof en, string>`, so a missing key is a
   compile error.
-- `Shadow.*` is platform-aware. Game screens are landscape-locked; menus do both via
-  `useIsLandscape()`. Game and layout components use `useSafeAreaInsets()`.
+- `Shadow.*` is platform-aware. The app is landscape only (owner, #2346); a browser tab
+  cannot be turned by the page, so on the web menus still lay out upright via `useIsLandscape()`. Game and layout components use `useSafeAreaInsets()`.

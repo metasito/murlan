@@ -4,6 +4,7 @@
   "description": "The Albanian card game. Play offline against bots or online with friends.",
   "start_url": "/",
   "display": "standalone",
+  "orientation": "landscape",
   "background_color": "#070B24",
   "theme_color": "#070B24",
   "icons": [
