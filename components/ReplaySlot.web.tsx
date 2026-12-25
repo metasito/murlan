@@ -1,9 +1,9 @@
 // The replay stays out of the web first load (docs/BUNDLE.md): it is its own chunk.
 import { createElement } from "react";
 import { View } from "react-native";
-import { reloadAppAsync } from "expo";
+import { PageFailed } from "@/components/PageFailed";
 import { PageShell } from "@/components/PageShell";
-import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { LoadingBlock } from "@/components/PageState";
 import { replayChunk } from "@/components/replayChunk";
 import { chunk, useChunk } from "@/lib/chunk";
 import { useTranslation } from "@/lib/i18n";
@@ -19,13 +19,7 @@ export function ReplaySlot() {
   return (
     <PageShell title={t("replay.title")} backLabel={t("replay.back")}>
       {failed ? (
-        <ErrorBlock
-          page
-          title={t("replay.loadFailedTitle")}
-          body={t("common.pageFailedBody")}
-          // The whole page: after a deploy only a new one names a chunk the server still has.
-          retry={{ label: t("common.retry"), a11yLabel: t("replay.retryA11yLabel"), onPress: () => void reloadAppAsync() }}
-        />
+        <PageFailed title={t("replay.loadFailedTitle")} retryA11yLabel={t("replay.retryA11yLabel")} />
       ) : (
         <LoadingBlock label={t("replay.loadingA11yLabel")}>
           <View />

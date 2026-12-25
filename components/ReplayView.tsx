@@ -11,7 +11,8 @@ import { queryKey, useApi } from "@/lib/queries";
 import { GameTable } from "@/components/GameTable";
 import { PageShell } from "@/components/PageShell";
 import { leaveScreen } from "@/lib/goHome";
-import { LoadingBlock, ErrorBlock, Stopped } from "@/components/StateBlock";
+import { LoadingBlock, Stopped } from "@/components/PageState";
+import { ErrorBlock } from "@/components/StateBlock";
 import { ApiError } from "@/lib/apiError";
 import {
   ReplayTransport,

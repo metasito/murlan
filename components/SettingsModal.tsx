@@ -18,7 +18,7 @@ import { HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Track } from "@/components/parts/Track";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { SettingsControls } from "@/components/SettingsControls";
+import { SettingsGame } from "@/components/SettingsGame";
 import { AccountKeys, HelpKeys, VERSION_H, type SettingsAction } from "@/components/SettingsKeys";
 import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
@@ -225,7 +225,7 @@ function SettingsPage({ view, onView, account, help, onClose }: { view: Settings
       style={styles.body}
     >
       {view === "game" ? (
-        <SettingsControls lying={lying && !large} k={k} />
+        <SettingsGame lying={lying && !large} k={k} />
       ) : (
         (view === "account" ? account : help)(lying ? page : { ...page, h: page.h - HEADER_TABS_H })
       )}

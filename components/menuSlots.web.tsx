@@ -1,14 +1,14 @@
 // The rules, the tutorial and the settings stay out of the web first load (docs/BUNDLE.md): each is its own chunk, and so are the screens behind home together.
 import { createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
-import { reloadAppAsync } from "expo";
 import { useLocalSearchParams } from "expo-router";
 import { AppModal } from "@/components/AppModal";
 import { innerChunk, rulesChunk, settingsChunk, tutorialChunk } from "@/components/menuChunks";
 import type { HomeMode } from "@/components/homeMenuModel";
+import { PageFailed } from "@/components/PageFailed";
 import { PageShell } from "@/components/PageShell";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import type { SettingsModal } from "@/components/SettingsModal";
-import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { LoadingBlock } from "@/components/PageState";
 import { chunk, useChunk } from "@/lib/chunk";
 import { fetchCatalogs, useTranslation } from "@/lib/i18n";
 import type { TranslationKey } from "@/shared/i18n";
@@ -17,19 +17,6 @@ const settings = chunk(settingsChunk);
 const inner = chunk(innerChunk);
 
 type Asked = { mode?: string; view?: string };
-
-function PageFailed() {
-  const { t } = useTranslation();
-  return (
-    <ErrorBlock
-      page
-      title={t("common.pageFailedTitle")}
-      body={t("common.pageFailedBody")}
-      // The whole page: after a deploy only a new one names a chunk the server still has.
-      retry={{ label: t("common.retry"), a11yLabel: t("common.retry"), onPress: () => void reloadAppAsync() }}
-    />
-  );
-}
 
 // Not `lazy`: its boundary would take the screen's own crashes for a failed download.
 function screenSlot(download: () => Promise<ComponentType>, titleOf: (asked: Asked) => TranslationKey, room?: HomeMode) {

@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import { useTranslation } from "@/lib/i18n";
 import { MenuButton } from "@/components/MenuButton";
 import { PageShell } from "@/components/PageShell";
-import { Stopped } from "@/components/StateBlock";
+import { Stopped } from "@/components/PageState";
 
 // This screen is itself the fallback for a broken route, so "back" is not a
 // valid destination: replace, don't push.

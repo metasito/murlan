@@ -5,12 +5,11 @@ import {
 import { Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { clipOverflow } from '@/lib/platform';
-import { BackdropFade } from '@/components/BackdropFade';
+import { BackdropFade, SlabFade } from '@/components/BackdropFade';
 import { ASIDE_GAP, usePage, type Page } from '@/components/pageFrame';
 import { useOfflineBanner } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
-import { SlabFade } from '@/components/ScrollPanel';
 import { Comes, PageRoom } from '@/components/PageRoom';
 import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
