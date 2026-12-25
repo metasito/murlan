@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   strip: { paddingRight: Spacing.xs, gap: Spacing.xs },
   told: { flex: 1, flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   rank: { fontFamily: Font.title, fontSize: FontSize.md, color: Colors.textSecondary, width: RANK_W, textAlign: "center", fontVariant: ["tabular-nums"] },
-  name: { ...Type.bodyStrong, flex: 1 },
+  name: { ...Type.bodyStrong, flex: 1, minWidth: 0 },
   twoLines: { lineHeight: NAME_LINE },
   rounds: { ...Type.body, flexShrink: 1, textAlign: "right" },
   rating: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, minWidth: FIGURES_W, textAlign: "right", fontVariant: ["tabular-nums"] },

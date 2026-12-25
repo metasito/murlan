@@ -8,6 +8,10 @@ import { Platform, type TextStyle, type ViewStyle } from "react-native";
 export const clipOverflow: ViewStyle | null =
   Platform.OS === "web" ? ({ overflow: "clip" } as unknown as ViewStyle) : null;
 
+/** A sentence's lines as long as each other, so that no word is left alone on the last; Android has it from `textBreakStrategy`. */
+export const evenLines: TextStyle | null =
+  Platform.OS === "web" ? ({ textWrap: "balance" } as unknown as TextStyle) : null;
+
 /**
  * iOS hosts a view's `filter` in SwiftUI: `grayscale()` draws only through the filters
  * `plugins/withSwiftUIFilters.js` turns on, and `brightness()` as a blend that cannot see a Skia
