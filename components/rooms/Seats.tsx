@@ -4,7 +4,7 @@ import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
-import { fitSize, nameFit } from "@/components/nameFit";
+import { fitSize, nameFit, nameFits } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { FIGURE_AT, Portrait } from "@/components/parts/Portrait";
@@ -76,6 +76,12 @@ const KEY_PAD = 8;
 /** A name's box: the portrait's width and what is between it and the next. */
 const NAME_APART = 2;
 const nameRoom = ({ w, gap }: SeatsBox) => w + gap - NAME_APART;
+
+/** Cut short, "Giocatore 2" and "Giocatore 3" read the same: its last word goes under the others where nothing else stands there. */
+const nameRows = (name: string, room: number, clear: boolean): string[] => {
+  const at = name.lastIndexOf(" ");
+  return !clear || at < 1 || nameFits(name, room) ? [name] : [name.slice(0, at), name.slice(at + 1)];
+};
 
 function wordsIn({ w }: SeatsBox, k: number, levels: readonly string[]): SeatWords {
   const letters = Math.max(...levels.map((level) => level.length));
@@ -212,11 +218,13 @@ function SeatBody({ seat, called, player, look, hero, box, k, x, slot, from, sea
   const big = useAnimatedStyle(() => ({ opacity: flight && hero ? 1 - turned(beatAt(beat, flight.clock.get(), flight.heading.get())) : 0 }));
 
   const level = bot && t(difficultyLabelKey(bot.difficulty));
+  const rows = nameRows(called, nameRoom(box), !bot);
+  const longest = rows.reduce((a, b) => (b.length > a.length ? b : a));
   const under = (
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY - box.nameSize * 0.07, left: (w - nameRoom(box)) / 2, width: nameRoom(box) }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(called, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
-          {called}
+        <Text numberOfLines={rows.length} adjustsFontSizeToFit style={[styles.name, { fontSize: nameFit(longest, nameRoom(box), box.nameSize), lineHeight: box.nameSize * LEADING }]}>
+          {rows.join("\n")}
         </Text>
       </View>
       {bot && (

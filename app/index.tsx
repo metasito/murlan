@@ -8,7 +8,8 @@ import { HomeBackdrop, warmRooms } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
-import { homeLayout, nameSize, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
@@ -71,7 +72,7 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
   const text = NOTICE_TEXT * Math.max(1, layout.k);
   const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
   return (
-    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.lineW }}>
+    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: layout.words.lineW * NOTICE_W }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
       <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
         <Text style={styles.noticeTitle}>{title}.</Text> {body}
@@ -90,9 +91,9 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const said = t("home.inviteWaiting", { name: from });
   const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
   const { title, w } = layout.words;
-  const fits = nameSize([said], { w: w * NAME_SURE, size: title });
+  const fits = fitSize(said.length, w, { letter: INVITE_LETTER, least: 0, full: title });
   // A long name goes over to a line of its own: the two stand in the height of a title.
-  const size = fits >= title * INVITE_LEAST ? fits : Math.max(FontSize.xs, nameSize([from], { w: w * NAME_SURE, size: title / 2 }));
+  const size = fits >= title * INVITE_LEAST ? fits : fitSize(from.length, w, { letter: INVITE_LETTER, least: FontSize.xs, full: title / 2 });
   const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
   return (
     <>
@@ -455,12 +456,14 @@ const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
 const NOTICE_TEXT = 14;
 const NOTICE_LEADING = 1.25;
+/** It fills its lines, where the sentence of a way to play ends short of the front card by itself. */
+const NOTICE_W = 0.88;
 const WORD_KEY_H = 38;
 /** The invitation keeps to one line down to this share of a title, and its spaces, in its own font size. */
 const INVITE_LEAST = 0.6;
 const INVITE_SPACE = 0.25;
-/** A name of capitals and digits is wider than its letters are counted. */
-const NAME_SURE = 0.88;
+/** A letter's share of its size in the title's face, capitals and digits among them. */
+const INVITE_LETTER = 0.62;
 /** Stands for the inviter in the sentence, so that a long name goes over to a line of its own. */
 const NAME_HERE = "\u0000";
 const aroundName = (sentence: string): string[] => sentence.split(NAME_HERE).map((words) => words.trim());
