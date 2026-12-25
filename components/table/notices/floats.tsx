@@ -75,6 +75,7 @@ export function TableNoteFloat({
   strip: { w: number; h: number };
   onGone?: () => void;
 }) {
+  const { title } = note;
   const tone = note.type === "game_error" ? "bad" : "neutral";
   const glyph = <NoticeIcon name={notificationGlyph(note.type)} />;
   if (tableNoteKind(strip.h, scale) === "tableNoteRow")
@@ -82,8 +83,8 @@ export function TableNoteFloat({
       <TableNotice kind="tableNoteRow" tone={tone} scale={scale} hold={note.hold} room={strip.w} onGone={onGone}>
         {glyph}
         <NoticeText>
-          <NoticeText strong>{note.title}</NoticeText>
-          {`  ${text}`}
+          {title !== null && <NoticeText strong>{`${title}  `}</NoticeText>}
+          {text}
         </NoticeText>
       </TableNotice>
     );
@@ -91,7 +92,7 @@ export function TableNoteFloat({
     <TableNotice kind="tableNote" tone={tone} scale={scale} hold={note.hold} onGone={onGone}>
       {glyph}
       <View style={styles.lines}>
-        <NoticeText strong>{note.title}</NoticeText>
+        {title !== null && <NoticeText strong>{title}</NoticeText>}
         <NoticeText>{text}</NoticeText>
       </View>
     </TableNotice>
@@ -134,7 +135,7 @@ export function FloatSlot({
     float?.kind === "note"
       ? [styles.between, { left: between.x, width: between.w, top: between.y, height: between.h }]
       : [styles.slot, float?.kind === "toast" && styles.overBoard, { width: slot, left: at.x - slot / 2, top: at.y }];
-  const spoken = float?.note ? `${float.note.title}. ${float.text}` : (float?.text ?? "");
+  const spoken = float?.note?.title ? `${float.note.title}. ${float.text}` : (float?.text ?? "");
   return (
     <>
       <A11yStatus testID="float-status" label={float?.live ? spoken : ""} veiled={veiled} nonce={float?.id} />

@@ -423,7 +423,7 @@ function SeatRing({
           <SeatMedal place={finishPos} seats={seats} scale={u} arrives={!restored} ending={ending} />
         </View>
       )}
-      {countdown && <SeatSeconds clock={countdown} scale={u} side={side} />}
+      {countdown && <SeatSeconds clock={countdown} scale={u} side={side} size={size} />}
     </View>
   );
 }
@@ -439,13 +439,13 @@ function useRise(up: boolean, u: number) {
 }
 
 /** The last seconds of a seat's turn, on the medal's side away from the table: what stands before the figure is its hand. */
-function SeatSeconds({ clock, scale, side }: { clock: SeatCountdown; scale: number; side: OpponentSide }) {
+function SeatSeconds({ clock, scale, side, size }: { clock: SeatCountdown; scale: number; side: OpponentSide; size: number }) {
   const urgent = urgentThresholdSeconds(clock.seconds);
   const left = useSecondsLeft(clock, clock.counting, urgent + 1);
   if (left <= 0 || left > urgent) return null;
   const out = -SEAT_SECONDS.out[side === "top" ? "top" : "side"] * scale;
   return (
-    <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, side === "right" ? { right: out } : { left: out }]}>
+    <View pointerEvents="none" {...a11yHidden()} style={[seatStyles.seconds, { top: 2 * SEAT_SECONDS.low * size }, side === "right" ? { right: out } : { left: out }]}>
       <ClockBead seconds={left} scale={scale} testID="seat-seconds" />
     </View>
   );
@@ -553,6 +553,7 @@ export const OpponentSeat = memo(function OpponentSeat({
   ending,
   seats = SEATS_MAX,
   coming,
+  nameless = false,
   out,
   watched = false,
   ...marking
@@ -596,6 +597,8 @@ export const OpponentSeat = memo(function OpponentSeat({
   dealArrivals?: DealArrivals;
   /** Where the seat comes from, at a table that opens out of a room. */
   coming?: SeatComing;
+  /** Something open lies over its name. */
+  nameless?: boolean;
   /** Where its player stands while the round's podium is up. */
   out?: SeatOut;
 }) {
@@ -657,7 +660,7 @@ export const OpponentSeat = memo(function OpponentSeat({
         <View
           testID="seat-line"
           pointerEvents="none"
-          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }]}
+          style={[seatStyles.words, words, { left: row.x - at.x, top: row.y - at.y, width: row.w, height: row.h }, nameless && seatStyles.covered]}
         >
           <View style={seatStyles.named}>
           <TableText
@@ -702,6 +705,7 @@ const seatStyles = StyleSheet.create({
   // important thing on the seat.
   seatDim: { opacity: SEAT_AWAY },
   words: { position: "absolute", flexDirection: "row", alignItems: "center" },
+  covered: { opacity: 0 },
   name: { color: TableLook.ivory },
   named: { flexShrink: 1 },
   goldName: { justifyContent: "center" },
@@ -711,7 +715,7 @@ const seatStyles = StyleSheet.create({
   partnerRim: { position: "absolute", borderColor: TableLook.ivory },
   goldRing: { position: "absolute", borderColor: TableLook.gold },
   medal: { position: "absolute" },
-  seconds: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
+  seconds: { position: "absolute", bottom: 0, justifyContent: "center" },
   count: { flexShrink: 0, alignItems: "center", justifyContent: "center", backgroundColor: TableLook.ivory },
   countLast: { backgroundColor: LastCard.fill, borderColor: LastCard.edge },
   countText: { fontFamily: Font.tableBold, color: TableLook.onIvory, fontVariant: ["tabular-nums"] },

@@ -206,11 +206,12 @@ export function shifted([x, y]: readonly [number, number], { s, dy }: HandShift)
   return [x * s, y * s + dy];
 }
 
-/** Each back's four corners as the page draws them, from the pile, for a seat whose medal's middle stands at `ring` from it. */
-export function fanCorners(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number, pose: HandPose = REST): [number, number][][] {
+/** Each back's four corners as the page draws them, from the pile, for a seat whose medal's middle stands at `ring` from it. `gone`: cards that have just left, round whose gap it still stands. */
+export function fanCorners(ring: { dx: number; dy: number }, side: OpponentSide, count: number, scale: number, pose: HandPose = REST, gone = 0): [number, number][][] {
   const fan = heldFan(side, count, scale);
   const shift = handShift(pose, keyScale(scale));
-  return fan.backs.map((back) => back.corners.map((corner): [number, number] => {
+  const backs = gone > 0 ? stoodIn(heldFan(side, count + gone, scale), fan) : fan.backs;
+  return backs.map((back) => back.corners.map((corner): [number, number] => {
     const [x, y] = shifted(corner, shift);
     return [ring.dx + fan.grip.x + x, ring.dy + fan.grip.y + y];
   }));
@@ -230,8 +231,9 @@ export function fanSlots(ring: { dx: number; dy: number }, side: OpponentSide, c
 }
 
 /** The middle of what a seat's hand draws, from the pile: where a card it plays, gives or takes leaves or joins it. */
-export function fanPoint(ring: { dx: number; dy: number }, dir: OpponentSide, scale: number, count: number, pose?: HandPose): FanSlot {
-  const all = fanCorners(ring, dir, Math.max(1, count), scale, pose).flat();
+export function fanPoint(ring: { dx: number; dy: number }, dir: OpponentSide, scale: number, count: number, pose?: HandPose, gone = 0): FanSlot {
+  // A hand that has just emptied stood as all that left it.
+  const all = (count === 0 && gone > 0 ? fanCorners(ring, dir, gone, scale, pose) : fanCorners(ring, dir, Math.max(1, count), scale, pose, gone)).flat();
   const xs = all.map(([x]) => x);
   const ys = all.map(([, y]) => y);
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, rot: 0 };

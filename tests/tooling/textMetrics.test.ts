@@ -127,7 +127,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
     why: "the match board's own words; its BoardButton is imported by the vote notices",
     keys: [
       "gameShared.you", "roundOverOverlay.nextRoundWaiting",
-      "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.winsName", "matchBoard.youWon",
+      "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.provisional", "matchBoard.ratingLabel", "matchBoard.winsName", "matchBoard.theyWin", "matchBoard.youWon",
       "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel", "result.home", "result.matchDrawTitle", "result.matchOverTitle", "result.newMatch", "result.tableStops", "matchBoard.ratingSpoken", "matchBoard.finished", "matchBoard.withdrawVoteA11yHint", "scorePill.place", "reactionLayer.phrase.goodGame",
     ],
     opaque: [],
@@ -135,6 +135,7 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   "lib/placement.ts": { why: "a place's ordinal, the words a notice's slot is filled with", keys: [], opaque: ['positionLabel: t(positionLabelKey(placement) ?? "result.position4")'] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat", "cards.rankNumberPlural"], opaque: ["rankSpokenName: t(key)", "rankSpokenPlural: t(key)", "suitSpokenName: t(key)"] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
+  "components/table/useTableFloat.ts": { why: "the title it leaves off a note, which only says that this is one", keys: ["common.notice"], opaque: [] },
   "components/table/usePlaySubmit.ts": { why: "what GIOCA asks for under its label, fitted to the key by `keySub`", keys: ["gameTable.need.other", "gameTable.need.choose"], opaque: [] },
   "lib/table/playRefusal.ts": { why: "RejectFloat's words, a runtime run bounded by noticeBox", keys: ["gameTable.passLeadHint", ...NEEDS], opaque: ["playNeedLabel: t(NEED_TYPE[toBeat.type as keyof typeof NEED_TYPE])", 'playRefusalLabel: t(key, { rank: card ? getCardDisplayRank(card.rank) : "", suit: card ? getSuitSymbol(card.suit) : "", card: card ? cardSpokenName(card, t) : "", })'] },
   "components/table/hand.tsx": { why: "the hand's spoken name and move actions", keys: ["gameTable.moveCardLeft", "gameTable.moveCardRight", "tutorial.yourHand"], opaque: [] },

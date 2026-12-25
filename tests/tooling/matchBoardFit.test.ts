@@ -48,7 +48,7 @@ const MEASURED = [
   "scorePill.race", "result.singleRoundFormat", "matchBoard.youWon",
   "result.matchOverTitle", "result.matchDrawTitle", "reactionLayer.phrase.goodGame", "result.position1", "result.position2", "result.position3", "result.position4",
   "result.home", "result.newMatch", "result.tableStops", "roundOverOverlay.nextRoundWaiting",
-  "matchBoard.winsName", "gameShared.you",
+  "matchBoard.winsName", "matchBoard.theyWin", "gameShared.you",
   "room.botsUnrecordedNote", "matchBoard.notRanked", "matchBoard.ratingLabel", "matchBoard.provisional",
 ];
 /** The resting pill's words, which `tests/ui-rules/scorePillGeometry.test.ts` prices against its width in every language. */
@@ -64,7 +64,7 @@ function lineOverflows(locale: Locale, u: number, probe?: string): string[] {
   const over: string[] = [];
   const fits = (what: string, w: number, room: number) => { if (w > room * u) over.push(`${locale} u=${u.toFixed(2)} ${what}: ${w.toFixed(1)} of ${(room * u).toFixed(1)}`); };
   const title = (text: string) => fits(text, width("display", text, BOARD.title.text, u), BOARD.right);
-  for (const k of ["matchBoard.youWon", "result.matchOverTitle", "result.matchDrawTitle"] as const) title(t(k));
+  for (const k of ["matchBoard.youWon", "matchBoard.theyWin", "result.matchOverTitle", "result.matchDrawTitle"] as const) title(t(k));
   for (const place of [1, 2, 3, 4] as const) title(t("scorePill.place", { position: t(`result.position${place}`) }));
   for (const target of TARGETS) fits(`race to ${target}`, width("bold", pillRace({ target }, t), BOARD.sub.text, u), BOARD.right);
   fits("good game", width("bold", t("reactionLayer.phrase.goodGame"), BOARD.sub.text, u), BOARD.right);
