@@ -82,5 +82,5 @@ const styles = StyleSheet.create({
   swatchKey: Surface.key,
   swatchChosen: Surface.ivory,
   cloth: { flex: 1, borderRadius: CLOTH_CORNER },
-  name: { marginTop: Spacing.xs, fontFamily: Font.small, fontSize: FontSize.xs, lineHeight: FontSize.xs * NAME_LEADING, textAlign: "center", color: Enamel.slab.ink },
+  name: { marginTop: Spacing.xs, fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: FontSize.sm * NAME_LEADING, textAlign: "center", color: Enamel.slab.ink },
 });

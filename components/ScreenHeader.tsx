@@ -16,7 +16,7 @@ import { useTranslation } from "@/lib/i18n";
 
 const OBJECT = 36;
 /** The screen's views, beside the title: as wide as this, or this share of the page. */
-const TABS = { w: 320, share: 0.46 };
+const TABS = { w: 320, share: 0.56 };
 /** A letter's share of its size, in the title's wide face. */
 const LETTER = 0.62;
 
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   back: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN },
   titleBlock: { flex: 1, marginLeft: Spacing.cosy },
   title: { fontFamily: Font.display, color: Menu.words },
-  subtitle: Type.caption,
+  subtitle: Type.body,
   // A control's own margin must not grow the bar past the back target.
   rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },
   /** Larger text makes the control taller than the back target, and the bar with it. */

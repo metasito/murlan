@@ -274,8 +274,8 @@ const styles = StyleSheet.create({
     fontSize: FontSize.md,
     color: Colors.text,
   },
-  modalHint: { ...Type.caption, color: Colors.textMuted },
-  modalError: { ...Type.caption, color: Colors.dangerDim },
+  modalHint: Type.body,
+  modalError: { ...Type.body, color: Colors.dangerDim },
   modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
   modalAction: { flex: 1 },
 });
