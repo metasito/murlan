@@ -223,6 +223,8 @@ export default function HomeScreen() {
     else if (stage !== "covered") deal.set(1);
   }, [deal, reduceMotion, stage]);
   const [warm, setWarm] = useState(false);
+  /** The front room has all it needs, so the ones behind may be drawn too. */
+  const [others, setOthers] = useState(false);
   const rooms = useRooms();
   const settled = stage === "done";
   const cloth = useChosenCloth();
@@ -234,8 +236,11 @@ export default function HomeScreen() {
       if (offline) return;
       const of = (way: HomeMode) => [backdropPicture(way), rooms.insidePicture(way, { width, height })];
       const first = lastWay() ?? WAYS_TO_PLAY[0];
-      const others = WAYS_TO_PLAY.filter((way) => way !== first);
-      void fetchInTurn([of(first), rooms.roomPictures(), ...others.map(of), rooms.tableOfRooms(cloth, locale)]);
+      const rest = WAYS_TO_PLAY.filter((way) => way !== first);
+      void fetchInTurn([of(first), rooms.roomPictures()]).then(() => {
+        setOthers(true);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale)]);
+      });
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
   }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
@@ -380,7 +385,7 @@ export default function HomeScreen() {
 
   return (
     <View role="main" style={styles.container}>
-      <HomeBackdrop mode={menu.front} turn={turn} warm={warm && !offline} flight={flight} />
+      <HomeBackdrop mode={menu.front} turn={turn} warm={others && !offline} flight={flight} />
       <View testID="home-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <TallRoom by={tall} height={layout.links.y + linksTall + insets.bottom}>
       <HomeCards

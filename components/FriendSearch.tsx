@@ -12,7 +12,7 @@ import { Colors, Enamel, Font, FontSize, Menu, Spacing, Type } from "@/lib/theme
 /** Of the place's width. */
 const PLUS = { long: 0.34, thick: 0.085 };
 /** Narrower than this a key has no room for whom it adds. */
-const KEY_SAYS_WHOM = 108;
+const KEY_SAYS_WHOM = 102;
 const WORDS_MOST = 480;
 /** Two lines, kept where there are none so that the field stays under the finger. */
 const SAID_H = 48;

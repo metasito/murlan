@@ -19,7 +19,7 @@ const UNDER_KEY = 26;
 const KEY_FACE = 36;
 /** The side of the key that says no, and how far its target stands out of the frame. */
 const NO = 30;
-const NO_OUT = 12;
+const NO_OUT = 7;
 /** What is left of a frame's light where its player is not here. */
 const AWAY = 0.45;
 export const FIGURE_APART = 14;
