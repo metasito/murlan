@@ -13,7 +13,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CardView } from "@/components/CardView";
+import { CardView, useWarmStock } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -420,6 +420,8 @@ export interface PileLayerProps {
 export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const { trick, flights, signal, roomW, scale = 1, hidden = false, lit = false } = props;
   const reduceMotion = usePrefersReducedMotion();
+  // A single card is drawn the largest.
+  useWarmStock(scale * pileScale(1));
   const opaque = useSharedValue(1);
   const shown = props.opacity ?? opaque;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: shown.value }));

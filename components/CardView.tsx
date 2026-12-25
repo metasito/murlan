@@ -213,8 +213,10 @@ const backCopies = (id: CardBackId): readonly Copy[] => [
 ];
 const BACK_COPIES = Object.fromEntries(CARD_BACK_IDS.map((id) => [id, backCopies(id)])) as Record<CardBackId, readonly Copy[]>;
 
-/** A back's picture, sharp where it is drawn `w` across. */
-export const useBackArt = (id: CardBackId, w: number): number => useSharp(BACK_COPIES[id], w);
+/** Pixels a turned back is given for each it is drawn over: with one only, the turn blurs its gold line. */
+const TURNED = 1.5;
+/** The picture of a back standing in a fan, sharp where it is drawn `w` across. */
+export const useBackArt = (id: CardBackId, w: number): number => useSharp(BACK_COPIES[id], w * TURNED);
 
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
 /** The stock a hand holds, darker by a step towards the hand's ends. */
@@ -234,6 +236,8 @@ const stockCopies = (small: () => number, large: () => number): readonly Copy[] 
   { px: CARD_W(BAKED.largeStock), picture: large },
 ];
 const STOCK_COPIES = stockCopies(STOCK_ART, LARGE_STOCK_ART);
+/** Brings the stock of a card about to be drawn face up at `scale`, so that the first one thrown is as sharp as the rest. */
+export const useWarmStock = (scale: number): void => void useSharp(STOCK_COPIES, CARD_W(scale));
 const HELD_STOCK_COPIES = HELD_STOCK_ART.map((small, i) => stockCopies(small, LARGE_HELD_STOCK_ART[i]));
 
 /**
