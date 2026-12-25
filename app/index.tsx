@@ -71,9 +71,9 @@ function HomeOfflineNotice({ title, layout }: { title: string; layout: HomeLayou
   const body = t("offlineBanner.homeBody");
   const text = NOTICE_TEXT * Math.max(1, layout.k);
   const size = { fontSize: text, lineHeight: text * NOTICE_LEADING };
-  const { lineW } = layout.words;
+  const { w, lineW } = layout.words;
   return (
-    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(lineW, Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
+    <View testID="home-offline-banner" style={{ marginTop: Spacing.xxs, maxWidth: Math.min(w, Math.max(lineW * NOTICE_W, text * NOTICE_EMS)) }}>
       <A11yStatus label={`${title}. ${body}`} role="alert" />
       <Text testID="home-offline-banner-body" style={[styles.noticeText, size]} {...a11yHidden()}>
         <Text style={styles.noticeTitle}>{title}.</Text> {body}
