@@ -1,7 +1,8 @@
 # Mutates lib/game and server/game (stryker.config.mjs) and files every mutant no node test notices.
 # A measurement, never a gate: for the same reason as soak.yml's header, it runs weekly and on
 # demand, never on push or pull_request. Survivors never fail the run; a Stryker
-# error does, and so does a shard that tested none of its mutants.
+# error does, and so does a range of lines whose mutants no test ran. Each run starts from the last one's
+# results, kept as an artifact: GitHub evicts a cache unused for 7 days, which is this schedule's own period.
 name: Mutation
 
 on:
@@ -21,19 +22,46 @@ jobs:
     name: List the shards
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     outputs:
       matrix: ${{ steps.list.outputs.matrix }}
+      baseline: ${{ steps.baseline.outputs.found }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
       - id: list
         run: echo "matrix=$(node tools/ci/mutation.mjs shards)" >> "$GITHUB_OUTPUT"
+      - name: Find the last run's results
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INTO: ${{ runner.temp }}/baseline
+        run: |
+          for run in $(gh api "repos/$GH_REPO/actions/workflows/mutation.yml/runs?branch=main&status=completed&per_page=20" --jq '.workflow_runs[].id'); do
+            if gh run download "$run" --name mutation-results --dir "$INTO"; then
+              echo "Starting from run $run."
+              echo "found=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::warning::No earlier run kept its results, so every mutant is tested."
+      - name: Hand them to the shards
+        if: steps.baseline.outputs.found == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-baseline
+          path: ${{ runner.temp }}/baseline/stryker-incremental.json
+          retention-days: 1
+          if-no-files-found: error
 
   mutate:
-    name: Mutate ${{ matrix.mutate }}
+    name: Mutate, shard ${{ matrix.slug }}
     needs: shards
     runs-on: ubuntu-latest
-    # tableLifecycle's uncuttable 117-mutant block took 84 min with the integration suites on a loaded 4-core machine.
+    # What a shard with nothing to reuse must fit in (SHARDS in tools/ci/mutation.mjs).
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -70,38 +98,37 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/murlan_test
       REDIS_URL: redis://localhost:6379/0
       SESSION_SECRET: ci-test-secret-not-used-in-production
+      MUTATE: ${{ matrix.mutate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
 
-      - name: Restore the last run's results
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Fetch the last run's results
+        if: needs.shards.outputs.baseline == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: reports/stryker-incremental.json
-          key: mutation-${{ matrix.slug }}-${{ github.run_id }}
-          restore-keys: mutation-${{ matrix.slug }}-
+          name: mutation-baseline
+          path: ${{ runner.temp }}/baseline
+
+      - name: Start from the last run's results
+        if: needs.shards.outputs.baseline == 'true'
+        run: node tools/ci/mutation.mjs baseline "$RUNNER_TEMP/baseline/stryker-incremental.json" reports/stryker-incremental.json
 
       - name: Mutate
-        env:
-          MUTATE: ${{ matrix.mutate }}
         run: npx stryker run --mutate "$MUTATE" --incremental
 
       - name: Fail a shard that tested nothing
         run: node tools/ci/mutation.mjs measured reports/mutation/mutation.json
 
-      - name: Keep the results for next week
+      - name: Hand the results to the report
         if: always()
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: reports/stryker-incremental.json
-          key: mutation-${{ matrix.slug }}-${{ github.run_id }}
-
-      - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-${{ matrix.slug }}
-          path: reports/mutation/mutation.json
-          # Read by the report job below; what the next run starts from is the cache above.
+          name: mutation-shard-${{ matrix.slug }}
+          # The second is written even by a shard that ran out of time, with what it had tested.
+          path: |
+            reports/mutation/mutation.json
+            reports/stryker-incremental.json
           retention-days: 7
           if-no-files-found: warn
 
@@ -122,15 +149,30 @@ jobs:
           node-version-file: .node-version
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mutation-*
+          pattern: mutation-shard-*
           path: shards
 
-      - name: Report the survivors to the tracker
+      - name: Join the shards' results
         env:
+          MUTATION_SHARDS: ${{ needs.shards.outputs.matrix }}
+        run: node tools/ci/mutation.mjs merge shards results/stryker-incremental.json
+
+      - name: Keep the results for the next run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-results
+          path: results/stryker-incremental.json
+          # Four weekly runs, so a lost week costs a longer diff and not a run with nothing to reuse.
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: Report the survivors to the tracker
+        if: ${{ !cancelled() }}
+        env:
+          MUTATION_SHARDS: ${{ needs.shards.outputs.matrix }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          MUTATION_SHARDS: ${{ needs.shards.outputs.matrix }}
         run: |
           status=0
           node tools/ci/mutation.mjs report shards mutation-report.md "$RUN_URL" || status=$?

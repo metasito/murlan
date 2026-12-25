@@ -38,8 +38,9 @@ to CI is rules 1–3 in `docs/agents/RULES.md`.
 
 `npx stryker run --mutate <file>` (`stryker.config.mjs`) finds a mutant of `lib/game/` or
 `server/game/` no node test notices; never a gate. `.github/workflows/mutation.yml` runs every
-file weekly in line-range shards of at most `SHARD_MUTANTS` mutants (`tools/ci/mutation.mjs`), and
-files the survivors under `mutation`. A shard that tested none of its mutants is red in its own job:
+file weekly, cut into line ranges spread over `SHARDS` jobs (`tools/ci/mutation.mjs`), and
+files the survivors under `mutation`. A run starts from the last one's results and measures every
+mutant afresh once in `REFRESH_WEEKS`. A range whose mutants no test ran is red in its own job:
 add the test that runs those lines to `EXTRA_TESTS`.
 
 ## The approved look

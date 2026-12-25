@@ -18,8 +18,8 @@ on:
         description: How long each seed plays for
         default: "5"
       seeds:
-        description: Space-separated seeds to run
-        default: "1 7 31"
+        description: Space-separated seeds to run; empty takes the day's own three
+        default: ""
 
 concurrency:
   group: soak-${{ github.ref }}
@@ -31,8 +31,41 @@ permissions:
   issues: write
 
 jobs:
+  # A seed decides only a night's first deal (#597), so on a commit this job already passed another
+  # sixteen minutes find little. The headless job below searches a band it never repeats, and always runs.
+  unchanged:
+    name: Has main moved since the last green soak
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    outputs:
+      unchanged: ${{ steps.look.outputs.unchanged }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node tools/ci/unchanged-since-green.mjs soak.yml "Play the game" >> "$GITHUB_OUTPUT"
+      - name: Report the failure to the tracker
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          echo "The soak could not tell whether \`main\` has moved since its last green run, so it plays every night. [Run]($RUN_URL)" > unchanged-failure.md
+          bash tools/ci/report-to-tracker.sh "The soak cannot tell whether main has moved" unchanged-failure.md soak bug needs-triage
+
   soak:
     name: Play the game
+    needs: unchanged
+    # Skipped only on a plain yes: a check that failed, or never ran, plays.
+    if: ${{ !cancelled() && needs.unchanged.outputs.unchanged != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -69,13 +102,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
 
+      - name: Choose tonight's seeds
+        env:
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          first=$(( $(date -u +%s) / 86400 * 3 + 1 ))
+          echo "SEEDS=${SEEDS:-$first $(( first + 1 )) $(( first + 2 ))}" >> "$GITHUB_ENV"
+
       - name: Play
         # Through `env`, never spliced into the script: `${{ }}` is substituted
         # as literal text before bash parses the line, so a dispatch input
         # holding shell syntax would run as shell syntax on the runner.
         env:
           MINUTES: ${{ inputs.minutes || '5' }}
-          SEEDS: ${{ inputs.seeds || '1 7 31' }}
         run: |
           set -o pipefail
           failed=0
@@ -98,6 +137,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MINUTES: ${{ inputs.minutes || '5' }}
         run: |
           grep -aE '^soak: (FAILED|[0-9]+ rounds)|^  \[|^  drop\+rejoin' soak.log 2>/dev/null \
             | tail -40 > found.txt || true
@@ -110,6 +150,7 @@ jobs:
             echo '```'
             cat found.txt
             echo '```'
+            echo "Play the same seeds again: \`gh workflow run soak.yml -f minutes=$MINUTES -f seeds=\"$SEEDS\"\`"
           } > soak-failure.md
           bash tools/ci/report-to-tracker.sh "The soak found something" soak-failure.md soak bug needs-triage
 
