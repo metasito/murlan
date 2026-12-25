@@ -20,7 +20,7 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
-import { button, cutKeys, FINISHED, HOME_PLACES, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep } from "./helpers/menuPlaces";
+import { answered, button, cutKeys, FINISHED, HOME_PLACES, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep, WAYS_IN } from "./helpers/menuPlaces";
 import { windowsOf } from "./helpers/menuWindows";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { it } from "../../locales/it.ts";
@@ -368,10 +368,7 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
 
     await registerNewAccount(page, uniqueUsername("cut"));
     await speak(page, locale);
-    await page.route(/\/api\//, (route) => {
-      const hit = route.request().method() === "GET" && NOTHING.find(([url]) => url.test(route.request().url()));
-      return hit ? route.fulfill({ json: hit[1] }) : route.continue();
-    });
+    await answered(page, NOTHING);
     for (const [path, whole] of [
       ["/profile", [say("quickmatch.title")]],
       ["/history", [say("quickmatch.title")]],
@@ -390,34 +387,37 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
   });
 });
 
-test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ page, baseURL }) => {
-  await openApp(page, baseURL!);
-  await page.goto("/profile");
-  const coarse: string[] = [];
-  for (const [width, height, density] of [[568, 320, 3], [844, 390, 3], [390, 844, 3], [1180, 820, 2], [820, 1180, 2]] as const) {
-    await page.setViewportSize({ width, height });
-    await page.getByTestId("look-sample").first().waitFor();
-    await settled(page, SETTLE_CEILING_MS);
-    // Its own width and not its box's: a card lies turned.
-    const drawn = await page.locator('[data-testid="look-sample"], [data-testid="look-back"]').evaluateAll((all) => {
-      const larger = (el: Element | null): number => {
-        if (!el) return 1;
-        const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
-        return Math.hypot(a, b) * larger(el.parentElement);
-      };
-      return all.map((el) => ({
-        of: (el as HTMLElement).dataset.testid,
-        has: el.querySelector("img")?.naturalWidth ?? 0,
-        w: (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el),
-      }));
-    });
-    expect(drawn.length, `${width}: samples and backs`).toBeGreaterThan(12);
-    for (const { of, has, w } of drawn) if (has < w * density) coarse.push(`${width}x${height}: ${of} is ${has} wide and drawn over ${Math.round(w * density)}`);
+test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
+  test.setTimeout(60_000);
+  for (const [density, windows] of [[3, [[568, 320], [844, 390], [390, 844]]], [2, [[1180, 820], [820, 1180]]]] as const) {
+    const context = await browser.newContext({ deviceScaleFactor: density, viewport: OPENED_IN });
+    const page = await context.newPage();
+    await openApp(page, baseURL!);
+    await page.goto("/profile");
+    for (const [width, height] of windows) {
+      await page.setViewportSize({ width, height });
+      const samples = page.locator('[data-testid="look-sample"], [data-testid="card-box-back"]');
+      await expect.poll(() => samples.count(), { message: `${width}: samples and backs` }).toBeGreaterThan(12);
+      // Its own width and not its box's: a card lies turned. Polled, for a sharp picture takes a small one's place once it has come.
+      const coarse = () => samples.evaluateAll((all, density) => {
+        const larger = (el: Element | null): number => {
+          if (!el) return 1;
+          const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
+          return Math.hypot(a, b) * larger(el.parentElement);
+        };
+        return all.flatMap((el) => {
+          const has = el.querySelector("img")?.naturalWidth ?? 0;
+          const over = (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el) * density;
+          return has < over ? [`${(el as HTMLElement).dataset.testid} is ${has} wide and drawn over ${Math.round(over)}`] : [];
+        });
+      }, density);
+      await expect.poll(coarse, { message: `${width}x${height}` }).toEqual([]);
+    }
+    await context.close();
   }
-  expect(coarse).toEqual([]);
 });
 
-sweep("home and the pages of a player", [HOME_PLACES, PLAYER_PLACES]);
+sweep("home and the pages of a player", [HOME_PLACES, WAYS_IN, PLAYER_PLACES]);
 
 test("two things that do touch are told", async ({ page, baseURL }) => {
   await page.setViewportSize(OPENED_IN);
