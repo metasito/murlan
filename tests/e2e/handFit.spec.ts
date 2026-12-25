@@ -261,3 +261,17 @@ test("the table asks to be turned rather than fitting a hand, on every upright p
     await soft(overlay, phone.name).toBeVisible();
   }
 });
+
+test("a table opened upright asks to be turned from its first picture, and is there once it is", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  const [upright, lying] = [PORTRAIT[2], LANDSCAPE[0]];
+  await page.setViewportSize({ width: upright.width, height: upright.height });
+  await openSeededGame(page, baseURL!, 4, 13);
+  const overlay = page.getByTestId("rotate-overlay");
+  await expect(overlay).toBeVisible();
+  const box = (await overlay.boundingBox())!;
+  expect([box.x, box.y, box.width, box.height], "the table shows beside it").toEqual([0, 0, upright.width, upright.height]);
+  await page.setViewportSize({ width: lying.width, height: lying.height });
+  await expect(overlay).toBeHidden();
+  await expectReadable(page, 13, `${lying.name}, opened upright`);
+});
