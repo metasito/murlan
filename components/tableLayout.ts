@@ -262,9 +262,11 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const slab = { x: anchors.pile.x - slabW / 2, y: pileBand.y, w: slabW, h: pileBand.h };
   const onCloth = { x: rim.x + frame.pad, w: rim.w - 2 * frame.pad };
   const strip = { x: frame.tableLeft + frame.pad, w: tableW - 2 * frame.pad };
-  const noteTop = Math.min(pileFoot, handZone.y - Math.ceil(tableNoteRowH(scale)));
+  const noteH = Math.ceil(tableNoteRowH(scale));
+  const noteTop = Math.min(pileFoot, handZone.y - noteH);
   const noteRoom = {
-    play: { ...onCloth, y: pileFoot, h: handZone.y - pileFoot },
+    // Where the two are too near for a row, it laps the resting hand rather than the play.
+    play: { ...onCloth, y: pileFoot, h: Math.max(noteH, handZone.y - pileFoot) },
     result: { ...onCloth, y: noteTop, h: handZone.y - noteTop },
     board: { ...strip, y: gioca.y, h: gioca.h },
   };

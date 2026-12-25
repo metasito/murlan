@@ -1,21 +1,39 @@
-import { useState } from "react";
-import { useIsFocused } from "expo-router";
+import { useEffect, useState } from "react";
+import { useIsFocused, useNavigation } from "expo-router";
 
-/** The settings over a screen: they stand there again when the player comes back from what was opened out of them. */
+type Page = "/rules" | "/tutorial" | "/auth";
+
+/** The settings over a screen: they stand there again when the player comes straight back from what was opened out of them. */
 export function useSettingsDoor() {
-  const [door, setDoor] = useState<"shut" | "open" | "left">("shut");
+  const [door, setDoor] = useState<"shut" | "open" | Page>("shut");
+  const [times, setTimes] = useState(0);
+  const navigation = useNavigation();
   const focused = useIsFocused();
   const [seen, setSeen] = useState(focused);
+  const left = door !== "shut" && door !== "open";
   if (seen !== focused) {
     setSeen(focused);
-    if (focused && door === "left") setDoor("open");
+    if (focused && left) setDoor("open");
   }
+  useEffect(() => {
+    if (!left) return;
+    // On from that page is not back: whoever comes home from there has left the settings long ago.
+    return navigation.addListener("state", ({ data: { state } }) => {
+      const { name } = state.routes[state.index];
+      if (!navigation.isFocused() && `/${name}` !== door) setDoor("shut");
+    });
+  }, [door, left, navigation]);
   return {
-    /** Whether they are to be there at all, seen or not: what is shown in them stays as it was left. */
-    asked: door !== "shut",
+    /** Whether they are to be there at all, seen or not: once opened they stay, for what is said or done after they shut. */
+    asked: times > 0,
+    /** How often they were opened, to be a key where each time begins anew. */
+    times,
     visible: door === "open",
-    open: () => setDoor("open"),
+    open: () => {
+      setTimes((n) => n + 1);
+      setDoor("open");
+    },
     shut: () => setDoor("shut"),
-    leave: () => setDoor("left"),
+    leave: (to: Page) => setDoor(to),
   };
 }

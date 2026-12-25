@@ -63,10 +63,11 @@ async function slide(availW: number, selected: string[], path: number[]) {
 }
 
 describe('a finger sliding along a hand that does not scroll', () => {
-  it('picks every card it crosses, each once, and leaves those already picked', async () => {
+  it('picks every card it crosses, gives them back on the way back, and leaves those already picked', async () => {
     const mid = middles(600);
-    const across = [...mid.slice(0, 6), ...mid.slice(0, 6).reverse()];
-    expect(await slide(600, [ids[2]], across)).toEqual([ids[0], ids[1], ids[3], ids[4], ids[5]]);
+    const out = [ids[0], ids[1], ids[3], ids[4], ids[5]];
+    expect(await slide(600, [ids[2]], mid.slice(0, 6))).toEqual(out);
+    expect(await slide(600, [ids[2]], [...mid.slice(0, 6), ...mid.slice(0, 6).reverse()])).toEqual([...out, ids[5], ids[4], ids[3], ids[1]]);
   });
 
   it('puts back every card it crosses when the first was picked', async () => {

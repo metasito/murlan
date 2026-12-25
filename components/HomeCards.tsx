@@ -285,8 +285,8 @@ export interface HomeCardChoice extends HomeCardFace {
 }
 
 /**
- * The four ways to play as one hand of cards. The front one is played by a tap; the rest are buttons
- * that bring theirs to the front, and a drag turns the hand past any card that cannot be reached.
+ * The four ways to play as one hand of cards. The front one is played by a tap; a tap on another
+ * brings it to the front and, where nothing stands in its way, goes on into it. A drag turns the hand past any card that cannot be reached.
  */
 export function HomeCards({
   cards,

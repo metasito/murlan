@@ -58,10 +58,10 @@ export interface GameSettingsSheetProps {
 const SIDE_AIR = 6;
 
 /** A switch of the sheet, at least as tall as a touch. */
-export function SheetSwitch({ scale, ...choice }: Omit<ComponentProps<typeof SwitchKey>, "k"> & { scale: number }) {
+export function SheetSwitch({ scale, icon, ...choice }: Omit<ComponentProps<typeof SwitchKey>, "k"> & { scale: number }) {
   return (
     <View style={[sheetStyles.switch, { minHeight: physicalTouchTarget(scale) }]}>
-      <SwitchKey {...choice} k={scale} />
+      <SwitchKey {...choice} icon={icon} k={scale} />
     </View>
   );
 }

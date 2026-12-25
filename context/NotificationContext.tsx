@@ -55,8 +55,11 @@ interface BannerValue {
 
 export const NOTIFICATION_QUEUE_MAX = 3;
 
+/** Of reading time, for what is longer than a slab's own. */
+const LETTER_MS = 40;
+
 /** How long a notification stays readable, on whichever surface shows it. */
-export const noticeDuration = (n: NotificationData): number => n.duration ?? Reading.notice;
+export const noticeDuration = ({ duration, title, message }: NotificationData): number => duration ?? Math.max(Reading.slab, (title.length + message.length) * LETTER_MS);
 
 const TABLE_TYPES: readonly NotificationType[] = ["game_info", "done", "game_error", "afk", "connection"];
 

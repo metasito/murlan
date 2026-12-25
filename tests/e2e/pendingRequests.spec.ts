@@ -213,7 +213,7 @@ test("friends lying down stand whole, however many there are, and the way to the
       const on = button(page, copy["friends.pageOnA11yLabel"]);
       for (let turn = 0; turn < many; turn++) {
         for (const fault of await cutFigures(page)) told.push(`${many} at ${size.width}x${size.height}, page ${turn + 1}: ${fault}`);
-        if (!(await on.isVisible())) break;
+        if ((await on.count()) === 0 || !(await on.isEnabled())) break;
         await on.click();
         await laidOut(page);
       }

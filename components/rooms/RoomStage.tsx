@@ -17,7 +17,7 @@ import { SlabKey } from "@/components/parts/Slab";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
 import { LeavingProvider, useLeft } from "@/components/rooms/leaving";
-import { ROOM_TITLE_LEADING } from "@/components/rooms/stageChrome";
+import { ROOM_TITLE_LEADING, roomWindow } from "@/components/rooms/stageChrome";
 import { TallRoom, useTextRoom } from "@/components/textRoom";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -198,8 +198,9 @@ export function RoomStage({
 }) {
   const { t } = useTranslation();
   const { k, back } = layout;
-  const { height } = useOrientedWindow();
-  const tall = useTextRoom();
+  const window = useOrientedWindow();
+  const height = roomWindow(window).height * useTextRoom();
+  const tall = height / window.height;
   useStandsUnderPages(flight ? null : mode, null);
   return (
     <RoomModeProvider mode={mode}>
@@ -208,7 +209,7 @@ export function RoomStage({
         <View style={styles.wholeRoom}>
           <Inside mode={mode} flight={flight} />
           <View testID="room-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-          <TallRoom by={tall} height={height * tall}>
+          <TallRoom by={tall} height={height}>
           <Arriving beat="back" x={back.x} y={back.y} door style={{ width: back.w, height: back.h }}>
             <SlabKey k={k} label={backLabel ?? t("common.back")} onPress={onBack} style={styles.fill}>
               <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />

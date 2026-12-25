@@ -128,7 +128,8 @@ async function nextCard(page: Page): Promise<void> {
 async function restingOverlaps(page: Page): Promise<string[]> {
   const first = await drawnOverlaps(page);
   if (first.length === 0) return first;
-  await page.waitForTimeout(500); // fixed wait on purpose: only what still touches this much later is told
+  // fixed wait on purpose: a second look at what a passing touch would have left
+  await page.waitForTimeout(500);
   return drawnOverlaps(page);
 }
 
@@ -162,8 +163,8 @@ const OFF_THE_PAGE = /^home|^tutorial, |^settings|^personalise|^invite sheet$/;
 /** All of it stands in the window, with nothing to scroll. */
 const HELD_WHOLE = /^(settings|personalise|profile, goals)/;
 
-/** What stands past the page's own lines on purpose. */
-function pastTheLines(place: string, say: Say, what: string): boolean {
+/** What stands past the page's own sides on purpose; its head and its foot nothing does. */
+function pastTheSides(place: string, say: Say, what: string): boolean {
   if (what.startsWith(OWN)) return true;
   // A long name is centred under a frame it is wider than, and the keys that turn a long row stand in the margins the row leaves free.
   if (place === "friends") return [say("friends.pageOnA11yLabel"), say("friends.pageBackA11yLabel"), "Wilhelmina_Mammola_"].some((name) => what.startsWith(name));
@@ -205,13 +206,13 @@ const drawn = (page: Page) =>
 async function offTheLines(page: Page, place: string, say: Say): Promise<string[]> {
   const off: string[] = [];
   const { x, span, back, first, last } = stageChrome(page.viewportSize()!, { top: 0, bottom: 0, left: 0, right: 0 });
-  const things = (await drawn(page)).filter(({ what }) => !pastTheLines(place, say, what));
+  const things = await drawn(page);
   const under = things.filter(({ top, bottom }) => (top + bottom) / 2 > back.y + back.h);
   const way = things.filter(({ key }) => key).sort((a, b) => a.left + a.top - b.left - b.top)[0];
   const near = (is: number, line: number) => Math.abs(is - line) <= 1.5;
   const tell = (name: string, thing: (typeof things)[number], is: number, line: number) => off.push(`${name} of "${thing.what}" is ${Math.round(is)}, not ${Math.round(line)}`);
   if (!near(way.left, x) || !near(way.top, back.y) || !near(way.right - way.left, back.w)) tell("the way back", way, way.left, x);
-  for (const thing of things) {
+  for (const thing of things.filter(({ what }) => !pastTheSides(place, say, what))) {
     if (thing.left < x - 1.5) tell("the left", thing, thing.left, x);
     if (thing.right > x + span + 1.5) tell("the right", thing, thing.right, x + span);
   }

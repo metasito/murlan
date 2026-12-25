@@ -31,7 +31,7 @@ it('the join field keeps a whole code out of a loose paste, and Join waits for o
   const join = () => screen.queryByRole('button', { name: en['onlineLobby.enter'] });
 
   await fireEvent.changeText(field(), 'abc12');
-  expect(join()).toBeNull();
+  expect(join()).toBeDisabled();
   await fireEvent.changeText(field(), '  abc1234');
   expect(field().props.value).toBe('ABC123');
   expect(join()).toBeEnabled();
@@ -42,6 +42,8 @@ it('the join field keeps a whole code out of a loose paste, and Join waits for o
   await fireEvent(field(), 'focus');
   expect(marked()).toEqual([false, false, false, false, false, true]);
 
+  // Pasted whole, a code may still be to watch by: only its keys go anywhere.
+  expect(view.socket().sentAs('room:join')).toEqual([]);
   await fireEvent.press(join()!);
   expect(view.socket().sentAs('room:join')).toEqual([expect.objectContaining({ code: 'ABC123' })]);
   await view.unmount();

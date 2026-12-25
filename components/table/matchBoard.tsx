@@ -156,14 +156,13 @@ const counted = (rating: MatchRating | undefined): Counted | null => (rating && 
 
 function RatingChange({ rating: { delta, rating }, unit: u, ending }: { rating: Counted; unit: number; ending: SharedValue<number> }) {
   const { rating: px } = BOARD;
-  const set = (size: number) => ({ fontSize: size * u, lineHeight: size * u * px.lead });
   return (
     <View testID="match-rating" style={[styles.rating, { width: px.w * u }]}>
-      {delta !== undefined && <TableText testID="match-rating-delta" style={[styles.ratingLine, delta < 0 ? styles.ratingLoss : styles.ratingGain, set(px.change)]}>{signed(delta)}</TableText>}
+      {delta !== undefined && <TableText testID="match-rating-delta" style={[styles.ratingLine, delta < 0 ? styles.ratingLoss : styles.ratingGain, { fontSize: px.change * u, lineHeight: px.change * u * px.lead }]}>{signed(delta)}</TableText>}
       {rating !== undefined && (
         <View style={[styles.ratingRow, { gap: px.between * u }]}>
-          <Ionicons name="trophy-outline" size={IconSize.s * u} color={PodiumMetal.gold.ink} />
-          <TableText style={[styles.ratingLine, set(px.value)]}><RatingCount rating={rating} delta={delta ?? 0} ending={ending} /></TableText>
+          <Ionicons name="trophy-outline" size={IconSize.s * u} color={PodiumMetal.gold.ink} {...a11yHidden()} />
+          <TableText style={[styles.ratingLine, { fontSize: px.value * u, lineHeight: px.value * u * px.lead }]}><RatingCount rating={rating} delta={delta ?? 0} ending={ending} /></TableText>
         </View>
       )}
     </View>

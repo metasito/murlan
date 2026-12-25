@@ -153,6 +153,7 @@ const SLAB_WORDS = "a ClothSlab's words, which wrap in a slab that grows with th
 const LINE_WORDS = "a LineSlab's words, on up to two lines in the room of the table's sentence";
 /** Words a notice's source translates that are not a Text run it draws, with what carries them instead. */
 const NOT_A_RUN: Record<string, string> = {
+  "common.back": "the way out of a replay, a key that shows only its arrow",
   "exchange.chipOneWayYou": SLAB_WORDS,
   "exchange.chipOneWay": SLAB_WORDS,
   "exchange.pillNothing": SLAB_WORDS,

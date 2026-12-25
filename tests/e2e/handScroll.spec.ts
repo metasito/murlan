@@ -124,7 +124,8 @@ async function finger(
   await beforeEnd?.(async (x) => {
     for (let i = 1; i <= steps; i++) {
       await send("touchMove", to + ((x - to) * i) / steps, toY);
-      await page.waitForTimeout(16); // fixed wait on purpose: a finger's pace, one move a frame
+      // fixed wait on purpose: the pace of the finger, one sample a frame
+      await page.waitForTimeout(16);
     }
   });
   await send(end, to);

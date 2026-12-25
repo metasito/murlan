@@ -7,7 +7,6 @@ import { PHONES } from "./helpers/phones";
 import { BADGES, misfits, settled } from "./helpers/drawnRects";
 import { INSETS } from "../helpers/phoneTable";
 import { tableRects } from "../../components/tableRects";
-import type { PillWords } from "../../components/table/scorePillModel";
 import { TABLETS } from "../helpers/tableScenes";
 
 const SIXTEEN = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
@@ -37,7 +36,8 @@ test.describe("a seat whose player is away is drawn in the solver's rects: onlin
       const before = await seated(page);
       const got = await settled(page, BADGES);
       const seats = await seated(page);
-      if (JSON.stringify(before) === JSON.stringify(seats)) return { got, seats };
+      const slab = await page.getByTestId("end-match-call").isVisible();
+      if (JSON.stringify(before) === JSON.stringify(seats)) return { got, seats, slab };
     }
     throw new Error("the seats kept changing under the read");
   }
@@ -51,7 +51,7 @@ test.describe("a seat whose player is away is drawn in the solver's rects: onlin
     test.setTimeout(360_000);
     const sizes = [SE, SIXTEEN, TABLETS[0]];
     const table = await openOnlineTable(browser, baseURL!, { playerCount: 4, gameMode: "free_for_all", viewport: { width: SE.width, height: SE.height } });
-    const solve = (vp: (typeof sizes)[number], seats: Awaited<ReturnType<typeof seated>>, score: PillWords) =>
+    const solve = (vp: (typeof sizes)[number], { got: { score }, seats, slab }: Awaited<ReturnType<typeof read>>) =>
       tableRects({
         width: vp.width,
         height: vp.height,
@@ -62,15 +62,16 @@ test.describe("a seat whose player is away is drawn in the solver's rects: onlin
           seats: { top: null, left: null, right: null, ...Object.fromEntries(Object.entries(seats).map(([dir, seat]) => [dir, { name: seat.name, cards: seat.cards, badge: seat.badge }])) },
           hand: { cards: 0, onTurn: false, faceDown: false },
           pile: 0,
-          chips: { turn: [], score },
+          chips: { turn: [], score, slab },
         },
       });
     const compare = async (what: string, away: readonly string[]) => {
       for (const vp of sizes) {
         await table.page.setViewportSize({ width: vp.width, height: vp.height });
-        const { got, seats } = await read(table.page);
+        const stands = await read(table.page);
+        const { got, seats } = stands;
         expect(Object.entries(seats).map(([dir, seat]) => `${dir} ${seat.away}`).sort(), `${vp.name}: ${what}`).toEqual([...away].sort());
-        expect(misfits(got, solve(vp, seats, got.score), BADGES), `${vp.name}, ${what}`).toEqual([]);
+        expect(misfits(got, solve(vp, stands), BADGES), `${vp.name}, ${what}`).toEqual([]);
       }
     };
     try {

@@ -198,7 +198,7 @@ export function CountdownRing({
     if (!reduceMotion) swept.value = withTiming(1, { duration: leftMs, easing: Easing.linear });
     // A timer and no `withDelay`, which writes its value, and so works out every style that reads it, each frame it waits.
     const alarm = setTimeout(() => {
-      urgent.value = withTiming(1, { duration: motionMs("shift", reduceMotion) });
+      urgent.value = withTiming(1, { duration: motionMs("shift", reduceMotion), reduceMotion: ReduceMotion.Never });
       if (reduceMotion) return;
       const dim = { duration: RING_PULSE_MS / 2, easing: Easing.inOut(Easing.sin) };
       const beats = repeatTimes(withSequence(withTiming(RING_PULSE_LOW, dim), withTiming(1, dim)), pulseRepeats(urgentFor * 1000, leftMs));

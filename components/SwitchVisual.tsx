@@ -15,7 +15,7 @@ import { useOwnedValue } from "@/lib/motion";
 import { Enamel, enamelEdge, Motion } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
 
-/** The menu's size. The table's sheet scales this by its own layout factor. */
+/** At `scale` 1. */
 const TRACK = { w: 54, h: 32, corner: 12 };
 const KEY = { w: 26, h: 22, corner: 8, side: 2.5 };
 const PAD = 4;
