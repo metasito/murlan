@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useLayoutEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import type { HomeMode } from "@/components/homeMenuModel";
 import type { Flight } from "@/components/parts/camera";
-import type { RoomDraft } from "@/components/rooms/flightPlan";
+import { keptDraft, type RoomDraft } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
-import { FIRST_QUICK_MODE } from "@/components/rooms/quickModes";
+import { FIRST_QUICK_MODE, type QuickModeId } from "@/components/rooms/quickModes";
 import { QuickRoom } from "@/components/rooms/QuickRoom";
 import type { ActionWas } from "@/components/rooms/RoomStage";
 import { TableRoom } from "@/components/rooms/TableRoom";
@@ -22,29 +22,34 @@ interface Flying {
 }
 
 function FlyingTable({ mode, carried, onDraft, ...rest }: Flying & { mode: LocalMode; carried?: RoomDraft }) {
-  const setup = useTableSetup(mode, carried && "table" in carried ? carried.table : undefined);
+  // Told as it is pressed too: the room's own screen may take this one away before what was pressed is drawn.
+  const setup = useTableSetup(mode, carried && "table" in carried ? carried.table : undefined, (table) => onDraft({ mode, table }));
   const { players, gameMode, matchLength } = setup;
-  useEffect(() => onDraft({ mode, table: { players, gameMode, matchLength } }), [gameMode, matchLength, mode, onDraft, players]);
+  useLayoutEffect(() => onDraft({ mode, table: { players, gameMode, matchLength } }), [gameMode, matchLength, mode, onDraft, players]);
   return <TableRoom mode={mode} setup={setup} ready {...rest} />;
 }
 
 function FlyingMeeting({ mode, carried, onDraft, onStart, ...rest }: Flying & { mode: "online" | "friends"; carried?: RoomDraft }) {
   const [quick, setQuick] = useState(carried && "quick" in carried ? carried.quick : FIRST_QUICK_MODE);
-  useEffect(() => onDraft({ mode, quick }), [mode, onDraft, quick]);
-  if (mode === "online") return <QuickRoom mode={quick} onMode={setQuick} onSearch={onStart} {...rest} />;
-  return <HubRoom table={quick} onTable={setQuick} onCreate={onStart} {...rest} />;
+  useLayoutEffect(() => onDraft({ mode, quick }), [mode, onDraft, quick]);
+  const choose = (next: QuickModeId) => {
+    setQuick(next);
+    onDraft({ mode, quick: next });
+  };
+  if (mode === "online") return <QuickRoom mode={quick} onMode={choose} onSearch={onStart} {...rest} />;
+  return <HubRoom table={quick} onTable={choose} onCreate={onStart} {...rest} />;
 }
 
 /** The room behind the front card, as home draws it: out of sight and ready until the camera sets off. */
 export function FlyingRoom({
   mode,
-  carried,
+  carried = keptDraft(mode),
   shown,
   leaving,
   ...flying
 }: Flying & {
   mode: HomeMode;
-  /** How the room the camera is coming back out of was set. */
+  /** How the room the camera is coming back out of was set; otherwise it stands as on the last visit. */
   carried?: RoomDraft;
   shown: boolean;
   /** On the way out home is what answers a press. */

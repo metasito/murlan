@@ -78,7 +78,7 @@ describe.each(ROOMS)('%s', (_, mode, path) => {
   it.each(WAYS)('flown into from home, leads back to the menu by %s', async (_way, press) => {
     const view = await boot('/');
     forget = awaitReturn((_draft, ready) => ready());
-    land({ draft: { mode, quick: '4' }, start: false });
+    land({ draft: { mode, quick: '4' }, start: false, back: false });
     await go(path);
     expect(stack()).toEqual(['index', '(online)']);
     await press(view);
