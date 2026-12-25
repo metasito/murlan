@@ -65,7 +65,7 @@ haptic choreography, every cue timed to the card's landing (the flight's contact
 
 ### 3.1 Rule decisions
 
-Before citing or changing a decided game rule, read `docs/GAME-RULES.md` § Decisions — every row moved there.
+Before citing or changing a decided game rule, read its row in `docs/GAME-DECISIONS.md`.
 
 ---
 

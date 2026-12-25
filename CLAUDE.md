@@ -3,8 +3,10 @@
 Traditional Albanian card game (Big Two family): an Expo app, served as web by an Express +
 Socket.io server. A *round* is one deal; a *match* is the rounds played to a target.
 
-This file holds only what reading the code cannot tell you. Stack, layout and game rules live in
-`package.json`, the tree and `docs/GAME-RULES.md`.
+This file holds only what reading the code cannot tell you. The map below it says where everything
+else is.
+
+@docs/MAP.md
 
 ## Where the rest lives
 
@@ -20,8 +22,9 @@ This file holds only what reading the code cannot tell you. Stack, layout and ga
   UI-component invariants, the design system.
 - **Before touching anything under `server/`** — `server/CLAUDE.md`: the production contract,
   boot env, schema, and the server invariants.
-- **Before naming or arguing about a domain term** — `CONTEXT.md`: the glossary, what each term
-  means here and where its design lives.
+- **Before adding, changing or deleting a test** — `tests/CLAUDE.md`: whether it should exist and
+  which suite it belongs in.
+- **Before naming or arguing about a domain term** — `CONTEXT.md`: the glossary.
 
 ## Invariants — each is a bug that shipped
 
@@ -37,8 +40,7 @@ Verify against source before changing any.
   the turn chip (`components/turnTimerUi.ts`) only resolve it to their own clocks
   (`tests/tooling/turnScheduleCallers.test.ts`).
 - **Before changing a game rule** — it lives in `lib/game/gameEngine.ts`, specified by
-  `docs/GAME-RULES.md`; change it only via a decision recorded in `docs/GAME-RULES.md` §
-  Decisions.
+  `docs/GAME-RULES.md`; change it only via a decision recorded in `docs/GAME-DECISIONS.md`.
 - **No self-defeating safeguards.** A check that exempts what it checks, a ratchet that loosens
   itself, a suspend knob with no floor, a `--yes` baked into a destructive script — each reports
   green by not looking. A safeguard that can be satisfied without the guarded thing being true is

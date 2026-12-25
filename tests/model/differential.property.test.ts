@@ -440,7 +440,7 @@ interface Disagreement {
 }
 
 const LISTED: Disagreement[] = JSON.parse(readFileSync(path.join(import.meta.dirname, "disagreements.json"), "utf8"));
-const GAME_RULES = readFileSync(path.join(import.meta.dirname, "..", "..", "docs", "GAME-RULES.md"), "utf8");
+const DECISIONS = readFileSync(path.join(import.meta.dirname, "..", "..", "docs", "GAME-DECISIONS.md"), "utf8");
 
 function answers(entry: Disagreement): { model: unknown; engine: unknown } {
   const c = entry.case;
@@ -465,7 +465,7 @@ test("disagreements.json: every silence met is listed, and every listed case is 
   for (const entry of LISTED) {
     assert.ok(entry.section && entry.question && Number.isInteger(entry.seed) && Number.isInteger(entry.issue), `${entry.id} is missing its §, question, seed or issue`);
     const row = entry.conflictsWith?.match(/§ Decisions "([^"]+)"/)?.[1];
-    if (entry.conflictsWith !== undefined) assert.ok(row && GAME_RULES.includes(`| **${row}** |`), `${entry.id} conflicts with a § Decisions row that does not exist: ${entry.conflictsWith}`);
+    if (entry.conflictsWith !== undefined) assert.ok(row && DECISIONS.includes(`| **${row}** |`), `${entry.id} conflicts with a § Decisions row that does not exist: ${entry.conflictsWith}`);
     const { model: m, engine } = answers(entry);
     assert.deepEqual(m, { silent: entry.id }, `${entry.id}: the model now answers this case, so its entry goes`);
     assert.deepEqual(engine, entry.engine, `${entry.id}: the engine's answer changed`);

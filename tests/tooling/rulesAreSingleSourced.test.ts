@@ -173,7 +173,7 @@ describe("every agent rule is written down exactly once", () => {
 // binds. A phrase below is a CLAUDE.md invariant — finding it a second time in
 // ARCHITECTURE.md means the two copies can drift, and the file nobody reloads every
 // session (ARCHITECTURE.md, unlike CLAUDE.md) is the one that goes quietly wrong.
-const FOUR_WAY_FILES = ["CLAUDE.md", "components/CLAUDE.md", "server/CLAUDE.md", "docs/ARCHITECTURE.md"];
+const FOUR_WAY_FILES = ["CLAUDE.md", "components/CLAUDE.md", "server/CLAUDE.md", "docs/MAP.md", "docs/ARCHITECTURE.md", "docs/ARCHITECTURE-ONLINE.md"];
 
 // A copied sentence can pick up formatting that changes nothing it says: rewrapped
 // onto a new line, re-marked-up with different backticks or bold, split by a
@@ -215,7 +215,7 @@ describe("docs/ARCHITECTURE.md does not restate a CLAUDE.md invariant", () => {
       assert.equal(
         hits.length,
         1,
-        `"${name}" is stated in ${hits.length === 0 ? "none of the four files" : hits.join(" and ")}; ` +
+        `"${name}" is stated in ${hits.length === 0 ? "none of them" : hits.join(" and ")}; ` +
           `it must live in exactly one — the CLAUDE.md file that owns the rule, never also in ` +
           `docs/ARCHITECTURE.md, which describes what talks to what.`
       );

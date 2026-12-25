@@ -14,6 +14,7 @@ const SCANNED = [
   "docs/BETA-PLAYTEST.md",
   "docs/DISCONNECT-POLICY.md",
   "docs/GAME-RULES.md",
+  "docs/GAME-DECISIONS.md",
 ];
 
 /** A line that may carry a drift word because the word is not a claim about the app's present state. */
