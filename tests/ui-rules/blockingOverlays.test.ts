@@ -43,7 +43,7 @@ const BLOCKING_OVERLAYS: [string, string][] = [
  */
 const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/GameTable.tsx", 7, "the box-none layers of the table's one line and of the slab over its cloth, each no wider or higher than what it holds to press; the table's picture and its lights, which a landing dips, at the back of the felt's own layer; the game itself at Layer.table, over the felt it is dealt on — the whole table rather than a layer across it; the score pill's box-none layer, which takes no touch and holds only the pill and, under a match's end, the room that covers it; the match board's box-none layer over that room; and the rail's box-none layer, which takes no touch and holds only the rail, greyed with the table"],
-  ["components/table/ExchangeSlab.tsx", 2, "what beats at a refused card and the slab's own face, both within a layer that takes no touch"],
+  ["components/table/ExchangeSlab.tsx", 2, "what beats at a refused card and what a pass lands in, both within a layer that takes no touch"],
   ["components/table/MatchStopped.tsx", 1, "a page of its own: the table it was played on is gone"],
   ["components/table/scorePill.tsx", 2, "the pill's press target and its open panel, each absolute within its own box, never the table"],
   ["components/table/chrome.tsx", 1, "the rail is a fixed-width strip down one edge: full-height, never full-screen, and the table is laid out beside it"],

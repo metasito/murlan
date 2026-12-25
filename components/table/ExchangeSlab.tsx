@@ -102,7 +102,7 @@ function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays,
       style={[styles.place, boxStyle(at)]}
     >
       <Animated.View style={[StyleSheet.absoluteFill, lands]}>
-        <Slab k={u} corner={px.corner} style={[StyleSheet.absoluteFill, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
+        <Slab k={u} corner={px.corner} style={[styles.face, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
           <View style={styles.ends}>
             {says.ends.map((end) => (
               <Trader key={end.seat} named who={figures[end.seat]} place={end.place} seats={figures.length} scale={u} />
@@ -119,6 +119,7 @@ function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays,
 
 const styles = StyleSheet.create({
   place: { position: "absolute" },
+  face: { flex: 1 },
   ends: { flex: 1, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   foot: { alignItems: "center" },
   medal: { position: "absolute" },
