@@ -25,6 +25,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { ownerArg } from "../tools/ci/e2eOwner.mjs";
 import { PLAY_PORT } from "../tools/ci/e2ePortRange.mjs";
@@ -32,6 +33,7 @@ import { assertBundleHasRoutes } from "./bundleRoutes.mjs";
 import { assertMark } from "./e2eBuildMark.mjs";
 import { exitWithParent } from "./lib/parentWatch.mjs";
 import { startBin, stopTree } from "./lib/proc.mjs";
+import { routineRequest } from "./lib/routineRequest.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLAY = process.argv.includes("--play");
@@ -56,13 +58,16 @@ if (!PLAY) {
   });
 }
 
-function run(cmd, args) {
+/** `drop` takes lines out of what the child writes to stdout; the rest passes through as it comes. */
+function run(cmd, args, { drop } = {}) {
   return new Promise((resolve, reject) => {
-    const child = startBin(cmd, args, { cwd: ROOT, stdio: "inherit" });
+    const child = startBin(cmd, args, { cwd: ROOT, stdio: drop ? ["inherit", "pipe", "inherit"] : "inherit" });
     children.add(child);
+    if (drop) createInterface({ input: child.stdout }).on("line", (line) => drop(line) || process.stdout.write(`${line}\n`));
     child
       .on("error", reject)
-      .on("exit", (code) => {
+      // "close" waits for the last of a piped stdout, which "exit" does not.
+      .on(drop ? "close" : "exit", (code) => {
         children.delete(child);
         if (code === 0) resolve();
         else reject(new Error(`${cmd} ${args.join(" ")} exited with code ${code}`));
@@ -114,4 +119,4 @@ process.env.SESSION_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-test-
 process.env.PORT = PORT;
 process.env.MURLAN_WEB_DIST = DIST;
 
-await run(process.execPath, [path.join(ROOT, "server", "index.ts"), ...(PLAY ? [] : [ownerArg(process.pid)])]);
+await run(process.execPath, [path.join(ROOT, "server", "index.ts"), ...(PLAY ? [] : [ownerArg(process.pid)])], PLAY ? {} : { drop: routineRequest });

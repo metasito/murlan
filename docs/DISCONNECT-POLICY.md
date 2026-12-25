@@ -370,7 +370,7 @@ Two guards it must keep: the AFK window is **not** re-armed on a rejoin (already
 the return is announced as clearly as the departure was. A rejoining player is told the
 milliseconds left in that window (`turnRemainingMs`), which their turn chip counts down from
 arrival: it reaches zero no earlier than the server's deadline, late by delivery alone
-(docs/ARCHITECTURE.md §3, "The turn clock a table is told").
+(docs/ARCHITECTURE-ONLINE.md §3, "The turn clock a table is told").
 
 **Socket.IO's `connectionStateRecovery` is not adopted (#2189, settled by reading the code, not
 by a run).** The way back stays the snapshot rejoin the client sends on every connect. Recovery

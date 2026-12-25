@@ -5,7 +5,7 @@ import { LEG } from "../../lib/timeline/exchangeTimeline";
 import { Hold } from "../../lib/tokens";
 import { roundResultDealMs } from "../../lib/timeline/roundEnding";
 import { expectNoteFits } from "./helpers/pillNote";
-import { checkLeg, FRAME, type Frame, NAMES, near, open, run, save, SLACK, table, TO_LOSER, TO_WINNER, WINDOW, X } from "./helpers/exchangeFrames";
+import { CEREMONY_GONE, checkLeg, FRAME, type Frame, NAMES, near, open, run, save, SLACK, table, TO_LOSER, TO_WINNER, WINDOW, X } from "./helpers/exchangeFrames";
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -13,7 +13,7 @@ test("a seat outside the announced reads both legs off the pile and the lit seat
   await open(page, baseURL!, save(1, 2, [["5_hearts", "K_spades"], ["2_spades", "6_diamonds", "K_diamonds"], ["7_clubs", "8_clubs"]]), true);
   await table(page);
   const frames: Frame[] = [];
-  await run(page, X.beat + 2 * (LEG.end + X.read) + X.giveWait + 2 * SLACK, frames);
+  await run(page, X.beat + 2 * (LEG.end + X.read) + X.giveWait + 2 * SLACK, frames, CEREMONY_GONE);
   checkLeg(frames, { id: TO_WINNER, giver: "Gent", receiver: "Luan", label: "Gent dà 2♠ a Luan", viewer: "Ana" });
   checkLeg(frames, { id: TO_LOSER, giver: "Luan", receiver: "Gent", label: "Luan dà 6♦ a Gent", viewer: "Ana" });
   expect(frames.some((f) => f.glow), "nothing arrives in a bystander's hand").toBe(false);
@@ -37,7 +37,7 @@ test("both Jokers rest side by side on the pile under their notice, and go back"
   });
   await table(page);
   const frames: Frame[] = [];
-  await run(page, roundResultDealMs(false) + X.beat + LEG.end + X.read + 2 * SLACK, frames);
+  await run(page, roundResultDealMs(false) + X.beat + LEG.end + X.read + 2 * SLACK, frames, CEREMONY_GONE);
 
   const i0 = frames.findIndex((f) => f.fliers["exchange-joker-0"]);
   expect(i0, "the Jokers never flew").toBeGreaterThan(0);

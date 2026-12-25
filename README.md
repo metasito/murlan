@@ -14,10 +14,16 @@ other two are translations of it. The game itself is Albanian in origin. The sta
 ## Running it locally
 
 ```sh
-npm install
+npm run setup        # once per clone, and after a pull that changes tools; safe to run again
 npm run server:dev   # Express + Socket.io (Node's type stripping, no build step)
 EXPO_PUBLIC_DOMAIN=<host:port> npm run expo:dev   # Expo dev server, over a tunnel
 ```
+
+`setup` installs the packages, the test browser, the Claude Code skills `skills-lock.json` pins and the
+plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still
+lacks. The rules and review agents come with the clone. A Claude Code session names anything missing
+when it starts. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
+needs what `assets/images/cards/README.md` lists.
 
 Needs `DATABASE_URL`, `REDIS_URL` and `SESSION_SECRET` in the environment — the server fails fast on boot
 without them. `server/CLAUDE.md`'s Production section has the full env contract (what's needed

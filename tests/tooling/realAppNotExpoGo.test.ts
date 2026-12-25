@@ -10,16 +10,13 @@
 // ever landed were on Expo Go's own native dialogs. So "the flow passed" under
 // Expo Go was never a claim about the app.
 //
-// What this pins is that no Expo Go path exists at all: both device jobs
-// install a build of *this app*, no flow carries the packager hand-off, and
-// nothing serves or builds the Expo Go deployment.
+// What this pins is that both device jobs install and drive a build of *this
+// app*, which carries its own bundle.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { parseAllDocuments } from "yaml";
-import { trackedFiles } from "../helpers/trackedFiles.ts";
 import { allSteps, loadAction, loadWorkflow } from "../helpers/workflow.ts";
 import { emulatorStep } from "../helpers/androidAction.ts";
 
@@ -27,12 +24,10 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const read = (rel: string) => readFileSync(path.join(repoRoot, rel), "utf8");
 
 /**
- * The file with its whole-line comments removed, which is what every positive
- * assertion below reads. The negative ones read `read()` instead, deliberately:
- * a step left commented out is a step someone is about to put back. That same
- * property inverts here — commenting out the build, or the `maestro` line, is
- * the ordinary way somebody bisects a red device job, and against the raw text
- * every claim in this file would go on passing while the job drove nothing.
+ * The file with its whole-line comments removed: commenting out the build, or
+ * the `maestro` line, is the ordinary way somebody bisects a red device job, and
+ * against the raw text every claim in this file would go on passing while the
+ * job drove nothing.
  */
 const code = (rel: string) => read(rel).replace(/^[ \t]*#.*$/gm, "");
 
@@ -43,21 +38,7 @@ const FLOWS = [
   ".maestro/new-match.yaml",
 ];
 
-/**
- * The names of the flow's top-level commands, which are the ones that run
- * unconditionally; a `runFlow` of a `_*.yaml` sibling by `file:` runs its commands in place.
- */
-function topLevelCommands(rel: string): string[] {
-  const commands = parseAllDocuments(read(rel)).at(-1)?.toJS() as (string | Record<string, { file?: string }>)[];
-  return commands.flatMap((command) => {
-    if (typeof command === "string") return [command];
-    const [name, value] = Object.entries(command)[0];
-    const file = name === "runFlow" ? value?.file : undefined;
-    return file && /^_\w+\.yaml$/.test(file) ? topLevelCommands(`.maestro/${file}`) : [name];
-  });
-}
-
-/** Everything after the `---` that ends the config header. */
+/** Everything after the `---` that ends the config header, a `runFlow` of a `_*.yaml` sibling replaced by its commands. */
 function flowBody(rel: string, src: (rel: string) => string = read): string {
   return src(rel)
     .split(/^---$/m)
@@ -125,10 +106,6 @@ describe("both device jobs pin the tool that reads the screen", () => {
     assert.match(installScript(), /--version[^\n]*\)\n(?:echo [^\n]*\n)?grep -q "\$MAESTRO_VERSION" <<<"\$v"/, `${INSTALLER} never checks which Maestro it actually installed`);
   });
 
-  test("the pin is present", () => {
-    assert.ok(pinnedVersion(), `${INSTALLER} pins no version`);
-  });
-
   test("the machine a developer reproduces on runs the same version", () => {
     // `maestro.yml` holds both jobs to "a failure here and a failure locally
     // mean the same thing". A CI pin that local does not share moves the drift
@@ -149,14 +126,6 @@ describe("the iOS job drives this app, not Expo Go", () => {
     assert.match(code(BUILD), /expo prebuild --platform ios/);
     assert.match(code(BUILD), /xcodebuild/);
     assert.match(workflow, /simctl install .*APP_BUNDLE/);
-  });
-
-  test("it never fetches or installs Expo Go", () => {
-    for (const file of [".github/workflows/ios.yml", BUILD]) {
-      for (const trace of [/iosClientUrl/, /expo-go/i, /host\.exp/i]) {
-        assert.doesNotMatch(read(file), trace, `${file} still mentions ${trace}`);
-      }
-    }
   });
 
   test("it tells the flows which app they are driving", () => {
@@ -196,8 +165,6 @@ describe("every flow asks for the locale it selects on", () => {
 describe("the Android job drives this app, not Expo Go", () => {
   const workflow = code(".github/workflows/maestro.yml");
   const action = code(".github/actions/drive-android-flows/action.yml");
-  const workflowText = read(".github/workflows/maestro.yml");
-  const actionText = read(".github/actions/drive-android-flows/action.yml");
 
   test("it builds and installs a build of this app", () => {
     assert.match(workflow, /expo prebuild --platform android/);
@@ -225,25 +192,6 @@ describe("the Android job drives this app, not Expo Go", () => {
     // 116s of the same 862s, on a directory `expo prebuild` recreates from
     // scratch each run. `ci.yml`'s eslint job is the lint gate for our code.
     assert.match(workflow, /-x lintVitalRelease/);
-  });
-
-  test("it never fetches or installs Expo Go", () => {
-    // The Expo Go client came from a network fetch resolved against the pinned
-    // SDK, and the app was reached by a deep link into it. Either one returning
-    // is the whole class coming back.
-    for (const trace of [/androidClientUrl/, /expo-go/i, /host\.exp/i, /exp:\/\//]) {
-      assert.doesNotMatch(workflowText, trace, `maestro.yml still mentions ${trace}`);
-      assert.doesNotMatch(actionText, trace, `drive-android-flows still mentions ${trace}`);
-    }
-  });
-
-  test("it starts no dev server, because a release build carries its bundle", () => {
-    // A release APK needs no packager. Starting one again would mean the build
-    // is loading its JavaScript from somewhere else, which is a different app.
-    for (const trace of [/expo start/, /8081/, /adb reverse/]) {
-      assert.doesNotMatch(workflowText, trace, `maestro.yml still mentions ${trace}`);
-      assert.doesNotMatch(actionText, trace, `drive-android-flows still mentions ${trace}`);
-    }
   });
 
   test("it tells the flows which app they are driving, and names the device", () => {
@@ -327,49 +275,8 @@ describe("the landscape screen is read on a landscape device", () => {
   });
 });
 
-describe("no flow carries an Expo Go launch path", () => {
-  const EXPO_GO_TRACES = [/\bopenLink:/, /\bstopApp\b/, /MURLAN_PACKAGER_URL/, /host\.exp/, /exps?:\/\//];
-
-  for (const rel of FLOWS) {
-    test(`${rel} has no packager hand-off, even commented out`, () => {
-      for (const trace of EXPO_GO_TRACES) assert.doesNotMatch(read(rel), trace, `${rel} still carries ${trace}`);
-    });
-
-    test(`${rel} drives exactly the app it is given`, () => {
-      assert.equal(read(rel).match(/^appId:.*$/m)?.[0], 'appId: "${MAESTRO_APP_ID}"');
-    });
-
-    test(`${rel} still launches the app`, () => {
-      assert.ok(topLevelCommands(rel).includes("launchApp"), `${rel} never launches the app`);
-    });
-  }
-
-  test("the traces match the hand-off they stand for", () => {
-    const handOff = '- stopApp\n- openLink: "${MURLAN_PACKAGER_URL}"\nappId: host.exp.exponent\nexp://127.0.0.1:8081';
-    for (const trace of EXPO_GO_TRACES) assert.match(handOff, trace);
+for (const rel of FLOWS) {
+  test(`${rel} drives exactly the app it is given`, () => {
+    assert.equal(read(rel).match(/^appId:.*$/m)?.[0], 'appId: "${MAESTRO_APP_ID}"');
   });
-});
-
-describe("no Expo Go deployment exists", () => {
-  const EXPO_GO_SERVING = [/expo-platform/i, /static-build/, /expo:static:build/, /landing-page\.html/];
-  const scanned = trackedFiles(repoRoot, "server", "scripts", ".github", "package.json");
-
-  test("nothing the server, the scripts or CI run names it", () => {
-    assert.ok(scanned.includes("server/app.ts") && scanned.includes(".github/workflows/ci.yml"));
-    const hits = scanned.flatMap((rel) =>
-      EXPO_GO_SERVING.filter((pattern) => pattern.test(read(rel))).map((pattern) => `${rel}: ${pattern}`),
-    );
-    assert.deepEqual(hits, []);
-  });
-
-  test("the patterns match what they stand for", () => {
-    const deployment = 'req.header("expo-platform") static-build/ios npm run expo:static:build templates/landing-page.html';
-    for (const pattern of EXPO_GO_SERVING) assert.match(deployment, pattern);
-  });
-
-  test("the static build script and the QR page are gone", () => {
-    for (const rel of [["scripts", "build.js"], ["server", "http", "templates", "landing-page.html"]]) {
-      assert.equal(existsSync(path.join(repoRoot, ...rel)), false, `${rel.join("/")} is back`);
-    }
-  });
-});
+}

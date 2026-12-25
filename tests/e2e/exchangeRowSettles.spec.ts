@@ -1,13 +1,15 @@
 // tests/e2e/exchangeRowSettles.spec.ts — on a freshly dealt exchange round the hand row ends the
 // ceremony as wide as the hand it settles into, so the fan does not jump as the ceremony closes (#1806).
 import { test, expect } from "./fixtures";
-import type { Locator, Page } from "@playwright/test";
 import { exchangeSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
-import { installVirtualClock, paintedFrames, step, stepThen, stepUntil, type EachPaint } from "./helpers/virtualClock";
+import { tap } from "./helpers/press";
+import { installVirtualClock, jumpFrames, paintedFrames, waitOnHeldClock, type EachPaint } from "./helpers/virtualClock";
 import { E2E_REAL_EXCHANGE_KEY } from "../../lib/storageKeys";
 import { HAND_SCALE, HAND_SCALE_ON_TURN } from "../../components/cardFaceModel";
 
 const AFTER_MS = 500;
+/** Past the longest ceremony: both cards given, each read, and the deal before them. */
+const CEREMONY_FRAMES = 30_000 / 16;
 const TURN_RATIO = HAND_SCALE_ON_TURN / HAND_SCALE;
 /** Both widths are fractional layout widths, so equal ones agree far inside this; one slot is over 0.6 card. */
 const SLOT_TOLERANCE = 0.01;
@@ -48,16 +50,6 @@ const ROLES = [
   },
 ] as const;
 
-/** A press the hand reads as a tap: it measures the press on the clock this spec holds. */
-async function press(page: Page, target: Locator) {
-  const box = (await target.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await step(page, 8 * 16);
-  await page.mouse.up();
-  await step(page);
-}
-
 /** The row in card widths, which moves with the slot count and not with the card's size. */
 const slots = (s: Sample) => s.rowW / s.cardW;
 
@@ -67,6 +59,7 @@ for (const { role, save, resizesAfter } of ROLES) {
     // On the real clock the resize's 120 ms can pass inside the one long task that commits it, so no
     // frame between its two sizes is ever painted (#1806, CI). Virtual time gives it its frames.
     await installVirtualClock(page, 1806);
+    waitOnHeldClock(page);
     await page.addInitScript((key) => window.localStorage.setItem(key, "1"), E2E_REAL_EXCHANGE_KEY);
     await paintedFrames(page);
     await page.addInitScript((afterMs) => {
@@ -99,14 +92,13 @@ for (const { role, save, resizesAfter } of ROLES) {
 
     if (role === "winner") {
       const prompt = page.getByTestId("exchange-prompt");
-      await stepUntil(page, () => prompt.isVisible(), "the exchange prompt", { chunkMs: 16 });
-      await press(page, page.getByRole("button", { name: "5 di Cuori", exact: true }));
-      await press(page, page.getByTestId("btn-gioca"));
+      await jumpFrames(page, CEREMONY_FRAMES, "null", `document.querySelector('[data-testid="exchange-prompt"]') !== null`);
+      await expect(prompt).toBeVisible();
+      await tap(page, page.getByRole("button", { name: "5 di Cuori", exact: true }));
+      await tap(page, page.getByTestId("btn-gioca"));
     }
-    const settledBy = Date.now() + 180_000;
-    while (!(await stepThen<boolean>(page, 16, "window.__settled === true"))) {
-      expect(Date.now(), "the ceremony and the half second after it ran").toBeLessThan(settledBy);
-    }
+    const settled = await jumpFrames<boolean>(page, CEREMONY_FRAMES, "window.__settled === true", "out.at(-1)");
+    expect(settled.at(-1), "the ceremony and the half second after it ran").toBe(true);
     const rows = await page.evaluate(() => (window as unknown as { __rows: Sample[] }).__rows);
 
     const trace = rows
@@ -141,7 +133,7 @@ for (const { role, save, resizesAfter } of ROLES) {
     const spread = Math.max(...during.map(slots)) - Math.min(...during.map(slots));
     expect(spread, `the row stepped a slot during the ceremony: ${trace}`).toBeGreaterThan(0.5);
     const last = during[during.length - 1];
-    const settled = rows[rows.length - 1];
-    expect(Math.abs(slots(last) - slots(settled)), `the last ceremony frame against the settled row: ${trace}`).toBeLessThan(SLOT_TOLERANCE);
+    const final = rows[rows.length - 1];
+    expect(Math.abs(slots(last) - slots(final)), `the last ceremony frame against the settled row: ${trace}`).toBeLessThan(SLOT_TOLERANCE);
   });
 }

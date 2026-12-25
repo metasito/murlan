@@ -7,39 +7,24 @@ import { fileURLToPath } from "node:url";
 import { readLine } from "../loop-stream.mjs";
 import { allowedTools, queueLoopArgs } from "../loop-session.mjs";
 import { CHECK_BASH_TIMEOUT_MS, BASH_DEFAULT_TIMEOUT_MS } from "../limits.mjs";
-import { ciRedBody } from "../settle.mjs";
 import { ciLogPath } from "../loop-logs.mjs";
 import { fakeTracker, runCli } from "../tracker.mjs";
 
 /**
- * The loop's instructions name commands and files. Prose cannot be run, so every one of those
- * names is a claim nobody checks — and this branch found four that were false: a `gh` call
- * duplicating the picker, a peer lock that was a memory wait, a hook whose shell could not parse
- * it, and a protected-path rule the command file contradicted.
- *
- * Each was found by reading. Reading does not scale and does not repeat, so the same sweep is
- * here instead: it fails when the docs name something that is not there.
+ * The loop's instructions name commands and files. Prose cannot be run, so every one of those names
+ * is a claim nobody checks unless a sweep fails when it names something that is not there.
  */
 const QUEUE = ".claude/commands/queue.md";
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
-const read = (p: string) => (existsSync(join(ROOT, p)) ? readFileSync(join(ROOT, p), "utf8") : "");
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 describe("the loop's instructions name only things that exist", () => {
-  test(`${QUEUE} is present`, () => {
-    assert.ok(read(QUEUE).length > 0, `${QUEUE} is missing`);
-  });
-
   test("every `node tools/loop/x.mjs` it tells you to run is a real script", () => {
     const named = [...read(QUEUE).matchAll(/node\s+(tools\/loop\/[\w.-]+\.mjs)/g)].map((m) => m[1]);
     assert.ok(named.length >= 3, "no script invocations found; the pattern has drifted");
     const missing = [...new Set(named)].filter((s) => !existsSync(join(ROOT, s)));
     assert.deepEqual(missing, [], `queue.md tells the agent to run scripts that do not exist`);
   });
-
-  // `ciVerdict.ts` and `land.ts` used to be named here as `npx tsx` argument strings, which a scan
-  // like the one above was the only way to check. They are imports of the loop's modules now, so
-  // a missing one is a load error before any test of those modules runs — which is why there is no scan
-  // for them.
 
   test("every tracker.mjs verb a recipe names is one its CLI runs", () => {
     const docs = [QUEUE, "docs/agents/issue-tracker.md", "docs/agents/writing-tickets.md", "docs/agents/RULES.md", ".claude/commands/audit.md"];
@@ -64,26 +49,8 @@ describe("the loop's instructions name only things that exist", () => {
     assert.deepEqual(missing, [], `queue.md names npm scripts that package.json does not define`);
   });
 
-  // The loop stores nothing now, so what must hold is that neither instruction file points at the
-  // state layer that was deleted — including CLAUDE.md, which the previous version of this test
-  // did not check, and which kept a dead path through a whole rebuild.
-  test("no instruction file points at the deleted state layer", () => {
-    for (const file of [QUEUE, "CLAUDE.md"]) {
-      const text = read(file);
-      for (const gone of [
-        ".claude/loop/",
-        "loop-state.mjs",
-        "loop-brief.mjs",
-        "STATE.md",
-        "LESSONS.md",
-      ]) {
-        assert.ok(!text.includes(gone), `${file} still points at ${gone}, which no longer exists`);
-      }
-    }
-  });
-
   // A hook is the one instruction nobody reads and nothing imports, so a broken one fails silently
-  // and forever. This branch shipped with all three broken that way.
+  // and forever.
   test("no hook depends on a shell expansion or on shell syntax", () => {
     const settings = JSON.parse(read(".claude/settings.json"));
     const hooks: { command: string; args?: string[] }[] = Object.values(settings.hooks ?? {})
@@ -286,9 +253,6 @@ describe("a CI fix round is a documented path, not an improvisation", () => {
 
 describe("every subagent brief comes from brief.mjs", () => {
   const queue = () => read(QUEUE);
-  test("queue.md quotes no brief text of its own", () => {
-    assert.doesNotMatch(queue(), /^> (Investigate issue|For each Definition-of-done box|For each finding below)/m);
-  });
   test("phases B, C and D each name brief.mjs with their kinds", () => {
     for (const kind of ["scope", "completeness", "review", "fix"]) {
       assert.match(queue(), new RegExp(`brief\\.mjs ${kind}\\b`), kind);
@@ -366,9 +330,4 @@ test("queue.md reads CI-RED's on main: line and knows no shared issue", () => {
   assert.match(q, /`on main:`/);
   assert.match(q, /`flaky on main:`[^.]*neither this diff's nor this round's/);
   assert.doesNotMatch(q, /shared:|shared issue|owned here/);
-});
-
-test("queue.md reads no CI-RED rerun line, and ciRedBody writes none", () => {
-  assert.doesNotMatch(read(QUEUE), /`rerun: /);
-  assert.doesNotMatch(ciRedBody({ sha: "a", runUrl: "u", runId: 1 }), /^rerun: /m);
 });

@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { installVirtualClock, step, takeOver } from "./helpers/virtualClock";
+import { installVirtualClock, jumpFrames, takeOver } from "./helpers/virtualClock";
 import { botMove, pairsTable, pass, playLowest, recorded } from "./helpers/seededTables";
 
 test.use({ launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } });
@@ -48,7 +48,7 @@ test("each landing's slap is heard on the frame the cards touch the pile", async
   await page.evaluate(() => (globalThis as unknown as { murlanTrace: { start(): void } }).murlanTrace.start());
   for (const move of [playLowest(2), botMove, pass, botMove]) {
     await move(page);
-    for (let i = 0; i < 60; i++) await step(page);
+    await jumpFrames(page, 60);
   }
   const frames = await recorded(page);
   const contacts: number[] = [];

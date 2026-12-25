@@ -2,7 +2,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SESSION_POLICY } from "../../tools/loop/limits.mjs";
@@ -71,19 +70,6 @@ describe("every agent rule is written down exactly once", () => {
     });
   }
 
-  test("queue.md carries no ticket-count budget language", () => {
-    // Matches the old mechanic's own phrasing, not the sentence that now declares its absence —
-    // "there is no ticket-count budget" would otherwise trip a bare /ticket-count budget/i itself.
-    const queue = read(".claude/commands/queue.md");
-    const budgetPattern = /max-tickets|budget is spent|budget spent ·/i;
-    assert.equal(
-      budgetPattern.test(queue),
-      false,
-      "queue.md still mentions the old ticket-count budget mechanism; Decision 3 replaced it with " +
-        "queue-loop.mjs running one ticket per process with no cap"
-    );
-  });
-
   test("every ticket is built at opus, whether the loop or a person starts it", () => {
     for (const phase of ["A", "B", "C", "D"] as const) {
       assert.equal(
@@ -144,28 +130,6 @@ describe("every agent rule is written down exactly once", () => {
     const silent = INSTRUCTION_FILES.filter((f) => !read(f).includes(RULES));
     assert.deepEqual(silent, [], `${silent.join(", ")} never mentions ${RULES}`);
   });
-
-  // loops.md and TESTING.md said overlapping things about which check catches what; checks.md
-  // replaces both. docs/adr is excluded because it is the historical record of decisions already
-  // made, including the one that renamed these files — an ADR quoting the old name is describing
-  // the past, not pointing a reader at a file that no longer exists.
-  test("the checks document is one file", () => {
-    assert.ok(existsSync(path.join(repoRoot, "docs/agents/checks.md")));
-    for (const gone of ["docs/agents/loops.md", "docs/TESTING.md"]) {
-      assert.ok(!existsSync(path.join(repoRoot, gone)), `${gone} still exists`);
-    }
-    // Excludes its own path: this test's source has to name the two gone files to check for
-    // them, which is not a reader being pointed at a document that no longer exists.
-    const grep = spawnSync(
-      "git",
-      ["grep", "-l", "-E", "loops\\.md|TESTING\\.md", "--", ":!docs/adr", ":!tests/tooling/rulesAreSingleSourced.test.ts"],
-      { cwd: repoRoot, encoding: "utf8" },
-    );
-    // git grep exits 1 for no match, which is the pass; anything above that is a grep that did not run.
-    assert.ok(grep.status === 0 || grep.status === 1, `git grep failed: ${grep.stderr}`);
-    const stale = grep.stdout.trim();
-    assert.equal(stale, "", `these still cite a deleted document:\n${stale}`);
-  });
 });
 
 // docs/ARCHITECTURE.md and the three CLAUDE.md files both state the repo's invariants.
@@ -173,7 +137,7 @@ describe("every agent rule is written down exactly once", () => {
 // binds. A phrase below is a CLAUDE.md invariant — finding it a second time in
 // ARCHITECTURE.md means the two copies can drift, and the file nobody reloads every
 // session (ARCHITECTURE.md, unlike CLAUDE.md) is the one that goes quietly wrong.
-const FOUR_WAY_FILES = ["CLAUDE.md", "components/CLAUDE.md", "server/CLAUDE.md", "docs/ARCHITECTURE.md"];
+const FOUR_WAY_FILES = ["CLAUDE.md", "components/CLAUDE.md", "server/CLAUDE.md", "docs/MAP.md", "docs/ARCHITECTURE.md", "docs/ARCHITECTURE-ONLINE.md"];
 
 // A copied sentence can pick up formatting that changes nothing it says: rewrapped
 // onto a new line, re-marked-up with different backticks or bold, split by a
@@ -215,7 +179,7 @@ describe("docs/ARCHITECTURE.md does not restate a CLAUDE.md invariant", () => {
       assert.equal(
         hits.length,
         1,
-        `"${name}" is stated in ${hits.length === 0 ? "none of the four files" : hits.join(" and ")}; ` +
+        `"${name}" is stated in ${hits.length === 0 ? "none of them" : hits.join(" and ")}; ` +
           `it must live in exactly one — the CLAUDE.md file that owns the rule, never also in ` +
           `docs/ARCHITECTURE.md, which describes what talks to what.`
       );

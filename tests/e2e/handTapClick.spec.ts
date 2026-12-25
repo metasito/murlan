@@ -3,10 +3,11 @@
 // Enter and Space reach the same tap.
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openSeededGame } from "./helpers/offlineSeed";
+import { offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
 import { holdPast, tap } from "./helpers/press";
 import { HAND_CARDS, HAND_ZONE, TABLE } from "./helpers/selectors";
 import { atRest } from "./helpers/settle";
+import { installVirtualClock, waitOnHeldClock } from "./helpers/virtualClock";
 
 const VIEWPORT = { width: 844, height: 390 };
 const HAND = `${TABLE} ${HAND_ZONE}`;
@@ -22,8 +23,9 @@ async function expectPressed(page: Page, card: Locator, on: boolean) {
 test("a hand card answers a click, a long press and the keyboard through one tap", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await page.setViewportSize(VIEWPORT);
-  await openSeededGame(page, baseURL!, 2, 9, 0, true);
-  await page.locator(TABLE).waitFor({ timeout: 30_000 });
+  await installVirtualClock(page, 844);
+  waitOnHeldClock(page);
+  await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 2, hand: 9 }));
   await atRest(page, HAND);
 
   const card = page.locator(HAND_CARDS).last();

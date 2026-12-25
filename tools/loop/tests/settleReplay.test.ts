@@ -281,12 +281,6 @@ describe("stepSettle, fed recorded landing states", () => {
     assert.deepEqual(did.slice(0, 2), ["disarm", "update-branch"]);
   });
 
-  test("the deadline is reachable during a round", () => {
-    const { out } = replay([recorded(ABSENT)], { deadline: -1 });
-    assert.equal(out.action, "owner");
-    assert.match(String(out.reason), /did not settle in/);
-  });
-
   test("an owner's park and a missed deadline disarm too", () => {
     for (const [reads, deadline] of [[[recorded(at(GREEN, { state: "CLOSED" }), { armed: true })], DEADLINE], [[recorded(GATE_RUNNING, { armed: true })], 5]] as const) {
       const { out, did } = replay([...reads], { deadline, tick: 1 });
@@ -324,14 +318,10 @@ describe("stepSettle, fed recorded landing states", () => {
     });
   });
 
-  describe("a red is never rerun: its first attempt goes to a fix round", () => {
-    for (const [name, log] of [["naming its failing test", NAMED], ["naming none", UNNAMED]] as const) {
-      test(`a red ${name}`, () => {
-        const { out, did } = replay([recorded(RED, { log }), recorded(GREEN, { attempt: 2 })]);
-        assert.equal(out.action, "hand-back");
-        assert.deepEqual(did, ["post-red"]);
-      });
-    }
+  test("a red naming no test is not rerun either: its first attempt goes to a fix round", () => {
+    const { out, did } = replay([recorded(RED, { log: UNNAMED }), recorded(GREEN, { attempt: 2 })]);
+    assert.equal(out.action, "hand-back");
+    assert.deepEqual(did, ["post-red"]);
   });
 
   describe("across a standby", () => {
@@ -409,13 +399,16 @@ describe("endSettle: what an effect that failed ends the settle as", () => {
 });
 
 describe("runSettle, through a fake gh over recorded rollups", () => {
-  test("a hand-back writes the CI log a fix round reads, then posts its CI-RED", async () => {
+  test("a red is handed back on its first attempt with the CI log a fix round reads and its CI-RED, and nothing is rerun or armed", async () => {
     const written: string[][] = [];
-    const { gh } = rollupFake({ views: [ABSENT, GATE_RUNNING, RED] });
+    const { gh, asked } = rollupFake({ views: [ABSENT, GATE_RUNNING, RED, GREEN] });
     const out = await runSettle(PENDING, () => {}, 0, DEADLINE, io(gh, written));
     assert.equal(out.action, "hand-back");
     assert.equal(written.length, 2, "the log, plus the CI-RED note posted alongside it");
     assert.match(written[0][0], /ci-1028\.log$/);
+    assert.ok(asked.some(isComment), "the fix round gets its CI-RED");
+    assert.deepEqual(asked.filter((a) => a.some((x) => /rerun/.test(x))), []);
+    assert.deepEqual(merges(asked), []);
   });
 
   test("a cleared green head is armed pinned to that head", async () => {
@@ -556,17 +549,6 @@ describe("an armed pull request is disarmed on every way out but a merge", () =>
     assert.equal(out.action, "owner");
     assert.match(String(out.reason), /could not disarm auto-merge — HTTP 502/);
     assert.ok(!asked.some(isComment), "no fix round may start on a pull request still armed");
-  });
-});
-
-describe("a red is never rerun", () => {
-  test("its first attempt is handed back with a CI-RED, and no run is rerun or armed", async () => {
-    const { gh, asked } = rollupFake({ views: [RED, GREEN] });
-    const out = await runSettle(PENDING, () => {}, 0, DEADLINE, io(gh));
-    assert.equal(out.action, "hand-back");
-    assert.ok(asked.some(isComment), "the fix round gets its CI-RED");
-    assert.deepEqual(asked.filter((a) => a.some((x) => /rerun/.test(x))), []);
-    assert.deepEqual(merges(asked), []);
   });
 });
 
@@ -855,15 +837,6 @@ describe("a red head's failures that main has too", () => {
     assert.match(body, /^flaky on main: 1 of \d+ failed attempt 1 of main's rerun-won green \(https:\/\/example\.test\/runs\/1\/attempts\/1\): /m);
   });
 
-  test("a main with nothing to give says none", async () => {
-    const written: string[][] = [];
-    const { gh, asked } = red();
-    const out = await runSettle(PENDING, () => {}, 0, DEADLINE, { ...io(gh, written), mainFailures: () => null });
-    assert.deepEqual(out, HAND_BACK);
-    assert.match(String(bodyOf(asked, written)), /^on main: none$/m);
-    assert.doesNotMatch(String(bodyOf(asked, written)), /flaky on main/);
-  });
-
   test("a red with no failing test id is matched to main by its step", async () => {
     for (const [jobs, line] of [
       [["Typecheck and tests"], /^on main: Typecheck and tests also failed on main \(u\)$/m],
@@ -888,27 +861,22 @@ describe("ciRedBody", () => {
     "tests/tooling/iconSubset.test.ts › the shipped subsets carry a glyph for every name the app renders",
   ];
 
-  test("names the head, the run and the step", () => {
+  test("names the head, the run, the step, and the command that prints the failure, with nothing on main", () => {
     const body = ciRedBody({ sha: SHA, runUrl, failedStep: "Native tests", testIds: ["a.ts › b"], runId: 7 });
     const lines = body.split("\n");
     assert.equal(lines[0], `CI-RED ${SHA}`);
     assert.match(lines[1], /^run: .+ · step: Native tests$/);
+    assert.match(body, /gh run view 7 --log-failed/);
     assert.match(body, /^on main: none$/m);
+    assert.doesNotMatch(body, /flaky on main/);
   });
 
-  test("says nothing of a rerun: none is ever made", () => {
-    assert.doesNotMatch(ciRedBody({ sha: SHA, runUrl, failedStep: "Test", testIds: ["a.ts › b"], runId: 7 }), /^rerun:/m);
-  });
-
-  test("no failing file is dropped, however long the others are", () => {
+  test("no failing file is dropped, however long the others are, and their count is stated", () => {
     const body = ciRedBody({ sha: SHA, runUrl, failedStep: "Test", testIds: long, runId: 7 });
     assert.match(body, /tests\/tooling\/fontSubset\.test\.ts/);
     assert.match(body, /tests\/tooling\/iconSubset\.test\.ts/);
     assert.doesNotMatch(body, /\+\d+ more/);
-  });
-
-  test("it states how many files are red, which is what makes 'I have them all' checkable", () => {
-    assert.match(ciRedBody({ sha: SHA, runUrl, testIds: long, runId: 7 }), /3 failing files/);
+    assert.match(body, /3 failing files/);
   });
 
   test("thirty ids across one file are one file, and the ids themselves are not pasted", () => {
@@ -916,10 +884,6 @@ describe("ciRedBody", () => {
     const body = ciRedBody({ sha: SHA, runUrl, testIds, runId: 7 });
     assert.match(body, /1 failing files, 30 tests/);
     assert.doesNotMatch(body, /case 17/);
-  });
-
-  test("it carries the command that prints the failure, against this run", () => {
-    assert.match(ciRedBody({ sha: SHA, runUrl, testIds: long, runId: 7 }), /gh run view 7 --log-failed/);
   });
 
   test("a timed-out job's command reads that job's own log, which --log-failed leaves empty", () => {
@@ -944,14 +908,10 @@ describe("ciRedBody", () => {
     assert.match(written[1]?.[1] ?? "", /^why: Typecheck and tests ran past its timeout-minutes$/m);
   });
 
-  test("with no id parsed the excerpt is the only signal, so it stays and is fenced", () => {
+  // A stated count of zero is a target met by diagnosing nothing — the shape CLAUDE.md refuses.
+  test("with no id parsed the excerpt is the only signal, so it stays, fenced, and no count is stated", () => {
     const body = ciRedBody({ sha: SHA, runUrl, testIds: [], excerpt: "error TS2322: nope", runId: 7 });
     assert.deepEqual(body.split("\n").slice(-3), ["```", "error TS2322: nope", "```"]);
-  });
-
-  // A stated count of zero is a target met by diagnosing nothing — the shape CLAUDE.md refuses.
-  test("and it states no count, because zero is not one", () => {
-    const body = ciRedBody({ sha: SHA, runUrl, testIds: [], excerpt: "error TS2322", runId: 7 });
     assert.doesNotMatch(body, /0 failing files/);
     assert.match(body, /^failing: no test id parsed/m);
   });

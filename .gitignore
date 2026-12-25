@@ -99,3 +99,12 @@ backups/
 # Per-ticket stream logs and the run's own report. Large, local, and never reviewed.
 .loop-logs/
 .loop-stop
+
+# Skills `npm run setup` installs from skills-lock.json
+/.claude/skills/
+/.agents/
+
+# Impeccable's run snapshots; its settings are committed
+/.impeccable/*
+!/.impeccable/config.json
+__pycache__/

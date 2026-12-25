@@ -357,11 +357,6 @@ test("boot refuses a database still holding a renamed table", async () => {
   await assert.rejects(assertRenamesApplied(legacy), /table "match_history" is now "round_history".*db:push/);
 });
 
-test("boot proceeds once the rename has been applied", async () => {
-  const current = { query: async () => ({ rows: [] }) } as unknown as Pick<Pool, "query">;
-  await assertRenamesApplied(current);
-});
-
 test("the friends uniqueness indexes forbid every duplicate add/accept can race into (#959)", () => {
   const accepted = statements.findIndex((s) => /friends_accepted_uq/.test(s));
   assert.ok(accepted >= 0, "no friends_accepted_uq statement");

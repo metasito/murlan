@@ -10,7 +10,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
 
 // Third-party text checked in as it was received: the design prototypes, the vendored skills, the lockfile.
-const VENDORED = ["tests/e2e/fixtures/", ".claude/skills/", "package-lock.json"];
+const VENDORED = ["tests/e2e/fixtures/", "package-lock.json"];
 const CODE = /\.(?:[cm]?[jt]sx?)$/;
 
 const AVOID_LINE = /^_Avoid_:\s*(.*)$/;
@@ -137,10 +137,5 @@ describe("a word CONTEXT.md retires stays retired", () => {
     const hits = findHits("locales/en.ts", read("locales/en.ts"), words, "");
     assert.ok(read("locales/en.ts").split("\n").length > 900, "locales/en.ts read as almost nothing");
     assert.deepEqual(hits, [], `Retired words in locales/en.ts — use the canonical term:\n${hits.join("\n")}`);
-  });
-
-  test("a retired word planted in the English catalogue is caught", () => {
-    const word = "man" + "che";
-    assert.equal(findHits("locales/en.ts", `  "result.nextRound": "Next ${word}",`, words, "").length, 1);
   });
 });

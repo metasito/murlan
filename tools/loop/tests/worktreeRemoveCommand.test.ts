@@ -24,6 +24,13 @@ function git(cwd: string, ...args: string[]) {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: "pipe" });
 }
 
+/** The command under test, run standing in `cwd`. */
+const remove = (cwd: string, ...args: string[]) =>
+  execFileSync(process.execPath, [SCRIPT, "remove", ...args], { cwd, encoding: "utf8", stdio: "pipe" });
+
+const registered = (t: { repo: string; worktree: string }) =>
+  git(t.repo, "worktree", "list", "--porcelain").includes(`worktree ${t.worktree.replace(/\\/g, "/")}`);
+
 // Measured on #1307 by swapping only the git: 2.53.0.windows.4 still follows, 2.54.0.windows.1 does not.
 function removeFollowsJunction(gitVersion: string) {
   const v = /git version (\d+)\.(\d+)\./.exec(gitVersion);
@@ -75,11 +82,7 @@ describe("removing one named worktree", () => {
     const alias = path.join(root!, "alias");
     fs.symlinkSync(t.repo, alias, "junction");
 
-    execFileSync(process.execPath, [SCRIPT, "remove",path.join(alias, ".worktrees", "w1")], {
-      cwd: t.repo,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
+    remove(t.repo, path.join(alias, ".worktrees", "w1"));
 
     assert.equal(fs.existsSync(t.worktree), false);
   });
@@ -88,19 +91,11 @@ describe("removing one named worktree", () => {
     const t = makeJunctionedWorktree();
     if (!t) return;
 
-    execFileSync(process.execPath, [SCRIPT, "remove",t.worktree], {
-      cwd: t.repo,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
+    remove(t.repo, t.worktree);
 
     assert.equal(fs.existsSync(t.worktree), false, "the worktree directory should be gone");
     assert.equal(fs.readFileSync(t.shim, "utf8"), "the install", "the install must survive untouched");
-    assert.equal(
-      git(t.repo, "worktree", "list", "--porcelain").includes(`worktree ${t.worktree.replace(/\\/g, "/")}`),
-      false,
-      "git should no longer register it"
-    );
+    assert.equal(registered(t), false, "git should no longer register it");
   });
 
   /**
@@ -149,15 +144,7 @@ describe("removing one named worktree", () => {
     const t = makeJunctionedWorktree();
     if (!t) return;
 
-    assert.throws(
-      () =>
-        execFileSync(process.execPath, [SCRIPT, "remove",t.worktree], {
-          cwd: t.worktree,
-          encoding: "utf8",
-          stdio: "pipe",
-        }),
-      /running in/i
-    );
+    assert.throws(() => remove(t.worktree, t.worktree), /running in/i);
     assert.ok(fs.existsSync(path.join(t.worktree, "package.json")), "the worktree stays whole");
     assert.ok(fs.existsSync(path.join(t.worktree, LINK)), "and its link is left attached");
   });
@@ -167,11 +154,7 @@ describe("removing one named worktree", () => {
     if (!t) return;
     git(t.repo, "worktree", "lock", t.worktree);
 
-    execFileSync(process.execPath, [SCRIPT, "remove",t.worktree, "--force"], {
-      cwd: t.repo,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
+    remove(t.repo, t.worktree, "--force");
 
     assert.equal(fs.existsSync(t.worktree), false, "the worktree directory should be gone");
     assert.equal(fs.readFileSync(t.shim, "utf8"), "the install", "the install must survive untouched");
@@ -181,28 +164,11 @@ describe("removing one named worktree", () => {
     const t = makeJunctionedWorktree();
     if (!t) return;
 
-    const out = execFileSync(process.execPath, [SCRIPT, "remove",t.worktree, "--dry-run"], {
-      cwd: t.repo,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
+    const out = remove(t.repo, t.worktree, "--dry-run");
 
     assert.match(out, /dry run/i);
     assert.ok(fs.existsSync(path.join(t.worktree, LINK)), "the link is still attached");
     assert.ok(fs.existsSync(t.worktree), "the worktree is still there");
-  });
-
-  test("the path is found whichever side of the flags it is written", () => {
-    const t = makeJunctionedWorktree();
-    if (!t) return;
-
-    execFileSync(process.execPath, [SCRIPT, "remove","--force", t.worktree], {
-      cwd: t.repo,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
-
-    assert.equal(fs.existsSync(t.worktree), false, "the worktree directory should be gone");
   });
 
   test("uncommitted work is never removed on a guess", () => {
@@ -210,29 +176,17 @@ describe("removing one named worktree", () => {
     if (!t) return;
     fs.writeFileSync(path.join(t.worktree, "unsaved.txt"), "work", "utf8");
 
-    assert.throws(
-      () =>
-        execFileSync(process.execPath, [SCRIPT, "remove",t.worktree], {
-          cwd: t.repo,
-          encoding: "utf8",
-          stdio: "pipe",
-        }),
-      /uncommitted/i
-    );
+    assert.throws(() => remove(t.repo, t.worktree), /uncommitted/i);
     assert.ok(fs.existsSync(t.worktree), "the worktree stays put");
     assert.ok(fs.existsSync(path.join(t.worktree, LINK)), "and its link is left attached");
   });
 
-  test("--force takes it anyway, and still detaches before deleting", () => {
+  test("--force takes it anyway, written before the path as well as after, and still detaches before deleting", () => {
     const t = makeJunctionedWorktree();
     if (!t) return;
     fs.writeFileSync(path.join(t.worktree, "unsaved.txt"), "work", "utf8");
 
-    execFileSync(process.execPath, [SCRIPT, "remove",t.worktree, "--force"], {
-      cwd: t.repo,
-      encoding: "utf8",
-      stdio: "pipe",
-    });
+    remove(t.repo, "--force", t.worktree);
 
     assert.equal(fs.existsSync(t.worktree), false, "the worktree directory should be gone");
     assert.equal(fs.readFileSync(t.shim, "utf8"), "the install", "the install must survive untouched");
@@ -280,18 +234,10 @@ describe("removing one named worktree", () => {
 
     const restore = await makeUndeletable(t.worktree);
     try {
-      const out = execFileSync(process.execPath, [SCRIPT, "remove",t.worktree], {
-        cwd: t.repo,
-        encoding: "utf8",
-        stdio: "pipe",
-      });
+      const out = remove(t.repo, t.worktree);
 
       assert.match(out, /unregistered/i, "it should say the worktree is gone and the directory is not");
-      assert.equal(
-        git(t.repo, "worktree", "list", "--porcelain").includes(`worktree ${t.worktree.replace(/\\/g, "/")}`),
-        false,
-        "git unregisters before it deletes, so the worktree is gone"
-      );
+      assert.equal(registered(t), false, "git unregisters before it deletes, so the worktree is gone");
       assert.ok(fs.existsSync(t.worktree), "the undeletable directory is still there, which is the point");
       assert.equal(fs.readFileSync(t.shim, "utf8"), "the install", "the install must survive untouched");
     } finally {
@@ -306,15 +252,7 @@ describe("removing one named worktree", () => {
     fs.mkdirSync(stranger);
     fs.writeFileSync(path.join(stranger, "keep.txt"), "x", "utf8");
 
-    assert.throws(
-      () =>
-        execFileSync(process.execPath, [SCRIPT, "remove",stranger], {
-          cwd: t.repo,
-          encoding: "utf8",
-          stdio: "pipe",
-        }),
-      /not a linked worktree/i
-    );
+    assert.throws(() => remove(t.repo, stranger), /not a linked worktree/i);
     assert.ok(fs.existsSync(path.join(stranger, "keep.txt")));
   });
 });

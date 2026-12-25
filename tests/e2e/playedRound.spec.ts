@@ -16,7 +16,7 @@
 // a layout box in `tests/e2e/handTapStrips.spec.ts` (#720), not here.
 import { expect, test } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
+import { exchangeSave, offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
 import type { Card, Rank, Suit } from "../../lib/game/gameEngine";
 import { YOUR_TURN_PREFIX } from "./helpers/labels.ts";
 import { cardsInHands, expectSelectionLegal } from "./helpers/bot.ts";
@@ -24,6 +24,7 @@ import { HAND_CARDS, HAND_ZONE, TABLE, TABLE_STATE } from "./helpers/selectors.t
 import { PHONES } from "./helpers/phones.ts";
 import { PAST_HOLD_MS, tap, tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
+import { installVirtualClock, jumpUntil, waitOnHeldClock } from "./helpers/virtualClock";
 
 const SETTLE_MS = 1_500;
 
@@ -35,8 +36,8 @@ const SETTLE_MS = 1_500;
  * the seat — a dead button would then report as a working one to anything
  * waiting longer. The bot answers in well under a second with
  * `EXPO_PUBLIC_E2E_FAST` set, so this is several times what a healthy answer
- * needs and a small fraction of the clock it has to stay under. If it ever
- * flakes, it wants shortening, never lengthening.
+ * needs and a small fraction of the clock it has to stay under. Both are the
+ * page's own time. If it ever flakes, it wants shortening, never lengthening.
  */
 const PASS_ANSWER_MS = 5_000;
 
@@ -175,7 +176,9 @@ test.use({ viewport: { width: PHONE.width, height: PHONE.height } });
 test("one round, played through every interaction the table has", async ({ page, baseURL }) => {
   test.setTimeout(5 * 60_000);
 
-  await resumeSaved(page, baseURL!, midRoundSave());
+  await installVirtualClock(page, 683);
+  waitOnHeldClock(page);
+  await resumeOnVirtualClock(page, baseURL!, midRoundSave(), undefined, { holdTurn: false });
   await settled(page, SETTLE_MS, TABLE);
 
   // --- arrange ---
@@ -212,9 +215,7 @@ test("one round, played through every interaction the table has", async ({ page,
   await tap(page, named(page, TO_PLAY));
   await expectSelectionLegal(page, "the seeded hand beats the seeded pile, so GIOCA has to offer the play");
   await tap(page, page.getByTestId("btn-gioca"));
-  await expect(named(page, TO_PLAY), "the card played leaves the hand").toHaveCount(0, {
-    timeout: 15_000,
-  });
+  await jumpUntil(page, async () => (await named(page, TO_PLAY).count()) === 0, "the card played leaves the hand");
 
   // --- select again, after a play ---
   await settled(page, SETTLE_MS, TABLE);
@@ -234,15 +235,9 @@ test("one round, played through every interaction the table has", async ({ page,
   await expectSelected(page, null);
 
   // --- pass ---
-  await expect(page.locator(TABLE), "the viewer's turn comes back").toHaveAttribute(
-    TABLE_STATE,
-    new RegExp(`^${YOUR_TURN_PREFIX}`),
-    { timeout: 60_000 }
-  );
+  await jumpUntil(page, async () => (await tableState(page)).startsWith(YOUR_TURN_PREFIX), "the viewer's turn comes back");
   const passa = page.getByTestId("btn-passa");
-  await expect(passa, "with a pile up and nothing to beat it, PASSA is the move").toBeEnabled({
-    timeout: 15_000,
-  });
+  await expect(passa, "with a pile up and nothing to beat it, PASSA is the move").toBeEnabled();
 
   const heldBeforePass = (await handOrder(page)).length;
   const onTableBeforePass = cardsInHands(await tableState(page));
@@ -252,11 +247,12 @@ test("one round, played through every interaction the table has", async ({ page,
   // Cards held across every seat, which only a move changes. Whose turn it is
   // says nothing: the bot answers before an assertion could read that the turn
   // left. What this is really asserting is the *deadline* — see PASS_ANSWER_MS.
-  await expect
-    .poll(async () => cardsInHands(await tableState(page)) ?? onTableBeforePass!, {
-      timeout: PASS_ANSWER_MS,
-    })
-    .toBeLessThan(onTableBeforePass!);
+  await jumpUntil(
+    page,
+    async () => (cardsInHands(await tableState(page)) ?? onTableBeforePass!) < onTableBeforePass!,
+    "the table answers the pass",
+    PASS_ANSWER_MS
+  );
   await settled(page, SETTLE_MS, TABLE);
   expect((await handOrder(page)).length, "passing costs no cards").toBe(heldBeforePass);
 
@@ -264,15 +260,10 @@ test("one round, played through every interaction the table has", async ({ page,
   //
   // Seeded rather than played to: which seat wins a round is the bot's
   // business, so a spec that waits for the viewer to win one fails on the deal.
-  await resumeSaved(page, baseURL!, midExchangeSave());
-  await expect(page.getByTestId("exchange-prompt"), "the exchange asks on the felt").toBeVisible({
-    timeout: 15_000,
-  });
+  await resumeOnVirtualClock(page, baseURL!, midExchangeSave(), undefined, { holdTurn: false });
+  await jumpUntil(page, () => page.getByTestId("exchange-prompt").isVisible(), "the exchange asks on the felt");
 
   await tap(page, named(page, GIVEBACK));
   await tap(page, page.getByTestId("btn-gioca"));
-  await expect(
-    page.locator(HAND_ZONE).getByRole("button", { name: GIVEBACK, exact: true }),
-    "the card picked is the one actually given away"
-  ).toHaveCount(0, { timeout: 20_000 });
+  await jumpUntil(page, async () => (await named(page, GIVEBACK).count()) === 0, "the card picked is the one actually given away", 20_000);
 });

@@ -4,41 +4,25 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { publishState, sanitizeStateForPlayer } from "../../server/game/gamePersistence.ts";
-import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
 import { exchangeAnnounceMs } from "../../lib/timeline/exchangeTimeline.ts";
-import type { GameState, Player } from "../../lib/game/gameEngine.ts";
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
-import { emptyRankTally } from "../../lib/game/gameEngine.ts";
+import { card, state } from "../support/game.ts";
 
-const RETURNED = { id: "6_clubs", suit: "clubs", rank: "6", isJoker: false } as const;
-const TAKEN = { id: "A_spades", suit: "spades", rank: "A", isJoker: false } as const;
+const RETURNED = card("6", "clubs");
 const USERS = ["u0", "u1", "u2", "u3"];
 const WINNER = 1;
 const LOSER = 3;
 const BYSTANDER = 0;
 
-function player(i: number): Player {
-  return { id: `player_${i}`, name: `P${i}`, hand: [], type: "human" };
-}
-
-function justClosedExchange(): OnlineGameState {
-  const gameState: GameState = {
-    players: USERS.map((_, i) => player(i)),
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
+function justClosedExchange() {
+  const gameState = state({
     lastPlayedBy: -1,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: false,
-    finishingOrder: [],
-    openingCard: null,
-    playedRanks: emptyRankTally(),
     lastMove: { seq: 1, kind: "giveback", seat: WINNER },
-    exchangePhase: { kind: "settled", winnerIdx: WINNER, loserIdx: LOSER, cardFromLoser: TAKEN, cardToLoser: RETURNED },
-  };
+    exchangePhase: { kind: "settled", winnerIdx: WINNER, loserIdx: LOSER, cardFromLoser: card("A", "spades"), cardToLoser: RETURNED },
+  });
   return onlineTable({
     roomId: "exchange-clock-room",
     gameState,

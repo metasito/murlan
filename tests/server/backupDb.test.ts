@@ -205,68 +205,50 @@ test("the runbook's restore command changes nothing when the dump fails partway,
 function daysAgo(n: number): Date {
   return new Date(Date.now() - n * 24 * 60 * 60 * 1000);
 }
-function runPrune(dir: string, env: Record<string, string | undefined> = {}) {
-  return spawn(process.execPath, [pruneScript, dir], { env: { ...process.env, ...env } });
-}
-
-test("prune deletes dumps past the retention window and keeps the rest", async () => {
+/** What `prune-backups.mjs` leaves of a directory holding `names`, under this process's env but for `retention`. */
+async function prune(names: string[], retention?: string) {
+  const { BACKUP_RETENTION_DAYS: _inherited, ...env } = process.env;
   const dir = mkdtempSync(path.join(tmpdir(), "murlan-prune-"));
   try {
-    const old = dumpName(daysAgo(30));
-    const withinWindow = dumpName(daysAgo(3));
-    const newest = dumpName(daysAgo(0));
-    for (const name of [old, withinWindow, newest]) {
-      writeFileSync(path.join(dir, name), "not a real dump, just a name to prune by");
-    }
-
-    const { status } = await runPrune(dir, { BACKUP_RETENTION_DAYS: "7" });
-    assert.equal(status, 0);
-
-    const remaining = readdirSync(dir).sort();
-    assert.deepEqual(remaining, [withinWindow, newest].sort());
+    for (const name of names) writeFileSync(path.join(dir, name), "not a real dump, just a name to prune by");
+    const { status, stderr } = await spawn(process.execPath, [pruneScript, dir], {
+      env: retention === undefined ? env : { ...env, BACKUP_RETENTION_DAYS: retention },
+    });
+    return { status, stderr, remaining: readdirSync(dir).sort() };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+test("prune deletes dumps past the retention window and keeps the rest", async () => {
+  const [old, withinWindow, newest] = [30, 3, 0].map((n) => dumpName(daysAgo(n)));
+  const { status, remaining } = await prune([old!, withinWindow!, newest!], "7");
+  assert.equal(status, 0);
+  assert.deepEqual(remaining, [withinWindow, newest].sort());
 });
 
 // The floor named in #39.
 test("prune never deletes the most recent dump, however old it is", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "murlan-prune-"));
-  try {
-    const names = [1000, 999, 998].map((n) => dumpName(daysAgo(n)));
-    for (const name of names) writeFileSync(path.join(dir, name), "x");
-    const mostRecent = [...names].sort().at(-1)!;
-
-    const { status } = await runPrune(dir, { BACKUP_RETENTION_DAYS: "1" });
-    assert.equal(status, 0);
-
-    const remaining = readdirSync(dir);
-    assert.deepEqual(
-      remaining,
-      [mostRecent],
-      "every dump was past the retention window, but the most recent one must survive"
-    );
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const names = [1000, 999, 998].map((n) => dumpName(daysAgo(n)));
+  const { status, remaining } = await prune(names, "1");
+  assert.equal(status, 0);
+  assert.deepEqual(
+    remaining,
+    [[...names].sort().at(-1)],
+    "every dump was past the retention window, but the most recent one must survive"
+  );
 });
 
 test("prune is a no-op, not a failure, against a directory that does not exist yet", async () => {
   const dir = path.join(mkdtempSync(path.join(tmpdir(), "murlan-prune-")), "never-created");
-  const { status } = await runPrune(dir);
+  const { status } = await spawn(process.execPath, [pruneScript, dir]);
   assert.equal(status, 0);
 });
 
 test("prune refuses a nonsensical retention window rather than silently pruning nothing or everything", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "murlan-prune-"));
-  try {
-    writeFileSync(path.join(dir, dumpName(new Date())), "x");
-    const { status, stderr } = await runPrune(dir, { BACKUP_RETENTION_DAYS: "not-a-number" });
-    assert.notEqual(status, 0);
-    assert.match(stderr, /BACKUP_RETENTION_DAYS/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const { status, stderr } = await prune([dumpName(new Date())], "not-a-number");
+  assert.notEqual(status, 0);
+  assert.match(stderr, /BACKUP_RETENTION_DAYS/);
 });
 
 // docs/DEPLOY-RUNBOOK.md's scheduled run command sets no BACKUP_RETENTION_DAYS,
@@ -274,24 +256,10 @@ test("prune refuses a nonsensical retention window rather than silently pruning 
 // test on it can drift to a value that never deletes anything (e.g. beyond
 // any real dump's age) and stay green.
 test("prune's default retention (BACKUP_RETENTION_DAYS unset) deletes past 14 days and keeps within it", async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "murlan-prune-"));
-  try {
-    const old = dumpName(daysAgo(20));
-    const withinWindow = dumpName(daysAgo(5));
-    const newest = dumpName(daysAgo(0));
-    for (const name of [old, withinWindow, newest]) {
-      writeFileSync(path.join(dir, name), "x");
-    }
-
-    const { BACKUP_RETENTION_DAYS: _unused, ...envWithoutRetention } = process.env;
-    const { status } = await spawn(process.execPath, [pruneScript, dir], { env: envWithoutRetention });
-    assert.equal(status, 0);
-
-    const remaining = readdirSync(dir).sort();
-    assert.deepEqual(remaining, [withinWindow, newest].sort());
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  const [old, withinWindow, newest] = [20, 5, 0].map((n) => dumpName(daysAgo(n)));
+  const { status, remaining } = await prune([old!, withinWindow!, newest!]);
+  assert.equal(status, 0);
+  assert.deepEqual(remaining, [withinWindow, newest].sort());
 });
 
 // #39. Needs a real Postgres plus pg_dump/psql on PATH — both required by
