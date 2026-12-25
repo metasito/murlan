@@ -46,6 +46,14 @@ export const friendLimiter = routeLimiter({
   message: payload("RATE_LIMITED"),
 });
 
+/** Its own budget, so that clearing a long list of requests cannot run out of the one that asks others. */
+const friendAnswerLimiter = routeLimiter({
+  name: "friend-answer",
+  windowMs: 60 * 1000,
+  defaultMax: 60,
+  message: payload("RATE_LIMITED"),
+});
+
 function sendFriendshipResult(res: Response, result: { ok: true } | { ok: false; code: "FRIEND_REQUEST_NOT_FOUND" }) {
   if (result.ok) res.json(result);
   else res.status(404).json({ ...payload("FRIEND_REQUEST_NOT_FOUND") });
@@ -78,7 +86,7 @@ export function mountFriends(app: Express): void {
     res.json(await friendStore.getGameInvites(userId));
   });
 
-  onSignedIn(app, "DELETE /api/friends/invites/:roomCode", friendLimiter, async (req, res, userId) => {
+  onSignedIn(app, "DELETE /api/friends/invites/:roomCode", friendAnswerLimiter, async (req, res, userId) => {
     const roomCode = RoomCodeParam.safeParse(String(req.params.roomCode ?? "").toUpperCase());
     if (!roomCode.success) {
       res.status(400).json({ ...payload("INVALID_ROOM_CODE") });
@@ -112,25 +120,25 @@ export function mountFriends(app: Express): void {
     res.json(result);
   });
 
-  onSignedIn(app, "DELETE /api/friends/requests/:id", friendLimiter, async (req, res, userId) => {
+  onSignedIn(app, "DELETE /api/friends/requests/:id", friendAnswerLimiter, async (req, res, userId) => {
     const id = readParam(res, req.params.id);
     if (id === null) return;
     sendFriendshipResult(res, await friendships.cancelRequest(id, userId));
   });
 
-  onSignedIn(app, "POST /api/friends/accept/:id", friendLimiter, async (req, res, userId) => {
+  onSignedIn(app, "POST /api/friends/accept/:id", friendAnswerLimiter, async (req, res, userId) => {
     const id = readParam(res, req.params.id);
     if (id === null) return;
     sendFriendshipResult(res, await friendships.accept(id, userId));
   });
 
-  onSignedIn(app, "POST /api/friends/decline/:id", friendLimiter, async (req, res, userId) => {
+  onSignedIn(app, "POST /api/friends/decline/:id", friendAnswerLimiter, async (req, res, userId) => {
     const id = readParam(res, req.params.id);
     if (id === null) return;
     sendFriendshipResult(res, await friendships.declineRequest(id, userId));
   });
 
-  onSignedIn(app, "DELETE /api/friends/:friendUserId", friendLimiter, async (req, res, userId) => {
+  onSignedIn(app, "DELETE /api/friends/:friendUserId", friendAnswerLimiter, async (req, res, userId) => {
     const friendUserId = readParam(res, req.params.friendUserId);
     if (friendUserId === null) return;
     res.json(await friendships.remove(userId, friendUserId));
