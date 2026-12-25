@@ -90,7 +90,7 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
   const said = t("home.inviteWaiting", { name: from });
   const [before, after] = aroundName(t("home.inviteWaiting", { name: NAME_HERE }));
   const { title, w } = layout.words;
-  const fits = nameSize([said], { w, size: title });
+  const fits = nameSize([said], { w: w * NAME_SURE, size: title });
   // A long name goes over to a line of its own: the two stand in the height of a title.
   const size = fits >= title * INVITE_LEAST ? fits : Math.max(FontSize.xs, nameSize([from], { w: w * NAME_SURE, size: title / 2 }));
   const line = { fontSize: size, lineHeight: size * TITLE_LEADING };
