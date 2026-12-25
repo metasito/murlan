@@ -17,6 +17,8 @@ import { TableText } from "./TableText";
 const FIGURE = 64;
 /** How large it stands while its medal is new. */
 const PROUD = 104;
+/** And over it, up to the pile. */
+const AIR = 6;
 const WORD_H = 32;
 const UNDER = { text: 14, h: 18 };
 const BETWEEN = 16;
@@ -57,7 +59,7 @@ export function FinishStand({ place, seats, name, look, height, room, foot, scal
   }, [over, fade, wait, at]);
   const metal = placementMetal(place, seats);
   const size = Math.min(FIGURE * u, height / (1 + FIGURE_OVER_MEDAL));
-  const grows = Math.max(0, Math.min(PROUD * u, (room - foot) / (1 + FIGURE_OVER_MEDAL)) - size);
+  const grows = Math.max(0, Math.min(PROUD * u, (room - foot - AIR * u) / (1 + FIGURE_OVER_MEDAL)) - size);
   const proud = useOwnedValue(0);
   const moves = motionMs("shake", reduceMotion);
   useEffect(() => {
