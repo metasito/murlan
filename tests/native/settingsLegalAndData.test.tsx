@@ -89,6 +89,7 @@ describe('the legal pages', () => {
         expect(opened).toHaveBeenCalledTimes(1);
         const url = String(opened.mock.calls[0]![0]);
         expect(new URL(url).pathname).toBe(path);
+        expect(new URL(url).searchParams.get('lang')).toBe('en');
         expect(new URL(url).origin).toBe(new URL(getApiUrl()).origin);
         expect(screen.getByTestId('banner').props.children).toBe('none');
       });
