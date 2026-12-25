@@ -11,8 +11,8 @@ export interface Copy {
 }
 
 /** The pictures a browser has decoded, held so that it keeps them. */
-const held = new Map<number, HTMLImageElement>();
-const coming = new Map<number, Promise<void>>();
+const held = new Map<PictureSource, HTMLImageElement>();
+const coming = new Map<PictureSource, Promise<void>>();
 
 /** The larger copy of a picture that has one, by the small one. */
 const larger = new Map<PictureSource, readonly Copy[]>();
@@ -27,12 +27,13 @@ export function inTwo(px: number, small: () => number, large: () => number): () 
 }
 
 /** Fetches a picture and decodes it, so that drawing it waits for nothing. A phone's app holds its own. */
-export function bring(picture: number): Promise<void> {
+export function bring(picture: PictureSource): Promise<void> {
   if (Platform.OS !== "web" || held.has(picture)) return Promise.resolve();
   const asked = coming.get(picture);
   if (asked) return asked;
   const image = new window.Image();
-  image.src = Asset.fromModule(picture).uri;
+  // A picture is a number to the development server and its address to the web's export, whatever its type says.
+  image.src = typeof picture === "number" ? Asset.fromModule(picture).uri : picture.uri;
   const came = image
     .decode()
     .then(() => void held.set(picture, image))
@@ -52,13 +53,14 @@ export const useDensity = (): number => useZoom() * PixelRatio.get();
 
 /** `sharp` once it can be drawn without a wait, and `until` before. One that does not come leaves `until` standing. */
 export function useBrought<T extends { picture: () => PictureSource }>(sharp: T, until: T): T {
-  const [, setCame] = useState(0);
+  const [came, setCame] = useState<PictureSource | null>(null);
   const picture = sharp.picture();
-  const here = Platform.OS !== "web" || typeof picture !== "number" || sharp.picture === until.picture || held.has(picture);
+  // The compiler keeps what `held` answered for a picture until something this reads changes: the state has to say which came.
+  const here = Platform.OS !== "web" || sharp.picture === until.picture || came === picture || held.has(picture);
   useEffect(() => {
     if (here) return;
     let wanted = true;
-    bring(picture).then(() => wanted && setCame((n) => n + 1), () => {});
+    bring(picture).then(() => wanted && setCame(picture), () => {});
     return () => {
       wanted = false;
     };
