@@ -41,17 +41,19 @@ export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, not
       pointerEvents="box-none"
       {...veil}
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.place, boxStyle(at), lands]}
+      style={[styles.place, boxStyle(at)]}
     >
       <A11yVeil veil={veil}>
-        {alert && <A11yStatus label={[sentence, note].filter(Boolean).join(". ")} role="alert" live="assertive" />}
-        <Slab k={u} corner={px.corner} style={{ maxWidth: at.w, paddingHorizontal: px.side * u, paddingVertical: px.over * u, gap: px.apart * u }}>
-          <View {...a11yHidden()} style={[styles.said, { gap: px.apart * u }]}>
-            {lead}
-            <SlabWords scale={u} sentence={sentence} note={note} noteID={noteID} start={lead !== undefined} />
-          </View>
-          {children !== undefined && <View style={[styles.keys, { gap: px.apart * u }]}>{children}</View>}
-        </Slab>
+        <Animated.View pointerEvents="box-none" style={lands}>
+          {alert && <A11yStatus label={[sentence, note].filter(Boolean).join(". ")} role="alert" live="assertive" />}
+          <Slab k={u} corner={px.corner} style={{ maxWidth: at.w, paddingHorizontal: px.side * u, paddingVertical: px.over * u, gap: px.apart * u }}>
+            <View {...a11yHidden()} style={[styles.said, { gap: px.apart * u }]}>
+              {lead}
+              <SlabWords scale={u} sentence={sentence} note={note} noteID={noteID} start={lead !== undefined} />
+            </View>
+            {children !== undefined && <View style={[styles.keys, { gap: px.apart * u }]}>{children}</View>}
+          </Slab>
+        </Animated.View>
       </A11yVeil>
     </Animated.View>
   );
@@ -85,13 +87,15 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
       testID={testID}
       pointerEvents="box-none"
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.linePlace, boxStyle(at), lands]}
+      style={[styles.linePlace, boxStyle(at)]}
     >
-      {onPress ? (
-        <SlabKey k={u} corner={px.corner} label={label ?? text} onPress={onPress} face={px.h * u} style={{ maxWidth: at.w }}>{words}</SlabKey>
-      ) : (
-        <Slab k={u} corner={px.corner} style={{ maxWidth: at.w }}>{words}</Slab>
-      )}
+      <Animated.View pointerEvents="box-none" style={lands}>
+        {onPress ? (
+          <SlabKey k={u} corner={px.corner} label={label ?? text} onPress={onPress} face={px.h * u} style={{ maxWidth: at.w }}>{words}</SlabKey>
+        ) : (
+          <Slab k={u} corner={px.corner} style={{ maxWidth: at.w }}>{words}</Slab>
+        )}
+      </Animated.View>
     </Animated.View>
   );
 }

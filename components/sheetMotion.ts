@@ -27,5 +27,5 @@ export function useLanding() {
   });
 }
 
-/** What landed so goes faster than it came. */
+/** What landed so goes faster than it came; on a view round the one that lands, whose light it would write over. */
 export const Leaves = FadeOut.duration(Motion.duration.tap);

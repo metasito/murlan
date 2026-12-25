@@ -6,7 +6,7 @@
 
 import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
 import { fieldSlots } from "./flightPose.ts";
-import { fanCorners, REST } from "./fanGeometry.ts";
+import { fanCorners } from "./fanGeometry.ts";
 import { layoutHandRow, risen } from "./handLayout.ts";
 import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
 import type { Align } from "./flexAlign.ts";
@@ -47,7 +47,7 @@ export type RectName = (typeof RECT_NAMES)[number];
 
 export interface TableState {
   /** Who sits each side and the cards they hold, 0 once they have gone out; null for a side no one sits. */
-  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean } | null>;
+  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean; /** On move: its hand is held up. */ onTurn?: boolean } | null>;
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
   /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
@@ -140,7 +140,7 @@ export function tableRects(input: {
   const fan = (dir: OpponentSide): Card[] => {
     const who = state.seats[dir];
     if (!who || who.cards === 0) return [];
-    return fanCorners(layout.seatPoint(dir), dir, who.cards, scale, { ...REST, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
+    return fanCorners(layout.seatPoint(dir), dir, who.cards, scale, { lift: who.onTurn ? 1 : 0, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
   };
   const fans = { top: fan("top"), left: fan("left"), right: fan("right") };
   const named = (dir: OpponentSide, as: RectName): Rect | null => {

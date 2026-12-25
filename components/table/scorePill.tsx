@@ -170,6 +170,8 @@ export function ScorePill({
   );
   const held = useDerivedValue(() => ({ ...anchor, fit: fit.value }));
   const [down, setDown] = useState(false);
+  const [filled, setFilled] = useState(false);
+  if (!filled && (open || ending !== undefined)) setFilled(true);
   const u = anchor.unit;
   const touch = topRowTouch(anchor.scale);
   const mineRow = standings.rows.find((r) => r.mine);
@@ -294,7 +296,7 @@ export function ScorePill({
             </TableText>
             <Chevron unit={u} />
           </Animated.View>
-          {standings.rows.map((row, pos) => (
+          {filled && standings.rows.map((row, pos) => (
             <StandingRowView
               key={row.key}
               row={row}

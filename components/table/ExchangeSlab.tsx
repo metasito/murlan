@@ -99,18 +99,20 @@ function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays,
       pointerEvents="none"
       {...a11yHidden()}
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.place, boxStyle(at), lands]}
+      style={[styles.place, boxStyle(at)]}
     >
-      <Slab k={u} corner={px.corner} style={[StyleSheet.absoluteFill, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
-        <View style={styles.ends}>
-          {says.ends.map((end) => (
-            <Trader key={end.seat} named who={figures[end.seat]} place={end.place} seats={figures.length} scale={u} />
-          ))}
-        </View>
-        <View style={styles.foot}>
-          <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
-        </View>
-      </Slab>
+      <Animated.View style={[StyleSheet.absoluteFill, lands]}>
+        <Slab k={u} corner={px.corner} style={[StyleSheet.absoluteFill, { paddingHorizontal: px.side * u, paddingTop: px.over * u, paddingBottom: px.over * u }]}>
+          <View style={styles.ends}>
+            {says.ends.map((end) => (
+              <Trader key={end.seat} named who={figures[end.seat]} place={end.place} seats={figures.length} scale={u} />
+            ))}
+          </View>
+          <View style={styles.foot}>
+            <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
+          </View>
+        </Slab>
+      </Animated.View>
     </Animated.View>
   );
 }

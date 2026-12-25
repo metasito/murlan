@@ -34,6 +34,8 @@ const DEALT: Omit<TableState, "chips"> = { seats: FULL, hand: { cards: 13, onTur
 /** Every seat's mark. */
 const BADGES: readonly SeatMarkState[] = [{ kind: "passed" }];
 const badgedSeats = (badge: SeatMarkState): TableState["seats"] => ({ top: { ...FULL.top, badge }, left: { ...FULL.left, badge }, right: { ...FULL.right, badge } });
+/** More than a table shows, where one seat at a time is on move. */
+const RAISED: TableState["seats"] = { top: { ...FULL.top, onTurn: true }, left: { ...FULL.left, onTurn: true }, right: { ...FULL.right, onTurn: true } };
 
 /** A pill's content as the keys and slots it reads, the opponent's name as `⟨name⟩`. */
 const tagOf = (content: NoticeContent) =>
@@ -65,6 +67,7 @@ function* cases(): Generator<Case> {
         for (const s of states) for (const { turn } of [{ turn: [] }, ...LINK_SCENES]) yield at(s.id, { ...s.base, chips: { turn } });
         for (const base of EXTREMES) yield at("extreme", { ...base, chips: { turn: [] } });
         for (const exchange of EXCHANGES) yield at(`exchange ${exchange}`, { ...DEALT, exchange, chips: { turn: [] } });
+        yield at("hands held up", { ...DEALT, seats: RAISED, chips: { turn: [] } });
         for (const badge of BADGES) yield at(`badged ${badge.kind}`, { ...DEALT, seats: badgedSeats(badge), chips: { turn: [] } });
       }
 }
@@ -127,7 +130,7 @@ describe("the table keeps its rules", () => {
 /** Every window a table is looked at on, small phone to desktop. */
 const LOOKED_AT = [[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1180, 820], [1440, 900]] as const;
 /** The fullest each seat gets: the longest name with a hand, with a last card, with each mark, and gone out, a partner too. */
-const SEATED = [undefined, ...BADGES].flatMap((badge) => [false, true].map((partner) => ({ name: "Massimiliano_Ferr_87", cards: badge ? 1 : 13, badge, partner })));
+const SEATED = [undefined, ...BADGES].flatMap((badge) => [false, true].map((partner) => ({ name: "Massimiliano_Ferr_87", cards: badge ? 1 : 13, badge, partner, onTurn: !badge })));
 
 test("nothing on the table stands on anything else: every two things drawn are clear of each other, of the rim and of the glass", () => {
   const near: string[] = [];

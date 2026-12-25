@@ -102,12 +102,6 @@ const RESIZE_EASING = Easing.inOut(Easing.quad);
 // the lot. An opaque veil recedes the card and stacks with nothing.
 // In the shade of its own room, never black: that greys white paper.
 const UNGIVEABLE_DIM = 0.42;
-/** How far an ungiveable card sinks into the row, at scale 1. */
-const UNGIVEABLE_SINK = 12;
-const sunk = (exchangeState: number, scale: number) => {
-  "worklet";
-  return Math.max(0, -exchangeState) * UNGIVEABLE_SINK * scale;
-};
 const REFUSED_NUDGE = 4;
 const RECEIVED_EDGE_W = 2;
 // The giveable halo: a flat fill behind the card, wider than it by a fixed
@@ -351,6 +345,9 @@ function CardItemBase({
   const pressPosed = useSharedValue("");
   const cardId = card.id;
   const isSelected = useSyncExternalStore(store.subscribe, () => store.get().ids.includes(cardId));
+  // Drawn from the first time it is chosen, and on while it goes out.
+  const [edged, setEdged] = useState(isSelected);
+  if (isSelected && !edged) setEdged(true);
   // Keyed on every input, not on the selection's edge: a reaction keeps its previous value across a
   // change of dependencies, so a turn that resizes the card would otherwise leave the lift behind.
   useAnimatedReaction(
@@ -387,7 +384,7 @@ function CardItemBase({
     webDeps([reduceMotion])
   );
 
-  // -1 sunk and faded, 0 untouched, +1 lifted and lit. One value rather than
+  // -1 shaded, 0 untouched, +1 lit. One value rather than
   // two so a card cannot briefly be in both states as the phase turns on.
   const exchangeTarget = giveable === undefined ? 0 : giveable ? 1 : -1;
   useEffect(() => {
@@ -465,21 +462,21 @@ function CardItemBase({
   const aStyle = useAnimatedStyle(() => {
     const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
-    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty + sunk(exchangeState.value, size.scale) }, { rotate: `${p.rot}deg` }, { scale: p.scale }];
+    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }];
     return { opacity: posed.opacity, transform: turns ? [...transform, { scaleX: handTurn(turns.value, zIndex).width }] : transform };
   });
   const registryPlace = rects?.place;
   const rectOf = (p: CardPose, liftNow: number, glowNow: number, panNow: number, motionNow: TableMotion) => {
     "worklet";
     if (!registryPlace) return null;
-    const card = { left, bottom, w: cardW, h: cardH, tail, tx: p.tx, ty: p.ty + sunk(exchangeState.value, size.scale), rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow, glow: glowNow };
+    const card = { left, bottom, w: cardW, h: cardH, tail, tx: p.tx, ty: p.ty, rot: p.rot, scale: p.scale, back: faceDown, lift: liftNow, glow: glowNow };
     return designRect(handCard(registryPlace, card, panShown(panNow, registryPlace.panLimit)), registryPlace.felt, motionNow);
   };
   useCardRect(
     rects?.table ?? null,
     `hand:${cardId}`,
     true,
-    [dealing, arcTilt, tilt, press, shift, liftY, hidden, dealClock, resizeFrom, resizing, glow, registryPlace, tip, homeAt, by, hold, lean, land, exchangeState],
+    [dealing, arcTilt, tilt, press, shift, liftY, hidden, dealClock, resizeFrom, resizing, glow, registryPlace, tip, homeAt, by, hold, lean, land],
     () => {
       "worklet";
       const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
@@ -528,11 +525,13 @@ function CardItemBase({
       ]}
     >
       {held && <HeldMarks carry={carry} homeAt={homeAt} armed={held.armed} cardW={cardW} cardH={cardH} />}
-      <Animated.View
-        testID="hand-chosen-edge"
-        pointerEvents="none"
-        style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, bottom: -tail, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
-      />
+      {edged && (
+        <Animated.View
+          testID="hand-chosen-edge"
+          pointerEvents="none"
+          style={[handStyles.chosenEdge, { inset: -CHOSEN_EDGE * size.scale, bottom: -tail, borderRadius: cardRadius(cardW) + CHOSEN_EDGE * size.scale }, glowStyle]}
+        />
+      )}
       {giveable === true && (
         <Animated.View
           pointerEvents="none"

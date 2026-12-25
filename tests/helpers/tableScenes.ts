@@ -56,7 +56,7 @@ export function gameTable(game: GameState): DrawnTable {
   game.players.forEach((p, seat) => {
     const dir = seatDirection(seat, CAPTURE_VIEWER_SEAT, game.players.length);
     const partner = p.team !== undefined && p.team === game.players[CAPTURE_VIEWER_SEAT].team;
-    if (dir !== "bottom") seats[dir as OpponentSide] = { name: p.name, cards: p.hand.length, partner, ...(passed.includes(seat) && { badge: { kind: "passed" } }) };
+    if (dir !== "bottom") seats[dir as OpponentSide] = { name: p.name, cards: p.hand.length, partner, onTurn: game.currentTurnIndex === seat, ...(passed.includes(seat) && { badge: { kind: "passed" } }) };
   });
   const viewer = game.players[CAPTURE_VIEWER_SEAT];
   const combo = game.lastPlayedCombination;

@@ -1,5 +1,5 @@
 import React, { type ReactNode } from "react";
-import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
@@ -8,6 +8,8 @@ import { a11yHidden } from "@/lib/a11y";
 import { nameInitial } from "@/lib/game/initials";
 import { usePicture } from "@/lib/pictures";
 import { Colors, Font, IconSize, Menu, TableLook } from "@/lib/theme";
+
+const WEB = Platform.OS === "web";
 
 const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
   bot: {
@@ -39,6 +41,18 @@ const MEDAL = { size: 64, rim: 2.5, edge: 4 };
 const SHADE = { y: 6, blur: 14 };
 /** The initial that stands for a figure whose picture did not come, in medals. */
 const INITIAL = 0.5;
+
+/**
+ * `share` of the dark tint over a figure's picture, as the filter that draws the same: `keeps` of every colour and `adds` of the
+ * tint. On the web only, where a tinted copy is a filter of its own in the page; iOS lays one over the whole box and Android cuts at it.
+ */
+function darkened(share: number): string {
+  const [keeps, adds] = [1 - share, share * TINT_LIGHT];
+  const brightness = keeps + 2 * adds;
+  return `contrast(${(keeps / brightness).toFixed(3)}) brightness(${brightness.toFixed(3)})`;
+}
+/** How light the tint is, which is a grey. */
+const TINT_LIGHT = 0.15;
 
 /**
  * A player, a bot or a person, as `figureOf` gives them standing out of their medal. The box is the medal's face:
@@ -82,6 +96,8 @@ export function Figure({
   const picture = BUST[who][hat]();
   const { asked, missing, onError, onLoad } = usePicture(picture);
   const tall = size * stature;
+  const dark = out ? TableLook.out.of : waits ? TableLook.out.waits : 0;
+  const shaded = WEB && dark > 0 ? { filter: darkened(dark) } : undefined;
   const eyes = EYES[who][hat];
   const disc = { inset: -MEDAL.edge * u, borderRadius: size / 2 + MEDAL.edge * u };
   const bust = {
@@ -107,9 +123,9 @@ export function Figure({
           </Text>
         </View>
       )}
-      <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust]} />
-      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} />}
-      {(out || waits !== undefined) && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, { opacity: out ? TableLook.out.of : waits ? TableLook.out.waits : 0 }]} />}
+      <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
+      {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} style={shaded} />}
+      {!WEB && (out || waits !== undefined) && !missing && <Image source={picture} resizeMode="stretch" fadeDuration={0} tintColor={TableLook.out.tint} style={[styles.bust, bust, { opacity: dark }]} />}
     </View>
   );
 }
