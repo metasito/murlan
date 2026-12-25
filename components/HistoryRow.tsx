@@ -20,7 +20,7 @@ const FIGURE = 26;
 const HAT = 7;
 const FIGURES_GAP = 9;
 const MOST = 3;
-/** On a narrower page the names have the figures' room, and the line under them. */
+/** On a narrower page the names have the figures' room and a second line, and the time stands under the points. */
 const FIGURES_FROM = 440;
 
 /** One finished round: where it ended, who sat at the table, what it brought, and its replay while that is kept. */
@@ -52,7 +52,7 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
         {seats.slice(0, MOST).map(({ name }, i) => <Figure key={i} name={name} look={looks[i]} size={FIGURE} />)}
       </View>}
       <View style={styles.words} {...a11yHidden()}>
-        <Text numberOfLines={1} style={styles.names}>{names || players}</Text>
+        <Text testID="history-names" numberOfLines={wide ? 1 : 2} style={[styles.names, !wide && styles.namesTight]}>{names || players}</Text>
         {/* Every man for himself is what a round is unless it says otherwise. */}
         {(wide || teams) && <Text testID="history-mode" numberOfLines={1} style={styles.when}>{[teams && mode, wide && when].filter(Boolean).join(" · ")}</Text>}
       </View>
@@ -73,6 +73,7 @@ const styles = StyleSheet.create({
   figures: { flexDirection: "row", gap: FIGURES_GAP, paddingTop: HAT, marginHorizontal: Spacing.xs },
   words: { flex: 1, minWidth: 0, gap: Spacing.xxs },
   names: { ...Type.bodyStrong, fontSize: FontSize.md, lineHeight: FontSize.md * 1.2 },
+  namesTight: { fontSize: FontSize.sm, lineHeight: FontSize.sm * 1.2 },
   when: Type.body,
   points: { fontFamily: Font.title, fontSize: FontSize.lg, color: Colors.text, fontVariant: ["tabular-nums"] },
   brought: { minWidth: STRIP.number, alignItems: "flex-end" },

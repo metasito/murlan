@@ -6,6 +6,7 @@ import { Slab } from "@/components/parts/Slab";
 import { EmptyBlock } from "@/components/StateBlock";
 import { SectionLabel } from "@/components/SectionLabel";
 import { useTextRoom } from "@/components/textRoom";
+import { useFontScale } from "@/lib/device/orientation";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { placementColor, positionLabel } from "@/lib/placement";
@@ -53,6 +54,7 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
   const { t, tn } = useTranslation();
   const { lying, h, across } = page;
   const text = useTextRoom();
+  const letters = useFontScale();
   if (stats.roundsPlayed === 0) return <NoRounds />;
   const figures = [
     { value: stats.roundsPlayed, label: t("profile.statRoundsPlayed") },
@@ -80,11 +82,11 @@ export function Statistics({ page, stats, history }: { page: Page; stats: UserSt
             <SectionLabel>{t("profile.formDistributionLabel")}</SectionLabel>
             {placementDistribution(history).map(({ placement, played, share }) => (
               <View key={placement} style={[styles.row, { minHeight: ROW_H * text * grown }]} {...a11yGroup(tn("profile.formPlacementRowA11yLabel", history.length, { position: positionLabel(placement, t), n: played }))}>
-                <Text style={[styles.words, styles.key]} {...a11yHidden()}>{positionLabel(placement, t)}</Text>
+                <Text style={[styles.words, { width: KEY_W * letters }]} {...a11yHidden()}>{positionLabel(placement, t)}</Text>
                 <View style={styles.track}>
                   <View style={[styles.bar, { width: `${Math.round(share * 100)}%`, backgroundColor: placementColor(placement) }]} />
                 </View>
-                <Text style={[styles.words, styles.times]} {...a11yHidden()}>{played}</Text>
+                <Text style={[styles.words, styles.times, { width: VALUE_W * letters }]} {...a11yHidden()}>{played}</Text>
               </View>
             ))}
           </Slab>
@@ -120,8 +122,7 @@ const styles = StyleSheet.create({
   share: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.sm },
   words: { ...Type.body, color: Colors.text, flexShrink: 1 },
-  key: { width: KEY_W },
-  times: { width: VALUE_W, textAlign: "right", fontVariant: ["tabular-nums"] },
+  times: { textAlign: "right", fontVariant: ["tabular-nums"] },
   track: { flex: 1, height: Spacing.sm, borderRadius: Radius.sm, ...Surface.sunk },
   bar: { height: Spacing.sm, borderRadius: Radius.sm },
 });

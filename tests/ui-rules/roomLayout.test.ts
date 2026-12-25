@@ -4,19 +4,21 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { hubLayout } from "../../components/rooms/hubLayout.ts";
 import { placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
-import { stageChrome } from "../../components/rooms/stageChrome.ts";
+import { roomWindow, stageChrome } from "../../components/rooms/stageChrome.ts";
 import type { Box } from "../../components/homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
 const WINDOWS = [
-  ...[[568, 320], [667, 375], [844, 390], [932, 430], [1180, 820], [1152, 720], [320, 568], [375, 667], [390, 844], [430, 932], [820, 1180]].map(
+  ...[[568, 320], [667, 375], [844, 390], [932, 430], [1180, 820], [1152, 720], [440, 360], [500, 480], [320, 568], [375, 667], [390, 844], [430, 932], [820, 1180]].map(
     ([width, height]) => ({ width, height, insets: NONE })
   ),
   { width: 844, height: 390, insets: { top: 0, bottom: 21, left: 47, right: 47 } },
   { width: 390, height: 844, insets: { top: 47, bottom: 34, left: 0, right: 0 } },
 ];
-const named = WINDOWS.map((window) => ({ name: `${window.width}x${window.height}${window.insets === NONE ? "" : " notched"}`, window, room: placesLayout(window, window.insets) }));
+/** What a room has to stand in: where the window is too small for it, it scrolls. */
+const inside = (window: (typeof WINDOWS)[number]) => ({ ...window, ...roomWindow(window) });
+const named = WINDOWS.map(inside).map((window, i) => ({ name: `${window.width}x${window.height}${window.insets === NONE ? "" : " notched"}`, window, room: placesLayout(window, window.insets) }));
 
 const cross = (a: Box, b: Box) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
 

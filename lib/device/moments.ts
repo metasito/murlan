@@ -86,6 +86,8 @@ export interface Played {
   priority: number;
   id: SoundId;
   under?: SoundId;
+  /** The sounds on the way to it. */
+  steps?: readonly SoundId[];
 }
 
 export const PILE_UP_WINDOW_MS = 120;
@@ -229,7 +231,7 @@ export function mix(
   return {
     sound,
     haptics,
-    withdrawn: withdrawn.flatMap((p) => (p.under ? [p.id, p.under] : [p.id])),
-    played: sound && top && !top.spec.input ? [...kept, { at, priority: top.spec.priority, id: sound.id, under: sound.under }] : kept,
+    withdrawn: [...new Set(withdrawn.flatMap((p) => [p.id, ...(p.under ? [p.under] : []), ...(p.steps ?? [])]))],
+    played: sound && top && !top.spec.input ? [...kept, { at, priority: top.spec.priority, id: sound.id, under: sound.under, ...(sound.steps && { steps: [...new Set(sound.steps.map((s) => s.sound))] }) }] : kept,
   };
 }

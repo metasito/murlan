@@ -533,7 +533,6 @@ export interface PileFlightInput {
   viewerWon: boolean;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
   timeline: Pick<TableTimeline, "awaitFlight" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
-  /** `at` is a `performance.now()` ms. */
   playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };

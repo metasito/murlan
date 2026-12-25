@@ -230,21 +230,30 @@ export default function HomeScreen() {
   const rooms = useRooms();
   const settled = stage === "done";
   const cloth = useChosenCloth();
+  const inHand = useRef(menu.front);
+  useEffect(() => {
+    inHand.current = menu.front;
+  }, [menu.front]);
   useEffect(() => {
     // Nothing is fetched or drawn behind a game.
     if (!settled || !rooms || !homeFocused) return;
+    let wanted = true;
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
       const of = (way: HomeMode) => [backdropPicture(way), rooms.insidePicture(way, { width, height })];
-      const first = lastWay() ?? WAYS_TO_PLAY[0];
+      const first = inHand.current;
       const rest = WAYS_TO_PLAY.filter((way) => way !== first);
-      void fetchInTurn([of(first), rooms.roomPictures()]).then(() => {
+      void fetchInTurn([of(first), rooms.roomPictures()], () => wanted).then(() => {
+        if (!wanted) return;
         setOthers(true);
-        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale)]);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale)], () => wanted);
       });
     }, WARM_AFTER_MS);
-    return () => clearTimeout(later);
+    return () => {
+      wanted = false;
+      clearTimeout(later);
+    };
   }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
@@ -263,7 +272,7 @@ export default function HomeScreen() {
   useStandsUnderPages(menu.front, flight);
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
-      settings.leave();
+      settings.leave(to);
       router.push(to);
     });
   const logoGone = useAnimatedStyle(() => {
@@ -357,7 +366,7 @@ export default function HomeScreen() {
   ) : menu.offersOwnRoom ? (
     <View style={[styles.wordKeys, { marginTop: layout.words.under }]}>
       {(!layout.landscape || layout.k > OWN_ROOM_FROM) && <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />}
-      <WordKey testID="home-not-now" k={layout.k} text={t("home.inviteNotNow")} label={t("friends.dismissInviteA11yLabel", { username: invite?.from ?? "" })} onPress={() => invite && dismissInvite(invite.roomCode)} />
+      <WordKey testID="home-not-now" k={layout.k} text={t("home.inviteNotNow")} label={`${t("home.inviteNotNow")}. ${t("friends.dismissInviteA11yLabel", { username: invite?.from ?? "" })}`} onPress={() => invite && dismissInvite(invite.roomCode)} />
     </View>
   ) : menu.offersNewMatch ? (
     <View style={{ marginTop: layout.words.under }}>

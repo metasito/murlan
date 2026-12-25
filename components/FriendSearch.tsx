@@ -6,7 +6,7 @@ import { FigurePlace, FrameKey } from "@/components/FriendFigure";
 import { IconButton } from "@/components/IconButton";
 import { usePage } from "@/components/pageFrame";
 import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
-import { a11yHidden, useA11yHint } from "@/lib/a11y";
+import { a11yHidden, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Enamel, Font, FontSize, Menu, Spacing, Type } from "@/lib/theme";
 
@@ -23,8 +23,8 @@ export function AddPlace({ w, onPress }: { w: number; onPress: () => void }) {
   const { t } = useTranslation();
   const label = t("friends.sectionAddFriend");
   return (
-    <FigurePlace w={w} stands={<FrameKey wide label={label} words={w < KEY_SAYS_WHOM ? t("friends.add") : label} onPress={onPress} />}>
-      <Pressable onPress={onPress} focusable={false} {...a11yHidden()}>
+    <FigurePlace w={w} stands={<FrameKey label={label} words={w < KEY_SAYS_WHOM ? t("friends.add") : label} onPress={onPress} />}>
+      <Pressable onPress={onPress} accessibilityLabel={label} {...a11yHidden()} {...a11yTabStop(false)}>
         <SunkPlace w={w}>
           <Svg width={w * PLUS.long} height={w * PLUS.long} viewBox="0 0 24 24" preserveAspectRatio="xMidYMid meet">
             <Path d="M12 3v18M3 12h18" stroke={Enamel.ivory.foot} strokeWidth={PLUS.thick} strokeLinecap="round" />

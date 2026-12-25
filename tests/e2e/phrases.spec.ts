@@ -30,7 +30,6 @@ const focused = (page: Page) => page.evaluate(() => (document.activeElement as H
 async function speak(page: Page, locale: Locale) {
   await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
   await page.reload();
-  await page.getByRole("button", { name: catalogs[locale]["home.returnToTable"] }).click({ timeout: 30_000 });
   await page.locator(TABLE).waitFor({ timeout: 30_000 });
 }
 

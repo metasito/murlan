@@ -29,7 +29,7 @@ export function PagedRow({ w, abreast, middle, children }: { w: number; abreast:
   const turn = (by: 1 | -1) => row.current?.scrollTo({ x: Math.max(0, Math.min(last, here + by * abreast)) * step, animated: !reduceMotion });
   const key = (by: 1 | -1) => (
     <View style={[styles.key, { top: middle - TOUCH_TARGET_MIN / 2 }, by < 0 ? { left: -(left + TOUCH_TARGET_MIN) / 2 } : { right: -(right + TOUCH_TARGET_MIN) / 2 }]}>
-      <IconButton name={by < 0 ? "chevron-back-outline" : "chevron-forward-outline"} label={t(by < 0 ? "friends.pageBackA11yLabel" : "friends.pageOnA11yLabel")} onPress={() => turn(by)} />
+      <IconButton name={by < 0 ? "chevron-back-outline" : "chevron-forward-outline"} label={t(by < 0 ? "friends.pageBackA11yLabel" : "friends.pageOnA11yLabel")} disabled={by < 0 ? here === 0 : here === last} onPress={() => turn(by)} />
     </View>
   );
   return (
@@ -53,8 +53,8 @@ export function PagedRow({ w, abreast, middle, children }: { w: number; abreast:
           <View key={React.isValidElement(figure) ? figure.key : i} style={[styles.place, { width: step }]}>{i < upTo && figure}</View>
         ))}
       </ScrollView>
-      {here > 0 && key(-1)}
-      {here < last && key(1)}
+      {key(-1)}
+      {key(1)}
     </View>
   );
 }

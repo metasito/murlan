@@ -6,7 +6,7 @@ import { localFiles } from "./assetFiles";
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, takeOf, voiced,
+  BUSES, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, takeOf, voiced,
   type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
@@ -52,7 +52,7 @@ const effects = new Map<SoundFile, Effect<AudioBuffer>>();
 const trackUris = new Map<TrackId, string>();
 const tracks = new Map<TrackId, AudioBuffer>();
 const decoding = new Map<TrackId, Promise<void>>();
-const lastVoice = new Map<SoundId, AudioBufferSourceNode>();
+let sent = new SentVoices<AudioBufferSourceNode>();
 const stats = { plays: 0, dropped: 0, rebuilds: 0 };
 
 const running = (g: Graph | null): g is Graph => g !== null && g.ctx.state === "running";
@@ -157,7 +157,7 @@ function rebuild(): Promise<void> {
     deck = null;
     retired = [];
     voices = [];
-    lastVoice.clear();
+    sent = new SentVoices();
     // Android opens the new output stream only once the old one is closed.
     await old?.ctx.close().catch(() => {});
     const g = build();
@@ -290,7 +290,7 @@ export function play(id: SoundId, o: PlayOptions = {}): void {
   const until = o.until === undefined ? Infinity : when(g.ctx, o.until);
   if (until < voice.endsAt) voice.endsAt = fadeOut(voice, Math.max(t, until));
   voices.push(voice);
-  lastVoice.set(id, source);
+  sent.add(id, source, t, now);
   stats.plays++;
 }
 
@@ -344,11 +344,7 @@ export function setBusTrim(bus: Bus, gain: number): void {
 
 export function cut(id: SoundId): void {
   const g = graph;
-  const source = lastVoice.get(id);
-  if (!running(g) || !source) return;
-  try {
-    source.stop(g.ctx.currentTime);
-  } catch {}
+  if (running(g)) sent.cut(id, g.ctx.currentTime);
 }
 
 export function durationMs(id: SoundId): number {

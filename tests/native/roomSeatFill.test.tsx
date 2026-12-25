@@ -23,7 +23,7 @@ const DRI = { seatIndex: 3, userId: "u_dri", username: "Dri" };
 
 type Seated = typeof ANA;
 
-function seatList(players: Seated[], onlineIds?: ReadonlySet<string>) {
+function seatList(players: Seated[], onlineIds?: ReadonlySet<string>, friendIds: ReadonlySet<string> = new Set([BEN.userId])) {
   return (
     <RoomSeatList
       maxSeats={SEATS}
@@ -32,6 +32,7 @@ function seatList(players: Seated[], onlineIds?: ReadonlySet<string>) {
       hostUserId={ANA.userId}
       myUserId={ANA.userId}
       onlineIds={onlineIds}
+      friendIds={friendIds}
     />
   );
 }
@@ -111,6 +112,10 @@ describe("a friend in the room whose line drops", () => {
     expect(screen.getByText(`Ben: ${OFF}`, { includeHiddenElements: true })).toBeTruthy();
 
     await view.rerender(seatList([ANA, BEN, CEM], new Set([BEN.userId])));
+    expect(screen.queryAllByLabelText(new RegExp(OFF))).toHaveLength(0);
+
+    // No friend any more, and presence stops telling of him.
+    await view.rerender(seatList([ANA, BEN, CEM], new Set(), new Set()));
     expect(screen.queryAllByLabelText(new RegExp(OFF))).toHaveLength(0);
     await view.unmount();
   });

@@ -12,7 +12,7 @@ import { useTextRoom } from "@/components/textRoom";
 import { tallRoom } from "@/components/textRoomModel";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
-import { teamForSeat, type GameMode } from "@/lib/game/gameEngine";
+import { TEAMS_PLAYER_COUNT, teamForSeat, type GameMode } from "@/lib/game/gameEngine";
 import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
@@ -49,6 +49,7 @@ export interface RoomSeatListProps {
   linked?: boolean;
   /** Those whose line is known to stand: friends alone, and the player. */
   onlineIds?: ReadonlySet<string>;
+  friendIds?: ReadonlySet<string>;
 }
 
 const NOBODY: ReadonlySet<string> = new Set();
@@ -78,6 +79,7 @@ export function RoomSeatList({
   seeking = false,
   linked = false,
   onlineIds = NOBODY,
+  friendIds = NOBODY,
 }: RoomSeatListProps) {
   const { t } = useTranslation();
   // How far into this list's own lifetime the lapsed ones reach. The server
@@ -119,7 +121,7 @@ export function RoomSeatList({
   const [met, setMet] = useState<ReadonlySet<string>>(() => new Set());
   const arrived = players.filter(({ userId }) => onlineIds.has(userId) && !met.has(userId));
   if (arrived.length > 0) setMet(new Set([...met, ...arrived.map(({ userId }) => userId)]));
-  const gone = (userId: string) => met.has(userId) && !onlineIds.has(userId);
+  const gone = (userId: string) => friendIds.has(userId) && met.has(userId) && !onlineIds.has(userId);
 
   const seatedRef = useRef<Set<string> | null>(null);
   useEffect(() => {
@@ -135,7 +137,7 @@ export function RoomSeatList({
   const layout = tallRoom(waitingLayout(useOrientedWindow(), useSafeAreaInsets()), useTextRoom());
   const { k, places: at } = layout;
   const mode = gameMode as GameMode;
-  const teams = mode === "teams" && maxSeats === TEAM_SLOTS.length;
+  const teams = mode === "teams" && maxSeats === TEAMS_PLAYER_COUNT;
   const seated = Array.from({ length: maxSeats }, (_, seatIndex) => players.find((p) => p.seatIndex === seatIndex));
   const filling = bots ? botSeatNames(seated.filter((player) => !player).map(() => bots.personality)) : [];
   const names = seated.map((player) => player?.username ?? filling.shift());

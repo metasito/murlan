@@ -58,7 +58,7 @@ export interface TableState {
   refused?: boolean;
   /** What the exchange has its slab for. */
   exchange?: "pass" | "ask";
-  chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
+  chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** Whether the slab of a vote or of a watcher stands in the sentence's place, and the name gives way to it alike. */ slab?: boolean; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
 
 /** One card as drawn: its four corners, in order round the card. */
@@ -131,7 +131,7 @@ export function tableRects(input: {
 
   const { sentence } = layout;
   const said = state.chips.turn;
-  const heard = said.length > 0;
+  const heard = said.length > 0 || state.chips.slab === true;
   const plate = said.length > 0 ? sentencePlate(locale, u, said, "snapped", sentence.w) : null;
   const overcount: TableRects["overcount"] = {};
   const capped: TableRects["capped"] = {};

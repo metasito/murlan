@@ -4,7 +4,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Box } from "../homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
-import { stageChrome, type Chrome, type Insets } from "./stageChrome.ts";
+import { roomWindow, stageChrome, type Chrome, type Insets } from "./stageChrome.ts";
 
 export interface HubPanel {
   panel: Box;
@@ -32,7 +32,7 @@ const WATCH_W = 0.32;
 const THING_TALL = 0.52;
 
 export function hubLayout(window: { width: number; height: number }, insets: Insets): HubLayout {
-  const { stage, k, kv, x, span, back, title, landscape, first, last } = stageChrome(window, insets);
+  const { stage, k, kv, x, span, back, title, landscape, first, last } = stageChrome(roomWindow(window), insets);
   const s = stage === "board" ? kv * 1.4 : kv;
   const pad = 12 * k;
   const keyH = Math.max(48, 56 * s);

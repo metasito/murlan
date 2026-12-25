@@ -30,7 +30,7 @@ import { encodeOfflineSave, OFFLINE_SAVE_VERSION, type OfflineSave } from "../..
 import { en } from "../../../locales/en.ts";
 import { it } from "../../../locales/it.ts";
 import { sq } from "../../../locales/sq.ts";
-import { E2E_SUSPEND_BOT_KEY, OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
+import { E2E_NO_FLIGHT_KEY, E2E_SUSPEND_BOT_KEY, OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { aThreePlayed, state } from "../../support/game.ts";
 
 /** Bot names and personalities as app/lobby.tsx fills empty seats. */
@@ -298,13 +298,14 @@ export async function resumeOnVirtualClock(
   resumeLabel: string | RegExp = new RegExp(`(${[en, it, sq].map((l) => l["home.resumeGame"]).join("|")})`)
 ): Promise<void> {
   await seedSave(page, save, o);
-  await page.addInitScript((key) => window.localStorage.setItem(key, "1"), TUTORIAL_SEEN_KEY);
+  await page.addInitScript((keys) => {
+    for (const key of keys) window.localStorage.setItem(key, "1");
+  }, [TUTORIAL_SEEN_KEY, E2E_NO_FLIGHT_KEY]);
   await page.goto(baseURL);
   await takeOver(page);
   const resume = page.getByRole("button", { name: resumeLabel });
   await stepUntil(page, () => resume.isVisible(), "the home screen");
   await beforeResume?.();
   await resume.click({ force: true });
-  // The camera flies into the card before the table opens.
   await stepUntil(page, () => page.getByTestId("game-table").isVisible(), "the table", { chunkMs: STEP_MS });
 }

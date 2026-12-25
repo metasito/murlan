@@ -36,8 +36,8 @@ export const BOARD = {
   stops: 15,
 } as const;
 
-/** Kept free under the board for what the players say, and round it to the window's edges. */
-const WORDS_H = 34;
+/** Kept free under the board for what the players say, in points of the furniture but never less than their smallest type at the largest text; and round it to the window's edges. */
+const WORDS_H = { at: 34, least: 39 };
 const AIR = 10;
 /** And to the edge of the room's cloth. */
 const CLEAR = 12;
@@ -58,8 +58,9 @@ export function matchBoardPlace(safe: Rect, key: Rect, furniture: number, cloth:
   const h = rightTall(SEATS_MAX);
   const from = Math.max(key.x + key.w + AIR, cloth.x + CLEAR);
   const to = Math.min(safe.x + safe.w - AIR, cloth.x + cloth.w - CLEAR);
-  const unit = Math.min(furniture, (to - from) / (BOARD.column + BOARD.apart.least + BOARD.right.least), (safe.h - WORDS_H * furniture - AIR) / h);
-  const free = safe.h - WORDS_H * furniture - h * unit;
+  const words = Math.max(WORDS_H.at * furniture, WORDS_H.least);
+  const unit = Math.min(furniture, (to - from) / (BOARD.column + BOARD.apart.least + BOARD.right.least), (safe.h - words - AIR) / h);
+  const free = safe.h - words - h * unit;
   const beside = (to - from) / unit - BOARD.column;
   const apart = Math.min(BOARD.apart.most, Math.max(BOARD.apart.least, beside - BOARD.right.most));
   const right = Math.min(BOARD.right.most, beside - apart);

@@ -8,6 +8,7 @@ import { stepDown } from "@/components/nameFit";
 import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { Slab } from "@/components/parts/Slab";
+import { cutsOf, longestWord } from "@/components/parts/trackCuts";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -35,8 +36,6 @@ const DETAILED_H = 62;
 /** Beside a title a track gets no taller than this: its words have no more width to grow in. */
 const VIEWS_TALL = 1.3;
 const KEY_SIDE = 3;
-/** The longest word decides how much more than an equal share an option gets: this much of the difference. */
-const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
 const LETTER = { word: 0.56, line: 0.53, detail: 0.46 };
 const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.xs };
@@ -57,8 +56,6 @@ const AIR = 6;
 /** Shorter than this is a number, set larger. */
 const DIGITS = 3;
 
-const longestWord = (text: string) => Math.max(...text.split(" ").map((word) => word.length));
-
 /** Label and detail as large as all the options can have them, for text set `text` times as large; either goes over two lines only where it would be too small on one. */
 function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly number[], inside: number, k: number, text: number) {
   const large = Math.max(1, k) * text;
@@ -78,14 +75,6 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
   // The text setting is laid over these again as they are drawn, and past it the steps are too far apart.
   const set = text > 1 ? (size: number) => size / text : stepDown;
   return { label: set(Math.min(twoLines ? SIZE.wrapped * large : Infinity, ...label)), detail: twoLines ? SIZE.detailFloor : set(detail), detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
-}
-
-/** Where each option starts and ends along the track, in shares of it. */
-function cutsOf(options: readonly TrackOption<unknown>[]): number[] {
-  const wants = options.map(({ label, detail }) => Math.max(longestWord(label) * 1.3, (detail?.length ?? 0) * 0.72));
-  const all = wants.reduce((sum, want) => sum + want, 0);
-  let at = 0;
-  return [0, ...wants.map((want) => (at += (1 - BY_WORDS) / options.length + (BY_WORDS * want) / all))];
 }
 
 function Words({ option, size, w, k, ink }: { option: TrackOption<unknown>; size: ReturnType<typeof sizesOf>; /** The key's. */ w: number; k: number; ink: string }) {

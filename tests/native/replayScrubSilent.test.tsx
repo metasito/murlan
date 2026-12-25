@@ -2,7 +2,7 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 
 jest.mock('expo-router', () => ({
-  router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
+  router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => ({ id: 'r1' }),
 }));
 
@@ -30,6 +30,7 @@ import { act, fireEvent } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { TranslationKey } from '@/shared/i18n';
+import { router } from 'expo-router';
 import { queriesSettled, renderApp } from './harness/renderApp';
 import { route } from './mocks/http';
 import { bootFeedback, startsOf } from './helpers/feedback';
@@ -56,6 +57,19 @@ const show = async () => {
   jest.useFakeTimers();
   return view;
 };
+
+describe('leaving a replay', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('the knob in the corner goes back', async () => {
+    const view = await show();
+    await fireEvent.press(view.getByLabelText(t('common.back')));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+});
 
 describe('a replay reaching the pass that closed a trick', () => {
   beforeEach(async () => {

@@ -14,7 +14,8 @@ const KEY = `[${CHANNELS.key}]:not([aria-disabled="true"])${RESTED_ON.map((resti
 const CSS = `
 [${CHANNELS.key}]:focus-visible { outline: ${RING_W}px solid ${Colors.goldLit}; outline-offset: ${RING_W}px; }
 @media (hover: hover) and (pointer: fine) { ${KEY}:hover { filter: brightness(${HOVER_BRIGHTNESS}); } }
-${/* A browser fills a field in and tells the page only once it is touched. */ ""}input:autofill ~ ${byTestId("field-label")} { transform: none !important; }`;
+${/* A browser fills a field in and tells the page only once it is touched. */ ""}input:autofill ~ ${byTestId("field-label")} { transform: none !important; }
+${/* Its own ground is not to be overridden, only cut to the letters, which are filled over it. */ ""}input:autofill { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: ${Colors.text}; caret-color: ${Colors.text}; }`;
 
 /** On whatever is pressed as a key. The cast is for web-only `dataSet`. */
 export const IS_KEY = { dataSet: { key: "" } } as ViewProps;

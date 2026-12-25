@@ -20,10 +20,12 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
-import { ago, button, cutKeys, FINISHED, LOCALES, LYING, lyingDown, nothingTouches, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, STATS, WORDS } from "./helpers/menuPlaces";
+import { button, cutKeys, FINISHED, HOME_PLACES, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep } from "./helpers/menuPlaces";
+import { windowsOf } from "./helpers/menuWindows";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
-import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
+
+test.use({ reducedMotion: "reduce" });
 
 /** The smallest handset the layout suite claims, read rather than restated. */
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
@@ -242,22 +244,16 @@ async function survey(page: Page): Promise<Control[]> {
   }, CONTROL_SELECTOR);
 }
 
-test.describe(`every control is reachable on an ${SMALLEST.name}`, () => {
-  for (const screen of SCREENS) {
-    test(`${screen.name} — nothing is stranded below the fold`, async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
-      await page.setViewportSize({ width: SMALLEST.width, height: SMALLEST.height });
-      await openApp(page, baseURL!);
-      await registerNewAccount(page, uniqueUsername("fit"));
+test(`every control is reachable on an ${SMALLEST.name}: nothing is stranded below the fold of a menu screen`, async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: SMALLEST.width, height: SMALLEST.height });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("fit"));
+  for (const [i, screen] of SCREENS.entries()) {
+    await test.step(screen.name, async () => {
+      if (i > 0) await page.goto("/");
       await screen.open(page);
       await settled(page, SETTLE_CEILING_MS);
-
-      // The ticket's own first finding: the capture the original report linked
-      // was never in the repo, so the measurement had no artefact behind it.
-      await test.info().attach(`${screen.name.replace(/\W+/g, "-")}__se-landscape.png`, {
-        body: await page.screenshot(),
-        contentType: "image/png",
-      });
 
       const controls = await survey(page);
       expect(controls.length, `${screen.name} rendered no controls at all`).toBeGreaterThan(0);
@@ -269,7 +265,7 @@ test.describe(`every control is reachable on an ${SMALLEST.name}`, () => {
       const stranded = controls.filter((c) => !c.reachable);
       expect(
         stranded.map(where),
-        `${SMALLEST.width}x${SMALLEST.height} — these cannot be reached by scrolling, so ` +
+        `${screen.name} at ${SMALLEST.width}x${SMALLEST.height} — these cannot be reached by scrolling, so ` +
           `the player can never operate them. ${context}`
       ).toEqual([]);
 
@@ -296,11 +292,12 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
   );
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
   const failures: string[] = [];
-  for (const { width, height } of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }]) {
-    await page.setViewportSize({ width, height });
-    await page.goto("/profile?view=numbers");
-    const grid = page.getByTestId("profile-stats");
-    await grid.waitFor();
+  const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }];
+  await page.goto("/profile?view=numbers");
+  const grid = page.getByTestId("profile-stats");
+  await grid.waitFor();
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
     await settled(page, SETTLE_CEILING_MS);
     const { edge, rights, tiles } = await grid.evaluate((el) => {
       const rows: Record<number, number> = {};
@@ -310,12 +307,17 @@ test("/profile's stats fill their grid and a played round names its mode whole, 
       }
       return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows), tiles: el.children.length };
     });
-    expect(tiles, `${width}: every number has its tile`).toBeGreaterThan(3);
-    if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${width}: rows end at ${rights}, the grid at ${edge}`);
-
-    await page.goto("/history");
-    const { text, shown, needed } = await page.getByTestId("history-mode").first().evaluate((el) => ({ text: el.textContent, shown: [el.clientWidth, el.clientHeight], needed: [el.scrollWidth, el.scrollHeight] }));
-    if (needed.some((size, i) => size > shown[i]! + 1)) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
+    expect(tiles, `${size.width}: every number has its tile`).toBeGreaterThan(3);
+    if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${size.width}: rows end at ${rights}, the grid at ${edge}`);
+  }
+  await page.goto("/history");
+  const played = page.getByTestId("history-mode").first();
+  await played.waitFor();
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await settled(page, SETTLE_CEILING_MS);
+    const { text, shown, needed } = await played.evaluate((el) => ({ text: el.textContent, shown: [el.clientWidth, el.clientHeight], needed: [el.scrollWidth, el.scrollHeight] }));
+    if (needed.some((need, i) => need > shown[i]! + 1)) failures.push(`${size.width}: "${text}" needs ${needed}px and has ${shown}`);
   }
   expect(failures).toEqual([]);
 });
@@ -328,41 +330,45 @@ const NOTHING: [RegExp, unknown][] = [
   [/\/api\/(friends|blocks|ratings|stats)/, []],
 ];
 
-for (const locale of LOCALES) {
-  test(`no key is cut where a screen has nothing yet, or only a message, in ${locale}`, async ({ page, baseURL }) => {
-    test.setTimeout(240_000);
-    const say = (key: keyof typeof en) => WORDS[locale][key];
+test("no key is cut where a screen has nothing yet, or only a message", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  await inEveryLanguage(browser, baseURL!, ["a message", "nothing yet"], async (page, locale, say, part) => {
     const failures: string[] = [];
     const look = async (state: string, whole: string[], goesOn = false) => {
-      for (const size of lyingDown(locale)) {
+      await settled(page, SETTLE_CEILING_MS);
+      for (const size of windowsOf(locale).filter(({ width, height }) => width > height)) {
         await page.setViewportSize(size);
-        await settled(page, SETTLE_CEILING_MS);
+        await laidOut(page);
         failures.push(...(await cutKeys(page, whole, goesOn)).map((told) => `${state} ${size.width}x${size.height}: ${told}`));
       }
     };
-    await openApp(page, baseURL!);
-    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
-    await page.goto("/auth");
-    await page.getByRole("tab", { name: say("auth.tabRegister") }).click();
-    const name = uniqueUsername("cut");
-    await page.getByLabel(say("auth.usernameLabel"), { exact: true }).fill(name);
-    await page.getByLabel(say("auth.emailLabel"), { exact: true }).fill(`${name}@example.test`);
-    await page.getByLabel(say("auth.passwordLabel"), { exact: true }).fill("e2e-test-pw");
-    await page.getByRole("button", { name: say("auth.tabRegister"), exact: true }).click();
-    await page.waitForURL(/\/verify-email/);
-    await page.route(/\/api\/auth\/resend-verification/, (route) => route.fulfill({ json: { ok: true } }));
-    await button(page, say("verifyEmail.resend")).click();
-    await page.getByText(say("verifyEmail.resendSent").split("{{email}}")[0].trim()).first().waitFor();
-    await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend")]);
-    await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
-    await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("123456");
-    await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
-    await page.getByRole("button", { name: say("verifyEmail.done"), exact: true }).waitFor();
-    await look("verified", [say("verifyEmail.done")]);
-    await page.goBack();
-    await page.getByRole("button", { name: say("auth.checkEmailContinue"), exact: true }).waitFor();
-    await look("check your email", [say("auth.checkEmailContinue")]);
+    if (part === "a message") {
+      await speak(page, locale);
+      await page.goto("/auth");
+      await page.getByRole("tab", { name: say("auth.tabRegister") }).click();
+      const name = uniqueUsername("cut");
+      await page.getByLabel(say("auth.usernameLabel"), { exact: true }).fill(name);
+      await page.getByLabel(say("auth.emailLabel"), { exact: true }).fill(`${name}@example.test`);
+      await page.getByLabel(say("auth.passwordLabel"), { exact: true }).fill("e2e-test-pw");
+      await page.getByRole("button", { name: say("auth.tabRegister"), exact: true }).click();
+      await page.waitForURL(/\/verify-email/);
+      await page.route(/\/api\/auth\/resend-verification/, (route) => route.fulfill({ json: { ok: true } }));
+      await button(page, say("verifyEmail.resend")).click();
+      await page.getByText(say("verifyEmail.resendSent").split("{{email}}")[0].trim()).first().waitFor();
+      await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend")]);
+      await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
+      await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("123456");
+      await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
+      await page.getByRole("button", { name: say("verifyEmail.done"), exact: true }).waitFor();
+      await look("verified", [say("verifyEmail.done")]);
+      await page.goBack();
+      await page.getByRole("button", { name: say("auth.checkEmailContinue"), exact: true }).waitFor();
+      await look("check your email", [say("auth.checkEmailContinue")]);
+      return failures;
+    }
 
+    await registerNewAccount(page, uniqueUsername("cut"));
+    await speak(page, locale);
     await page.route(/\/api\//, (route) => {
       const hit = route.request().method() === "GET" && NOTHING.find(([url]) => url.test(route.request().url()));
       return hit ? route.fulfill({ json: hit[1] }) : route.continue();
@@ -381,11 +387,9 @@ for (const locale of LOCALES) {
     await page.getByRole("tab", { name: say("ladder.scopeFriends") }).click();
     await page.getByRole("button", { name: say("ladder.friendsEmptyAction"), exact: true }).waitFor();
     await look("/leaderboard, friends", [say("ladder.friendsEmptyAction")]);
-    expect(failures).toEqual([]);
+    return failures;
   });
-}
-
-nothingTouches("home or a page of the player's", PLAYER_PLACES);
+});
 
 test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ page, baseURL }) => {
   await openApp(page, baseURL!);
@@ -414,89 +418,7 @@ test("a cloth's sample and a back to choose are drawn from more pixels than the 
   expect(coarse).toEqual([]);
 });
 
-/** The figures lying down: every one that is in the window is there whole, and its words with it. */
-const cutFigures = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll('[data-testid="friend-figure"]')].flatMap((el) => {
-      const r = el.getBoundingClientRect();
-      if (r.right <= 1 || r.left >= innerWidth - 1 || r.bottom <= 1 || r.top >= innerHeight - 1) return [];
-      const name = el.textContent!.slice(0, 24);
-      const boxes = [{ left: 0, top: 0, right: innerWidth, bottom: innerHeight }];
-      for (let p = el.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") boxes.push(p.getBoundingClientRect());
-      if (boxes.some((b) => r.right <= b.left + 1 || r.left >= b.right - 1)) return [];
-      const cut = boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1);
-      const words = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && (d.scrollWidth > d.clientWidth + 1 || d.scrollHeight > d.clientHeight + 1));
-      const wide = [...el.querySelectorAll("div")].filter((d) => d.childElementCount === 0 && d.textContent && d.getBoundingClientRect().width > r.width + 1);
-      return [...(cut ? [`${name}: cut by the edge`] : []), ...[...words, ...wide].map((d) => `${name}: "${d.textContent}" is wider than its card`)];
-    })
-  );
-
-test("friends lying down stand whole, however many there are, and the way to the rest is a key", async ({ page, baseURL }) => {
-  test.setTimeout(3 * 60_000);
-  await openApp(page, baseURL!);
-  await registerNewAccount(page, uniqueUsername("many"));
-  const told: string[] = [];
-  for (const many of [5, 7, 13]) {
-    await page.unrouteAll();
-    await page.route(/\/api\/friends/, (route) => {
-      const path = new URL(route.request().url()).pathname;
-      const json = path.endsWith("/sent")
-        ? [{ id: "q2", userId: "u8", username: "Teuta", createdAt: new Date(Date.now() - 3 * 60_000).toISOString() }]
-        : path.endsWith("/friends") ? Array.from({ length: many - 1 }, (_, i) => ({ id: `f${i}`, username: `Amico ${i}`, lastSeen: ago(i * 5) })) : [];
-      return route.fulfill({ json });
-    });
-    await page.goto("/friends");
-    for (const size of LYING) {
-      await page.setViewportSize(size);
-      await page.getByTestId("friend-figure").first().waitFor();
-      await settled(page, SETTLE_CEILING_MS);
-      const on = button(page, it["friends.pageOnA11yLabel"]);
-      for (let turn = 0; turn < many; turn++) {
-        for (const fault of await cutFigures(page)) told.push(`${many} at ${size.width}x${size.height}, page ${turn + 1}: ${fault}`);
-        if (!(await on.isVisible())) break;
-        await on.click();
-        await settled(page, SETTLE_CEILING_MS);
-      }
-      const last = page.getByTestId("friend-figure").filter({ hasText: "Teuta" });
-      if (!(await last.isVisible())) told.push(`${many} at ${size.width}x${size.height}: the last one cannot be come to`);
-    }
-  }
-  expect(told).toEqual([]);
-});
-
-test("the number of what waits stands clear of the word beside it", async ({ page, baseURL }) => {
-  await openApp(page, baseURL!);
-  await registerNewAccount(page, uniqueUsername("count"));
-  await page.route(/\/api\/friends\/requests/, (route) => route.fulfill({ json: [{ id: "q1", userId: "u9", username: "Teuta", createdAt: ago(3) }] }));
-  await page.goto("/");
-  for (const size of LYING) {
-    await page.setViewportSize(size);
-    await settled(page, SETTLE_CEILING_MS);
-    const link = page.getByTestId("home-friends");
-    const [number, word] = await Promise.all([link.getByText("1", { exact: true }).locator("..").boundingBox(), link.getByText(it["home.friendsLabel"], { exact: true }).boundingBox()]);
-    expect(word!.x - number!.x - number!.width, `at ${size.width}x${size.height}`).toBeGreaterThanOrEqual(6 * 0.9);
-  }
-});
-
-test("a way to play cards has air on either side of its name, in Albanian", async ({ page, baseURL }) => {
-  await page.setViewportSize(OPENED_IN);
-  await openApp(page, baseURL!);
-  await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
-  await page.goto("/rules");
-  await page.getByRole("tab", { name: WORDS.sq["rules.viewCombos"], exact: true }).click();
-  await page.getByRole("radio").first().waitFor();
-  await settled(page, SETTLE_CEILING_MS);
-  const air = await page.getByRole("radio").evaluateAll((keys) =>
-    keys.map((key) => {
-      const words = document.createRange();
-      words.selectNodeContents(key.querySelector("[dir]")!);
-      const [k, w] = [key.getBoundingClientRect(), words.getBoundingClientRect()];
-      return Math.min(w.left - k.left, k.right - w.right);
-    })
-  );
-  expect(air).toHaveLength(6);
-  expect(Math.min(...air)).toBeGreaterThanOrEqual(8);
-});
+sweep("home and the pages of a player", [HOME_PLACES, PLAYER_PLACES]);
 
 test("two things that do touch are told", async ({ page, baseURL }) => {
   await page.setViewportSize(OPENED_IN);

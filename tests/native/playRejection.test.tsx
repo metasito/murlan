@@ -5,7 +5,7 @@
 // 3♠ — the two cases where "too low" teaches the wrong rule.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -223,7 +223,7 @@ describe('tapping an unavailable GIOCA', () => {
     expect(haptics()).toContain('rigid');
     expect(sounds().filter((s) => s === 'reject')).toHaveLength(1);
     expect(haptics()).not.toContain('notificationError');
-    expect(spoken()).toBe(sentence(t('gameTable.playA11ySpokenWrongType')));
+    await waitFor(() => expect(spoken()).toBe(sentence(t('gameTable.playA11ySpokenWrongType'))));
     expect(within(screen.getByTestId('btn-gioca')).getByText(t('gameTable.need.single'), { includeHiddenElements: true })).toBeTruthy();
 
     await r.unmount();

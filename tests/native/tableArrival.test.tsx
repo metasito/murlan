@@ -26,9 +26,10 @@ describe('a table opened out of a room', () => {
     expect(room()).not.toBeNull();
     await frame();
     expect(topSeat().opacity).toBe(0);
-    const written = ['hand-zone', 'seat-line'];
+    const written = ['key-comes', 'seat-line'];
     const shown = () => written.flatMap((id) => screen.getAllByTestId(id, HIDDEN).map((node) => (getAnimatedStyle(node) as { opacity: number }).opacity));
     expect(shown()).toEqual(Array(4).fill(0));
+    expect((getAnimatedStyle(screen.getByTestId('hand-slot', HIDDEN)) as { opacity: number }).opacity).toBe(1);
     for (let t = 0; t < ARRIVAL_FOR + 128; t += 16) await frame();
     expect(room()).toBeNull();
     expect(shown()).toEqual(Array(4).fill(1));

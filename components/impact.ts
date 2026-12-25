@@ -174,7 +174,6 @@ export function landingLight(elapsedMs: number, tier: ImpactTier, run: RunGrade 
 const GROOVE_AT: Partial<Record<ImpactTier, number>> = { triple: 1.12, straight: 1.32, roundWon: 1.12, matchWon: 1.32 };
 const GROOVE = { least: 0.62, held: 0.3, press: 0.86, pressMs: 90 };
 /** A run's light goes round with its cards, from the first to the last. */
-const RUN_LIT_MS = 180;
 
 /** The light in the carved suit's groove `elapsedMs` after a landing: it leaps to the play's own strength, stands a moment and sinks back. `lit`: how much of it burns yet, from the left. */
 export function grooveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade = 0): { opacity: number; scale: number; lit: number } {
@@ -187,7 +186,7 @@ export function grooveLight(elapsedMs: number, tier: ImpactTier, run: RunGrade =
   const opacity = (GROOVE.least + (1 - GROOVE.least) * light) * Math.pow(left, 1.4);
   if (grand) return { opacity, scale: landingLight(elapsedMs, tier).scale, lit: 1 };
   const pressed = 1 - Math.pow(1 - Math.min(1, elapsedMs / GROOVE.pressMs), 2);
-  return { opacity, scale: (run > 0 ? GROOVE_AT.straight! : (GROOVE_AT[tier] ?? 1)) * (GROOVE.press + (1 - GROOVE.press) * pressed), lit: run > 0 ? Math.min(1, elapsedMs / RUN_LIT_MS) : 1 };
+  return { opacity, scale: (run > 0 ? GROOVE_AT.straight! : (GROOVE_AT[tier] ?? 1)) * (GROOVE.press + (1 - GROOVE.press) * pressed), lit: run > 0 ? Math.min(1, elapsedMs / Motion.landing.lit) : 1 };
 }
 
 /** The outline that runs over the cloth, from the groove to `rim`, where it meets the table's; `strong` as it sets out. */

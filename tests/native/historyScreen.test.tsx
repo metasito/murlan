@@ -172,6 +172,15 @@ describe('one round of the history', () => {
     await view.unmount();
   });
 
+  it('gives three long names two lines on a narrow page', async () => {
+    const view = await rounds([hand(['MaximilianoRossi22', 'BesaTheGreatOne', 'Valbona'].map((name) => ({ name, bot: false })))]);
+    const lines = () => view.getByTestId('history-names', { includeHiddenElements: true }).props.numberOfLines;
+    expect(lines()).toBe(1);
+    await setWindow({ width: 390, height: 844 });
+    expect(lines()).toBe(2);
+    await view.unmount();
+  });
+
   it('offers nothing on a round whose replay is gone', async () => {
     const view = await rounds([hand([{ name: 'Bea', bot: false }])]);
     expect(view.getByLabelText(seats('Bea'))).toBeTruthy();

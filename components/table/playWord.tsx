@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
-import { playWordPose, isGrandTier } from "@/components/impact";
+import { isBombTier, playWordPose } from "@/components/impact";
 import { PLAY_WORD, type WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -31,17 +31,28 @@ export type Stamped = Named | number;
 export const playWordOf = (type: CombinationType | undefined, grade: PlayGrade | null): Stamped | null =>
   type === "bomb" || type === "royal_straight" ? type : grade && grade.run >= 2 ? grade.cards : null;
 
-/** A bomb's, a royal straight's or a long run's name, stamped over the foot of its cards as they land; a run of seven to nine has its count alone, at its cards' end. It outlasts its `play`, whose answer may land under it. */
+/** What the play that landed is stamped with, as `playWordOf` has it. */
+function landedWord({ tier, grade }: LandingSignal): Stamped | null {
+  "worklet";
+  return isBombTier(tier) ? "bomb" : tier === "royal_straight" ? tier : grade.run >= 2 ? grade.cards : null;
+}
+
+/** A bomb's, a royal straight's or a long run's name, stamped over the foot of its cards as they land; a run of seven to nine has its count alone, at its cards' end. It outlasts its `play`: the next one's stands ready beside it, and shows only once that lands. */
 export function PlayWord({ play, at, landing }: { play: Stamped | null; at: WordPlace; landing: SharedValue<LandingSignal> }) {
-  const { t, locale } = useTranslation();
-  const reduceMotion = usePrefersReducedMotion();
+  const { locale } = useTranslation();
   const { elapsed } = useLandingClock(landing, WORD_FOR, (l) => {
     "worklet";
-    return (isGrandTier(l.tier) || l.grade.run >= 2) && !l.catchUp;
+    return landedWord(l) !== null && !l.catchUp;
   });
   useEffect(() => fetchPictures(playPictures(locale)), [locale]);
-  const [word, setWord] = useState(play ?? "bomb");
-  if (play !== null && play !== word) setWord(play);
+  const [words, setWords] = useState<readonly Stamped[]>([play ?? "bomb"]);
+  if (play !== null && play !== words[0]) setWords([play, words[0]]);
+  return words.map((word) => <Stamp key={word} word={word} at={at} landing={landing} elapsed={elapsed} />);
+}
+
+function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; landing: SharedValue<LandingSignal>; elapsed: SharedValue<number> }) {
+  const { t, locale } = useTranslation();
+  const reduceMotion = usePrefersReducedMotion();
   const counted = typeof word === "number" && word in RUN_COUNT_ART;
   const { art, aspect } = typeof word === "number" ? (RUN_COUNT_ART[word] ?? LONG_RUN_ART[locale][word]!) : ART[word][locale];
   const most = counted ? COUNT.h : 1;
@@ -51,7 +62,7 @@ export function PlayWord({ play, at, landing }: { play: Stamped | null; at: Word
   const style = useAnimatedStyle(() => {
     const { opacity, scale } = playWordPose(elapsed.value, reduceMotion);
     const { x, span } = landing.value;
-    return { opacity, transform: [{ translateX: counted ? x + span / 2 + (COUNT.past - 0.5) * w - centreX : 0 }, { scale }] };
+    return { opacity: landedWord(landing.value) === word ? opacity : 0, transform: [{ translateX: counted ? x + span / 2 + (COUNT.past - 0.5) * w - centreX : 0 }, { scale }] };
   });
   const { asked, missing, onError, onLoad } = usePicture(art());
   const name = typeof word === "number" ? (counted ? `${word}` : `${t(COMBO_NAME_KEYS.straight)} ${word}`) : t(COMBO_NAME_KEYS[word]);

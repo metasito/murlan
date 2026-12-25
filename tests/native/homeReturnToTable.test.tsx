@@ -14,6 +14,7 @@ let authUser: { id: string; username: string; tutorialSeenAt: string | null } | 
 jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), back: jest.fn() },
   useIsFocused: () => true,
+  useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
 jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));

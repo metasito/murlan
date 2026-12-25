@@ -1,11 +1,9 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { Motion } from "../../lib/tokens.ts";
+import { Motion, Reading } from "../../lib/tokens.ts";
 
 const { notice: COMES, shift: GOES } = Motion.duration;
-/** Two words read at a glance: any notice's reading time would leave them on the table into the play. */
-const HOLD_MS = 900;
-export const TURN_WORD_MS = COMES + HOLD_MS + GOES;
+export const TURN_WORD_MS = COMES + Reading.glance + GOES;
 
 /** The share of the viewer's clock that passes untouched before the word comes back. */
 const REMIND_AT = 0.5;
@@ -15,7 +13,7 @@ export function turnWordPose(ms: number, still: boolean): { opacity: number; bel
   "worklet";
   if (ms <= 0 || ms >= TURN_WORD_MS) return { opacity: 0, below: 0 };
   const coming = Math.min(1, ms / COMES);
-  const going = Math.max(0, (ms - COMES - HOLD_MS) / GOES);
+  const going = Math.max(0, (ms - COMES - Reading.glance) / GOES);
   return { opacity: coming * (1 - going), below: still ? 0 : (1 - coming) * (1 - coming) };
 }
 
