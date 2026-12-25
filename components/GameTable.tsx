@@ -1585,7 +1585,7 @@ export function GameTable({
               )}
 
               {!spectating && (
-                <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
+                <Animated.View testID="key-comes" pointerEvents="box-none" style={[StyleSheet.absoluteFill, arrival && standing]}>
                   <Animated.View
                     testID="gioca-slot"
                     pointerEvents={giocaLight.pointerEvents}
