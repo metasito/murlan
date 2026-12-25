@@ -6,6 +6,7 @@ import { NavigationContext, type ParamListBase } from "expo-router/react-navigat
 import nativeOrientation from "@/modules/murlan-orientation";
 import { useOrientationRows } from "@/lib/diagnostics";
 import { leaveHidden } from "@/lib/focus";
+import { Colors } from "@/lib/theme";
 
 const RELOCK_MS = 1000;
 
@@ -213,6 +214,9 @@ function LaidBehind({ children }: { children: ReactNode }) {
   }, [inFront]);
   return children;
 }
+
+/** Every stack's pages: one fades out to the night, and the next in from it. */
+export const SCREENS = { headerShown: false, animation: "fade", contentStyle: { backgroundColor: Colors.backdropFoot } } as const;
 
 /** A navigator's `screenLayout`: every menu through `WindowZoom`. */
 export function zoomedScreen({ route, children }: { route: { name: string }; children: ReactNode }) {

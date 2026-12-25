@@ -298,7 +298,8 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
     // A screen still arriving scrolls the document under the press, on its own time.
     await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
     await page.mouse.up();
-    await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its backdrop`).toHaveCount(0);
+    // The page it was opened from may be a dialog itself, and stays.
+    await expect(page.getByRole("dialog", { name, exact: true }), `${name} closes on its backdrop`).toHaveCount(0);
   }
   expect(found).toEqual(owed);
 });

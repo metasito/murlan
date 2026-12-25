@@ -21,6 +21,8 @@ const OVER_KEYS = 18;
 /** Three lines on their plate. */
 const WORDS_H = 80;
 const WORDS_W = 540;
+/** On a large table they stand as high as its round corners, and as much narrower. */
+const CORNER = 40;
 /** Larger text takes this much of what is over the hand. */
 const MOST = 0.62;
 /** What a seat's hat takes over its medal. */
@@ -90,7 +92,7 @@ export function stageLayout(window: { width: number; height: number }, insets: {
   };
   const headerFoot = table.corners.menu.y + table.corners.menu.h;
   const bottom = rowsFoot - cardH * (1 + ROW.shown) - LIFT * k;
-  const wordsW = Math.min(lying ? table.rim.w - 2 * table.frame.pad : span, WORDS_W * k);
+  const wordsW = Math.min(lying ? table.rim.w - 2 * table.frame.pad - CORNER * Math.max(0, k - 1) : span, WORDS_W * k);
   const room = bottom - (WORDS_H + APART / 2) * Math.max(1, k) - headerFoot - APART * k;
   const u = table.furniture;
   const disc = seatDisc(k, "left");

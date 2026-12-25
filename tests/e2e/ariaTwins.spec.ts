@@ -6,9 +6,12 @@
 // lib/a11y.tsx; only a browser knows.
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { settled } from "./helpers/settle";
 import { openSeededGame } from "./helpers/offlineSeed";
 import { Spacing } from "../../lib/tokens";
 import { it as copy } from "../../locales/it";
+
+const SETTLE_CEILING_MS = 2_000;
 
 const BOOLEAN = /^(true|false)$/;
 
@@ -94,9 +97,13 @@ test.describe("the aria twins reach the DOM", () => {
     expect(clipped.total, "no single-line text found, so this checks nothing").toBeGreaterThan(0);
     expect(clipped.clipped, "a settings label or hint is cut off at 320pt").toEqual([]);
 
-    const words = (await page.getByText(copy["settings.turnClockSubtitle"]).boundingBox())!;
-    const chip = (await page.getByRole("radiogroup", { name: copy["settings.turnClockA11yLabel"] }).getByRole("radio").first().boundingBox())!;
-    expect(chip.y - (words.y + words.height), "the chips stand clear of the words above them").toBeGreaterThanOrEqual(Spacing.sm);
+    const clear = () =>
+      page.evaluate(([said, group]) => {
+        const words = [...document.querySelectorAll('[data-testid="settings-scroll"] *')].find((e) => e.childElementCount === 0 && e.textContent === said)!;
+        return document.querySelector(`[role="radiogroup"][aria-label="${group}"] [role="radio"]`)!.getBoundingClientRect().top - words.getBoundingClientRect().bottom;
+      }, [copy["settings.turnClockSubtitle"], copy["settings.turnClockA11yLabel"]]);
+    await settled(page, SETTLE_CEILING_MS);
+    expect(await clear(), "the chips stand clear of the words above them").toBeGreaterThanOrEqual(Spacing.sm);
   });
 
   test("a control that stays operable is not announced as disabled", async ({ page, baseURL }) => {
