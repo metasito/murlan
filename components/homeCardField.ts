@@ -93,6 +93,7 @@ export const TITLE_LEADING = 1.15;
 /** What stands under the title keeps this far from it, and a control there this far from the button below. */
 const underTitle = (k: number) => Math.max(10, 12 * k);
 const CONTROL_CLEAR = 12;
+const BRAND_CLEAR = 12;
 /** How tall a link's glyph or word is drawn, lying down, in the middle of the box a finger has. */
 export const linkTall = (k: number) => Math.max(18, 20 * k);
 
@@ -199,6 +200,12 @@ function portraitLayout(vw: number, vh: number, insets: Insets): HomeLayout {
       name: { x: w * 0.1, w: w * 0.8, size: Math.max(16, 19 * k), top: Math.max(w * 0.07, strip * 0.28), lines: 1 },
     },
   };
+}
+
+/** The room round the logo, which is the name of this screen: lying down up to the front card. */
+export function brandPlace({ landscape, logo, cards }: HomeLayout, width: number, { left, right }: Insets): { left: number; width: number; middle: number } {
+  const from = left + BRAND_CLEAR;
+  return { left: from, width: (landscape ? cards.front.x : width - right) - BRAND_CLEAR - from, middle: logo.y + logo.h / 2 };
 }
 
 export function homeLayout({ width, height }: { width: number; height: number }, insets: Insets): HomeLayout {

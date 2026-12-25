@@ -1,14 +1,16 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
+import Animated from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
+import { useNamePlace } from "@/components/bannerPlace";
 import { ModeObject } from "@/components/ModeObject";
 import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { fitSize } from "@/components/nameFit";
-import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
-import { useFontScale } from "@/lib/device/orientation";
+import { HEADER_TABS_H, MENU_MAX_W, titleMiddle, usePage } from "@/components/pageFrame";
+import { useFontScale, useOrientedWindow } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { leaveScreen } from "@/lib/goHome";
 import { useInFront } from "@/lib/useInFront";
@@ -45,14 +47,22 @@ export function ScreenHeader({
   object?: HomeMode;
 }) {
   const { t } = useTranslation();
-  const { lying, across } = usePage();
+  const page = usePage();
+  const { lying, across } = page;
+  const window = useOrientedWindow();
+  const inFront = useInFront();
   // What lasts is said in the row itself: a slab hung over the page would cover it for as long.
-  useConnectionClaim(useInFront());
+  useConnectionClaim(inFront);
   const offline = useDeviceOffline();
   const subtitle = offline ? <OfflineLine /> : under;
   const large = lying && !subtitle;
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
+  const named = useNamePlace(inFront && room > 0, {
+    left: Math.max(0, window.width - MENU_MAX_W) / 2 + page.left + TOUCH_TARGET_MIN + (object ? OBJECT : 0) + Spacing.cosy,
+    width: room,
+    middle: titleMiddle(page),
+  });
   const full = large ? FontSize.xxl : FontSize.xl;
   const size = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
   const tall = useFontScale() > 1;
@@ -62,14 +72,14 @@ export function ScreenHeader({
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
       </SlabKey>
       {object && <ModeObject mode={object} size={OBJECT} />}
-      <View style={styles.titleBlock} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      <Animated.View style={[styles.titleBlock, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {title ? (
           <Text style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
             {title}
           </Text>
         ) : null}
         {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
-      </View>
+      </Animated.View>
       {end ? <View style={[styles.rightSlot, tall && styles.rightTall]}>{end}</View> : null}
     </View>
   );

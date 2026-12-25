@@ -8,7 +8,8 @@ import { HomeBackdrop, warmRooms } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
-import { homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { useNamePlace } from "@/components/bannerPlace";
+import { brandPlace, homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
 import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
@@ -149,6 +150,7 @@ export default function HomeScreen() {
   // trust is the one it is looked at.
   const homeFocused = useIsFocused();
   useConnectionClaim(homeFocused);
+  const brand = useNamePlace(homeFocused, brandPlace(layout, width, insets));
   useEffect(() => {
     let cancelled = false;
     const read = homeFocused && user ? holdsLiveTable() : Promise.resolve(false);
@@ -382,8 +384,10 @@ export default function HomeScreen() {
       />
       <View testID="home-brand" style={styles.over}>
         <Animated.View style={[{ position: "absolute", left: layout.logo.x, top: layout.logo.y }, logoGone]}>
+          <Animated.View style={brand}>
           {/* The largest picture of all, and unseen until then: on the web it would keep the opening's own waiting. */}
           {stage !== "covered" && <Wordmark width={layout.logo.w} />}
+          </Animated.View>
           {__DEV__ && (
             <View style={styles.devBadge}>
               <Text style={styles.devBadgeText}>DEV</Text>
