@@ -135,7 +135,7 @@ const PROBES: Record<MomentKind, { sounds: string[]; run: () => Promise<string[]
   invited: {
     sounds: ['invited'],
     run: async () => {
-      const view = await renderApp(null, { user: { id: 'u1', username: 'Ana' }, online: true, connected: true });
+      const view = await renderApp(<></>, { user: { id: 'u1', username: 'Ana' }, online: true, connected: true });
       await settle(200);
       const before = sounds().length;
       await view.socket().deliver('friend:invite', { from: 'Besi', roomCode: 'ABCDEF' });

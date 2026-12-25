@@ -25,7 +25,7 @@ CEILING = 10 ** (-1.6 / 20)
 OUT = ROOT / "assets/music"
 KBPS = dict(menu=88, hand=80)
 # What a small speaker plays starts at some 450 Hz: the lift over 500 Hz is what makes the table's loop heard on a phone.
-LIFT_DB = dict(menu=3.2, hand=6.0)
+LIFT_DB = dict(menu=3.2, hand=7.0)
 LUFS = dict(menu=-17.2, hand=-17.3)
 # Where in the ring the file starts: moved until the encoded join is well under tests/e2e/musicLoops.spec.ts's limit.
 START = dict(menu=48, hand=0)
