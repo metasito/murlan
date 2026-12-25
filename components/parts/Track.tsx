@@ -39,7 +39,7 @@ const KEY_SIDE = 3;
 const BY_WORDS = 0.62;
 /** A letter's share of its size: in one long word, in a line of several, in the quieter line. */
 const LETTER = { word: 0.56, line: 0.53, detail: 0.46 };
-const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.sm };
+const SIZE = { word: FontSize.lg, lineFloor: FontSize.sm, overDetail: FontSize.md, wrapped: FontSize.sm, digit: FontSize.xl, detail: FontSize.sm, detailFloor: FontSize.xs };
 const LEADING = 1.2;
 const NEARLY = 0.9;
 /** How much of two lines a label's words can fill, breaking only between them. */
