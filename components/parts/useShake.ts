@@ -4,7 +4,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
 
-const FAR = 6;
+const FAR = 4;
 const LEGS = [FAR, -FAR, FAR, 0];
 const leg = { duration: Motion.duration.travel / LEGS.length };
 

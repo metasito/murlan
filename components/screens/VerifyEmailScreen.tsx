@@ -1,19 +1,16 @@
 import React, { useState } from "react";
-import { View, Text, TextInput, StyleSheet } from "react-native";
+import { TextInput, StyleSheet } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { ScreenHeader } from "@/components/ScreenHeader";
 import { leaveScreen } from "@/lib/goHome";
-import { MenuLayout } from "@/components/MenuLayout";
-import { PageFace } from "@/components/PageFace";
+import { AccountKeys, AccountPage, AccountSaid } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
-import { EmptyBlock } from "@/components/StateBlock";
-import { FormField, FormRow, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
 import { useAuth } from "@/context/AuthContext";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
 import { useFormErrors } from "@/lib/useFormErrors";
-import { Colors, Spacing } from "@/lib/theme";
+import { Colors } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
 /**
@@ -41,7 +38,7 @@ export function VerifyEmailScreen() {
     if (signedInEmail) setEmail((current) => current || signedInEmail);
   }
   const [verified, setVerified] = useState(false);
-  const errors = useFormErrors(["email"]);
+  const errors = useFormErrors(["email", "code"]);
   const [notice, setNotice] = useState<string | null>(null);
 
   const verify = useGuardedSubmit(async () => {
@@ -49,11 +46,11 @@ export function VerifyEmailScreen() {
     const trimmedEmail = email.trim();
     const trimmedCode = code.trim();
     if (!trimmedEmail) {
-      errors.say(t("verifyEmail.missingEmail"));
+      errors.at(["email"], t("verifyEmail.missingEmail"));
       return;
     }
     if (!trimmedCode) {
-      errors.say(t("verifyEmail.missingCode"));
+      errors.at(["code"], t("verifyEmail.missingCode"));
       return;
     }
     errors.dismiss();
@@ -63,7 +60,7 @@ export function VerifyEmailScreen() {
       await refreshUser();
       setVerified(true);
     } catch (e: unknown) {
-      errors.refuse(e, t("verifyEmail.failed"));
+      errors.refuse(e, t("verifyEmail.failed"), ["code"]);
     }
   });
 
@@ -82,76 +79,67 @@ export function VerifyEmailScreen() {
     }
   });
 
+  if (verified) {
+    return (
+      <AccountPage title={t("verifyEmail.title")} name={user?.username} mood="glad">
+        <AccountSaid title={t("verifyEmail.successTitle")} body={t("verifyEmail.successBody")}>
+          <MenuButton label={t("verifyEmail.done")} onPress={leaveScreen} variant="primary" />
+        </AccountSaid>
+      </AccountPage>
+    );
+  }
   return (
-    <MenuLayout header={<ScreenHeader title={t("verifyEmail.title")} />} aside={(page) => page.spare && <PageFace page={page} name={user?.username} />}>
-          {verified ? (
-            <EmptyBlock title={t("verifyEmail.successTitle")} body={t("verifyEmail.successBody")}>
-              <MenuButton label={t("verifyEmail.done")} onPress={leaveScreen} variant="primary" />
-            </EmptyBlock>
-          ) : (
-            <View style={styles.form}>
-              <Text style={fieldStyles.body}>{t("verifyEmail.body")}</Text>
-
-              <FormRow>
-                <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
-                  <TextInput
-                    style={fieldStyles.input}
-                    value={email}
-                    onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="email-address"
-                    accessibilityLabel={t("auth.emailLabel")}
-                    {...a11yInvalid(!!errors.fields.email)}
-                    testID="input-verify-email-address"
-                  />
-                </FormField>
-
-                <FormField label={t("verifyEmail.codeLabel")} icon="key-outline">
-                  <TextInput
-                    style={fieldStyles.input}
-                    value={code}
-                    onChangeText={(v) => { setCode(v); errors.dismiss(); }}
-                    placeholder={t("verifyEmail.codePlaceholder")}
-                    placeholderTextColor={Colors.textMuted}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    returnKeyType="done"
-                    {...verify.field}
-                    editable={!verify.busy && !resending}
-                    accessibilityLabel={t("verifyEmail.codeA11yLabel")}
-                    testID="input-verify-email-code"
-                  />
-                </FormField>
-              </FormRow>
-
-              {errors.form && <FormNotice tone="error" text={errors.form} />}
-              {notice && <FormNotice tone="success" text={notice} />}
-
-              <MenuButton
-                label={verify.busy ? t("verifyEmail.saving") : t("verifyEmail.submit")}
-                onPress={verify.submit}
-                variant="primary"
-                loading={verify.busy}
-                accessibilityLabel={t("verifyEmail.submit")}
-              />
-
-              {user?.emailVerified === false && (
-                <FormLink
-                  label={t("verifyEmail.resend")}
-                  busyLabel={resending ? t("verifyEmail.resending") : undefined}
-                  onPress={resend}
-                  disabled={resending}
-                />
-              )}
-            </View>
-          )}
-    </MenuLayout>
+    <AccountPage title={t("verifyEmail.title")} name={user?.username} words={t("verifyEmail.body")}>
+      <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email}>
+        <TextInput
+          style={fieldStyles.labelled}
+          value={email}
+          onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="email-address"
+          accessibilityLabel={t("auth.emailLabel")}
+          {...a11yInvalid(errors.bad("email"))}
+          testID="input-verify-email-address"
+        />
+      </FormField>
+      <FormField label={t("verifyEmail.codeLabel")} icon="key-outline" error={errors.fields.code}>
+        <TextInput
+          style={[fieldStyles.labelled, styles.code]}
+          value={code}
+          onChangeText={(v) => { setCode(v); errors.dismiss(); }}
+          placeholder={t("verifyEmail.codePlaceholder")}
+          placeholderTextColor={Colors.textMuted}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={6}
+          returnKeyType="done"
+          {...verify.field}
+          editable={!verify.busy && !resending}
+          {...a11yInvalid(errors.bad("code"))}
+          accessibilityLabel={t("verifyEmail.codeA11yLabel")}
+          testID="input-verify-email-code"
+        />
+      </FormField>
+      {errors.form && <FormNotice tone="error" text={errors.form} />}
+      {notice && <FormNotice tone="success" text={notice} />}
+      <AccountKeys>
+        <MenuButton
+          label={verify.busy ? t("verifyEmail.saving") : t("verifyEmail.submit")}
+          onPress={verify.submit}
+          variant="primary"
+          loading={verify.busy}
+          accessibilityLabel={t("verifyEmail.submit")}
+        />
+        {user?.emailVerified === false && (
+          <FormLink label={t("verifyEmail.resend")} busyLabel={resending ? t("verifyEmail.resending") : undefined} onPress={resend} disabled={resending} />
+        )}
+      </AccountKeys>
+    </AccountPage>
   );
 }
 
-const styles = StyleSheet.create({
-  form: { gap: Spacing.cosy },
-});
+const styles = StyleSheet.create({ code: { fontVariant: ["tabular-nums"] } });

@@ -115,6 +115,9 @@ export const en = {
   // ---------------------------------------------------------------- auth.*
   "auth.subtitle": "Sign in to play online",
   "auth.subtitleRegister": "Create an account to play online",
+  "auth.whyFriends": "Sign in to see your friends",
+  "auth.whyRanking": "Sign in to see the ranking",
+  "auth.whyHistory": "Sign in to look back at your matches",
   "auth.tabLogin": "Sign in",
   "auth.tabRegister": "Create account",
   "auth.usernameLabel": "Username",
@@ -182,7 +185,6 @@ export const en = {
   "recover.codePlaceholder": "Paste the code here",
   "recover.codeA11yLabel": "Reset code",
   "recover.newPasswordLabel": "New password",
-  "recover.newPasswordPlaceholder": "New password",
   "recover.resetSubmit": "Reset password",
   "recover.resetSaving": "Saving…",
   "recover.missingFields": "Enter the code and a new password",

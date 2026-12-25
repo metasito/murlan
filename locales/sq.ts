@@ -36,7 +36,7 @@ export const sq: Record<keyof typeof en, string> = {
   "common.copied": "U kopjua",
   "common.pointsAbbrev": "{{n}} p",
   "term.mode.teams": "Në çifte",
-  "term.mode.freeForAll": "Të gjithë kundër të gjithëve",
+  "term.mode.freeForAll": "Secili për vete",
   "term.combo.single": "Letër teke",
   "term.combo.pair": "Dyshe",
   "term.combo.triple": "Treshe",
@@ -124,6 +124,9 @@ export const sq: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------------- auth.*
   "auth.subtitle": "Hyr për të luajtur online",
   "auth.subtitleRegister": "Krijo një llogari për të luajtur online",
+  "auth.whyFriends": "Hyr për të parë miqtë e tu",
+  "auth.whyRanking": "Hyr për të parë renditjen",
+  "auth.whyHistory": "Hyr për të parë sërish ndeshjet e tua",
   "auth.tabLogin": "Hyr",
   "auth.tabRegister": "Krijo llogari",
   "auth.usernameLabel": "Emri i përdoruesit",
@@ -191,7 +194,6 @@ export const sq: Record<keyof typeof en, string> = {
   "recover.codePlaceholder": "Ngjit kodin këtu",
   "recover.codeA11yLabel": "Kodi i rivendosjes",
   "recover.newPasswordLabel": "Fjalëkalimi i ri",
-  "recover.newPasswordPlaceholder": "Fjalëkalimi i ri",
   "recover.resetSubmit": "Rivendos fjalëkalimin",
   "recover.resetSaving": "Duke ruajtur…",
   "recover.missingFields": "Shkruaj kodin dhe një fjalëkalim të ri",
@@ -275,7 +277,7 @@ export const sq: Record<keyof typeof en, string> = {
   "legal.opensInBrowserA11yHint": "Hapet në shfletues",
   "legal.openFailedTitle": "Faqja nuk u hap",
   "legal.openFailedBody": "Asnjë shfletues nuk e hapi. Provo sërish pas pak.",
-  "legal.agreeOnRegister": "Duke krijuar një llogari, pranon Kushtet e përdorimit dhe Politikën e privatësisë.",
+  "legal.agreeOnRegister": "Duke krijuar një llogari, pranon dy dokumente: Kushtet e përdorimit dhe Politika e privatësisë.",
 
   // ----------------------------------------------------------------- home.*
   "brand.logoLabel": "Murlan Royale",

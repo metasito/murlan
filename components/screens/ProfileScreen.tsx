@@ -243,7 +243,7 @@ function ChangePasswordCard() {
               textContentType="password"
               accessibilityLabel={t("profile.changePasswordCurrentA11yLabel")}
               editable={!saving}
-              {...a11yInvalid(!!errors.fields.currentPassword)}
+              {...a11yInvalid(errors.bad("currentPassword"))}
               testID="input-current-password"
             />
             {errors.fields.currentPassword && (
@@ -263,7 +263,7 @@ function ChangePasswordCard() {
               returnKeyType="done"
               accessibilityLabel={t("profile.changePasswordNewA11yLabel")}
               {...submitField}
-              {...a11yInvalid(!!errors.fields.newPassword)}
+              {...a11yInvalid(errors.bad("newPassword"))}
               testID="input-new-password"
             />
             {errors.fields.newPassword ? (

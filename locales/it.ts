@@ -108,6 +108,9 @@ export const it: Record<keyof typeof en, string> = {
   // ---------------------------------------------------------------- auth.*
   "auth.subtitle": "Accedi per giocare online",
   "auth.subtitleRegister": "Crea un account per giocare online",
+  "auth.whyFriends": "Accedi per vedere i tuoi amici",
+  "auth.whyRanking": "Accedi per vedere la classifica",
+  "auth.whyHistory": "Accedi per rivedere le tue partite",
   "auth.tabLogin": "Accedi",
   "auth.tabRegister": "Crea account",
   "auth.usernameLabel": "Nome utente",
@@ -175,7 +178,6 @@ export const it: Record<keyof typeof en, string> = {
   "recover.codePlaceholder": "Incolla qui il codice",
   "recover.codeA11yLabel": "Codice di reimpostazione",
   "recover.newPasswordLabel": "Nuova password",
-  "recover.newPasswordPlaceholder": "Nuova password",
   "recover.resetSubmit": "Reimposta password",
   "recover.resetSaving": "Salvataggio…",
   "recover.missingFields": "Inserisci il codice e una nuova password",
