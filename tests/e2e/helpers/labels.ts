@@ -19,8 +19,9 @@ export const GIOCA_VALID_LABEL = "Gioca le carte selezionate";
 /** How the table's own state sentence opens when the viewer is on move. */
 export const YOUR_TURN_PREFIX = "È il tuo turno.";
 
+export const EXCHANGE_PREFIX = "Fase di scambio:";
 /** How the table's state sentence opens while the viewer owes the exchange a card. */
-export const EXCHANGE_GIVE_PREFIX = "Fase di scambio: devi dare una carta a";
+export const EXCHANGE_GIVE_PREFIX = `${EXCHANGE_PREFIX} devi dare una carta a`;
 
 /** One hand's size in the state sentence; group 1 is the count. */
 export const HAND_COUNT = /(\d+) cart[ae] in mano/;
