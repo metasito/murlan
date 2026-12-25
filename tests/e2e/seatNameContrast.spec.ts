@@ -109,6 +109,46 @@ function behindGlyphs(page: Page, clip: Rect, boxes: Rect[], keys: string[], rai
   );
 }
 
+type Drawn = { draws: number; width: number; height: number };
+
+/** Notes each canvas's WebGL draws and the buffer the last one filled: a canvas laid out anew keeps its old pixels, stretched, or none until it draws again. Call before the app loads. */
+async function countDraws(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const drawn = new WeakMap<object, Drawn>();
+    (window as unknown as { __drawn: typeof drawn }).__drawn = drawn;
+    for (const proto of [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype] as unknown as Record<string, (...args: unknown[]) => unknown>[]) {
+      for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) {
+        const draw = proto[name];
+        if (!draw) continue;
+        proto[name] = function (this: WebGLRenderingContext, ...args: unknown[]) {
+          const { canvas } = this;
+          drawn.set(canvas, { draws: (drawn.get(canvas)?.draws ?? 0) + 1, width: canvas.width, height: canvas.height });
+          return draw.apply(this, args);
+        };
+      }
+    }
+  });
+}
+
+/** How many draws the cloth's canvases have had, or null while one on show has yet to draw at the size it is laid out at. Pictures are the browser's own to redraw. */
+const clothDraws = (page: Page, canvas: boolean) =>
+  page.evaluate((canvas) => {
+    const { __drawn: drawn } = window as unknown as { __drawn: WeakMap<object, Drawn> };
+    const canvases = [...document.querySelectorAll<HTMLCanvasElement>('[data-testid="table-felt"] canvas')].filter((el) => getComputedStyle(el).visibility === "visible");
+    if (canvas && canvases.length === 0) return null;
+    let draws = 0;
+    for (const el of canvases) {
+      const last = drawn.get(el);
+      const fits = (px: number, pt: number) => Math.abs(px - pt * devicePixelRatio) <= 1;
+      if (!last || !fits(last.width, el.clientWidth) || !fits(last.height, el.clientHeight)) return null;
+      draws += last.draws;
+    }
+    return draws;
+  }, canvas);
+
+/** The felt bakes its cloth once the window has held still 200 ms (`SIZE_SETTLES_MS`, `components/table/feltCanvas.tsx`), then draws it: over within this many still jumps. */
+const STILL_JUMPS = 3;
+
 /** The size the cloth is laid out at, its canvases with it. */
 const clothSize = (page: Page) =>
   page.evaluate(() => {
@@ -135,6 +175,7 @@ async function measure(page: Page, baseURL: string, state: CaptureState): Promis
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: PHONES[0].width, height: PHONES[0].height });
   await skiaOnSoftware(page);
+  await countDraws(page);
   await installVirtualClock(page, 1259);
   waitOnHeldClock(page);
   await jumpingUnder(page, () => openCaptureState(page, baseURL, state), { navigates: true });
@@ -143,13 +184,19 @@ async function measure(page: Page, baseURL: string, state: CaptureState): Promis
   const judged: Judged[] = [];
   for (const phone of PHONES) {
     await page.setViewportSize({ width: phone.width, height: phone.height });
+    let draws: number | null = null;
+    let still = 0;
     await expect
       .poll(
         async () => {
           await jump(page, JUMP_MS);
-          return (await clothPainted(page)) && (await clothSize(page)) === `${phone.width}x${phone.height}`;
+          const painted = (await clothPainted(page)) && (await clothSize(page)) === `${phone.width}x${phone.height}`;
+          const now = painted ? await clothDraws(page, await feltIsCanvas(page)) : null;
+          still = now !== null && now === draws ? still + 1 : 0;
+          draws = now;
+          return still >= STILL_JUMPS;
         },
-        { message: `${phone.name}: the cloth painted at the window's size`, timeout: 60_000, intervals: [50] }
+        { message: `${phone.name}: the cloth drawn at the window's size, and at rest`, timeout: 60_000, intervals: [50] }
       )
       .toBe(true);
     await paint(page, "");

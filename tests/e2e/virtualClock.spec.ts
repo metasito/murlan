@@ -113,10 +113,27 @@ test("a page that waits on its held clock waits its own time out, no more and no
   waitOnHeldClock(page);
   const now = () => page.evaluate(() => performance.now());
   const from = await now();
+  // fixed wait on purpose: the held clock's own waitForTimeout is what is measured
   await page.waitForTimeout(3 * JUMP_MS + 5);
   expect((await now()) - from).toBe(3 * JUMP_MS + 5);
   await page.evaluate(() => setTimeout(() => (document.title = "rung"), 1_000));
   await expect(page.waitForFunction(() => document.title === "rung", null, { timeout: 500 })).rejects.toThrow(/500 ms on the held clock/);
   await page.waitForFunction((title) => document.title === title, "rung", { timeout: 1_000 });
   expect(await jumpFrames<number>(page, 5, "performance.now()", "out.length === 3"), "ended early").toHaveLength(3);
+});
+
+test("a wait on the held clock hears a transition the wait itself carries to its end", async ({ page, baseURL }) => {
+  await start(page, baseURL!, "held");
+  waitOnHeldClock(page);
+  for (let i = 1; i <= 10; i++) {
+    await page.evaluate((i) => {
+      const box = document.getElementById("box")!;
+      document.title = "";
+      box.style.transition = "padding 0.05s";
+      box.getBoundingClientRect();
+      box.addEventListener("transitionend", () => (document.title = "ended"), { once: true });
+      box.style.padding = `${i}px`;
+    }, i);
+    await page.waitForFunction(() => document.title === "ended", null, { timeout: 500 });
+  }
 });
