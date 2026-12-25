@@ -10,10 +10,10 @@ import { a11yHidden } from "@/lib/a11y";
 import { Enamel, Font, FontSize, IconSize, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
 /** How far a hat stands out over its frame, and a frame's corner, both of the frame's width. */
-const HAT = 0.2;
+export const HAT = 0.2;
 const CORNER = 0.092;
-/** Two lines under the frame, and how far they stand below the key on its edge. */
-const WORDS_H = 40;
+/** The name and two lines under the frame, and how far they stand below the key on its edge. */
+const WORDS_H = 52;
 const UNDER_KEY = 26;
 const KEY_FACE = 36;
 /** What is left of a frame's light where its player is not here. */
@@ -69,7 +69,7 @@ export function FriendFigure({
         {words !== undefined && (
           <View style={styles.line}>
             {mark}
-            <Text style={styles.state} numberOfLines={1} adjustsFontSizeToFit {...(open && a11yHidden())}>{words}</Text>
+            <Text style={styles.state} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
           </View>
         )}
       </View>
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
   words: { alignItems: "center", minHeight: WORDS_H },
   name: { fontFamily: Font.title, color: Enamel.slab.ink, textAlign: "center" },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, maxWidth: "100%" },
-  state: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.xs, color: Enamel.track.ink },
+  state: { flexShrink: 1, textAlign: "center", fontFamily: Font.text, fontSize: FontSize.xs, color: Enamel.track.ink },
   edge: { position: "absolute", left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
-  key: { flexBasis: "86%" },
+  key: { flexGrow: 1, flexBasis: 0, marginHorizontal: Spacing.slim },
 });

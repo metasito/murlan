@@ -1,6 +1,6 @@
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { homeLayout } from "@/components/homeCardField";
-import { CONTENT_H_PAD, MENU_MAX_W, pageSides, WIDE_TOP } from "@/components/pageFrame";
+import { CONTENT_H_PAD, HEADER_TABS_H, MENU_MAX_W, pageSides, WIDE_TOP } from "@/components/pageFrame";
 import { stageChrome } from "@/components/rooms/stageChrome";
 import { bannerTop, isTableRoute } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
@@ -11,8 +11,8 @@ import { SCREEN_HEADER_H, Spacing } from "@/lib/theme";
 export type BannerOver = "table" | "home" | "room" | "page" | "tabbed";
 
 const ROOMS = new Set(["lobby", "(online)", "room", "quickmatch"]);
-/** Pages whose title row has a track at its far end. */
-const TABBED = new Set(["auth", "profile", "rules", "leaderboard"]);
+/** Pages whose title row has a track or keys at its far end. */
+const TABBED = new Set(["auth", "profile", "rules", "leaderboard", "friends"]);
 
 export function bannerOver(pathname: string, segments: readonly string[]): BannerOver {
   if (isTableRoute(pathname)) return "table";
@@ -54,5 +54,5 @@ export function useBannerPlace(over: BannerOver): { left: number; top: number; w
   }
   const { left, right } = pageSides(lying, insets);
   const x = Math.max(0, width - MENU_MAX_W) / 2;
-  return beside(x + left, x + Math.min(width, MENU_MAX_W) - right, Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD), SCREEN_HEADER_H);
+  return beside(x + left, x + Math.min(width, MENU_MAX_W) - right, Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD), SCREEN_HEADER_H + (over === "tabbed" && !lying ? HEADER_TABS_H : 0));
 }

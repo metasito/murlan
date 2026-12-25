@@ -73,6 +73,10 @@ async function controls(page: Page): Promise<{ label: string; box: Box }[]> {
 
 /** Raises a real banner on the friends screen by sending a friend request. */
 async function raiseBanner(page: Page, target: string): Promise<void> {
+  const add = page.getByRole("button", { name: copy["friends.sectionAddFriend"], exact: true });
+  const field = page.getByRole("textbox", { name: copy["friends.searchByUsername"] });
+  await add.or(field).first().waitFor();
+  if (await add.isVisible()) await add.click();
   await page.getByRole("textbox", { name: copy["friends.searchByUsername"] }).fill(target);
   await page.getByRole("button", { name: copy["friends.searchButtonA11yLabel"] }).click();
   const send = page.getByRole("button", {

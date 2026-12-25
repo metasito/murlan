@@ -5,18 +5,18 @@ import type { HomeMode } from "@/components/homeMenuModel";
 import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { ModeObject } from "@/components/ModeObject";
+import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { fitSize } from "@/components/nameFit";
-import { usePage } from "@/components/pageFrame";
+import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { useFontScale } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { leaveScreen } from "@/lib/goHome";
+import { useInFront } from "@/lib/useInFront";
 import { useTranslation } from "@/lib/i18n";
 
 const OBJECT = 36;
 /** The screen's views, beside the title: as wide as this, or this share of the page. */
 const TABS = { w: 320, share: 0.46 };
-/** Their own row, upright. */
-export const HEADER_TABS_H = 60;
 /** A letter's share of its size, in the title's wide face. */
 const LETTER = 0.62;
 
@@ -27,7 +27,7 @@ export function ScreenHeader({
   right,
   tabs,
   backLabel,
-  subtitle,
+  subtitle: under,
   object,
 }: {
   /** Omitted where the body below already names the screen. */
@@ -46,6 +46,11 @@ export function ScreenHeader({
 }) {
   const { t } = useTranslation();
   const { lying, across } = usePage();
+  // A notice hangs at the far end of the row; where that is taken, the row says itself what lasts.
+  const taken = !!tabs || !!right;
+  useConnectionClaim(useInFront() && taken);
+  const offline = useDeviceOffline() && taken;
+  const subtitle = offline ? <OfflineLine /> : under;
   const large = lying && !subtitle;
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);

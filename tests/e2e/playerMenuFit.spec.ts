@@ -48,6 +48,7 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
       ["report", named("playerMenu.reportTitle"), named("playerMenu.reportSendA11yLabel")],
       ["block", named("playerMenu.blockA11yLabel"), named("playerMenu.blockConfirmA11yLabel")],
     ] as const) {
+      await page.getByTestId("friend-row").click();
       await page.getByTestId("player-menu").click();
       await page.getByRole("button", { name: open, exact: true }).click();
       const act = page.getByRole("button", { name: go, exact: true });

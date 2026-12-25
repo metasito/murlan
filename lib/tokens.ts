@@ -232,9 +232,6 @@ export const FigureMedals = [
   ['#7FBDF5', '#23609C'],
 ] as const;
 
-/** A portrait's light while the player is away. */
-export const FigureAway = ['#4A4C58', '#1A1B21'] as const;
-
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
 export const PodiumMetal = {
   gold: { light: '#FFF1BF', mid: Colors.podiumGold, deep: '#8F6A1E', edge: '#6B4C12', ink: '#3A2705' },

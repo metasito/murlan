@@ -1,4 +1,4 @@
-// tests/e2e/offlineBannerFit.spec.ts — the offline notice on a menu screen, and home's own inline
+// tests/e2e/offlineBannerFit.spec.ts — the offline notice on a menu screen, the line in its title row that says it instead, and home's own inline
 // banner in its place there, in every locale: with larger letters the words stay inside
 // the plate; the plate stays inside the viewport and covers no control, standing and lying down.
 // Only a browser runs flexbox; tests/native/offlineBannerLargeText.test.tsx pins the paint.
@@ -12,6 +12,9 @@ const PILL = '[data-testid="notice-offline"]';
 const TEXT = '[data-testid="offline-banner-text"]';
 const HOME_BANNER = '[data-testid="home-offline-banner"]';
 const HOME_BANNER_TEXT = '[data-testid="home-offline-banner-body"]';
+// Said in the title row where its far end is taken by a track or keys.
+const LINE = '[data-testid="offline-line"]';
+const LINE_TEXT = `${LINE} > :last-child`;
 const TABLE_FONT_SCALE_MAX = 1.2;
 const EPS = 1;
 const LOCALES = ["en-US", "it-IT", "sq-AL"] as const;
@@ -60,7 +63,9 @@ function measure(page: Page, factor: number, plate = PILL, words = TEXT) {
 
 const SCREENS = VIEWPORTS.flatMap((viewport) => [
   { path: "/", viewport, plate: HOME_BANNER, words: HOME_BANNER_TEXT },
-  { path: "/rules", viewport, plate: PILL, words: TEXT },
+  { path: "/history", viewport, plate: PILL, words: TEXT },
+  { path: "/rules", viewport, plate: LINE, words: LINE_TEXT },
+  { path: "/leaderboard", viewport, plate: LINE, words: LINE_TEXT },
 ]);
 
 for (const { path: screenPath, viewport, plate, words } of SCREENS) {

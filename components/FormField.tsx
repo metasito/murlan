@@ -1,11 +1,13 @@
 import React, { isValidElement, ReactNode, useState } from "react";
 import { View, Text, StyleSheet, Platform } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import Animated from "react-native-reanimated";
 import { Note } from "@/components/parts/Note";
+import { useShake } from "@/components/parts/useShake";
 import { MenuButton } from "@/components/MenuButton";
 import { a11yHidden } from "@/lib/a11y";
 import { useIsLandscape } from "@/lib/device/orientation";
-import { Colors, Enamel, Font, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { Colors, Enamel, EnamelEdge, Font, FontSize, IconSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -27,6 +29,7 @@ export function FormField({
   icon,
   hint,
   error,
+  refused = error,
   children,
 }: {
   /** Omitted where the heading over the field already says it. */
@@ -35,18 +38,22 @@ export function FormField({
   /** The field's rule, stated up front; `error` takes its place. */
   hint?: string;
   error?: string;
+  /** The same, where the page itself says why. */
+  refused?: string;
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
+  const no = useShake(refused);
   return (
     <View style={styles.field}>
       {label !== undefined && <Text style={styles.label}>{label}</Text>}
-      <View style={[styles.row, !!error && styles.rowRefused, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
+      <Animated.View style={[styles.row, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
         {children}
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
-      </View>
+        {refused ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.refused]} /> : null}
+      </Animated.View>
       {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
@@ -172,7 +179,7 @@ const styles = StyleSheet.create({
     minHeight: FIELD_H,
   },
   rowFocused: { outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
-  rowRefused: { outlineColor: Colors.dangerDim, outlineWidth: 1, outlineStyle: "solid" },
+  refused: { borderRadius: Radius.md, boxShadow: EnamelEdge.refused },
   hint: { ...Type.caption, paddingHorizontal: Spacing.xxs },
   error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },

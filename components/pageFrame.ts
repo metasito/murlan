@@ -13,6 +13,8 @@ export const MENU_MAX_W = 840;
 /** The thing beside the slab: as wide as this, or this share of the page, as long as the slab keeps the width its words need. One that is itself what the screen is read for has more. */
 const ASIDE = { thing: { w: 204, share: 0.28 }, read: { w: 290, share: 0.4 }, least: 140 };
 const SLAB_NEEDS = 286;
+/** The row of a screen's views under its title, where the window stands upright. */
+export const HEADER_TABS_H = 60;
 export const ASIDE_GAP = Spacing.lg;
 
 /** The room a page has, from its window, the safe area and the size of its text. */

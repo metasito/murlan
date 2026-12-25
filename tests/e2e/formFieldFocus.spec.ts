@@ -3,7 +3,7 @@
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { it } from "../../locales/it";
-import { Colors } from "../../lib/tokens";
+import { Colors, Enamel } from "../../lib/tokens";
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
 const RING = rgb(Colors.focusRing);
@@ -48,8 +48,8 @@ test("focus rings the row, and a sign-in error is the danger-scrim banner", asyn
   await page.getByRole("button", { name: "Accedi", exact: true }).last().click();
   const banner = page.getByTestId("form-error");
   await expect(banner).toBeVisible();
-  const marked = await banner.evaluate((el) => [...el.querySelectorAll("div")].map((part) => getComputedStyle(part).color));
-  expect(marked, "nothing on the banner is in the colour of danger").toContain(rgb(Colors.dangerDim));
+  const marked = await banner.evaluate((el) => [...el.querySelectorAll("div")].map((part) => getComputedStyle(part).backgroundColor));
+  expect(marked, "nothing on the banner is in the colour of danger").toContain(rgb(Enamel.red.face));
   const box = await banner.boundingBox();
   expect(box!.width).toBeGreaterThan(200);
 

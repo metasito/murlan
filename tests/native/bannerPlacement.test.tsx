@@ -105,7 +105,8 @@ describe('the notification banner', () => {
     expect(bannerOver('/', ['(online)'])).toBe('room');
     expect(bannerOver('/room', ['(online)', 'room'])).toBe('room');
     expect(bannerOver('/lobby', ['lobby'])).toBe('room');
-    expect(bannerOver('/friends', ['friends'])).toBe('page');
+    expect(bannerOver('/friends', ['friends'])).toBe('tabbed');
+    expect(bannerOver('/history', ['history'])).toBe('page');
     expect(bannerOver('/auth', ['auth'])).toBe('tabbed');
     expect(bannerOver('/game', ['(online)', 'game'])).toBe('table');
   });

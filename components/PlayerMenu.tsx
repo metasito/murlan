@@ -10,7 +10,6 @@ import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
 import { useNotification } from "@/context/NotificationContext";
-import { a11yHidden } from "@/lib/a11y";
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
@@ -46,7 +45,8 @@ export function PlayerMenu({
   player,
   onBlocked,
   onRemoveFriend,
-  friendRow,
+  figure,
+  onInvite,
   opener,
   menuStyle,
 }: {
@@ -54,8 +54,10 @@ export function PlayerMenu({
   onBlocked?: () => void;
   /** Offered only on a friend's row: removing is confirmed here, in the menu's own modal. */
   onRemoveFriend?: () => void;
-  /** A friend's row, drawn beside the glyph: pressing it opens the rounds the two played together. */
-  friendRow?: { a11yLabel: string; face: React.ReactNode };
+  /** The player as the page draws them, to be pressed: on a friend that opens the rounds the two played together, with the rest of the menu behind its glyph. */
+  figure?: (open: () => void) => React.ReactNode;
+  /** While they can be asked to a table. */
+  onInvite?: () => void;
   /** What is pressed instead of the glyph, where the player stands large enough to be pressed themselves. */
   opener?: React.ReactNode;
   /** Places the glyph, or `opener`. */
@@ -118,18 +120,9 @@ export function PlayerMenu({
 
   return (
     <>
-      {friendRow && (
-        <Pressable
-          onPress={() => setStep("record")}
-          style={pressDim()}
-          accessibilityRole="button"
-          accessibilityLabel={friendRow.a11yLabel}
-          testID="friend-row"
-        >
-          <View {...a11yHidden()}>{friendRow.face}</View>
-        </Pressable>
-      )}
-      {opener ? (
+      {figure ? (
+        figure(() => setStep(onRemoveFriend ? "record" : "menu"))
+      ) : opener ? (
         <Pressable
           onPress={() => setStep("menu")}
           style={pressDim(styles.opener, menuStyle)}
@@ -185,7 +178,27 @@ export function PlayerMenu({
               </>
             )}
 
-            {step === "record" && <FriendRecord friend={player} />}
+            {step === "record" && (
+              <>
+                <FriendRecord friend={player} />
+                <View style={styles.actions}>
+                  <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => setStep("menu")} testID="player-menu" />
+                  {onInvite && (
+                    <View style={styles.action}>
+                      <MenuButton
+                        label={t("room.invite")}
+                        accessibilityLabel={t("room.inviteA11yLabel", { username })}
+                        haptic="medium"
+                        onPress={() => {
+                          close();
+                          onInvite();
+                        }}
+                      />
+                    </View>
+                  )}
+                </View>
+              </>
+            )}
 
             {step === "remove" && onRemoveFriend && (
               <>
