@@ -27,6 +27,9 @@ export const nameFit = (name: string, room: number, size: number, least = LEAST)
 export const fitStep = (letters: number, room: number, fit: { letter: number; least: number; full: number }): number => stepDown(fitSize(letters, room, fit));
 export const nameStep = (name: string, room: number, size: number, least = LEAST): number => stepDown(nameFit(name, room, size, least));
 
+/** `nameStep` for text set `text` times as large, which is laid over what this gives as it is drawn: larger with it as far as the room goes. */
+export const nameSet = (name: string, room: number, size: number, text: number): number => (text > 1 ? nameFit(name, room, size * text) / text : nameStep(name, room, size));
+
 /** The letters of the wide face a key speaks in, the thin ones and the rest, in shares of their size, and how full words breaking only between them leave two lines. */
 const KEY_WORDS = { thin: 0.34, letter: 0.62, full: 0.82 };
 const THIN = /[ijlrtfI'’ .]/;

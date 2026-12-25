@@ -6,7 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
-import { nameStep, nameFits, nameWidth } from "@/components/nameFit";
+import { nameSet, nameFits, nameWidth } from "@/components/nameFit";
 import { ASIDE_GAP, HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait, PortraitName } from "@/components/parts/Portrait";
@@ -23,6 +23,7 @@ import { useTextRoom } from "@/components/textRoom";
 import { useAuth } from "@/context/AuthContext";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { PROVISIONAL_ROUNDS } from "@/lib/game/rating";
+import { useFontScale } from "@/lib/device/orientation";
 import { useTranslation, type TFn } from "@/lib/i18n";
 import { podiumMetal } from "@/lib/placement";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
@@ -61,10 +62,11 @@ const spoken = (entry: Entry, self: boolean, t: TFn) =>
   t(self ? "ladder.rowSelfA11yLabel" : "ladder.rowA11yLabel", { rank: entry.rank, name: entry.username, rating: entry.rating });
 
 /** A strip's name in the room it has, and whether there is a figure beside it. */
-function stripName(name: string, w: number) {
+function stripName(name: string, w: number, text: number) {
   const bare = w < NARROW ? STRIP_TAKES.narrow : STRIP_TAKES.bare;
-  const faced = nameFits(name, w - STRIP_TAKES.faced);
-  return { faced, room: w - (faced ? STRIP_TAKES.faced : bare), size: { fontSize: nameStep(name, w - (faced ? STRIP_TAKES.faced : bare), FontSize.md) } };
+  const faced = nameFits(name, w - STRIP_TAKES.faced * text);
+  const room = w - (faced ? STRIP_TAKES.faced : bare) * text;
+  return { faced, room, size: { fontSize: nameSet(name, room, FontSize.md, text) } };
 }
 
 /** How high the line about the player's rating is, which holds all of it. */
@@ -143,13 +145,14 @@ function WhatCounts({ me }: { me: RatingDto }) {
 function Mine({ me, rank, name, w }: { me: RatingDto; rank?: number; name: string; w: number }) {
   const { t, tn } = useTranslation();
   const { short, spoken: said } = ratingWords(me, t, tn);
-  const { faced, room, size } = stripName(name, w);
+  const text = Math.max(1, useFontScale());
+  const { faced, room, size } = stripName(name, w, text);
   const close = w < NARROW;
-  const told = rank !== undefined && nameFits(short, room, FontSize.sm);
+  const told = rank !== undefined && nameFits(short, room, FontSize.sm * text);
   return (
     <Strip own testID="ladder-mine" style={styles.strip}>
       <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(rank === undefined ? said : `${rank}. ${said}`)}>
-        <Text style={[styles.rank, close && styles.rankClose, styles.ink]} {...a11yHidden()}>{rank === undefined ? "–" : rank}</Text>
+        <Text style={[styles.rank, close && styles.rankClose, text > 1 && { width: STRIP.place * text }, styles.ink]} {...a11yHidden()}>{rank === undefined ? "–" : rank}</Text>
         {faced && <Avatar name={name} size="sm" />}
         <View style={styles.named} {...a11yHidden()}>
           <Text numberOfLines={1} style={[styles.name, styles.ink, size]}>{name}</Text>
@@ -184,6 +187,7 @@ export function RankingScreen() {
   const boardQuery = useApi(ladderBoards[scope]);
   const meQuery = useApi(queryKey("ratings/me"));
   const text = useTextRoom();
+  const scale = Math.max(1, useFontScale());
   const stripH = useStripH();
 
   const board = boardQuery.data ?? [];
@@ -233,11 +237,11 @@ export function RankingScreen() {
           {rest.slice(0, drawn).map((entry) => {
             const self = entry.userId === user?.id;
             if (self && mine) return <React.Fragment key={entry.userId}>{mine}</React.Fragment>;
-            const { faced, size } = stripName(entry.username, w);
+            const { faced, size } = stripName(entry.username, w, scale);
             return (
               <Strip key={entry.userId} own={self} style={styles.strip}>
                 <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(spoken(entry, self, t))}>
-                  <Text style={[styles.rank, close && styles.rankClose, self && styles.ink]} {...a11yHidden()}>{entry.rank}</Text>
+                  <Text style={[styles.rank, close && styles.rankClose, scale > 1 && { width: STRIP.place * scale }, self && styles.ink]} {...a11yHidden()}>{entry.rank}</Text>
                   {faced && <Avatar name={entry.username} size="sm" />}
                   <Text numberOfLines={1} style={[styles.name, size, self && styles.ink]} {...a11yHidden()}>{entry.username}</Text>
                   <Text style={[styles.rating, close && styles.ratingClose, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>

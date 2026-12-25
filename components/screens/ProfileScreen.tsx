@@ -23,7 +23,7 @@ import { useRoomMode } from "@/components/roomMode";
 import { Strip } from "@/components/parts/Strip";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { MedalWall } from "@/components/profile/MedalWall";
-import { Figured, NoRounds, Statistics } from "@/components/profile/Statistics";
+import { Figured, FIGURE_LARGER, NoRounds, Statistics } from "@/components/profile/Statistics";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
@@ -72,10 +72,10 @@ function RatingKey({ rating, w, h }: { rating?: RatingDto; w: number; h: number 
     <SlabKey label={words ? `${t("ladder.open")}. ${words.spoken}` : t("ladder.open")} onPress={() => router.push("/(online)/leaderboard")} style={{ height: h }}>
       <View style={styles.key}>
         <Ionicons name="trophy-outline" size={IconSize.l} color={Colors.text} {...a11yHidden()} />
-        {rating && <Text style={styles.rating} {...a11yHidden()}>{rating.rating}</Text>}
+        {rating && <Text maxFontSizeMultiplier={FIGURE_LARGER.value} style={styles.rating} {...a11yHidden()}>{rating.rating}</Text>}
         <View style={styles.words} {...a11yHidden()}>
           {!(words && w < SEASON_FROM) && <Text numberOfLines={1} style={styles.strong}>{words ? words.season : t("ladder.open")}</Text>}
-          {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} style={[styles.label, styles.close]}>{words.rounds}</Text>}
+          {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} maxFontSizeMultiplier={FIGURE_LARGER.label} style={[styles.label, styles.close]}>{words.rounds}</Text>}
         </View>
         <More />
       </View>

@@ -32,6 +32,8 @@ const PAD = 4;
 const TRACK_H = TOUCH_TARGET_MIN + PAD;
 /** Where an option has a second line. */
 const DETAILED_H = 62;
+/** Beside a title a track gets no taller than this: its words have no more width to grow in. */
+const VIEWS_TALL = 1.3;
 const KEY_SIDE = 3;
 /** The longest word decides how much more than an equal share an option gets: this much of the difference. */
 const BY_WORDS = 0.62;
@@ -73,8 +75,9 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
     const overTwo = (2 * TWO_LINES_FULL * (widths[i] - 6 * k)) / (label.length * LETTER.line);
     return Math.min(SIZE.word * large, (widths[i] - 6 * k) / (longestWord(label) * LETTER.word), overTwo, detail ? Infinity : (TWO_LINES_TALL * inside) / (2 * LEADING));
   });
-  // The text setting is laid over these again as they are drawn.
-  return { label: stepDown(Math.min(twoLines ? SIZE.wrapped * large : Infinity, ...label) / text), detail: twoLines ? SIZE.detailFloor : stepDown(detail / text), detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
+  // The text setting is laid over these again as they are drawn, and past it the steps are too far apart.
+  const set = text > 1 ? (size: number) => size / text : stepDown;
+  return { label: set(Math.min(twoLines ? SIZE.wrapped * large : Infinity, ...label)), detail: twoLines ? SIZE.detailFloor : set(detail), detailLines: twoLines ? 2 : 1, gap: twoLines ? 0 : DETAIL_GAP };
 }
 
 /** Where each option starts and ends along the track, in shares of it. */
@@ -141,7 +144,7 @@ export function Track<T extends string | number>({
   const [measured, setMeasured] = useState(UNMEASURED);
   const width = given ?? measured;
   const text = Math.max(1, useFontScale());
-  const rowH = givenH ?? text * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
+  const rowH = givenH ?? (views ? Math.min(VIEWS_TALL, text) : text) * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
   const across = columns ?? options.length;
   const height = rowH * Math.ceil(options.length / across);
   const pad = PAD * k;

@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   lying: { flexGrow: 1, flexDirection: "row", gap: COLUMNS_GAP, marginVertical: "auto" },
   column: { gap: Spacing.md },
   side: { flex: 1, gap: Spacing.sm, justifyContent: "space-between" },
-  name: { flexDirection: "row", alignItems: "baseline", gap: Spacing.sm, marginBottom: Spacing.xs },
+  name: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: Spacing.sm, marginBottom: Spacing.xs },
   airy: { marginBottom: Spacing.cosy },
   label: { flexShrink: 1 },
   note: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, color: Enamel.slab.ink },

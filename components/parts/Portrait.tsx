@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
-import { nameStep } from "@/components/nameFit";
+import { nameSet } from "@/components/nameFit";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -10,6 +10,7 @@ import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { Enamel, Font, Motion } from "@/lib/theme";
@@ -134,8 +135,9 @@ export function Portrait({
 
 /** The name of whoever is framed: one line, bare, no wider than `room`. `k` is how much larger than on a phone it is read. */
 export function PortraitName({ name, room, k = 1, size = UNDER_FRAME.name, style }: { name: string; room: number; k?: number; size?: number; style?: StyleProp<TextStyle> }) {
+  const text = useFontScale();
   return (
-    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameStep(name, room / k, size) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]}>
+    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameSet(name, room / k, size, text) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]}>
       {name}
     </Text>
   );

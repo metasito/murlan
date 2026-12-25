@@ -23,12 +23,15 @@ const TALLER = 1.35;
 const KEY_W = 34;
 const VALUE_W = 28;
 
+/** Three stand side by side on a phone: past this a word breaks inside itself. */
+export const FIGURE_LARGER = { value: 1.4, label: 1.4 };
+
 /** A figure over what it counts. */
 export function Figured({ value, label }: { value: string; label: string }) {
   return (
     <View style={styles.figured} {...a11yHidden()}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.value}>{value}</Text>
-      <Text numberOfLines={2} style={styles.label}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={FIGURE_LARGER.value} style={styles.value}>{value}</Text>
+      <Text numberOfLines={2} maxFontSizeMultiplier={FIGURE_LARGER.label} style={styles.label}>{label}</Text>
     </View>
   );
 }
