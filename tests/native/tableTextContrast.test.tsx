@@ -543,7 +543,6 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/SettingsRow.tsx:styles.label": { gradient: [Enamel.track.foot, Enamel.track.foot] },
   "components/SettingsRow.tsx:styles.hint": { gradient: [Enamel.track.foot, Enamel.track.foot] },
   "components/table/settingsSheet.tsx:sheetStyles.title": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.foot": { gradient: SHEET },
   "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: [Enamel.redOff.face, Enamel.redOff.face] },
 };
 

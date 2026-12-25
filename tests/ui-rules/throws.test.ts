@@ -71,14 +71,14 @@ describe("readThrownPlay", () => {
       readThrownPlay({ combo: PAIR, playedBy: 1 }, layout, { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) }, undefined, new Map([["right", () => ({ lift, low: 0 })]])).from[0]!;
     assert.deepEqual(from(0), read(players, 1).from[0]);
     const held = handCountOf(players[1]!);
-    const middle = (lift: number) => fanPoint({ dx: 0, dy: 0 }, "right", layout.scale, held, { lift, low: 0 }).y;
+    const middle = (lift: number) => fanPoint({ dx: 0, dy: 0 }, "right", layout.scale, held, { lift, low: 0 }, PAIR.cards.length).y;
     assert.ok(Math.abs(from(1).y - from(0).y) > 0.05, "a hand held up throws from where it is drawn at rest");
     assert.ok(Math.abs(from(1).y - from(0).y - (middle(1) - middle(0))) < 1e-9, "a throw leaves from beside the hand held up");
     assert.ok(Math.abs(from(1).x - from(0).x) < 1);
   });
 
   const ringFromPile = (thrown: ReturnType<typeof read>, count: number) => {
-    const fan = fanPoint({ dx: 0, dy: 0 }, thrown.dir as "top" | "left" | "right", 1, count);
+    const fan = fanPoint({ dx: 0, dy: 0 }, thrown.dir as "top" | "left" | "right", 1, count, undefined, thrown.cards.length);
     return { x: thrown.from[0]!.x - fan.x, y: thrown.from[0]!.y - fan.y };
   };
   const samePlace = (a: { x: number; y: number }, b: { x: number; y: number }, what: string) =>

@@ -88,9 +88,14 @@ const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };
 /** The closed pill's words: the viewer's place once anybody has points, theirs and what they race to; two teams' points, theirs first; or its title where they hold no seat. */
 export function pillSays(mine: { place: number | null; total: number; target: number; them?: number } | undefined, brief: boolean, t: ReturnType<typeof useTranslation>["t"]): { place: string | null; total: number; of: string } | string {
   if (!mine) return t("scorePill.standings");
-  if (mine.them !== undefined) return { place: t("scorePill.us"), total: mine.total, of: brief ? ` – ${mine.them}` : `  ${t("scorePill.them", { points: mine.them })}` };
+  if (mine.them !== undefined) return { place: t("scorePill.us"), total: mine.total, of: brief ? ` – ${mine.them}` : `  ${t("scorePill.them")} ${mine.them}` };
   const position = mine.place === null ? null : positionLabel(mine.place, t);
   return { place: position !== null && !brief ? t("scorePill.place", { position }) : position, total: mine.total, of: brief ? `/${mine.target}` : t("scorePill.of", { target: mine.target }) };
+}
+
+/** A row's name on the table: a team is ours or theirs, as the closed pill calls it, and has its label only for whoever plays in neither. */
+export function standingName(row: PillRow, standings: PillStandings, t: ReturnType<typeof useTranslation>["t"]): string {
+  return standings.teams && standings.mine ? t(row.mine ? "scorePill.us" : "scorePill.them") : pillRowName(row, standings.teams, t);
 }
 
 /** Whether some row was paid points, for which the panel keeps a column. */
@@ -101,7 +106,7 @@ export function usePillNeeds(standings: PillStandings | undefined) {
   const { t, locale } = useTranslation();
   if (!standings) return null;
   return {
-    name: Math.max(...standings.rows.map((row) => rowNameNeed(pillRowName(row, standings.teams, t), locale, PixelRatio.getFontScale()))),
+    name: Math.max(...standings.rows.map((row) => rowNameNeed(standingName(row, standings, t), locale, PixelRatio.getFontScale()))),
     figures: standings.teams ? 2 : 1,
     gains: pillGains(standings),
   };
@@ -113,7 +118,7 @@ type Translate = ReturnType<typeof useTranslation>;
 export function standingsSpoken(standings: PillStandings, t: Translate["t"], tn: Translate["tn"]): string {
   return [
     t("scorePill.standings"),
-    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { position: positionLabel(row.place, t), name: pillRowName(row, standings.teams, t) })),
+    ...standings.rows.map((row) => tn("scorePill.a11yRow", row.total, { position: positionLabel(row.place, t), name: standingName(row, standings, t) })),
   ].join(" ");
 }
 
@@ -238,7 +243,7 @@ export function ScorePill({
 
   const measured = (word: keyof PillWords) => (e: LayoutChangeEvent) => onWord(word, e.nativeEvent.layout.width);
 
-  const nameOf = (row: PillRow) => pillRowName(row, standings.teams, t);
+  const nameOf = (row: PillRow) => standingName(row, standings, t);
   const mine = standings.mine;
   const label = mine
     ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })

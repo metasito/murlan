@@ -107,10 +107,10 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
       : { room: { x: anchors.right.x - inboard - w, y: sidesY, w, h: lineH }, across: "flex-end", down: "center", named: null, tail: "right", ...set };
   }
 
-  // Two lines stand in a low corner by the air round them.
+  // One line stands clear of PASSA; two stand in a low corner by the air round them.
   const room = ownRoom(layout, watching);
   const air = Math.max(0, Math.min(padY, (room.h - 2 * lineHeight) / 2));
-  return { room, across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: "flex-end", named: watching ? "over" : null, tail: null, padX: Spacing.xs, padY: air, grows: 1 };
+  return { room, across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: "center", named: watching ? "over" : null, tail: null, padX: Spacing.xs, padY: air, grows: 1 };
 }
 
 export interface ReactionPlace {

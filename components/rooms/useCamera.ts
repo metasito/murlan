@@ -4,7 +4,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { router, type Href } from "expo-router";
 import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { awaitReturn, backHome, diveToTable, land, takeRise, type RoomDraft } from "@/components/rooms/flightPlan";
+import { awaitReturn, backHome, diveToTable, land, rises, takeRise, type RoomDraft } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { useSystemBack } from "@/lib/useBackGuard";
@@ -28,8 +28,9 @@ type Trip = { mode: HomeMode; way: "in" } | { mode: HomeMode; way: "out"; draft:
 export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeMode) => void) {
   const reduceMotion = usePrefersReducedMotion();
   const clock = useOwnedValue(0);
-  const heading = useOwnedValue<1 | -1>(1);
-  const to = useOwnedValue<Bound>("room");
+  const [under] = useState(() => !reduceMotion && rises());
+  const heading = useOwnedValue<1 | -1>(under ? -1 : 1);
+  const to = useOwnedValue<Bound>(under ? "table" : "room");
   const [flight] = useState<Flight>(() => ({ clock, heading, to }));
   const [trip, setTrip] = useState<Trip | null>(null);
   /** Whose card the camera goes through, to a table or up from one. */
@@ -95,7 +96,8 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   }, [focused, way]);
   // Not for a change of focus alone: a page has home fly with it (components/pageFlight.ts).
   useEffect(() => {
-    if (way || passing) return;
+    // Not over a rise home has still to take: a home just opened is told that it is looked at a render later.
+    if (way || passing || rises()) return;
     heading.set(1);
     clock.set(0);
   }, [clock, heading, passing, way]);

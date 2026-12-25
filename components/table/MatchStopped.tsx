@@ -8,6 +8,7 @@ import { GoldButton } from "@/components/parts/GoldButton";
 import { Portrait } from "@/components/parts/Portrait";
 import { Sunk } from "@/components/parts/Track";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
+import { pastPhone } from "@/components/seatLayout";
 import { useTableNotice } from "@/context/NotificationContext";
 import { A11yStatus, a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -17,7 +18,7 @@ import { Enamel, Font, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
 import { TableText } from "./TableText";
 import { tableFontSize, tableScale } from "@/components/cardFaceModel";
 
-const PAGE = { frame: 104, apart: 16, tall: 0.42, text: 20, line: 26, words: 620, key: { w: 260, h: 52, text: 20 }, under: 22, side: 24, corner: 0.092, empty: 0.5, dealt: 60 } as const;
+const PAGE = { frame: 104, apart: 16, cloth: 0.63, clear: 12, text: 20, line: 26, words: 620, key: { w: 260, h: 52, text: 20 }, under: 14, side: 24, corner: 0.092, empty: 0.5, dealt: 60 } as const;
 
 /** A match that ends with nothing counted: in its own room, who sat at it with the place of whoever went left empty, why it ends, and the way home. */
 export function MatchStopped({ seats, gone, sentence, onHome }: { seats: readonly AtTable[]; /** The place left empty. */ gone: number | null; sentence: string; onHome: () => void }) {
@@ -32,15 +33,19 @@ export function MatchStopped({ seats, gone, sentence, onHome }: { seats: readonl
   }, [notice, take]);
   const k = tableScale({ width, height });
   const room = width - insets.left - insets.right - 2 * PAGE.side;
-  const w = Math.min(PAGE.frame * k, (room - PAGE.apart * (seats.length - 1)) / seats.length, (height * PAGE.tall) / FRAME_TALL);
+  const u = pastPhone(k);
+  const keyH = Math.max(TOUCH_TARGET_MIN, PAGE.key.h * u);
+  // Everything stands on the room's cloth, which is this much of its height, and nothing on its rim.
+  const tall = height * PAGE.cloth - 2 * PAGE.clear - keyH - (2 * PAGE.under + PAGE.line) * u;
+  const w = Math.min(PAGE.frame * k, (room - PAGE.apart * (seats.length - 1)) / seats.length, tall / FRAME_TALL);
   const looks = figuresAt(seats);
-  // Not `Lands`: on the web a keyframe leaves what it moved pinned to where it stood, out of a page that changes its size.
+  // Never a `Keyframe`: on the web it leaves what it moved pinned to where it stood, out of a page that changes its size.
   const arrives = (delay: number) => FadeInDown.duration(Motion.duration.shift).delay(delay);
   return (
     <View testID="match-stopped" style={styles.page}>
       <RoomBackdrop />
       <A11yStatus label={sentence} role="alert" live="assertive" />
-      <View style={[styles.stage, { gap: PAGE.under * k, paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: PAGE.side }]}>
+      <View style={[styles.stage, { gap: PAGE.under * u, paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: PAGE.side }]}>
         <View {...a11yHidden()} style={[styles.row, { gap: PAGE.apart * k }]}>
           {seats.map((seat, i) => (
             <Animated.View key={i} entering={reduceMotion ? undefined : arrives(i * PAGE.dealt)}>
@@ -54,9 +59,9 @@ export function MatchStopped({ seats, gone, sentence, onHome }: { seats: readonl
             </Animated.View>
           ))}
         </View>
-        <TableText {...a11yHidden()} style={[styles.sentence, { maxWidth: PAGE.words * k, fontSize: tableFontSize(PAGE.text, k), lineHeight: PAGE.line * k }]}>{sentence}</TableText>
+        <TableText {...a11yHidden()} style={[styles.sentence, { maxWidth: PAGE.words * u, fontSize: tableFontSize(PAGE.text, u), lineHeight: PAGE.line * u }]}>{sentence}</TableText>
         <Animated.View entering={reduceMotion ? undefined : arrives(Motion.duration.shift)}>
-          <GoldButton testID="btn-home" text={t("common.backToMenu")} size={PAGE.key.text * k} k={k} onPress={onHome} style={{ minWidth: PAGE.key.w * k, height: Math.max(TOUCH_TARGET_MIN, PAGE.key.h * k) }} />
+          <GoldButton testID="btn-home" text={t("common.backToMenu")} size={PAGE.key.text * u} k={u} onPress={onHome} style={{ minWidth: PAGE.key.w * u, height: keyH }} />
         </Animated.View>
       </View>
     </View>
