@@ -25,6 +25,7 @@ export async function untilSkiaFelt(page: Page, timeout = 60_000): Promise<void>
 
 /**
  * In the page: the table's cloth is painted, whether the felt's own canvas draws it or pictures do.
+ * A picture that fails to load is taken out of the page, so one that covers the cloth is asked for.
  * Needs the trace running. The software fallback felt is not the table a player sees, so it never counts.
  */
 const CLOTH_PAINTED = () => {
@@ -32,8 +33,13 @@ const CLOTH_PAINTED = () => {
   const cloth = document.querySelector('[data-testid="table-felt"]');
   if (!frame || !cloth || frame.felt === "fallback") return false;
   if (frame.felt === "skia") return true;
+  const room = cloth.getBoundingClientRect();
   const pictures = [...cloth.querySelectorAll("img")];
-  return pictures.length > 0 && pictures.every((p) => p.complete && p.naturalWidth > 0);
+  const covers = (p: Element) => {
+    const at = p.getBoundingClientRect();
+    return at.left <= room.left + 1 && at.top <= room.top + 1 && at.right >= room.right - 1 && at.bottom >= room.bottom - 1;
+  };
+  return pictures.some(covers) && pictures.every((p) => p.complete && p.naturalWidth > 0);
 };
 
 /** Whether a canvas draws the cloth, rather than pictures. */
