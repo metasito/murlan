@@ -19,6 +19,7 @@ import { flownOut, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
 import { Room } from "@/components/parts/Room";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { useSettingsDoor } from "@/components/useSettingsDoor";
 import { lastWay } from "@/components/rooms/flightPlan";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
@@ -143,7 +144,8 @@ export default function HomeScreen() {
   const layout = tallHome(homeLayout({ width, height }, insets), tall);
   const [linksTall, setLinksTall] = useState(0);
   const friendRequests = useFriendRequestCount();
-  const [settingsVisible, setSettingsVisible] = useState(false);
+  const settings = useSettingsDoor();
+  const settingsVisible = settings.visible;
   const [activeRoom, setActiveRoom] = useState(false);
   const [chosen, setChosen] = useState<HomeMode | null>(lastWay);
   // Re-read on focus rather than from a context: `OnlineGameContext` holds the
@@ -259,10 +261,10 @@ export default function HomeScreen() {
   }, turn);
   const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
   useStandsUnderPages(menu.front, flight);
-  const closeSettings = (then?: () => void) =>
+  const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
-      setSettingsVisible(false);
-      then?.();
+      settings.leave();
+      router.push(to);
     });
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
@@ -431,7 +433,7 @@ export default function HomeScreen() {
               onFriends={() => router.push("/(online)/friends")}
               onRanking={() => router.push("/(online)/leaderboard")}
               onRules={() => router.push("/rules")}
-              onSettings={() => setSettingsVisible(true)}
+              onSettings={settings.open}
             />
           </Animated.View>
         </Animated.View>
@@ -458,8 +460,8 @@ export default function HomeScreen() {
       <SettingsSlot
         visible={settingsVisible}
         room={menu.front}
-        onClose={() => closeSettings()}
-        onRules={() => closeSettings(() => router.push("/rules"))}
+        onClose={() => flownOut(settings.shut)}
+        onLeave={leaveSettings}
       />
     </View>
   );

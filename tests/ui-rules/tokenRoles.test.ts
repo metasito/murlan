@@ -143,6 +143,8 @@ const SMALL_MARKS: Record<string, string> = {
   "app/index.tsx": "the mark of a build that is not a player's, and how small a long name in the title may get",
   "components/HomeLinks.tsx": "the count on a link's badge",
   "components/ReactionLayer.tsx": "the table's own scale",
+  "components/nameFit.ts": "the last step a long name goes down to before it is cut",
+  "components/parts/Track.tsx": "the second line of a choice whose first takes two",
   "components/phrasePlaces.ts": "the table's own scale",
   "components/trayPlace.ts": "the table's own scale",
 };

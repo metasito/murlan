@@ -5,14 +5,16 @@
 // no matches at all must not be shown a panel about matches.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 
+let mockAsked: { view?: string } = {};
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), push: jest.fn(), replace: jest.fn() },
   useRouter: () => ({ back: jest.fn(), push: jest.fn(), replace: jest.fn() }),
-  useLocalSearchParams: () => ({}),
+  useLocalSearchParams: () => mockAsked,
+  useIsFocused: () => true,
 }));
 
 import React from 'react';
-import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import type { TranslationKey, TranslationParams } from '@/shared/i18n';
 import * as i18n from '@/lib/i18n';
@@ -47,7 +49,6 @@ const match = (id: string, daysAgo: number, placement: number, playerCount = 4) 
 });
 
 type View = Awaited<ReturnType<typeof renderApp>>;
-const openEarned = (view: View) => fireEvent.press(view.getByRole('tab', { name: t('profile.achievementsTitle') }));
 /** The account is looked after in the settings, which the profile leads to. */
 const openAccount = async (view: View, door: 'profile.accountDoor' | 'profile.verifyEmailTitle' | 'profile.addEmailTitle' = 'profile.accountDoor') => {
   if (door === 'profile.accountDoor') await fireEvent.press(view.getByTestId('btn-rename'));
@@ -87,6 +88,7 @@ async function show(history: unknown[]) {
 
 beforeEach(() => {
   user = { id: 'u1', username: 'Ana' };
+  mockAsked = {};
   route('POST', '/api/auth/change-password', { body: { ok: true } });
   route('POST', '/api/auth/resend-verification', { body: { ok: true } });
 });
@@ -100,26 +102,36 @@ describe('the profile trend panels', () => {
     const view = await show([match('a', 1, 1), match('b', 2, 3), match('c', 3, 2)]);
     // The sample is named rather than implied — three matches is three, not "recent".
     expect(view.getByText(t('profile.formSampleNote_other', { count: 3 }), { includeHiddenElements: true })).toBeTruthy();
-    await openEarned(view);
-    expect(view.getByText(t('profile.formDistributionLabel'))).toBeTruthy();
+    const { router } = require('expo-router') as { router: { push: jest.Mock } };
+    await fireEvent.press(view.getByTestId('profile-known'));
+    expect(router.push).toHaveBeenLastCalledWith({ pathname: '/profile', params: { view: 'numbers' } });
+    await view.unmount();
+    mockAsked = { view: 'numbers' };
+    const numbers = await show([match('a', 1, 1), match('b', 2, 3), match('c', 3, 2)]);
+    expect(numbers.getByText(t('profile.formDistributionLabel'))).toBeTruthy();
+    await numbers.unmount();
   });
 
   // The floor: everything above would pass just as well if the panel rendered
   // unconditionally, which is exactly the empty-chart-with-axes this must avoid.
   it('are absent entirely for a player with no matches', async () => {
     const view = await show([]);
-    expect(view.queryByTestId('profile-form')).toBeNull();
-    await openEarned(view);
-    expect(view.queryByText(t('profile.formDistributionLabel'))).toBeNull();
+    expect(view.getByText(t('profile.statsEmptyTitle'), { includeHiddenElements: true })).toBeTruthy();
+    expect(view.queryByTestId('profile-known')).toBeNull();
+    await view.unmount();
+    mockAsked = { view: 'numbers' };
+    const numbers = await show([]);
+    expect(numbers.queryByText(t('profile.formDistributionLabel'))).toBeNull();
+    await numbers.unmount();
   });
 
   it('split by table size, so one strong seat count is visible', async () => {
+    mockAsked = { view: 'numbers' };
     const view = await show([
       match('a', 1, 1, 3),
       match('b', 2, 2, 3),
       match('c', 3, 4, 4),
     ]);
-    await openEarned(view);
 
     expect(view.getByText(t('profile.formByPlayersLabel'))).toBeTruthy();
     expect(view.getByLabelText(t('profile.formPlacementRowA11yLabel_other', {
@@ -135,6 +147,7 @@ describe('the account controls', () => {
     const { router } = require('expo-router') as { router: { push: jest.Mock } };
     const view = await show([match('m1', 0, 1)]);
     await openAccount(view);
+    await fireEvent.press(view.getByRole('tab', { name: t('settings.viewHelp') }));
     await fireEvent.press(view.getByTestId('home-how-to-play'));
     expect(router.push).toHaveBeenLastCalledWith('/rules');
     await view.unmount();
@@ -205,7 +218,7 @@ describe('the account controls', () => {
     user = { id: 'u1', username: 'Ana', email: null };
     const view = await show([]);
     await openAccount(view, 'profile.addEmailTitle');
-    await fireEvent.press(view.getByRole('button', { name: `Ana. ${t('profile.addEmailTitle')}` }));
+    await fireEvent.press(within(view.getByTestId('settings-scroll')).getByRole('button', { name: t('profile.addEmailTitle') }));
     await fireEvent.changeText(view.getByTestId('input-add-email'), 'ana@example.test');
     const saves = view.getAllByLabelText(t('common.save'));
     await fireEvent.press(saves[saves.length - 1]);
@@ -229,7 +242,7 @@ describe('the account controls', () => {
     jest.spyOn(i18n, 'getLocale').mockReturnValue('it');
     const view = await show([]);
     await openAccount(view, 'profile.verifyEmailTitle');
-    await fireEvent.press(view.getByRole('button', { name: `Ana. ${t('profile.verifyEmailTitle')}` }));
+    await fireEvent.press(within(view.getByTestId('settings-scroll')).getByRole('button', { name: t('profile.verifyEmailTitle') }));
     await act(async () => {
       fireEvent.press(view.getByLabelText(t('profile.verifyEmailResend')));
     });

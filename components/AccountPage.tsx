@@ -1,10 +1,10 @@
-import React, { useEffect, useState, type ReactNode, type Ref } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
+import React, { useEffect, useState, type ComponentProps, type ReactNode, type Ref } from "react";
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { FormField, fieldStyles } from "@/components/FormField";
+import { FieldInput, FormField } from "@/components/FormField";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { MenuLayout } from "@/components/MenuLayout";
-import { ASIDE_GAP, usePage, type Page } from "@/components/pageFrame";
+import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Comes } from "@/components/PageRoom";
 import type { Mood } from "@/components/parts/Eyes";
 import { JESTER } from "@/components/parts/figureModel";
@@ -12,12 +12,16 @@ import { frameWidth } from "@/components/parts/Frame";
 import { Mark } from "@/components/parts/Note";
 import { Portrait } from "@/components/parts/Portrait";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { useTextRoom } from "@/components/textRoom";
 import { a11yGroup, a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, FontSize, Hold, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
 const COLUMN = { one: 400, two: 540 };
-const FACE_UPRIGHT = 84;
+/** Upright the face stands over the form as large as that leaves it, and only on a short window beside the words. */
+const FACE_UPRIGHT = { beside: 84, over: 110 };
+/** What a form of two fields takes with its words and keys, and one of three. */
+const FORM_H = { two: 290, three: 390 };
 /** A page lying down this low has its keys, and a form of three fields or more its fields, beside each other. */
 const LOW = 270;
 const LINE_H = 24;
@@ -38,17 +42,20 @@ function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {
  * Every screen about an account: whose it is, large, and beside them in the room itself what is asked, in one column.
  * `words` is what the figure says about it, `failed` or `done` what just came of the whole form, in its place, and `lines` what those may come to, so that nothing moves as they change; `wide` a column with room for two fields side by side.
  */
-export function AccountPage({ title, tabs, room, name = "", mood, words, failed, done, alert = false, lines = 1, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; failed?: string | null; done?: string | null; /** The words are why the form was refused. */ alert?: boolean; lines?: number; wide?: boolean; children: ReactNode }) {
+export function AccountPage({ title, tabs, room, name = "", mood, words, failed, done, alert = false, lines = 1, three = false, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; failed?: string | null; done?: string | null; /** The words are why the form was refused. */ alert?: boolean; lines?: number; /** The form has three fields. */ three?: boolean; wide?: boolean; children: ReactNode }) {
   const page = usePage();
-  const { lying, spare } = page;
+  const { lying, spare, w, h } = page;
+  const text = useTextRoom();
+  const over = frameWidth({ w, h: h - (tabs ? HEADER_TABS_H : 0) }, (three ? FORM_H.three : FORM_H.two) * text);
+  const large = !lying && over >= FACE_UPRIGHT.over;
   const news = failed || done;
   const told = news || words;
   const refused = alert || !!failed;
   const said = told !== undefined && (
-    <View style={[styles.says, { minHeight: lines * LINE_H }, !lying && styles.wordsBeside]}>
-      <View style={styles.news}>
+    <View style={[styles.says, { minHeight: lines * LINE_H }, !lying && !large && styles.wordsBeside]}>
+      <View style={[styles.news, large && styles.newsUnder]}>
         {news && <View style={styles.mark}><Mark of={failed ? "failed" : "done"} /></View>}
-        <Text testID={failed ? "form-error" : undefined} style={styles.words} accessibilityRole={refused ? "alert" : undefined} accessibilityLiveRegion={refused || news ? "polite" : undefined}>{told}</Text>
+        <Text testID={failed ? "form-error" : undefined} style={[styles.words, large && styles.wordsUnder]} accessibilityRole={refused ? "alert" : undefined} accessibilityLiveRegion={refused || news ? "polite" : undefined}>{told}</Text>
       </View>
     </View>
   );
@@ -60,8 +67,8 @@ export function AccountPage({ title, tabs, room, name = "", mood, words, failed,
         ) : null}
         <Comes beat="board" style={[styles.column, { maxWidth: wide ? COLUMN.two : COLUMN.one }, !lying && styles.columnUpright]}>
           {lying ? said : (
-            <View style={styles.introduced}>
-              <Face name={name} mood={mood} w={FACE_UPRIGHT} />
+            <View style={large ? styles.standing : styles.introduced}>
+              <Face name={name} mood={mood} w={large ? over : FACE_UPRIGHT.beside} />
               {said}
             </View>
           )}
@@ -92,7 +99,7 @@ export function AccountKeys({ children }: { children: ReactNode }) {
 }
 
 /** A password, unseen until its eye is pressed. */
-export function PasswordField({ label, hint, error, refused, errorTestID, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; refused?: string; errorTestID?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<TextInputProps, "style" | "secureTextEntry" | "accessibilityLabel">) {
+export function PasswordField({ label, hint, error, refused, errorTestID, invalid, ref, onSeen, ...input }: { label: string; hint?: string; error?: string; refused?: string; errorTestID?: string; invalid: boolean; ref?: Ref<TextInputInstance>; /** Whether it is being typed unseen. */ onSeen?: (unseen: boolean) => void } & Omit<ComponentProps<typeof FieldInput>, "style" | "secureTextEntry" | "accessibilityLabel">) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -103,12 +110,11 @@ export function PasswordField({ label, hint, error, refused, errorTestID, invali
   };
   return (
     <FormField label={label} icon="lock-closed-outline" error={error} refused={refused} errorTestID={errorTestID}>
-      <TextInput
+      <FieldInput
         autoCapitalize="none"
         returnKeyType="done"
         {...input}
         ref={ref}
-        style={fieldStyles.labelled}
         secureTextEntry={!shown}
         accessibilityLabel={label}
         {...spoken.props}
@@ -143,7 +149,10 @@ const styles = StyleSheet.create({
   column: { flexGrow: 1, flexShrink: 1, gap: Spacing.sm },
   columnUpright: { flexGrow: 0, width: "100%", alignSelf: "center" },
   introduced: { flexDirection: "row", alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
+  standing: { alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },
+  wordsUnder: { textAlign: "center" },
   news: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
+  newsUnder: { justifyContent: "center" },
   /** As tall as a line, so that nothing moves as it comes. */
   mark: { height: LINE_H, justifyContent: "center" },
   words: { flexShrink: 1, fontFamily: Font.title, fontSize: FontSize.lg, lineHeight: LINE_H, color: Menu.words },

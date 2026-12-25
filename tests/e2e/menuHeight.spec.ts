@@ -342,13 +342,20 @@ for (const locale of LOCALES) {
       await button(page, say("home.settingsA11yLabel")).click();
       await page.getByRole("tab", { name: say("settings.viewHelp") }).waitFor();
       await look(`${who}, settings`);
+      await page.getByRole("tab", { name: say("settings.viewAccount") }).click();
+      await look(`${who}, account`);
       await page.getByRole("tab", { name: say("settings.viewHelp") }).click();
-      await look(`${who}, help and account`);
+      await look(`${who}, help`);
       await button(page, say("settings.reportBug")).click();
       await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor();
       await look(`${who}, report`);
       await page.goto("/profile");
-      if (who === "signed in") await page.getByRole("tab", { name: say("home.customize") }).click();
+      if (who === "signed in") {
+        await page.getByRole("tab", { name: say("profile.achievementsTitle") }).click();
+        await page.getByTestId("profile-achievements").waitFor();
+        await look(`${who}, medals`);
+        await page.getByRole("tab", { name: say("home.customize") }).click();
+      }
       await page.getByTestId("profile-look").waitFor();
       await look(`${who}, personalise`);
     };

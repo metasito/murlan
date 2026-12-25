@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { openApp, registerNewAccount, uniqueUsername } from "./navigation";
 import { atRest, settled } from "./settle";
 import { drawnOverlaps } from "./drawnOverlaps";
+import { ACHIEVEMENTS } from "../../../lib/achievements.ts";
 import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../../lib/storageKeys.ts";
 import { USERNAME_MAX } from "../../../shared/username.ts";
 import { en } from "../../../locales/en.ts";
@@ -75,7 +76,7 @@ const FULL: [RegExp, unknown][] = [
   [/\/api\/ratings\/me/, { rating: 1187, rounds: 41, rank: 14, provisional: false, season: "2026-01" }],
   [/\/api\/stats\/history/, [1, 2, 3].map((i) => ({ ...FINISHED, id: `h${i}`, participants: [1, 2, 3].map((n) => ({ name: LONG(n), bot: false, userId: `f${n}` })), replayId: "r1", ratingDelta: 8 }))],
   [/\/api\/stats\/me/, { ...STATS, roundsPlayed: 1280, roundsWon: 512, bombsPlayed: 230 }],
-  [/\/api\/stats\/achievements/, ["first_win", "runner_up"].map((id) => ({ id, unlockedAt: ago(90) }))],
+  [/\/api\/stats\/achievements/, ACHIEVEMENTS.map(({ id, nameKey, descKey }, i) => ({ id, nameKey, descKey, unlocked: i < 2, unlockedAt: i < 2 ? ago(90) : null }))],
 ];
 
 export const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
@@ -94,6 +95,7 @@ export const PLAYER_PLACES: Place[] = [
   ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
   ["profile, goals", async (page, say) => { await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
+  ["profile, numbers", (page) => page.goto("/profile?view=numbers")],
   ["history", (page) => page.goto("/history")],
 ];
 /** The rules and lesson, the settings, and the way to a table with friends. */
@@ -105,7 +107,8 @@ export const GUIDE_AND_ROOM_PLACES: Place[] = [
   ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "pair"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
   ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "exchange"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
-  ["settings, help and account", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
+  ["settings, account", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewAccount") }).click(); }],
+  ["settings, help", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
   ["hub", (page) => page.goto("/(online)")],
   ["waiting room", async (page, say) => { await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
   ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],

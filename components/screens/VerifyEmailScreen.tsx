@@ -1,16 +1,15 @@
 import React, { useState } from "react";
-import { TextInput, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { leaveScreen } from "@/lib/goHome";
 import { AccountKeys, AccountPage, AccountSaid } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
-import { EmailInput, FormField, FormLink, fieldStyles } from "@/components/FormField";
+import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { useAuth } from "@/context/AuthContext";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
 import { useFormErrors } from "@/lib/useFormErrors";
-import { Colors } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 
 /**
@@ -100,12 +99,11 @@ export function VerifyEmailScreen() {
         />
       </FormField>
       <FormField label={t("verifyEmail.codeLabel")} icon="key-outline" error={errors.fields.code}>
-        <TextInput
-          style={[fieldStyles.labelled, styles.code]}
+        <FieldInput
+          style={styles.code}
           value={code}
           onChangeText={(v) => { setCode(v); errors.dismiss(); }}
           placeholder={t("verifyEmail.codePlaceholder")}
-          placeholderTextColor={Colors.textMuted}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="number-pad"

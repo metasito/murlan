@@ -1,6 +1,6 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import { Platform } from 'react-native';
-import { cardShadow, CardShadow, makeLayeredShadow, makeShadow, Shadow } from '@/lib/theme';
+import { cardEdge, cardShadow, CardShadow, Enamel, enamelEdge, makeLayeredShadow, makeShadow, Shadow } from '@/lib/theme';
 
 /** Every way a card is drawn (`CardView`), each in two shadows; a `Shadow` token takes one, through the same `boxShadow` path. */
 const LAYERED = ['face', 'back', 'lifted', 'held'] as const;
@@ -26,6 +26,16 @@ function layersOf(kind: Kind): { offsetY: number; radius: number; opacity: numbe
     return { offsetY: Number(offsetY), radius: Number(radius), opacity: Number(opacity) };
   });
 }
+
+describe('a piece of enamel stands on its side everywhere', () => {
+  it('in its shadow, and in one plain line where a shadow is not drawn', () => {
+    for (const of of ['slab', 'gold', 'ivory'] as const) {
+      expect(withAndroidVersion(28, () => enamelEdge(of, 2))).toEqual({ boxShadow: expect.stringContaining(`0px 6px 0px ${Enamel[of].side}`) });
+      expect(withAndroidVersion(26, () => enamelEdge(of, 2))).toEqual({ borderBottomWidth: 6, borderBottomColor: Enamel[of].side });
+    }
+    expect(withAndroidVersion(26, () => cardEdge('0px 1px 2px #000000'))).toMatchObject({ borderBottomWidth: 1 });
+  });
+});
 
 describe('Shadow is platform-aware', () => {
   it('runs under a native platform', () => {

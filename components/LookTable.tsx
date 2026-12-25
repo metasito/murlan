@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
-import { CardView } from "@/components/CardView";
-import { CARD_BACK_W, cardRadius } from "@/components/cardFaceModel";
+import { LookBack } from "@/components/LookBack";
 import { boxStyle } from "@/components/boxStyle";
-import { BY_MODE, CLOTHS, LookPicker, STAND_IN } from "@/components/LookPicker";
+import { BY_MODE, CLOTHS, LookPicker } from "@/components/LookPicker";
 import { lean, lookPlaces, type LookPlaces } from "@/components/lookPlaces";
 import { fitSize } from "@/components/nameFit";
 import type { Page } from "@/components/pageFrame";
@@ -36,15 +35,6 @@ const SPREADS = Easing.inOut(Easing.quad);
 /** How the chosen back lies, and how high it comes over the cloth on the way there. */
 const LIES = -6;
 const LIFT = 0.16;
-
-/** The backs sharp at the size they lie here, over the table's own until they have come. No other page asks for them. */
-const LARGE: Record<CardBackId, () => number> = {
-  smeraldo: () => require("../assets/images/cards/large/back_smeraldo.webp") as number,
-  oro: () => require("../assets/images/cards/large/back_oro.webp") as number,
-  rubino: () => require("../assets/images/cards/large/back_rubino.webp") as number,
-  zaffiro: () => require("../assets/images/cards/large/back_zaffiro.webp") as number,
-  inchiostro: () => require("../assets/images/cards/large/back_inchiostro.webp") as number,
-};
 
 /** Whether all of it stands in the page, and nothing has to scroll. */
 export const lookFits = (page: Page, text: number) => places(page, text).h <= page.h;
@@ -146,8 +136,7 @@ function Lying({ back, thrown, at }: { back: CardBackId; thrown: boolean; at: Lo
   });
   return (
     <Animated.View style={[styles.at, { left: chosen.x, top: chosen.y }, pose]}>
-      <CardView card={STAND_IN} faceDown backId={back} scale={chosen.w / CARD_BACK_W(1)} decorative />
-      <Image source={LARGE[back]()} resizeMode="stretch" fadeDuration={0} style={[styles.large, { borderRadius: cardRadius(chosen.w) }]} {...a11yHidden()} />
+      <LookBack back={back} w={chosen.w} />
     </Animated.View>
   );
 }
@@ -181,7 +170,6 @@ const styles = StyleSheet.create({
   named: { justifyContent: "center" },
   over: { alignItems: "center" },
   name: { fontFamily: Font.display, color: Menu.words },
-  large: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
   what: { ...Type.body, color: Menu.words },
   spot: { overflow: "hidden" },
 });

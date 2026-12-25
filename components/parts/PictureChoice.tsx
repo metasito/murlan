@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
+import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -21,6 +22,7 @@ export function PictureChoice({ label, selected, onPress, style, filled = false,
       }}
       {...a11yState({ role: "radio", selected })}
       {...a11yRoving(selected)}
+      {...IS_KEY}
       accessibilityLabel={label}
       style={[styles.choice, style]}
     >

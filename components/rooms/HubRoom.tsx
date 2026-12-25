@@ -77,7 +77,7 @@ export function HubRoom({
   const large = Math.max(1, k);
   const home = flight && homeLayout(window, insets);
   const me = useAuth().user?.username ?? "";
-  const { maxPlayers, gameMode, desc } = QUICK_MODES[table];
+  const { maxPlayers, gameMode } = QUICK_MODES[table];
   const teams = gameMode === "teams";
   const { thing } = create;
   const w = Math.min(thing.h / CARD_TALL, (thing.w - (SEATS - 1) * LEAST_GAP * k) / SEATS);
