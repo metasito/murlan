@@ -29,6 +29,17 @@ it('stands in the card until home is looked at, and then comes up out of it', as
   expect(camera.result.current.passing).toBeNull();
 });
 
+it('stands in the card from the first render of a home that is looked at from the start', async () => {
+  riseInto('offline');
+  const camera = await renderHook(() => useCamera(true, true, () => {}));
+  const { heading, to } = camera.result.current.flight;
+  expect([heading.get(), to.get()]).toEqual([-1, 'table']);
+
+  await act(async () => void jest.advanceTimersByTime(CAMERA_MS.drawn + CAMERA_MS.out + 200));
+  expect(camera.result.current.passing).toBeNull();
+  expect(heading.get()).toBe(1);
+});
+
 it('is at rest in a home nobody came back to from a table', async () => {
   const camera = await renderHook(() => useCamera(true, true, () => {}));
   expect([camera.result.current.flight.heading.get(), camera.result.current.flight.to.get()]).toEqual([1, 'room']);
