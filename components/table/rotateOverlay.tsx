@@ -140,7 +140,6 @@ function RotatePrompt({ up }: { up: boolean }) {
         <MenuButton
           testID="turn-screen"
           label={t("gameTable.turnScreen")}
-          size={k > 1.2 ? "lg" : "md"}
           fullWidth={false}
           onPress={() => {
             void turnToLandscape().then((turnedIt) => {
