@@ -53,7 +53,7 @@ export function TutorialScreen() {
   const [stepIndex, setStepIndex] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; allowed?: true; text: string } | null>(null);
   /** A wrong move has been made at this step: the cards it asks for are marked from then on. */
   const [helped, setHelped] = useState(false);
   /** Grows with every step back, which lays the table anew. */
@@ -172,8 +172,8 @@ export function TutorialScreen() {
     });
   }
 
-  function settle(result: { ok: boolean; message: string }) {
-    setFeedback({ ok: result.ok, text: result.message });
+  function settle(result: { ok: boolean; allowed?: true; message: string }) {
+    setFeedback({ ok: result.ok, allowed: result.allowed, text: result.message });
     uiFeedback(result.ok ? "success" : "error");
     if (!result.ok) setHelped(true);
   }
@@ -200,7 +200,7 @@ export function TutorialScreen() {
     />
   );
 
-  const says: Said = feedback ? { text: feedback.text, tone: feedback.ok ? "right" : "wrong" } : { text: beat.instruction, tone: "asks" };
+  const says: Said = feedback ? { text: feedback.text, tone: feedback.ok ? "right" : feedback.allowed ? "other" : "wrong", waits: feedback.ok && beat.kind === "play" && selectedIds.size > 0 && !reduceMotion } : { text: beat.instruction, tone: "asks" };
   const held = heldThrough(BEATS, stepIndex);
   const picked = (cards: readonly Card[]) => (done ? cards.filter(({ id }) => selectedIds.has(id)) : NONE);
 

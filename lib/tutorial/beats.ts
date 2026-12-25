@@ -196,7 +196,8 @@ function refusalMessage(staged: StagedPlay, demand: TableDemand, t: TFn): string
       );
 }
 
-export function evaluatePlay(selectedIds: ReadonlySet<string>, beat: PlayBeat, t: TFn): { ok: boolean; message: string } {
+/** `allowed`: the table would take the play, and only the lesson asks for another. */
+export function evaluatePlay(selectedIds: ReadonlySet<string>, beat: PlayBeat, t: TFn): { ok: boolean; allowed?: true; message: string } {
   if (selectedIds.size === 0) {
     return { ok: false, message: t("tutorial.errSelectAtLeastOne") };
   }
@@ -208,10 +209,10 @@ export function evaluatePlay(selectedIds: ReadonlySet<string>, beat: PlayBeat, t
 
   const combo = buildCombination(staged.cards)!;
   if (combo.type !== beat.expectedType && !beat.passes) {
-    return { ok: false, message: t("tutorial.errWrongExpectedType", { type: t(TYPE_LABEL_KEYS[beat.expectedType]) }) };
+    return { ok: false, allowed: true, message: t("tutorial.errWrongExpectedType", { type: t(TYPE_LABEL_KEYS[beat.expectedType]) }) };
   }
-  if (staged.cards.some(({ id }) => !beat.spends.includes(id))) return { ok: false, message: t("tutorial.errKeepForLater") };
-  if (selectedIds.size < beat.spends.length) return { ok: false, message: t("tutorial.errPlayThemAll") };
+  if (staged.cards.some(({ id }) => !beat.spends.includes(id))) return { ok: false, allowed: true, message: t("tutorial.errKeepForLater") };
+  if (selectedIds.size < beat.spends.length) return { ok: false, allowed: true, message: t("tutorial.errPlayThemAll") };
   return { ok: true, message: beat.success ?? t("tutorial.right") };
 }
 

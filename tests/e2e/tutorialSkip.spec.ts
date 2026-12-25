@@ -41,7 +41,8 @@ test("skipping the first-run tutorial lands on the home screen", async ({ page, 
   // like a Skip that did nothing at all.
   const seen = await page.evaluate((key) => window.localStorage.getItem(key), SEEN_KEY);
   expect(seen, "leaving the tutorial did not record that it had been offered").toBe("1");
-  await page.waitForTimeout(1_000);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Gioca contro i bot" })).toBeVisible({ timeout: 15_000 });
   await expect(skip).toHaveCount(0);
 });
 
@@ -91,11 +92,11 @@ const held = (page: Page, id: string) => page.getByTestId(`tutorial-card-${id}`)
 const atStep = (page: Page, step: number) =>
   page.getByLabel(copy["tutorial.progressText"].replace("{{current}}", String(step)).replace("{{total}}", String(STEPS.length)), { exact: true });
 
-/** What a play takes to lie on the pile, well under what the lesson waits before it goes on. */
-const LANDED_MS = 400;
+/** Well under what the lesson waits before it goes on. */
+const LANDED_CEILING_MS = 900;
 /** Stops the lesson once an answer has landed: it goes on by itself, and nothing is to be measured while it does. */
 async function hold(page: Page): Promise<void> {
-  await page.waitForTimeout(LANDED_MS);
+  await settled(page, LANDED_CEILING_MS, '[data-testid="menu-content"]');
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 50);
 }
 

@@ -62,9 +62,9 @@ describe("tutorial play beats", () => {
 
   it("refuses a good play of cards a later step needs, and a part of the last hand", () => {
     const reds = pick(playBeat("straight"), "5_clubs", "6_hearts", "7_clubs", "8_diamonds", "9_spades");
-    assert.deepEqual(evaluatePlay(reds, playBeat("straight"), t), { ok: false, message: "tutorial.errKeepForLater" });
+    assert.deepEqual(evaluatePlay(reds, playBeat("straight"), t), { ok: false, allowed: true, message: "tutorial.errKeepForLater" });
     const five = pick(playBeat("royal"), "5_hearts", "6_hearts", "7_hearts", "8_hearts", "9_hearts");
-    assert.deepEqual(evaluatePlay(five, playBeat("royal"), t), { ok: false, message: "tutorial.errPlayThemAll" });
+    assert.deepEqual(evaluatePlay(five, playBeat("royal"), t), { ok: false, allowed: true, message: "tutorial.errPlayThemAll" });
   });
 
   it("pass has only the royal straight to play, which is kept, and refuses each card", () => {
@@ -73,7 +73,7 @@ describe("tutorial play beats", () => {
     const plays = getAllValidPlays(beat.handCards, beat.demand);
     assert.ok(plays.length > 0 && plays.every(({ type }) => type === "royal_straight"));
     for (const { cards } of plays) {
-      assert.deepEqual(evaluatePlay(new Set(cards.map(({ id }) => id)), beat, t), { ok: false, message: "tutorial.errKeepForLater" });
+      assert.deepEqual(evaluatePlay(new Set(cards.map(({ id }) => id)), beat, t), { ok: false, allowed: true, message: "tutorial.errKeepForLater" });
     }
     for (const card of beat.handCards) {
       assert.equal(evaluatePlay(new Set([card.id]), beat, t).ok, false);
