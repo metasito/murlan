@@ -32,5 +32,5 @@ export function useFormErrors<const F extends string>(names: readonly F[]) {
     else say(serverErrorMessage(e, fallback));
   };
 
-  return { ...errors, bad: (name: F) => errors.fields[name] !== undefined, say, at, dismiss: () => say(null), refuse };
+  return { ...errors, any: errors.form !== null || Object.keys(errors.fields).length > 0, bad: (name: F) => errors.fields[name] !== undefined, say, at, dismiss: () => say(null), refuse };
 }

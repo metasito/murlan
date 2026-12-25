@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { type TextInputInstance } from "react-native";
 import { router } from "expo-router";
-import { AccountKeys, AccountPage, PasswordField } from "@/components/AccountPage";
+import { AccountKeys, AccountPage, PasswordField, useRefusals } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
 import { EmailInput, FieldInput, FormField, FormLink } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
@@ -26,6 +26,7 @@ export function RecoverScreen() {
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const errors = useFormErrors(["email", "token", "newPassword"]);
+  const { refusal, under } = useRefusals(errors.fields);
   const [unseen, setUnseen] = useState(false);
   /** The password has been typed in, so its rule stands over the fields. */
   const [ruled, setRuled] = useState(false);
@@ -66,10 +67,10 @@ export function RecoverScreen() {
   const requesting = step === "request";
   const rule = t("auth.passwordRule", { min: PASSWORD_MIN });
   return (
-    <AccountPage title={t("recover.title")} mood={unseen ? "shut" : undefined} words={requesting ? t("recover.requestIntro") : ruled && !errors.bad("newPassword") ? rule : t("recover.noticeBody")} failed={errors.form}>
+    <AccountPage title={t("recover.title")} mood={unseen ? "shut" : errors.any ? "sour" : undefined} alert={!!refusal} words={refusal ? refusal : requesting ? t("recover.requestIntro") : ruled && !errors.bad("newPassword") ? rule : t("recover.noticeBody")} failed={errors.form}>
       {requesting ? (
         <>
-          <FormField label={t("recover.emailLabel")} icon="mail-outline" error={errors.fields.email}>
+          <FormField label={t("recover.emailLabel")} icon="mail-outline" {...under("email")}>
             <EmailInput
               value={email}
               onChangeText={(v) => { setEmail(v); errors.dismiss(); }}
@@ -96,7 +97,7 @@ export function RecoverScreen() {
         </>
       ) : (
         <>
-          <FormField label={t("recover.codeLabel")} icon="key-outline" error={errors.fields.token}>
+          <FormField label={t("recover.codeLabel")} icon="key-outline" {...under("token")}>
             <FieldInput
               value={code}
               onChangeText={(v) => { setCode(v); errors.dismiss(); }}
@@ -113,7 +114,7 @@ export function RecoverScreen() {
             ref={passwordRef}
             label={t("recover.newPasswordLabel")}
             hint={rule}
-            error={errors.fields.newPassword}
+            {...under("newPassword")}
             invalid={errors.bad("newPassword")}
             value={newPassword}
             onChangeText={(v) => { setNewPassword(v); errors.dismiss(); }}

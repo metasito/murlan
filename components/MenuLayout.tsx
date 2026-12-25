@@ -28,6 +28,8 @@ interface MenuFrameProps {
   aside?: (page: Page) => React.ReactNode;
   /** What is under the title row stands in the room itself, keys and tracks on no slab, and has all of it. */
   open?: boolean;
+  /** `false` for a form: its last key is never drawn half gone. */
+  fades?: boolean;
   /** What stands at the head of the slab while the rest of it scrolls. */
   head?: React.ReactNode;
   scrollable?: boolean;
@@ -53,7 +55,7 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, open = false, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
   const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
@@ -91,7 +93,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, head, 
   // A list taller than its slab otherwise ends flush at the edge and reads as
   // finished (#587). The platforms' own indicators do not answer it: they
   // appear once you already scroll, which is the thing being decided against.
-  const goesOn = scrollable && hasMore && (
+  const goesOn = fades && scrollable && hasMore && (
     onSlab && !tall ? (
       <SlabFade edge="foot" testID="menu-more-below" />
     ) : (

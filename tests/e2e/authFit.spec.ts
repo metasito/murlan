@@ -14,6 +14,9 @@ const PHONES = [
 ];
 const ONE_LINE_BUTTON_MAX_H = 60;
 const HALF_PT = 0.5;
+/** A portrait's height and how far its shadow falls, in its widths (components/parts/Frame.tsx). */
+const FRAME_TALL = 1.4;
+const SHADE_FALL = 0.367;
 
 /** How far `el`'s words run outside its own box and outside `within`'s, in points. */
 async function overflow(el: Locator, within: Locator): Promise<number> {
@@ -78,10 +81,18 @@ for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
         }
       };
 
-      await onEach((size) => submitFits(page, t("auth.submitLogin"), `${size}: the sign-in button`));
+      const places: { x: number; y: number; width: number; height: number }[] = [];
+      await onEach(async (size) => {
+        await submitFits(page, t("auth.submitLogin"), `${size}: the sign-in button`);
+        const portrait = (await page.getByTestId("portrait").last().boundingBox())!;
+        places.push(portrait);
+        const room = await page.getByTestId("menu-content").last().evaluate((el) => el.parentElement!.parentElement!.getBoundingClientRect().bottom);
+        expect(portrait.y + portrait.width * (FRAME_TALL + SHADE_FALL), `${size}: the shadow under the portrait is cut`).toBeLessThanOrEqual(room + HALF_PT);
+      });
 
       await page.getByRole("tab", { name: t("auth.tabRegister") }).click();
       await onEach(async (size) => {
+        expect(await page.getByTestId("portrait").last().boundingBox(), `${size}: the portrait moved from one tab to the other`).toEqual(places.shift());
         await page.getByLabel(t("auth.usernameLabel"), { exact: true }).focus();
         await noteFits(page, t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }), `${size}: the username rule`);
         await page.getByLabel(t("auth.passwordLabel"), { exact: true }).focus();
