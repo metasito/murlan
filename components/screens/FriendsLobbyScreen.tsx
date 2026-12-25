@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { landingOf } from "@/components/rooms/flightPlan";
 import { HubRoom } from "@/components/rooms/HubRoom";
 import { FIRST_QUICK_MODE, QUICK_MODES } from "@/components/rooms/quickModes";
 import { RoomScreen } from "@/components/rooms/RoomScreen";
+import { useLinkWords } from "@/components/rooms/useLinkWords";
 import { useKeptStart, usePressedBefore, useRoomBack, useRoomLeaving } from "@/components/rooms/roomWays";
 import { Note } from "@/components/parts/Note";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
@@ -15,6 +16,7 @@ export function FriendsLobbyScreen() {
   const { t } = useTranslation();
   const { createRoom, joinRoom, spectateRoom, room, hasGame } = useOnlineRoom();
   const { connected, clearError } = useOnlineConnection();
+  const link = useLinkWords();
   const error = useServerError("lobby");
   const { prompt: pendingInvite, clearPrompt: clearInvite, accepted: acceptedInvite } = useInvites();
   const [landing] = useState(() => landingOf("friends"));
@@ -59,6 +61,13 @@ export function FriendsLobbyScreen() {
     setTried(true);
     await joinRoom(code);
   });
+  // A code that comes whole was pasted, and was copied to be used.
+  const pasted = useRef(false);
+  useEffect(() => {
+    if (!pasted.current || !canJoin || room || !connected) return;
+    pasted.current = false;
+    void join();
+  }, [canJoin, code, connected, join, room]);
   function watch() {
     if (!canJoin) return;
     setTried(true);
@@ -67,6 +76,7 @@ export function FriendsLobbyScreen() {
   // Refused, a code stays where it was typed until it is touched.
   const wrong = tried ? error?.text : undefined;
   function type(next: string) {
+    pasted.current = roomCodeOf(next) !== null && next.length - code.length > 1;
     setCode(next);
     setTried(false);
     if (wrong && error) clearError(error.seq);
@@ -79,8 +89,8 @@ export function FriendsLobbyScreen() {
     <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>
   ) : error && !wrong ? (
     <Note of="failed" onDismiss={() => clearError(error.seq)} lines={2}>{error.text}</Note>
-  ) : !connected ? (
-    <Note of="waiting" lines={1}>{t("onlineLobby.connecting")}</Note>
+  ) : link.words ? (
+    <Note of={link.silent ? "failed" : "waiting"} lines={1}>{link.words}</Note>
   ) : null;
 
   return (

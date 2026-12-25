@@ -437,8 +437,8 @@ export const Spacing = {
 // own box is the whole target.
 export const TOUCH_TARGET_MIN = 44;
 
-/** Every menu screen's header, its hairline included: the back target and nothing more. */
-export const SCREEN_HEADER_H = TOUCH_TARGET_MIN + 1;
+/** Every menu screen's header on a phone: the back target and nothing more. */
+export const SCREEN_HEADER_H = TOUCH_TARGET_MIN;
 
 // How long a press lasts before it is a hold. react-native-gesture-handler's
 // own default, the number the thumb has learned elsewhere: shorter starts
@@ -843,6 +843,8 @@ export function motionMs(step: keyof typeof Motion.duration | "beaten" | "turnLi
 export const Reading = {
   /** A banner that is only news — it is read, and then it is gone. */
   notice: 4000,
+  /** The slab in a screen's head row, where it says no more than two short lines. */
+  slab: 3000,
   /** An invitation, which is acted on rather than read, so it outlasts its own sentence. */
   invite: 6000,
 } as const;

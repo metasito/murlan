@@ -10,7 +10,7 @@ import {
   CARD_H,
   PIP_LAYOUTS,
   PIP_RANKS,
-  COURT_RANKS,
+  PICTURE_RANKS,
   placedPips,
   pipBox,
   indexBox,
@@ -47,12 +47,11 @@ describe("pip counts", () => {
     }
   });
 
-  test("the pip ranks are exactly 2-10 — aces and courts are drawn another way", () => {
+  test("the pip ranks are exactly 2-10 — aces and courts are pictures", () => {
     assert.deepEqual(PIP_RANKS.sort(), ["10", "2", "3", "4", "5", "6", "7", "8", "9"].sort());
-    for (const court of COURT_RANKS) {
-      assert.ok(!(court in PIP_LAYOUTS), `${court} must not draw a pip field`);
+    for (const rank of PICTURE_RANKS) {
+      assert.ok(!(rank in PIP_LAYOUTS), `${rank} must not draw a pip field`);
     }
-    assert.ok(!("A" in PIP_LAYOUTS), "the ace draws one large centred pip");
   });
 });
 
@@ -124,7 +123,7 @@ describe("a face's suit marks are one path", () => {
   test("every mark the face places is in the path, glyph by glyph", () => {
     const { w, h } = SIZES[1];
     for (const suit of SUITS) {
-      for (const [rank, centre] of [...PIP_RANKS.map((r) => [r, Number(r)] as const), ["A", 1] as const, ["J", 2] as const]) {
+      for (const [rank, centre] of [...PIP_RANKS.map((r) => [r, Number(r)] as const), ["A", 0] as const, ["J", 0] as const]) {
         const d = suitMarksPath(suit, faceMarks(rank, w, h, false));
         assert.equal(subpaths(d), (centre + 1) * subpaths(SUIT_GLYPHS[suit]), `${rank} of ${suit}`);
       }

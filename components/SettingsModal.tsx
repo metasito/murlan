@@ -10,7 +10,6 @@ import { AppModal } from "@/components/AppModal";
 import { AddEmailDialog, ChangePasswordDialog, VerifyEmailDialog } from "@/components/AccountDialogs";
 import { BugForm } from "@/components/BugForm";
 import { ModalBanner } from "@/components/ModalBanner";
-import { OfflineBanner } from "@/components/OfflineBanner";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { MenuFrame } from "@/components/MenuLayout";
@@ -189,7 +188,7 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM, 
             <SettingsPage view={view} onView={setView} actions={actions} name={user?.username ?? null} version={version} onClose={onClose} />
           )}
         </PageRoom>
-        <ModalBanner over="tabbed" />
+        <ModalBanner />
         {user && (
           <>
             <ChangePasswordDialog open={asked === "password"} onClose={() => setAsked(null)} />
@@ -198,7 +197,6 @@ export function SettingsModal({ visible, onClose, onRules, room = NEUTRAL_ROOM, 
           </>
         )}
         <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
-        {bugOpen && <OfflineBanner over="page" overTable />}
       </GestureHandlerRootView>
     </AppModal>
   );

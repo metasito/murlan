@@ -8,7 +8,7 @@ import { beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { fetchPictures, usePicture } from "@/lib/pictures";
+import { usePicture } from "@/lib/pictures";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 
 const ROOMS: Record<HomeMode, () => number> = {
@@ -18,10 +18,7 @@ const ROOMS: Record<HomeMode, () => number> = {
   passAndPlay: () => require("../assets/images/home/room_passAndPlay.webp") as number,
 };
 
-/** Fetches every room, so one chosen with no connection has its picture. */
-export function warmRooms(): void {
-  fetchPictures(Object.values(ROOMS).map((room) => room()));
-}
+export const backdropPicture = (mode: HomeMode) => ROOMS[mode]();
 
 /** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */
 const seen = new Set<HomeMode>();

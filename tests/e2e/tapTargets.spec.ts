@@ -203,11 +203,11 @@ for (const size of SIZES) {
 
     await openWay(page, copy["lobby.titleVsBot"]);
     await settled(page, 1500);
-    await expectNoBuriedControls(page, "offline lobby, 4 players", 13);
+    await expectNoBuriedControls(page, "offline lobby, 4 players", 12);
 
     await page.getByRole("radio", { name: "2 giocatori", exact: true }).click();
     await settled(page, 1200);
-    await expectNoBuriedControls(page, "offline lobby, 2 players", 11);
+    await expectNoBuriedControls(page, "offline lobby, 2 players", 10);
 
     await sweepSizes(page, "offline lobby");
     await page.getByRole("button", { name: copy["lobby.start"], exact: true }).scrollIntoViewIfNeeded();
@@ -493,6 +493,6 @@ test("every menu screen stays capped at 1920 wide", async ({ page, baseURL }) =>
   await goToOnlineLobby(page);
   const [first, last] = await Promise.all([page.getByRole("radiogroup").locator("visible=true").first(), page.getByTestId("code-hollow").locator("visible=true").last()].map(async (el) => ({ box: (await el.boundingBox())!, wide: await el.evaluate((node) => (node as HTMLElement).offsetWidth) })));
   const width = (last.box.x + last.box.width - first.box.x) / (first.box.width / first.wide);
-  // A room is as wide as its table, which stops growing at 1068 (components/rooms/roomLayout.ts).
+  // A room is as wide as its table, which stops growing at 1052 (components/rooms/stageChrome.ts).
   expect(width, `online lobby: ${width} points wide`).toBeLessThanOrEqual(1068);
 });

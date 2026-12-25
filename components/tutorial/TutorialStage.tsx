@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
-import { CardView, HeldCardArt, warmCardArt } from "@/components/CardView";
+import { CardView, HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { figuresAt } from "@/components/parts/figureModel";
 import { GoldButton, KEY_CORNER } from "@/components/parts/GoldButton";
 import { Slab } from "@/components/parts/Slab";
@@ -204,7 +204,7 @@ export function TutorialStage({
 }) {
   const reduceMotion = usePrefersReducedMotion();
   const landing = useSharedValue<LandingSignal>(NO_LANDING);
-  useEffect(warmCardArt, []);
+  useWarmCardArt();
   const layout = stageLayout(useOrientedWindow(), useSafeAreaInsets());
   const { k, lying, table, felt, seat, keys, header: head } = layout;
   const gone = new Set([...played, ...(given ? [given] : [])].map(({ id }) => id));

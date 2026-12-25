@@ -221,7 +221,6 @@ const EXCHANGE = '[data-testid="exchange-prompt"]:has-text("Scegli da 3 a 10")';
 
 async function loadAgain(page: Page) {
   await page.reload();
-  await page.getByRole("button", { name: it["home.returnToTable"] }).click({ timeout: 15_000 });
   await page.getByTestId("game-table").waitFor({ timeout: 30_000 });
 }
 

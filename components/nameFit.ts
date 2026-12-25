@@ -28,7 +28,8 @@ export const fitStep = (letters: number, room: number, fit: { letter: number; le
 export const nameStep = (name: string, room: number, size: number, least = LEAST): number => stepDown(nameFit(name, room, size, least));
 
 /** A letter's share of its size in the wide face a key speaks in, and how full words breaking only between them leave two lines. */
-const KEY_WORDS = { letter: 0.6, full: 0.82 };
+export const KEY_LETTER = 0.6;
+const KEY_WORDS = { letter: KEY_LETTER, full: 0.82 };
 
 /** The size of a key's words in `room`: on one line, or over two where that would set them smaller than what is read. */
 export function keyStep(words: string, room: number, full: number): number {

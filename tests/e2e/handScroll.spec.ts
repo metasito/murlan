@@ -243,13 +243,13 @@ test.describe("a hand the phone holds whole", () => {
 
 // Where a finger lets go is where the card is drawn, so only a laid-out page can say that it flew from there.
 const PHONES = [
-  { name: "844x390", viewport: { width: 844, height: 390 }, playOnLeft: false },
-  { name: "667x375, left-handed", viewport: { width: 667, height: 375 }, playOnLeft: true },
+  { name: "844x390", viewport: { width: 844, height: 390 }, playOnLeft: false, home: false },
+  { name: "667x375, left-handed", viewport: { width: 667, height: 375 }, playOnLeft: true, home: true },
 ];
 
-for (const { name, viewport, playOnLeft } of PHONES) {
+for (const { name, viewport, playOnLeft, home } of PHONES) {
   test.describe(`cards dragged out of the hand, ${name}`, () => {
-const HELD = '[data-testid="held-shadow"]';
+    const HELD = '[data-testid="held-shadow"]';
     const FLYING = '[data-testid="flying-card"]';
     /** Over the cloth, clear of the hand. */
     const CLOTH = { x: viewport.width / 2 + 30, y: viewport.height * 0.42 };
@@ -314,7 +314,8 @@ const HELD = '[data-testid="held-shadow"]';
       await expectBack(page, left);
     });
 
-    test("one goes home when it is let go low, taken away, or cannot be played, and the picked ones come along: to one slot in their own order, and to the table together", async ({ page, baseURL }) => {
+    // The way home is one code path at every size, and the narrower phone has the closer cards.
+    if (home) test("one goes home when it is let go low, taken away, or cannot be played, and the picked ones come along: to one slot in their own order, and to the table together", async ({ page, baseURL }) => {
       test.setTimeout(120_000);
       const before = await openHand(page, baseURL!, { holding: PAIR_HAND, pile: { cards: ["3_clubs", "3_hearts"], by: 3 } });
       const card = before[4];

@@ -18,6 +18,9 @@ export type Navigation = { kind: "push" | "replace"; to: OnlinePath } | ToLobby 
 /** Whether a navigation goes to a table being played, which opens out of the room it was set in. */
 export const opensTable = (navigation: Navigation): boolean => navigation !== null && navigation.kind !== "home" && navigation.to === "/(online)/game";
 
+/** Where a table loaded again waits for its server. */
+export const TABLE_AGAIN: OnlinePath = "/(online)/game";
+
 export const NO_TABLE: OnlineFacts = { roomId: null, hasGame: false, isSpectator: false, rejoinFailed: false, toMenu: false };
 
 /** `useSegments()` inside the `(online)` group, as the place the router decides from. */
@@ -89,7 +92,8 @@ export function navigationFor(
   const atTable = here === "room" || here === "game";
   const lobby: Navigation = next.toMenu ? { kind: "home" } : toLobby(entrySource);
 
-  if (next.rejoinFailed && !prev.rejoinFailed) return atTable ? lobby : null;
+  // A table loaded again that is no more, or is no longer this player's, was never under a lobby.
+  if (next.rejoinFailed && !prev.rejoinFailed) return here === "game" && !holdsTable(prev) ? { kind: "home" } : atTable ? lobby : null;
 
   if (here === "room") {
     if (next.hasGame) return { kind: "replace", to: "/(online)/game" };

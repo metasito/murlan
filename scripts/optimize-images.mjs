@@ -3,9 +3,9 @@
  *
  *   node scripts/optimize-images.mjs [dir]
  *
- * The icon and splash come out of Canva and the court art out of Chromium;
- * both write a deflate stream tuned for encoding speed. oxipng searches the
- * filter and Zopfli combinations they skipped and recovers 462 KB of 3.08 MB
+ * The icon and splash come out of Canva, which writes a deflate stream tuned
+ * for encoding speed. oxipng searches the filter and Zopfli combinations it
+ * skipped and recovered 462 KB of 3.08 MB
  * with every decoded pixel unchanged, colour type and alpha included.
  *
  * WebP or AVIF would recover far more and are closed: Expo's prebuild pipeline

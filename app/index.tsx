@@ -4,11 +4,12 @@ import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actionSet, HomeActionButton } from "@/components/HomeAction";
-import { HomeBackdrop, warmRooms } from "@/components/HomeBackdrop";
+import { HomeBackdrop, backdropPicture } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
-import { homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
+import { useNamePlace } from "@/components/bannerPlace";
+import { brandPlace, homeLayout, TITLE_LEADING, type HomeLayout } from "@/components/homeCardField";
 import { fitSize } from "@/components/nameFit";
 import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
@@ -18,6 +19,7 @@ import { flownOut, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
 import { Room } from "@/components/parts/Room";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
+import { lastWay } from "@/components/rooms/flightPlan";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
 import { SettingsSlot } from "@/components/menuSlots";
@@ -36,7 +38,7 @@ import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { fetchPictures } from "@/lib/pictures";
+import { fetchInTurn } from "@/lib/pictures";
 import { queryKey, useApi } from "@/lib/queries";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import {
@@ -130,7 +132,7 @@ export default function HomeScreen() {
   const tutorialDecided = useRef(false);
   const { hasSavedGame, resumeGame, resetGame } = useLocalSession();
   const { showNotification } = useNotification();
-  const { invites: gameInvites, accept: acceptInvite, shownHere } = useInvites();
+  const { invites: gameInvites, accept: acceptInvite, dismiss: dismissInvite, shownHere } = useInvites();
   const { t, locale } = useTranslation();
   const noInternet = useDeviceOffline();
   // A server that does not answer leaves the same ways to play as no connection, and is called what it is.
@@ -143,12 +145,13 @@ export default function HomeScreen() {
   const friendRequests = useFriendRequestCount();
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [activeRoom, setActiveRoom] = useState(false);
-  const [chosen, setChosen] = useState<HomeMode | null>(null);
+  const [chosen, setChosen] = useState<HomeMode | null>(lastWay);
   // Re-read on focus rather than from a context: `OnlineGameContext` holds the
   // table and unmounts with the `(online)` route, so the only moment home can
   // trust is the one it is looked at.
   const homeFocused = useIsFocused();
   useConnectionClaim(homeFocused);
+  const brand = useNamePlace(homeFocused, brandPlace(layout, width, insets));
   useEffect(() => {
     let cancelled = false;
     const read = homeFocused && user ? holdsLiveTable() : Promise.resolve(false);
@@ -180,6 +183,8 @@ export default function HomeScreen() {
     tutorialDecided.current = true;
     tutorialSeen(user).then((seen) => {
       if (!seen) {
+        // What was learnt there, or skipped, is best tried against the bots.
+        setChosen("offline");
         router.push("/tutorial");
         return;
       }
@@ -205,7 +210,8 @@ export default function HomeScreen() {
     return () => shownHere(false);
   }, [saysInvites, shownHere]);
 
-  const menu = homeMenu({ savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline, invited: !!invite, chosen });
+  const has = { savedGame: hasSavedGame, account: !!user || unknown, activeRoom, offline, invited: !!invite };
+  const menu = homeMenu({ ...has, chosen });
   const front = menu.cards.findIndex((card) => card.mode === menu.front);
   const turn = useOwnedValue(front);
   const { stage } = useOpening();
@@ -217,6 +223,8 @@ export default function HomeScreen() {
     else if (stage !== "covered") deal.set(1);
   }, [deal, reduceMotion, stage]);
   const [warm, setWarm] = useState(false);
+  /** The front room has all it needs, so the ones behind may be drawn too. */
+  const [others, setOthers] = useState(false);
   const rooms = useRooms();
   const settled = stage === "done";
   const cloth = useChosenCloth();
@@ -226,9 +234,13 @@ export default function HomeScreen() {
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
-      warmRooms();
-      rooms.warmInsides(WAYS_TO_PLAY, { width, height });
-      fetchPictures([...rooms.roomPictures(), ...rooms.tableOfRooms(cloth, locale)]);
+      const of = (way: HomeMode) => [backdropPicture(way), rooms.insidePicture(way, { width, height })];
+      const first = lastWay() ?? WAYS_TO_PLAY[0];
+      const rest = WAYS_TO_PLAY.filter((way) => way !== first);
+      void fetchInTurn([of(first), rooms.roomPictures()]).then(() => {
+        setOthers(true);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale)]);
+      });
     }, WARM_AFTER_MS);
     return () => clearTimeout(later);
   }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
@@ -244,7 +256,7 @@ export default function HomeScreen() {
   const { flight, trip, passing, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
-  });
+  }, turn);
   const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
   useStandsUnderPages(menu.front, flight);
   const closeSettings = (then?: () => void) =>
@@ -331,11 +343,19 @@ export default function HomeScreen() {
       ? `${actionText}. ${t("home.returnToTableSublabel")}`
       : label[menu.action];
 
+  /** A card that waits comes forward, and where its room is all it leads to the camera goes on into it. */
+  const take = (mode: HomeMode) => {
+    choose(mode);
+    const { action, actionNeedsAccount } = homeMenu({ ...has, chosen: mode });
+    if (action === mode && !actionNeedsAccount) enter(mode, true);
+  };
+
   const underFront = offline ? (
     <HomeOfflineNotice title={lost} layout={layout} />
   ) : menu.offersOwnRoom ? (
-    <View style={{ marginTop: layout.words.under }}>
-      <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />
+    <View style={[styles.wordKeys, { marginTop: layout.words.under }]}>
+      {(!layout.landscape || layout.k > OWN_ROOM_FROM) && <WordKey testID="home-own-room" k={layout.k} text={t("home.ownRoom")} onPress={go.friends} />}
+      <WordKey testID="home-not-now" k={layout.k} text={t("home.inviteNotNow")} label={t("friends.dismissInviteA11yLabel", { username: invite?.from ?? "" })} onPress={() => invite && dismissInvite(invite.roomCode)} />
     </View>
   ) : menu.offersNewMatch ? (
     <View style={{ marginTop: layout.words.under }}>
@@ -365,25 +385,29 @@ export default function HomeScreen() {
 
   return (
     <View role="main" style={styles.container}>
-      <HomeBackdrop mode={menu.front} turn={turn} warm={warm && !offline} flight={flight} />
+      <HomeBackdrop mode={menu.front} turn={turn} warm={others && !offline} flight={flight} />
       <View testID="home-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       <TallRoom by={tall} height={layout.links.y + linksTall + insets.bottom}>
       <HomeCards
         cards={cards}
         front={front}
         chosen={chosen === menu.front && risen !== menu.front}
+        taken={trip?.way === "in" && trip.taken}
         turn={turn}
         deal={deal}
         flight={flight}
         flies={trip && trip.mode !== "passAndPlay" && (trip.way === "in" || rooms?.bringsObject(trip.draft)) ? trip.mode : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => choose(mode))}
+        onTake={(mode) => whenHome(() => take(mode))}
         onPlay={() => whenHome(act)}
       />
       <View testID="home-brand" style={styles.over}>
         <Animated.View style={[{ position: "absolute", left: layout.logo.x, top: layout.logo.y }, logoGone]}>
+          <Animated.View style={brand}>
           {/* The largest picture of all, and unseen until then: on the web it would keep the opening's own waiting. */}
           {stage !== "covered" && <Wordmark width={layout.logo.w} />}
+          </Animated.View>
           {__DEV__ && (
             <View style={styles.devBadge}>
               <Text style={styles.devBadgeText}>DEV</Text>
@@ -455,6 +479,8 @@ const ARRIVE_AFTER = 0.3;
 /** Where the logo goes as the camera passes it, in windows, how far it turns, and how much larger it grows. */
 const LOGO_OUT = { x: 0.34, y: 0.3, turn: 8, grow: 0.35 };
 const LINKS_CLEAR = 10;
+/** Beside "not now", the way to one's own room clears the front card from here on; below, it is on the friends' card once the invite is away. */
+const OWN_ROOM_FROM = 0.95;
 const NOTICE_TEXT = 14;
 const NOTICE_LEADING = 1.25;
 /** It fills its lines, where the sentence of a way to play ends short of the front card by itself. */
@@ -493,6 +519,7 @@ const styles = StyleSheet.create({
   inviteLine: { flexDirection: "row", flexWrap: "wrap" },
   inviteName: { maxWidth: "100%" },
   inviteText: { flexShrink: 0, fontFamily: Font.display, color: Menu.words },
+  wordKeys: { flexDirection: "row", gap: Spacing.sm },
   wordKey: { alignSelf: "flex-start" },
   wordKeyText: { paddingHorizontal: Spacing.md },
 });

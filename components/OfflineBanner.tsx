@@ -2,7 +2,7 @@ import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import NetInfo from "@react-native-community/netinfo";
-import { useBannerPlace, type BannerOver } from "@/components/bannerPlace";
+import { useBannerPlace, useTakesNamePlace, type BannerOver } from "@/components/bannerPlace";
 import { Mark } from "@/components/parts/Note";
 import { Slab } from "@/components/parts/Slab";
 import { PresenceDot } from "@/components/PresenceDot";
@@ -77,14 +77,15 @@ export function OfflineLine() {
   );
 }
 
-/** The slab every notice is, for as long as it holds. `overTable`: drawn where no claiming screen can carry it, such as the settings sheet opened over one. */
-export function OfflineBanner({ over, overTable = false }: { over: BannerOver; overTable?: boolean }) {
+/** The slab every notice is, for as long as it holds. */
+export function OfflineBanner({ over }: { over: BannerOver }) {
   const { t } = useTranslation();
   const offline = useDeviceOffline();
   const underTable = useSyncExternalStore(watch, claimed, claimed);
-  const { left, top, width, zoom } = useBannerPlace(over);
+  const { box, zoom, beside } = useBannerPlace(over);
   const reduceMotion = usePrefersReducedMotion();
-  const shown = offline && (overTable || !underTable);
+  const shown = offline && !underTable;
+  useTakesNamePlace(over === "name" && shown && !beside);
   const seen = useOwnedValue(shown ? 1 : 0);
   useEffect(() => {
     seen.set(withTiming(shown ? 1 : 0, { duration: reduceMotion ? 0 : Motion.duration.shift }));
@@ -94,7 +95,7 @@ export function OfflineBanner({ over, overTable = false }: { over: BannerOver; o
     <Animated.View
       testID="offline-banner"
       pointerEvents="none"
-      style={[styles.band, { left, top, width }, drops]}
+      style={[styles.band, box, drops]}
       accessibilityRole="alert"
       accessibilityLiveRegion={shown ? "assertive" : "none"}
       {...a11yHidden(!shown)}
@@ -110,7 +111,7 @@ export function OfflineBanner({ over, overTable = false }: { over: BannerOver; o
 }
 
 const styles = StyleSheet.create({
-  band: { position: "absolute", zIndex: Layer.alert, alignItems: "center" },
+  band: { position: "absolute", zIndex: Layer.alert, justifyContent: "center", alignItems: "center" },
   slab: { maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: Spacing.sm, minHeight: TOUCH_TARGET_MIN, paddingHorizontal: Spacing.cosy },
   line: { flexDirection: "row", alignItems: "center", gap: Spacing.slim },
   dot: { backgroundColor: Enamel.red.face },

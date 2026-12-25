@@ -20,5 +20,5 @@ export type QuickModeId = keyof typeof QUICK_MODES;
 export const QUICK_MODE_IDS = ["2", "3", "4", "4t"] as const satisfies readonly QuickModeId[];
 export const FIRST_QUICK_MODE: QuickModeId = "4";
 
-/** What a table is called on a key: how many sit at it, or that they are two and two. The line in the room says the rest. */
-export const shortLabel = (id: QuickModeId, t: (key: TranslationKey) => string): string => (QUICK_MODES[id].gameMode === "teams" ? t(QUICK_MODES[id].label).replaceAll(" ", "\u00a0") : id);
+/** Which of them a table set on this phone is. */
+export const quickModeOf = (count: number, gameMode: GameMode): QuickModeId => QUICK_MODE_IDS.find((id) => QUICK_MODES[id].maxPlayers === count && QUICK_MODES[id].gameMode === gameMode) ?? FIRST_QUICK_MODE;

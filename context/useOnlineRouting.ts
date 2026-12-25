@@ -3,6 +3,7 @@ import { router, useSegments } from "expo-router";
 import { useInvites } from "./SocketContext";
 import { useOnlineConnection, useOnlineRoom } from "./onlineGameHooks";
 import { goHome } from "@/lib/goHome";
+import { readTableHandles } from "@/lib/tableHandles";
 import { toTable } from "@/components/rooms/flightPlan";
 import { NO_TABLE, opensTable, inviteNavigation, navigationFor, onlineRouteOf, type Navigation, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
 
@@ -10,6 +11,9 @@ function follow(navigation: Navigation): void {
   if (navigation?.kind === "home") goHome();
   else if (navigation) router[navigation.kind](navigation.to);
 }
+
+/** Longer than a navigation away from a table just given up takes to land. */
+const LANDING_MS = 800;
 
 /** Mounted once, inside `OnlineGameProvider`, in `app/(online)/_layout.tsx`: screens only render. */
 export function useOnlineRouting(): void {
@@ -63,6 +67,22 @@ export function useOnlineRouting(): void {
       go(facts, judged ?? navigation);
     });
   }, [roomId, hasGame, isSpectator, rejoinFailed, toMenu, here, entrySource, clearRejoinFailed]);
+
+  // The browser's own way forward leads to the table again after it was left: with nothing kept to come back to, nothing is coming.
+  const empty = here === "game" && !roomId && !hasGame;
+  useEffect(() => {
+    if (!empty) return;
+    let still = true;
+    const asked = setTimeout(() => {
+      void readTableHandles().then((kept) => {
+        if (still && !kept.roomId && !kept.waitingCode) goHome();
+      });
+    }, LANDING_MS);
+    return () => {
+      still = false;
+      clearTimeout(asked);
+    };
+  }, [empty]);
 
   useEffect(() => {
     openWith((code) => {

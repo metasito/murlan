@@ -42,6 +42,7 @@ export function SlabKey({
   plate,
   face,
   gold,
+  ivory,
   testID,
   style,
   children,
@@ -64,6 +65,7 @@ export function SlabKey({
   /** How high the slab that shows is, where that is less than the target it stands in the middle of. */
   face?: number;
   gold?: boolean;
+  ivory?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -88,7 +90,7 @@ export function SlabKey({
       style={[styles.key, plate !== undefined && styles.round, face !== undefined && styles.low, style]}
     >
       <Animated.View style={[plate !== undefined ? { width: plate, height: plate } : face !== undefined ? { height: face } : styles.fill, sunk]}>
-        <Slab k={k} corner={corner} of={gold ? "gold" : "slab"} style={styles.middle}>
+        <Slab k={k} corner={corner} of={gold ? "gold" : ivory ? "ivory" : "slab"} style={styles.middle}>
           <View style={[styles.row, disabled && styles.off]}>{children}</View>
         </Slab>
       </Animated.View>

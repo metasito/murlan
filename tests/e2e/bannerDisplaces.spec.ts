@@ -5,7 +5,8 @@
 // one thing the player opened that screen to use. This asserts the general
 // shape rather than that one case — no visible control's box may intersect the
 // banner's box — so the next screen that lets a banner swallow a control fails
-// here.
+// here. Words and faces are held to it as controls are: a notice stands where the screen's own
+// name is, which gives way to it, and over nothing else.
 //
 // Only a browser can answer it. `react-test-renderer` never runs flexbox, so a
 // native test can assert the banner's declared `top` and learn nothing about
@@ -29,16 +30,20 @@ const BANNER = '[data-testid="notification-banner"]';
  * soon as what it watches holds still, so in the ordinary case this bounds
  * nothing; what it has to guarantee is that a banner which never settles is
  * still a *live* banner when it is measured. It dismisses itself
- * `Reading.notice` after landing, so both ceilings together stay inside that.
+ * `Reading.slab` after landing, so both ceilings together stay inside that.
  */
-const STILL_MS = Reading.notice / 4;
+const STILL_MS = Reading.slab / 4;
 
 /** Real handsets and a real tablet, both ways up. A banner costs most where the window is shortest. */
 const VIEWPORTS = [
   { name: "phone portrait", width: 390, height: 844 },
   { name: "phone landscape", width: 844, height: 390 },
+  { name: "small phone landscape", width: 568, height: 320 },
   { name: "tablet landscape", width: 1112, height: 834 },
 ] as const;
+
+/** A page inside a Modal has the notice drawn over it once more. */
+const bannerOn = (page: Page) => page.locator(BANNER).last();
 
 interface Box { x: number; y: number; width: number; height: number }
 
@@ -51,13 +56,13 @@ const overlaps = (a: Box, b: Box) =>
  */
 async function controls(page: Page): Promise<{ label: string; box: Box }[]> {
   return page.evaluate((bannerSelector) => {
-    const banner = document.querySelector(bannerSelector);
     const out: { label: string; box: Box }[] = [];
-    const nodes = document.querySelectorAll(
+    const front = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter((d) => d.getBoundingClientRect().width > 0).at(-1) ?? document;
+    const nodes = front.querySelectorAll(
       'button, input, textarea, select, [role="button"], [role="textbox"]'
     );
     for (const el of Array.from(nodes)) {
-      if (banner && banner.contains(el)) continue;
+      if (el.closest(bannerSelector)) continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 || r.height === 0) continue;
       if (r.bottom <= 0 || r.top >= window.innerHeight) continue;
@@ -67,6 +72,40 @@ async function controls(page: Page): Promise<{ label: string; box: Box }[]> {
         el.tagName.toLowerCase();
       out.push({ label, box: { x: r.x, y: r.y, width: r.width, height: r.height } });
     }
+    return out;
+  }, BANNER);
+}
+
+/** Every word, and every face, that is there to be seen: what gives way to the banner is not. */
+async function seenWords(page: Page): Promise<{ label: string; box: Box }[]> {
+  return page.evaluate((bannerSelector) => {
+    const out: { label: string; box: Box }[] = [];
+    const modal = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter((d) => d.getBoundingClientRect().width > 0).at(-1);
+    const root = modal ?? document.body;
+    const seen = (el: Element) => {
+      let faint = 1;
+      for (let p: Element | null = el; p; p = p.parentElement) faint *= Number(getComputedStyle(p).opacity);
+      return faint > 0.05 && el.checkVisibility({ visibilityProperty: true }) && !el.closest(bannerSelector);
+    };
+    /** What the scrollers over it leave to see. */
+    const add = (label: string, el: Element, r: DOMRect) => {
+      let [l, t, right, b] = [r.left, r.top, r.right, r.bottom];
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflowY === "visible") continue;
+        const c = p.getBoundingClientRect();
+        [l, t, right, b] = [Math.max(l, c.left), Math.max(t, c.top), Math.min(right, c.right), Math.min(b, c.bottom)];
+      }
+      if (right - l > 1 && b - t > 1 && b > 0 && t < innerHeight) out.push({ label, box: { x: l, y: t, width: right - l, height: b - t } });
+    };
+    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const el = node.parentElement!;
+      if (!node.textContent!.trim() || el.closest("script, style") || !seen(el)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const line of range.getClientRects()) add(`"${node.textContent!.trim().slice(0, 40)}"`, el, line);
+    }
+    for (const face of root.querySelectorAll('[data-testid="portrait"], [data-testid="figure"]')) if (seen(face)) add("a face", face, face.getBoundingClientRect());
     return out;
   }, BANNER);
 }
@@ -83,7 +122,7 @@ async function raiseBanner(page: Page, target: string): Promise<void> {
     name: copy["friends.sendRequestA11yLabel"].replace("{{username}}", target),
   });
   await send.click();
-  await expect(page.locator(BANNER)).toContainText(copy["friends.requestSentTitle"], {
+  await expect(bannerOn(page)).toContainText(copy["friends.requestSentTitle"], {
     timeout: 15_000,
   });
 }
@@ -92,8 +131,9 @@ async function raiseBanner(page: Page, target: string): Promise<void> {
 async function coveredControls(page: Page): Promise<string[]> {
   await settled(page, STILL_MS, BANNER);
   await settled(page, STILL_MS);
-  const banner = (await page.locator(BANNER).boundingBox())!;
-  const covered = (await controls(page)).filter((c) => overlaps(c.box, banner));
+  // The slab itself: the box it hangs in is as tall as the row and lets every press through.
+  const banner = (await bannerOn(page).locator("> *").first().boundingBox())!;
+  const covered = [...(await controls(page)), ...(await seenWords(page))].filter((c) => overlaps(c.box, banner));
   return covered.map((c) => `${c.label} @ y=${Math.round(c.box.y)}, under the banner at y=${Math.round(banner.y)}…${Math.round(banner.y + banner.height)}`);
 }
 
@@ -103,6 +143,24 @@ const ELSEWHERE: { name: string; open: (page: Page) => Promise<unknown> }[] = [
   { name: "home", open: (page) => page.goto("/") },
   { name: "the friends' room", open: (page) => page.goto("/(online)") },
   { name: "a page", open: (page) => page.goto("/leaderboard") },
+  { name: "the friends", open: (page) => page.goto("/friends") },
+  { name: "the profile", open: (page) => page.goto("/profile") },
+  { name: "an account form", open: (page) => page.goto("/verify-email") },
+  {
+    name: "the settings",
+    open: async (page) => {
+      await page.goto("/");
+      await page.getByRole("button", { name: copy["home.settingsA11yLabel"], exact: true }).click();
+      await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
+    },
+  },
+  {
+    name: "a report",
+    open: async (page) => {
+      await page.getByRole("button", { name: copy["settings.reportBug"], exact: true }).click();
+      await page.getByLabel(copy["settings.reportBugFieldA11yLabel"]).fill("Il pulsante per giocare non risponde");
+    },
+  },
   {
     name: "the waiting room",
     open: async (page) => {
@@ -114,7 +172,7 @@ const ELSEWHERE: { name: string; open: (page: Page) => Promise<unknown> }[] = [
 ];
 
 test("a banner that comes to home, a room or a page covers no control and moves none", async ({ page, baseURL }) => {
-  test.setTimeout(4 * 60_000);
+  test.setTimeout(6 * 60_000);
   // The server's own frame, from the server's side of the socket: a real request per window would run into its limits.
   const sockets: { live?: WebSocketRoute } = {};
   await page.routeWebSocket(/socket\.io/, (ws) => {
@@ -132,7 +190,7 @@ test("a banner that comes to home, a room or a page covers no control and moves 
       await settled(page, 2_000);
       const before = await boxesOf(page);
       sockets.live!.send(`42${JSON.stringify(["friend:request_incoming", { from }])}`);
-      await expect(page.locator(BANNER)).toContainText(from, { timeout: 15_000 });
+      await expect(bannerOn(page)).toContainText(from, { timeout: 15_000 });
       const where = `${name}, ${viewport.name}`;
       failures.push(...(await coveredControls(page)).map((c) => `${where}: ${c}`));
       const after = await boxesOf(page);
@@ -140,14 +198,13 @@ test("a banner that comes to home, a room or a page covers no control and moves 
       const place = (box: string) => box.slice(box.lastIndexOf(" "));
       if (before.map(place).join() !== after.map(place).join()) failures.push(`${where}: moved ${before.filter((b, i) => place(b) !== place(after[i] ?? "")).join("; ")}`);
       // The next one waits for this one to go.
-      await page.locator(BANNER).getByRole("button", { name: copy["notificationBanner.closeA11yLabel"] }).click();
-      await expect(page.locator(BANNER)).toHaveCSS("opacity", "0");
+      await expect(bannerOn(page)).toHaveCSS("opacity", "0", { timeout: 2 * Reading.notice });
     }
   }
   expect(failures).toEqual([]);
 });
 
-test("a banner covers no control on the page that raised it, closes at a click and at a touch, on its words and on its cross, and takes no press outside its card", async ({
+test("a banner covers no control on the page that raised it, closes at a click and at a touch, and takes no press outside its card", async ({
   browser,
   baseURL,
   request,
@@ -155,18 +212,15 @@ test("a banner covers no control on the page that raised it, closes at a click a
   test.setTimeout(4 * 60_000);
   const context = await browser.newContext({ locale: "it-IT", hasTouch: true, viewport: VIEWPORTS[0] });
   const page = await context.newPage();
-  const banner = page.locator(BANNER);
+  const banner = bannerOn(page);
   const words = banner.getByRole("button", { name: copy["friends.requestSentTitle"] });
-  const cross = banner.getByRole("button", { name: copy["notificationBanner.closeA11yLabel"] });
   const centre = async (target: Locator) => {
     const box = (await target.boundingBox())!;
     return [box.x + box.width / 2, box.y + box.height / 2] as const;
   };
   const ways = [
     { name: "a click on its words", press: async () => tapPoint(page, ...(await centre(words))) },
-    { name: "a click on its cross", press: async () => tapPoint(page, ...(await centre(cross))) },
     { name: "a touch on its words", press: async () => page.touchscreen.tap(...(await centre(words))) },
-    { name: "a touch on its cross", press: async () => page.touchscreen.tap(...(await centre(cross))) },
   ];
 
   try {

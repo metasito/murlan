@@ -93,6 +93,7 @@ export const TITLE_LEADING = 1.15;
 /** What stands under the title keeps this far from it, and a control there this far from the button below. */
 const underTitle = (k: number) => Math.max(10, 12 * k);
 const CONTROL_CLEAR = 12;
+const BRAND_CLEAR = 12;
 /** How tall a link's glyph or word is drawn, lying down, in the middle of the box a finger has. */
 export const linkTall = (k: number) => Math.max(18, 20 * k);
 
@@ -201,6 +202,12 @@ function portraitLayout(vw: number, vh: number, insets: Insets): HomeLayout {
   };
 }
 
+/** The room round the logo, which is the name of this screen: lying down up to the front card. */
+export function brandPlace({ landscape, logo, cards }: HomeLayout, width: number, { left, right }: Insets): { left: number; width: number; middle: number } {
+  const from = left + BRAND_CLEAR;
+  return { left: from, width: (landscape ? cards.front.x : width - right) - BRAND_CLEAR - from, middle: logo.y + logo.h / 2 };
+}
+
 export function homeLayout({ width, height }: { width: number; height: number }, insets: Insets): HomeLayout {
   return width > height ? landscapeLayout(width, height, insets) : portraitLayout(width, height, insets);
 }
@@ -217,6 +224,22 @@ export function placesBehind(index: number, turn: number): number {
   const count = BEHIND + 1;
   const u = (((index - turn) % count) + count) % count;
   return u > BEHIND ? u - count : u;
+}
+
+/** Nearer the front than any other: from here on what flies out of a card is the room's to draw and no longer the hand's. */
+export function nearestFront(behind: number): boolean {
+  "worklet";
+  return Math.abs(behind) < 0.5;
+}
+
+/** How far the words go for one card turned, in the design's points, and the share of that turn after which they are gone: the next ones come only then. */
+const WORDS_TRAVEL = 36;
+const WORDS_GONE = 0.48;
+
+/** How the words of a card so far behind stand: only the front one's are read, the next to it on their way. */
+export function wordsPose(behind: number, k: number): { opacity: number; x: number } {
+  "worklet";
+  return { opacity: Math.max(0, 1 - Math.abs(behind) / WORDS_GONE), x: behind * WORDS_TRAVEL * k };
 }
 
 /** Which card is in front once the hand has been turned `turn` times, either way. */

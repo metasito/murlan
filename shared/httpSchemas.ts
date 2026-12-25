@@ -131,7 +131,7 @@ export const ChangePasswordSchema = z.object({
 });
 
 export const AddFriendSchema = z.object({
-  username: text().min(1, "Username is required"),
+  username: text().min(1, "Username is required").max(USERNAME_MAX),
 });
 
 export { PLAYER_REPORT_DETAILS_MAX, PLAYER_REPORT_REASONS, type PlayerReportReason } from "./playerReport.ts";

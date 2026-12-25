@@ -15,12 +15,15 @@ import zlib from "node:zlib";
 import {
   BUDGET_BYTES,
   CANVASKIT_MARK,
+  CATALOG_MARKS,
   canvasKitCheck,
+  catalogCheck,
   DEFERRED_BUDGET_BYTES,
   firstLoadFiles,
   gzippedJsSize,
   report,
 } from "../../scripts/bundle-budget.mjs";
+import { catalogs } from "../../shared/i18n.ts";
 
 const require = createRequire(import.meta.url);
 
@@ -109,6 +112,30 @@ describe("the web bundle's size budget", () => {
     assert.ok(BUDGET_BYTES <= 1024 * 1024, `budget ${BUDGET_BYTES} exceeds #95's ~1 MB ceiling`);
     assert.ok(DEFERRED_BUDGET_BYTES > 158 * 1024, `deferred budget ${DEFERRED_BUDGET_BYTES} is not above #1257's 158 KB`);
     assert.ok(DEFERRED_BUDGET_BYTES <= 250_000, `deferred budget ${DEFERRED_BUDGET_BYTES} exceeds #1257's 250 KB ceiling`);
+  });
+});
+
+describe("the first load carries English alone", () => {
+  const check = (files: Record<string, string>) => {
+    const dir = tempBundle(files);
+    try {
+      return catalogCheck(dir, new Set(["entry-a.js"]));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const { it: italian, sq: albanian } = CATALOG_MARKS;
+
+  test("fails when a language is in it, or in no file at all, and passes when both wait outside", () => {
+    assert.equal(check({ "entry-a.js": "x()", "it-b.js": italian, "sq-c.js": albanian }).ok, true);
+    assert.match(check({ "entry-a.js": italian, "it-b.js": italian, "sq-c.js": albanian }).message, /carries it in entry-a\.js/);
+    assert.match(check({ "entry-a.js": "x()", "it-b.js": italian }).message, /no file carries sq/);
+  });
+
+  test("each mark is a sentence of its own catalogue and of no other", () => {
+    const carrying = (mark: string) => Object.entries(catalogs).filter(([, words]) => Object.values(words).includes(mark)).map(([locale]) => locale);
+    assert.deepEqual(carrying(italian), ["it"]);
+    assert.deepEqual(carrying(albanian), ["sq"]);
   });
 });
 

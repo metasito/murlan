@@ -1,64 +1,109 @@
+import { useEffect, useId, useSyncExternalStore } from "react";
+import { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { homeLayout } from "@/components/homeCardField";
-import { CONTENT_H_PAD, HEADER_TABS_H, MENU_MAX_W, pageSides, WIDE_TOP } from "@/components/pageFrame";
-import { stageChrome } from "@/components/rooms/stageChrome";
-import { bannerTop, isTableRoute } from "@/components/tableFrame";
+import { bannerTop } from "@/components/tableFrame";
 import { tableLayout } from "@/components/tableLayout";
-import { useOrientedWindow, windowZoom } from "@/lib/device/orientation";
-import { SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOrientedWindow, useZoom, windowZoom } from "@/lib/device/orientation";
+import { useOwnedValue } from "@/lib/motion";
+import { Motion, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
-/** What a banner floats over the head of. */
-export type BannerOver = "table" | "home" | "room" | "page" | "tabbed" | "tabbedLying";
+/** What a banner floats over: the table's felt, or any other screen, where it takes the place of that screen's name. */
+export type BannerOver = "table" | "name";
 
-const ROOMS = new Set(["lobby", "(online)", "room", "quickmatch"]);
-/** Pages whose title row has a track or keys at its far end. */
-const TABBED = new Set(["auth", "profile", "rules", "friends"]);
-/** The same, but upright its track stands further down. */
-const TABBED_LYING = new Set(["leaderboard"]);
-
-export function bannerOver(pathname: string, segments: readonly string[]): BannerOver {
-  if (isTableRoute(pathname)) return "table";
-  const leaf = segments.filter((segment) => segment !== "index").at(-1);
-  return leaf === undefined ? "home" : ROOMS.has(leaf) ? "room" : TABBED.has(leaf) ? "tabbed" : TABBED_LYING.has(leaf) ? "tabbedLying" : "page";
+/** The room a screen's name has, from the end of the way back to whatever stands at the row's far end, and its middle's height. */
+export interface NamePlace {
+  left: number;
+  width: number;
+  middle: number;
+  /** How much of that the name itself takes, where it leaves the rest free. */
+  taken?: number;
+  /** How large the row is drawn. */
+  k?: number;
 }
 
 const EDGE = Spacing.cosy;
 const GAP = Spacing.sm;
-/** Of a title row lying down: the title keeps this much. */
-const TITLE = 0.44;
+/** Beside a name there is a place for a notice where it has at least this. */
+const BESIDE_LEAST = 240;
+
+const watchers = new Set<() => void>();
+const tell = () => watchers.forEach((w) => w());
+const watch = (w: () => void) => {
+  watchers.add(w);
+  return () => {
+    watchers.delete(w);
+  };
+};
+
+/** In the window's points. The last to come is in front: a page inside a Modal over the screen that opened it. */
+const names = new Map<string, Required<NamePlace> & { zoom: number }>();
+let notices = 0;
+const front = () => [...names.values()].at(-1);
+const noticed = () => notices > 0;
+
+/** A screen in front says where its name stands. The style lets the name give way while a banner is there. */
+export function useNamePlace(inFront: boolean, { left, width, middle, taken = width, k = 1 }: NamePlace) {
+  const id = useId();
+  const zoom = useZoom();
+  useEffect(() => {
+    if (!inFront) return;
+    // A place that changes keeps its turn in the map.
+    names.set(id, { left: left * zoom, width: width * zoom, middle: middle * zoom, taken: taken * zoom, k, zoom });
+    tell();
+  }, [id, inFront, k, left, middle, taken, width, zoom]);
+  useEffect(() => {
+    if (!inFront) return;
+    return () => {
+      names.delete(id);
+      tell();
+    };
+  }, [id, inFront]);
+  const away = useSyncExternalStore(watch, noticed, noticed);
+  const reduceMotion = usePrefersReducedMotion();
+  const seen = useOwnedValue(away ? 0 : 1);
+  useEffect(() => {
+    seen.set(withTiming(away ? 0 : 1, { duration: reduceMotion ? 0 : Motion.duration.tap }));
+  }, [away, reduceMotion, seen]);
+  return useAnimatedStyle(() => ({ opacity: seen.get() }));
+}
+
+/** While `up`, the names of the screens give way. */
+export function useTakesNamePlace(up: boolean) {
+  useEffect(() => {
+    if (!up) return;
+    notices += 1;
+    tell();
+    return () => {
+      notices -= 1;
+      tell();
+    };
+  }, [up]);
+}
 
 /**
- * The strip a banner hangs in, in the window's points, and how large it is drawn: it stands in the strip's middle. Lying
- * down that is what the title or home's logo leaves free of their own row, to the far edge; under a row whose far end is
- * taken it is the line below. Upright, where things to press begin right under both, it is over the title beside the way
- * back, and over home's words: neither is pressed.
+ * The box a banner hangs in, and how large it is drawn: over the table under its chips, and everywhere else where the
+ * name of the screen stands: `beside` it, or where that leaves too little, in its place. The way back, what is at the row's
+ * far end and all that is under it stay clear.
  */
-export function useBannerPlace(over: BannerOver): { left: number; top: number; width: number; zoom: number } {
+export function useBannerPlace(over: BannerOver): { box: { left: number; top: number; width: number; minHeight?: number }; zoom: number; beside: boolean } {
   const window = useOrientedWindow();
   const insets = useSafeAreaInsets();
+  const mine = useZoom();
+  const name = useSyncExternalStore(watch, front, front);
   if (over === "table") {
     const layout = window.width > window.height ? tableLayout({ ...window, insets }) : null;
-    return { left: EDGE, top: bannerTop(layout, insets.top) + GAP, width: window.width - 2 * EDGE, zoom: windowZoom(window) };
+    return { box: { left: EDGE, top: bannerTop(layout, insets.top) + GAP, width: window.width - 2 * EDGE }, zoom: windowZoom(window), beside: false };
   }
-  const zoom = windowZoom(window, over !== "home" && over !== "room");
-  const width = window.width / zoom;
-  const height = window.height / zoom;
-  const lying = width > height;
-  const tabs = over === "tabbed" || (over === "tabbedLying" && lying);
-  const strip = (from: number, to: number, top: number) => ({ left: from * zoom, top: top * zoom, width: (to - from) * zoom, zoom });
-  const beside = (from: number, to: number, top: number, row: number) =>
-    tabs ? strip(lying ? from : EDGE, lying ? to : width - EDGE, top + row + GAP)
-    : lying ? strip(from + (to - from) * TITLE, to, top)
-    : strip(from + TOUCH_TARGET_MIN + GAP, width - EDGE, top);
-  if (over === "home") {
-    const { logo, words } = homeLayout({ width, height }, insets);
-    return lying ? strip(logo.x + logo.w + GAP, width - EDGE - insets.right, logo.y) : strip(EDGE, width - EDGE, words.y);
+  const top = insets.top + Spacing.xs;
+  if (!name) {
+    const left = insets.left + EDGE + TOUCH_TARGET_MIN + GAP;
+    return { box: { left, top, width: window.width - left - insets.right - EDGE, minHeight: SCREEN_HEADER_H }, zoom: 1, beside: false };
   }
-  if (over === "room") {
-    const { back, x, span } = stageChrome({ width, height }, insets);
-    return beside(x, x + span, back.y, back.h);
-  }
-  const { left, right } = pageSides(lying, insets);
-  const x = Math.max(0, width - MENU_MAX_W) / 2;
-  return beside(x + left, x + Math.min(width, MENU_MAX_W) - right, Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD), SCREEN_HEADER_H + (tabs && !lying ? HEADER_TABS_H : 0));
+  const { left, width, middle, taken, k, zoom } = name;
+  const large = Math.max(1, k) * zoom;
+  const clear = taken + 2 * GAP * large;
+  const beside = width - clear >= BESIDE_LEAST * large;
+  const from = beside ? clear : 0;
+  return { box: { left: (left + from) / mine, top, width: (width - from) / mine, minHeight: Math.max(TOUCH_TARGET_MIN, 2 * (middle / mine - top)) }, zoom: large / mine, beside };
 }

@@ -7,6 +7,8 @@ import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
 
 /** The way in and the way out, how long the front card first draws back, and long enough for what has just been put up to be drawn. */
 export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17 } as const;
+/** The same way in from a card that waits: it comes to the front in the first part of it. */
+export const TAKEN_MS = { in: 500, front: 240 } as const;
 /** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
 export const PAGE_MS = { in: 360, out: 280 } as const;
 
@@ -79,6 +81,8 @@ export interface Flight {
   heading: SharedValue<1 | -1>;
   /** Into the front card, which its room then draws or which is only passed through on the way to a table; or past everything to a page. */
   to: SharedValue<Bound>;
+  /** How many cards home's hand is turned by, for a room: a card that waited is still on its way to the front as the camera sets off. */
+  turn?: SharedValue<number>;
 }
 
 /** How far `beat` has gone: 0 is home at rest, 1 the room at rest, whichever way the camera is heading. */

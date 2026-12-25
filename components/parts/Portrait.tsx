@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { nameStep } from "@/components/nameFit";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { Frame, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/Frame";
+import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { Motion } from "@/lib/theme";
+import { Enamel, Font, Motion } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
 const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
@@ -18,11 +20,15 @@ const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
     crown: () => require("../../assets/images/room/bot_crown.webp") as number,
     horns: () => require("../../assets/images/room/bot_horns.webp") as number,
     nightcap: () => require("../../assets/images/room/bot_nightcap.webp") as number,
+    cone: () => require("../../assets/images/room/bot_cone.webp") as number,
+    topper: () => require("../../assets/images/room/bot_topper.webp") as number,
   },
   person: {
     crown: () => require("../../assets/images/room/person_crown.webp") as number,
     horns: () => require("../../assets/images/room/person_horns.webp") as number,
     nightcap: () => require("../../assets/images/room/person_nightcap.webp") as number,
+    cone: () => require("../../assets/images/room/person_cone.webp") as number,
+    topper: () => require("../../assets/images/room/person_topper.webp") as number,
   },
 };
 
@@ -31,7 +37,7 @@ export const portraitPictures = (): number[] => Object.values(PICTURES).flatMap(
 
 /** The picture's place on the card it was drawn for, in card widths, and each hat's eyes in it. */
 const PLATE = { x: -0.1, y: -0.11, w: 1.2, h: 1.62 };
-const EYES: Record<Hat, { x: number; y: number }> = { crown: { x: 0.425, y: 0.88 }, horns: { x: 0.588, y: 0.875 }, nightcap: { x: 0.452, y: 0.875 } };
+const EYES: Record<Hat, { x: number; y: number }> = { crown: { x: 0.425, y: 0.88 }, horns: { x: 0.588, y: 0.875 }, nightcap: { x: 0.452, y: 0.875 }, cone: { x: 0.425, y: 0.88 }, topper: { x: 0.588, y: 0.875 } };
 /** How the figure stands in its own portrait: a little smaller than the card it was drawn for, and up out of the frame. */
 export const FIGURE_AT = { scale: 0.86, y: -0.04 };
 
@@ -130,9 +136,19 @@ export function Portrait({
   );
 }
 
+/** The name of whoever is framed: one line, bare, no wider than `room`. `k` is how much larger than on a phone it is read. */
+export function PortraitName({ name, room, k = 1, size = UNDER_FRAME.name, style }: { name: string; room: number; k?: number; size?: number; style?: StyleProp<TextStyle> }) {
+  return (
+    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameStep(name, room / k, size) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]}>
+      {name}
+    </Text>
+  );
+}
+
 const REACH = 0.3;
 
 const styles = StyleSheet.create({
   window: { position: "absolute", overflow: "hidden" },
+  name: { textAlign: "center", fontFamily: Font.title, color: Enamel.slab.ink },
   eyes: { position: "absolute", width: 0, height: 0 },
 });

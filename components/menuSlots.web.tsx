@@ -9,7 +9,7 @@ import { PageShell } from "@/components/PageShell";
 import type { SettingsModal } from "@/components/SettingsModal";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { chunk, useChunk } from "@/lib/chunk";
-import { useTranslation } from "@/lib/i18n";
+import { fetchCatalogs, useTranslation } from "@/lib/i18n";
 import type { TranslationKey } from "@/shared/i18n";
 
 const settings = chunk(settingsChunk);
@@ -52,7 +52,7 @@ export const QuickmatchSlot = screenSlot(async () => (await inner.load()).Quickm
 export const RankingSlot = screenSlot(async () => (await inner.load()).RankingScreen, () => "ladder.title");
 export const RecoverSlot = screenSlot(async () => (await inner.load()).RecoverScreen, () => "recover.title");
 export const VerifyEmailSlot = screenSlot(async () => (await inner.load()).VerifyEmailScreen, () => "verifyEmail.title");
-export const WaitingRoomSlot = screenSlot(async () => (await inner.load()).WaitingRoomScreen, () => "room.title");
+export const WaitingRoomSlot = screenSlot(async () => (await inner.load()).WaitingRoomScreen, () => "onlineLobby.title");
 export const RulesSlot = screenSlot(rulesChunk, () => "rules.headerTitle");
 export const TutorialSlot = screenSlot(tutorialChunk, () => "tutorial.headerTitle");
 
@@ -63,6 +63,9 @@ export function SettingsSlot(props: ComponentProps<typeof SettingsModal>) {
   const [failing, setFailing] = useState<ConfirmRequest | null>(null);
   const wanted = visible && !loaded;
   const missed = useRef(() => {});
+  useEffect(() => {
+    if (visible) fetchCatalogs();
+  }, [visible]);
   useEffect(() => {
     missed.current = () => {
       onClose();

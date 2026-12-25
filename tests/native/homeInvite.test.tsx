@@ -10,6 +10,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
+import { keepWay } from '@/components/rooms/flightPlan';
 import HomeScreen from '@/app/index';
 import { useBanner } from '@/context/NotificationContext';
 import { useInvites } from '@/context/SocketContext';
@@ -51,6 +52,7 @@ describe("a friend's invitation on home", () => {
     // The other three ways to play are still one tap away.
     expect(screen.getAllByTestId('home-mode-tile')).toHaveLength(3);
 
+    expect(screen.getByTestId('home-not-now')).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByTestId('home-hero')));
     expect(r.result.current.accepted).toBe('ABC123');
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/(online)'));
@@ -58,6 +60,7 @@ describe("a friend's invitation on home", () => {
   });
 
   it('that comes while home is in front brings its card forward, and no banner says it again', async () => {
+    keepWay('online');
     const r = await mount();
     await waitFor(() => expect(hero()).toBe(t('quickmatch.title')));
     route('GET', '/api/friends/invites', { body: [INVITE] });
@@ -65,6 +68,10 @@ describe("a friend's invitation on home", () => {
 
     await waitFor(() => expect(hero()).toContain(t('home.inviteWaiting', { name: 'Dita' })));
     expect(r.result.current.banner).toBeNull();
+    route('DELETE', '/api/friends/invites/ABC123', { body: {} });
+    route('GET', '/api/friends/invites', { body: [] });
+    await act(async () => fireEvent.press(screen.getByTestId('home-not-now')));
+    await waitFor(() => expect(screen.queryByTestId('home-invite')).toBeNull());
     await r.unmount();
   });
 });

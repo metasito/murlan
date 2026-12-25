@@ -12,6 +12,10 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+import { button, cutKeys, fullLists, GUIDE_AND_ROOM_PLACES, LOCALES, LYING, lyingDown, nothingTouches, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, WORDS } from "./helpers/menuPlaces";
+import { stageChrome } from "../../components/rooms/stageChrome.ts";
+import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import type { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 
 test.use({ reducedMotion: "reduce" });
@@ -22,9 +26,6 @@ const PHONE_LANDSCAPE = PHONES.find((p) => p.name === "iPhone 12")!;
 const PHONE_PORTRAIT = { width: PHONE_LANDSCAPE.height, height: PHONE_LANDSCAPE.width };
 const TABLET_LANDSCAPE = { width: 1112, height: 834 };
 const TABLET_PORTRAIT = { width: 834, height: 1112 };
-
-/** Long enough for a resize to reach a commit on a loaded runner. */
-const SETTLE_CEILING_MS = 2_000;
 
 interface Screen {
   name: string;
@@ -146,6 +147,79 @@ test("the online lobby keeps both its ways on in the shortest window", async ({ 
   }
 });
 
+/** Home is a picture of its own; the tutorial's steps and the sheets stand on a table and in a window. */
+const OFF_THE_PAGE = /^home|^tutorial, |sheet$/;
+/** What stands past the page's own lines on purpose. */
+const PAST: Record<string, RegExp> = {
+  // The keys that turn a long row stand in the margins the row leaves free, and a long name is centred under a frame it is wider than.
+  friends: /^(Altri amici|Amici precedenti|Wilhelmina_Mammola_)/,
+  ranking: /^Altro per Wilhelmina_Mammola_/,
+  // The outer cards of a fan lean over the edge the fan stands on.
+  "rules, combinations": /^card-box$/,
+};
+
+/** The page's own drawing: every key, field, word and plate that is seen, cut to what scrolls over it. */
+const drawn = (page: Page) =>
+  page.evaluate(() => {
+    const front = [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getBoundingClientRect().width > 0).at(-1) ?? document.body;
+    const out: { what: string; key: boolean; left: number; top: number; right: number; bottom: number }[] = [];
+    for (const el of front.querySelectorAll<HTMLElement>("*")) {
+      const key = el.matches('button, input, [role="button"], [role="radio"], [role="tab"], [role="switch"]');
+      const words = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+      const style = getComputedStyle(el);
+      const plate = style.boxShadow !== "none" && parseFloat(style.borderTopLeftRadius) > 0;
+      if (!(key || words || plate) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      let r: { left: number; top: number; right: number; bottom: number } = el.getBoundingClientRect();
+      if (words && !key) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        r = range.getBoundingClientRect();
+      }
+      let box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      for (let p: HTMLElement | null = el; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflow === "visible") continue;
+        const c = p.getBoundingClientRect();
+        box = { left: Math.max(box.left, c.left), top: Math.max(box.top, c.top), right: Math.min(box.right, c.right), bottom: Math.min(box.bottom, c.bottom) };
+      }
+      if (box.right - box.left < 2 || box.bottom - box.top < 2) continue;
+      out.push({ what: (el.closest("[aria-label]")?.getAttribute("aria-label") ?? el.getAttribute("data-testid") ?? el.textContent ?? "").slice(0, 40), key, ...box });
+    }
+    return out;
+  });
+
+test("every page and every room lying down stands on the same lines: the way back, both sides, the first line and the last", async ({ page, baseURL }) => {
+  test.setTimeout(400_000);
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("lines"));
+  await fullLists(page);
+  const off: string[] = [];
+  for (const [place, open] of [...PLAYER_PLACES, ...GUIDE_AND_ROOM_PLACES]) {
+    if (OFF_THE_PAGE.test(place)) continue;
+    await page.setViewportSize(OPENED_IN);
+    await open(page, (key) => it[key]);
+    for (const size of [LYING[0], LYING[2], LYING[3]]) {
+      await page.setViewportSize(size);
+      await settled(page, SETTLE_CEILING_MS);
+      const { x, span, back, first, last } = stageChrome(size, { top: 0, bottom: 0, left: 0, right: 0 });
+      const things = (await drawn(page)).filter(({ what }) => !PAST[place]?.test(what));
+      const under = things.filter(({ top, bottom }) => (top + bottom) / 2 > back.y + back.h);
+      const way = things.filter(({ key }) => key).sort((a, b) => a.left + a.top - b.left - b.top)[0];
+      const near = (is: number, line: number) => Math.abs(is - line) <= 1.5;
+      const say = (name: string, thing: (typeof things)[number], is: number, line: number) => off.push(`${place} ${size.width}: ${name} of "${thing.what}" is ${Math.round(is)}, not ${Math.round(line)}`);
+      if (!near(way.left, x) || !near(way.top, back.y) || !near(way.right - way.left, back.w)) say("the way back", way, way.left, x);
+      for (const thing of things) {
+        if (thing.left < x - 1.5) say("the left", thing, thing.left, x);
+        if (thing.right > x + span + 1.5) say("the right", thing, thing.right, x + span);
+      }
+      for (const thing of under) {
+        if (thing.top < first - 1.5) say("the top", thing, thing.top, first);
+        if (thing.bottom > last + 1.5) say("the foot", thing, thing.bottom, last);
+      }
+    }
+  }
+  expect(off).toEqual([]);
+});
+
 for (const screen of SCREENS) {
   for (const [orientation, short, tall] of [
     ["landscape", PHONE_LANDSCAPE, TABLET_LANDSCAPE],
@@ -242,3 +316,55 @@ test("a menu and its dialog are drawn larger on a desktop, and a drag still foll
   await tapPoint(page, 8, HD.height / 2);
   await expect(slider, "a press beside the dialog did not close it").toBeHidden();
 });
+
+/** How far each scroller of the page in front goes on past its foot, where it does. */
+const goesPastItsFoot = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("*")]
+      .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.getBoundingClientRect().height > 0 && el.scrollHeight > el.clientHeight + 1)
+      .map((el) => `${el.dataset.testid ?? "a scroller"} holds ${el.scrollHeight} in ${el.clientHeight}`)
+  );
+
+for (const locale of LOCALES) {
+  test(`settings and personalise do not scroll lying down, signed out and in, in ${locale}`, async ({ page, baseURL }) => {
+    test.setTimeout(240_000);
+    const say = (key: keyof typeof en) => WORDS[locale][key];
+    const told: string[] = [];
+    const look = async (view: string) => {
+      for (const size of lyingDown(locale)) {
+        await page.setViewportSize(size);
+        await settled(page, SETTLE_CEILING_MS);
+        for (const fault of [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))]) told.push(`${view} ${size.width}x${size.height}: ${fault}`);
+      }
+    };
+    const both = async (who: string) => {
+      await page.goto("/");
+      await button(page, say("home.settingsA11yLabel")).click();
+      await page.getByRole("tab", { name: say("settings.viewHelp") }).waitFor();
+      await look(`${who}, settings`);
+      await page.getByRole("tab", { name: say("settings.viewHelp") }).click();
+      await look(`${who}, help and account`);
+      await button(page, say("settings.reportBug")).click();
+      await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor();
+      await look(`${who}, report`);
+      await page.goto("/profile");
+      if (who === "signed in") await page.getByRole("tab", { name: say("home.customize") }).click();
+      await page.getByTestId("profile-look").waitFor();
+      await look(`${who}, personalise`);
+    };
+    await page.setViewportSize(OPENED_IN);
+    await openApp(page, baseURL!);
+    await registerNewAccount(page, uniqueUsername("still"));
+    await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
+    await both("signed in");
+    await page.context().clearCookies();
+    await page.evaluate(([key, value]) => {
+      window.localStorage.clear();
+      window.localStorage.setItem(key, value);
+    }, [LOCALE_KEY, locale]);
+    await both("signed out");
+    expect(told).toEqual([]);
+  });
+}
+
+nothingTouches("the rules, the lesson, the settings or a room", GUIDE_AND_ROOM_PLACES);

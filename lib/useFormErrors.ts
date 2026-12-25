@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ApiError, serverErrorMessage, serverFieldErrors } from "@/lib/apiError";
+import { ApiError, serverErrorMessage, serverFieldErrors, unanswered } from "@/lib/apiError";
+import { t } from "@/lib/i18n";
 
 type Errors<F extends string> = { form: string | null; fields: Partial<Record<F, string>> };
 
@@ -22,6 +23,7 @@ export function useFormErrors<const F extends string>(names: readonly F[]) {
   };
   /** `where`: the fields a refusal is about when the server refuses what was typed and names none. */
   const refuse = (e: unknown, fallback: string, where?: readonly F[]) => {
+    if (unanswered(e)) return say(t("auth.serverSilent"));
     const refused = serverFieldErrors(e);
     const fields: Partial<Record<F, string>> = {};
     for (const name of names) if (refused[name]) fields[name] = refused[name];

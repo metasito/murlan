@@ -1,20 +1,24 @@
 import React, { useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
+import Animated from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { SlabKey } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
+import { useNamePlace } from "@/components/bannerPlace";
 import { ModeObject } from "@/components/ModeObject";
 import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
-import { fitStep } from "@/components/nameFit";
+import { fitSize, stepDown } from "@/components/nameFit";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { useFontScale } from "@/lib/device/orientation";
-import { Enamel, Font, FontSize, IconSize, Menu, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import { leaveScreen } from "@/lib/goHome";
 import { useInFront } from "@/lib/useInFront";
 import { useTranslation } from "@/lib/i18n";
 
 const OBJECT = 36;
+/** Of the title's size, where it has a line under it. */
+const OVER_LINE = 0.82;
 /** The screen's views, beside the title: as wide as this, or this share of the page. */
 const TABS = { w: 320, share: 0.56 };
 /** A letter's share of its size, in the title's wide face. */
@@ -45,31 +49,41 @@ export function ScreenHeader({
   object?: HomeMode;
 }) {
   const { t } = useTranslation();
-  const { lying, across } = usePage();
+  const page = usePage();
+  const { lying, across, head } = page;
+  const inFront = useInFront();
   // What lasts is said in the row itself: a slab hung over the page would cover it for as long.
-  useConnectionClaim(useInFront());
+  useConnectionClaim(inFront);
   const offline = useDeviceOffline();
   const subtitle = offline ? <OfflineLine /> : under;
-  const large = lying && !subtitle;
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
-  const full = large ? FontSize.xxl : FontSize.xl;
-  const size = room && title ? fitStep(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
+  const [titled, setTitled] = useState(0);
+  const named = useNamePlace(inFront && room > 0, {
+    left: page.left + head.back + (object ? head.gap + OBJECT : 0) + head.gap,
+    width: room,
+    taken: subtitle ? undefined : Math.min(room, titled),
+    k: head.k,
+    middle: head.y + head.back / 2,
+  });
+  const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
+  const fit = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
+  const size = fit < full ? stepDown(fit) : full;
   const tall = useFontScale() > 1;
   const bar = (
-    <View style={[styles.bar, large && styles.barWide]} testID="screen-header">
-      <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} style={styles.back}>
+    <View style={[styles.bar, { minHeight: head.back, marginBottom: page.top - head.y - head.back }]} testID="screen-header">
+      <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} k={head.k} style={{ width: head.back, height: head.back }}>
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
       </SlabKey>
-      {object && <ModeObject mode={object} size={OBJECT} />}
-      <View style={styles.titleBlock} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+      {object && <View style={{ marginLeft: head.gap }}><ModeObject mode={object} size={OBJECT} /></View>}
+      <Animated.View style={[styles.titleBlock, { marginLeft: head.gap }, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {title ? (
-          <Text style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
+          <Text onLayout={(e) => setTitled(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
             {title}
           </Text>
         ) : null}
         {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
-      </View>
+      </Animated.View>
       {end ? <View style={[styles.rightSlot, tall && styles.rightTall]}>{end}</View> : null}
     </View>
   );
@@ -87,15 +101,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
-    minHeight: SCREEN_HEADER_H,
-    marginBottom: Spacing.xs,
   },
-  /** What stands under it may rise out of its frame. */
-  barWide: { marginBottom: Spacing.cosy },
   tabs: { minHeight: HEADER_TABS_H },
-  back: { width: TOUCH_TARGET_MIN, height: TOUCH_TARGET_MIN },
-  titleBlock: { flex: 1, marginLeft: Spacing.cosy },
-  title: { fontFamily: Font.display, color: Menu.words },
+  titleBlock: { flex: 1 },
+  title: { alignSelf: "flex-start", maxWidth: "100%", fontFamily: Font.display, color: Menu.words },
   subtitle: Type.body,
   // A control's own margin must not grow the bar past the back target.
   rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },
