@@ -16,10 +16,16 @@ export interface NamePlace {
   left: number;
   width: number;
   middle: number;
+  /** How much of that the name itself takes, where it leaves the rest free. */
+  taken?: number;
+  /** How large the row is drawn. */
+  k?: number;
 }
 
 const EDGE = Spacing.cosy;
 const GAP = Spacing.sm;
+/** Beside a name there is a place for a notice where it has at least this. */
+const BESIDE_LEAST = 240;
 
 const watchers = new Set<() => void>();
 const tell = () => watchers.forEach((w) => w());
@@ -31,21 +37,21 @@ const watch = (w: () => void) => {
 };
 
 /** In the window's points. The last to come is in front: a page inside a Modal over the screen that opened it. */
-const names = new Map<string, NamePlace & { zoom: number }>();
+const names = new Map<string, Required<NamePlace> & { zoom: number }>();
 let notices = 0;
 const front = () => [...names.values()].at(-1);
 const noticed = () => notices > 0;
 
 /** A screen in front says where its name stands. The style lets the name give way while a banner is there. */
-export function useNamePlace(inFront: boolean, { left, width, middle }: NamePlace) {
+export function useNamePlace(inFront: boolean, { left, width, middle, taken = width, k = 1 }: NamePlace) {
   const id = useId();
   const zoom = useZoom();
   useEffect(() => {
     if (!inFront) return;
     // A place that changes keeps its turn in the map.
-    names.set(id, { left: left * zoom, width: width * zoom, middle: middle * zoom, zoom });
+    names.set(id, { left: left * zoom, width: width * zoom, middle: middle * zoom, taken: taken * zoom, k, zoom });
     tell();
-  }, [id, inFront, left, middle, width, zoom]);
+  }, [id, inFront, k, left, middle, taken, width, zoom]);
   useEffect(() => {
     if (!inFront) return;
     return () => {
@@ -77,22 +83,27 @@ export function useTakesNamePlace(up: boolean) {
 
 /**
  * The box a banner hangs in, and how large it is drawn: over the table under its chips, and everywhere else where the
- * name of the screen stands, in its middle. The way back, what is at the row's far end and all that is under it stay clear.
+ * name of the screen stands: `beside` it, or where that leaves too little, in its place. The way back, what is at the row's
+ * far end and all that is under it stay clear.
  */
-export function useBannerPlace(over: BannerOver): { left: number; top: number; width: number; minHeight?: number; zoom: number } {
+export function useBannerPlace(over: BannerOver): { box: { left: number; top: number; width: number; minHeight?: number }; zoom: number; beside: boolean } {
   const window = useOrientedWindow();
   const insets = useSafeAreaInsets();
   const mine = useZoom();
   const name = useSyncExternalStore(watch, front, front);
   if (over === "table") {
     const layout = window.width > window.height ? tableLayout({ ...window, insets }) : null;
-    return { left: EDGE, top: bannerTop(layout, insets.top) + GAP, width: window.width - 2 * EDGE, zoom: windowZoom(window) };
+    return { box: { left: EDGE, top: bannerTop(layout, insets.top) + GAP, width: window.width - 2 * EDGE }, zoom: windowZoom(window), beside: false };
   }
   const top = insets.top + Spacing.xs;
   if (!name) {
     const left = insets.left + EDGE + TOUCH_TARGET_MIN + GAP;
-    return { left, top, width: window.width - left - insets.right - EDGE, minHeight: SCREEN_HEADER_H, zoom: 1 };
+    return { box: { left, top, width: window.width - left - insets.right - EDGE, minHeight: SCREEN_HEADER_H }, zoom: 1, beside: false };
   }
-  const { left, width, middle, zoom } = name;
-  return { left: left / mine, top, width: width / mine, minHeight: Math.max(TOUCH_TARGET_MIN, 2 * (middle / mine - top)), zoom: zoom / mine };
+  const { left, width, middle, taken, k, zoom } = name;
+  const large = Math.max(1, k) * zoom;
+  const clear = taken + 2 * GAP * large;
+  const beside = width - clear >= BESIDE_LEAST * large;
+  const from = beside ? clear : 0;
+  return { box: { left: (left + from) / mine, top, width: (width - from) / mine, minHeight: Math.max(TOUCH_TARGET_MIN, 2 * (middle / mine - top)) }, zoom: large / mine, beside };
 }

@@ -103,6 +103,23 @@ describe('the notification banner', () => {
     await r.unmount();
   });
 
+  it('stands beside a name that leaves it room, and the name stays', async () => {
+    await setWindow(LANDSCAPE);
+    const place = { left: 120, width: 640, middle: 40, taken: 200 };
+    const Name = () => <Animated.View testID="name" style={useNamePlace(true, place)} />;
+    const r = await render(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <Name />
+        <NotificationBanner over="name" notification={{ type: 'done', title: 'Segnalazione inviata', message: 'Grazie' }} onDismiss={noop} />
+      </SafeAreaProvider>
+    );
+    const box = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; width: number };
+    await waitFor(() => expect(box.left).toBeGreaterThan(place.left + place.taken));
+    expect(box.left + box.width).toBe(place.left + place.width);
+    expect((getAnimatedStyle(screen.getByTestId('name', HIDDEN)) as { opacity: number }).opacity).toBe(1);
+    await r.unmount();
+  });
+
   it('is rendered with no notification to show', async () => {
     // CLAUDE.md: always mounted, never returns null — the fix moves it, it does
     // not gate it.
@@ -137,19 +154,17 @@ describe('the notification banner', () => {
       </SafeAreaProvider>
     );
 
-    // Two, because the banner offers two things: pressing the body runs the
-    // notification's own action, and the close button dismisses without it.
-    expect(screen.queryAllByRole('button', { includeHiddenElements: false })).toHaveLength(2);
+    expect(screen.queryAllByRole('button', { includeHiddenElements: false })).toHaveLength(1);
 
     await r.unmount();
   });
 
-  it('goes at its cross without taking the player where its words would', async () => {
+  it('that stays until it is pressed goes at its cross without taking the player where its words would', async () => {
     await setWindow(LANDSCAPE);
     const onPress = jest.fn();
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <NotificationBanner over="name" notification={{ type: 'friend_request', title: 'Richiesta', message: 'Da Teuta', onPress }} onDismiss={noop} />
+        <NotificationBanner over="name" notification={{ type: 'friend_request', title: 'Richiesta', message: 'Da Teuta', sticky: true, onPress }} onDismiss={noop} />
       </SafeAreaProvider>
     );
     await fireEvent.press(screen.getByRole('button', { name: t('notificationBanner.closeA11yLabel') }));

@@ -58,9 +58,12 @@ export function ScreenHeader({
   const subtitle = offline ? <OfflineLine /> : under;
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
+  const [titled, setTitled] = useState(0);
   const named = useNamePlace(inFront && room > 0, {
     left: page.left + head.back + (object ? head.gap + OBJECT : 0) + head.gap,
     width: room,
+    taken: subtitle ? undefined : Math.min(room, titled),
+    k: head.k,
     middle: head.y + head.back / 2,
   });
   const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
@@ -75,7 +78,7 @@ export function ScreenHeader({
       {object && <View style={{ marginLeft: head.gap }}><ModeObject mode={object} size={OBJECT} /></View>}
       <Animated.View style={[styles.titleBlock, { marginLeft: head.gap }, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {title ? (
-          <Text style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
+          <Text onLayout={(e) => setTitled(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
             {title}
           </Text>
         ) : null}
@@ -101,7 +104,7 @@ const styles = StyleSheet.create({
   },
   tabs: { minHeight: HEADER_TABS_H },
   titleBlock: { flex: 1 },
-  title: { fontFamily: Font.display, color: Menu.words },
+  title: { alignSelf: "flex-start", maxWidth: "100%", fontFamily: Font.display, color: Menu.words },
   subtitle: Type.body,
   // A control's own margin must not grow the bar past the back target.
   rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },

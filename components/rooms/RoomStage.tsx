@@ -1,4 +1,4 @@
-import React, { type ReactNode } from "react";
+import React, { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -69,7 +69,8 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
   // What lasts is said under the title: a slab in its place would take the name away for as long.
   useConnectionClaim(inFront);
   const offline = useDeviceOffline();
-  const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2 });
+  const [titled, setTitled] = useState(0);
+  const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2, taken: titled && !offline ? aside + titled : undefined, k });
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
   const gone = useLeft();
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
@@ -85,7 +86,7 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
           <ModeObject mode={mode} size={object} />
         </View>
         <View style={{ marginLeft: aside, paddingTop: ((title.size - size) * ROOM_TITLE_LEADING) / 2 }}>
-          <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={letters(size)}>
+          <Text accessibilityRole="header" onLayout={(e) => setTitled(e.nativeEvent.layout.width)} numberOfLines={1} adjustsFontSizeToFit style={[letters(size), styles.titleOwn]}>
             {text}
           </Text>
           {offline && <OfflineLine />}
@@ -223,6 +224,7 @@ export function RoomStage({
 const styles = StyleSheet.create({
   wholeRoom: { ...StyleSheet.absoluteFill, overflow: "hidden", pointerEvents: "box-none" },
   fill: { flex: 1 },
+  titleOwn: { alignSelf: "flex-start", maxWidth: "100%" },
   titleBox: { position: "absolute" },
   was: { position: "absolute" },
   title: { fontFamily: Font.display, color: Menu.words },

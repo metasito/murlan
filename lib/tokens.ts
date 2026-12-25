@@ -826,6 +826,8 @@ export function motionMs(step: keyof typeof Motion.duration | "beaten" | "turnLi
 export const Reading = {
   /** A banner that is only news — it is read, and then it is gone. */
   notice: 4000,
+  /** The slab in a screen's head row, where it says no more than two short lines. */
+  slab: 3000,
   /** An invitation, which is acted on rather than read, so it outlasts its own sentence. */
   invite: 6000,
 } as const;
