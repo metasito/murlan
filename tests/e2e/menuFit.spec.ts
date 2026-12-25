@@ -20,7 +20,7 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
 import { drawnOverlaps } from "./helpers/drawnOverlaps";
-import { button, cutKeys, FINISHED, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep } from "./helpers/menuPlaces";
+import { button, cutKeys, FINISHED, HOME_PLACES, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep } from "./helpers/menuPlaces";
 import { windowsOf } from "./helpers/menuWindows";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { it } from "../../locales/it.ts";
@@ -332,7 +332,7 @@ const NOTHING: [RegExp, unknown][] = [
 
 test("no key is cut where a screen has nothing yet, or only a message", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
-  await inEveryLanguage(browser, baseURL!, async (page, locale, say) => {
+  await inEveryLanguage(browser, baseURL!, ["a message", "nothing yet"], async (page, locale, say, part) => {
     const failures: string[] = [];
     const look = async (state: string, whole: string[], goesOn = false) => {
       await settled(page, SETTLE_CEILING_MS);
@@ -342,28 +342,33 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
         failures.push(...(await cutKeys(page, whole, goesOn)).map((told) => `${state} ${size.width}x${size.height}: ${told}`));
       }
     };
-    await speak(page, locale);
-    await page.goto("/auth");
-    await page.getByRole("tab", { name: say("auth.tabRegister") }).click();
-    const name = uniqueUsername("cut");
-    await page.getByLabel(say("auth.usernameLabel"), { exact: true }).fill(name);
-    await page.getByLabel(say("auth.emailLabel"), { exact: true }).fill(`${name}@example.test`);
-    await page.getByLabel(say("auth.passwordLabel"), { exact: true }).fill("e2e-test-pw");
-    await page.getByRole("button", { name: say("auth.tabRegister"), exact: true }).click();
-    await page.waitForURL(/\/verify-email/);
-    await page.route(/\/api\/auth\/resend-verification/, (route) => route.fulfill({ json: { ok: true } }));
-    await button(page, say("verifyEmail.resend")).click();
-    await page.getByText(say("verifyEmail.resendSent").split("{{email}}")[0].trim()).first().waitFor();
-    await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend")]);
-    await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
-    await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("123456");
-    await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
-    await page.getByRole("button", { name: say("verifyEmail.done"), exact: true }).waitFor();
-    await look("verified", [say("verifyEmail.done")]);
-    await page.goBack();
-    await page.getByRole("button", { name: say("auth.checkEmailContinue"), exact: true }).waitFor();
-    await look("check your email", [say("auth.checkEmailContinue")]);
+    if (part === "a message") {
+      await speak(page, locale);
+      await page.goto("/auth");
+      await page.getByRole("tab", { name: say("auth.tabRegister") }).click();
+      const name = uniqueUsername("cut");
+      await page.getByLabel(say("auth.usernameLabel"), { exact: true }).fill(name);
+      await page.getByLabel(say("auth.emailLabel"), { exact: true }).fill(`${name}@example.test`);
+      await page.getByLabel(say("auth.passwordLabel"), { exact: true }).fill("e2e-test-pw");
+      await page.getByRole("button", { name: say("auth.tabRegister"), exact: true }).click();
+      await page.waitForURL(/\/verify-email/);
+      await page.route(/\/api\/auth\/resend-verification/, (route) => route.fulfill({ json: { ok: true } }));
+      await button(page, say("verifyEmail.resend")).click();
+      await page.getByText(say("verifyEmail.resendSent").split("{{email}}")[0].trim()).first().waitFor();
+      await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend")]);
+      await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
+      await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("123456");
+      await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
+      await page.getByRole("button", { name: say("verifyEmail.done"), exact: true }).waitFor();
+      await look("verified", [say("verifyEmail.done")]);
+      await page.goBack();
+      await page.getByRole("button", { name: say("auth.checkEmailContinue"), exact: true }).waitFor();
+      await look("check your email", [say("auth.checkEmailContinue")]);
+      return failures;
+    }
 
+    await registerNewAccount(page, uniqueUsername("cut"));
+    await speak(page, locale);
     await page.route(/\/api\//, (route) => {
       const hit = route.request().method() === "GET" && NOTHING.find(([url]) => url.test(route.request().url()));
       return hit ? route.fulfill({ json: hit[1] }) : route.continue();
@@ -413,7 +418,7 @@ test("a cloth's sample and a back to choose are drawn from more pixels than the 
   expect(coarse).toEqual([]);
 });
 
-sweep("home and the pages of a player", PLAYER_PLACES);
+sweep("home and the pages of a player", [HOME_PLACES, PLAYER_PLACES]);
 
 test("two things that do touch are told", async ({ page, baseURL }) => {
   await page.setViewportSize(OPENED_IN);

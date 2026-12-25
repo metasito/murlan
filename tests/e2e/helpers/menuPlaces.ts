@@ -77,15 +77,18 @@ const FULL: [RegExp, unknown][] = [
 export const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 /** A name, and the way there from wherever the place before it in the list left the page. */
 type Place = [string, (page: Page, say: Say) => Promise<unknown>];
-/** Home, the ways to play and the pages of a player. */
-export const PLAYER_PLACES: Place[] = [
+/** Home and the ways to play. */
+export const HOME_PLACES: Place[] = [
   ["home, online", (page) => page.goto("/")],
-  ["home, second card", (page) => bring(page, 0)],
-  ["home, third card", (page) => bring(page, 1)],
-  ["home, fourth card", (page) => bring(page, 2)],
+  ["home, second card", nextCard],
+  ["home, third card", nextCard],
+  ["home, fourth card", nextCard],
   ["against bots", (page) => page.goto("/lobby?mode=bot")],
   ["pass and play", (page) => page.goto("/lobby?mode=local")],
   ["quick match", (page) => page.goto("/quickmatch")],
+];
+/** The pages of a player. */
+export const PLAYER_PLACES: Place[] = [
   ["friends", (page) => page.goto("/friends")],
   ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
@@ -94,14 +97,17 @@ export const PLAYER_PLACES: Place[] = [
   ["profile, numbers", (page) => page.goto("/profile?view=numbers")],
   ["history", (page) => page.goto("/history")],
 ];
-/** The rules and lesson, the settings, and the way to a table with friends. */
-export const GUIDE_AND_ROOM_PLACES: Place[] = [
+/** The rules and the lesson. */
+export const GUIDE_PLACES: Place[] = [
   ["rules", (page) => page.goto("/rules")],
   ["rules, combinations", async (page, say) => { await page.getByRole("tab", { name: say("rules.viewCombos"), exact: true }).click(); }],
   ["rules, questions", async (page, say) => { await page.getByRole("tab", { name: say("rules.viewQuestions"), exact: true }).click(); }],
   ["tutorial, first page", async (page) => { await page.evaluate((key) => window.localStorage.removeItem(key), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["tutorial, a step", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "pair"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); await page.getByTestId("pile-card").first().waitFor(); await page.getByTestId("flight-shadow").first().waitFor({ state: "detached" }); }],
   ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "exchange"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
+];
+/** The settings, and the way to a table with friends. */
+export const ROOM_PLACES: Place[] = [
   ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
   ["settings, account", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewAccount") }).click(); }],
   ["settings, help", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
@@ -111,11 +117,10 @@ export const GUIDE_AND_ROOM_PLACES: Place[] = [
   ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],
 ];
 
-async function bring(page: Page, waiting: number): Promise<void> {
-  await page.goto("/");
-  await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).waitFor();
+async function nextCard(page: Page): Promise<void> {
+  await page.locator('[data-testid="home-mode-tile"] >> visible=true').first().waitFor();
   // A card pressed where it waits is gone into; the arrows only turn the hand.
-  for (let i = 0; i <= waiting; i++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   await atRest(page, '[data-testid="home-play"]');
 }
 
@@ -266,14 +271,14 @@ export const laidOut = (page: Page) =>
     }
   }, SETTLE_CEILING_MS);
 
-/** A page of its own for each language, all at once: most of a sweep is waiting for a page to come and to rest. */
-export async function inEveryLanguage(browser: Browser, baseURL: string, run: (page: Page, locale: Locale, say: Say) => Promise<string[]>): Promise<void> {
+/** A page of its own for each part in each language, all at once: most of a sweep is waiting for a page to come and to rest. */
+export async function inEveryLanguage<Part>(browser: Browser, baseURL: string, parts: Part[], run: (page: Page, locale: Locale, say: Say, part: Part) => Promise<string[]>): Promise<void> {
   const told = await Promise.all(
-    LOCALES.map(async (locale) => {
+    LOCALES.flatMap((locale) => parts.map((part) => ({ locale, part }))).map(async ({ locale, part }) => {
       const context = await browser.newContext({ viewport: OPENED_IN, reducedMotion: "reduce" });
       const page = await context.newPage();
       await openApp(page, baseURL);
-      const found = await run(page, locale, (key) => WORDS[locale][key]);
+      const found = await run(page, locale, (key) => WORDS[locale][key], part);
       await context.close();
       return found.map((fault) => `${locale} ${fault}`);
     })
@@ -283,11 +288,11 @@ export async function inEveryLanguage(browser: Browser, baseURL: string, run: (p
 
 export const speak = (page: Page, locale: Locale) => page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
 
-/** Everything a page is looked at for, in one visit to it. */
-export function sweep(what: string, places: Place[]) {
+/** Everything a page is looked at for, in one visit to it. Each part of the places begins with a way of its own to its first. */
+export function sweep(what: string, parts: Place[][]) {
   test(`${what}: with the longest names nothing touches another thing, every page stands on the same lines, and the settings and the look need no scroll`, async ({ browser, baseURL }) => {
     test.setTimeout(240_000);
-    await inEveryLanguage(browser, baseURL!, async (page, locale, say) => {
+    await inEveryLanguage(browser, baseURL!, parts, async (page, locale, say, places) => {
       await registerNewAccount(page, uniqueUsername(OWN).padEnd(USERNAME_MAX, "mw"));
       await fullLists(page);
       await speak(page, locale);

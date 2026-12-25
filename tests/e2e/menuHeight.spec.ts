@@ -12,7 +12,7 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
-import { GUIDE_AND_ROOM_PLACES, SETTLE_CEILING_MS, SIGNED_OUT_PLACES, sweep } from "./helpers/menuPlaces";
+import { GUIDE_PLACES, ROOM_PLACES, SETTLE_CEILING_MS, SIGNED_OUT_PLACES, sweep } from "./helpers/menuPlaces";
 import { it } from "../../locales/it.ts";
 
 test.use({ reducedMotion: "reduce" });
@@ -220,4 +220,4 @@ test("a menu and its dialog are drawn larger on a desktop, and a drag still foll
   await expect(slider, "a press beside the dialog did not close it").toBeHidden();
 });
 
-sweep("the rules, the lesson, the settings and the rooms", [...GUIDE_AND_ROOM_PLACES, ...SIGNED_OUT_PLACES]);
+sweep("the rules, the lesson, the settings and the rooms", [GUIDE_PLACES, [...ROOM_PLACES, ...SIGNED_OUT_PLACES]]);

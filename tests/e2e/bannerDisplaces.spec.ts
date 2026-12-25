@@ -182,24 +182,38 @@ test("a banner that comes to home, a room or a page covers no control and moves 
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("e2ebanrcv"));
   const failures: string[] = [];
+  const up = () => bannerOn(page).evaluate((el) => getComputedStyle(el).opacity === "1").catch(() => false);
+  // The friends key takes the number of what waits into its name.
+  const place = (box: string) => box.slice(box.lastIndexOf(" "));
+  let sent = 0;
   for (const { name, open } of ELSEWHERE) {
+    const before: string[][] = [];
     for (const [i, viewport] of VIEWPORTS.entries()) {
-      const from = `Teuta${i}`;
       await page.setViewportSize(viewport);
       if (i === 0) await open(page);
       await settled(page, 2_000);
-      const before = await boxesOf(page);
-      sockets.live!.send(`42${JSON.stringify(["friend:request_incoming", { from }])}`);
-      await expect(bannerOn(page)).toContainText(from, { timeout: 15_000 });
-      const where = `${name}, ${viewport.name}`;
-      failures.push(...(await coveredControls(page)).map((c) => `${where}: ${c}`));
-      const after = await boxesOf(page);
-      // The friends key takes the number of what waits into its name.
-      const place = (box: string) => box.slice(box.lastIndexOf(" "));
-      if (before.map(place).join() !== after.map(place).join()) failures.push(`${where}: moved ${before.filter((b, i) => place(b) !== place(after[i] ?? "")).join("; ")}`);
-      // The next one waits for this one to go.
-      await expect(bannerOn(page)).toHaveCSS("opacity", "0", { timeout: 2 * Reading.notice });
+      before.push(await boxesOf(page));
     }
+    for (const [i, viewport] of VIEWPORTS.entries()) {
+      await page.setViewportSize(viewport);
+      let covered: string[];
+      let after: string[];
+      // One banner is looked at in every window it lasts for; what was read as it went is read anew under the next.
+      do {
+        if (!(await up())) {
+          const from = `Teuta${sent++}`;
+          sockets.live!.send(`42${JSON.stringify(["friend:request_incoming", { from }])}`);
+          await expect(bannerOn(page)).toContainText(from, { timeout: 15_000 });
+        }
+        covered = await coveredControls(page);
+        after = await boxesOf(page);
+      } while (!(await up()));
+      const where = `${name}, ${viewport.name}`;
+      failures.push(...covered.map((c) => `${where}: ${c}`));
+      if (before[i].map(place).join() !== after.map(place).join()) failures.push(`${where}: moved ${before[i].filter((b, k) => place(b) !== place(after[k] ?? "")).join("; ")}`);
+    }
+    // The next page is read without one.
+    await expect(bannerOn(page)).toHaveCSS("opacity", "0", { timeout: 2 * Reading.notice });
   }
   expect(failures).toEqual([]);
 });
