@@ -39,7 +39,7 @@ const GOLD_H = 56;
 const INVITE_W = 360;
 const FAN_H = { least: 96, most: 230 };
 /** The line under the help's keys. */
-export const VERSION_H = 16;
+export const VERSION_H = 18;
 const FAN: Card[] = (["10", "J", "Q", "K", "A"] as const).map((rank) => ({ id: `fan_${rank}`, rank, suit: "hearts", isJoker: false }));
 
 function ActionKey({ action, alone, w, h, final = false }: { action: SettingsAction; /** In a row of its own. */ alone: boolean; w: number; h: number; final?: boolean }) {

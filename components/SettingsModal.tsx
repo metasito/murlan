@@ -27,7 +27,7 @@ import { api } from "@/lib/query-client";
 import { useTranslation } from "@/lib/i18n";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import { a11yHidden } from "@/lib/a11y";
-import { Colors, Enamel, FontSize, IconSize, Menu, Spacing, Type } from "@/lib/theme";
+import { Colors, Enamel, IconSize, Menu, Spacing, Type } from "@/lib/theme";
 
 type SettingsView = "game" | "account" | "help";
 
@@ -237,5 +237,5 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   /** The last thing on it has a side of its own under it. */
   body: { gap: Spacing.md, paddingBottom: Spacing.xs },
-  version: { ...Type.body, fontSize: FontSize.xs, lineHeight: VERSION_H, color: Menu.words },
+  version: { ...Type.body, lineHeight: VERSION_H, color: Menu.words },
 });

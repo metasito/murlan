@@ -142,6 +142,6 @@ describe('the version line', () => {
   it("names the app's version", async () => {
     expect(Constants.expoConfig?.version).toBe(VERSION);
     await mount(SIGNED_IN);
-    expect(StyleSheet.flatten(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION)).props.style).fontSize).toBe(FontSize.xs);
+    expect(StyleSheet.flatten(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION)).props.style).fontSize).toBe(FontSize.sm);
   });
 });
