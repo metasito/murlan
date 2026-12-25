@@ -101,6 +101,8 @@ jobs:
         with:
           name: mutation-${{ matrix.slug }}
           path: reports/mutation/mutation.json
+          # Read by the report job below; what the next run starts from is the cache above.
+          retention-days: 7
           if-no-files-found: warn
 
   report:
