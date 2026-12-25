@@ -10,7 +10,7 @@ import type { RoomDraft } from "./flightPlan";
 import { hasJester } from "./Seats";
 import { suitPictures } from "./suits";
 
-export { warmInsides } from "@/components/parts/Room";
+export { insidePicture } from "@/components/parts/Room";
 export { HandOffCard } from "./HandOffCard";
 export { FlyingRoom } from "./FlyingRoom";
 

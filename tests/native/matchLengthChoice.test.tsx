@@ -77,7 +77,7 @@ describe('the room host', () => {
     expect(screen.getByText(locale['room.lookingForPlayers'])).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
     expect(screen.queryByRole('switch', { name: locale['room.fillWithMatchmakingA11yLabel'] })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: locale['room.startGame'] }));
+    await fireEvent.press(screen.getByRole('button', { name: locale['room.startNow'] }));
     expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ matchLength: DEFAULT_MATCH_LENGTH })]);
     await view.unmount();
   });
@@ -95,11 +95,14 @@ describe('the room host', () => {
   });
 });
 
+/** The key of a table for `n`, each for themselves. */
+const tableFor = (n: 2 | 3 | 4) => new RegExp(`^${locale[({ 2: 'quickmatch.mode2Label', 3: 'quickmatch.modeTrioLabel', 4: 'quickmatch.mode4FreeLabel' } as const)[n]]}`);
+
 describe('the offline lobby', () => {
   it('deals a short match, at the short first target for its seats, when short is picked', async () => {
     const view = await renderApp(<><LobbyScreen /><Match /></>);
 
-    await fireEvent.press(screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', '2') }));
+    await fireEvent.press(screen.getByRole('radio', { name: tableFor(2) }));
     await fireEvent.press(screen.getByRole('radio', { name: SHORT }));
     await fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
@@ -109,26 +112,30 @@ describe('the offline lobby', () => {
 
   it('names the first target of a short match at every number of players', async () => {
     const view = await renderApp(<LobbyScreen />);
-    for (const n of [2, 3, 4]) {
-      await fireEvent.press(screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', String(n)) }));
+    for (const n of [2, 3, 4] as const) {
+      await fireEvent.press(screen.getByRole('radio', { name: tableFor(n) }));
       expect(screen.getByRole('radio', { name: SHORT }).props.accessibilityLabel).toContain(
         locale['lobby.formatMatchSub'].replace('{{target}}', String(firstTargetFor(n, 'short')))
       );
     }
-    expect(screen.getAllByRole('radio').slice(0, MATCH_LENGTHS.length).filter((option) => option.props.accessibilityState.selected)).toHaveLength(1);
+    const lengths = screen.getAllByRole('radio').slice(-MATCH_LENGTHS.length);
+    expect(lengths).toHaveLength(MATCH_LENGTHS.length);
+    expect(lengths.filter((option) => option.props.accessibilityState.selected)).toHaveLength(1);
     await view.unmount();
   });
 
-  it('seats four when teams is picked, and plays each for themselves again below four', async () => {
+  it('has one choice for how many sit there and whether they are two and two', async () => {
     const view = await renderApp(<LobbyScreen />);
-    const two = screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', '2') });
-    const teams = screen.getByRole('radio', { name: locale['term.mode.teams'] });
+    const two = screen.getByRole('radio', { name: tableFor(2) });
+    const teams = screen.getByRole('radio', { name: new RegExp(`^${locale['quickmatch.mode2v2Label']}`) });
     await fireEvent.press(two);
     await fireEvent.press(teams);
     expect(teams).toBeSelected();
-    expect(screen.getByRole('radio', { name: locale['lobby.playerCountOptionA11yLabel'].replace('{{n}}', '4') })).toBeSelected();
+    expect(screen.getByRole('radio', { name: tableFor(4) })).not.toBeSelected();
+    expect(screen.getAllByTestId('room-place')).toHaveLength(4);
     await fireEvent.press(two);
     expect(teams).not.toBeSelected();
+    expect(two).toBeSelected();
     await view.unmount();
   });
 });

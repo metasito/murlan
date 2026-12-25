@@ -17,7 +17,7 @@ import { PASSWORD_MIN } from '@/shared/passwordLength';
 import { USERNAME_MAX, USERNAME_MIN } from '@/shared/username';
 import { setWindow } from './harness/env';
 import { renderApp } from './harness/renderApp';
-import { route } from './mocks/http';
+import { route, unreachable } from './mocks/http';
 
 const en = (key: TranslationKey, params?: TranslationParams) => translate('en', key, params);
 const app = (ui: React.ReactElement) => renderApp(ui, { me: { status: 401 }, cached: null });
@@ -106,6 +106,16 @@ describe('a refused form', () => {
     await type(en('auth.passwordLabel'), 'abcd');
     expect(screen.queryByRole('alert')).toBeNull();
     for (const [field, reason] of reasons) expect(screen.getByLabelText(field).props.accessibilityHint).not.toBe(reason);
+    await view.unmount();
+  });
+
+  it('names a server that does not answer, signing in as signing up', async () => {
+    route('POST', '/api/auth/login', unreachable);
+    const view = await app(<AuthScreen />);
+    await type(en('auth.usernameLabel'), 'Ana');
+    await type(en('auth.passwordLabel'), 'e2e-test-pw');
+    await press('button', en('auth.submitLogin'));
+    await waitFor(() => expect(screen.getByTestId('form-error')).toHaveTextContent(en('auth.serverSilent')));
     await view.unmount();
   });
 

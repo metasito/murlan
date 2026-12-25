@@ -3,7 +3,7 @@ import { TextInput, type TextInputInstance } from "react-native";
 import { router } from "expo-router";
 import { AccountKeys, AccountPage, PasswordField } from "@/components/AccountPage";
 import { MenuButton } from "@/components/MenuButton";
-import { EmailInput, FormField, FormLink, FormNotice, fieldStyles } from "@/components/FormField";
+import { EmailInput, FormField, FormLink, fieldStyles } from "@/components/FormField";
 import { getLocale, useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { a11yInvalid } from "@/lib/a11y";
@@ -67,7 +67,7 @@ export function RecoverScreen() {
   const requesting = step === "request";
   const rule = t("auth.passwordRule", { min: PASSWORD_MIN });
   return (
-    <AccountPage title={t("recover.title")} mood={unseen ? "shut" : undefined} words={requesting ? t("recover.requestIntro") : ruled && !errors.bad("newPassword") ? rule : t("recover.noticeBody")}>
+    <AccountPage title={t("recover.title")} mood={unseen ? "shut" : undefined} words={requesting ? t("recover.requestIntro") : ruled && !errors.bad("newPassword") ? rule : t("recover.noticeBody")} failed={errors.form}>
       {requesting ? (
         <>
           <FormField label={t("recover.emailLabel")} icon="mail-outline" error={errors.fields.email}>
@@ -85,7 +85,6 @@ export function RecoverScreen() {
               testID="input-recover-email"
             />
           </FormField>
-          {errors.form && <FormNotice tone="error" text={errors.form} />}
           <AccountKeys>
             <MenuButton
               label={request.busy ? t("recover.requestSaving") : t("recover.requestSubmit")}
@@ -129,7 +128,6 @@ export function RecoverScreen() {
             onSeen={setUnseen}
             testID="input-recover-new-password"
           />
-          {errors.form && <FormNotice tone="error" text={errors.form} />}
           <AccountKeys>
             <MenuButton
               label={reset.busy ? t("recover.resetSaving") : t("common.save")}

@@ -34,8 +34,9 @@ import { en as locale } from '@/locales/en';
 
 const JOINING = locale['onlineLobby.joiningInvite'];
 
-async function mount() {
-  for (const path of ['/api/friends', '/api/friends/requests', '/api/friends/sent']) route('GET', path, { body: [] });
+async function mount(friends: object[] = []) {
+  route('GET', '/api/friends', { body: friends });
+  for (const path of ['/api/friends/requests', '/api/friends/sent']) route('GET', path, { body: [] });
   route('GET', '/api/friends/invites', { body: [{ id: 'i1', fromUsername: 'Besi', roomCode: 'ABC123', createdAt: '2026-10-01T10:00:00.000Z' }] });
   await setWindow({ width: 390, height: 844 });
   return renderAppHook(() => ({ accepted: useInvites().accepted, lobbyError: useServerError('lobby') }), {
@@ -56,6 +57,15 @@ async function mount() {
 describe('joining from a friends-screen invite', () => {
   beforeEach(() => {
     shown.length = 0;
+  });
+
+  it('shows who invites once, though they are a friend, and their record is still a press away', async () => {
+    const view = await mount([{ id: 'f1', username: 'Besi', lastSeen: null }, { id: 'f2', username: 'Dita', lastSeen: null }]);
+    await screen.findByLabelText(/join besi/i);
+    await screen.findByText('Dita', { includeHiddenElements: true });
+    expect(screen.getAllByText('Besi', { includeHiddenElements: true })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Besi, / })).toBeTruthy();
+    await view.unmount();
   });
 
   it('accepts the invite without declining it', async () => {

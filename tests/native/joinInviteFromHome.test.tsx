@@ -164,12 +164,12 @@ describe('an ordinary visit to the hub', () => {
 });
 
 describe('joining before a code is typed', () => {
-  it('says once, under the code, what it waits for, and offers no way on until the code is whole', async () => {
+  it('says once, under the code, what it waits for, and shows its two ways on, shut until the code is whole', async () => {
     const r = await mount();
 
     expect(screen.getAllByText(en['onlineLobby.roomCodeA11yHint'], { includeHiddenElements: true })).toHaveLength(1);
     for (const key of ['onlineLobby.enter', 'onlineLobby.watch'] as const) {
-      expect(screen.queryByLabelText(en[key])).toBeNull();
+      expect(screen.getByRole('button', { name: en[key] })).toBeDisabled();
     }
     await fireEvent.changeText(screen.getByLabelText(en['onlineLobby.roomCodeA11yLabel']), 'ABC123');
     expect(screen.queryByText(en['onlineLobby.roomCodeA11yHint'], { includeHiddenElements: true })).toBeNull();

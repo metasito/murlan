@@ -2,12 +2,11 @@ import React from 'react';
 import {
   View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
 import { clipOverflow } from '@/lib/platform';
 import { BackdropFade } from '@/components/BackdropFade';
-import { ASIDE_GAP, CONTENT_H_PAD, MENU_MAX_W, usePage, WIDE_FOOT, WIDE_TOP, type Page } from '@/components/pageFrame';
+import { ASIDE_GAP, usePage, type Page } from '@/components/pageFrame';
 import { useOfflineBanner } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
@@ -39,6 +38,8 @@ interface MenuFrameProps {
    * brings its own avoidance, and this one would move the screen behind it.
    */
   avoidsKeyboard?: boolean;
+  /** The end is near, for a page that has more to draw. */
+  onNear?: () => void;
   scrollRef?: React.Ref<ScrollViewInstance>;
   /** On the scroller, for a screen whose tests know it by its own name. */
   scrollTestID?: string;
@@ -52,8 +53,7 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, scrollRef, scrollTestID }: MenuFrameProps) {
-  const insets = useSafeAreaInsets();
+export function MenuFrame({ children, header, aside: thing, open = false, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
   const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
@@ -65,8 +65,6 @@ export function MenuFrame({ children, header, aside: thing, open = false, head, 
   const beside = lying && !!aside;
   const offline = useOfflineBanner();
 
-  const paddingTop    = Math.max(insets.top, lying ? WIDE_TOP : CONTENT_H_PAD);
-  const paddingBottom = Math.max(insets.bottom, header && lying ? WIDE_FOOT : CONTENT_H_PAD);
 
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
   const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
@@ -79,6 +77,11 @@ export function MenuFrame({ children, header, aside: thing, open = false, head, 
       automaticallyAdjustKeyboardInsets
       showsVerticalScrollIndicator={false}
       {...scroller}
+      onScroll={(e) => {
+        scroller.onScroll(e);
+        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+        if (contentSize.height - contentOffset.y < 2 * layoutMeasurement.height) onNear?.();
+      }}
     >
       {of}
     </ScrollView>
@@ -120,7 +123,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, head, 
       pointerEvents="box-none"
       behavior={avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
     >
-      <View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingTop, paddingBottom, paddingLeft: page.left, paddingRight: page.right }]}>
+      <View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingTop: page.head.y, paddingBottom: page.foot, paddingLeft: page.left, paddingRight: page.right }]}>
         {header ? <Comes beat="head">{header}</Comes> : null}
         {offline && !lying && <View style={styles.underPill} />}
         {onSlab ? (
@@ -166,7 +169,7 @@ const styles = StyleSheet.create({
   root:     { flex: 1, overflow: 'hidden' },
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },
-  page:     { flex: 1, width: '100%', maxWidth: MENU_MAX_W, alignSelf: 'center' },
+  page:     { flex: 1 },
   // flexShrink defaults to 0 in React Native's flex model (unlike the web's
   // default of 1), so without it this container held its children's full
   // intrinsic height even when that exceeded the viewport, and pushed a fixed

@@ -15,6 +15,11 @@ export function joinRouteFor(code: unknown): string | null {
   return valid && `/join/${valid}`;
 }
 
+const CODE_IN_LINK = new RegExp(`join/([A-Z0-9]{${ROOM_CODE_LENGTH}})(?![A-Z0-9])`, "i");
+
+/** The code in a link to a room, or in a message that holds one. */
+export const linkedCode = (text: string): string | null => joinCode(CODE_IN_LINK.exec(text)?.[1]);
+
 export function joinUrl(origin: string, code: unknown): string | null {
   const route = joinRouteFor(code);
   return route && origin.replace(/\/+$/, "") + route;

@@ -24,7 +24,7 @@ describe('the offline notice', () => {
   it('is ivory on the slab every notice is, never held back in size, at Layer.alert', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <OfflineBanner over="page" />
+        <OfflineBanner over="name" />
       </SafeAreaProvider>,
     );
     await setConnectivity(false);
@@ -44,7 +44,7 @@ describe('the offline notice', () => {
   it('flags offline only on isConnected === false', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <OfflineBanner over="page" />
+        <OfflineBanner over="name" />
       </SafeAreaProvider>,
     );
     const live = () => screen.getByTestId('offline-banner', hidden).props.accessibilityLiveRegion;
@@ -55,17 +55,15 @@ describe('the offline notice', () => {
     await r.unmount();
   });
 
-  it('yields to a table on screen, except the instance drawn over one', async () => {
+  it('yields to a table on screen, whose turn pill says it', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
         <Table />
-        <OfflineBanner over="page" />
-        <OfflineBanner over="tabbed" overTable />
+        <OfflineBanner over="name" />
       </SafeAreaProvider>,
     );
     await setConnectivity(false);
-    const regions = screen.getAllByTestId('offline-banner', hidden).map((b) => b.props.accessibilityLiveRegion);
-    expect(regions).toEqual(['none', 'assertive']);
+    expect(screen.getByTestId('offline-banner', hidden).props.accessibilityLiveRegion).toBe('none');
     await r.unmount();
   });
 });

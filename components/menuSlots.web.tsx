@@ -52,7 +52,7 @@ export const QuickmatchSlot = screenSlot(async () => (await inner.load()).Quickm
 export const RankingSlot = screenSlot(async () => (await inner.load()).RankingScreen, () => "ladder.title");
 export const RecoverSlot = screenSlot(async () => (await inner.load()).RecoverScreen, () => "recover.title");
 export const VerifyEmailSlot = screenSlot(async () => (await inner.load()).VerifyEmailScreen, () => "verifyEmail.title");
-export const WaitingRoomSlot = screenSlot(async () => (await inner.load()).WaitingRoomScreen, () => "room.title");
+export const WaitingRoomSlot = screenSlot(async () => (await inner.load()).WaitingRoomScreen, () => "onlineLobby.title");
 export const RulesSlot = screenSlot(rulesChunk, () => "rules.headerTitle");
 export const TutorialSlot = screenSlot(tutorialChunk, () => "tutorial.headerTitle");
 

@@ -10,7 +10,7 @@ import { setStoredMotion } from './harness/env';
 import * as feedback from '@/lib/device/feedback';
 
 let mockPath = '/';
-jest.mock('expo-router', () => ({ usePathname: () => mockPath, router: { push: jest.fn() } }));
+jest.mock('expo-router', () => ({ usePathname: () => mockPath, useSegments: () => [], router: { push: jest.fn() } }));
 jest.mock('@/components/openingChunk', () => ({ openingChunk: jest.fn() }));
 
 type Chunk = Awaited<ReturnType<typeof openingChunk>>;

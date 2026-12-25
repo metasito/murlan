@@ -1,16 +1,18 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { nameStep } from "@/components/nameFit";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { Frame, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/Frame";
+import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { Motion } from "@/lib/theme";
+import { Enamel, Font, Motion } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
 const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
@@ -134,9 +136,19 @@ export function Portrait({
   );
 }
 
+/** The name of whoever is framed: one line, bare, no wider than `room`. `k` is how much larger than on a phone it is read. */
+export function PortraitName({ name, room, k = 1, size = UNDER_FRAME.name, style }: { name: string; room: number; k?: number; size?: number; style?: StyleProp<TextStyle> }) {
+  return (
+    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameStep(name, room / k, size) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]}>
+      {name}
+    </Text>
+  );
+}
+
 const REACH = 0.3;
 
 const styles = StyleSheet.create({
   window: { position: "absolute", overflow: "hidden" },
+  name: { textAlign: "center", fontFamily: Font.title, color: Enamel.slab.ink },
   eyes: { position: "absolute", width: 0, height: 0 },
 });

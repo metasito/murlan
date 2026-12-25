@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Text, StyleSheet, Pressable } from "react-native";
+import { Text, StyleSheet, Pressable, View } from "react-native";
 import { IconButton } from "@/components/IconButton";
 import { Mark } from "@/components/parts/Note";
 import { Slab } from "@/components/parts/Slab";
-import { useBannerPlace, type BannerOver } from "@/components/bannerPlace";
+import { useBannerPlace, useTakesNamePlace, type BannerOver } from "@/components/bannerPlace";
 import { zoomed } from "@/lib/device/orientation";
 import Animated, {
   useSharedValue,
@@ -13,10 +13,10 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Reading, Spacing } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
-import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
+import { type NotificationType, type NotificationData } from "@/context/NotificationContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { notificationGlyph } from "@/components/notificationGlyph";
 import { A11yStatus, a11yHidden, a11yVeiled, useA11yHint } from "@/lib/a11y";
@@ -54,9 +54,16 @@ const FLOOR_GRACE_MS = 1000;
 /** How far over its place it waits, unseen, past the height it hangs at: off the window whatever stands above it. */
 const AWAY = 160;
 /** Long enough that the longest notice (sq's away-summary body, on the smallest phone) wraps whole. */
-const LINES_MAX = 5;
+const LINES_MAX = 6;
+/** In less room than this the words have all of it, and run on in one piece. */
+const NARROW = 230;
 const WIDEST = 520;
 const LINE_H = 19;
+/** Where the words have a narrow place to themselves, three lines of them end above what stands under the name. */
+const NARROW_LINE_H = 17;
+const SLAB_H = 48;
+/** Of reading time, for what is longer than a slab's own. */
+const LETTER_MS = 40;
 
 export default function NotificationBanner({ notification, onDismiss, over }: Props) {
   const { t } = useTranslation();
@@ -66,7 +73,12 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
     t(notification?.onPress ? "notificationBanner.openA11yHint" : "notificationBanner.dismissA11yHint")
   );
   const [pressed, setPressed] = useState(false);
-  const { left, top, width, zoom } = useBannerPlace(over);
+  const { box, zoom, beside } = useBannerPlace(over);
+  const { top } = box;
+  const narrow = box.width / zoom < NARROW;
+  // What waits to be pressed would otherwise have no way out but its own.
+  const crossed = notification?.sticky === true;
+  useTakesNamePlace(over === "name" && !beside && notification !== null);
   const away = useSharedValue(1);
   const opacity = useSharedValue(0);
   const reduceMotion = usePrefersReducedMotion();
@@ -77,17 +89,21 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
   const slideDur = reduceMotion ? 0 : SLIDE_DURATION;
 
   // Must precede the effect that reads them — the React Compiler skips any component that mutates a value an effect captured.
-  function handlePress() {
+  function close() {
     away.value = withTiming(1, { duration: slideDur });
     opacity.value = withTiming(0, { duration: slideDur * 0.75 }, (finished) => {
       if (finished) scheduleOnRN(onDismiss);
     });
-    if (notification) notification.onPress?.();
+  }
+
+  function handlePress() {
+    close();
+    notification?.onPress?.();
   }
 
   useEffect(() => {
     if (notification) {
-      const visibleDuration = noticeDuration(notification);
+      const visibleDuration = notification.duration ?? Math.max(Reading.slab, (notification.title.length + notification.message.length) * LETTER_MS);
       const sticky = notification.sticky === true;
       // The hold is reading time, not motion: under the system's reduced motion
       // Reanimated skips a delay not marked `Never`, and the banner flashes.
@@ -136,13 +152,13 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
     <Animated.View
       testID="notification-banner"
       pointerEvents={notification ? "box-none" : "none"}
-      style={[styles.container, { left, top, width }, animStyle]}
+      style={[styles.container, box, animStyle]}
       // The banner never unmounts, so with nothing to announce its close button
       // is an invisible control a screen reader still finds. `pointerEvents`
       // answers for the pointer alone.
       {...a11yVeiled(!notification)}
     >
-      <Slab style={[styles.banner, pressed && styles.bannerPressed, zoomed(zoom)]}>
+      <Slab style={[styles.banner, over === "table" && styles.overTable, beside && styles.beside, crossed && styles.crossed, pressed && styles.bannerPressed, zoomed(zoom)]}>
         {/* The body's copy is a button's face and is hidden as one, so the
             region would have nothing left to announce. */}
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
@@ -156,23 +172,34 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
           {...dismissHint.props}
         >
           {dismissHint.node}
-          <Mark of={MARK[notification?.type ?? "game_info"] ?? "news"}>
-            <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.s} color={Enamel.slab.ink} {...a11yHidden()} />
-          </Mark>
-          <Text style={styles.words} numberOfLines={LINES_MAX} {...a11yHidden()}>
-            <Text style={styles.title}>{notification?.title ?? ""}</Text>
-            {"  "}
-            <Text>{notification?.message ?? ""}</Text>
-          </Text>
+          {!narrow && (
+            <Mark of={MARK[notification?.type ?? "game_info"] ?? "news"}>
+              <Ionicons name={notificationGlyph(notification?.type)} size={IconSize.s} color={Enamel.slab.ink} {...a11yHidden()} />
+            </Mark>
+          )}
+          {narrow ? (
+            <Text style={[styles.words, styles.close]} numberOfLines={LINES_MAX} {...a11yHidden()}>
+              <Text style={styles.title}>{notification?.title ?? ""}</Text>
+              {"  "}
+              <Text>{notification?.message ?? ""}</Text>
+            </Text>
+          ) : (
+            <View style={styles.said} {...a11yHidden()}>
+              <Text style={[styles.words, styles.title]}>{notification?.title ?? ""}</Text>
+              <Text style={styles.words} numberOfLines={LINES_MAX}>{notification?.message ?? ""}</Text>
+            </View>
+          )}
         </Pressable>
-        <IconButton
-          name="close-outline"
-          label={t("notificationBanner.closeA11yLabel")}
-          onPress={handlePress}
-          size="m"
-          color={Enamel.slab.ink}
-          style={styles.closeBtn}
-        />
+        {crossed && (
+          <IconButton
+            name="close-outline"
+            label={t("notificationBanner.closeA11yLabel")}
+            onPress={close}
+            size="m"
+            color={Enamel.slab.ink}
+            style={styles.closeBtn}
+          />
+        )}
       </Slab>
     </Animated.View>
   );
@@ -182,27 +209,33 @@ const styles = StyleSheet.create({
   container: {
     position: "absolute",
     zIndex: Layer.banner,
+    justifyContent: "center",
   },
-  /** As wide as what it says, in the middle of the place it has. */
+  /** As wide as what it says. */
   banner: {
     maxWidth: "100%",
-    alignSelf: "center",
+    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: Spacing.cosy,
+    paddingHorizontal: Spacing.cosy,
     gap: Spacing.xs,
   },
+  overTable: { alignSelf: "center" },
+  beside: { alignSelf: "flex-end" },
+  crossed: { paddingRight: 0 },
   body: {
     flexShrink: 1,
     maxWidth: WIDEST,
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    minHeight: TOUCH_TARGET_MIN,
+    minHeight: SLAB_H,
     paddingVertical: Spacing.xs,
   },
   bannerPressed: { opacity: Opacity.pressed },
+  said: { flexShrink: 1 },
   words: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: LINE_H, color: Enamel.slab.ink },
   title: { fontFamily: Font.name },
+  close: { lineHeight: NARROW_LINE_H },
   closeBtn: { alignItems: "center", justifyContent: "center" },
 });

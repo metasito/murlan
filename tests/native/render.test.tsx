@@ -113,7 +113,7 @@ describe('NotificationBanner', () => {
     const view = await render(
       withSafeArea(
         <NotificationBanner over="table"
-          notification={{ type: 'game_info', title: 'Titolo', message: 'Messaggio' }}
+          notification={{ type: 'game_info', title: 'Titolo', message: 'Messaggio', sticky: true }}
           onDismiss={() => {}}
         />
       )

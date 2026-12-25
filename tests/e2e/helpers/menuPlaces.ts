@@ -21,8 +21,10 @@ export const SETTLE_CEILING_MS = 2_000;
 const TIGHTEST = [{ width: 568, height: 320 }, { width: 390, height: 844 }];
 /** The roomier windows, each named for the language that shares it. */
 const ROOMIER = { it: { width: 667, height: 375 }, en: { width: 844, height: 390 }, sq: { width: 1180, height: 820 } };
-/** Albanian, whose words run longest, takes them all. */
-export const lyingDown = (locale: keyof typeof WORDS) => [TIGHTEST[0], ...(locale === "sq" ? Object.values(ROOMIER) : [ROOMIER[locale]])];
+/** Every window lying down, from the shortest to the tablet. */
+export const LYING = [TIGHTEST[0], ...Object.values(ROOMIER)];
+/** The windows a language is looked at in lying down. Albanian, whose words run longest, takes them all. */
+export const lyingDown = (locale: keyof typeof WORDS) => (locale === "sq" ? LYING : [TIGHTEST[0], ROOMIER[locale]]);
 /** The window a page is opened in, before the sizes it is looked at in. */
 export const OPENED_IN = { width: 844, height: 390 };
 
@@ -60,7 +62,7 @@ export async function cutKeys(page: Page, whole: string[], goesOn: boolean): Pro
   }, [whole, goesOn] as const);
 }
 
-const ago = (hours: number) => new Date(Date.UTC(2026, 0, 2) - hours * 3_600_000).toISOString();
+export const ago = (hours: number) => new Date(Date.UTC(2026, 0, 2) - hours * 3_600_000).toISOString();
 /** As long as a name may be, in wide letters. */
 const LONG = (i: number) => `Wilhelmina_Mammola_${i}`.padEnd(USERNAME_MAX, "mw");
 const FULL: [RegExp, unknown][] = [
@@ -111,7 +113,9 @@ export const GUIDE_AND_ROOM_PLACES: Place[] = [
 
 async function bring(page: Page, waiting: number): Promise<void> {
   await page.goto("/");
-  await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).click();
+  await page.locator('[data-testid="home-mode-tile"] >> visible=true').nth(waiting).waitFor();
+  // A card pressed where it waits is gone into; the arrows only turn the hand.
+  for (let i = 0; i <= waiting; i++) await page.keyboard.press("ArrowRight");
   await atRest(page, '[data-testid="home-play"]');
 }
 
@@ -123,16 +127,20 @@ async function restingOverlaps(page: Page): Promise<string[]> {
   return drawnOverlaps(page);
 }
 
+/** Has every list full, under the longest names. */
+export const fullLists = (page: Page) =>
+  page.route(/\/api\//, (route) => {
+    const hit = route.request().method() === "GET" && FULL.find(([url]) => url.test(route.request().url()));
+    return hit ? route.fulfill({ json: hit[1] }) : route.continue();
+  });
+
 export function nothingTouches(what: string, places: Place[]) {
   for (const locale of LOCALES) {
     test(`nothing drawn on ${what} touches another thing, in ${locale}, with the longest names`, async ({ page, baseURL }) => {
       test.setTimeout(240_000);
       await openApp(page, baseURL!);
       await registerNewAccount(page, uniqueUsername("Wm").padEnd(USERNAME_MAX, "mw"));
-      await page.route(/\/api\//, (route) => {
-        const hit = route.request().method() === "GET" && FULL.find(([url]) => url.test(route.request().url()));
-        return hit ? route.fulfill({ json: hit[1] }) : route.continue();
-      });
+      await fullLists(page);
       await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
       const met: string[] = [];
       for (const [place, open] of places) {

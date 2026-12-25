@@ -41,6 +41,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
   return (
     <>
       {failed}
+      <Text style={styles.head}>{t("friendRecord.head")}</Text>
       <View
         testID="friend-record"
         style={styles.score}
@@ -59,6 +60,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
 }
 
 const styles = StyleSheet.create({
+  head: { ...Type.bodyStrong, fontSize: FontSize.md, textAlign: "center" },
   score: { flexDirection: "row", gap: Spacing.sm, paddingVertical: Spacing.sm },
   side: { flex: 1, alignItems: "center", gap: Spacing.xxs },
   name: { ...Type.bodyStrong },
@@ -68,6 +70,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontVariant: ["tabular-nums"],
   },
-  ahead: { color: Colors.accentText },
+  ahead: { color: Colors.text },
   note: { ...Type.body, textAlign: "center" },
 });
