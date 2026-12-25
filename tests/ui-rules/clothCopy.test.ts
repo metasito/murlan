@@ -1,7 +1,7 @@
 // The copy of a table's picture that a window is drawn from: enough pixels, no edge in sight, and no larger than it need be.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clothCopyFor, CLOTH_COPIES, RIM_ART } from "../../components/table/clothRect.ts";
+import { clothCopyFor, CLOTH_COPIES, RIM_ART, TABLE_ART } from "../../components/table/clothRect.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
 
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -27,6 +27,17 @@ test("the head of a table drawn past both sides of the window has a copy of its 
   const rim = { x: (window.width - w) / 2, y: 80, w, h: window.height };
   assert.equal(clothCopyFor(rim, window, 1), "head");
   assert.equal(clothCopyFor(rim, window, 2), "headLarge");
+});
+
+test("a table behind a page of a phone held upright is sharp from over its rail to the window's foot", () => {
+  // The page that chooses a cloth on an iPhone 17 Pro and Pro Max: the rail begins under the title row, and the table reaches past both sides.
+  for (const [width, height] of [[402, 874], [440, 956]] as const) {
+    const y = 110;
+    const w = ((height - y) / (TABLE_ART.h - TABLE_ART.rimY)) * RIM_ART.rimW;
+    const rim = { x: (width - w) / 2, y, w, h: height };
+    const copy = clothCopyFor(rim, { width, height }, 3);
+    assert.ok(CLOTH_COPIES[copy].px >= (w / RIM_ART.rimW) * 3, `${width}x${height} is drawn from ${copy}`);
+  }
 });
 
 test("where only the whole picture reaches the window's edges, it is drawn", () => {
