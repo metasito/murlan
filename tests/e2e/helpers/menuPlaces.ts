@@ -1,8 +1,10 @@
 // Every menu page and sheet, how to come to it with the longest names there are, and what may not happen there.
 // The sweep is split over menuFit.spec.ts and menuHeight.spec.ts, as one file is the least a CI shard can carry.
 import { expect, test } from "../fixtures";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
+import { stageChrome } from "../../../components/rooms/stageChrome.ts";
 import { openApp, registerNewAccount, uniqueUsername } from "./navigation";
+import { LOCALES, windowsOf, type Locale } from "./menuWindows";
 import { atRest, settled } from "./settle";
 import { drawnOverlaps } from "./drawnOverlaps";
 import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../../lib/storageKeys.ts";
@@ -12,19 +14,10 @@ import { it } from "../../../locales/it.ts";
 import { sq } from "../../../locales/sq.ts";
 
 export const WORDS = { en, it, sq };
-export const LOCALES = ["it", "en", "sq"] as const;
 type Say = (key: keyof typeof en) => string;
 
 export const SETTLE_CEILING_MS = 2_000;
 
-/** The shortest phone lying down and a phone upright, where room is least. */
-const TIGHTEST = [{ width: 568, height: 320 }, { width: 390, height: 844 }];
-/** The roomier windows, each named for the language that shares it. */
-const ROOMIER = { it: { width: 667, height: 375 }, en: { width: 844, height: 390 }, sq: { width: 1180, height: 820 } };
-/** Every window lying down, from the shortest to the tablet. */
-export const LYING = [TIGHTEST[0], ...Object.values(ROOMIER)];
-/** The windows a language is looked at in lying down. Albanian, whose words run longest, takes them all. */
-export const lyingDown = (locale: keyof typeof WORDS) => (locale === "sq" ? LYING : [TIGHTEST[0], ROOMIER[locale]]);
 /** The window a page is opened in, before the sizes it is looked at in. */
 export const OPENED_IN = { width: 844, height: 390 };
 
@@ -63,6 +56,8 @@ export async function cutKeys(page: Page, whole: string[], goesOn: boolean): Pro
 }
 
 export const ago = (hours: number) => new Date(Date.UTC(2026, 0, 2) - hours * 3_600_000).toISOString();
+/** What the account's own name starts with. */
+const OWN = "Wm";
 /** As long as a name may be, in wide letters. */
 const LONG = (i: number) => `Wilhelmina_Mammola_${i}`.padEnd(USERNAME_MAX, "mw");
 const FULL: [RegExp, unknown][] = [
@@ -94,6 +89,7 @@ export const PLAYER_PLACES: Place[] = [
   ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
   ["profile, goals", async (page, say) => { await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
+  ["personalise", async (page, say) => { await page.goto("/profile"); await page.getByRole("tab", { name: say("home.customize") }).click(); await page.getByTestId("profile-look").waitFor(); }],
   ["history", (page) => page.goto("/history")],
 ];
 /** The rules and lesson, the settings, and the way to a table with friends. */
@@ -106,6 +102,7 @@ export const GUIDE_AND_ROOM_PLACES: Place[] = [
   ["tutorial, last page", async (page) => { await page.evaluate((key) => window.localStorage.setItem(key, "exchange"), TUTORIAL_PROGRESS_KEY); await page.goto("/tutorial"); }],
   ["settings", async (page, say) => { await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
   ["settings, help and account", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
+  ["settings, report", async (page, say) => { await button(page, say("settings.reportBug")).click(); await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor(); }],
   ["hub", (page) => page.goto("/(online)")],
   ["waiting room", async (page, say) => { await button(page, say("onlineLobby.createRoom")).click(); await page.getByTestId("room-code").waitFor(); }],
   ["invite sheet", async (page, say) => { await button(page, say("room.invite")).first().click(); }],
@@ -123,7 +120,7 @@ async function bring(page: Page, waiting: number): Promise<void> {
 async function restingOverlaps(page: Page): Promise<string[]> {
   const first = await drawnOverlaps(page);
   if (first.length === 0) return first;
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(500); // fixed wait on purpose: only what still touches this much later is told
   return drawnOverlaps(page);
 }
 
@@ -134,25 +131,182 @@ export const fullLists = (page: Page) =>
     return hit ? route.fulfill({ json: hit[1] }) : route.continue();
   });
 
-export function nothingTouches(what: string, places: Place[]) {
-  for (const locale of LOCALES) {
-    test(`nothing drawn on ${what} touches another thing, in ${locale}, with the longest names`, async ({ page, baseURL }) => {
-      test.setTimeout(240_000);
-      await openApp(page, baseURL!);
-      await registerNewAccount(page, uniqueUsername("Wm").padEnd(USERNAME_MAX, "mw"));
+/** What has no account: the settings and the look, which then stand on their own. */
+export const SIGNED_OUT_PLACES: Place[] = [
+  ["settings, signed out", async (page, say) => { await signOut(page); await page.goto("/"); await button(page, say("home.settingsA11yLabel")).click(); }],
+  ["settings, help and account, signed out", async (page, say) => { await page.getByRole("tab", { name: say("settings.viewHelp") }).click(); }],
+  ["settings, report, signed out", async (page, say) => { await button(page, say("settings.reportBug")).click(); await page.getByLabel(say("settings.reportBugFieldA11yLabel")).waitFor(); }],
+  ["personalise, signed out", async (page) => { await page.goto("/profile"); await page.getByTestId("profile-look").waitFor(); }],
+];
+
+async function signOut(page: Page): Promise<void> {
+  await page.context().clearCookies();
+  await page.evaluate((keep) => {
+    const kept = keep.map((key) => [key, window.localStorage.getItem(key)] as const);
+    window.localStorage.clear();
+    for (const [key, value] of kept) if (value !== null) window.localStorage.setItem(key, value);
+  }, [LOCALE_KEY]);
+}
+
+/** Home is a picture of its own; the tutorial's steps and the sheets stand on a table and in a window; the look lays its samples out past the page. */
+const OFF_THE_PAGE = /^home|^tutorial, |^settings|^personalise|^invite sheet$/;
+/** All of it stands in the window, with nothing to scroll. */
+const HELD_WHOLE = /^(settings|personalise)/;
+
+/** What stands past the page's own lines on purpose. */
+function pastTheLines(place: string, say: Say, what: string): boolean {
+  if (what.startsWith(OWN)) return true;
+  // A long name is centred under a frame it is wider than, and the keys that turn a long row stand in the margins the row leaves free.
+  if (place === "friends") return [say("friends.pageOnA11yLabel"), say("friends.pageBackA11yLabel"), "Wilhelmina_Mammola_"].some((name) => what.startsWith(name));
+  if (place === "ranking") return what.includes("Wilhelmina_Mammola_") && what.startsWith(say("playerMenu.openA11yLabel").split("{{username}}")[0]);
+  // The outer cards of a fan lean over the edge the fan stands on.
+  return place === "rules, combinations" && what === "card-box";
+}
+
+/** The page's own drawing: every key, field, word and plate that is seen, cut to what scrolls over it. */
+const drawn = (page: Page) =>
+  page.evaluate(() => {
+    const front = [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getBoundingClientRect().width > 0).at(-1) ?? document.body;
+    const out: { what: string; key: boolean; left: number; top: number; right: number; bottom: number }[] = [];
+    for (const el of front.querySelectorAll<HTMLElement>("*")) {
+      const key = el.matches('button, input, [role="button"], [role="radio"], [role="tab"], [role="switch"]');
+      const words = [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim());
+      const style = getComputedStyle(el);
+      const plate = style.boxShadow !== "none" && parseFloat(style.borderTopLeftRadius) > 0;
+      if (!(key || words || plate) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      let r: { left: number; top: number; right: number; bottom: number } = el.getBoundingClientRect();
+      if (words && !key) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        r = range.getBoundingClientRect();
+      }
+      let box = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      for (let p: HTMLElement | null = el; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflow === "visible") continue;
+        const c = p.getBoundingClientRect();
+        box = { left: Math.max(box.left, c.left), top: Math.max(box.top, c.top), right: Math.min(box.right, c.right), bottom: Math.min(box.bottom, c.bottom) };
+      }
+      if (box.right - box.left < 2 || box.bottom - box.top < 2) continue;
+      out.push({ what: (el.closest("[aria-label]")?.getAttribute("aria-label") ?? el.getAttribute("data-testid") ?? el.textContent ?? "").slice(0, 40), key, ...box });
+    }
+    return out;
+  });
+
+/** What does not stand on the lines every page and room lying down shares: the way back, both sides, the first line and the last. */
+async function offTheLines(page: Page, place: string, say: Say): Promise<string[]> {
+  const off: string[] = [];
+  const { x, span, back, first, last } = stageChrome(page.viewportSize()!, { top: 0, bottom: 0, left: 0, right: 0 });
+  const things = (await drawn(page)).filter(({ what }) => !pastTheLines(place, say, what));
+  const under = things.filter(({ top, bottom }) => (top + bottom) / 2 > back.y + back.h);
+  const way = things.filter(({ key }) => key).sort((a, b) => a.left + a.top - b.left - b.top)[0];
+  const near = (is: number, line: number) => Math.abs(is - line) <= 1.5;
+  const tell = (name: string, thing: (typeof things)[number], is: number, line: number) => off.push(`${name} of "${thing.what}" is ${Math.round(is)}, not ${Math.round(line)}`);
+  if (!near(way.left, x) || !near(way.top, back.y) || !near(way.right - way.left, back.w)) tell("the way back", way, way.left, x);
+  for (const thing of things) {
+    if (thing.left < x - 1.5) tell("the left", thing, thing.left, x);
+    if (thing.right > x + span + 1.5) tell("the right", thing, thing.right, x + span);
+  }
+  for (const thing of under) {
+    if (thing.top < first - 1.5) tell("the top", thing, thing.top, first);
+    if (thing.bottom > last + 1.5) tell("the foot", thing, thing.bottom, last);
+  }
+  return off;
+}
+
+/** How far each scroller of the page in front goes on past its foot, where it does. */
+const goesPastItsFoot = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("*")]
+      .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.getBoundingClientRect().height > 0 && el.scrollHeight > el.clientHeight + 1)
+      .map((el) => `${el.dataset.testid ?? "a scroller"} holds ${el.scrollHeight} in ${el.clientHeight}`)
+  );
+
+/** Home's count of what waits, too close to the word beside it. */
+async function crowdedCount(page: Page, say: Say): Promise<string[]> {
+  const link = page.getByTestId("home-friends").locator("visible=true");
+  const [number, word] = await Promise.all([link.getByText("1", { exact: true }).locator("..").boundingBox(), link.getByText(say("home.friendsLabel"), { exact: true }).boundingBox()]);
+  const air = word!.x - number!.x - number!.width;
+  return air >= 6 * 0.9 ? [] : [`the count stands ${air.toFixed(1)} from the word beside it`];
+}
+
+/** A way to play cards whose name comes too near its key's edge. */
+const crampedWays = (page: Page) =>
+  page.getByRole("radio").evaluateAll((keys) => {
+    const told = keys.length === 6 ? [] : [`${keys.length} ways to play cards, not 6`];
+    for (const key of keys) {
+      const words = document.createRange();
+      words.selectNodeContents(key.querySelector("[dir]")!);
+      const [k, w] = [key.getBoundingClientRect(), words.getBoundingClientRect()];
+      const air = Math.min(w.left - k.left, k.right - w.right);
+      if (air < 8) told.push(`"${key.textContent}" has ${air.toFixed(1)} beside it`);
+    }
+    return told;
+  });
+
+/**
+ * Whether the page stands as it was left by a change of its window: under reduced motion nothing is staggered, so what
+ * is waited out is the layout's own rounds, each a few frames after the last.
+ */
+export const laidOut = (page: Page) =>
+  page.evaluate(async (ceiling) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const read = () => [...document.querySelectorAll("*")].map((el) => { const r = el.getBoundingClientRect(); return `${r.x},${r.y},${r.width},${r.height}`; }).join("|");
+    const end = performance.now() + ceiling;
+    let was = "";
+    let since = performance.now();
+    while (performance.now() < end) {
+      for (let i = 0; i < 3; i++) await frame();
+      const now = read();
+      if (now !== was) [was, since] = [now, performance.now()];
+      else if (performance.now() - since >= 100) return;
+    }
+  }, SETTLE_CEILING_MS);
+
+/** A page of its own for each language, all at once: most of a sweep is waiting for a page to come and to rest. */
+export async function inEveryLanguage(browser: Browser, baseURL: string, run: (page: Page, locale: Locale, say: Say) => Promise<string[]>): Promise<void> {
+  const told = await Promise.all(
+    LOCALES.map(async (locale) => {
+      const context = await browser.newContext({ viewport: OPENED_IN, reducedMotion: "reduce" });
+      const page = await context.newPage();
+      await openApp(page, baseURL);
+      const found = await run(page, locale, (key) => WORDS[locale][key]);
+      await context.close();
+      return found.map((fault) => `${locale} ${fault}`);
+    })
+  );
+  expect(told.flat()).toEqual([]);
+}
+
+export const speak = (page: Page, locale: Locale) => page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
+
+/** Everything a page is looked at for, in one visit to it. */
+export function sweep(what: string, places: Place[]) {
+  test(`${what}: with the longest names nothing touches another thing, every page stands on the same lines, and the settings and the look need no scroll`, async ({ browser, baseURL }) => {
+    test.setTimeout(240_000);
+    await inEveryLanguage(browser, baseURL!, async (page, locale, say) => {
+      await registerNewAccount(page, uniqueUsername(OWN).padEnd(USERNAME_MAX, "mw"));
       await fullLists(page);
-      await page.evaluate(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
+      await speak(page, locale);
       const met: string[] = [];
       for (const [place, open] of places) {
         await page.setViewportSize(OPENED_IN);
-        await open(page, (key) => WORDS[locale][key]);
-        for (const size of [...lyingDown(locale), TIGHTEST[1]]) {
+        await open(page, say);
+        await settled(page, SETTLE_CEILING_MS);
+        for (const size of windowsOf(locale)) {
           await page.setViewportSize(size);
-          await settled(page, SETTLE_CEILING_MS);
-          for (const pair of await restingOverlaps(page)) met.push(`${locale} ${place} ${size.width}x${size.height}: ${pair}`);
+          await laidOut(page);
+          const lying = size.width > size.height;
+          const faults = [
+            ...(place.startsWith("personalise") ? [] : await restingOverlaps(page)),
+            ...(lying && !OFF_THE_PAGE.test(place) ? await offTheLines(page, place, say) : []),
+            ...(lying && HELD_WHOLE.test(place) ? [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))] : []),
+            ...(lying && place === "home, online" ? await crowdedCount(page, say) : []),
+            ...(lying && place === "rules, combinations" ? await crampedWays(page) : []),
+          ];
+          met.push(...faults.map((fault) => `${place} ${size.width}x${size.height}: ${fault}`));
         }
       }
-      expect(met).toEqual([]);
+      return met;
     });
-  }
+  });
 }
