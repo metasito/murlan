@@ -70,6 +70,9 @@ function seat(state: GameState, humans: readonly number[], overrides: Partial<On
   return game;
 }
 
+/** A four-seat table a move past the opening. */
+const playing = (humans: readonly number[], overrides?: Partial<OnlineGameState>) => seat(afterOpening(dealt(humans)), humans, overrides);
+
 type SentDeadline = { turnDeadlineMs: number | undefined; turnRemainingMs: number; roomId: string; epoch: number; seq: number };
 
 /** Each `game:turn_deadline`'s clock; its order is asserted on its own. */
@@ -79,7 +82,7 @@ const deadlines = (events: (name: string) => unknown[]) =>
 describe("a game:turn_deadline's place in the table's order", () => {
   test("is the last state built for the table, so a state built before it is older and one built after newer", () => {
     const { rt, events } = setup();
-    seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3], { seq: 7 });
+    playing([0, 1, 2, 3], { seq: 7 });
 
     armTurn(rt, ROOM);
 
@@ -91,9 +94,8 @@ describe("a game:turn_deadline's place in the table's order", () => {
 describe("armTurn on a seat a person holds", () => {
   test("gives the person a clock of the AFK window and tells the room how long is left", () => {
     const { rt, clock, events } = setup();
-    const state = afterOpening(dealt([0, 1, 2, 3]));
-    const mover = actingSeat(state);
-    const game = seat(state, [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
+    const mover = actingSeat(game.gameState);
 
     armTurn(rt, ROOM);
 
@@ -121,9 +123,8 @@ describe("armTurn on a seat a person holds", () => {
 
   test("lets the AFK window run to its end, then plays the seat at the floor and says so", async () => {
     const { rt, clock, events } = setup();
-    const state = afterOpening(dealt([0, 1, 2, 3]));
-    const mover = actingSeat(state);
-    const game = seat(state, [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
+    const mover = actingSeat(game.gameState);
     const seq = game.gameState.lastMove.seq;
     const afk = await scraped("afk_moves_total", { move: "move" });
     armTurn(rt, ROOM);
@@ -161,9 +162,8 @@ describe("armTurn on a seat a person holds", () => {
 
   test("a seat that changed hands before the window ended is not played, and nothing is announced", () => {
     const { rt, clock, events } = setup();
-    const state = afterOpening(dealt([0, 1, 2, 3]));
-    const mover = actingSeat(state);
-    const game = seat(state, [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
+    const mover = actingSeat(game.gameState);
     const seq = game.gameState.lastMove.seq;
     armTurn(rt, ROOM);
     (game.playerMap as Record<number, string>)[mover] = "someone-else";
@@ -190,7 +190,7 @@ describe("armTurn on a seat a person holds", () => {
 
   test("a round that ended under an AFK window is not played on, and the table stays", () => {
     const { rt, clock, events, writes } = setup();
-    const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
     armTurn(rt, ROOM);
     game.gameState = { ...game.gameState, roundOver: true };
     const before = game.gameState;
@@ -205,7 +205,7 @@ describe("armTurn on a seat a person holds", () => {
 
   test("a table that is gone when an AFK window ends is left alone", () => {
     const { rt, clock, writes } = setup();
-    seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    playing([0, 1, 2, 3]);
     armTurn(rt, ROOM);
     activeGames.delete(ROOM);
 
@@ -216,9 +216,8 @@ describe("armTurn on a seat a person holds", () => {
 
   test("a seat the engine has no move for is not announced as played", () => {
     const { rt, clock, events } = setup();
-    const state = afterOpening(dealt([0, 1, 2, 3]));
-    const mover = actingSeat(state);
-    const game = seat(state, [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
+    const mover = actingSeat(game.gameState);
     armTurn(rt, ROOM);
     game.gameState.players[mover]!.hand = [];
     const seq = game.gameState.lastMove.seq;
@@ -234,8 +233,7 @@ describe("armTurn on a seat a person holds", () => {
 describe("armTurn on a vacant seat", () => {
   test("gives it no clock, tells the room so, and plays it after the bot's think", () => {
     const { rt, clock, events } = setup();
-    const state = afterOpening(dealt([]));
-    const game = seat(state, []);
+    const game = playing([]);
     game.turnDeadlineMs = clock.now() + 99_000;
     const seq = game.gameState.lastMove.seq;
 
@@ -254,7 +252,7 @@ describe("armTurn on a vacant seat", () => {
 
   test("plays nothing when the round has ended under its timer, and does not close the table", () => {
     const { rt, clock } = setup();
-    const game = seat(afterOpening(dealt([])), []);
+    const game = playing([]);
     armTurn(rt, ROOM);
     game.gameState = { ...game.gameState, roundOver: true };
     const before = game.gameState;
@@ -267,7 +265,7 @@ describe("armTurn on a vacant seat", () => {
 
   test("does nothing when the table is gone by the time its timer fires", () => {
     const { rt, clock, writes } = setup();
-    seat(afterOpening(dealt([])), []);
+    playing([]);
     armTurn(rt, ROOM);
     activeGames.delete(ROOM);
 
@@ -278,7 +276,7 @@ describe("armTurn on a vacant seat", () => {
 
   test("closes the table, saying why, when the vacant seat has no move to make", () => {
     const { rt, clock, events, writes } = setup();
-    const game = seat(afterOpening(dealt([])), []);
+    const game = playing([]);
     armTurn(rt, ROOM);
     game.gameState.players[actingSeat(game.gameState)]!.hand = [];
 
@@ -298,7 +296,7 @@ describe("armTurn on a vacant seat", () => {
 describe("armTurnIfIdle", () => {
   test("leaves a pending bot timer where it is and only repeats the deadline", () => {
     const { rt, clock, events } = setup();
-    seat(afterOpening(dealt([])), []);
+    playing([]);
     armTurn(rt, ROOM);
     const armedFor = deadline("bot", ROOM);
     clock.advance(300);
@@ -311,7 +309,7 @@ describe("armTurnIfIdle", () => {
 
   test("never hands the person on move a fresh AFK window while theirs is running", () => {
     const { rt, clock, events } = setup();
-    const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
     armTurn(rt, ROOM);
     const armedFor = game.turnDeadlineMs;
     clock.advance(10_400);
@@ -326,7 +324,7 @@ describe("armTurnIfIdle", () => {
 
   test("arms a bot's move on a table with nothing pending, as after a restart", () => {
     const { rt, clock } = setup();
-    seat(afterOpening(dealt([])), []);
+    playing([]);
 
     armTurnIfIdle(rt, ROOM);
 
@@ -335,7 +333,7 @@ describe("armTurnIfIdle", () => {
 
   test("arms a person's clock on a table with nothing pending, as after a restart", () => {
     const { rt, clock } = setup();
-    const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
 
     armTurnIfIdle(rt, ROOM);
 
@@ -344,7 +342,7 @@ describe("armTurnIfIdle", () => {
 
   test("arms a person's clock when only another seat's AFK timer is pending", () => {
     const { rt, clock } = setup();
-    const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
     const mover = actingSeat(game.gameState);
     const other = NAMES[(mover + 1) % 4]!.toLowerCase();
     arm("afk", seatKey(ROOM, other), 1_000, () => {});
@@ -401,7 +399,7 @@ describe("vacateSeat", () => {
 
   test("a room with no table, or a user not seated at it, is left alone", async () => {
     const { rt, journal, sent } = setup();
-    const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
 
     await vacateSeat(rt, "game-turn-no-such-room", "ana");
     await vacateSeat(rt, ROOM, "stranger");
@@ -412,7 +410,7 @@ describe("vacateSeat", () => {
 
   test("mid-round, a table that survives hands the seat to a bot and tells the room", async () => {
     const { rt, events } = setup();
-    const game = seat(afterOpening(dealt([0, 1, 2, 3])), [0, 1, 2, 3]);
+    const game = playing([0, 1, 2, 3]);
     const takeovers = await scraped("seat_bot_takeovers_total");
 
     await vacateSeat(rt, ROOM, "dee");

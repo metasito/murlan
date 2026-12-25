@@ -1,21 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "pg";
-import type { Server as HttpServer } from "node:http";
 import { stubTransport } from "../helpers/recordingRuntime.ts";
-import { drainingReconnectAfterMs, shutdown } from "../../server/http/shutdown.ts";
+import { scriptLock } from "../helpers/scriptedLock.ts";
+import { shutDown } from "../helpers/shutDown.ts";
+import { drainingReconnectAfterMs } from "../../server/http/shutdown.ts";
 import { DRAINING_SPREAD_MS } from "../../lib/reconnectDelay.ts";
-import { openDatabase, pool } from "../../server/store/db.ts";
-import { __resetShutdown } from "../../server/game/gameRoom.ts";
 
 test("every socket is told when to reconnect after the hand-off and before io.close()", { timeout: 10_000 }, async (t) => {
-  t.after(__resetShutdown);
-  t.mock.method(Client.prototype, "connect", async () => {});
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async () => ({ rows: [] }));
-  openDatabase();
-  t.mock.method(pool(), "end", async () => {});
-
+  scriptLock(t);
   const order: string[] = [];
   const notices: number[] = [];
   const sockets = new Map(
@@ -35,15 +27,9 @@ test("every socket is told when to reconnect after the hand-off and before io.cl
     sockets: { adapter: { rooms: new Map() }, sockets },
     close: async () => void order.push("io.close"),
   });
-  const exits: number[] = [];
-  await shutdown("SIGTERM", {
-    io,
-    tables: { handOffTables: async () => void order.push("handOff"), stopTables: async () => {} },
-    server: { listening: false } as unknown as HttpServer,
-    exit: (code) => exits.push(code),
-  });
+  const tables = { handOffTables: async () => void order.push("handOff"), stopTables: async () => {} };
 
-  assert.deepEqual(exits, [0]);
+  assert.deepEqual(await shutDown(t, async () => {}, { io, tables }), [0]);
   assert.deepEqual(order, ["handOff", "server:draining:a", "server:draining:b", "server:draining:c", "io.close"]);
   for (const ms of notices) assert.ok(Number.isInteger(ms) && ms >= 0 && ms < DRAINING_SPREAD_MS, `reconnectAfterMs ${ms}`);
 });

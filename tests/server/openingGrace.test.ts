@@ -5,7 +5,7 @@
 // holds (`openingIsPending`, shared with the client) rather than a signal a
 // client sends — so what has to be pinned here is the derivation's shape:
 // granted once, on the opener's own first turn, and nowhere else.
-import { test, describe } from "node:test";
+import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 
@@ -20,9 +20,8 @@ import {
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
-import type { OnlineGameState } from "../../server/game/gameRoom.ts";
-import { emptyRankTally } from "../../lib/game/gameEngine.ts";
-import type { GameState, Player } from "../../lib/game/gameEngine.ts";
+import { onlineTable } from "../helpers/onlineTable.ts";
+import { seated, state } from "../support/game.ts";
 import { Reading } from "../../lib/tokens.ts";
 
 let restoreClock = () => {};
@@ -33,136 +32,96 @@ const OTHER = "opening-grace-other";
 
 const { rt } = recordingRuntime();
 
-function player(id: string, name: string): Player {
-  return { id, name, hand: [], type: "human" };
-}
-
-/** A freshly dealt round, opener at seat 0, nothing played yet. */
-function freshRound(): GameState {
-  return {
-    players: [player("p0", "Opener"), player("p1", "Other")],
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: 0,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: false,
-    finishingOrder: [],
-    openingCard: null,
-    lastMove: { seq: 0, kind: "deal" },
-    startReason: { type: "start_card", playerIdx: 0 },
-    playedRanks: emptyRankTally(),
-  };
-}
-
-function seat(gameState: GameState, playerMap: Record<number, string>): OnlineGameState {
-  const game = { roomId: ROOM, gameState, playerMap } as unknown as OnlineGameState;
+/** A freshly dealt round on a stopped clock, opener at seat 0, nothing played yet. */
+function freshTable(playerMap: Record<number, string> = { 0: OPENER, 1: OTHER }) {
+  const clock = fakeClock();
+  restoreClock = installClock(clock);
+  const gameState = state({ players: seated("Opener", "Other"), startReason: { type: "start_card", playerIdx: 0 } });
+  const game = onlineTable({ roomId: ROOM, gameState, playerMap });
   activeGames.set(ROOM, game);
-  return game;
+  return { clock, game };
 }
 
-function teardown() {
+afterEach(() => {
   clearRoomTimers(ROOM);
   activeGames.delete(ROOM);
   restoreClock();
-}
+});
 
 const afkKeysInRoom = () => pendingKeys("afk").filter((k) => k.startsWith(`${ROOM}:`));
 
 describe("the opener's first-turn AFK grace (#830)", () => {
   test("grants Reading.notice on the opener's first turn, and never again once the round has a play in it", () => {
-    const clock = fakeClock();
-    restoreClock = installClock(clock);
-    const game = seat(freshRound(), { 0: OPENER, 1: OTHER });
-    try {
-      armTurn(rt, ROOM);
-      assert.equal(
-        game.turnDeadlineMs! - clock.now(),
-        afkTimeoutMs() + Reading.notice,
-        "opener's first turn: expected afkTimeoutMs() + Reading.notice"
-      );
+    const { clock, game } = freshTable();
+    armTurn(rt, ROOM);
+    assert.equal(
+      game.turnDeadlineMs! - clock.now(),
+      afkTimeoutMs() + Reading.notice,
+      "opener's first turn: expected afkTimeoutMs() + Reading.notice"
+    );
 
-      // The opener has now played — the rank tally is no longer all zero, so
-      // `openingIsPending` reads this round as past its opening even though
-      // nothing else about the turn changed.
-      game.gameState.playedRanks![0] = 1;
+    // The opener has now played — the rank tally is no longer all zero, so
+    // `openingIsPending` reads this round as past its opening even though
+    // nothing else about the turn changed.
+    game.gameState.playedRanks![0] = 1;
 
-      clock.advance(1_000);
-      armTurn(rt, ROOM);
-      assert.equal(
-        game.turnDeadlineMs! - clock.now(),
-        afkTimeoutMs(),
-        "a later turn must carry only afkTimeoutMs() — the grant must not renew"
-      );
-    } finally {
-      teardown();
-    }
+    clock.advance(1_000);
+    armTurn(rt, ROOM);
+    assert.equal(
+      game.turnDeadlineMs! - clock.now(),
+      afkTimeoutMs(),
+      "a later turn must carry only afkTimeoutMs() — the grant must not renew"
+    );
   });
 
   test("a seat vacated to a bot gets no grant and no AFK timer, even on the opener's own turn", () => {
     // No entry for seat 0: the opener's seat is vacant.
-    const game = seat(freshRound(), { 1: OTHER });
-    try {
-      armTurn(rt, ROOM);
-      assert.equal(
-        game.turnDeadlineMs,
-        undefined,
-        "a vacant opener's turn carries no deadline — a bot has no clock to grant a window on"
-      );
-      assert.deepEqual(afkKeysInRoom(), [], "a vacant seat must not arm a human AFK timer");
-    } finally {
-      teardown();
-    }
+    const { game } = freshTable({ 1: OTHER });
+    armTurn(rt, ROOM);
+    assert.equal(
+      game.turnDeadlineMs,
+      undefined,
+      "a vacant opener's turn carries no deadline — a bot has no clock to grant a window on"
+    );
+    assert.deepEqual(afkKeysInRoom(), [], "a vacant seat must not arm a human AFK timer");
   });
 
   test("a rejoin mid-opening does not renew the grant, and nobody but the opener carries a timer", () => {
-    const clock = fakeClock();
-    restoreClock = installClock(clock);
-    const game = seat(freshRound(), { 0: OPENER, 1: OTHER });
-    try {
-      armTurn(rt, ROOM);
-      const granted = game.turnDeadlineMs;
-      assert.equal(typeof granted, "number");
+    const { clock, game } = freshTable();
+    armTurn(rt, ROOM);
+    const granted = game.turnDeadlineMs;
+    assert.equal(typeof granted, "number");
 
-      // A re-arm that ignored the idle guard would land on the same instant
-      // without this, and pass by coincidence.
-      clock.advance(20);
+    // A re-arm that ignored the idle guard would land on the same instant
+    // without this, and pass by coincidence.
+    clock.advance(20);
 
-      // Simulates the opener's own client reconnecting while its AFK timer is
-      // still pending — the path `game:rejoin` takes.
-      armTurnIfIdle(rt, ROOM);
-      assert.equal(
-        game.turnDeadlineMs,
-        granted,
-        "a rejoin while the grant is still running must not recompute a fresh window"
-      );
+    // Simulates the opener's own client reconnecting while its AFK timer is
+    // still pending — the path `game:rejoin` takes.
+    armTurnIfIdle(rt, ROOM);
+    assert.equal(
+      game.turnDeadlineMs,
+      granted,
+      "a rejoin while the grant is still running must not recompute a fresh window"
+    );
 
-      assert.deepEqual(
-        afkKeysInRoom(),
-        [seatKey(ROOM, OPENER)],
-        "only the acting seat carries a timer — a spectator or the seat not yet on turn gets nothing"
-      );
-    } finally {
-      teardown();
-    }
+    assert.deepEqual(
+      afkKeysInRoom(),
+      [seatKey(ROOM, OPENER)],
+      "only the acting seat carries a timer — a spectator or the seat not yet on turn gets nothing"
+    );
   });
 
   test("the opener's AFK timer expires at the granted deadline, not at the bare AFK window", () => {
-    const clock = fakeClock();
-    restoreClock = installClock(clock);
-    const game = seat(freshRound(), { 0: OPENER, 1: OTHER });
-    try {
-      armTurn(rt, ROOM);
-      // The expiry auto-passes against this stub table, which has nothing to pass.
-      game.gameState.roundOver = true;
+    const { clock, game } = freshTable();
+    armTurn(rt, ROOM);
+    // The expiry auto-passes against this stub table, which has nothing to pass.
+    game.gameState.roundOver = true;
 
-      clock.advance(afkTimeoutMs());
-      assert.equal(pending("afk", seatKey(ROOM, OPENER)), true, "expired without the opening grant");
+    clock.advance(afkTimeoutMs());
+    assert.equal(pending("afk", seatKey(ROOM, OPENER)), true, "expired without the opening grant");
 
-      clock.advance(Reading.notice);
-      assert.equal(pending("afk", seatKey(ROOM, OPENER)), false, "still pending past its deadline");
-    } finally {
-      teardown();
-    }
+    clock.advance(Reading.notice);
+    assert.equal(pending("afk", seatKey(ROOM, OPENER)), false, "still pending past its deadline");
   });
 });

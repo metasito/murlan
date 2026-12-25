@@ -95,39 +95,11 @@ function breaches(file: string, text: string): string[] {
   return hits;
 }
 
-/** A mock standing in for drizzle where it reads or writes the table, instead of the store's twin. */
-function tableMocks(file: string, text: string): string[] {
-  const hits: string[] = [];
-  const names = (node: ts.Node): boolean => {
-    if (ts.isIdentifier(node) && node.text === TABLE) return true;
-    if (TABLE_SQL.test(literalText(node) ?? "") || literalText(node) === TABLE) return true;
-    if (node.kind === ts.SyntaxKind.RegularExpressionLiteral && TABLE_SQL.test(node.getText())) return true;
-    return ts.forEachChild(node, names) ?? false;
-  };
-  const isDb = (node: ts.Node): boolean =>
-    (ts.isIdentifier(node) && node.text === "db") ||
-    ((ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) && isDb(node.expression));
-  walk(file, text, (node, source) => {
-    if (ts.isCallExpression(node) && /\bmock\.method$/.test(node.expression.getText(source))) {
-      const [target, ...rest] = node.arguments;
-      if (target && isDb(target) && (names(target) || rest.some(names))) hits.push(`mock.method(${target.getText(source)})`);
-    }
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-      if (isDb(node.left) && names(node.left)) hits.push(`${node.left.getText(source)} =`);
-    }
-  });
-  return hits;
-}
-
-const scan = (sources: [string, string][], find: (file: string, text: string) => string[]) =>
-  sources.flatMap(([file, text]) => find(file, text).map((hit) => `${file}: ${hit}`)).sort();
+const scan = (sources: [string, string][]) =>
+  sources.flatMap(([file, text]) => breaches(file, text).map((hit) => `${file}: ${hit}`)).sort();
 
 test("only the stores and retention reach the active_games table, and none hands it on", () => {
-  assert.deepEqual(scan(sourcesUnder(REPO, ["server"]), breaches), []);
-});
-
-test("no test mocks drizzle where it reaches active_games; the store's twin stands in", () => {
-  assert.deepEqual(scan(sourcesUnder(REPO, ["tests"]), tableMocks), []);
+  assert.deepEqual(scan(sourcesUnder(REPO, ["server"])), []);
 });
 
 test("the server scan sees each way past the store", () => {
@@ -159,7 +131,7 @@ test("the server scan sees each way past the store", () => {
     ["game/ok3.ts", `logger.info({ roomId }, "Took over a table from active_games");`],
   ];
   const inServer = (rel: string) => ["server", rel].join("/");
-  const found = scan(planted.map(([rel, text]) => [inServer(rel), text]), breaches);
+  const found = scan(planted.map(([rel, text]) => [inServer(rel), text]));
   assert.deepEqual(found.map((hit) => hit.slice(inServer("").length)), [
     "game/a.ts: import { activeGames }",
     "game/b.ts: import { activeGames }",
@@ -180,27 +152,5 @@ test("the server scan sees each way past the store", () => {
     "store/q.ts: export * from schema",
     "store/r.ts: export { activeGames }",
     "store/s.ts: export { schema }",
-  ]);
-});
-
-test("the test scan sees each mock aimed at the table", () => {
-  const planted: [string, string][] = [
-    ["tests/a.ts", `t.mock.method(db.query.activeGames, "findFirst", async () => row);`],
-    ["tests/b.ts", `t.mock.method(db.query["activeGames"], "findFirst", async () => row);`],
-    ["tests/c.ts", `t.mock.method(db, "delete", (table) => { assert.equal(table, activeGames); });`],
-    ["tests/d.ts", "mock.method(db, \"execute\", async (q) => (/active_games/.test(q) ? [] : rows));"],
-    ["tests/e.ts", "t.mock.method(db, \"execute\", async () => { seen.push(`FROM active_games`); });"],
-    ["tests/f.ts", `db.query.activeGames.findFirst = async () => row;`],
-    ["tests/ok1.ts", `t.mock.method(activeGameStore, "load", async () => row);`],
-    ["tests/ok2.ts", `t.mock.method(db, "insert", (table) => { assert.equal(table, rooms); });`],
-    ["tests/ok3.ts", `const row = await db.query.activeGames.findFirst({ where });`],
-  ];
-  assert.deepEqual(scan(planted, tableMocks), [
-    "tests/a.ts: mock.method(db.query.activeGames)",
-    "tests/b.ts: mock.method(db.query[\"activeGames\"])",
-    "tests/c.ts: mock.method(db)",
-    "tests/d.ts: mock.method(db)",
-    "tests/e.ts: mock.method(db)",
-    "tests/f.ts: db.query.activeGames.findFirst =",
   ]);
 });

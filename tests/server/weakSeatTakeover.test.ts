@@ -8,7 +8,7 @@
 //
 // The third suite is a different concern reached through the same function:
 // which of `vacateSeat`'s exits write the room's row (#1008).
-import { test, describe } from "node:test";
+import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { vacateSeat, armTurn } from "../../server/game/gameTurn.ts";
@@ -21,126 +21,80 @@ import { fakeClock } from "../helpers/fakeClock.ts";
 import { eventually } from "../helpers/client.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
 import { onlineTable } from "../helpers/onlineTable.ts";
-import { emptyRankTally, sortHand } from "../../lib/game/gameEngine.ts";
-import type { Card, GameState, Player } from "../../lib/game/gameEngine.ts";
+import type { Card, GameState } from "../../lib/game/gameEngine.ts";
 import type { RoundOverWriters } from "../../server/game/roundOver.ts";
-import { aThreePlayed } from "../support/game.ts";
+import { card, finishedRound, midRound, seat, seated, state } from "../support/game.ts";
 
 const ROOM = "weak-seat-room";
 
 const { rt } = recordingRuntime();
 
-function player(id: string, name: string, hand: Player["hand"] = []): Player {
-  return { id, name, hand, type: "human" };
+afterEach(() => {
+  clearRoomTimers(ROOM);
+  activeGames.delete(ROOM);
+});
+
+function liveTable(overrides: Partial<OnlineGameState>): OnlineGameState {
+  const game = onlineTable({ roomId: ROOM, ...overrides });
+  activeGames.set(ROOM, game);
+  return game;
 }
 
-function baseGame(overrides: Partial<OnlineGameState>): OnlineGameState {
-  return onlineTable({ roomId: ROOM, ...overrides });
-}
+/** Four seats a card each, on Alice's turn: Drita, seat 3, is the one who leaves. */
+const fourMidRound = () =>
+  liveTable({
+    gameState: state({
+      players: (["4", "5", "6", "7"] as const).map((rank, i) => seat(i, [card(rank, "spades")])),
+      lastPlayedBy: -1,
+    }),
+    playerMap: { 0: "alice", 1: "bob", 2: "carl", 3: "drita" },
+  });
+
+const twoBetweenRounds = () =>
+  liveTable({ gameState: finishedRound(seated("Alice", "Drita"), ["p0", "p1"]), playerMap: { 0: "alice", 1: "drita" } });
 
 describe("a mid-round takeover is weak only for the round it happened on (#850 clause 3)", () => {
   test("vacateSeat marks the seat weak when the table survives it mid-round", async () => {
-    const gameState: GameState = {
-      players: [
-        player("p0", "Alice", [{ rank: "4", suit: "spades" } as never]),
-        player("p1", "Bob", [{ rank: "5", suit: "spades" } as never]),
-        player("p2", "Carl", [{ rank: "6", suit: "spades" } as never]),
-        player("p3", "Drita", [{ rank: "7", suit: "spades" } as never]),
-      ],
-      currentTurnIndex: 0, // Alice's turn — not the seat being vacated.
-      lastPlayedCombination: null,
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: false,
-      finishingOrder: [],
-      openingCard: null,
-      lastMove: { seq: 0, kind: "deal" },
-      playedRanks: emptyRankTally(),
-    };
-    const game = baseGame({
-      gameState,
-      playerMap: { 0: "alice", 1: "bob", 2: "carl", 3: "drita" },
-    });
-    activeGames.set(ROOM, game);
+    const game = fourMidRound();
+    await vacateSeat(rt, ROOM, "drita");
 
-    try {
-      await vacateSeat(rt, ROOM, "drita");
-
-      assert.ok(game.weakSeats.has(3), "the seat just vacated mid-round must be weak");
-      assert.equal(game.vacatedSeats.get(3)?.userId, "drita");
-      // The table survives (three seats remain) rather than being conceded.
-      assert.equal(game.gameState.roundOver, false);
-    } finally {
-      clearRoomTimers(ROOM);
-      activeGames.delete(ROOM);
-    }
+    assert.ok(game.weakSeats.has(3), "the seat just vacated mid-round must be weak");
+    assert.equal(game.vacatedSeats.get(3)?.userId, "drita");
+    // The table survives (three seats remain) rather than being conceded.
+    assert.equal(game.gameState.roundOver, false);
   });
 
   test("vacateSeat between rounds leaves the seat off weakSeats — no round is in progress to protect", async () => {
-    const gameState: GameState = {
-      players: [player("p0", "Alice", []), player("p1", "Drita", [])],
-      currentTurnIndex: 0,
-      lastPlayedCombination: null,
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: true, // between rounds
-      finishingOrder: ["p0", "p1"],
-      openingCard: null,
-      playedRanks: aThreePlayed(),
-      lastMove: { seq: 0, kind: "deal" },
-    };
-    const game = baseGame({
-      gameState,
-      playerMap: { 0: "alice", 1: "drita" },
-    });
-    activeGames.set(ROOM, game);
-
-    try {
-      await vacateSeat(rt, ROOM, "drita");
-      assert.ok(!game.weakSeats.has(1));
-    } finally {
-      clearRoomTimers(ROOM);
-      activeGames.delete(ROOM);
-    }
+    const game = twoBetweenRounds();
+    await vacateSeat(rt, ROOM, "drita");
+    assert.ok(!game.weakSeats.has(1));
+    const vacated = game.gameState.players[1]!;
+    assert.equal(vacated.type, "bot");
+    assert.equal(vacated.personality, undefined, "a personality would read back as a born bot to botSeatsFromPersonality");
   });
 });
 
 describe("runBotTurn plays a weak seat at the floor and a bot seat with the bot", () => {
-  const card = (id: string, rank: Card["rank"], suit: Card["suit"]): Card => ({ id, rank, suit, isJoker: false });
-
   // A pair that empties the hand: the bot always finishes, the floor leads one card.
-  function leadingPair(): GameState {
-    return {
+  const leadingPair = (): GameState =>
+    midRound({
       players: [
-        player("p0", "Vacant", [card("9s", "9", "spades"), card("9h", "9", "hearts")]),
-        player("p1", "Bob", [card("4s", "4", "spades")]),
-        player("p2", "Carl", [card("5s", "5", "spades")]),
-        player("p3", "Drita", [card("6s", "6", "spades")]),
+        seat(0, [card("9", "spades"), card("9", "hearts")]),
+        seat(1, [card("4", "spades")]),
+        seat(2, [card("5", "spades")]),
+        seat(3, [card("6", "spades")]),
       ],
-      currentTurnIndex: 0,
-      lastPlayedCombination: null,
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: false,
-      finishingOrder: [],
-      openingCard: null,
       // A trick just closed, so no deal animation holds the bot.
       lastMove: { seq: 1, kind: "pass", seat: 3, closedTrick: true },
-      playedRanks: [1, ...emptyRankTally().slice(1)],
-    };
-  }
+    });
 
   async function botPlays(weak: boolean) {
     const state = leadingPair();
-    const game = baseGame({
+    const game = liveTable({
       gameState: state,
       playerMap: { 1: "bob", 2: "carl", 3: "drita" },
       weakSeats: new Set(weak ? [0] : []),
     });
-    activeGames.set(ROOM, game);
     const clock = fakeClock();
     const restore = installClock(clock);
     process.env.MURLAN_BOT_MOVE_DELAY_MS = "1";
@@ -152,8 +106,6 @@ describe("runBotTurn plays a weak seat at the floor and a bot seat with the bot"
     } finally {
       delete process.env.MURLAN_BOT_MOVE_DELAY_MS;
       restore();
-      clearRoomTimers(ROOM);
-      activeGames.delete(ROOM);
     }
   }
 
@@ -213,159 +165,59 @@ describe("vacateSeat writes the row on every exit the table survives (#1008)", (
     };
   }
 
-  test("mid-round, with the table still playing on", async () => {
-    const gameState: GameState = {
-      players: [
-        player("p0", "Alice", [{ rank: "4", suit: "spades" } as never]),
-        player("p1", "Bob", [{ rank: "5", suit: "spades" } as never]),
-        player("p2", "Carl", [{ rank: "6", suit: "spades" } as never]),
-        player("p3", "Drita", [{ rank: "7", suit: "spades" } as never]),
-      ],
-      currentTurnIndex: 0,
-      lastPlayedCombination: null,
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: false,
-      finishingOrder: [],
-      openingCard: null,
-      lastMove: { seq: 0, kind: "deal" },
-      playedRanks: emptyRankTally(),
-    };
-    activeGames.set(
-      ROOM,
-      baseGame({ gameState, playerMap: { 0: "alice", 1: "bob", 2: "carl", 3: "drita" } })
-    );
+  async function dritaLeaves() {
     const spy = persistSpy();
+    await vacateSeat(recordingRuntime({ writers: spy.writers }).rt, ROOM, "drita");
+    return spy;
+  }
 
-    try {
-      await vacateSeat(recordingRuntime({ writers: spy.writers }).rt, ROOM, "drita");
-      assert.deepEqual(
-        spy.wrote,
-        [{ roomId: ROOM, seats: ["0", "1", "2"], vacated: [3] }],
-        "the surviving table's new roster — Drita's seat gone, and recorded as reclaimable"
-      );
-    } finally {
-      clearRoomTimers(ROOM);
-      activeGames.delete(ROOM);
-    }
+  test("mid-round, with the table still playing on", async () => {
+    fourMidRound();
+    assert.deepEqual(
+      (await dritaLeaves()).wrote,
+      [{ roomId: ROOM, seats: ["0", "1", "2"], vacated: [3] }],
+      "the surviving table's new roster — Drita's seat gone, and recorded as reclaimable"
+    );
   });
 
   test("between rounds, with someone left to deal to", async () => {
-    const gameState: GameState = {
-      players: [player("p0", "Alice", []), player("p1", "Drita", [])],
-      currentTurnIndex: 0,
-      lastPlayedCombination: null,
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: true,
-      finishingOrder: ["p0", "p1"],
-      openingCard: null,
-      playedRanks: aThreePlayed(),
-      lastMove: { seq: 0, kind: "deal" },
-    };
-    activeGames.set(ROOM, baseGame({ gameState, playerMap: { 0: "alice", 1: "drita" } }));
-    const spy = persistSpy();
-
-    try {
-      await vacateSeat(recordingRuntime({ writers: spy.writers }).rt, ROOM, "drita");
-      assert.deepEqual(
-        spy.wrote,
-        [{ roomId: ROOM, seats: ["0"], vacated: [1] }],
-        "a seat vacated between rounds is still reclaimable — off the roster, on vacatedSeats"
-      );
-    } finally {
-      clearRoomTimers(ROOM);
-      activeGames.delete(ROOM);
-    }
+    twoBetweenRounds();
+    assert.deepEqual(
+      (await dritaLeaves()).wrote,
+      [{ roomId: ROOM, seats: ["0"], vacated: [1] }],
+      "a seat vacated between rounds is still reclaimable — off the roster, on vacatedSeats"
+    );
   });
 
   test("the last player leaving between rounds writes nothing — the row is deleted", async () => {
-    const gameState: GameState = {
-      players: [player("p0", "Drita", [])],
-      currentTurnIndex: 0,
-      lastPlayedCombination: null,
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: true,
-      finishingOrder: ["p0"],
-      openingCard: null,
-      playedRanks: aThreePlayed(),
-      lastMove: { seq: 0, kind: "deal" },
-    };
-    activeGames.set(ROOM, baseGame({ gameState, playerMap: { 0: "drita" } }));
-    const spy = persistSpy();
-
-    try {
-      await vacateSeat(recordingRuntime({ writers: spy.writers }).rt, ROOM, "drita");
-      assert.deepEqual(spy.wrote, [], "persisting a table being disposed of races its own delete");
-      assert.equal(activeGames.has(ROOM), false, "the table is gone, not merely unwritten");
-      // The room's status is the one write: no persist, which rules out
-      // handleRoundOver and voidAbandonedMatch, each of which makes one.
-      assert.deepEqual(spy.reached, ["updateRoomStatus"], "a writer beyond the status on the path that deletes the row");
-    } finally {
-      clearRoomTimers(ROOM);
-      activeGames.delete(ROOM);
-    }
+    liveTable({ gameState: finishedRound(seated("Drita"), ["p0"]), playerMap: { 0: "drita" } });
+    const spy = await dritaLeaves();
+    assert.deepEqual(spy.wrote, [], "persisting a table being disposed of races its own delete");
+    assert.equal(activeGames.has(ROOM), false, "the table is gone, not merely unwritten");
+    // The room's status is the one write: no persist, which rules out
+    // handleRoundOver and voidAbandonedMatch, each of which makes one.
+    assert.deepEqual(spy.reached, ["updateRoomStatus"], "a writer beyond the status on the path that deletes the row");
   });
 });
 
 describe("autoMoveForSeat at the floor — what a weak seat's turn resolves to (#850 clause 3)", () => {
-  test("opening a fresh round plays the single lowest card, never the bot's own choice of combination", () => {
-    const state: GameState = {
-      players: [
-        player("p0", "Alice", [
-          { rank: "9", suit: "spades", id: "9_spades" } as never,
-          { rank: "3", suit: "hearts", id: "3_hearts" } as never,
-        ]),
-        player("p1", "Bob", [{ rank: "4", suit: "spades" } as never]),
-      ],
-      currentTurnIndex: 0,
-      lastPlayedCombination: null, // new round: a pass is not legal
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: false,
-      finishingOrder: [],
-      openingCard: null,
-      playedRanks: aThreePlayed(),
-      lastMove: { seq: 0, kind: "deal" },
-    };
+  const holding = (hand: Card[], over: Partial<GameState> = {}) =>
+    midRound({ players: [seat(0, hand), seat(1, [card("4", "spades")])], ...over });
 
-    const auto = autoMoveForSeat(state, 0, "floor");
+  test("opening a fresh round plays the single lowest card, never the bot's own choice of combination", () => {
+    const auto = autoMoveForSeat(holding([card("9", "spades"), card("3", "hearts")]), 0, "floor");
     assert.ok(auto, "a weak seat must always resolve its turn — the table cannot stall on it");
-    const lowest = sortHand([...state.players[0]!.hand])[0]!;
-    assert.equal(auto.move?.kind, "play");
-    const played = auto.move.kind === "play" ? auto.move.combo.cards : [];
-    assert.deepEqual(played.map((c) => c.id ?? c.rank), [lowest.id ?? lowest.rank]);
-    assert.equal(played.length, 1, "minimum legal, not a bigger combination the bot could see");
+    const played = auto.move?.kind === "play" ? auto.move.combo.cards : [];
+    assert.deepEqual(played.map((c) => c.id), ["3_hearts"], "minimum legal, not a bigger combination the bot could see");
     assert.deepEqual(auto.state.lastPlayedCombination?.cards, played);
   });
 
   test("mid-round with nothing worth playing, it passes rather than reaching for the bot's judgement", () => {
-    const state: GameState = {
-      players: [
-        player("p0", "Alice", [{ rank: "3", suit: "spades" } as never]),
-        player("p1", "Bob", [{ rank: "4", suit: "spades" } as never]),
-      ],
-      currentTurnIndex: 0,
-      lastPlayedCombination: {
-        type: "single",
-        cards: [{ rank: "K", suit: "spades", id: "k1" } as never],
-        rank: "K",
-      } as never,
+    const king = card("K", "spades");
+    const state = holding([card("3", "spades")], {
+      lastPlayedCombination: { type: "single", cards: [king], rank: "K" } as never,
       lastPlayedBy: 1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: false,
-      finishingOrder: [],
-      openingCard: null,
-      playedRanks: aThreePlayed(),
-      lastMove: { seq: 0, kind: "deal" },
-    };
-
+    });
     const auto = autoMoveForSeat(state, 0, "floor");
     assert.ok(auto, "a weak seat must always resolve its turn even when it only ever passes");
     assert.deepEqual(auto.move, { kind: "pass", seat: 0 });
@@ -373,25 +225,10 @@ describe("autoMoveForSeat at the floor — what a weak seat's turn resolves to (
   });
 
   test("the seat still resolves its turn with a single card left, the case a stalled table would show", () => {
-    const state: GameState = {
-      players: [
-        player("p0", "Alice", [{ rank: "3", suit: "clubs", id: "start" } as never]),
-        player("p1", "Bob", [{ rank: "4", suit: "spades" } as never]),
-      ],
-      currentTurnIndex: 0,
-      lastPlayedCombination: null,
-      lastPlayedBy: -1,
-      passCount: 0,
-      gameMode: "free_for_all",
-      roundOver: false,
-      finishingOrder: [],
-      openingCard: { rank: "3", suit: "clubs", id: "start" } as never,
-      playedRanks: emptyRankTally(),
-      lastMove: { seq: 0, kind: "deal" },
-    };
-
-    const auto = autoMoveForSeat(state, 0, "floor");
+    const start = card("3", "clubs");
+    const fresh = state({ players: [seat(0, [start]), seat(1, [card("4", "spades")])], lastPlayedBy: -1, openingCard: start });
+    const auto = autoMoveForSeat(fresh, 0, "floor");
     assert.ok(auto, "the mandatory opening card is always playable, so this must never be null");
-    assert.deepEqual(auto.move?.kind === "play" && auto.move.combo.cards.map((c) => c.id), ["start"]);
+    assert.deepEqual(auto.move?.kind === "play" && auto.move.combo.cards.map((c) => c.id), ["3_clubs"]);
   });
 });

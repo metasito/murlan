@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { rehydrateClaimed } from "../helpers/heldRoom.ts";
+import { NO_SEATS } from "../helpers/duelRow.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import {
   GAME_SCHEMA_VERSION,
@@ -46,8 +47,6 @@ const seats: PersistedSeats = {
   abandonedSeats: [[1, "bob"]],
   endMatchVotes: ["dan"],
 };
-
-const NO_SEATS: PersistedSeats = { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] };
 
 const JOIN_CODE = "QW3RTY";
 

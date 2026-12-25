@@ -1,6 +1,6 @@
 // The server holds the first move of a one-way exchange's loser until the table's ceremony has told it,
 // as it holds the opener's after two Jokers: a bot waits it out, a human's AFK window starts after it.
-import { test, describe } from "node:test";
+import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 
@@ -9,107 +9,66 @@ import { afkTimeoutMs, botMoveDelayMs, clearRoomTimers, deadline } from "../../s
 import { installClock } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
-import type { OnlineGameState } from "../../server/game/gameRoom.ts";
-import { createDeck, emptyRankTally } from "../../lib/game/gameEngine.ts";
-import type { Card, GameState, Player } from "../../lib/game/gameEngine.ts";
+import type { GameState } from "../../lib/game/gameEngine.ts";
+import { onlineTable } from "../helpers/onlineTable.ts";
+import { aThreePlayed, card, dealtBots, state } from "../support/game.ts";
 import { exchangeGiveDelayMs } from "../../lib/timeline/exchangeTimeline.ts";
 import { gateMs } from "../../lib/timeline/turnGates.ts";
 
 const ROOM = "one-way-hold-room";
 const WINNER = 0;
 const LOSER = 1;
-const SIX = 6;
-const TAKEN: Card = { id: "2_spades", suit: "spades", rank: "2", isJoker: false };
+const oneWay = { kind: "settled", winnerIdx: WINNER, loserIdx: LOSER, cardFromLoser: card("2", "spades") } as const;
+const twoWay = { ...oneWay, cardToLoser: card("5", "hearts") };
 const { rt } = recordingRuntime();
 let restoreClock = () => {};
 
-function dealt(seats: number, phase: GameState["exchangePhase"], played = false): GameState {
-  const deck = createDeck();
-  const players: Player[] = Array.from({ length: seats }, (_, s) => ({
-    id: `player_${s}`,
-    name: `P${s}`,
-    type: "bot",
-    hand: deck.filter((_, i) => i % seats === s),
-  }));
-  const playedRanks = emptyRankTally();
-  if (played) playedRanks[SIX] = 1;
-  return {
-    players,
-    currentTurnIndex: LOSER,
-    lastPlayedCombination: null,
-    lastPlayedBy: LOSER,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: false,
-    finishingOrder: [],
-    openingCard: null,
-    lastMove: played ? { seq: 1, kind: "play", seat: LOSER } : { seq: 0, kind: "deal" },
-    startReason: { type: "lost_round", playerIdx: LOSER },
-    playedRanks,
-    exchangePhase: phase,
-  };
-}
-
-const oneWay = { kind: "settled", winnerIdx: WINNER, loserIdx: LOSER, cardFromLoser: TAKEN } as const;
-const twoWay = { ...oneWay, cardToLoser: { id: "5_hearts", suit: "hearts", rank: "5", isJoker: false } } as const;
-
-function seat(gameState: GameState, playerMap: Record<number, string>): OnlineGameState {
-  const game = { roomId: ROOM, gameState, playerMap } as unknown as OnlineGameState;
-  activeGames.set(ROOM, game);
-  return game;
-}
-function arm(gameState: GameState, playerMap: Record<number, string> = {}) {
-  const clock = fakeClock();
-  restoreClock = installClock(clock);
-  const game = seat(gameState, playerMap);
-  armTurn(rt, ROOM);
-  return { clock, game, counts: gameState.players.map((p) => p.hand.length) };
-}
-function teardown() {
+afterEach(() => {
   clearRoomTimers(ROOM);
   activeGames.delete(ROOM);
   restoreClock();
+});
+
+/** The loser on move at a table of bots just dealt, `over` aside, with its clock armed. */
+function arm(seats: number, over: Partial<GameState>, playerMap: Record<number, string> = {}) {
+  const clock = fakeClock();
+  restoreClock = installClock(clock);
+  const gameState = state({
+    players: dealtBots(seats),
+    currentTurnIndex: LOSER,
+    lastPlayedBy: LOSER,
+    startReason: { type: "lost_round", playerIdx: LOSER },
+    ...over,
+  });
+  const game = onlineTable({ roomId: ROOM, gameState, playerMap });
+  activeGames.set(ROOM, game);
+  armTurn(rt, ROOM);
+  const at = deadline("bot", ROOM);
+  return { clock, game, botWaits: at! - clock.now(), counts: gameState.players.map((p) => p.hand.length) };
 }
 
 describe("a one-way exchange's loser leads once the ceremony has told it", () => {
   for (const seats of [4, 3]) {
     test(`${seats} seats: a bot loser's first move waits the deal, the receive and the beat, then thinks`, () => {
-      const { clock, counts } = arm(dealt(seats, oneWay));
-      try {
-        const gates = gateMs(["deal", "oneWay"], counts, false);
-        assert.ok(gates > exchangeGiveDelayMs(counts), "longer than a giveback's own wait");
-        assert.equal(deadline("bot", ROOM)! - clock.now(), gates + botMoveDelayMs());
-      } finally {
-        teardown();
-      }
+      const { botWaits, counts } = arm(seats, { exchangePhase: oneWay });
+      const gates = gateMs(["deal", "oneWay"], counts, false);
+      assert.ok(gates > exchangeGiveDelayMs(counts), "longer than a giveback's own wait");
+      assert.equal(botWaits, gates + botMoveDelayMs());
     });
   }
 
   test("a human loser's window runs on its own: the ceremony is inside it, as for two Jokers", () => {
-    const { clock, game } = arm(dealt(3, oneWay), { [LOSER]: "u1" });
-    try {
-      assert.equal(game.turnDeadlineMs! - clock.now(), gateMs(["opening"], [], false) + afkTimeoutMs());
-    } finally {
-      teardown();
-    }
+    const { clock, game } = arm(3, { exchangePhase: oneWay }, { [LOSER]: "u1" });
+    assert.equal(game.turnDeadlineMs! - clock.now(), gateMs(["opening"], [], false) + afkTimeoutMs());
   });
 
   test("a round already in play keeps the bot's own delay", () => {
-    const { clock } = arm(dealt(4, oneWay, true));
-    try {
-      assert.equal(deadline("bot", ROOM)! - clock.now(), botMoveDelayMs());
-    } finally {
-      teardown();
-    }
+    const played = { playedRanks: aThreePlayed(), lastMove: { seq: 1, kind: "play", seat: LOSER } } as const;
+    assert.equal(arm(4, { exchangePhase: oneWay, ...played }).botWaits, botMoveDelayMs());
   });
 
   test("a two-way exchange's close is not held as a one-way one", () => {
-    const { clock, counts } = arm(dealt(4, twoWay));
-    try {
-      const waited = deadline("bot", ROOM)! - clock.now();
-      assert.ok(waited < gateMs(["deal", "oneWay"], counts, false), `${waited} ms`);
-    } finally {
-      teardown();
-    }
+    const { botWaits, counts } = arm(4, { exchangePhase: twoWay });
+    assert.ok(botWaits < gateMs(["deal", "oneWay"], counts, false), `${botWaits} ms`);
   });
 });

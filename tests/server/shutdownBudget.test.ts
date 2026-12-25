@@ -28,40 +28,18 @@ test("the drain outlasts a single query's own timeout", () => {
 
 const stepsMs = Object.values(SHUTDOWN_BUDGET).reduce((sum, ms) => sum + ms, 0);
 
-test("every step of the shutdown, end to end, fits inside the host's SIGTERM grace", () => {
+test("the watchdog outlasts every step together, the drain among them", () => {
   assert.equal(SHUTDOWN_BUDGET.drain, DRAIN_TIMEOUT_MS);
-  assert.ok(
-    stepsMs < sigtermGraceMs,
-    `the steps take up to ${stepsMs}ms between them; the host SIGKILLs at ~${sigtermGraceMs}ms`
-  );
-});
-
-test("the watchdog outlasts every step together", () => {
   assert.ok(
     FORCED_EXIT_MS > stepsMs,
     `a shutdown whose steps each stay inside their budget can take ${stepsMs}ms; a ${FORCED_EXIT_MS}ms watchdog exits 1 under it`
   );
 });
 
-test("the watchdog outlasts the drain", () => {
-  assert.ok(
-    FORCED_EXIT_MS > DRAIN_TIMEOUT_MS,
-    `the drain must be able to finish and reach exit(0); with a ${FORCED_EXIT_MS}ms watchdog ` +
-      `and a ${DRAIN_TIMEOUT_MS}ms drain a healthy shutdown exits 1`
-  );
-});
-
-test("the watchdog fires inside the host's SIGTERM grace", () => {
-  assert.ok(
-    FORCED_EXIT_MS < sigtermGraceMs,
-    `the host SIGKILLs at ~${sigtermGraceMs}ms (deploy/runtime.json), so a ${FORCED_EXIT_MS}ms watchdog never runs`
-  );
-});
-
-test("the watchdog leaves the host's grace a margin", () => {
+test("the watchdog fires inside the host's SIGTERM grace, with a margin", () => {
   assert.ok(
     FORCED_EXIT_MS <= sigtermGraceMs - 250,
-    `a ${FORCED_EXIT_MS}ms watchdog sits within 250ms of the ~${sigtermGraceMs}ms SIGKILL, which is approximate`
+    `a ${FORCED_EXIT_MS}ms watchdog runs past, or within 250ms of, the ~${sigtermGraceMs}ms SIGKILL (deploy/runtime.json)`
   );
 });
 
