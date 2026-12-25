@@ -95,11 +95,15 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     if (!way && focused) backHome();
   }, [focused, way]);
   // Not for a change of focus alone: a page has home fly with it (components/pageFlight.ts).
+  // Only after a flight, never on opening: this runs after the rise below has put the camera in its card, and before `passing` says so.
+  const flew = useRef(false);
   useEffect(() => {
-    // Not over a rise home has still to take: a home just opened is told that it is looked at a render later.
-    if (way || passing || rises()) return;
-    heading.set(1);
-    clock.set(0);
+    const flies = !!way || !!passing;
+    if (flew.current && !flies) {
+      heading.set(1);
+      clock.set(0);
+    }
+    flew.current = flies;
   }, [clock, heading, passing, way]);
 
   useEffect(

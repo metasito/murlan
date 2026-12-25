@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
 import type { GameState, MatchLength, Player } from '@/lib/game/gameEngine';
-import { matchEndingOnsets } from '@/lib/timeline/matchEnding';
+import { MATCH_BACK, matchEndingOnsets } from '@/lib/timeline/matchEnding';
 import { t, tn } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
 import { Layer } from '@/lib/theme';
@@ -228,8 +228,10 @@ describe('New match on the board', () => {
     await advance(settled + 100);
     expect(table().length).toBeGreaterThan(1);
     await fireEvent.press(screen.getByTestId('btn-new-match', HIDDEN));
-    await advance(100);
+    expect(table().length).toBeGreaterThan(1);
+    await advance(MATCH_BACK.ms + 100);
     expect(table()).toEqual([{ translateY: 0 }]);
+    expect(screen.queryByTestId('match-room', HIDDEN)).toBeNull();
     await view.unmount();
   });
 

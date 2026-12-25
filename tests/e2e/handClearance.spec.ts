@@ -20,6 +20,7 @@ import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { PAST_HOLD_MS, tapPoint } from "./helpers/press";
 import { TABLE, HAND_CARDS, HAND_SELECTED, HAND_ZONE } from "./helpers/selectors";
 import { atRest } from "./helpers/settle";
+import { setSafeArea } from "./helpers/safeArea";
 
 /**
  * The seat count that deals the widest hand, asked of the engine rather than
@@ -32,6 +33,8 @@ const WIDEST_SEATS = ([2, 3, 4] as const).reduce((a, b) =>
 
 /** The handset the row cannot fit on, whatever the list holds. */
 const NARROWEST = PHONES.reduce((a, b) => (b.width < a.width ? b : a));
+/** What a notch takes of its left side: without one the widest hand is drawn small enough to fit there too, and no window clips it. */
+const NOTCH = 48;
 const DRAG_ALONG = 60;
 const DRAG_UP = 40;
 
@@ -147,6 +150,7 @@ for (const phone of PHONES) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: phone.width, height: phone.height });
     await resumeToExchangePrompt(page, baseURL!, midExchangeSave());
+    if (phone === NARROWEST) await setSafeArea(page, NOTCH, 0, 0);
     await atRest(page, HAND_ZONE);
 
     // The floor: on the smallest handset the row cannot fit, so the window this
@@ -188,6 +192,7 @@ test(`a card dragged out of the fan is not cut off — ${NARROWEST.name}`, async
   await page.setViewportSize({ width: NARROWEST.width, height: NARROWEST.height });
   // The widest deal and the exchange's card; only the seed's two-seat table has as many to give.
   await resumeSaved(page, baseURL!, offlineSave({ seats: 2, hand: DEAL_SIZE[WIDEST_SEATS] + 1 }));
+  await setSafeArea(page, NOTCH, 0, 0);
   await atRest(page, HAND_ZONE);
   expect(await clippedCards(page), "no clipping window to test against").toBeGreaterThan(0);
 

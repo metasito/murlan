@@ -10,6 +10,7 @@ import type { CardFrom } from "./flightPose.ts";
 import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, SEAT_COUNT, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
 import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
+import { roomCloth } from "./parts/roomCloth.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, type PillAnchor } from "./table/scorePillModel.ts";
 import { CLOTH_SLAB, EXCHANGE_SLAB } from "./table/clothSlabModel.ts";
@@ -326,7 +327,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     tableBox,
     pill,
     standings: { right: beside.to, foot: pileY - pileHalfH - frame.pad },
-    matchBoard: matchBoardPlace({ x: frame.leftPad, y: frame.tableTop, w: width - frame.leftPad - frame.rightPad, h: height - frame.tableTop - frame.bottomPad }, menuKey, u),
+    matchBoard: matchBoardPlace({ x: frame.leftPad, y: frame.tableTop, w: width - frame.leftPad - frame.rightPad, h: height - frame.tableTop - frame.bottomPad }, menuKey, u, roomCloth(i)),
   };
 }
 

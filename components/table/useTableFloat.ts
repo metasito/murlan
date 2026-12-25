@@ -45,7 +45,7 @@ export function useTableFloat(i: {
         error: erred ? error : undefined,
         note:
           noticed && shownNotice
-            ? { type: shownNotice.type, title: shownNotice.title === t("common.notice") ? null : shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
+            ? { type: shownNotice.type, title: shownNotice.type === "afk" || shownNotice.title === t("common.notice") ? null : shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
             : undefined,
         autoPassed: seen.autoPassed !== autoPassed,
         withdrawn,

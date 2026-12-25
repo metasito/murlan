@@ -401,7 +401,7 @@ const NOTHING = 0.6;
  * outcome over the last standings, and the two ways on.
  */
 export function MatchBoard({
-  place: { box, unit: u },
+  place: { box, unit: u, apart, right },
   winner,
   winnerKeys,
   standings,
@@ -450,18 +450,18 @@ export function MatchBoard({
   const heading = matchTitleText(winner, t);
   const plainTitle = (
     <Animated.View style={[styles.heading, titled]}>
-      <TableText testID="match-title" numberOfLines={1} style={[styles.title, { height: title.h * u, lineHeight: title.h * u, fontSize: nameFit(heading, BOARD.right * u, title.text * u) }]}>{heading}</TableText>
+      <TableText testID="match-title" numberOfLines={1} style={[styles.title, { height: title.h * u, lineHeight: title.h * u, fontSize: nameFit(heading, right * u, title.text * u) }]}>{heading}</TableText>
     </Animated.View>
   );
   return (
-    <View testID="match-board" pointerEvents="box-none" style={[styles.board, { ...boxStyle(box), gap: BOARD.apart * u }]}>
+    <View testID="match-board" pointerEvents="box-none" style={[styles.board, { ...boxStyle(box), gap: apart * u }]}>
       <View {...a11yGroup([matchWinnerSpoken(winner, t), spoken].join(" "))} testID="match-said" pointerEvents="none" style={StyleSheet.absoluteFill} />
       {winners.length > 0 && (
         <View {...a11yHidden()} pointerEvents="none">
           <WinnerColumn winner={winner} seated={winners} own={mine && figures[mine.key]?.[0]} unit={u} from={box.y + box.h} ending={ending} />
         </View>
       )}
-      <View pointerEvents="box-none" style={{ width: BOARD.right * u }}>
+      <View pointerEvents="box-none" style={{ width: right * u }}>
         <View {...a11yHidden()} pointerEvents="none">
           {winner.mine ? <WonWord unit={u} ending={ending} instead={plainTitle} /> : plainTitle}
           <Animated.View style={titled}>
@@ -633,8 +633,8 @@ const styles = StyleSheet.create({
   ink: { color: Enamel.slab.ink },
   mineInk: { color: Enamel.ivory.ink },
   actions: { flexDirection: "row", alignItems: "center" },
-  second: { flexGrow: 1 },
-  first: { flexGrow: 2 },
+  second: { flexGrow: 1, flexBasis: 0 },
+  first: { flexGrow: BOARD.keys.on, flexBasis: 0 },
   slab: { flex: 1, justifyContent: "center" },
   words: { flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", justifyContent: "center" },
   keyText: { fontFamily: Font.title },

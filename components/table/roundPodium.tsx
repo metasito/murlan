@@ -284,7 +284,7 @@ export function seatOutOf(podium: Podium | null, side: OpponentSide, clock: Shar
 
 const styles = StyleSheet.create({
   podium: { zIndex: Layer.moment, overflow: "hidden" },
-  at: { position: "absolute" },
+  at: { position: "absolute", justifyContent: "center" },
   names: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   name: { flexShrink: 1, fontFamily: Font.tableBold, textAlign: "center" },
   away: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },

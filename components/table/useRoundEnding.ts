@@ -5,12 +5,13 @@ import {
   ReduceMotion,
   useSharedValue,
   withDelay,
+  withSequence,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { ROUND_IDLE, roundEndingOnsets } from "@/lib/timeline/roundEnding";
-import { matchEndingOnsets } from "@/lib/timeline/matchEnding";
+import { MATCH_BACK, matchEndingOnsets } from "@/lib/timeline/matchEnding";
 import { RoundEnding } from "@/lib/theme";
 import { SEATS_MAX } from "@/shared/seats";
 
@@ -71,7 +72,16 @@ export function useRoundEnding({
       if (endedAt.current === null) return;
       endedAt.current = null;
       // The next round comes before the glow has faded: a started ending runs on to its end.
-      if (!started.current || match) {
+      if (started.current && match && !reduceMotion) {
+        const from = Math.min(clock.get(), MATCH_BACK.from);
+        clock.set(from);
+        clock.set(
+          withSequence(
+            withTiming(MATCH_BACK.to, { duration: MATCH_BACK.ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }),
+            withTiming(ROUND_IDLE, { duration: 0, reduceMotion: ReduceMotion.Never })
+          )
+        );
+      } else if (!started.current || match) {
         cancelAnimation(clock);
         clock.set(ROUND_IDLE);
       } else if (parked.current) {
