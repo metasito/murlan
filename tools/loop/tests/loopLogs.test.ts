@@ -207,7 +207,7 @@ describe("ledger", () => {
     );
     const { head, handoff: kept, park_failed, review_rounds, model, asleep_ms, error } = entry;
     assert.deepEqual([head, kept, park_failed, review_rounds, model, asleep_ms], ["judged", handoff, ["comment"], 2, "m", 60]);
-    assert.deepEqual(error, { status: null, reason: null, stderr: "died" });
+    assert.deepEqual(error, { status: null, reason: "success", stderr: "died" });
   });
 
   test("the totals count tickets, not sessions, and every session's money", () => {
