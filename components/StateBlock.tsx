@@ -1,17 +1,18 @@
-// What a page shows when it has nothing to show: it is loading, it could not
+// What a page shows when it has nothing to show: it could not
 // load, or there is genuinely nothing there. One figure, one sentence, one key.
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Mood } from "@/components/parts/Eyes";
 import { JESTER } from "@/components/parts/figureModel";
 import { MenuButton } from "@/components/MenuButton";
-import { TurningCard } from "@/components/TurningCard";
+import { Stopped } from "@/components/PageState";
 import { usePage } from "@/components/pageFrame";
-import { Colors, FontSize, IconSize, Menu, Motion, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { FontSize, Menu, Spacing, Type } from "@/lib/theme";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
+
+export { LoadingBlock } from "@/components/PageState";
 
 const BODY_LINE_H = 21;
 /** Holds the sentence to roughly two lines on a phone, so it reads as one thought. */
@@ -40,19 +41,6 @@ function Said({ mood, title, body, children }: { mood: Mood; title: string; body
   );
 }
 
-/** How strong each of the places shows that stand empty while a list is on its way. */
-const PLACES = [1, 0.62, 0.3] as const;
-
-/** On its way: the page's own sunk places at once (`children`, or a list's), and where it takes long a card turning over in their middle. */
-export function LoadingBlock({ label, children }: { label: string; children?: React.ReactNode }) {
-  return (
-    <View style={styles.loading} {...a11yGroup(label)} accessibilityRole="progressbar">
-      {children ?? PLACES.map((opacity) => <View key={opacity} style={[styles.place, { opacity }]} />)}
-      <View style={styles.turning}><TurningCard after={Motion.duration.reveal} /></View>
-    </View>
-  );
-}
-
 /** A failure with a way out of it. */
 export function ErrorBlock({
   title,
@@ -60,6 +48,7 @@ export function ErrorBlock({
   retry,
   stale = false,
   line = stale,
+  page = false,
 }: {
   title: string;
   body?: string;
@@ -68,6 +57,8 @@ export function ErrorBlock({
   stale?: boolean;
   /** Something else did load: one line of it. */
   line?: boolean;
+  /** Nothing else is on the page. */
+  page?: boolean;
 }) {
   const { t } = useTranslation();
   if (line) {
@@ -85,24 +76,24 @@ export function ErrorBlock({
       </View>
     );
   }
+  if (page) {
+    return (
+      <Stopped title={title} body={body}>
+        <MenuButton label={retry.label} onPress={retry.onPress} fullWidth={false} accessibilityLabel={retry.a11yLabel} />
+      </Stopped>
+    );
+  }
   return (
     <Said mood="shut" title={title} body={body}>
       <MenuButton
         label={retry.label}
         onPress={retry.onPress}
-        variant="secondary"
         size="sm"
         fullWidth={false}
         accessibilityLabel={retry.a11yLabel}
-        icon={<Ionicons name="refresh-outline" size={IconSize.m} color={Colors.controlInk} />}
       />
     </Said>
   );
-}
-
-/** A failure there is no way out of — a replay that will not parse. */
-export function TerminalErrorBlock({ title, body }: { title: string; body: string }) {
-  return <Said mood="sour" title={title} body={body} />;
 }
 
 /** Nothing here yet: the jester says so, and says what would fill it. The one thing to do about it stands under it, whole: the figure is what gives way. */
@@ -128,8 +119,6 @@ export function EmptyBlock({
   );
 }
 
-const PLACE_H = 52;
-
 const styles = StyleSheet.create({
   block: { alignItems: "center", justifyContent: "center", paddingVertical: Spacing.lg, gap: Spacing.md },
   low: { paddingVertical: Spacing.xs, gap: Spacing.cosy },
@@ -140,9 +129,6 @@ const styles = StyleSheet.create({
   start: { textAlign: "left" },
   keys: { alignSelf: "stretch" },
   face: { marginTop: FACE * FIGURE_OVER_MEDAL, marginBottom: Spacing.xs },
-  loading: { alignSelf: "stretch", justifyContent: "center", gap: Spacing.sm },
-  place: { height: PLACE_H, borderRadius: Radius.md, ...Surface.sunk },
-  turning: { position: "absolute", alignSelf: "center" },
   staleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: Spacing.xs },
   title: { ...Type.heading, fontSize: FontSize.lg, textAlign: "center", maxWidth: BODY_MAX_W },
   body: { ...Type.body, color: Menu.line, fontSize: FontSize.md, textAlign: "center", lineHeight: BODY_LINE_H, maxWidth: BODY_MAX_W },

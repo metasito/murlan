@@ -6,7 +6,6 @@ import { MenuButton } from "@/components/MenuButton";
 import { MenuFrame } from "@/components/MenuLayout";
 import { usePage } from "@/components/pageFrame";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { useTextRoom } from "@/components/textRoom";
 import { useNotification } from "@/context/NotificationContext";
 import { reportablePlatform } from "@/lib/errorReporting";
 import { useKeyboardUp } from "@/lib/device/keyboard";
@@ -14,8 +13,8 @@ import { useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { Colors, FontSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 
-/** Room for a couple of sentences without the send button leaving the screen: what there is over a keyboard, and what a page keeps under the field without one. */
-const INPUT = { least: 84, most: 260, under: 88 };
+/** Room for a couple of sentences without the send button leaving the screen over a keyboard, and without one what the page has, up to this. */
+const INPUT = { least: 84, most: 260 };
 const SEND_W = 150;
 
 /** A page in the settings' own place rather than a Modal of its own: the settings are already a Modal, and a second one over it is unreliable on iOS. */
@@ -24,10 +23,8 @@ export function BugForm({ text, onText, onSent, onBack }: { text: string; onText
   const { showNotification, notifyError } = useNotification();
   const [sending, setSending] = useState(false);
   const pathname = usePathname();
-  const { h, lying } = usePage();
+  const { lying } = usePage();
   const typing = useKeyboardUp();
-  const words = useTextRoom();
-  const inputH = typing ? INPUT.least : Math.max(INPUT.least, Math.min(INPUT.most, h - INPUT.under * words));
 
   async function send() {
     // Read before the try. The React Compiler cannot lower a value block —
@@ -55,18 +52,19 @@ export function BugForm({ text, onText, onSent, onBack }: { text: string; onText
   }
 
   return (
-    <MenuFrame open header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
-      <View style={[styles.line, !lying && styles.under]}>
-        <TextInput
-          value={text}
-          onChangeText={onText}
-          multiline
-          editable={!sending}
-          placeholder={t("settings.reportBugPlaceholder")}
-          placeholderTextColor={Colors.textMuted}
-          accessibilityLabel={t("settings.reportBugFieldA11yLabel")}
-          style={[styles.input, lying && styles.beside, { height: inputH }]}
-        />
+    <MenuFrame open fades={false} header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
+      <TextInput
+        value={text}
+        onChangeText={onText}
+        multiline
+        editable={!sending}
+        placeholder={t("settings.reportBugPlaceholder")}
+        placeholderTextColor={Colors.textMuted}
+        accessibilityLabel={t("settings.reportBugFieldA11yLabel")}
+        style={[styles.input, !typing && styles.tall]}
+      />
+      <View style={lying ? styles.foot : styles.under}>
+        <Text style={[styles.prompt, lying && styles.beside]}>{t("settings.reportBugPrompt")}</Text>
         <MenuButton
           label={sending ? t("settings.reportBugSending") : t("settings.reportBugSend")}
           accessibilityLabel={t("settings.reportBugSend")}
@@ -77,18 +75,17 @@ export function BugForm({ text, onText, onSent, onBack }: { text: string; onText
           style={styles.send}
         />
       </View>
-      <Text style={styles.prompt}>{t("settings.reportBugPrompt")}</Text>
     </MenuFrame>
   );
 }
 
 const styles = StyleSheet.create({
   form: { gap: Spacing.sm },
-  line: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.cosy },
-  under: { flexDirection: "column" },
+  foot: { flexDirection: "row", alignItems: "center", gap: Spacing.md },
+  under: { alignItems: "flex-end", gap: Spacing.cosy },
   input: {
     ...Type.body,
-    alignSelf: "stretch",
+    height: INPUT.least,
     fontSize: FontSize.md,
     color: Colors.text,
     padding: Spacing.cosy,
@@ -96,6 +93,7 @@ const styles = StyleSheet.create({
     ...Surface.sunk,
     textAlignVertical: "top",
   },
+  tall: { height: undefined, flexGrow: 1, minHeight: INPUT.least, maxHeight: INPUT.most },
   beside: { flex: 1 },
   send: { minWidth: SEND_W },
   prompt: { ...Type.body, color: Colors.text },

@@ -1209,7 +1209,6 @@ describe("a count is never interpolated into a noun", () => {
   const NOT_A_PLURAL: Record<string, string> = {
     "common.pointsAbbrev": "an abbreviation, the same word for any number",
     "lobby.playerName": "an ordinal label, not a quantity",
-    "profile.formAveragePlacement": "an average, not a count of things",
     "replay.speedValue": "a speed multiplier",
     "replay.moveOf": "a position in a sequence",
     "roundOverOverlay.nextRoundWaiting": "a fraction of votes",

@@ -8,7 +8,7 @@ import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageF
 import { Comes } from "@/components/PageRoom";
 import type { Mood } from "@/components/parts/Eyes";
 import { JESTER } from "@/components/parts/figureModel";
-import { frameWidth } from "@/components/parts/Frame";
+import { frameWidth, SHADE_FALL, SHADE_H } from "@/components/parts/Frame";
 import { Mark } from "@/components/parts/Note";
 import { Portrait } from "@/components/parts/Portrait";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -17,7 +17,8 @@ import { a11yGroup, a11yHidden, a11yInvalid, useA11yHint } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Font, FontSize, Hold, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 
-const COLUMN = { one: 400, two: 540 };
+/** The one width of every form, lying down and upright: from one to another only its fields change. */
+const COLUMN = { lying: 540, upright: 400 };
 /** Upright the face stands over the form as large as that leaves it, and only on a short window beside the words. */
 const FACE_UPRIGHT = { beside: 84, over: 110 };
 /** What a form of two fields takes with its words and keys, and one of three. */
@@ -40,12 +41,13 @@ function Face({ name, w, mood }: { name: string; w: number; mood?: Mood }) {
 
 /**
  * Every screen about an account: whose it is, large, and beside them in the room itself what is asked, in one column.
- * `words` is what the figure says about it, `failed` or `done` what just came of the whole form, in its place, and `lines` what those may come to, so that nothing moves as they change; `wide` a column with room for two fields side by side.
+ * `words` is what the figure says about it, `failed` or `done` what just came of the whole form, in its place, and `lines` what those may come to, so that nothing moves as they change.
  */
-export function AccountPage({ title, tabs, room, name = "", mood, words, failed, done, alert = false, lines = 1, three = false, wide = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; failed?: string | null; done?: string | null; /** The words are why the form was refused. */ alert?: boolean; lines?: number; /** The form has three fields. */ three?: boolean; wide?: boolean; children: ReactNode }) {
+export function AccountPage({ title, tabs, room, name = "", mood, words, failed, done, alert = false, lines = 1, three = false, children }: { title: string; tabs?: ReactNode; room?: HomeMode; name?: string; mood?: Mood; words?: string; failed?: string | null; done?: string | null; /** The words are why the form was refused. */ alert?: boolean; lines?: number; /** The form has three fields. */ three?: boolean; children: ReactNode }) {
   const page = usePage();
   const { lying, spare, w, h } = page;
   const text = useTextRoom();
+  const beside = frameWidth(page, SHADE_H * text);
   const over = frameWidth({ w, h: h - (tabs ? HEADER_TABS_H : 0) }, (three ? FORM_H.three : FORM_H.two) * text);
   const large = !lying && over >= FACE_UPRIGHT.over;
   const news = failed || done;
@@ -60,12 +62,12 @@ export function AccountPage({ title, tabs, room, name = "", mood, words, failed,
     </View>
   );
   return (
-    <MenuLayout room={room} open header={<ScreenHeader title={title} tabs={tabs} />}>
-      <View style={[styles.page, lying && styles.lying]}>
+    <MenuLayout room={room} open fades={false} header={<ScreenHeader title={title} tabs={tabs} />}>
+      <View style={[styles.page, lying && [styles.lying, { minHeight: h }]]}>
         {lying && spare ? (
-          <Comes beat="thing"><Face name={name} mood={mood} w={frameWidth(page)} /></Comes>
+          <Comes beat="thing" style={[styles.beside, { height: h, paddingBottom: beside * SHADE_FALL }]}><Face name={name} mood={mood} w={beside} /></Comes>
         ) : null}
-        <Comes beat="board" style={[styles.column, { maxWidth: wide ? COLUMN.two : COLUMN.one }, !lying && styles.columnUpright]}>
+        <Comes beat="board" style={[styles.column, { maxWidth: lying ? COLUMN.lying : COLUMN.upright }, !lying && styles.columnUpright]}>
           {lying ? said : (
             <View style={large ? styles.standing : styles.introduced}>
               <Face name={name} mood={mood} w={large ? over : FACE_UPRIGHT.beside} />
@@ -77,6 +79,16 @@ export function AccountPage({ title, tabs, room, name = "", mood, words, failed,
       </View>
     </MenuLayout>
   );
+}
+
+/**
+ * Where a form says why a field was refused: under it upright, and lying down, where that line would push the keys
+ * off the page, over them all in the place of the page's words; first of the field last typed in, `asked`.
+ */
+export function useRefusals<F extends string>(fields: Partial<Record<F, string>>, asked?: F | null) {
+  const { lying } = usePage();
+  const refusal = lying ? (asked && fields[asked]) || Object.values<string | undefined>(fields).find(Boolean) : undefined;
+  return { refusal, under: (field: F) => ({ error: lying ? undefined : fields[field], refused: fields[field] }) };
 }
 
 /** What such a page tells instead of asking, and its keys under it. */
@@ -146,6 +158,7 @@ export function PasswordField({ label, hint, error, refused, errorTestID, invali
 const styles = StyleSheet.create({
   page: { flexGrow: 1, justifyContent: "center" },
   lying: { flexDirection: "row", alignItems: "center", gap: ASIDE_GAP },
+  beside: { alignSelf: "flex-start", justifyContent: "center" },
   column: { flexGrow: 1, flexShrink: 1, gap: Spacing.sm },
   columnUpright: { flexGrow: 0, width: "100%", alignSelf: "center" },
   introduced: { flexDirection: "row", alignItems: "center", gap: Spacing.md, marginBottom: Spacing.sm },

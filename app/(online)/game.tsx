@@ -21,7 +21,7 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import { SheetSwitch } from "@/components/table/settingsSheet";
+import { SheetSwitch } from "@/components/table/settingsSheetSlot";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";

@@ -6,8 +6,10 @@ import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, enamelEdge, Font, Opacity, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, enamelEdge, Font, Opacity, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
 
+/** What a slab's own side takes under it: the last one on a page ends this much over the page's foot. */
+export const LIP = Spacing.xs;
 const CORNER = 12;
 const SINK = 2;
 const LEADING = 1.2;

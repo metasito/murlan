@@ -127,7 +127,7 @@ import { HAND_STOP } from "@/components/table/useTableKeys";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { HandRow } from "@/components/table/handRow";
 import { RotateOverlay } from "@/components/table/rotateOverlay";
-import { GameSettingsSheet } from "@/components/table/settingsSheet";
+import { GameSettingsSheet } from "@/components/table/settingsSheetSlot";
 import { clipOverflow } from "@/lib/platform";
 import { useShownTurn, useTableFeedback } from "@/components/useTableFeedback";
 import { useHandOrder } from "@/components/useHandOrder";

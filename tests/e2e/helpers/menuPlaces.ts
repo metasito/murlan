@@ -223,6 +223,22 @@ async function offTheLines(page: Page, place: string, say: Say): Promise<string[
   return off;
 }
 
+/** The one line these end on, side by side as they are and with their own sides whole: a finger's breadth of a lip over the page's last. */
+const ENDS_ALIKE: Record<string, readonly ("left" | "right")[]> = { profile: ["right"], ranking: ["left", "right"], "settings, help": ["left", "right"] };
+const LIP = { least: 2.5, most: 6.5 };
+/** The sweep's account still has its address to prove: with that note over them, a profile's keys only fit a window this high, and scroll in a lower one. */
+const NOTED = { place: "profile", from: 390 };
+
+async function endsElsewhere(page: Page, columns: readonly ("left" | "right")[]): Promise<string[]> {
+  const { last } = stageChrome(page.viewportSize()!, { top: 0, bottom: 0, left: 0, right: 0 });
+  const middle = page.viewportSize()!.width / 2;
+  const things = await drawn(page);
+  return columns.flatMap((column) => {
+    const foot = Math.max(...things.filter(({ left, right }) => ((left + right) / 2 < middle) === (column === "left")).map(({ bottom }) => bottom));
+    return last - foot >= LIP.least && last - foot <= LIP.most ? [] : [`the ${column} ends at ${foot.toFixed(1)}, with the page's last line at ${last.toFixed(1)}`];
+  });
+}
+
 /** How far each scroller of the page in front goes on past its foot, where it does. */
 const goesPastItsFoot = (page: Page) =>
   page.evaluate(() =>
@@ -309,6 +325,7 @@ export function sweep(what: string, parts: Place[][]) {
           const faults = [
             ...(place.startsWith("personalise") ? [] : await restingOverlaps(page)),
             ...(lying && !OFF_THE_PAGE.test(place) ? await offTheLines(page, place, say) : []),
+            ...(lying && size.height <= 390 && ENDS_ALIKE[place] && !(place === NOTED.place && size.height < NOTED.from) ? await endsElsewhere(page, ENDS_ALIKE[place]) : []),
             ...(lying && HELD_WHOLE.test(place) ? [...(await goesPastItsFoot(page)), ...(await cutKeys(page, [], false))] : []),
             ...(lying && place === "home, online" ? await crowdedCount(page, say) : []),
             ...(lying && place === "rules, combinations" ? await crampedWays(page) : []),

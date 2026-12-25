@@ -64,6 +64,7 @@ describe('the sign-up form', () => {
       expect(opened).toHaveBeenCalledTimes(1);
       const url = new URL(String(opened.mock.calls[0]![0]));
       expect(url.pathname).toBe(path);
+      expect(url.searchParams.get('lang')).toBe('en');
       expect(url.origin).toBe(new URL(getApiUrl()).origin);
       await view.unmount();
     });

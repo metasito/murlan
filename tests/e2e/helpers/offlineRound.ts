@@ -39,8 +39,8 @@ export function offlineRoundTests(configs: RoundConfig[]) {
 
         await expect(page).toHaveURL(/\/game/);
         // The board's core claim: someone won, or two teams paid the same drew (docs/GAME-RULES.md §11).
-        await expect(page.getByTestId("match-title")).toBeVisible();
-        if ((await page.getByTestId("match-title").innerText()) === copy["result.matchDrawTitle"]) {
+        const said = await page.getByTestId("match-said").getAttribute("aria-label");
+        if (said?.startsWith(copy["result.matchDrawTitle"])) {
           expect(config.gameMode, "only teams can draw a round").toBe("teams");
           const totals = (await page.getByTestId("match-row").allInnerTexts()).map((row) => row.match(/(\d+)\s*$/)?.[1]);
           expect(totals, "two teams, each with its total").toEqual([expect.any(String), totals[0]]);

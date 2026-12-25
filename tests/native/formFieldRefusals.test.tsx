@@ -130,6 +130,7 @@ describe('a refused form', () => {
   });
 
   it('names a short new password on the reset form, which states the rule', async () => {
+    await setWindow({ width: 390, height: 844 });
     route('POST', '/api/auth/reset-password', refused({ newPassword: { code: 'PASSWORD_TOO_SHORT', params: { min: PASSWORD_MIN } } }));
     const view = await app(<RecoverScreen />);
     await press('button', en('recover.haveCodeAlready'));

@@ -25,6 +25,8 @@ import { clamp01, eased, mix } from "@/lib/timeline/easing";
 /** How far the table reaches past the window at either side at the least, in shares of it, and up behind the foot of the title row. */
 const PAST = 0.18;
 const BEHIND_TITLE = 12;
+/** How thick its rail is, with a little air under it, in shares of the table's width. */
+const RAIL = 0.0265;
 /** The light the chosen back lies in, in shares of that back. */
 const LIGHT = { w: 3.1, h: 1.75 };
 /** The chosen back's name. */
@@ -39,7 +41,9 @@ const LIFT = 0.16;
 /** Whether all of it stands in the page, and nothing has to scroll. */
 export const lookFits = (page: Page, text: number) => places(page, text).h <= page.h;
 
-const places = ({ across, h, foot, lying }: Page, text: number) => lookPlaces({ w: across, h, foot, lying, backs: CARD_BACK_IDS.length, cloths: CLOTHS.length, text });
+const tableWide = ({ across, left, right, top, h, foot }: Page) => Math.max((across + left + right) * (1 + 2 * PAST), rimWideFor(h + foot + BEHIND_TITLE));
+
+const places = (page: Page, text: number) => lookPlaces({ w: page.across, h: page.h, foot: page.foot, lying: page.lying, rail: tableWide(page) * RAIL - BEHIND_TITLE, backs: CARD_BACK_IDS.length, cloths: CLOTHS.length, text });
 
 /** What is shown now, on what was shown before it: each time another comes it is a new layer. */
 function useLayers<T>(value: T): readonly { value: T; id: number }[] {
@@ -67,7 +71,7 @@ function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null;
   const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [{ scale: 1 / mix(SPOT, 1, come.get()) }] }));
   const light = { w: chosen.w * LIGHT.w, h: chosen.h * LIGHT.h };
   const top = page.top - BEHIND_TITLE;
-  const across = Math.max(width * (1 + 2 * PAST), rimWideFor(height - top));
+  const across = tableWide(page);
   const table = (
     <TablePicture cloth={cloth} rim={{ x: (width - across) / 2, y: top, w: across, h: height }}>
       <Image
