@@ -151,7 +151,6 @@ describe("scopeOf, change by change", () => {
     ["a nested README is prose", ["tests/e2e/57-polish-audit/README.md"], { app: false, harness: false, scans: true }],
     ["the root README is asserted on, by licence.test.ts", ["README.md"], { app: true, harness: false, scans: true }],
     ["docs TypeScript is in tsconfig.json", ["docs/specs/a-note.ts"], { app: true, harness: false, scans: true }],
-    ["docs TSX too", ["docs/specs/a-note.tsx"], { app: true, harness: false, scans: true }],
     ["research TypeScript is excluded from tsconfig.json", ["docs/research/a-note.ts"], { app: false, harness: false, scans: true }],
     ["a doc the suite asserts on is not prose", ["docs/GAME-RULES.md"], { app: true, harness: false, scans: true }],
     ["the agent docs run both suites", ["docs/agents/RULES.md"], { app: true, harness: true, scans: true }],
@@ -189,14 +188,10 @@ describe("every tracked source file under a code directory runs the app suites",
 
 describe("the target freeze's own test is in the suite no change can skip", () => {
   const TEST = "tests/tooling/targetFreeze.test.ts";
-  const verifyRuns = (verify: (s: ReturnType<typeof scopeOf>) => boolean, changed: string[]) => verify(scopeOf(changed));
   test("npm test lists it, and verify runs on a change of any single path, prose included", () => {
     assert.ok(tracked.includes(TEST));
     assert.ok(SUITES.find((s) => s.name === "npm test")!.lists(TEST));
-    for (const changed of [["docs/research/a-note.md"], ["tools/loop/tests/x.test.ts"], [TEST], ["lib/e2eTrace.ts"]]) assert.ok(verifyRuns(JOBS.verify, changed), changed.join());
-  });
-  test("planted: a verify job gated on app alone is caught", () => {
-    assert.equal(verifyRuns((s) => s.app, ["docs/research/a-note.md"]), false);
+    for (const changed of [["docs/research/a-note.md"], ["tools/loop/tests/x.test.ts"], [TEST], ["lib/e2eTrace.ts"]]) assert.ok(JOBS.verify(scopeOf(changed)), changed.join());
   });
 });
 

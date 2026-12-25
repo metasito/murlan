@@ -9,24 +9,31 @@ const native = "tests/native/roundOutcomeOnTheFelt.test.tsx";
 const lists = { "over-budget-native-1": [{ file: native, seconds: 32.9, budget: 15 }] };
 type PrFile = { filename: string; status: string; patch?: string };
 
+type Fake = { download?: () => void; listed?: string[]; asked?: string[][] };
+
 /** `gh` as the gate calls it: the pull request's files, the run's artifact names, and a download that can fail. */
+const listsGh = (found: Record<string, object[]>, files: PrFile[], { download, listed, asked }: Fake = {}) => (args: string[]) => {
+  asked?.push(args);
+  if (args[0] === "api" && args[1].startsWith("repos/o/r/pulls/7/files")) return files.map((f) => JSON.stringify(f)).join("\n");
+  if (args[0] === "api" && args[1].startsWith("repos/o/r/actions/runs/41/artifacts")) return (listed ?? Object.keys(found)).join("\n");
+  if (args[0] === "run" && args[1] === "download") {
+    download?.();
+    const dir = args[args.indexOf("--dir") + 1];
+    for (const [name, list] of Object.entries(found)) {
+      mkdirSync(path.join(dir, name), { recursive: true });
+      writeFileSync(path.join(dir, name, "over-budget.json"), JSON.stringify(list));
+    }
+    return "";
+  }
+  throw new Error(`unexpected gh ${args.join(" ")}`);
+};
+
 const fakeGh = (files: PrFile[], { failDownloads = 0, asked = [] as string[][] } = {}) => {
   let downloads = 0;
-  return (args: string[]) => {
-    asked.push(args);
-    if (args[0] === "api" && args[1].startsWith("repos/o/r/pulls/7/files")) return files.map((f) => JSON.stringify(f)).join("\n");
-    if (args[0] === "api" && args[1].startsWith("repos/o/r/actions/runs/41/artifacts")) return Object.keys(lists).join("\n");
-    if (args[0] === "run" && args[1] === "download") {
-      if (++downloads <= failDownloads) throw new Error("HTTP 503: Egress is over the account limit");
-      const dir = args[args.indexOf("--dir") + 1];
-      for (const [name, list] of Object.entries(lists)) {
-        mkdirSync(path.join(dir, name), { recursive: true });
-        writeFileSync(path.join(dir, name, "over-budget.json"), JSON.stringify(list));
-      }
-      return "";
-    }
-    throw new Error(`unexpected gh ${args.join(" ")}`);
+  const download = () => {
+    if (++downloads <= failDownloads) throw new Error("HTTP 503: Egress is over the account limit");
   };
+  return listsGh(lists, files, { download, asked });
 };
 
 const gate = async (gh: (args: string[]) => string, vars: Record<string, string | undefined> = env) => {
@@ -75,22 +82,6 @@ describe("overBudget: which run lists, against which changed files", () => {
   const both = {
     "over-budget-native-1": [{ file: native, seconds: 32.9, budget: 15 }],
     "over-budget-browser-2": [{ file: spec, seconds: 94, budget: 75.6 }],
-  };
-  type Fake = { download?: () => void; listed?: string[]; asked?: string[][] };
-  const listsGh = (found: Record<string, object[]>, files: PrFile[], { download, listed, asked }: Fake = {}) => (args: string[]) => {
-    asked?.push(args);
-    if (args[0] === "api" && args[1].startsWith("repos/o/r/pulls/7/files")) return files.map((f) => JSON.stringify(f)).join("\n");
-    if (args[0] === "api" && args[1].startsWith("repos/o/r/actions/runs/41/artifacts")) return (listed ?? Object.keys(found)).join("\n");
-    if (args[0] === "run" && args[1] === "download") {
-      download?.();
-      const dir = args[args.indexOf("--dir") + 1];
-      for (const [name, list] of Object.entries(found)) {
-        mkdirSync(path.join(dir, name), { recursive: true });
-        writeFileSync(path.join(dir, name, "over-budget.json"), JSON.stringify(list));
-      }
-      return "";
-    }
-    throw new Error(`unexpected gh ${args.join(" ")}`);
   };
   const read = (gh: (args: string[]) => string) => overBudget("o/r", 7, 41, gh, Date.now() + 60_000);
 
