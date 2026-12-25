@@ -111,7 +111,7 @@ describe('Start in the lobby, against the real session', () => {
     await start();
     await fireEvent.press(screen.getByTestId('confirm-accept'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/game');
+    expect(mockReplace).toHaveBeenCalledWith('/game', { inTransition: true });
     await waitFor(async () => {
       const stored = await AsyncStorage.getItem(OFFLINE_SAVE_KEY);
       expect(stored).not.toBeNull();
