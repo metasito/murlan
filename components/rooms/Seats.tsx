@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, type HomeLayout } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, nearestFront, placesBehind, type HomeLayout } from "@/components/homeCardField";
 import { fitSize } from "@/components/nameFit";
 import { MODE_OBJECT } from "@/components/ModeObject";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
@@ -35,6 +35,8 @@ const PERSPECTIVE = 7;
 /** Where home has what flies: the big figure on the front card. */
 export interface SeatsFrom {
   home: HomeLayout;
+  /** Which of home's cards they come out of, wherever the hand still has it. */
+  way: number;
   /** The front card's object is a player, so it stays in sight all the way and becomes the bot in its hat. */
   hero: boolean;
 }
@@ -164,7 +166,8 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
       const heading = flight.heading.get();
       const e = beatAt(beat, clock, heading);
       const hop = Math.sin(Math.PI * clamp01(e));
-      const start = front.places[0];
+      const behind = flight.turn ? placesBehind(home.way, flight.turn.get()) : 0;
+      const start = cardPose(front, behind);
       if (seat === 0) {
         // The player's own comes up where it stays: from home's row of links it would cross the words and the button.
         const up = clamp01((e - 0.5) * 2);
@@ -177,6 +180,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
         size = mix((front.w / w) * (hero ? swell : DEALT_FROM), size, e);
         ry = (1 - e) * start.ry - (hero ? hop * 18 : 0);
         rz = hero ? 0 : hop * 10;
+        if (hero) opacity = nearestFront(behind) ? 1 : 0;
         if (!hero) {
           // Turned from its edge to its face, never faded: nothing may be seen through anything else.
           ry += (1 - Math.min(1, Math.max(0, e) * 2.4)) * EDGE_ON;

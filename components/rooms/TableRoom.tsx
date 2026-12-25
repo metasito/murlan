@@ -2,6 +2,7 @@ import React from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { homeLayout } from "@/components/homeCardField";
+import { WAYS_TO_PLAY } from "@/components/homeMenuModel";
 import { HOME_MODES } from "@/components/homeModes";
 import type { Flight } from "@/components/parts/camera";
 import { useTextRoom } from "@/components/textRoom";
@@ -83,7 +84,7 @@ export function TableRoom({
         players={setup.players}
         gameMode={setup.gameMode}
         layout={room}
-        home={flight && { home: homeLayout(window, insets), hero: mode === "offline" }}
+        home={flight && { home: homeLayout(window, insets), way: WAYS_TO_PLAY.indexOf(mode), hero: mode === "offline" }}
         onPersonality={setup.setPersonality}
       />
       <RoomLine box={line}>

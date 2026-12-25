@@ -80,7 +80,7 @@ function BotsComingHint({ startedAt, onDue, k }: { startedAt: number; onDue: () 
     }, COUNTDOWN_TICK_MS);
     return () => clearInterval(timer);
   }, [startedAt, onDue]);
-  return <RoomWords k={k}>{t("room.botsComingIn", { seconds: secondsToBots })}</RoomWords>;
+  return <RoomWords k={k} lines={3}>{t("room.botsComingIn", { seconds: secondsToBots })}</RoomWords>;
 }
 
 /** The code on its keys in a sunk board, which is pressed to copy it. */

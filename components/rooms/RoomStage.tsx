@@ -4,8 +4,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNamePlace } from "@/components/bannerPlace";
-import { homeLayout, type Box } from "@/components/homeCardField";
-import type { HomeMode } from "@/components/homeMenuModel";
+import { homeLayout, placesBehind, wordsPose, type Box } from "@/components/homeCardField";
+import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { ModeObject } from "@/components/ModeObject";
 import { fitSize, KEY_LETTER, keyStep, stepDown } from "@/components/nameFit";
 import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
@@ -76,7 +76,12 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
   // Each stands where it is read, and neither crosses what flies between the two.
   const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.6, 0.85) : 1 }));
-  const before = useAnimatedStyle(() => ({ opacity: flight ? 1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1) : 0 }));
+  const way = WAYS_TO_PLAY.indexOf(mode);
+  const before = useAnimatedStyle(() => {
+    if (!flight) return { opacity: 0, transform: [{ translateX: 0 }] };
+    const { opacity, x } = wordsPose(flight.turn ? placesBehind(way, flight.turn.get()) : 0, k);
+    return { opacity: opacity * (1 - along(beatAt("title", flight.clock.get(), flight.heading.get()), 0, 0.1)), transform: [{ translateX: x }] };
+  });
   const letters = (size: number) => [styles.title, { fontSize: size, lineHeight: size * ROOM_TITLE_LEADING }];
   return (
     <Animated.View style={[styles.titleBox, { left: title.x, top: title.y, width: title.w }, leaving]}>

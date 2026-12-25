@@ -2,7 +2,7 @@ import React from "react";
 import { StyleSheet } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { CARD_TALL, cardPose, placesBehind, type HomeLayout } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, nearestFront, placesBehind, type HomeLayout } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { beatAt, type Flight } from "@/components/parts/camera";
@@ -13,8 +13,6 @@ const PERSPECTIVE = 7;
 /** How large it is when the camera is at its surface, and how much of the way in it is gone by. */
 const GROWN = 2.5;
 const GONE = { from: 0.3, to: 0.72 };
-/** Until its card is this near the front the card shows the thing itself. */
-const AT_FRONT = 0.5;
 
 /** The thing on home's front card, flown into: it comes at the camera and opens where the room's own things come out of it. */
 export function FlyingObject({ mode, home, flight }: { mode: HomeMode; home: HomeLayout; flight: Flight }) {
@@ -29,7 +27,7 @@ export function FlyingObject({ mode, home, flight }: { mode: HomeMode; home: Hom
     const behind = flight.turn ? placesBehind(index, flight.turn.get()) : 0;
     const start = cardPose({ places, arc }, behind);
     return {
-      opacity: Math.abs(behind) >= AT_FRONT ? 0 : 1 - along(e, GONE.from, GONE.to),
+      opacity: nearestFront(behind) ? 1 - along(e, GONE.from, GONE.to) : 0,
       transform: [
         { translateX: mix(start.x, width / 2, e * 0.7) - w / 2 },
         { translateY: mix(start.y, height / 2, e * 0.7) - h / 2 },

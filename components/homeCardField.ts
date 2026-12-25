@@ -226,6 +226,22 @@ export function placesBehind(index: number, turn: number): number {
   return u > BEHIND ? u - count : u;
 }
 
+/** Nearer the front than any other: from here on what flies out of a card is the room's to draw and no longer the hand's. */
+export function nearestFront(behind: number): boolean {
+  "worklet";
+  return Math.abs(behind) < 0.5;
+}
+
+/** How far the words go for one card turned, in the design's points, and the share of that turn after which they are gone: the next ones come only then. */
+const WORDS_TRAVEL = 36;
+const WORDS_GONE = 0.48;
+
+/** How the words of a card so far behind stand: only the front one's are read, the next to it on their way. */
+export function wordsPose(behind: number, k: number): { opacity: number; x: number } {
+  "worklet";
+  return { opacity: Math.max(0, 1 - Math.abs(behind) / WORDS_GONE), x: behind * WORDS_TRAVEL * k };
+}
+
 /** Which card is in front once the hand has been turned `turn` times, either way. */
 export function frontAt(turn: number): number {
   "worklet";
