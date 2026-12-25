@@ -93,7 +93,7 @@ const GRID = { across: 3, share: { tight: 0.57, wide: 0.52 }, side: { tight: Spa
 /** A key's name: every word of it whole. */
 const WORD = { letter: 0.56, least: 12, full: FontSize.sm };
 /** What stands under the cards shown large. */
-const SHOWN = { words: { tight: 134, wide: 116 }, name: { letter: 0.64, least: 18, full: 32 } };
+const SHOWN = { words: { tight: 142, wide: 116 }, name: { letter: 0.64, least: 18, full: 32 } };
 /** Of the page, upright, what the keys have. */
 const KEYS_H = 0.46;
 

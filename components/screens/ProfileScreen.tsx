@@ -11,7 +11,7 @@ import { MenuButton } from "@/components/MenuButton";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ASIDE_GAP, HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Panel } from "@/components/Panel";
-import { frameWidth } from "@/components/parts/Frame";
+import { frameWidth, SHADE_H } from "@/components/parts/Frame";
 import { OwnCard } from "@/components/parts/OwnCard";
 import { PortraitName } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
@@ -48,8 +48,6 @@ const NUMBERS = "numbers";
 
 /** Under the player's card: their name and the key beside it. */
 const NAME_H = 56;
-/** What a card as high as the page leaves under itself: its shadow falls further than the name does. */
-const SHADE_H = 68;
 /** The key to an account, small in the title row. */
 const SIGN_IN = { w: 176, words: 14 };
 /** The three things beside the card, or under it upright. */
