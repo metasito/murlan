@@ -8,11 +8,21 @@ import type { LocalMode, TableDraft } from "@/components/rooms/useTableSetup";
 /** How a room was set when the camera left it: each way to play has its own choices. */
 export type RoomDraft = { mode: LocalMode; table: TableDraft } | { mode: "online" | "friends"; quick: QuickModeId };
 
-export interface Landing {
-  draft: RoomDraft;
-  /** The start was pressed before the camera had arrived. */
+type DraftOf<M extends HomeMode> = Extract<RoomDraft, M extends LocalMode ? { table: TableDraft } : { quick: QuickModeId }>;
+
+/** Home writes in it for as long as its copy of the room can be pressed: until the room's own screen lies over it. */
+export interface Landing<M extends HomeMode = HomeMode> {
+  draft: DraftOf<M>;
+  /** Pressed on home's copy. */
   start: boolean;
+  back: boolean;
 }
+
+const kept = new Map<HomeMode, RoomDraft>();
+
+/** How a room was last set, for the next visit. */
+export const keepDraft = (draft: RoomDraft): void => void kept.set(draft.mode, draft);
+export const keptDraft = (mode: HomeMode): RoomDraft | undefined => kept.get(mode);
 
 let landing: Landing | null = null;
 let flown = false;
@@ -53,19 +63,15 @@ export function diveToTable(mode: HomeMode, open: () => void): void {
   open();
 }
 
-/** The room's side: what home handed over, or nothing for a room opened by its address. */
-export function takeLanding(): Landing | null {
-  const at = landing;
-  landing = null;
-  return at;
-}
+/**
+ * The side of the room of `mode`: what home handed over, or nothing for a room opened by its address.
+ * Only read, for a first render may be thrown away and done again; `landed` clears it.
+ */
+export const landingOf = <M extends HomeMode>(mode: M): Landing<M> | null => (landing?.draft.mode === mode ? (landing as Landing<M>) : null);
 
-/** What home handed over to the room of `mode` among those that look for people. */
-export function takeQuickLanding(mode: "online" | "friends"): { quick: QuickModeId; start: boolean } | null {
-  const at = landing;
-  if (at?.draft.mode !== mode) return null;
+/** The room is there. */
+export function landed(): void {
   landing = null;
-  return "quick" in at.draft ? { quick: at.draft.quick, start: at.start } : null;
 }
 
 /** By seat, where its portrait stands; null where nobody does. */

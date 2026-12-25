@@ -98,26 +98,65 @@ test("a press on the way into the room is not lost: back turns round, start deal
   await page.locator(TILE).nth(1).click();
   await front(page, copy["lobby.titleVsBot"]);
   await settled(page, SETTLE_MS);
-  const enterAnd = async (name: string) => {
+  /** Presses the first `name` in sight, or the first once the address is the room's. */
+  const enterAnd = async (name: string, landed = false) => {
     await page.evaluate(
-      ([hero, label]) => {
+      ([hero, label, at]) => {
         const press = (el: Element) => (el as HTMLElement).click();
         press(document.querySelector(hero)!);
         const look = () => {
           const key = [...document.querySelectorAll(`[role="button"][aria-label="${label}"], button[aria-label="${label}"]`)].find((el) => el.getClientRects().length > 0);
-          if (key) press(key);
+          if (key && location.pathname.startsWith(at)) press(key);
           else requestAnimationFrame(look);
         };
         look();
       },
-      [HERO, name]
+      [HERO, name, landed ? "/lobby" : "/"]
     );
   };
 
-  await enterAnd(copy["common.back"]);
+  const count = (n: number) => copy["lobby.playerCountOptionA11yLabel"].replace("{{n}}", String(n));
+  // Another number each frame until the room's own screen is there: whichever came last was pressed as the one took over from the other.
+  const last = await page.evaluate(
+    ([hero, ...counts]) =>
+      new Promise<string>((done) => {
+        (document.querySelector(hero) as HTMLElement).click();
+        let pressed = 0;
+        const next = () => {
+          if (location.pathname.startsWith("/lobby")) return done(counts[(pressed - 1) % counts.length]);
+          const key = [...document.querySelectorAll(`[role="radio"][aria-label="${counts[pressed % counts.length]}"]`)].find((el) => el.getClientRects().length > 0);
+          if (key) {
+            (key as HTMLElement).click();
+            pressed++;
+          }
+          requestAnimationFrame(next);
+        };
+        next();
+      }),
+    [HERO, count(2), count(3), count(4)]
+  );
   await settled(page, SETTLE_MS);
-  await expect(page.locator(HERO)).toBeVisible();
-  expect(new URL(page.url()).pathname, "back was lost").toBe("/");
+  await expect(page.getByRole("radio", { name: last }), "a choice was lost").toBeChecked();
+  await page.getByRole("radio", { name: count(2) }).click();
+  await page.getByRole("button", { name: copy["common.back"] }).click();
+  await front(page, copy["lobby.titleVsBot"]);
+  await settled(page, SETTLE_MS);
+  await page.keyboard.press("ArrowRight");
+  await settled(page, SETTLE_MS);
+  await page.keyboard.press("ArrowLeft");
+  await settled(page, SETTLE_MS);
+  await openWay(page, copy["lobby.titleVsBot"]);
+  await page.waitForURL(/\/lobby\?mode=bot/);
+  await expect(page.getByRole("radio", { name: count(2) }), "forgotten once another card had been in front").toBeChecked();
+  await page.getByRole("button", { name: copy["common.back"] }).click();
+  await settled(page, SETTLE_MS);
+
+  for (const landed of [false, true]) {
+    await enterAnd(copy["common.back"], landed);
+    await settled(page, SETTLE_MS);
+    await expect(page.locator(HERO)).toBeVisible();
+    expect(new URL(page.url()).pathname, "back was lost").toBe("/");
+  }
 
   await enterAnd(copy["lobby.start"]);
   await expect(page.getByTestId("game-table"), "start was lost").toBeVisible({ timeout: 30_000 });
