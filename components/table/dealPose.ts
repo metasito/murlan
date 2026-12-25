@@ -38,6 +38,19 @@ export function dealFlight(leg: DealLeg, clockMs: number) {
   return { inAir: k > 0 && k < 1, dx: leg.to.dx * e, dy: leg.to.dy * e, rot: arc.rot, scale: arc.scale };
 }
 
+/** The pack the round is dealt from, in ms before the first card leaves it, how much nearer it falls from, and how high it stands, in its own heights. */
+const PACK = { falls: 180, near: 0.22, seen: 70, tall: 0.13 };
+
+/** The pack at `clockMs`: it falls on the cloth before `startMs`, or while the first cards leave a table that never waited, and goes with the last. */
+export function packPose(clockMs: number, startMs: number, lastLeavesMs: number): { opacity: number; scale: number; tall: number } {
+  "worklet";
+  const from = Math.max(0, startMs - PACK.falls);
+  if (clockMs < from || clockMs >= lastLeavesMs) return { opacity: 0, scale: 1, tall: 0 };
+  const down = dealEase(clamp01((clockMs - from) / PACK.falls));
+  const left = 1 - clamp01((clockMs - startMs) / (lastLeavesMs - startMs));
+  return { opacity: clamp01((clockMs - from) / PACK.seen), scale: 1 + PACK.near * (1 - down), tall: PACK.tall * left };
+}
+
 /** A leg's pose at `clockMs` on the deal's clock, drawn only while it is in the air. */
 export function dealPose(leg: DealLeg, clockMs: number) {
   "worklet";

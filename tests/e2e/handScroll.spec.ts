@@ -221,7 +221,9 @@ const PHONES = [
 
 for (const { name, viewport, playOnLeft } of PHONES) {
   test.describe(`cards dragged out of the hand, ${name}`, () => {
-    const HELD = '[data-testid="held-shadow"]';
+    /** What the move asks for, on GIOCA: at its full strength while a refused play is answered. */
+const why = (page: Page) => page.getByTestId("btn-gioca-sub").locator("..");
+const HELD = '[data-testid="held-shadow"]';
     const FLYING = '[data-testid="flying-card"]';
     /** Over the cloth, clear of the hand. */
     const CLOTH = { x: viewport.width / 2 + 30, y: viewport.height * 0.42 };
@@ -280,7 +282,7 @@ for (const { name, viewport, playOnLeft } of PHONES) {
       await atRest(page, HAND_CARDS);
       const left = await handRow(page);
       await finger(page, up(left[4]));
-      await expect(page.getByTestId("notice-rejectFloat")).toBeVisible();
+      await expect(why(page), "nothing said why").toHaveCSS("opacity", "1");
       await expectBack(page, left);
     });
 
@@ -292,13 +294,13 @@ for (const { name, viewport, playOnLeft } of PHONES) {
       await expectBack(page, before);
       await finger(page, { ...up(card), end: "touchCancel" });
       await expectBack(page, before);
-      await expect(page.getByTestId("notice-rejectFloat")).toHaveCount(0);
+      await expect(why(page), "a card taken home was answered as a play").not.toHaveCSS("opacity", "1");
 
       await finger(page, {
         ...up(card),
         beforeEnd: () => expect(page.locator('[data-testid="held-armed"]'), "a play the table refuses looks ready").toHaveCSS("opacity", "0"),
       });
-      await expect(page.getByTestId("notice-rejectFloat"), "nothing said why").toBeVisible();
+      await expect(why(page), "nothing said why").toHaveCSS("opacity", "1");
       await expectBack(page, before);
 
       const labels = before.map((c) => c.label);

@@ -128,7 +128,7 @@ export function GiocaButton({
   const lit = useOwnedValue(0);
   useEffect(() => {
     const ms = motionMs("tap", reduceMotion);
-    lit.set(refused ? withSequence(ReduceMotion.Never, withTiming(1, { duration: ms }), withDelay(REFUSED_FOR, withTiming(0, { duration: ms }))) : 0);
+    lit.set(refused ? withSequence(ReduceMotion.Never, withTiming(1, { duration: ms }), withDelay(REFUSED_FOR, withTiming(0, { duration: ms }), ReduceMotion.Never)) : 0);
   }, [refused, reduceMotion, lit]);
   const asking = useAnimatedStyle(() => ({ opacity: ASKS + (1 - ASKS) * lit.value }));
 
