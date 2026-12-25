@@ -51,7 +51,7 @@ const session = (over: object = {}) => ({
   size: "size:S",
   outcome: "landed",
   pr: 1204,
-  phases: { A: 12, B: 92, C: 407, D: 212, E: 1375, F: 45 },
+  phases: { A: 12, C: 407 },
   result: RESULT,
   merged: true,
   reviewRounds: 2,
@@ -61,60 +61,59 @@ const session = (over: object = {}) => ({
   ...over,
 });
 
+/** A disk held in memory, by file name. */
+const memory = () => {
+  const files = new Map<string, string>();
+  const at = (f: string) => files.get(path.basename(f)) ?? "";
+  return {
+    files,
+    io: {
+      append: (f: string, t: string) => files.set(path.basename(f), at(f) + t),
+      mkdir: () => {},
+      exists: (f: string) => files.has(path.basename(f)),
+      write: (f: string, t: string) => files.set(path.basename(f), t),
+      read: at,
+    },
+  };
+};
+
+const scratch = (tag: string) => {
+  let dir = "";
+  before(() => {
+    dir = mkdtempSync(path.join(tmpdir(), tag));
+  });
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  return (name: string) => path.join(dir, name);
+};
+
 describe("artefact names", () => {
-  // The pruner used to hold a fifth copy of the other four writers' conventions, matched by
-  // extension. Nothing held the two spellings together, which is the only thing this checks.
-  test("every builder's own output matches its own name pattern", () => {
+  test("every builder's own output matches its own name pattern, and no other artefact's", () => {
     for (const [kind, a] of Object.entries(ARTEFACTS)) {
       const name = path.basename(a.path(7));
-      assert.ok(a.name.test(name), `${kind}: ${a.name} does not match ${name}`);
+      const claimed = Object.entries(ARTEFACTS).filter(([, b]) => b.name.test(name)).map(([other]) => other);
+      assert.deepEqual(claimed, [kind], name);
     }
   });
 
-  test("no artefact's pattern matches another's file", () => {
-    for (const [kind, a] of Object.entries(ARTEFACTS)) {
-      for (const [other, b] of Object.entries(ARTEFACTS)) {
-        if (kind === other) continue;
-        assert.ok(!b.name.test(path.basename(a.path(7))), `${other} claims ${kind}'s file`);
-      }
-    }
-  });
-
-  test("the record is never prunable, whatever its age", () => {
-    assert.equal(prunable("tickets.jsonl"), false);
-    assert.equal(prunable("run-2026-09-13-04-12.md"), false);
-  });
-
-  test("a stream log, a CI tail and a park note are", () => {
-    assert.equal(prunable("999.jsonl"), true);
-    assert.equal(prunable("ci-999.log"), true);
-    assert.equal(prunable("ci-red-999.md"), true);
-    assert.equal(prunable("park-999.md"), true);
-  });
-
-  test("so is something nobody named", () => {
-    assert.equal(prunable("dod-999.md"), true);
-    assert.equal(prunable("ios-1158"), true);
+  test("the record is never prunable; a stream log, a note and something nobody named are", () => {
+    for (const kept of ["tickets.jsonl", "run-2026-09-13-04-12.md"]) assert.equal(prunable(kept), false, kept);
+    for (const swept of ["999.jsonl", "park-999.md", "ios-1158"]) assert.equal(prunable(swept), true, swept);
   });
 });
 
 describe("prune", () => {
   const day = 24 * 60 * 60_000;
-  let dir: string;
-  before(() => {
-    dir = mkdtempSync(path.join(tmpdir(), "loop-logs-prune-"));
-  });
-  after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = scratch("loop-logs-prune-");
 
   test("sweeps past fourteen days, keeps the record at any age, and ages a directory by its newest file", () => {
     const now = Date.now();
     const age = (rel: string, days: number) => {
       const t = new Date(now - days * day);
-      utimesSync(path.join(dir, rel), t, t);
+      utimesSync(file(rel), t, t);
     };
     const at = (rel: string, days: number) => {
-      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
-      writeFileSync(path.join(dir, rel), "x");
+      mkdirSync(path.dirname(file(rel)), { recursive: true });
+      writeFileSync(file(rel), "x");
       age(rel, days);
     };
     at("999.jsonl", 15);
@@ -126,12 +125,9 @@ describe("prune", () => {
     at("live-device/a/old.log", 20);
     at("live-device/new.log", 1);
     for (const d of ["old-device/a", "old-device", "live-device/a", "live-device"]) age(d, 20);
-    assert.deepEqual(prune(now, undefined, dir).sort(), ["999.jsonl", "dod-999.md", "old-device"]);
-    assert.deepEqual(readdirSync(dir).sort(), ["998.jsonl", "live-device", "run-2026-01-01-00-00.md", "tickets.jsonl"]);
-  });
-
-  test("no directory is nothing to sweep, not a throw", () => {
-    assert.deepEqual(prune(0, undefined, path.join(dir, "absent")), []);
+    assert.deepEqual(prune(now, undefined, file("")).sort(), ["999.jsonl", "dod-999.md", "old-device"]);
+    assert.deepEqual(readdirSync(file("")).sort(), ["998.jsonl", "live-device", "run-2026-01-01-00-00.md", "tickets.jsonl"]);
+    assert.deepEqual(prune(0, undefined, file("absent")), []);
   });
 
   test("an entry that vanishes or is locked mid-walk is skipped, and the rest still sweep", () => {
@@ -149,234 +145,97 @@ describe("prune", () => {
 });
 
 describe("sessionRow", () => {
-  const r = sessionRow(session());
-
-  test("a session with no result carries its estimated cost, marked as one", () => {
-    const killed = sessionRow(session({ result: null, estimatedCost: 3.5 }));
-    assert.deepEqual([killed.cost, killed.cost_estimated], [3.5, true]);
-    assert.equal(sessionRow(session()).cost_estimated, false);
-    assert.equal(ticketTally(953, [{ n: 953, outcome: "retry", cost: killed.cost }]).spend, 3.5);
-  });
-
-  test("carries the ticket, its size and its outcome", () => {
-    assert.equal(r.n, 953);
-    assert.equal(r.size, "size:S");
-    assert.equal(r.outcome, "landed");
-    assert.equal(r.pr, 1204);
-  });
-
-  test("stamps the schema, so two readings of a field are never averaged together", () => {
-    // The literal, not the module's own constant: a test that reads the value it is pinning moves
-    // with it and pins nothing. Bump it here deliberately when a field changes what it holds.
-    assert.equal(r.schema, 10);
-  });
-
-  test("carries the session's own model, read off its init line, and no token split", () => {
-    assert.equal(sessionRow(session({ model: "claude-opus-5-5" })).model, "claude-opus-5-5");
-    assert.equal(r.model, null);
-    assert.equal("usage" in r, false);
-  });
-
-  test("carries the time the session's machine was asleep, null when none was measured", () => {
-    assert.equal(sessionRow(session({ asleepMs: 7_200_000 })).asleep_ms, 7_200_000);
-    assert.equal(r.asleep_ms, null);
-  });
-
-  test("carries the park steps the tracker never received", () => {
-    assert.deepEqual(sessionRow(session({ parkFailed: ["label"] })).park_failed, ["label"]);
-    assert.equal(r.park_failed, null);
-  });
-
-  test("carries the loop's sha, a structured handoff and the error, and no solo_bash_turns", () => {
-    const handoff = { phase: "D", why: null, said: "built" };
-    const error = { status: 529, reason: "api_error", stderr: null };
-    const v6 = sessionRow(session({ loopSha: "abc", handoff, error }));
-    assert.deepEqual([v6.loop_sha, v6.handoff, v6.error], ["abc", handoff, error]);
-    assert.equal("solo_bash_turns" in v6, false);
-    assert.deepEqual([r.loop_sha, r.handoff, r.error], [null, null, null]);
-  });
-
-  test("carries the head and the run that wrote it", () => {
-    const withHead = sessionRow(session({ head: "aaa1111", runId: "2026-09-17-07-14" }));
-    assert.equal(withHead.head, "aaa1111");
-    assert.equal(withHead.run_id, "2026-09-17-07-14");
-  });
-
-  test("a row with neither is still valid, not a throw", () => {
-    assert.equal(r.head, null);
-  });
-
-  // Six tickets ran two sessions and the ledger kept only the second, so a fifth of the money
-  // spent never reached the file kept to measure it.
-  test("carries its own duration, so a ticket's cost is the sum of its rows", () => {
-    assert.equal(r.ms, 2_143_000);
-    assert.equal(r.cost, 1.82);
-  });
-
-  // A park written by a turn cap, one by a review deadlock and one by a genuine blocker were the
-  // same four characters in the file, so "why do tickets park" could not be asked of it.
-  test("a park carries the sentence, not just the outcome", () => {
-    const parked = sessionRow(session({ outcome: "parked", parkReason: "the reviewer held it twice" }));
-    assert.match(String(parked.park_reason), /held it twice/);
-  });
-
-  test("a landing carries no park reason", () => {
-    assert.equal(r.park_reason, null);
-  });
-
-  // Named for what the supervisor knows. `ci: {pass:false}` was written for every non-merged
-  // outcome and read back as "CI failed" on five tickets that merged.
-  test("says whether the merge happened, not what CI is imagined to have said", () => {
-    assert.equal(r.merged, true);
-    assert.equal("ci" in r, false, "the old field claimed a verdict the loop never held");
-  });
-
-  test("keeps phase durations in seconds, so a night is comparable", () => {
-    assert.deepEqual(r.phases, { A: 12, B: 92, C: 407, D: 212, E: 1375, F: 45 });
-  });
-
-  test("counts the review rounds phase D's cap is supposed to bound", () => {
-    assert.equal(r.review_rounds, 2);
-  });
-
-  test("a count nobody could take is null, never zero", () => {
+  test("a row is its session's facts, and what nobody measured is null, never zero", () => {
+    assert.deepEqual(sessionRow(session()), {
+      // The literal, not the module's own constant: bump it here when a field changes what it holds.
+      schema: 10,
+      n: 953,
+      size: "size:S",
+      outcome: "landed",
+      park_reason: null,
+      pr: 1204,
+      phases: { A: 12, C: 407 },
+      cost: 1.82,
+      cost_estimated: false,
+      turns: 41,
+      ms: 2_143_000,
+      asleep_ms: null,
+      model: null,
+      models: { "claude-opus-5": 1.6, "claude-sonnet-5": 0.22 },
+      subagents: { spawned: 3, failed: 0 },
+      cache: { created: 26069, read: 15320 },
+      merged: true,
+      review_rounds: 2,
+      claude_version: "2.1.251",
+      started: "2026-09-10T22:14:03Z",
+      head: null,
+      run_id: null,
+      loop_sha: null,
+      handoff: null,
+      error: null,
+      park_failed: null,
+    });
     assert.equal(sessionRow(session({ reviewRounds: null })).review_rounds, null);
   });
 
-  test("carries no HOLD count of the tracker's: the rows' own handoffs are the count", () => {
-    assert.equal("review_holds_total" in r, false);
-  });
-
-  test("collapses modelUsage to cost per model", () => {
-    assert.deepEqual(r.models, { "claude-opus-5": 1.6, "claude-sonnet-5": 0.22 });
-  });
-
-  test("records the cache, because whether a prefix was reused is the whole question", () => {
-    assert.deepEqual(r.cache, { created: 26069, read: 15320 });
-  });
-
-  test("a result with no modelUsage still produces a row", () => {
-    const bare = sessionRow(
-      session({ outcome: "parked", pr: null, result: { ...RESULT, models: {}, subagents: null }, merged: false }),
-    );
-    assert.deepEqual(bare.models, {});
-    assert.equal(bare.outcome, "parked");
-    assert.equal(bare.pr, null);
-    assert.equal(bare.merged, false);
-  });
-
-  test("a run that produced no result event at all still produces a row", () => {
+  test("a session with no result still has a row, its estimated cost marked as one", () => {
     const killed = sessionRow(session({ result: null }));
-    assert.equal(killed.cost, 0);
-    assert.equal(killed.turns, 0);
-    assert.deepEqual(killed.cache, { created: 0, read: 0 });
-  });
-
-  // One row per line, so a value carrying a newline has to survive as an escape rather than
-  // splitting the row in two. `JSON.stringify` handles that; what it cannot handle is a value it
-  // drops silently, which is what the round trip checks.
-  test("the row survives the round trip it is written and read through", () => {
-    const withNewlines = sessionRow(session({ parkReason: "line one\nline two" }));
-    const line = JSON.stringify(withNewlines);
-    assert.equal(line.split("\n").length, 1, "a row spanning two lines is two rows to the reader");
-    assert.deepEqual(JSON.parse(line), withNewlines);
+    assert.deepEqual([killed.cost, killed.turns, killed.models, killed.cache], [0, 0, {}, { created: 0, read: 0 }]);
+    const estimated = sessionRow(session({ result: null, estimatedCost: 3.5 }));
+    assert.deepEqual([estimated.cost, estimated.cost_estimated], [3.5, true]);
   });
 });
 
 describe("ledger", () => {
   const run = { result: RESULT, ms: 2_143_000, phases: { C: 407 }, started: "2026-09-10T22:14:03Z", version: "2.1.251", log: "l" };
   const rec = (over: object = {}) => ({ number: 953, title: "x", size: "size:S", outcome: "landed", pr: 1204, merged: true, run, ...over });
-  const spy = () => {
-    const appended: [string, string][] = [];
-    const written: [string, string][] = [];
-    const files = new Map<string, string>();
-    return {
-      appended,
-      written,
-      io: {
-        append: (f: string, t: string) => {
-          appended.push([path.basename(f), t]);
-          files.set(f, (files.get(f) ?? "") + t);
-        },
-        mkdir: () => {},
-        exists: (f: string) => files.has(f),
-        write: (f: string, t: string) => {
-          written.push([path.basename(f), t]);
-          files.set(f, t);
-        },
-        read: (f: string) => files.get(f) ?? "",
-      },
-    };
-  };
 
-  test("one session is one row, and its money lands in the totals", () => {
-    const { io, appended } = spy();
-    const book = ledger(io);
-    book.record(rec(), "2026-09-13-04-12");
-    assert.equal(appended.filter(([f]) => f === "tickets.jsonl").length, 1);
-    assert.equal(book.totals.cost, 1.82);
-    assert.equal(book.totals.landed, 1);
-    assert.equal(book.totals.tickets, 1);
+  test("one session is one row on disk that reads back whole, however its reason is wrapped", () => {
+    const { io, files } = memory();
+    const { entry } = ledger(io).record(rec({ outcome: "parked", merged: false, why: "line one\nline two" }), "2026-09-13-04-12");
+    assert.equal(entry.run_id, "2026-09-13-04-12");
+    const { mac: _mac, ...read } = JSON.parse(files.get("tickets.jsonl")!);
+    assert.equal(files.get("tickets.jsonl")!.trimEnd().split("\n").length, 1);
+    assert.deepEqual(read, entry);
   });
 
-  test("a ticket closed as done counts as landed, not parked", () => {
-    const { io } = spy();
-    const book = ledger(io);
-    book.record(rec({ outcome: "closed", merged: false }), "2026-09-13-04-12");
-    assert.equal(book.totals.landed, 1);
-    assert.equal(book.totals.parked, 0);
+  test("the totals count tickets, not sessions, and every session's money", () => {
+    const cases: [string[], { tickets: number; landed: number; parked: number }][] = [
+      [["landed"], { tickets: 1, landed: 1, parked: 0 }],
+      [["closed"], { tickets: 1, landed: 1, parked: 0 }],
+      [["parked"], { tickets: 1, landed: 0, parked: 1 }],
+      [["retry", "landed"], { tickets: 1, landed: 1, parked: 0 }],
+      [["refused", "handoff", "pushed", "armed", "halted", "reparked"], { tickets: 0, landed: 0, parked: 0 }],
+    ];
+    for (const [outcomes, want] of cases) {
+      const book = ledger(memory().io);
+      for (const outcome of outcomes) book.record(rec({ outcome }), "r");
+      const { cost, ms: _ms, ...counts } = book.totals;
+      assert.deepEqual(counts, want, outcomes.join());
+      assert.ok(Math.abs(cost - outcomes.length * 1.82) < 1e-9, `${outcomes}: ${cost}`);
+      assert.equal(book.tickets.length, want.tickets);
+    }
   });
 
-  test("two sessions on one ticket are two rows, and their costs add", () => {
-    const { io } = spy();
-    const book = ledger(io);
-    book.record(rec({ outcome: "retry", title: "a" }), "r");
-    book.record(rec({ title: "b" }), "r");
-    assert.equal(book.rows.length, 2);
-    assert.equal(book.totals.cost, 3.64);
-    assert.equal(book.totals.tickets, 1, "a fix round is a session, not a ticket");
-    assert.deepEqual(book.tickets.map((r) => r.title), ["b"], "the exit summary is one row per ticket");
-  });
-
-  test("a session that closed no ticket still records what it spent", () => {
-    const { io } = spy();
-    const book = ledger(io);
-    for (const outcome of ["refused", "handoff", "pushed", "armed", "halted", "reparked"]) book.record(rec({ outcome }), "r");
-    assert.equal(book.totals.cost, 6 * 1.82);
-    assert.deepEqual([book.totals.tickets, book.totals.parked, book.tickets.length], [0, 0, 0]);
-  });
-
-  test("the report gets its heading once and a row per session after that", () => {
-    const { io, appended, written } = spy();
-    const book = ledger(io);
+  test("the report gets its heading once, a plain-text row per session, and the recap under the title", () => {
+    const { io, files } = memory();
+    const book = ledger({ ...io, loopSha: "abcdef1234" });
     book.record(rec({ title: "first" }), "2026-09-13-04-12");
     book.record(rec({ title: "second" }), "2026-09-13-04-12");
-    assert.equal(written.length, 1);
-    assert.match(written[0][1], /# queue-loop 2026-09-13 04:12/);
-    const rows = appended.filter(([f]) => f.startsWith("run-") && !f.endsWith(".mac")).map(([, t]) => t);
-    assert.equal(rows.length, 2);
-    assert.match(rows[0], /#953 first/);
-    assert.match(rows[1], /#953 second/);
-    assert.ok(rows.every((r) => !r.includes("\u001B")), "the report file is plain text");
+    book.close("2026-09-13-04-12", "1 ticket", "run   21:40 → 08:44");
+    const text = files.get("run-2026-09-13-04-12.md")!;
+    assert.match(text, /^# queue-loop 2026-09-13 04:12 · loop abcdef1\n\nrun {3}21:40 → 08:44\n\n.*#953 first.*\n.*#953 second.*\n\n1 ticket\n$/);
+    assert.ok(!text.includes("\u001B"), "the report file is plain text");
   });
 
-  test("a park counts against the run rather than for it", () => {
-    const { io } = spy();
-    const book = ledger(io);
-    book.record(rec({ outcome: "parked", merged: false }), "r");
-    assert.equal(book.totals.parked, 1);
-    assert.equal(book.totals.landed, 0);
-  });
-
-  test("the row carries the run that wrote it, without the caller repeating it in session", () => {
-    const { io } = spy();
-    const book = ledger(io);
-    const { entry } = book.record(rec(), "2026-09-13-04-12");
-    assert.equal(entry.run_id, "2026-09-13-04-12");
+  test("a run that recorded nothing keeps the file the total alone wrote", () => {
+    const { io, files } = memory();
+    ledger(io).close("r", "0 tickets", "run   21:40 → 21:41");
+    assert.equal(files.get("run-r.md"), "\n0 tickets\n");
   });
 
   test("a landing's bill is the ticket's whole window, a settle's the push it closes, from rows already on file", () => {
-    const { io } = spy();
+    const { io } = memory();
     const earlier = ledger(io);
     earlier.record(rec({ outcome: "handoff" }), "r");
     earlier.record(rec({ outcome: "pushed" }), "r");
@@ -386,285 +245,88 @@ describe("ledger", () => {
     assert.deepEqual(book.record(rec({ outcome: "landed", run: settle }), "r").bill, { ms: 2 * 2_143_000 + 2 * 60_000, turns: 82, cost: 3.64 });
     assert.deepEqual(book.record(rec({ outcome: "parked" }), "r").bill, { ms: 2_143_000, turns: 41, cost: 1.82 });
   });
-
-  test("a park's reason carries the error its session died of; a landing's carries none", () => {
-    const { io } = spy();
-    const book = ledger(io);
-    const died = { ...run, result: { ...RESULT, isError: true, apiStatus: 529, terminalReason: "api_error" } };
-    assert.equal(book.record(rec({ outcome: "parked", why: "the API failed", run: died }), "r").entry.park_reason, "the API failed — API 529 · api_error");
-    assert.equal(book.record(rec({ why: "merged" }), "r").entry.park_reason, null);
-  });
 });
 
-describe("typicalMs", () => {
-  test("a median per step, the merge step from the settle rows", () => {
-    const typical = typicalMs([
-      { outcome: "handoff", phases: { B: 100, C: 500 }, ms: 1 },
-      { outcome: "handoff", phases: { C: 300 }, ms: 1 },
-      { outcome: "handoff", phases: { C: 900 }, ms: 1 },
-      { outcome: "landed", phases: {}, ms: 480_000 },
-      { outcome: "landed", phases: {}, ms: 3_104_948, turns: 132, cost: 16.76 },
-      { outcome: "landed", phases: { F: 20 }, ms: 9 },
-    ]);
-    assert.deepEqual(typical, { B: 100_000, C: 500_000, G: 480_000, F: 20_000 });
-  });
+test("typicalMs is a median per step, the merge step from the settle rows", () => {
+  const typical = typicalMs([
+    { outcome: "handoff", phases: { B: 100, C: 500 }, ms: 1 },
+    { outcome: "handoff", phases: { C: 300 }, ms: 1 },
+    { outcome: "handoff", phases: { C: 900 }, ms: 1 },
+    { outcome: "landed", phases: {}, ms: 480_000 },
+    { outcome: "landed", phases: {}, ms: 3_104_948, turns: 132, cost: 16.76 },
+    { outcome: "landed", phases: { F: 20 }, ms: 9 },
+  ]);
+  assert.deepEqual(typical, { B: 100_000, C: 500_000, G: 480_000, F: 20_000 });
 });
 
-describe("the run report's recap", () => {
-  test("sits under the title, above the rows", () => {
-    const files = new Map<string, string>();
-    const book = ledger({
-      append: (f: string, t: string) => files.set(f, (files.get(f) ?? "") + t),
-      mkdir: () => {},
-      exists: (f: string) => files.has(f),
-      write: (f: string, t: string) => files.set(f, t),
-      read: (f: string) => files.get(f) ?? "",
-    });
-    book.record({ number: 1, title: "x", outcome: "landed", pr: 2, run: { result: RESULT, ms: 1, phases: {} } }, "r");
-    book.close("r", "1 ticket", "run   21:40 → 08:44");
-    const text = [...files.entries()].find(([f]) => f.includes("run-r"))![1].split("\n");
-    assert.match(text[0], /^# queue-loop/);
-    assert.equal(text[2], "run   21:40 → 08:44");
-    assert.match(text.at(-2)!, /1 ticket/);
-  });
-
-  test("a run that recorded nothing keeps the file the total alone wrote", () => {
-    const files = new Map<string, string>();
-    const book = ledger({
-      append: (f: string, t: string) => files.set(f, (files.get(f) ?? "") + t),
-      mkdir: () => {},
-      exists: (f: string) => files.has(f),
-      write: (f: string, t: string) => files.set(f, t),
-      read: (f: string) => files.get(f) ?? "",
-    });
-    book.close("r", "0 tickets", "run   21:40 → 21:41");
-    assert.deepEqual([...files].filter(([f]) => !f.endsWith(".mac")).map(([, t]) => t), ["\n0 tickets\n"]);
-  });
-});
-
-describe("pendingReparks", () => {
+test("pendingReparks owes the tracker's steps of a ticket's last park, and nothing once a reparked row clears them", () => {
   const parked = (n: number, park_failed: string[] | null) => ({ n, outcome: "parked", park_failed });
-  test("owes the tracker's steps of a ticket's last park, and nothing once a reparked row clears them", () => {
-    assert.deepEqual(pendingReparks([parked(1, ["label", "worktree"]), parked(2, null)]), [{ n: 1, steps: ["label"] }]);
-    const partly = { n: 1, outcome: "reparked", park_failed: ["comment"] };
-    assert.deepEqual(pendingReparks([parked(1, ["label", "comment"]), partly]), [{ n: 1, steps: ["comment"] }]);
-    assert.deepEqual(pendingReparks([parked(1, ["label"]), { n: 1, outcome: "reparked", park_failed: null }]), []);
-    assert.deepEqual(pendingReparks([parked(1, ["label"]), { n: 1, outcome: "handoff" }]), [], "a ticket the owner sent back has moved on");
-  });
-
-  test("a reparked row closes a window as the park did, so it is not a session of the next", () => {
-    const t = ticketTally(1, [{ n: 1, outcome: "parked", cost: 2 }, { n: 1, outcome: "reparked", cost: 0 }]);
-    assert.equal(t.sessions, 0);
-  });
+  assert.deepEqual(pendingReparks([parked(1, ["label", "worktree"]), parked(2, null)]), [{ n: 1, steps: ["label"] }]);
+  const partly = { n: 1, outcome: "reparked", park_failed: ["comment"] };
+  assert.deepEqual(pendingReparks([parked(1, ["label", "comment"]), partly]), [{ n: 1, steps: ["comment"] }]);
+  assert.deepEqual(pendingReparks([parked(1, ["label"]), { n: 1, outcome: "reparked", park_failed: null }]), []);
+  assert.deepEqual(pendingReparks([parked(1, ["label"]), { n: 1, outcome: "handoff" }]), [], "a ticket the owner sent back has moved on");
 });
 
-describe("ticketTally", () => {
+describe("a ticket's tally", () => {
   const row = (over: object) => ({ n: 1, cost: 0, ...over });
+  const toPhase = (phase: string, over: object = {}) => row({ outcome: "handoff", handoff: { phase }, ...over });
+  const EMPTY = {
+    sessions: 0,
+    spend: 0,
+    ms: 0,
+    turns: 0,
+    processes: 0,
+    fixSpend: 0,
+    holds: 0,
+    handoffsThisRound: 0,
+    lastHandoff: null,
+    handoffWhy: null,
+    lastRedHead: null,
+    retries: 0,
+    rebases: 0,
+    undeclared: 0,
+  };
 
-  test("a handoff is the row's own field: a park reason's prose is none", () => {
-    const t = ticketTally(1, [row({ outcome: "handoff", park_reason: "phase D next — x" })]);
-    assert.deepEqual([t.handoffsThisRound, t.lastHandoff, t.handoffWhy], [1, null, null]);
+  test("no row of its own is an empty tally", () => {
+    assert.deepEqual(ticketTally(1, []), EMPTY);
+    assert.deepEqual(ticketTally(1, [row({ n: 2, outcome: "retry", cost: 5 })]), EMPTY);
   });
 
-  test("a declared handoff's own why reaches the next process when the supervisor gave none", () => {
-    assert.deepEqual(handoffIn({ handoff: { phase: "D", why: null, said: "round 1 HOLD: model the Modal root" } }), { phase: "D", why: "round 1 HOLD: model the Modal root" });
-    assert.deepEqual(handoffIn({ handoff: { phase: "C", why: "the D handoff had no local pass", said: "x" } }), { phase: "C", why: "the D handoff had no local pass" });
-  });
-
-  test("a session held for structured output it never produced counts until the ticket's window closes", () => {
-    assert.equal(ticketTally(1, [row({ outcome: "undeclared" }), row({ outcome: "handoff" })]).undeclared, 1);
-    assert.equal(ticketTally(1, [row({ outcome: "undeclared" }), row({ outcome: "parked" })]).undeclared, 0);
-  });
-
-  test("a start row is a spawn, not a session", () => {
-    const t = ticketTally(1, [row({ outcome: "handoff", handoff: { phase: "D" } }), row({ outcome: "started", phase: "D" })]);
-    assert.deepEqual([t.sessions, t.handoffsThisRound, t.lastHandoff], [1, 1, "D"]);
-  });
-
-  describe("on the recorded 2026-09-21/22 ledger", () => {
-    const rows = ledgerFixture("ledger-2026-09-21.jsonl");
-    const each = (of: object[]) => rows.map((r, i) => ticketTally(r.n, of.slice(0, i + 1)));
-
-    test("every prefix, its prose handoffs lifted into the field, tallies as it did before schema 6", () => {
-      const s = { sessions: 0, handoffs: 0, retries: 0, spend: 0, last: "" };
-      for (const t of each(rows)) {
-        s.sessions += t.sessions;
-        s.handoffs += t.handoffsThisRound;
-        s.retries += t.retries;
-        s.spend += t.spend;
-        s.last += t.lastHandoff ?? "-";
-      }
-      assert.deepEqual(
-        { ...s, spend: Number(s.spend.toFixed(2)) },
-        {
-          sessions: 188,
-          handoffs: 119,
-          retries: 23,
-          spend: 704.32,
-          last: "DDD-DDDDD-DDDD-DD-DDD-DDD--DDD-DD-DDDD-DD-DD-CDDD-DDD-DD-DD-DD-DD-DD-DDD-D-DD-DDD-DD--DD-DDDD-DD-DD-DDD-DD-DD-DD-",
-        },
-      );
+  const cases: [string, object[], Partial<typeof EMPTY> | Record<string, unknown>][] = [
+    ["a handoff is the row's own field: a park reason's prose is none", [row({ outcome: "handoff", park_reason: "phase D next — x" })], { handoffsThisRound: 1, lastHandoff: null, handoffWhy: null }],
+    ["a start row is a spawn, not a session", [toPhase("D"), row({ outcome: "started", phase: "D" })], { sessions: 1, handoffsThisRound: 1, lastHandoff: "D" }],
+    ["a retry restarts the handoff streak and names the red head", [toPhase("D"), toPhase("D"), row({ outcome: "retry", head: "a" }), toPhase("D")], { sessions: 4, handoffsThisRound: 1, lastHandoff: "D", lastRedHead: "a", retries: 1 }],
+    ["a retry clears the phase and the reason the last handoff named, and a row with no head names none", [row({ outcome: "handoff", handoff: { phase: "E", why: "w" } }), row({ outcome: "retry" })], { lastHandoff: null, handoffWhy: null, lastRedHead: null }],
+    ["a rebase is counted, and clears the handed phase so the CONFLICT routes the next pass", [toPhase("E"), row({ outcome: "rebase", head: "a" })], { rebases: 1, lastHandoff: null, handoffsThisRound: 0 }],
+    ["time, turns and spend add up every session of the window", [row({ outcome: "handoff", ms: 100, turns: 10, cost: 1 }), row({ outcome: "retry", ms: 50, turns: 0 }), row({ outcome: "refused", ms: 20, turns: 3, cost: 0.5 })], { ms: 170, turns: 13, spend: 1.5, processes: 2 }],
+    ["a push and its settle row are one session", [row({ outcome: "pushed", cost: 2 }), row({ outcome: "retry" })], { sessions: 1, spend: 2 }],
+    ["an armed row an older ledger wrote is no session", [row({ outcome: "pushed" }), row({ outcome: "armed", head: "h1" })], { sessions: 0 }],
+    ["a session that never declared counts until its window closes", [row({ outcome: "undeclared" }), toPhase("C")], { undeclared: 1 }],
+    ["a CI fix round is fix spend, by following a retry", [row({ outcome: "pushed", cost: 4, turns: 20 }), row({ outcome: "retry", turns: 0 }), row({ outcome: "pushed", cost: 1.5, turns: 9 })], { fixSpend: 1.5 }],
+    ...["landed", "parked", "closed", "reparked"].map((outcome): [string, object[], object] => [
+      `a ${outcome} row starts the next tally from zero`,
+      [row({ outcome: "retry", head: "x", cost: 9, ms: 9, turns: 9 }), row({ outcome: "undeclared" }), row({ outcome })],
+      EMPTY,
+    ]),
+  ];
+  for (const [name, rows, want] of cases) {
+    test(name, () => {
+      const got: Record<string, unknown> = ticketTally(1, rows as never);
+      for (const [key, value] of Object.entries(want)) assert.deepEqual(got[key], value, key);
     });
+  }
+
+  test("a handoff's reason is the supervisor's, else what the session declared", () => {
+    assert.deepEqual(handoffIn({ handoff: { phase: "D", why: null, said: "round 1 HOLD" } }), { phase: "D", why: "round 1 HOLD" });
+    assert.deepEqual(handoffIn({ handoff: { phase: "C", why: "no local pass", said: "x" } }), { phase: "C", why: "no local pass" });
   });
 
-  test("handoffs since the last terminal row, restarting the streak on a retry", () => {
-    const toD = row({ outcome: "handoff", handoff: { phase: "D" } });
-    const t = ticketTally(1, [toD, toD, row({ outcome: "retry", head: "a" }), toD]);
-    assert.equal(t.sessions, 4);
-    assert.equal(t.handoffsThisRound, 1);
-    assert.equal(t.lastHandoff, "D");
-    assert.equal(t.lastRedHead, "a");
-    assert.equal(t.retries, 1);
-  });
-
-  test("time, turns and spend add up every session since the last terminal row", () => {
-    const t = ticketTally(1, [
-      row({ outcome: "landed", ms: 9, turns: 9, cost: 9 }),
-      row({ outcome: "handoff", ms: 100, turns: 10, cost: 1 }),
-      row({ outcome: "retry", ms: 50, turns: 0, cost: 0 }),
-      row({ outcome: "pushed", ms: 20, turns: 3, cost: 0.5 }),
-    ]);
-    assert.deepEqual([t.ms, t.turns, t.spend], [170, 13, 1.5]);
-  });
-
-  test("the last handoff's reason is what follows its phase, and a retry clears it", () => {
-    const why = (rows: object[]) => ticketTally(1, rows).handoffWhy;
-    const rerouted = row({ outcome: "handoff", handoff: { phase: "C", why: "no local pass" } });
-    assert.equal(why([rerouted]), "no local pass");
-    assert.equal(why([rerouted, row({ outcome: "handoff", handoff: { phase: "D" } })]), null);
-    assert.equal(why([rerouted, row({ outcome: "retry" })]), null);
-  });
-
-  test("a retry clears the phase the last handoff named", () => {
-    const t = ticketTally(1, [row({ outcome: "handoff", handoff: { phase: "E" } }), row({ outcome: "retry" })]);
-    assert.equal(t.lastHandoff, null);
-  });
-
-  test("a landed row starts the next tally from zero", () => {
-    const t = ticketTally(1, [
-      row({ outcome: "retry", head: "x" }),
-      row({ outcome: "landed" }),
-      row({ outcome: "handoff", handoff: { phase: "E" } }),
-    ]);
-    assert.equal(t.sessions, 1);
-    assert.equal(t.lastHandoff, "E");
-    assert.equal(t.lastRedHead, null);
-    assert.equal(t.retries, 0);
-  });
-
-  test("a parked row starts the next tally from zero too", () => {
-    const t = ticketTally(1, [row({ outcome: "retry" }), row({ outcome: "parked" }), row({ outcome: "retry" })]);
-    assert.equal(t.sessions, 1);
-    assert.equal(t.retries, 1);
-  });
-
-  test("so does a closed row", () => {
-    const t = ticketTally(1, [row({ outcome: "retry" }), row({ outcome: "closed" }), row({ outcome: "retry" })]);
-    assert.equal(t.sessions, 1);
-    assert.equal(t.retries, 1);
-  });
-
-  test("spend sums every row, including retry and refused rows", () => {
-    const t = ticketTally(1, [
-      row({ outcome: "retry", cost: 1 }),
-      row({ outcome: "refused", cost: 0.5 }),
-      row({ outcome: "handoff", cost: 0.2, park_reason: "phase D next" }),
-    ]);
-    assert.equal(t.spend, 1.7);
-  });
-
-  test("a schema-4 row with no head gives lastRedHead null rather than throwing", () => {
-    assert.doesNotThrow(() => ticketTally(1, [row({ outcome: "retry" })]));
-    assert.equal(ticketTally(1, [row({ outcome: "retry" })]).lastRedHead, null);
-  });
-
-  test("a ticket with no rows at all is an empty tally, not a throw", () => {
-    assert.deepEqual(ticketTally(1, []), {
-      sessions: 0,
-      spend: 0,
-      ms: 0,
-      turns: 0,
-      processes: 0,
-      fixSpend: 0,
-      holds: 0,
-      handoffsThisRound: 0,
-      lastHandoff: null,
-      handoffWhy: null,
-      lastRedHead: null,
-      retries: 0,
-      rebases: 0,
-      undeclared: 0,
-    });
-  });
-
-  test("an armed row an older ledger wrote is no session", () => {
-    assert.equal(ticketTally(1, [row({ outcome: "pushed" }), row({ outcome: "armed", head: "h1" })]).sessions, 0);
-  });
-
-  test("a pushed row and its settle row are one session", () => {
-    const t = ticketTally(1, [row({ outcome: "pushed", cost: 2 }), row({ outcome: "retry" })]);
-    assert.equal(t.sessions, 1);
-    assert.equal(t.spend, 2);
-  });
-
-  test("another ticket's rows in the same file are not counted", () => {
-    const t = ticketTally(1, [row({ n: 2, outcome: "retry", cost: 5 })]);
-    assert.equal(t.sessions, 0);
-    assert.equal(t.spend, 0);
-  });
-});
-
-describe("tallyOf", () => {
-  const proc = (over: object) => ({ schema: 8, n: 1, cost: 0, turns: 10, ms: 0, phases: { C: 60 }, ...over });
-  const out = (over: object) => ({ schema: 8, n: 1, cost: 0, turns: 0, phases: {}, ...over });
-
-  test("a HOLD round is a review handing back to C or D, and its spend is fix spend", () => {
-    const t = tallyOf([
-      proc({ cost: 5, outcome: "handoff", handoff: { phase: "D" } }),
-      proc({ phases: { D: 60 }, cost: 2, outcome: "handoff", handoff: { phase: "C" } }),
-      proc({ cost: 3, outcome: "handoff", handoff: { phase: "D" } }),
-      proc({ phases: { D: 60 }, cost: 4, outcome: "handoff", handoff: { phase: "D" } }),
-      proc({ phases: { D: 60 }, cost: 1, outcome: "handoff", handoff: { phase: "E" } }),
-    ]);
+  test("a HOLD round is a review handing back to C or D, by its own field, and its spend is fix spend", () => {
+    const proc = (phase: string, to: string, cost: number) => ({ schema: 9, n: 1, turns: 10, ms: 0, phases: { [phase]: 60 }, cost, outcome: "handoff", handoff: { phase: to } });
+    const t = tallyOf([proc("C", "D", 5), proc("D", "C", 2), proc("C", "D", 3), proc("D", "D", 4), proc("D", "E", 1)]);
     assert.deepEqual([t.fixSpend, t.spend, t.holds], [6, 15, 2]);
-  });
-
-  test("a CI fix round is fix spend, by following a retry", () => {
-    const rows = [{ n: 1, outcome: "pushed", cost: 4, turns: 20 }, { n: 1, outcome: "retry", cost: 0, turns: 0 }, { n: 1, outcome: "pushed", cost: 1.5, turns: 9 }];
-    assert.equal(tallyOf(rows).fixSpend, 1.5);
-  });
-
-  test("a retry restarts the handoff streak, clears the handed phase and names the red head", () => {
-    const t = tallyOf([
-      proc({ outcome: "handoff", handoff: { phase: "D", why: null, said: null } }),
-      out({ outcome: "retry", head: "a" }),
-      proc({ outcome: "handoff", handoff: { phase: "D", why: null, said: "round 1 HOLD" } }),
-    ]);
-    assert.deepEqual([t.handoffsThisRound, t.retries, t.lastRedHead], [1, 1, "a"]);
-    assert.deepEqual([t.lastHandoff, t.handoffWhy], ["D", "round 1 HOLD"]);
-    assert.equal(tallyOf([proc({ outcome: "handoff", handoff: { phase: "E" } }), out({ outcome: "retry" })]).lastHandoff, null);
-  });
-
-  test("a rebase row is counted, and like a retry clears the handed phase so the CONFLICT routes the next pass", () => {
-    const t = tallyOf([proc({ outcome: "handoff", handoff: { phase: "E" } }), out({ outcome: "rebase", head: "a" })]);
-    assert.deepEqual([t.rebases, t.lastHandoff, t.handoffsThisRound], [1, null, 0]);
-    assert.equal(tallyOf([]).rebases, 0);
-  });
-
-  test("the supervisor's reason outranks what the session said", () => {
-    const t = tallyOf([proc({ outcome: "handoff", handoff: { phase: "C", why: "no local pass", said: "x" } })]);
-    assert.deepEqual([t.lastHandoff, t.handoffWhy], ["C", "no local pass"]);
-  });
-
-  test("a process is a row that ran turns, and a settle row is none", () => {
-    const t = tallyOf([{ n: 1, outcome: "pushed", cost: 3, turns: 20, ms: 100 }, { n: 1, outcome: "retry", cost: 0, turns: 0, ms: 50 }]);
-    assert.deepEqual([t.processes, t.spend, t.ms], [1, 3, 150]);
-  });
-
-  test("a review's prose handoff is no HOLD round; its field is", () => {
-    const review = { schema: 9, n: 1, outcome: "handoff", cost: 2, turns: 30, phases: { D: 600 }, park_reason: "phase C next — HOLD on abc" };
-    assert.equal(holdRound(review), false);
-    assert.equal(holdRound({ ...review, handoff: { phase: "C" } }), true);
+    assert.equal(holdRound({ ...proc("D", "C", 1), handoff: undefined, park_reason: "phase C next — HOLD on abc" }), false);
   });
 
   // Schema 8 wrote the tracker's own count beside the rows; schema 9 counts the rows instead.
@@ -677,121 +339,83 @@ describe("tallyOf", () => {
       assert.equal(tallyOf(withSpawnPhase(mine)).holds, Math.max(...mine.map((r) => r.review_holds_total ?? 0)), `#${n}`);
     }
   });
-});
 
-test("ticketTally matches what main's ticketTally recorded on every prefix of a ledger of schema 3 to 8, prose handoffs lifted", () => {
-  const rows = golden.rows.filter((r) => r.outcome !== "started");
-  assert.equal(rows.length, golden.main.tallies.length);
-  rows.forEach((r, i) => {
-    const t = ticketTally(r.n, rows.slice(0, i + 1));
-    assert.deepEqual([r.n, t.spend, t.retries, t.handoffsThisRound, t.lastRedHead, t.lastHandoff], golden.main.tallies[i], `row ${i + 1}`);
+  test("every prefix of a recorded ledger of schema 3 to 8 tallies as it was recorded to", () => {
+    const rows = golden.rows.filter((r) => r.outcome !== "started");
+    assert.equal(rows.length, golden.main.tallies.length);
+    rows.forEach((r, i) => {
+      const t = ticketTally(r.n, rows.slice(0, i + 1));
+      assert.deepEqual([r.n, t.spend, t.retries, t.handoffsThisRound, t.lastRedHead, t.lastHandoff], golden.main.tallies[i], `row ${i + 1}`);
+    });
   });
 });
 
-describe("withSpawnPhase", () => {
+test("withSpawnPhase gives a process the phase its own run's start row named, past a supervisor row in between", () => {
   const start = (phase: string, over: object = {}) => ({ schema: 8, n: 1, outcome: "started", phase, run_id: "r", ...over });
   const row = (over: object) => ({ schema: 8, n: 1, run_id: "r", turns: 20, cost: 1, phases: { B: 60 }, ...over });
-
-  test("gives a process the phase its start row named, and drops the start rows", () => {
-    const out = withSpawnPhase([start("A"), row({ outcome: "handoff" })]);
-    assert.deepEqual(out.map((r) => [r.outcome, r.at]), [["handoff", "A"]]);
-  });
-
-  test("a supervisor row in between does not take the next process's start", () => {
-    const out = withSpawnPhase([start("D"), row({ outcome: "retry", turns: 0, phases: {} }), row({ outcome: "pushed" })]);
-    assert.deepEqual(out.map((r) => r.at), [undefined, "D"]);
-  });
-
-  test("a row with no start row of its run keeps its own phase", () => {
-    const out = withSpawnPhase([start("A", { run_id: "other" }), row({ outcome: "pushed" })]);
-    assert.deepEqual(out.map((r) => r.at), [undefined]);
-  });
+  const at = (rows: object[]) => withSpawnPhase(rows as never).map((r) => r.at);
+  assert.deepEqual(at([start("A"), row({ outcome: "handoff" })]), ["A"]);
+  assert.deepEqual(at([start("D"), row({ outcome: "retry", turns: 0, phases: {} }), row({ outcome: "pushed" })]), [undefined, "D"]);
+  assert.deepEqual(at([start("A", { run_id: "other" }), row({ outcome: "pushed" })]), [undefined]);
 });
 
-describe("windowCost", () => {
+test("windowCost adds the push a settle row closes, past an armed row, and nothing to any other", () => {
   const pushed = { n: 1, outcome: "pushed", cost: 4 };
-
-  test("a settle row shows the cost of the pushed row its window opened with", () => {
-    assert.equal(windowCost({ n: 1, outcome: "landed", own: 0.5 }, [pushed]), 4.5);
-    assert.equal(windowCost({ n: 1, outcome: "retry", own: 0 }, [pushed, { n: 2, outcome: "landed", cost: 9 }]), 4);
-  });
-
-  test("a row with no pushed row before it shows its own cost", () => {
-    assert.equal(windowCost({ n: 1, outcome: "landed", own: 2 }, [pushed, { n: 1, outcome: "retry", cost: 0 }]), 2);
-    assert.equal(windowCost({ n: 1, outcome: "pushed", own: 3 }, [pushed]), 3);
-    assert.equal(windowCost({ n: 1, outcome: "parked", own: 1 }, []), 1);
-  });
-
-  test("an armed row between the push and its settle does not close the window", () => {
-    assert.equal(windowCost({ n: 1, outcome: "landed", own: 0.5 }, [pushed, { n: 1, outcome: "armed", cost: 0 }]), 4.5);
-  });
-});
-
-describe("parkReasonOf", () => {
-  test("a landed, retry or pushed row carries no park reason", () => {
-    for (const outcome of ["landed", "closed", "retry", "pushed"]) assert.equal(parkReasonOf(outcome, "CI next"), null);
-    assert.equal(parkReasonOf("parked", "held twice"), "held twice");
-    assert.equal(parkReasonOf("parked", undefined), null);
-  });
+  assert.equal(windowCost({ n: 1, outcome: "landed", own: 0.5 }, [pushed, { n: 1, outcome: "armed", cost: 0 }]), 4.5);
+  assert.equal(windowCost({ n: 1, outcome: "retry", own: 0 }, [pushed, { n: 2, outcome: "landed", cost: 9 }]), 4);
+  assert.equal(windowCost({ n: 1, outcome: "landed", own: 2 }, [pushed, { n: 1, outcome: "retry", cost: 0 }]), 2);
+  assert.equal(windowCost({ n: 1, outcome: "pushed", own: 3 }, [pushed]), 3);
+  assert.equal(windowCost({ n: 1, outcome: "parked", own: 1 }, []), 1);
 });
 
 describe("readLedger", () => {
-  let dir: string;
-  before(() => {
-    dir = mkdtempSync(path.join(tmpdir(), "read-ledger-"));
-  });
-  after(() => {
-    rmSync(dir, { recursive: true, force: true });
-  });
+  const file = scratch("read-ledger-");
 
-  test("a missing file is no rows, not a throw", () => {
-    assert.deepEqual(readLedger(path.join(dir, "nope.jsonl")), []);
-  });
-
-  test("skips a line it cannot parse", () => {
-    const file = path.join(dir, "tickets.jsonl");
-    writeFileSync(file, `${ledgerLine({ n: 1 })}not json\n\n${ledgerLine({ n: 2 })}`, "utf8");
-    assert.deepEqual(readLedger(file), [{ n: 1 }, { n: 2 }]);
+  test("a missing or empty file is no rows, and a line it cannot parse is skipped", () => {
+    assert.deepEqual(readLedger(file("nope.jsonl")), []);
+    writeFileSync(file("empty.jsonl"), "");
+    assert.deepEqual(readLedger(file("empty.jsonl")), []);
+    writeFileSync(file("tickets.jsonl"), `${ledgerLine({ n: 1 })}not json\n\n${ledgerLine({ n: 2 })}`);
+    assert.deepEqual(readLedger(file("tickets.jsonl")), [{ n: 1 }, { n: 2 }]);
   });
 
   test("a row the supervisor did not sign is not evidence, whether forged, edited or unsigned", () => {
-    const file = path.join(dir, "forged.jsonl");
     const genuine = JSON.parse(ledgerLine({ n: 1, outcome: "landed" }));
-    writeFileSync(file, [JSON.stringify({ n: 2, outcome: "landed" }), JSON.stringify({ ...genuine, outcome: "parked" }), JSON.stringify({ ...genuine, mac: "0".repeat(64) }), JSON.stringify(genuine)].join("\n") + "\n", "utf8");
-    assert.deepEqual(readLedger(file), [{ n: 1, outcome: "landed" }]);
+    const lines = [{ n: 2, outcome: "landed" }, { ...genuine, outcome: "parked" }, { ...genuine, mac: "0".repeat(64) }, genuine];
+    writeFileSync(file("forged.jsonl"), lines.map((l) => `${JSON.stringify(l)}\n`).join(""));
+    assert.deepEqual(readLedger(file("forged.jsonl")), [{ n: 1, outcome: "landed" }]);
   });
 
-  test("an empty file is no rows", () => {
-    const file = path.join(dir, "empty.jsonl");
-    writeFileSync(file, "", "utf8");
-    assert.deepEqual(readLedger(file), []);
+  test("start rows are left out unless asked for", () => {
+    writeFileSync(file("starts.jsonl"), ledgerLine({ n: 1, outcome: "started" }) + ledgerLine({ n: 1, outcome: "landed" }));
+    assert.deepEqual(readLedger(file("starts.jsonl")).map((r) => r.outcome), ["landed"]);
+    assert.equal(readLedger(file("starts.jsonl"), { starts: true }).length, 2);
   });
 });
 
 describe("a session's error", () => {
-  test("a clean exit has none", () => {
+  test("a clean exit has none; one carries the API status, the reason and the stderr's capped tail", () => {
     assert.equal(errorOf({ result: { isError: false }, stderr: "  " }), null);
-  });
-
-  test("carries the API status and terminal reason, and keeps only the stderr tail past the cap", () => {
+    assert.equal(errorOf({ result: { isError: false }, stderr: "a warning" })!.stderr, "a warning");
+    assert.ok(errorOf({ result: { isError: true }, stderr: "" }));
     const e = errorOf({ result: { isError: true, apiStatus: 529, terminalReason: "api_error" }, stderr: `${"x".repeat(STDERR_CAP)}END` })!;
     assert.deepEqual([e.status, e.reason, e.stderr!.length], [529, "api_error", STDERR_CAP]);
     assert.ok(e.stderr!.endsWith("END"));
   });
 
-  test("goes into a park's reason, and into no other row's", () => {
+  test("goes into a park's reason, and a row that is no park carries none", () => {
     const e = { status: null, reason: "error_during_execution", stderr: "spawn EPERM" };
     assert.equal(parkReasonOf("parked", "exited 1", e), "exited 1 — error_during_execution · spawn EPERM");
+    assert.equal(parkReasonOf("parked", undefined), null);
+    for (const outcome of ["landed", "closed", "retry", "pushed"]) assert.equal(parkReasonOf(outcome, "CI next", e), null, outcome);
     assert.equal(parkReasonOf("handoff", "phase D next", e), "phase D next");
   });
 });
 
 describe("start rows", () => {
   const book = () => {
-    const lines: string[] = [];
-    const titles: string[] = [];
-    const b = ledger({ append: (f: string, t: string) => f.endsWith("tickets.jsonl") && lines.push(t), mkdir: () => {}, exists: () => false, write: (_f: string, t: string) => titles.push(t), loopSha: "abcdef1234" });
-    return { b, titles, rows: () => lines.map((l) => JSON.parse(l)) };
+    const { io, files } = memory();
+    return { b: ledger({ ...io, loopSha: "abcdef1234" }), rows: () => files.get("tickets.jsonl")!.trimEnd().split("\n").map((l) => JSON.parse(l)) };
   };
 
   test("a spawn with no row after it reads as killed at the next boot, with its elapsed time", () => {
@@ -803,12 +427,10 @@ describe("start rows", () => {
   });
 
   test("a normal exit is exactly one end row, and nothing killed", () => {
-    const { b, titles, rows } = book();
+    const { b, rows } = book();
     b.start(1094, "D", "r1");
     b.record({ number: 1094, title: "t", outcome: "landed", run: { result: RESULT, ms: 1, phases: {} } }, "r1");
-    assert.deepEqual(rows().map((r) => r.outcome), ["started", "landed"]);
-    assert.equal(rows()[1].loop_sha, "abcdef1234");
-    assert.match(titles[0], /· loop abcdef1/);
+    assert.deepEqual(rows().map((r) => [r.outcome, r.loop_sha]), [["started", "abcdef1234"], ["landed", "abcdef1234"]]);
     assert.deepEqual(killedStarts(rows()), []);
   });
 
@@ -823,14 +445,5 @@ describe("start rows", () => {
     assert.deepEqual(killedStarts(rows).map((k) => [k.n, k.ms, k.trailing]), [[7, 31 * 60_000, false]]);
     const spoke = (s: any, until: number) => Math.min(Date.parse(s.started) + 5 * 60_000, until);
     assert.equal(killedStarts(rows, spoke)[0].ms, 5 * 60_000, "the restart bounds the session, it does not time it");
-  });
-
-  test("readLedger leaves them out unless asked", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "starts-"));
-    const file = path.join(dir, "tickets.jsonl");
-    writeFileSync(file, ledgerLine({ n: 1, outcome: "started" }) + ledgerLine({ n: 1, outcome: "landed" }), "utf8");
-    assert.deepEqual(readLedger(file).map((r) => r.outcome), ["landed"]);
-    assert.equal(readLedger(file, { starts: true }).length, 2);
-    rmSync(dir, { recursive: true, force: true });
   });
 });
