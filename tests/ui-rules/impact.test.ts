@@ -11,6 +11,7 @@ import {
   playWordPose,
   dustOf,
   knockOf,
+  grooveLight,
   landingLight,
   landingTier,
   playForce,
@@ -278,6 +279,20 @@ describe("the light out of the carved suit", () => {
     }
     assert.ok(landingLight(300, "royal_straight").scale > landingLight(300, "bomb").scale);
   });
+
+test("every landing lights the carved suit's groove, the stronger the play the brighter, and it is out again in half a second", () => {
+  const order = ["single", "pair", "triple", "straight", "royal_straight", "bomb"] as const;
+  order.forEach((tier, i) => {
+    assert.ok(grooveLight(60, tier).opacity >= 0.6, tier);
+    if (i > 0) assert.ok(grooveLight(0, tier).opacity > grooveLight(0, order[i - 1]).opacity, tier);
+  });
+  for (const tier of ["single", "pair"] as const) assert.equal(grooveLight(200, tier).scale, 1, `${tier}'s light runs in the groove itself`);
+  assert.equal(grooveLight(Motion.landing.groove, "straight").opacity, 0);
+  for (const tier of ["bomb", "royal_straight"] as const) {
+    assert.equal(grooveLight(Motion.landing.bombLight, tier).opacity, 0);
+    assert.ok(grooveLight(300, tier).scale > 1.8 && grooveLight(300, tier).opacity > 0.4, `${tier} swells out of the cards while it is seen`);
+  }
+});
 });
 
 describe("a bomb on the cloth", () => {

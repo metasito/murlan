@@ -13,3 +13,5 @@ export function clothOf(rim: Rect): Rect & { corner: number } {
 
 /** How far past the carved suit its light runs out, in the picture's units. */
 export const SUIT_GLOW = 20;
+/** How many pixels of the lit groove's picture lie on one unit: it is drawn large, and with an edge. */
+export const GROOVE_PIXELS = 2;

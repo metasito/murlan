@@ -4,7 +4,7 @@ import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, 
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import type { FlyDirection } from "@/components/seatLayout";
 import { clothOf, RIM_ART, SUIT_GLOW } from "./clothRect";
-import { landingLight, type ImpactTier } from "@/components/impact";
+import { grooveLight, landingLight, type ImpactTier } from "@/components/impact";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import type { TableFeltId } from "@/lib/cosmetics";
@@ -13,7 +13,7 @@ import { usePicture } from "@/lib/pictures";
 import { webDeps } from "@/lib/platform";
 import { Motion, motionMs, Scrim, TablePlain } from "@/lib/theme";
 import { useCloth } from "./cloth";
-import { CLOTH_ART } from "./tableArt";
+import { CLOTH_ART, GROOVE_ART } from "./tableArt";
 import type { LandingSignal } from "./useFlightClock";
 import { useLandingClock } from "./useLandingReaction";
 import { boxStyle } from "@/components/boxStyle";
@@ -111,7 +111,7 @@ const DEAL_BREATH: ImpactTier = "straight";
 /** The carved suit's light while letting go of the held cards would play them. */
 const READY_LIGHT = 0.6;
 
-/** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a deal, and for a grand play the whole suit pressed large; none of it leaves the cloth. */
+/** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a deal, and for a grand play the whole suit pressed large. A landing lights the suit's groove round it too. None of it leaves the cloth. */
 export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number } }) {
   const reduceMotion = usePrefersReducedMotion();
   const answer = motionMs("tap", reduceMotion);
@@ -134,8 +134,13 @@ export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: 
     const breath = dealt.value > startMs ? landingLight(dealt.value - startMs, DEAL_BREATH).opacity : 0;
     return { opacity: Math.max(opacity, breath, ready.value), transform: [{ scale }] };
   });
+  const groove = useAnimatedStyle(() => {
+    const { opacity, scale } = grooveLight(elapsed.value, tier.value);
+    return { opacity, transform: [{ scale }] };
+  });
   const unit = rim.w / ART.rimW;
   const cloth = clothOf(rim);
+  const suit = { left: cloth.w / 2 - (ART.suitW / 2 + ART.suitGlow) * unit, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2 - ART.suitGlow) * unit, width: (ART.suitW + 2 * ART.suitGlow) * unit, height: (ART.suitH + 2 * ART.suitGlow) * unit };
   return (
     <View
       testID="suit-light-cloth"
@@ -145,13 +150,10 @@ export function ClothLight({ rim, landing, armed, deal }: { rim: Rect; landing: 
         testID="suit-light"
         source={light.suit()}
         resizeMode="stretch"
-        style={[
-          styles.at,
-          { left: cloth.w / 2 - (ART.suitW / 2 + ART.suitGlow) * unit, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2 - ART.suitGlow) * unit, width: (ART.suitW + 2 * ART.suitGlow) * unit, height: (ART.suitH + 2 * ART.suitGlow) * unit },
-          style,
-        ]}
+        style={[styles.at, suit, style]}
         {...a11yHidden()}
       />
+      <Animated.Image testID="suit-groove" source={GROOVE_ART()} resizeMode="stretch" style={[styles.at, suit, groove]} {...a11yHidden()} />
     </View>
   );
 }

@@ -143,7 +143,7 @@ export function tableShake(elapsedMs: number, tier: ImpactTier): TableShake {
   return { x, y, rot, scale: 1 + near };
 }
 
-const { breath: BREATH_FOR, bombLight: BOMB_LIGHT_FOR, word: WORD } = Motion.landing;
+const { breath: BREATH_FOR, groove: GROOVE_FOR, bombLight: BOMB_LIGHT_FOR, word: WORD } = Motion.landing;
 
 /** How much larger than the carved suit a grand play presses it into the cloth, and in how long. */
 const PRESSED = { bomb: 1.35, royal: 1.6, from: 0.25, ms: 120 };
@@ -160,6 +160,24 @@ export function landingLight(elapsedMs: number, tier: ImpactTier): { opacity: nu
     return { opacity: light * Math.pow(left, 1.4), scale: (isBombTier(tier) ? PRESSED.bomb : PRESSED.royal) * (1 + over) };
   }
   return { opacity: light * Math.pow(left, 1.6), scale: 1.03 - 0.06 * left };
+}
+
+/** How wide the lit groove stands as a play lands, 1 the carved suit itself: out from under a play that would cover it. A grand play's runs on over the cloth. */
+const GROOVE_AT: Partial<Record<ImpactTier, number>> = { triple: 1.12, straight: 1.32, roundWon: 1.12, matchWon: 1.32 };
+const GROOVE = { least: 0.62, held: 0.3, press: 0.86, pressMs: 90, runs: { bomb: 2.5, royal: 2.9 } };
+
+/** The light in the carved suit's groove `elapsedMs` after a landing: it leaps to the play's own strength, stands a moment and sinks back; out of a grand play it swells large over the cloth. */
+export function grooveLight(elapsedMs: number, tier: ImpactTier): { opacity: number; scale: number } {
+  "worklet";
+  const grand = isGrandTier(tier);
+  const at = Math.min(1, elapsedMs / (grand ? BOMB_LIGHT_FOR : GROOVE_FOR));
+  if (at === 1) return { opacity: 0, scale: 1 };
+  const { light } = LADDER[tier];
+  const left = Math.min(1, (1 - at) / (1 - GROOVE.held));
+  const opacity = (GROOVE.least + (1 - GROOVE.least) * light) * Math.pow(left, 1.4);
+  if (grand) return { opacity, scale: 1 + ((isBombTier(tier) ? GROOVE.runs.bomb : GROOVE.runs.royal) - 1) * (1 - Math.pow(1 - at, 2.2)) };
+  const pressed = 1 - Math.pow(1 - Math.min(1, elapsedMs / GROOVE.pressMs), 2);
+  return { opacity, scale: (GROOVE_AT[tier] ?? 1) * (GROOVE.press + (1 - GROOVE.press) * pressed) };
 }
 
 /** How strongly a landing raises the cloth's dust, 1 the most. */

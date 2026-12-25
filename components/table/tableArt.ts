@@ -41,6 +41,9 @@ export const CLOTH_ART: Record<TableFeltId, Record<"table" | "seat" | "hand" | "
   },
 };
 
+/** The carved suit's groove with light in it, on every cloth. */
+export const GROOVE_ART = () => require("../../assets/images/table/light_groove.webp") as number;
+
 /** `term.combo.bomb` moulded in each language, and its width in shares of its height. */
 export const BOMB_ART: Record<Locale, { art: () => number; aspect: number }> = {
   it: { art: () => require("../../assets/images/table/bomb_it.webp") as number, aspect: 300 / 117 },
@@ -57,6 +60,7 @@ export const ROYAL_ART: typeof BOMB_ART = {
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
   ...cloths.flatMap((id) => Object.values(CLOTH_ART[id]).map((art) => art())),
+  GROOVE_ART(),
   BOMB_ART[locale].art(),
   ROYAL_ART[locale].art(),
 ];
