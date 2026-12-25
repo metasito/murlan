@@ -57,7 +57,7 @@ export function AccountPage({ title, tabs, room, name = "", mood, words, failed,
     <View style={[styles.says, { minHeight: lines * LINE_H }, !lying && !large && styles.wordsBeside]}>
       <View style={[styles.news, large && styles.newsUnder]}>
         {news && <View style={styles.mark}><Mark of={failed ? "failed" : "done"} /></View>}
-        <Text testID={failed ? "form-error" : undefined} style={[styles.words, large && styles.wordsUnder]} accessibilityRole={refused ? "alert" : undefined} accessibilityLiveRegion={refused || news ? "polite" : undefined}>{told}</Text>
+        <Text testID={refused ? "form-error" : undefined} style={[styles.words, large && styles.wordsUnder]} accessibilityRole={refused ? "alert" : undefined} accessibilityLiveRegion={refused || news ? "polite" : undefined}>{told}</Text>
       </View>
     </View>
   );
