@@ -51,6 +51,15 @@ const TITLE_LEAST = 22;
 /** What the way back keeps clear of on the lowest windows. */
 const UNDER_HEAD = 8;
 
+/** The narrowest window that holds a room lying down, and the least height of one standing upright. */
+const NARROWEST = 568;
+
+/** The window a room is drawn for: one lying down that is too narrow for it has an upright room, taller than the window. */
+export function roomWindow<W extends { width: number; height: number }>(window: W): { width: number; height: number } {
+  const { width, height } = window;
+  return width > height && width < NARROWEST ? { width, height: NARROWEST } : { width, height };
+}
+
 /** What a window keeps free at either side. */
 export function sides(landscape: boolean, k: number, { left, right }: Insets): number {
   return Math.max(landscape ? Math.max(TOUCH_TARGET_MIN, 46 * k) : Math.max(16, 22 * k), left, right);

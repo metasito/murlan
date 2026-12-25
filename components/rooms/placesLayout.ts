@@ -5,7 +5,7 @@
 import type { Box } from "../homeCardField.ts";
 import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { underFrame } from "../parts/underFrame.ts";
-import { stageChrome, type Chrome, type Insets, type Title } from "./stageChrome.ts";
+import { roomWindow, stageChrome, type Chrome, type Insets, type Title } from "./stageChrome.ts";
 
 /** The most players a room seats. */
 export const SEATS = 4;
@@ -63,7 +63,7 @@ function rowOf(x: number, span: number, y: number, h: number, k: number): Pick<P
 function lying({ landscape, k, kv, at, x, span, back, title, first, last }: Chrome): PlacesLayout {
   const keyH = 28 * Math.max(1, k);
   // What the name and the key under it leave above the line, with the hollow of a pair around them, on a window where neither gets smaller.
-  const w = Math.min(134 * k, (196 * kv - underFrame(0, 0, k).keyY - keyH) / CARD_TALL);
+  const w = Math.min(134 * k, (190 * kv - underFrame(0, 0, k).keyY - keyH) / CARD_TALL);
   const h = Math.max(48, 56 * kv);
   return {
     landscape,
@@ -71,7 +71,7 @@ function lying({ landscape, k, kv, at, x, span, back, title, first, last }: Chro
     back,
     title,
     places: { x, y: first, rowH: 0, span, w, gap: Math.min(44 * k, (span - SEATS * w) / (SEATS - 1)), ...underFrame(w, CARD_TALL, k), keyH },
-    line: { x, y: at(280), w: span, h: 20 * kv },
+    line: { x, y: at(282), w: span, h: 20 * kv },
     lineK: k,
     ...rowOf(x, span, last - h, h, k),
   };
@@ -116,7 +116,7 @@ function upright({ landscape, k, kv, at, x, span, back, title, last }: Chrome): 
 const STAGES = { lying, board, upright };
 
 export function placesLayout(window: { width: number; height: number }, insets: Insets): PlacesLayout {
-  const chrome = stageChrome(window, insets);
+  const chrome = stageChrome(roomWindow(window), insets);
   return STAGES[chrome.stage](chrome);
 }
 
