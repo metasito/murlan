@@ -1,8 +1,8 @@
 // A process on its way out handing its tables to a live peer: where each room's intents go after.
-// The lock is Postgres' advisory lock, scripted here as tableRouterTakeover.test.ts does.
-import { test, describe, beforeEach, afterEach, type TestContext } from "node:test";
+import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "pg";
+import { duelRow } from "../helpers/duelRow.ts";
+import { scriptLock } from "../helpers/scriptedLock.ts";
 import { applyOrForward, inFlight, TABLE_ANSWER, TABLE_ASK } from "../../server/game/tableRouter.ts";
 import { HAND_OFF, HAND_OFF_ANSWER } from "../../server/game/tableHandOff.ts";
 import { activeGames, __resetShutdown, beginShutdown } from "../../server/game/gameRoom.ts";
@@ -11,9 +11,7 @@ import { clearAllTimersForUser, clearRoomTimers, pending, usersInLobbyGrace, sea
 import { closeOwnership, ownershipKey, ownsRoom, releaseRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { roomStore } from "../../server/store/roomStore.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
-import { packPersistedState } from "../../shared/persistedEnvelope.ts";
 import type { TableAction } from "../../server/game/tableActions.ts";
-import type { GameState } from "../../lib/game/gameEngine.ts";
 import type { InstanceHandler, InstanceMessage } from "../../server/store/instanceInbox.ts";
 import type { Peers } from "../../server/game/tableRuntime.ts";
 import { installClock } from "../../server/http/clock.ts";
@@ -24,44 +22,10 @@ import { eventually } from "../helpers/client.ts";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { pendingEntry } from "../helpers/recordRound.ts";
 import { resumeOrphanedTables } from "../../server/game/tableLifecycle.ts";
-import { aThreePlayed, card } from "../support/game.ts";
+import { card, seat } from "../support/game.ts";
 
 let rooms = 0;
 let room = "";
-
-/**
- * The lock as Postgres answers it: every unlock sent, by key; how often the lock was read rather
- * than asked for, and asked for; `elsewhere` while another instance holds it; `down` while the
- * ownership connection cannot be opened, and each one that was; `unlocking` runs before an unlock
- * is answered.
- */
-function scriptLock(t: TestContext) {
-  const unlocked: string[] = [];
-  const reads = { n: 0 };
-  const state = { elsewhere: false, down: false, asked: 0, sessions: [] as Client[], unlocking: async () => {} };
-  t.mock.method(Client.prototype, "connect", async function (this: Client) {
-    if (state.down) throw new Error("connect ECONNREFUSED");
-    state.sessions.push(this);
-  });
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async (sql: string, params?: string[]) => {
-    if (/pg_locks/.test(sql)) {
-      reads.n++;
-      return { rows: state.elsewhere ? [{ current: false, pid: 7, started: "1" }] : [] };
-    }
-    if (/pg_try_advisory_lock/.test(sql)) {
-      state.asked++;
-      return { rows: [{ locked: !state.elsewhere }] };
-    }
-    if (/pg_advisory_unlock/.test(sql)) {
-      unlocked.push(params![0]!);
-      await state.unlocking();
-      return { rows: [{ released: true }] };
-    }
-    return { rows: [] };
-  });
-  return { unlocked, reads, state };
-}
 
 beforeEach(() => {
   room = `table-hand-off-room-${++rooms}`;
@@ -76,52 +40,10 @@ afterEach(async () => {
   await closeOwnership();
 });
 
-const state = (): GameState => ({
-  players: [
-    { id: "player_0", name: "Ana", hand: [], type: "human" },
-    { id: "player_1", name: "Besi", hand: [], type: "human" },
-  ],
-  currentTurnIndex: 0,
-  lastPlayedCombination: null,
-  lastPlayedBy: -1,
-  passCount: 0,
-  gameMode: "free_for_all",
-  roundOver: false,
-  finishingOrder: [],
-  openingCard: null,
-  playedRanks: aThreePlayed(),
-  lastMove: { seq: 0, kind: "deal" },
-});
-
-const dealt = (): GameState["players"] => {
-  const [ana, besi] = state().players;
-  return [
-    { ...ana!, hand: [card("4", "hearts"), card("9", "hearts")] },
-    { ...besi!, hand: [card("5", "clubs"), card("J", "clubs")] },
-  ];
-};
-
-const row = (over: Partial<GameState> = {}) =>
-  packPersistedState(
-    { ...state(), ...over },
-    {},
-    0,
-    "AAAAAA",
-    {
-      playerMap: { 0: "ana", 1: "besi" },
-      scores: {},
-      gameMode: "free_for_all",
-      matchLength: "match",
-      matchTarget: 21,
-      maxPlayers: 2,
-      roundsPlayed: 0,
-      endedByVote: false,
-      matchOver: false,
-      ladder: null,
-      rematchVotes: [],
-    },
-    { vacatedSeats: [], releasedSeats: [], weakSeats: [], abandonedSeats: [], endMatchVotes: [] }
-  );
+const dealt = () => [
+  seat(0, [card("4", "hearts"), card("9", "hearts")], { name: "Ana" }),
+  seat(1, [card("5", "clubs"), card("J", "clubs")], { name: "Besi" }),
+];
 
 /**
  * This instance owning the room, with `live` peers: each claims an offered table as `claims` says
@@ -182,7 +104,7 @@ const settled = async () => {
 describe("a table handed off at shutdown", () => {
   test("goes to the first live peer whose inbox is still kept, and its intents follow it there", async (t) => {
     const { unlocked } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, offers, offered, asks, sent } = await owningWith(["gone-peer", "live-peer"], (peer) => (peer === "gone-peer" ? "gone" : "claims"));
 
     await rt.handOffTables(2_000);
@@ -200,7 +122,7 @@ describe("a table handed off at shutdown", () => {
   for (const [does, answer] of [["answers that it did not claim it", "refuses"], ["never answers", "silent"]] as const) {
     test(`goes to the next peer when the first ${does}`, async (t) => {
       scriptLock(t);
-      useMemoryTableStores(t, { rows: [[room, row()]] });
+      useMemoryTableStores(t, { rows: [[room, duelRow()]] });
       let passed = false;
       const { rt, offers, asks } = await owningWith(["one-peer", "other-peer"], () => {
         if (passed) return "claims";
@@ -217,7 +139,7 @@ describe("a table handed off at shutdown", () => {
 
   test("holds an intent sent while the peer claims, and has the peer answer it", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, asks, offers } = await owningWith(["live-peer"], () => "claims", 100);
 
     const handing = rt.handOffTables(2_000);
@@ -230,7 +152,7 @@ describe("a table handed off at shutdown", () => {
 
   test("answers a player on another instance through the peer that claimed it, during the hand-off and after", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, asks, offers, forward, sent } = await owningWith(["live-peer"], () => "claims", 100);
     const reaction = (id: string): TableAction => ({ kind: "reaction", roomId: room, userId: "besi", emoji: "👍", id });
 
@@ -247,11 +169,11 @@ describe("a table handed off at shutdown", () => {
     test(`${when}, has no turn played and no seat emptied by a clock left running here`, async (t) => {
       const clock = fakeClock();
       t.after(installClock(clock));
-      const { state: lock } = scriptLock(t);
+      const lock = scriptLock(t);
       const stores = useMemoryTableStores(t, {
         rooms: [[room, { code: "AAAAAA", gameMode: "free_for_all", maxPlayers: 2, status: "in_progress", hostUserId: "ana" }]],
         seats: [[room, ["ana", "besi"].map((userId, seatIndex) => ({ userId, seatIndex, user: { id: userId } as never }))]],
-        rows: [[room, row({ players: dealt(), roundOver })]],
+        rows: [[room, duelRow({ players: dealt(), roundOver })]],
       });
       const { rt, offers, sent, cluster } = await owningWith(["live-peer"], () => "claims");
       cluster.online.delete("besi");
@@ -275,7 +197,7 @@ describe("a table handed off at shutdown", () => {
 
   test("answers TABLE_UNREACHABLE, never NO_LIVE_GAME, when no peer claims within the budget", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, offers } = await owningWith(["slow-peer"], () => "silent");
 
     await rt.handOffTables(300);
@@ -288,7 +210,7 @@ describe("a table handed off at shutdown", () => {
 
   test("is kept, as before, when no peer is alive", async (t) => {
     const { unlocked } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, offers, sent } = await owningWith([], () => "claims");
 
     await rt.handOffTables(2_000);
@@ -301,7 +223,7 @@ describe("a table handed off at shutdown", () => {
 
   test("is held to the end when the store drops between reading the peers and offering", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt } = await owningWith(["live-peer"], () => "claims");
     rt.peers.offer = async () => {
       throw new Error("Redis unreachable");
@@ -314,7 +236,7 @@ describe("a table handed off at shutdown", () => {
 
   test("that throws half-way costs the shutdown nothing, and reads as unreachable, never as no game", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt } = await owningWith(["live-peer"], () => "claims");
     rt.peers.offer = () => {
       throw new Error("not a promise");
@@ -325,20 +247,20 @@ describe("a table handed off at shutdown", () => {
   });
 
   test("is kept, and its lock taken back, when the ownership connection is down", async (t) => {
-    const { unlocked, state } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, offers, cluster } = await owningWith(["live-peer"], () => "claims");
-    state.down = true;
-    state.sessions.at(-1)!.emit("error", new Error("Connection terminated unexpectedly"));
-    const askedBefore = state.asked;
+    lock.down = true;
+    lock.sessions.at(-1)!.emit("error", new Error("Connection terminated unexpectedly"));
+    const askedBefore = lock.asked;
 
     await rt.handOffTables(2_000);
     assert.deepEqual(offers, [], "a table whose lock this instance could not release was offered");
-    assert.deepEqual(unlocked, []);
+    assert.deepEqual(lock.unlocked, []);
     assert.equal(activeGames.has(room) && ownsRoom(room), true, "the table was given up with its lock unreleased");
 
-    state.down = false;
-    await eventually(() => state.asked > askedBefore, "the reclaim to take the lock back", 5_000);
+    lock.down = false;
+    await eventually(() => lock.asked > askedBefore, "the reclaim to take the lock back", 5_000);
     assert.equal(ownsRoom(room), true);
     cluster.online.delete("besi");
     assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: room, userId: "besi" }), { ok: true });
@@ -347,13 +269,13 @@ describe("a table handed off at shutdown", () => {
   });
 
   test("follows a peer whose claim landed but whose answer was lost", async (t) => {
-    const { state } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     let claimed = false;
     const { rt, asks } = await owningWith(
       ["deaf-peer"],
       () => {
-        state.elsewhere = true;
+        lock.elsewhere.add(ownershipKey(room));
         claimed = true;
         return "silent";
       },
@@ -369,7 +291,7 @@ describe("a table handed off at shutdown", () => {
 
   test("is offered only once the intent being applied and every write it queues have landed", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, offers } = await owningWith(["live-peer"], () => "claims");
     const step = () => Promise.withResolvers<void>();
     const [applied, written, writtenLate] = [step(), step(), step()];
@@ -397,7 +319,7 @@ describe("a table handed off at shutdown", () => {
 
   test("is kept when its last write does not land within the budget", async (t) => {
     const { unlocked } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, offers } = await owningWith(["live-peer"], () => "claims");
     const stuck = Promise.withResolvers<void>();
     void queueBarrier(room, () => stuck.promise);
@@ -412,7 +334,7 @@ describe("a table handed off at shutdown", () => {
 
   test("and kept after all, applies here what its own players and another instance sent meanwhile", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt, asks, forward, sent } = await owningWith(["live-peer"], () => "claims");
     const reactions = () => sent.filter((e) => e.event === "game:reaction").length;
     const stuck = Promise.withResolvers<void>();
@@ -433,7 +355,7 @@ describe("a table handed off at shutdown", () => {
 
   test("is kept when the live peers cannot be read", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const { rt } = await owningWith([], () => "claims");
     rt.peers.live = async () => {
       throw new Error("Redis unreachable");
@@ -467,18 +389,18 @@ describe("a peer taken a table at its owner's shutdown", () => {
   }
 
   test("refuses it on its way out itself, taking no lock", async (t) => {
-    const { state } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     t.after(__resetShutdown);
     beginShutdown();
     assert.equal(await claimOffered(), false);
-    assert.equal(state.asked, 0);
+    assert.equal(lock.asked, 0);
   });
 
   test("refuses one whose lock another instance got to first", async (t) => {
-    const { state } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
-    state.elsewhere = true;
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
+    lock.elsewhere.add(ownershipKey(room));
     assert.equal(await claimOffered(), false);
     assert.equal(activeGames.has(room), false);
   });
@@ -492,10 +414,10 @@ describe("a peer taken a table at its owner's shutdown", () => {
   });
 
   test("takes none whose owner it could not tell, and still takes a sound offer after", async (t) => {
-    const { state } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     assert.equal(await claimOffered([{ from: undefined }, { ask: 7 }]), true);
-    assert.equal(state.asked, 1);
+    assert.equal(lock.asked, 1);
     assert.equal(activeGames.has(room), true);
   });
 
@@ -522,8 +444,8 @@ describe("a peer taken a table at its owner's shutdown", () => {
   }
 
   test("waits for a takeover of it already running here, as an intent forwarded here does, and restores it once", async (t) => {
-    const { state } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const answers: unknown[] = [];
     const { rt, offer, deliver } = withDeparting((message) => void (message.kind === TABLE_ANSWER && answers.push(message.outcome)));
     const claim = activeGameStore.claim;
@@ -541,12 +463,12 @@ describe("a peer taken a table at its owner's shutdown", () => {
     await settled();
     assert.deepEqual(answers, [{ ok: true }]);
     assert.equal((await scraped("table_takeovers_total")) - takeovers, 1);
-    assert.equal(state.asked, 1);
+    assert.equal(lock.asked, 1);
   });
 
   test("takes it with its turn clock running, and again once given back, once however often it is offered at once", async (t) => {
-    const { state } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row({ players: dealt() })]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow({ players: dealt() })]] });
     const { offer } = withDeparting();
     const giveBack = async () => {
       clearRoomTimers(room);
@@ -557,12 +479,12 @@ describe("a peer taken a table at its owner's shutdown", () => {
     assert.notEqual(activeGames.get(room)?.turnDeadlineMs, undefined, "no clock runs at the table taken");
     await giveBack();
     assert.deepEqual(await Promise.all([offer(), offer()]), [true, true]);
-    assert.equal(state.asked, 2);
+    assert.equal(lock.asked, 2);
   });
 
   test("applies to it an intent whose own ask came to nothing meanwhile, restoring nothing over it", async (t) => {
     scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const asks: InstanceMessage[] = [];
     const { rt, offer, deliver } = withDeparting((message) => void asks.push(message), { ownerOf: async () => "departing-owner", up: async () => true });
     const rejoined = applyOrForward(rt, { kind: "rejoin", roomId: room, userId: "besi" });
@@ -576,18 +498,18 @@ describe("a peer taken a table at its owner's shutdown", () => {
   });
 
   test("takes it with one lock while its own sweep settles the round the table is owed", async (t) => {
-    const { state, unlocked } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, { ...row(), pendingResults: [pendingEntry([], "free_for_all", new Date())] }]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, { ...duelRow(), pendingResults: [pendingEntry([], "free_for_all", new Date())] }]] });
     const claimed = claimOffered();
     await resumeOrphanedTables(recordingRuntime().rt);
     assert.equal(await claimed, true);
     assert.equal(activeGames.has(room) && ownsRoom(room), true);
-    assert.deepEqual([state.asked, unlocked], [1, []], "a lock taken twice is never freed by the one unlock its release sends");
+    assert.deepEqual([lock.asked, lock.unlocked], [1, []], "a lock taken twice is never freed by the one unlock its release sends");
   });
 
   test("refuses one whose restore fails, and hands its lock back for the next peer", async (t) => {
     const { unlocked } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     t.mock.method(activeGameStore, "claim", async () => {
       throw new Error("Query read timeout");
     });
@@ -597,8 +519,8 @@ describe("a peer taken a table at its owner's shutdown", () => {
   });
 
   test("takes it while an intent of its own waits on that owner, and the owner's forward of it is answered", async (t) => {
-    const { reads } = scriptLock(t);
-    useMemoryTableStores(t, { rows: [[room, row()]] });
+    const lock = scriptLock(t);
+    useMemoryTableStores(t, { rows: [[room, duelRow()]] });
     const handlers = new Map<string, InstanceHandler>();
     const deliver = (message: InstanceMessage) => void handlers.get(message.kind)?.(message);
     const OWNER = "departing-owner";
@@ -639,7 +561,7 @@ describe("a peer taken a table at its owner's shutdown", () => {
     assert.deepEqual(claimed, [true], "the hand-off was not claimed");
     // A claim that waited for the attempt would wait out the attempt's ask, past the second a
     // departing owner gives each peer (`tableHandOff.ts`), and the attempt would then read the lock.
-    assert.equal(reads.n, 0, "the claim waited for an ask only the claim could answer");
+    assert.equal(lock.reads, 0, "the claim waited for an ask only the claim could answer");
     assert.equal(activeGames.has(room) && ownsRoom(room), true);
   });
 });

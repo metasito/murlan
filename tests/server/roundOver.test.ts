@@ -5,7 +5,7 @@
 // The resolution itself is tests/server/roundEnd.test.ts's: match at target, tie
 // escalation, draws, the teams pair total and the `bot:<seat>` exclusion are
 // all proved against resolveRoundEnd there, and are deliberately not repeated.
-import { test, describe } from "node:test";
+import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import {
@@ -22,15 +22,16 @@ import {
 import { arm, pending, clearRoomTimers, seatKey } from "../../server/game/gameTimers.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { castEndMatchVote, reclaim } from "../../server/game/seatLedger.ts";
-import { firstTargetFor } from "../../lib/game/gameEngine.ts";
+import { createDeck, firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { logger } from "../../server/shared/logger.ts";
 import { installClock, now } from "../../server/http/clock.ts";
 import { fakeClock } from "../helpers/fakeClock.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
-import type { GameState, Player } from "../../lib/game/gameEngine.ts";
+import type { GameState } from "../../lib/game/gameEngine.ts";
 import type { ReplayMove } from "../../lib/game/replay.ts";
 import type { PendingResult } from "../../shared/persistedEnvelope.ts";
-import { aThreePlayed } from "../support/game.ts";
+import { onlineTable } from "../helpers/onlineTable.ts";
+import { finishedRound, seat } from "../support/game.ts";
 
 const ROOM = "room_1";
 
@@ -79,71 +80,37 @@ const failingWith =
 const transient = () => new Error("Connection terminated unexpectedly");
 const permanent = () => Object.assign(new Error("violates check constraint"), { code: "23514" });
 
-function seat(id: string, name: string, cards: number, finishPosition?: number): Player {
-  return {
-    id,
-    name,
-    type: "human",
-    finishPosition,
-    hand: Array.from({ length: cards }, (_, i) => ({
-      id: `${id}_c${i}`,
-      suit: "hearts" as const,
-      rank: "4" as const,
-      isJoker: false,
-    })),
-  };
-}
+/** Seats in the order they finished, each still holding as many cards as `left` says. */
+const placed = (...left: [name: string, cards: number][]) =>
+  left.map(([name, cards], i) => seat(i, createDeck().slice(0, cards), { name, finishPosition: i + 1 }));
 
-function finishedState(overrides: Partial<GameState> = {}): GameState {
-  return {
-    players: [seat("player_0", "Alice", 0, 1), seat("player_1", "Bob", 3, 2)],
-    currentTurnIndex: 0,
-    lastPlayedCombination: null,
-    lastPlayedBy: 0,
-    passCount: 0,
-    gameMode: "free_for_all",
-    roundOver: true,
-    finishingOrder: ["player_0", "player_1"],
-    openingCard: null,
-    playedRanks: aThreePlayed(),
-    lastMove: { seq: 0, kind: "deal" },
-    ...overrides,
-  };
-}
+const finishedState = (overrides: Partial<GameState> = {}) =>
+  finishedRound(placed(["Alice", 0], ["Bob", 3]), ["p0", "p1"], overrides);
 
 const A_MOVE: ReplayMove = { seat: 0, combo: null, handCounts: [0, 3] };
 
-function makeGame(overrides: Partial<OnlineGameState> = {}): OnlineGameState {
-  return {
+const makeGame = (overrides: Partial<OnlineGameState> = {}) =>
+  onlineTable({
+    roomId: ROOM,
     gameState: finishedState(),
     playerMap: { 0: "u_alice", 1: "u_bob" },
-    roomId: ROOM,
-    joinCode: "ABC123",
     rematchVotes: new Set(["u_alice"]),
-    cumulativeScores: {},
     maxPlayers: 2,
-    matchTarget: 21,
-    matchLength: "match",
-    roundsPlayed: 0,
-    matchOver: false,
-    ladder: null,
-    roundFlags: {},
-    abandonedSeats: new Map(),
-    botSeatsAtStart: new Set<number>(),
-    releasedSeats: new Set<string>(),
-    vacatedSeats: new Map(),
-    weakSeats: new Set<number>(),
-    endMatchVotes: new Set<string>(),
-    spectators: new Set(),
     moveLog: [A_MOVE],
     replayOpening: { seq: 1, kind: "giveback", seat: 1 },
-    dealFirstSeat: 0,
-    pendingResults: [],
-    landedResults: new Set(),
-    seq: 0,
     ...overrides,
-  };
+  });
+
+function liveGame() {
+  const game = makeGame();
+  activeGames.set(ROOM, game);
+  return game;
 }
+
+afterEach(() => {
+  activeGames.delete(ROOM);
+  clearRoomTimers(ROOM);
+});
 
 describe("handleRoundOver — the broadcast", () => {
   test("the table is told once, after the round's results commit", async () => {
@@ -162,7 +129,7 @@ describe("handleRoundOver — the broadcast", () => {
     await handleRoundOver(s.rt, ROOM, game);
 
     const payload = s.emitted[0].payload as Record<string, unknown>;
-    assert.deepEqual(payload.finishingOrder, ["player_0", "player_1"]);
+    assert.deepEqual(payload.finishingOrder, ["p0", "p1"]);
     assert.equal(payload.matchTarget, game.matchTarget);
     assert.equal(payload.matchOver, game.matchOver);
     assert.equal(payload.matchLength, "match");
@@ -175,7 +142,7 @@ describe("handleRoundOver — the broadcast", () => {
     assert.deepEqual(payload.scores, [
       {
         seatIndex: 0,
-        engineId: "player_0",
+        engineId: "p0",
         userId: "u_alice",
         username: "Alice",
         points: 1,
@@ -184,7 +151,7 @@ describe("handleRoundOver — the broadcast", () => {
       },
       {
         seatIndex: 1,
-        engineId: "player_1",
+        engineId: "p1",
         userId: "u_bob",
         username: "Bob",
         points: 0,
@@ -242,7 +209,7 @@ describe("handleRoundOver — the broadcast", () => {
 
     const payload = s.emitted[0].payload as Record<string, unknown>;
     assert.equal(payload.matchOver, true, "one round is the whole match");
-    assert.deepEqual(payload.matchWinnerIds, ["player_0"], "Alice emptied her hand first");
+    assert.deepEqual(payload.matchWinnerIds, ["p0"], "Alice emptied her hand first");
     assert.equal(payload.isDraw, false);
     assert.equal(payload.matchContinues, true, "a new match is offered with nobody asked");
     assert.equal(game.matchOver, true, "the game carries the same verdict");
@@ -289,7 +256,7 @@ describe("handleRoundOver — the pending round", () => {
     ]);
     assert.deepEqual(entry!.moveLog, [A_MOVE]);
     assert.deepEqual(entry!.opening, { seq: 1, kind: "giveback", seat: 1 });
-    assert.deepEqual(entry!.outcome.finishingOrder, ["player_0", "player_1"]);
+    assert.deepEqual(entry!.outcome.finishingOrder, ["p0", "p1"]);
     assert.equal("ratingDeltas" in entry!.outcome, false, "the ratings are the commit's to name");
     assert.deepEqual(game.pendingResults, [], "the commit took it");
   });
@@ -299,13 +266,8 @@ describe("handleRoundOver — the pending round", () => {
     // One human, three bots — a seat with no playerMap entry is a bot.
     const game = makeGame({
       gameState: finishedState({
-        players: [
-          seat("player_0", "Alice", 0, 1),
-          seat("player_1", "Bot 1", 2, 2),
-          seat("player_2", "Bot 2", 3, 3),
-          seat("player_3", "Bot 3", 4, 4),
-        ],
-        finishingOrder: ["player_0", "player_1", "player_2", "player_3"],
+        players: placed(["Alice", 0], ["Bot 1", 2], ["Bot 2", 3], ["Bot 3", 4]),
+        finishingOrder: ["p0", "p1", "p2", "p3"],
       }),
       playerMap: { 0: "u_alice" },
       maxPlayers: 4,
@@ -337,7 +299,6 @@ describe("handleRoundOver — the pending round", () => {
     await handleRoundOver(s.rt, ROOM, game);
     game.gameState = finishedState();
     await handleRoundOver(s.rt, ROOM, game);
-    clearRoomTimers(ROOM);
     assert.equal(new Set(game.pendingResults.map((e) => e.round)).size, 3);
   });
 });
@@ -355,7 +316,6 @@ describe("handleRoundOver — a commit that fails", () => {
     const before = roundResultsFailureCount();
 
     await handleRoundOver(s.rt, ROOM, game);
-    clearRoomTimers(ROOM);
 
     assert.equal(roundResultsFailureCount(), before + 1);
     const logged = error.mock.calls.find((c) => String(c.arguments[1]).includes("failed to commit"));
@@ -381,7 +341,6 @@ describe("handleRoundOver — a commit that fails", () => {
     const before = roundResultsFailureCount();
 
     await handleRoundOver(stubServer().rt, ROOM, makeGame());
-    clearRoomTimers(ROOM);
 
     assert.equal(roundResultsFailureCount(), before);
     assert.equal(error.mock.callCount(), 0);
@@ -400,34 +359,28 @@ describe("handleRoundOver — a commit that fails", () => {
         return failures-- > 0 ? failingWith(transient())() : commit(roomId, game);
       },
     });
-    const game = makeGame();
-    activeGames.set(ROOM, game);
-    try {
-      await handleRoundOver(s.rt, ROOM, game);
-      assert.deepEqual(s.emitted.map((e) => e.event), ["game:round_over", "game:vote_state"], "told at the first failure");
-      while (clock < 22_500) {
-        clock += 500;
-        t.mock.timers.tick(500);
-        await settled();
-      }
-      assert.deepEqual(attempts, [0, 500, 1_500, 3_500, 7_500, 12_500, 17_500, 22_500]);
-      assert.deepEqual(game.pendingResults, []);
-      assert.equal(s.emitted.filter((e) => e.event === "game:round_over").length, 1, "the table is told once");
-      t.mock.timers.tick(5_000);
-      await new Promise((r) => setImmediate(r));
-      assert.equal(attempts.length, 8, "nothing is retried once it committed");
-
-      failures = 1;
-      game.gameState = finishedState();
-      await handleRoundOver(s.rt, ROOM, game);
+    const game = liveGame();
+    await handleRoundOver(s.rt, ROOM, game);
+    assert.deepEqual(s.emitted.map((e) => e.event), ["game:round_over", "game:vote_state"], "told at the first failure");
+    while (clock < 22_500) {
+      clock += 500;
       t.mock.timers.tick(500);
       await settled();
-      assert.equal(attempts.length, 10, "the next outage is retried from 0.5 s again");
-      assert.deepEqual(game.pendingResults, []);
-    } finally {
-      activeGames.delete(ROOM);
-      clearRoomTimers(ROOM);
     }
+    assert.deepEqual(attempts, [0, 500, 1_500, 3_500, 7_500, 12_500, 17_500, 22_500]);
+    assert.deepEqual(game.pendingResults, []);
+    assert.equal(s.emitted.filter((e) => e.event === "game:round_over").length, 1, "the table is told once");
+    t.mock.timers.tick(5_000);
+    await new Promise((r) => setImmediate(r));
+    assert.equal(attempts.length, 8, "nothing is retried once it committed");
+
+    failures = 1;
+    game.gameState = finishedState();
+    await handleRoundOver(s.rt, ROOM, game);
+    t.mock.timers.tick(500);
+    await settled();
+    assert.equal(attempts.length, 10, "the next outage is retried from 0.5 s again");
+    assert.deepEqual(game.pendingResults, []);
   });
 
   test("two rounds waiting on one outage share one retry", async (t) => {
@@ -438,24 +391,18 @@ describe("handleRoundOver — a commit that fails", () => {
     const s = stubServer({}, {
       applyPendingResults: async (roomId, game) => (++attempts <= 3 ? failingWith(transient())() : commit(roomId, game)),
     });
-    const game = makeGame();
-    activeGames.set(ROOM, game);
-    try {
-      await handleRoundOver(s.rt, ROOM, game);
-      game.gameState = finishedState();
-      await handleRoundOver(s.rt, ROOM, game);
-      for (let i = 0; i < 2; i++) {
-        t.mock.timers.tick(500);
-        await settled();
-      }
-      assert.equal(attempts, 3, "the second round started a retry of its own");
+    const game = liveGame();
+    await handleRoundOver(s.rt, ROOM, game);
+    game.gameState = finishedState();
+    await handleRoundOver(s.rt, ROOM, game);
+    for (let i = 0; i < 2; i++) {
       t.mock.timers.tick(500);
       await settled();
-      assert.deepEqual(game.pendingResults, []);
-    } finally {
-      activeGames.delete(ROOM);
-      clearRoomTimers(ROOM);
     }
+    assert.equal(attempts, 3, "the second round started a retry of its own");
+    t.mock.timers.tick(500);
+    await settled();
+    assert.deepEqual(game.pendingResults, []);
   });
 
   test("a retry that comes due with nothing left to commit asks for no commit", async (t) => {
@@ -467,20 +414,14 @@ describe("handleRoundOver — a commit that fails", () => {
       "the table is gone": () => void activeGames.delete(ROOM),
       "its rounds committed meanwhile": (game) => void game.pendingResults.splice(0),
     };
-    try {
-      for (const [why, leave] of Object.entries(left)) {
-        attempts = 0;
-        const game = makeGame();
-        activeGames.set(ROOM, game);
-        await handleRoundOver(s.rt, ROOM, game);
-        leave(game);
-        t.mock.timers.tick(5_000);
-        await settled();
-        assert.equal(attempts, 1, why);
-      }
-    } finally {
-      activeGames.delete(ROOM);
-      clearRoomTimers(ROOM);
+    for (const [why, leave] of Object.entries(left)) {
+      attempts = 0;
+      const game = liveGame();
+      await handleRoundOver(s.rt, ROOM, game);
+      leave(game);
+      t.mock.timers.tick(5_000);
+      await settled();
+      assert.equal(attempts, 1, why);
     }
   });
 
@@ -508,18 +449,15 @@ describe("handleRoundOver — a commit that fails", () => {
     fail = false;
     game.gameState = finishedState();
     await handleRoundOver(s.rt, ROOM, game);
-    clearRoomTimers(ROOM);
     assert.equal(order.length, 3);
     assert.deepEqual([...order].sort((a, b) => a - b), order, "applied in the order the rounds ended");
     assert.equal(order[0], first);
   });
 
   test("the oldest round this process holds reports its age", () => {
-    const game = makeGame();
     const finishedAt = now() - 30_000;
-    game.pendingResults.push({ ...({} as PendingResult), round: finishedAt, finishedAt });
+    liveGame().pendingResults.push({ ...({} as PendingResult), round: finishedAt, finishedAt });
     activeGames.set("nothing-pending", makeGame());
-    activeGames.set(ROOM, game);
     try {
       assert.ok(Math.abs(roundResultsPendingAgeSeconds() - 30) < 1);
     } finally {
@@ -551,37 +489,25 @@ describe("handleRoundOver — what a finished round stops and starts", () => {
   test("turn clocks and disconnect graces are cancelled, and the next-round vote gets its deadline", async () => {
     const s = stubServer();
     armLiveTable();
-    try {
-      await handleRoundOver(s.rt, ROOM, makeGame());
+    await handleRoundOver(s.rt, ROOM, makeGame());
 
-      assert.deepEqual(liveTimers(), { afk: false, bot: false, disconnect: false });
-      assert.equal(pending("voteDeadline", ROOM), true, "an unfinished match waits on a vote that expires");
-    } finally {
-      clearRoomTimers(ROOM);
-    }
+    assert.deepEqual(liveTimers(), { afk: false, bot: false, disconnect: false });
+    assert.equal(pending("voteDeadline", ROOM), true, "an unfinished match waits on a vote that expires");
   });
 
   test("a round that ends the match offers no next-round vote and arms no deadline", async () => {
     const s = stubServer();
-    try {
-      await handleRoundOver(s.rt, ROOM, makeGame({ matchLength: "single" }));
+    await handleRoundOver(s.rt, ROOM, makeGame({ matchLength: "single" }));
 
-      assert.deepEqual(
-        s.emitted.map((e) => e.event),
-        ["game:round_over"]
-      );
-      assert.equal(pending("voteDeadline", ROOM), false);
-    } finally {
-      clearRoomTimers(ROOM);
-    }
+    assert.deepEqual(s.emitted.map((e) => e.event), ["game:round_over"]);
+    assert.equal(pending("voteDeadline", ROOM), false);
   });
-
 });
 
 describe("closing a match without scoring", () => {
   const standingLine = (seatIndex: number, userId: string, username: string, total: number) => ({
     seatIndex,
-    engineId: `player_${seatIndex}`,
+    engineId: `p${seatIndex}`,
     userId,
     username,
     points: 0,
@@ -614,24 +540,20 @@ describe("closing a match without scoring", () => {
     const s = stubServer();
     const game = midMatch();
     armLiveTable();
-    try {
-      await voidAbandonedMatch(s.rt, ROOM, game);
+    await voidAbandonedMatch(s.rt, ROOM, game);
 
-      assert.deepEqual(s.emitted.map((e) => e.event), ["game:end_match_vote_state", "game:state", "game:state", "game:round_over"]);
-      assert.deepEqual(s.emitted[3].payload, closedPayload(true));
-      assert.equal(game.lastRoundOverPayload, s.emitted[3].payload, "a rejoin is handed the same payload");
-      assert.equal(game.matchOver, true);
-      assert.equal(game.endedByVote, undefined, "a void is not an agreement");
-      assert.equal(game.gameState.roundOver, true);
-      assert.equal(game.roundsPlayed, 2, "the round in progress is not counted");
-      assert.deepEqual(game.cumulativeScores, { u_alice: 5, u_bob: 3 });
-      assert.deepEqual(liveTimers(), { afk: false, bot: false, disconnect: false });
-      assert.deepEqual(s.names(), ["updateRoomStatus", "persistGameState"]);
-      assert.deepEqual(s.of("updateRoomStatus")[0].args, [ROOM, "finished"]);
-      assert.equal(s.of("persistGameState")[0].args[1], game);
-    } finally {
-      clearRoomTimers(ROOM);
-    }
+    assert.deepEqual(s.emitted.map((e) => e.event), ["game:end_match_vote_state", "game:state", "game:state", "game:round_over"]);
+    assert.deepEqual(s.emitted[3].payload, closedPayload(true));
+    assert.equal(game.lastRoundOverPayload, s.emitted[3].payload, "a rejoin is handed the same payload");
+    assert.equal(game.matchOver, true);
+    assert.equal(game.endedByVote, undefined, "a void is not an agreement");
+    assert.equal(game.gameState.roundOver, true);
+    assert.equal(game.roundsPlayed, 2, "the round in progress is not counted");
+    assert.deepEqual(game.cumulativeScores, { u_alice: 5, u_bob: 3 });
+    assert.deepEqual(liveTimers(), { afk: false, bot: false, disconnect: false });
+    assert.deepEqual(s.names(), ["updateRoomStatus", "persistGameState"]);
+    assert.deepEqual(s.of("updateRoomStatus")[0].args, [ROOM, "finished"]);
+    assert.equal(s.of("persistGameState")[0].args[1], game);
   });
 
   test("a match ended by agreement says so, and nothing in progress is scored", async () => {
@@ -639,19 +561,15 @@ describe("closing a match without scoring", () => {
     const game = midMatch();
     castEndMatchVote(game, "u_alice", true);
     armLiveTable();
-    try {
-      await endMatchByAgreement(s.rt, ROOM, game);
+    await endMatchByAgreement(s.rt, ROOM, game);
 
-      assert.equal(game.endMatchVotes.size, 0, "a closed match keeps no vote to close it");
-      assert.deepEqual(s.emitted.at(-1)?.payload, closedPayload(false));
-      assert.equal(game.endedByVote, true);
-      assert.equal(game.matchOver, true);
-      assert.equal(game.roundsPlayed, 2);
-      assert.deepEqual(liveTimers(), { afk: false, bot: false, disconnect: false });
-      assert.deepEqual(s.names(), ["updateRoomStatus", "persistGameState"]);
-    } finally {
-      clearRoomTimers(ROOM);
-    }
+    assert.equal(game.endMatchVotes.size, 0, "a closed match keeps no vote to close it");
+    assert.deepEqual(s.emitted.at(-1)?.payload, closedPayload(false));
+    assert.equal(game.endedByVote, true);
+    assert.equal(game.matchOver, true);
+    assert.equal(game.roundsPlayed, 2);
+    assert.deepEqual(liveTimers(), { afk: false, bot: false, disconnect: false });
+    assert.deepEqual(s.names(), ["updateRoomStatus", "persistGameState"]);
   });
 
   test("a finished round whose results land after the agreement does not reopen the match", async () => {
@@ -664,19 +582,15 @@ describe("closing a match without scoring", () => {
       },
     });
     const game = makeGame({ roundsPlayed: 2 });
-    try {
-      const round = handleRoundOver(s.rt, ROOM, game);
-      await endMatchByAgreement(s.rt, ROOM, game);
-      commit();
-      await round;
+    const round = handleRoundOver(s.rt, ROOM, game);
+    await endMatchByAgreement(s.rt, ROOM, game);
+    commit();
+    await round;
 
-      const over = s.emitted.filter((e) => e.event === "game:round_over");
-      assert.equal(over.length, 1);
-      assert.equal(game.pendingResults.length, 0, "the finished round is still recorded");
-      assert.equal((game.lastRoundOverPayload as { matchContinues: boolean }).matchContinues, false);
-    } finally {
-      clearRoomTimers(ROOM);
-    }
+    const over = s.emitted.filter((e) => e.event === "game:round_over");
+    assert.equal(over.length, 1);
+    assert.equal(game.pendingResults.length, 0, "the finished round is still recorded");
+    assert.equal((game.lastRoundOverPayload as { matchContinues: boolean }).matchContinues, false);
   });
 
   test("a failing room-status write does not stop the row being written", async (t) => {

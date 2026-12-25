@@ -1,6 +1,6 @@
 // Loaded by `node --test`, jest and Playwright alike: no `@/` alias, and the `.ts` specifier
 // Node's loader needs (docs/agents/checks.md).
-import { emptyRankTally, getRankStrength } from "../../lib/game/gameEngine.ts";
+import { createDeck, emptyRankTally, getRankStrength } from "../../lib/game/gameEngine.ts";
 import type { Card, GameState, Player, Rank, Suit } from "../../lib/game/gameEngine.ts";
 import type { BotView } from "../../lib/game/bot.ts";
 
@@ -63,6 +63,10 @@ export const midRound = (over: Partial<GameState> = {}): GameState =>
 
 export const finishedRound = (players: Player[], finishingOrder: string[], over: Partial<GameState> = {}): GameState =>
   midRound({ players, finishingOrder, roundOver: true, ...over });
+
+/** A whole deck dealt round `count` bots. */
+export const dealtBots = (count: number): Player[] =>
+  Array.from({ length: count }, (_, s) => seat(s, createDeck().filter((_, i) => i % count === s), { type: "bot" }));
 
 /** `player` leading a new trick, reading nothing of the table beyond what `over` sets. */
 export function viewOf(player: Player, over: Partial<BotView> = {}): BotView {

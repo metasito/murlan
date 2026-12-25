@@ -2,7 +2,7 @@
 // it is played for and what it does there.
 import { test, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import type { GameSocket } from "../../server/socket/socketTypes.ts";
+import { fakeSocket } from "../helpers/fakeSocket.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { activeGames, socketRoomMap } from "../../server/game/gameRoom.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
@@ -51,17 +51,10 @@ async function deliver(state: GameState, event: string, body?: unknown) {
 async function replyTo(state: GameState, event: string, body?: unknown) {
   const { rt, sent } = recordingRuntime();
   activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 1: "u1" }, gameState: state }));
-  const handlers = new Map<string, (...args: unknown[]) => void>();
-  const socket = {
-    id: SOCKET_ID,
-    data: { userId: "u1" },
-    on: (name: string, cb: (...args: unknown[]) => void) => handlers.set(name, cb),
-    emit: () => {},
-  };
+  const { socket, send } = fakeSocket(SOCKET_ID, "u1");
   socketRoomMap.set(SOCKET_ID, ROOM);
-  registerGameplayHandlers({ rt, socket: socket as unknown as GameSocket, userId: "u1" });
-  const reply = await new Promise((resolve) => handlers.get(event)!(body, resolve));
-  return { reply, sent };
+  registerGameplayHandlers({ rt, socket, userId: "u1" });
+  return { reply: await send(event, body), sent };
 }
 
 test("a move naming no turn is refused before it reaches the table, for each of the three events", async () => {

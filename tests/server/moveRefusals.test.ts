@@ -3,7 +3,7 @@
 // or refused silently. A refused move leaves the table as it was.
 import { test, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import type { GameSocket } from "../../server/socket/socketTypes.ts";
+import { fakeSocket } from "../helpers/fakeSocket.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import { activeGames, socketRoomMap } from "../../server/game/gameRoom.ts";
 import { clearRoomTimers } from "../../server/game/gameTimers.ts";
@@ -139,31 +139,17 @@ const CASES: Case[] = [
   { name: "a legal giveback made against an earlier turn", state: exchangeOpen(movedOn), send: giveback("5_spades"), code: "NOT_YOUR_TURN" },
 ];
 
-function fakeSocket(userId: string) {
-  const handlers = new Map<string, (...args: unknown[]) => void>();
-  const emitted: { event: string; payload: unknown }[] = [];
-  const socket = {
-    id: SOCKET_ID,
-    data: { userId },
-    on: (event: string, cb: (...args: unknown[]) => void) => handlers.set(event, cb),
-    emit: (event: string, body: unknown) => emitted.push({ event, payload: body }),
-  };
-  const send = (s: Send) =>
-    new Promise<unknown>((resolve) => handlers.get(s.event)!(s.body, resolve));
-  return { socket: socket as unknown as GameSocket, emitted, send };
-}
-
 for (const testCase of CASES) {
   const { name, state, user = "u1", send, code, told } = testCase;
   test(`${name}: ${code}, ${told ? "told" : "silent"}`, async () => {
     const { rt, sent } = recordingRuntime();
     activeGames.set(ROOM, onlineTable({ roomId: ROOM, playerMap: { 0: "u1", 1: "u2" }, gameState: state }));
     const before = structuredClone(state);
-    const { socket, emitted, send: emit } = fakeSocket(user);
+    const { socket, emitted, send: emit } = fakeSocket(SOCKET_ID, user);
     socketRoomMap.set(SOCKET_ID, ROOM);
     registerGameplayHandlers({ rt, socket, userId: user });
 
-    assert.deepEqual(await emit(send), { ok: false, code });
+    assert.deepEqual(await emit(send.event, send.body), { ok: false, code });
     assert.deepEqual(emitted, testCase.told ? [{ event: "game:error", payload: payload(testCase.code, testCase.told) }] : []);
     assert.deepEqual(sent, [], "a refused move reached the table");
     assert.deepEqual(activeGames.get(ROOM)!.gameState, before, "a refused move changed the state");

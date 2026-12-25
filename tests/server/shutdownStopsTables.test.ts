@@ -1,41 +1,28 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "pg";
-import type { Server as HttpServer } from "node:http";
-import { recordingRuntime, stubTransport } from "../helpers/recordingRuntime.ts";
-import { shutdown } from "../../server/http/shutdown.ts";
-import { openDatabase, pool } from "../../server/store/db.ts";
-import { activeGames, __resetShutdown, type OnlineGameState } from "../../server/game/gameRoom.ts";
+import { activeGames } from "../../server/game/gameRoom.ts";
 import { arm, pending } from "../../server/game/gameTimers.ts";
 import { claimRoom, ownsRoom } from "../../server/game/gameOwnership.ts";
+import { onlineTable } from "../helpers/onlineTable.ts";
+import { scriptLock } from "../helpers/scriptedLock.ts";
+import { shutDown } from "../helpers/shutDown.ts";
 
 const ROOM = "shutdown-stops-tables-room";
 
 test("a shutdown stops every table before the drain, and drops the locks only after it", async (t) => {
-  t.after(__resetShutdown);
-  t.mock.method(Client.prototype, "connect", async () => {});
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async () => ({ rows: [{ locked: true }] }));
+  scriptLock(t);
   assert.equal(await claimRoom(ROOM), true);
 
-  activeGames.set(ROOM, { roomId: ROOM, playerMap: {} } as unknown as OnlineGameState);
+  activeGames.set(ROOM, onlineTable({ roomId: ROOM }));
   let botMoved = false;
   arm("bot", ROOM, 60_000, () => {
     botMoved = true;
   });
 
   const atPoolEnd: { botArmed?: boolean; locked?: boolean } = {};
-  openDatabase();
-  t.mock.method(pool(), "end", async () => {
+  const exits = await shutDown(t, async () => {
     atPoolEnd.botArmed = pending("bot", ROOM);
     atPoolEnd.locked = ownsRoom(ROOM);
-  });
-  const exits: number[] = [];
-  await shutdown("SIGTERM", {
-    io: stubTransport({ close: async () => {} }),
-    tables: recordingRuntime().rt,
-    server: { listening: false } as unknown as HttpServer,
-    exit: (code) => exits.push(code),
   });
 
   assert.deepEqual(exits, [0]);

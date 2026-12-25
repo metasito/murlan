@@ -1,9 +1,9 @@
 // How an action finds its table: answered from memory, forwarded to the instance holding it, and applied once.
 import { test, describe, beforeEach, afterEach, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { Client } from "pg";
+import { scriptLock } from "../helpers/scriptedLock.ts";
 import { applyOrForward, forgetAppliedIntents } from "../../server/game/tableRouter.ts";
-import { closeOwnership, ownershipKey, ownsRoom, reopenOwnership, type LockHolder } from "../../server/game/gameOwnership.ts";
+import { closeOwnership, ownershipKey, ownsRoom, reopenOwnership } from "../../server/game/gameOwnership.ts";
 import { activeGameStore } from "../../server/store/activeGameStore.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
 import { installClock } from "../../server/http/clock.ts";
@@ -24,28 +24,7 @@ afterEach(async () => {
   await closeOwnership();
 });
 
-/** Postgres as the ownership connection reads it: who holds the room's lock, and every lock taken. */
-function scriptLock(t: TestContext, holder: Exclude<LockHolder, "unreachable"> | "refused" = "free") {
-  const lock = { probed: 0, taken: 0, unlocked: 0 };
-  t.mock.method(Client.prototype, "connect", async () => {});
-  t.mock.method(Client.prototype, "end", async () => {});
-  t.mock.method(Client.prototype, "query", async (sql: string, params?: string[]) => {
-    if (/pg_locks/.test(sql)) {
-      lock.probed++;
-      if (holder === "refused") throw new Error("connection refused");
-      const [high, low] = params!.map(BigInt);
-      assert.equal((high! << 32n) | low!, BigInt.asUintN(64, BigInt(ownershipKey(ROOM))), "the probe read another key");
-      return { rows: holder === "free" ? [] : [{ current: holder === "mine", pid: 7, started: "1" }] };
-    }
-    if (/pg_try_advisory_lock/.test(sql)) {
-      lock.taken++;
-      return { rows: [{ locked: holder !== "elsewhere" }] };
-    }
-    if (/pg_advisory_unlock/.test(sql)) lock.unlocked++;
-    return { rows: [] };
-  });
-  return lock;
-}
+const HELD_ELSEWHERE = { elsewhere: [ownershipKey(ROOM)] };
 
 const reaction = (userId: string, intentId?: string): TableActionDraft =>
   ({ kind: "reaction", roomId: ROOM, userId, emoji: "👍", intentId }) as TableActionDraft;
@@ -223,7 +202,7 @@ describe("an action for a table another instance owns", () => {
       { to: "owner-instance", action: { kind: "reaction", roomId: ROOM, userId: "ana", emoji: "👍", id: "ana:i9" } },
     ]);
     assert.deepEqual(sent, []);
-    assert.equal(lock.probed, 0, "an answered forward read the lock");
+    assert.equal(lock.reads, 0, "an answered forward read the lock");
   });
 
   test("carries the asker's address and an ask id, and resolves on the answer to that ask alone", async (t) => {
@@ -254,7 +233,7 @@ describe("an action for a table another instance owns", () => {
   });
 
   test("whose owner's inbox is gone is answered unreachable at once, without a second try", async (t) => {
-    const lock = scriptLock(t, "elsewhere");
+    const lock = scriptLock(t, HELD_ELSEWHERE);
     let sends = 0;
     const { rt } = recordingRuntime({
       peers: {
@@ -269,31 +248,31 @@ describe("an action for a table another instance owns", () => {
     assert.deepEqual(value, { ok: false, code: "TABLE_UNREACHABLE" });
     assert.equal(ms, 0, "the router waited on an ask it never handed over");
     assert.equal(sends, 1);
-    assert.equal(lock.taken, 0);
+    assert.equal(lock.asked, 0);
   });
 
   test("whose owner is live but silent through every try is unreachable although its lock reads free", async (t) => {
-    const lock = scriptLock(t, "free");
+    const lock = scriptLock(t);
     const { peers } = ownedElsewhere(() => "silent");
     const { rt } = recordingRuntime({ peers });
     const { value } = await onFrozenClock(t, () => applyOrForward(rt, { kind: "seatLost", roomId: ROOM, userId: "ana" } as TableActionDraft));
     assert.deepEqual(value, { ok: false, code: "TABLE_UNREACHABLE" });
-    assert.equal(lock.taken, 0);
+    assert.equal(lock.asked, 0);
   });
 
   test("whose owner is not up, last heard past the grace or no longer subscribed, its lock free, is unowned after one try", async (t) => {
-    const lock = scriptLock(t, "free");
+    const lock = scriptLock(t);
     const { peers, asks } = ownedElsewhere(() => "silent");
     const { rt } = recordingRuntime({ peers: { ...peers, up: async () => false } });
     const { value, ms } = await onFrozenClock(t, () => applyOrForward(rt, { kind: "seatLost", roomId: ROOM, userId: "ana" } as TableActionDraft));
     assert.deepEqual(value, { ok: false, code: "NO_LIVE_GAME" });
     assert.equal(asks.length, 1, "an owner not up was not asked through its inbox");
     assert.equal(ms, 1_500, "not taken over on the first try");
-    assert.equal(lock.taken, 0);
+    assert.equal(lock.asked, 0);
   });
 
   test("whose owner's subscription cannot be read, its lock free, is never read as unowned", async (t) => {
-    scriptLock(t, "free");
+    scriptLock(t);
     const { peers } = ownedElsewhere(() => "silent");
     const { rt } = recordingRuntime({
       peers: {
@@ -308,15 +287,15 @@ describe("an action for a table another instance owns", () => {
   });
 
   test("whose owner is live but slow is waited on although its lock reads free, as in a reclaim", async (t) => {
-    const lock = scriptLock(t, "free");
+    const lock = scriptLock(t);
     const { peers } = ownedElsewhere(() => ({ ok: true }), "owner-instance", 600);
     const { rt } = recordingRuntime({ peers });
     assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: ROOM, userId: "ana" } as TableActionDraft), { ok: true });
-    assert.equal(lock.taken, 0);
+    assert.equal(lock.asked, 0);
   });
 
   test("whose owner is silent is tried twice, 120 ms apart, then answered unreachable inside 3.5 s", async (t) => {
-    scriptLock(t, "elsewhere");
+    scriptLock(t, HELD_ELSEWHERE);
     const { peers, asks } = ownedElsewhere(() => "silent");
     const { rt } = recordingRuntime({ peers });
     const { value, ms } = await onFrozenClock(t, () => applyOrForward(rt, { ...reaction("ana"), kind: "rejoin" } as TableActionDraft));
@@ -341,7 +320,7 @@ describe("an action whose owner did not answer for it reads the room's lock", ()
 
   for (const [why, peers] of Object.entries(unanswered)) {
     test(`with ${why} and the lock held by a peer: unreachable, not no game`, async (t) => {
-      const lock = scriptLock(t, "elsewhere");
+      const lock = scriptLock(t, HELD_ELSEWHERE);
       const { rt } = recordingRuntime({ peers });
       for (const kind of forwards) {
         assert.deepEqual(await applyOrForward(rt, { kind, roomId: ROOM, userId: "ana" } as TableActionDraft), {
@@ -349,37 +328,37 @@ describe("an action whose owner did not answer for it reads the room's lock", ()
           code: "TABLE_UNREACHABLE",
         });
       }
-      assert.ok(lock.probed > 0);
+      assert.ok(lock.reads > 0);
     });
   }
 
   for (const kind of forwards) {
     test(`with no owner record and the lock free: ${kind} finds no game, and takes no lock`, async (t) => {
-      const lock = scriptLock(t, "free");
+      const lock = scriptLock(t);
       const { rt } = recordingRuntime();
       assert.deepEqual(await applyOrForward(rt, { kind, roomId: ROOM, userId: "ana" } as TableActionDraft), {
         ok: false,
         code: "NO_LIVE_GAME",
       });
-      assert.equal(lock.probed, 1);
-      assert.equal(lock.taken, 0);
+      assert.equal(lock.reads, 1);
+      assert.equal(lock.asked, 0);
     });
   }
 
   test("with the lock held by this process: served here, and the lock handed back when there is no game", async (t) => {
-    const lock = scriptLock(t, "mine");
+    const lock = scriptLock(t, { mine: [ownershipKey(ROOM)] });
     const { rt } = recordingRuntime();
     assert.deepEqual(await applyOrForward(rt, { kind: "vacate", roomId: ROOM, userId: "ana" } as TableActionDraft), {
       ok: false,
       code: "NO_LIVE_GAME",
     });
-    assert.equal(lock.taken, 1);
-    assert.equal(lock.unlocked, 1);
+    assert.equal(lock.asked, 1);
+    assert.deepEqual(lock.unlocked, [ownershipKey(ROOM)]);
     assert.equal(ownsRoom(ROOM), false);
   });
 
   test("that cannot be read: unreachable, not no game", async (t) => {
-    scriptLock(t, "refused");
+    scriptLock(t, { unreadable: true });
     const { rt } = recordingRuntime();
     assert.deepEqual(await applyOrForward(rt, { kind: "seatLost", roomId: ROOM, userId: "ana" } as TableActionDraft), {
       ok: false,
