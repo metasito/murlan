@@ -207,7 +207,7 @@ for (const size of SIZES) {
 
     await page.getByRole("radio", { name: "2 giocatori", exact: true }).click();
     await settled(page, 1200);
-    await expectNoBuriedControls(page, "offline lobby, 2 players", 13);
+    await expectNoBuriedControls(page, "offline lobby, 2 players", 11);
 
     await sweepSizes(page, "offline lobby");
     await page.getByRole("button", { name: copy["lobby.start"], exact: true }).scrollIntoViewIfNeeded();
