@@ -157,7 +157,7 @@ describe("the split is stable and even", () => {
     assert.ok(checkAt > steps.findIndex((s) => s.id === "regen"), "the check would read the plan's prices, not this run's");
     const uploadsOf = (name: string) => steps.flatMap((s, i) => (s.with?.name === name ? [i] : []));
     const uploads = uploadsOf("e2e-timings");
-    assert.equal(uploads.length, 2, "the timings uploads moved");
+    assert.equal(uploads.length, 1, "the timings upload moved");
     assert.ok(checkAt > Math.max(...uploads), "a red split would stop this run's timings from reaching the next run");
     const weekly = uploadsOf(WEEKLY_REPORT);
     assert.ok(weekly.length > 0 && checkAt > Math.max(...weekly), "a red split would keep the prices that made it");

@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { failingTestIds } from "../../tools/loop/ciVerdict.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts.test as string;
@@ -32,24 +33,52 @@ const LAST_FAILS_UNREAD =
   '  throw new Error("planted failure message");\n' +
   "});\n";
 
+/** `npm test`'s own command over `files`. */
+function npmTest(...files: string[]) {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  delete env.MURLAN_TEST_RESULTS;
+  return new Promise<{ code: unknown; out: string }>((resolve) =>
+    execFile(process.execPath, [...script.split(" ").slice(1, -1), ...files], { cwd: repoRoot, env, timeout: 60_000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) =>
+      resolve({ code: err ? err.code : 0, out: stdout + stderr })
+    )
+  );
+}
+
 test("npm test prints a file's last failing test by name and message, though it read the file's report late", { skip: process.platform === "win32" && "no SIGSTOP" }, async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "planted-report-"));
   try {
     const file = path.join(dir, "lastFailsUnread.test.mjs");
     writeFileSync(file, LAST_FAILS_UNREAD);
-    const env = { ...process.env };
-    delete env.NODE_TEST_CONTEXT;
-    const run = await new Promise<{ code: unknown; out: string }>((resolve) =>
-      execFile(process.execPath, [...script.split(" ").slice(1, -1), file], { cwd: repoRoot, env, timeout: 60_000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout, stderr) =>
-        resolve({ code: err ? err.code : 0, out: stdout + stderr })
-      )
-    );
+    const run = await npmTest(file);
     const tail = run.out.slice(-3000);
     assert.ok(existsSync(path.join(dir, "filled")), `the planted test never filled its pipe, so nothing could go unread\n${tail}`);
     assert.equal(run.code, 1, tail);
     assert.ok(run.out.includes("✖ the planted last test fails"), tail);
     assert.ok(run.out.includes("planted failure message"), tail);
     assert.ok(/ℹ tests 2\b/.test(run.out), tail);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("npm test prints a red file whole and a green one not at all, and still counts both", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "planted-report-"));
+  try {
+    const planted = (name: string, body: string) => {
+      const file = path.join(dir, `${name}.test.mjs`);
+      writeFileSync(file, `import { describe, test } from "node:test";\nconsole.log("${name} said");\n${body}`);
+      return file;
+    };
+    const green = planted("green", 'test("green passes", () => {});\ntest("green skips", { skip: "why" }, () => {});\n');
+    const red = planted("red", 'describe("group", () => {\n  test("red passes", () => {});\n  test("red fails", () => { throw new Error("planted"); });\n});\n');
+    const run = await npmTest(green, red);
+    assert.equal(run.code, 1, run.out);
+    assert.doesNotMatch(run.out, /green (said|passes|skips)/);
+    for (const shown of ["red said", "✔ red passes", "✖ red fails", "Error: planted"]) assert.ok(run.out.includes(shown), `${shown}\n${run.out}`);
+    assert.ok(failingTestIds(run.out).some((id) => id.endsWith("red.test.mjs › red fails")), run.out);
+    assert.match(run.out, /ℹ tests 4\b[^]*ℹ skipped 1\b/);
+    assert.equal((await npmTest(green)).code, 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
