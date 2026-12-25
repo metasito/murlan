@@ -9,6 +9,8 @@ import { NO_TABLE, opensTable, inviteNavigation, navigationFor, onlineRouteOf, t
 
 function follow(navigation: Navigation): void {
   if (navigation?.kind === "home") goHome();
+  // A table is too much to make in one frame: as a transition it is made in slices, and what lies under it goes on moving.
+  else if (opensTable(navigation)) router[navigation.kind](navigation.to, { inTransition: true });
   else if (navigation) router[navigation.kind](navigation.to);
 }
 

@@ -90,7 +90,7 @@ export type SeatPlaces = readonly (PortraitPlace | null)[];
 export interface Standing {
   mode: HomeMode;
   seats: () => SeatPlaces;
-  /** Everything but the players goes, and then `then`. */
+  /** Everything but the players goes, and `then` opens the table that takes its place. */
   leave: (then: () => void) => void;
 }
 

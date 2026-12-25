@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { standRoom, type SeatPlaces } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -26,31 +25,16 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
   const brings = stands && lying && !reduceMotion;
   useEffect(() => {
     if (!brings) return;
-    let open: (() => void) | null = null;
-    const over = () => {
-      const then = open;
-      open = null;
-      then?.();
-    };
-    const takeAway = standRoom({
+    return standRoom({
       mode,
       seats: () => seats.current,
       leave(then) {
-        open = then;
         setGoing(true);
-        gone.set(
-          withTiming(1, { duration: Motion.duration.tap }, (finished) => {
-            "worklet";
-            if (finished) scheduleOnRN(over);
-          })
-        );
+        gone.set(withTiming(1, { duration: Motion.duration.tap }));
+        // Not after it: a table is made in slices for longer than this takes, and nothing would move meanwhile.
+        then();
       },
     });
-    return () => {
-      takeAway();
-      // Nobody waits for ever for a table whose room went away first.
-      over();
-    };
   }, [brings, gone, mode]);
   const value = useMemo(() => ({ gone, stand: (now: SeatPlaces) => void (seats.current = now) }), [gone]);
   return (

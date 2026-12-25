@@ -28,11 +28,14 @@ export function bringToTable(arrival: TableArrival): void {
   coming = { arrival, at: performance.now() };
 }
 
-/** The table's side: the room it comes out of, or null for one opened by its address, a resume or a rejoin. */
+/** The table's side: the room it comes out of, or null for one opened by its address, a resume or a rejoin. Only read, for a first render may be thrown away and done again; `takeArrival` clears it. */
+export const awaitedArrival = (): TableArrival | null => (coming !== null && performance.now() - coming.at < FRESH_FOR ? coming.arrival : null);
+
+/** The same, once. */
 export function takeArrival(): TableArrival | null {
-  const from = coming;
+  const from = awaitedArrival();
   coming = null;
-  return from !== null && performance.now() - from.at < FRESH_FOR ? from.arrival : null;
+  return from;
 }
 
 export const ARRIVAL_FOR = CAMERA_MS.in;

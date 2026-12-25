@@ -23,7 +23,7 @@ export function LobbyScreen() {
   const startGame = () => {
     toTable(() => {
       setupGame(setup.players, setup.gameMode, setup.matchLength);
-      router.replace("/game");
+      router.replace("/game", { inTransition: true });
     });
   };
 

@@ -31,7 +31,7 @@ import {
 } from "@/components/cardFaceModel";
 import { a11yHidden, a11yState, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { byId, propsEqualExcept } from "@/lib/memo";
-import { fetchPictures } from "@/lib/pictures";
+import { fetchInTurn } from "@/lib/pictures";
 
 // Suit → colour. `Suit` is plural ("spades") while the theme tokens are singular
 // ("spade"), so the mapping has to be explicit. Typed as Record<Suit, string> so
@@ -155,6 +155,7 @@ const deckPictures = (fourColour: boolean) => (fourColour ? FOUR_COLOUR_PICTURES
 const useDeckPictures = () => deckPictures(useTableChoices().fourColourSuits);
 
 const warmed = new Set<boolean>();
+const WARM_AT_ONCE = 6;
 
 /**
  * Fetches the pictures of a deck, the backs and the stock once per session, so
@@ -166,9 +167,13 @@ export function warmCardArt(fourColour: boolean): void {
   if (warmed.has(fourColour)) return;
   warmed.add(fourColour);
   const art = [...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART].map((load) => load());
-  // The web's `Image` draws nothing on its first render for a picture its own loader has not had.
-  fetchPictures(art);
-  Asset.loadAsync(art).catch(() => undefined);
+  if (Platform.OS !== "web") {
+    Asset.loadAsync(art).catch(() => undefined);
+    return;
+  }
+  // The web's `Image` draws nothing on its first render for a picture its own loader has not had. A few at a time: all of them at once hold up a frame.
+  const few = Array.from({ length: Math.ceil(art.length / WARM_AT_ONCE) }, (_, i) => art.slice(i * WARM_AT_ONCE, (i + 1) * WARM_AT_ONCE));
+  void fetchInTurn(few, () => true);
 }
 
 /** Warms the deck in play, and the other one once the player turns to it. */

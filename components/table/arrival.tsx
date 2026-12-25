@@ -1,4 +1,4 @@
-import React, { useState, type ReactNode } from "react";
+import React, { useLayoutEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -6,7 +6,7 @@ import { FRAME_TALL } from "@/components/parts/Frame";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Room } from "@/components/parts/Room";
-import { ARRIVAL_FOR, ARRIVAL_PACE, lookedDown, roomPose, seatPose, tablePose, takeArrival, turnStyle, type PortraitPlace, type TableArrival, written } from "@/components/table/arrivalModel";
+import { ARRIVAL_FOR, ARRIVAL_PACE, lookedDown, roomPose, seatPose, tablePose, takeArrival, awaitedArrival, turnStyle, type PortraitPlace, type TableArrival, written } from "@/components/table/arrivalModel";
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -41,10 +41,8 @@ function arrivalStepper(clock: SharedValue<number>, drawn: SharedValue<number>) 
 /** The way from the room this table was set in, if it opened out of one; the clock runs once, from the first frames drawn. */
 export function useArrival(): Arrival | null {
   const reduceMotion = usePrefersReducedMotion();
-  const [from] = useState(() => {
-    const taken = takeArrival();
-    return reduceMotion ? null : taken;
-  });
+  const [from] = useState(() => (reduceMotion ? null : awaitedArrival()));
+  useLayoutEffect(() => void takeArrival(), []);
   const clock = useOwnedValue(from ? 0 : ARRIVAL_FOR);
   const drawn = useOwnedValue(0);
   const [step] = useState(() => arrivalStepper(clock, drawn));

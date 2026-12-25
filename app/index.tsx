@@ -314,7 +314,7 @@ export default function HomeScreen() {
     returnToTable: () => dive("online", () => router.push("/(online)")),
     resume: () => {
       if (resumeOrDiscard({ resumeGame, resetGame })) {
-        dive("offline", () => router.push("/game"));
+        dive("offline", () => router.push("/game", { inTransition: true }));
         return;
       }
       showNotification({
