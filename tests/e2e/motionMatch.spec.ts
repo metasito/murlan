@@ -6,6 +6,7 @@
 import { test } from "./fixtures";
 import { openApp, startOfflineGame } from "./helpers/navigation";
 import { onShippedMotion, playRounds } from "./helpers/motionPath";
+import { jumpingUnder } from "./helpers/virtualClock";
 
 test("offline vs bots, with motion — the first two deals animate in, and the exchange closes itself", async ({
   page,
@@ -14,7 +15,7 @@ test("offline vs bots, with motion — the first two deals animate in, and the e
 }) => {
   test.setTimeout(2 * 60_000);
   await onShippedMotion(page);
-  await openApp(page, baseURL!);
-  await startOfflineGame(page, { playerCount: 2, gameMode: "free_for_all", format: "match" });
+  await jumpingUnder(page, () => openApp(page, baseURL!), { navigates: true });
+  await jumpingUnder(page, () => startOfflineGame(page, { playerCount: 2, gameMode: "free_for_all", format: "match" }));
   await playRounds(page, 1, 2);
 });

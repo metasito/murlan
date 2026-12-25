@@ -48,10 +48,11 @@ test("a seat that acted restarts the shared clock from the end of its choice", a
   assert.ok(seats.idleSince >= before);
 });
 
-// Every reference to the one-seat driver anywhere under tests/e2e, pinned exactly: bot.ts holds its
+// Every reference to the one-seat driver, or to its held-clock form, anywhere under tests/e2e, pinned exactly: bot.ts holds its
 // definition and `driveSeats`' own call; each other file drives one seat (an import and a call).
 const ONE_SEAT_REFERENCES: Record<string, number> = {
   "helpers/bot.ts": 2,
+  "helpers/heldGame.ts": 3,
   "helpers/motionPath.ts": 1,
   "helpers/offlineRound.ts": 3,
   "iconGlyphs.spec.ts": 2,
@@ -70,7 +71,7 @@ function oneSeatReferences(dir: string): Record<string, number> {
   for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith(".ts")) continue;
     const file = path.join(entry.parentPath, entry.name);
-    const n = fs.readFileSync(file, "utf8").match(/\bdriveGameToCompletion\b/g)?.length ?? 0;
+    const n = fs.readFileSync(file, "utf8").match(/\bdrive(?:GameToCompletion|HeldGame)\b/g)?.length ?? 0;
     if (n > 0) found[path.relative(dir, file).split(path.sep).join("/")] = n;
   }
   return found;

@@ -7,8 +7,10 @@
 // CI hands to a shard (tools/ci/e2e-shard.mjs).
 
 import { test, expect } from "./fixtures";
-import { openApp, startOfflineGame } from "./helpers/navigation";
-import { driveGameToCompletion, untilNextDeal } from "./helpers/bot";
+import { untilNextDeal } from "./helpers/bot";
+import { driveHeldGame } from "./helpers/heldGame";
+import { offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
+import { installVirtualClock, jumpingUnder, waitOnHeldClock } from "./helpers/virtualClock";
 
 const GAME_URL = /\/game/;
 
@@ -18,12 +20,12 @@ test("offline vs bots — a match plays multiple rounds on the table and exercis
   consoleErrors,
 }) => {
   test.setTimeout(5 * 60_000);
-  await openApp(page, baseURL!);
-  await startOfflineGame(page, {
-    playerCount: 2,
-    gameMode: "free_for_all",
-    format: "match", // the lobby's default: first to the target score, rounds separated by a card exchange
-  });
+  await installVirtualClock(page, 6);
+  waitOnHeldClock(page);
+  // Round 1 is one card from its end; `motionMatch.spec.ts` plays one from the lobby's own deal.
+  const oneCardLeft = offlineSave({ seats: 2, target: 7, holding: [["4_clubs"], ["5_hearts", "9_spades"]] });
+  await resumeOnVirtualClock(page, baseURL!, oneCardLeft, undefined, { holdTurn: false });
+  await jumpingUnder(page, () => page.waitForURL(GAME_URL));
   const visited: string[] = [];
   page.on("framenavigated", (frame) => {
     if (frame === page.mainFrame()) visited.push(frame.url());
@@ -36,7 +38,7 @@ test("offline vs bots — a match plays multiple rounds on the table and exercis
   // and then leaves deliberately.
   const ROUNDS_TO_PLAY = 2;
   for (let round = 1; round <= ROUNDS_TO_PLAY; round++) {
-    await driveGameToCompletion(page, {
+    await driveHeldGame(page, {
       isFinished: untilNextDeal(),
       log: (line) =>
         test.info().annotations.push({ type: "move", description: `round ${round}: ${line}` }),
@@ -45,10 +47,12 @@ test("offline vs bots — a match plays multiple rounds on the table and exercis
   }
   expect(visited.filter((url) => !GAME_URL.test(url)), "a round never leaves the table").toEqual([]);
 
-  await page.getByRole("button", { name: "Impostazioni" }).click();
-  await page.getByRole("button", { name: "Lascia la partita" }).click();
-  await page.getByTestId("confirm-accept").click();
-  await page.waitForURL((url) => url.pathname === "/" || url.pathname === "");
+  await jumpingUnder(page, async () => {
+    await page.getByRole("button", { name: "Impostazioni" }).click();
+    await page.getByRole("button", { name: "Lascia la partita" }).click();
+    await page.getByTestId("confirm-accept").click();
+    await page.waitForURL((url) => url.pathname === "/" || url.pathname === "");
+  });
 
   expect(consoleErrors.entries, "no console errors/warnings across the whole match").toEqual([]);
 });
