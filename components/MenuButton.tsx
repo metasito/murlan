@@ -82,7 +82,7 @@ export function MenuButton({
         <>
           {/* The caller builds the icon, so the hide goes on a wrapper. */}
           {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: words * k * LEADING, color: ink }]} numberOfLines={2}>
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2}>
             {label}
           </Text>
         </>
