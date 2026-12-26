@@ -169,7 +169,6 @@ const SIZES = [
 /** The table forces landscape (components/GameTable.tsx): in portrait there is only the prompt to turn the device. */
 const LYING = SIZES.filter((s) => s.width > s.height);
 
-/** One test over `sizes`, side by side, each in a context of its own. */
 function atEverySize(
   title: string,
   sizes: typeof SIZES,

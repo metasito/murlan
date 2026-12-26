@@ -310,7 +310,7 @@ test.describe("arranging your own hand", () => {
               await finger("touchStart", from.x, from.y);
               for (let k = 1; k <= 3; k++) await finger("touchMove", from.x + 3 * k, from.y - 24 * k);
               const up = await held.count().then((n) => n > 0 || held.first().waitFor({ timeout: 1_500 }).then(() => true, () => false));
-              if (!up) failed.push(`card ${i}${chosen ? ", chosen" : ""}, ${down} under its top, ${name}`);
+              if (!up) failed.push(`card ${i}${chosen ? ", chosen" : ""}, ${down} under its top`);
               await finger("touchMove", from.x, from.y);
               await finger("touchEnd");
               await expect(held).toHaveCount(0);
@@ -331,11 +331,13 @@ test.describe("arranging your own hand", () => {
           await expect(held).toHaveCount(1);
           await rowAtRest(page, count - 1);
           const now = await faces();
-          expect(now[0].left, `the hand spreads no further left, ${name}`).toBeGreaterThanOrEqual(rest[0].left - 2);
-          expect(now.at(-1)!.right, `nor right, ${name}`).toBeLessThanOrEqual(rest.at(-1)!.right + 2);
+          expect(now[0].left, "the hand spreads no further left").toBeGreaterThanOrEqual(rest[0].left - 2);
+          expect(now.at(-1)!.right, "nor right").toBeLessThanOrEqual(rest.at(-1)!.right + 2);
         }
         await finger("touchEnd");
         await rowAtRest(page, count);
+      } catch (cause) {
+        throw new Error(`at ${name}`, { cause });
       } finally {
         await context.close();
       }
