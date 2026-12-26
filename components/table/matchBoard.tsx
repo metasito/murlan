@@ -16,7 +16,7 @@ import { roomPose } from "@/components/table/arrivalModel";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
 import { MedalFace, medalPicture } from "./medal";
-import { Colors, Enamel, Font, IconSize, Layer, LastCard, PodiumMetal, TableLook, TeamColor, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TeamColor, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
@@ -162,7 +162,7 @@ function RatingChange({ rating: { delta, rating }, unit: u, ending }: { rating: 
       {delta !== undefined && <TableText testID="match-rating-delta" style={[styles.ratingLine, delta < 0 ? styles.ratingLoss : styles.ratingGain, { fontSize: px.change * u, lineHeight: px.change * u * px.lead }]}>{signed(delta)}</TableText>}
       {rating !== undefined && (
         <View style={[styles.ratingRow, { gap: px.between * u }]}>
-          <Ionicons name="trophy-outline" size={IconSize.s * u} color={PodiumMetal.gold.ink} {...a11yHidden()} />
+          <Ionicons name="trophy-outline" size={IconSize.s * u} color={Colors.text} {...a11yHidden()} />
           <TableText style={[styles.ratingLine, { fontSize: px.value * u, lineHeight: px.value * u * px.lead }]}><RatingCount rating={rating} delta={delta ?? 0} ending={ending} /></TableText>
         </View>
       )}
