@@ -14,8 +14,8 @@ export const EXACT = { animations: "allow", threshold: 0, maxDiffPixels: 0 } as 
 export const LOOK_THRESHOLD = 0.0038;
 
 /**
- * For `test.use` at a spec's top level. Chromium repaints part of a tile over what the tile already holds, as its own timing has
- * it, and a leaning card's edge blended twice moves by up to 23 of 255: every tile is painted whole.
+ * For `test.use` at a spec's top level. A tile Chromium repaints in part can differ from the same tile painted whole, by up to
+ * 23 of 255 along a leaning card's edge, and which of the two a run gets is a matter of timing: every tile is painted whole.
  */
 export const WHOLE_TILES = { launchOptions: { args: ["--disable-partial-raster"] } };
 
