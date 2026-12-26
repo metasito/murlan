@@ -143,13 +143,11 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   });
   useLayoutEffect(() => {
     if (!focused) return;
+    // A way in that home was never told is over.
+    pass.current(null);
+    again.current((now) => (now?.way === "in" ? null : now));
     const mode = takeRise();
-    if (!mode) {
-      // Back before it was ever covered.
-      pass.current(null);
-      again.current((now) => (now?.way === "in" ? null : now));
-      return;
-    }
+    if (!mode) return;
     latest.current(mode);
     if (reduceMotion) return;
     to.set("table");

@@ -14,8 +14,9 @@ appId: "${MAESTRO_APP_ID}"
     arguments:
       AppleLanguages: "(it-IT)"
       AppleLocale: "it_IT"
+# Upright, XCUITest does not see the right half of the screen (#685): what is waited for stands at its left edge.
 - extendedWaitUntil:
-    visible: "Salta il tutorial"
+    visible: "Indietro"
     timeout: 180000
 - takeScreenshot: rotate-1-upright
 - runFlow: _launch.yaml
