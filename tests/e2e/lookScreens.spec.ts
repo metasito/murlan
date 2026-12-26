@@ -3,7 +3,7 @@
 // on a small phone. Re-recorded with look.spec.ts's pictures (docs/agents/suites.md § The approved look).
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { drawTable, EXACT, holdStill, LOOK_THRESHOLD, SEED, SETTLE } from "./helpers/lookPicture";
+import { drawTable, EXACT, holdStill, LOOK_THRESHOLD, SEED, SETTLE, WHOLE_TILES } from "./helpers/lookPicture";
 import { matchLostRatedTable, heldTurnTable, playLowest, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil, takeOver } from "./helpers/virtualClock";
 import { OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../lib/storageKeys";
@@ -26,6 +26,8 @@ const TABLE_SCENES: { name: string; open: Scene; move?: (page: Page) => Promise<
   },
   { name: "board-rated", open: matchLostRatedTable, move: playSq },
 ];
+
+test.use(WHOLE_TILES);
 
 for (const { suffix, viewport, home } of SIZES) {
   test.describe(suffix, () => {
