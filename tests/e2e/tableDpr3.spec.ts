@@ -6,7 +6,7 @@
 // Text is hidden from both: glyphs are hinted per DPR and differ by more than any limit here. So do a
 // card's own numeral and pips at the tip of a curve, so a single point is compared without them, and a
 // line across them with them.
-import type { Browser } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { heldTurnTable, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil } from "./helpers/virtualClock";
@@ -37,6 +37,14 @@ const POINT_DIFF = 40;
 const RUN_DIFF = 12;
 const RUN_LENGTH = 14;
 
+const drawnSharp = (page: Page) =>
+  page.evaluate(() =>
+    ([["table-picture", "/table/sharp/"], ["seat-back", "/cards/large/"], ["card-box", "/cards/large/"]] as const).every(([of, from]) => {
+      const drawn = [...document.querySelectorAll<HTMLElement>(`[data-testid="${of}"]`)];
+      return drawn.length > 0 && drawn.every((el) => (el.querySelector("img")?.src ?? getComputedStyle(el).backgroundImage).includes(from));
+    })
+  );
+
 type Rgba = { width: number; height: number; data: Buffer };
 
 async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: number): Promise<{ whole: Rgba; unmarked: Rgba }> {
@@ -46,6 +54,8 @@ async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: num
     await installVirtualClock(page, SEED);
     await heldTurnTable(page, baseURL);
     await stepUntil(page, () => page.locator(HAND_CARD_BOXES).first().isVisible(), "the viewer's hand");
+    // Soft copies stand until the sharp ones have come, and one that takes its place breaks off a decode: the sharp table is compared.
+    await stepUntil(page, () => drawnSharp(page), "the sharp table, cards and backs");
     await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
     await stepFrames(page, SETTLE, "0");
     expect(await page.evaluate(() => devicePixelRatio)).toBe(deviceScaleFactor);
