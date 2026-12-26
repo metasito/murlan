@@ -11,7 +11,7 @@
 // Only a browser can answer it. `react-test-renderer` never runs flexbox, so a
 // native test can assert the banner's declared `top` and learn nothing about
 // what is underneath it.
-import type { Locator, Page, WebSocketRoute } from "@playwright/test";
+import type { Browser, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { tapPoint } from "./helpers/press";
@@ -139,47 +139,57 @@ async function coveredControls(page: Page): Promise<string[]> {
 
 const boxesOf = async (page: Page) => (await controls(page)).map(({ label, box }) => `${label} ${[box.x, box.y, box.width, box.height].map(Math.round)}`);
 
-const ELSEWHERE: { name: string; open: (page: Page) => Promise<unknown> }[] = [
-  { name: "home", open: (page) => page.goto("/") },
-  { name: "the friends' room", open: (page) => page.goto("/(online)") },
-  { name: "a page", open: (page) => page.goto("/leaderboard") },
-  { name: "the friends", open: (page) => page.goto("/friends") },
-  { name: "the profile", open: (page) => page.goto("/profile") },
-  { name: "an account form", open: (page) => page.goto("/verify-email") },
-  {
-    name: "the settings",
-    open: async (page) => {
-      await page.goto("/");
-      await page.getByRole("button", { name: copy["home.settingsA11yLabel"], exact: true }).click();
-      await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
+type Way = { name: string; open: (page: Page) => Promise<unknown> };
+/** Each part is looked at in a page of its own, all at once: most of it is waiting for a banner to come, to rest and to go. */
+const ELSEWHERE: Way[][] = [
+  [
+    { name: "home", open: (page) => page.goto("/") },
+    { name: "the friends' room", open: (page) => page.goto("/(online)") },
+    {
+      name: "the waiting room",
+      open: async (page) => {
+        await page.goto("/(online)");
+        await page.getByRole("button", { name: copy["onlineLobby.createRoom"], exact: true }).click();
+        await page.getByTestId("room-code").waitFor();
+      },
     },
-  },
-  {
-    name: "a report",
-    open: async (page) => {
-      await page.getByRole("button", { name: copy["settings.reportBug"], exact: true }).click();
-      await page.getByLabel(copy["settings.reportBugFieldA11yLabel"]).fill("Il pulsante per giocare non risponde");
+  ],
+  [
+    { name: "a page", open: (page) => page.goto("/leaderboard") },
+    { name: "the friends", open: (page) => page.goto("/friends") },
+    { name: "the profile", open: (page) => page.goto("/profile") },
+  ],
+  [
+    { name: "an account form", open: (page) => page.goto("/verify-email") },
+    {
+      name: "the settings",
+      open: async (page) => {
+        await page.goto("/");
+        await page.getByRole("button", { name: copy["home.settingsA11yLabel"], exact: true }).click();
+        await page.getByRole("tab", { name: copy["settings.viewHelp"] }).click();
+      },
     },
-  },
-  {
-    name: "the waiting room",
-    open: async (page) => {
-      await page.goto("/(online)");
-      await page.getByRole("button", { name: copy["onlineLobby.createRoom"], exact: true }).click();
-      await page.getByTestId("room-code").waitFor();
+    {
+      name: "a report",
+      open: async (page) => {
+        await page.getByRole("button", { name: copy["settings.reportBug"], exact: true }).click();
+        await page.getByLabel(copy["settings.reportBugFieldA11yLabel"]).fill("Il pulsante per giocare non risponde");
+      },
     },
-  },
+  ],
 ];
 
-test("a banner that comes to home, a room or a page covers no control and moves none", async ({ page, baseURL }) => {
-  test.setTimeout(6 * 60_000);
+/** What a banner covers or moves on each of `places`, in every window. */
+async function displacedIn(browser: Browser, baseURL: string, places: Way[]): Promise<string[]> {
+  const context = await browser.newContext({ locale: "it-IT", reducedMotion: "reduce" });
+  const page = await context.newPage();
   // The server's own frame, from the server's side of the socket: a real request per window would run into its limits.
   const sockets: { live?: WebSocketRoute } = {};
   await page.routeWebSocket(/socket\.io/, (ws) => {
     ws.connectToServer();
     sockets.live = ws;
   });
-  await openApp(page, baseURL!);
+  await openApp(page, baseURL);
   await registerNewAccount(page, uniqueUsername("e2ebanrcv"));
   const failures: string[] = [];
   // It leaves its place before it fades.
@@ -187,7 +197,7 @@ test("a banner that comes to home, a room or a page covers no control and moves 
   // The friends key takes the number of what waits into its name.
   const place = (box: string) => box.slice(box.lastIndexOf(" "));
   let sent = 0;
-  for (const { name, open } of ELSEWHERE) {
+  for (const { name, open } of places) {
     const before: string[][] = [];
     for (const [i, viewport] of VIEWPORTS.entries()) {
       await page.setViewportSize(viewport);
@@ -221,7 +231,14 @@ test("a banner that comes to home, a room or a page covers no control and moves 
     // The next page is read without one.
     await expect(bannerOn(page)).toHaveCSS("opacity", "0", { timeout: 2 * Reading.notice });
   }
-  expect(failures).toEqual([]);
+  await context.close();
+  return failures;
+}
+
+test("a banner that comes to home, a room or a page covers no control and moves none", async ({ browser, baseURL }) => {
+  test.setTimeout(6 * 60_000);
+  const told = await Promise.all(ELSEWHERE.map((places) => displacedIn(browser, baseURL!, places)));
+  expect(told.flat()).toEqual([]);
 });
 
 test("a banner covers no control on the page that raised it, closes at a click and at a touch, and takes no press outside its card", async ({

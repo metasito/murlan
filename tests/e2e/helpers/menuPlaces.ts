@@ -1,5 +1,5 @@
 // Every menu page and sheet, how to come to it with the longest names there are, and what may not happen there.
-// The sweep is split over menuFit.spec.ts and menuHeight.spec.ts, as one file is the least a CI shard can carry.
+// The sweep is split over menuSweep.spec.ts and menuHeight.spec.ts, as one file is the least a CI shard can carry.
 import { expect, test } from "../fixtures";
 import type { Browser, Locator, Page } from "@playwright/test";
 import { stageChrome } from "../../../components/rooms/stageChrome.ts";

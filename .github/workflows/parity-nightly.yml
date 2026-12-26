@@ -75,7 +75,7 @@ jobs:
         timeout-minutes: 15
         env:
           MENUS_IN_EVERY_WINDOW: "1"
-        run: npx playwright test --config tests/e2e/playwright.config.ts --reporter=list --output=tests/e2e/test-results/menus menuFit menuHeight
+        run: npx playwright test --config tests/e2e/playwright.config.ts --reporter=list --output=tests/e2e/test-results/menus menuFit menuHeight menuSweep
 
       - name: Keep the Playwright report
         if: failure() || cancelled()
@@ -102,7 +102,7 @@ jobs:
             echo "Locally:"
             echo '```'
             echo "npx playwright test --config tests/e2e/playwright.parity.config.ts"
-            echo "MENUS_IN_EVERY_WINDOW=1 npx playwright test --config tests/e2e/playwright.config.ts menuFit menuHeight"
+            echo "MENUS_IN_EVERY_WINDOW=1 npx playwright test --config tests/e2e/playwright.config.ts menuFit menuHeight menuSweep"
             echo '```'
           } > parity-failure.md
           title="The nightly pixel specs failed"

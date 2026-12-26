@@ -19,12 +19,10 @@ import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/
 import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
-import { drawnOverlaps } from "./helpers/drawnOverlaps";
-import { button, cutKeys, FINISHED, HOME_PLACES, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep } from "./helpers/menuPlaces";
+import { button, cutKeys, FINISHED, inEveryLanguage, laidOut, SETTLE_CEILING_MS, speak, STATS } from "./helpers/menuPlaces";
 import { windowsOf } from "./helpers/menuWindows";
 import { CARD_BACK_IDS, TABLE_FELT_IDS } from "../../lib/cosmetics.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
-import { it } from "../../locales/it.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -432,18 +430,3 @@ async function drawnFromEnough(page: Page, width: number, height: number, densit
     .poll(async () => (await pictures()).filter(({ has, w }) => has < w * density).map(({ of, has, w }) => `${of} is ${has} wide and drawn over ${Math.round(w * density)}`), { message: `${width}x${height}` })
     .toEqual([]);
 }
-
-sweep("home and the pages of a player", [HOME_PLACES, PLAYER_PLACES]);
-
-test("two things that do touch are told", async ({ page, baseURL }) => {
-  await page.setViewportSize(OPENED_IN);
-  await openApp(page, baseURL!);
-  await page.goto("/lobby?mode=bot");
-  await button(page, it["lobby.start"]).waitFor();
-  await settled(page, SETTLE_CEILING_MS);
-  expect(await drawnOverlaps(page)).toEqual([]);
-  await page.getByTestId("portrait").nth(1).evaluate((el) => (el.style.transform = "translateX(-60px)"));
-  expect((await drawnOverlaps(page)).join()).toContain("picture");
-  await page.getByTestId("portrait").nth(1).evaluate((el) => (el.style.transform = "translate(-144px, 60px)"));
-  expect((await drawnOverlaps(page)).join(), "a portrait over the name under it").toContain('"');
-});
