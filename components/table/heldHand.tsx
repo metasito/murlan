@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withSequence, withTiming } from "react-native-reanimated";
+import { scheduleOnUI } from "react-native-worklets";
 import { between, handShift, heldFan, REST, stayed, stoodIn, type HeldFan } from "@/components/fanGeometry";
 import { keyScale, seatDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
@@ -65,9 +66,16 @@ function useClosingUp(fan: HeldFan, dealing: boolean) {
   }
   // Before the paint, which would otherwise show the hand closed for a frame.
   useLayoutEffect(() => {
+    if (left) closed.set(0);
+  }, [left, closed]);
+  // In the queue each back's animated style takes the new hand up through, and behind it: set from here it would be a step ahead of them on web, and the hand would jump.
+  useEffect(() => {
     if (!left) return;
-    closed.set(0);
-    closed.set(withTiming(1, { duration: motionMs("shift", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
+    const duration = motionMs("shift", reduceMotion);
+    scheduleOnUI(() => {
+      "worklet";
+      closed.value = withTiming(1, { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never });
+    });
   }, [left, reduceMotion, closed]);
   return { left, closed, keys };
 }
