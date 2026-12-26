@@ -45,6 +45,24 @@ const drawnSharp = (page: Page) =>
     })
   );
 
+/**
+ * Chromium shrinks a picture from whichever smaller copy of it is ready, so backs that share one are drawn a few levels
+ * apart by which of them came first. A picture of its own is always shrunk from itself.
+ */
+const ownPictures = (page: Page) =>
+  page.evaluate(async () => {
+    const backs = [...document.querySelectorAll<HTMLElement>('[data-testid="seat-back"]')];
+    await Promise.all(
+      backs.map(async (back, i) => {
+        const shared = getComputedStyle(back).backgroundImage;
+        const url = shared.match(/url\("([^"]+)"\)/)![1];
+        const own = Object.assign(new Image(), { src: `${url}?${i}` });
+        await own.decode();
+        back.style.backgroundImage = shared.replace(url, own.src);
+      })
+    );
+  });
+
 type Rgba = { width: number; height: number; data: Buffer };
 
 async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: number): Promise<{ whole: Rgba; unmarked: Rgba }> {
@@ -57,6 +75,7 @@ async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: num
     // Soft copies stand until the sharp ones have come, and one that takes its place breaks off a decode: the sharp table is compared.
     await stepUntil(page, () => drawnSharp(page), "the sharp table, cards and backs");
     await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
+    await ownPictures(page);
     await stepFrames(page, SETTLE, "0");
     expect(await page.evaluate(() => devicePixelRatio)).toBe(deviceScaleFactor);
     expect(await page.locator('[data-testid="card-marks"]').count(), "the cards' marks are drawn").toBeGreaterThan(0);
