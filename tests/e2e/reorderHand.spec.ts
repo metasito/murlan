@@ -270,13 +270,9 @@ test.describe("arranging your own hand", () => {
   });
 
   // The gesture counted a touch only inside the row's own box, which the arc and a chosen card stand out of.
-  for (const { name, viewport, playOnLeft } of [
-    { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
-    { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
-    { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
-  ])
-    test(`a finger lifts a card from any part of it that shows, chosen or not, and the hand stays as wide while one is out (${name})`, async ({ browser, baseURL }) => {
-      test.setTimeout(150_000);
+  test("a finger lifts a card from any part of it that shows, chosen or not, and the hand stays as wide while one is out, at every size", async ({ browser, baseURL }) => {
+    test.setTimeout(150_000);
+    const lifted = async ({ name, viewport, playOnLeft }: { name: string; viewport: { width: number; height: number }; playOnLeft: boolean }) => {
       const context = await browser.newContext({ viewport, hasTouch: true, locale: "it-IT", reducedMotion: "reduce" });
       try {
         const page = await context.newPage();
@@ -314,7 +310,7 @@ test.describe("arranging your own hand", () => {
               await finger("touchStart", from.x, from.y);
               for (let k = 1; k <= 3; k++) await finger("touchMove", from.x + 3 * k, from.y - 24 * k);
               const up = await held.count().then((n) => n > 0 || held.first().waitFor({ timeout: 1_500 }).then(() => true, () => false));
-              if (!up) failed.push(`card ${i}${chosen ? ", chosen" : ""}, ${down} under its top`);
+              if (!up) failed.push(`card ${i}${chosen ? ", chosen" : ""}, ${down} under its top, ${name}`);
               await finger("touchMove", from.x, from.y);
               await finger("touchEnd");
               await expect(held).toHaveCount(0);
@@ -335,13 +331,21 @@ test.describe("arranging your own hand", () => {
           await expect(held).toHaveCount(1);
           await rowAtRest(page, count - 1);
           const now = await faces();
-          expect(now[0].left, "the hand spreads no further left").toBeGreaterThanOrEqual(rest[0].left - 2);
-          expect(now.at(-1)!.right, "nor right").toBeLessThanOrEqual(rest.at(-1)!.right + 2);
+          expect(now[0].left, `the hand spreads no further left, ${name}`).toBeGreaterThanOrEqual(rest[0].left - 2);
+          expect(now.at(-1)!.right, `nor right, ${name}`).toBeLessThanOrEqual(rest.at(-1)!.right + 2);
         }
         await finger("touchEnd");
         await rowAtRest(page, count);
       } finally {
         await context.close();
       }
-    });
+    };
+    await Promise.all(
+      [
+        { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
+        { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
+        { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
+      ].map(lifted)
+    );
+  });
 });
