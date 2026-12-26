@@ -523,9 +523,9 @@ const ON_TABLE: Record<string, Backdrop> = {
   "components/table/matchBoard.tsx:styles.gain": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.nothing": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.quiet": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.ratingLine": ROOMS,
-  "components/table/matchBoard.tsx:styles.ratingGain": ROOMS,
-  "components/table/matchBoard.tsx:styles.ratingLoss": ROOMS,
+  "components/table/matchBoard.tsx:styles.ratingLine": ONLINE_ROOMS,
+  "components/table/matchBoard.tsx:styles.ratingGain": ONLINE_ROOMS,
+  "components/table/matchBoard.tsx:styles.ratingLoss": ONLINE_ROOMS,
   "components/table/matchBoard.tsx:styles.ink": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.votedInk": SCORE_PILL,
   "components/table/matchBoard.tsx:styles.title": ROOMS,
@@ -547,7 +547,7 @@ const ON_TABLE: Record<string, Backdrop> = {
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
 const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel", "components/table/actions.tsx:styles.shutLabel"]);
 /** Words of display size, which WCAG holds to the large-text bar. */
-const LARGE = new Set(["components/table/clothWord.tsx:styles.mine", "components/table/clothWord.tsx:styles.theirs", "components/table/matchBoard.tsx:styles.title", "components/table/matchBoard.tsx:styles.sub", "components/table/matchBoard.tsx:styles.ratingLine", "components/table/matchBoard.tsx:styles.ratingGain", "components/table/matchBoard.tsx:styles.ratingLoss"]);
+const LARGE = new Set(["components/table/clothWord.tsx:styles.mine", "components/table/clothWord.tsx:styles.theirs", "components/table/matchBoard.tsx:styles.title", "components/table/matchBoard.tsx:styles.sub", "components/table/matchBoard.tsx:styles.ratingGain", "components/table/matchBoard.tsx:styles.ratingLoss"]);
 
 test("every <TableText> style is one this audit can follow to a sheet the modules made", () => {
   assert.deepEqual(FOUND.unread.map((u) => u.text), [], "a style the audit cannot read passes it by not looking: name it through a StyleSheet entry");

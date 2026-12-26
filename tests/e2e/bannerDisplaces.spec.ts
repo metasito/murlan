@@ -181,7 +181,7 @@ const ELSEWHERE: Way[][] = [
 
 /** What a banner covers or moves on each of `places`, in every window. */
 async function displacedIn(browser: Browser, baseURL: string, places: Way[]): Promise<string[]> {
-  const context = await browser.newContext({ locale: "it-IT", reducedMotion: "reduce" });
+  const context = await browser.newContext({ locale: "it-IT" });
   const page = await context.newPage();
   // The server's own frame, from the server's side of the socket: a real request per window would run into its limits.
   const sockets: { live?: WebSocketRoute } = {};

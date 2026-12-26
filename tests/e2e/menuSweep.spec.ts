@@ -7,6 +7,8 @@ import { drawnOverlaps } from "./helpers/drawnOverlaps";
 import { button, HOME_PLACES, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, sweep } from "./helpers/menuPlaces";
 import { it } from "../../locales/it.ts";
 
+test.use({ reducedMotion: "reduce" });
+
 sweep("home and the pages of a player", [HOME_PLACES, PLAYER_PLACES]);
 
 test("two things that do touch are told", async ({ page, baseURL }) => {
