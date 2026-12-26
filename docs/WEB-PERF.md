@@ -60,8 +60,6 @@ its own, so neither the census nor the trace runs inside `round-4x`.
 A production export carries no `murlanTrace`, so under `PERF_URL` the render counter's own check
 (the planted loop) skips.
 
-and under `PERF_SKIA=1` two more, `idle-dpr3` and `turn-dpr3` (§ The Skia felt at 3x).
-
 `deal` records for three seconds from the click that starts the game, which is
 the burst worth measuring: every card in the hand animates in at once. `idle`
 records a settled table as the control — the difference between the two is the
@@ -104,18 +102,14 @@ refuses to publish a number unless the hand's order actually changed.
 | `domNodes` | elements in the document |
 | `taskMsPerS`, `scriptMsPerS` | main-thread and script milliseconds a second, CDP's `Performance.getMetrics` `TaskDuration` and `ScriptDuration` |
 | `styleMsPerS`, `layoutMsPerS` | of `taskMsPerS`, style recalculation and layout, `RecalcStyleDuration` and `LayoutDuration`; what is left of the task time is paint, compositing, garbage collection and the rest, which these metrics do not split |
-| `feltFps`, `particlesFps` | `PERF_SKIA` only: frames a second the Skia felt's and the motes' canvas drew in (`tests/e2e/helpers/renderCounters.ts`) |
-| `cardStylesPerS` | `PERF_SKIA` only: style writes a second inside cards' own views |
-| `felts` | `PERF_SKIA` only: which felt the trace saw draw through the window |
-| `feltKs` | `PERF_SKIA` only: the k the Skia felt reported drawing at through the window (`feltK` in `lib/e2eTrace.ts`) |
 | `load` | the one-minute load average when the line was printed (rule 51) |
 
 `turn-4x` is the 2.5 s after the viewer's seeded lead on the `idle-4x` table: the throw, its
-landing, the lamp's glide to the next seat and the bots behind it.
+landing and the bots behind it.
 
-`PERF_SKIA=1 npm run perf:web` records the Skia felt instead of the fallback. This browser draws
-WebGL on SwiftShader, where the table keeps its fallback felt (`drawsOnGpu`,
-`components/table/drawsOnGpu.ts`), and only an e2e build lets a spec ask for Skia anyway, so this
+**The Skia felt is gone since ADR-0024, and `PERF_SKIA` and its cases with it**; what
+follows describes the figures recorded before it. `PERF_SKIA=1 npm run perf:web` recorded the Skia felt
+instead of the fallback. This browser draws WebGL on SwiftShader, where the table kept its fallback felt, and only an e2e build lets a spec ask for Skia anyway, so this
 mode runs against the e2e build, never `PERF_URL`, and fails a window whose trace saw any felt but
 Skia's. It records at device pixel ratio 1: at 3 SwiftShader draws the Skia table at about four
 frames a second, under every window's floor, and `drag` holds a floor of its own at 1
@@ -167,7 +161,7 @@ remaining 632 (64%) is paint, layerization and compositing, garbage collection a
 `Performance.getMetrics` does not split (a trace does: § What a round's time is spent on). `turn-4x` splits 406 script, 176 style, 9 layout and 402
 the rest; the settled `idle-4x` 136, 165, 2 and 517. So the round is not mostly script, and moving
 JavaScript off the interaction path would reach about a quarter of it; style and the unsplit
-paint and compositing share are the larger part. At rest the research case `bisect` says which
+paint and compositing share are the larger part. At rest the research case `bisect`, gone with the ambient groups, said which
 ambient group pays: in this run, switching the gloss's animations off alone (330 elements) took a
 settled 1x table's main thread from 141 to 2 ms a second.
 
@@ -225,7 +219,7 @@ These rounds predate #2192, whose held hands replaced the fans and their gloss w
 transforms. Its 162 transformed elements are not compositor layers. A census takes 58 to 75 ms of
 the page at 4x.
 
-**Which suspect owns how much.** `PERF_HIDE=<suspect>` hides one suspect with `display: none` in
+**Which suspect owns how much.** `PERF_HIDE=<suspect>` (`fans` or `control`; the gloss and the motes are gone) hides one suspect with `display: none` in
 every other 10 s window of `round-4x`, so both kinds of window share one round and one machine
 load, and prints `round-4x-ablation`. `PERF_HIDE=control` hides nothing and reads the design's own
 bias. The first window is always a hidden one and holds the deal. `display: none` takes away the
@@ -304,6 +298,8 @@ settled tables above sit at 1,020 to 1,363.
 - **First load:** 957.2 KB of gzipped JS in three files (Metro's runtime, a 1.5 KB common chunk, the
   entry; 951.1 KB when it was one file, before main's #2236), against `bundle-budget.mjs`'s 965 KB (7.8 KB
   headroom); deferred JS 159.9 KB in five files. § Zod in the client has what moved it.
+  With Italian and Albanian downloaded when chosen (`shared/catalogs.web.ts`), 916.9 KB against 951.4 KB
+  for the tree before it, and the ceiling 930 KB; whoever plays in one of the two downloads 19 KB more.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
@@ -351,7 +347,7 @@ Two things worth carrying forward:
 ### The Skia felt
 
 `PERF_SKIA=1` against an e2e build where the felt redraws once its light has moved half a design point
-(`FELT_STEP`, `components/table/lampRig.ts`), 874x402, DPR 1, motion on, 2026-11-07, the median of three runs at
+(`FELT_STEP`, `lampRig.ts`), 874x402, DPR 1, motion on, 2026-11-07, the median of three runs at
 load average 1.2 to 4.2. SwiftShader draws the felt on the CPU, so read these against each other and
 against a run of another build on the same machine, never as a phone's. They are not comparable with
 the baseline above: a different build, felt and pixel ratio, and the counters and trace running.
@@ -372,8 +368,8 @@ every second.
 
 `records the Skia felt past its cap` runs under `PERF_SKIA=1` alone, at device pixel ratio 3 and
 874x402, unthrottled, on the seeded table of `idle-4x`. The case reads the k the Skia felt itself
-draws at (`dpr · min(sx, sy)` in `components/table/feltCanvas.tsx`, reported to the trace as
-`feltK`) and fails unless it passes `FELT_K_CAP` (2.5, `components/table/feltShader.ts`); it
+draws at (`dpr · min(sx, sy)` in the felt's canvas, reported to the trace as
+`feltK`) and fails unless it passes `FELT_K_CAP` (2.5); it
 confirms the lead left the hand before the turn window and checks the hand counts after. It prints
 `idle-dpr3`, the seeded table at rest, and `turn-dpr3`, the 2.5 s after the seeded lead. **SwiftShader rasterises on the CPU: these figures compare runs of
 this case with each other, never with a phone's GPU.** Three runs of `6f60f0fc` plus this case,
@@ -477,7 +473,7 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 | Candidate | Probe | Measured | Verdict |
 |---|---|---|---|
 | Reanimated `insertRule` | `PERF_URL=http://127.0.0.1:<port> npx playwright test --config tests/e2e/playwright.perf.config.ts -g insertRule --workers=1` against a production export (`node scripts/e2e-server.mjs --play`); counts only inserts into the `ReanimatedCSSStyleTag` sheet, and fails if no `@keyframes` reached it | 485 inserts, all `@keyframes`, each name once, 455 deletes, 14.7 ms/s of insertRule's own time (~9 ms each at 4x), 1.5% of the round's ~990 ms/s; an earlier run counting every sheet read 14.2 and 15.7 ms/s, so the time sits in Reanimated's sheet. A `replaceSync` or `textContent` write would not be seen | no change |
-| Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 18.6 s mono, 3.6 MB; each music loop 27.4 s stereo, 10.5 MB; `RESIDENT_TRACKS` = 2 (`lib/device/audioEngine.ts:14`) keeps two, 21.0 MB; 24.6 MB in all | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
+| Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 26.0 s mono, 5.0 MB; the music loops 40 s and 60 s stereo, 15.4 and 23.0 MB; the engines keep only the one that plays, so 20.4 MB resting on the menu, 28.0 MB at the table and 43.4 MB while the two cross | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
 | Particle buffers | none yet: native only; the device probe is #2255 | `PARTICLE_BUDGET` = 200 (`components/table/particles.ts:34`) slots in each of the three buffers (`components/table/particleLayer.tsx:204`, `:211`, `:217`): 3 x 200 = 600 callbacks each time the buffers are filled; how often that is on a device is what #2255 measures | undecided: #2255 |
 | Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 7 to 9 us, p95 12 to 18 us a `game:state` frame at full speed | no change |
 | Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 7.3 KB, p95 9.7 KB, largest 11.0 KB over 2,667 moves of three matches; the move log (at most 9.5 KB, 99 moves) restarts each deal, so the row does not grow with the match | no change |

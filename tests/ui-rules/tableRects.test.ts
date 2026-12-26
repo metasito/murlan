@@ -6,15 +6,14 @@ import assert from "node:assert/strict";
 import { ALL_CAPTURE_STATES } from "../../lib/captureStates.ts";
 import { SUPPORTED_LOCALES } from "../../shared/i18n.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
-import { brokenRules, intersects, RECT_NAMES, TABLE_RULES, tableRects, type SeatBadgeState, type TableState } from "../../components/tableRects.ts";
+import { brokenRules, crowded, DRAWN_NAMES, intersects, RECT_NAMES, TABLE_RULES, tableRects, type TableState } from "../../components/tableRects.ts";
+import { transportSize } from "../../components/replayDock.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
-import { SEAT_BADGE_SLOT_W } from "../../components/seatLayout.ts";
-import { noticeWidth } from "../../components/table/noticeWidth.ts";
-import { TEXT_METRICS } from "../../components/table/textMetrics.generated.ts";
+import type { SeatMarkState } from "../../components/table/seatWords.ts";
 import type { NoticeContent } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { INSETS } from "../helpers/tableMatrix.ts";
-import { capturedTable, comboScene, exchangeScenes, scoreWords, TABLETS, turnScenes } from "../helpers/tableScenes.ts";
+import { capturedTable, EXCHANGES, LINK_SCENES, scoreWords, TABLETS } from "../helpers/tableScenes.ts";
 
 const VIEWPORTS = [...PHONES, ...TABLETS];
 
@@ -25,16 +24,19 @@ const LONGEST_BOT = longest(captured().flatMap((s) => s.game.players.map((p) => 
 const FULL = { top: { name: LONGEST_BOT, cards: 13 }, left: { name: LONGEST_BOT, cards: 13 }, right: { name: LONGEST_BOT, cards: 13 } };
 const EXTREMES: Omit<TableState, "chips">[] = [];
 for (const hand of [0, 1, 13, 18])
-  for (const pile of [0, 1, 5, 12, 13]) EXTREMES.push({ seats: FULL, hand: { cards: hand, onTurn: true, faceDown: false }, pile });
+  for (const pile of [0, 1, 5, 12, 13])
+    for (const pileFrom of pile === 0 ? (["bottom"] as const) : (["bottom", "left", "right"] as const)) EXTREMES.push({ seats: FULL, hand: { cards: hand, onTurn: true, faceDown: false }, pile, pileFrom });
 /** The widest name an account may take, on the move. */
 const LONGEST_USERNAME = "W".repeat(USERNAME_MAX);
 /** A score of three digits, at the place English spells widest. */
 const LONGEST_SCORE = { total: 100, target: 101, place: 2 } as const;
 /** The exchange is announced over a fresh deal: every seat full, the pile empty. */
 const DEALT: Omit<TableState, "chips"> = { seats: FULL, hand: { cards: 13, onTurn: true, faceDown: false }, pile: 0 };
-/** Every online seat's badge, the countdown at its widest: the server's default grace is 60 seconds. */
-const BADGES: readonly SeatBadgeState[] = [{ kind: "vacated" }, { kind: "reconnecting", seconds: 60 }];
-const badgedSeats = (badge: SeatBadgeState): TableState["seats"] => ({ top: { ...FULL.top, badge }, left: { ...FULL.left, badge }, right: { ...FULL.right, badge } });
+/** Every seat's mark. */
+const BADGES: readonly SeatMarkState[] = [{ kind: "passed" }, { kind: "away" }];
+const badgedSeats = (badge: SeatMarkState): TableState["seats"] => ({ top: { ...FULL.top, badge }, left: { ...FULL.left, badge }, right: { ...FULL.right, badge } });
+/** More than a table shows, where one seat at a time is on move. */
+const RAISED: TableState["seats"] = { top: { ...FULL.top, onTurn: true }, left: { ...FULL.left, onTurn: true }, right: { ...FULL.right, onTurn: true } };
 
 /** A pill's content as the keys and slots it reads, the opponent's name as `⟨name⟩`. */
 const tagOf = (content: NoticeContent) =>
@@ -46,33 +48,28 @@ const tagOf = (content: NoticeContent) =>
 const seatsOf = (seats: TableState["seats"]) =>
   (["left", "top", "right"] as const).map((dir) => (seats[dir] ? `${seats[dir].cards} ${seats[dir].name}` : "empty")).join(" / ");
 
-interface Case { label: string; width: number; height: number; insets: EdgeInsets; locale: (typeof SUPPORTED_LOCALES)[number]; state: TableState }
+interface Case { label: string; width: number; height: number; insets: EdgeInsets; reactions: boolean; locale: (typeof SUPPORTED_LOCALES)[number]; state: TableState }
 
 function* cases(): Generator<Case> {
   const states = captured();
   for (const vp of VIEWPORTS)
     for (const [inset, insets] of Object.entries(INSETS))
       for (const locale of SUPPORTED_LOCALES) {
-        const score = scoreWords(locale, vp, LONGEST_SCORE);
+        const reactions = locale !== "en";
+        const score = scoreWords(locale, { ...vp, insets, reactions }, LONGEST_SCORE);
         const at = (scene: string, state: TableState): Case => ({
-          label: `${vp.name} (${vp.width}x${vp.height}), ${inset}, ${locale}, ${scene}, seats ${seatsOf(state.seats)}, hand ${state.hand.cards}, pile ${state.pile}, combo ${tagOf(state.chips.combo)}, turn ${tagOf(state.chips.turn)}`,
+          label: `${vp.name} (${vp.width}x${vp.height}), ${inset}, ${locale}${reactions ? ", reactions" : ""}, ${scene}, seats ${seatsOf(state.seats)}, hand ${state.hand.cards}, pile ${state.pile} from ${state.pileFrom}, turn ${tagOf(state.chips.turn)}`,
           ...vp,
           insets,
+          reactions,
           locale,
           state: { ...state, chips: { ...state.chips, score } },
         });
-        for (const s of states) {
-          const name = longest(s.game.players.map((p) => p.name));
-          const combo = comboScene(s.game.lastPlayedCombination, { you: false, name });
-          for (const turn of turnScenes(name)) yield at(s.id, { ...s.base, chips: { combo, turn: turn.turn } });
-        }
-        const [onMove] = turnScenes(LONGEST_BOT).filter((t) => t.name.includes("turnOf"));
-        const empty = comboScene(null, { you: false, name: LONGEST_BOT });
-        for (const base of EXTREMES) yield at("extreme", { ...base, chips: { combo: empty, turn: onMove.turn } });
-        const [onMoveLong] = turnScenes(LONGEST_USERNAME).filter((t) => t.name.includes("turnOf"));
-        yield at("longest username", { ...DEALT, chips: { combo: empty, turn: onMoveLong.turn } });
-        for (const scene of exchangeScenes(LONGEST_BOT, undefined, locale)) yield at(`exchange ${scene.name}`, { ...DEALT, chips: { combo: scene.combo, turn: scene.turn, note: scene.note ?? undefined } });
-        for (const badge of BADGES) yield at(`badged ${badge.kind}`, { ...DEALT, seats: badgedSeats(badge), chips: { combo: empty, turn: onMove.turn } });
+        for (const s of states) for (const { turn } of [{ turn: [] }, ...LINK_SCENES]) yield at(s.id, { ...s.base, chips: { turn } });
+        for (const base of EXTREMES) yield at("extreme", { ...base, chips: { turn: [] } });
+        for (const exchange of EXCHANGES) yield at(`exchange ${exchange}`, { ...DEALT, exchange, chips: { turn: [] } });
+        yield at("hands held up", { ...DEALT, seats: RAISED, chips: { turn: [] } });
+        for (const badge of BADGES) yield at(`badged ${badge.kind}`, { ...DEALT, seats: badgedSeats(badge), chips: { turn: [] } });
       }
 }
 
@@ -101,7 +98,7 @@ describe("the table keeps its rules", () => {
     assert.deepEqual(new Set(all.map((c) => `${c.width}x${c.height}`)), new Set(VIEWPORTS.map((v) => `${v.width}x${v.height}`)));
     assert.ok(captured().length >= 13, "the capture list shrank");
     const seen = new Set<string>();
-    for (const c of all.slice(0, 400)) for (const name of RECT_NAMES) if (tableRects(c).rects[name]) seen.add(name);
+    for (const c of all.slice(0, 2000)) for (const name of RECT_NAMES) if (tableRects(c).rects[name]) seen.add(name);
     assert.deepEqual([...seen].sort(), [...RECT_NAMES].sort());
   });
 
@@ -131,21 +128,86 @@ describe("the table keeps its rules", () => {
   });
 });
 
+/** Every window a table is looked at on, small phone to desktop. */
+const LOOKED_AT = [[568, 320], [640, 360], [667, 375], [740, 360], [844, 390], [932, 430], [1024, 768], [1180, 820], [1440, 900]] as const;
+/** The fullest each seat gets: the longest name with a hand, with a last card, with each mark, and gone out, a partner too. */
+const SEATED = [undefined, ...BADGES].flatMap((badge) => [false, true].map((partner) => ({ name: "Massimiliano_Ferr_87", cards: badge ? 1 : 13, badge, partner, onTurn: !badge })));
+
+test("nothing on the table stands on anything else: every two things drawn are clear of each other, of the rim and of the glass", () => {
+  const near: string[] = [];
+  const seen = new Set<string>();
+  let looked = 0;
+  for (const [width, height] of LOOKED_AT)
+    for (const [inset, insets] of Object.entries(INSETS))
+      for (const locale of SUPPORTED_LOCALES)
+        for (const online of [true, false]) {
+          const at = { width, height, insets, locale, playOnLeft: online, reactions: online };
+          const score = scoreWords(locale, at, LONGEST_SCORE);
+          const played = [{ turn: [] }, { turn: [], refused: true }, ...LINK_SCENES];
+          const asked = EXCHANGES.map((exchange) => ({ turn: [], exchange }));
+          for (const who of SEATED)
+            for (const [pile, pileFrom] of [[0, "bottom"], [5, "left"], [5, "right"], [13, "right"]] as const)
+              for (const { turn, exchange, refused } of (pile === 0 ? [...played, ...asked] : played) as { turn: NoticeContent; exchange?: TableState["exchange"]; refused?: boolean }[]) {
+                looked++;
+                const table = tableRects({ ...at, state: { seats: { top: who, left: who, right: who }, hand: { cards: 13, onTurn: true, faceDown: false }, pile, pileFrom, refused, exchange, chips: { turn, score } } });
+                for (const name of DRAWN_NAMES) if (table.drawn[name]) seen.add(name);
+                for (const what of crowded(table)) {
+                  const said = `${width}x${height} ${inset} ${locale}${online ? "" : " offline"}, ${who.badge?.kind ?? "seated"} ${who.cards}, pile ${pile} from ${pileFrom}, turn ${refused ? "refused" : (exchange ?? tagOf(turn))}: ${what}`;
+                  near.push(said);
+                }
+              }
+        }
+  assert.ok(looked > 10_000, `only ${looked} tables`);
+  assert.deepEqual(DRAWN_NAMES.filter((name) => !seen.has(name) && !name.endsWith("Watched")), [], "never drawn");
+  assert.deepEqual(near.slice(0, 20), [], `${near.length} too near`);
+});
+
+test("a table that is watched keeps the seat in the viewer's place clear of the seat over it, its own words and the hand, over the replay's bar too", () => {
+  const near: string[] = [];
+  const seen = new Set<string>();
+  for (const [width, height] of LOOKED_AT)
+    for (const dock of [0, transportSize({ width, height, bottom: 0, right: 0 }).h])
+      for (const [inset, insets] of Object.entries(INSETS))
+        for (const locale of SUPPORTED_LOCALES)
+          for (const playOnLeft of [false, true])
+            for (const badge of [undefined, ...BADGES])
+              for (const cards of [1, 13, 18]) {
+                const who = { name: LONGEST_BOT, cards: 13, badge };
+                const table = tableRects({
+                  width, height: height - dock, insets: dock ? { ...insets, bottom: 0 } : insets, locale, playOnLeft,
+                  state: { seats: { top: who, left: who, right: who }, hand: { cards, onTurn: false, faceDown: true }, watched: { name: LONGEST_BOT, badge }, pile: 0, chips: { turn: [] } },
+                });
+                for (const name of DRAWN_NAMES) if (table.drawn[name]) seen.add(name);
+                for (const what of crowded(table).filter((what) => what.includes("Watched"))) near.push(`${width}x${height} ${inset} ${locale}${dock ? " replay" : ""}${playOnLeft ? " left" : ""}, ${badge?.kind ?? "seated"} ${cards}: ${what}`);
+              }
+  assert.deepEqual(DRAWN_NAMES.filter((name) => name.endsWith("Watched") && !seen.has(name)), [], "never drawn");
+  assert.deepEqual(near.slice(0, 20), [], `${near.length} too near`);
+});
+
+test("two things too near are said, whichever they are, and the rim and the glass too", () => {
+  const box = (x: number, y: number) => ({ x, y, w: 20, h: 20 });
+  const table = { rim: { x: 100, y: 60, w: 200, h: 200 }, safe: { x: 0, y: 0, w: 400, h: 300 } };
+  assert.deepEqual(crowded({ ...table, drawn: { menuKey: box(4, 4), score: box(30, 4), figureLeft: box(74, 90) } }), []);
+  assert.deepEqual(crowded({ ...table, drawn: { menuKey: box(3, 4), score: box(28, 4) } }), ["menuKey is off the edge by 3.0", "menuKey is off score by 5.0"]);
+  assert.deepEqual(crowded({ ...table, drawn: { figureLeft: box(75, 90) } }), ["figureLeft is off the rim by 5.0"]);
+});
+
 describe("the rules see what they are for", () => {
   const tablet = { width: TABLETS[0].width, height: TABLETS[0].height, insets: INSETS["0/0"], locale: "it" as const };
   const state: TableState = {
     seats: FULL,
     hand: { cards: 13, onTurn: true, faceDown: false },
     pile: 5,
-    chips: { combo: [{ runs: [{ run: "text:gameShared.emptyTable" }] }], turn: [], note: [{ runs: [{ run: "text:exchange.pillNothing" }] }] },
+    chips: { turn: [] },
   };
-  const solved = () => tableRects({ ...tablet, state });
+  const solved = () => tableRects({ ...tablet, reactions: true, state });
 
   test("a clean table is clean, and every rule names rects that exist", () => {
     const t = solved();
-    const badged = tableRects({ ...tablet, state: { ...state, seats: badgedSeats(BADGES[0]) } });
+    const badged = tableRects({ ...tablet, state: { ...state, seats: badgedSeats(BADGES[0]), chips: { turn: LINK_SCENES[0].turn } } });
+    const slabbed = tableRects({ ...tablet, state: { ...state, exchange: "pass" } });
     assert.deepEqual(brokenRules(t), []);
-    for (const name of new Set([...TABLE_RULES.inside, ...TABLE_RULES.apart.flat()])) assert.ok(t.rects[name] ?? badged.rects[name], name);
+    for (const name of new Set([...TABLE_RULES.inside, ...TABLE_RULES.apart.flat()])) assert.ok(t.rects[name] ?? badged.rects[name] ?? slabbed.rects[name], name);
   });
 
   test("play on the left swaps PASSA's and GIOCA's rects, and the table still keeps its rules", () => {
@@ -185,63 +247,32 @@ describe("the rules see what they are for", () => {
     assert.equal(intersects(a, { x: 9.9, y: 0, w: 10, h: 10 }), true);
   });
 
-  test("a chip too wide for its row is an overlap, and a note cut is named", () => {
-    const sentence = { runs: [{ run: "text:exchange.pileGives", slots: ["w".repeat(30), "w".repeat(30), "w".repeat(30)] }] };
-    const empty = { runs: [{ run: "text:gameShared.emptyTable" }] };
-    const choice = { runs: [{ run: "text:exchange.watching", slots: ["w".repeat(30), "w".repeat(30)] }] };
-    const long = turnScenes("w".repeat(30)).find((s) => s.name.includes("turnOf"))!.turn;
-    const named = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: long } } });
-    assert.deepEqual(brokenRules(named), [], "a turn chip is held to its band whatever it holds");
-    const cut = tableRects({ ...tablet, state: { ...state, chips: { combo: Array(40).fill(empty), turn: [] } } });
-    assert.ok(brokenRules(cut).includes("hudCombo cuts its words"), brokenRules(cut).join("; "));
-    const noteCut = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: [], note: [sentence, sentence, sentence, sentence] } } });
-    assert.ok(brokenRules(noteCut).includes("pileNote cuts its words"), brokenRules(noteCut).join("; "));
-    const asked = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: [{ dot: true }, choice, choice, { runtime: "strong" }] } } });
-    assert.ok(brokenRules(asked).includes("hudTurn cuts its words"), brokenRules(asked).join("; "));
-    const t = tableRects({ ...tablet, state: { ...state, chips: { combo: [], turn: long } } });
-    const combo = t.rects.hudCombo ?? { x: 0, y: t.rects.hudTurn!.y, w: 0, h: t.rects.hudTurn!.h };
-    t.rects.hudCombo = { ...combo, w: t.rects.hudTurn!.x + 1 - combo.x };
-    assert.ok(brokenRules(t).some((m) => m.startsWith("hudCombo overlaps")), brokenRules(t).join("; "));
+  test("a sentence keeps to its room whatever it holds, and a slab that meets it is an overlap", () => {
+    const long: NoticeContent = [{ runs: [{ run: "text:onlineGame.backOnline" }] }, { runs: [{ run: "text:onlineGame.backOnline" }] }, { runs: [{ run: "text:onlineGame.backOnline" }] }];
+    const t = tableRects({ ...tablet, state: { ...state, pile: 0, exchange: "ask", chips: { turn: long } } });
+    assert.deepEqual(brokenRules(t), []);
+    assert.deepEqual(t.rects.hudTurn, t.layout.sentence, "a long sentence leaves the room");
+    assert.equal(solved().rects.hudTurn, null, "a table with nothing to say draws a plate");
+    t.rects.slab = { ...t.rects.hudTurn!, x: t.rects.hudTurn!.x + t.rects.hudTurn!.w - 1 };
+    assert.ok(brokenRules(t).some((m) => m.includes("hudTurn overlaps slab")), brokenRules(t).join("; "));
   });
 });
 
-describe("a seat's badge is drawn whole", () => {
+describe("a seat's mark is drawn whole", () => {
   const cases = VIEWPORTS.flatMap((vp) => SUPPORTED_LOCALES.flatMap((locale) => BADGES.map((badge) => ({ vp, locale, badge }))));
-  const solve = (c: (typeof cases)[number], seconds = 60) =>
-    tableRects({ ...c.vp, insets: INSETS["0/0"], locale: c.locale, state: { ...DEALT, seats: badgedSeats(c.badge.kind === "reconnecting" ? { kind: "reconnecting", seconds } : c.badge), chips: { combo: [], turn: [] } } });
+  const solve = (c: (typeof cases)[number]) =>
+    tableRects({ ...c.vp, insets: INSETS["0/0"], locale: c.locale, state: { ...DEALT, seats: badgedSeats(c.badge), chips: { turn: [] } } });
 
-  test("its strip is wider than the widest badge, so no seat's is cut at a label's width", () => {
+  test("under every seat, in every language", () => {
     for (const c of cases)
-      for (const name of ["badgeTop", "badgeLeft", "badgeRight"] as const) {
-        const t = solve(c);
-        assert.ok(t.rects[name]!.w <= SEAT_BADGE_SLOT_W * t.layout.scale, `${c.vp.name}, ${c.locale}, ${c.badge.kind}: ${name} ${t.rects[name]!.w} wide`);
-        assert.equal(t.capped[name], undefined, `${name} is held to a width`);
-      }
+      for (const name of ["badgeTop", "badgeLeft", "badgeRight"] as const) assert.ok(!solve(c).capped[name] || solve(c).overcount[name]! > 0, `${c.vp.name}, ${c.locale}, ${c.badge.kind}: ${name} is cut`);
   });
 
-  test("a username of thirty letters is cut short of everything beside its badge", () => {
-    for (const c of cases.filter((x) => x.badge.kind === "vacated")) {
-      const t = tableRects({ ...c.vp, insets: INSETS["0/0"], locale: c.locale, state: { ...DEALT, seats: { top: { ...FULL.top, name: LONGEST_USERNAME, badge: c.badge }, left: { ...FULL.left, name: LONGEST_USERNAME, badge: c.badge }, right: { ...FULL.right, name: LONGEST_USERNAME, badge: c.badge } }, chips: { combo: [], turn: [] } } });
-      for (const name of ["badgeTop", "badgeLeft", "badgeRight"] as const) {
-        assert.ok(t.rects[name]!.w <= SEAT_BADGE_SLOT_W * t.layout.scale + 1e-6, `${c.vp.name}, ${c.locale}: ${name} is ${t.rects[name]!.w} wide`);
-        assert.equal(t.capped[name], undefined, `${c.vp.name}, ${c.locale}: ${name} is held to its room's edge, not cut to fit it`);
-      }
-      assert.deepEqual(brokenRules(t).filter((rule) => rule.includes("badge")), [], `${c.vp.name}, ${c.locale}: a cut badge touches something`);
-    }
-  });
-
-  test("a countdown is priced at its widest digits, since the face sets none tabular", () => {
-    const face = TEXT_METRICS.faces.bold;
-    assert.notEqual(new Set(Object.values(face.tabularDigits)).size, 1, "the face now sets tabular digits: price the digit, not the widest");
-    for (const c of cases.filter((x) => x.badge.kind === "reconnecting")) {
-      const at = (seconds: number) => solve(c, seconds);
-      for (const digits of [[10, 60], [1, 9]])
-        for (let seconds = digits[0]; seconds <= digits[1]; seconds++) {
-          const [now, widest] = [at(seconds), at(digits[1])];
-          assert.equal(now.rects.badgeTop!.w, widest.rects.badgeTop!.w, `${c.vp.name}, ${c.locale}: ${seconds} s is priced narrower than ${digits[1]} s`);
-          const typed = noticeWidth("reconnecting", c.locale, now.layout.scale, [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [String(seconds)] }] }], "linear");
-          assert.ok(Math.abs(now.rects.badgeTop!.w - now.overcount.badgeTop! - typed) < 1e-9, `${c.vp.name}, ${c.locale}: ${seconds} s overcount is not the words as typed`);
-        }
+  test("a username of thirty letters is cut short of everything beside it", () => {
+    for (const c of cases) {
+      const long = { cards: 13, name: LONGEST_USERNAME, badge: c.badge };
+      const t = tableRects({ ...c.vp, insets: INSETS["0/0"], locale: c.locale, state: { ...DEALT, seats: { top: long, left: long, right: long }, chips: { turn: [] } } });
+      assert.deepEqual(brokenRules(t), [], `${c.vp.name}, ${c.locale}, ${c.badge.kind}`);
     }
   });
 });

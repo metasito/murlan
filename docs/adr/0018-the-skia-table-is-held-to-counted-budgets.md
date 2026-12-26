@@ -12,7 +12,7 @@ cannot loosen with the code they judge (rule 52). `tests/e2e/skiaPerf.spec.ts` m
 three bot moves (**turn**).
 
 Its first version also gated script ms per frame, from CDP's `ScriptDuration`. Review of #1996
-planted four regressions in `components/table/feltCanvas.tsx`:
+planted four regressions in `feltCanvas.tsx`:
 
 - a style write on every card each frame;
 - `bakeCloth` each frame;

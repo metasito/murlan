@@ -12,6 +12,7 @@ import { renderApp } from './harness/renderApp';
 import { route } from './mocks/http';
 import type { FakeSocket } from './mocks/socketIo';
 import { INTENT_ACK_TIMEOUT_MS } from '@/lib/sendIntent';
+import { Reading } from '@/lib/theme';
 import { en } from '@/locales/en';
 
 jest.mock('expo-router', () => ({
@@ -31,17 +32,17 @@ const mount = async () => {
   return view;
 };
 
-const ONE_VS_ONE = new RegExp(`^${en['quickmatch.mode2Label']},`);
-const pickOneVsOne = () =>
-  act(async () => {
-    fireEvent.press(screen.getByLabelText(ONE_VS_ONE));
-  });
+const ONE_VS_ONE = en['quickmatch.mode2Label'];
+const pickOneVsOne = async () => {
+  await act(async () => void fireEvent.press(screen.getByRole('radio', { name: ONE_VS_ONE })));
+  await act(async () => void fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${en['quickmatch.start']}`) })));
+};
 const giveUp = () =>
   act(async () => {
     await jest.advanceTimersByTimeAsync(INTENT_ACK_TIMEOUT_MS);
   });
 const searching = () => screen.queryByText(en['quickmatch.searching']) !== null;
-const selecting = () => screen.queryByLabelText(ONE_VS_ONE) !== null;
+const selecting = () => screen.queryByRole('radio', { name: ONE_VS_ONE }) !== null;
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -71,6 +72,23 @@ describe('a quickmatch request', () => {
     await giveUp();
     expect(socket().acks.filter((ack) => ack.event === 'room:quickmatch' && ack.settled)).toHaveLength(1);
     expect(searching()).toBe(true);
+    await act(async () => view.unmount());
+  });
+
+  it('is not offered past a server that does not answer: that is said, and asked anew', async () => {
+    const view = await mount();
+    await act(async () => socket().drop('transport close'));
+    expect(screen.queryByText(en['home.serverSilent'])).toBeNull();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(Reading.notice);
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(en['home.serverSilent']);
+    const again = screen.getByRole('button', { name: en['common.retry'] });
+    await act(async () => void fireEvent.press(again));
+    await giveUp();
+    // No search without end: the line says what is wrong, and the key is there again.
+    expect(searching()).toBe(false);
+    expect(screen.getByRole('alert')).toHaveTextContent(en['home.serverSilent']);
     await act(async () => view.unmount());
   });
 

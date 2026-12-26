@@ -3,12 +3,10 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { BADGE, mockupPx, noticeBox, noticeRun, NOTICE_KEY, panelLine, panelParts, RESULT_MEDAL, VOTE_GLYPH, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
-import { IconSize } from "../../lib/tokens.ts";
+import { noticeBox, noticeRun, NOTICES, type NoticeBox, type NoticeKind, type NoticeRole } from "./noticeModel.ts";
 import { TEXT_METRICS } from "./textMetrics.generated.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
-import { SEATS_MAX } from "../../shared/seats.ts";
-import { actionBtnSize, KEY_BORDER, KEY_SUB_FS } from "../seatLayout.ts";
+import { actionBtnSize, KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "../seatLayout.ts";
 
 export type NoticeLocale = keyof typeof TEXT_METRICS.runs;
 
@@ -38,12 +36,11 @@ function glyphs(box: NoticeBox, role: NoticeRole, scale: number) {
   const run = noticeRun(box, role);
   const face = TEXT_METRICS.faces[run.face];
   const strong = role === "strong";
-  const line = role === "main" || role === "sub" || role === "hint" ? panelLine(role, scale) : null;
-  const size = line ? line.fontSize : strong ? box.strongFontSize : box.fontSize;
-  const tracking = line ? line.tracking : role === "badge" ? mockupPx(BADGE.tracking, scale) : role === "key" ? mockupPx(NOTICE_KEY.tracking, scale) : strong ? box.strongTracking : box.tracking;
+  const size = strong ? box.strongFontSize : box.fontSize;
+  const tracking = strong ? box.strongTracking : box.tracking;
   const advances: Readonly<Record<string, number>> = face.advances;
   const digits: Readonly<Record<string, number>> = face.tabularDigits;
-  return { upem: face.upem, widest: face.widestGlyph, digit: face.tabularDigit, digits, tabular: run.tabular, advances, upper: run.upper, size, tracking };
+  return { upem: face.upem, widest: face.widestGlyph, digit: face.tabularDigit, digits, tabular: run.tabular, advances, upper: false, size, tracking };
 }
 
 /**
@@ -80,15 +77,16 @@ export function wordsWidth(
 }
 
 /** `wordsWidth` in one of the notice faces, for words set outside a notice. */
-export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { size: number; tracking: number; upper: boolean }, locale: NoticeLocale, words: string, pricing: Pricing = "snapped"): number {
+export function faceWordsWidth(face: keyof typeof TEXT_METRICS.faces, set: { size: number; tracking: number; upper: boolean; tabular?: boolean }, locale: NoticeLocale, words: string, pricing: Pricing = "snapped"): number {
   const f = TEXT_METRICS.faces[face];
-  return wordsWidth({ upem: f.upem, widest: f.widestGlyph, advances: f.advances, ...set }, locale, words, pricing);
+  const advances = set.tabular ? { ...f.advances, ...f.tabularDigits } : f.advances;
+  return wordsWidth({ upem: f.upem, widest: f.widestGlyph, ...set, advances }, locale, words, pricing);
 }
 
 /** GIOCA's sub-label as the key sets it: the words in at most two lines of the key's width, or null where they would be clipped. */
-export function keySub(words: string, scale: number, locale: NoticeLocale): string | null {
-  const room = actionBtnSize(scale) - 2 * KEY_BORDER;
-  const width = (s: string) => faceWordsWidth("regular", { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: true }, locale, s);
+export function keySub(words: string, scale: number, locale: NoticeLocale, keyW = actionBtnSize(scale) * KEY_ASPECT): string | null {
+  const room = keyW - 2 * KEY_BORDER;
+  const width = (s: string) => faceWordsWidth("regular", { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: false }, locale, s);
   let lines = 1;
   let line = "";
   for (const word of words.split(" ")) {
@@ -122,21 +120,11 @@ function runWidth(kind: NoticeKind, locale: NoticeLocale, box: NoticeBox, id: st
     measured.fallback.reduce((sum, cp) => sum + (TEXT_METRICS.fallbackEm as Readonly<Record<string, number>>)[cp]! * g.size, 0) +
     measured.chars * (g.tracking + (pricing === "snapped" ? SNAP_PER_GLYPH : 0)) +
     slots.reduce((sum, words) => sum + wordsWidth(g, locale, words, pricing), 0);
-  return role === "key" ? text + 2 * mockupPx(NOTICE_KEY.padX, scale) : text;
+  return text;
 }
 
-/**
- * The widest `count` digits a notice's words may read in its own face: Rajdhani sets no tabular
- * digits, so a countdown changes width as it ticks and is priced at its widest.
- */
-export function widestDigits(kind: NoticeKind, scale: number, count: number): string {
-  const { digits } = glyphs(noticeBox(kind, scale), "text", scale);
-  const widest = Object.entries(digits).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-  return widest.repeat(count);
-}
-
-/** The plate's outer width: border, padding, then its children a `gap` apart. */
-export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): number {
+/** What the words and marks need, the plate's border and padding round them and a `gap` between: more than it may be wide where they are cut. */
+export function noticeNeed(kind: NoticeKind, locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): number {
   const box = noticeBox(kind, scale, room);
   const widths = content.map((part) =>
     "dot" in part
@@ -148,51 +136,18 @@ export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: numbe
           : runtimeWidth(kind, locale, box, part.runtime, scale, part.text, pricing)
   );
   const inner = widths.reduce((sum, w) => sum + w, 0) + box.gap * Math.max(0, widths.length - 1);
-  const wide = 2 * (box.padX + PLATE_BORDER) + inner;
-  return box.maxWidth === undefined ? wide : Math.min(wide, box.maxWidth);
+  return 2 * (box.padX + ("line" in NOTICES[kind] ? 0 : PLATE_BORDER)) + inner;
+}
+
+/** The plate's outer width. */
+export function noticeWidth(kind: NoticeKind, locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): number {
+  return Math.min(noticeNeed(kind, locale, scale, content, pricing, room), noticeBox(kind, scale, room).maxWidth ?? Infinity);
+}
+
+/** The plate of the table's sentence in its `room`. */
+export function sentencePlate(locale: NoticeLocale, scale: number, content: NoticeContent, pricing: Pricing = "snapped", room?: number): { w: number; h: number } {
+  return { w: noticeWidth("turn", locale, scale, content, pricing, room), h: noticeBox("turn", scale, room).height ?? 0 };
 }
 
 /** `TableNotice`'s plate border, which `box-sizing` counts inside the width. */
 export const PLATE_BORDER = 1;
-
-/** The widest the round's result may be drawn, with its "tap to continue" where the viewer moves the table on. */
-function resultWidth(locale: NoticeLocale, scale: number, continues: boolean, pricing: Pricing): number {
-  const box = noticeBox("roundResult", scale);
-  const run = (id: string) => runWidth("roundResult", locale, box, id, [], scale, pricing);
-  const points = runtimeWidth("roundResult", locale, box, "strong", scale, undefined, pricing);
-  const headline = run("main:gameTable.roundFinished") + Math.max(...[1, 2, 3, 4].map((n) => run(`main:result.position${n}`)));
-  const words = continues ? Math.max(headline, run("hint:gameShared.startReasonDismiss")) : headline;
-  const cells = ["hint:gameTable.roundPoints", "hint:gameTable.roundTotal"].reduce((sum, id) => sum + Math.max(points, run(id)), 0);
-  return 2 * (box.padX + PLATE_BORDER) + mockupPx(RESULT_MEDAL, scale) + words + cells + 2 * PLATE_BORDER + 5 * box.gap;
-}
-
-/** The widest the next round's vote may be drawn, cast or not. */
-function voteWidth(locale: NoticeLocale, scale: number, pricing: Pricing): number {
-  const box = noticeBox("roundVote", scale);
-  const run = (id: string, slots: string[]) => runWidth("roundVote", locale, box, id, slots, scale, pricing);
-  const badge = runtimeWidth("roundVote", locale, box, "badge", scale, undefined, pricing) + 2 * mockupPx(BADGE.padX, scale);
-  const cast = run("text:roundOverOverlay.nextRoundWaiting", [`${SEATS_MAX}`, `${SEATS_MAX}`]);
-  const open = run("text:result.nextRound", []) + box.gap + badge;
-  return 2 * (box.padX + PLATE_BORDER) + mockupPx(IconSize[VOTE_GLYPH], scale) + box.gap + Math.max(cast, open);
-}
-
-/** What a round's ending lays out between the pile and the hand: the result, then online the vote beside it. */
-export function roundRowWidth(locale: NoticeLocale, scale: number, vote: boolean, pricing: Pricing = "snapped"): number {
-  const result = resultWidth(locale, scale, !vote, pricing);
-  return vote ? result + panelParts(scale).rowGap + voteWidth(locale, scale, pricing) : result;
-}
-
-/** The scale that row is drawn at: the table's, or what fits its room. */
-export function roundRowScale(locale: NoticeLocale, scale: number, room: number, vote: boolean): number {
-  return scale * Math.min(1, room / roundRowWidth(locale, scale, vote));
-}
-
-/** The username a vacated badge names: whole where the badge fits `room` at snapped advances, else cut to fit, with an ellipsis. */
-export function vacatedName(username: string, locale: NoticeLocale, scale: number, room: number): string {
-  const fits = (name: string) => noticeWidth("vacated", locale, scale, [{ runs: [{ run: "text:game.seatLeft", slots: [name] }] }]) <= room;
-  if (fits(username)) return username;
-  const chars = [...username];
-  let n = chars.length - 1;
-  while (n > 0 && !fits(`${chars.slice(0, n).join("")}…`)) n--;
-  return `${chars.slice(0, n).join("")}…`;
-}

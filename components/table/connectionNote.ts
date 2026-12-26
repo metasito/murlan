@@ -5,7 +5,7 @@ import type { LinkPill } from "../../lib/ownLink.ts";
 import type { ServerPayload } from "../../shared/protocol.ts";
 
 /**
- * The connection as the turn pill carries it (Q8): the lantern mockup's `renderTurn` with `S.net` set.
+ * The connection as the table's sentence.
  * `reconnected` is another seat back; `back` and `lost` are the viewer's own.
  */
 export type ConnectionNote = {
@@ -29,6 +29,15 @@ export function linkNote(
   if (pill === "reconnecting") return { state: "reconnecting", text: t("onlineGame.reconnecting") };
   if (pill === "reconnected" && reconnect) return { state: "reconnected", text: say.translateServerPayload(reconnect) };
   return null;
+}
+
+/** The viewer's own link is down: said on the cloth, over a table that has stopped, for as long as it is. */
+export const linkIsDown = (note: ConnectionNote | null): note is ConnectionNote & { state: "offline" | "reconnecting" | "lost" } =>
+  note !== null && note.state !== "back" && note.state !== "reconnected";
+
+/** The connection as the pill carries it: another seat's return gives way to the viewer's own running clock or choice. */
+export function chipConnection(note: ConnectionNote | null, viewerActs: boolean): ConnectionNote | null {
+  return note?.state === "reconnected" && viewerActs ? null : note;
 }
 
 /** The device being offline outranks whatever the screen says of the link; a table with no link to speak of carries none. */

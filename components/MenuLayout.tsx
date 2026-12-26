@@ -2,201 +2,184 @@ import React from 'react';
 import {
   View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
-import Animated, {
-  cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming,
-} from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '@/lib/theme';
+import { Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
-import { usePrefersReducedMotion } from '@/lib/accessibility';
-import { useBannerBottom } from '@/context/NotificationContext';
-import { BackdropFade } from '@/components/BackdropFade';
-import { SLIDE_DURATION, TOP_GAP } from '@/components/NotificationBanner';
+import { clipOverflow } from '@/lib/platform';
+import { BackdropFade, SlabFade } from '@/components/BackdropFade';
+import { ASIDE_GAP, usePage, type Page } from '@/components/pageFrame';
+import { useOfflineBanner } from '@/components/OfflineBanner';
+import { OnSlab, Panel } from '@/components/Panel';
+import type { HomeMode } from '@/components/homeMenuModel';
+import { Comes, PageRoom } from '@/components/PageRoom';
+import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
-const BACKDROP = [Colors.bg, Colors.bg, Colors.backdropFoot] as const;
+const MORE_BELOW_H = 24;
+const PILL_LINE_H = 44;
+/** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
+const ROOMY = 400;
 
-const CONTENT_H_PAD = 20;
-// Tall enough to read as the page continuing rather than as a shadow, short
-// enough not to wash out the last line of content.
-const MORE_BELOW_H = 56;
-// The app is served as a web bundle, so a 1920-wide browser is a real viewport
-// and an uncapped menu row puts its two ends a metre apart.
-const MENU_MAX_W = 800;
-/** The cap for a body laid out in two columns: just past the widest phone lying down, so no phone meets it. */
-export const MENU_WIDE_MAX_W = 960;
-
-/**
- * A style whose `paddingTop` is `base + target`, reached over `duration` rather
- * than in a single frame.
- *
- * The base is inside the worklet rather than in a static style underneath it:
- * a padding written from the UI thread wins over the one React rendered, so a
- * static `paddingTop` sibling would be whatever the first frame overwrites.
- *
- * A layout transition is not the answer here — reanimated implements one on web
- * as a FLIP, scaling the whole subtree for its duration.
- *
- * Starts settled: a screen mounted while a banner is already up has nothing to
- * animate, and sliding its content down on arrival would be a second movement
- * nobody asked for.
- */
-export function useEasedPadTop(base: number, target: number, fullDuration: number) {
-  const reserved = useSharedValue(target);
-  const reduceMotion = usePrefersReducedMotion();
-  const duration = reduceMotion ? 0 : fullDuration;
-
-  React.useEffect(() => {
-    reserved.value = withTiming(target, { duration, easing: Easing.out(Easing.cubic) });
-    // A screen left mid-slide otherwise keeps ticking on the UI thread against
-    // a shared value whose view is already gone.
-    return () => cancelAnimation(reserved);
-  }, [target, duration, reserved]);
-
-  return useAnimatedStyle(() => ({ paddingTop: base + reserved.value }));
-}
-
-interface MenuLayoutProps {
+interface MenuFrameProps {
   children: React.ReactNode;
+  /** The screen's title row, which stays while the rest scrolls. A screen that has one keeps the rest on one slab. */
+  header?: React.ReactNode;
+  /** The one large thing a screen is known by, given the room there is: beside the slab lying down, over it upright. It never scrolls, and without it the slab has its room. */
+  aside?: (page: Page) => React.ReactNode;
+  /** What is under the title row stands in the room itself, keys and tracks on no slab, and has all of it. */
+  open?: boolean;
+  /** `false` for a form: its last key is never drawn half gone. */
+  fades?: boolean;
+  /** What stands at the head of the slab while the rest of it scrolls. */
+  head?: React.ReactNode;
   scrollable?: boolean;
   centered?: boolean;
-  /**
-   * The top pad is not a caller's to set: it carries the banner reservation and
-   * is written from the UI thread, so a value here would be dropped on the first
-   * frame with nothing to say so. Stated as a type rather than in a comment,
-   * because the `paddingBottom: 0` three screens already pass is exactly the
-   * gesture someone copies upward.
-   */
   style?: Omit<ViewStyle, 'padding' | 'paddingVertical' | 'paddingTop'>;
-  contentPad?: number;
-  /** `null` opts a screen out — for the landscape bodies that size their own columns. */
-  maxWidth?: number | null;
   /**
    * `false` for a screen whose only text field lives in a `<Modal>`: the modal
    * brings its own avoidance, and this one would move the screen behind it.
    */
   avoidsKeyboard?: boolean;
+  /** The end is near, for a page that has more to draw. */
+  onNear?: () => void;
   scrollRef?: React.Ref<ScrollViewInstance>;
+  /** On the scroller, for a screen whose tests know it by its own name. */
+  scrollTestID?: string;
 }
 
-export function MenuLayout({
-  children,
-  scrollable = true,
-  centered = true,
-  style,
-  contentPad = CONTENT_H_PAD,
-  maxWidth = MENU_MAX_W,
-  avoidsKeyboard = true,
-  scrollRef,
-}: MenuLayoutProps) {
-  const insets = useSafeAreaInsets();
-  const bannerBottom = useBannerBottom();
+interface MenuLayoutProps extends MenuFrameProps {
+  /** Whose room this screen stands in; without one, that of the screen it was opened from. */
+  room?: HomeMode;
+  /** What the screen stands on instead of the room's own floor, from edge to edge. */
+  ground?: React.ReactNode;
+}
 
-  const { hasMore, scroller } = useMoreBelow(MORE_BELOW_H);
+/** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
+export function MenuFrame({ children, header, aside: thing, open = false, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
+  const page = usePage();
+  const { lying } = page;
+  const aside = thing?.(page);
+  const roomy = lying && page.h >= ROOMY;
+  // Text past what a slab beside or under its thing can hold: the whole page scrolls, as tall as it is.
+  const onSlab = !!header && scrollable && !open;
+  const { hasMore, hasPast, scroller } = useMoreBelow(MORE_BELOW_H, { head: onSlab });
+  const tall = useTextRoom() > 1 && onSlab;
+  const beside = lying && !!aside;
+  const offline = useOfflineBanner();
 
-  const paddingTop    = Math.max(insets.top, contentPad);
-  const paddingBottom = Math.max(insets.bottom, contentPad);
-  const paddingLeft   = insets.left  + contentPad;
-  const paddingRight  = insets.right + contentPad;
 
-  // A banner floats over the navigator at a z-index above it, so nothing here
-  // is told it is there and the screen would otherwise lay itself out under it.
-  // Eased on the banner's own step, so the content moves with it rather than
-  // jumping clear a third of a second before it arrives.
-  const padTopStyle = useEasedPadTop(
-    paddingTop,
-    Math.max(0, bannerBottom + TOP_GAP - paddingTop),
-    SLIDE_DURATION
+  const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
+  const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
+    <ScrollView
+      ref={scrollRef}
+      testID={scrollTestID}
+      style={style}
+      contentContainerStyle={content}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+      showsVerticalScrollIndicator={false}
+      {...scroller}
+      onScroll={(e) => {
+        scroller.onScroll(e);
+        const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+        if (contentSize.height - contentOffset.y < 2 * layoutMeasurement.height) onNear?.();
+      }}
+    >
+      {of}
+    </ScrollView>
+  );
+  const content = <View testID="menu-content" style={inner}>{children}</View>;
+  const scrolling = scrollable && !tall ? scrolls(onSlab ? styles.within : styles.fill, onSlab ? undefined : styles.scroll, content) : content;
+  // A list taller than its slab otherwise ends flush at the edge and reads as
+  // finished (#587). The platforms' own indicators do not answer it: they
+  // appear once you already scroll, which is the thing being decided against.
+  const goesOn = fades && scrollable && hasMore && (
+    onSlab && !tall ? (
+      <SlabFade edge="foot" testID="menu-more-below" />
+    ) : (
+      <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
+    )
   );
 
-  // `style` is merged after `centered` so callers can override layout — e.g.
-  // justifyContent — without it being clobbered by the centered preset. Its type
-  // has no top pad in it, which is the only reason `padTopStyle` can sit last.
-  const contentStyle = [
-    styles.bounded,
-    { maxWidth: maxWidth ?? undefined },
-    { paddingBottom, paddingLeft, paddingRight },
-    centered && styles.centered,
-    style,
-    padTopStyle,
-  ];
+  const parts = (
+    <View pointerEvents="box-none" style={[tall ? styles.partsTall : styles.parts, beside && styles.beside]}>
+      {aside ? <Comes beat="thing" style={beside ? [!tall && !(roomy && head) && styles.asideBeside, { width: page.w }] : undefined}>{aside}</Comes> : null}
+      <Comes beat="board" style={tall ? styles.slabTall : [styles.slabRoom, roomy && !head && styles.middle]}>
+        <Panel style={!tall && styles.slab}>
+          <OnSlab.Provider value>
+            {head ? <View style={styles.head}>{head}</View> : null}
+            {scrolling}
+          </OnSlab.Provider>
+          {!tall && hasPast && <SlabFade edge="head" />}
+          {!tall && goesOn}
+        </Panel>
+      </Comes>
+    </View>
+  );
 
   return (
-    <View style={styles.root} role="main">
-      {/* A faint green cast rising from the bottom edge: the same felt the
-          table is made of, read as a glow behind the menu rather than as a
-          surface. A flat fill at this size reads as an empty canvas. */}
-      <LinearGradient
-        colors={BACKDROP}
-        locations={[0, 0.55, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      {/* Only the scrollable branch below carries
-          `automaticallyAdjustKeyboardInsets`, so only it can be left to move
-          the focused field on its own. */}
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={
-          avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined
-        }
-      >
-        {scrollable ? (
-          <View style={styles.fill}>
-            <ScrollView
-              ref={scrollRef}
-              style={styles.fill}
-              contentContainerStyle={styles.scroll}
-              keyboardShouldPersistTaps="handled"
-              automaticallyAdjustKeyboardInsets
-              showsVerticalScrollIndicator={false}
-              {...scroller}
-            >
-              <Animated.View testID="menu-content" style={contentStyle}>{children}</Animated.View>
-            </ScrollView>
-            {/* A screen taller than its window otherwise ends flush at the
-                bottom edge and reads as finished — /rules is 240% of a phone
-                (#587). The platforms' own indicators do not answer it: they
-                appear once you already scroll, which is the thing being
-                decided against. */}
-            {hasMore && (
-              <BackdropFade testID="menu-more-below" style={styles.moreBelow} />
-            )}
-          </View>
+    // Only the scrollable branch carries `automaticallyAdjustKeyboardInsets`, so only it can be left to
+    // move the focused field on its own.
+    <KeyboardAvoidingView
+      style={styles.fill}
+      pointerEvents="box-none"
+      behavior={avoidsKeyboard ? keyboardBehavior({ contentAdjustsInsets: scrollable }) : undefined}
+    >
+      <View testID="menu-page" pointerEvents="box-none" style={[styles.page, { paddingTop: page.head.y, paddingBottom: page.foot, paddingLeft: page.left, paddingRight: page.right }]}>
+        {header ? <Comes beat="head">{header}</Comes> : null}
+        {offline && !lying && <View style={styles.underPill} />}
+        {onSlab ? (
+          <>
+            {tall ? scrolls(styles.fill, undefined, parts) : parts}
+            {tall && goesOn}
+          </>
         ) : (
-          <View style={styles.fill}>
-            <Animated.View testID="menu-content" style={contentStyle}>{children}</Animated.View>
-          </View>
+          <Comes beat="board" style={styles.fill}>
+            {scrolling}
+            {goesOn}
+          </Comes>
         )}
-      </KeyboardAvoidingView>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+export function MenuLayout({ room, ground, ...frame }: MenuLayoutProps) {
+  return (
+    <View style={[styles.root, clipOverflow]} role="main">
+      <PageRoom mode={room} ground={ground}>
+        <MenuFrame {...frame} />
+      </PageRoom>
     </View>
   );
 }
 
-/**
- * The one region of a screen that absorbs spare height, so a tall window is a
- * bigger screen rather than the same screen with a void under it.
- *
- * It never shrinks: inside the outer ScrollView, content taller than the
- * window has to keep its own height and scroll, and `flex: 1`'s zero basis
- * would squeeze it into the viewport instead.
- */
-const takesSlack: ViewStyle = { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' };
-
-export { CONTENT_H_PAD, MENU_MAX_W, takesSlack };
-
 const styles = StyleSheet.create({
-  root:     { flex: 1, backgroundColor: Colors.bg },
+  asideBeside: { justifyContent: "center" },
+  root:     { flex: 1, overflow: 'hidden' },
   fill:     { flex: 1 },
   scroll:   { flexGrow: 1 },
+  page:     { flex: 1 },
   // flexShrink defaults to 0 in React Native's flex model (unlike the web's
   // default of 1), so without it this container held its children's full
-  // intrinsic height even when that exceeded the viewport — on a
-  // `scrollable={false}` screen (room.tsx, lobby.tsx, quickmatch.tsx…) that
-  // pushed the fixed footer below the fold instead of letting the screen's
-  // own inner ScrollView take the overflow.
+  // intrinsic height even when that exceeded the viewport, and pushed a fixed
+  // footer below the fold instead of letting the screen's own inner
+  // ScrollView take the overflow.
   bounded:  { width: '100%', alignSelf: 'center', flexGrow: 1, flexShrink: 1 },
   centered: { justifyContent: 'center', alignItems: 'center' },
+  /** The offline pill's own line: on an upright window it stands under the title row (components/OfflineBanner.tsx). */
+  underPill: { height: PILL_LINE_H },
+  parts:    { flex: 1, minHeight: 0, gap: Spacing.md },
+  /** Room for the hats, which rise out of their frames and which a scroller cuts off. */
+  partsTall: { paddingTop: Spacing.lg, gap: Spacing.md },
+  slabTall: { flexGrow: 1, flexShrink: 1 },
+  beside:   { flexDirection: 'row', gap: ASIDE_GAP },
+  /** Not under a head: rows that come and go would move it under the finger. */
+  middle:   { justifyContent: 'center' },
+  /** The slab is as tall as what is on it, up to the room there is. */
+  slabRoom: { flex: 1, minHeight: 0 },
+  slab:     { flexShrink: 1, minHeight: 0, overflow: 'hidden' },
+  head:     { padding: Spacing.sm, paddingBottom: Spacing.xs },
+  within:   { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  onSlab:   { padding: Spacing.md },
   moreBelow: { position: 'absolute', left: 0, right: 0, bottom: 0, height: MORE_BELOW_H },
 });

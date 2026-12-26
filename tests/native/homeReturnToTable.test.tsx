@@ -4,7 +4,7 @@
 // cannot see is whether the screen ever asks storage, so this renders it.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const mockPush = jest.fn();
@@ -14,6 +14,7 @@ let authUser: { id: string; username: string; tutorialSeenAt: string | null } | 
 jest.mock('expo-router', () => ({
   router: { push: (...args: unknown[]) => mockPush(...args), replace: jest.fn(), back: jest.fn() },
   useIsFocused: () => true,
+  useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
 jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
@@ -44,7 +45,7 @@ describe('the home screen and a table still holding a seat', () => {
     authUser = { id: 'u1', username: 'Ana', tutorialSeenAt: new Date().toISOString() };
   });
 
-  it('offers the way back, ahead of the offline save', async () => {
+  it('offers the way back, and the offline save on the bots card', async () => {
     storedRoom = 'room-42';
     const view = await mount();
 
@@ -52,6 +53,9 @@ describe('the home screen and a table still holding a seat', () => {
       includeHiddenElements: true,
     });
     expect(hero).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(t('lobby.titleVsBot')));
+    });
     expect(
       screen.getByText(t('home.resumeGame'), { includeHiddenElements: true })
     ).toBeTruthy();

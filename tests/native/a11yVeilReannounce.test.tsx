@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals
 import React from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 
-import { A11yStatus, A11yVeil, a11yVeiled } from '@/lib/a11y';
+import { A11yArriving, A11yStatus, A11yVeil, a11yVeiled } from '@/lib/a11y';
 import { liveRegions } from '../helpers/liveRegions';
 
 const spoken = () => {
@@ -73,6 +73,19 @@ describe('a live region under a lifting veil', () => {
     await view.rerender(<Harness veiled={false} label="30 secondi" />);
     expect(spoken()).toBe('30 secondi');
 
+    await view.unmount();
+  });
+});
+
+describe('a live region that comes with its words', () => {
+  it('stands empty first, says them after, and takes new ones and none', async () => {
+    const view = await render(<A11yArriving label="1° posto" />);
+    expect(spoken()).toBe('');
+    await nextTask();
+    expect(spoken()).toBe('1° posto');
+    await view.rerender(<A11yArriving label="" />);
+    await nextTask();
+    expect(spoken()).toBe('');
     await view.unmount();
   });
 });

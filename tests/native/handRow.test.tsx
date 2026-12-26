@@ -6,8 +6,10 @@
 // its move actions exactly when the row passes `onReorder`, which is what is read here.
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { screen, render, fireEvent, within } from '@testing-library/react-native';
-import { makeMutable } from 'react-native-reanimated';
+import { act, screen, render, fireEvent, within } from '@testing-library/react-native';
+import { makeMutable, ReduceMotion, ReducedMotionConfig } from 'react-native-reanimated';
+import { getAnimatedStyle } from './harness/animatedStyle';
+import { setMotion } from './harness/env';
 import { HandRow } from '@/components/table/handRow';
 import type { TableFacts } from '@/lib/table/stagedPlay';
 import type { ExchangeStages } from '@/components/table/exchangeModel';
@@ -48,13 +50,14 @@ function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeSt
   return (
     <HandRow
       facts={facts}
-      turnShown={false}
+      turnShown={false} handOnTurn={false} lit
       moves={moves}
+      rejectX={makeMutable(0)}
       viewerSeat={0}
       arrangement={{ arranged: HAND, moveTo, order: HAND.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
       deal={{ key: 1, hand: undefined }}
-      geometry={{ availW: 600, roomW: 456, bottomPad: 0, ceiling: Infinity, scale: 1, onOrigins: () => {} }}
+      geometry={{ availW: 600, roomW: 456, raise: 0, ceiling: Infinity, scale: 1, onOrigins: () => {} }}
       selection={{ store: storeOf(), ui: stillSelection(), onActivate: () => {}, onClear: () => {} }}
     />
   );
@@ -95,11 +98,11 @@ describe('the hand row arranges only a hand it draws whole', () => {
 
 describe('the card the exchange handed over', () => {
   const hidden = { includeHiddenElements: true };
-  it('is edged in goldLit on that card alone, until the first own play', async () => {
+  it('is edged in gold on that card alone, until the first own play', async () => {
     const r = await render(view({ shown: ANNOUNCED, stages: stages('landed') }));
     const edges = screen.getAllByTestId('hand-received-edge', hidden);
     expect(edges).toHaveLength(1);
-    expect(StyleSheet.flatten(edges[0].props.style)).toMatchObject({ borderColor: Colors.goldLit });
+    expect(StyleSheet.flatten(edges[0].props.style)).toMatchObject({ borderColor: Colors.accentText });
     expect(within(screen.getByTestId(`hand-card-${RECEIVED.id}`, hidden)).getByTestId('hand-received-edge', hidden)).toBeTruthy();
 
     await r.rerender(view({ shown: null, stages: stages('landed') }, jest.fn(), { seq: 1, ownPlay: false }));
@@ -107,5 +110,25 @@ describe('the card the exchange handed over', () => {
 
     await r.rerender(view({ shown: null, stages: stages('landed') }, jest.fn(), { seq: 2, ownPlay: true }));
     expect(screen.queryByTestId('hand-received-edge', hidden)).toBeNull();
+  });
+});
+
+describe('the card an exchange handed over', () => {
+  it.each(['off', 'on'] as const)('stays marked while it is being found, reduced motion %s', async (motion) => {
+    jest.useFakeTimers();
+    await setMotion(motion);
+    const row = (receive: ExchangeStages['receive']) => (
+      <>
+        <ReducedMotionConfig mode={motion === 'on' ? ReduceMotion.Always : ReduceMotion.Never} />
+        {view({ shown: ANNOUNCED, stages: stages(receive) })}
+      </>
+    );
+    const r = await render(row('flying'));
+    await r.rerender(row('landed'));
+    await act(async () => void jest.advanceTimersByTime(500));
+    const mark = screen.getByTestId('hand-received-highlight', { includeHiddenElements: true });
+    expect((getAnimatedStyle(mark) as { opacity: number }).opacity).toBe(1);
+    await r.unmount();
+    jest.useRealTimers();
   });
 });

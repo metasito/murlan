@@ -17,9 +17,14 @@ export function placementColor(placement: number): string {
 
 const PLACEMENT_METALS = [PodiumMetal.gold, PodiumMetal.silver, PodiumMetal.bronze] as const;
 
-/** What a place's medal is struck in, or null past the podium and for the last of `seats`. */
+/** What one of the first three places is struck in, or null past them. */
+export function podiumMetal(place: number): (typeof PLACEMENT_METALS)[number] | null {
+  return PLACEMENT_METALS[place - 1] ?? null;
+}
+
+/** What a seat's medal is struck in, or null past the podium and for the last of `seats`. */
 export function placementMetal(placement: number, seats: number): (typeof PLACEMENT_METALS)[number] | null {
-  return placement < seats ? (PLACEMENT_METALS[placement - 1] ?? null) : null;
+  return placement < seats ? podiumMetal(placement) : null;
 }
 
 const POSITION_LABEL_KEYS: TranslationKey[] = [

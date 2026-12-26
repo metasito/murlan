@@ -2,9 +2,8 @@
 // must never be yanked into portrait. React Native's <Modal> defaults to
 // supportedOrientations={["portrait"]} on iOS, so a modal opened in landscape
 // rotates the whole app and leaves the screen underneath laid out for the old
-// size — every tap then lands on nothing. Only the game table may force an
-// orientation, and only to landscape, because it is the one screen that needs
-// the width.
+// size — every tap then lands on nothing. The phone app is landscape on every
+// screen; in a browser only the game table asks for it.
 //
 // components/AppModal.tsx is the only <Modal>, and the rest of this is lint guards in
 // eslint.guards.cjs: `one-modal`, `modal-keeps-landscape`, `landscape-only` and
@@ -53,15 +52,16 @@ describe("orientation is never narrowed behind the player's back", () => {
     assert.deepEqual(importers, ["components/GameTable.tsx"]);
   });
 
-  test("app.json leaves the app free to rotate", () => {
+  test("the phone app and the installed web app are landscape", () => {
     const appJson = JSON.parse(
       readFileSync(path.join(repoRoot, "app.json"), "utf8")
     ) as { expo: { orientation?: string } };
     assert.equal(
       appJson.expo.orientation,
-      "default",
-      'app.json must stay orientation:"default" — pinning it to portrait would ' +
-        "override every per-screen decision"
+      "landscape",
+      "the owner's ruling on #2346: landscape only, no portrait"
     );
+    const manifest = JSON.parse(readFileSync(path.join(repoRoot, "public", "manifest.webmanifest"), "utf8")) as { orientation?: string };
+    assert.equal(manifest.orientation, "landscape");
   });
 });

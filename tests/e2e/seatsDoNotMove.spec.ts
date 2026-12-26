@@ -1,8 +1,10 @@
-// tests/e2e/seatsDoNotMove.spec.ts — no seat ring and not the pile moves as hands shrink or a seat goes out (#1259, #13).
+// tests/e2e/seatsDoNotMove.spec.ts — no seat ring and not the pile moves as hands shrink or a seat goes out (#1259, #13),
+// and no name moves or is cut while its cards are dealt.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openCaptureState } from "./helpers/offlineSeed";
+import { offlineSave, openCaptureState, resumeOnVirtualClock } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
+import { installVirtualClock, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { CAPTURE_VIEWER_SEAT, SEAT_COUNT_STATES, captureGameState, type CaptureState } from "../../lib/captureStates";
 import { seatDirection, type OpponentSide } from "../../components/seatLayout";
 
@@ -94,3 +96,34 @@ for (const phone of PHONES) {
     }
   });
 }
+
+/** Each opponent's name as drawn, and the count beside it: null before its first card. */
+const NAMES = `[...document.querySelectorAll('[data-testid="seat-name"]')].map((name) => {
+  const count = name.closest('[data-testid="seat-line"]').querySelector('[data-testid="seat-card-count"]');
+  const words = document.createRange();
+  words.selectNodeContents(name);
+  const { left, width } = name.getBoundingClientRect();
+  return { name: name.textContent, x: left, cut: words.getBoundingClientRect().width - width, count: count && Number(count.textContent) };
+})`;
+/** Under what a browser rounds a line's box by, over which it draws an ellipsis. */
+const CUT_PT = 0.1;
+/** Past the last card of a deal. */
+const DEAL_FRAMES = 300;
+
+for (const phone of [PHONES[0], PHONES.at(-1)!])
+  test(`every name has its place and its whole room from the first card of a deal: ${phone.name}`, async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: phone.width, height: phone.height });
+    await installVirtualClock(page, 1255);
+    await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, fresh: true }));
+    await stepUntil(page, () => page.getByTestId("seat-name").first().isVisible(), "the opponents' names", { chunkMs: 16 });
+    const frames = await stepFrames<{ name: string; x: number; cut: number; count: number | null }[]>(page, DEAL_FRAMES, NAMES);
+    const last = frames.at(-1)!;
+    expect(last.map((n) => n.count), "every seat's hand as dealt").toEqual([13, 13, 13]);
+    for (const [i, { name, x }] of last.entries()) {
+      const seen = frames.map((f) => f[i]);
+      expect(new Set(seen.map((n) => n.count)), `${name}: the deal was watched from before its first card`).toEqual(new Set([null, ...Array.from({ length: 13 }, (_, k) => k + 1)]));
+      expect(seen.filter((n) => n.cut > CUT_PT).map((n) => n.count), `${name}: the counts beside which it was cut`).toEqual([]);
+      expect(seen.filter((n) => Math.abs(n.x - x) > TOLERANCE_PT).map((n) => n.count), `${name}: the counts beside which it stood elsewhere`).toEqual([]);
+    }
+  });

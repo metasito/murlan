@@ -1,10 +1,10 @@
 import { describe, it, expect, jest } from '@jest/globals';
 import { Platform } from 'react-native';
-import { CardShadow, makeLayeredShadow, makeShadow, Shadow } from '@/lib/theme';
+import { cardEdge, cardShadow, CardShadow, Enamel, enamelEdge, makeLayeredShadow, makeShadow, Shadow } from '@/lib/theme';
 
-// The card tokens take two shadows; every other token takes one, through the
-// same `boxShadow` path.
-const LAYERED = ['card', 'cardLifted', 'cardBack'];
+/** Every way a card is drawn (`CardView`), each in two shadows; a `Shadow` token takes one, through the same `boxShadow` path. */
+const LAYERED = ['face', 'back', 'lifted', 'held'] as const;
+type Kind = (typeof LAYERED)[number];
 
 function withAndroidVersion<T>(version: number, run: () => T): T {
   const os = jest.replaceProperty(Platform, 'OS', 'android');
@@ -18,21 +18,31 @@ function withAndroidVersion<T>(version: number, run: () => T): T {
 }
 
 /** The shadows in a boxShadow list, as `[offsetY, radius, opacity]` each. */
-function layersOf(key: string): { offsetY: number; radius: number; opacity: number }[] {
-  const { boxShadow } = Shadow[key as keyof typeof Shadow] as { boxShadow: string };
+function layersOf(kind: Kind): { offsetY: number; radius: number; opacity: number }[] {
+  const { boxShadow } = cardShadow(kind) as { boxShadow: string };
   return boxShadow.split('), ').map((part) => {
-    const [, offsetY, radius] = part.match(/^0px (-?[\d.]+)px ([\d.]+)px/) ?? [];
+    const [, offsetY, radius] = part.match(/^-?[\d.]+px (-?[\d.]+)px ([\d.]+)px/) ?? [];
     const [, opacity] = part.match(/rgba\(\d+,\d+,\d+,([\d.]+)\)?$/) ?? [];
     return { offsetY: Number(offsetY), radius: Number(radius), opacity: Number(opacity) };
   });
 }
+
+describe('a piece of enamel stands on its side everywhere', () => {
+  it('in its shadow, and in one plain line where a shadow is not drawn', () => {
+    for (const of of ['slab', 'gold', 'ivory'] as const) {
+      expect(withAndroidVersion(28, () => enamelEdge(of, 2))).toEqual({ boxShadow: expect.stringContaining(`0px 6px 0px ${Enamel[of].side}`) });
+      expect(withAndroidVersion(26, () => enamelEdge(of, 2))).toEqual({ borderBottomWidth: 6, borderBottomColor: Enamel[of].side });
+    }
+    expect(withAndroidVersion(26, () => cardEdge('0px 1px 2px #000000'))).toMatchObject({ borderBottomWidth: 1 });
+  });
+});
 
 describe('Shadow is platform-aware', () => {
   it('runs under a native platform', () => {
     expect(['ios', 'android']).toContain(Platform.OS);
   });
 
-  it.each(Object.keys(Shadow).filter((k) => !LAYERED.includes(k)))('%s is a boxShadow', (key) => {
+  it.each(Object.keys(Shadow))('%s is a boxShadow', (key) => {
     const style = Shadow[key as keyof typeof Shadow];
     expect(style).toEqual({ boxShadow: expect.any(String) });
   });
@@ -52,9 +62,9 @@ describe('Shadow is platform-aware', () => {
 // Owner's ruling, #1966: cards lie skin to skin, so a card's own shadow is a thin contact line plus a tight
 // cast on the felt; only a lifted card throws a visibly larger one.
 describe('a card casts a thin contact shadow and a tight cast shadow', () => {
-  it.each(LAYERED)('%s emits both, and no single-shadow leftovers', (key) => {
-    const style = Shadow[key as keyof typeof Shadow];
-    expect(layersOf(key)).toHaveLength(2);
+  it.each(LAYERED)('%s emits both, and no single-shadow leftovers', (kind) => {
+    const style = cardShadow(kind);
+    expect(layersOf(kind)).toHaveLength(2);
     expect(style).not.toHaveProperty('shadowRadius');
     expect(style).not.toHaveProperty('elevation');
   });
@@ -81,8 +91,8 @@ describe('a card casts a thin contact shadow and a tight cast shadow', () => {
     }
   });
 
-  it.each(LAYERED)('%s takes the contact from the tokens: at most 0.5 pt down, 1 pt of blur, 0.35 of black', (key) => {
-    const [contact] = layersOf(key);
+  it.each(LAYERED)('%s takes the contact from the tokens: at most 0.5 pt down, 1 pt of blur, 0.35 of black', (kind) => {
+    const [contact] = layersOf(kind);
     expect(contact.offsetY).toBe(CardShadow.contact.y);
     expect(contact.radius).toBe(CardShadow.contact.blur);
     expect(contact.offsetY).toBeLessThanOrEqual(0.5);
@@ -90,14 +100,14 @@ describe('a card casts a thin contact shadow and a tight cast shadow', () => {
     expect(contact.opacity).toBeLessThanOrEqual(0.35);
   });
 
-  it.each(['card', 'cardBack'])('%s rests on the felt with the tight cast', (key) => {
-    const [, cast] = layersOf(key);
+  it.each(['face', 'back'] as const)('%s rests on the felt with the tight cast', (kind) => {
+    const [, cast] = layersOf(kind);
     expect(cast).toEqual({ offsetY: CardShadow.fall.drop, radius: CardShadow.cast.blur, opacity: CardShadow.cast.alpha });
   });
 
   it('keeps the lifted card visibly larger than a resting one, so lifting still reads', () => {
-    const [, resting] = layersOf('card');
-    const [, lifted] = layersOf('cardLifted');
+    const [, resting] = layersOf('face');
+    const [, lifted] = layersOf('lifted');
     expect(lifted.offsetY).toBeGreaterThan(resting.offsetY);
     expect(lifted.radius).toBeGreaterThan(resting.radius);
   });

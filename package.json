@@ -1,6 +1,6 @@
 {
   "name": "expo-app",
-  "main": "expo-router/entry",
+  "main": "entry.ts",
   "version": "1.0.0",
   "engines": {
     "node": ">=26"
@@ -44,7 +44,6 @@
     "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",
     "typecheck:strict": "node scripts/checkStrictIndexed.mjs",
-    "art": "uv run --script scripts/art/render.py",
     "bake:card-art": "node scripts/bake-card-art.mjs",
     "loop:cost": "node tools/loop/loop-cost.mjs",
     "verify": "npm run typecheck && npm run typecheck:strict && npm run test && npm run test:native && npm run lint",
@@ -72,7 +71,6 @@
     "expo-dev-client": "~58.0.18",
     "expo-font": "~58.0.11",
     "expo-keep-awake": "~58.0.3",
-    "expo-linear-gradient": "~58.0.3",
     "expo-linking": "~58.0.15",
     "expo-localization": "~58.0.5",
     "expo-notifications": "~58.1.7",
@@ -110,7 +108,6 @@
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
-    "@breezystack/lamejs": "^1.2.7",
     "@expo/env": "^2.5.3",
     "@jest/globals": "^30.5.2",
     "@playwright/test": "^1.64.1",
@@ -145,8 +142,8 @@
     "jest-expo": "~58.0.13",
     "mpg123-decoder": "^1.0.3",
     "patch-package": "^8.0.0",
-    "pngjs": "^3.4.0",
     "playwright": "^1.64.1",
+    "pngjs": "^3.4.0",
     "subset-font": "^2.9.0",
     "typescript": "~6.0.3",
     "typescript7": "npm:typescript@~7.0.2",

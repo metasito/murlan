@@ -192,7 +192,7 @@ describe("no server string assumes the player's gender", () => {
       ["a bare participle, so about the reader", new RegExp(String.raw`^Non\s+${AGREEING}`, "i")],
       ["reflexive", /\b(?:me|te|se|sé)\s+stess[oaie]\b/i],
       ["third-person pronoun", /\b(?:lui|lei|esso|essa)\b/i],
-      ["a gendered adjective predicated of the named player", /\{\{name\}\}\s+(?!ha\b|hanno\b|hai\b|ho\b|avete\b|abbiamo\b)\w+\s+\w+[oa](?=[.!?\n]|$)/i],
+      ["a gendered adjective predicated of the named player", /\{\{name\}\}\s+(?!ti\b|ha\b|hanno\b|hai\b|ho\b|avete\b|abbiamo\b)\w+\s+\w+[oa](?=[.!?\n]|$)/i],
     ],
     sq: [
       ["possessive, which agrees with the possessor", /\b(?:tij|saj)\b/i],
@@ -484,7 +484,7 @@ describe("a glossary word is keyed once, as term.*", () => {
    * Each locale's own count, exact: lower it when a repeat goes; a new one reads the key that
    * already holds the word. The key floor is the catalogue's size when this was set.
    */
-  const REPEATED_VALUES: Record<LocaleName, number> = { en: 66, it: 64, sq: 67 };
+  const REPEATED_VALUES: Record<LocaleName, number> = { en: 48, it: 45, sq: 49 };
   const KEY_FLOOR = 900;
 
   for (const name of LOCALE_NAMES) {
@@ -670,7 +670,7 @@ describe("no key outlives its last reader", () => {
    * added to silence a real orphan without naming code that builds the key.
    *
    * What it still cannot see: `rules.faq` is bounded by a count private to
-   * `app/rules.tsx`, so lowering that count leaves the keys above it exempt,
+   * `components/RulesScreen.tsx`, so lowering that count leaves the keys above it exempt,
    * and `server.*` is a prefix — its per-code check is the separate test
    * above. The other five entries name the id or the range, which is what
    * closes them.
@@ -694,8 +694,18 @@ describe("no key outlives its last reader", () => {
       needle: '`${base}${Math.abs(count) === 1 ? "_one" : "_other"}`',
     },
     {
+      covers: (key) => /^tutorial\.beat\.(open|respond|pass|pair|triple|straight|royal)\.title$/.test(key),
+      where: "lib/tutorial/beats.ts",
+      needle: "`tutorial.beat.${id}.title`",
+    },
+    {
+      covers: (key) => /^tutorial\.beat\.(open|respond|pass|pair|triple|straight|royal)\.instruction$/.test(key),
+      where: "lib/tutorial/beats.ts",
+      needle: "`tutorial.beat.${id}.instruction`",
+    },
+    {
       covers: (key) => /^rules\.faq\.q\d+$/.test(key),
-      where: "app/rules.tsx",
+      where: "components/RulesScreen.tsx",
       needle: "`rules.faq.q${n}`",
     },
     {
@@ -703,7 +713,7 @@ describe("no key outlives its last reader", () => {
       // without the other, so an entry covering both would keep half the
       // catalogue exempt on the strength of the other half's constructor.
       covers: (key) => /^rules\.faq\.a\d+$/.test(key),
-      where: "app/rules.tsx",
+      where: "components/RulesScreen.tsx",
       needle: "`rules.faq.a${n}`",
     },
     {
@@ -1199,20 +1209,18 @@ describe("a count is never interpolated into a noun", () => {
   const NOT_A_PLURAL: Record<string, string> = {
     "common.pointsAbbrev": "an abbreviation, the same word for any number",
     "lobby.playerName": "an ordinal label, not a quantity",
-    "profile.formAveragePlacement": "an average, not a count of things",
     "replay.speedValue": "a speed multiplier",
     "replay.moveOf": "a position in a sequence",
     "roundOverOverlay.nextRoundWaiting": "a fraction of votes",
     "roundOverOverlay.waitingA11yLabel": "a fraction of votes",
     "friends.timeMinutesAgo": "an abbreviated unit, the same for any number",
-    "history.door": "shown only past HISTORY_ROWS_SHOWN (5) rows",
+    "profile.medalsLine": "there are ten medals",
+    "profile.medalsWon": "how many of the ten",
+    "profile.medalsWonA11yLabel": "how many of the ten",
     "history.doorA11yLabel": "shown only past HISTORY_ROWS_SHOWN (5) rows",
     "ladder.roundsLabel": "shown only from PROVISIONAL_ROUNDS (5) rounds",
     "ladder.emptyBody": "the constant PROVISIONAL_ROUNDS (5)",
-    "lobby.playerCountOptionA11yLabel": "SEAT_COUNTS is 2, 3, 4",
-    "lobby.seatsNeedModeA11yLabel": "TEAMS_PLAYER_COUNT is 4",
-    "lobby.modeNeedsSeatsA11yLabel": "TEAMS_PLAYER_COUNT is 4",
-    "gameShared.comboMultiplier": "printed only for combinations of more than 2 cards",
+    "gameTable.need.length": "a straight is at least 3 cards",
     "gameTable.a11yLastPlayStraight": "a straight is at least 3 cards",
     "gameTable.a11yLastPlayRoyalStraight": "a royal straight is at least 3 cards",
   };

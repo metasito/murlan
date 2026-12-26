@@ -1,7 +1,7 @@
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, voiced,
+  BUSES, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, fadeToSilence, msFromHit, rampTo, takeOf, voiced,
   type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
@@ -14,12 +14,11 @@ interface Deck {
   track: TrackId;
   gain: GainNode;
   sources: AudioBufferSourceNode[];
-  /** Context time of its first sample; Infinity until its track is decoded. */
+  /** Context time of its first sample. */
   startsAt: number;
-  next: number;
   /** Queues its loop up to a context time. */
-  pump?: (until: number) => void;
-  timer?: ReturnType<typeof setInterval>;
+  pump: (until: number) => void;
+  timer: ReturnType<typeof setInterval>;
 }
 
 let ctx: AudioContext | null = null;
@@ -31,7 +30,7 @@ const nodes = {} as Record<Bus, { trim: GainNode; gain: GainNode }>;
 const fetched = new Map<number, Promise<ArrayBuffer | null>>();
 const decoded = new Map<number, Promise<AudioBuffer | null>>();
 const effects = new Map<SoundFile, Effect<AudioBuffer>>();
-const lastVoice = new Map<SoundId, AudioBufferSourceNode>();
+const sent = new SentVoices<{ source: AudioBufferSourceNode; gain: GainNode }>();
 const stats = { plays: 0, dropped: 0, rebuilds: 0 };
 
 // A failure forgets itself, so the next gesture asks again.
@@ -125,13 +124,13 @@ const isLate = (at: number | undefined) => at !== undefined && at < performance.
 export function play(id: SoundId, o: PlayOptions = {}): void {
   const c = ctx;
   const spec = SOUNDS[id];
-  const effect = effects.get(spec.file);
+  const effect = takeOf(effects, spec.file);
   if (!c || !effect || document.hidden || c.state !== "running" || isLate(o.at)) {
     stats.dropped++;
     return;
   }
   const now = c.currentTime;
-  const { rate, level } = voiced(spec, o.gain);
+  const { rate, level } = voiced(spec, o.gain, o.rate);
   const { delay, offset } = cueStart(effect, rate, o.at === undefined ? null : contextTime(c, o.at) - now);
   const t = now + delay;
   const source = c.createBufferSource();
@@ -144,7 +143,7 @@ export function play(id: SoundId, o: PlayOptions = {}): void {
   source.start(t, offset);
   const until = o.until === undefined ? Infinity : when(c, o.until);
   if (until < t + (effect.buffer.duration - offset) / rate) fadeOut({ source, gain }, Math.max(t, until));
-  lastVoice.set(id, source);
+  sent.add(id, { source, gain }, t, now);
   stats.plays++;
 }
 
@@ -153,55 +152,62 @@ export function ramp(bus: Bus, gain: number, o: { at?: number; ms: number }): vo
 }
 
 function retire(d: Deck, t: number, fade: number): void {
-  if (d.timer) clearInterval(d.timer);
+  clearInterval(d.timer);
   // A deck yet to start has nothing to fade, and cancelling at its own start would take its silence with it.
   if (d.startsAt >= t) d.gain.disconnect();
   else {
-    d.pump?.(t + fade);
+    d.pump(t + fade);
     fadeToSilence(d.gain.gain, t, fade);
   }
   for (const s of d.sources) s.stop(t + fade);
 }
 
-export function music(track: TrackId | null, o: { crossfadeMs?: number; at?: number } = {}): void {
+/** Lets go of every decoded loop nothing plays or waits for; the bytes stay, to decode again. */
+function release(): void {
+  for (const t of TRACK_IDS) if (t !== wanted && t !== deck?.track) decoded.delete(TRACKS[t]());
+}
+
+export function music(track: TrackId | null, o: { crossfadeMs?: number } = {}): void {
   wanted = track;
   const c = ctx;
   if (!c || (deck?.track ?? null) === track) return;
+  if (track === null) return swap(c, null, o);
+  // The loop now playing plays on until this one is decoded, so the wait is never a silence.
+  void decode(c, TRACKS[track]()).then((buffer) => {
+    if (wanted !== track) release();
+    else if (buffer && deck?.track !== track) swap(c, { track, buffer }, o);
+  });
+}
+
+function swap(c: AudioContext, to: { track: TrackId; buffer: AudioBuffer } | null, o: { crossfadeMs?: number }): void {
   const fade = (o.crossfadeMs ?? MUSIC_CROSSFADE_MS) / 1000;
-  const t = when(c, o.at);
-  const old = deck;
-  if (old) retire(old, t, fade);
-  deck = null;
-  if (track === null) return;
+  const t = c.currentTime + START_MARGIN_S;
+  if (deck) retire(deck, t, fade);
+  deck = to && startDeck(c, to.track, to.buffer, t, fade);
+  setTimeout(release, (t + fade - c.currentTime) * 1000);
+}
+
+function startDeck(c: AudioContext, track: TrackId, buffer: AudioBuffer, startsAt: number, fade: number): Deck {
   const gain = c.createGain();
   gain.connect(nodes.music.gain);
-  const d: Deck = { track, gain, sources: [], startsAt: Infinity, next: 0 };
-  deck = d;
-  for (const other of TRACK_IDS) if (other !== track && other !== old?.track) decoded.delete(TRACKS[other]());
-  void decode(c, TRACKS[track]()).then((buffer) => {
-    if (deck !== d) return;
-    if (!buffer) {
-      deck = null;
-      return;
+  fadeIn(gain.gain, startsAt, fade);
+  const sources: AudioBufferSourceNode[] = [];
+  let next = startsAt;
+  // Successive one-shots at computed times, not `loop = true` (#96): a timer only queues, never times.
+  const pump = (until: number) => {
+    while (next < until) {
+      const s = c.createBufferSource();
+      s.buffer = buffer;
+      s.connect(gain);
+      s.onended = () => sources.splice(sources.indexOf(s), 1);
+      s.start(next);
+      sources.push(s);
+      next += buffer.duration;
     }
-    d.startsAt = d.next = Math.max(t, c.currentTime + START_MARGIN_S);
-    fadeIn(gain.gain, d.startsAt, fade);
-    // Successive one-shots at computed times, not `loop = true` (#96): a timer only queues, never times.
-    const pump = (until: number) => {
-      while (d.next < until) {
-        const s = c.createBufferSource();
-        s.buffer = buffer;
-        s.connect(gain);
-        s.onended = () => d.sources.splice(d.sources.indexOf(s), 1);
-        s.start(d.next);
-        d.sources.push(s);
-        d.next += buffer.duration;
-      }
-    };
-    d.pump = pump;
-    pump(c.currentTime + LOOKAHEAD_S);
-    d.timer = setInterval(() => pump(c.currentTime + LOOKAHEAD_S), (LOOKAHEAD_S / 2) * 1000);
-  });
+  };
+  const ahead = () => pump(c.currentTime + LOOKAHEAD_S);
+  ahead();
+  return { track, gain, sources, startsAt, pump, timer: setInterval(ahead, (LOOKAHEAD_S / 2) * 1000) };
 }
 
 export function setBusTrim(bus: Bus, gain: number): void {
@@ -209,13 +215,8 @@ export function setBusTrim(bus: Bus, gain: number): void {
   if (ctx) nodes[bus].trim.gain.setTargetAtTime(gain, ctx.currentTime, TRIM_TAU_S);
 }
 
-export function cut(id: SoundId): void {
-  const c = ctx;
-  const source = lastVoice.get(id);
-  if (!c || !source) return;
-  try {
-    source.stop(c.currentTime);
-  } catch {}
+export function cut(id: SoundId, fadeMs = 0): void {
+  if (ctx) sent.cut(id, ctx.currentTime, fadeMs / 1000);
 }
 
 export function durationMs(id: SoundId): number {

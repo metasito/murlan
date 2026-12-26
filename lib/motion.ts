@@ -1,11 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform, type ViewStyle } from "react-native";
 import {
   cancelAnimation,
   cubicBezier,
   type CSSAnimationKeyframes,
-  type CSSAnimationTimingFunction,
-  steps,
   useFrameCallback,
   useSharedValue,
   withRepeat,
@@ -70,47 +68,6 @@ export function thereAndBack(from: ViewStyle, to: ViewStyle): CSSAnimationKeyfra
   } as CSSAnimationKeyframes;
 }
 
-const CHROMIUM = Platform.OS === "web" && typeof navigator !== "undefined" && /Chrome\//.test(navigator.userAgent);
-
-/** The rate the motes' steps run at: a distance a mote moves in one is at most a fifth of a point. */
-export const AMBIENT_HZ = 30;
-
-/** A timing function that holds a keyframe's value for `steps` frames of its segment, where the browser composites it: Chromium (Edge, Opera and WebViews carry its token) does; WebKit runs `steps()` on the main thread every frame and Firefox is unmeasured, so there, on native and on a server render it is undefined and the track stays linear. */
-export const ambientHold: ((steps: number) => CSSAnimationTimingFunction) | undefined = CHROMIUM ? (n) => (n === 1 ? "step-end" : steps(n, "jump-end")) : undefined;
-
-/** Whether a whole track may hold its values by one `linear()` table: where `ambientHold` holds, but for a Chromium older than the function (113), whose tracks stay linear between keyframes. */
-export const ambientSteps = CHROMIUM && CSS.supports("animation-timing-function", "linear(0, 1)");
-
-const FRAME_SAMPLES = 16;
-let frameMs = 1000 / 60;
-
-/** The display's frame interval in milliseconds, 60 Hz until the page's first frames have been timed: the median gap of `FRAME_SAMPLES` animation frames, so a dropped frame does not move it. */
-export const frameIntervalMs = (): number => frameMs;
-
-const frameListeners = new Set<() => void>();
-const onFrameInterval = (listener: () => void) => {
-  frameListeners.add(listener);
-  return () => void frameListeners.delete(listener);
-};
-
-/** `frameIntervalMs` as state: a component that reads it re-renders when the measurement lands, so no one keeps the 60 Hz it started with. */
-export const useFrameIntervalMs = (): number => useSyncExternalStore(onFrameInterval, frameIntervalMs, frameIntervalMs);
-
-if (typeof requestAnimationFrame === "function") {
-  const gaps: number[] = [];
-  let last = -1;
-  const tick = (now: number) => {
-    if (last >= 0) gaps.push(now - last);
-    last = now;
-    if (gaps.length < FRAME_SAMPLES) requestAnimationFrame(tick);
-    else {
-      frameMs = [...gaps].sort((a, b) => a - b)[FRAME_SAMPLES >> 1]!;
-      frameListeners.forEach((l) => l());
-    }
-  };
-  requestAnimationFrame(tick);
-}
-
 export interface AmbientSpec {
   /** Opacity or transform keyframes; a module constant, so the engine registers them once. */
   keyframes: CSSAnimationKeyframes;
@@ -118,27 +75,19 @@ export interface AmbientSpec {
   duration: number;
   /** A negative delay starts the loop that far into its pass. */
   delay?: number;
-  /** Passes before it ends; endless when omitted. */
-  iterations?: number;
-  /** After its last pass, holds that pass's last frame instead of returning to the view's own style. */
-  holdEnd?: boolean;
-  /** Holds where it stands, and resumes from there. */
-  paused?: boolean;
 }
 
 /**
  * An endless loop of opacity or transform keyframes, as the style that runs it: a CSS animation on web, Reanimated's
  * C++ engine on native, neither on the JS or UI thread per frame. A style the caller wears on an `Animated.View`.
  */
-export function ambient({ keyframes, duration, delay = 0, iterations, holdEnd = false, paused = false }: AmbientSpec): ViewStyle {
+function ambient({ keyframes, duration, delay = 0 }: AmbientSpec): ViewStyle {
   return {
     animationName: keyframes,
     animationDuration: `${duration}ms`,
-    animationIterationCount: iterations ?? "infinite",
+    animationIterationCount: "infinite",
     animationTimingFunction: "linear",
     animationDelay: `${delay}ms`,
-    ...(holdEnd && { animationFillMode: "forwards" }),
-    animationPlayState: paused ? "paused" : "running",
   } as ViewStyle;
 }
 
@@ -209,42 +158,6 @@ export function useDuring(step: (frame: FrameInfo) => boolean, awake = false): (
     controller.current = frames;
   }, [frames]);
   return wake;
-}
-
-/** `step` on the frame `frames` ahead; returns the cancel. */
-export function afterFrames(frames: number, step: () => void): () => void {
-  let id = requestAnimationFrame(function arrive() {
-    if (--frames > 0) id = requestAnimationFrame(arrive);
-    else step();
-  });
-  return () => cancelAnimationFrame(id);
-}
-
-const held = new WeakMap<Element, Animation>();
-
-// `getAnimations()` flushes style, so it is asked once per animation; a cancelled CSS animation reads `currentTime === null`.
-function animationOf(element: Element): Animation | undefined {
-  const kept = held.get(element);
-  if (kept && kept.currentTime !== null) return kept;
-  const found = element.getAnimations()[0];
-  if (found) held.set(element, found);
-  else held.delete(element);
-  return found;
-}
-
-/** Where the CSS animation on `element` is in its pass, in seconds; null where none runs. Web only. */
-export function ambientPlace(element: Element): number | null {
-  const timing = animationOf(element)?.effect?.getComputedTiming();
-  return timing?.progress == null || typeof timing.duration !== "number" ? null : (timing.progress * timing.duration) / 1000;
-}
-
-/** Moves the CSS animation on `element` to `place` seconds into its pass (its delay counted in) without restarting it, or holds or releases it. Web only. */
-export function steerAmbient(element: Element, steer: { place: number } | { paused: boolean }): void {
-  const animation = animationOf(element);
-  if (!animation) return;
-  if ("place" in steer) animation.currentTime = steer.place * 1000 + Number(animation.effect?.getTiming().delay ?? 0);
-  else if (steer.paused) animation.pause();
-  else animation.play();
 }
 
 /** No frames are drawn: a hidden page (react-native-web maps visibility here) or a backgrounded app. */

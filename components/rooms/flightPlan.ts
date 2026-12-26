@@ -1,0 +1,133 @@
+// What the camera carries between home and the room it flies into: each is its own route, so what was
+// set in the one is handed to the other through here, once.
+import { bringToTable, type PortraitPlace } from "@/components/table/arrivalModel";
+import type { HomeMode } from "@/components/homeMenuModel";
+import type { QuickModeId } from "@/components/rooms/quickModes";
+import type { LocalMode, TableDraft } from "@/components/rooms/useTableSetup";
+
+/** How a room was set when the camera left it: each way to play has its own choices. */
+export type RoomDraft = { mode: LocalMode; table: TableDraft } | { mode: "online" | "friends"; quick: QuickModeId };
+
+type DraftOf<M extends HomeMode> = Extract<RoomDraft, M extends LocalMode ? { table: TableDraft } : { quick: QuickModeId }>;
+
+/** Home writes in it for as long as its copy of the room can be pressed: until the room's own screen lies over it. */
+export interface Landing<M extends HomeMode = HomeMode> {
+  draft: DraftOf<M>;
+  /** Pressed on home's copy. */
+  start: boolean;
+  back: boolean;
+}
+
+const kept = new Map<HomeMode, RoomDraft>();
+
+/** How a room was last set, for the next visit. */
+export const keepDraft = (draft: RoomDraft): void => void kept.set(draft.mode, draft);
+export const keptDraft = (mode: HomeMode): RoomDraft | undefined => kept.get(mode);
+
+let landing: Landing | null = null;
+let flown = false;
+let home: ((draft: RoomDraft, ready: () => void) => void) | null = null;
+
+/** Home hands over the room it has just flown into. */
+export function land(at: Landing): void {
+  landing = at;
+  flown = true;
+}
+
+/** Home is what is looked at again. */
+export function backHome(): void {
+  flown = false;
+  dived = false;
+}
+
+let risen: HomeMode | null = null;
+
+/** Called as a table is left for home: it opens on the way to play that table was of, and the camera comes up out of its card. */
+export function riseInto(mode: HomeMode): void {
+  risen = mode;
+}
+
+/** Whether home opens under a camera that comes up, and so is not to be seen at rest before it does. */
+export const rises = (): boolean => risen !== null;
+
+/** Home's side of `riseInto`, once. */
+export function takeRise(): HomeMode | null {
+  const mode = risen;
+  risen = null;
+  return mode;
+}
+
+let dived = false;
+
+/** Opens a table straight from home, whose camera already stands inside the card of `mode`. */
+export function diveToTable(mode: HomeMode, open: () => void): void {
+  dived = true;
+  bringToTable({ mode, seats: [] });
+  open();
+}
+
+/**
+ * The side of the room of `mode`: what home handed over, or nothing for a room opened by its address.
+ * Only read, for a first render may be thrown away and done again; `landed` clears it.
+ */
+export const landingOf = <M extends HomeMode>(mode: M): Landing<M> | null => (landing?.draft.mode === mode ? (landing as Landing<M>) : null);
+
+/** The room is there. */
+export function landed(): void {
+  landing = null;
+}
+
+/** By seat, where its portrait stands; null where nobody does. */
+export type SeatPlaces = readonly (PortraitPlace | null)[];
+
+/** A room as the table that takes its place finds it. */
+export interface Standing {
+  mode: HomeMode;
+  seats: () => SeatPlaces;
+  /** Everything but the players goes, and then `then`. */
+  leave: (then: () => void) => void;
+}
+
+/** The last is the one on the screen: a room opened from another lies over it. */
+const rooms: Standing[] = [];
+
+export function standRoom(room: Standing): () => void {
+  rooms.push(room);
+  return () => {
+    rooms.splice(rooms.indexOf(room), 1);
+  };
+}
+
+/** Whether a table opened now comes out of a room, so the navigator must not move its screen as well. */
+export const comesFromRoom = (): boolean => dived || rooms.length > 0;
+
+/** Opens a table with `open`, out of the room on the screen if there is one. */
+export function toTable(open: () => void): void {
+  const room = rooms[rooms.length - 1];
+  if (!room) {
+    open();
+    return;
+  }
+  room.leave(() => {
+    bringToTable({ mode: room.mode, seats: room.seats() });
+    open();
+  });
+}
+
+/** Whether the camera itself brings a room in and out, so the navigator must not move its screen as well. */
+export const hasFlown = (): boolean => flown;
+
+/** Home, for as long as it lies under the room it flew into, puts the same room up and calls `ready` once it stands there. */
+export function awaitReturn(put: typeof home): () => void {
+  home = put;
+  return () => {
+    if (home === put) home = null;
+  };
+}
+
+/** Flies back out if home is there to fly to. `leave` is what takes the room's own screen away. */
+export function flyBack(draft: RoomDraft, leave: () => void): boolean {
+  if (!home) return false;
+  home(draft, leave);
+  return true;
+}

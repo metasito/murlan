@@ -1,21 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 import {
   Pressable, Text, StyleSheet, View,
   ViewStyle, ActivityIndicator, GestureResponderEvent,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, {
-  useAnimatedStyle,
-  withTiming,
-} from 'react-native-reanimated';
-import { Colors, Font, Spacing, Radius, FontSize, Gradient, Motion, Shadow, TopEdgeLight, TOUCH_TARGET_MIN, Opacity, Type, PressedFace } from '@/lib/theme';
-import { usePrefersReducedMotion } from '@/lib/accessibility';
-import { useOwnedValue } from '@/lib/motion';
+import { Gradient } from "@/components/parts/Gradient";
+import Animated from 'react-native-reanimated';
+import { keyStep } from '@/components/nameFit';
+import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
+import { IS_KEY } from '@/components/parts/keyInput';
+import { useSink } from '@/components/parts/press';
+import { useFontScale } from '@/lib/device/orientation';
+import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
-type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
-type Size = 'sm' | 'md' | 'lg';
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'ivory';
+/** `md` on a page, `sm` in a dialog and beside a line of words. */
+type Size = 'sm' | 'md';
 
 interface MenuButtonProps {
   label: string;
@@ -36,91 +37,89 @@ interface MenuButtonProps {
   haptic?: TapHaptic | null;
   /** Why the button is disabled, shown under it and spoken as its hint while it is. */
   reason?: string;
+  /** How much larger than on a phone it is drawn. */
+  k?: number;
 }
 
-// Whole-pixel travel. The button holds a text label, and React Native
-// rasterises text before transforming it, so a fractional offset resamples the
-// glyphs. 2px down is the smallest offset that still reads as a press.
-const PRESS_TRAVEL = 2;
+/** Which enamel a button is made of. */
+const TONE = { primary: 'gold', danger: 'red', secondary: 'slab', ghost: 'slab', ivory: 'ivory' } as const satisfies Record<Variant, string>;
+/** The enamels that shade from head to foot, with the light on their upper edge; the plain ones are `KeyFace`'s. */
+const SHADED = {
+  slab: [Enamel.slab.lit, Enamel.slab.foot, Enamel.slab.lip],
+  ivory: [Enamel.ivory.lit, Enamel.ivory.foot, Enamel.ivory.lit],
+} as const;
+/** How much of a black key's foot shows its side, and the light on a shaded key's upper edge. */
+const SLAB_SIDE = 3;
+const LIP = 1.5;
+const LEADING = 1.3;
+const KEY = { sm: { h: 48, words: FontSize.lg }, md: { h: 56, words: FontSize.xl } };
+const PAD = { full: Spacing.sm, own: Spacing.lg };
 
 export function MenuButton({
   label, onPress, variant = 'primary', size = 'md',
   disabled, loading, icon, style, fullWidth = true,
-  accessibilityLabel, hint, testID, busy, reason, haptic = "light",
+  accessibilityLabel, hint, testID, busy, reason, haptic = "light", k = 1,
 }: MenuButtonProps) {
   const isDisabled = !!(disabled || loading);
   const dead = !!disabled && !loading;
   const reasonText = dead ? reason : undefined;
-  const reduceMotion = usePrefersReducedMotion();
-  const [pressed, setPressed] = useState(false);
   const hintProps = useA11yHint(reasonText ?? hint);
-  const press = useOwnedValue(0);
-
-  const setPress = (down: boolean) => {
-    if (isDisabled) return;
-    setPressed(down);
-    press.set(reduceMotion ? (down ? 1 : 0) : withTiming(down ? 1 : 0, { duration: Motion.duration.tap }));
-  };
-
-  const animStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: press.value * PRESS_TRAVEL }],
-  }));
+  const tone = dead ? 'off' : TONE[variant];
+  const dark = tone === 'slab';
+  const side = (dark ? SLAB_SIDE : KEY_SIDE) * k;
+  const { sunk, sink } = useSink(side - 1);
+  const ink = Enamel[tone].ink;
+  const [w, setW] = useState(0);
+  const text = useFontScale();
+  const { h, words: full } = KEY[size];
+  const pad = (fullWidth ? PAD.full : PAD.own) * k;
+  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / (text * k), full) : full;
+  const face = (
+    <View style={[styles.face, { minHeight: h * k - side, paddingHorizontal: pad }]}>
+      {loading ? (
+        <ActivityIndicator color={ink} />
+      ) : (
+        <>
+          {/* The caller builds the icon, so the hide goes on a wrapper. */}
+          {icon ? <View {...a11yHidden()}>{icon}</View> : null}
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2}>
+            {label}
+          </Text>
+        </>
+      )}
+    </View>
+  );
 
   const button = (
-    <Animated.View
-      style={[styles.shell, !dead && shellShadows[variant], fullWidth && styles.fullWidth, loading && styles.loading, animStyle]}
+    <Pressable
+      testID={testID}
+      onPress={(e) => {
+        if (haptic) uiFeedback(haptic);
+        onPress(e);
+      }}
+      onPressIn={sink.onPressIn}
+      onPressOut={sink.onPressOut}
+      disabled={isDisabled}
+      accessibilityLabel={accessibilityLabel ?? label}
+      {...hintProps.props}
+      {...a11yState({ role: "button", disabled: isDisabled, busy: !!loading || !!busy })}
+      {...IS_KEY}
+      style={[styles.shell, fullWidth && styles.fullWidth, loading && styles.loading, style]}
     >
-      <Pressable
-        testID={testID}
-        onPress={(e) => {
-          if (haptic) uiFeedback(haptic);
-          onPress(e);
-        }}
-        onPressIn={() => setPress(true)}
-        onPressOut={() => setPress(false)}
-        disabled={isDisabled}
-        hitSlop={Spacing.xs}
-        accessibilityLabel={accessibilityLabel ?? label}
-        {...hintProps.props}
-        {...a11yState({ role: "button", disabled: isDisabled, busy: !!loading || !!busy })}
-        style={[
-          styles.base,
-          styles[variant],
-          dead && variant !== 'ghost' && styles.dead,
-          variant === 'ghost' ? styles.ghostSize : sizeStyles[size],
-          fullWidth && styles.fullWidth,
-          pressed && !isDisabled && PressedFace[variant],
-          style,
-        ]}
-      >
-        {hintProps.node}
-        {variant === 'primary' && !dead && (
-          <LinearGradient
-            colors={pressed ? Gradient.menuButtonPressed : PRIMARY_GRADIENT}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 0.35, y: 1 }}
-            style={StyleSheet.absoluteFill}
-            {...a11yHidden()}
-          />
-        )}
-        {variant !== 'ghost' && !dead && <View pointerEvents="none" style={styles.topHighlight} {...a11yHidden()} />}
-        {loading ? (
-          <ActivityIndicator color={variant === 'primary' ? Colors.actionInk : Colors.controlInk} />
+      {hintProps.node}
+      <View {...a11yHidden()} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {tone === 'slab' || tone === 'ivory' ? (
+          <View style={[{ borderRadius: Radius.key * k, backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
+            <Animated.View style={sunk}>
+              <Gradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, { borderRadius: Radius.key * k, borderTopWidth: LIP * k, borderTopColor: SHADED[tone][2] }]} />
+              {face}
+            </Animated.View>
+          </View>
         ) : (
-          <>
-            {/* The caller builds the icon, so the hide goes on a wrapper. */}
-            {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-            <Text
-              {...a11yHidden()}
-              style={[styles.label, labelStyles[variant], dead && styles.deadLabel, variant !== 'ghost' && sizeLabelStyles[size]]}
-              numberOfLines={2}
-            >
-              {label}
-            </Text>
-          </>
+          <KeyFace tone={tone} k={k} sunk={sunk} hugs>{face}</KeyFace>
         )}
-      </Pressable>
-    </Animated.View>
+      </View>
+    </Pressable>
   );
   if (!reasonText) return button;
   return (
@@ -131,65 +130,15 @@ export function MenuButton({
   );
 }
 
-// A solid gold pill reads as a flat swatch. Raking the light across it — bright
-// at the top-left corner, dropping to actionSide at the bottom-right — is what
-// makes it read as a struck metal surface instead.
-const PRIMARY_GRADIENT = Gradient.menuButton;
-
 const styles = StyleSheet.create({
-  base: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    borderRadius: Radius.full,
-    overflow: 'hidden',
-  },
-  // iOS reads `overflow: hidden` as masksToBounds, and a masked layer casts no shadow.
-  shell: { borderRadius: Radius.full, marginVertical: Spacing.xs },
+  shell: { minHeight: TOUCH_TARGET_MIN, justifyContent: 'center' },
   fullWidth: { width: '100%' },
+  face: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
-  label: { flexShrink: 1, textAlign: 'center' },
-  topHighlight: TopEdgeLight,
-
-  primary: { backgroundColor: Colors.action },
-  secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.controlOutline },
-  danger: { backgroundColor: Colors.danger },
-  ghost: { backgroundColor: 'transparent' },
-  ghostSize: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md },
-
+  label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.title },
+  /** The gold and the red key speak in the face of `GoldButton`. */
+  main: { fontFamily: Font.display },
   loading: { opacity: Opacity.disabled },
-  // A flat, hairlined plate with muted ink: dimming the variant's own fill turns gold into olive.
-  dead: { backgroundColor: Colors.control, borderWidth: 1, borderColor: Colors.border },
-  deadLabel: { color: Colors.textMuted },
-  reason: { ...Type.caption, textAlign: 'center', marginTop: Spacing.xxs },
+  reason: { ...Type.body, textAlign: 'center', marginTop: Spacing.xxs },
 });
-
-// A text link casts nothing: on the web a shadow on a transparent box draws the box's outline.
-const shellShadows = StyleSheet.create({
-  primary: Shadow.button,
-  secondary: Shadow.dark,
-  danger: Shadow.dark,
-  ghost: {},
-});
-
-const sizeStyles = StyleSheet.create({
-  sm: { minHeight: TOUCH_TARGET_MIN, paddingVertical: Spacing.sm, paddingHorizontal: Spacing.lg },
-  md: { minHeight: 52, paddingVertical: Spacing.md, paddingHorizontal: Spacing.xl },
-  lg: { minHeight: 60, paddingVertical: Spacing.lg, paddingHorizontal: Spacing.xl },
-});
-
-const sizeLabelStyles = StyleSheet.create({
-  sm: { fontSize: FontSize.md },
-  md: { fontSize: FontSize.lg },
-  lg: { fontSize: FontSize.xl },
-});
-
-const labelStyles = StyleSheet.create({
-  primary: { color: Colors.actionInk, fontFamily: Font.title },
-  secondary: { color: Colors.controlInk, fontFamily: Font.name },
-  danger: { color: Colors.dangerInk, fontFamily: Font.title },
-  ghost: { color: Colors.accentText, fontFamily: Font.small, fontSize: FontSize.md },
-});
-

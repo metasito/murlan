@@ -24,7 +24,7 @@ shared/  what both sides parse: protocol, schemas, database tables
 | The table's layout | `components/tableLayout.ts`, `components/seatLayout.ts` | `docs/ARCHITECTURE.md` §6 | `tests/ui-rules/`, `tests/e2e/` |
 | Card motion, landings | `components/flightPose.ts`, `components/table/` | `docs/adr/0008-the-throw-is-the-lantern-mockups.md` | `tests/ui-rules/`, `tests/e2e/` |
 | Colours, type, timing | `lib/tokens.ts`, `lib/theme.ts` | `components/CLAUDE.md` | `tests/ui-rules/` |
-| Rendered art | `scripts/art/` (`npm run art -- <scene>`) | `scripts/art/render.py` | — |
+| Card art | `scripts/art/cards/` | `assets/images/cards/README.md` | `tests/tooling/cardArt.test.ts` |
 | Sound, haptics | `lib/device/feedback.ts` | `docs/adr/0009-audio-and-haptics-libraries.md` | `tests/native/` |
 | Words on screen | `locales/en.ts`, then `it.ts`, `sq.ts` | `docs/LOCALE-GLOSSARY.md` | `tests/ui-rules/i18n.test.ts` |
 | CI, the agent loop | `.github/workflows/`, `tools/` | `docs/agents/loop-harness.md` | `tests/tooling/`, `tools/loop/tests/` |

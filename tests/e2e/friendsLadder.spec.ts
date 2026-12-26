@@ -24,8 +24,10 @@ test("the Friends view ranks the viewer alone, then beside an accepted friend, o
 
   const rows = page.getByTestId("ladder-rows-friends");
   await expect(rows).toBeInViewport();
-  await expect(rows.getByText(username, { exact: true })).toBeInViewport();
+  const ranked = page.getByTestId("ladder-podium").getByText(username, { exact: true });
+  await expect(ranked).toBeInViewport();
   await expect(rows.getByText(username, { exact: true })).toHaveCount(1);
+  await expect(page.getByTestId("ladder-rounds")).toBeInViewport();
 
   const findFriends = page.getByRole("button", { name: copy["ladder.friendsEmptyAction"] });
   await expect(findFriends).toBeVisible();
@@ -43,8 +45,9 @@ test("the Friends view ranks the viewer alone, then beside an accepted friend, o
 
     await page.reload();
     await friendsTab.click();
-    await expect(rows.getByText(friend, { exact: true })).toBeInViewport();
-    await expect(rows.getByText(username, { exact: true })).toBeInViewport();
+    // On the podium, or under it where the two names have no room beside each other there.
+    await expect(page.getByText(friend, { exact: true })).toBeInViewport();
+    await expect(ranked).toBeInViewport();
     await expect(findFriends).toBeHidden();
   } finally {
     await other.close();
@@ -81,6 +84,45 @@ test("a long name is whole on the ladder, on a small phone each way up", async (
     if (needed > shown) cut.push(`${viewport.width}x${viewport.height}: ${needed}px of name in ${shown}px`);
   }
   expect(cut).toEqual([]);
+});
+
+test("the viewer's own strip says their name, once on screen, wherever the list is", async ({ page, baseURL }) => {
+  test.setTimeout(2 * 60_000);
+  await openApp(page, baseURL!);
+  const own = uniqueUsername("e2elown").padEnd(LONG_NAME.length, "m");
+  await registerNewAccount(page, own);
+  const { id } = (await (await page.request.get(`${baseURL}/api/auth/me`)).json()) as { id: string };
+  await page.route("**/api/ratings/me", (route) => route.fulfill({ json: { season: "2026-08", rating: 1000, rounds: 5, provisional: true } }));
+  let place = 6;
+  await page.route("**/api/ratings/leaderboard", (route) =>
+    route.fulfill({
+      json: Array.from({ length: 30 }, (_, i) => ({ rank: i + 1, userId: i === place ? id : `other-${i}`, username: i === place ? own : `Player${i}`, rating: 1500 - i, rounds: 40 })),
+    })
+  );
+  const mine = page.getByTestId("ladder-mine");
+  const onScreen = async () => {
+    let seen = 0;
+    for (const strip of await mine.all()) {
+      const box = (await strip.boundingBox())!;
+      if (box.y >= 0 && box.y + box.height <= page.viewportSize()!.height && (await strip.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(x + width / 3, y + height / 2));
+      }))) seen++;
+    }
+    return seen;
+  };
+  const named = () => mine.last().getByText(own, { exact: true }).evaluate((el) => el.clientWidth);
+  for (const viewport of [{ width: 844, height: 390 }, { width: 568, height: 320 }]) {
+    for (place of [6, 26]) {
+      await page.setViewportSize(viewport);
+      await page.goto(`${baseURL}/leaderboard`);
+      await mine.first().waitFor();
+      await expect.poll(onScreen, `place ${place + 1} at ${viewport.width}`).toBe(1);
+      expect(await named(), `room for the name at ${viewport.width}`).toBeGreaterThan(40);
+      await page.getByTestId("ladder-list").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await expect.poll(onScreen, `place ${place + 1} at ${viewport.width}, the list at its end`).toBe(1);
+    }
+  }
 });
 
 test("the ladder's tabs answer the arrow keys", async ({ page, baseURL }) => {

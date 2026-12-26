@@ -26,7 +26,6 @@ test("an opponent's throw leaves its fan on the throw's first frame, and nothing
     const dropped = Object.keys(before).filter((k) => after[k] !== before[k]);
     expect(dropped.length, `frame ${f}: exactly one seat's count changed`).toBe(1);
     expect(before[dropped[0]] - after[dropped[0]], `frame ${f}: the count dropped by the play at the throw`).toBe(n);
-    expect(await page.locator('[data-testid="seat-back-departing"]').count(), `frame ${f}: a departing back beside the face card`).toBe(0);
     expect(await page.locator('[data-testid="seat-back"]').count(), `frame ${f}: the fans draw exactly the post-throw counts`).toBe(backsBefore - n);
   }
   expect(n, "the throw was traced").toBeGreaterThan(0);

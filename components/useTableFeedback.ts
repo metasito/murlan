@@ -6,7 +6,6 @@ import {
   useSharedValue,
   withTiming,
   withSequence,
-  cancelAnimation,
   Easing,
   ReduceMotion,
   type AnimatedStyle,
@@ -16,43 +15,22 @@ import type { LastMove } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useScreenShakeEnabled } from "@/lib/screenShake";
 import { scheduleOnRN } from "react-native-worklets";
-import { traumaFor, shakeOffset, shakeAmplitudeFor } from "@/components/impact";
+import { shakeMs, tableShake, type ImpactTier } from "@/components/impact";
 import { moveSince } from "@/lib/game/moves";
 import { cancelLandingPulses, runLandingPulses } from "@/lib/device/feedback";
 import type { RoundOutcome } from "@/lib/game/matchState";
-import { Hold, Motion, motionMs } from "@/lib/theme";
+import { Hold, Motion } from "@/lib/theme";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
-import { useLoop, useOwnedValue } from "@/lib/motion";
+import { useOwnedValue } from "@/lib/motion";
+import { viewerOwnsSeat } from "@/components/seatLayout";
 import { useLandingReaction } from "@/components/table/useLandingReaction";
 import type { LandingSignal } from "@/components/table/useFlightClock";
 import type { TableTimeline } from "@/components/table/tableTimeline";
-import type { TableMotion } from "@/components/table/cardRects";
+import { TABLE_AT_REST, type TableMotion } from "@/components/table/cardRects";
+import { evenly } from "@/lib/evenly";
 
-// The refusal shake on GIOCA: deliberately a third of the bomb's amplitude —
-// it is a "no", not an event. One leg duration for all four legs.
-const BTN_REJECT_TRAVEL = 3;
-const BTN_REJECT_LEG_MS = 40;
-
-// The bomb's "kick": the whole table jolting off the impact, the prototype's own
-// `kick` keyframe — a punch-in scale held briefly, then a decaying series of
-// jolts back to rest — with its settle cut short so the first jolt is on the boom,
-// which is heard this long after the slam (tests/tooling/soundAssets.test.ts). `x`/`y` are `* scale`; `ms` never is.
-const KICK_MS = 1538;
-const KICK_EASING = Easing.bezier(0.33, 0.09, 0.2, 0.98);
-const KICK_PUNCH_MS = 144;
-const KICK_SETTLE_MS = 50;
-const KICK_SCALE_PEAK = 1.012;
-const KICK_SCALE_SETTLE = 1.006;
-/** Each jolt's stop and how long the table takes to reach it: the first with the scale's settle, the rest at the keyframe's own gaps. */
-export const KICK_JOLTS = [
-  { x: -9, y: 5, ms: KICK_PUNCH_MS + KICK_SETTLE_MS },
-  { x: 9, y: -5, ms: 160 },
-  { x: -6, y: -3, ms: 160 },
-  { x: 5, y: 3, ms: 192 },
-  { x: -3, y: -1, ms: 192 },
-  { x: 2, y: 1, ms: 224 },
-  { x: 0, y: 0, ms: 416 },
-] as const;
+/** The refusal's shake, on the key and on the cards it refused: there and back three times. */
+const REJECT = { travel: 6, turns: 2, legMs: 55 };
 
 interface TableFeedbackState {
   isMyTurn: boolean;
@@ -61,6 +39,8 @@ interface TableFeedbackState {
   lastMove: LastMove;
   /** The play the pile last took (`lastPlayedBy`, which a closing pass leaves naming the trick's winner) is the viewer's side's. */
   pileIsOurs: boolean;
+  viewerSeat: number;
+  spectating: boolean;
   /** GameTable's `scrubbed`. */
   scrubbed?: boolean;
   roundOver: boolean;
@@ -68,9 +48,9 @@ interface TableFeedbackState {
   outcome: RoundOutcome;
   /** The match's once it is decided, `"pending"` until then; its sting replaces the round's. */
   matchOutcome: RoundOutcome;
-  /** The table's own scale — the kick's travel and the burst's size read off it. */
+  /** The table's own scale, which its shake reads off. */
   scale: number;
-  /** Written by the flight clock on the contact frame; the shake, the kick and the landing pulses react to it. */
+  /** Written by the flight clock on the contact frame; the shake and the landing pulses react to it. */
   landing: SharedValue<LandingSignal>;
   /** Every cue goes out through it, at its flight's reported times. */
   timeline: Pick<TableTimeline, "moment">;
@@ -78,10 +58,10 @@ interface TableFeedbackState {
 
 /**
  * `currentTurnIndex`, held back until `handsOffAt` of the card that handed the turn over — the
- * lamp and the seat rings follow this. Call it after `usePileFlight`, whose effect awaits the throw.
+ * light and the seat rings follow this — and until a taken trick has reached its winner. Call it after `usePileFlight`, whose effect awaits the throw.
  */
-export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "handsOffAt" | "pending">): number {
-  const { handsOffAt, pending } = timeline;
+export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "handsOffAt" | "pending" | "turnHeldUntil">): number {
+  const { handsOffAt, pending, turnHeldUntil } = timeline;
   const [turn, setTurn] = useState({ seat: currentTurnIndex, shown: currentTurnIndex });
   if (turn.seat !== currentTurnIndex) setTurn({ seat: currentTurnIndex, shown: turn.shown });
   useEffect(() => {
@@ -90,30 +70,29 @@ export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimel
       traceOnset("moment", "handoff");
       setTurn((t) => ({ ...t, shown: t.seat }));
     };
-    const wait = (handsOffAt ?? 0) - performance.now();
+    const wait = Math.max(handsOffAt ?? 0, turnHeldUntil()) - performance.now();
     if (wait <= 0) return reveal();
     const id = setTimeout(reveal, wait);
     return () => clearTimeout(id);
-  }, [turn, handsOffAt, pending]);
+  }, [turn, handsOffAt, pending, turnHeldUntil]);
   return turn.shown;
 }
 
 interface TableFeedback {
   passaFlashStyle: AnimatedStyle<ViewStyle>;
-  kickStyle: AnimatedStyle<ViewStyle>;
   /** Driven by `rejectPlay`; GiocaButton folds it into its own press style. */
   giocaRejectX: SharedValue<number>;
   rejectPlay: () => void;
   /** Driven by `rejectPass`; PassaButton folds it into its own press style. */
   passaRejectX: SharedValue<number>;
   rejectPass: () => void;
-  /** The escalation's own shake (#763): a translate, decaying to rest. */
+  /** The table struck by a landing, worn by the cloth and by everything lying on it. */
   shakeStyle: AnimatedStyle<ViewStyle>;
   tableMotion: SharedValue<TableMotion>;
 }
 
 /**
- * The kick and reject animations: the values, the style that reads them and
+ * The shake and reject animations: the values, the style that reads them and
  * the two callbacks that write them, all in the one hook.
  *
  * They are together because the compiler will not compile them apart, and each
@@ -125,99 +104,47 @@ interface TableFeedback {
  * the same place from the other side, with its gesture.
  */
 function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: boolean, screenShake: boolean, scale: number) {
-  const kickX = useOwnedValue(0);
-  const kickY = useOwnedValue(0);
-  const kickScale = useOwnedValue(1);
   const giocaRejectX = useOwnedValue(0);
   const passaRejectX = useOwnedValue(0);
-  // The escalation's own shake (#763): a trauma peak, an elapsed clock and the
-  // decay window that landed with it — `shakeOffset` reads all four back
-  // every frame, riding the table #101 settled — never a second amplitude
-  // authored here. `shakeAmpX`/`Y` carry `shakeAmplitudeFor(tier)` (#796):
-  // which peak a landing reads is decided once, when it fires, not
-  // re-derived every frame from a tier this hook does not otherwise keep.
-  const shakeTrauma = useSharedValue(0);
-  const shakeElapsed = useOwnedValue(0);
-  const shakeDecayMs = useSharedValue(0);
-  const shakeAmpX = useSharedValue(0);
-  const shakeAmpY = useSharedValue(0);
-  const shakeAmpRotate = useSharedValue(0);
+  const struck = useOwnedValue(Number.POSITIVE_INFINITY);
+  const by = useSharedValue<ImpactTier>("single");
 
   const reduceMotionRef = useRef(reduceMotion);
   useEffect(() => {
     reduceMotionRef.current = reduceMotion;
   }, [reduceMotion]);
 
-  // The pulses are not motion, so reduced motion keeps them (ADR-0009 §2). `traumaFor` answers 0
-  // under reduced motion or with the shake off, and `motionMs` collapses the decay the same way.
-  const decayMs = motionMs("shake", reduceMotion);
-  const kicks = !reduceMotion && screenShake;
+  // The pulses are not motion, so reduced motion keeps them (ADR-0009 §2).
   useLandingReaction(landing, (l) => {
     "worklet";
     runLandingPulses(l.pulses);
-    if (l.heavy && kicks) {
-      const e = KICK_EASING;
-      const jolt = (axis: "x" | "y") =>
-        withSequence(...KICK_JOLTS.map((j) => withTiming(j[axis] * scale, { duration: j.ms, easing: e })));
-      kickScale.set(
-        withSequence(
-          withTiming(KICK_SCALE_PEAK, { duration: KICK_PUNCH_MS, easing: e }),
-          withTiming(KICK_SCALE_SETTLE, { duration: KICK_SETTLE_MS, easing: e }),
-          withTiming(1, { duration: KICK_MS - KICK_PUNCH_MS - KICK_SETTLE_MS, easing: e })
-        )
-      );
-      kickX.set(jolt("x"));
-      kickY.set(jolt("y"));
-    }
-    const trauma = traumaFor(l.tier, reduceMotion, !screenShake);
-    const amplitude = shakeAmplitudeFor(l.tier);
-    shakeTrauma.set(trauma);
-    shakeDecayMs.set(decayMs);
-    shakeAmpX.set(amplitude.x);
-    shakeAmpY.set(amplitude.y);
-    shakeAmpRotate.set(amplitude.rotate);
-    cancelAnimation(shakeElapsed);
-    shakeElapsed.set(0);
-    if (trauma === 0) return;
+    const ms = shakeMs(l.tier, reduceMotion, !screenShake);
+    if (ms === 0) return;
     scheduleOnRN(traceOnset, "moment", l.tier);
-    shakeElapsed.set(withTiming(decayMs, { duration: decayMs, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+    by.set(l.tier);
+    struck.set(0);
+    struck.set(withTiming(ms, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
   });
 
   const reject = (x: SharedValue<number>) => {
     if (reduceMotionRef.current) return;
-    x.set(
-      withSequence(
-        withTiming(BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
-        withTiming(-BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
-        withTiming(BTN_REJECT_TRAVEL, { duration: BTN_REJECT_LEG_MS }),
-        withTiming(0, { duration: BTN_REJECT_LEG_MS })
-      )
-    );
+    const legs = 2 * REJECT.turns;
+    x.set(withSequence(...Array.from({ length: legs }, (_, i) => withTiming(i === legs - 1 ? 0 : i % 2 ? -REJECT.travel : REJECT.travel, { duration: REJECT.legMs }))));
   };
 
   const tableMotion = useDerivedValue<TableMotion>(() => {
-    const shake = shakeOffset(shakeTrauma.value, shakeElapsed.value, shakeDecayMs.value, scale, {
-      x: shakeAmpX.value,
-      y: shakeAmpY.value,
-      rotate: shakeAmpRotate.value,
-    });
-    return { kx: kickX.value, ky: kickY.value, ks: kickScale.value, shx: shake.x, shy: shake.y, shr: shake.rotate };
-  });
-  const kickStyle = useAnimatedStyle(() => {
-    const m = tableMotion.value;
-    return { transform: [{ translateX: m.kx }, { translateY: m.ky }, { scale: m.ks }] };
+    const s = tableShake(struck.value, by.value);
+    return { ...TABLE_AT_REST, kx: s.x * scale, ky: s.y * scale, ks: s.scale, shr: s.rot };
   });
   const shakeStyle = useAnimatedStyle(() => {
-    const m = tableMotion.value;
-    return { transform: [{ translateX: m.shx }, { translateY: m.shy }, { rotate: `${m.shr}deg` }] };
+    const { kx, ky, ks, shr } = tableMotion.value;
+    return { transform: [{ translateX: kx }, { translateY: ky }, { rotate: `${shr}deg` }, ...evenly(ks)] };
   });
-  useTraceSource("shake", () =>
-    shakeOffset(shakeTrauma.value, shakeElapsed.value, shakeDecayMs.value, scale, {
-      x: shakeAmpX.value,
-      y: shakeAmpY.value,
-      rotate: shakeAmpRotate.value,
-    })
-  );
+  useTraceSource("shake", () => {
+    "worklet";
+    const s = tableShake(struck.value, by.value);
+    return { x: s.x * scale, y: s.y * scale, rotate: s.rot };
+  });
 
   // A plain closure: the compiler refuses a function that writes a shared value if that function
   // was passed to a hook. The ref holds the first render's, which reads its input through a ref.
@@ -225,7 +152,7 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
   const rejectPlay = useCallback(() => writers.current.reject(giocaRejectX), [giocaRejectX]);
   const rejectPass = useCallback(() => writers.current.reject(passaRejectX), [passaRejectX]);
 
-  return { kickStyle, giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion };
+  return { giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion };
 }
 
 export function useTableFeedback({
@@ -234,6 +161,8 @@ export function useTableFeedback({
   canPass,
   lastMove,
   pileIsOurs,
+  viewerSeat,
+  spectating,
   scrubbed = false,
   roundOver,
   outcome,
@@ -252,13 +181,8 @@ export function useTableFeedback({
   // Steady-state emphasis is opacity and glow, never scale: a fractional scale
   // on a view containing text makes React Native resample the already-rasterised
   // glyphs, and PASSA/GIOCA read as blurry for as long as it is applied.
-  //
-  // The two scales on the table are both moments no one reads through — the
-  // buttons' own press (`usePressScale`, components/table/actions.tsx), which lasts as long as
-  // a finger is down, and the bomb's punch-in below, which peaks at 1.012 and
-  // decays back to 1 within the one beat.
   const passaFlashVal = useOwnedValue(0);
-  const { kickStyle, giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion } = useImpactFeedback(landing, reduceMotion, screenShake, scale);
+  const { giocaRejectX, rejectPlay, passaRejectX, rejectPass, shakeStyle, tableMotion } = useImpactFeedback(landing, reduceMotion, screenShake, scale);
 
   const { moment } = timeline;
   useEffect(() => () => cancelLandingPulses(), []);
@@ -275,9 +199,9 @@ export function useTableFeedback({
     const move = moveSince(seenMoveRef.current, lastMove);
     seenMoveRef.current = lastMove;
     if (scrubbed || move?.kind !== "pass") return;
-    moment({ kind: "pass" });
+    moment({ kind: "pass", mine: viewerOwnsSeat(move.seat, viewerSeat, spectating) });
     if (move.closedTrick) moment({ kind: "trickWon", mine: pileIsOurs });
-  }, [lastMove, scrubbed, pileIsOurs, moment]);
+  }, [lastMove, scrubbed, pileIsOurs, viewerSeat, spectating, moment]);
 
   useEffect(() => {
     // Reset on the way back down so a rematch — which never unmounts the
@@ -287,7 +211,7 @@ export function useTableFeedback({
       return;
     }
     if (prevRoundOverRef.current) return;
-    // The round/match shake itself is NOT fired here: it reacts to the
+    // The table's shake is NOT fired here: it reacts to the
     // winning card's own landing signal, on its contact frame.
     // Online, `roundOver` reaches this effect (`game:state`) a render ahead of
     // the scores that decide it (`game:round_over`, unawaited server-side and
@@ -324,7 +248,6 @@ export function useTableFeedback({
 
   return {
     passaFlashStyle,
-    kickStyle,
     giocaRejectX,
     rejectPlay,
     passaRejectX,
@@ -334,21 +257,10 @@ export function useTableFeedback({
   };
 }
 
-/** GIOCA's own cues: the bloom while a staged play is legal, the flash as the staging changes. */
-export function useGiocaCues(playable: boolean, selectedCount: number, onMove: boolean) {
+/** GIOCA's own cues: the flash as the staging changes, and one soft swell as the key comes alive. */
+export function useGiocaCues(selectedCount: number, onMove: boolean, ready: boolean) {
   const reduceMotion = usePrefersReducedMotion();
   const flash = useOwnedValue(0);
-  const glow = useOwnedValue(0);
-
-  const blooming = playable && !reduceMotion;
-  useLoop(glow, blooming ? () => {
-    const breath = (to: number) =>
-      withTiming(to, { duration: Motion.duration.dwell, easing: Easing.inOut(Easing.sin) });
-    return { cycle: withSequence(breath(1.0), breath(0.35)) };
-  } : null);
-  useEffect(() => {
-    if (!blooming) glow.set(reduceMotion && playable ? 0.6 : withTiming(0, { duration: Motion.duration.tap }));
-  }, [blooming, playable, reduceMotion, glow]);
 
   // Seeded with the count it mounts over: GIOCA remounts when the seat stops spectating, and a
   // staging that was already there is no change to flash for.
@@ -365,9 +277,15 @@ export function useGiocaCues(playable: boolean, selectedCount: number, onMove: b
     prevSelectedLen.current = selectedCount;
   }, [selectedCount, onMove, reduceMotion, flash]);
 
+  const swell = useOwnedValue(0);
+  const wasReady = useRef(ready);
+  useEffect(() => {
+    if (ready && !wasReady.current && !reduceMotion) {
+      swell.set(withSequence(withTiming(1, { duration: Motion.duration.tap, easing: Easing.out(Easing.quad) }), withTiming(0, { duration: Motion.duration.shift, easing: Easing.inOut(Easing.quad) })));
+    }
+    wasReady.current = ready;
+  }, [ready, reduceMotion, swell]);
+
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value }));
-  // Opacity only, on the childless sibling behind the button. A shadow written
-  // per frame is main-thread paint the browser cannot composite.
-  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-  return { flashStyle, glowStyle };
+  return { flashStyle, swell };
 }

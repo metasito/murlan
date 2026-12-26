@@ -9,10 +9,9 @@ import { describe, it, expect, jest } from '@jest/globals';
 
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { render, fireEvent, act } from '@testing-library/react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { render as renderBare, fireEvent, act } from '@testing-library/react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ReplayTransport, ReplayMoveList } from '@/components/ReplayControls';
-import { Spacing } from '@/lib/theme';
 import { replayMoments } from '@/lib/game/replay';
 import type { ReplayDto } from '@/lib/game/replay';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
@@ -48,6 +47,9 @@ const REPLAY = {
 
 const NOOP = () => {};
 
+const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+const render = (ui: React.ReactElement) => renderBare(<SafeAreaProvider initialMetrics={METRICS}>{ui}</SafeAreaProvider>);
+
 function transport(overrides: Partial<React.ComponentProps<typeof ReplayTransport>> = {}) {
   return render(
     <ReplayTransport
@@ -60,12 +62,9 @@ function transport(overrides: Partial<React.ComponentProps<typeof ReplayTranspor
       movesOpen={false}
       onScrub={NOOP}
       onStep={NOOP}
-      onRestart={NOOP}
       onTogglePlay={NOOP}
       onCycleSpeed={NOOP}
-      onJump={NOOP}
       onToggleMoves={NOOP}
-      onQuit={NOOP}
       t={t}
       {...overrides}
     />
@@ -110,17 +109,24 @@ describe('the replay scrubber', () => {
     const onScrub = jest.fn();
     const view = await transport({ onScrub });
     const hit = view.getByTestId('scrub-hit');
-    await fireEvent(hit, 'layout', { nativeEvent: { layout: { width: 316, height: 44 } } });
-    for (const locationX of [0, 8, 158, 308, 316]) await fireEvent(hit, 'responderGrant', { nativeEvent: { locationX } });
+    await fireEvent(hit, 'layout', { nativeEvent: { layout: { width: 318, height: 44 } } });
+    for (const locationX of [0, 9, 159, 309, 318]) await fireEvent(hit, 'responderGrant', { nativeEvent: { locationX } });
     expect(onScrub.mock.calls.map(([to]) => to)).toEqual([-1, -1, 1, 2, 2]);
   });
 
-  it('offers the jump only when there is somewhere to jump to', async () => {
-    const withMoments = await transport();
-    expect(withMoments.queryByLabelText(t('replay.jumpA11yLabel'))).not.toBeNull();
+  it('jumps to the next bomb without a drag, and only when there is somewhere to jump to', async () => {
+    const actions = (view: Awaited<ReturnType<typeof transport>>) =>
+      view.getByLabelText(t('replay.scrubA11yLabel')).props.accessibilityActions.map((a: { label?: string }) => a.label);
+    const onScrub = jest.fn();
+    const withMoments = await transport({ onScrub });
+    expect(actions(withMoments)).toContain(t('replay.jumpA11yLabel'));
+    await act(async () => {
+      withMoments.getByLabelText(t('replay.scrubA11yLabel')).props.onAccessibilityAction({ nativeEvent: { actionName: 'jump' } });
+    });
+    expect(onScrub).toHaveBeenCalledWith(2);
 
     const without = await transport({ moments: [] });
-    expect(without.queryByLabelText(t('replay.jumpA11yLabel'))).toBeNull();
+    expect(actions(without)).not.toContain(t('replay.jumpA11yLabel'));
   });
 });
 
@@ -135,7 +141,7 @@ describe('the replay speed key', () => {
 describe('the replay move list', () => {
   it('marks only the current move as current', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
+      <ReplayMoveList w={232} over={false} replay={REPLAY} index={1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
     const passed = { name: 'Deleted player', action: t('replay.movePassed') };
 
@@ -146,7 +152,7 @@ describe('the replay move list', () => {
 
   it('reads one row per move, naming the seat and what it did', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
+      <ReplayMoveList w={232} over={false} replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     expect(view.getByLabelText(t('replay.moveRowA11yLabel', { n: 1, name: 'Ana', action: 'Single · 3' }))).toBeTruthy();
@@ -160,7 +166,7 @@ describe('the replay move list', () => {
   it('jumps to the move that was tapped', async () => {
     const onJumpTo = jest.fn();
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={onJumpTo} onClose={NOOP} viewerSeat={0} watching t={t} />
+      <ReplayMoveList w={232} over={false} replay={REPLAY} index={0} onJumpTo={onJumpTo} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     await fireEvent.press(
@@ -174,7 +180,7 @@ describe('the replay move list', () => {
 
   it('names the combination and its cards, reusing the rules screen wording', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
+      <ReplayMoveList w={232} over={false} replay={REPLAY} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     const bombAction = t('replay.movePlayed', {
@@ -190,7 +196,7 @@ describe('the replay move list', () => {
     const joker = { id: 'joker_colored', rank: 'joker_colored', suit: null, isJoker: true };
     const replay = { ...REPLAY, moves: [{ seat: 0, combo: { type: 'single', cards: [joker], strength: 1 }, handCounts: [0, 3] }] } as unknown as ReplayDto;
     const view = await render(
-      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
+      <ReplayMoveList w={232} over={false} replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={t} />
     );
 
     const action = t('replay.movePlayed', { combo: t('term.combo.single'), cards: t('cardView.jokerColored') });
@@ -202,7 +208,7 @@ describe('the replay move list', () => {
     const royal = combo('royal_straight', ['3', '4', '5', '6', '7'].map((r) => card(r, 'hearts')));
     const replay = { ...REPLAY, moves: [REPLAY.moves[2], { seat: 0, combo: royal, handCounts: [0, 3] }] } as ReplayDto;
     const view = await render(
-      <ReplayMoveList replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={lt} />
+      <ReplayMoveList w={232} over={false} replay={replay} index={0} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching t={lt} />
     );
 
     const rows = view.getAllByRole('button').filter((b) => /Ana/.test(String(b.props.accessibilityLabel)));
@@ -210,14 +216,12 @@ describe('the replay move list', () => {
     for (const row of rows) {
       expect(row.props.accessibilityLabel).not.toMatch(/💣|★/);
     }
-    const drawn = (name: 'flame' | 'star') => String.fromCodePoint(Number(Ionicons.glyphMap[name]));
-    expect(view.getAllByText(drawn('flame'), { includeHiddenElements: true })).toHaveLength(1);
-    expect(view.getAllByText(drawn('star'), { includeHiddenElements: true })).toHaveLength(1);
+    for (const mark of ['mark-bomb', 'mark-royal']) expect(view.getAllByTestId(mark, { includeHiddenElements: true })).toHaveLength(1);
   });
 
   it('says so rather than rendering an empty panel when a round has no moves', async () => {
     const view = await render(
-      <ReplayMoveList viewerSeat={0} watching
+      <ReplayMoveList w={232} over={false} viewerSeat={0} watching
         replay={{ ...REPLAY, moves: [] } as ReplayDto}
         index={-1}
         onJumpTo={NOOP}
@@ -230,26 +234,14 @@ describe('the replay move list', () => {
   });
 });
 
-describe('leaving a replay', () => {
-  it('carries a visible back key that quits', async () => {
-    const onQuit = jest.fn();
-    const view = await transport({ onQuit });
-
-    await fireEvent.press(view.getByLabelText(t('common.back')));
-    expect(onQuit).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('the transport on a narrow dock', () => {
-  it('drops restart, jump and the counter text below the width that keeps the scrub bar', async () => {
-    const view = await transport();
-    expect(view.queryByLabelText(t('replay.restartA11yLabel'))).not.toBeNull();
-
-    await fireEvent(view.getByTestId('transport'), 'layout', { nativeEvent: { layout: { width: 452, height: 44 } } });
-    expect(view.queryByLabelText(t('replay.restartA11yLabel'))).toBeNull();
-    expect(view.queryByLabelText(t('replay.jumpA11yLabel'))).toBeNull();
-    expect(view.queryByLabelText(t('replay.prevA11yLabel'))).not.toBeNull();
-    expect(StyleSheet.flatten(view.getByTestId('transport').props.style).paddingHorizontal).toBe(Spacing.md);
+describe('the key to the moves', () => {
+  it('says where the replay stands, and opens the list', async () => {
+    const onToggleMoves = jest.fn();
+    const view = await transport({ onToggleMoves });
+    const key = view.getByLabelText(new RegExp(t('replay.movesToggleA11yLabel')));
+    expect(key.props.accessibilityLabel).toContain(t('replay.moveOf', { n: 1, total: 3 }));
+    await fireEvent.press(key);
+    expect(onToggleMoves).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -265,7 +257,7 @@ describe('the scrub bar markers', () => {
 describe('the viewer in the move list', () => {
   it('reads Tu for the viewer seat and the name for everyone else', async () => {
     const view = await render(
-      <ReplayMoveList replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching={false} t={t} />
+      <ReplayMoveList w={232} over={false} replay={REPLAY} index={-1} onJumpTo={NOOP} onClose={NOOP} viewerSeat={0} watching={false} t={t} />
     );
 
     expect(view.getByLabelText(t('replay.moveRowA11yLabel', { n: 1, name: t('gameShared.you'), action: 'Single · 3' }))).toBeTruthy();

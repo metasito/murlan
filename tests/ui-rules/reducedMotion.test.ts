@@ -231,18 +231,11 @@ test("the deal — hand.tsx's stagger, drop and turn grow all skip under reduced
   assert.deepEqual(ungatedAnimationBlocks(source), []);
 });
 
-test("the bomb — kick (useTableFeedback.ts) and flare/wave/flash (moments.tsx) all skip under reduced motion", () => {
-  const feedback = readFileSync(path.join(repoRoot, "components/useTableFeedback.ts"), "utf8");
-  const moments = readFileSync(path.join(repoRoot, "components/table/moments.tsx"), "utf8");
-  assert.deepEqual(ungatedAnimationBlocks(feedback), []);
-  assert.deepEqual(ungatedAnimationBlocks(moments), []);
-});
-
-test("going out — the sweep (moments.tsx) and the pile's own catch (pile.tsx) both skip under reduced motion", () => {
-  const moments = readFileSync(path.join(repoRoot, "components/table/moments.tsx"), "utf8");
-  const pile = readFileSync(path.join(repoRoot, "components/table/pile.tsx"), "utf8");
-  assert.deepEqual(ungatedAnimationBlocks(moments), []);
-  assert.deepEqual(ungatedAnimationBlocks(pile), []);
+test("a landing — the dip, the suit's light, the beaten play, the sweep and the catch all skip under reduced motion", () => {
+  for (const file of ["useTableFeedback.ts", "table/tablePicture.tsx", "table/pile.tsx"]) {
+    const source = readFileSync(path.join(repoRoot, "components", file), "utf8");
+    assert.deepEqual(ungatedAnimationBlocks(source), [], file);
+  }
 });
 
 // ─── The automation flag stays out of every player build (#837) ────────────

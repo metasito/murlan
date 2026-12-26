@@ -21,7 +21,7 @@ test(`the splash image is no wider than ${MAX_WIDTH} px, square, and opaque RGB`
   assert.ok(width > 0, "the header reads a zero width");
   assert.ok(width <= MAX_WIDTH, `${SPLASH} is ${width} px wide; the splash draws it at 100 pt, so ${MAX_WIDTH} px is the ceiling`);
   assert.equal(height, width, "the splash image is no longer square");
-  assert.equal(colourType, RGB, "the splash image must stay opaque RGB so it matches the #031008 background");
+  assert.equal(colourType, RGB, "the splash image must stay opaque RGB so it matches the #070B24 background");
 });
 
 test("the header reader refuses a file that is not a PNG", () => {

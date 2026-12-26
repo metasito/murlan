@@ -46,10 +46,13 @@ export const table = (gameState: GameState = freshDeal) => (
   </SafeAreaProvider>
 );
 
-export type Pose = { opacity?: number; transform?: Record<string, number | string>[] };
-export const along = (p: Pose, key: string) => Number(p.transform?.find((t) => key in t)?.[key] ?? 1);
-export const breath = () => along(getAnimatedStyle(screen.getByTestId('table-felt', { includeHiddenElements: true })) as Pose, 'scale');
-
+export type Pose = { opacity?: number; transform?: Record<string, number | string | number[]>[] };
+/** Where a tilted view's one matrix (`lib/onePlane.ts`) keeps what its own transforms name. */
+const IN_MATRIX: Record<string, number> = { scale: 0, translateX: 12, translateY: 13 };
+export const along = (p: Pose, key: string) => {
+  const matrix = p.transform?.find((t) => 'matrix' in t)?.matrix as number[] | undefined;
+  return Number(matrix ? matrix[IN_MATRIX[key]] : (p.transform?.find((t) => key in t)?.[key] ?? 1));
+};
 export const handPoses = () =>
   screen.getAllByTestId('card-box').map((box) => {
     let n = box.parent;

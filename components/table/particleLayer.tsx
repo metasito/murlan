@@ -1,252 +1,137 @@
-// The native particle layer: one Skia <Atlas> over the felt, its simulation stepped on the UI
-// thread in one frame callback. The web's is `particleLayer.web.tsx`.
-import { useCallback, useEffect, useImperativeHandle, useState, type Ref } from "react";
+// The native effects layer: one Skia <Atlas>, stepped on the UI
+// thread in one frame callback that is released while nothing flies. The web's is `particleLayer.web.tsx`.
+import { useCallback, useImperativeHandle, useState } from "react";
 import { StyleSheet } from "react-native";
 import {
   Atlas,
-  BlurMask,
-  BlurStyle,
   Canvas,
-  Group,
-  Oval,
-  PaintStyle,
-  rect,
   Skia,
-  StrokeCap,
   TileMode,
   useColorBuffer,
   useRectBuffer,
   useRSXformBuffer,
   type SkImage,
 } from "@shopify/react-native-skia";
-import { useAnimatedReaction, useDerivedValue, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
+import { useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { useDuring } from "@/lib/motion";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { RestAir } from "@/lib/tokens";
-import { MOTES, type MothPose } from "./air";
-import type { Lamp } from "./lampRig";
-import type { LampRig } from "./useLampRig";
-import { bombFx, landingDust, PARTICLE_BUDGET, spawn, type ParticleEmitter } from "./particles";
-import { startEmber } from "./ember";
-import { startRain } from "./coneRain";
-import { useGreyLayer } from "./greyLayer";
+import { isBombTier } from "@/components/impact";
+import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { landedOf, type EffectsProps } from "./effects";
+import { PARTICLE_BUDGET } from "./particles";
+import { CELLS, D, DRAW_STRIDE, ENAMEL, pieceFaces, SHEET } from "./particleSprites";
 import { useLandingReaction } from "./useLandingReaction";
-import { useBombBeat } from "./useBombBeat";
-import type { LandingSignal } from "./useFlightClock";
-import { CELLS, createScene, D, DRAW_STRIDE, sceneAsleep, sceneIdle, SHEET, SPARK_LEN, SPRITE_R, stepDue, stepScene, type Scene } from "./particleSprites";
-
-interface Field extends Scene {
-  due: number;
-}
 
 function bakeSheet(): SkImage | null {
   const surface = Skia.Surface.Make(SHEET.width, SHEET.height);
   if (!surface) return null;
   const canvas = surface.getCanvas();
   const white = Skia.Color("white");
+  const clear = Skia.Color("rgba(255,255,255,0)");
   for (const cell of CELLS) {
     const x = cell.x + cell.cx;
     const y = cell.y + cell.cy;
-    // A canvas `shadowBlur` of b is a Gaussian of sigma b/2 under the crisp shape.
-    for (const sigma of cell.glow ? [(cell.glow * SPRITE_R) / 2, 0] : [0]) {
-      const paint = Skia.Paint();
-      paint.setAntiAlias(true);
-      paint.setColor(white);
-      if (sigma) paint.setMaskFilter(Skia.MaskFilter.MakeBlur(BlurStyle.Normal, sigma, false));
-      if (cell.shape === "soft") {
-        paint.setShader(
-          Skia.Shader.MakeRadialGradient({ x, y }, SPRITE_R, [white, Skia.Color("transparent")], null, TileMode.Clamp)
-        );
-        canvas.drawRect(Skia.XYWHRect(x - SPRITE_R, y - SPRITE_R, 2 * SPRITE_R, 2 * SPRITE_R), paint);
-      } else if (cell.shape === "spark") {
-        paint.setStyle(PaintStyle.Stroke);
-        paint.setStrokeWidth(2 * SPRITE_R);
-        paint.setStrokeCap(StrokeCap.Round);
-        canvas.drawLine(x, y, x + SPARK_LEN, y, paint);
-      } else {
-        canvas.drawCircle(x, y, SPRITE_R, paint);
-      }
+    const paint = Skia.Paint();
+    paint.setAntiAlias(true);
+    paint.setColor(white);
+    const path = cell.path && Skia.Path.MakeFromSVGString(cell.path);
+    if (path) {
+      const side = Skia.Paint();
+      side.setAntiAlias(true);
+      paint.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: -cell.r }, { x: 0, y: cell.r }, ENAMEL.map(([, grey]) => Skia.Color(grey)), ENAMEL.map(([at]) => at), TileMode.Clamp));
+      pieceFaces(cell.r).forEach(({ across, layers }, f) => {
+        for (const { dx, dy, grey } of layers) {
+          canvas.save();
+          canvas.translate(x + dx, y + f * cell.h + dy);
+          canvas.scale(across, 1);
+          if (grey) side.setColor(Skia.Color(grey));
+          canvas.drawPath(path, grey ? side : paint);
+          canvas.restore();
+        }
+      });
+    } else {
+      paint.setShader(Skia.Shader.MakeRadialGradient({ x, y }, cell.r, [white, Skia.Color("rgba(255,255,255,0.45)"), clear], [0, 0.5, 1], TileMode.Clamp));
+      canvas.drawCircle(x, y, cell.r, paint);
     }
   }
   return surface.makeImageSnapshot();
 }
 
-// `moth` is written only while one flies: `field` changes every frame, and shapes derived from it would rebuild with it.
-function stepper(field: SharedValue<Field>, lamp: SharedValue<Lamp>, still: SharedValue<boolean>, moth: SharedValue<MothPose | null>, paused: SharedValue<boolean>) {
+function stepper(scene: SharedValue<BurstScene>) {
   return (frame: FrameInfo): boolean => {
     "worklet";
-    const v = field.value;
-    if (paused.value && sceneIdle(v) && v.air.mothT < 0) return false;
-    const l = lamp.value;
-    const frameS = (frame.timeSincePreviousFrame ?? 0) / 1000;
-    v.due += frameS;
-    if (!stepDue(v, v.due, frameS, still.value)) return true;
-    if (sceneAsleep(v, l, still.value)) return false;
-    // Held still, the time owed spans the sleep: stepping it all at once would jump the light.
-    const dt = Math.min(0.05, still.value ? frameS : v.due);
-    v.due = 0;
-    if (stepScene(v, l, dt, still.value, Math.random)) scheduleOnRN(traceOnset, "moment", "moth");
-    const p = v.moth;
-    if (p || moth.value) moth.value = p;
-    field.modify(undefined, true);
-    return true;
+    const v = scene.value;
+    stepBurst(v, frame.timeSincePreviousFrame ?? 0);
+    scene.modify(undefined, true);
+    return !burstIdle(v);
   };
 }
 
-const ovalOf = (cx: number, cy: number, rx: number, ry: number) => {
-  "worklet";
-  return rect(cx - rx, cy - ry, 2 * rx, 2 * ry);
-};
-
-const wingOf = (p: MothPose | null, side: number) => {
-  "worklet";
-  return p ? ovalOf(p.mx + side * p.wing, p.my, p.wing, p.wingRy) : ovalOf(0, 0, 0, 0);
-};
-
-export function ParticleLayer({ ref, rig, landing, grey }: {
-  ref?: Ref<ParticleEmitter>;
-  rig: Pick<LampRig, "lamp" | "now" | "sx" | "sy" | "paused">;
-  /** The landing dust is thrown on the contact frame, on this thread. */
-  landing: SharedValue<LandingSignal>;
-  grey?: SharedValue<number>;
-}) {
-  const { lamp, sx, sy, paused } = rig;
-  const greyLayer = useGreyLayer(grey);
+export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps) {
   const [sheet] = useState(bakeSheet);
-  const [initial] = useState<Field>(() => ({ ...createScene(Math.random), due: 0 }));
-  const field = useSharedValue(initial);
-  const moth = useSharedValue<MothPose | null>(null);
+  const [initial] = useState(createBurstScene);
+  const scene = useSharedValue(initial);
   const reduced = usePrefersReducedMotion();
-  const still = useSharedValue(reduced);
-  // The compiler drops a `useCallback` around a worklet — useLampRig.ts.
-  const [onFrame] = useState(() => stepper(field, lamp, still, moth, paused));
-  const wake = useDuring(onFrame, true);
-  useEffect(() => {
-    still.set(reduced);
-    wake();
-  }, [reduced, still, wake]);
-  useAnimatedReaction(
-    () => lamp.value.t,
-    () => {
-      wake();
-    }
-  );
-  useAnimatedReaction(
-    () => paused.value,
-    (now) => {
-      if (!now) wake();
-    }
-  );
+  // The compiler drops a `useCallback` around a worklet.
+  const [onFrame] = useState(() => stepper(scene));
+  const wake = useDuring(onFrame);
   useLandingReaction(landing, (l) => {
     "worklet";
-    const dust = landingDust(l, reduced, sx, sy, Math.random);
-    field.modify((v) => {
+    if (reduced || l.catchUp) return;
+    const landed = landedOf(l, scale);
+    scene.modify((v) => {
       "worklet";
-      for (const p of dust) spawn(v.s, p);
+      landInto(v, landed, dust, scale, Math.random);
       return v;
     }, true);
     wake();
-  });
-  useBombBeat(landing, reduced, (l) => {
-    "worklet";
-    const fx = bombFx(l, still.value, sx, sy, Math.random);
-    field.modify((v) => {
-      "worklet";
-      for (const p of fx) spawn(v.s, p);
-      return v;
-    }, true);
-    wake();
-    scheduleOnRN(traceOnset, "moment", "bombFx");
+    if (isBombTier(l.tier)) scheduleOnRN(traceOnset, "moment", "bombFx");
   });
 
-  useTraceSource("live", useCallback(() => field.value.s.live + MOTES, [field]));
-  useTraceSource("dropped", useCallback(() => field.value.s.dropped, [field]));
-  useTraceSource("motes", useCallback(() => field.value.lit, [field]));
-  useTraceSource(
-    "moth",
-    useCallback(() => {
-      const p = moth.value;
-      return p && { x: p.mx * sx, y: p.my * sy };
-    }, [moth, sx, sy])
-  );
+  useTraceSource("live", useCallback(() => scene.value.s.live, [scene]));
+  useTraceSource("dropped", useCallback(() => scene.value.s.dropped, [scene]));
 
   useImperativeHandle(ref, () => ({
     emit(spawns) {
-      field.modify((v) => {
-        "worklet";
-        for (const p of spawns) spawn(v.s, p);
-        return v;
-      }, true);
-      wake();
-    },
-    ember(from, to) {
       if (reduced) return;
-      field.modify((v) => {
+      scene.modify((v) => {
         "worklet";
-        startEmber(v.ember, from, to);
+        throwInto(v, spawns);
         return v;
       }, true);
       wake();
     },
-    rain() {
-      if (reduced) return;
-      field.modify((v) => {
-        "worklet";
-        startRain(v.rain);
-        return v;
-      }, true);
-      wake();
-    },
-  }), [field, reduced, wake]);
+  }), [scene, reduced, wake]);
 
   const sprites = useRectBuffer(PARTICLE_BUDGET, (r, i) => {
     "worklet";
-    const { s, d } = field.value;
+    const { s, d } = scene.value;
     const o = i * DRAW_STRIDE;
-    if (i < s.live + MOTES) r.setXYWH(d[o + D.x], d[o + D.y], d[o + D.w], d[o + D.h]);
+    if (i < s.live) r.setXYWH(d[o + D.x], d[o + D.y], d[o + D.w], d[o + D.h]);
     else r.setXYWH(0, 0, 0, 0);
   });
   const transforms = useRSXformBuffer(PARTICLE_BUDGET, (t, i) => {
     "worklet";
-    const { d } = field.value;
+    const { d } = scene.value;
     const o = i * DRAW_STRIDE;
     t.set(d[o + D.scos], d[o + D.ssin], d[o + D.tx], d[o + D.ty]);
   });
   const colors = useColorBuffer(PARTICLE_BUDGET, (c, i) => {
     "worklet";
-    const { s, d } = field.value;
+    const { s, d } = scene.value;
     const o = i * DRAW_STRIDE;
     c[0] = d[o + D.r];
     c[1] = d[o + D.g];
     c[2] = d[o + D.b];
-    c[3] = i < s.live + MOTES ? d[o + D.a] : 0;
+    c[3] = i < s.live ? d[o + D.a] : 0;
   });
-  const shadow = useDerivedValue(() => {
-    const p = moth.value;
-    return p ? ovalOf(0, 0, p.shadowRx, p.shadowRy) : ovalOf(0, 0, 0, 0);
-  });
-  const shadowAt = useDerivedValue(() => {
-    const p = moth.value;
-    return p ? [{ translateX: p.sx }, { translateY: p.sy }, { rotate: p.shadowRot }] : [];
-  });
-  const leftWing = useDerivedValue(() => wingOf(moth.value, -1));
-  const rightWing = useDerivedValue(() => wingOf(moth.value, 1));
 
   if (!sheet) return null;
   return (
-    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particle-skia">
-      <Group transform={[{ scaleX: sx }, { scaleY: sy }]} layer={greyLayer}>
-        <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
-        <Group transform={shadowAt}>
-          <Oval rect={shadow} color={RestAir.mothShadow}>
-            <BlurMask blur={RestAir.mothShadowBlur} style="normal" />
-          </Oval>
-        </Group>
-        <Oval rect={leftWing} color={RestAir.moth} />
-        <Oval rect={rightWing} color={RestAir.moth} />
-      </Group>
+    <Canvas style={[StyleSheet.absoluteFill, { zIndex: layer }]} pointerEvents="none" testID="particles">
+      <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
     </Canvas>
   );
 }

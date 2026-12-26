@@ -19,11 +19,11 @@ import { aThreePlayed } from '../../support/game';
 /** Writes one landing onto the signal, as the flight clock does on its contact frame. */
 export function fireLanding(
   signal: SharedValue<LandingSignal>,
-  l: { cards: number; heavy?: boolean; mine?: boolean; tier?: ImpactTier; goingOut?: boolean; key?: string }
+  l: { cards: number; heavy?: boolean; mine?: boolean; tier?: ImpactTier; goingOut?: boolean; key?: string; grade?: LandingSignal["grade"] }
 ): void {
   const heavy = l.heavy ?? false;
   const mine = l.mine ?? false;
-  const tier = l.tier ?? (heavy ? 'bomb' : 'ordinary');
+  const tier = l.tier ?? (heavy ? 'bomb' : 'single');
   signal.value = {
     ...NO_LANDING,
     ...l,
@@ -98,14 +98,14 @@ export function tableAfter({ by, combo, passCount = 0, turn = 0, catchUp = false
 export function flightOf(key: string, cards: Card[], from: CardFrom[], reduced = false): Flight {
   const combo = { type: 'single', cards, strength: 0 } as Combination;
   const spec = flightSpec(key, from, pileSlots(cards.length, 60, 400, 84), false, reduced);
-  return { key, combo, playedBy: 0, spec, landing: { ...NO_LANDING, cards: cards.length }, roundOver: false, hidden: false };
+  return { key, combo, playedBy: 0, dir: 'bottom', force: 'single', spec, landing: { ...NO_LANDING, cards: cards.length }, roundOver: false, hidden: false };
 }
 
 /** `PileLayer` alone, holding `plays` in order, the last on top. */
 export function pileOf({ plays = [], ...props }: Partial<PileLayerProps> & { plays?: TrickPlay[] }) {
   return (
     <PileLayer trick={{ plays, swept: null }} flights={[]} signal={makeMutable(NO_LANDING)} onFlightEnd={noop} onSweepEnd={noop}
-      trickWinner={null} roomW={400} scale={1} {...props} />
+      roomW={400} scale={1} {...props} />
   );
 }
 
@@ -113,10 +113,12 @@ export function pileOf({ plays = [], ...props }: Partial<PileLayerProps> & { pla
 export function useFeedbackOnTimeline({
   currentTurnIndex = 0,
   pileIsOurs = false,
+  viewerSeat = 0,
+  spectating = false,
   ...state
-}: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs'> & { currentTurnIndex?: number; pileIsOurs?: boolean }) {
+}: Omit<Parameters<typeof useTableFeedback>[0], 'timeline' | 'pileIsOurs' | 'viewerSeat' | 'spectating'> & { currentTurnIndex?: number; pileIsOurs?: boolean; viewerSeat?: number; spectating?: boolean }) {
   const timeline = useTableTimeline();
-  const feedback = useTableFeedback({ ...state, pileIsOurs, timeline });
+  const feedback = useTableFeedback({ ...state, pileIsOurs, viewerSeat, spectating, timeline });
   const shownTurnIndex = useShownTurn(currentTurnIndex, timeline);
   useEffect(() => timeline.flush());
   return { ...feedback, shownTurnIndex };

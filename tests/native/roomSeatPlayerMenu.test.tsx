@@ -22,7 +22,6 @@ describe("the room's seat list", () => {
         players={[ME, STRANGER, BOT]}
         hostUserId={ME.userId}
         myUserId={ME.userId}
-        isLandscape={false}
       />,
       { user: { id: ME.userId, username: ME.username } }
     );

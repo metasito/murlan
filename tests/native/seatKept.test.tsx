@@ -163,15 +163,16 @@ describe('a seat in a waiting room', () => {
 });
 
 describe('an invite that arrives', () => {
+  const typed = () => screen.getByLabelText(en['onlineLobby.roomCodeA11yLabel']).props.value;
   const invite = () => live.deliver('friend:invite', { from: 'Besi', roomCode: 'OTHER2' });
 
   it('opens nothing over a table, and is asked about once the lobby is all there is', async () => {
     await boot(true);
     await sit();
     await invite();
-    expect(shows('onlineLobby.roomCodeCardTitle')).toBe(false);
+    expect(typed()).toBe('');
     await act(async () => game.leaveRoom());
-    expect(shows('onlineLobby.roomCodeCardTitle')).toBe(true);
+    expect(typed()).toBe('OTHER2');
   });
 
   it('stays in the list through a no, and goes once its join is sent', async () => {

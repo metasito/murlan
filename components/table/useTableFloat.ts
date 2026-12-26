@@ -23,7 +23,7 @@ export function useTableFloat(i: {
   spectating: boolean;
   notice: NotificationData | null;
   takeNotice: (n: NotificationData) => void;
-}): { float: Float | null; raise: (kind: "reject", text: string) => void; noteGone: () => void } {
+}): { float: Float | null; raise: (kind: "reject", text: string) => void; noteGone: () => void; said: () => void } {
   const { gameState, error, autoPassed, withdrawn, viewerSeat, spectating, notice, takeNotice } = i;
   const { t } = useTranslation();
   const shownNotice = withdrawn ? null : notice;
@@ -45,7 +45,7 @@ export function useTableFloat(i: {
         error: erred ? error : undefined,
         note:
           noticed && shownNotice
-            ? { type: shownNotice.type, title: shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
+            ? { type: shownNotice.type, title: shownNotice.type === "afk" || shownNotice.title === t("common.notice") ? null : shownNotice.title, text: shownNotice.message, hold: noticeDuration(shownNotice) }
             : undefined,
         autoPassed: seen.autoPassed !== autoPassed,
         withdrawn,
@@ -58,6 +58,14 @@ export function useTableFloat(i: {
   const noteGone = useCallback(() => {
     if (shownNotice) takeNotice(shownNotice);
   }, [shownNotice, takeNotice]);
+  // A note the player has had time to read is not said again by the banner once something covers the table.
+  useEffect(() => {
+    if (!shownNotice) return;
+    const since = performance.now();
+    return () => {
+      if (performance.now() - since >= noticeDuration(shownNotice) / 2) takeNotice(shownNotice);
+    };
+  }, [shownNotice, takeNotice]);
   // A later float that replaces the note ends it as surely as its fade does.
   useEffect(() => {
     if (float?.kind !== "note") noteGone();
@@ -68,5 +76,6 @@ export function useTableFloat(i: {
     counted.current = autoPassed;
   }, [autoPassed]);
   const raise = useCallback((kind: "reject", text: string) => setFloat((standing) => raised(standing, kind, text)), []);
-  return { float, raise, noteGone };
+  const said = useCallback(() => setFloat((standing) => standing && { ...standing, over: true }), []);
+  return { float, raise, noteGone, said };
 }

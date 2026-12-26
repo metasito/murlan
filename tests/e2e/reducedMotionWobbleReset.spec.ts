@@ -4,8 +4,8 @@
 // while a landed combination wobbles, the play's group re-rendering with the preference, and the style
 // coming to rest a frame or two later. tests/native/'s reanimated mock never re-runs a `useAnimatedStyle`.
 import { test, expect } from "./fixtures";
-import { openSeededGame } from "./helpers/offlineSeed";
-import { installVirtualClock, takeOver, STEP_MS } from "./helpers/virtualClock";
+import { offlineSave, resumeOnVirtualClock } from "./helpers/offlineSeed";
+import { installVirtualClock, STEP_MS } from "./helpers/virtualClock";
 
 const VIEWPORT = { width: 844, height: 390 };
 // The seat whose turn is seeded: seatFans.spec.ts's own mapping puts the first
@@ -13,7 +13,7 @@ const VIEWPORT = { width: 844, height: 390 };
 const OPPONENT_TURN = 1;
 /** The bot's think time, the throw and the flight take 58 frames; each virtual frame costs this app ~165 ms of real time. */
 const FRAMES_TO_WOBBLE = 180;
-/** The preference reaches the wobble's style a frame or two after `change`, which the browser fires in real time. */
+/** The preference reaches the wobble's style a frame or two after `change`, which the browser fires in real time and the test waits for. */
 const FRAMES_TO_REST = 3;
 
 type Stepped = { scale: number | null; frames: number };
@@ -63,14 +63,18 @@ test.describe("the landing wobble's reset survives a live reduced-motion toggle 
     // The flight's node goes when its wobble ends, so on a real clock a slow runner reaches the toggle too late.
     await installVirtualClock(page, 1528);
 
-    await openSeededGame(page, baseURL!, 4, undefined, OPPONENT_TURN, false);
-    await takeOver(page);
+    await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, turn: OPPONENT_TURN }), undefined, {});
 
     const atToggle = await page.evaluate(stepUntil, { want: "engaged" as const, frames: FRAMES_TO_WOBBLE, stepMs: STEP_MS });
     expect(atToggle.scale, "the flight reached its wobble").not.toBeNull();
     expect(Math.abs(atToggle.scale! - 1), "the wobble visibly engaged").toBeGreaterThan(0.01);
 
+    const told = await page.evaluateHandle(() => {
+      const query = matchMedia("(prefers-reduced-motion: reduce)");
+      return { change: new Promise<void>((resolve) => query.addEventListener("change", () => resolve(), { once: true })) };
+    });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await told.evaluate((t) => t.change);
     const after = await page.evaluate(stepUntil, { want: "rest" as const, frames: FRAMES_TO_REST, stepMs: STEP_MS });
 
     expect(after.scale, "the flying-cards node must still be on screen after the toggle").not.toBeNull();

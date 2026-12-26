@@ -6,6 +6,7 @@
  * chosen level away and unmuting after a restart would jump to full volume.
  */
 import type { TFn } from "./i18n.ts";
+import { clamp01 } from "./timeline/easing.ts";
 
 export interface AudioLevel {
   volume: number;
@@ -14,17 +15,16 @@ export interface AudioLevel {
 
 export const DEFAULT_MUSIC_VOLUME = 0.5;
 
-const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 export function volumeText(t: TFn, v: number): string {
   return v === 0 ? t("settings.muted") : t("settings.volumePercent", { percent: Math.round(v * 100) });
 }
 
 const level = (v: unknown): number | null =>
-  typeof v === "number" && Number.isFinite(v) ? clamp(v) : null;
+  typeof v === "number" && Number.isFinite(v) ? clamp01(v) : null;
 
 export function withVolume(current: AudioLevel, v: number): AudioLevel {
-  const volume = clamp(v);
+  const volume = clamp01(v);
   return { volume, restore: volume > 0 ? volume : current.restore };
 }
 

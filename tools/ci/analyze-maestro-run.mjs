@@ -17,7 +17,7 @@
 import { readFileSync } from "node:fs";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 
-const DEFAULT_PACKAGE = "com.murlan.cardgame";
+const DEFAULT_PACKAGE = "com.metasito.murlan";
 
 /** @param {string} hhmmss e.g. "16:53:21.726" or "09-02 16:53:21.726" */
 function timeOfDayMs(hhmmss) {

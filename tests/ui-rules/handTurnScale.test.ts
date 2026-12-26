@@ -28,10 +28,10 @@ import {
   tableScale,
 } from "../../components/cardFaceModel.ts";
 import { HAND_ZONE_GAP, handRowHeadroom } from "../../components/seatLayout.ts";
-import { PILE_HAND_GAP } from "../../components/tableLayout.ts";
+import { PILE_HAND_GAP, pileScale } from "../../components/tableLayout.ts";
 import { INSETS, phoneTable } from "../helpers/phoneTable.ts";
 import { computeTableFrame } from "../../components/tableFrame.ts";
-import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, MIN_STRIP_PT, minReadableStep } from "../../components/handLayout.ts";
+import { chosenLift, handStepFloor, LIFT_SHARE, layoutHandRow, MIN_STRIP_PT, minReadableStep, risen, SELECT_TILT } from "../../components/handLayout.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
 
@@ -55,8 +55,8 @@ const STRIP_ARC_SLACK = 0.2;
 const SE_SECOND_GEN = { name: "iPhone SE 2nd gen", width: 667, height: 375 } as const;
 
 describe("the hand's two sizes", () => {
-  test("a hand card is bigger than a field card, and bigger still on your own turn", () => {
-    assert.ok(HAND_SCALE > FIELD_SCALE, `hand ${HAND_SCALE} is not above field ${FIELD_SCALE}`);
+  test("a hand card at rest is no smaller than a played one, and bigger on your own turn", () => {
+    assert.ok(HAND_SCALE >= FIELD_SCALE, `hand ${HAND_SCALE} is under field ${FIELD_SCALE}`);
     assert.ok(
       HAND_SCALE_ON_TURN > HAND_SCALE,
       `on turn ${HAND_SCALE_ON_TURN} is not above off turn ${HAND_SCALE}`
@@ -88,7 +88,6 @@ describe("the hand's two sizes", () => {
           size: handCardSize(scale, onTurn, false),
           roomW: frame.handRoomW,
           availW: frame.handAvailW,
-          bottomPad: frame.bottomPad,
           ceiling: Infinity,
         })
       );
@@ -159,7 +158,6 @@ describe("a hand the window can hold at its index floor is never cut by it", () 
             size,
             roomW: frame.handRoomW,
             availW: frame.handAvailW,
-            bottomPad: frame.bottomPad,
             ceiling: table.handCeiling,
           });
           if (fits && row.scrollable) cut.push(n);
@@ -181,11 +179,14 @@ describe("a chosen card on your own turn", () => {
         const table = phoneTable(phone.width, phone.height, insets);
         const size = handCardSize(table.scale, true, false);
         const zoneMid = table.handZone.y + table.handZone.h / 2;
-        const pileFoot = table.anchors.pile.y + CARD_H(table.scale * FIELD_SCALE) / 2;
+        const pileFoot = table.anchors.pile.y + CARD_H(table.scale * pileScale(1)) / 2;
         for (const { n } of [...DEALS, { n: 1 }]) {
           const ids = Array.from({ length: n }, (_, i) => `c${i}`);
-          const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, bottomPad: table.frame.bottomPad, ceiling: table.handCeiling });
-          const top = Math.min(...row.cards.map((c) => zoneMid + c.restY - size.h / 2)) - row.lift - row.tiltOverhang;
+          const row = layoutHandRow({ ids, size, roomW: table.frame.handRoomW, availW: table.handWindow.w, ceiling: table.handCeiling });
+          const top = Math.min(...row.cards.map((c) => {
+            const turned = ((Math.abs(c.rot) + Math.abs(SELECT_TILT)) * Math.PI) / 180;
+            return zoneMid + c.restY + risen(row.lift, c.rot).dy - (size.w * Math.sin(turned) + size.h * Math.cos(turned)) / 2;
+          }));
           const what = `${n} cards: top ${top.toFixed(1)}, pile foot ${pileFoot.toFixed(1)}, lift ${row.lift.toFixed(1)}`;
           assert.ok(top - pileFoot >= PILE_HAND_GAP * table.scale - 1e-9, what);
           // Any inset moves the zone up and leaves a full hand 6-9 pt under the pile: there the rise is what the pile allows, no less than the old floor.
@@ -198,9 +199,6 @@ describe("a chosen card on your own turn", () => {
   }
 });
 
-/** The rise before it grew with the room: a fixed 16/90 of the card. */
-const OLD_LIFT_SHARE = 16 / 90;
-
 describe("how far a chosen card rises", () => {
   const SIZES = [...PHONES, SE_SECOND_GEN, { name: "iPhone 15 Pro Max", width: 932, height: 430 }, { name: "iPad", width: 1024, height: 768 }];
   const rowAt = (width: number, height: number, n: number, ceiling?: number) => {
@@ -211,15 +209,21 @@ describe("how far a chosen card rises", () => {
       size,
       roomW: table.frame.handRoomW,
       availW: table.handWindow.w,
-      bottomPad: table.frame.bottomPad,
       ceiling: ceiling ?? table.handCeiling,
     });
     return { row, size, table };
   };
   for (const phone of SIZES) {
-    test(`${phone.name} ${phone.width}x${phone.height}: a lone card rises well past the old headroom`, () => {
-      const { row, size } = rowAt(phone.width, phone.height, 1);
-      assert.ok(row.lift > size.h * OLD_LIFT_SHARE * 1.5, `lift ${row.lift.toFixed(1)}`);
+    test(`${phone.name} ${phone.width}x${phone.height}: a chosen card rises its whole share, and its foot stays under the glass`, () => {
+      for (const n of [1, 13]) {
+        const { row, size } = rowAt(phone.width, phone.height, n);
+        assert.ok(Math.abs(row.lift - size.h * LIFT_SHARE) < 0.25, `${n} cards: lift ${row.lift.toFixed(1)}`);
+        for (const c of row.cards) {
+          const under = -c.bottom - row.arcRise / 2;
+          const foot = under + row.tail - row.lift;
+          assert.ok(foot > 0, `${n} cards: a chosen card's foot shows, ${foot} under the glass`);
+        }
+      }
     });
     test(`${phone.name} ${phone.width}x${phone.height}: the rise never shrinks as the room grows`, () => {
       let last = -Infinity;
@@ -228,12 +232,6 @@ describe("how far a chosen card rises", () => {
         assert.ok(row.lift >= last - 1e-9 && row.lift >= 0, `ceiling ${ceiling}: ${row.lift} after ${last}`);
         last = row.lift;
       }
-    });
-  }
-  for (const phone of [PHONES[0], SE_SECOND_GEN, { name: "iPad", width: 1024, height: 768 }]) {
-    test(`${phone.name}: a full four-seat hand rises more than the old headroom`, () => {
-      const { row, size } = rowAt(phone.width, phone.height, 13);
-      assert.ok(row.lift > size.h * OLD_LIFT_SHARE * 1.2, `lift ${row.lift.toFixed(1)}`);
     });
   }
 });

@@ -11,7 +11,7 @@
 // static check passed, because nothing ever pressed play. A screen visited
 // once, at rest, proves nothing about an icon that only exists after a tap.
 import { test, expect } from "./fixtures";
-import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/online";
 import { driveGameToCompletion } from "./helpers/bot";
 import { assertAllGlyphsRender } from "./helpers/glyphCoverage";
@@ -25,26 +25,20 @@ test("menu screens render every icon glyph, across the states reachable with no 
   test.setTimeout(60_000);
 
   await openApp(page, baseURL!);
-  await assertAllGlyphsRender(page, "home", 9);
-
-  await page.getByRole("button", { name: "Gioca contro i bot" }).click();
-  // Four players is what reveals the game-mode row (app/lobby.tsx) — both its
-  // options render at once, so both the "person" and "people" mode icons and
-  // all four avatar icons are already on screen with no further click. #904
-  // replaced the per-seat personality button (an Ionicons chevron-down) with
-  // DifficultyLadder's own bar glyph, which draws Views rather than an icon
-  // font glyph, so the bot seats no longer add to this count.
+  // Home draws its own marks as paths, so it has no icon font to check.
+  await openWay(page, copy["lobby.titleVsBot"]);
   await page.getByRole("radio", { name: "4 giocatori", exact: true }).click();
-  await assertAllGlyphsRender(page, "offline lobby — 4 players", 7);
+  await assertAllGlyphsRender(page, "offline lobby — 4 players", 1);
   await page.goBack();
 
   await page.goto(`${baseURL}/rules`);
   await page.waitForLoadState("networkidle");
-  await assertAllGlyphsRender(page, "rules — FAQ collapsed (chevron-down)", 21);
+  await page.getByRole("tab", { name: copy["rules.viewQuestions"], exact: true }).click();
+  await assertAllGlyphsRender(page, "rules, questions", 1);
   const question = page.getByRole("button", { name: "Qual è l'obiettivo del gioco?" });
   await question.click();
   await expect(question).toHaveAttribute("aria-expanded", "true");
-  await assertAllGlyphsRender(page, "rules — FAQ expanded (chevron-up)", 21);
+  await assertAllGlyphsRender(page, "rules, an answer", 1);
 
   await page.goto(`${baseURL}/auth`);
   await page.waitForLoadState("networkidle");
@@ -76,31 +70,31 @@ test("online screens render every icon glyph, across the states reachable once s
   await registerNewAccount(page, uniqueUsername("glyphs"));
 
   await goToOnlineLobby(page);
-  // Both mode chips render together, so both branches of `ModeIcon`'s
-  // `mode === "teams" ? "people" : "person"` are already on screen.
-  await assertAllGlyphsRender(page, "online lobby — room creator", 5);
+  await assertAllGlyphsRender(page, "online lobby", 1);
   await page.goBack();
 
-  await page.getByRole("button", { name: "Gioca online" }).click();
+  await openWay(page, copy["quickmatch.title"]);
   await page.waitForLoadState("networkidle");
-  // All four MODES render at once (mode.icon), but the "selected mode" chip
-  // (selectedMode.icon) only exists after a card is tapped.
-  await assertAllGlyphsRender(page, "quickmatch — mode list, nothing selected", 5);
-  await page.getByText(copy["quickmatch.mode2Label"], { exact: true }).click();
+  await assertAllGlyphsRender(page, "quickmatch — before looking", 1);
+  await page.getByRole("radio", { name: new RegExp(`^${copy["quickmatch.mode2Label"]}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^${copy["quickmatch.start"]}`) }).click();
   await expect(page.getByText("Cerco giocatori")).toBeVisible();
-  await assertAllGlyphsRender(page, "quickmatch — mode selected", 2);
+  await assertAllGlyphsRender(page, "quickmatch — looking", 1);
   releaseQuickmatch();
-  // Selecting a mode starts matchmaking immediately (quickmatch.tsx
-  // handleSelectMode) rather than just toggling a display state, so a full
-  // reload is the reliable way back to a known screen — an in-app "cancel"
-  // leaves the outcome dependent on whether a match was already found.
+  // A full reload is the reliable way back to a known screen: an in-app "cancel" leaves the
+  // outcome dependent on whether a match was already found.
   await page.goto(baseURL!);
   await page.waitForLoadState("networkidle");
 
   await page.getByRole("button", { name: "Profilo" }).click();
   await expect(page.getByText("Ancora nessuna partita", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await assertAllGlyphsRender(page, "profile, no round yet", 4);
+  await page.getByRole("tab", { name: copy["profile.achievementsTitle"], exact: true }).click();
+  await expect(page.getByTestId("profile-achievements")).toBeVisible();
+  await expect(page.getByTestId("profile-achievements").locator("svg")).toHaveCount(10);
+  await page.goto(`${baseURL}/history`);
   await expect(page.getByText(copy["history.emptyTitle"], { exact: true })).toBeVisible({ timeout: 15_000 });
-  await assertAllGlyphsRender(page, "profile — empty state", 15);
+  await assertAllGlyphsRender(page, "history, no round yet", 1);
 
   expect(consoleErrors.entries, "no console errors/warnings across the online screens").toEqual([]);
 });
@@ -137,19 +131,24 @@ test("the replay screen renders the correct transport icon in both its paused an
   // ended, so nothing about reaching it depends on the leave flow, and a
   // fresh load bypasses whatever client-side navigation state that flow
   // leaves behind.
-  await page.goto(`${baseURL}/profile`);
+  await page.goto(`${baseURL}/history`);
   await page.waitForLoadState("networkidle");
-  // The hand's own row in the recent-hands card, which is a button only while
+  // The round's own row in the history, which is a button only while
   // its replay still pairs — there is no separate replays list to click.
   await page.getByRole("button", { name: /^Guarda:/ }).first().click({ timeout: 15_000 });
   await page.waitForURL(/replay/, { timeout: 15_000 });
 
+  // With motion reduced, as here, it opens standing.
   await expect(page.getByRole("button", { name: "Riproduci" })).toBeVisible();
-  await assertAllGlyphsRender(page, "replay — paused (play)", 8);
+  await assertAllGlyphsRender(page, "replay — paused (play)", 5);
 
   await page.getByRole("button", { name: "Riproduci" }).click();
   await expect(page.getByRole("button", { name: "Pausa" })).toBeVisible();
-  await assertAllGlyphsRender(page, "replay — playing (pause)", 8);
+  await assertAllGlyphsRender(page, "replay — playing (pause)", 5);
+
+  await page.getByTestId("scrub-hit").press("End");
+  await expect(page.getByRole("button", { name: copy["replay.playAgainA11yLabel"] })).toBeVisible();
+  await assertAllGlyphsRender(page, "replay — at its end (from the start)", 5);
 
   expect(consoleErrors.entries, "no console errors/warnings across the replay screen").toEqual([]);
 });

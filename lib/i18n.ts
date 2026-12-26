@@ -24,6 +24,7 @@ import {
   catalogs,
   interpolate,
   isLocale,
+  loadCatalog,
   translate,
   type Locale,
   type TranslationKey,
@@ -50,6 +51,8 @@ export const LOCALE_LABELS: Record<Locale, string> = {
 
 
 let currentLocale: Locale = DEFAULT_LOCALE;
+/** The last language asked for: an earlier one whose words come later never replaces it. */
+let wanted: Locale = DEFAULT_LOCALE;
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -84,15 +87,58 @@ export function getLocale(): Locale {
   return currentLocale;
 }
 
-/** Sets the active locale and persists it as an explicit player override. */
-export async function setLocale(locale: Locale): Promise<void> {
-  if (locale === currentLocale) return;
+function speak(locale: Locale) {
+  if (wanted !== locale || currentLocale === locale) return;
   currentLocale = locale;
   notify();
+}
+
+/**
+ * Sets the active locale once its words are here, and persists it as an explicit player override.
+ * Until then the old one stays on screen; rejects when they cannot be fetched.
+ */
+export async function setLocale(locale: Locale): Promise<void> {
+  if (locale === currentLocale && locale === wanted) return;
+  const before = wanted;
+  wanted = locale;
+  const words = loadCatalog(locale);
+  try {
+    if (words) await words;
+  } catch (error) {
+    if (wanted === locale) {
+      wanted = before;
+      void speakOnceHere(before);
+    }
+    throw error;
+  }
+  if (wanted !== locale) return;
+  speak(locale);
   try {
     await AsyncStorage.setItem(STORAGE_KEY, locale);
   } catch {
     // Persistence is best-effort; the in-memory locale still applies this session.
+  }
+}
+
+/** Has every language's words ready, for a player about to choose one. */
+export function fetchCatalogs(): void {
+  for (const locale of SUPPORTED_LOCALES) loadCatalog(locale)?.catch(() => {});
+}
+
+const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** How long the first screen waits for its language before it opens in English. */
+const FIRST_WORDS_MS = 4_000;
+const RETRIES_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 32_000];
+
+async function speakOnceHere(locale: Locale): Promise<void> {
+  for (const wait of [0, ...RETRIES_MS]) {
+    if (wait) await after(wait);
+    try {
+      await loadCatalog(locale);
+      return speak(locale);
+    } catch {
+      // The next wait asks again.
+    }
   }
 }
 
@@ -106,12 +152,11 @@ let initPromise: Promise<Locale> | null = null;
 export function initLocale(): Promise<Locale> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    try {
-      const saved = await AsyncStorage.getItem(STORAGE_KEY);
-      currentLocale = isLocale(saved) ? saved : detectDeviceLocale();
-    } catch {
-      currentLocale = detectDeviceLocale();
-    }
+    const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+    const locale = isLocale(saved) ? saved : detectDeviceLocale();
+    wanted = locale;
+    if (loadCatalog(locale)) await Promise.race([speakOnceHere(locale), after(FIRST_WORDS_MS)]);
+    else currentLocale = locale;
     notify();
     return currentLocale;
   })();
@@ -123,9 +168,13 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** A phone draws a suit in a sentence as its emoji, black on the table's black, unless each is asked for as text. */
+const suitsAsText = typeof document === "undefined" ? (words: string) => words.replace(/[♠♥♦♣](?!\uFE0E)/g, "$&\uFE0E") : (words: string) => words;
+const say = (...asked: Parameters<typeof translate>) => suitsAsText(translate(...asked));
+
 /** Translate in the currently active locale. Prefer `useTranslation()` inside components. */
 export function t(key: TranslationKey, params?: TranslationParams): string {
-  return translate(currentLocale, key, params);
+  return say(currentLocale, key, params);
 }
 
 /** Every key that has a `_one` form; tests/ui-rules/i18n.test.ts holds each to its `_other`. */
@@ -167,16 +216,19 @@ function serverPayloadKey(payload: ServerPayload): TranslationKey | null {
 
 export function translateServerPayload(payload: ServerPayload): string {
   const key = serverPayloadKey(payload);
-  if (key) return translate(currentLocale, key, payload.params);
+  if (key) return say(currentLocale, key, payload.params);
   return payload.message ?? t("common.unknownError");
 }
+
+/** One digit after the comma, or after the point where the language has one. */
+export const decimal = (n: number, locale: Locale): string => n.toFixed(1).replace(".", locale === "en" ? "." : ",");
 
 /** React hook: re-renders the caller whenever the active locale changes. */
 export function useTranslation() {
   const locale = useSyncExternalStore(subscribe, getLocale, () => DEFAULT_LOCALE);
 
   const tBound = useCallback(
-    (key: TranslationKey, params?: TranslationParams) => translate(locale, key, params),
+    (key: TranslationKey, params?: TranslationParams) => say(locale, key, params),
     [locale]
   );
   const tnBound = useCallback(
@@ -187,7 +239,7 @@ export function useTranslation() {
   const translateServerPayloadBound = useCallback(
     (payload: ServerPayload) => {
       const key = serverPayloadKey(payload);
-      if (key) return translate(locale, key, payload.params);
+      if (key) return say(locale, key, payload.params);
       return payload.message ?? tBound("common.unknownError");
     },
     [locale, tBound]

@@ -17,68 +17,27 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import fontverter from "fontverter";
 import * as hb from "harfbuzzjs";
-import { subsetCharacters, WEB_FONTS } from "./fontSubsetChars.mjs";
+import { APP_FACES, subsetCharacters } from "./fontSubsetChars.mjs";
 import { isInvokedDirectly } from "./lib/entry.mjs";
 import { SUPPORTED_LOCALES, catalogs, templateParts } from "../shared/i18n.ts";
 import { NOTICES, NOTICE_FACES, noticeBox, noticeRun } from "../components/table/noticeModel.ts";
 import { RECONNECT_CODES } from "../components/table/connectionNote.ts";
-import { CHIP_KEYS } from "../components/turnTimerUi.ts";
-import { COMBO_NAME_KEYS } from "../lib/comboName.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const OUT = path.join(ROOT, "components", "table", "textMetrics.generated.ts");
 
 /** The catalogue keys each notice kind draws, by the `noticeRun` role that sets them. */
 export const TABLE_TEXT = {
-  hudCombo: {
-    text: ["gameShared.emptyTable", "gameShared.you"],
-    strong: [...Object.values(COMBO_NAME_KEYS), "gameShared.comboMultiplier"],
-  },
-  pileNote: {
-    text: ["exchange.pileGives", "exchange.pileYouGive", "exchange.pileGivesYou", "exchange.pillNothing", "exchangeAnnouncement.noExchangeText"],
-  },
   turn: {
     text: [
-      ...Object.values(CHIP_KEYS),
-      "exchange.chipTitle",
-      "exchange.chipOneWay",
-      "exchange.chipOneWayYou",
-      "exchange.waitingForYou",
-      "exchange.watching",
-      "offlineBanner.text",
-      "onlineGame.connectionLost",
       "onlineGame.backOnline",
-      "onlineGame.reconnecting",
       ...RECONNECT_CODES.map((code) => `server.${code}`),
     ],
-    key: ["common.retry"],
-  },
-  offline: { text: ["offlineBanner.text"] },
-  whoStarts: {
-    main: [
-      "gameShared.startReasonCard",
-      "gameShared.startReasonLostRound",
-      "gameShared.startReasonWonNoExchange",
-      "gameTable.startCardBannerSelf",
-    ],
-    sub: ["gameShared.startReasonCardSub", "gameShared.startReasonOneWaySub", "gameShared.startReasonOneWaySubYou"],
-    hint: ["gameShared.startReasonDismiss"],
-    disc: ["gameShared.you"],
-  },
-  leftTable: { main: ["onlineGame.leftTableTitle"], sub: ["onlineGame.leftTableBody"] },
-  roundResult: {
-    main: ["gameTable.roundFinished", "result.position1", "result.position2", "result.position3", "result.position4"],
-    hint: ["gameShared.startReasonDismiss", "gameTable.roundPoints", "gameTable.roundTotal"],
   },
   passed: { text: ["gameShared.passedLabel"] },
-  trickWinner: { text: ["gameShared.you"] },
-  reconnecting: { text: ["gameTable.seatReconnecting"] },
-  vacated: { text: ["game.seatLeft"] },
-  passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle", "exchange.chipGive"] },
-  waitingOthers: { text: ["gameTable.waitingOthers"] },
+  away: { text: ["seat.offline"] },
+  passFloat: { text: ["gameShared.passedLabel", "game.autoPassTitle"] },
   emptyHand: { text: ["gameShared.emptyHand"] },
-  roundVote: { text: ["result.nextRound", "roundOverOverlay.nextRoundWaiting"] },
-  endMatchVote: { text: ["game.endMatchVoteShort"] },
 };
 
 // Browsers drop optional ligatures from a letter-spaced run, and every notice is letter-spaced.
@@ -130,7 +89,7 @@ export async function textMetrics({
   const loaded = {};
   const faces = {};
   for (const [name, { fontFamily }] of Object.entries(NOTICE_FACES)) {
-    if (!WEB_FONTS.some((f) => f.family === fontFamily)) throw new Error(`${fontFamily} is not one of scripts/fontSubsetChars.mjs's WEB_FONTS`);
+    if (!APP_FACES.some((f) => f.family === fontFamily)) throw new Error(`${fontFamily} is not one of scripts/fontSubsetChars.mjs's APP_FACES`);
     const { face, font } = await loadFont(readFileSync(fontFile(fontFamily)));
     loaded[name] = font;
     const advances = Object.fromEntries(
@@ -154,7 +113,7 @@ export async function textMetrics({
           const template = catalog[key];
           if (typeof template !== "string") throw new Error(`locales/${locale}.ts has no "${key}", which the ${kind} notice draws`);
           const { runs: literal, slots } = templateParts(template);
-          const cased = literal.filter((r) => r !== "").map((r) => (set.upper ? r.toLocaleUpperCase(locale) : r));
+          const cased = literal.filter((r) => r !== "");
           const glyphs = cased.flatMap((r) => shapeRun(loaded[set.face], r, set.tabular));
           for (const g of glyphs) {
             if (g.gid !== 0) continue;
@@ -163,7 +122,6 @@ export async function textMetrics({
           }
           runs[locale][kind][`${role}:${key}`] = {
             face: set.face,
-            upper: set.upper,
             tabular: set.tabular,
             units: glyphs.reduce((sum, g) => sum + (g.gid === 0 ? 0 : g.advance), 0),
             chars: cased.reduce((sum, r) => sum + [...r].length, 0),

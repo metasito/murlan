@@ -1,38 +1,67 @@
 // Where everything on the table sits, decided once per window: the frame, the seats' points, the
-// float, the chip row and HUD, the rail's knobs, the hand zone and its buttons, the table's box and
+// float, the bar, the corner keys, the hand zone and its buttons, the table's box and
 // the score pill. The table's views are placed from these, and tableRects.ts reads the same.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
 import type { Player } from "@/lib/game/gameEngine";
-import { CARD_H, CARD_W, chipScale, FIELD_SCALE, HAND_SCALE, handCardSize, physicalTouchTarget, tableScale } from "./cardFaceModel.ts";
-import { pileReachBelow, type CardFrom } from "./flightPose.ts";
-import { actionBtnSize, CHIP_H, drawnDisc, handRowHeadroom, HAND_ZONE_ALIGN, HAND_ZONE_H, keyFoot, keyScale, SIDE_SECTION_W, seatGap, seatLabelH, seatLabelW } from "./seatLayout.ts";
-import type { FlyDirection, OpponentArrangement, OpponentSide } from "./seatLayout.ts";
-import { aligned, type Align } from "./flexAlign.ts";
-import { fanRoom } from "./fanGeometry.ts";
-import { chosenLift, layoutHandRow } from "./handLayout.ts";
-import { sideNameInset } from "./table/legibilityRing.ts";
-import { pillAnchorFor, pillAround, scorePillBox, voteTop, type PillAnchor, type PillWords } from "./table/scorePillModel.ts";
-import { floatAboveFoot, noticeBox, pileNoteBelowPile } from "./table/noticeModel.ts";
-import { computeTableFrame, sideSeatGap, sideSlotHeight, topBandHeight, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
-
-/** Where the rail holds each knob across its width: `rail`'s slots and `ControlRail` both read it. */
-export const RAIL_KNOB_ALIGN: Align = "center";
+import { CARD_H, FIELD_SCALE, HAND_SCALE, HAND_SCALE_ON_TURN, handCardSize, tableScale, type HandCardSize } from "./cardFaceModel.ts";
+import type { CardFrom } from "./flightPose.ts";
+import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, OVER_INSET, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
+import { drawnFanBounds } from "./fanGeometry.ts";
+import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
+import { roomCloth } from "./parts/roomCloth.ts";
+import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
+import { pillAnchorFor, type PillAnchor } from "./table/scorePillModel.ts";
+import { CLOTH_SLAB, EXCHANGE_SLAB } from "./table/clothSlabModel.ts";
+import { noticeBox, tableNoteRowH } from "./table/noticeModel.ts";
+import { computeTableFrame, rimOf, sideColumnW, topBandHeight, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
 /** The pile's least height: `pile.tsx` draws its area at least this tall, and `pile` is placed at it. */
 export const PILE_MIN_H = 80;
+
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
-/** Per point of scale, how far above the side rings the pile's own band starts: the pile keeps its place whatever the side hands' size. */
-const PILE_BAND_ABOVE_SIDES = 30.16855383314971;
+/** What the table's sentence leaves the top seat of the head row: its name and count, and what became of it too where the row ends at the margin. */
+const NAME_KEEPS = { beside: 100, marked: 165 };
+
+/** The most cards of a play that lie as large as in the hand. */
+const NEAR = 5;
+/** What the cards of a play of `n` are drawn at on the cloth, over the table's own scale. */
+export function pileScale(n: number): number {
+  "worklet";
+  return n <= NEAR ? HAND_SCALE_ON_TURN : FIELD_SCALE;
+}
+/** The air between the float and the highest card of the hand, at scale 1. */
+const FLOAT_OVER_HAND = 3;
+/** How far under the table's top line a side seat's middle stands, in points of the furniture. */
+const SIDE_SEAT_AT = 112;
+/** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
+const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
+const HAND_LIGHT = { w: 680, h: 236, up: 54 };
+const CLOTH_WORD_H = 39;
+/** A grand play's word, in points of the furniture: as tall as its name's length lets it be. */
+export const PLAY_WORD = { h: 66, w: 300 };
+/** The top row's foot under the table's top line, in points of the furniture. */
+const TOP_ROW_FOOT = 38;
 /** The widest hand a table deals, which the pile stands high enough above for a chosen card to rise its whole lift (3 seats: 54 cards split three ways). */
 export const WIDEST_DEAL = 18;
+
+/** As high as any hand stands: the widest one, unless it is drawn smaller (`heldSize`) and one of fewer, larger cards stands higher. */
+function highestReach(row: (cards: number) => HandRow, full: HandCardSize): number {
+  let reach = 0;
+  for (let cards = WIDEST_DEAL; cards > 0; cards--) {
+    const drawn = row(cards);
+    reach = Math.max(reach, drawn.reach);
+    if (drawn.size.scale === full.scale) break;
+  }
+  return reach;
+}
 
 export interface Point { x: number; y: number }
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Delta { dx: number; dy: number }
-type PlacedBox = "topBand" | "midBand" | "seatLeft" | "seatRight" | "pile" | "handZone" | "handWindow" | "passa" | "gioca";
+type PlacedBox = "topBand" | "midBand" | "seatTop" | "seatLeft" | "seatRight" | "pile" | "handZone" | "handWindow" | "passa" | "gioca";
 /** Along one axis a box spans its parent between two edges, or stands against its start or end edge at its own size. */
 type Span = "stretch" | "start" | "end";
 type Placed = { left: number; right: number } | { left: number; width: number } | { right: number; width: number };
@@ -51,50 +80,64 @@ function placeIn(outer: Rect, inner: Rect, x: Span, y: Span): Placed & PlacedY {
 /** What stands on the table: a round being played, a round's result, or the match board, which takes the keys away and covers the seats. */
 export type TableStage = "play" | "result" | "board";
 
+export interface WordPlace {
+  centreX: number;
+  y: number;
+  h: number;
+}
+
 export interface TableLayout {
   scale: number;
   window: { width: number; height: number };
   frame: TableFrame;
   handCardH: number;
   handZoneH: number;
+  /** How far the hand zone's floor stands over the screen's edge: clear of a home indicator. */
+  handRaise: number;
   /** Each seat's point and the pile's centre, in window points: a ring's centre, or the hand zone's. */
   anchors: Record<FlyDirection | "pile", Point>;
   /** A seat's point from the pile: where its throw starts, a closed trick is swept, and a dealt card lands. */
   seatPoint(dir: FlyDirection): Delta;
   /** The float slot's top edge: `.floatchip`, above the hand row's floor. */
   floatTop: number;
-  /** The exchange give's ask: its bottom edge as a distance from the window's bottom, a gap above the pile note and the pile's foot, which no picked card's lift reaches. */
-  givePromptBottom: number;
-  /** The band a refused play's float stands in beside GIOCA: GIOCA's top as a distance from the window's bottom, and the table's side margins. */
-  floatBeside: { giocaTopFromBottom: number; left: number; right: number; mirrored: boolean };
-  /** Bottom edge of the chip row: the banner band's top, and the notification banner's in landscape. */
+  /** The keys' top as a distance from the window's bottom. */
+  keysTop: number;
+  /** Where a refused move says why with nothing on the pile: where the turn is called, clear of the chosen cards it leaves up. Over a play there is no room between the pile and the hand, and the key says it. */
+  refusal: Rect;
+  /** Bottom edge of the top row: the banner band's top, and the notification banner's in landscape. */
   chipsBottom: number;
   /** The banner band's sides, a pad inside the table's, as distances from the window's edges; its top is `chipsBottom`. */
   bannerBand: { left: number; right: number };
-  /** A vote's corner under the score pill at rest: `right` from the window's right edge, `top` from its top; `room` is its width before it meets the top seat's name. */
-  votes: { right: number; top: number; room: number };
-  /** The round's result and the vote beside it: the strip between the pile and the hand, its content at the foot. */
-  result: Rect;
-  /** The room a note no seat says stands in: over the pile's foot in play, clear above the round's `result`, and in the keys' row under the match board, which takes the keys away. */
+  /** The room a note no seat says stands in: over the pile's foot, a row of it whole once the round is over, and in the keys' row under the match board, which takes the keys away. */
   noteRoom: Record<TableStage, Rect>;
-  /** The panel of a viewer whose seat was given away, centred on the pile, clear of every seat. */
-  seatLost: Rect;
-  /** The middle of the felt the table is drawn on, between the rail and the far margin and inside the surplus. */
+  /** Where a slab over the cloth stands (`ClothSlab`), centred on the pile, clear of every seat. */
+  slab: Rect;
+  /** The same for the exchange: while a card is passed on it, ending over the resting hand, which lifts that card `lift` over the pile's middle, and while one is chosen, clear of the chosen cards. */
+  exchangeSlab: { pass: Rect; ask: Rect; lift: number };
+  /** The middle of the box the table's contents lay out in. */
   tableCentre: Point;
-  /** The scale the HUD's chips are drawn at: the table's, or less where the window is too narrow for the row. */
-  chips: number;
-  /** The chip row for pills drawn `widths` wide: the combo pill from the left, the score pill at rest on the right, and the turn chip between, a gap clear of both. */
-  chipRow(widths: ChipWidths): ChipRow;
-  /** The exchange's note, centred under the pile, which is empty while an exchange runs. */
-  pileNote: { centreX: number; top: number; h: number; room: number };
-  /** The rail, and the slots of its two knobs. */
-  rail: { width: number; menu: Rect; foot: Rect };
+  /** The scale of the table's furniture: its rim, seats, fans and top row (`keyScale`). */
+  furniture: number;
+  /** The rounded table the cloth covers, its rim included; it runs off the window's foot. */
+  rim: Rect;
+  /** Where the turn's light lies: between the seat on the move and its hand, or under the viewer's. */
+  turnLight: Record<FlyDirection, Rect>;
+  /** A grand play's word, stamped over the foot of its cards down to the hand at its highest rest: `h` is the most it takes. */
+  playWord: WordPlace;
+  /** Where the viewer is called to act, their turn or the card they give: with nothing on the pile, in its place, over every chosen card; else `under` it, where a chosen card reaches, so the words make way for one. */
+  turnWord: { open: WordPlace; under: WordPlace };
+  /** The row the menu key, the score and the reactions key are drawn in, margin to margin. */
+  topRow: Rect;
+  /** Where the table's sentences stand, against its right edge: the right end of the head row, beside the reactions key. The top seat's words keep clear of it while one does (`seatLines`). */
+  sentence: Rect;
+  /** The menu key's box at the top left, and the reactions key's at the top right where the table has one: drawn as tall as the row in the middle of a full touch target. */
+  corners: { menu: Rect; reactions: Rect | null };
   /** The band across the table's head, the drawn cap's height: the top seat hangs centred from its top edge. */
   topBand: Rect;
-  /** The band between the top band and the hand zone, the table's width: the side seats stand in it and the pile centres in it. */
+  /** The band between the top band and the hand zone, the table's width: the side seats stand in it, the pile halfway down to the resting hand. */
   midBand: Rect;
-  /** Each side seat's slot at the middle band's top, inside the seat's gap from the table's edge: the seat centres in it down the band and stands against its outer side. */
-  seatSlots: Record<"left" | "right", Rect>;
+  /** Each seat's medal; its fan, name and marks are placed from it. */
+  seats: Record<OpponentSide, Rect>;
   /** The middle band between the side seats' columns: the pile and every moment drawn over it centre in it. */
   pileBand: Rect;
   /**
@@ -103,10 +146,8 @@ export interface TableLayout {
    * into the band, takes the hand into the pile's compositing layer and moves its antialiasing.
    */
   pile: Rect;
-  /** The hand zone at its designed place; its row and buttons stand on `frame.bottomPad`. */
+  /** The hand zone at its designed place, its row on its floor, its buttons on `keyFoot`. */
   handZone: Rect;
-  /** One key's height of table width, standing on the hand zone's top edge or, where the pile reaches lower, under the pile's foot: clear of every seat's plate and fan, and over the hand zone's empty padding. */
-  dock: Rect;
   /** The span the hand row is drawn in between PASSA and GIOCA, centred on the hand zone, over its padding: a row wider than it scrolls under it. */
   handWindow: Rect;
   /** How far above the hand window's floor a hand card may reach, lifted: the pile's foot, `PILE_HAND_GAP` short. The pile stands high enough for the whole lift unless the middle band is too short. */
@@ -121,10 +162,6 @@ export interface TableLayout {
   placed: Record<PlacedBox, Placed & PlacedY>;
   /** PASSA and GIOCA, in the hand zone at its designed place: GIOCA on the right, or on the left under `playOnLeft`. */
   buttons: { passa: Rect; gioca: Rect };
-  /** How far each seat's name slides inboard of its disc's outer edge. */
-  nameInset: Record<OpponentSide, number>;
-  /** How wide a badge may run from each seat: a side seat's stops a gap short of the top fan, which its row meets on a wide table. */
-  badgeRoom: Record<OpponentSide, number>;
   /**
    * The table overlay's box, as distances from each window edge. Its bottom is the table's own
    * edge, not the felt's: the hand runs to it and past it, which is what buys the table the height
@@ -133,143 +170,169 @@ export interface TableLayout {
    */
   tableBox: { left: number; top: number; right: number; bottom: number };
   pill: PillAnchor;
+  /** Where the match's end stands, in its room. */
+  matchBoard: MatchBoardPlace;
+  /** The room the open standings have: to the top seat and its hand, down to the pile; `pill.openLeft` is the other side. */
+  standings: { right: number; foot: number };
 }
 
 /**
- * The bands are the drawn cap's (`topBandHeight`, `sideSlotHeight`), never a count's, so no seat
- * moves as a hand shrinks. docs/adr/0002-a-play-leaves-the-seat-it-was-thrown-from.md §1.
+ * The bands are the drawn cap's (`topBandHeight`), never a count's, so no seat moves as a hand
+ * shrinks. docs/adr/0002-a-play-leaves-the-seat-it-was-thrown-from.md §1.
  */
-export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean }): TableLayout {
-  const { width, height, playOnLeft = false } = i;
+export function tableLayout(i: { width: number; height: number; insets: EdgeInsets; playOnLeft?: boolean; reactions?: boolean; margin?: number }): TableLayout {
+  const { width, height, playOnLeft = false, reactions = false } = i;
   const scale = tableScale(i);
   const frame = computeTableFrame({ ...i, scale });
   const handCardH = CARD_H(scale * HAND_SCALE);
-  const handZoneH = HAND_ZONE_H(handCardH, frame.bottomPad);
-  const ring = drawnDisc(scale);
-  const topH = topBandHeight(scale);
+  const handZoneH = HAND_ZONE_H(handCardH);
+  const u = keyScale(scale);
+  const topH = topBandHeight(frame, scale);
   const midTop = frame.tableTop + topH;
   const tableFloor = height - frame.surplus;
-  const midH = tableFloor - midTop - handZoneH;
+  const raise = raiseOver(frame.bottomPad);
+  const handFloor = tableFloor - raise;
+  const midH = handFloor - midTop - handZoneH;
   const tableW = width - frame.tableLeft - frame.tableRight;
   const x = frame.tableLeft + tableW / 2;
-  const handZone = { x: frame.tableLeft, y: tableFloor - handZoneH, w: tableW, h: handZoneH };
+  const handZone = { x: frame.tableLeft, y: handFloor - handZoneH, w: tableW, h: handZoneH };
   const topBand = { x: frame.tableLeft, y: frame.tableTop, w: tableW, h: topH };
   const midBand = { x: frame.tableLeft, y: midTop, w: tableW, h: midH };
-  const seatEdge = sideSeatGap(scale);
-  const slotW = SIDE_SECTION_W - 2 * seatEdge;
-  const seatSlots = {
-    left: { x: frame.tableLeft + seatEdge, y: midTop, w: slotW, h: sideSlotHeight(scale) },
-    right: { x: width - frame.tableRight - SIDE_SECTION_W + seatEdge, y: midTop, w: slotW, h: sideSlotHeight(scale) },
-  };
-  const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h - frame.bottomPad };
+  const handWindow = { x: x - frame.handAvailW / 2, y: handZone.y, w: frame.handAvailW, h: handZone.h };
   const lifted = handCardSize(scale, true, false);
-  const handReach = layoutHandRow({
-    ids: Array.from({ length: WIDEST_DEAL }, (_, i) => String(i)),
-    size: lifted,
-    roomW: frame.handRoomW,
-    availW: handWindow.w,
-    bottomPad: frame.bottomPad,
-    ceiling: Infinity,
-  }).reach;
-  const pileHalfH = CARD_H(scale * FIELD_SCALE) / 2;
+  const handReach = highestReach((cards) => layoutHandRow({ ids: Array.from({ length: cards }, (_, i) => String(i)), size: lifted, roomW: frame.handRoomW, availW: handWindow.w, ceiling: Infinity }), lifted);
+  const pileHalfH = CARD_H(scale * pileScale(1)) / 2;
   const handGap = PILE_HAND_GAP * scale;
-  const handFloor = handWindow.y + handWindow.h;
-  const sideY = seatSlots.left.y + seatSlots.left.h / 2;
-  const pileTop = sideY - PILE_BAND_ABOVE_SIDES * scale;
-  const liftClear = handFloor - handReach - chosenLift(lifted.h, Infinity) - handGap - pileHalfH;
-  const pileUnder = (bandTop: number) => Math.max(bandTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2, Math.min((pileTop + handZone.y) / 2, liftClear));
-  const pileY = pileUnder(midTop);
-  const pileBand = { x: frame.tableLeft + SIDE_SECTION_W, y: midTop, w: tableW - 2 * SIDE_SECTION_W, h: 2 * (pileY - midTop) };
+  const chosenTop = handFloor - handReach - chosenLift(lifted.h, Infinity);
+  const liftClear = chosenTop - handGap - pileHalfH;
+  const handTop = handFloor - handVisibleH(handCardH);
+  const rim = rimOf(frame, width, height, scale);
+  const halfway = (midTop + handTop) / 2;
+  const highest = midTop + Math.max(PILE_MIN_H, 2 * pileHalfH) / 2;
+  const pileY = Math.max(highest, Math.min(halfway, liftClear));
+  const btn = actionBtnSize(scale);
+  const btnY = tableFloor - keyFoot(frame.bottomPad, scale) - btn;
+  const { topW, topReach } = drawnFanBounds(scale);
+  const seatFoot = (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u;
+  const row = topRowH(u);
+  const touch = topRowTouch(u);
+  const topRow = { x: frame.tableLeft, y: Math.max(frame.topPad + frame.surplus + CLEAR.edge, frame.tableTop + TOP_ROW_FOOT * u - row), w: tableW, h: row };
+  const rowFoot = topRow.y + row;
+  // Under the corner key by its hat, over PASSA or GIOCA and the count on it by its words.
+  const figure = figureReach(scale, "left");
+  const underKey = rowFoot + SLAB_SIDE * u + CLEAR.apart + figure.over;
+  const overKey = btnY - (KEY_RING_REACH + SEAT_SECONDS.h / 2) * u - CLEAR.apart - seatFoot;
+  const sideY = Math.min(Math.max(underKey, frame.tableTop + SIDE_SEAT_AT * u), Math.max(underKey, overKey));
+  const sideColumn = sideColumnW(scale);
+  const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
   const table = { x: tableBox.left, y: tableBox.top, w: width - tableBox.left - tableBox.right, h: height - tableBox.top - tableBox.bottom };
-  const btn = actionBtnSize(scale);
-  const btnY = aligned(HAND_ZONE_ALIGN, handZone.y, handZone.h - keyFoot(frame.bottomPad), btn);
-  const knob = physicalTouchTarget(keyScale(scale));
-  const chips = chipScale(scale, width);
-  const chipsBottom = frame.tableTop + CHIP_H(chips) + frame.pad;
-  const leftBtn = { x: frame.tableLeft, y: btnY, w: btn, h: btn };
-  const rightBtn = { x: width - frame.tableRight - btn, y: btnY, w: btn, h: btn };
+  const chipsBottom = rowFoot + frame.pad;
+  const { keyW } = frame;
+  const leftBtn = { x: frame.keyIn, y: btnY, w: keyW, h: btn };
+  const rightBtn = { x: width - frame.keyIn - keyW, y: btnY, w: keyW, h: btn };
   const [passa, gioca] = playOnLeft ? [rightBtn, leftBtn] : [leftBtn, rightBtn];
   const [passaSide, giocaSide]: Span[] = playOnLeft ? ["end", "start"] : ["start", "end"];
   const anchors: Record<FlyDirection | "pile", Point> = {
     pile: { x, y: pileY },
-    top: { x, y: frame.tableTop + seatLabelH(scale) + ring / 2 },
-    bottom: { x, y: tableFloor - handZoneH / 2 },
-    left: { x: seatSlots.left.x + ring / 2, y: sideY },
-    right: { x: seatSlots.right.x + seatSlots.right.w - ring / 2, y: sideY },
+    top: { x, y: topSeatY(frame, scale) },
+    bottom: { x, y: handFloor - handZoneH / 2 },
+    left: { x: frame.tableLeft + SIDE_SEAT_IN * u, y: sideY },
+    right: { x: width - frame.tableRight - SIDE_SEAT_IN * u, y: sideY },
   };
   const pile = { x: pileBand.x, y: pileY - PILE_MIN_H / 2, w: pileBand.w, h: PILE_MIN_H };
   const pileFoot = pileY + pileHalfH + handGap;
-  // The pile may rise past its own band for a chosen card's lift; the result's strip does not follow it into the note's room.
-  const resultTop = pileUnder(pileTop) + pileHalfH + handGap;
-  const note = pileNote(x, anchors.pile.y, scale, frame.fieldRoomW);
-  const nameInset = {
-    top: 0,
-    left: sideNameInset("left", anchors.left.x, ring, width, scale),
-    right: sideNameInset("right", anchors.right.x, ring, width, scale),
+  const medal = (dir: OpponentSide): Rect => {
+    const d = seatDisc(scale, dir);
+    return { x: anchors[dir].x - d / 2, y: anchors[dir].y - d / 2, w: d, h: d };
   };
-  const { sideReach, sideH, topW } = fanRoom(scale);
-  const pill = pillAnchorFor(frame, width, chips);
-  const fansApart = Math.min(anchors.pile.x - (anchors.left.x + sideReach), anchors.right.x - sideReach - anchors.pile.x) - frame.pad;
-  const lostW = Math.min(noticeBox("leftTable", scale).width ?? Infinity, 2 * fansApart);
-  const seatLost = { x: anchors.pile.x - lostW / 2, y: pileBand.y, w: lostW, h: pileBand.h };
-  const result = { x: frame.tableLeft + frame.pad, y: resultTop, w: tableW - 2 * frame.pad, h: handZone.y + handRowHeadroom(handCardH) - handGap - resultTop };
-  const sidesFoot = sideY + sideH / 2;
+  const seats = { top: medal("top"), left: medal("left"), right: medal("right") };
+  const cornerY = topRow.y - (touch - row) / 2;
+  // On either side of the top seat's hand, as far as the hat of the seat beside it.
+  const topHalf = Math.max(seats.top.w, topW) / 2 + frame.pad;
+  const beside = { from: anchors.left.x + figure.half + frame.pad, to: x - topHalf };
+  const pill = pillAnchorFor({ left: frame.rail, openLeft: beside.from, top: topRow.y, centreX: x, room: seats.top.x - SEAT_SECONDS.out.top * u - CLEAR.apart - frame.rail }, u);
+  const headLeft = x + SEAT_LINE.top.x * u;
+  const headRight = reactions ? width - frame.tableRight - (touch + row) / 2 - SEAT_LINE.top.toKey * u : width - frame.tableRight;
+  const sentenceX = headLeft + (reactions ? NAME_KEEPS.beside : NAME_KEEPS.marked) * u;
+  const sentenceH = noticeBox("turn", u, headRight - sentenceX).height ?? 0;
+  const sentence = { x: sentenceX, y: topRow.y + (row - sentenceH) / 2, w: headRight - sentenceX, h: sentenceH };
+  const fansApart = Math.min(anchors.pile.x - frame.tableLeft - sideColumn, width - frame.tableRight - sideColumn - anchors.pile.x) - frame.pad;
+  const slabW = Math.min(CLOTH_SLAB.w * u, 2 * fansApart);
+  const slab = { x: anchors.pile.x - slabW / 2, y: pileBand.y, w: slabW, h: pileBand.h };
+  const onCloth = { x: rim.x + frame.pad, w: rim.w - 2 * frame.pad };
+  const strip = { x: frame.tableLeft + frame.pad, w: tableW - 2 * frame.pad };
+  const noteH = Math.ceil(tableNoteRowH(scale));
+  const noteTop = Math.min(pileFoot, handZone.y - noteH);
   const noteRoom = {
-    play: { ...result, h: handZone.y - result.y },
-    result: { ...result, y: sidesFoot, h: result.y - sidesFoot },
-    board: { ...result, y: gioca.y, h: gioca.h },
+    // Where the two are too near for a row, it laps the resting hand rather than the play.
+    play: { ...onCloth, y: pileFoot, h: Math.max(noteH, handZone.y - pileFoot) },
+    result: { ...onCloth, y: noteTop, h: handZone.y - noteTop },
+    board: { ...strip, y: gioca.y, h: gioca.h },
   };
-  const [fanLeft, fanRight] = [anchors.top.x - topW / 2, anchors.top.x + topW / 2];
-  const badgeRoom = {
-    top: Infinity,
-    left: fanLeft - seatGap(scale) - (anchors.left.x - ring / 2 + nameInset.left),
-    right: anchors.right.x + ring / 2 - nameInset.right - (fanRight + seatGap(scale)),
+  const lit = (at: Point, dx: number, dy: number, { w, h }: { w: number; h: number }): Rect => ({ x: at.x + (dx - w / 2) * u, y: at.y + (dy - h / 2) * u, w: w * u, h: h * u });
+  const refusedHalf = Math.min(pileY - anchors.top.y - topReach, chosenTop - pileY) - CLEAR.apart;
+  const passedHalfH = CARD_H(scale * FIELD_SCALE) / 2;
+  const passed = { from: pileY - passedHalfH + EXCHANGE_SLAB.under * u, to: pileY + passedHalfH + EXCHANGE_SLAB.foot * u };
+  const lift = Math.max(0, passed.to - (handFloor - handReach - CLEAR.apart));
+  const exchangeSlab = {
+    lift,
+    pass: { ...slab, y: passed.from - lift, h: passed.to - passed.from },
+    ask: { ...slab, y: pileY - refusedHalf, h: 2 * refusedHalf },
   };
+  const wordRoom = { y: pileY + pileHalfH, h: handFloor - handReach - pileY - pileHalfH };
+  const wordH = Math.min(CLOTH_WORD_H * u, wordRoom.h);
+  const underWord = { centreX: x, y: wordRoom.y + (wordRoom.h - wordH) / 2, h: wordH };
+  const playWord = { centreX: x, y: wordRoom.y + wordRoom.h - PLAY_WORD.h * u, h: PLAY_WORD.h * u };
+  const menuKey = { x: frame.tableLeft - (touch - row) / 2, y: cornerY, w: touch, h: touch };
   return {
     scale,
     window: { width, height },
     frame,
     handCardH,
     handZoneH,
+    handRaise: raise,
     anchors,
     seatPoint: (dir) => ({ dx: anchors[dir].x - anchors.pile.x, dy: anchors[dir].y - anchors.pile.y }),
-    floatTop: tableFloor - frame.bottomPad - floatAboveFoot(scale),
-    givePromptBottom: height - (Math.min(pileFoot, note.top) - handGap),
-    floatBeside: { giocaTopFromBottom: height - gioca.y, left: frame.tableLeft, right: frame.tableRight, mirrored: playOnLeft },
+    floatTop: handFloor - handReach - FLOAT_OVER_HAND * scale - CHIP_H(scale),
+    keysTop: height - gioca.y,
+    refusal: { ...onCloth, y: pileY - refusedHalf, h: 2 * refusedHalf },
     chipsBottom,
     bannerBand: { left: frame.tableLeft + frame.pad, right: frame.tableRight + frame.pad },
-    votes: {
-      right: width - pill.right,
-      top: voteTop(pill, chips),
-      room: pill.right - (anchors.top.x + seatLabelW("centre", scale) / 2 + frame.pad),
-    },
-    result,
     noteRoom,
-    seatLost,
+    slab,
+    exchangeSlab,
     tableCentre: { x: (frame.tableLeft + width - frame.tableRight) / 2, y: (frame.tableTop + height - frame.surplus) / 2 },
-    chips,
-    chipRow: (widths) => chipRow(frame, pill, widths),
-    pileNote: note,
-    rail: {
-      width: frame.rail,
-      menu: { x: aligned(RAIL_KNOB_ALIGN, 0, frame.rail, knob), y: frame.tableTop, w: knob, h: knob },
-      foot: { x: aligned(RAIL_KNOB_ALIGN, 0, frame.rail, knob), y: height - frame.tableBottom - knob, w: knob, h: knob },
+    furniture: u,
+    rim,
+    turnLight: {
+      left: lit(anchors.left, SEAT_LIGHT.toCloth, -SEAT_LIGHT.up, SEAT_LIGHT),
+      right: lit(anchors.right, -SEAT_LIGHT.toCloth, -SEAT_LIGHT.up, SEAT_LIGHT),
+      top: lit(anchors.top, 0, SEAT_LIGHT.toHand, SEAT_LIGHT),
+      bottom: lit({ x, y: handFloor }, 0, -HAND_LIGHT.up, HAND_LIGHT),
+    },
+    playWord,
+    turnWord: { open: { centreX: x, y: pileY - wordH / 2, h: wordH }, under: underWord },
+    topRow,
+    sentence,
+    corners: {
+      menu: menuKey,
+      reactions: reactions ? { x: width - frame.tableRight - (touch + row) / 2, y: cornerY, w: touch, h: touch } : null,
     },
     topBand,
     midBand,
-    seatSlots,
+    seats,
     pileBand,
     pile,
     handZone,
-    dock: { x: frame.tableLeft, y: Math.max(handZone.y - knob, pileY + pileReachBelow(WIDEST_DEAL, CARD_W(scale * FIELD_SCALE), 2 * pileHalfH)), w: tableW, h: knob },
     handWindow,
     handCeiling: handFloor - pileFoot,
     placed: {
       topBand: placeIn(table, topBand, "stretch", "start"),
       midBand: placeIn(table, midBand, "stretch", "stretch"),
-      seatLeft: placeIn(midBand, seatSlots.left, "start", "start"),
-      seatRight: placeIn(midBand, seatSlots.right, "end", "start"),
+      seatTop: placeIn(topBand, seats.top, "start", "start"),
+      seatLeft: placeIn(midBand, seats.left, "start", "start"),
+      seatRight: placeIn(midBand, seats.right, "end", "start"),
       pile: placeIn(midBand, pile, "stretch", "start"),
       handZone: placeIn(table, handZone, "stretch", "stretch"),
       handWindow: placeIn(handZone, handWindow, "stretch", "stretch"),
@@ -277,45 +340,50 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
       gioca: placeIn(handZone, gioca, giocaSide, "end"),
     },
     buttons: { passa, gioca },
-    nameInset,
-    badgeRoom,
     tableBox,
     pill,
+    standings: { right: beside.to, foot: pileY - pileHalfH - frame.pad },
+    matchBoard: matchBoardPlace({ x: frame.leftPad, y: frame.tableTop, w: width - frame.leftPad - frame.rightPad, h: height - frame.tableTop - frame.bottomPad }, menuKey, u, roomCloth(i)),
   };
 }
 
-function pileNote(centreX: number, pileY: number, scale: number, room: number): TableLayout["pileNote"] {
-  const h = noticeBox("pileNote", scale).height ?? 0;
-  return { centreX, top: pileY + pileNoteBelowPile(scale) - h / 2, h, room };
+/**
+ * Where a seat's words stand: its name with its count, and what became of it, on the line under a side seat's name and beside the top seat's. A side seat's run from
+ * the safe edge to its own hand; the top seat's from its medal to the reactions key, to the margin where there is none, or to the table's sentence while one is `heard`.
+ */
+export function seatLines(layout: TableLayout, dir: OpponentSide, heard = false): { name: SeatLine; mark: SeatLine } {
+  const { anchors, corners, frame, furniture: u, topRow, window } = layout;
+  const at = anchors[dir];
+  if (dir === "top") {
+    const room = { left: at.x + SEAT_LINE.top.x * u, right: heard ? layout.sentence.x - CLEAR.apart : corners.reactions ? corners.reactions.x - SEAT_LINE.top.toKey * u : window.width - frame.tableRight, centre: null, y: topRow.y + topRow.h / 2 };
+    return { name: room, mark: room };
+  }
+  const { rim } = layout;
+  const room =
+    dir === "left"
+      ? { left: frame.leftPad + CLEAR.edge, right: rim.x - CLEAR.apart, centre: at.x }
+      : { left: rim.x + rim.w + CLEAR.apart, right: window.width - frame.rightPad - CLEAR.edge, centre: at.x };
+  return { name: { ...room, y: at.y + SEAT_LINE.side.name * u }, mark: { ...room, y: at.y + SEAT_LINE.side.mark * u } };
 }
 
-/** What the chip row's pills measure as drawn: the widths two come to inside the rooms `chipRow` gave them, and the score pill's words. */
-export interface ChipWidths { combo: number; turn: number; score: PillWords }
+/** Under a watched seat's medal: its name's middle, and that one over the table's foot, in points of the furniture; and what the outer card of a wide hand turns past its window. */
+const WATCHED = { name: 15, foot: 11, turned: 3 };
 
-interface ChipRow {
-  /** The score pill at rest around its words. */
-  score: PillAnchor;
-  /** Its room is the whole row left of the score pill: the combo pill is never cut for the turn chip. */
-  combo: { left: number; top: number; room: number };
-  /** Its room is the band between the combo pill, as wide as it is, and the score pill; its `left` centres it on the felt, or keeps it a gap clear of its neighbours. `centred` is the span, symmetric about the felt's centre line, that a chip no wider than it is centred in by alignment, so its place needs no measure; null where it is clamped. */
-  turn: { left: number; top: number; room: number; w: number; centred: { left: number; width: number } | null };
-}
-
-function chipRow(frame: TableFrame, at: PillAnchor, widths: ChipWidths): ChipRow {
-  const pill = pillAround(at, widths.score);
-  const comboLeft = frame.tableLeft + frame.pad;
-  const bandRight = scorePillBox(0, 0, pill).x - frame.pad;
-  const comboW = Math.min(widths.combo, bandRight - comboLeft);
-  const bandLeft = comboLeft + comboW + frame.pad;
-  const turnW = Math.min(widths.turn, bandRight - bandLeft);
-  const left = Math.min(Math.max(pill.centreX - turnW / 2, bandLeft), bandRight - turnW);
-  const half = Math.min(pill.centreX - bandLeft, bandRight - pill.centreX);
-  const centred = turnW <= 2 * half ? { left: pill.centreX - half, width: 2 * half } : null;
-  return {
-    score: pill,
-    combo: { left: comboLeft, top: frame.tableTop, room: bandRight - comboLeft },
-    turn: { left, top: frame.tableTop, room: bandRight - bandLeft, w: turnW, centred },
-  };
+/** The viewer's own seat where the viewer only watches: in PASSA's place, its name right under its medal, since its hand lies beside it. Where the table is too low for that under the side seat's words, it stands lower, and then smaller. */
+export function watchedSeat({ anchors, buttons: { passa }, seats, handWindow, frame, window, furniture: u, scale }: TableLayout): { at: Rect; line: SeatLine } {
+  const above = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + CLEAR.apart;
+  const tall = 0.5 + figureReach(scale, "left", 1).over;
+  const stands = passa.y + passa.h - WATCHED.foot * u;
+  const lowest = window.height - frame.surplus - frame.bottomPad * OVER_INSET - CLEAR.edge - (SEAT_LINE.nameH / 2) * u;
+  const y = Math.max(stands, Math.min(lowest, above + tall * seats.left.w + WATCHED.name * u));
+  const w = Math.min(seats.left.w, (y - WATCHED.name * u - above) / tall);
+  // The bead of its last seconds stands off its side, clear of the glass.
+  const reach = CLEAR.edge + (0.5 + (SEAT_SECONDS.out.side * u) / seats.left.w) * w;
+  const centre = Math.min(Math.max(passa.x + passa.w / 2, frame.leftPad + reach), window.width - frame.rightPad - reach);
+  const left = passa.x < handWindow.x;
+  const off = CLEAR.apart + WATCHED.turned * u;
+  const room = left ? { left: frame.leftPad + CLEAR.edge, right: handWindow.x - off } : { left: handWindow.x + handWindow.w + off, right: window.width - frame.rightPad - CLEAR.edge };
+  return { at: { x: centre - w / 2, y: y - WATCHED.name * u - w, w, h: w }, line: { ...room, centre, y, beside: true } };
 }
 
 export interface Seating {

@@ -1,81 +1,77 @@
 # Sound effects
 
-The twenty effects `lib/device/soundAssets.ts` names. Fourteen are the table's sound set, picked by ear
-on #1237 and vendored as they were picked. Six are built by `node scripts/build-sounds.mjs`.
+The files `lib/device/soundAssets.ts` names: twenty-four sounds, four of them in several takes, so thirty-two
+files. One family, felt and ivory: real cards on cloth, mallets on wood and metal bars, plucked strings, a
+hand on a drum skin. All of them but `match_won`
+(`scripts/sounds/music.py`) are made by `scripts/sounds/effects.py` from public-domain recordings and
+from synthesis of our own; nothing here comes from a generator service.
 
-## The table's picks
+## Licence and sources
 
-Copied from `origin/research/lantern-assets:mockups/the-lantern-table/audio/`. They were
-loudness-matched per action before the listening: BS.1770 integrated loudness, a sample-peak cap of
-0.89, high-passed at 80 Hz (60 Hz for the boom). They carry their level in the file; the gains in
-`lib/device/soundAssets.ts` only set a moment's place in the mix. `round_lost`, `match_lost`, `reconnected` and `select` are cut at an MP3
-frame boundary (`ffmpeg -c:a copy -t`, no re-encode) where their tail falls 55 dB under their own
-peak.
-
-| File | Moment | Picked take | Source | Prompt | Licence |
-|---|---|---|---|---|---|
-| `select.mp3` | Select a card (a deselect is the same file, lower and quieter) | `select-2` | ElevenLabs | "One playing card lifted and slid slightly across a card table, short crisp paper sound, close up, no background noise" | free-tier prototype |
-| `play.mp3` | One card lands | `play-kenney1` | Kenney *Casino Audio* `card-place-1.ogg` | — | CC0 |
-| `combo.mp3` | Several cards land | `combo-2` | ElevenLabs | "A small fan of playing cards laid down on a felt table, realistic paper sound, clean, no background" | free-tier prototype |
-| `pass.mp3` | Pass | `pass-2` | ElevenLabs | "One firm knuckle knock on a wooden card table, clean realistic foley" | free-tier prototype |
-| `bomb.mp3` | Bomb | `bomb-final` | Kenney `card-place-1` four times, 70 ms apart, at −6/−4/−2/0 dB; an ElevenLabs boom 250 ms after the slam starts | Boom: "Deep warm boom, like a muffled explosion in the distance, short, powerful low end, clean, no debris" | CC0 slam; the boom is a free-tier prototype |
-| `deal.mp3` | Shuffle and deal | `deal-now` | The previous `deal.mp3` (Kenney *Casino Audio* `cardShuffle.ogg`), re-levelled | — | CC0 |
-| `exchange.mp3` | Card exchange | `exchange-1` | ElevenLabs | "Two playing cards slid across a felt table to another player, smooth realistic sliding sound, clean" | free-tier prototype |
-| `turn.mp3` | Your turn | `turn-2` | ElevenLabs | "Gentle two-note marimba notification, warm and clean, short, casual card game" | free-tier prototype |
-| `clock_running_out.mp3` | Turn clock running out | `clock-2` | ElevenLabs | "Countdown timer ticking getting faster, clean realistic clock ticks" | free-tier prototype |
-| `round_won.mp3` | Round won | `mwin-6` | ElevenLabs | "Short happy piano arpeggio going up with a soft bell at the end, clean, card game win" | free-tier prototype |
-| `round_lost.mp3` | Round lost | `mlose-1` | ElevenLabs | "Short soft losing sound for a card game, gentle descending piano notes, not sad, clean" | free-tier prototype |
-| `match_won.mp3` | Match won | `pwin-3` | ElevenLabs | "Triumphant short orchestral win music with bells, mobile game victory, polished" | free-tier prototype |
-| `match_lost.mp3` | Match lost | `plose-1` | ElevenLabs | "Short game over sound for a card game, calm descending piano phrase, gentle, clean" | free-tier prototype |
-| `reconnected.mp3` | The viewer's own connection is back | `reconnect-1` | ElevenLabs | "Soft clean confirmation chime, connected, short, modern app sound" | free-tier prototype |
-
-**The twelve ElevenLabs files are free-tier prototypes.** Free-tier output is non-commercial: they
-are regenerated from these prompts on a paid plan and re-listened before the game ships (#1269).
-
-## The built effects
-
-`trick_start`, `trick_win`, `reject`, `seat_fill`, `room_full` and `round_neutral`, each a recipe in
-`scripts/build-sounds.mjs`: one or more source clips, each with a gain, a start offset and a playback
-rate. All are CC0 1.0; no attribution is required, and it is given here because the work deserves it.
+**CC0 1.0 (public domain dedication), every source in this table.** The plucked strings, muted trumpet, tuba and bass of `combo`, `climb`, the
+`run`s and `royal`, and the whole of `match_won`, are the band of the music: its sources and licences are in `assets/music/README.md`. No attribution is required; it is given because the work
+deserves it.
 
 | Source | Used for | Where |
 |---|---|---|
-| Kenney, *Casino Audio* | the card fan and the chip laid down | <https://kenney.nl/assets/casino-audio> |
-| Kenney, *Interface Sounds* | the confirmation, the error and the struck glass | <https://kenney.nl/assets/interface-sounds> |
+| Kenney, *Casino Audio* | every card, the fan, the chip | <https://kenney.nl/assets/casino-audio>, taken from the mirror [iwenzhou/kenney](https://github.com/iwenzhou/kenney) because kenney.nl refuses scripted requests |
+| Versilian Studios, *VCSL* | marimba, vibraphone, glockenspiel, hand chimes, cajon, woodblock, frame drum, bass drum | <https://github.com/sgossner/VCSL> |
+| Versilian Studios, *VSCO 2 Community Edition* | plucked cellos, the large mallet drum of the bomb | <https://github.com/sgossner/VSCO-2-CE> |
+| This repository | the falling thump and the noise of the bomb, the air of a moving card, the room | `scripts/sounds/effects.py` |
 
-The build downloads them from public mirrors
-([iwenzhou/kenney](https://github.com/iwenzhou/kenney),
-[Calinou/kenney-interface-sounds](https://github.com/Calinou/kenney-interface-sounds))
-because kenney.nl refuses scripted requests. Mixing runs in Chromium's `OfflineAudioContext`, which
-gives decoding, gain, pitch and overlap with no native binary.
+`scripts/sounds/sources.py` pins the commit of each collection.
 
-**`room_full`** is one struck glass note at a third and a fifth, two quick notes for the last seat of
-the lobby filling; each seat before it is `seat_fill`, a single *Casino Audio* chip laid down.
-**`reject`**, a refused GIOCA, is *Interface Sounds* `error_004.wav`.
-**`round_neutral`** is a drawn round (D6): two glass notes a major second apart, under both verdict
-stings; built by `node scripts/build-sounds.mjs round_neutral`, which rebuilds only the recipes it names.
+## The sounds
 
-Every built output is then:
+| File | Moment | Made of |
+|---|---|---|
+| `select`, `_2`, `_3`, `_4` | Select a card; lower and quieter, a deselect. `select_2` alone ticks as points count up | one card of a fan let go by a thumb |
+| `play`, `_2`, `_3`, `_4` | One card lands; a card given | a card's slap over a muted drum |
+| `combo`, `_2` | A pair or three of a kind lands | five slaps, one of them the hit, and a plucked fifth on D |
+| `climb` | One card of a straight on its way up | a plucked A4; the engine moves it along D minor pentatonic |
+| `run` | A straight of five to eleven lands | three slaps and the plucked D minor chord the climb arrives on |
+| `run_long` | A straight of twelve or more | the same, wider, with the muted trumpet up to D5 |
+| `royal` | A royal straight | the music's motif in little, its leap on the bomb's heavy pulse |
+| `pass`, `_2` | Pass | two knuckles: cajon and a small drum |
+| `bomb` | Bomb | four slaps, then a mallet drum, a bass drum and a falling thump, bells out of it |
+| `deal` | The deal | eighteen cards leaving 42 ms apart and landing 260 ms later |
+| `exchange` | Card exchange | two cards over the cloth |
+| `turn` | Your turn | A4 to C5, marimba and vibraphone |
+| `clock_running_out` | Turn clock running out | woodblock and marimba, twice as fast at the end |
+| `round_won`, `round_lost`, `round_neutral` | The round's verdicts | C5 F5 A5 C6 up; A4 G4 D4 down; two notes for a drawn one (D6) |
+| `match_won` | The match won | the music's motif for the whole band, after a snare roll |
+| `match_lost` | The match lost | the round's fall, longer |
+| `trick_start` | A trick is taken to its winner; far off, the menu's camera | a fan swept over cloth and put down |
+| `trick_win` | A trick won | F4 to C5 |
+| `reject` | A refused play or pass | two damped low bars |
+| `seat_fill` | A seat of the lobby fills; softer, an invitation | a chip laid down on a note |
+| `room_full` | The last seat; higher, a hand emptied; softer, the end of the opening | C5 to F5 |
+| `reconnected` | The viewer's own connection is back | F4 C5 F5 |
 
-1. **Trimmed** to the last moment it is still above 55 dB below its own peak, with a 60 ms fade. The
-   floor is absolute rather than a proportion of total energy, because a proportional measure is not
-   idempotent — trimming the quiet tail shrinks the total it is a proportion of, so each rebuild eats
-   further into the sound.
-2. **Normalised** to a sample peak of 0.89, except `trick_start` (0.79, which keeps its true peak
-   under −1 dBTP once encoded), `trick_win` (0.3, which puts a trick won under the round won) and
-   `round_neutral` (0.25, under both verdicts).
-3. **Encoded to MP3** at 96 kbps mono with `lamejs`.
+## How they are made
+
+    pip install numpy scipy soundfile
+    SOUND_SOURCES=<folder with the three clones> python3 scripts/sounds/effects.py [name ...]
+
+ffmpeg has to be on the path. Neither is needed to build the app: the output is committed. Every sound is
+
+1. **set to its loudness** (BS.1770), then **lifted to what a phone plays**: its loudest 50 ms, measured through
+   a 450 Hz high-pass that stands for a phone's speaker, reaches the figure in `LEVELS`. More than half of the
+   lift is a shelf over 620 Hz, because a small speaker has nothing under it to make louder;
+2. **held under a knee** at 0.80, so no true peak passes −1 dBTP once encoded;
+3. **cut** where it falls 55 dB under its own peak, and at the front until the decoded file is heard within 2 ms;
+4. **encoded** to mono 44.1 kHz MP3 at 96 kbps, which iOS, Android and every browser decode.
+
+## Several takes
+
+`TAKES` in `lib/device/soundAssets.ts` lists the recordings of the sounds that repeat through a round, and `takeOf` in
+`lib/device/audioShared.ts` hands them out in turn for both engines, so none is heard twice running. Those sounds also vary a little in
+pitch and gain; the stings never do, which is what keeps each recognisable.
 
 ## What the test holds
 
-`tests/tooling/soundAssets.test.ts` decodes every file `soundAssets.ts` requires through
-`mpg123-decoder`: that each is real mono 44.1 kHz audio of its pinned length and pinned integrated
-loudness, free of a trailing silent tail, never above −1 dBFS, and that `trick_win` sits under
-`round_won`.
-
-A file may open on silence or on a slide: the engine measures its onset and its hit from the decoded
-samples and lands the hit on the moment (`docs/adr/0009-audio-and-haptics-libraries.md`).
-
-`lib/device/audioShared.ts` varies the pitch and gain of the effects that repeat through a round — select, play,
-combo, pass, deal and reject — so a round of them is not one clip repeated; the stings always sound
-the same, which is what keeps each recognisable.
+`tests/tooling/soundAssets.test.ts` decodes every file through `mpg123-decoder`: that each is real mono 44.1 kHz
+audio of its pinned length and loudness, opens and ends without silence, stays under −1 dBFS, that the bomb's
+weight falls on its heavy pulse and the sweep's pat on the cards' arrival, and that `trick_win` sits under `round_won`.
+The engine measures each file's onset and hit from the decoded samples and lands the hit on the moment
+(`docs/adr/0009-audio-and-haptics-libraries.md`), so a replaced file needs no numbers in the code.

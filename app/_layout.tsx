@@ -1,28 +1,30 @@
 import { Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect } from "react";
-import { View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Platform, View } from "react-native";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useBanner } from "@/context/NotificationContext";
 import { AppProviders } from "@/context/AppProviders";
 import NotificationBanner from "@/components/NotificationBanner";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { Opening } from "@/components/Opening";
+import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
-import { zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
 import { APP_FONTS } from "@/lib/device/fonts";
+import { installKeyStyles } from "@/components/parts/keyInput";
 import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporting";
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
 import type { TrackId } from "@/lib/device/musicTracks";
+import { comesFromRoom, hasFlown } from "@/components/rooms/flightPlan";
 import { UpdateRequired } from "@/components/UpdateRequired";
 import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import "@/lib/e2eConfig";
-// Loaded with the root layout, ahead of the navigation container's own popstate listener.
-import "@/lib/browserBack";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -44,9 +46,12 @@ const BenchAutostart: () => null =
   process.env.EXPO_PUBLIC_DIAGNOSTICS === "1" ? require("@/lib/diagnostics/BenchAutostart").BenchAutostart : () => null;
 
 export function RootLayoutNav() {
-  const { notification, dismissNotification, reportBannerBottom } = useBanner();
+  const { notification, dismissNotification } = useBanner();
   const pathname = usePathname();
+  const over = isTableRoute(pathname) ? "table" : "name";
   const reduceMotion = usePrefersReducedMotion();
+  const [opens] = useState(() => beginOpening(pathname));
+  useLandscapeApp();
 
   // The reporter is a plain module, so the route reaches it by being pushed
   // rather than read — a crash in a timer has no hook to call.
@@ -67,16 +72,16 @@ export function RootLayoutNav() {
     <View style={{ flex: 1 }}>
       {/* Reanimated reads only the OS flag for every animation left at ReduceMotion.System. */}
       <ReducedMotionConfig mode={reduceMotion ? ReduceMotion.Always : ReduceMotion.Never} />
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }} screenLayout={zoomedScreen}>
+      <Stack screenOptions={SCREENS} screenLayout={zoomedScreen}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="lobby" />
+        <Stack.Screen name="lobby" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
         <Stack.Screen name="rules" />
         <Stack.Screen name="tutorial" />
         <Stack.Screen name="auth" />
         <Stack.Screen name="profile" />
-        <Stack.Screen name="(online)" />
+        <Stack.Screen name="(online)" options={() => ({ animation: hasFlown() ? "none" : "fade" })} />
         <Stack.Screen name="join/[code]" />
-        <Stack.Screen name="game" />
+        <Stack.Screen name="game" options={() => ({ animation: comesFromRoom() ? "none" : "fade" })} />
         {/* The iOS capture harness (app/capture.tsx). Registered only in a
             development or e2e build: the screen refuses to render in a production one
             either way, and a route a player can reach and be shown nothing on
@@ -93,13 +98,13 @@ export function RootLayoutNav() {
           <Stack.Screen name="bench" />
         </Stack.Protected>
       </Stack>
+      {opens && <Opening />}
       <NotificationBanner
         notification={notification}
         onDismiss={dismissNotification}
-        onMeasure={reportBannerBottom}
-        onTable={isTableRoute(pathname)}
+        over={over}
       />
-      <OfflineBanner />
+      <OfflineBanner over={over} />
       <UpdateRequired />
       <BenchAutostart />
     </View>
@@ -124,6 +129,7 @@ export default function RootLayout() {
   // A React error boundary sees render, lifecycle and commit errors and nothing
   // else. Rejected promises, socket callbacks and timers throw past it.
   useEffect(installGlobalErrorHandlers, []);
+  useEffect(installKeyStyles, []);
 
   useEffect(() => {
     if ((fontsLoaded || fontError) && localeReady) {
@@ -134,9 +140,9 @@ export default function RootLayout() {
   // The tree renders before the fonts resolve: on web nothing covers the wait
   // (dist/index.html is an empty #root), so blocking here is a blank page for
   // the whole download. Text paints in the fallback face and swaps when the
-  // TTFs land. Native still waits behind the splash, which the effect above
-  // holds until fonts and locale are both settled.
-  if (!localeReady) return null;
+  // TTFs land. Native draws no text twice for that: what was set before the
+  // fonts keeps the system's face, so it waits, behind the splash.
+  if (!localeReady || (Platform.OS !== "web" && !fontsLoaded && !fontError)) return null;
 
   return (
     <AppProviders>

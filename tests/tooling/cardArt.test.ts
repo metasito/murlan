@@ -19,14 +19,17 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
   try {
     execFileSync(process.execPath, [path.join(repoRoot, "scripts", "bake-card-art.mjs"), out], { stdio: "pipe" });
     const baked = webps(out);
+    const stock = ["stock", "stock_held", "stock_held_out", "stock_held_end"];
     const expected = [
-      ...Object.keys(CardBacks).flatMap((id) => [`back_${id}`, `foil_${id}`, `glint_${id}`]),
-      "stock",
-      "gloss_spot",
+      ...Object.keys(CardBacks).map((id) => `back_${id}`),
+      ...stock,
     ].flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort();
     assert.deepEqual(baked, expected);
     assert.deepEqual(webps(committedDir), baked);
-    for (const f of baked) {
+    const large = webps(path.join(out, "large"));
+    assert.deepEqual(large, [...Object.keys(CardBacks).map((id) => `back_${id}`), ...stock].map((name) => `${name}.webp`).sort());
+    assert.deepEqual(webps(path.join(committedDir, "large")), large);
+    for (const f of [...baked, ...large.map((name) => path.join("large", name))]) {
       assert.ok(readFileSync(path.join(out, f)).equals(readFileSync(path.join(committedDir, f))), `${f} is stale`);
     }
   } finally {

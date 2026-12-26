@@ -6,18 +6,9 @@
 import type { ExchangeHold } from "./game/sharedGameFlow.ts";
 import type { MatchRating } from "./game/scorePill.ts";
 import type { AwaySummary } from "../shared/protocol.ts";
-import { E2E_AWAY_SUMMARY_KEY, E2E_MATCH_RATING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
+import { E2E_AWAY_SUMMARY_KEY, E2E_MATCH_RATING_KEY, E2E_NO_FLIGHT_KEY, E2E_OPENING_KEY, E2E_REAL_EXCHANGE_KEY, E2E_SUSPEND_BOT_KEY } from "./storageKeys.ts";
 
 export const E2E_FAST = process.env.EXPO_PUBLIC_E2E_FAST === "1";
-
-/** `run`, recorded as a `performance` measure called `name` in an e2e build (tests/e2e/webPerf.spec.ts reads them); a plain call anywhere else. */
-export function e2eMeasure<T>(name: string, run: () => T): T {
-  if (!E2E_FAST) return run();
-  const start = performance.now();
-  const out = run();
-  performance.measure(name, { start, end: performance.now() });
-  return out;
-}
 
 /**
  * A key the e2e harness wrote before the bundle evaluated. The build gate short-circuits: no build
@@ -51,6 +42,10 @@ export const e2e = {
   matchRating: storedJson<MatchRating>(E2E_MATCH_RATING_KEY),
   /** What the offline table raises as it opens, as a seat reclaimed from a bot online hears it: no offline seat is reclaimed. */
   awaySummary: storedJson<AwaySummary>(E2E_AWAY_SUMMARY_KEY),
+  /** The opening plays only for the spec that asks: it takes the first tap, and every other spec's is meant for home. */
+  opening: storedFlag(E2E_OPENING_KEY),
+  /** The menu's camera puts a spec where it was going at once, as under reduced motion, but for the one that watches it fly. */
+  noFlight: storedFlag(E2E_NO_FLIGHT_KEY),
 };
 
 /**

@@ -1,6 +1,9 @@
 import { useState } from "react";
-import { useAnimatedReaction, useSharedValue, type SharedValue } from "react-native-reanimated";
-import type { LandingSignal } from "./useFlightClock";
+import { Easing, ReduceMotion, useAnimatedReaction, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import type { ImpactTier } from "@/components/impact";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useOwnedValue } from "@/lib/motion";
+import { NO_LANDING, type LandingSignal } from "./useFlightClock";
 
 /**
  * `react` runs on the UI thread, on the frame the flight clock writes a landing. The last seen
@@ -20,4 +23,21 @@ export function useLandingReaction(signal: SharedValue<LandingSignal>, react: (l
       if (seq !== last) react(signal.value);
     }
   );
+}
+
+/** Milliseconds since the last landing that `starts` it, held once `ms` have passed, with its tier and its grade. It runs under reduced motion too, unless `starts` is told of it and says no. */
+export function useLandingClock(landing: SharedValue<LandingSignal>, ms: number, starts: (l: LandingSignal, reduceMotion: boolean) => boolean) {
+  const reduceMotion = usePrefersReducedMotion();
+  const elapsed = useOwnedValue(ms);
+  const tier = useSharedValue<ImpactTier>("single");
+  const grade = useSharedValue(NO_LANDING.grade);
+  useLandingReaction(landing, (l) => {
+    "worklet";
+    if (!starts(l, reduceMotion)) return;
+    tier.set(l.tier);
+    grade.set(l.grade);
+    elapsed.set(0);
+    elapsed.set(withTiming(ms, { duration: ms, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  });
+  return { elapsed, tier, grade };
 }

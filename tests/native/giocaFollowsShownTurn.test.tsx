@@ -32,7 +32,7 @@ const OPENING: GameState = {
   lastMove: { seq: 0, kind: 'deal' },
 };
 
-const notYourTurn = () => String(screen.getByTestId('btn-gioca').props.accessibilityLabel).includes('it is not your turn');
+const notYourTurn = () => String(screen.getByTestId('btn-gioca', { includeHiddenElements: true }).props.accessibilityLabel).includes('it is not your turn');
 
 describe('the viewer opening the first round', () => {
   beforeEach(async () => {

@@ -2,6 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { seatView, type SeatTable } from "../../components/table/seatView.ts";
+import { wonBy } from "../../components/table/trick.ts";
 import type { WirePlayer } from "../../shared/protocol.ts";
 
 const wire = (handCount: number, vacated = false) => ({ id: "p", name: "Besi", handCount, vacated }) as unknown as WirePlayer;
@@ -12,6 +13,7 @@ describe("seatView", () => {
     assert.deepEqual(seatView(2, wire(7), quiet), {
       seat: 2,
       isActive: false,
+      waits: false,
       cardCount: 7,
       passed: false,
       vacated: false,
@@ -29,6 +31,16 @@ describe("seatView", () => {
     assert.equal(view.marked, true);
     assert.equal(seatView(3, wire(7), table).isActive, false);
     assert.equal(seatView(3, wire(7), table).marked, false);
+  });
+
+  test("while one seat is on move the others wait; with nobody on move nobody does", () => {
+    const table: SeatTable = { ...quiet, onMoveSeat: 2 };
+    assert.deepEqual([1, 2, 3].map((seat) => seatView(seat, wire(7), table).waits), [true, false, true]);
+  });
+
+  test("a taken trick is its winner's alone", () => {
+    assert.deepEqual([1, 2, 3].map((seat) => wonBy({ seat: 2, nth: 3 }, seat)), [0, 3, 0]);
+    assert.equal(wonBy(null, 2), 0);
   });
 
   test("a card crossing in the exchange counts against the seat it left", () => {

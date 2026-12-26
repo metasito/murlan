@@ -1,10 +1,8 @@
-// tests/tooling/assetBarrels.test.ts — some packages register their assets from the
-// package root: `@expo/vector-icons`'s root module names one font file per
-// icon family, and each `@expo-google-fonts` root requires every weight and
-// italic it ships. Metro cannot drop an asset a reachable module registers, so
-// one named import from the root pulls all of them. The subpaths
-// (`@expo/vector-icons/Ionicons`, `@expo-google-fonts/inter/400Regular`) are
-// the documented public API and pull one each.
+// tests/tooling/assetBarrels.test.ts — `@expo/vector-icons` registers its assets
+// from the package root, one font file per icon family. Metro cannot drop an
+// asset a reachable module registers, so one named import from the root pulls
+// all of them. The subpath (`@expo/vector-icons/Ionicons`) is the documented
+// public API and pulls one.
 //
 // TypeScript cannot see the difference — both forms give the same value — and
 // the cost shows up only in a build, which is why this is pinned here.
@@ -38,18 +36,11 @@ function importedModules(src: string): string[] {
   return [...src.matchAll(/\bfrom\s+["']([^"']+)["']/g)].map((m) => m[1]);
 }
 
-/** Every name imported from a `@expo-google-fonts/*` subpath, across the app. */
+/** Every face file required across the app. */
 function loadedFontFamilies(): Set<string> {
   const out = new Set<string>();
-  for (const [, src] of appSources()) {
-    const IMPORT = /import\s*\{([^}]*)\}\s*from\s*["']@expo-google-fonts\/[^"']+["']/g;
-    for (const m of src.matchAll(IMPORT)) {
-      for (const name of m[1].split(",")) {
-        const trimmed = name.trim();
-        if (trimmed) out.add(trimmed);
-      }
-    }
-  }
+  for (const [, src] of appSources())
+    for (const m of src.matchAll(/assets\/fonts\/(SpecialGothic_\w+)\.ttf/g)) out.add(m[1]);
   return out;
 }
 
@@ -94,17 +85,11 @@ describe("asset barrels", () => {
     );
   });
 
-  test("no file imports a font weight from a @expo-google-fonts root", () => {
+  test("no file imports a @expo-google-fonts package, which would load a second family", () => {
     const offenders = appSources()
-      .filter(([, src]) =>
-        importedModules(src).some((m) => /^@expo-google-fonts\/[^/]+$/.test(m))
-      )
+      .filter(([, src]) => importedModules(src).some((m) => m.startsWith("@expo-google-fonts/")))
       .map(([rel]) => rel);
-    assert.deepEqual(
-      offenders,
-      [],
-      `import from "@expo-google-fonts/<package>/<weight>" instead: ${offenders.join(", ")}`
-    );
+    assert.deepEqual(offenders, []);
   });
 
   test("the font weights loaded are exactly the ones styles name", () => {

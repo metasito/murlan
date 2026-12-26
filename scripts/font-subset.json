@@ -1,10 +1,9 @@
 {
-  "characters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~§°·ºÀÇÈÉËÌÒ×Ùàçèéëìòù–—’•…→−─▸●★☆♠♣♥♦⚠🃏👏👑💣💬🔥😂😤😱🤡️",
+  "characters": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~§°·ÀÇÈÉËÌÒ×Ùàçèéëìòù–—’•…→−─▸♠♣♥♦👏👑💣🔥😂😤😱🤡",
   "files": [
-    "Rajdhani_600SemiBold.woff2",
-    "Rajdhani_700Bold.woff2",
-    "Inter_400Regular.woff2",
-    "Inter_500Medium.woff2",
-    "Inter_600SemiBold.woff2"
+    "SpecialGothic_Title.woff2",
+    "SpecialGothic_Name.woff2",
+    "SpecialGothic_Text.woff2",
+    "SpecialGothic_Small.woff2"
   ]
 }

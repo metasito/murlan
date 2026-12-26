@@ -56,7 +56,7 @@ const uiFrame = (dt: number) => {
   }
 };
 
-it("restCost's first frozen half: the first window after launch keeps its frames, as every later one does", () => {
+it("the first window after launch keeps its frames, as every later one does", () => {
   void probe.armFrames(true).catch(() => {});
   uiFrame(Number.NaN);
   const perWindow = [0, 1, 2].map(() => {

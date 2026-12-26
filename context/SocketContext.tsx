@@ -36,6 +36,7 @@ import { SessionReplacedNotice } from "@/components/SessionReplacedNotice";
 import { t, type ServerPayload } from "@/lib/i18n";
 import { Reading } from "@/lib/theme";
 import { DRAINING_SPREAD_MS, reconnectWaitMs } from "@/lib/reconnectDelay";
+import { event, uiFeedback } from "@/lib/device/feedback";
 import { sendInvite, undelivered } from "@/lib/sendIntent";
 import type { FriendRequestAccepted, FriendRequestIncoming, GameInviteDto } from "@/shared/http";
 
@@ -82,8 +83,6 @@ interface ReplacedSession {
 }
 
 type InviteOpener = (roomCode: string) => void;
-const enterOnline: InviteOpener = () => router.push("/(online)");
-
 interface Invites {
   invites: PendingInvite[];
   /** The invite that just arrived, which the online hub prefills and asks about; never a move. */
@@ -108,6 +107,8 @@ interface Invites {
   clearAccepted: (roomCode: string) => void;
   /** What an invite's banner does when pressed, while the online screens are up; null hands it back. */
   openWith: (opener: InviteOpener | null) => void;
+  /** Whether the screen in front shows an invitation itself, so that no banner says it a second time. */
+  shownHere: (here: boolean) => void;
   /** `friend:invite` with its ack; false on a timeout or a refusal, and the player has been told either way. */
   send: (friendUserId: string, roomCode: string) => Promise<boolean>;
 }
@@ -293,6 +294,18 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
   );
 
   const inviteOpenerRef = useRef<InviteOpener | null>(null);
+  // Away from the online screens the join waits in the acceptance, and `useOnlineRouting` sends it once they are up.
+  const enterInvited = useCallback(
+    (roomCode: string) => {
+      acceptInvite(roomCode);
+      router.push("/(online)");
+    },
+    [acceptInvite]
+  );
+  const invitesShownRef = useRef(false);
+  const showInvitesHere = useCallback((here: boolean) => {
+    invitesShownRef.current = here;
+  }, []);
   const openInvitesWith = useCallback((opener: InviteOpener | null) => {
     inviteOpenerRef.current = opener;
   }, []);
@@ -499,6 +512,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         type: "friend_request",
         title: t("notifications.friendRequestTitle"),
         message: t("notifications.friendRequestBody", { name: from }),
+        brief: t("notifications.friendRequestBrief", { name: from }),
         onPress: () => router.push("/(online)/friends"),
       });
     };
@@ -511,20 +525,27 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
         type: "friend_accepted",
         title: t("notifications.friendAcceptedTitle"),
         message: t("notifications.friendAcceptedBody", { name: by }),
+        brief: t("notifications.friendAcceptedTitle"),
         onPress: () => router.push("/(online)/friends"),
       });
     };
 
     const onInvite = ({ from, roomCode }: { from: string; roomCode: string }) => {
+      event([{ kind: "invited" }]);
       setPendingInvite({ from, roomCode });
       unhideGameInvite(roomCode);
       markStale(qc, [queryKey("friends/invites")]);
+      if (invitesShownRef.current) {
+        uiFeedback("medium");
+        return;
+      }
       showNotification({
         type: "game_invite",
         title: t("notifications.gameInviteTitle", { name: from }),
+        brief: t("home.inviteWaiting", { name: from }),
         message: t("notifications.gameInviteBody", { code: roomCode }),
         duration: Reading.invite,
-        onPress: () => (inviteOpenerRef.current ?? enterOnline)(roomCode),
+        onPress: () => (inviteOpenerRef.current ?? enterInvited)(roomCode),
       });
     };
 
@@ -603,7 +624,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       socket.off("friend:error", onFriendError);
       socket.off("socket:error", onSocketError);
     };
-  }, [userId, forgetSession, qc, showNotification, notifyServerError, unhideGameInvite]);
+  }, [userId, forgetSession, qc, showNotification, notifyServerError, unhideGameInvite, enterInvited]);
 
   const refresh = useCallback(() => {
     if (socket) askWhoIsOnline(socket);
@@ -633,6 +654,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       clearPrompt: clearInvite,
       clearAccepted: clearAcceptedInvite,
       openWith: openInvitesWith,
+      shownHere: showInvitesHere,
       send,
     }),
     [
@@ -645,6 +667,7 @@ export function SocketProvider({ children, random }: { children: ReactNode; rand
       clearInvite,
       clearAcceptedInvite,
       openInvitesWith,
+      showInvitesHere,
       send,
     ]
   );

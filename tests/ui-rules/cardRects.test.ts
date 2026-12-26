@@ -16,7 +16,6 @@ import {
   type CardRect,
   type DrawnCard,
 } from "../../components/table/cardRects.ts";
-import { cardOutline, shadowRect, shadowShape } from "../../components/table/cardShadows.ts";
 
 const FELT = { sx: 2, sy: 0.5, s: 1.25, kickAt: { x: 500, y: 200 }, shakeAt: { x: 480, y: 190 } };
 const PILE = { x: 400, y: 200 };
@@ -47,7 +46,7 @@ test("the kick scales about its own point and moves; the shake turns about the t
 });
 
 test("a hand card sits at its box in the row, moved by its transform and the pan", () => {
-  const c = { left: 10, bottom: -5, w: 40, h: 60, tx: 3, ty: -4, rot: 2, scale: 1, back: false, lift: 1.2, glow: 0.5 };
+  const c = { left: 10, bottom: -5, w: 40, h: 60, tail: 0, tx: 3, ty: -4, rot: 2, scale: 1, back: false, lift: 1.2, glow: 0.5 };
   const d = handCard({ x: 100, y: 300, clip: null }, c, 2);
   close(d.cx, 100 + 10 + 20 + 3 - 2, "x");
   close(d.cy, 300 + 5 - 30 - 4, "y");
@@ -58,8 +57,19 @@ test("a hand card sits at its box in the row, moved by its transform and the pan
   assert.equal(panShown(-50, 20), -20);
 });
 
+test("a hand card's box runs down its own tilt by the stock it hides under the screen's edge", () => {
+  const face = { left: 10, bottom: -5, w: 40, h: 60, tail: 0, tx: 0, ty: 0, rot: 30, scale: 1.5, back: false, lift: 0, glow: 0 };
+  const row = { x: 100, y: 300, clip: null };
+  const [short, long] = [handCard(row, face, 0), handCard(row, { ...face, tail: 20 }, 0)];
+  close(long.h - short.h, 30, "longer by the stock as drawn");
+  const rad = Math.PI / 6;
+  const head = (d: typeof short) => [d.cx + (d.h / 2) * Math.sin(rad), d.cy - (d.h / 2) * Math.cos(rad)];
+  close(head(long)[0]!, head(short)[0]!, "the head's x stays");
+  close(head(long)[1]!, head(short)[1]!, "the head's y stays");
+});
+
 test("a scrolled hand's card says how much of it the window shows", () => {
-  const c = { left: 0, bottom: 0, w: 40, h: 60, tx: 0, ty: 0, rot: 0, scale: 1, back: false, lift: 0, glow: 0 };
+  const c = { left: 0, bottom: 0, w: 40, h: 60, tail: 0, tx: 0, ty: 0, rot: 0, scale: 1, back: false, lift: 0, glow: 0 };
   const row = { x: 100, y: 300, clip: { x: 110, w: 180 } };
   close(handCard(row, c, 0).seen!, 30 / 40, "three quarters past the window's left edge");
   close(handCard(row, c, -30).seen!, 1, "panned fully in");
@@ -104,12 +114,12 @@ test("a dealt back and a exchanged card sit on the pile's offsets, a flipped car
 test("the hand clamps its pan in one place: the row's shift, every card's rectangle, the throw's origin and a focused card", () => {
   const src = readFileSync(new URL("../../components/table/hand.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(src, /Math\.(min|max)\(Math\.(min|max)\(pan/);
-  assert.equal(src.match(/panShown\((panNow|pan\.value|heldPlace\.pan\.value|pan\.get\(\))/g)?.length, 5);
+  assert.equal(src.match(/panShown\((panNow|pan\.value|pan\.get\(\))/g)?.length, 4);
 });
 
 test("a held back's rect is the middle of its drawn corners, and the span between its opposite edges' middles", () => {
   const back = { corners: [[-10, -20], [10, -20], [12, 0], [-12, 0]] as [number, number][] };
-  const [r] = fanBacks(PILE, [back], { sx: 1, sy: 1 });
+  const [r] = fanBacks(PILE, [back], { s: 1, dy: 0 });
   close(r.cx, PILE.x, "cx");
   close(r.cy, PILE.y - 10, "cy");
   close(r.w, 22, "w");
@@ -117,14 +127,12 @@ test("a held back's rect is the middle of its drawn corners, and the span betwee
   close(r.rot, 0, "rot");
 });
 
-test("a hand in the air is published where it is drawn and touches the felt nowhere, so no frame of its beat redraws a shadow", () => {
+test("a hand in the air is published where it is drawn and touches the felt nowhere, so it throws no shadow", () => {
   const back = { corners: [[-10, -20], [10, -20], [12, 0], [-12, 0]] as [number, number][] };
-  const at = (open: number, aloft: boolean) => fanBacks(PILE, [back], { sx: open, sy: 1.1 }, aloft).map((c) => designRect(c, FELT, TABLE_AT_REST))[0]!;
-  const shape = (r: CardRect) => shadowShape({ "fan:top:0": r });
+  const at = (s: number, aloft: boolean) => fanBacks(PILE, [back], { s, dy: 2 }, aloft).map((c) => designRect(c, FELT, TABLE_AT_REST))[0]!;
   assert.notEqual(at(0.9, true).w, at(0.8, true).w);
-  assert.equal(shape(at(0.9, true)), shape(at(0.8, true)));
-  assert.equal(cardOutline(shadowRect(at(0.9, true)), FELT, 0), null);
-  assert.ok(cardOutline(shadowRect(at(1, false)), FELT, 0), "a hand at rest does");
+  for (const s of [0.9, 0.8]) assert.equal(at(s, true).shadow!.w, 0);
+  assert.equal(at(1, false).shadow, undefined, "a card on the felt does");
 });
 
 test("a rect republishes when only its shadow pose moves, comes or goes", () => {

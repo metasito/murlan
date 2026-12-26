@@ -10,16 +10,13 @@ import {
   CARD_H,
   PIP_LAYOUTS,
   PIP_RANKS,
-  COURT_RANKS,
+  PICTURE_RANKS,
   placedPips,
   pipBox,
   indexBox,
   boxesOverlap,
-  rankTextWidth,
-  INDEX_TEXT_W,
-  isWideRank,
+  INDEX_W,
   cardScale,
-  chipScale,
   faceMarks,
   SUIT_GLYPHS,
   suitMarksPath,
@@ -50,12 +47,11 @@ describe("pip counts", () => {
     }
   });
 
-  test("the pip ranks are exactly 2-10 — aces and courts are drawn another way", () => {
+  test("the pip ranks are exactly 2-10 — aces and courts are pictures", () => {
     assert.deepEqual(PIP_RANKS.sort(), ["10", "2", "3", "4", "5", "6", "7", "8", "9"].sort());
-    for (const court of COURT_RANKS) {
-      assert.ok(!(court in PIP_LAYOUTS), `${court} must not draw a pip field`);
+    for (const rank of PICTURE_RANKS) {
+      assert.ok(!(rank in PIP_LAYOUTS), `${rank} must not draw a pip field`);
     }
-    assert.ok(!("A" in PIP_LAYOUTS), "the ace draws one large centred pip");
   });
 });
 
@@ -77,28 +73,15 @@ describe("nothing collides with the corner index", () => {
     });
   }
 
-  // The index is drawn at every size, so its glyphs must fit at all of them.
+  // The step floor of a hand is this strip, so an index wider than it is covered by the next card.
   for (const { name, w, h } of SIZES) {
-    test(`the rank glyphs fit inside the index box on a ${name} card`, () => {
-      // "10" is the only two-glyph rank and needs its own ratio; at the
-      // single-glyph ratio it is wider than the box and reaches the pip field.
-      const box = w * INDEX_TEXT_W;
+    test(`every rank and its suit fit the strip a ${name} card shows`, () => {
       for (const rank of [...PIP_RANKS, "A", "J", "Q", "K"]) {
-        const width = rankTextWidth(rank, h);
-        assert.ok(
-          width <= box,
-          `${rank} renders ${width.toFixed(2)}px wide in a ${box.toFixed(2)}px index box`
-        );
+        const index = indexBox(rank, w, h);
+        assert.ok(index.left > 0 && index.right < w * INDEX_W, `${rank} runs from ${index.left.toFixed(2)} to ${index.right.toFixed(2)} on a strip of ${(w * INDEX_W).toFixed(2)}`);
       }
     });
   }
-
-  test("only 10 is treated as a wide rank", () => {
-    assert.ok(isWideRank("10"));
-    for (const rank of ["2", "9", "A", "J", "Q", "K"]) {
-      assert.ok(!isWideRank(rank), `${rank} should not be widened`);
-    }
-  });
 });
 
 describe("pips do not collide with each other", () => {
@@ -140,11 +123,11 @@ describe("a face's suit marks are one path", () => {
   test("every mark the face places is in the path, glyph by glyph", () => {
     const { w, h } = SIZES[1];
     for (const suit of SUITS) {
-      for (const [rank, centre] of [...PIP_RANKS.map((r) => [r, Number(r)] as const), ["A", 1] as const, ["J", 0] as const]) {
+      for (const [rank, centre] of [...PIP_RANKS.map((r) => [r, Number(r)] as const), ["A", 0] as const, ["J", 0] as const]) {
         const d = suitMarksPath(suit, faceMarks(rank, w, h, false));
-        assert.equal(subpaths(d), (centre + 2) * subpaths(SUIT_GLYPHS[suit]), `${rank} of ${suit}`);
+        assert.equal(subpaths(d), (centre + 1) * subpaths(SUIT_GLYPHS[suit]), `${rank} of ${suit}`);
       }
-      assert.equal(faceMarks("10", w, h, true).length, 3);
+      assert.equal(faceMarks("10", w, h, true).length, 2);
     }
   });
 
@@ -193,20 +176,3 @@ describe("tableScale", () => {
   });
 });
 
-describe("chipScale", () => {
-  test("leaves every phone's chips at the table's scale", () => {
-    for (const [w, h] of [[667, 375], [844, 390], [932, 430], [640, 360], [568, 320]]) {
-      const scale = tableScale({ width: w, height: h });
-      assert.equal(chipScale(scale, w), scale, `${w}x${h}`);
-    }
-  });
-
-  test("holds a tablet's chips to what its width can seat", () => {
-    for (const [w, h] of [[1024, 768], [1112, 834]]) {
-      const scale = tableScale({ width: w, height: h });
-      const chips = chipScale(scale, w);
-      assert.ok(chips < scale, `${w}x${h} is held back`);
-      assert.ok(Math.abs(chips - w / 690) < 1e-9, `${w}x${h} sits at 690 px of width per unit of scale`);
-    }
-  });
-});

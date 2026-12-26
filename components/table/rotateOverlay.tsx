@@ -4,13 +4,16 @@
 
 import { useLayoutEffect, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { RoomBackdrop } from "@/components/RoomBackdrop";
 import Animated, { FadeIn, ReduceMotion, useAnimatedStyle, withTiming, type CSSAnimationKeyframes } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
 import { MenuButton } from "@/components/MenuButton";
+import { Wordmark } from "@/components/Wordmark";
 import { tableScale } from "@/components/cardFaceModel";
 import { keyScale } from "@/components/seatLayout";
+import { useCloth } from "./cloth";
+import { MiniTable } from "./miniTable";
 import { TableText } from "./TableText";
 import { portraitOverlayStyles } from "./chrome";
 import { ROTATE_SETTLED, ROTATE_UPRIGHT, rotateGlyphAngle } from "./rotateGlyph";
@@ -20,10 +23,16 @@ import type { Card } from "@/lib/game/gameEngine";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { SINE_EASE, useAmbient, useOwnedValue } from "@/lib/motion";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import { Colors, FeltGradient, FontSize, Gradient, Motion, motionMs, Radius, Spacing } from "@/lib/theme";
+import { FontSize, Motion, motionMs, Radius, Spacing, TableLook } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 const BODY_LEADING = 1.45;
 const PHONE = { w: 184, h: 92, bezel: 5 };
+/** Of the window's width, for the device turning and for the logo over it, and their most in points; and of what is left over them and under them, how much stands over. */
+const DEVICE = { share: 0.72, most: 420 };
+const LOGO = { share: 0.5, most: 300 };
+const OVER = 0.4;
+const TITLE = 26;
 const CARD_SCALE = 0.44;
 const HAND: Card[] = [
   { id: "9_spades", rank: "9", suit: "spades", isJoker: false },
@@ -75,16 +84,17 @@ function FannedCard({ card, spread, keyframes, moving }: (typeof FAN)[number] & 
 
 /** The table in the player's hand, turning the way they are asked to turn it; lying still for a window, which nobody turns. */
 function TurningTable({ turns, unit }: { turns: boolean; unit: number }) {
+  const cloth = useCloth();
   const turning = useAmbient(turns ? { keyframes: TURNING, duration: PERIOD } : null);
   return (
-    <View style={{ width: PHONE.w * unit, height: (turns ? PHONE.w : PHONE.h) * unit, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ transform: [{ scale: unit }] }}>
+    <View style={{ width: PHONE.w * unit, height: PHONE.w * unit, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ transform: [...evenly(unit)] }}>
         <Animated.View style={[styles.phone, LYING, turning]}>
-          <LinearGradient colors={FeltGradient} style={styles.felt}>
+          <MiniTable cloth={cloth} style={styles.felt}>
             {FAN.map((held) => (
               <FannedCard key={held.card.id} {...held} moving={turns} />
             ))}
-          </LinearGradient>
+          </MiniTable>
         </Animated.View>
       </View>
     </View>
@@ -103,7 +113,8 @@ function RotatePrompt({ up }: { up: boolean }) {
   const { width, height } = useOrientedWindow();
   const reduceMotion = usePrefersReducedMotion();
   const [help, setHelp] = useState(landscapeHelp);
-  const unit = Math.max(1, keyScale(tableScale({ width, height })));
+  const k = Math.max(1, keyScale(tableScale({ width, height })));
+  const unit = Math.min(DEVICE.most, width * DEVICE.share) / PHONE.w;
   const title = t(WORDS[help].title);
   const body = t(WORDS[help].body);
 
@@ -111,24 +122,29 @@ function RotatePrompt({ up }: { up: boolean }) {
     // The native apps turn themselves: the words wait out that turn, so entering a table shows a beat of felt and no order to do it.
     <Animated.View
       entering={FadeIn.duration(motionMs("shift", reduceMotion)).delay(help === "wait" ? Motion.duration.reveal : 0).reduceMotion(ReduceMotion.Never)}
-      style={[portraitOverlayStyles.card, { gap: Spacing.xl * unit }]}
+      style={[portraitOverlayStyles.card, styles.whole]}
     >
-      <View style={{ alignItems: "center", gap: Spacing.sm * unit }} {...(up ? a11yGroup(`${title}. ${body}`) : a11yHidden())}>
-        <View style={{ marginBottom: Spacing.lg * unit }} {...a11yHidden()}>
-          <TurningTable turns={help !== "widen"} unit={unit} />
-        </View>
-        <TableText style={[portraitOverlayStyles.title, { fontSize: FontSize.xl * unit }]} {...a11yHidden()}>
+      <View style={{ flexGrow: OVER }} />
+      <View style={{ alignItems: "center", gap: Spacing.lg * k, marginBottom: Spacing.xl * k }} {...a11yHidden()}>
+        <Wordmark width={Math.min(LOGO.most, width * LOGO.share)} />
+        <TurningTable turns={help !== "widen"} unit={unit} />
+      </View>
+      {/* What is said takes none of the height from what stands over it: the logo and the device keep their place in every state. */}
+      <View style={styles.told}>
+      <View style={{ alignItems: "center", gap: Spacing.sm * k }} {...(up ? a11yGroup(`${title}. ${body}`) : a11yHidden())}>
+        <TableText style={[portraitOverlayStyles.title, { fontSize: TITLE * k }]} {...a11yHidden()}>
           {title}
         </TableText>
-        <TableText style={[portraitOverlayStyles.sub, { fontSize: FontSize.md * unit, lineHeight: FontSize.md * unit * BODY_LEADING }]} {...a11yHidden()}>
-          {body}
-        </TableText>
+        {help === "unlock" && (
+          <TableText style={[portraitOverlayStyles.sub, { fontSize: FontSize.md * k, lineHeight: FontSize.md * k * BODY_LEADING }]} {...a11yHidden()}>
+            {body}
+          </TableText>
+        )}
       </View>
       {help === "turn" && (
         <MenuButton
           testID="turn-screen"
           label={t("gameTable.turnScreen")}
-          size={unit > 1.2 ? "lg" : "md"}
           fullWidth={false}
           onPress={() => {
             void turnToLandscape().then((turnedIt) => {
@@ -137,6 +153,7 @@ function RotatePrompt({ up }: { up: boolean }) {
           }}
         />
       )}
+      </View>
     </Animated.View>
   );
 }
@@ -160,22 +177,24 @@ export function RotateOverlay({ up }: { up: boolean }) {
   if (!drawn) return null;
   return (
     <Animated.View testID={up ? "rotate-overlay" : undefined} style={[portraitOverlayStyles.overlay, { pointerEvents: up ? "auto" : "none" }, fading]} accessibilityViewIsModal={up}>
-      <LinearGradient colors={Gradient.portraitCover} style={StyleSheet.absoluteFill} />
+      <RoomBackdrop />
       <RotatePrompt up={up} />
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
+  whole: { flex: 1, gap: 0 },
+  told: { flexGrow: 1 - OVER, flexBasis: 0, alignItems: "center", gap: Spacing.xl },
   phone: {
     width: PHONE.w,
     height: PHONE.h,
     padding: PHONE.bezel,
     borderRadius: Radius.lg,
     borderWidth: 2,
-    borderColor: Colors.gold,
-    backgroundColor: Colors.bg,
+    borderColor: TableLook.medal.edge,
+    backgroundColor: TableLook.ink,
   },
-  felt: { flex: 1, borderRadius: Radius.md, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  felt: { flex: 1, borderRadius: Radius.md },
   card: { position: "absolute" },
 });

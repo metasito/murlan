@@ -5,6 +5,7 @@ import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
 import { DEAL_SIZE, exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { settled } from "./helpers/settle";
+import { setSafeArea } from "./helpers/safeArea";
 import { tap, tapPoint } from "./helpers/press";
 import { HAND_ZONE } from "./helpers/selectors.ts";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
@@ -12,7 +13,8 @@ import { TABLETS } from "../helpers/tableScenes";
 
 const [FOUR_THREE] = TABLETS;
 const VIEWPORTS = [{ name: "phone", width: 844, height: 390 }, FOUR_THREE];
-const SCROLLING_TABLET = { width: 800, height: 600 };
+/** Every tablet draws the widest hand whole; beside a notch the smallest phone still scrolls it. */
+const SCROLLING = { width: 568, height: 320, notch: 48 };
 const TOLERANCE = 1;
 
 interface Worst { frames: number; scopes: string[]; centre: number; size: number; rot: number; worstAt: string; badFrames: number; counts: string[]; moved: number }
@@ -212,10 +214,15 @@ for (const vp of VIEWPORTS) {
   });
 }
 
-test("on a 4:3 tablet, the arrow keys onto a card the scrolled hand clips pans the row to it, and its rect follows", async ({ page, baseURL }) => {
+async function openScrolling(page: Page, baseURL: string): Promise<void> {
+  await page.setViewportSize({ width: SCROLLING.width, height: SCROLLING.height });
+  await resumeSaved(page, baseURL, offlineSave({ seats: 2, hand: DEAL_SIZE[3] + 1 }), HELD);
+  await setSafeArea(page, SCROLLING.notch, 0, 0);
+}
+
+test("on the smallest phone, the arrow keys onto a card the scrolled hand clips pans the row to it, and its rect follows", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize(SCROLLING_TABLET);
-  await resumeSaved(page, baseURL!, offlineSave({ seats: 3, hand: DEAL_SIZE[3] }), HELD);
+  await openScrolling(page, baseURL!);
   await settled(page, 3_000, '[data-testid="game-table"]');
   // Measured about the centre at the unturned width: a tilted card's bounding box outgrows what the row can show.
   const hand = () =>
@@ -251,10 +258,9 @@ test("on a 4:3 tablet, the arrow keys onto a card the scrolled hand clips pans t
   expect(reached, "the arrows reached every card the window hid, at both ends").toEqual(before);
 });
 
-test("on a 4:3 tablet, a mouse press on the scrolled hand's clipped edge card leaves the row where it is", async ({ page, baseURL }) => {
+test("on the smallest phone, a mouse press on the scrolled hand's clipped edge card leaves the row where it is", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
-  await page.setViewportSize(SCROLLING_TABLET);
-  await resumeSaved(page, baseURL!, offlineSave({ seats: 3, hand: DEAL_SIZE[3] }), HELD);
+  await openScrolling(page, baseURL!);
   await settled(page, 3_000, '[data-testid="game-table"]');
   const row = () =>
     page.evaluate(() => {

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { forgetWay } from "@/components/rooms/way";
 import { setReportingAccount } from "@/lib/errorReporting";
 import NetInfo from "@react-native-community/netinfo";
 import { api, requestOf, withTimeout, type Reply } from "@/lib/query-client";
@@ -13,6 +14,10 @@ export type { AuthUser };
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
+  /** The device's own copy of the account is not read yet, so `user` says nothing. */
+  remembering: boolean;
+  /** The server did not say who this is when the app asked, and is being asked again. */
+  unanswered: boolean;
   login: (username: string, password: string) => Promise<void>;
   /**
    * Resolves to the signed-in account, null when the follow-up
@@ -78,9 +83,14 @@ async function cacheUser(data: AuthUser | null): Promise<void> {
   }
 }
 
+/** How long between two questions to a server that does not answer. */
+const ASK_AGAIN_MS = 10_000;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [remembering, setRemembering] = useState(true);
+  const [unanswered, setUnanswered] = useState(false);
 
   // The one way a session ends here: whatever proved it gone, the account's
   // table handles go with the user, or the next account rejoins its table.
@@ -93,6 +103,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
+    let again: ReturnType<typeof setInterval> | null = null;
+
+    const stopAsking = () => {
+      unsubscribe?.();
+      unsubscribe = null;
+      if (again) clearInterval(again);
+      again = null;
+    };
 
     /** Resolves true once the server has given a definitive answer. */
     const confirm = async (): Promise<boolean> => {
@@ -115,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         const cached = parseCachedUser(raw);
         if (cached) setUser(cached);
+        setRemembering(false);
         settled = await confirm();
       } catch {
         // Unanswered: retried below once connectivity returns.
@@ -125,25 +144,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       // Unanswered: the cached user stands until connectivity comes back and
       // the server can be asked again. Only an explicit false means offline —
-      // null does not.
-      unsubscribe = NetInfo.addEventListener((state) => {
-        if (state.isConnected === false) return;
+      // null does not. A server that was down comes back without the device noticing anything.
+      setUnanswered(true);
+      const ask = () =>
         void confirm().then((done) => {
-          if (!done) return;
-          unsubscribe?.();
-          unsubscribe = null;
+          if (!done || cancelled) return;
+          setUnanswered(false);
+          stopAsking();
         });
+      unsubscribe = NetInfo.addEventListener((state) => {
+        if (state.isConnected !== false) ask();
       });
+      again = setInterval(ask, ASK_AGAIN_MS);
     })();
 
     return () => {
       cancelled = true;
-      unsubscribe?.();
+      stopAsking();
     };
   }, [forgetSession]);
 
   const userId = user?.id;
   useEffect(() => {
+    forgetWay();
     void setReportingAccount(userId ?? null);
   }, [userId]);
 
@@ -191,7 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await api("POST auth/change-password", { body: { currentPassword, newPassword } });
   }, []);
 
-  // Like rename: the card that calls this (app/profile.tsx) hides itself off
+  // Like rename: the card that calls this (components/screens/ProfileScreen.tsx) hides itself off
   // `user.email`, so the state has to update in the same place the request
   // lands, not wait for the next GET auth/me poll.
   const addEmail = useCallback(async (email: string) => {
@@ -217,8 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [forgetSession]);
 
   const contextValue = useMemo(
-    () => ({ user, loading, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
-    [user, loading, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
+    () => ({ user, loading, remembering, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout }),
+    [user, loading, remembering, unanswered, login, register, rename, changePassword, addEmail, refreshUser, forgetSession, logout]
   );
 
   return (

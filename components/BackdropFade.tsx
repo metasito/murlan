@@ -1,12 +1,11 @@
 import React from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Colors } from '@/lib/theme';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Gradient } from "@/components/parts/Gradient";
+import { useRoomMode } from '@/components/roomMode';
+import { Enamel, Menu, Radius, withAlpha } from '@/lib/theme';
 import { a11yHidden } from '@/lib/a11y';
 
-const FADE = [Colors.backdropFootClear, Colors.backdropFoot, Colors.backdropFoot] as const;
-
-/** Fades scrolled content into the foot of `MenuLayout`'s backdrop, whose bottom colour is `backdropFoot`. */
+/** Fades scrolled content into the foot of the room it stands in. */
 export function BackdropFade({
   testID,
   style,
@@ -17,10 +16,11 @@ export function BackdropFade({
   /** How far down, 0 to 1, it stops letting content through. */
   solidFrom?: number;
 }) {
+  const foot = Menu.foot[useRoomMode()];
   return (
-    <LinearGradient
+    <Gradient
       testID={testID}
-      colors={FADE}
+      colors={[withAlpha(foot, 0), foot, foot]}
       locations={[0, solidFrom, 1]}
       style={style}
       pointerEvents="none"
@@ -28,3 +28,18 @@ export function BackdropFade({
     />
   );
 }
+
+export const SLAB_FADE_H = 24;
+/** Gone before the slab's edge, so nothing is cut by it. */
+const FADE = { colors: [withAlpha(Enamel.ground, 0), Enamel.ground], locations: [0, 0.85] } as const;
+
+/** What goes on past a slab's edge, fading out of sight before it. */
+export function SlabFade({ edge, h = SLAB_FADE_H, testID }: { edge: "head" | "foot"; h?: number; testID?: string }) {
+  return <Gradient testID={testID} pointerEvents="none" {...FADE} style={[styles.fade, { height: h }, styles[edge]]} {...a11yHidden()} />;
+}
+
+const styles = StyleSheet.create({
+  fade: { position: "absolute", left: 0, right: 0 },
+  head: { top: 0, borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg, transform: [{ scaleY: -1 }] },
+  foot: { bottom: 0, borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg },
+});

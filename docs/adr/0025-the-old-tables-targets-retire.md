@@ -49,7 +49,11 @@ and old look, and so do two smaller checks - remove them if not needed anymore."
    Three floors go down, because the new table moves fewer elements: they catch a blind counter, not
    a cost. The floor on frames the felt drew counted the lamp's glide. In its place the state sentence
    must change at the throw and at each bot's move, and the bots must hold fewer cards after it.
-4. The pictures of ADR-0022 stay. Their scenes wait for the painted cloth, so the change that moves
+4. **Second pass, 2026-12-25**, after the owner approved the new look and asked for the old tests to
+   go. Removed because the app draws none of it any more: the device bench's lamp, rest-lamp and
+   opaque-felt gates (their handles had no table to register them), the sway reader's test, the foil,
+   glint and gloss pictures with what baked them, and `PERF_SKIA` with its cases.
+5. The pictures of ADR-0022 stay. Their scenes wait for the painted cloth, so the change that moves
    the look can record them.
 
 ## Consequences

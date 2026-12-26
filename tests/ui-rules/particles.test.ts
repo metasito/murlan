@@ -1,35 +1,18 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import {
-  P,
-  PARTICLE_BUDGET,
-  STRIDE,
-  alpha,
-  createParticles,
-  dealSpecks,
-  rgba,
-  spawn,
-  landingDust,
-  step,
-  type Particles,
-} from "../../components/table/particles.ts";
-import { MOTES } from "../../components/table/air.ts";
+import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { SuitPieces } from "../../lib/tokens.ts";
+import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
 
 const DT = 1 / 60;
-const PILE = [457, 222] as const;
-
-const atPile = (cards: number) => ({ catchUp: false, cards, x: PILE[0], y: PILE[1] });
-
-function land(s: Particles, cards: number, seed: number) {
-  const specs = landingDust(atPile(cards), false, 1, 1, mulberry32(seed));
-  for (const p of specs) spawn(s, p);
-  return specs;
-}
+const DUST = "#C4E8CE";
+const landed = (tier: ImpactTier, cards = 2): Landed => ({ tier, grade: { run: 0, cards, suit: null }, cards, x: 422, y: 175, w: 60 + 30 * (cards - 1), h: 88 });
+const thrown = (tier: ImpactTier, cards?: number, seed = 1) => landingSpawns(landed(tier, cards), DUST, 1, mulberry32(seed));
 
 function trace(seed: number): number[] {
   const s = createParticles();
-  land(s, 2, seed);
+  for (const p of thrown("bomb", 4, seed)) spawn(s, p);
   const out: number[] = [];
   for (let k = 0; k < 90; k++) {
     step(s, DT);
@@ -38,115 +21,128 @@ function trace(seed: number): number[] {
   return out;
 }
 
-describe("the particle module", () => {
-  test("a landing of n cards spawns 16 + 5n dust and 3 puffs, all live", () => {
-    for (const cards of [1, 2, 3, 4]) {
-      const s = createParticles();
-      const specs = land(s, cards, cards);
-      const dust = specs.filter((p) => p.shape !== "soft");
-      assert.equal(dust.length, 16 + 5 * cards);
-      assert.equal(specs.length - dust.length, 3);
-      assert.equal(s.live, 16 + 5 * cards + 3);
-      assert.equal(s.dropped, 0);
-    }
-  });
+const near = (s: Particles, field: keyof typeof P, want: number) => assert.ok(Math.abs(s.f[P[field]] - want) < 1e-4, `${field} ${s.f[P[field]]}, want ${want}`);
 
-  test("the dust spreads over 30n + 40 around the pile, 70% of it from the pile's foot", () => {
-    const rng = mulberry32(7);
-    const specs = Array.from({ length: 120 }, () => landingDust(atPile(4), false, 1, 1, rng)).flat().filter((p) => p.shape !== "soft");
-    const w = 4 * 30 + 40;
-    for (const p of specs) assert.ok(Math.abs(p.x - PILE[0]) <= w / 2);
-    const foot = specs.filter((p) => Math.abs(p.y - (PILE[1] + 46)) <= 3);
-    assert.ok(Math.abs(foot.length / specs.length - 0.7) < 0.03, `${foot.length} of ${specs.length} from the foot`);
-    for (const p of foot) assert.equal(Math.sign(p.vx!), Math.sign(p.x - PILE[0]), "thrown outward");
-  });
-
-  test("each particle lives its own life, then leaves", () => {
+describe("the particle simulation", () => {
+  test("one step integrates drag per 60 fps frame, then gravity, then position, growth and turn", () => {
     const s = createParticles();
-    const specs = land(s, 2, 3);
-    const lives = specs.map((p) => p.life!);
-    for (const [i, p] of specs.entries()) {
-      const [lo, hi] = p.shape === "soft" ? [0.7, 1.1] : [0.5, 1.1];
-      assert.ok(lives[i] >= lo && lives[i] <= hi, `life ${lives[i]}`);
-    }
-    let t = 0;
-    for (let k = 0; k < 80; k++) {
-      step(s, DT);
-      t += DT;
-      assert.equal(s.live, lives.filter((l) => Math.fround(l) - t > 1e-6).length, `live at ${t.toFixed(3)} s`);
-    }
-    assert.equal(s.live, 0);
-  });
-
-  test("one step integrates drag per 60 fps frame, then gravity, then position", () => {
-    const s = createParticles();
-    spawn(s, { x: 10, y: 20, vx: 30, vy: -40, g: -6, drag: 0.92, life: 1 });
+    spawn(s, { x: 10, y: 20, vx: 30, vy: -40, g: -6, drag: 0.92, life: 1, size: 5, grow: 10, turn: 1, spin: -2 });
     step(s, 0.1);
     // 0.92^6 = 0.6063550...
-    const near = (field: keyof typeof P, want: number) => assert.ok(Math.abs(s.f[P[field]] - want) < 1e-4, `${field} ${s.f[P[field]]}, want ${want}`);
-    near("vx", 18.190651);
-    near("vy", -24.854202);
-    near("x", 11.819065);
-    near("y", 17.514580);
-    near("life", 0.9);
+    near(s, "vx", 18.190651);
+    near(s, "vy", -24.854202);
+    near(s, "x", 11.819065);
+    near(s, "y", 17.51458);
+    near(s, "size", 6);
+    near(s, "turn", 0.8);
+    near(s, "life", 0.9);
     assert.equal(alpha(s.f, 0), 1);
     step(s, 0.4);
-    near("life", 0.5);
     assert.ok(Math.abs(alpha(s.f, 0) - 0.75) < 1e-6, "the fade is life / max × 1.5");
   });
 
-  test("a colour carries its own alpha into the particle's", () => {
-    assert.deepEqual(rgba("#ffe2a8"), [1, 0xe2 / 255, 0xa8 / 255, 1]);
-    const [, , , a] = rgba("rgba(230,215,180,.1)");
-    assert.equal(a, 0.1);
+  test("a delayed one is unseen and stands still until its delay is over, then lives its whole life", () => {
     const s = createParticles();
-    spawn(s, { x: 0, y: 0, life: 1, col: "rgba(230,215,180,.1)" });
+    spawn(s, { x: 10, y: 20, vx: 100, life: 0.5, delay: 0.3 });
+    step(s, 0.1);
+    assert.equal(alpha(s.f, 0), 0);
+    near(s, "x", 10);
+    step(s, 0.1);
+    step(s, 0.15);
+    assert.ok(alpha(s.f, 0) > 0);
+    assert.ok(s.f[P.x] > 10);
+    step(s, 0.4);
+    assert.equal(s.live, 1);
+    step(s, 0.1);
+    assert.equal(s.live, 0);
+  });
+
+  test("it carries its own alpha", () => {
+    assert.deepEqual(rgb("#ffe2a8"), [1, 0xe2 / 255, 0xa8 / 255]);
+    const s = createParticles();
+    spawn(s, { x: 0, y: 0, life: 1, alpha: 0.1 });
     assert.ok(Math.abs(alpha(s.f, 0) - 0.1) < 1e-6);
   });
 
-  test("250 requested gives 160 live and 90 dropped beside the 40 motes, evicting nothing and never growing the pool", () => {
+  test("over the budget a spawn is dropped and counted, evicting nothing and never growing the pool", () => {
     const s = createParticles();
     const size = s.f.length;
-    for (let i = 0; i < 250; i++) spawn(s, { x: i, y: 0, life: 1 });
-    assert.equal(PARTICLE_BUDGET, 200);
-    assert.equal(MOTES, 40);
-    assert.equal(s.live + MOTES, PARTICLE_BUDGET);
-    assert.equal(s.dropped, 90);
+    for (let i = 0; i < PARTICLE_BUDGET + 50; i++) spawn(s, { x: i, y: 0, life: 1 });
+    assert.equal(s.live, PARTICLE_BUDGET);
+    assert.equal(s.dropped, 50);
     assert.equal(s.f.length, size);
-    const xs = Array.from({ length: s.live }, (_, i) => s.f[i * STRIDE + P.x]).sort((a, b) => a - b);
-    assert.deepEqual(xs, Array.from({ length: 160 }, (_, i) => i), "the first 160 are the ones kept");
+    const xs = Array.from({ length: s.live }, (_, i) => s.f[i * STRIDE + P.x]);
+    assert.deepEqual(xs, Array.from({ length: PARTICLE_BUDGET }, (_, i) => i));
+  });
+
+  test("late frames bring the cap down step by step to its floor; frames on time never do", () => {
+    const s = createParticles();
+    let late = 0;
+    for (let i = 0; i < 500; i++) late = pace(s, late, 17);
+    assert.equal(s.cap, PARTICLE_BUDGET);
+    for (let i = 0; i < LATE.frames; i++) late = pace(s, late, 40);
+    assert.equal(s.cap, Math.floor(PARTICLE_BUDGET * LATE.keep));
+    for (let i = 0; i < 100; i++) late = pace(s, late, 40);
+    assert.equal(s.cap, LATE.least);
   });
 
   test("the same seed gives the same trace, and another seed another", () => {
     assert.deepEqual(trace(1258), trace(1258));
     assert.notDeepEqual(trace(1258), trace(1259));
   });
+});
 
-  test("a landing throws its dust on either layer, except under reduced motion or for a card caught up on the way back", () => {
-    const at = (catchUp: boolean, reduced: boolean) => landingDust({ catchUp, cards: 2, x: 914, y: 444 }, reduced, 2, 2, mulberry32(3));
-    assert.deepEqual(at(false, false), landingDust(atPile(2), false, 1, 1, mulberry32(3)));
-    assert.equal(at(false, false).length, 16 + 5 * 2 + 3);
-    assert.deepEqual(at(true, false), []);
-    assert.deepEqual(at(false, true), []);
+describe("what a landing throws", () => {
+  test("a stronger play raises more", () => {
+    const counts = (["single", "pair", "triple"] as const).map((t) => thrown(t).length);
+    assert.ok(counts[0] < counts[1] && counts[1] < counts[2], String(counts));
+    assert.ok(thrown("straight", 5).length < thrown("bomb", 4).length);
+    assert.ok(thrown("bomb", 4).length < thrown("bomb_on_bomb", 4).length);
   });
 
-  test("a dealt card lands with 3 specks 30 above its centre, thrown either way, except under reduced motion", () => {
-    const within = (v: number | undefined, lo: number, hi: number, what: string) => assert.ok(v !== undefined && v >= lo && v <= hi, `${what}: ${v}`);
-    for (let seed = 1; seed <= 200; seed++) {
-      const specks = dealSpecks(400, 360, false, mulberry32(seed));
-      assert.equal(specks.length, 3);
-      specks.forEach((s, i) => {
-        within(s.x, 400 - 18, 400 + 18, "x");
-        assert.equal(s.y, 330);
-        assert.equal(Math.sign(s.vx ?? 0), i % 2 ? -1 : 1, `direction of speck ${i}`);
-        within(Math.abs(s.vx ?? 0), 15 * Math.cos(0.5) - 1e-9, 45 + 1e-9, "sideways speed");
-        within(s.vy, -14, -4, "vy");
-        assert.deepEqual([s.g, s.drag], [-6, 0.92]);
-        within(s.life, 0.4, 0.8, "life");
-        within(s.size, 0.35, 1, "r");
-        assert.deepEqual(rgba(s.col!), rgba("#ffe2a8"));
-      });
+  test("dust leaves from the cards' own edge, outward, in the cloth's colour", () => {
+    const l = landed("pair");
+    for (const p of thrown("pair")) {
+      assert.equal(p.col, DUST);
+      const out = (p.x - l.x) * p.vx! + (p.y - l.y) * p.vy!;
+      assert.ok(out > 0, "thrown inward");
+      const inX = Math.abs(p.x - l.x) / (l.w / 2);
+      const inY = Math.abs(p.y - l.y) / (l.h / 2);
+      assert.ok(Math.max(inX, inY) > 0.8 && Math.max(inX, inY) < 1.01, `from ${inX}, ${inY} of the cards`);
     }
-    assert.deepEqual(dealSpecks(400, 360, true, mulberry32(1)), []);
   });
+
+  test("a bomb throws all four suits, before its dust, so what a tired phone leaves out is the dust", () => {
+    const all = thrown("bomb", 4);
+    const suits = new Set(all.map((p) => p.shape).filter((shape) => ["spades", "hearts", "clubs", "diamonds"].includes(shape!)));
+    assert.equal(suits.size, 4);
+    const firstDust = all.findIndex((p) => p.col === DUST);
+    assert.ok(all.slice(firstDust).every((p) => p.col === DUST));
+  });
+
+  test("the fullest moment fits the budget", () => {
+    for (const all of [thrown("bomb_on_bomb", 4), matchPieces({ x: 200, y: 180 }, 844, 1, mulberry32(3))]) assert.ok(all.length <= PARTICLE_BUDGET, String(all.length));
+  });
+});
+
+test("a won match throws its pieces from the winner's frame, then rains the rest from over the window, across all of it", () => {
+  const all = matchPieces({ x: 200, y: 180 }, 844, 1, mulberry32(2));
+  const out = all.slice(0, SuitPieces.thrown);
+  const rain = all.slice(SuitPieces.thrown);
+  assert.ok(out.every((p) => p.x === 200 && p.y === 180 && p.delay === undefined));
+  assert.equal(rain.length, SuitPieces.falling);
+  assert.ok(rain.every((p) => p.y < 0 && p.vy! > 0 && p.delay! > 0));
+  assert.ok(Math.min(...rain.map((p) => p.x)) < 150 && Math.max(...rain.map((p) => p.x)) > 694);
+});
+
+test("a royal straight throws pieces of its own suit and gold, more and larger off a longer one, and a plain straight none", () => {
+  const off = (cards: number, suit: "hearts" | null) =>
+    landingSpawns({ ...landed(suit ? "royal_straight" : "straight", cards), grade: { run: 1, cards, suit } }, DUST, 1, mulberry32(1)).filter((p) => p.shape === "hearts");
+  const [short, long] = [off(5, "hearts"), off(12, "hearts")];
+  assert.ok(short.length >= 12 && long.length > short.length);
+  const mean = (of: typeof short) => of.reduce((sum, p) => sum + (p.size ?? 0), 0) / of.length;
+  assert.ok(mean(long) > mean(short));
+  assert.equal(new Set(short.map((p) => p.col)).size, 2);
+  assert.equal(off(12, null).length, 0);
+  assert.ok(landingSpawns({ ...landed("royal_straight", 13), grade: { run: 3, cards: 13, suit: "hearts" } }, DUST, 1, mulberry32(2)).length <= PARTICLE_BUDGET);
 });

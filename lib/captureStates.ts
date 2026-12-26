@@ -20,7 +20,7 @@ import { BOT_PERSONALITIES, botSeatNames } from "./game/botPersonalities.ts";
 import type { OwnLink } from "./ownLink.ts";
 import { passingTo, reach, type Situation, type Step } from "./situation.ts";
 
-/** The bots `app/lobby.tsx` fills the seats past the viewer's with, named as it names them. */
+/** The bots `components/rooms/useTableSetup.ts` fills the seats past the viewer's with, named as it names them. */
 const lobbyBots = (playerCount: number): string[] =>
   botSeatNames(Array.from({ length: playerCount - 1 }, (_, i) => BOT_PERSONALITIES[i % BOT_PERSONALITIES.length].id));
 const [RIGHT, TOP, LEFT] = lobbyBots(4);

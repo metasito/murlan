@@ -51,6 +51,11 @@ const TAB_BAR_HEIGHT = path.join(ROUTER_BUILD, "react-navigation", "bottom-tabs"
 const RNW_DIST = path.join(path.dirname(require.resolve("react-native-web/package.json")), "dist") + path.sep;
 const RNW_COMMONJS = RNW_DIST + "cjs" + path.sep;
 
+// Every language ships in the app and on the server; a web page downloads the one its player chose. Named here
+// because Node needs the import's `.ts`, and Metro looks for no `.web.ts` behind one.
+const CATALOGS = path.resolve(__dirname, "shared", "catalogs.ts");
+const CATALOGS_ON_DEMAND = path.resolve(__dirname, "shared", "catalogs.web.ts");
+
 const defaultResolve = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
@@ -59,6 +64,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   const resolved = (defaultResolve ?? context.resolveRequest)(context, moduleName, platform);
   if (resolved.type !== "sourceFile") return resolved;
   if (resolved.filePath.startsWith(ZOD_LOCALES) || ZOD_UNUSED.some((f) => resolved.filePath.startsWith(f))) return { type: "empty" };
+  if (platform === "web" && resolved.filePath === CATALOGS) return { type: "sourceFile", filePath: CATALOGS_ON_DEMAND };
   if (platform === "web" && resolved.filePath === ROUTER_TABS) return { type: "empty" };
   if (platform === "web" && resolved.filePath === BOTTOM_TABS) return { type: "sourceFile", filePath: TAB_BAR_HEIGHT };
   if (platform === "web" && resolved.filePath.startsWith(RNW_COMMONJS)) {

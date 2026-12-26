@@ -130,17 +130,17 @@ const VEILED_UNDER: Record<string, Record<Reason, boolean>> = {
 
 /** Every child the game layer can hold, and the role that veils it; `silent` holds nothing to stop on. */
 const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
-  sweep: 'silent',
-  'table-particles': 'silent',
+  'bomb-word': 'silent',
+  'bomb-flash': 'silent',
   'grey-scrim': 'silent',
-  'notice-whoStarts': 'silent',
   'start-reason-gate': 'silent',
   'notice-errorToast': 'silent',
   'table-status': 'table',
   'table-summary': 'table',
   'game-top-bar': 'table',
   'score-pill-layer': 'table',
-  'end-match-vote': 'table',
+  'match-board-layer': 'table',
+  'end-match-tally': 'table',
   'round-vote': 'table',
   'left-table': 'table',
   'float-status': 'table',
@@ -151,6 +151,7 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
   'the-cover': 'sheetOnly',
   'who-starts-status': 'sheet',
   'settings-veil': 'silent',
+  'settings-veil-edge': 'silent',
   'settings-sheet': 'cover',
   'rotate-overlay': 'cover',
 };
@@ -159,15 +160,15 @@ const ROLE: Record<string, keyof typeof VEILED_UNDER | 'silent'> = {
 const GATED: Fixture[] = ['table', 'scoreOpen', 'refusal'];
 
 /** Drawn only once the round's ending shows them, so what they would say is read off their own veil. */
-const DRAWN_BY_ENDING = new Set(['round-vote', 'left-table']);
+const DRAWN_BY_ENDING = new Set(['round-vote']);
 
 /** Children a fixture must draw, so a fixture that stops drawing them cannot pass by not looking. */
 const DRAWS: Record<Fixture, string[]> = {
-  table: ['score-pill-layer', 'end-match-vote', 'round-vote', 'float-status', 'the-cover'],
+  table: ['score-pill-layer', 'end-match-tally', 'round-vote', 'float-status', 'the-cover'],
   scoreOpen: ['score-pill-layer', 'round-vote'],
   refusal: ['left-table', 'float-status'],
-  matchEnd: ['score-pill-layer', 'round-vote'],
-  startCard: ['who-starts-status', 'notice-whoStarts'],
+  matchEnd: ['score-pill-layer', 'match-board-layer', 'round-vote'],
+  startCard: ['who-starts-status'],
 };
 
 beforeEach(() => setStoredMotion('on'));
@@ -182,7 +183,8 @@ describe('every child of the game layer answers to the veil its role names', () 
           const name = nameOf(child);
           expect(seen.has(name)).toBe(false);
           seen.add(name);
-          const role = ROLE[name];
+          // The room a match ends in stands in front of the score.
+          const role = fixture === 'matchEnd' && name === 'score-pill-layer' ? 'silent' : ROLE[name];
           expect([name, role]).toEqual([name, expect.any(String)]);
           // The rotate overlay is modal: in portrait it hides its siblings whatever their own veil.
           const veiled =
@@ -202,18 +204,13 @@ describe('every child of the game layer answers to the veil its role names', () 
     }
   }
 
-  it('the root holds exactly the felt and the layer the kick moves, beside the bomb flash', async () => {
+  it("the root holds exactly the cloth's layer and the table's", async () => {
     const view = await mount('table', 'none');
     const root = screen.getByTestId('game-root', { includeHiddenElements: true });
-    expect(hostChildren(root).map(nameOf)).toEqual(['table-felt', 'game-layer', 'bomb-flash']);
-    for (const id of ['table-felt', 'bomb-flash']) {
-      const style = StyleSheet.flatten(screen.getByTestId(id, { includeHiddenElements: true }).props.style);
-      expect(style).toMatchObject({ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 });
-      for (const step of (style.transform ?? []) as Record<string, number>[]) {
-        expect(Object.keys(step)).toEqual(['scale']);
-        expect(step.scale).toBeGreaterThanOrEqual(1);
-      }
-    }
+    expect(hostChildren(root).map(nameOf)).toEqual(['table-felt', 'game-layer']);
+    const style = StyleSheet.flatten(screen.getByTestId('table-felt', { includeHiddenElements: true }).props.style);
+    expect(style).toMatchObject({ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 });
+    expect(style.transform).toBeUndefined();
     await view.unmount();
   });
 });

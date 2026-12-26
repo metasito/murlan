@@ -8,14 +8,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useGameSession, useGameTable } from '@/context/GameContext';
 import { OFFLINE_SAVE_KEY } from '@/lib/offlineSave';
+import { setLocale } from '@/lib/i18n';
 import { en as locale } from '@/locales/en';
+import { it as it_ } from '@/locales/it';
 import { setWindow } from './harness/env';
 import { renderApp } from './harness/renderApp';
 
 const mockReplace = jest.fn();
+let mockMode = 'bot';
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: (...a: unknown[]) => mockReplace(...a) },
-  useLocalSearchParams: () => ({ mode: 'bot' }),
+  useLocalSearchParams: () => ({ mode: mockMode }),
 }));
 
 import LobbyScreen from '@/app/lobby';
@@ -82,6 +85,7 @@ const start = () => fireEvent.press(screen.getAllByLabelText(locale['lobby.start
 beforeEach(async () => {
   await AsyncStorage.clear();
   mockReplace.mockClear();
+  mockMode = 'bot';
 });
 
 describe('Start in the lobby, against the real session', () => {
@@ -119,6 +123,16 @@ describe('Start in the lobby, against the real session', () => {
     await view.unmount();
   });
 
+  it('pressed again while its table opens, deals nothing more and asks nothing about the match it has just dealt', async () => {
+    const view = await mount(<><LobbyScreen /><Probe /></>);
+    await start();
+    await waitFor(() => expect(screen.getByTestId('saved').props.children).toBe('true'));
+    await start();
+    expect(screen.queryByText(locale['lobby.replaceSavedTitle'])).toBeNull();
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
   it('cannot be pressed before the stored match has been read', async () => {
     const old = await storeOldMatch();
     const read = holdSavedMatchRead();
@@ -133,5 +147,21 @@ describe('Start in the lobby, against the real session', () => {
     expect(screen.getByText(locale['lobby.replaceSavedTitle'])).toBeTruthy();
     expect(mockReplace).not.toHaveBeenCalled();
     await view.unmount();
+  });
+});
+
+describe('who sits at the table of the lobby', () => {
+  const HIDDEN = { includeHiddenElements: true };
+  it('has names of one line each on the smallest phone lying down, told apart by their number', async () => {
+    mockMode = 'local';
+    await act(async () => setLocale('it'));
+    const view = await mount(<LobbyScreen />);
+    await setWindow({ width: 568, height: 320, scale: 2, fontScale: 1 });
+    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${it_['quickmatch.mode4FreeLabel']}`) }));
+    const names = [1, 2, 3, 4].flatMap((n) => screen.queryAllByText(it_['lobby.playerName'].replace('{{n}}', String(n)), HIDDEN));
+    expect(names).toHaveLength(4);
+    expect(names.map((name) => name.props.numberOfLines)).toEqual([1, 1, 1, 1]);
+    await act(async () => setLocale('en'));
+    await act(async () => { view.unmount(); });
   });
 });

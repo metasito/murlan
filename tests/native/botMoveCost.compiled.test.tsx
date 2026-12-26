@@ -77,8 +77,16 @@ type Cost = {
 const MOVES = 8;
 const ids = (play: GameState['lastPlayedCombination']) => play?.cards.map((c) => c.id).join() ?? '';
 
+/** A round in which the seat across takes a trick and leads the next inside the moves counted: the most a seat is ever told. */
+function roundWonAcross(): GameState[] {
+  for (;;) {
+    const round = botRound();
+    if (round.slice(1, MOVES).some((s) => s.lastPlayedCombination === null && s.currentTurnIndex === 2)) return round;
+  }
+}
+
 async function costPerMove(): Promise<Cost[]> {
-  const [dealt, ...moves] = botRound().map((s): GameState => JSON.parse(JSON.stringify(s)));
+  const [dealt, ...moves] = roundWonAcross().map((s): GameState => JSON.parse(JSON.stringify(s)));
   const view = await render(table(dealt));
   await settle(3000);
   const costs: Cost[] = [];
@@ -92,8 +100,9 @@ async function costPerMove(): Promise<Cost[]> {
     const sideSeats = (mockRenders['OpponentSeat:left'] ?? 0) + (mockRenders['OpponentSeat:right'] ?? 0);
     const play = s.lastPlayedCombination;
     const thrown = play && ids(play) !== ids(prev.lastPlayedCombination) ? play.cards.length : 0;
+    // Each thrown card is drawn on the pile and, small, in the bar.
     const resized = (prev.currentTurnIndex === 0) !== (s.currentTurnIndex === 0);
-    const art = thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
+    const art = 2 * thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
     costs.push({ commits, topSeat, sideSeats, PileLayer, StraightHand, Svg, art });
     prev = s;
   }

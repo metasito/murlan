@@ -2,7 +2,7 @@
 // platform-aware Shadow.
 import { Platform } from "react-native";
 
-import { CardGlow, CardShadow, Colors, RoundMoment, withAlpha } from "./tokens";
+import { CardGlow, CardShadow, Colors, Enamel, RoundMoment, withAlpha } from "./tokens";
 
 export * from "./tokens";
 
@@ -48,7 +48,7 @@ export function drawsBoxShadow(): boolean {
   return !(Platform.OS === "android" && Number.isFinite(api) && api < 28);
 }
 
-export function makeLayeredShadow(layers: ShadowLayer[], elevation: number): Record<string, any> {
+export function makeLayeredShadow(layers: readonly ShadowLayer[], elevation: number): Record<string, any> {
   // Where `boxShadow` is not drawn, the single-shadow props carry the cast
   // layer. There Android reads only `elevation`, so it is floored: a caller
   // passing 0 would otherwise get no shadow at all.
@@ -80,51 +80,63 @@ const CARD_LAYERS = {
     contactLayer(CardShadow.alpha.face),
     { color: '#000000', offsetY: CardShadow.lifted.y, opacity: CardShadow.lifted.alpha, radius: CardShadow.lifted.blur },
   ],
+  /** A card of the viewer's held hand, its shade on the card at its left. */
+  held: [
+    contactLayer(CardShadow.alpha.face),
+    { color: '#000000', offsetX: CardShadow.held.x, offsetY: CardShadow.held.y, opacity: CardShadow.held.alpha, radius: CardShadow.held.blur },
+  ],
   /** A card back: an opponent's fan resting on the felt. */
   back: [contactLayer(CardShadow.alpha.back), fallLayer],
 } as const;
-const CARD_ELEVATION = { face: 3, lifted: 14, back: 5 } as const;
+const CARD_ELEVATION = { face: 3, lifted: 14, held: 5, back: 5 } as const;
 
-/** The web table's cast, in window points, which `useCardCast` sets on the table's root as these custom properties. */
-export const TABLE_CAST = { x: "--card-cast-x", y: "--card-cast-y" } as const;
-
-/** A card view's own contact+fall pair; on the web table a resting card's fall reads `TABLE_CAST`. */
-export function cardShadow(kind: keyof typeof CARD_LAYERS, cast: "table" | null = null): Record<string, any> {
-  const [contact, fall] = CARD_LAYERS[kind];
-  if (!cast || kind === "lifted") return makeLayeredShadow([contact, fall], CARD_ELEVATION[kind]);
-  const x = `var(${TABLE_CAST.x}, 0px)`;
-  const y = `var(${TABLE_CAST.y}, ${fall.offsetY}px)`;
-  return {
-    boxShadow: `${shadowCss("0px", `${contact.offsetY}px`, contact.radius, contact.color, contact.opacity)}, ${shadowCss(x, y, fall.radius, fall.color, fall.opacity)}`,
-  };
+export function cardShadow(kind: keyof typeof CARD_LAYERS): Record<string, any> {
+  return makeLayeredShadow(CARD_LAYERS[kind], CARD_ELEVATION[kind]);
 }
 
-const contacts: Partial<Record<"face" | "back", { s: number; style: { boxShadow: string } }>> = {};
+/** How high a piece of enamel stands on its own side. */
+const EDGE = 3;
+/** The edges of the enamel's pieces, `k` times as large, and of a groove cut into one. */
+export const EnamelEdge = {
+  /** Along the foot of a field whose words were refused. */
+  refused: `0px 3px 0px ${Enamel.red.face}`,
+  /** Let into the wall: a frame's outline and the window in it, of a place `w` wide, and the hollow two partners share. */
+  pressed: (w: number) => `inset 0px ${w * 0.03}px ${w * 0.05}px rgba(0,0,0,0.55), 0px 1.5px 0px rgba(255,255,255,0.22)`,
+  window: (w: number) => `inset 0px ${w * 0.04}px ${w * 0.1}px rgba(0,0,0,0.5), 0px 1px 0px rgba(255,255,255,0.16)`,
+  tray: (own: boolean) => `inset 0px 0px 0px 1.5px ${own ? "rgba(255,255,255,0.75)" : "rgba(0,0,0,0.7)"}, inset 0px 4px 9px rgba(0,0,0,0.45), 0px 1px 0px rgba(255,255,255,0.16)`,
+  slab: (k: number) => `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${EDGE * k}px 0px ${Enamel.slab.side}`,
+  gold: (k: number) => `inset 0px 1px 0px ${Enamel.gold.lip}, 0px ${EDGE * k}px 0px ${Enamel.gold.side}`,
+  ivory: (k: number, side = EDGE) => `0px ${side * k}px 0px ${Enamel.ivory.side}`,
+  sunk: `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}`,
+} as const;
+
+/** What stands out of the wall or lies in it, with its shadow; where that is ignored, one plain line along its foot in its side's colour. */
+export const withEdge = (boxShadow: string, side: string, width: number = EDGE) =>
+  drawsBoxShadow() ? { boxShadow } : { borderBottomWidth: width, borderBottomColor: side };
+/** The same for a card on the cloth, whose edge is all that parts it from the next. */
+export const cardEdge = (boxShadow: string) => withEdge(boxShadow, withAlpha('#000000', 0.35), 1);
+
+/** A piece of enamel on its side, `k` times as large, over what it casts besides. */
+export const enamelEdge = (of: "slab" | "gold" | "ivory", k = 1, { side = EDGE, cast }: { side?: number; cast?: string } = {}) => {
+  const edge = of === "ivory" ? EnamelEdge.ivory(k, side) : EnamelEdge[of](k);
+  return withEdge(cast ? `${edge}, ${cast}` : edge, Enamel[of].side, side * k);
+};
+export const sunkEdge = withEdge(EnamelEdge.sunk, Enamel.track.under, 1);
 
 /**
- * A table card's contact alone, at the table's scale `s`, where the Skia felt draws its cast. Only where
- * `boxShadow` is drawn (`cardContacts`): `elevation`, the only fallback, paints a card over its later siblings.
+ * What the menu's things are made of, for a box that cannot be one of `components/parts`: the wide slab
+ * words stand on, the groove something is chosen or typed in, a key to press, and the ivory key that is chosen.
  */
-export function cardContact(kind: "face" | "back", s: number): { boxShadow: string } {
-  const last = contacts[kind];
-  if (last?.s === s) return last.style;
-  const { color, offsetY, opacity, radius } = contactLayer(CardShadow.alpha[kind]);
-  const style = { boxShadow: shadowCss("0px", `${offsetY * s}px`, radius * s, color, opacity) };
-  contacts[kind] = { s, style };
-  return style;
-}
+export const Surface = {
+  ground: { backgroundColor: Enamel.ground, ...withEdge(`inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px 8px 18px ${withAlpha('#000000', 0.35)}`, Enamel.slab.side) },
+  sunk:   { backgroundColor: Enamel.track.foot, ...sunkEdge },
+  key:    { backgroundColor: Enamel.slab.lit, ...enamelEdge("slab") },
+  ivory:  { backgroundColor: Enamel.ivory.lit, ...enamelEdge("ivory", 1, { cast: `0px 6px 10px ${withAlpha('#000000', 0.45)}` }) },
+} as const;
 
-// Authored at scale 1, where the table's own shadows are quoted. The art
-// direction measures them at 2x, so every distance here is half the figure on
-// artboard A.
 export const Shadow = {
-  button: makeShadow('#000000', 0, 4, 0.45, 10, 8),
-  dark: makeShadow('#000000', 0, 4, 0.5, 8, 8),
   cardGlow: makeShadow(CardGlow.color, 0, 0, CardGlow.alpha, CardGlow.blur, 0),
   litCard: makeShadow(Colors.goldLit, 0, 0, 1, RoundMoment.litGlowPt, 0),
   raised: makeShadow('#000000', 0, 2, 0.4, 8, 10),
   overlay: makeShadow('#000000', 0, 8, 0.5, 32, 20),
-  card: cardShadow("face"),
-  cardLifted: cardShadow("lifted"),
-  cardBack: cardShadow("back"),
 };

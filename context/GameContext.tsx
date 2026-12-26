@@ -41,7 +41,7 @@ import type { RoundResult, MatchState, PlayerSetupConfig } from "@/lib/game/matc
 
 export type { PlayerSetupConfig, RoundResult, MatchState };
 
-/** Changes only when `hasSavedGame` or `restored` flips, so a move re-renders none of its readers. */
+/** Changes only when `hasSavedGame` flips, so a move re-renders none of its readers. */
 export interface LocalSession {
   setupGame: (players: PlayerSetupConfig[], mode: GameMode, length?: MatchLength) => void;
   resetGame: () => void;
@@ -49,8 +49,6 @@ export interface LocalSession {
   hasSavedGame: boolean;
   /** Goes back to the live table, or else restores the one the app booted with. False if there was neither. */
   resumeGame: () => boolean;
-  /** `gameState` is still the one `resumeGame` restored, so its last play was already thrown. */
-  restored: boolean;
   /** The storage read for a match from before this launch has finished, whatever it found. */
   bootSettled: boolean;
 }
@@ -58,6 +56,8 @@ export interface LocalSession {
 /** Every command has a stable identity and reads the state the last one committed. */
 export interface LocalTable {
   gameState: GameState | null;
+  /** `gameState` is still the one `resumeGame` restored, so its last play was already thrown. */
+  restored: boolean;
   match: MatchState;
   exchangeAnnouncing: boolean;
   exchangeAnnounceData: ExchangeAnnounceData | null;
@@ -252,13 +252,14 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [table]);
 
   const session = useMemo<LocalSession>(
-    () => ({ setupGame, resetGame, hasSavedGame, resumeGame, restored, bootSettled }),
-    [setupGame, resetGame, hasSavedGame, resumeGame, restored, bootSettled]
+    () => ({ setupGame, resetGame, hasSavedGame, resumeGame, bootSettled }),
+    [setupGame, resetGame, hasSavedGame, resumeGame, bootSettled]
   );
 
   const tableValue = useMemo<LocalTable>(
     () => ({
       gameState,
+      restored,
       match,
       exchangeAnnouncing,
       exchangeAnnounceData,
@@ -272,6 +273,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }),
     [
       gameState,
+      restored,
       match,
       exchangeAnnouncing,
       exchangeAnnounceData,

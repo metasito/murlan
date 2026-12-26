@@ -9,8 +9,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
-import { BACK_SCALE, CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
-import { FAN_CARD_SCALE } from "@/components/impact";
+import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
 import type { Seating, TableLayout } from "@/components/tableLayout";
 import { JOKERS, oneWayWords, readExchangeLegs, type ExchangeStages } from "@/components/table/exchangeModel";
 import type { CardFrom } from "@/components/flightPose";
@@ -26,6 +25,7 @@ import { useTranslation } from "@/lib/i18n";
 import { armGateWatchdog, gateForced } from "./gateForced";
 import { designRect, legCard } from "./cardRects";
 import { useCardRect, useCardTable } from "./useCardRects";
+import { evenly } from "@/lib/evenly";
 
 export interface RingFlash { seq: number; seat: number }
 export type LegName = "receive" | "give";
@@ -132,17 +132,17 @@ function LegCard({ card, leg, show, points, clock, shows, reduced, drawn, scale,
     const p = pose.value;
     return {
       opacity: p.visible ? 1 : 0,
-      transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, { scale: p.scale }, { scaleX: p.flip }],
+      transform: [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, ...evenly(p.scale), { scaleX: p.flip }],
     };
   });
   const table = useCardTable();
-  const backScale = (scale * BACK_SCALE) / FAN_CARD_SCALE;
+  const backScale = h / CARD_BACK_H(1);
   const backW = CARD_BACK_W(backScale);
   const backH = CARD_BACK_H(backScale);
   const pile = table?.pile;
   const felt = table?.felt;
   const motion = table?.motion;
-  const ownRects = useCardRect(
+  useCardRect(
     table,
     `leg:${testID}`,
     true,
@@ -159,10 +159,10 @@ function LegCard({ card, leg, show, points, clock, shows, reduced, drawn, scale,
   return (
     <Animated.View testID={testID} nativeID={`card-leg:${testID}`} pointerEvents="none" style={[styles.box, { width: w, height: h, marginLeft: -w / 2, marginTop: -h / 2 }, style]}>
       <Animated.View style={[StyleSheet.absoluteFill, face]}>
-        <CardView card={card} scale={scale * FIELD_SCALE} decorative rectKey={`leg:${testID}`} rects={ownRects} />
+        <CardView card={card} scale={scale * FIELD_SCALE} decorative />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, styles.centred, back]}>
-        <CardView card={BACK_CARD} faceDown scale={backScale} rectKey={`leg:${testID}`} rects={ownRects} />
+        <CardView card={BACK_CARD} faceDown scale={backScale} />
       </Animated.View>
     </Animated.View>
   );
@@ -207,7 +207,6 @@ export function ExchangeLegs({
   holdMsOverride?: ExchangeHold;
 }) {
   const { t } = useTranslation();
-  const poses = useCardTable()?.poses;
   const reduceMotion = usePrefersReducedMotion();
   const jokers = announced.twoJokers;
   const oneWay = announced.oneWay;
@@ -293,7 +292,7 @@ export function ExchangeLegs({
   }, [chosen, choiceAt]);
   // Read after commit: the hand publishes where it drew each card then. A leg keeps the points it left with.
   useEffect(() => {
-    const next = readExchangeLegs(announced, layout, seating, handOrigins.current, poses);
+    const next = readExchangeLegs(announced, layout, seating, handOrigins.current);
     const cur = pointsValue.get();
     const fresh = (stage: LegStage) => stage === "waiting";
     pointsValue.set([

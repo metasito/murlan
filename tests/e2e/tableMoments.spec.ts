@@ -1,6 +1,7 @@
 // tests/e2e/tableMoments.spec.ts — #1102's table moments, sampled live: the
-// lamp comes up with the deal, an opponent's hand ramps in as it lands, and a
-// won match turns the score pill into the board.
+// viewer's cards land one by one, an opponent's hand ramps in as it lands, who
+// starts is said whole, a viewer who went out stands where their hand was, and a
+// won match closes its room over the table.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
@@ -10,7 +11,7 @@ import { expectSelectionLegal } from "./helpers/bot.ts";
 import { TABLE, HAND_ZONE } from "./helpers/selectors";
 import { tap } from "./helpers/press";
 import { settled } from "./helpers/settle";
-import { Motion } from "../../lib/tokens";
+import { Motion, TABLE_FONT_SCALE_MAX } from "../../lib/tokens";
 import { playerLabel } from "../../lib/game/playerLabel";
 import { it as copy } from "../../locales/it";
 import { paintedFrames, type EachPaint, STEP_MS } from "./helpers/virtualClock";
@@ -22,7 +23,6 @@ test.beforeEach(({ page }) => paintedFrames(page));
 
 interface EntryFrame {
   t: number;
-  level: number | null;
   leftCount: string | null;
 }
 
@@ -30,7 +30,7 @@ async function watchEntry(page: Page, windowMs: number): Promise<void> {
   await page.evaluate((windowMs) => {
     const state = { frames: [] as EntryFrame[], done: false };
     (window as unknown as { __entry: typeof state }).__entry = state;
-    const trace = (window as unknown as { murlanTrace: { start(): void; frames: { lamp: { level: number | null } | null }[] } }).murlanTrace;
+    const trace = (window as unknown as { murlanTrace: { start(): void } }).murlanTrace;
     trace.start();
     const started = performance.now();
     const step = () => {
@@ -39,7 +39,6 @@ async function watchEntry(page: Page, windowMs: number): Promise<void> {
       );
       state.frames.push({
         t: performance.now() - started,
-        level: trace.frames.at(-1)?.lamp?.level ?? null,
         leftCount: count ? count.textContent : null,
       });
       if (performance.now() - started < windowMs) return;
@@ -73,24 +72,14 @@ async function openFreshTable(page: Page, baseURL: string): Promise<EntryFrame[]
 }
 
 test.describe("table entry", () => {
-  test("the lamp comes up from 75% as the table is dealt", async ({ page, baseURL }) => {
+  test("the viewer's cards land one after another as the table is dealt", async ({ page, baseURL }) => {
     test.setTimeout(60_000);
     await page.setViewportSize(VIEWPORT);
-    const frames = await openFreshTable(page, baseURL!);
-
-    const opening = frames.find((f) => f.level !== null)!;
-    expect(opening, "the lamp never rendered").toBeTruthy();
-    expect(opening.level, "the lamp opens already at full").toBeLessThan(0.8);
-
-    const rest = frames[frames.length - 1];
-    expect(rest.level, "the lamp never comes up to full").toBeGreaterThan(0.97);
+    await openFreshTable(page, baseURL!);
 
     const traced = await page.evaluate(() =>
-      (window as unknown as { murlanTrace: { frames: { t: number; onsets: string[]; breath?: number }[] } }).murlanTrace.frames
+      (window as unknown as { murlanTrace: { frames: { t: number; onsets: string[] }[] } }).murlanTrace.frames
     );
-    const breaths = traced.map((f) => f.breath ?? 1);
-    expect(Math.max(...breaths), "the felt never breathed").toBeGreaterThan(1.003);
-    expect(breaths.at(-1), "the felt is still swollen at rest").toBe(1);
     const dealt = traced.flatMap((f) => f.onsets.filter((o) => o === "moment:dealt").map(() => f.t));
     expect(dealt, "one landing per card in your hand").toHaveLength(SEAT_HAND);
     expect(dealt.at(-1)! - dealt[0], "your cards land one after another, 42 ms apart").toBeGreaterThanOrEqual(
@@ -134,7 +123,7 @@ const BEATER: Card = { id: "8_hearts", rank: "8", suit: "hearts", isJoker: false
 const BEATER_LABEL = "8 di Cuori";
 
 test.describe("a match won on the felt", () => {
-  test("winning the match turns the score pill into the board, on the table", async ({ page, baseURL }) => {
+  test("winning the match closes its room over the table and stands the winner in it", async ({ page, baseURL }) => {
     test.setTimeout(60_000);
     await page.setViewportSize(VIEWPORT);
     await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 2, length: "match", last: BEATER, pile: [PILE_CARD] }));
@@ -148,11 +137,69 @@ test.describe("a match won on the felt", () => {
     await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/\/game/);
     await expect(page.getByTestId("match-winner-name")).toHaveText(playerLabel(true, "Ana", (key) => copy[key]));
-    await expect(page.getByText("Hai vinto")).toBeVisible();
+    await expect(page.getByTestId("match-won-word")).toBeVisible();
 
     await test.info().attach("match-board.png", {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+  });
+});
+
+// ─── What the cloth says ────────────────────────────────────────────────────
+
+test.describe("on the cloth", () => {
+  test("who starts stands whole on the cloth and clear of the hand, its words at the font-scale cap", async ({ page, baseURL }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize(VIEWPORT);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const three: Card = { id: "3_clubs", rank: "3", suit: "clubs", isJoker: false };
+    await resumeSaved(
+      page,
+      baseURL!,
+      offlineSave({
+        seats: 2,
+        holding: [["3_clubs", "5_hearts", "K_spades"], ["J_hearts", "Q_diamonds"]],
+        fresh: true,
+        state: { openingCard: three, startReason: { type: "start_card", card: three, playerIdx: 0 } },
+      })
+    );
+    await expect(page.getByTestId("who-starts")).toBeVisible({ timeout: 15_000 });
+
+    const said = await page.evaluate((factor) => {
+      const words = document.querySelector('[data-testid="who-starts"]') as HTMLElement;
+      const texts = [...words.querySelectorAll<HTMLElement>("*")].filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()));
+      for (const el of texts) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * factor}px`;
+      const cloth = document.querySelector('[data-testid="table-cloth"]')!.getBoundingClientRect();
+      const hand = Math.min(...[...document.querySelectorAll('[data-testid="card-box"]')].map((el) => el.getBoundingClientRect().top));
+      const drawn = texts.map((el) => ({ text: el.textContent, r: el.getBoundingClientRect(), cut: el.scrollWidth > el.clientWidth + 1 }));
+      return {
+        texts: drawn.length,
+        cut: drawn.filter((d) => d.cut).map((d) => d.text),
+        off: drawn.filter(({ r }) => r.left < cloth.left || r.right > cloth.right || r.top < cloth.top || r.bottom > hand + 1).map((d) => d.text),
+      };
+    }, TABLE_FONT_SCALE_MAX);
+    expect(said.texts, "there are no words to scale").toBeGreaterThan(1);
+    expect(said.cut, "these are cut").toEqual([]);
+    expect(said.off, "these leave the cloth or run into the hand").toEqual([]);
+  });
+
+  test("a viewer who went out stands in the middle of where their hand was, under the pile", async ({ page, baseURL }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize(VIEWPORT);
+    const save = offlineSave({
+      seats: 4,
+      turn: 1,
+      holding: [[], ["J_hearts", "Q_hearts"], ["7_clubs"], ["4_diamonds"]],
+      state: { finishingOrder: ["player_0"] },
+    });
+    save.gameState.players[0].finishPosition = 1;
+    await resumeSaved(page, baseURL!, save, { holdTurn: true });
+    const stand = page.getByTestId("finish-stand");
+    await expect.poll(() => stand.evaluate((el) => Number(getComputedStyle(el).opacity)), { timeout: 30_000 }).toBe(1);
+    const [got, zone, pile] = await Promise.all([stand, page.getByTestId("hand-zone"), page.getByTestId("pile-area")].map(async (l) => (await l.boundingBox())!));
+    expect.soft(Math.abs(got.x + got.width / 2 - (zone.x + zone.width / 2)), "its middle off the row's").toBeLessThanOrEqual(1);
+    expect.soft(got.y + got.height, "its foot over the window's edge").toBeLessThanOrEqual(zone.y + zone.height);
+    expect.soft(got.y - (pile.y + pile.height), "the gap under the pile").toBeGreaterThan(0);
   });
 });

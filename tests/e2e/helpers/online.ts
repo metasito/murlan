@@ -3,6 +3,7 @@
 
 import type { Page } from "@playwright/test";
 import { it } from "../../../locales/it.ts";
+import { openWay } from "./navigation.ts";
 
 /**
  * From an already-authenticated home screen, opens the online room lobby.
@@ -11,7 +12,7 @@ import { it } from "../../../locales/it.ts";
  * the create-room button is the reliable signal that the screen mounted.
  */
 export async function goToOnlineLobby(page: Page): Promise<void> {
-  await page.getByRole("button", { name: it["onlineLobby.title"] }).click();
+  await openWay(page, it["onlineLobby.title"]);
   await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).waitFor();
 }
 
@@ -22,44 +23,28 @@ export interface RoomSetup {
 
 /** Creates a room and returns its 6-character join code. */
 export async function createRoom(page: Page, setup: RoomSetup): Promise<string> {
-  if (setup.gameMode === "teams") {
-    await page.getByRole("radio", { name: it["term.mode.teams"] }).click();
-  }
-  await page.getByRole("radio", { name: `${setup.playerCount} giocatori`, exact: true }).click();
+  const table = setup.gameMode === "teams" ? it["quickmatch.mode2v2Label"] : `${setup.playerCount} giocatori`;
+  await page.getByRole("radio", { name: table, exact: true }).click();
   await page.getByRole("button", { name: it["onlineLobby.createRoom"] }).click();
   await page.waitForURL(/\/room/);
 
-  // The code itself carries no label or testid of its own; it is the next
-  // sibling of the "Codice stanza" caption (app/(online)/room.tsx), which
-  // renders exactly once — confirmed on both a first room visit and a
-  // revisited one, from the browser's own accessibility tree, not by reading
-  // the component (#793).
-  //
-  // `getByText` without `exact` matches by case-insensitive substring, which
-  // also catches "Inserisci codice stanza" (the lobby's join-by-code button)
-  // — a false positive, not a second caption. React Navigation's Stack
-  // (`app/(online)/_layout.tsx`) keeps a screen it navigated away from
-  // mounted rather than tearing it down, so the lobby the room was pushed
-  // from is still in the DOM underneath, `aria-hidden="true"`; the CDP
-  // accessibility tree carries no node for it at all. `exact` sidesteps the
-  // collision outright, with no need to reason about which copy is visible.
-  const codeLocator = page
-    .getByText("Codice stanza", { exact: true })
-    .locator("xpath=following-sibling::*[1]");
-  await codeLocator.waitFor();
-  return (await codeLocator.textContent())!.trim();
+  const code = page.getByTestId("room-code");
+  await code.waitFor();
+  return (await code.textContent())!.replace(/\s/g, "");
 }
 
+/** The field a room's code is typed into, on the hub itself. */
+export const codeField = (page: Page) => page.getByRole("textbox", { name: it["onlineLobby.roomCodeA11yLabel"] }).locator("visible=true");
+
 export async function joinRoom(page: Page, code: string): Promise<void> {
-  await page.getByRole("button", { name: "Inserisci codice stanza" }).click();
-  await page.getByRole("textbox", { name: "Codice stanza" }).fill(code);
-  await page.getByRole("button", { name: "Entra", exact: true }).click();
+  await codeField(page).fill(code);
+  await page.getByRole("button", { name: it["onlineLobby.enter"], exact: true }).click();
   await page.waitForURL(/\/room/);
 }
 
 /**
  * The room offers bots once its host has waited, and counts that wait down on `Date.now()`
- * (`BotsComingHint`, app/(online)/room.tsx). Sends the date on by the seconds the room says are left,
+ * (`BotsComingHint`, components/screens/WaitingRoomScreen.tsx). Sends the date on by the seconds the room says are left,
  * and puts it back once the offer stands: a page left ahead would misread every deadline the server
  * gives it. The wait itself is tests/native/roomMatchmakingToggle.test.tsx's.
  */

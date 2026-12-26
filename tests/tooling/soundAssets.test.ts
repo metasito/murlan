@@ -15,6 +15,8 @@ import { PLAYING_OUT_THINK_MS } from "../../lib/game/turnSchedule.ts";
 import { moduleEdges } from "../helpers/moduleEdges.ts";
 import { MAX_HIT_LEAD_S, effectOf, rawLead } from "../../lib/device/audioShared.ts";
 import { LANDING_PULSES } from "../../lib/device/moments.ts";
+import { TAKES } from "../../lib/device/soundAssets.ts";
+import { SWEEP_MS } from "../../components/table/trick.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const soundsDir = path.join(repoRoot, "assets", "sounds");
@@ -39,6 +41,7 @@ interface Decoded {
   hitLead: number;
   /** The same before the cutoff that sorts a hit from a swell. */
   rawHitLead: number;
+  onset: number;
   hit: number;
   pcm: Float32Array;
   /** Last moment the signal is still above SILENCE_FLOOR_DB of its own peak. */
@@ -63,7 +66,7 @@ async function decodeMp3(file: string): Promise<Decoded> {
   assert.equal(result.errors.length, 0, `${file}: decode errors ${JSON.stringify(result.errors)}`);
   assert.ok(result.channelData.length > 0, `${file} decoded to no channels`);
 
-  // build-sounds.mjs encodes mono; the decoder always reports two channels,
+  // scripts/sounds/effects.py encodes mono; the decoder always reports two channels,
   // duplicating the single decoded one into both (confirmed against the
   // MPEG frame header's channel-mode bits, which do say mono). Assert the
   // duplicate rather than silently trusting it, so a future encoder that
@@ -83,7 +86,7 @@ async function decodeMp3(file: string): Promise<Decoded> {
     peak = Math.max(peak, Math.abs(v));
     square[i] = v * v;
   }
-  // Same criterion build-sounds.mjs trims by, so this is stable on a file that
+  // Same criterion scripts/sounds/effects.py trims by, so this is stable on a file that
   // has already been trimmed. A proportional measure would not be: removing the
   // quiet tail shrinks the total it is a proportion of.
   const floor = peak * Math.pow(10, SILENCE_FLOOR_DB / 20);
@@ -101,6 +104,7 @@ async function decodeMp3(file: string): Promise<Decoded> {
   return {
     hitLead: hit - onset,
     rawHitLead: raw.hit - raw.onset,
+    onset,
     hit,
     pcm,
     soundEndsAt: soundEnd / result.sampleRate,
@@ -161,32 +165,44 @@ function integratedLoudness(pcm: Float32Array, fs: number): number {
  * Decoded length and integrated loudness of each shipped effect. Decoding alone
  * does not catch a truncated file — mpg123 reports no error on a short stream —
  * so the length is pinned per file. The loudness is pinned because each file
- * carries its own level: the engine plays the picks at unity.
+ * carries its own level: the engine plays most of them at unity.
  */
 const EXPECTED: Record<string, { seconds: number; lufs: number }> = {
-  "bomb.mp3": { seconds: 1.475, lufs: -23.3 },
-  "clock_running_out.mp3": { seconds: 2.585, lufs: -25.2 },
-  "combo.mp3": { seconds: 0.628, lufs: -26.8 },
-  "deal.mp3": { seconds: 2.958, lufs: -30.3 },
-  "exchange.mp3": { seconds: 0.675, lufs: -29.6 },
-  "round_lost.mp3": { seconds: 0.863, lufs: -23.8 },
-  "round_neutral.mp3": { seconds: 0.34, lufs: -30.3 },
-  "round_won.mp3": { seconds: 1.229, lufs: -21.5 },
-  "match_lost.mp3": { seconds: 1.255, lufs: -21.5 },
-  "match_won.mp3": { seconds: 2.415, lufs: -18.6 },
-  "pass.mp3": { seconds: 0.232, lufs: -27.7 },
-  "reconnected.mp3": { seconds: 0.706, lufs: -24.9 },
-  "play.mp3": { seconds: 0.235, lufs: -26.9 },
-  "reject.mp3": { seconds: 0.209, lufs: -19.3 },
-  "room_full.mp3": { seconds: 0.287, lufs: -18.6 },
-  "trick_start.mp3": { seconds: 0.81, lufs: -22.7 },
-  "trick_win.mp3": { seconds: 0.392, lufs: -23.2 },
-  "seat_fill.mp3": { seconds: 0.261, lufs: -24.2 },
-  "select.mp3": { seconds: 0.262, lufs: -29.8 },
-  "turn.mp3": { seconds: 0.694, lufs: -22.9 },
+  "bomb.mp3": { seconds: 1.432, lufs: -19.6 },
+  "clock_running_out.mp3": { seconds: 2.640, lufs: -24.9 },
+  "climb.mp3": { seconds: 0.300, lufs: -22.9 },
+  "run.mp3": { seconds: 0.579, lufs: -22.0 },
+  "run_long.mp3": { seconds: 0.802, lufs: -21.1 },
+  "royal.mp3": { seconds: 1.468, lufs: -17.9 },
+  "combo.mp3": { seconds: 0.315, lufs: -23.6 },
+  "combo_2.mp3": { seconds: 0.294, lufs: -23.7 },
+  "deal.mp3": { seconds: 1.057, lufs: -23.9 },
+  "exchange.mp3": { seconds: 0.531, lufs: -23.4 },
+  "match_lost.mp3": { seconds: 1.250, lufs: -18.7 },
+  "match_won.mp3": { seconds: 7.143, lufs: -18.1 },
+  "pass.mp3": { seconds: 0.189, lufs: -26.4 },
+  "pass_2.mp3": { seconds: 0.211, lufs: -26.5 },
+  "play.mp3": { seconds: 0.132, lufs: -25.3 },
+  "play_2.mp3": { seconds: 0.125, lufs: -25.0 },
+  "play_3.mp3": { seconds: 0.129, lufs: -24.7 },
+  "play_4.mp3": { seconds: 0.130, lufs: -24.3 },
+  "reconnected.mp3": { seconds: 0.679, lufs: -22.9 },
+  "reject.mp3": { seconds: 0.240, lufs: -19.6 },
+  "room_full.mp3": { seconds: 0.290, lufs: -21.0 },
+  "round_lost.mp3": { seconds: 0.870, lufs: -21.8 },
+  "round_neutral.mp3": { seconds: 0.360, lufs: -25.9 },
+  "round_won.mp3": { seconds: 1.227, lufs: -18.9 },
+  "seat_fill.mp3": { seconds: 0.304, lufs: -23.4 },
+  "select.mp3": { seconds: 0.101, lufs: -27.9 },
+  "select_2.mp3": { seconds: 0.099, lufs: -27.5 },
+  "select_3.mp3": { seconds: 0.094, lufs: -27.5 },
+  "select_4.mp3": { seconds: 0.091, lufs: -27.4 },
+  "trick_start.mp3": { seconds: 0.558, lufs: -24.5 },
+  "trick_win.mp3": { seconds: 0.400, lufs: -22.4 },
+  "turn.mp3": { seconds: 0.680, lufs: -21.0 },
 };
 const LUFS_TOLERANCE = 1;
-/** The -1 dBFS ceiling build-sounds.mjs normalises to and the picks were capped at. */
+/** -1 dBFS; scripts/sounds/effects.py holds the sounds below it before they are encoded. */
 const PEAK_CEILING = 0.891;
 // MP3 frames are 1152 samples (~26ms at 44.1kHz), so a rebuild can only land on
 // multiples of that; the floor keeps the shortest effects clear of the framing.
@@ -198,18 +214,18 @@ function durationTolerance(file: string): number {
 }
 
 // Trailing audio quieter than this, relative to the file's own peak, is
-// inaudible under anything else the game is doing. build-sounds.mjs trims to
+// inaudible under anything else the game is doing. scripts/sounds/effects.py trims to
 // the same floor and fades over 60ms, so a correctly built file has almost none
 // of it left.
 const SILENCE_FLOOR_DB = -55;
 const WINDOW_SECONDS = 0.01;
-// Decoded silence runs a frame or so past where build-sounds.mjs trimmed,
+// Decoded silence runs a frame or so past where effects.py trimmed,
 // because of MP3's fixed frames and the encoder's priming delay: measured
 // 0.060-0.088s across the effect files.
 const MAX_TRAILING_SILENCE = 0.11;
 
-/** Where the low end comes in to stay: the slam's four cards have none that lasts 50 ms. */
-function boomStart(pcm: Float32Array, sampleRate: number): number {
+/** The level under 150 Hz, one value a window. */
+function lowEnd(pcm: Float32Array, sampleRate: number): number[] {
   const k = 1 - Math.exp((-2 * Math.PI * 150) / sampleRate);
   const win = Math.round(WINDOW_SECONDS * sampleRate);
   const rms: number[] = [];
@@ -222,8 +238,19 @@ function boomStart(pcm: Float32Array, sampleRate: number): number {
     }
     rms.push(Math.sqrt(sum / win));
   }
+  return rms;
+}
+
+/** Where the low end comes in to stay: the slam's four cards have none that lasts 50 ms. */
+function boomStart(pcm: Float32Array, sampleRate: number): number {
+  const rms = lowEnd(pcm, sampleRate);
   const floor = Math.max(...rms) / 5;
   return rms.findIndex((_, i) => i + 5 <= rms.length && rms.slice(i, i + 5).every((v) => v > floor)) * WINDOW_SECONDS;
+}
+
+function loudestLow(pcm: Float32Array, sampleRate: number): number {
+  const rms = lowEnd(pcm, sampleRate);
+  return rms.indexOf(Math.max(...rms)) * WINDOW_SECONDS;
 }
 
 describe("sound assets", () => {
@@ -270,8 +297,11 @@ describe("sound assets", () => {
     }
   });
 
-  test("a landing is timed by its slap, past the slide, and a shuffle or an exchange by its onset", async () => {
-    const leads: Record<string, number> = { "play.mp3": 0.061, "combo.mp3": 0.044, "bomb.mp3": 0.059, "deal.mp3": 0, "exchange.mp3": 0 };
+  test("a landing is timed by its slap, past the slide, and a shuffle, an exchange or a sweep by its onset", async () => {
+    const leads: Record<string, number> = {
+      "play.mp3": 0.022, "play_2.mp3": 0.014, "play_3.mp3": 0.017, "play_4.mp3": 0.019, "combo.mp3": 0.033, "combo_2.mp3": 0.044,
+      "bomb.mp3": 0.007, "climb.mp3": 0.002, "run.mp3": 0.006, "run_long.mp3": 0.006, "royal.mp3": 0.005, "deal.mp3": 0, "exchange.mp3": 0, "trick_start.mp3": 0,
+    };
     for (const [file, lead] of Object.entries(leads)) {
       const { hitLead } = await readMp3(file);
       assert.ok(Math.abs(hitLead - lead) <= 0.005, `${file} hits ${(hitLead * 1000).toFixed(0)} ms after its onset, expected ${lead * 1000}`);
@@ -292,6 +322,32 @@ describe("sound assets", () => {
     const heavy = LANDING_PULSES.bomb.find((p) => p.strength === "heavy")!.offsetMs;
     assert.ok(boom > 0.15, `no boom found after the slam: ${boom}`);
     assert.ok(Math.abs(heavy - (boom - hit) * 1000) <= 15, `heavy at ${heavy} ms, the boom at ${((boom - hit) * 1000).toFixed(0)} ms after the slam`);
+  });
+
+  test("every effect is heard at once: none opens on silence", async () => {
+    for (const file of requiredFiles()) {
+      const { onset } = await readMp3(file);
+      assert.ok(onset <= 0.002, `${file} is silent for its first ${(onset * 1000).toFixed(1)} ms`);
+    }
+  });
+
+  test("a trick reaches its winner on the sweep's own pat", async () => {
+    const { pcm, sampleRate } = await readMp3("trick_start.mp3");
+    const pat = loudestLow(pcm, sampleRate) * 1000;
+    assert.ok(pat > SWEEP_MS - 60 && pat < SWEEP_MS + 20, `the pat falls ${pat.toFixed(0)} ms in, the cards arrive at ${SWEEP_MS}`);
+  });
+
+  test("the takes of one sound can stand in for each other", async () => {
+    for (const [name, takes] of Object.entries(TAKES)) {
+      assert.deepEqual([...takes].sort(), requiredFiles().map((f) => f.slice(0, -4)).filter((f) => f === name || f.startsWith(`${name}_`)).sort(), `${name} is missing a take`);
+      const levels = await Promise.all(takes.map(async (f) => (await readMp3(`${f}.mp3`)).lufs));
+      assert.ok(Math.max(...levels) - Math.min(...levels) <= 1, `${name}'s takes measure ${levels.map((l) => l.toFixed(1)).join(", ")} LUFS`);
+    }
+  });
+
+  test("a play is louder the more it is worth: one card, a set, a straight, a long one, a bomb, a royal straight", async () => {
+    const rungs = await Promise.all(["play", "combo", "run", "run_long", "bomb", "royal"].map(async (f) => (await readMp3(`${f}.mp3`)).lufs));
+    rungs.slice(1).forEach((lufs, i) => assert.ok(lufs > rungs[i] + 0.5, `rung ${i + 1} at ${lufs.toFixed(1)} LUFS is not over ${rungs[i].toFixed(1)}`));
   });
 
   test("a trick won sits under the round won", async () => {

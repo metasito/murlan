@@ -3,8 +3,7 @@
 // Rule: docs/GAME-RULES.md § Decisions, "Short match".
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { FontSize } from '@/lib/theme';
+import { Text } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setWindow } from './harness/env';
@@ -13,14 +12,14 @@ import { room } from './harness/wire';
 import { route } from './mocks/http';
 
 import { useGameTable } from '@/context/GameContext';
-import { DEFAULT_MATCH_LENGTH, firstTargetFor } from '@/lib/game/gameEngine';
+import { DEFAULT_MATCH_LENGTH, firstTargetFor, MATCH_LENGTHS } from '@/lib/game/gameEngine';
 import { en as locale } from '@/locales/en';
 
 jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
   useLocalSearchParams: () => ({ mode: 'bot' }),
 }));
-jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
 jest.mock('@/lib/browserBack', () => ({ useBrowserBackGuard: () => {} }));
 
 const RoomScreen = (require('@/app/(online)/room') as { default: React.ComponentType }).default;
@@ -78,7 +77,7 @@ describe('the room host', () => {
     expect(screen.getByText(locale['room.lookingForPlayers'])).toBeTruthy();
     expect(screen.queryAllByRole('radio')).toEqual([]);
     expect(screen.queryByRole('switch', { name: locale['room.fillWithMatchmakingA11yLabel'] })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: locale['room.startGame'] }));
+    await fireEvent.press(screen.getByRole('button', { name: locale['room.startNow'] }));
     expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ matchLength: DEFAULT_MATCH_LENGTH })]);
     await view.unmount();
   });
@@ -96,10 +95,14 @@ describe('the room host', () => {
   });
 });
 
+/** The key of a table for `n`, each for themselves. */
+const tableFor = (n: 2 | 3 | 4) => new RegExp(`^${locale[({ 2: 'quickmatch.mode2Label', 3: 'quickmatch.modeTrioLabel', 4: 'quickmatch.mode4FreeLabel' } as const)[n]]}`);
+
 describe('the offline lobby', () => {
   it('deals a short match, at the short first target for its seats, when short is picked', async () => {
     const view = await renderApp(<><LobbyScreen /><Match /></>);
 
+    await fireEvent.press(screen.getByRole('radio', { name: tableFor(2) }));
     await fireEvent.press(screen.getByRole('radio', { name: SHORT }));
     await fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
@@ -107,10 +110,32 @@ describe('the offline lobby', () => {
     await view.unmount();
   });
 
-  it('writes the locked-mode note at FontSize.sm or larger', async () => {
+  it('names the first target of a short match at every number of players', async () => {
     const view = await renderApp(<LobbyScreen />);
-    const note = screen.getByText(locale['room.teamsNeedFour']);
-    expect(StyleSheet.flatten(note.props.style).fontSize).toBeGreaterThanOrEqual(FontSize.sm);
+    for (const n of [2, 3, 4] as const) {
+      await fireEvent.press(screen.getByRole('radio', { name: tableFor(n) }));
+      expect(screen.getByRole('radio', { name: SHORT }).props.accessibilityLabel).toContain(
+        locale['lobby.formatMatchSub'].replace('{{target}}', String(firstTargetFor(n, 'short')))
+      );
+    }
+    const lengths = screen.getAllByRole('radio').slice(-MATCH_LENGTHS.length);
+    expect(lengths).toHaveLength(MATCH_LENGTHS.length);
+    expect(lengths.filter((option) => option.props.accessibilityState.selected)).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('has one choice for how many sit there and whether they are two and two', async () => {
+    const view = await renderApp(<LobbyScreen />);
+    const two = screen.getByRole('radio', { name: tableFor(2) });
+    const teams = screen.getByRole('radio', { name: new RegExp(`^${locale['quickmatch.mode2v2Label']}`) });
+    await fireEvent.press(two);
+    await fireEvent.press(teams);
+    expect(teams).toBeSelected();
+    expect(screen.getByRole('radio', { name: tableFor(4) })).not.toBeSelected();
+    expect(screen.getAllByTestId('room-place')).toHaveLength(4);
+    await fireEvent.press(two);
+    expect(teams).not.toBeSelected();
+    expect(two).toBeSelected();
     await view.unmount();
   });
 });

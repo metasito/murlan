@@ -5,6 +5,7 @@ import { fanPoint } from "../../components/fanGeometry.ts";
 import { arrangeOpponents } from "../../components/seatLayout.ts";
 import { readThrownPlay } from "../../components/table/throws.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
+import { handCountOf } from "../../shared/protocol.ts";
 import type { Card, Combination, Player } from "../../lib/game/gameEngine.ts";
 
 describe("readThrownPlay", () => {
@@ -67,14 +68,17 @@ describe("readThrownPlay", () => {
   test("an opponent's throw leaves its hand where the hand stands, mid-lift too", () => {
     const players = table(1);
     const from = (lift: number) =>
-      readThrownPlay({ combo: PAIR, playedBy: 1 }, layout, { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) }, undefined, new Map([["right", () => ({ lift, open: 1 })]])).from[0]!;
+      readThrownPlay({ combo: PAIR, playedBy: 1 }, layout, { viewerSeat: 0, players, opponents: arrangeOpponents(players, 0) }, undefined, new Map([["right", () => ({ lift, low: 0 })]])).from[0]!;
     assert.deepEqual(from(0), read(players, 1).from[0]);
-    assert.ok(from(1).x > from(0).x + 0.5, "a raised hand's middle stands further from the pinch");
-    assert.ok(Math.abs(from(1).y - from(0).y) < 1e-9);
+    const held = handCountOf(players[1]!);
+    const middle = (lift: number) => fanPoint({ dx: 0, dy: 0 }, "right", layout.scale, held, { lift, low: 0 }, PAIR.cards.length).y;
+    assert.ok(Math.abs(from(1).y - from(0).y) > 0.05, "a hand held up throws from where it is drawn at rest");
+    assert.ok(Math.abs(from(1).y - from(0).y - (middle(1) - middle(0))) < 1e-9, "a throw leaves from beside the hand held up");
+    assert.ok(Math.abs(from(1).x - from(0).x) < 1);
   });
 
   const ringFromPile = (thrown: ReturnType<typeof read>, count: number) => {
-    const fan = fanPoint({ dx: 0, dy: 0 }, thrown.dir as "top" | "left" | "right", 1, count);
+    const fan = fanPoint({ dx: 0, dy: 0 }, thrown.dir as "top" | "left" | "right", 1, count, undefined, thrown.cards.length);
     return { x: thrown.from[0]!.x - fan.x, y: thrown.from[0]!.y - fan.y };
   };
   const samePlace = (a: { x: number; y: number }, b: { x: number; y: number }, what: string) =>
@@ -113,6 +117,6 @@ describe("readThrownPlay", () => {
     );
     assert.ok(origins[0]!.dx > 0, "the right seat throws from the right");
     assert.ok(origins[2]!.dx < 0, "the left seat throws from the left");
-    assert.equal(origins[1]!.dx, 0, "the top seat throws straight down the middle");
+    assert.ok(Math.abs(origins[1]!.dx) < 1, "the top seat throws straight down the middle");
   });
 });

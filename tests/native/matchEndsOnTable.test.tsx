@@ -1,6 +1,6 @@
 // tests/native/matchEndsOnTable.test.tsx — the last round of a match ends on the felt, offline
-// and online: no route change and no results overlay; the score pill becomes the board with the
-// winner and both actions; a tap during the ending, or reduced motion, jumps to the settled board.
+// and online: no route change; its room closes over the table with the winner, the standings and
+// both actions; a tap during the ending, or reduced motion, jumps to the settled board.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
@@ -12,7 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SETTINGS_KEY } from '@/lib/storageKeys';
 import type { GameState, MatchLength, Player } from '@/lib/game/gameEngine';
-import { matchEndingOnsets } from '@/lib/timeline/matchEnding';
+import { MATCH_BACK, matchEndingOnsets } from '@/lib/timeline/matchEnding';
 import { t, tn } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
 import { Layer } from '@/lib/theme';
@@ -73,7 +73,7 @@ jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>
 const OnlineGameScreen = (require('@/app/(online)/game') as { default: React.ComponentType }).default;
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
 const HIDDEN = { includeHiddenElements: true };
-const { board, settled } = matchEndingOnsets(4);
+const { room: closing, settled } = matchEndingOnsets(4);
 /** `ms` of frames: a flight's clock runs on frame callbacks, which one long jump skips. */
 const advance = async (ms: number) => {
   for (let t = 0; t < ms; t += 16) await act(async () => void jest.advanceTimersByTime(Math.min(16, ms - t)));
@@ -82,7 +82,7 @@ type Screen = 'offline' | 'online';
 /** Past the deal of the saved table, so the last card is thrown onto a table at rest. */
 const DEALT = 3_000;
 /** The flight of Ana's last card: the ending's onsets count from its landing, as online they count from the finished table. */
-const THROWN = 300;
+const THROWN = 332;
 let live: FakeSocket;
 
 /**
@@ -124,7 +124,13 @@ const pressable = (testID: string) => {
   const button = screen.queryByTestId(testID, HIDDEN);
   return button !== null && button.props.accessibilityState?.disabled !== true;
 };
-const dim = () => getAnimatedStyle(screen.getByTestId('match-dim', HIDDEN)).opacity;
+/** How far down over the table the match's room has come, as a share of the window: 0 once it stands. */
+const roomAbove = () => {
+  const { transform } = getAnimatedStyle(screen.getByTestId('match-room', HIDDEN)) as { transform: { translateY?: number }[] };
+  return -transform[0].translateY! / METRICS.frame.height;
+};
+/** Grown from anywhere but its foot, the room above the window leaves a strip of itself along the top of the table. */
+const growsFromItsFoot = () => expect(StyleSheet.flatten(screen.getByTestId('match-room', HIDDEN).props.style)).toMatchObject({ transformOrigin: '50% 100%' });
 const tap = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
@@ -143,17 +149,20 @@ describe.each<[Screen, string]>([
 ])('a match ending %s', (where, againID) => {
   it('stays on the table and settles on the board with the winner and both actions', async () => {
     const view = await mount(where);
-    await advance(board - 100);
-    expect(screen.queryByTestId('match-winner', HIDDEN)).toBeNull();
+    await advance(closing - 100);
+    expect(roomAbove()).toBeGreaterThan(1);
+    growsFromItsFoot();
     expect(pressable(againID)).toBe(false);
 
     await advance(settled);
     expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
-    expect(screen.getByTestId('score-pill-winner-row', HIDDEN)).toHaveTextContent('1');
-    const winner = screen.getAllByTestId('score-pill-row', HIDDEN).find((row) => within(row).queryByTestId('score-pill-winner-row', HIDDEN))!;
-    expect(StyleSheet.flatten(winner.props.style).overflow).not.toBe('hidden');
-    expect(dim()).toBeCloseTo(0.6);
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
+    expect(screen.getByTestId('match-frame-name', HIDDEN)).toHaveTextContent('Luan');
+    expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent('2nd place');
+    const totals = screen.getAllByTestId('match-row', HIDDEN).map((row) => Number(within(row).getAllByText(/^\d+$/, HIDDEN).at(-1)!.props.children));
+    expect(totals).toEqual(where === 'online' ? [22, 12, 6, 3] : [23, 12, 8, 3]);
+    expect(roomAbove()).toBeCloseTo(0);
+    expect(screen.getByTestId('score-pill', HIDDEN).props.accessibilityState.disabled).toBe(true);
     expect(pressable('btn-home')).toBe(true);
     expect(pressable(againID)).toBe(true);
     await view.unmount();
@@ -161,12 +170,12 @@ describe.each<[Screen, string]>([
 
   it('a tap during the ending jumps to the settled board', async () => {
     const view = await mount(where);
-    await advance(board - 600);
+    await advance(closing - 300);
     expect(pressable(againID)).toBe(false);
     await tap();
     await advance(16);
     expect(pressable(againID)).toBe(true);
-    expect(dim()).toBeCloseTo(0.6);
+    expect(roomAbove()).toBeCloseTo(0);
     await view.unmount();
   });
 
@@ -175,12 +184,12 @@ describe.each<[Screen, string]>([
     const view = await mount(where);
     await advance(16);
     expect(pressable(againID)).toBe(true);
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
     await view.unmount();
   });
 });
 
-describe('the pill between the last card and the board', () => {
+describe('the pill as a match ends', () => {
   /** How visible `testID` is, every ancestor's fade counted. */
   const seen = (testID: string) => {
     let opacity = 1;
@@ -194,19 +203,8 @@ describe('the pill between the last card and the board', () => {
     'a %s shows its points against a target: %s',
     async (length, shows) => {
       const view = await mount('offline', { length });
-      let most = 0;
-      let first: number | undefined;
-      for (let at = 0; at < settled + 100; at += 16) {
-        if (screen.queryByTestId('score-pill-total', HIDDEN)) {
-          most = Math.max(most, seen('score-pill-total'));
-          first ??= seen('score-pill-plate');
-        }
-        await advance(16);
-      }
-      expect(most > 0).toBe(shows);
-      expect(seen('score-pill-race')).toBe(1);
-      expect(first).toBe(shows ? 1 : 0);
-      expect(seen('score-pill-plate')).toBe(1);
+      expect(screen.queryByTestId('score-pill-total', HIDDEN) !== null).toBe(shows);
+      if (shows) expect(seen('score-pill-plate')).toBe(1);
       await view.unmount();
     }
   );
@@ -220,6 +218,20 @@ describe('New match on the board', () => {
     expect(view.result.current.match).toMatchObject({ over: false, rounds: [] });
     expect(view.result.current.gameState?.roundOver).toBe(false);
     expect(router.replace).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it('brings the table back up from under the board, on a style that never leaves it', async () => {
+    const view = await mount('offline');
+    const table = () => getAnimatedStyle(screen.getByTestId('game-table', HIDDEN)).transform as unknown as Record<string, unknown>[];
+    expect(table()).toEqual([{ translateY: 0 }]);
+    await advance(settled + 100);
+    expect(table()).not.toEqual([{ translateY: 0 }]);
+    await fireEvent.press(screen.getByTestId('btn-new-match', HIDDEN));
+    expect(table()).not.toEqual([{ translateY: 0 }]);
+    await advance(MATCH_BACK.ms + 100);
+    expect(table()).toEqual([{ translateY: 0 }]);
+    expect(screen.queryByTestId('match-room', HIDDEN)).toBeNull();
     await view.unmount();
   });
 
@@ -294,10 +306,10 @@ describe('a match the table agreed to end', () => {
     await live.deliver('game:round_over', closed());
     await advance(settled + 100);
 
-    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(t('result.matchOverTitle'));
+    expect(screen.getByTestId('match-said', HIDDEN).props.accessibilityLabel).toContain(t('result.matchOverTitle'));
     expect(screen.queryByTestId('match-winner-name', HIDDEN)).toBeNull();
-    expect(screen.getAllByTestId('score-pill-row', HIDDEN).length).toBe(4);
-    expect(screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel).toContain(
+    expect(screen.getAllByTestId('match-row', HIDDEN).length).toBe(4);
+    expect(screen.getByTestId('match-said', HIDDEN).props.accessibilityLabel).toContain(
       tn('scorePill.a11yRow', 9, { position: positionLabel(1, t), name: 'Luan' })
     );
     expect(litSeats()).toBe(0);
@@ -307,14 +319,94 @@ describe('a match the table agreed to end', () => {
   });
 });
 
+describe('the last opponent walking out once a round has been counted', () => {
+  const PAIR = [seat(0), { ...seat(1), type: 'human' as const }].map((p, i) => ({ ...p, hand: [{ id: `${i + 5}_spades`, rank: `${i + 5}` as '5', suit: 'spades' as const, isJoker: false }] }));
+  const DEALT = state({ ...ENDED, players: PAIR, roundOver: false, finishingOrder: [], currentTurnIndex: 1 });
+  const CONCEDED = state({ ...DEALT, roundOver: true, finishingOrder: ['player_0', 'player_1'] });
+  const OWED: GameState = { ...DEALT, exchangePhase: { kind: 'open', winnerIdx: 0, loserIdx: 1, cardFromLoser: PAIR[0].hand[0] } };
+  const walksOut = async (over: { matchOver?: boolean; matchWinnerIds?: string[] } = {}) => {
+    await live.deliver('game:player_left', { userId: 'dita', username: 'Luan', seatIndex: 1 });
+    await live.deliver('game:round_over', roundOver(CONCEDED, { player_0: 1 }, { totals: { player_0: 3, player_1: 1 }, roundsPlayed: 3, ...over }));
+    await advance(settled + 100);
+  };
+  const mountPair = async (table: GameState) => {
+    const view = await mount('online', { scored: false, table });
+    await live.deliver('game:match_state', { target: 7, length: 'match', roundsPlayed: 2, scores: { player_0: 2, player_1: 1 } });
+    return view;
+  };
+
+  it.each([
+    ['with nothing owed', DEALT, false],
+    ['with a card still owed', OWED, false],
+    ['after the server has sent the round as over', DEALT, true],
+  ])('ends the match on the board, %s, with the points and the way home', async (_, table, served) => {
+    const view = await mountPair(table);
+    if (served) await live.deliver('game:state', wire(CONCEDED, 0), () => {});
+    await walksOut();
+    expect(screen.getAllByTestId('match-row', HIDDEN).length).toBe(2);
+    expect(screen.getByText(t('result.tableStops'), HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('btn-rivincita', HIDDEN)).toBeNull();
+    expect(screen.queryByTestId('btn-next-round', HIDDEN)).toBeNull();
+    expect(screen.queryByTestId('exchange-prompt', HIDDEN)).toBeNull();
+    expect(pressable('btn-home')).toBe(true);
+    await fireEvent.press(screen.getByTestId('btn-home', HIDDEN));
+    expect(live.sentAs('room:leave')).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('offers no rematch at a table that is closed, though the round won the match', async () => {
+    const view = await mountPair(DEALT);
+    await walksOut({ matchOver: true, matchWinnerIds: ['player_0'] });
+    expect(screen.getByTestId('match-won-word', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('btn-rivincita', HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+});
+
+describe("the viewer's own win", () => {
+  const won = async () => {
+    const round = roundOver(ENDED, ROUND, { totals: { ...SCORES, player_0: 23 }, roundsPlayed: 6, matchOver: true, matchWinnerIds: ['player_0'], matchContinues: true });
+    const view = await mount('online', { round });
+    await advance(settled + 100);
+    return view;
+  };
+
+  it('stamps its moulded words, keeps them spoken, and glints across the frame', async () => {
+    const view = await won();
+    expect(screen.getByTestId('match-won-word', HIDDEN)).toBeTruthy();
+    expect(screen.queryByTestId('match-title', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('match-said', HIDDEN).props.accessibilityLabel).toContain(t('matchBoard.youWon'));
+    expect(screen.getByTestId('winner-glint', HIDDEN)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('says them plainly until their picture is had, which is asked for again', async () => {
+    const view = await won();
+    await act(async () => void fireEvent(screen.getByTestId('match-won-word', HIDDEN), 'error'));
+    expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent(t('matchBoard.youWon'));
+    await advance(1500);
+    await act(async () => void fireEvent(screen.getByTestId('match-won-word', HIDDEN), 'load'));
+    expect(screen.queryByTestId('match-title', HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+
+  it("has no glint on somebody else's", async () => {
+    const view = await mount('online');
+    await advance(settled + 100);
+    expect(screen.queryByTestId('winner-glint', HIDDEN)).toBeNull();
+    expect(screen.queryByTestId('match-won-word', HIDDEN)).toBeNull();
+    await view.unmount();
+  });
+});
+
 describe('the viewer rating under the winner', () => {
   const settle = async (where: Screen, round?: ReturnType<typeof lastRound>, served?: boolean) => {
     const view = await mount(where, { round, served });
-    await advance(board + settled);
-    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent(t('matchBoard.winsName', { name: 'Luan' }));
+    await advance(settled + 100);
+    expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
     return view;
   };
-  const spoken = () => screen.getByTestId('score-pill-panel', HIDDEN).props.accessibilityLabel as string;
+  const spoken = () => screen.getByTestId('match-said', HIDDEN).props.accessibilityLabel as string;
 
   it('shows the signed delta, the new rating and the provisional count for a ranked match', async () => {
     const view = await settle(
@@ -324,7 +416,7 @@ describe('the viewer rating under the winner', () => {
         ratingsAfter: { alice: { rating: 1192, rounds: 3, matchDelta: -31 }, luan: { rating: 1214, rounds: 9 } },
       })
     );
-    expect(screen.getByText(t('matchBoard.ratingLabel'), HIDDEN)).toBeTruthy();
+    expect(spoken()).toContain(t('matchBoard.ratingLabel'));
     expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('−31');
     expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192', { exact: false });
     expect(screen.getByText(t('matchBoard.provisional_other', { count: 2 }), HIDDEN)).toBeTruthy();
@@ -339,14 +431,14 @@ describe('the viewer rating under the winner', () => {
       lastRound({ ratingDeltas: { alice: -8 }, ratingsAfter: { alice: { rating: 1192, rounds: 9 } } })
     );
     expect(screen.queryByTestId('match-rating-delta', HIDDEN)).toBeNull();
-    expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192');
+    expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('1192', { exact: false });
     expect(spoken()).toContain('1192');
     await view.unmount();
   });
 
   it('shows a one-round match its own delta, signed, when no rating came with it', async () => {
     const view = await settle('online', lastRound({ roundsPlayed: 1, ratingDeltas: { alice: 14 } }));
-    expect(screen.getByTestId('match-rating', HIDDEN)).toHaveTextContent('+14');
+    expect(screen.getByTestId('match-rating-delta', HIDDEN)).toHaveTextContent('+14');
     expect(screen.queryByText(/provvisorio|provisional/i, HIDDEN)).toBeNull();
     await view.unmount();
   });
@@ -372,7 +464,7 @@ describe('the viewer rating under the winner', () => {
     await live.deliver('game:match_state', { target: 21, length: 'match', roundsPlayed: 0, scores: {}, rankedFor: rankedFor && [...rankedFor] });
     await live.deliver('room:state', room({ status: 'in_progress', ...over }));
     await live.deliver('game:round_over', round);
-    await advance(board + settled);
+    await advance(settled + 100);
     const notes = ['matchBoard.notRanked', 'room.botsUnrecordedNote'] as const;
     expect(notes.filter((note) => screen.queryByText(t(note), HIDDEN))).toEqual(key ? [key] : []);
     expect(notes.filter((note) => spoken().includes(t(note)))).toEqual(key ? [key] : []);

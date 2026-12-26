@@ -33,12 +33,12 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
  * off a style the scan does see, one indirection away.
  */
 const SIZED_AT_RUNTIME: [string, number, string][] = [
-  ["components/table/actions.tsx", 3, "PASSA, GIOCA and Riprova take `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
-  ["components/table/chrome.tsx", 1, "the rail's knobs take `physicalTouchTarget(scale)`, floored at TOUCH_TARGET_MIN"],
-  ["components/table/settingsSheet.tsx", 1, "the exit button's box takes `minHeight: physicalTouchTarget(scale)` inline"],
-  ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `PX.btnH * u` pill inside a box grown to the floor"],
-  ["components/table/notices/netNotes.tsx", 2,"the end-match and next-round votes paint a pill notice inside a box `reach` grows to the floor"],
-  ["app/(online)/room.tsx", 1, "an invite row takes `{ height: ROW_H }` inline, and ROW_H is the token"],
+  ["components/table/actions.tsx", 1, "PASSA, GIOCA, the way on and Riprova are one TableKey, which takes `actionBtnSize(scale)`, floored at ACTION_BTN_FLOOR"],
+  ["components/table/matchBoard.tsx", 1, "Home and New match on the board paint a `BOARD.keys.h * u` face inside a box grown to the floor"],
+  ["components/ReactionLayer.tsx", 1, "a key of the tray is `TRAY.key * k` high and at least as wide, which tests/ui-rules/phrasePlaces.test.ts holds to the floor"],
+  ["components/HomeCards.tsx", 1, "a waiting card takes its strip from `homeLayout`, held to the floor by tests/ui-rules/homeCardField.test.ts"],
+  ["components/FriendSearch.tsx", 1, "the place to ask for a friend in is as wide as a friend's figure, and its key says and does the same"],
+  ["components/FriendFigure.tsx", 1, "a friend's figure is as wide as its frame, which figureWidth and its callers' least hold over the floor"],
 ];
 
 /**
@@ -47,19 +47,10 @@ const SIZED_AT_RUNTIME: [string, number, string][] = [
  * `sweepSizes` call in `tests/e2e/tapTargets.spec.ts` that measures it on a rendered screen.
  */
 const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
-  ["components/HistoryRow.tsx", 1, "a history row, the list's full width", "profile, after a round"],
   ["components/MenuButton.tsx", 1, "a `fullWidth={false}` button, its label plus padding: Forgot password", "sign-in"],
   ["components/NotificationBanner.tsx", 1, "the banner body, the banner's full width", "notification banner"],
-  ["components/PlayerMenu.tsx", 1, "a friend's row, the list's width up to its menu", "friends, a friend"],
   ["components/ReplayControls.tsx", 1, "a move row, the move list's full width", "replay"],
-  ["components/SegmentedControl.tsx", 1, "a segment, `flex: 1` in the track", "leaderboard"],
-  ["components/SettingsModal.tsx", 4, "rows filling the modal's width", "settings"],
-  ["components/SettingsRow.tsx", 1, "a switch row, the group's full width", "table settings sheet"],
-  ["components/table/notices/hud.tsx", 1, "Riprova, the whole lost pill: its words plus the gold key", "turn pill, connection lost"],
-  ["app/(online)/room.tsx", 2, "copy and share, an icon plus a label", "room, waiting for players"],
-  ["app/index.tsx", 5, "the mode tiles, the bottom nav, the profile chip, the avatar and the friends and ranking pills, each a labelled block", "home"],
-  ["app/profile.tsx", 1, "a door row, the card's full width", "profile"],
-  ["app/rules.tsx", 1, "an FAQ question, a labelled row", "rules, questions"],
+  ["components/RulesQuestions.tsx", 2, "an FAQ question, a labelled row", "rules, questions"],
 ];
 
 /**
@@ -69,8 +60,7 @@ const WIDTH_FROM_LAYOUT: [string, number, string, string][] = [
  */
 const NOT_A_TARGET: [string, number, string][] = [
   ["components/CardView.tsx", 1, "a playing card, sized CARD_W x CARD_H — the hand's geometry, not a control's"],
-  ["components/table/settingsSheet.tsx", 1, "the veil, which covers the table beside the rail"],
-  ["app/(online)/quickmatch.tsx", 1, "a mode card, laid out at card size rather than control size"],
+  ["components/table/settingsSheet.tsx", 2, "the two halves of the veil, which cover the table beside the rail and the strip under it"],
 ];
 
 /**
@@ -244,10 +234,12 @@ const COVERAGE_FLOOR = 60 + 40;
  * uses are counted on their own, against their own floor.
  */
 const SHARED_CONTROLS: Record<string, string[]> = {
-  MenuButton: ["sizeStyles.sm", "sizeStyles.md", "sizeStyles.lg", "styles.ghostSize"],
-  IconButton: ["styles.box"],
+  MenuButton: ["styles.shell"],
+  "parts/Slab": ["styles.key"],
   Toggle: ["styles.control"],
 };
+/** A component goes by its file's name, but for the two a slab can be pressed as. */
+const USED_AS: Record<string, string> = { "parts/Slab": "(?:SlabKey|IconButton)" };
 const SHARED_USE_FLOOR = 40;
 
 /** Every rendered use of a shared control, outside the file that declares it. */
@@ -257,7 +249,7 @@ function sharedPressableUses(files: string[]): { file: string; control: string }
     return Object.keys(SHARED_CONTROLS).flatMap((control) =>
       file === `components/${control}.tsx`
         ? []
-        : [...source.matchAll(new RegExp(String.raw`<${control}\b`, "g"))].map(() => ({ file, control }))
+        : [...source.matchAll(new RegExp(String.raw`<${USED_AS[control] ?? control}\b`, "g"))].map(() => ({ file, control }))
     );
   });
 }
@@ -281,10 +273,6 @@ test("a shared control is one Pressable, and every box it can take clears the fl
  * renders them. The raw floor was lowered by exactly these, so each must still be seen.
  */
 const MOVED_TO_MENU_BUTTON: [string, string, number][] = [
-  ["app/index.tsx", "HomeHero", 1],
-  ["app/index.tsx", "HomeSignIn", 1],
-  ["app/index.tsx", "HomeInviteCard", 1],
-  ["components/FormField.tsx", "FormLink", 1],
   ["components/ConfirmDialog.tsx", "ConfirmDialog", 3],
 ];
 
@@ -349,9 +337,11 @@ test("the scan finds the app's controls, and reads a real box", () => {
     `the reader measured only ${measured} of ${candidates.length} candidates`
   );
   // MenuButton is the in-repo reference for what this project considers a correct control.
-  const md = styleSheetEntries(read("components/MenuButton.tsx")).get("sizeStyles.md");
-  assert.ok(md, "MenuButton no longer declares a md size");
-  assert.deepEqual(declaredBox(md, TOUCH_TARGET_MIN), { width: null, height: 52 });
+  const shell = styleSheetEntries(read("components/MenuButton.tsx")).get("styles.shell");
+  assert.ok(shell, "MenuButton no longer declares its own box");
+  assert.deepEqual(declaredBox(shell, TOUCH_TARGET_MIN), { width: null, height: TOUCH_TARGET_MIN });
+  const heights = [...read("components/MenuButton.tsx").matchAll(/\b(?:sm|md): \{ h: (\d+)/g)].map(([, h]) => Number(h));
+  assert.deepEqual(heights, [48, 56], "the two heights a key is drawn at");
 });
 
 test("a box has to clear the floor in both dimensions, and only its own", () => {
@@ -456,18 +446,17 @@ test("a second control in a classified file is not absorbed by its entry", () =>
   assert.equal(after, before + 1, "the scan counts nodes, so an extra one cannot hide behind an entry");
 });
 
-// Measured on web by tests/e2e/tapTargetsVotes.spec.ts; this pins that each vote takes the growth.
-test("the votes grow their own box to the floor rather than borrow hitSlop", () => {
+// Measured on web by tests/e2e/tapTargetsVotes.spec.ts; this pins that the vote takes the growth.
+test("the vote grows its own box to the floor rather than borrow hitSlop", () => {
   const source = read("components/table/notices/netNotes.tsx");
   assert.doesNotMatch(source, /hitSlop=/,"react-native-web ignores hitSlop on a Pressable");
-  assert.match(source, /style=\{pressDim\(reach\("roundVote", scale\)\)\}/);
-  assert.match(source, /style=\{pressDim\(reach\("endMatchVote", scale\)\)\}/);
+  assert.match(source, /testID="end-match-vote"[^>]*style=\{\{ height: physicalTouchTarget\(s\) \}\}/);
 });
 
-test("an invite row is a touch target in both orientations", () => {
-  const source = read("app/(online)/room.tsx");
-  assert.match(source, /const ROW_H = TOUCH_TARGET_MIN;/);
-  assert.match(source, /inviteStyles\.row,\s*\{ height: ROW_H \}/);
+test("the key under a friend's figure is a touch target", () => {
+  const source = read("components/FriendFigure.tsx");
+  assert.match(source, /<SlabKey [^>]*style=\{styles\.key\}/);
+  assert.match(read("components/parts/Slab.tsx"), /key: \{ minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN \}/);
 });
 
 // The settings sheet's exit, the rail's knobs and PASSA and GIOCA are rendered at their model's

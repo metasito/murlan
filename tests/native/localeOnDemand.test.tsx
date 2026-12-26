@@ -1,0 +1,141 @@
+// The language a web page is still downloading: what stands on screen meanwhile, and when the download fails.
+import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import React from 'react';
+import { Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, render, screen } from '@testing-library/react-native';
+import { LOCALE_KEY } from '@/lib/storageKeys';
+import { it as italian } from '@/locales/it';
+import { sq as albanian } from '@/locales/sq';
+
+type Asked = { arrive: () => void; fail: () => void };
+const mockAsked: Partial<Record<'it' | 'sq', Asked>> = {};
+const WORDS = { it: italian, sq: albanian };
+
+jest.mock('@/shared/catalogs', () => {
+  const { en } = jest.requireActual<typeof import('@/locales/en')>('@/locales/en');
+  const catalogs: Record<string, unknown> = { en };
+  return {
+    catalogs,
+    loadCatalog: (locale: 'it' | 'sq') =>
+      catalogs[locale] || (locale as string) === 'en'
+        ? null
+        : new Promise<void>((resolve, reject) => {
+            mockAsked[locale] = {
+              arrive: () => {
+                catalogs[locale] = mockWords()[locale];
+                resolve();
+              },
+              fail: () => reject(new Error('no line')),
+            };
+          }),
+  };
+});
+const mockWords = () => WORDS;
+
+const open = async () => {
+  let i18n!: typeof import('@/lib/i18n');
+  jest.isolateModules(() => {
+    // One React and one storage on both sides of the fresh module.
+    jest.doMock('react', () => React);
+    jest.doMock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: AsyncStorage }));
+    i18n = require('@/lib/i18n');
+  });
+  function Word() {
+    const { t, locale } = i18n.useTranslation();
+    return <Text>{`${locale}:${t('common.save')}`}</Text>;
+  }
+  await render(<Word />);
+  return i18n;
+};
+
+beforeEach(async () => {
+  jest.useFakeTimers();
+  delete mockAsked.it;
+  delete mockAsked.sq;
+  await AsyncStorage.clear();
+});
+afterEach(() => void jest.useRealTimers());
+
+const started = async (i18n: typeof import('@/lib/i18n'), saved: string) => {
+  await AsyncStorage.setItem(LOCALE_KEY, saved);
+  let ready = false;
+  await act(async () => void i18n.initLocale().then(() => (ready = true)));
+  return () => ready;
+};
+
+test('a new language replaces the old one whole, once its words are here', async () => {
+  const i18n = await open();
+  await act(async () => void i18n.setLocale('it'));
+  expect(mockAsked.it).toBeDefined();
+  expect(screen.getByText('en:Save')).toBeTruthy();
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBeNull();
+  await act(async () => mockAsked.it!.arrive());
+  expect(screen.getByText('it:Salva')).toBeTruthy();
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBe('it');
+});
+
+test('a language that cannot be fetched is refused, and the old one stays', async () => {
+  const i18n = await open();
+  let refused: unknown;
+  await act(async () => void i18n.setLocale('it').catch((error: unknown) => (refused = error)));
+  await act(async () => mockAsked.it!.fail());
+  expect(refused).toBeInstanceOf(Error);
+  expect(screen.getByText('en:Save')).toBeTruthy();
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBeNull();
+});
+
+test('of two chosen in a row the last wins, whichever arrives first', async () => {
+  const i18n = await open();
+  await act(async () => void i18n.setLocale('it'));
+  await act(async () => void i18n.setLocale('sq'));
+  await act(async () => mockAsked.sq!.arrive());
+  await act(async () => mockAsked.it!.arrive());
+  expect(i18n.getLocale()).toBe('sq');
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBe('sq');
+});
+
+test('the first screen waits for the saved language', async () => {
+  const i18n = await open();
+  const ready = await started(i18n, 'it');
+  await act(async () => jest.advanceTimersByTime(3_900));
+  expect(ready()).toBe(false);
+  await act(async () => mockAsked.it!.arrive());
+  expect(ready()).toBe(true);
+  expect(screen.getByText('it:Salva')).toBeTruthy();
+});
+
+test('past four seconds it opens in English and turns when the words come, after a failure too', async () => {
+  const i18n = await open();
+  const ready = await started(i18n, 'sq');
+  await act(async () => mockAsked.sq!.fail());
+  await act(async () => jest.advanceTimersByTime(4_000));
+  expect(ready()).toBe(true);
+  expect(screen.getByText('en:Save')).toBeTruthy();
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBe('sq');
+  await act(async () => mockAsked.sq!.arrive());
+  expect(i18n.getLocale()).toBe('sq');
+});
+
+test.each(['before', 'after'])('a failed choice leaves the saved language to come, arrived %s the failure', async (when) => {
+  const i18n = await open();
+  await started(i18n, 'it');
+  await act(async () => jest.advanceTimersByTime(4_000));
+  await act(async () => void i18n.setLocale('sq').catch(() => {}));
+  if (when === 'before') await act(async () => mockAsked.it!.arrive());
+  expect(screen.getByText('en:Save')).toBeTruthy();
+  await act(async () => mockAsked.sq!.fail());
+  if (when === 'after') await act(async () => mockAsked.it!.arrive());
+  expect(screen.getByText('it:Salva')).toBeTruthy();
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBe('it');
+});
+
+test('a player who chooses English while it is on its way keeps English', async () => {
+  const i18n = await open();
+  await started(i18n, 'it');
+  await act(async () => jest.advanceTimersByTime(4_000));
+  await act(async () => i18n.setLocale('en'));
+  await act(async () => mockAsked.it!.arrive());
+  expect(screen.getByText('en:Save')).toBeTruthy();
+  expect(await AsyncStorage.getItem(LOCALE_KEY)).toBe('en');
+});

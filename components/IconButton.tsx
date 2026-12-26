@@ -4,12 +4,15 @@
 // react-native-web reads `hitSlop` on nothing but the legacy Touchable — on
 // the shipped platform the box is all there is.
 import React from "react";
-import { Pressable, StyleSheet } from "react-native";
 import type { StyleProp, ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Colors, IconSize, type IconStep, Opacity, pressDim, TOUCH_TARGET_MIN } from "@/lib/theme";
-import { a11yHidden, a11yState } from "@/lib/a11y";
-import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
+import { SlabKey } from "@/components/parts/Slab";
+import { Enamel, IconSize, type IconStep } from "@/lib/theme";
+import { a11yHidden } from "@/lib/a11y";
+import type { TapHaptic } from "@/lib/device/feedback";
+
+/** The slab that shows, inside its 44 pt target. */
+export const ICON_PLATE = 36;
 
 /**
  * `name` is a prop, and the icon subset resolver follows a prop back to its
@@ -22,8 +25,9 @@ export function IconButton({
   label,
   onPress,
   disabled = false,
-  size = "l",
-  color = Colors.accentText,
+  size = "m",
+  gold = false,
+  color = gold ? Enamel.gold.ink : Enamel.slab.ink,
   style,
   testID,
   haptic = "light",
@@ -34,33 +38,16 @@ export function IconButton({
   onPress: () => void;
   disabled?: boolean;
   size?: IconStep;
+  /** The one key its row is about. */
+  gold?: boolean;
   color?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   haptic?: TapHaptic;
 }) {
   return (
-    <Pressable
-      onPress={() => {
-        uiFeedback(haptic);
-        onPress();
-      }}
-      disabled={disabled}
-      style={pressDim(styles.box, style, disabled && { opacity: Opacity.disabled })}
-      accessibilityLabel={label}
-      testID={testID}
-      {...a11yState({ role: "button", disabled })}
-    >
+    <SlabKey label={label} onPress={onPress} disabled={disabled} feedback={haptic} plate={ICON_PLATE} gold={gold} testID={testID} style={style}>
       <Ionicons name={name} size={IconSize[size]} color={color} {...a11yHidden()} />
-    </Pressable>
+    </SlabKey>
   );
 }
-
-const styles = StyleSheet.create({
-  box: {
-    minWidth: TOUCH_TARGET_MIN,
-    minHeight: TOUCH_TARGET_MIN,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

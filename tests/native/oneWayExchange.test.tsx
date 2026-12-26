@@ -17,6 +17,7 @@ import { emptyRankTally } from '@/lib/game/gameEngine';
 import type { Card, GameState, Player, Rank, Suit } from '@/lib/game/gameEngine';
 import { dealEndMs } from '@/lib/timeline/dealTimeline';
 import { Motion } from '@/lib/tokens';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { activate } from './tapHelpers';
 
 const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top: 0, left: 47, right: 34, bottom: 0 } };
@@ -61,7 +62,7 @@ const counts = (s: GameState) => s.players.map((p) => p.hand.length);
 const DEAL_END = dealEndMs(counts(oneWay()), Motion.duration.reveal);
 const noop = () => {};
 
-const table = (s: GameState, opts: { viewerSeat: number; visible?: boolean; onDismiss?: () => void; onPlay?: (ids: string[]) => void }) => (
+const table = (s: GameState, opts: { viewerSeat: number; before?: GameState; visible?: boolean; onDismiss?: () => void; onPlay?: (ids: string[]) => void }) => (
   <SafeAreaProvider initialMetrics={METRICS}>
     <GameTable
       gameState={s}
@@ -73,7 +74,7 @@ const table = (s: GameState, opts: { viewerSeat: number; visible?: boolean; onDi
       exchangeAnnouncement={
         opts.visible === false
           ? undefined
-          : { visible: true, data: exchangeAnnouncementOf(null, s), onDismiss: opts.onDismiss ?? noop }
+          : { visible: true, data: exchangeAnnouncementOf(opts.before ?? null, s), onDismiss: opts.onDismiss ?? noop }
       }
     />
   </SafeAreaProvider>
@@ -84,8 +85,8 @@ const step = async (ms: number) => {
 };
 const words = (testID: string, line: string) =>
   within(screen.getByTestId(testID, { includeHiddenElements: true })).queryAllByText(line, { includeHiddenElements: true }).length;
-const pileNote = (line: string) => (screen.queryByTestId('notice-pileNote', { includeHiddenElements: true }) ? words('notice-pileNote', line) : 0);
-const turnPill = (line: string) => words('game-hud-stack', line);
+/** How often the exchange's slab on the cloth draws `line`. */
+const slab = (line: string) => (screen.queryByTestId('exchange-slab', { includeHiddenElements: true }) ? words('exchange-slab', line) : 0);
 
 describe('a one-way exchange on the table', () => {
   beforeEach(() => {
@@ -95,12 +96,12 @@ describe('a one-way exchange on the table', () => {
     jest.useRealTimers();
   });
 
-  it('draws the receive, with the card said on the label under the pile', async () => {
+  it('draws the receive, with the card said on its slab', async () => {
     const r = await render(table(oneWay(), { viewerSeat: 2 }));
     await step(DEAL_END + Motion.exchange.beat + LEG.rest + 96);
-    expect(pileNote(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
-    expect(screen.queryByTestId('notice-hudCombo', { includeHiddenElements: true })).toBeNull();
-    expect(turnPill(t('exchange.chipTitle'))).toBeGreaterThan(0);
+    expect(slab(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
+    expect(slab(t('exchange.lastGives'))).toBeGreaterThan(0);
+    expect(screen.getByLabelText(t('exchange.chipTitle'))).toBeTruthy();
     await r.unmount();
   });
 
@@ -108,15 +109,15 @@ describe('a one-way exchange on the table', () => {
     ['the winner', 0, t('exchange.chipOneWayYou')],
     ['the loser', 1, t('exchange.chipOneWay', { name: WINNER })],
     ['a seat outside the exchange', 2, t('exchange.chipOneWay', { name: WINNER })],
-  ])('says to %s that the winner has nothing to give back, on the label and the chip, once the receive is read', async (_who, viewerSeat, chip) => {
+  ])('says to %s that the winner has nothing to give back, on the slab, once the receive is read', async (_who, viewerSeat, chip) => {
     const line = t('exchange.pillNothing');
     const r = await render(table(oneWay(), { viewerSeat }));
     await step(DEAL_END + choiceOpensAt(false) - 96);
-    expect(pileNote(line)).toBe(0);
-    expect(turnPill(chip)).toBe(0);
+    expect(slab(line)).toBe(0);
+    expect(slab(chip)).toBe(0);
     await step(192);
-    expect(pileNote(line)).toBeGreaterThan(0);
-    expect(turnPill(chip)).toBeGreaterThan(0);
+    expect(slab(line)).toBeGreaterThan(0);
+    expect(slab(chip)).toBeGreaterThan(0);
     await r.unmount();
   });
 
@@ -137,9 +138,9 @@ describe('a one-way exchange on the table', () => {
       await step(wait);
       // Without a ceremony the who-starts gate holds the table first; one tap clears it.
       if (!visible) await act(async () => fireEvent.press(screen.getByTestId('start-reason-gate', { includeHiddenElements: true })));
-      await step(64);
+      await step(visible ? 64 : 200);
       await activate(screen.getAllByLabelText(cardSpokenName(LEAD, t))[0]);
-      await act(async () => fireEvent.press(screen.getByTestId('btn-gioca')));
+      await act(async () => fireEvent.press(screen.getByTestId('btn-gioca', { includeHiddenElements: true })));
       await r.unmount();
       return onPlay;
     };
@@ -147,17 +148,17 @@ describe('a one-way exchange on the table', () => {
     expect(await lead(true, DEAL_END + oneWayEndsAt(false) - 160)).not.toHaveBeenCalled();
   });
 
-  it("says why the loser leads in the who-starts panel's sub-line, for a table that rejoins or restores", async () => {
+  it("says why the loser leads under who starts, for a table that rejoins or restores", async () => {
     const r = await render(table(oneWay(), { viewerSeat: 2, visible: false }));
     await step(DEAL_END + 96);
-    expect(words('notice-whoStarts', t('gameShared.startReasonOneWaySub', { name: WINNER }))).toBeGreaterThan(0);
+    expect(words('who-starts', t('gameShared.startReasonOneWaySub', { name: WINNER }))).toBeGreaterThan(0);
     await r.unmount();
   });
 
   it('says it to the winner in the second person', async () => {
     const r = await render(table(oneWay(), { viewerSeat: 0, visible: false }));
     await step(DEAL_END + 96);
-    expect(words('notice-whoStarts', t('gameShared.startReasonOneWaySubYou'))).toBeGreaterThan(0);
+    expect(words('who-starts', t('gameShared.startReasonOneWaySubYou'))).toBeGreaterThan(0);
     await r.unmount();
   });
 });
@@ -178,8 +179,34 @@ describe('a two-way exchange on the same label and pill', () => {
       </SafeAreaProvider>
     );
     await step(dealEndMs(counts(s), Motion.duration.reveal) + Motion.exchange.beat + LEG.rest + 96);
-    expect(pileNote(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
-    expect(screen.queryByTestId('notice-hudCombo', { includeHiddenElements: true })).toBeNull();
+    expect(slab(t('exchange.pileGives', { from: LOSER, card: '2♠', to: WINNER }))).toBeGreaterThan(0);
+    await r.unmount();
+  });
+
+  it('gives the loser the turn, its words and the ring of its clock only once the card given back has been told', async () => {
+    const given: GameState = {
+      ...twoWay(),
+      currentTurnIndex: 1,
+      lastMove: { seq: 1, kind: 'giveback', seat: 0 },
+      exchangePhase: { kind: 'settled', winnerIdx: 0, loserIdx: 1, cardFromLoser: TAKEN, cardToLoser: LEAD },
+    };
+    const at = (s: GameState, visible: boolean) => table(s, { viewerSeat: 1, before: twoWay(), visible });
+    const hidden = { includeHiddenElements: true };
+    const wordShows = () => Number((getAnimatedStyle(within(screen.getByTestId('your-turn', hidden)).getByText(t('gameShared.yourTurn'), hidden).parent!) as { opacity?: number }).opacity) > 0;
+    const ringShows = () => screen.queryAllByTestId('key-clock', hidden).some((ring) => Number((getAnimatedStyle(ring) as { opacity?: number }).opacity) > 0);
+    const r = await render(at(twoWay(), true));
+    await step(DEAL_END + choiceOpensAt(false) + 96);
+    await r.rerender(at(given, true));
+    for (let ms = 0; ms < 640; ms += 64) {
+      expect(wordShows()).toBe(false);
+      expect(ringShows()).toBe(false);
+      await step(64);
+    }
+    await r.rerender(at(given, false));
+    // Who starts is said first; one tap clears it.
+    await act(async () => fireEvent.press(screen.getByTestId('start-reason-gate', hidden)));
+    await step(640);
+    expect(ringShows()).toBe(true);
     await r.unmount();
   });
 });

@@ -8,9 +8,7 @@ import type { NoticeKind } from "@/components/table/noticeModel";
 import { NoticeSource } from "@/components/table/TableNotice";
 import type { GameState } from "@/lib/game/gameEngine";
 import { Colors, FontSize, Layer, pressDim, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
-import { feltOnly, legibilityRing, pixelsPerPt } from "@/components/table/legibilityRing";
-import { benchHandles, diag } from "@/lib/diagnostics";
-import { LAMP_SIDES, annulusLuminance, type LampSide } from "@/lib/diagnostics/lampLegibility";
+import { diag } from "@/lib/diagnostics";
 import { benchTargetHost } from "@/lib/diagnostics/benchLaunch";
 import { MAX_STARTS, freshProgress, loadProgress, saveProgress } from "@/lib/diagnostics/benchProgress";
 import { recorder } from "@/lib/diagnostics/recorder";
@@ -22,16 +20,6 @@ import { probe } from "@/lib/diagnostics/probe";
 import "@/lib/diagnostics/scenarios";
 
 const COPY = { runAll: "Run all", refused: (host: string) => `Bench refused host "${host}": use the PC's dotted IPv4 address.` } as const;
-
-async function feltSample(): Promise<Record<LampSide, number>> {
-  const table = benchHandles.tableAnchors?.();
-  const pixels = await benchHandles.feltSnapshot?.();
-  if (!table || !pixels) throw new Error(`no ${table ? "felt snapshot" : "table anchors"} to sample`);
-  const perPt = pixelsPerPt(pixels, table);
-  const felt = feltOnly(pixels, table);
-  const ring = legibilityRing(table);
-  return Object.fromEntries(LAMP_SIDES.map((side) => [side, annulusLuminance(felt, table.anchors[side], perPt, ring)])) as Record<LampSide, number>;
-}
 
 const GALLERY = Object.fromEntries(Object.entries(NOTICE_GALLERY).map(([kind, fixtures]) => [kind, fixtures.map((f) => f.name)]));
 
@@ -192,7 +180,6 @@ export function BenchScreen() {
             stopJs.current = on ? startJsLag() : null;
           },
           armFrames,
-          feltSample,
           gallery: GALLERY,
           showNotice: (shot) => showNotice.current(shot),
         };

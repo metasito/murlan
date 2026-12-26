@@ -2,7 +2,7 @@
 // anyone to sign in, a press waits for the answer, and nothing moves when the answer lands.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { uniqueUsername } from "./helpers/navigation";
+import { openWay, uniqueUsername } from "./helpers/navigation";
 import { settled } from "./helpers/settle";
 import { it as copy } from "../../locales/it";
 import { Motion } from "../../lib/tokens";
@@ -12,8 +12,8 @@ const SIZES = [[568, 320], [667, 375], [844, 390], [1440, 900], [390, 844], [320
 const SETTLE_MS = 3_000;
 const ME = "**/api/auth/me";
 const byTestId = (id: string) => `[data-testid="${id}"]`;
-const STEADY = [...["home-hero", "home-mode-tile", "home-how-to-play", "home-account-settings"].map(byTestId), 'main img[src$="logo.webp"], [role="main"] img[src$="logo.webp"]'];
-const ARRIVING = ["home-account-avatar", "home-account-pair", "home-people-pair"].map(byTestId);
+const STEADY = [...["home-hero", "home-mode-tile", "home-account-settings"].map(byTestId), 'main img[src$="logo.webp"], [role="main"] img[src$="logo.webp"]'];
+const ARRIVING = ["home-account-avatar", "home-friends", "home-ranking"].map(byTestId);
 
 type Box = { id: string; x: number; y: number; right: number; bottom: number };
 
@@ -70,15 +70,17 @@ for (const signedIn of [true, false]) {
       const before = await boxesOf(page, STEADY);
       expect(before.length, `${where}: everything measured`).toBeGreaterThanOrEqual(6);
 
+      const front = page.getByTestId("home-hero");
+      await expect(front, `${where}: nobody is known, so the bots lead`).toHaveAttribute("aria-label", copy["lobby.titleVsBot"]);
+
       home.answer();
       const known = signedIn ? page.getByRole("button", { name: `${home.username}, ${copy["profile.title"]}` }) : page.getByRole("button", { name: copy["auth.tabLogin"], exact: true });
       await expect(known).toBeVisible();
       await settled(page, SETTLE_MS);
+      await expect(front, `${where}: another card came forward as the answer landed`).toHaveAttribute("aria-label", copy["lobby.titleVsBot"]);
       expect(await boxesOf(page, STEADY), `${where}: home moved when the answer landed`).toEqual(before);
 
       if (!signedIn) continue;
-      // The shortest phone scrolls its play block, and Friends and Ranking end it.
-      await page.locator(ARRIVING.join(", ")).last().scrollIntoViewIfNeeded();
       const arrived = await boxesOf(page, ARRIVING);
       const beside = await boxesOf(page, STEADY);
       expect(arrived.length, `${where}: the player's own controls arrived`).toBeGreaterThan(0);
@@ -96,13 +98,13 @@ test("a press made before the answer goes where it was asked once the answer lan
   await page.setViewportSize({ width: 844, height: 390 });
   const home = await openUnanswered(page, baseURL!, true);
   await home.open();
-  await page.getByTestId("home-hero").click();
+  await openWay(page, copy["quickmatch.title"]);
   home.answer();
   await page.getByTestId("quickmatch-modes").waitFor();
   await expect(page).toHaveURL(/\/quickmatch$/);
 
   await home.open();
-  await page.getByRole("button", { name: copy["onlineLobby.title"] }).click();
+  await openWay(page, copy["onlineLobby.title"]);
   home.answer();
   await page.getByRole("button", { name: copy["onlineLobby.createRoom"], exact: true }).waitFor();
 });
@@ -111,7 +113,7 @@ test("and leads to sign-in, with the way back, when the answer is that nobody is
   test.setTimeout(60_000);
   const home = await openUnanswered(page, baseURL!, false);
   await home.open();
-  await page.getByTestId("home-hero").click();
+  await openWay(page, copy["quickmatch.title"]);
   home.answer();
   await page.waitForURL(/\/auth\?next=.*quickmatch/);
 });
@@ -132,6 +134,8 @@ test("a player this device remembers gets their own home at once, however slow t
   await page.route(ME, async (route) => { await held; await route.continue(); });
   await page.reload();
   await nameplate.waitFor();
+  const front = page.getByTestId("home-hero");
+  await expect(front, "a player it remembers meets somebody else's home").toHaveAttribute("aria-label", copy["quickmatch.title"]);
   // fixed wait on purpose: how long home stood unanswered is what is under test
   await page.waitForTimeout(2 * Motion.duration.reveal);
   await expect(page.getByRole("button", { name: copy["home.customize"] }), "the signed-in home has no Customise").toHaveCount(0);
@@ -139,4 +143,5 @@ test("a player this device remembers gets their own home at once, however slow t
   answered();
   await settled(page, SETTLE_MS);
   expect(await boxesOf(page, STEADY)).toEqual(before);
+  await expect(front).toHaveAttribute("aria-label", copy["quickmatch.title"]);
 });

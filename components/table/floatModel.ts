@@ -2,12 +2,17 @@
 
 import type { TFn } from "@/lib/i18n";
 import type { NotificationType } from "@/context/NotificationContext";
+import { Reading } from "../../lib/tokens.ts";
 
 /** A notification the table says itself: its type's glyph and tone, its title before its words, and how long it is read. */
-export type FloatNote = { type: NotificationType; title: string; hold: number };
+/** `title` is null where it would only say that this is a notice, or what the words say too. */
+export type FloatNote = { type: NotificationType; title: string | null; hold: number };
 
-/** `live` while the state that raised it stands: the region's text goes with it, so the next float is a change. */
-export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast" | "note"; text: string; live: boolean; note?: FloatNote };
+/**
+ * `live` while the state that raised it stands: the region's text goes with it, so the next float is a change.
+ * A refusal stands in the place of the table's sentence, or of the turn, until it is `over`.
+ */
+export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast" | "note"; text: string; live: boolean; note?: FloatNote; over?: boolean };
 
 /** What changed under the float in one commit; a field is absent when its input did not change. */
 export type FloatInput = {
@@ -34,6 +39,13 @@ export const raised = (standing: Float | null, kind: Float["kind"], text: string
   live,
 });
 
+const REFUSAL_MS = { least: 1200, letter: 60, most: Reading.notice };
+/** How long a refusal is read: longer for longer words. */
+export const refusalMs = (text: string) => Math.min(REFUSAL_MS.most, REFUSAL_MS.least + REFUSAL_MS.letter * text.length);
+
+/** Whether a refusal still stands where the table's own words do. */
+export const refuses = (float: Float | null) => float?.kind === "reject" && !float.over;
+
 export const floatLabels = (t: TFn) => ({ passed: t("gameShared.passedLabel"), autoPass: t("game.autoPassTitle") });
 
 export function nextFloat(
@@ -43,7 +55,7 @@ export function nextFloat(
 ): Float | null {
   let float = prev;
   if (input.viewerPassed) float = raised(float, "pass", labels.passed, !input.withdrawn);
-  else if (input.viewerPassed === false && float?.live) float = { ...float, live: false };
+  else if (input.viewerPassed === false && float?.live) float = { ...float, live: false, ...(float.kind === "reject" && { over: true }) };
   if (input.error) float = raised(float, "toast", input.error.text, !input.withdrawn);
   else if (input.error === null && float?.kind === "toast" && float.live) float = { ...float, live: false };
   if (input.note) {

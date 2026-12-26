@@ -39,7 +39,7 @@ async function mount() {
   return { ...view, land };
 }
 
-describe("the E2E trace records a shake's moment only when the shake fires", () => {
+describe("the E2E trace records a dip's moment only when the table dips", () => {
   beforeEach(() => {
     mockTraceOnset.mockClear();
     jest.useFakeTimers();
@@ -64,10 +64,10 @@ describe("the E2E trace records a shake's moment only when the shake fires", () 
     await unmount();
   });
 
-  it("records nothing for a tier that carries no shake", async () => {
+  it("records a small landing's, which is felt too", async () => {
     const { land, unmount } = await mount();
-    await land("ordinary");
-    expect(momentOnsets()).toEqual([]);
+    await land("single");
+    expect(momentOnsets()).toEqual([["moment", "single"]]);
     await unmount();
   });
 });

@@ -34,22 +34,32 @@ export function over(base: string, top: string, alpha: number): string {
 
 const GOLD = '#C9A84C';
 const PEWTER = '#BFC3C8';
-const SURFACE = '#0E2920';
+const BRIGHT = '#FFD21E';
+const BRIGHT_LIT = '#FFE27A';
+const BRIGHT_SIDE = '#B98600';
+const ON_BRIGHT = '#0C0C10';
+const IVORY = '#F6F2EC';
+const INK = '#12131B';
+/** The chosen one of several: gold is kept for what to do now. */
+const CHOSEN = '#F8F4EA';
+const SURFACE = '#1D1F2C';
 const SUCCESS = '#4CAF50';
-const DANGER = '#C62828';
-/** The gold scale's chip step, which the selected state lays over an opaque surface. */
+// White words clear body contrast on this; on the menu's own red (`Menu.mark`) they do not.
+const DANGER = '#D9281F';
+/** What the selected state lays over an opaque surface, and the gold scale's chip step. */
 const GOLD_MUTED_ALPHA = 0.15;
+const light = (alpha: number) => withAlpha('#FFFFFF', alpha);
 
 // The gold, felt and copper names are the table's alone: every other call site takes a role from `Colors`.
 const Palette = {
-  bg:           '#031008',
+  bg:           '#0B1030',
   // `bg` at zero alpha, for the clear end of a fade over it. Spelt out rather
   // than 'transparent': a gradient blends its stops non-premultiplied, so a
   // stop of another hue reads as grey at half strength (see `clear`, below).
-  bgClear:      'rgba(3,16,8,0)',
-  bgCard:       '#0A1F18',
+  bgClear:      'rgba(11,16,48,0)',
+  bgCard:       INK,
   bgSurface:    SURFACE,
-  bgElevated:   '#142E24',
+  bgElevated:   '#2A2D3D',
 
   felt:         '#0B3B25',
   feltDark:     '#082B1A',
@@ -59,7 +69,6 @@ const Palette = {
   // The lit end of the gold: what the lamp leaves on a gold surface that is
   // currently the table's own subject — the seat on move, the turn chip, GIOCA.
   goldLit:      '#F3E0A6',
-  goldLitEdge:  'rgba(243,224,166,0.8)', // the lit turn pill's border
   goldLitDisc:  'rgba(243,224,166,0.7)', // a lit disc's border: the seat on move, a notice's disc
   // A loss that is not an error: the match board's falling rating. Red would read as alarm on the felt.
   copper:       '#E0A47A',
@@ -74,10 +83,10 @@ const Palette = {
 
   // WCAG ratios are enforced by tests/ui-rules/contrast.test.ts against bg, bgCard and felt.
   white:        '#FFFFFF',
-  text:         '#F0EAD6',
+  text:         IVORY,
   textPrimary:  '#FFFFFF',
-  textSecondary:'rgba(240,234,214,0.75)',
-  textMuted:    'rgba(240,234,214,0.58)',
+  textSecondary: withAlpha(IVORY, 0.88),
+  textMuted:    withAlpha(IVORY, 0.76),
 
   // The one green: online, success, verified.
   success:      SUCCESS,
@@ -86,7 +95,7 @@ const Palette = {
   info:         '#6b8ef5',
   // Alarm: error state and destructive action. Pick by role, not by eye.
   danger:       DANGER,                       // fills, borders, icons, text at the large-text bar; white on it reads as body text
-  dangerDim:    '#E8857E',                    // the same alarm below that bar
+  dangerDim:    '#FF9089',                    // the same alarm below that bar
   dangerScrim:  withAlpha(DANGER, 0.92),      // the lobby's error banner
   redMuted:     withAlpha(DANGER, 0.15),      // the error box's wash, bordered by dangerDim
   // The lantern mockup's #turn.ok and #turn.bad: the turn pill carrying the connection, and `offline*`
@@ -105,9 +114,9 @@ const Palette = {
   emberCount:   '#FFB08A',
 
   // Printed-stock face: warm white in the light, cooling toward the edge.
-  cardPaper:    '#FFFDF7',
-  cardPaperMid: '#F7F4EA',
-  cardPaperEdge:'#E6E1D2',
+  cardPaper:    '#FDFAF4',
+  cardPaperMid: '#FAF7F0',
+  cardPaperEdge:'#EAE6DC',
   // Engraved line work on the face — neutral, so it never fights the suit colour.
   cardInk:      '#26323C',
   cardEdge:     'rgba(90,78,52,0.45)',
@@ -128,29 +137,12 @@ const Palette = {
   // What a shadow is cast in. `Shadow.*` (lib/theme.ts) is the same colour
   // pre-applied; this is for the shadows whose radius scales with the card.
   shadow:       '#000000',
-  border:       'rgba(240,234,214,0.1)',
-  borderStrong: 'rgba(240,234,214,0.2)',
-  // The chips over the felt. The prototype gets away with rgba(3,14,9,.55)
-  // because it also carries `backdrop-filter: blur(6px)`, which React Native
-  // has no equivalent for on any platform — without the blur behind it the
-  // sheerer fill drops the chip's own label under 4.5:1 on the felt's lit
-  // stop (tests/ui-rules/contrast.test.ts). The extra opacity buys back what the blur
-  // was doing.
-  chipFill:     'rgba(3,14,9,0.72)',
-  scorePillTop: 'rgba(18,36,26,0.95)',
-  scorePillFoot:'rgba(3,14,9,0.93)',
-  track:        'rgba(240,234,214,0.08)', // an empty progress line
+  border:       light(0.12),
+  borderStrong: light(0.22),
+  track:        light(0.12), // an empty progress line
   badgeInk:     '#241A06',                // text on a gold badge
-  // A seat is a chip on the cloth, and its own dark disc rather than a patch of
-  // the felt behind it — a seat that took the felt's colour disappeared into it
-  // wherever the lamp happened to be standing. Lit corner first.
-  seatDisc:     '#12402A',
-  seatDiscDeep: '#061C12',
-  // The count badge on the disc's foot: darker than any felt, so the digit
-  // reads the same wherever the lamp is.
-  seatBadge:    '#03110A',
-  overlay:      'rgba(6,20,16,0.85)',
-  overlayStrong:'rgba(3,16,8,0.90)',
+  overlay:      'rgba(4,3,8,0.62)',
+  overlayStrong:'rgba(4,6,20,0.9)',
 
   // Bomb and royal-straight emphasis. Deliberately outside the danger family:
   // these mark a dramatic play, not an error.
@@ -162,78 +154,83 @@ const Palette = {
   podiumBronze: '#CD7F32',
 };
 
-const PANEL_LIT = '#0F4A30';
+const PANEL_LIT = '#1C1E2B';
 
 export const Colors = {
   ...Palette,
 
   // The screen's main action, and what is drawn on it.
-  action:       Palette.gold,
-  actionLit:    Palette.goldLight,
-  actionSide:   Palette.goldDark,
-  actionDeep:   Palette.goldDim,
-  actionInk:    Palette.bg,
-  iconInk:      Palette.bgCard, // two icons drawn a shade off the ink beside them, on the action and on a mark
+  action:       BRIGHT,
+  actionLit:    '#FFF0AE',
+  actionSide:   BRIGHT_SIDE,
+  actionInk:    ON_BRIGHT,
+  iconInk:      INK, // two icons drawn a shade off the ink beside them, on the action and on a mark
 
   // What is chosen or switched on.
-  chosen:       Palette.gold,
-  chosenInk:    Palette.gold,
-  chosenInkBright: Palette.goldLight,
-  chosenInkFaint: Palette.goldBorder,
-  chosenKnob:   Palette.white,
-  knob:         Palette.goldLit,   // a slider's
-  scrubKnob:    Palette.goldLight, // the replay's
+  chosen:       CHOSEN,
+  scrubKnob:    BRIGHT_LIT, // the replay's
 
-  // Anything else that is pressed. A secondary button is only an outline.
+  // Anything else that is pressed.
   control:      SURFACE,
-  controlWash:  Palette.goldGhost,
-  controlTint:  Palette.goldMuted,
-  controlTrack: Palette.bgElevated,
-  controlInk:   Palette.gold,
-  controlOutline: Palette.gold,
-  controlOutlinePressed: Palette.goldLight,
-  controlEdge:  Palette.goldBorder,
-  controlEdgeSoft: Palette.goldSoft,
-  controlEdgePressed: Palette.goldStrong,
-  focusRing:    Palette.gold,
+  controlInk:   IVORY,
+  focusRing:    BRIGHT,
 
   // Words, numbers and glyphs on a screen or a panel, never on a control or a chosen fill.
-  accentText:   Palette.gold,
-  accentTextBright: Palette.goldLight,
-  headingText:  Palette.gold,
+  accentText:   BRIGHT,
+  accentTextBright: BRIGHT_LIT,
+  headingText:  IVORY,
   loss:         Palette.copper,
 
   // A solid spot that is neither an action nor a choice: a count, a win, progress.
-  mark:         Palette.gold,
-  markInk:      Palette.bg,
+  mark:         BRIGHT,
 
-  fill:         Palette.goldGhost,
-  fillStrong:   Palette.goldMuted,
-  edgeFaint:    Palette.goldMuted,
-  edgeSoft:     Palette.goldSoft,
-  edge:         Palette.goldBorder,
-  edgeStrong:   Palette.goldStrong,
+  fill:         light(0.05),
+  fillStrong:   light(0.1),
+  edgeSoft:     light(0.13),
+  edge:         light(0.18),
 
   dangerInk:    Palette.white,
   dangerFill:   Palette.redMuted,
 
   panelLit:     PANEL_LIT,
-  panel:        Palette.felt,
-  panelFoot:    Palette.feltDark,
-  backdropFoot: Palette.feltDark,
-  backdropFootClear: withAlpha(Palette.feltDark, 0),
+  panel:        INK,
+  panelFoot:    '#0D0E15',
+  backdropFoot: '#070B24',
 
-  avatar:       Palette.felt,
-  avatarInk:    Palette.gold,
-
-  // A card back where no art is drawn: under the art while it loads, and the home screen's cards.
-  cardBackLit:  PANEL_LIT,
-  cardBack:     Palette.felt,
-  cardBackInk:  Palette.gold,
-  cardBackEdge: Palette.goldDark,
 };
 
 export const Pewter = PEWTER;
+
+/** The rounded table's own colours: its top row, seats, keys, and the light that says whose turn it is. */
+export const TableLook = {
+  ink: '#12131B',
+  inkEdge: 'rgba(255,255,255,0.13)',
+  ivory: '#F6F2EC',
+  onIvory: '#0C0C10',
+  gold: '#FFD21E',
+  goldSide: '#B98600',
+  red: '#EE2A1F',
+  /** Words beside the main ones: a pass, the points' target. */
+  quiet: '#C9D4F5',
+  medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
+  shade: 'rgba(0,2,20,0.35)',
+  /** What lies over a figure that is out of the trick, and how much of it. */
+  out: { tint: '#24262C', of: 0.34, waits: 0.14 },
+  /** Over the hand while there is nothing to do with it. */
+  unlit: 'rgba(0,0,0,0.08)',
+  /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
+  lamp: '#FFF1D6',
+} as const;
+
+/** The medals a player's figure may stand out of (components/figureModel.ts), each from its lit top to its foot. */
+export const FigureMedals = [
+  TableLook.medal.right,
+  TableLook.medal.top,
+  TableLook.medal.left,
+  ['#A68BF0', '#4C3399'],
+  ['#FF8E72', '#A33A24'],
+  ['#7FBDF5', '#23609C'],
+] as const;
 
 /** A podium medal's metal, struck round its `podium*` colour: the lit edge, the shade, the bezel's foot and the engraved trophy. */
 export const PodiumMetal = {
@@ -243,52 +240,23 @@ export const PodiumMetal = {
 } as const;
 
 /** A team's colour, the same on every screen. */
-export const TeamColor = { A: Colors.gold, B: Pewter } as const;
+export const TeamColor = { A: Colors.mark, B: Pewter } as const;
 export type Team = keyof typeof TeamColor;
 /** A team ring's stroke, in the unit of whatever draws it. */
 export const TEAM_RING = 1.5;
 
-/**
- * The selected state of a chip, a segment or a picker tile. Opaque, so it reads the same on the
- * bare backdrop and on a card: a translucent gold took on whatever was behind it.
- */
-export const Selected = {
-  borderWidth: 1,
-  borderColor: Colors.chosen,
-  backgroundColor: over(Colors.control, Colors.chosen, GOLD_MUTED_ALPHA),
-} as const satisfies ViewStyle;
-
 // Black washes for depth and modal backdrops.
 export const Scrim = {
-  subtle: 'rgba(0,0,0,0.1)',
-  soft:   'rgba(0,0,0,0.22)',
   medium: 'rgba(0,0,0,0.35)',
-  heavy:  'rgba(0,0,0,0.6)',
   // For a wash animated by opacity: the view's opacity is then the darkness.
   solid:  'rgba(0,0,0,1)',
 } as const;
 
 // White lifts on dark surfaces: inner edges, glass highlights.
 export const Highlight = {
-  faint: 'rgba(255,255,255,0.03)',
   soft:  'rgba(255,255,255,0.06)',
   clear: 'rgba(255,255,255,0.12)',
 } as const;
-
-/**
- * One hairline of light along a surface's top edge: the cue that it has a
- * thickness and is facing up. The inset and the tint are the only things a
- * caller varies — a card is inset by a proportion of its own width, a panel by
- * a fixed gutter.
- */
-export const TopEdgeLight: ViewStyle = {
-  position: "absolute",
-  top: 0,
-  left: "12%",
-  right: "12%",
-  height: 1,
-  backgroundColor: Highlight.clear,
-};
 
 // Card face, lit from the top-left corner. Order is the gradient order.
 export const CardFaceGradient = [
@@ -297,103 +265,56 @@ export const CardFaceGradient = [
   Colors.cardPaperEdge,
 ] as const;
 
-// The Lantern Table mockup's `gloss()`, in design points at reach 1 (components/table/cardGloss.ts).
-export const CardGloss = {
-  falloff: 440,
-  squash: 1.2,
-  spot: { radius: 85, color: '#FFF8E8', alpha: 0.3, mid: { at: 0.3, color: '#FFF4DE', alpha: 0.1 } },
-  streak: { color: '#FFF6E4', reach: 260, travel: 0.7, width: 0.2, alpha: { floor: 0.05, lit: 0.22 } },
-  // The materials mockup's `drawBack` glint, over a back's foil ink only (`foilGlint`).
-  foil: { gold: '#FFEEBE', silver: '#E8F0FF', reach: 260, travel: 0.75, width: 0.42, alpha: { edge: 0.1, floor: 0.3, lit: 0.7 } },
-} as const;
-
-// A round's outcome on the felt: the mockup's `burstMotes`, `mwin` and `mlose` (#1469).
+// The won round's top card: the card-glow mockup's `.card.hi`.
 export const RoundMoment = {
-  golds: ['#FFE2A8', '#E9C46A', '#FFF6D8'],
-  motes: { won: 46, lost: 20 },
-  lostScale: 0.7,
-  ringPt: 14,
-  speed: [30, 150],
-  lifeSec: [0.9, 1.8],
-  size: [0.6, 1.8],
-  glow: 5,
-  // The won round's top card: the card-glow mockup's `.card.hi`.
   litRingPt: 2,
   litGlowPt: 22,
-  lostLevel: 0.8,
-  lostLevelRate: 5,
-  releaseRate: 3,
 } as const;
 
-// A won match's gold through the lamp's cone, in RoundMoment's golds: the mockup's `coneRain` (#1423).
-export const ConeRain = {
-  motes: 60,
-  overMs: 1200,
-  above: [40, 130],
-  halfWidth: 130,
-  vx: 8,
-  vy: [30, 70],
-  g: 12,
-  drag: 0.99,
-  lifeSec: [1.3, 2],
-  size: [0.8, 1.8],
-} as const;
-
-// What a card landing throws up off the felt: the mockup's `landDust` (#1242).
-export const Dust = {
-  mote: '#FFE2A8',
-  puff: 'rgba(230,215,180,0.1)',
-  moteLifeSec: [0.5, 1.1],
-  puffLifeSec: [0.7, 1.1],
-  speckLifeSec: [0.4, 0.8],
-} as const;
-
-// The turn hand-off: the mockup's `ember` along the rim, and its `.ring` transition, the outgoing
-// clock out before the incoming in, at once under reduced motion (#1264).
+// The turn hand-off: the mockup's `.ring` transition, the outgoing clock out before the incoming in, at
+// once under reduced motion (#1264).
 export const Handoff = {
-  emberHead: '#FFF1C8',
-  emberTrail: '#FFD27A',
-  emberMs: 380,
-  headLifeSec: 0.05,
-  trailLifeSec: [0.25, 0.4],
   clockOutMs: 100,
   clockInMs: 100,
 } as const;
 
 // The bomb's beat after its landing: the mockup's `bombFx` and `flash` (#1263).
 export const BombFx = {
-  delayMs: 90,
-  sparks: ['#FFD27A', '#FFB347', '#FFF1C8'],
-  sparkSizes: [1, 1.8, 2.8],
-  sparkLifeSec: [0.5, 1.2],
-  ember: '#FF9A4A',
-  emberLifeSec: [1.5, 2.6],
-  flash: 'rgba(255,222,150,0.5)',
+  /** The cloth lit from under the cards, and nothing of it past `reach`: shares of the way to the farthest corner. */
+  flash: { core: 0.85, bloom: 0.36, bloomAt: 0.2, reach: 0.5 },
   flashMs: 280,
+  /** The least between two flashes, for a player light can hurt. */
   flashGapMs: 1000,
-  asidePt: 6,
-  asideMs: 170,
+  pieceCount: 16,
+  /** Their radii; one in every `nearEvery` comes up toward the eye, growing by `nearGrow` a second. */
+  pieceSizes: [8, 13],
+  nearEvery: 4,
+  nearGrow: 16,
+  pieceLifeSec: [0.8, 1.25],
 } as const;
 
-// The table at rest: the mockup's `drawAir` (#1261). A mote's alpha is its light's.
-export const RestAir = {
-  mote: '#FFE4AA',
-  moth: 'rgba(232,214,176,0.9)',
-  mothShadow: 'rgba(0,0,0,0.28)',
-  /** The shadow's blur, its standard deviation in design px: a moth under a lamp casts a penumbra, never a cut-out (CSS `blur()` and Skia's sigma alike). */
-  mothShadowBlur: 6,
+/** A royal straight's own suit: `deep` in the cloth, `piece` as it flies. */
+const ROYAL_SUITS = {
+  spades: { deep: '#17181F', piece: '#2B2E3A' },
+  hearts: { deep: '#C0140C', piece: '#EE2A1F' },
+  clubs: { deep: '#17181F', piece: '#2B2E3A' },
+  diamonds: { deep: '#C0140C', piece: '#EE2A1F' },
 } as const;
+/** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
+export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], gold: '#FFC31F', suits: ROYAL_SUITS } as const;
 
-// The beaten play under the new one: the lantern mockup's `.grp.prev`; `shade` over each card is its `brightness(.6)` (D4 #5).
-export const Beaten = {
-  rotateDeg: -7,
-  drop: 9,
-  shade: 'rgba(0,0,0,0.16)',
+/** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
+export const SuitPieces = {
+  thrown: 26,
+  falling: 44,
+  overSec: 1.1,
+  size: [8, 15],
+  colours: ['#FFC31F', '#FFFFFF', '#FF4B32'],
 } as const;
 
 // A seat down to its last card: the lantern mockup's `.badge.last` (#1259 D4 #4).
 export const LastCard = {
-  fill: '#9E1F26',
+  fill: Colors.danger,
   edge: '#FFB3A0',
   ink:  '#FFFFFF',
   glow: '#FF5A46',
@@ -406,122 +327,85 @@ export const CardShadow = {
   cast: { blur: 3.5, alpha: 0.5 },
   contact: { y: 0.5, blur: 1 },
   alpha: { face: 0.3, back: 0.35, fan: 0.35 },
-  fall: { x: 78, y: 90, drop: 1 },
+  fall: { drop: 1 },
   lifted: { y: 4, blur: 8, alpha: 0.3 },
+  held: { x: -3, y: 1, blur: 7, alpha: 0.34 },
 } as const;
 
 // Design gate G1 (#1259 plan 4), tests/e2e/fixtures/card-glow: under a selected hand card and the going-out catch.
 export const CardGlow = { color: '#FFD27A', alpha: 0.7, blur: 18 } as const;
 
 // What a table notice paints, by shape and tone (components/table/TableNotice.tsx,
-// its one reader). Edges map the mockup's onto the gold scale (#1259 Q4); the lit edge is `goldLitEdge`.
+// its one reader).
 export const NoticePalette = {
   pill: {
-    neutral: { fill: Colors.chipFill, edge: Colors.goldBorder, ink: Colors.textSecondary, strong: Colors.gold, warn: Colors.dangerDim, dot: { color: Colors.gold } },
+    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.gold, dot: { color: TableLook.gold } },
     lit: {
-      fill: Colors.chipFill,
-      edge: Colors.goldLitEdge,
-      ink: Colors.goldLit,
-      strong: Colors.goldLit,
-      warn: Colors.dangerDim,
-      glow: { color: Colors.goldLit, opacity: 0.28 },
-      dot: { color: Colors.goldLit, glow: 1 },
+      fill: TableLook.ink,
+      edge: TableLook.gold,
+      ink: TableLook.gold,
+      strong: TableLook.gold,
+      dot: { color: TableLook.gold },
     },
     urgent: {
-      fill: Colors.chipFill,
+      fill: TableLook.ink,
       edge: Colors.ember,
       ink: Colors.emberLabel,
       strong: Colors.emberCount,
-      warn: Colors.emberCount,
-      glow: { color: Colors.emberGlow, opacity: 0.5 },
-      dot: { color: Colors.emberDot, glow: 1 },
+      dot: { color: Colors.emberDot },
     },
-    ok: { fill: Colors.chipFill, edge: Colors.onlineEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
-    bad: { fill: Colors.chipFill, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-    solid: { fill: Colors.danger, edge: Colors.danger, ink: Colors.white, strong: Colors.white },
-    gold: { fill: Colors.chipFill, edge: Colors.goldStrong, ink: Colors.goldLit, strong: Colors.goldLit },
+    ok: { fill: TableLook.ink, edge: Colors.onlineEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
+    bad: { fill: TableLook.ink, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
+    gold: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.gold, strong: TableLook.gold },
+  },
+  bar: {
+    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.ivory, strong: TableLook.ivory, dot: { color: TableLook.quiet } },
+    ok: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.onlineInk, strong: Colors.onlineInk, dot: { color: Colors.onlineDot } },
+    bad: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
+    quiet: { fill: 'rgba(12,13,20,0.62)', edge: Colors.bgClear, ink: '#E8ECFF', strong: '#E8ECFF' },
   },
   chip: {
-    neutral: { fill: 'rgba(3,14,9,0.85)', edge: Colors.goldBorder, ink: Colors.textSecondary, strong: Colors.textSecondary },
-    lit: { fill: Scrim.heavy, edge: Colors.goldStrong, ink: Colors.gold, strong: Colors.gold },
+    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.quiet },
+    lit: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.gold, strong: TableLook.gold },
   },
   float: {
-    neutral: { fill: Colors.chipFill, edge: Colors.goldBorder, ink: Colors.textMuted, strong: Colors.gold },
-    bad: { fill: Colors.chipFill, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
-  },
-  panel: {
-    neutral: { fill: Colors.scorePillFoot, top: Colors.scorePillTop, edge: Colors.goldStrong, ink: Colors.text, strong: Colors.goldLit, quiet: Colors.textMuted, hairline: 'rgba(243,224,166,0.1)' },
+    neutral: { fill: TableLook.ink, edge: TableLook.inkEdge, ink: TableLook.quiet, strong: TableLook.gold },
+    bad: { fill: TableLook.ink, edge: Colors.offlineEdge, ink: Colors.offlineInk, strong: Colors.offlineInk, dot: { color: Colors.offlineDot } },
   },
 } as const;
 
-// PASSA is garnet, not alarm red: GIOCA's construction — a lit top lip, a face
-// darkening downward, a seated shadow — at lower luminance with the hue pulled
-// across, and no glow. The only lit object on the table is GIOCA, and only on
-// the player's own turn, which is the whole reason red can sit beside it
-// without shouting.
-export const Garnet = {
-  lip:   '#A03B41',
-  face:  '#7C2029',
-  deep:  '#5A141C',
-  base:  '#370A11',
-  label: '#F4D5D0',
-} as const;
-
-/**
- * The gradients, together, so a drifted copy is visible as one. `menuButton`
- * and `playButton` open on different rungs of the gold scale deliberately: the
- * table's is the brighter of the two because it sits on felt, not on a menu.
- */
-export const Gradient = {
-  menuButton: [Colors.actionLit, Colors.action, Colors.actionSide],
-  menuButtonPressed: [Colors.action, Colors.actionSide, Colors.actionDeep],
-  playButton: [Colors.goldLit, Colors.gold, Colors.goldDark],
-  menuCard: [Colors.panelLit, Colors.panel, Colors.panelFoot],
-  portraitCover: [Colors.feltDark, Colors.bg],
-  garnet: [Garnet.lip, Garnet.face, Garnet.deep, Garnet.base],
-} as const;
-
-/** A button face while a finger is down, by variant: the menu's buttons and the match board's keys. */
-export const PressedFace = {
-  primary: { backgroundColor: Colors.actionSide },
-  secondary: { backgroundColor: Colors.controlTint, borderColor: Colors.controlOutlinePressed },
-  danger: { backgroundColor: Colors.dangerDim },
-  ghost: { backgroundColor: Colors.fill },
-} as const;
-
-
-// Table felts, from the cloth directly under the lamp out to the cloth at the
-// edge of its reach. Order is the falloff order, and it is a falloff rather
-// than a wash: the cloth shader (components/table/feltShader.ts) lays these
-// along the lamp's falloff, so the first stop is the cloth lit and the last is
-// the cloth barely lit.
+// Table colours, from the surface directly under the lamp out to the edge of its reach. Order is
+// the falloff order: the first stop is the surface lit and the last is the surface barely lit.
 //
 // Every alternate is at or below the green's luminance at every stop, so the
 // contrast ratios tests/ui-rules/contrast.test.ts pins against `Colors.felt` are a
-// floor for all four — pinned by tests/ui-rules/cosmetics.test.ts.
+// floor for all of them — pinned by tests/ui-rules/cosmetics.test.ts.
 export const FeltGradients = {
   verde:    ['#2E9F62', '#23854F', '#186B41', '#0F4E31', '#093320'],
-  blu:      ['#1F8A93', '#197279', '#135A60', '#0D4247', '#082C30'],
+  blu:      ['#2F55DE', '#2444C4', '#1B35A2', '#13267A', '#0C1A56'],
   bordeaux: ['#9A3A5E', '#80304E', '#66263F', '#4C1C2F', '#331320'],
+  rosso:    ['#CC4426', '#A93319', '#882611', '#641A0B', '#411006'],
   notte:    ['#566878', '#475765', '#394652', '#2B353F', '#1E252C'],
+  petrolio: ['#219482', '#197A6B', '#125F53', '#0B473E', '#062D28'],
 } as const;
 
-/** The default felt. Anything not themed by the player's choice uses this. */
-export const FeltGradient = FeltGradients.verde;
+/** Per felt: its room and its cloth in the flat, under the table's picture while it loads, and the dust a card raises off it, which is also the tint of its light. */
+export const TablePlain = {
+  verde:    { room: '#1C513A', cloth: '#1E6241', dust: '#C4E8CE' },
+  blu:      { room: '#1D2779', cloth: '#1D39B9', dust: '#C6D4FA' },
+  bordeaux: { room: '#5D1E31', cloth: '#9A1A3F', dust: '#F0CCD4' },
+  rosso:    { room: '#731608', cloth: '#9E2111', dust: '#F6D2BE' },
+  notte:    { room: '#212940', cloth: '#37455B', dust: '#CCD6E8' },
+  petrolio: { room: '#1B453C', cloth: '#106C58', dust: '#BFE9DF' },
+} as const satisfies Record<keyof typeof FeltGradients, { room: string; cloth: string; dust: string }>;
 
-// Card backs. Only three things survive at card size — the ink, the field
-// colour and how dense the lattice is — so a back is those plus a star count,
-// not a bespoke drawing. The field is card stock, not cloth: its own five-stop
-// gradient, so repainting FeltGradients can never repaint a back.
+/** Card backs: one drawing, near black, each in its own tint from the middle to the edge, with its line in its ink. */
 export const CardBacks = {
-  // The prototype's own back, and the default: a green field, so an opponent's
-  // fan still reads as cards on the far side of the table.
-  smeraldo:   { field: ['#1E6544', '#19583B', '#144B32', '#0F3E29', '#0A3120'], ink: Colors.gold, lattice: 7, starPoints: 8 },
-  oro:        { field: ['#7A5528', '#654520', '#503718', '#3B2811', '#271A0A'], ink: '#E2BE62',   lattice: 7, starPoints: 8 },
-  rubino:     { field: ['#5E1B28', '#4C1520', '#3A1018', '#2A0B11', '#1A060A'], ink: Colors.gold, lattice: 7, starPoints: 8 },
-  zaffiro:    { field: ['#1C3B63', '#172F50', '#12243E', '#0C192C', '#07101C'], ink: Pewter,      lattice: 9, starPoints: 6 },
-  // Blind embossed: the lattice and frame are pressed, not inked, and only the star is gold.
-  inchiostro: { field: ['#34302C', '#2A2623', '#201D1A', '#171513', '#0E0C0B'], ink: Colors.gold, lattice: 5, starPoints: 4, emboss: true },
+  smeraldo:   { field: ['#26453A', '#0A1611'], ink: '#FFC72C' },
+  oro:        { field: ['#4A3D24', '#181208'], ink: '#FFC72C' },
+  rubino:     { field: ['#4D222E', '#190A0F'], ink: '#FFC72C' },
+  zaffiro:    { field: ['#263459', '#0A0F20'], ink: Pewter },
+  inchiostro: { field: ['#303342', '#0F1016'], ink: '#FFC72C' },
 } as const;
 
 // Ordered by value, and only the order says so: nothing in slim, snug, cosy,
@@ -539,7 +423,6 @@ export const Spacing = {
   lg: 24,
   xl: 32,
   xxl: 40,
-  xxxl: 48,
 };
 
 // iOS HIG's 44pt floor for a touch target. react-native-web reads `hitSlop`
@@ -547,8 +430,8 @@ export const Spacing = {
 // own box is the whole target.
 export const TOUCH_TARGET_MIN = 44;
 
-/** Every menu screen's header, its hairline included: the back target and nothing more. */
-export const SCREEN_HEADER_H = TOUCH_TARGET_MIN + 1;
+/** Every menu screen's header on a phone: the back target and nothing more. */
+export const SCREEN_HEADER_H = TOUCH_TARGET_MIN;
 
 // How long a press lasts before it is a hold. react-native-gesture-handler's
 // own default, the number the thumb has learned elsewhere: shorter starts
@@ -571,6 +454,69 @@ export const pressDim =
   (...base: StyleProp<ViewStyle>[]) =>
   ({ pressed }: { pressed: boolean }): StyleProp<ViewStyle> => [...base, pressed && { opacity: Opacity.pressed }];
 
+/** The home menu's and the opening's own colours. */
+export const Menu = {
+  night:      Colors.backdropFoot,
+  words:      '#FFFFFF',
+  /** Every small note that stands on a room's floor: any less than white falls under 4.5 on two of the four. */
+  line:       '#FFFFFF',
+  shade:      '#040308',
+  mark:       '#EE2A1F',
+  /** Each way to play's room without its picture, from its lit corner to its dark one. */
+  room: {
+    online:      ['#2334AB', '#12217F'],
+    friends:     ['#9D224C', '#721232'],
+    offline:     ['#A62D21', '#771A12'],
+    passAndPlay: ['#1F6758', '#0F493C'],
+  },
+  /** How much of `shade` lies over a room behind a screen's words. */
+  quiet: 0.3,
+  /** What a screen's room looks like along its lower edge, for a list to fade into. */
+  foot: { online: '#040E3D', friends: '#2D0216', offline: '#280402', passAndPlay: '#02201C' },
+  /** How much of that lies over the whole of its cloth, where white words need it. */
+  dimmed: { online: 0, friends: 0, offline: 0, passAndPlay: 0.06 },
+  /** What a control not chosen, or a field to write in, sinks into: the room or the panel under it, darker. */
+  well: 'rgba(0,0,0,0.28)',
+  wellEdge: 'rgba(255,255,255,0.16)',
+  /** A waiting card's panel, top and foot, and the brighter one set into it. */
+  panel: {
+    online:      { back: '#07134F', lit: ['#3E74FF', '#1436BE'] },
+    friends:     { back: '#3E0524', lit: ['#FF5AA6', '#AF1259'] },
+    offline:     { back: '#470D02', lit: ['#FF9638', '#CC4209'] },
+    passAndPlay: { back: '#022F2B', lit: ['#2AD3BE', '#06796D'] },
+  },
+} as const;
+
+/** What every object on a screen is made of (components/parts), each lit from above. */
+export const Enamel = {
+  slab:  { lit: '#24252B', foot: '#141519', lip: '#5A5B66', edge: '#2B2C33', side: '#060608', ink: '#FFFFFF' },
+  /** The wide slab long texts and lists stand on. */
+  ground: '#121318',
+  track: { lit: '#0B0B0E', foot: '#15161A', under: 'rgba(255,255,255,0.16)', ink: 'rgba(255,255,255,0.78)' },
+  ivory: { lit: '#FFFFFF', foot: '#EDE7DF', side: '#A8A199', ink: '#0C0C10' },
+  gold:  { face: Colors.action, side: Colors.actionSide, lip: Colors.actionLit, ink: Colors.actionInk },
+  /** Beside the gold key, the way on that is not the likelier one. */
+  quiet: { face: '#F3EEE7', side: '#A8A199', lip: '#FFFFFF', ink: '#0C0C10' },
+  red:   { face: DANGER, side: '#8F120B', lip: '#FFB9B0', ink: '#FFFFFF' },
+  /** `shut` is the word on a key the rules forbid now. */
+  off:   { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: 'rgba(255,255,255,0.55)', shut: '#7C7E88' },
+  /** A way out that gives something up, where it is not the thing to press: dark, its word red. */
+  redOff:  { face: '#24252B', side: '#0A0B10', lip: '#3A3B44', ink: '#FF6A5E' },
+  /** A figure's eyes: a bot's light through its visor, a person's are ink. */
+  eyes:  { bot: '#FFF1D6', person: '#17171C' },
+} as const;
+
+/** How dark the wall is where something is pressed into it. */
+export const SunkRoom = { rim: 'rgba(0,0,0,0.3)', window: 'rgba(0,0,0,0.14)', tray: 'rgba(0,0,0,0.2)' } as const;
+
+/** The inside of each way to play's card, from its light to its far corner: what stands under its picture. */
+export const RoomGround = {
+  online:      ['#2350EE', '#08207E'],
+  friends:     ['#D4215F', '#6A0631'],
+  offline:     ['#C62A07', '#5E0B01'],
+  passAndPlay: ['#0E8872', '#05483D'],
+} as const;
+
 /**
  * Which band a view paints in.
  *
@@ -580,23 +526,22 @@ export const pressDim =
  * views at the same number are deliberately peers.
  */
 export const Layer = {
-  /** A seat's held hand, under its own disc, name, badges and pass mark. */
-  seatHand: -1,
   felt: 0,
-  /** Dims the felt before a bomb lands, under every card. */
-  feltScrim: 1,
+  /** A seat's hand, held up before its own figure. */
+  seatHand: 1,
   table: 2,
-  /** The lamp's level over one hand, seat or pile card, face or back, and a face's lip, as the mockup's `#shade` over `#lit`. */
-  levelShade: 3,
-  /** The bomb's sparks and embers, the deal's specks and the win's motes: over every card, under the HUD, as the mockup's `#fx` over `#lit`. */
-  particles: 6,
+  /** Dust, suit pieces and a bomb's light off the cloth: out from under the cards, before the table in the tree at its own layer. */
+  particles: 2,
   moment: 10,
+  /** A won match's suit pieces: over the room the match ends in, under the board that stands in it. */
+  matchPieces: 11,
+  matchBoard: 12,
   rail: 20,
   /** Darkens the table and its HUD on iOS while the viewer's link is held, where `brightness()` cannot: over the rail, under every hint. */
   greyScrim: 25,
+  /** What the table says over its cloth once it has stopped: over the scrim, so that it alone keeps its colour. */
+  slab: 26,
   hint: 30,
-  /** The bomb's flash: over the table, its hand and chips, as the mockup's `#flash`. */
-  flash: 35,
   /**
    * The turn countdown, and nothing else. A layer that holds the table covers
    * the cards and the buttons on purpose, but a clock the seat is being charged
@@ -612,8 +557,6 @@ export const Layer = {
   banner: 9999,
   /** Above an ordinary banner: the connection itself is the news. */
   alert: 10000,
-  /** Nothing may cover this: the app has stopped and is saying so. */
-  blocking: 10001,
 };
 
 // The game table is built from fixed boxes — CARD_W/CARD_H, TOP_BAR_H, the
@@ -624,60 +567,53 @@ export const Layer = {
 export const TABLE_FONT_SCALE_MAX = 1.2;
 
 export const Radius = {
-  sm: 8, md: 12, key: 14, lg: 20, xl: 32, full: 9999,
+  sm: 8, md: 12, key: 15, lg: 20, xl: 32, full: 9999,
 };
 
+/** Every size words are set in on a menu, whatever they are fitted to (`stepDown`). Nothing that is read is set smaller than `sm`; `xs` is for a mark that is seen, a count or a badge. */
 export const FontSize = {
-  xxs: 9, xs: 11, sm: 13, md: 15, lg: 18, xl: 22, xxl: 28, hero: 36,
+  xs: 12, sm: 14, md: 16, lg: 18, xl: 22, xxl: 28, hero: 36,
 };
 
 // Ionicons strokes are 1/16 of the glyph, so the four sizes are the four stroke weights (#2243 option A).
 export const IconSize = { s: 14, m: 18, l: 24, xl: 40 } as const;
 export type IconStep = keyof typeof IconSize;
 // Illustrations the owner kept off the scale (#2243); the guard `icon-size-scale` accepts only these and IconSize.
-export const IconOversized = { replay: 28, globe: 56, globeSmall: 34 } as const;
+export const IconOversized = { replay: 28 } as const;
 
 // Weight comes from fontFamily, never fontWeight: the app bundles static font files,
 // so iOS would otherwise synthesise the weight. Loaded faces are in app/_layout.tsx.
 const Face = {
-  inter:           'Inter_400Regular',
-  rajdhaniSemiBold:'Rajdhani_600SemiBold',
-  rajdhaniBold:    'Rajdhani_700Bold',
+  tableText:  'SpecialGothic_Text',
+  tableSmall: 'SpecialGothic_Small',
+  tableBold:  'SpecialGothic_Name',
 } as const;
 
 /** `Face`'s own names are the table's alone, like the palette's gold. */
 export const Font = {
   ...Face,
-  title:           Face.rajdhaniBold,
-  name:            Face.rajdhaniSemiBold,
-  text:            Face.inter,
-  textStrong:      'Inter_500Medium',
-  small:           'Inter_600SemiBold',
+  display:    'SpecialGothic_Title',
+  title:      Face.tableBold,
+  name:       Face.tableSmall,
+  text:       Face.tableText,
+  textStrong: Face.tableText,
+  small:      Face.tableBold,
 } as const;
 
-/** Letter spacing in points, except `caps`, which is a share of the font size. */
+/** Letter spacing in points. */
 export const Tracking = {
-  /** Caps on the felt: the keys, the board, the score pill. Multiply by the font size. */
-  caps: 0.14,
-  label: 1.5,
-  title: 0.5,
-  /** A room code, and the room's own large one. */
-  code: 6,
-  codeLarge: 10,
-  /** A card's rank: two glyphs drawn together read as one number. */
-  rank: -0.5,
+  /** Caps on the felt, as a share of the font size, and a title: every word is set at its face's own spacing. */
+  caps: 0,
+  title: 0,
 } as const;
 
 export const Type = {
-  display:    { fontFamily: Font.title,      fontSize: FontSize.hero, color: Colors.text },
-  title:      { fontFamily: Font.title,      fontSize: FontSize.xxl,  color: Colors.text },
-  heading:    { fontFamily: Font.title,      fontSize: FontSize.xl,   color: Colors.text },
+  title:      { fontFamily: Font.display,      fontSize: FontSize.xxl,  color: Colors.text },
+  heading:    { fontFamily: Font.display,      fontSize: FontSize.xl,   color: Colors.text },
   subheading: { fontFamily: Font.name,       fontSize: FontSize.md,   color: Colors.textSecondary },
   body:       { fontFamily: Font.text,       fontSize: FontSize.sm,   color: Colors.textSecondary },
   bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },
   label:      { fontFamily: Font.name,       fontSize: FontSize.sm,   color: Colors.textSecondary },
-  caption:    { fontFamily: Font.text,       fontSize: FontSize.xs,   color: Colors.textMuted },
-  sectionLabel: { fontFamily: Font.name, fontSize: FontSize.sm, color: Colors.headingText, letterSpacing: Tracking.label },
   /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
   key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
@@ -710,7 +646,7 @@ export const Motion = {
     shift: 200,
     /** Something crossing the table — the card in flight. The whole feel hangs on this one. */
     travel: 260,
-    /** The escalation's own screen shake (#763): a beat longer than the throw, so the recoil outlasts the card's own landing, decaying trauma squared across the window. */
+    /** Something settling back after a beat: longer than the throw, so it outlasts the card's own landing. */
     shake: 360,
     /** Something arriving that was not there: a banner, an overlay, a hand dealt in. */
     reveal: 600,
@@ -733,7 +669,6 @@ export const Motion = {
     shift: 0,
     /** Cross-fade in place, no travel. */
     travel: 0,
-    /** No decay window to run: `traumaFor` already answers 0 trauma here. */
     shake: 0,
     /** Fade only. */
     reveal: 200,
@@ -749,19 +684,28 @@ export const Motion = {
    * predictable and must line up with its neighbours; springs drift apart
    * under load.
    */
+  /** Reanimated's own mass is 4, which would leave every one of these ringing at half its damping: each states 1. */
   spring: {
-    settle:   { damping: 10, stiffness: 200 },
-    gentle:   { damping: 10, stiffness: 180 },
-    entrance: { damping: 12, stiffness: 200 },
-    reveal:   { damping: 8,  stiffness: 150 },
+    settle:   { mass: 1, damping: 10, stiffness: 200 },
+    gentle:   { mass: 1, damping: 10, stiffness: 180 },
+    /** The home menu's hand, turned from one way to play to the next. */
+    turn:     { mass: 1, damping: 22.6, stiffness: 200 },
+    entrance: { mass: 1, damping: 12, stiffness: 200 },
+    reveal:   { mass: 1, damping: 8,  stiffness: 150 },
     // Direct manipulation: the object must arrive under the finger with no
     // visible wobble, which means critical damping — damping = 2·sqrt(stiffness)
     // at unit mass. Anything below that overshoots and rings under the finger.
-    pickup:   { damping: 37, stiffness: 340 },
+    pickup:   { mass: 1, damping: 37, stiffness: 340 },
     // Something dropped onto a surface: fast approach, one small bounce. A
     // damping ratio near 0.65 overshoots about 7% once; the second bounce is
     // half a percent, which is to say invisible.
-    land:     { damping: 21, stiffness: 260 },
+    land:     { mass: 1, damping: 21, stiffness: 260 },
+    /** The ivory key on its way along its track: no wobble. */
+    key:      { mass: 1, damping: 32, stiffness: 260 },
+    /** A pressed thing coming back up. */
+    release:  { mass: 1, damping: 24, stiffness: 520 },
+    /** A portrait dealt to its place, or making room for another. */
+    dealt:    { mass: 1, damping: 22, stiffness: 210 },
   },
   // Gap between consecutive items in a run that should read as one gesture
   // (a hand being dealt) rather than as simultaneous appearance.
@@ -769,7 +713,7 @@ export const Motion = {
     deal: 42,
   },
   /** The lantern mockup's `dealRun`: the first card's lead, each opponent slot's gap, the felt's breath, the tail past the last round. */
-  deal: { lead: 40, seat: 10, breath: 80, tail: 320 },
+  deal: { lead: 40, seat: 10, tail: 320 },
   /** The lantern mockup's `play()` (ADR-0008): per card, and between cards; catch-up is its reconnect replay. */
   throw: { card: 380, stagger: 45, catchUpCard: 200, catchUpStagger: 20 },
   /**
@@ -778,14 +722,18 @@ export const Motion = {
    * mockup parity specs hold it. Reduced motion never flies, so it has no reduced form here.
    */
   nativeThrow: { card: 480, stagger: 60 },
-  /** The bomb flare's window on a native table, a fifth longer than the mockup's 1500 ms so the shadowless bloom reads as it grew rather than flashed (device feel unmeasured). The match's 3000 ms settle and the web's 1500 are unchanged. */
-  nativeBurst: { flare: 1800 },
   /** The exchange's legs, giver → pile → receiver, and the holds between them: the owner's "Through the pile" (tests/e2e/fixtures/exchange-legs, PLAN). */
   exchange: { beat: 344, lift: 500, fly: 1000, tuck: 1000, highlight: 1500, giveWait: 420, read: 900, descend: 500 },
-  /** A notice's mark or float fading in and out, and the connection dot's blink: the lantern mockup's `passSeat`, `passYou` and `blink` (#1259 Q1). */
-  mark: { enter: 100, exit: 100, blink: 900 },
-  /** The beaten play's turn: the lantern mockup's `.grp` transition, ease-out. Off the ladder, a hair past travel; at once under reduced motion. */
-  beaten: 280,
+  /** A notice's mark or float fading in and out. */
+  mark: { enter: 100, exit: 100 },
+  /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
+  beaten: 220,
+  /** What a landing sets off (components/impact.ts): the carved suit's light, the dust, and a bomb's: the cloth dark under its fall, and its word from its lead to its end. */
+  landing: { breath: 280, groove: 480, royal: 1000, lit: 180, bombLight: 620, dark: { peak: 0.46, clears: 240 }, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
+  turnLight: 280,
+  /** The seat's light spreading as its player comes down to one card, once. */
+  lastCard: 600,
   /** The hand growing into its turn: the mockup's `.12s`. Off the ladder, a tap's length that travels; at once under reduced motion. */
   handResize: 120,
   /** The hand closing the gap a played card leaves. Off the ladder, a beat longer than travel so the eye follows it; at once under reduced motion. */
@@ -807,8 +755,6 @@ export const Reconnect = {
    * longer wait leaves Riprova only a seat already taken over.
    */
   giveUp: 15_000,
-  lamp: 0.55,
-  lampRate: 1,
 } as const;
 
 /** A round ending on the table, in ms from the landing that ends it: the lantern mockup's `payoff` (#1266). */
@@ -828,27 +774,43 @@ export const RoundEnding = {
   deal: 2500,
 } as const;
 
-/** A match ending on the table, in ms from the landing that ends it: the mockup's `payoff` with `match` (#1267). */
+/** A match ending on the table, in ms from the landing that ends it, whose last play is read for half a second first. */
 export const MatchEnding = {
-  open: 600,
-  openFor: 240,
-  gain: 800,
-  gainStep: 100,
-  popFor: 180,
-  countFor: 450,
-  rerank: 1350,
-  rerankFor: 300,
-  close: Infinity,
-  closeFor: 0,
-  glowFor: 0,
-  board: 1600,
-  boardFor: 600,
-  dim: 0.6,
-  dimFor: 400,
-  winnerBox: 2100,
-  winnerBoxFor: 300,
-  actions: 2600,
-  actionsFor: 300,
+  room: 500,
+  roomFor: 520,
+  /** From over the window, as the room comes down the same way. */
+  frame: 570,
+  frameFor: 450,
+  /** How far what drops in or is dealt goes past its place: `Motion.spring.dealt`'s. */
+  over: 1.25,
+  /** The winner smiles as the frame comes to rest, before a word is said. */
+  smile: 990,
+  title: 1020,
+  titleFor: 160,
+  /** A win's moulded words are stamped down once the frame has landed. */
+  stamp: 1020,
+  /** The list and the keys come together, after the word. */
+  row: 1060,
+  rowStep: 30,
+  rowFor: 280,
+  gain: 1110,
+  gainStep: 30,
+  countFor: 400,
+  /** The last point of the list and of the viewer's rating is counted, and the medal is down. */
+  counted: 1600,
+  actions: 1060,
+  actionsFor: 140,
+  /** The winner's one hop, and the glint that crosses their frame with it. */
+  cheer: 1200,
+  cheerFor: 560,
+  /** The gold medal begins to be pressed onto their frame. */
+  medal: 1600 - Motion.landing.word.stamp,
+  /** The viewer who lost settles beside them. */
+  beside: 1020,
+  besideFor: 400,
+  /** The rating counts up to what the match made of it. */
+  rate: 1110,
+  rateFor: 490,
 } as const;
 
 /**
@@ -859,11 +821,11 @@ export const MatchEnding = {
  * its duration — so the step's own length stands. Every other ladder step takes
  * the answer `Motion.reduced` already wrote down, which is the point: a call site
  * that decides for itself is how "reduced" came to mean a 200ms fade in one
- * screen and an instant jump in the next. `beaten`, `handResize` and `refan`, the steps off the ladder,
+ * screen and an instant jump in the next. `beaten`, `turnLight`, `handResize` and `refan`, the steps off the ladder,
  * have their reduced form (0) written here; `Motion.reduced` holds the ladder steps and `mark`.
  */
-export function motionMs(step: keyof typeof Motion.duration | "beaten" | "handResize" | "refan", reduceMotion: boolean): number {
-  if (step === "beaten" || step === "handResize" || step === "refan") return reduceMotion ? 0 : Motion[step];
+export function motionMs(step: keyof typeof Motion.duration | "beaten" | "turnLight" | "handResize" | "refan", reduceMotion: boolean): number {
+  if (step === "beaten" || step === "turnLight" || step === "handResize" || step === "refan") return reduceMotion ? 0 : Motion[step];
   if (!reduceMotion) return Motion.duration[step];
   return Motion.reduced[step] ?? Motion.duration[step];
 }
@@ -877,6 +839,8 @@ export function motionMs(step: keyof typeof Motion.duration | "beaten" | "handRe
 export const Reading = {
   /** A banner that is only news — it is read, and then it is gone. */
   notice: 4000,
+  /** The slab in a screen's head row, where it says no more than two short lines. */
+  slab: 3000,
   /** An invitation, which is acted on rather than read, so it outlasts its own sentence. */
   invite: 6000,
 } as const;
@@ -899,26 +863,12 @@ export const Hold = {
   reveal: 1500,
   /** A notice's mark or float, between its fade in and out: the lantern mockup's `passSeat` and `passYou`. */
   mark: 1000,
+  /** Two words over the table, or a figure with its new medal: a notice's time would leave them on it into the play. */
+  word: 900,
+  /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
+  glance: 420,
 } as const;
 
 /** How late a sound may still start and be heard as on time; later, it is dropped. */
 export const LATE_SOUND_MS = 45;
 
-/**
- * How hard the table shakes at each rung of the landing escalation #101
- * settled — Nijman's *trauma*, 0..1 (*Art of Screenshake*, INDIGO Classes
- * 2013). `shakeMagnitude` (components/impact.ts) reads it back as
- * trauma squared, not trauma: #772 found the talk itself hedges between
- * squaring and cubing that curve, and the owner settled this table on it —
- * raw trauma reads as the table sliding to rest rather than struck, and
- * flattens how far a bomb ought to stand above a round closing.
- *
- * The bomb outranks the round on purpose, confirmed by the owner on #101: a
- * bomb is a surprise, a round ending is expected. If the bigger event always
- * shook harder, the moment the game is actually about would be the quiet one.
- */
-export const Trauma = {
-  bomb: 0.55,
-  roundWon: 0.40,
-  matchWon: 0.50,
-} as const;

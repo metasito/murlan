@@ -26,7 +26,7 @@ for (const vp of PHONES) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await openApp(page, baseURL!);
     await page.goto(`${baseURL}/rules`);
-    await expect(page.getByText("GUIDA AL GIOCO")).toBeVisible();
+    await page.getByRole("tab", { name: italian["rules.viewQuestions"], exact: true }).click();
 
     const answers = page.locator('[data-testid^="faq-answer-"]');
     const count = await answers.count();
@@ -52,9 +52,10 @@ for (const vp of PHONES) {
 }
 
 test("a collapsed FAQ answer is taken out of the accessibility tree", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: PHONES[0].width, height: PHONES[0].height });
   await openApp(page, baseURL!);
   await page.goto(`${baseURL}/rules`);
-  await expect(page.getByText("GUIDA AL GIOCO")).toBeVisible();
+  await page.getByRole("tab", { name: italian["rules.viewQuestions"], exact: true }).click();
 
   const first = page.getByTestId("faq-answer-0");
   await expect(first).toHaveAttribute("aria-hidden", "true");
@@ -68,7 +69,7 @@ test(`the longest answer (a${longest.n}, ${longest.chars} chars) is taller than 
   await page.setViewportSize({ width: 320, height: 568 });
   await openApp(page, baseURL!);
   await page.goto(`${baseURL}/rules`);
-  await expect(page.getByText("GUIDA AL GIOCO")).toBeVisible();
+  await page.getByRole("tab", { name: italian["rules.viewQuestions"], exact: true }).click();
 
   const answer = page.getByTestId(`faq-answer-${longest.n - 1}`);
   const question = answer.locator("xpath=preceding-sibling::*[1]");

@@ -1,7 +1,7 @@
 // The table's one float, as the game moves under it.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { nextFloat, raised, type FloatInput } from "../../components/table/floatModel.ts";
+import { nextFloat, raised, refusalMs, refuses, type FloatInput } from "../../components/table/floatModel.ts";
 
 const LABELS = { passed: "PASSED", autoPass: "AUTO-PASS" };
 const quiet: FloatInput = { withdrawn: false };
@@ -36,6 +36,12 @@ describe("nextFloat", () => {
   test("a move that is not the viewer's pass silences a live float without replacing it", () => {
     const standing = raised(null, "toast", "Nope");
     assert.deepEqual(nextFloat(standing, { ...quiet, viewerPassed: false }, LABELS), { ...standing, live: false });
+  });
+
+  test("a refusal is over with the next move, and is read for its length between 1.2 and 4 seconds", () => {
+    const standing = raised(null, "reject", "Nope");
+    assert.deepEqual([standing, nextFloat(standing, { ...quiet, viewerPassed: false }, LABELS), null].map(refuses), [true, false, false]);
+    assert.deepEqual(["", "x".repeat(20), "x".repeat(200)].map(refusalMs), [1200, 2400, 4000]);
   });
 
   test("an auto-pass notice re-titles only a live pass", () => {

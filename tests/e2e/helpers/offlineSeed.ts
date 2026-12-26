@@ -10,9 +10,9 @@
 // player's interrupted match does. Every save a spec seeds is built here and
 // encoded by `encodeOfflineSave`, so a change to the stored shape fails `tsc` in
 // this one file rather than in a hand-written copy per spec.
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { openApp } from "./navigation.ts";
-import { stepUntil, takeOver } from "./virtualClock.ts";
+import { STEP_MS, stepUntil, takeOver } from "./virtualClock.ts";
 import {
   buildCombination,
   createDeck,
@@ -30,7 +30,7 @@ import { encodeOfflineSave, OFFLINE_SAVE_VERSION, type OfflineSave } from "../..
 import { en } from "../../../locales/en.ts";
 import { it } from "../../../locales/it.ts";
 import { sq } from "../../../locales/sq.ts";
-import { E2E_SUSPEND_BOT_KEY, OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
+import { E2E_NO_FLIGHT_KEY, E2E_SUSPEND_BOT_KEY, OFFLINE_SAVE_KEY, TUTORIAL_SEEN_KEY } from "../../../lib/storageKeys.ts";
 import { aThreePlayed, state } from "../../support/game.ts";
 
 /** Bot names and personalities as app/lobby.tsx fills empty seats. */
@@ -272,9 +272,16 @@ export async function resumeSaved(page: Page, baseURL: string, save: OfflineSave
   // home screen is still mounting. #152 is the record of it: every failure has
   // been a click on this screen, before this helper existed and after.
   const resume = page.getByRole("button", { name: "Riprendi partita" });
-  await resume.waitFor({ state: "visible", timeout: 60_000 });
-  await resume.click();
-  await page.locator('[data-testid="game-table"]').waitFor({ timeout: 30_000 });
+  // An online table held for the player comes first, and the saved match is then one card away.
+  const bots = page.locator('[data-testid="home-mode-tile"] >> visible=true').and(page.getByRole("button", { name: "Gioca contro i bot" }));
+  const table = page.locator('[data-testid="game-table"]');
+  await expect(async () => {
+    // A press can land and still outlast its cap: opening the table holds a slow page's thread.
+    if (await table.isVisible()) return;
+    if (!(await resume.isVisible())) await bots.click({ timeout: 2_000 });
+    await resume.click({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await table.waitFor({ timeout: 30_000 });
 }
 
 /**
@@ -291,11 +298,14 @@ export async function resumeOnVirtualClock(
   resumeLabel: string | RegExp = new RegExp(`(${[en, it, sq].map((l) => l["home.resumeGame"]).join("|")})`)
 ): Promise<void> {
   await seedSave(page, save, o);
-  await page.addInitScript((key) => window.localStorage.setItem(key, "1"), TUTORIAL_SEEN_KEY);
+  await page.addInitScript((keys) => {
+    for (const key of keys) window.localStorage.setItem(key, "1");
+  }, [TUTORIAL_SEEN_KEY, E2E_NO_FLIGHT_KEY]);
   await page.goto(baseURL);
   await takeOver(page);
   const resume = page.getByRole("button", { name: resumeLabel });
   await stepUntil(page, () => resume.isVisible(), "the home screen");
   await beforeResume?.();
   await resume.click({ force: true });
+  await stepUntil(page, () => page.getByTestId("game-table").isVisible(), "the table", { chunkMs: STEP_MS });
 }

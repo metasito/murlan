@@ -2,7 +2,7 @@
 // to, and opens each document on the server's own host.
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { Linking, Text } from 'react-native';
 
 jest.mock('expo-router', () => ({
@@ -43,11 +43,12 @@ async function registerTab() {
 describe('the sign-up form', () => {
   it('says what creating an account agrees to, on the register tab only', async () => {
     const view = await renderApp(<AuthScreen />);
-    expect(screen.queryByText(locale['legal.agreeOnRegister'])).toBeNull();
+    expect(screen.queryByTestId('consent')).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByRole('tab', { name: locale['auth.tabRegister'] }));
     });
-    expect(screen.getByText(locale['legal.agreeOnRegister'])).toBeTruthy();
+    const said = within(screen.getByTestId('consent')).getAllByText(/./, { includeHiddenElements: true });
+    expect(said.map((words) => words.props.children).join('')).toBe(locale['legal.agreeOnRegister']);
     await view.unmount();
   });
 
@@ -63,6 +64,7 @@ describe('the sign-up form', () => {
       expect(opened).toHaveBeenCalledTimes(1);
       const url = new URL(String(opened.mock.calls[0]![0]));
       expect(url.pathname).toBe(path);
+      expect(url.searchParams.get('lang')).toBe('en');
       expect(url.origin).toBe(new URL(getApiUrl()).origin);
       await view.unmount();
     });

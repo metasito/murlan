@@ -17,7 +17,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const FIELD = /<FormField\s+label=\{t\("([^"]+)"\)\}[\s\S]*?<\/FormField>/g;
 const SPOKEN = /accessibilityLabel=\{t\("([^"]+)"\)\}/;
 
-const PAIRS: [Key, Key][] = sourcesUnder(repoRoot, ["app"], /\.tsx$/).flatMap(([, source]) =>
+const PAIRS: [Key, Key][] = sourcesUnder(repoRoot, ["app", "components/screens"], /\.tsx$/).flatMap(([, source]) =>
   [...source.matchAll(FIELD)].flatMap((m) => {
     const spoken = SPOKEN.exec(m[0]);
     return spoken ? [[m[1] as Key, spoken[1] as Key] as [Key, Key]] : [];

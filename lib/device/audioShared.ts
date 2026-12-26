@@ -1,5 +1,5 @@
 // What the web and native engines agree on: each keeps only its own context, clock and loading.
-import type { SoundSpec } from "./soundAssets";
+import { TAKES, type SoundFile, type SoundId, type SoundSpec } from "./soundAssets.ts";
 
 export type Bus = "sfx" | "sting" | "music";
 export type AudioState = "running" | "suspended" | "failed";
@@ -14,6 +14,8 @@ export interface PlayOptions {
   /** `performance.now()` ms at which the hit is heard, dropped if already past; absent, the whole sound starts now. */
   at?: number;
   gain?: number;
+  /** Over the sound's own pitch. */
+  rate?: number;
   bus?: Bus;
   /** `performance.now()` ms at which the sound fades out, if it runs that long. */
   until?: number;
@@ -27,7 +29,7 @@ const GAIN_JITTER = 0.08;
 const PITCH_JITTER = 0.04;
 const RAMP_TAUS = 3;
 const FADE_TAUS = 5;
-const UNTIL_TAU_S = 0.05;
+const UNTIL_FADE_S = 0.25;
 
 const ONSET_DB = -40;
 const HIT_DB = -14;
@@ -87,12 +89,23 @@ export function msFromHit(e: Effect<Pcm> | undefined, spec: SoundSpec): number {
   return e ? ((e.buffer.duration - e.hit) * 1000) / (spec.rate ?? 1) : 0;
 }
 
+const lastTake = new Map<SoundFile, SoundFile>();
+
+/** What plays for `file`: the next of its takes that are decoded. In turn, not drawn: a seeded deal is drawn from the same `Math.random`. */
+export function takeOf<B extends Pcm>(effects: ReadonlyMap<SoundFile, Effect<B>>, file: SoundFile): Effect<B> | undefined {
+  const takes = (TAKES[file] ?? [file]).filter((t) => effects.has(t));
+  if (takes.length === 0) return undefined;
+  const take = takes[(takes.indexOf(lastTake.get(file) ?? file) + 1) % takes.length];
+  lastTake.set(file, take);
+  return effects.get(take);
+}
+
 const jitter = (spread: number) => 1 + (Math.random() * 2 - 1) * spread;
 
 /** A play's pitch and level, which vary for the effects that repeat through a round. */
-export function voiced(spec: SoundSpec, gain = 1): { rate: number; level: number } {
+export function voiced(spec: SoundSpec, gain = 1, pitch = 1): { rate: number; level: number } {
   return {
-    rate: (spec.rate ?? 1) * (spec.vary ? jitter(PITCH_JITTER) : 1),
+    rate: (spec.rate ?? 1) * pitch * (spec.vary ? jitter(PITCH_JITTER) : 1),
     level: Math.min(1, spec.gain * gain * (spec.vary ? jitter(GAIN_JITTER) : 1)),
   };
 }
@@ -135,9 +148,35 @@ interface Voice {
 }
 
 /** Fades a playing voice out from `t`; returns when it stops. */
-export function fadeOut(voice: Voice, t: number): number {
-  glide(voice.gain.gain, 0, t, UNTIL_TAU_S);
-  const end = t + UNTIL_TAU_S * FADE_TAUS;
-  voice.source.stop(end);
-  return end;
+export function fadeOut(voice: Voice, t: number, fadeS = UNTIL_FADE_S): number {
+  fadeToSilence(voice.gain.gain, t, fadeS);
+  voice.source.stop(t + fadeS);
+  return t + fadeS;
+}
+
+interface Sent<V> { voice: V; startsAt: number }
+
+/** Every voice of a sound that a `cut` may stop, on the engine's own clock: those yet to start, or the last one sent if all have. */
+export class SentVoices<V extends Voice> {
+  private readonly sent = new Map<SoundId, Sent<V>[]>();
+
+  add(id: SoundId, voice: V, startsAt: number, now: number): void {
+    this.sent.set(id, [...this.waiting(id, now), { voice, startsAt }]);
+  }
+
+  /** `fadeS` is for one already sounding; one yet to start has nothing to fade. */
+  cut(id: SoundId, now: number, fadeS = 0): void {
+    const waiting = this.waiting(id, now);
+    for (const { voice } of waiting.length > 0 ? waiting : (this.sent.get(id) ?? []).slice(-1)) {
+      try {
+        if (waiting.length > 0 || fadeS === 0) voice.source.stop(now);
+        else fadeOut(voice, now, fadeS);
+      } catch {}
+    }
+    this.sent.delete(id);
+  }
+
+  private waiting(id: SoundId, now: number): Sent<V>[] {
+    return (this.sent.get(id) ?? []).filter((v) => v.startsAt > now);
+  }
 }

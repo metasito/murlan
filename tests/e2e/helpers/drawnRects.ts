@@ -3,22 +3,22 @@
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 import { fits, type Box, type Fit } from "../../helpers/drawnFit";
-import type { Rect, RectName, TableRects } from "../../../components/tableRects";
+import type { DrawnName, Rect, RectName, TableRects } from "../../../components/tableRects";
 import type { PillWords } from "../../../components/table/scorePillModel";
 
+/** A seat's name with the count beside it: the solver prices the two as one line. */
+const NAME_SEL = ':is([data-testid="seat-name"], [data-testid="seat-card-count"])';
 export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
-  rail: { sel: '[data-testid="control-rail"]', fit: "same" },
-  railMenu: { sel: '[data-testid="control-rail"] > div:first-child [role="button"]', fit: "same" },
-  hudCombo: { sel: '[data-testid="notice-hudCombo"]', fit: "words" },
+  menu: { sel: '[data-testid="control-rail"] > div:first-child [role="button"]', fit: "same" },
   hudTurn: { sel: '[data-testid="notice-turn"]', fit: "words" },
-  pileNote: { sel: '[data-testid="notice-pileNote"]', fit: "words" },
+  slab: { sel: '[data-testid="exchange-slab"]', fit: "same" },
   scorePill: { sel: '[data-testid="score-pill-plate"]', fit: "same" },
   seatTop: { sel: '[data-testid="top-seat"] [data-testid="seat-ring"]', fit: "same" },
   seatLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-ring"]', fit: "same" },
   seatRight: { sel: '[data-testid="side-seat-right"] [data-testid="seat-ring"]', fit: "same" },
-  nameTop: { sel: '[data-testid="top-seat"] [data-testid="seat-name"]', fit: "line" },
-  nameLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-name"]', fit: "line" },
-  nameRight: { sel: '[data-testid="side-seat-right"] [data-testid="seat-name"]', fit: "line" },
+  nameTop: { sel: `[data-testid="top-seat"] ${NAME_SEL}`, fit: "line" },
+  nameLeft: { sel: `[data-testid="side-seat-left"] ${NAME_SEL}`, fit: "line" },
+  nameRight: { sel: `[data-testid="side-seat-right"] ${NAME_SEL}`, fit: "line" },
   fanTop: { sel: '[data-testid="top-seat"] [data-testid="seat-back"]', fit: "same" },
   fanLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-back"]', fit: "same" },
   fanRight: { sel: '[data-testid="side-seat-right"] [data-testid="seat-back"]', fit: "same" },
@@ -28,7 +28,7 @@ export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   gioca: { sel: '[data-testid="btn-gioca-box"]', fit: "same" },
   hand: { sel: '[data-testid="hand-row"] [data-testid="card-box"]', fit: "same" },
 };
-export const BADGE_SEL = ':is([data-testid="notice-reconnecting"], [data-testid="notice-vacated"])';
+export const BADGE_SEL = ':is([data-testid="notice-passed"], [data-testid="notice-away"])';
 /** The seats' rings, names and badges: what a badge moves, and the badge itself. */
 export const BADGES: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   ...Object.fromEntries((["seatTop", "seatLeft", "seatRight", "nameTop", "nameLeft", "nameRight"] as const).map((name) => [name, DRAWN[name]!])),
@@ -36,13 +36,12 @@ export const BADGES: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   badgeLeft: { sel: `[data-testid="side-seat-left"] ${BADGE_SEL}`, fit: "words" },
   badgeRight: { sel: `[data-testid="side-seat-right"] ${BADGE_SEL}`, fit: "words" },
 };
-/** The rail's foot holds a knob only on the online table, where the reactions trigger takes it. */
-export const RAIL: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
-  rail: DRAWN.rail,
-  railMenu: DRAWN.railMenu,
-  railFoot: { sel: '[data-testid="control-rail"] > div:last-child [role="button"]', fit: "same" },
+/** The corner keys; the right one stands only on the online table. */
+export const CORNER_KEYS: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
+  menu: DRAWN.menu,
+  reactions: { sel: '[data-testid="reaction-trigger"]', fit: "same" },
 };
-export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; texts: { combo: string; turn: string; note: string }; /** The score pill's words as the table's own `onLayout` reports them; none off a match. */ score: PillWords }
+export interface Drawn { boxes: Partial<Record<RectName, Box>>; clip: Rect | null; sentence: string; /** The score pill's words as the table's own `onLayout` reports them; none off a match. */ score: PillWords }
 
 /** Each rect as the union of what its selector matched; a scrolled hand as the part its window shows. */
 export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: string; fit: Fit }>>): Promise<Drawn> {
@@ -80,10 +79,23 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
       const y = Math.min(...live.map((r) => r.top));
       return { x, y, w: Math.max(...live.map((r) => r.right)) - x, h: Math.max(...live.map((r) => r.bottom)) - y };
     };
+    /** A key off its turn stands faded out below its place, and rises into it: it is judged at the place. */
+    const atItsPlace = (el: Element) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const slot = el.closest('[data-testid="passa-slot"], [data-testid="gioca-slot"]');
+      const cs = slot && getComputedStyle(slot);
+      const risen = cs && cs.opacity === "0" && cs.transform !== "none" ? new DOMMatrixReadOnly(cs.transform).f : 0;
+      return new DOMRect(x, y - risen, width, height);
+    };
+    const wordsIn = (el: Element) => {
+      const read = el.cloneNode(true) as Element;
+      read.querySelectorAll('[data-testid="notice-cards"]').forEach((c) => c.remove());
+      return read.textContent ?? "";
+    };
     const boxes: Record<string, Box> = {};
     for (const [name, { sel, fit }] of Object.entries(specs)) {
       const els = [...document.querySelectorAll(sel)];
-      const r = union(els.map((e) => e.getBoundingClientRect()));
+      const r = union(els.map(atItsPlace));
       if (!r) continue;
       boxes[name] = r;
       if (fit === "same") continue;
@@ -97,22 +109,17 @@ export async function drawn(page: Page, rects: Partial<Record<RectName, { sel: s
           drawnW += range.getBoundingClientRect().width;
           linearW += linear(node.parentElement!, node.textContent);
         }
-      boxes[name].text = { words: els.map((e) => e.textContent ?? "").join(""), em: Math.max(...sizes), drawn: drawnW, linear: linearW };
+      boxes[name].text = { words: els.map((e) => wordsIn(e)).join(""), em: Math.max(...sizes), drawn: drawnW, linear: linearW };
     }
     const window = document.querySelector('[data-testid="hand-window"]');
     const c = window && getComputedStyle(window).overflowX !== "visible" ? window.getBoundingClientRect() : null;
     const total = document.querySelector<HTMLElement>('[data-testid="score-pill-total"]');
-    const wide = (el: Element | null | undefined) => (el as HTMLElement).offsetWidth;
+    const placed = total?.previousElementSibling?.firstElementChild as HTMLElement | null | undefined;
     return {
       boxes,
-      score: total ? { you: wide(total.previousElementSibling), total: wide(total), place: wide(total.nextElementSibling?.nextElementSibling) } : {},
+      score: total ? { ...(placed && { place: placed.offsetWidth }), total: total.offsetWidth } : {},
       clip: c && { x: c.left, y: c.top, w: c.width, h: c.height },
-      // An icon's glyph is a private-use character in the words; the scenes name the icon apart from them.
-      texts: {
-        combo: (document.querySelector('[data-testid="notice-hudCombo"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
-        turn: (document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
-        note: (document.querySelector('[data-testid="notice-pileNote"]')?.textContent ?? "").replace(/\p{Co}/gu, ""),
-      },
+      sentence: document.querySelector('[data-testid="notice-turn"]')?.textContent ?? "",
     };
   }, rects as Record<string, { sel: string; fit: Fit }>) as Promise<Drawn>;
 }
@@ -143,14 +150,12 @@ const at = (r: Rect) => `${r.x.toFixed(1)},${r.y.toFixed(1)} ${r.w.toFixed(1)}x$
 
 export function misfits(got: Drawn, want: TableRects, rects = DRAWN): string[] {
   const bad: string[] = [];
-  const combo = [want.rects.hudCombo, got.boxes.hudCombo];
-  const drift = combo[0] && combo[1] ? Math.max(0, combo[0].w - combo[1].w) : 0;
   for (const [name, spec] of Object.entries(rects) as [RectName, { fit: Fit }][]) {
     const solved = want.rects[name];
     const raw = got.boxes[name];
     const box = raw && name === "hand" ? { ...raw, ...clipTo(raw, got.clip) } : raw;
     if (!solved !== !box) bad.push(`${name}: drawn ${box ? at(box) : "nothing"}, solver ${solved ? at(solved) : "nothing"}`);
-    else if (solved && box && !fits[spec.fit](box, solved, { align: want.aligns[name], overcount: want.overcount[name], capped: want.capped[name], drift: name === "hudTurn" && want.aligns.hudTurn !== "center" ? drift : undefined })) {
+    else if (solved && box && !fits[spec.fit](box, solved, { align: want.aligns[name], overcount: want.overcount[name], capped: want.capped[name] })) {
       const words = box.text && ` (words ${box.text.drawn.toFixed(1)} drawn, ${box.text.linear.toFixed(1)} linear; overcount ${want.overcount[name]?.toFixed(1)})`;
       bad.push(`${name}: drawn ${at(box)}, solver ${at(solved)}${words ?? ""}`);
     }
@@ -158,3 +163,87 @@ export function misfits(got: Drawn, want: TableRects, rects = DRAWN): string[] {
   return bad;
 }
 
+
+/** What each of the table's things is drawn by: every pixel of it, its side and its hat included. */
+const SEEN: Partial<Record<DrawnName | "cloth", string>> = {
+  cloth: '[data-testid="table-cloth"]',
+  menuKey: '[data-testid="control-rail"] > div:first-child [role="button"] > *',
+  reactionsKey: '[data-testid="reaction-trigger"] > *',
+  score: '[data-testid="score-pill-plate"]',
+  sentence: '[data-testid="notice-turn"]',
+  refusal: '[data-testid="notice-rejectFloat"]',
+  passaKey: '[data-testid="btn-passa-box"]',
+  giocaKey: ':is([data-testid="btn-gioca-box"], [data-testid="key-clock"])',
+  giocaCount: '[data-testid="key-clock-count"]',
+  handCards: '[data-testid="hand-row"] [data-testid="card-box"]',
+  pileCards: '[data-testid="pile-card"]',
+  ...Object.fromEntries(
+    (["Top", "Left", "Right"] as const).flatMap((side) => {
+      const seat = side === "Top" ? '[data-testid="top-seat"]' : `[data-testid="side-seat-${side.toLowerCase()}"]`;
+      return [
+        [`figure${side}`, `${seat} [data-testid="figure-bust"]`],
+        [`ring${side}`, `${seat} :is([data-testid="seat-disc"], [data-testid="seat-turn-clock"], [data-testid="seat-turn-ring"])`],
+        [`seconds${side}`, `${seat} [data-testid="seat-seconds"]`],
+        [`held${side}`, `${seat} [data-testid="seat-back"]`],
+        [`call${side}`, `${seat} ${NAME_SEL}`],
+        [`mark${side}`, `${seat} ${BADGE_SEL}`],
+      ];
+    })
+  ),
+};
+
+/** The table's things as the browser draws them, a figure by the pixels of its picture down to the eyes, which its hand may come up to. */
+export async function seenRects(page: Page): Promise<Partial<Record<DrawnName | "cloth", Rect>>> {
+  return page.evaluate(async (specs: Record<string, string>) => {
+    const SOLID = 40;
+    // Chromium rounds to 64ths of a point, once for each box a thing stands in.
+    const GRAIN = 4 / 64;
+    const known = new Map<string, { x0: number; y0: number; x1: number; y1: number }>();
+    const inked = async (src: string) => {
+      const at = known.get(src);
+      if (at) return at;
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const [w, h] = [img.naturalWidth, img.naturalHeight];
+      const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
+      const pen = canvas.getContext("2d")!;
+      pen.drawImage(img, 0, 0);
+      const { data } = pen.getImageData(0, 0, w, h);
+      const box = { x0: w, y0: h, x1: 0, y1: 0 };
+      for (let i = 0; i < w * h; i++)
+        if (data[4 * i + 3]! > SOLID) {
+          const [x, y] = [i % w, Math.floor(i / w)];
+          [box.x0, box.x1] = [Math.min(box.x0, x), Math.max(box.x1, x + 1)];
+          [box.y0, box.y1] = [Math.min(box.y0, y), Math.max(box.y1, y + 1)];
+        }
+      const share = { x0: box.x0 / w, y0: box.y0 / h, x1: box.x1 / w, y1: box.y1 / h };
+      known.set(src, share);
+      return share;
+    };
+    const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
+    for (const [name, sel] of Object.entries(specs)) {
+      const boxes: { x0: number; y0: number; x1: number; y1: number }[] = [];
+      for (const el of document.querySelectorAll(sel)) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const slot = el.closest('[data-testid="passa-slot"], [data-testid="gioca-slot"]');
+        const moved = slot && getComputedStyle(slot).opacity === "0" && getComputedStyle(slot).transform !== "none" ? new DOMMatrixReadOnly(getComputedStyle(slot).transform).f : 0;
+        const box = { x0: r.left, y0: r.top - moved, x1: r.right, y1: r.bottom - moved };
+        const src = name.startsWith("figure") ? (el instanceof HTMLImageElement ? el : el.querySelector("img"))?.src : undefined;
+        if (src) {
+          const ink = await inked(src);
+          const medal = el.parentElement!.getBoundingClientRect();
+          const eyes = medal.top + medal.height * 0.62;
+          Object.assign(box, { x0: r.left + ink.x0 * r.width, x1: r.left + ink.x1 * r.width, y0: r.top + ink.y0 * r.height, y1: Math.min(eyes, r.top + ink.y1 * r.height) });
+        }
+        boxes.push(box);
+      }
+      if (boxes.length === 0) continue;
+      const [x, y] = [Math.min(...boxes.map((b) => b.x0)), Math.min(...boxes.map((b) => b.y0))];
+      const [w, h] = [Math.max(...boxes.map((b) => b.x1)) - x, Math.max(...boxes.map((b) => b.y1)) - y];
+      out[name] = { x: x + GRAIN, y: y + GRAIN, w: w - 2 * GRAIN, h: h - 2 * GRAIN };
+    }
+    return out;
+  }, SEEN as Record<string, string>);
+}

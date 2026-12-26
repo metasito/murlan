@@ -1,10 +1,8 @@
-// tests/e2e/controlRail.spec.ts — the cutout column is a control rail.
+// tests/e2e/controlRail.spec.ts — the table's side margin holds a cutout.
 //
-// A cutout can never sit on a card, but it sits happily between two controls,
-// so the column it occupies holds the menu knob at the head and the reactions
-// knob at the foot. Two things have to hold, and neither is visible to a unit
-// test: nothing the player has to see or touch may render inside the cutout's
-// own rect, and a cutout that fits under the rail's floor must move nothing.
+// Two things have to hold, and neither is visible to a unit test: nothing the
+// player has to see or touch may render inside the cutout's own rect, and a
+// cutout that fits under the margin's floor must move nothing.
 //
 // The insets are driven the way the app really reads them (`helpers/safeArea.ts`).
 import type { Page } from "@playwright/test";
@@ -79,11 +77,11 @@ async function settledBoxes(page: Page): Promise<Box[]> {
   throw new Error("the table never settled into a stable layout");
 }
 
-/** The rail's own laid-out width — the column the cutout lives in. */
+/** The menu key's right edge: the margin a cutout lives in, and the key after it. */
 async function railWidth(page: Page): Promise<number> {
-  const box = await page.locator('[data-testid="control-rail"]').boundingBox();
-  if (!box) throw new Error("the control rail never rendered");
-  return box.width;
+  const box = await page.locator('[data-testid="control-rail"] > :first-child').boundingBox();
+  if (!box) throw new Error("the menu key never rendered");
+  return box.x + box.width;
 }
 
 test.describe("the control rail", () => {
@@ -163,8 +161,8 @@ test.describe("the control rail", () => {
     for (const cutout of [44, 59]) {
       await setSafeArea(page, 0, 21, cutout);
       const boxes = await settledBoxes(page);
-      const rail = await page.locator('[data-testid="control-rail"]').boundingBox();
-      expect(rail?.x, `the rail left the left edge with a ${cutout}px cutout on the right`).toBe(0);
+      const rail = await page.locator('[data-testid="control-rail"] > :first-child').boundingBox();
+      expect(rail!.x, `the menu key left the left edge with a ${cutout}px cutout on the right`).toBeLessThan(VIEWPORT.width * 0.1);
 
       const edge = VIEWPORT.width - cutout;
       const band = cutoutBand(VIEWPORT.height);

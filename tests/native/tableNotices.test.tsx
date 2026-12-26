@@ -12,17 +12,16 @@ import { cardSpokenName } from '@/lib/cardNames';
 import type { ServerError } from '@/context/OnlineGameContext';
 import { useOnlineRoom, useServerError } from '@/context/onlineGameHooks';
 import { NOTICE_GALLERY, type NoticeFixture } from '@/components/table/notices/gallery';
-import { mockupPx, NOTICES, type NoticeKind } from '@/components/table/noticeModel';
+import { NOTICES, type NoticeKind } from '@/components/table/noticeModel';
 import { GameTable } from '@/components/GameTable';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { en } from '@/locales/en';
 import { SettingsProvider } from '@/context/SettingsContext';
 import { TurnChip } from '@/components/table/notices/hud';
 import type { ConnectionNote } from '@/components/table/connectionNote';
-import { CHIP_H } from '@/components/seatLayout';
 import { CLOCK_RUNNING_OUT_SECONDS, urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Colors, makeShadow, NoticePalette, Radius, TABLE_FONT_SCALE_MAX } from '@/lib/theme';
-import { RetryKey } from '@/components/table/actions';
+import { NoticePalette, Reading } from '@/lib/theme';
+import { LinkDown } from '@/components/table/notices/netNotes';
 import { buildCombination, type Card, type GameState, type Player } from '@/lib/game/gameEngine';
 import { setConnectivity, setStoredMotion } from './harness/env';
 import { renderApp } from './harness/renderApp';
@@ -61,21 +60,6 @@ describe('every notice kind paints one plate, in its tone', () => {
   }
 });
 
-// No layout runs here: tests/e2e/tableNotices.nightly.spec.ts's 1.2x case measures the fit; this pins the two halves of it.
-describe('the who-starts tile', () => {
-  it('caps its rank like all table text, and grows to hold it rather than clipping', async () => {
-    const r = await render(NOTICE_GALLERY.whoStarts[0].render(1));
-    const tile = screen.getByTestId('notice-tile');
-    const rank = within(tile).getByText('3');
-    expect(rank.props.allowFontScaling).not.toBe(false);
-    expect(rank.props.maxFontSizeMultiplier).toBe(TABLE_FONT_SCALE_MAX);
-    const box = StyleSheet.flatten(tile.props.style);
-    expect([box.width, box.height, box.overflow]).toEqual([undefined, undefined, undefined]);
-    expect(box.minHeight).toBeGreaterThan(0);
-    await r.unmount();
-  });
-});
-
 const card = (id: string, rank: Card['rank'], suit: Card['suit']): Card => ({ id, rank, suit, isJoker: false });
 const seat = (i: number, name: string): Player => ({
   id: `player_${i}`,
@@ -101,36 +85,22 @@ const noop = () => {};
 /** The float opens a sentence with a refusal's words, which are written to sit inside one. */
 const sentence = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
-describe('the HUD combination pill', () => {
-  it('is a notice plate, the only one in the top bar', async () => {
+describe('the last play', () => {
+  it('is said over the pile and drawn by the pile alone', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
         <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
       </SafeAreaProvider>,
     );
-    const bar = screen.getByTestId('game-top-bar', { includeHiddenElements: true });
-    const plates = within(bar).getAllByTestId('notice-hudCombo', { includeHiddenElements: true });
-    expect(plates).toHaveLength(1);
-    expect(StyleSheet.flatten(plates[0].props.style).borderColor).toBe(NoticePalette.pill.neutral.edge);
+    const said = screen.getByTestId('game-top-bar', { includeHiddenElements: true });
+    expect(said.props.accessibilityLabel).toMatch(/played/);
+    expect(said.children).toHaveLength(0);
     await r.unmount();
   });
 });
 
 describe('the turn pill', () => {
   const S = 1.2;
-  const at = (px: number) => mockupPx(px, S);
-  const TURN = {
-    neutral: { lit: false, edge: Colors.goldBorder, label: Colors.textSecondary, dot: Colors.gold, count: Colors.gold, glow: null, dotGlow: null },
-    lit: {
-      lit: true,
-      edge: 'rgba(243,224,166,0.8)',
-      label: Colors.goldLit,
-      dot: Colors.goldLit,
-      count: Colors.goldLit,
-      glow: makeShadow(Colors.goldLit, 0, 0, 0.28, at(20.6), 0),
-      dotGlow: makeShadow(Colors.goldLit, 0, 0, 1, at(6), 0),
-    },
-  } as const;
   const tick = async (n: number) => {
     for (let i = 0; i < n; i++) {
       await act(async () => {
@@ -138,21 +108,19 @@ describe('the turn pill', () => {
       });
     }
   };
+  /** The seconds the pill's name reads out. */
+  const left = () => Number(/(\d+) seconds? left/.exec(screen.getByLabelText(/left to play/).props.accessibilityLabel)?.[1]);
   const drawn = () => {
     const hidden = { includeHiddenElements: true };
     const [plate] = screen.getAllByTestId('notice-turn', hidden);
-    const style = (text: string) => StyleSheet.flatten(screen.getByText(text, hidden).props.style);
+    const style = (text: string) => StyleSheet.flatten(within(plate).getByText(text, hidden).props.style);
     return {
       plate: StyleSheet.flatten(plate.props.style),
-      dot: StyleSheet.flatten(within(plate).getByTestId('turn-chip-dot', hidden).props.style),
-      label: style('Your turn').color,
-      labelSize: style('Your turn').fontSize,
-      count: (n: number) => style(String(n)).color,
-      countSize: (n: number) => style(String(n)).fontSize,
+      label: style('Back online').color,
     };
   };
-  const pill = (lit: boolean) => (
-    <TurnChip seconds={30} active resetKey="t" scale={S} lit={lit} chipText="Your turn" spokenSeat="" />
+  const pill = (
+    <TurnChip seconds={30} active resetKey="t" scale={S} spokenSeat="" connection={{ state: 'back', text: 'Back online' }} />
   );
 
   beforeEach(() => {
@@ -162,103 +130,66 @@ describe('the turn pill', () => {
     jest.useRealTimers();
   });
 
-  for (const [tone, want] of Object.entries(TURN)) {
-    it(`paints the ${tone} pill as #turn, its count in its ink until the urgent threshold and dim red after`, async () => {
-      const r = await render(pill(want.lit));
-      let d = drawn();
-      expect(d.plate).toMatchObject({ height: CHIP_H(S), borderColor: want.edge });
-      expect(d.plate.paddingHorizontal).toBeCloseTo(at(13));
-      expect(d.plate.gap).toBeCloseTo(at(7));
-      expect(d.labelSize).toBeCloseTo(at(10));
-      expect(d.countSize(30)).toBeCloseTo(at(12));
-      const glowKeys = (style: object) => Object.keys(style).filter((k) => /shadow|elevation/i.test(k));
-      if (want.glow) expect(d.plate).toMatchObject(want.glow);
-      else expect(glowKeys(d.plate)).toEqual([]);
-      if (want.dotGlow) expect(d.dot).toMatchObject(want.dotGlow);
-      else expect(glowKeys(d.dot)).toEqual([]);
-      expect(d.dot).toMatchObject({ width: at(6), height: at(6), backgroundColor: want.dot });
-      expect(d.label).toBe(want.label);
-      expect(d.count(30)).toBe(want.count);
-      await tick(30 - urgentThresholdSeconds(30));
-      d = drawn();
-      expect(d.count(urgentThresholdSeconds(30))).toBe(Colors.dangerDim);
-      expect(d.plate.borderColor).toBe(want.edge);
-      await r.unmount();
-    });
-  }
-
-  it("the gallery's clocks stand still, so its last-seconds pill stays ember however long the bench shows it", async () => {
-    for (const fixture of fixtures('turn')) {
-      const r = await render(fixture.render(S));
-      await tick(CLOCK_RUNNING_OUT_SECONDS + 1);
-      const [plate] = screen.getAllByTestId('notice-turn', { includeHiddenElements: true });
-      expect([fixture.name, StyleSheet.flatten(plate.props.style).borderColor]).toEqual([fixture.name, edgeOf('turn', fixture.tone)]);
-      await r.unmount();
-    }
+  it('stands on black enamel in its tone, its words in the same ink at the urgent threshold', async () => {
+    const want = NoticePalette.bar.ok;
+    const r = await render(pill);
+    let d = drawn();
+    expect(d.plate.backgroundColor).toBeUndefined();
+    expect(d.label).toBe(want.ink);
+    await tick(30 - urgentThresholdSeconds(30));
+    d = drawn();
+    expect(d.label).toBe(want.ink);
+    await r.unmount();
   });
 
-  it("turns ember in the lit pill's last CLOCK_RUNNING_OUT_SECONDS, with #1265's colours and glow", async () => {
-    const r = await render(pill(true));
-    await tick(30 - CLOCK_RUNNING_OUT_SECONDS);
-    const d = drawn();
-    expect(d.plate).toMatchObject({ borderColor: Colors.ember, ...makeShadow(Colors.emberGlow, 0, 0, 0.5, 18 * S, 0) });
-    expect(d.dot).toMatchObject({ backgroundColor: Colors.emberDot, ...makeShadow(Colors.emberDot, 0, 0, 1, 9 * S, 0) });
-    expect(d.label).toBe(Colors.emberLabel);
-    expect(d.count(CLOCK_RUNNING_OUT_SECONDS)).toBe(Colors.emberCount);
+  it('draws no plate while there is nothing to say, and still speaks the turn', async () => {
+    const r = await render(<TurnChip seconds={30} active resetKey="t" scale={S} spokenSeat="Your turn." />);
+    expect(screen.queryByTestId('notice-turn', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByLabelText(/^Your turn\./)).toBeTruthy();
     await r.unmount();
   });
 
   const connected = (state: ConnectionNote['state'], active = true) => (
-    <TurnChip seconds={30} active={active} resetKey="t" scale={S} lit chipText="Your turn" spokenSeat="" connection={{ state, text: 'Note' }} />
+    <TurnChip seconds={30} active={active} resetKey="t" scale={S} spokenSeat="" connection={{ state, text: 'Note' }} />
   );
-  for (const [state, edge, ink, dot, active] of [
-    ['offline', Colors.offlineEdge, Colors.offlineInk, Colors.offlineDot, true],
-    ['reconnected', Colors.onlineEdge, Colors.onlineInk, Colors.onlineDot, false],
-    ['reconnecting', Colors.goldBorder, Colors.textSecondary, Colors.gold, true],
-    ['back', Colors.onlineEdge, Colors.onlineInk, Colors.onlineDot, true],
-    ['lost', Colors.offlineEdge, Colors.offlineInk, Colors.offlineDot, true],
+  for (const [state, tone, active] of [
+    ['reconnected', 'ok', false],
+    ['back', 'ok', true],
   ] as const) {
-    it(`carries the connection, ${state}, in place of the seat and its count`, async () => {
+    it(`carries the connection, ${state}`, async () => {
       const r = await render(connected(state, active));
       const hidden = { includeHiddenElements: true };
       const [plate] = screen.getAllByTestId('notice-turn', hidden);
       const dotStyle = StyleSheet.flatten(within(plate).getByTestId('turn-chip-dot', hidden).props.style);
-      expect(StyleSheet.flatten(plate.props.style).borderColor).toBe(edge);
-      expect(dotStyle.backgroundColor).toBe(dot);
+      const { ink, dot } = NoticePalette.bar[tone];
+      expect(dotStyle.backgroundColor).toBe(dot.color);
       expect(StyleSheet.flatten(within(plate).getByText('Note', hidden).props.style).color).toBe(ink);
-      expect(screen.queryByTestId('turn-chip-count', hidden) !== null).toBe(['offline', 'reconnecting', 'lost'].includes(state));
-      expect(screen.queryByText('Your turn', hidden)).toBeNull();
       expect(dotStyle.opacity ?? 1).toBe(1);
       await r.unmount();
     });
   }
 
-  it('keeps a muted count while the link is down, and none for a seat that is not on the clock', async () => {
-    const hidden = { includeHiddenElements: true };
-    for (const state of ['reconnecting', 'lost'] as const) {
-      const r = await render(connected(state));
-      const count = screen.getByTestId('turn-chip-count', hidden);
-      expect(StyleSheet.flatten(count.props.style).color).not.toBe(Colors.emberCount);
-      await r.unmount();
-    }
-    const idle = await render(connected('reconnecting', false));
-    expect(screen.queryByTestId('turn-chip-count', hidden)).toBeNull();
-    await idle.unmount();
+  it.each(['offline', 'reconnecting', 'lost'] as const)('draws no plate while the link is %s, which a slab says, and is still the voice of it', async (state) => {
+    const r = await render(connected(state));
+    expect(screen.queryByTestId('notice-turn', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getAllByLabelText('Note').length).toBeGreaterThan(0);
+    await r.unmount();
   });
 
-  it('turns bad on the table when the device goes offline, and reads the online screen\'s note otherwise', async () => {
-    const table = (connection?: ConnectionNote) => (
+  it('gives way to a slab over the cloth when the device goes offline, and reads the online screen\'s note otherwise', async () => {
+    const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={connection} />
-      </SafeAreaProvider>
+        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={{ state: 'reconnected', text: 'Besi is back' }} />
+      </SafeAreaProvider>,
     );
-    const edge = () => StyleSheet.flatten(screen.getAllByTestId('notice-turn', { includeHiddenElements: true })[0].props.style).borderColor;
-    const r = await render(table({ state: 'reconnected', text: 'Besi is back' }));
-    expect(edge()).toBe(Colors.onlineEdge);
+    const hidden = { includeHiddenElements: true };
+    const said = () => [screen.queryAllByTestId('notice-turn', hidden).length, screen.queryAllByTestId('link-down', hidden).length];
+    expect(said()).toEqual([1, 0]);
     await setConnectivity(false);
-    expect(edge()).toBe(Colors.offlineEdge);
+    expect(said()).toEqual([0, 1]);
+    expect(within(screen.getByTestId('link-down', hidden)).getByText(en['offlineBanner.text'], hidden)).toBeTruthy();
     await setConnectivity(null);
-    expect(edge()).toBe(Colors.onlineEdge);
+    expect(said()).toEqual([1, 0]);
     await r.unmount();
   });
 
@@ -266,23 +197,18 @@ describe('the turn pill', () => {
     const r = await render(connected('reconnected'));
     await tick(30 - CLOCK_RUNNING_OUT_SECONDS);
     const hidden = { includeHiddenElements: true };
-    expect(screen.getByTestId('turn-chip-count', hidden)).toBeTruthy();
+    expect(left()).toBe(CLOCK_RUNNING_OUT_SECONDS);
     expect(screen.queryByText('Note', hidden)).toBeNull();
-    expect(StyleSheet.flatten(screen.getAllByTestId('notice-turn', hidden)[0].props.style).borderColor).toBe(Colors.ember);
     await r.unmount();
   });
 
-  it('offers Riprova on a lost connection as one button, the whole pill its target', async () => {
+  it('offers Riprova on a lost connection as one key, named for why it is there', async () => {
     const retry = jest.fn();
     const r = await render(
-      <TurnChip seconds={30} active resetKey="t" scale={S} lit chipText="Your turn" spokenSeat=""
-        connection={{ state: 'lost', text: 'Connessione persa', action: { label: 'Riprova', onPress: retry } }} />
+      <LinkDown at={{ x: 0, y: 0, w: 300, h: 180 }} scale={S} note={{ state: 'lost', text: 'Connessione persa', action: { label: 'Riprova', onPress: retry } }} />
     );
     const button = screen.getByRole('button', { name: 'Connessione persa, Riprova' });
-    const key = StyleSheet.flatten(screen.getByTestId('turn-chip-retry', { includeHiddenElements: true }).props.style);
-    expect(key).toMatchObject({ backgroundColor: Colors.gold, color: Colors.badgeInk });
-    expect(screen.getByText('Riprova', { includeHiddenElements: true })).toBeTruthy();
-    expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    expect(screen.getAllByText('Riprova', { includeHiddenElements: true })).toHaveLength(1);
     await fireEvent.press(button);
     expect(retry).toHaveBeenCalledTimes(1);
     await r.unmount();
@@ -290,35 +216,33 @@ describe('the turn pill', () => {
 
   it('holds a frozen clock at its count, and runs on from there', async () => {
     const chip = (frozen: boolean) => (
-      <TurnChip seconds={30} active frozen={frozen} resetKey="t" scale={S} lit chipText="Your turn" spokenSeat="" />
+      <TurnChip seconds={30} active frozen={frozen} resetKey="t" scale={S} spokenSeat="" />
     );
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
     const r = await render(chip(false));
     await tick(5);
-    expect(count()).toBe(25);
+    expect(left()).toBe(25);
     await r.rerender(chip(true));
     await tick(10);
-    expect(count()).toBe(25);
+    expect(left()).toBe(25);
     await r.rerender(chip(false));
     await tick(1);
-    expect(count()).toBe(24);
+    expect(left()).toBe(24);
     await r.unmount();
   });
 
   it('a clock held once it has run out stays at zero and expires once', async () => {
     const expire = jest.fn();
     const chip = (frozen: boolean) => (
-      <TurnChip seconds={2} active frozen={frozen} resetKey="t" scale={S} lit chipText="Your turn" spokenSeat="" onExpire={expire} />
+      <TurnChip seconds={2} active frozen={frozen} resetKey="t" scale={S} spokenSeat="" onExpire={expire} />
     );
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
     const r = await render(chip(false));
     await tick(2);
-    expect(count()).toBe(0);
+    expect(left()).toBe(0);
     expect(expire).toHaveBeenCalledTimes(1);
     await r.rerender(chip(true));
     await r.rerender(chip(false));
     await tick(3);
-    expect(count()).toBe(0);
+    expect(left()).toBe(0);
     expect(expire).toHaveBeenCalledTimes(1);
     await r.unmount();
   });
@@ -329,10 +253,8 @@ describe('the turn pill', () => {
         <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
       </SafeAreaProvider>,
     );
-    const edge = () => StyleSheet.flatten(screen.getAllByTestId('notice-turn', { includeHiddenElements: true })[0].props.style).borderColor;
-    const before = edge();
     await setConnectivity(false);
-    expect(edge()).toBe(before);
+    expect(screen.queryByTestId('notice-turn', { includeHiddenElements: true })).toBeNull();
     await r.unmount();
   });
 
@@ -342,7 +264,7 @@ describe('the turn pill', () => {
       <SettingsProvider>
         <SafeAreaProvider initialMetrics={METRICS}>
           <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={null} />
-          <OfflineBanner />
+          <OfflineBanner over="table" />
         </SafeAreaProvider>
       </SettingsProvider>,
     );
@@ -364,7 +286,7 @@ describe('the turn pill', () => {
         <SafeAreaProvider initialMetrics={METRICS}>
           <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} ownLink={ownLink}
             connection={ownLink === 'reconnecting' ? { state: 'reconnecting', text: 'Riconnessione…' } : null} />
-          <OfflineBanner />
+          <OfflineBanner over="table" />
         </SafeAreaProvider>
       </SettingsProvider>
     );
@@ -413,16 +335,20 @@ describe('the turn pill', () => {
     await r.unmount();
   });
 
-  it('is the one notice plate in the HUD stack', async () => {
+  it('is the one notice plate in the HUD stack, and only while it has words', async () => {
     const r = await render(
       <SafeAreaProvider initialMetrics={METRICS}>
-        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={null} />
       </SafeAreaProvider>,
     );
     const stack = screen.getByTestId('game-hud-stack', { includeHiddenElements: true });
-    const plates = within(stack).getAllByTestId('notice-turn', { includeHiddenElements: true });
-    expect(plates).toHaveLength(1);
-    expect(within(plates[0]).getAllByTestId('turn-chip-dot', { includeHiddenElements: true })).toHaveLength(1);
+    expect(within(stack).queryByTestId(/^notice-/, { includeHiddenElements: true })).toBeNull();
+    await r.rerender(
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <GameTable gameState={STATE} viewerSeat={0} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} connection={{ state: 'back', text: 'Di nuovo online' }} />
+      </SafeAreaProvider>,
+    );
+    expect(within(stack).getAllByTestId(/^notice-/, { includeHiddenElements: true }).map((n) => n.props.testID)).toEqual(['notice-turn']);
     await r.unmount();
   });
 });
@@ -440,7 +366,7 @@ describe("the table's refusals and lines", () => {
   const nope = (seq: number) => ({ text: 'Nope', seq });
   const withAna = (over: Partial<Player>) => ({ ...STATE, players: STATE.players.map((p, i) => (i === 0 ? { ...p, ...over } : p)) });
 
-  it('a refused GIOCA floats its reason in the bad tone, and the slot reads it out', async () => {
+  it('a refused GIOCA says its reason on the key, and the slot reads it out', async () => {
     const r = await render(at({ ...STATE, currentTurnIndex: 0 }));
     await act(async () => {
       await activate(screen.getByLabelText(cardSpokenName(card('3_0', '3', 'spades'), t)));
@@ -448,8 +374,7 @@ describe("the table's refusals and lines", () => {
     await act(async () => {
       await fireEvent.press(screen.getByTestId('btn-gioca'));
     });
-    expect(edge('notice-rejectFloat')).toBe(NoticePalette.float.bad.edge);
-    expect(within(screen.getByTestId('notice-rejectFloat', hidden)).getByText(sentence(t('gameTable.playA11ySpokenTooLow')), hidden)).toBeTruthy();
+    expect(within(screen.getByTestId('btn-gioca')).getByText(t('gameTable.need.higher'), hidden)).toBeTruthy();
     await waitFor(() => expect(said(sentence(t('gameTable.playA11ySpokenTooLow')))).toBe(1));
     await r.unmount();
   });
@@ -472,16 +397,38 @@ describe("the table's refusals and lines", () => {
     await r.unmount();
   });
 
-  it('a seat gone out waits for the others on a gold pill, in its own words', async () => {
+  it('a seat gone out stands with its medal and its place where its hand was, and waits for the others', async () => {
     const r = await render(at(withAna({ hand: [], finishPosition: 1 })));
-    expect(edge('notice-waitingOthers')).toBe(NoticePalette.pill.gold.edge);
-    expect(within(screen.getByTestId('notice-waitingOthers', hidden)).getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
+    const stand = within(screen.getByTestId('finish-stand', hidden));
+    expect(stand.getByText(`${t('scorePill.place', { position: t('result.position1') })}!`, hidden)).toBeTruthy();
+    expect(stand.getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
+    expect(stand.getByTestId('seat-finish-trophy', hidden)).toBeTruthy();
+    await r.unmount();
+  });
+
+  it('going out is read out by a region that was there before it, and no longer once the round is over', async () => {
+    const r = await render(at(STATE));
+    const region = () => screen.getByTestId('finish-status', hidden);
+    const spoken = async () => {
+      await act(async () => {
+        await new Promise((done) => setTimeout(done, 20));
+      });
+      return region().props.accessibilityLabel;
+    };
+    const before = region();
+    expect(await spoken()).toBe('');
+    const out = withAna({ hand: [], finishPosition: 1 });
+    await r.rerender(at(out));
+    expect(await spoken()).toBe(`${t('scorePill.place', { position: t('result.position1') })}. ${t('gameTable.waitingOthers')}`);
+    expect(region()).toBe(before);
+    await r.rerender(at({ ...out, roundOver: true }));
+    expect(await spoken()).toBe('');
     await r.unmount();
   });
 
   it('a seat the round placed last keeps its hand and is not told it finished', async () => {
     const r = await render(at(withAna({ finishPosition: 4 })));
-    expect(screen.queryByTestId('notice-waitingOthers', hidden)).toBeNull();
+    expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();
     expect(screen.queryByText(t('gameTable.waitingOthers'), hidden)).toBeNull();
     expect(screen.getAllByTestId(/^hand-card-/, hidden).length).toBe(STATE.players[0].hand.length);
     await r.unmount();
@@ -620,36 +567,59 @@ describe('an autopass', () => {
 });
 
 describe('the end-match vote', () => {
-  it('gives way to the open score pill, whose rows it would cover', async () => {
+  it('is said once in the place of the table\'s sentence and then waits in the settings, a dot on their key', async () => {
+    jest.useFakeTimers();
     const hidden = { includeHiddenElements: true };
-    const r = await render(
+    const table = (votes: number) => (
       <SafeAreaProvider initialMetrics={METRICS}>
-        <GameTable
-          gameState={STATE}
-          viewerSeat={0}
-          matchScore={{ scores: {}, target: 21 }}
-          endMatchVote={{ voted: false, votes: 0, total: 4, onPress: noop }}
-          onPlay={noop}
-          onPass={noop}
-          onQuit={noop}
-          onExchangeGive={noop}
-        />
-      </SafeAreaProvider>,
+        <SettingsProvider>
+        <GameTable gameState={STATE} viewerSeat={0} endMatchVote={{ voted: false, votes, total: 3, onPress: noop }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+        </SettingsProvider>
+      </SafeAreaProvider>
     );
-    expect(screen.getAllByTestId('notice-endMatchVote', hidden)).toHaveLength(1);
-    await fireEvent.press(screen.getByTestId('score-pill', hidden));
-    expect(screen.queryAllByTestId('notice-endMatchVote', hidden)).toHaveLength(0);
+    const calls = () => screen.queryAllByTestId('end-match-call', hidden).length;
+    const r = await render(table(0));
+    expect(calls()).toBe(1);
+    await act(async () => void jest.advanceTimersByTime(Reading.notice + 16));
+    expect(calls()).toBe(0);
+    expect(screen.getByTestId('menu-dot', hidden)).toBeTruthy();
+    await r.rerender(table(1));
+    expect(calls()).toBe(1);
+    await act(async () => fireEvent.press(screen.getByLabelText(en['gameTable.settingsA11yLabel'], hidden)));
+    expect(within(screen.getByTestId('end-match-vote', hidden)).getByText(`${en['game.endMatchVoteShort']} 1/3`, hidden)).toBeTruthy();
     await r.unmount();
+    jest.useRealTimers();
   });
-});
 
-describe('the Riprova key', () => {
-  it('retries on a press, in the key radius', async () => {
-    const retry = jest.fn();
-    const r = await render(<RetryKey onPress={retry} label="Riprova" size={64} scale={1} />);
-    expect(StyleSheet.flatten(screen.getByTestId('btn-retry-box').props.style).borderRadius).toBe(Radius.key);
-    await fireEvent.press(screen.getByRole('button', { name: 'Riprova' }));
-    expect(retry).toHaveBeenCalledTimes(1);
+  it('keeps the viewer\'s own vote standing with the count, and gives the place back once it is taken back', async () => {
+    jest.useFakeTimers();
+    const hidden = { includeHiddenElements: true };
+    const press = jest.fn();
+    const table = (voted: boolean, votes: number) => (
+      <SafeAreaProvider initialMetrics={METRICS}>
+        <SettingsProvider>
+        <GameTable gameState={STATE} viewerSeat={0} endMatchVote={{ voted, votes, total: 3, onPress: press }} onPlay={noop} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+        </SettingsProvider>
+      </SafeAreaProvider>
+    );
+    const stands = (words: string) => within(screen.getByTestId('end-match-call', hidden)).getByText(words, hidden);
+    const waits = () => act(async () => void jest.advanceTimersByTime(3 * Reading.notice));
+    const r = await render(table(false, 0));
+    await waits();
+    await r.rerender(table(true, 1));
+    await waits();
+    expect(stands(`${en['game.endMatchVoted']} 1/3`)).toBeTruthy();
+    await r.rerender(table(true, 2));
+    await waits();
+    expect(stands(`${en['game.endMatchVoted']} 2/3`)).toBeTruthy();
+    await act(async () => fireEvent.press(within(screen.getByTestId('end-match-call', hidden)).getByLabelText(en['game.endMatchWithdrawButton'], hidden)));
+    expect(press).toHaveBeenCalledTimes(1);
+    await r.rerender(table(false, 0));
+    await waits();
+    expect(screen.queryByTestId('end-match-call', hidden)).toBeNull();
+    await r.rerender(table(false, 1));
+    expect(stands(`${en['game.endMatchVoteShort']} 1/3`)).toBeTruthy();
     await r.unmount();
+    jest.useRealTimers();
   });
 });

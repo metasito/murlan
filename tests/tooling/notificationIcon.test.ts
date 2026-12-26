@@ -30,7 +30,7 @@ function census(data: Buffer) {
 }
 
 test("the notification tint is the theme's gold", () => {
-  assert.equal(notificationsPlugin().color, Colors.gold);
+  assert.equal(notificationsPlugin().color, Colors.action);
 });
 
 test("the notification icon is white on transparent, with the shape in its alpha", () => {

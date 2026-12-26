@@ -1,10 +1,10 @@
 // tests/native/landingHaptic.test.tsx — what a card landing feels like: the viewer's own play
-// lands with a tap, a bomb rumbles in layers with the kick. The pulses start from the landing
+// lands with a tap, a bomb rumbles in layers with the table's strikes. The pulses start from the landing
 // signal (landingOnContact.test.tsx pins its frame); the sound is the timeline's (oneEventPerCommit).
 import { describe, it, expect, beforeEach, afterEach, jest } from "@jest/globals";
 import { act, renderHook } from "@testing-library/react-native";
 import { makeMutable } from "react-native-reanimated";
-import { KICK_JOLTS } from "@/components/useTableFeedback";
+import { tableShake } from "@/components/impact";
 import { LANDING_PULSES } from "@/lib/device/feedback";
 import { NO_LANDING } from "@/components/table/useFlightClock";
 import type { FlyDirection } from "@/components/seatLayout";
@@ -68,10 +68,10 @@ describe("a card landing's haptic", () => {
     await unmount();
   });
 
-  it("times a bomb's later layers to the kick's first two jolts", () => {
-    const [, heavy, light] = LANDING_PULSES.bomb;
-    expect(heavy.offsetMs).toBe(KICK_JOLTS[0].ms);
-    expect(light.offsetMs).toBe(KICK_JOLTS[0].ms + KICK_JOLTS[1].ms);
+  it.each(LANDING_PULSES.bomb.map((p) => [p.strength, p.offsetMs] as const))("strikes the table with a bomb's %s pulse, at %i ms", (_, at) => {
+    const thrown = (ms: number) => tableShake(ms, "bomb").y;
+    const before = at === 0 ? 0 : thrown(at - 1);
+    expect(thrown(at) - before).toBeGreaterThan(2);
   });
 
   it("rumbles another seat's bomb in three layers: rigid on impact, then heavy, then light", async () => {

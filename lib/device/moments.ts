@@ -1,9 +1,10 @@
 import type { Bus } from "./audioShared";
 import type { PulseStrength, TapHaptic } from "./hapticsEngine";
 import type { SoundId } from "./soundAssets";
+import type { PlayGrade } from "../playGrade";
 
 type Outcome = "won" | "lost" | "neutral" | "draw";
-type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "pass" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull";
+type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull" | "opening" | "invited";
 
 export type Moment =
   | ({ kind: "landing" } & Landing)
@@ -11,10 +12,16 @@ export type Moment =
   | { kind: "trickWon"; mine: boolean }
   | { kind: "roundOver"; outcome: Outcome }
   | { kind: "matchOver"; outcome: Outcome }
-  /** `endsAt`: when the deal is over, in `performance.now()` ms; the shuffle fades there. */
-  | { kind: "deal"; endsAt?: number }
+  /** `mine`: the viewer passed. */
+  | { kind: "pass"; mine?: boolean }
+  /** `endsAt`: when the deal is over, in `performance.now()` ms; the shuffle fades there. `feltMs`: when a card is felt reaching the viewer's hand, from its start. */
+  | { kind: "deal"; endsAt?: number; feltMs?: readonly number[] }
   /** `leadMs`: how long before the ticks start the warning is felt. */
   | { kind: "clockRunningOut"; leadMs?: number }
+  /** `ms`: how long the camera is on its way from one screen of the menu to the next. */
+  | { kind: "camera"; ms: number }
+  /** Points or a rating counting up for `ms`, sent for when it ends: a few ticks on the way, the last on the end. */
+  | { kind: "count"; ms: number; points: number }
   | { [K in Plain]: { kind: K } }[Plain];
 export type MomentKind = Moment["kind"];
 export type LandingKind = "play" | "combo" | "goingOut" | "bomb";
@@ -27,6 +34,10 @@ export interface Landing {
   goingOut?: boolean;
   /** The throw ended the round, whose own sting is then the going-out's cue. */
   closesRound?: boolean;
+  /** A straight's cards touch down this far apart, the last on the landing itself. */
+  stepMs?: number;
+  /** How long a run it is, and of which one suit. */
+  grade?: PlayGrade;
 }
 
 export interface PulseStep {
@@ -39,11 +50,20 @@ export interface Haptic {
   atMs: number;
 }
 
+interface Step {
+  sound: SoundId;
+  beforeMs: number;
+  rate: number;
+}
+
 interface CueMix {
   bus: Bus;
   gain?: number;
+  rate?: number;
   /** Sounds with it, at the same hit. */
   under?: SoundId;
+  /** Heard on the way to the hit. */
+  steps?: readonly Step[];
   /** `performance.now()` ms at which it fades out. */
   endsAt?: number;
 }
@@ -66,6 +86,8 @@ export interface Played {
   priority: number;
   id: SoundId;
   under?: SoundId;
+  /** The sounds on the way to it. */
+  steps?: readonly SoundId[];
 }
 
 export const PILE_UP_WINDOW_MS = 120;
@@ -87,6 +109,20 @@ export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
   ],
 };
 
+const COUNT_TICKS = 5;
+const COUNT_RISE = 1.025;
+
+function ticking(ms: number, points: number): Cue {
+  const last = Math.min(COUNT_TICKS, Math.floor(points)) - 1;
+  if (last < 0) return { sound: null, bus: "sfx", haptics: [] };
+  const steps: Step[] = Array.from({ length: last }, (_, i) => ({ sound: "count", beforeMs: ((last - i) * ms) / (last + 1), rate: COUNT_RISE ** i }));
+  return { ...sfx("count"), rate: COUNT_RISE ** last, steps };
+}
+
+/** The flight that the camera's sweep, at its own pitch, is as long as; it is no higher or lower than these. */
+const SWEEP = { ms: 480, rates: [0.8, 1.4] } as const;
+const sweepRate = (ms: number): number => Math.min(SWEEP.rates[1], Math.max(SWEEP.rates[0], SWEEP.ms / ms));
+
 export const isCombo = (cards: number): boolean => cards > 1;
 
 function landingKind(m: Landing): LandingKind {
@@ -95,6 +131,26 @@ function landingKind(m: Landing): LandingKind {
 
 const comboGain = (cards: number): number =>
   COMBO_GAIN_PAIR + ((1 - COMBO_GAIN_PAIR) * (Math.min(cards, COMBO_FULL_CARDS) - 2)) / (COMBO_FULL_CARDS - 2);
+
+/** Semitones from the climb's A4, backwards from the last card before the landing: down D minor pentatonic from the D5 the landing's chord ends on. */
+const CLIMB = [3, 0, -2, -4, -7, -9, -12, -14, -16, -19, -21, -24];
+const climbRate = (beforeLanding: number): number => 2 ** (CLIMB[beforeLanding] / 12);
+
+function climb({ cards, bomb, stepMs }: Landing): { steps?: readonly Step[] } {
+  if (bomb || !stepMs) return {};
+  const n = Math.min(cards - 1, CLIMB.length);
+  return { steps: Array.from({ length: n }, (_, i) => ({ sound: "climb", beforeMs: (n - i) * stepMs, rate: climbRate(n - 1 - i) })) };
+}
+
+const RUN_FROM = 5;
+const RUN_LONG_FROM = 12;
+const RUN_GAIN_SHORTEST = 0.8;
+
+/** A straight's landing, grander the longer it is. */
+function runCue(cards: number): Pick<Cue, "sound" | "gain"> {
+  if (cards >= RUN_LONG_FROM) return { sound: "runLong" };
+  return { sound: "run", gain: RUN_GAIN_SHORTEST + ((1 - RUN_GAIN_SHORTEST) * (cards - RUN_FROM)) / (RUN_LONG_FROM - 1 - RUN_FROM) };
+}
 
 /** A landing that closes the match pulses nothing of its own: `matchOver`'s lead tap is on its contact. */
 export function landingPulsesFor(m: Landing & { closesMatch?: boolean }): readonly PulseStep[] {
@@ -123,27 +179,33 @@ export const MOMENTS = {
         ? { sound: "roundWon", bus: "sting", haptics: tap("success") }
         : m.outcome === "lost"
           ? { sound: "roundLost", bus: "sting", haptics: tap("warn") }
-          : { sound: "roundNeutral", bus: "sting", haptics: [] },
+          : { sound: "roundNeutral", bus: "sting", haptics: tap("light") },
   },
-  trickWon: { priority: 80, cue: (m) => sfx(m.mine ? "trick_win" : "trick_win_theirs") },
+  trickWon: { priority: 80, cue: (m) => (m.mine ? sfx("trick_win", tap("medium")) : sfx("trick_win_theirs")) },
   landing: {
     priority: 70,
     cue: (m) => {
       const kind = landingKind(m);
-      if (kind === "bomb") return { sound: "bomb", bus: "sting", haptics: [] };
-      if (kind === "goingOut") return { ...sfx(kind), under: "goingOutCard" };
-      return kind === "combo" ? { ...sfx(kind), gain: comboGain(m.cards) } : sfx(kind);
+      if (kind === "bomb") return { sound: m.grade?.suit ? "royal" : "bomb", bus: "sting", haptics: [] };
+      const hit = { ...sfx(kind), ...climb(m) };
+      if (kind === "goingOut") return { ...hit, under: "goingOutCard" };
+      if (m.grade?.run) return { ...hit, ...runCue(m.cards) };
+      return kind === "combo" ? { ...hit, gain: comboGain(m.cards) } : hit;
     },
   },
-  pass: { priority: 60, cue: () => sfx("pass") },
-  exchange: { priority: 55, cue: () => sfx("exchange") },
+  pass: { priority: 60, cue: (m) => sfx("pass", m.mine ? tap("light") : []) },
+  exchange: { priority: 55, cue: () => sfx("exchange", tap("light")) },
   reconnected: { priority: 52, cue: () => sfx("reconnected") },
   roomFull: { priority: 48, afterSting: true, cue: () => sfx("room_full") },
   seatFill: { priority: 47, afterSting: true, cue: () => sfx("seat_fill") },
-  deal: { priority: 50, cue: (m) => ({ ...sfx("deal"), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
+  invited: { priority: 46, afterSting: true, cue: () => sfx("invited") },
+  count: { priority: 28, cue: (m) => ticking(m.ms, m.points) },
+  deal: { priority: 50, cue: (m) => ({ ...sfx("deal", (m.feltMs ?? []).map((atMs) => ({ tap: "light", atMs }))), ...(m.endsAt !== undefined && { endsAt: m.endsAt }) }) },
   trickStart: { priority: 45, cue: () => sfx("trick_start") },
   turn: { priority: 40, cue: () => sfx("turn", tap("light")) },
   clockRunningOut: { priority: 35, cue: (m) => sfx("clockRunningOut", [{ tap: "medium", atMs: 0 - (m.leadMs ?? 0) }]) },
+  opening: { priority: 18, cue: () => sfx("opening") },
+  camera: { priority: 15, cue: (m) => ({ ...sfx("camera"), rate: sweepRate(m.ms) }) },
   give: { priority: 30, input: true, cue: () => sfx("play", tap("medium")) },
   reject: { priority: 25, input: true, cue: () => sfx("reject", tap("rigid")) },
   select: { priority: 20, input: true, cue: () => sfx("select", tap("selection")) },
@@ -171,7 +233,7 @@ export function mix(
   const top = ranked.find((r) => r.cue.sound !== null);
   // A started sound cannot be taken back, so it holds its window; one still waiting yields to a higher one.
   const masked = !!top && !top.spec.input && near.some((p) => p.priority > top.spec.priority || p.at <= now);
-  const how = top && { bus: top.cue.bus, gain: top.cue.gain, under: top.cue.under, endsAt: top.cue.endsAt };
+  const how = top && { bus: top.cue.bus, gain: top.cue.gain, ...(top.cue.rate !== undefined && { rate: top.cue.rate }), under: top.cue.under, endsAt: top.cue.endsAt, ...(top.cue.steps && { steps: top.cue.steps }) };
   const sound = top?.cue.sound && how && !masked ? { id: top.cue.sound, ...how } : null;
   const withdrawn = sound && top ? near.filter((p) => p.priority < top.spec.priority && p.at > now) : [];
   const pulsed = batch.some((m) => m.kind === "landing" && landingPulsesFor(m).length > 0);
@@ -180,7 +242,7 @@ export function mix(
   return {
     sound,
     haptics,
-    withdrawn: withdrawn.flatMap((p) => (p.under ? [p.id, p.under] : [p.id])),
-    played: sound && top && !top.spec.input ? [...kept, { at, priority: top.spec.priority, id: sound.id, under: sound.under }] : kept,
+    withdrawn: [...new Set(withdrawn.flatMap((p) => [p.id, ...(p.under ? [p.under] : []), ...(p.steps ?? [])]))],
+    played: sound && top && !top.spec.input ? [...kept, { at, priority: top.spec.priority, id: sound.id, under: sound.under, ...(sound.steps && { steps: [...new Set(sound.steps.map((s) => s.sound))] }) }] : kept,
   };
 }

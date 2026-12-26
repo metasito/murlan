@@ -10,7 +10,7 @@
 // other question no renderer can answer: it needs real font metrics.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openApp, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, startOfflineGame, uniqueUsername } from "./helpers/navigation";
 import { exchangeSave, offlineSave, resumeSaved } from "./helpers/offlineSeed";
 import { resumeToExchangePrompt } from "./helpers/exchangePrompt";
 import { atRest } from "./helpers/settle";
@@ -110,7 +110,7 @@ const TABLE_FONT_SCALE_MAX = 1.2;
 // What iOS goes up to with no cap at all — the state the prop exists to refuse.
 const IOS_MAX_TEXT_SCALE = 3.1;
 /** The pass key's label, the widest a key reads in Italian. */
-const PASSA = "PASSA";
+const PASSA = "Passa";
 
 interface Clipped {
   label: string;
@@ -184,7 +184,7 @@ async function clippedGlyphs(page: Page, scale: number): Promise<Clipped[]> {
   }, scale);
 }
 
-test("no rank glyph clips at the table's font-scale cap", async ({ page, baseURL }) => {
+test("no word on the table clips at its font-scale cap", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await openApp(page, baseURL!);
   await startOfflineGame(page, { playerCount: 4, gameMode: "free_for_all" });
@@ -213,6 +213,9 @@ ${JSON.stringify(atCap, null, 2)}`
   ).toBeGreaterThan(0);
 });
 
+/** On top of the cap: the label at this size is wider than its key. */
+const PASSA_TOO_LARGE = 3;
+
 /** A straight to the Jack on the pile and a hand with nothing to beat it, so PASSA is the only move and wears its ring. */
 const passOnlySave = () =>
   offlineSave({
@@ -229,16 +232,16 @@ const passOnlySave = () =>
 test("PASSA's label fits at the font-scale cap when it is the only move", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await resumeSaved(page, baseURL!, passOnlySave());
-  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "2px", { timeout: 15_000 });
+  await expect(page.getByTestId("btn-passa-surface"), "PASSA wears the only-move ring").toHaveCSS("border-top-width", "3px", { timeout: 15_000 });
   await atRest(page, TABLE);
 
   const atCap = await clippedGlyphs(page, TABLE_FONT_SCALE_MAX);
   expect(atCap, `clipped at the declared cap of ${TABLE_FONT_SCALE_MAX}x:\n${JSON.stringify(atCap, null, 2)}`).toEqual([]);
 
-  const uncapped = await clippedGlyphs(page, IOS_MAX_TEXT_SCALE / TABLE_FONT_SCALE_MAX);
+  const tooLarge = await clippedGlyphs(page, PASSA_TOO_LARGE);
   expect(
-    uncapped.map((c) => c.text),
-    "the measurement reaches PASSA's label, which clips uncapped"
+    tooLarge.map((c) => c.text),
+    "the measurement reaches PASSA's label, which clips where its key cannot hold it"
   ).toContain(PASSA);
 });
 
@@ -252,7 +255,7 @@ async function openDialog(page: Page, name: string) {
   }));
 }
 
-test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop", async ({ page, baseURL }) => {
+test("every menu dialog has a name, takes focus onto something a reader can see, and closes on its backdrop, or on its own way back where it is a whole page", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page, baseURL!);
@@ -263,26 +266,40 @@ test("every menu dialog has a name, takes focus onto something a reader can see,
   const press = (name: string) => page.getByRole("button", { name, exact: true }).locator("visible=true").first().click();
   const opened: [string, string, () => Promise<unknown>][] = [
     ["/", copy["settings.title"], () => press(copy["home.settingsA11yLabel"])],
-    ["/profile", copy["profile.changePasswordModalTitle"], () => press(copy["profile.changePasswordAction"])],
+    ["/", copy["profile.changePasswordModalTitle"], async () => {
+      await press(copy["home.settingsA11yLabel"]);
+      await page.getByRole("tab", { name: copy["settings.viewAccount"], exact: true }).click();
+      await press(copy["profile.changePasswordAction"]);
+    }],
     ["/leaderboard", "Ana", () => press(copy["playerMenu.openA11yLabel"].replace("{{username}}", "Ana"))],
-    ["/", copy["onlineLobby.joinModalTitle"], async () => {
-      await press(copy["onlineLobby.title"]);
-      await press("Inserisci codice stanza");
+    ["/", copy["room.inviteFriendsTitle"], async () => {
+      await openWay(page, copy["onlineLobby.title"]);
+      await press(copy["onlineLobby.createRoom"]);
+      await press(copy["room.invite"]);
     }],
   ];
   const found: Record<string, unknown> = {};
   const owed: Record<string, unknown> = {};
+  /** A whole page leaves nothing of the screen under it to press. */
+  const pages = new Map([[copy["settings.title"], copy["settings.closeA11yLabel"]]]);
   for (const [path, name, open] of opened) {
     await page.goto(`${baseURL}${path}`);
     await open();
     found[name] = await openDialog(page, name);
     owed[name] = { name, focusHidden: false };
+    const back = pages.get(name);
+    if (back) {
+      await press(back);
+      await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its way back`).toHaveCount(0);
+      continue;
+    }
     await page.mouse.move(4, 4);
     await page.mouse.down();
     // A screen still arriving scrolls the document under the press, on its own time.
     await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
     await page.mouse.up();
-    await expect(page.locator('[role="dialog"][aria-modal="true"]'), `${name} closes on its backdrop`).toHaveCount(0);
+    // The page it was opened from may be a dialog itself, and stays.
+    await expect(page.getByRole("dialog", { name, exact: true }), `${name} closes on its backdrop`).toHaveCount(0);
   }
   expect(found).toEqual(owed);
 });

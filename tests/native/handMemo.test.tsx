@@ -174,6 +174,9 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     onActivate: [fn, () => {}],
     shown: [{ value: [] }, { value: [] }],
     pressed: [{ value: null }, { value: null }],
+    pressAt: [{ value: 0 }, { value: 0 }],
+    carry: [{ by: fn }, { by: fn }],
+    held: [null, { order: 0, out: true, armed: undefined }],
     disabled: [false, true],
     zIndex: [0, 10],
     faceDown: [false, true],
@@ -187,9 +190,13 @@ describe('cardItemPropsEqual compares every prop it is given', () => {
     marked: [false, true],
     nudge: [0, 1],
     hidden: [{ value: [] }, { value: [] }],
+    rejectX: [{ value: 0 }, { value: 0 }],
     rects: [{ place: { x: 0 } }, { place: { x: 0 } }],
     lift: [16, 12],
+    tail: [0, 12],
+    unlit: [false, true],
     tabStop: [false, true],
+    turns: [undefined, { value: 0 }],
   };
   const equal = cardItemPropsEqual as (a: object, b: object) => boolean;
   const base = Object.fromEntries(keys.map((k) => [k, PAIRS[k]?.[0]]));

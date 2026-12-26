@@ -5,8 +5,8 @@
 // `OnlineGameContext`, mounted inside the `(online)` group alone. So the tap
 // records which room was asked for and the group performs it. What this pins is
 // the half that silently stops working: that the group's router acts on an
-// accepted invite, and that the hub does NOT re-open the join modal to ask for a
-// code the player has already chosen (#398).
+// accepted invite, and that the hub does NOT ask for a code the player has
+// already chosen (#398).
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -21,6 +21,7 @@ jest.mock('expo-router', () => ({
 }));
 
 import OnlineLobbyScreen from '@/app/(online)/index';
+import { useBanner } from '@/context/NotificationContext';
 import { useInvites } from '@/context/SocketContext';
 
 let accounts = 0;
@@ -29,7 +30,7 @@ const hub = { shown: true };
 const mount = async ({ connected = true, shown = true }: { connected?: boolean; shown?: boolean } = {}) => {
   hub.shown = shown;
   await setWindow({ width: 390, height: 844 });
-  const view = await renderAppHook(useInvites, {
+  const view = await renderAppHook(() => ({ ...useInvites(), banner: useBanner().notification }), {
     user: { id: `u${++accounts}`, username: 'me' },
     online: true,
     follow: true,
@@ -46,6 +47,8 @@ const mount = async ({ connected = true, shown = true }: { connected?: boolean; 
 };
 type View = Awaited<ReturnType<typeof mount>>;
 const accept = (r: View) => act(async () => r.result.current.accept('ABC123'));
+/** What stands where a room's code is typed. */
+const typed = () => screen.getByLabelText(en['onlineLobby.roomCodeA11yLabel']).props.value;
 const answerJoin = (r: View) =>
   act(async () => r.socket().acks.find((ack) => ack.event === 'room:join')!.answer({ ok: true }));
 
@@ -55,9 +58,8 @@ describe('an invite the player has already accepted', () => {
     await accept(r);
 
     expect(r.joins()).toEqual(['ABC123']);
-    // The owner's requirement in as many words: no room-code screen on this
-    // path. The modal's code label is the thing that must not be on screen.
-    expect(screen.queryByText('Room code')).toBeNull();
+    // The owner's requirement in as many words: no room code asked for on this path.
+    expect(typed()).toBe('');
 
     await r.unmount();
   });
@@ -69,7 +71,7 @@ describe('an invite the player has already accepted', () => {
     await act(async () => r.rerender());
 
     expect(screen.getByText('Joining the table…')).toBeTruthy();
-    expect(screen.queryByText('Room code')).toBeNull();
+    expect(typed()).toBe('');
     expect(r.joins()).toEqual(['ABC123']);
 
     await r.unmount();
@@ -129,8 +131,22 @@ describe('an invite that merely arrived', () => {
 
     // An invite turning up must never move anyone: it prefills and asks.
     expect(r.joins()).toEqual([]);
-    expect(screen.getByText('Room code')).toBeTruthy();
+    expect(typed()).toBe('ZZZ999');
+    expect(screen.getByRole('button', { name: en['onlineLobby.enter'] })).toBeEnabled();
 
+    await r.unmount();
+  });
+});
+
+describe("the invitation's banner", () => {
+  // Its words say so: "tap to join".
+  it.each([true, false])('sends the join when it is tapped, with the online screens up: %s', async (shown) => {
+    const r = await mount({ shown });
+    await r.socket().deliver('friend:invite', { from: 'ana', roomCode: 'ZZZ999' });
+    await act(async () => r.result.current.banner!.onPress!());
+
+    expect(r.joins()).toEqual(['ZZZ999']);
+    expect(r.result.current.prompt).toBeNull();
     await r.unmount();
   });
 });
@@ -140,21 +156,25 @@ describe('an ordinary visit to the hub', () => {
     const r = await mount();
 
     expect(r.joins()).toEqual([]);
-    expect(screen.queryByText('Room code')).toBeNull();
+    expect(typed()).toBe('');
     expect(screen.queryByText('Joining the table…')).toBeNull();
 
     await r.unmount();
   });
 });
 
-describe('the join dialog before a code is typed', () => {
-  it('says why it is waiting once, under Join, and speaks it on both buttons', async () => {
+describe('joining before a code is typed', () => {
+  it('says once, under the code, what it waits for, and shows its two ways on, shut until the code is whole', async () => {
     const r = await mount();
-    await act(async () => fireEvent.press(screen.getByLabelText(en['onlineLobby.enterRoomCode'])));
 
     expect(screen.getAllByText(en['onlineLobby.roomCodeA11yHint'], { includeHiddenElements: true })).toHaveLength(1);
     for (const key of ['onlineLobby.enter', 'onlineLobby.watch'] as const) {
-      expect(screen.getByLabelText(en[key]).props.accessibilityHint).toBe(en['onlineLobby.roomCodeA11yHint']);
+      expect(screen.getByRole('button', { name: en[key] })).toBeDisabled();
+    }
+    await fireEvent.changeText(screen.getByLabelText(en['onlineLobby.roomCodeA11yLabel']), 'ABC123');
+    expect(screen.queryByText(en['onlineLobby.roomCodeA11yHint'], { includeHiddenElements: true })).toBeNull();
+    for (const key of ['onlineLobby.enter', 'onlineLobby.watch'] as const) {
+      expect(screen.getByRole('button', { name: en[key] })).toBeEnabled();
     }
     await r.unmount();
   });

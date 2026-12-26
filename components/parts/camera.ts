@@ -1,0 +1,107 @@
+// The one camera: how long it takes to go into a card or back out of it, and when each thing on
+// either side of the glass moves while it does.
+//
+// JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
+import type { SharedValue } from "react-native-reanimated";
+import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
+
+/** The way in and the way out, as their beats below are written, how long the front card first draws back, and long enough for what has just been put up to be drawn. */
+export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17 } as const;
+/** How long the way in is really flown, whichever card is taken: one that waits comes to the front in the first part of it. Longer than this and a room is felt as something to wait for. `table` is the way to a table there already, whose own picture comes over the end of it. */
+export const FLOWN_MS = { in: 430, front: 240, table: 240 } as const;
+/** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
+export const PAGE_MS = { in: 360, out: 280 } as const;
+
+type Span = readonly [from: number, to: number, curve: Curve];
+
+/**
+ * What moves, and when, in the milliseconds of the way in and of the way out. The last seven are a page's: its floor comes over home's own as the flight starts; the words
+ * it goes past are hushed before its own can be read, and the other way round on the way back, where its things sink away
+ * whole before they are no longer `seen`.
+ */
+const IN = {
+  dolly: [60, 520, "inOutSoft"],
+  home: [0, 280, "in"],
+  others: [40, 400, "in"],
+  room: [300, 480, "linear"],
+  title: [40, 500, "inOut"],
+  action: [240, 580, "inOut"],
+  seat0: [90, 560, "inOut"],
+  seat1: [110, 540, "inOutSoft"],
+  seat2: [150, 600, "inOutSoft"],
+  seat3: [180, 640, "inOutSoft"],
+  frames: [170, 400, "inOutSoft"],
+  words: [380, 560, "out"],
+  row0: [300, 580, "back"],
+  row1: [335, 610, "back"],
+  row2: [370, 640, "back"],
+  back: [320, 580, "back"],
+  floor: [60, 400, "linear"],
+  aside: [0, 330, "in"],
+  hush: [0, 170, "linear"],
+  head: [170, 420, "out"],
+  thing: [190, 500, "out"],
+  board: [250, 600, "back"],
+  seen: [0, 1, "linear"],
+} as const satisfies Record<string, Span>;
+
+export type Beat = keyof typeof IN;
+
+const OUT: Record<Beat, Span> = {
+  dolly: [40, 380, "out"],
+  home: [190, 480, "outLong"],
+  others: [150, 470, "outLong"],
+  room: [30, 170, "linear"],
+  title: [0, 360, "inOut"],
+  action: [0, 240, "inOut"],
+  seat0: [0, 400, "inOut"],
+  seat1: [30, 380, "out"],
+  seat2: [0, 300, "out"],
+  seat3: [0, 270, "out"],
+  frames: [20, 200, "inOutSoft"],
+  words: [0, 90, "linear"],
+  row0: [40, 200, "inOutSoft"],
+  row1: [20, 180, "inOutSoft"],
+  row2: [0, 160, "inOutSoft"],
+  back: [0, 170, "inOutSoft"],
+  floor: [30, 330, "linear"],
+  aside: [290, 505, "outLong"],
+  hush: [330, 505, "out"],
+  head: [0, 380, "inOutSoft"],
+  thing: [0, 380, "inOutSoft"],
+  board: [0, 380, "inOutSoft"],
+  seen: [170, 310, "linear"],
+};
+
+export type Bound = "room" | "table" | "page";
+
+/** One flight. `heading` is 1 on the way into the room and -1 on the way out; `clock` is the milliseconds gone. */
+export interface Flight {
+  clock: SharedValue<number>;
+  heading: SharedValue<1 | -1>;
+  /** Into the front card, which its room then draws or which is only passed through on the way to a table; or past everything to a page. */
+  to: SharedValue<Bound>;
+  /** How many cards home's hand is turned by, for a room: a card that waited is still on its way to the front as the camera sets off. */
+  turn?: SharedValue<number>;
+}
+
+/** How far `beat` has gone: 0 is home at rest, 1 the room at rest, whichever way the camera is heading. */
+export function beatAt(beat: Beat, clock: number, heading: 1 | -1): number {
+  "worklet";
+  const [from, to, curve] = heading > 0 ? IN[beat] : OUT[beat];
+  const t = eased(along(clock, from, to), curve);
+  return heading > 0 ? t : 1 - t;
+}
+
+/** Whether the camera has left home, or has not come back to it yet. */
+export function away(clock: number, heading: 1 | -1): boolean {
+  "worklet";
+  return heading > 0 ? clock > 0 : clock < CAMERA_MS.out;
+}
+
+/** How much of what home hands over to the room it flies into is still drawn by home itself: nothing else takes it, so there it goes with the rest. */
+export function atHome({ clock, heading, to }: Flight): number {
+  "worklet";
+  if (to.get() !== "room") return 1 - beatAt("hush", clock.get(), heading.get());
+  return away(clock.get(), heading.get()) ? 0 : 1;
+}

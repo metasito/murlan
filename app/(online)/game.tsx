@@ -7,10 +7,9 @@
 
 import React, { useCallback, useState } from "react";
 import { useSeatBackGuard } from "@/context/useSeatBackGuard";
-import { View, Text, StyleSheet, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { router } from "expo-router";
 import { leaveNavigation } from "@/context/onlineRouting";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   useOnlineConnection,
   useOnlineExchange,
@@ -22,9 +21,11 @@ import {
 } from "@/context/onlineGameHooks";
 import { useAuth } from "@/context/AuthContext";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
+import { SheetSwitch } from "@/components/table/settingsSheetSlot";
 import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { linkNote } from "@/components/table/connectionNote";
+import { MatchStopped } from "@/components/table/MatchStopped";
 import type { MatchRating } from "@/components/table/matchBoard";
 import { provisionalLeft } from "@/lib/game/rating";
 import { vacatedOf } from "@/shared/protocol";
@@ -34,7 +35,10 @@ import {
   ReactionTrigger,
 } from "@/components/ReactionLayer";
 import { MenuButton } from "@/components/MenuButton";
-import { Colors, FontSize, Spacing, Type, Layer } from "@/lib/theme";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { RoomModeProvider } from "@/components/roomMode";
+import { RoomWait } from "@/components/RoomWait";
+import { FontSize, Spacing, Type, Layer } from "@/lib/theme";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useBlockedIds } from "@/lib/queries";
@@ -50,7 +54,6 @@ import { useCatchUp } from "@/lib/useOwnLink";
 const OVERLAY_LAYER_Z = Layer.overlay;
 
 export default function OnlineGameScreen() {
-  const insets = useSafeAreaInsets();
   const { t, translateServerPayload } = useTranslation();
   const { user } = useAuth();
   const {
@@ -71,7 +74,6 @@ export default function OnlineGameScreen() {
     pill,
     reconnectNotice,
     playerLeft,
-    clearPlayerLeft,
     retryConnection,
     ownLink,
   } = useOnlineConnection();
@@ -95,32 +97,23 @@ export default function OnlineGameScreen() {
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
 
   const blocked = useBlockedIds();
+  const [phrasesHidden, setPhrasesHidden] = useState(false);
   const catchUp = useCatchUp(ownLink, gameState);
   const error = useServerError("table");
 
   // Every hook must run unconditionally, before the `if (!gameState)` guard below.
 
-  // Another player abandoned the table — there is no match left to play, so
-  // this one has no way out but the acknowledgement.
-  // Seeded empty: the notice can already be standing when this screen mounts.
-  const [announcedLeave, setAnnouncedLeave] = useState(false);
-  if (playerLeft !== announcedLeave) {
-    setAnnouncedLeave(playerLeft);
-    if (playerLeft) {
-      setConfirming({
-        title: t("onlineGame.playerLeftTitle"),
-        body: t("onlineGame.playerLeftBody"),
-        confirmLabel: t("onlineGame.backToLobby"),
-        onConfirm: () => {
-          clearPlayerLeft();
-          leaveRoom();
-        },
-      });
-    }
-  }
-
   // A match already decided is left without a question: there is nothing to discard.
-  const matchIsOver = matchState.over;
+  // Nobody left to play against, or everyone agreed to stop, before a round was counted: there is no result to show.
+  const uncounted = matchState.roundsPlayed === 0 && (matchState.over ? !matchState.continues : playerLeft !== null);
+  // The table is closed once somebody has left nobody to play against, whatever is missing to the target.
+  const matchOver = matchState.over || (playerLeft !== null && placementPointsCurrent);
+  const matchIsOver = matchOver || uncounted;
+  const [overSeen, setOverSeen] = useState(matchOver);
+  if (matchOver !== overSeen) {
+    setOverSeen(matchOver);
+    if (matchOver) setPhrasesHidden(false);
+  }
   const requestLeave = useCallback(
     () =>
       matchIsOver
@@ -144,10 +137,10 @@ export default function OnlineGameScreen() {
   // coming, because the request that would have produced it was refused. The
   // two are indistinguishable from here, so the screen offers what is right
   // either way — a way off it.
+  const mode: HomeMode = room && !room.autoStart ? "friends" : "online";
   if (!gameState) {
     return (
-      <View style={[styles.connecting, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <ActivityIndicator color={Colors.accentText} />
+      <RoomWait room={mode}>
         <Text style={styles.connectingText}>{t("onlineGame.connecting")}</Text>
         <View style={styles.connectingAction}>
           <MenuButton
@@ -160,7 +153,21 @@ export default function OnlineGameScreen() {
             }}
           />
         </View>
-      </View>
+      </RoomWait>
+    );
+  }
+
+  if (uncounted) {
+    const gone = playerLeft?.seatIndex ?? null;
+    return (
+      <RoomModeProvider mode={mode}>
+        <MatchStopped
+          seats={gameState.players.map(({ name, type }, seat) => ({ name, type, vacated: vacatedOf(gameState.players[seat]) }))}
+          gone={gone}
+          sentence={playerLeft ? t("onlineGame.playerLeftBody", { name: playerLeft.username }) : t("onlineGame.agreedEndBody")}
+          onHome={() => leaveRoom("menu")}
+        />
+      </RoomModeProvider>
     );
   }
 
@@ -173,7 +180,7 @@ export default function OnlineGameScreen() {
   const hasVotedToEndMatch = endMatchVoteState?.votes.includes(myUserId) ?? false;
 
   const viewerSeat = isSpectator ? 0 : mySeatIndex;
-  const roundOnTable = gameState.roundOver && placementPointsCurrent && !matchState.over;
+  const roundOnTable = gameState.roundOver && placementPointsCurrent && !matchOver;
   const myDelta = isSpectator ? undefined : ratingDeltas[myUserId];
   const myRating = ratingsAfter[myUserId];
   // `continues` is false for a match the server closed unscored, which is unrecorded for a
@@ -200,9 +207,10 @@ export default function OnlineGameScreen() {
   };
 
   return (
+    <RoomModeProvider mode={mode}>
     <GameTable
       gameState={gameState}
-      matchOver={matchState.over}
+      matchOver={matchOver}
       matchWinners={matchState.winners}
       // Until `game:round_over` lands, `placementPoints` still holds the last round's, and the table decides this one's outcome on them.
       placementPoints={placementPointsCurrent ? placementPoints : undefined}
@@ -210,9 +218,10 @@ export default function OnlineGameScreen() {
       matchActions={
         placementPointsCurrent
           ? {
-              onHome: requestLeave,
-              again: matchState.continues
-                ? {
+              onHome: () => (matchOver ? leaveRoom("menu") : requestLeave()),
+              // A watcher votes for nothing.
+              again: !matchState.continues || playerLeft !== null ? null : isSpectator ? undefined
+                : {
                     testID: "btn-rivincita",
                     onPress: () => voteRematchNow(!votedNext),
                     tally: {
@@ -220,8 +229,7 @@ export default function OnlineGameScreen() {
                       votes: nextRoundVotes.length,
                       total: rematchVoteState?.total ?? gameState.players.length,
                     },
-                  }
-                : null,
+                  },
             }
           : undefined
       }
@@ -248,7 +256,8 @@ export default function OnlineGameScreen() {
         data: exchangeAnnounceData,
         onDismiss: acknowledgeExchange,
       }}
-      railExtra={isSpectator ? undefined : (size, tray) => <ReactionTrigger tray={tray} size={size} />}
+      railExtra={isSpectator ? undefined : (knob, tray) => <ReactionTrigger tray={tray} {...knob} />}
+      sheetExtra={(scale) => <SheetSwitch icon="chatbubble-ellipses-outline" label={t("gameSettingsSheet.hidePhrases")} a11yHint={t("gameSettingsSheet.hidePhrasesA11yHint")} on={phrasesHidden} onChange={setPhrasesHidden} scale={scale} />}
       error={error}
       ownLink={ownLink}
       catchUp={catchUp}
@@ -295,7 +304,7 @@ export default function OnlineGameScreen() {
             }
           : null
       }
-      overlays={(veiled, layout, stage, tray) => (
+      overlays={(veiled, layout, stage, tray, stands) => (
         <>
           {/* A <Modal> renders above the settings sheet rather than behind it,
               so the veil would take away the confirmation the sheet just
@@ -312,17 +321,18 @@ export default function OnlineGameScreen() {
           >
             <FloatingReactions
               blocked={blocked}
+              hidden={phrasesHidden}
               viewerSeat={viewerSeat}
               playerCount={gameState.players.length}
               watching={isSpectator}
               layout={layout}
               stage={stage}
+              stands={stands}
             />
 
             {tray.open && (
               <ReactionPanel
-                left={layout.rail.width + Spacing.sm}
-                bottom={insets.bottom + Spacing.sm}
+                layout={layout}
                 onSelect={(emoji) => {
                   uiFeedback("light");
                   sendReaction(emoji);
@@ -338,6 +348,7 @@ export default function OnlineGameScreen() {
         </>
       )}
     />
+    </RoomModeProvider>
   );
 }
 
@@ -346,13 +357,6 @@ export default function OnlineGameScreen() {
 const CONNECTING_ACTION_W = 280;
 
 const styles = StyleSheet.create({
-  connecting: {
-    flex: 1,
-    backgroundColor: Colors.bg,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.lg,
-  },
   connectingText: {
     ...Type.body,
     fontSize: FontSize.md,

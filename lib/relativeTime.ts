@@ -21,8 +21,10 @@ export function relativeTime(
   return tn("friends.timeDaysAgo", days);
 }
 
-/** `relativeTime` opening a line of its own: the catalogue stores the words lowercase, for the middle of a sentence. */
+/** Words of the catalogue, which stores them for the middle of a sentence, opening a line. */
+export const opening = (words: string) => words.charAt(0).toLocaleUpperCase() + words.slice(1);
+
+/** `relativeTime` opening a line of its own. */
 export function relativeTimeLine(isoString: string | null | undefined, t: TFn, tn: TnFn): string {
-  const words = relativeTime(isoString, t, tn);
-  return words.charAt(0).toLocaleUpperCase() + words.slice(1);
+  return opening(relativeTime(isoString, t, tn));
 }

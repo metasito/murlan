@@ -19,7 +19,7 @@ const STORED_REDUCED = JSON.stringify({ motion: 'on' });
 
 function flightScale(view: Awaited<ReturnType<typeof render>>): number | undefined {
   const style = getAnimatedStyle(view.getByTestId('flying-card', { includeHiddenElements: true })) as { transform?: Record<string, number>[] };
-  return style.transform?.find((t) => 'scale' in t)?.scale;
+  return style.transform?.find((t) => 'scaleX' in t)?.scaleX;
 }
 
 beforeEach(() => { jest.useFakeTimers(); });

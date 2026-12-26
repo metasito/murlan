@@ -5,17 +5,17 @@
 import type { Card, Combination } from "@/lib/game/gameEngine";
 import { isBombOrRoyal } from "../../lib/game/gameEngine.ts";
 import { handCountOf } from "../../shared/protocol.ts";
-import { fanPoint } from "../fanGeometry.ts";
+import { CARD_H, FIELD_SCALE } from "../cardFaceModel.ts";
+import { fanPoint, heldCardH } from "../fanGeometry.ts";
 import type { CardFrom } from "../flightPose.ts";
-import { FAN_CARD_SCALE } from "../impact.ts";
 import { seatDirection, type FlyDirection, type OpponentSide } from "../seatLayout.ts";
-import { ownSlotFrom, type Point, type Seating, type TableLayout } from "../tableLayout.ts";
+import { ownSlotFrom, pileScale, type Point, type Seating, type TableLayout } from "../tableLayout.ts";
 import type { HandPoses } from "./useCardRects";
 
-/** Where a card leaves or joins a seat's hand, from the pile. */
-export function fanCard(dir: OpponentSide, seat: number, layout: TableLayout, { players }: Seating, poses?: HandPoses): CardFrom {
+/** Where a card leaves or joins a seat's hand, from the pile, and its size there as a share of a card's at `FIELD_SCALE`. `gone`: how many left with it. */
+export function fanCard(dir: OpponentSide, seat: number, layout: TableLayout, { players }: Seating, poses?: HandPoses, gone?: number): CardFrom {
   const player = players[seat];
-  return { ...fanPoint(layout.seatPoint(dir), dir, layout.scale, player ? handCountOf(player) : 0, poses?.get(dir)?.()), scale: FAN_CARD_SCALE };
+  return { ...fanPoint(layout.seatPoint(dir), dir, layout.scale, player ? handCountOf(player) : 0, poses?.get(dir)?.(), gone), scale: heldCardH(dir, layout.scale) / CARD_H(layout.scale * FIELD_SCALE) };
 }
 
 interface ThrownPlay {
@@ -42,9 +42,11 @@ export function readThrownPlay(
   const { players } = seating;
   const dir = seatDirection(playedBy, seating.viewerSeat, players.length);
   const thrower = players[playedBy];
-  const from = combo.cards.map((card) =>
-    dir === "bottom" ? ownSlotFrom(layout.seatPoint(dir), handOrigins?.get(card.id)) : fanCard(dir, playedBy, layout, seating, poses)
-  );
+  const lands = pileScale(combo.cards.length) / FIELD_SCALE;
+  const from = combo.cards.map((card) => {
+    const at = dir === "bottom" ? ownSlotFrom(layout.seatPoint(dir), handOrigins?.get(card.id)) : fanCard(dir, playedBy, layout, seating, poses, combo.cards.length);
+    return { ...at, scale: at.scale / lands };
+  });
   return {
     dir,
     cards: combo.cards,

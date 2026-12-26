@@ -1,52 +1,40 @@
-import React, { useContext } from "react";
-import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent, type StyleProp, type ViewStyle } from "react-native";
-import { TableText } from "@/components/table/TableText";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import type { Felt } from "@/components/table/cardRects";
+import React, { useEffect } from "react";
+import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent } from "react-native";
 import { Asset } from "expo-asset";
 import Svg, { Path, G } from "react-native-svg";
-import { Card, Suit, getCardDisplayRank } from "@/lib/game/gameEngine";
+import { Card, Suit } from "@/lib/game/gameEngine";
 import {
-  cardContact,
   cardShadow,
   Colors,
-  Font,
   Layer,
-  withAlpha,
+  TableLook,
 } from "@/lib/theme";
-import { CardCastContext, cardContacts, useCardShadowsOn } from "@/components/table/feltReady";
-import { contactPose, shadowKind } from "@/components/table/cardShadows";
-import { useCardTable } from "@/components/table/useCardRects";
-import { FOIL_ART, GLINT_ART, GLOSS_SPOT_ART, LampGloss, LevelShade } from "@/components/table/LampGloss";
-import { FoilGlint } from "@/components/table/FoilGlint";
-import type { OwnedRects } from "@/components/table/useCardRects";
-import { cardBackId, getCardBack, useCardBackId, type CardBackId } from "@/lib/cosmetics";
+import { CARD_BACK_IDS, cardBackId, useCardBackId, type CardBackId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
 import { useTableChoices } from "@/context/SettingsContext";
 import { cardSpokenName } from "@/lib/cardNames";
 import {
+  BAKED,
   CARD_BACK_H,
   CARD_BACK_W,
   CARD_H,
   CARD_W,
   cardRadius,
-  COURT_RANKS,
-  courtArtRect,
   faceMarks,
-  INDEX_TEXT_W,
+  HAND_NEAR_RATIO,
   INDEX_X,
-  JOKER_INDEX,
-  jokerArtRect,
   jokerIndex,
-  LETTER_SPACING,
-  rankFontSize,
-  rankInset,
-  SUIT_GLYPHS,
+  jokerPath,
+  PICTURE_RANKS,
+  pictureRect,
+  rankPath,
   suitMarksPath,
   ART_FILL,
 } from "@/components/cardFaceModel";
 import { a11yHidden, a11yState, a11yTabStop, useA11yHint } from "@/lib/a11y";
 import { byId, propsEqualExcept } from "@/lib/memo";
+import { fetchPictures } from "@/lib/pictures";
+import { inDensities, useSharp, type Copy } from "@/lib/sharp";
 
 // Suit → colour. `Suit` is plural ("spades") while the theme tokens are singular
 // ("spade"), so the mapping has to be explicit. Typed as Record<Suit, string> so
@@ -69,18 +57,6 @@ export function useSuitColors(): Record<Suit, string> {
   return useTableChoices().fourColourSuits ? FOUR_COLOUR_SUIT_COLORS : SUIT_COLORS;
 }
 
-
-// ─── Suit marks ───────────────────────────────────────────────────────────────
-//
-// Drawn as vector paths rather than as the Unicode ♠♥♦♣ glyphs: the system font
-// that resolves those characters differs on every platform, so a text-based pip
-// is a different shape on iOS, Android and web. These are one shape everywhere.
-// The glyphs are `SUIT_GLYPHS`, in cardFaceModel.ts.
-
-export function SuitShape({ suit, color }: { suit: Suit; color: string }) {
-  return <Path d={SUIT_GLYPHS[suit]} fill={color} />;
-}
-
 // ─── Card face art ────────────────────────────────────────────────────────────
 
 function CardFaceArtBase({
@@ -99,16 +75,16 @@ function CardFaceArtBase({
 }) {
   const suit = card.suit;
   const indexX = w * INDEX_X;
-  const { starSize, starY } = jokerIndex(h);
+  const { starSize, starY } = jokerIndex(w, h);
   const filled = card.rank === "joker_colored";
 
   return (
     <Svg width={w} height={h} style={StyleSheet.absoluteFill} pointerEvents="none">
-      {suit && <Path d={suitMarksPath(suit, faceMarks(card.rank, w, h, compact))} fill={color} />}
+      {suit && <Path testID="card-marks" d={`${rankPath(card.rank, w, h)} ${suitMarksPath(suit, faceMarks(card.rank, w, h, compact))}`} fill={color} />}
       {card.isJoker && (
         <>
+          <Path d={jokerPath(w, h)} fill={color} />
           <JokerStar x={indexX} y={starY} size={starSize} color={color} filled={filled} />
-          <JokerStar x={w - indexX} y={h - starY} size={starSize} color={color} filled={filled} />
         </>
       )}
     </Svg>
@@ -138,77 +114,83 @@ function JokerStar({
   );
 }
 
-// ─── Court art ────────────────────────────────────────────────────────────────
+// ─── Pictures ─────────────────────────────────────────────────────────────────
 //
-// The twelve court figures are real engraved artwork, not drawing code: a J, Q
-// or K is a specific figure that people recognise, and hand-written paths at
-// this size produced shapes that read as neither. Public domain, from Byron
-// Knoll's vector-playing-cards via hayeah/playing-cards-assets — provenance and
-// regeneration are recorded in assets/images/cards/README.md.
+// One flat picture per court, ace and joker (assets/images/cards/README.md). Its
+// enamel is the suit's, so a four-colour deck has its own clubs and diamonds.
 //
 // Each key is a function so Metro can statically resolve the require() calls,
 // the same shape lib/device/soundAssets.ts uses.
-const COURT_ART: Record<string, () => number> = {
-  J_clubs:      () => require("../assets/images/cards/jack_of_clubs.png") as number,
-  J_diamonds:   () => require("../assets/images/cards/jack_of_diamonds.png") as number,
-  J_hearts:     () => require("../assets/images/cards/jack_of_hearts.png") as number,
-  J_spades:     () => require("../assets/images/cards/jack_of_spades.png") as number,
-  Q_clubs:      () => require("../assets/images/cards/queen_of_clubs.png") as number,
-  Q_diamonds:   () => require("../assets/images/cards/queen_of_diamonds.png") as number,
-  Q_hearts:     () => require("../assets/images/cards/queen_of_hearts.png") as number,
-  Q_spades:     () => require("../assets/images/cards/queen_of_spades.png") as number,
-  K_clubs:      () => require("../assets/images/cards/king_of_clubs.png") as number,
-  K_diamonds:   () => require("../assets/images/cards/king_of_diamonds.png") as number,
-  K_hearts:     () => require("../assets/images/cards/king_of_hearts.png") as number,
-  K_spades:     () => require("../assets/images/cards/king_of_spades.png") as number,
+const FACE_PICTURES: Record<string, () => number> = {
+  J_clubs: () => require("../assets/images/cards/faces/jack_of_clubs.webp") as number,
+  J_diamonds: () => require("../assets/images/cards/faces/jack_of_diamonds.webp") as number,
+  J_hearts: () => require("../assets/images/cards/faces/jack_of_hearts.webp") as number,
+  J_spades: () => require("../assets/images/cards/faces/jack_of_spades.webp") as number,
+  Q_clubs: () => require("../assets/images/cards/faces/queen_of_clubs.webp") as number,
+  Q_diamonds: () => require("../assets/images/cards/faces/queen_of_diamonds.webp") as number,
+  Q_hearts: () => require("../assets/images/cards/faces/queen_of_hearts.webp") as number,
+  Q_spades: () => require("../assets/images/cards/faces/queen_of_spades.webp") as number,
+  K_clubs: () => require("../assets/images/cards/faces/king_of_clubs.webp") as number,
+  K_diamonds: () => require("../assets/images/cards/faces/king_of_diamonds.webp") as number,
+  K_hearts: () => require("../assets/images/cards/faces/king_of_hearts.webp") as number,
+  K_spades: () => require("../assets/images/cards/faces/king_of_spades.webp") as number,
+  A_clubs: () => require("../assets/images/cards/faces/ace_of_clubs.webp") as number,
+  A_diamonds: () => require("../assets/images/cards/faces/ace_of_diamonds.webp") as number,
+  A_hearts: () => require("../assets/images/cards/faces/ace_of_hearts.webp") as number,
+  A_spades: () => require("../assets/images/cards/faces/ace_of_spades.webp") as number,
+  joker_colored: () => require("../assets/images/cards/faces/joker_colored.webp") as number,
+  joker_bw: () => require("../assets/images/cards/faces/joker_bw.webp") as number,
 };
 
-let cardArtWarmed: Promise<void> | null = null;
+const FOUR_COLOUR_PICTURES: Record<string, () => number> = {
+  ...FACE_PICTURES,
+  J_clubs: () => require("../assets/images/cards/faces/jack_of_clubs_green.webp") as number,
+  J_diamonds: () => require("../assets/images/cards/faces/jack_of_diamonds_blue.webp") as number,
+  Q_clubs: () => require("../assets/images/cards/faces/queen_of_clubs_green.webp") as number,
+  Q_diamonds: () => require("../assets/images/cards/faces/queen_of_diamonds_blue.webp") as number,
+  K_clubs: () => require("../assets/images/cards/faces/king_of_clubs_green.webp") as number,
+  K_diamonds: () => require("../assets/images/cards/faces/king_of_diamonds_blue.webp") as number,
+  A_clubs: () => require("../assets/images/cards/faces/ace_of_clubs_green.webp") as number,
+  A_diamonds: () => require("../assets/images/cards/faces/ace_of_diamonds_blue.webp") as number,
+};
+
+const deckPictures = (fourColour: boolean) => (fourColour ? FOUR_COLOUR_PICTURES : FACE_PICTURES);
+const useDeckPictures = () => deckPictures(useTableChoices().fourColourSuits);
+
+const warmed = new Set<boolean>();
 
 /**
- * Fetches the court, back and stock bitmaps once per session, so a card
- * arriving from an opponent's hand is already decoded when it lands rather
- * than popping in a beat later (#838). Fire-and-forget: a rejected load leaves
- * a card with no art rather than throwing into the table.
+ * Fetches the pictures of a deck, the backs and the stock once per session, so
+ * a card arriving from an opponent's hand is already decoded when it lands
+ * rather than popping in a beat later (#838). Fire-and-forget: a rejected load
+ * leaves a card with no art rather than throwing into the table.
  */
-export function warmCardArt(): void {
-  if (cardArtWarmed) return;
-  const art = [...Object.values(COURT_ART), ...Object.values(JOKER_ART), ...Object.values(BACK_ART), ...Object.values(Platform.OS === "web" ? FOIL_ART : GLINT_ART), STOCK_ART, GLOSS_SPOT_ART];
-  cardArtWarmed = Asset.loadAsync(art.map((load) => load()))
-    .then(() => undefined)
-    .catch(() => undefined);
+export function warmCardArt(fourColour: boolean): void {
+  if (warmed.has(fourColour)) return;
+  warmed.add(fourColour);
+  const art = [...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART].map((load) => load());
+  // The web's `Image` draws nothing on its first render for a picture its own loader has not had.
+  fetchPictures(art);
+  Asset.loadAsync(art).catch(() => undefined);
 }
 
-const JOKER_ART: Record<string, () => number> = {
-  joker_colored: () => require("../assets/images/cards/jokers/joker_colored.webp") as number,
-  joker_bw:      () => require("../assets/images/cards/jokers/joker_bw.webp") as number,
-};
-
-function JokerArt({ card, w, h }: { card: Card; w: number; h: number }) {
-  const source = JOKER_ART[card.rank];
-  if (!source) return null;
-  return <Image source={source()} style={[styles.courtArt, jokerArtRect(w, h)]} resizeMode="contain" {...a11yHidden()} />;
+/** Warms the deck in play, and the other one once the player turns to it. */
+export function useWarmCardArt(): void {
+  const { fourColourSuits } = useTableChoices();
+  useEffect(() => warmCardArt(fourColourSuits), [fourColourSuits]);
 }
 
-function CourtArt({ card, w, h }: { card: Card; w: number; h: number }) {
-  const source = card.suit ? COURT_ART[`${card.rank}_${card.suit}`] : undefined;
+function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
+  const source = useDeckPictures()[card.suit ? `${card.rank}_${card.suit}` : card.rank];
   if (!source) return null;
-  const rect = courtArtRect(w, h);
-  return (
-    <Image
-      source={source()}
-      style={[styles.courtArt, rect]}
-      resizeMode="contain"
-      {...a11yHidden()}
-    />
-  );
+  return <Image source={source()} style={[styles.picture, pictureRect(w, h)]} resizeMode="contain" {...a11yHidden()} />;
 }
 
 // ─── Card back and stock ──────────────────────────────────────────────────────
 //
 // Baked by scripts/bake-card-art.mjs; tests/tooling/cardArt.test.ts fails on a stale one.
 
-export const BACK_ART: Record<CardBackId, () => number> = {
+const BACK_ART: Record<CardBackId, () => number> = {
   smeraldo:   () => require("../assets/images/cards/back_smeraldo.webp") as number,
   oro:        () => require("../assets/images/cards/back_oro.webp") as number,
   rubino:     () => require("../assets/images/cards/back_rubino.webp") as number,
@@ -216,17 +198,70 @@ export const BACK_ART: Record<CardBackId, () => number> = {
   inchiostro: () => require("../assets/images/cards/back_inchiostro.webp") as number,
 };
 
+/** The backs drawn past the table's own size: as a page's subject, and at the table of a large window. */
+const LARGE_BACK: Record<CardBackId, () => number> = {
+  smeraldo:   () => require("../assets/images/cards/large/back_smeraldo.webp") as number,
+  oro:        () => require("../assets/images/cards/large/back_oro.webp") as number,
+  rubino:     () => require("../assets/images/cards/large/back_rubino.webp") as number,
+  zaffiro:    () => require("../assets/images/cards/large/back_zaffiro.webp") as number,
+  inchiostro: () => require("../assets/images/cards/large/back_inchiostro.webp") as number,
+};
+
+const backCopies = (id: CardBackId): readonly Copy[] => [
+  { px: inDensities(CARD_BACK_W(BAKED.table)), picture: BACK_ART[id] },
+  { px: CARD_BACK_W(BAKED.largeBack), picture: LARGE_BACK[id] },
+];
+const BACK_COPIES = Object.fromEntries(CARD_BACK_IDS.map((id) => [id, backCopies(id)])) as Record<CardBackId, readonly Copy[]>;
+
+/** Pixels a turned back is given for each it is drawn over: with one only, the turn blurs its gold line. */
+const TURNED = 1.5;
+/** The picture of a back standing in a fan, sharp where it is drawn `w` across. */
+export const useBackArt = (id: CardBackId, w: number): number => useSharp(BACK_COPIES[id], w * TURNED);
+
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
+/** The stock a hand holds, darker by a step towards the hand's ends. */
+const HELD_STOCK_ART = [
+  () => require("../assets/images/cards/stock_held.webp") as number,
+  () => require("../assets/images/cards/stock_held_out.webp") as number,
+  () => require("../assets/images/cards/stock_held_end.webp") as number,
+];
+const LARGE_STOCK_ART = () => require("../assets/images/cards/large/stock.webp") as number;
+const LARGE_HELD_STOCK_ART = [
+  () => require("../assets/images/cards/large/stock_held.webp") as number,
+  () => require("../assets/images/cards/large/stock_held_out.webp") as number,
+  () => require("../assets/images/cards/large/stock_held_end.webp") as number,
+];
+const stockCopies = (small: () => number, large: () => number): readonly Copy[] => [
+  { px: inDensities(CARD_W(BAKED.table)), picture: small },
+  { px: CARD_W(BAKED.largeStock), picture: large },
+];
+const STOCK_COPIES = stockCopies(STOCK_ART, LARGE_STOCK_ART);
+/** Brings the stock of a card about to be drawn face up at `scale`, so that the first one thrown is as sharp as the rest. */
+export const useWarmStock = (scale: number): void => void useSharp(STOCK_COPIES, CARD_W(scale));
+const HELD_STOCK_COPIES = HELD_STOCK_ART.map((small, i) => stockCopies(small, LARGE_HELD_STOCK_ART[i]));
 
 /**
- * The gold glow under a selected or catching card, until the felt draws it. Its own component: a
- * card that read the cast would re-render as the lamp moves and restart its rectangle's mapper.
+ * Android decodes a picture off the main thread the first time it is drawn, so an opponent's king would leave
+ * its fan without one. It draws at once a picture another view holds: this one holds every face's.
  */
-export function FallbackGlow({ style }: { style: React.ComponentProps<typeof Animated.View>["style"] }) {
-  return useContext(CardCastContext) === "felt" ? null : <Animated.View pointerEvents="none" style={style} />;
+export function HeldCardArt() {
+  const pictures = useDeckPictures();
+  if (Platform.OS !== "android") return null;
+  const art = [...Object.values(pictures), STOCK_ART];
+  return (
+    <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
+      {art.map((load, i) => (
+        <Image key={i} testID="held-art" source={load()} resizeMode="stretch" style={styles.unseen} />
+      ))}
+    </View>
+  );
 }
 
 // ─── CardView ─────────────────────────────────────────────────────────────────
+
+/** The turn, in degrees, a card has at the far end of a full hand, where it has lost the most light. */
+const END_TURN = 7;
+const heldStock = (turn: number) => HELD_STOCK_COPIES[Math.round((HELD_STOCK_COPIES.length - 1) * Math.min(1, Math.abs(turn) / END_TURN) ** 2)];
 
 /** The finger-down acknowledgement: how far a pressed card rises, in points, and tips, in degrees. */
 export const PRESS_RISE = -3;
@@ -242,9 +277,13 @@ interface CardViewProps {
    * finger belongs to the row's tap (`components/table/hand.tsx`).
    */
   onActivate?: () => void;
-  /** Multiplies the base card size (face 64×90, back 27×48 at scale 1). */
+  /** Multiplies the base card size (face 64×90, back 35×49 at scale 1). */
   scale?: number;
-  /** Too small for a pip field — one centred mark instead, no court bitmap. */
+  /** Points of blank stock below a face laid out for `scale`: a hand's card runs on past the screen's edge. */
+  tail?: number;
+  /** The turn, in degrees, the viewer's hand holds this card at: it shades the card at its left and is lit by its place in the hand. */
+  heldTurn?: number;
+  /** Too small for a pip field — one centred mark instead, and no picture but a joker's. */
   compact?: boolean;
   faceDown?: boolean;
   /**
@@ -281,9 +320,6 @@ interface CardViewProps {
    * `accessibilityState.selected` already carries the selection.
    */
   hint?: string;
-  /** The key this view is drawn as in `rects`, its publisher's own: the lamp's gloss reads its centre there. */
-  rectKey?: string;
-  rects?: OwnedRects;
   /**
    * Discrete equivalents of a gesture this card also answers, for assistive
    * technology only (WCAG 2.5.7). They cost no pixels and appear to nobody
@@ -300,40 +336,19 @@ interface CardViewProps {
   tabStop?: boolean;
 }
 
-/** Outside the card's box, which clips to its corners; an outset shadow paints nothing under the card it is cast by. */
-const CardContact = React.memo(function CardContact({ kind, rectKey, rects, width, height }: { kind: "face" | "back"; rectKey: string; rects: OwnedRects | undefined; width: number; height: number }) {
-  const table = useCardTable();
-  const shadowsOn = useCardShadowsOn();
-  const contact = table && shadowsOn ? cardContact(kind, table.felt.s) : null;
-  if (!table || !contact) return null;
-  return <RestingContact felt={table.felt} rectKey={rectKey} rects={rects} style={[styles.contact, { width, height, borderRadius: cardRadius(width) }, contact]} width={width} />;
-});
-
-// One array for every run that leaves the contact under its card: an equal style writes nothing.
-const UNDER_CARD = [{ translateX: 0 }, { translateY: 0 }, { rotate: "0deg" }, { scale: 1 }];
-
-/** At the card's rest pose while its landing wobbles it (`rect.shadow`), where the felt draws its contact. */
-function RestingContact({ felt, rectKey, rects, style, width }: { felt: Felt; rectKey: string; rects: OwnedRects | undefined; style: StyleProp<ViewStyle>; width: number }) {
-  const pose = useAnimatedStyle(() => {
-    const p = contactPose(rects?.value[rectKey], felt, width);
-    return { transform: p ? [{ translateX: p.x }, { translateY: p.y }, { rotate: `${p.rot}deg` }, { scale: p.scale }] : UNDER_CARD };
-  });
-  return <Animated.View testID="card-contact" pointerEvents="none" style={[style, pose]} {...a11yHidden()} />;
-}
-
 function CardViewBase({
   card,
   selected = false,
   onActivate,
   scale = 1,
+  tail = 0,
+  heldTurn,
   compact = false,
   faceDown = false,
   backId,
   disabled = false,
   style,
   decorative = false,
-  rectKey,
-  rects,
   hitWidth,
   testID,
   hint,
@@ -348,7 +363,6 @@ function CardViewBase({
   );
   const chosenBack = useCardBackId();
   const backKey = backId ? cardBackId(backId) : chosenBack;
-  const back = getCardBack(backKey);
 
   const interactive = !!onActivate && !disabled;
   const handleActivate = () => {
@@ -357,45 +371,31 @@ function CardViewBase({
 
   const w = faceDown ? CARD_BACK_W(scale) : CARD_W(scale);
   const h = faceDown ? CARD_BACK_H(scale) : CARD_H(scale);
-  const cast = useContext(CardCastContext);
-  const shadow = cast === "felt" ? null : cardShadow(faceDown ? "back" : selected ? "lifted" : "face", cast);
-  const contactKind = cast === "felt" && rectKey ? cardContacts().view(shadowKind(rectKey, { back: faceDown })) : null;
-  const contact = contactKind && <CardContact kind={contactKind} rectKey={rectKey as string} rects={rects} width={w} height={h} />;
+  const sheet = useSharp(
+    faceDown ? BACK_COPIES[backKey] : heldTurn === undefined ? STOCK_COPIES : heldStock(heldTurn),
+    heldTurn === undefined ? w : w * HAND_NEAR_RATIO
+  );
+  const shadow = cardShadow(faceDown ? "back" : selected ? "lifted" : heldTurn === undefined ? "face" : "held");
 
   if (faceDown) {
     const backStyle = {
       borderRadius: cardRadius(w),
-      borderColor: withAlpha(back.ink, 0.32),
       ...shadow,
     };
     return (
       <View style={style}>
-        {contact}
         <View
           testID="card-box-back"
           style={[styles.card, { width: w, height: h }, styles.cardBack, backStyle]}
         >
-          <Image source={BACK_ART[backKey]()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
-          <LampGloss rectKey={rectKey} rects={rects} width={w} height={h} />
-          <FoilGlint backKey={backKey} rectKey={rectKey} rects={rects} width={w} height={h} />
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
         </View>
-        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} />
       </View>
     );
   }
 
   const stockStyle = { borderRadius: cardRadius(w), ...shadow };
 
-  const rankText = card.isJoker ? JOKER_INDEX.split("").join("\n") : getCardDisplayRank(card.rank);
-  // "10" is the only two-glyph rank. At the single-glyph size it renders wider
-  // than the index column and collides with the left pip column; the wide
-  // ratio in cardFaceModel is the one that fits.
-  const rankFont = rankFontSize(rankText, h);
-  const inset = rankInset(h);
-  const joker = jokerIndex(h);
-  const rankBox = card.isJoker
-    ? { fontSize: joker.fontSize, lineHeight: joker.lineHeight, width: w * INDEX_TEXT_W, top: inset }
-    : { fontSize: rankFont, lineHeight: rankFont, width: w * INDEX_TEXT_W, top: inset };
   const color = card.isJoker
     ? card.rank === "joker_colored" ? Colors.heart : Colors.cardInk
     : card.suit ? suitColors[card.suit] : Colors.spade;
@@ -424,7 +424,6 @@ function CardViewBase({
   };
   const drawn = (
     <>
-        {contact}
         {/* Named because it is not the same box as the pressable around it: in
             a hand, that one is only the strip this card exposes. Anything
             measuring what the player *sees* has to measure this.
@@ -437,37 +436,13 @@ function CardViewBase({
         <View
           testID="card-box"
           pointerEvents="none"
-          style={[styles.card, styles.stock, { width: w, height: h }, stockStyle]}
+          style={[styles.card, styles.stock, heldTurn !== undefined && styles.heldStock, { width: w, height: h + tail }, stockStyle]}
         >
           {selectedHint.node}
-          <Image source={STOCK_ART()} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          {(card.isJoker || (!compact && PICTURE_RANKS.has(card.rank))) && <FacePicture card={card} w={w} h={h} />}
           <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
-          {!compact && COURT_RANKS.has(card.rank) && <CourtArt card={card} w={w} h={h} />}
-          {card.isJoker && <JokerArt card={card} w={w} h={h} />}
-          <TableText
-            {...a11yHidden()}
-            style={[
-              styles.rankText,
-              rankBox,
-              styles.rankTextTop,
-              { color },
-            ]}
-          >
-            {rankText}
-          </TableText>
-          <TableText
-            {...a11yHidden()}
-            style={[
-              styles.rankText,
-              rankBox,
-              styles.rankTextBottom,
-              { top: "auto", bottom: inset, color },
-            ]}
-          >
-            {rankText}
-          </TableText>
         </View>
-        <LevelShade rectKey={rectKey} rects={rects} width={w} height={h} />
     </>
   );
 
@@ -541,29 +516,14 @@ const styles = StyleSheet.create({
     ...edgeAntialiased,
   },
   cardBack: {
-    backgroundColor: Colors.cardBack,
-    borderWidth: 1,
+    backgroundColor: TableLook.ivory,
     zIndex: Layer.table,
   },
-  contact: { position: "absolute", left: 0, top: 0, zIndex: Layer.felt },
   // A solid view under the card rather than a shadow layer: nothing to mask, on the felt or off it.
   stock: { zIndex: Layer.table },
-  // The index characters sit in the drawn index column: the suit mark below
-  // them comes from the SVG layer, so the two must agree on INDEX_X.
-  courtArt: {
-    position: "absolute",
-  },
-  rankText: {
-    position: "absolute",
-    fontFamily: Font.title,
-    letterSpacing: LETTER_SPACING,
-    textAlign: "center",
-  },
-  // left only here: react-native-web keeps an earlier left: 0 against a later left: undefined,
-  // which pinned the bottom index to the left edge.
-  rankTextTop: { left: 0 },
-  rankTextBottom: {
-    right: 0,
-    transform: [{ rotate: "180deg" }],
-  },
+  /** Its edge is in the picture. */
+  heldStock: { borderWidth: 0 },
+  picture: { position: "absolute" },
+  /** With a size, or Android would ask for no picture. */
+  unseen: { position: "absolute", width: 1, height: 1, opacity: 0 },
 });

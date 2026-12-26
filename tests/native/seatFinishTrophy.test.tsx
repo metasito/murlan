@@ -2,15 +2,14 @@
 // medal (components/table/medal.tsx) instead
 // of its card count. The swap is the whole of what says "finished" — nothing
 // asserted it existed before now.
-import { describe, it, expect, beforeEach } from '@jest/globals';
+import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
-import { StyleSheet } from 'react-native';
-import { render, screen } from '@testing-library/react-native';
-import { PodiumMetal, TeamColor } from '@/lib/theme';
+import { act, render, screen, within } from '@testing-library/react-native';
+import { medalPicture } from '@/components/table/medal';
 
 import { t } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
-import { OpponentSeat } from '@/components/table/seats';
+import { OpponentSeat } from './helpers/tableSeat';
 import type { Player } from '@/lib/game/gameEngine';
 import { setMotion } from './harness/env';
 
@@ -32,10 +31,11 @@ describe('the finished-seat trophy', () => {
     await r.unmount();
   });
 
-  it.each([[1, PodiumMetal.gold], [2, PodiumMetal.silver], [3, PodiumMetal.bronze]] as const)('strikes place %i in its own metal', async (place, metal) => {
+  it.each([1, 2, 3])('strikes place %i in its own metal, not the dark one of a last place', async (place) => {
     const r = await render(<OpponentSeat place="left" player={player(place)} isActive={false} cardCount={0} />);
     const trophy = screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true });
-    expect(StyleSheet.flatten(trophy.props.style).color).toBe(metal.ink);
+    expect(trophy.props.source).toBe(medalPicture(place, 4));
+    expect(medalPicture(place, 4)).not.toBe(medalPicture(place, place));
     expect(screen.queryByTestId('seat-card-count', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByLabelText(t('seat.finishedA11yLabel', { position: positionLabel(place, t) }))).toBeTruthy();
     await r.unmount();
@@ -56,20 +56,35 @@ describe('the finished-seat trophy', () => {
     await r.unmount();
   });
 
+  it('writes the place until a medal that could not be fetched has come', async () => {
+    jest.useFakeTimers();
+    const r = await render(<OpponentSeat place="left" player={player(2)} isActive={false} cardCount={0} />);
+    const trophy = () => screen.getByTestId('seat-finish-trophy', { includeHiddenElements: true });
+    const plain = () => screen.queryByTestId('seat-finish-trophy-plain', { includeHiddenElements: true });
+    await act(async () => trophy().props.onError());
+    expect(within(plain()!).getByText('2', { includeHiddenElements: true })).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(2000));
+    await act(async () => trophy().props.onLoad());
+    expect(plain()).toBeNull();
+    await r.unmount();
+    jest.useRealTimers();
+  });
+
   it('shows no count while a seat holds nothing yet, as before its first dealt card lands', async () => {
     const r = await render(<OpponentSeat place="top" player={player(undefined)} isActive={false} cardCount={0} />);
     expect(screen.queryByTestId('seat-card-count', { includeHiddenElements: true })).toBeNull();
     await r.unmount();
   });
 
-  it('rings a team seat in its team colour, inside the disc', async () => {
-    const r = await render(<OpponentSeat place="top" player={{ ...player(undefined), team: 'B' }} isActive={false} cardCount={5} />);
-    const ring = screen.getByTestId('seat-team-ring', { includeHiddenElements: true });
-    expect(StyleSheet.flatten(ring.props.style).borderColor).toBe(TeamColor.B);
+  it('marks the partner with a sign before the name and leaves the ring to the turn', async () => {
+    const mark = () => screen.queryByTestId('seat-partner', { includeHiddenElements: true });
+    const r = await render(<OpponentSeat place="top" player={{ ...player(undefined), team: 'A' }} partner isActive={false} cardCount={5} />);
+    expect(mark()).toBeTruthy();
+    expect(screen.getByLabelText(t('seat.partnerA11yLabel', { name: player(undefined).name }))).toBeTruthy();
     await r.unmount();
-    const solo = await render(<OpponentSeat place="top" player={player(undefined)} isActive={false} cardCount={5} />);
-    expect(screen.queryByTestId('seat-team-ring', { includeHiddenElements: true })).toBeNull();
-    await solo.unmount();
+    const rival = await render(<OpponentSeat place="top" player={{ ...player(undefined), team: 'B' }} isActive={false} cardCount={5} />);
+    expect(mark()).toBeNull();
+    await rival.unmount();
   });
 
   it('shows the card count, not a trophy, while the seat is still playing', async () => {

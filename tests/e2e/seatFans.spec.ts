@@ -1,8 +1,10 @@
-// tests/e2e/seatFans.spec.ts — each opponent holds every card it has as one hand, standing out from its ring toward
-// the pile, the left and right hands mirror images about the pile, and none creeps across relayouts. Where a hand
+// tests/e2e/seatFans.spec.ts — each opponent holds every card it has as one hand, held up before its medal under
+// its figure's eyes, the left and right hands mirror images about the pile, and none creeps across relayouts. Where a hand
 // lands is only knowable from a laid-out page: react-test-renderer never runs flexbox.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
+import { tableScale } from "../../components/cardFaceModel";
+import { seatDisc } from "../../components/seatLayout";
 import { openSeededGame } from "./helpers/offlineSeed";
 
 const VIEWPORT = { width: 844, height: 390 };
@@ -45,11 +47,13 @@ async function hands(page: Page): Promise<{ pile: { x: number; y: number }; hand
   }, SIDES);
 }
 
-/** The depth row of every back's drawn matrix: elements 2, 6, 10 and 14 of its `matrix3d`. */
+/** The depth row of every back's drawn matrix: elements 2, 6, 10 and 14 of its `matrix3d`; a 2D `matrix` has no depth. */
 const depthRows = (page: Page) =>
   page.locator('[data-testid="seat-back"]').evaluateAll((backs) =>
     backs.map((el) => {
-      const matrix = /^matrix3d\((.*)\)$/.exec(getComputedStyle(el).transform)?.[1]?.split(",").map(Number) ?? [];
+      const drawn = getComputedStyle(el).transform;
+      if (drawn.startsWith("matrix(")) return [0, 0, 1, 0];
+      const matrix = /^matrix3d\((.*)\)$/.exec(drawn)?.[1]?.split(",").map(Number) ?? [];
       return [2, 6, 10, 14].map((i) => matrix[i]);
     })
   );
@@ -71,7 +75,7 @@ test.describe("the opponents' hands", () => {
     });
   }
 
-  test("stand out toward the pile, mirror left and right about it, and do not creep", async ({ page, baseURL }) => {
+  test("are held before their medals, mirror left and right about it, and do not creep", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(VIEWPORT);
     await openSeededGame(page, baseURL!, 4);
@@ -81,9 +85,12 @@ test.describe("the opponents' hands", () => {
     const by = Object.fromEntries(first.hands.map((h) => [h.side, h])) as Record<Hand["side"], Hand>;
     expect(Object.keys(by).sort()).toEqual(["left", "right", "top"]);
     expect(Math.abs(centre(by.top.box).x - by.top.ring.x), "the top hand is centred on its ring").toBeLessThanOrEqual(1);
-    expect(centre(by.top.box).y, "the top hand stands below its ring, toward the pile").toBeGreaterThan(by.top.ring.y);
-    expect(centre(by.left.box).x, "the left hand stands inboard of its ring").toBeGreaterThan(by.left.ring.x);
-    expect(centre(by.right.box).x, "the right hand stands inboard of its ring").toBeLessThan(by.right.ring.x);
+    for (const { side, box, ring } of first.hands) {
+      const disc = seatDisc(tableScale(VIEWPORT), side);
+      expect(Math.abs(centre(box).x - ring.x), `the ${side} hand is held before its own medal`).toBeLessThan(disc / 8);
+      expect(box.top - ring.y, `the ${side} hand leaves its figure's eyes free`).toBeGreaterThan(0.18 * disc);
+      expect(box.top - ring.y, `the ${side} hand covers its figure's collar`).toBeLessThan(0.5 * disc);
+    }
 
     const [l, r] = [by.left.box, by.right.box];
     const mirror = { left: 2 * first.pile.x - r.right, right: 2 * first.pile.x - r.left, top: r.top, bottom: r.bottom };

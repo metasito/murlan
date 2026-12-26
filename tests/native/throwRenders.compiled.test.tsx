@@ -24,8 +24,9 @@ jest.mock('@/components/table/useCardRects', () => {
   };
 });
 jest.mock('@/components/CardView', () =>
-  (require('./helpers/renderCounts') as typeof import('./helpers/renderCounts')).renderCounts('@/components/CardView', ['CardView'], (_, p: { rectKey?: string }) => {
-    if (p.rectKey) mockFaces[p.rectKey] = (mockFaces[p.rectKey] ?? 0) + 1;
+  (require('./helpers/renderCounts') as typeof import('./helpers/renderCounts')).renderCounts('@/components/CardView', ['CardView'], (_, p) => {
+    const { card: c } = p as { card: Card };
+    mockFaces[c.id] = (mockFaces[c.id] ?? 0) + 1;
   })
 );
 
@@ -54,9 +55,8 @@ const dealt = state({
   playedRanks: aThreePlayed(),
 });
 
-const inHand = (counts: Record<string, number>) => LEFT.map((c) => counts[`hand:${c.id}`] ?? 0);
+const inHand = (counts: Record<string, number>, at = '') => LEFT.map((c) => counts[at + c.id] ?? 0);
 const all = (n: number) => LEFT.map(() => n);
-const onPile = (counts: Record<string, number>, c: Card) => counts[`pile:${c.id}`] ?? 0;
 
 /** Every card's renders while `run` runs: `slots` its place in the hand or on the pile, `faces` the drawing inside it. */
 async function rendersOf(run: () => Promise<unknown>) {
@@ -92,10 +92,10 @@ describe('a throw', () => {
       const inAir = view.queryAllByTestId('flying-card', { includeHiddenElements: true }).length;
       const landing = await rendersOf(() => settle(1500));
       expect(view.queryAllByTestId('flying-card', { includeHiddenElements: true })).toHaveLength(0);
-      const pile = (at: typeof leaving) => (thrown ? { slot: onPile(at.slots, thrown), face: onPile(at.faces, thrown) } : null);
+      const pile = (at: typeof leaving) => (thrown ? { slot: at.slots[`pile:${thrown.id}`] ?? 0, face: at.faces[thrown.id] ?? 0 } : null);
       return {
-        hand: { slots: inHand(leaving.slots), faces: inHand(leaving.faces) },
-        handAfter: { slots: inHand(landing.slots), faces: inHand(landing.faces) },
+        hand: { slots: inHand(leaving.slots, 'hand:'), faces: inHand(leaving.faces) },
+        handAfter: { slots: inHand(landing.slots, 'hand:'), faces: inHand(landing.faces) },
         inAir,
         leaving: pile(leaving),
         landing: pile(landing),

@@ -2,13 +2,15 @@
 // viewer finished, until a tap moves on; a tap while it still counts in only settles it.
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { touch } from './harness/touch';
 import { GameTable } from '@/components/GameTable';
 import { setMotionPreference } from '@/lib/accessibility';
 import { SettingsProvider } from '@/context/SettingsContext';
+import { podiumGone, PODIUM_FROM } from '@/components/table/roundPodiumModel';
 import { roundEndingOnsets } from '@/lib/timeline/roundEnding';
 import type { GameState, Player } from '@/lib/game/gameEngine';
 import { aThreePlayed } from '../support/game';
@@ -59,6 +61,8 @@ function table(onContinue: (() => void) | null, order = FIRST, extra: Partial<Re
   );
 }
 const panelOpen = () => Number(getAnimatedStyle(screen.getByTestId('score-pill-panel', HIDDEN)).opacity);
+/** How many players have come to stand on the podium. */
+const standing = () => screen.queryAllByTestId('podium-portrait', HIDDEN).filter((one) => Number(getAnimatedStyle(one).opacity) === 1).length;
 const tapTable = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
@@ -70,13 +74,14 @@ afterEach(() => {
 });
 
 describe('the round result, held offline', () => {
-  it('stays open on the standings, headed by where the viewer finished, with no tap', async () => {
+  it('stays up with everybody on the podium, the standings closed, with where the viewer finished said, with no tap', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(LONG_AFTER);
-    expect(panelOpen()).toBe(1);
-    expect(screen.getAllByText('You finished 1st', HIDDEN).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Tap to continue', HIDDEN).length).toBeGreaterThan(0);
+    expect(standing()).toBe(4);
+    expect(panelOpen()).toBe(0);
+    expect(screen.getAllByLabelText(/^You finished 1st/, HIDDEN).length).toBeGreaterThan(0);
+    expect(within(screen.getByTestId('round-result-continue', HIDDEN)).getByText('Next', HIDDEN)).toBeTruthy();
     expect(onContinue).not.toHaveBeenCalled();
     await view.unmount();
   });
@@ -92,10 +97,85 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
-  it('draws no play chip once the round is over', async () => {
-    const view = await render(table(jest.fn()));
+  it('stands them in finishing order, each with the points before and after, the winner the tallest', async () => {
+    const view = await render(table(jest.fn(), LAST));
+    await advance(16);
     await advance(close);
-    expect(getAnimatedStyle(screen.getByTestId('notice-hudCombo', HIDDEN)).opacity).toBe(0);
+    const widths = screen.getAllByTestId('podium-portrait', HIDDEN).map((one) => Number(StyleSheet.flatten(one.props.style).width));
+    expect(widths[0] / widths[1]).toBeCloseTo(1.3);
+    expect(new Set(widths.slice(1)).size).toBe(1);
+    expect(screen.getAllByTestId('podium-total', HIDDEN).map((one) => one.props.children)).toEqual(['4', '2', '1']);
+    expect(screen.getAllByTestId('podium-gain', HIDDEN).map((one) => one.props.children)).toEqual(['+2', '+1', '+0']);
+    expect(screen.getByTestId('podium-mine', HIDDEN)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it("leaves the loser's last cards lying while the last play is read, then slides them away as the first portrait comes", async () => {
+    const caught = ended(LAST);
+    caught.players[0] = { ...caught.players[0], hand: [{ id: '4_clubs', rank: '4', suit: 'clubs', isJoker: false }] };
+    const lies = () => {
+      const { opacity, transform } = getAnimatedStyle(screen.getByTestId('hand-slot', HIDDEN)) as { opacity?: number; transform?: { translateY: number }[] };
+      return [Number(opacity ?? 1), transform?.[0].translateY ?? 0];
+    };
+    const view = await render(table(jest.fn(), LAST, { gameState: caught }));
+    await advance(PODIUM_FROM - 40);
+    expect(screen.getByTestId('hand-card-4_clubs', HIDDEN)).toBeTruthy();
+    expect(lies()).toEqual([1, 0]);
+    await advance(close);
+    expect(lies()[1]).toBeGreaterThan(90);
+    await view.unmount();
+  });
+
+  it('gives the seats back to their players once the next round is dealt', async () => {
+    const view = await render(table(jest.fn()));
+    await advance(16);
+    await advance(close);
+    const seated = () => ['top-seat', 'side-seat-left', 'side-seat-right'].map((id) => Number(getAnimatedStyle(screen.getByTestId(id, HIDDEN)).opacity));
+    expect(seated()).toEqual([0, 0, 0]);
+    const dealt = { ...ended([]), roundOver: false };
+    await act(async () => view.rerender(table(jest.fn(), FIRST, { gameState: dealt, roundResult: undefined })));
+    await advance(podiumGone(4, false) - close + 50);
+    expect(screen.queryByTestId('round-podium', HIDDEN)).toBeNull();
+    expect(['top-seat', 'side-seat-left', 'side-seat-right'].map((id) => getAnimatedStyle(screen.getByTestId(id, HIDDEN)).opacity ?? 1)).toEqual([1, 1, 1]);
+    await view.unmount();
+  });
+
+  it('reads each player out with their place, what the round gave and the total, in place of their seat, and nobody behind the settings', async () => {
+    const view = await render(<SettingsProvider>{table(jest.fn(), LAST)}</SettingsProvider>);
+    await advance(16);
+    await advance(close);
+    const read = () => screen.queryAllByLabelText(/^P1\. Finished 1st\. 2 points this round, 4 in all$/);
+    expect(read()).toHaveLength(1);
+    expect(screen.queryAllByLabelText(/^P[23]\. Finished/)).toHaveLength(2);
+    expect(screen.queryByTestId('side-seat-left')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Settings', ...HIDDEN }));
+    expect(read()).toHaveLength(0);
+    await view.unmount();
+  });
+
+  it('says who lost the connection and who left, as their seats do', async () => {
+    const gone = ended(FIRST);
+    gone.players[2] = { ...gone.players[2], vacated: true } as Player;
+    const view = await render(table(jest.fn(), FIRST, { gameState: gone, disconnectedSeats: { 1: { seconds: 30, resetKey: 'a' } } }));
+    await advance(16);
+    await advance(close);
+    const podium = within(screen.getByTestId('round-podium', HIDDEN));
+    expect(podium.getAllByTestId('seat-reconnect-chip', HIDDEN)).toHaveLength(1);
+    expect(podium.getAllByTestId('seat-vacated-chip', HIDDEN)).toHaveLength(1);
+    await view.unmount();
+  });
+
+  it('gives way to the way back when the viewer loses the seat, with everybody in their own', async () => {
+    const view = await render(table(jest.fn()));
+    await advance(16);
+    await advance(close);
+    const leftTable = { reclaiming: false, onReclaim: noop, onLeave: noop };
+    await act(async () => view.rerender(table(null, FIRST, { leftTable })));
+    await advance(16);
+    expect(screen.queryByTestId('round-podium', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('side-seat-left')).toBeTruthy();
+    expect(screen.getByTestId('left-table')).toBeTruthy();
+    expect(panelOpen()).toBe(0);
     await view.unmount();
   });
 
@@ -103,7 +183,7 @@ describe('the round result, held offline', () => {
     const view = await render(table(jest.fn(), LAST));
     await advance(close);
     expect(screen.queryByTestId('round-result-trophy', HIDDEN)).toBeNull();
-    expect(screen.getAllByText('You finished 4th', HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText(/^You finished 4th/, HIDDEN).length).toBeGreaterThan(0);
     await view.unmount();
   });
 
@@ -114,7 +194,7 @@ describe('the round result, held offline', () => {
     await tapTable();
     await advance(16);
     expect(onContinue).not.toHaveBeenCalled();
-    expect(panelOpen()).toBe(1);
+    expect(standing()).toBe(4);
     await tapTable();
     expect(onContinue).toHaveBeenCalledTimes(1);
     await view.unmount();
@@ -158,13 +238,13 @@ describe('the round result, held offline', () => {
     }
   });
 
-  it('a press on the strip while it counts in settles it, and the next press moves on', async () => {
+  it('a press on the key while it counts in settles it, and the next press moves on', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     const press = async () => {
-      const strip = screen.getByTestId('round-result-continue', HIDDEN);
-      await touch(strip);
-      await fireEvent.press(strip);
+      const key = screen.getByTestId('round-result-continue', HIDDEN);
+      await touch(key);
+      await fireEvent.press(key);
     };
     await advance(gains[0] - 100);
     await press();
@@ -175,7 +255,7 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
-  it('a key or a screen reader, pressing the strip without a touch, moves on even after a spent one', async () => {
+  it('a key or a screen reader, pressing the key without a touch, moves on even after a spent one', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(gains[0] - 100);
@@ -185,12 +265,12 @@ describe('the round result, held offline', () => {
     await view.unmount();
   });
 
-  it('the headline itself is a control that moves on', async () => {
+  it('the key stands once the points are counted, says what the round gave, and moves on', async () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(close);
-    expect(getAnimatedStyle(screen.getByTestId('round-result', HIDDEN)).display).toBe('flex');
-    await fireEvent.press(screen.getByRole('button', { name: 'You finished 1st. 3 points this round, 10 in all. Tap to continue', ...HIDDEN }));
+    expect(getAnimatedStyle(screen.getByTestId('round-onward', HIDDEN)).display).toBe('flex');
+    await fireEvent.press(screen.getByRole('button', { name: 'You finished 1st. 3 points this round, 10 in all. Next', ...HIDDEN }));
     expect(onContinue).toHaveBeenCalledTimes(1);
     await view.unmount();
   });
@@ -200,21 +280,21 @@ describe('the round result, held offline', () => {
     const onContinue = jest.fn();
     const view = await render(table(onContinue));
     await advance(LONG_AFTER);
-    expect(panelOpen()).toBe(1);
+    expect(standing()).toBe(4);
     expect(onContinue).not.toHaveBeenCalled();
     await tapTable();
     expect(onContinue).toHaveBeenCalledTimes(1);
     await view.unmount();
   });
 
-  it('online, the vote holds it and the headline is there with no tap to continue', async () => {
+  it('online, the vote holds it, where the viewer finished is said, and the key is the vote', async () => {
     const view = await render(
       table(null, FIRST, { onRoundLanded: undefined, roundVote: { voted: false, votes: 0, total: 4, onPress: noop } })
     );
     await advance(LONG_AFTER);
-    expect(panelOpen()).toBe(1);
-    expect(screen.getAllByText('You finished 1st', HIDDEN).length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Tap to continue', HIDDEN)).toHaveLength(0);
+    expect(standing()).toBe(4);
+    expect(screen.getAllByLabelText(/^You finished 1st/, HIDDEN).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('ready-mark-open', HIDDEN)).toHaveLength(4);
     expect(screen.queryByTestId('round-result-continue')).toBeNull();
     await view.unmount();
   });

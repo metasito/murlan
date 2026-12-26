@@ -104,7 +104,7 @@ const press = async (node: Parameters<typeof fireEvent.press>[0]) => {
 const step = async (ms: number) => {
   for (let at = 0; at < ms; at += 16) await act(async () => jest.advanceTimersByTime(16));
 };
-const open = () => step(OPENS + 32);
+const open = () => step(OPENS + 200);
 
 describe('the winner picks from their own hand', () => {
   beforeEach(() => {
@@ -120,12 +120,12 @@ describe('the winner picks from their own hand', () => {
     const r = await render(table({ viewerSeat: 0, onExchangeGive }));
     await step(OPENS - 64);
     await activate(handCard(FIVE));
-    await press(screen.getByTestId('btn-gioca'));
+    await press(screen.getByTestId('btn-gioca', { includeHiddenElements: true }));
     expect(onExchangeGive).not.toHaveBeenCalled();
 
-    await step(128);
+    await step(64 + 200);
     await activate(handCard(FIVE));
-    await press(screen.getByTestId('btn-gioca'));
+    await press(screen.getByTestId('btn-gioca', { includeHiddenElements: true }));
     expect(onExchangeGive).toHaveBeenCalledWith(FIVE.id);
     await r.unmount();
   });
@@ -189,7 +189,7 @@ describe('the winner picks from their own hand', () => {
 
     // The floor: a confirm that fired unconditionally would satisfy everything
     // below, so with nothing picked it has to do nothing.
-    await press(screen.getByTestId('btn-gioca'));
+    await press(screen.getByTestId('btn-gioca', { includeHiddenElements: true }));
     expect(onExchangeGive).not.toHaveBeenCalled();
 
     await activate(handCard(FIVE));
@@ -197,7 +197,7 @@ describe('the winner picks from their own hand', () => {
 
     // A second tap replaces rather than adds — an exchange gives one card.
     await activate(handCard(NINE));
-    await press(screen.getByTestId('btn-gioca'));
+    await press(screen.getByTestId('btn-gioca', { includeHiddenElements: true }));
     expect(onExchangeGive).toHaveBeenCalledTimes(1);
     expect(onExchangeGive).toHaveBeenCalledWith(NINE.id);
 
@@ -207,7 +207,7 @@ describe('the winner picks from their own hand', () => {
   it('renames GIOCA for the exchange, so the key does not say PLAY', async () => {
     const r = await render(table({ viewerSeat: 0 }));
     await open();
-    const name = () => screen.getByTestId('btn-gioca').props.accessibilityLabel;
+    const name = () => screen.getByTestId('btn-gioca', { includeHiddenElements: true }).props.accessibilityLabel;
 
     expect(name()).toBe(t('exchange.confirmA11yWaiting', { name: LOSER }));
     expect(name()).not.toBe(t('gameTable.playA11yValid'));
@@ -245,7 +245,7 @@ describe('the choice opens once the received card has landed and been read', () 
     expect(screen.queryByTestId('exchange-prompt')).toBeNull();
     expect(screen.queryAllByText(line, { includeHiddenElements: true })).toHaveLength(0);
     await step(128);
-    expect(within(screen.getByTestId('exchange-prompt')).queryAllByText(line, { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    expect(within(screen.getByTestId('exchange-prompt', { includeHiddenElements: true })).queryAllByText(line, { includeHiddenElements: true }).length).toBeGreaterThan(0);
     await r.unmount();
     jest.useRealTimers();
   });
@@ -270,7 +270,7 @@ describe('the other seats can read the exchange from the table', () => {
   it('does not offer a seat outside the exchange a confirm for somebody else\'s decision', async () => {
     const r = await render(table({ viewerSeat: 2 }));
 
-    expect(screen.getByTestId('btn-gioca').props.accessibilityLabel).not.toBe(
+    expect(screen.getByTestId('btn-gioca', { includeHiddenElements: true }).props.accessibilityLabel).not.toBe(
       t('exchange.confirmA11yWaiting', { name: LOSER })
     );
 

@@ -27,7 +27,7 @@ const ROOT = path.resolve(__dirname, "..");
  * One committed number on purpose — raising it is a reviewable diff that shows
  * up in `git log`, not an environment variable someone can set in passing.
  */
-export const BUDGET_BYTES = 965 * 1024;
+export const BUDGET_BYTES = 930 * 1024;
 
 /** What loads after the first paint measured 158 KB with Skia's felt in it (#1257). */
 export const DEFERRED_BUDGET_BYTES = 250_000;
@@ -71,37 +71,14 @@ export function firstLoadFiles(distDir) {
   return new Set(files);
 }
 
-/** Which JS files carry CanvasKit's loader; the first load must have none, and some file must. */
-export function canvasKitCheck(dir, firstLoad) {
+/** No JS file may carry CanvasKit's loader: the table draws nothing through Skia. */
+export function canvasKitCheck(dir) {
   const carrying = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".js") && fs.readFileSync(path.join(dir, f), "utf8").includes(CANVASKIT_MARK));
-  if (carrying.length === 0) {
-    return { ok: false, message: `No bundle file carries ${CANVASKIT_MARK}: the CanvasKit check found nothing to hold out.` };
-  }
-  const early = carrying.filter((f) => firstLoad.has(f));
-  return early.length
-    ? { ok: false, message: `CanvasKit is in the web first load (docs/BUNDLE.md): ${early.join(", ")}` }
-    : { ok: true, message: `CanvasKit loads on demand, in ${carrying.join(", ")}.` };
-}
-
-/** NativeSkiaModule.web's side effect, minified: the property names survive, the `global` alias does not. */
-export const SKIA_VIEW_API_MARK = /\.SkiaViewApi\s*=\s*\{\s*views\s*:\s*\{\s*\}\s*,\s*deferedPictures\s*:/;
-
-/** Some bundle file must still assign `SkiaViewApi`; tree shaking drops it when nothing uses the import. */
-export function skiaViewApiCheck(dir) {
-  const found = fs
-    .readdirSync(dir)
-    .some((f) => f.endsWith(".js") && SKIA_VIEW_API_MARK.test(fs.readFileSync(path.join(dir, f), "utf8")));
-  return found
-    ? { ok: true, message: "The bundle still assigns SkiaViewApi." }
-    : {
-        ok: false,
-        message:
-          "No bundle file assigns SkiaViewApi: NativeSkiaModule.web's side effect was tree-shaken away.\n" +
-          "Keep `void skiaViewApi` in components/table/feltSkiaBoundary.tsx,\n" +
-          "or SKIA_VIEW_API_MARK no longer matches NativeSkiaModule.web in @shopify/react-native-skia; update the regex.",
-      };
+  return carrying.length
+    ? { ok: false, message: `CanvasKit is back in the web bundle (docs/BUNDLE.md): ${carrying.join(", ")}` }
+    : { ok: true, message: "No bundle file carries CanvasKit." };
 }
 
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
@@ -131,6 +108,22 @@ export function report(total, files, budget = BUDGET_BYTES, label = "Web bundle"
   };
 }
 
+/** A sentence only this language's catalogue has, in letters no minifier escapes. */
+export const CATALOG_MARKS = { it: "Gioca le carte selezionate", sq: "Luaj letrat e zgjedhura" };
+
+/** Every language but English is downloaded when it is chosen: in some file, and in none of the first load's. */
+export function catalogCheck(dir, first) {
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".js"));
+  const problems = Object.entries(CATALOG_MARKS).flatMap(([locale, mark]) => {
+    const carrying = files.filter((f) => fs.readFileSync(path.join(dir, f), "utf8").includes(mark));
+    if (carrying.length === 0) return [`no file carries ${locale}`];
+    return carrying.filter((f) => first.has(f)).map((f) => `the first load carries ${locale} in ${f}`);
+  });
+  return problems.length
+    ? { ok: false, message: `The languages are not downloaded on demand (shared/catalogs.web.ts): ${problems.join(", ")}` }
+    : { ok: true, message: "The first load carries English alone." };
+}
+
 if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   const first = firstLoadFiles(DIST_DIR);
   const initial = gzippedJsSize(BUNDLE_DIR, (f) => first.has(f));
@@ -138,10 +131,10 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   const verdicts = [report(initial.total, initial.files, BUDGET_BYTES, "The web first load")];
   const deferred = gzippedJsSize(BUNDLE_DIR, (f) => !first.has(f));
   verdicts.push(report(deferred.total, deferred.files, DEFERRED_BUDGET_BYTES, "Deferred web JS"));
-  const canvasKit = canvasKitCheck(BUNDLE_DIR, first);
-  const skiaViewApi = skiaViewApiCheck(BUNDLE_DIR);
+  const canvasKit = canvasKitCheck(BUNDLE_DIR);
   for (const v of verdicts) console.log(v.message);
   console.log(canvasKit.message);
-  console.log(skiaViewApi.message);
-  if (verdicts.some((v) => v.over) || !canvasKit.ok || !skiaViewApi.ok) process.exit(1);
+  const languages = catalogCheck(BUNDLE_DIR, first);
+  console.log(languages.message);
+  if (verdicts.some((v) => v.over) || !canvasKit.ok || !languages.ok) process.exit(1);
 }

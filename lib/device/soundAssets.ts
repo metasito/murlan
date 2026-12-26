@@ -1,8 +1,20 @@
 export const SOUND_FILES = {
   select: () => require("../../assets/sounds/select.mp3") as number,
+  select_2: () => require("../../assets/sounds/select_2.mp3") as number,
+  select_3: () => require("../../assets/sounds/select_3.mp3") as number,
+  select_4: () => require("../../assets/sounds/select_4.mp3") as number,
   play: () => require("../../assets/sounds/play.mp3") as number,
+  play_2: () => require("../../assets/sounds/play_2.mp3") as number,
+  play_3: () => require("../../assets/sounds/play_3.mp3") as number,
+  play_4: () => require("../../assets/sounds/play_4.mp3") as number,
   combo: () => require("../../assets/sounds/combo.mp3") as number,
+  combo_2: () => require("../../assets/sounds/combo_2.mp3") as number,
+  climb: () => require("../../assets/sounds/climb.mp3") as number,
+  run: () => require("../../assets/sounds/run.mp3") as number,
+  run_long: () => require("../../assets/sounds/run_long.mp3") as number,
+  royal: () => require("../../assets/sounds/royal.mp3") as number,
   pass: () => require("../../assets/sounds/pass.mp3") as number,
+  pass_2: () => require("../../assets/sounds/pass_2.mp3") as number,
   bomb: () => require("../../assets/sounds/bomb.mp3") as number,
   deal: () => require("../../assets/sounds/deal.mp3") as number,
   exchange: () => require("../../assets/sounds/exchange.mp3") as number,
@@ -23,6 +35,14 @@ export const SOUND_FILES = {
 
 export type SoundFile = keyof typeof SOUND_FILES;
 
+/** The recordings of a sound that repeats through a round, under the one its spec names. */
+export const TAKES: Partial<Record<SoundFile, readonly SoundFile[]>> = {
+  select: ["select", "select_2", "select_3", "select_4"],
+  play: ["play", "play_2", "play_3", "play_4"],
+  combo: ["combo", "combo_2"],
+  pass: ["pass", "pass_2"],
+};
+
 export interface SoundSpec {
   file: SoundFile;
   gain: number;
@@ -38,6 +58,11 @@ const SPECS = {
   goingOut: { file: "room_full", gain: 0.8, rate: 1.12 },
   /** The going-out's own card, heard landing under `goingOut`. */
   goingOutCard: { file: "play", gain: 0.55 },
+  /** One note a card of a straight, on the way up to its landing: an A4, so `climb`'s rates are intervals from it. */
+  climb: { file: "climb", gain: 0.38 },
+  run: { file: "run", gain: 1 },
+  runLong: { file: "run_long", gain: 1 },
+  royal: { file: "royal", gain: 1 },
   pass: { file: "pass", gain: 1, vary: true },
   deal: { file: "deal", gain: 1, vary: true },
   reject: { file: "reject", gain: 0.45, vary: true },
@@ -55,6 +80,13 @@ const SPECS = {
   trick_win_theirs: { file: "trick_win", gain: 0.7 },
   seat_fill: { file: "seat_fill", gain: 0.8 },
   room_full: { file: "room_full", gain: 0.85 },
+  invited: { file: "seat_fill", gain: 0.5 },
+  /** One take, so that its pitch is heard to rise. */
+  count: { file: "select_2", gain: 0.5 },
+  /** The camera between two screens of the menu: the table's own sweep, far off. */
+  camera: { file: "trick_start", gain: 0.3 },
+  /** Home is there, under the logo that has just landed. */
+  opening: { file: "room_full", gain: 0.4 },
   reconnected: { file: "reconnected", gain: 1 },
 } as const satisfies Record<string, SoundSpec>;
 

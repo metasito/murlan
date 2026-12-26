@@ -1,64 +1,43 @@
 import { describe, it, expect } from '@jest/globals';
 import React from 'react';
-import { StyleSheet } from 'react-native';
+import { PixelRatio, StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
-
-import { OpponentSeat } from '@/components/table/seats';
-import { NOTICE_FACES, seatBadgeH } from '@/components/table/noticeModel';
-import { SEAT_DISC, SEAT_LABEL_ALIGN, seatAnchor, seatBadgeSlot, seatLabelLeft, seatLabelW, seatNameRise, seatNameSet } from '@/components/seatLayout';
-import { seatLabelRise } from '@/components/fanGeometry';
+import { seatNameSet } from '@/components/seatLayout';
+import { NOTICE_FACES } from '@/components/table/noticeModel';
+import { roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from '@/components/table/seatWords';
+import { seatLines } from '@/components/tableLayout';
 import type { Player } from '@/lib/game/gameEngine';
+import { LAYOUT, OpponentSeat } from './helpers/tableSeat';
 
 const PLAYER: Player = { id: 'player_1', name: 'Besnik', hand: [], type: 'human' };
-const SCALE = 1.3;
-const INSET = 17;
+const SCALE = LAYOUT.scale;
+const CARDS = 13;
+const MARKS: [string, SeatMarkState, object][] = [
+  ['passed', { kind: 'passed' }, { passed: true }],
+  ['away', { kind: 'away' }, { reconnecting: { seconds: 60, resetKey: 'a' } }],
+];
 
-const placedAt = (node: ReturnType<typeof screen.getByTestId>) => {
-  let at = node.parent;
-  while (at && StyleSheet.flatten(at.props.style)?.bottom === undefined) at = at.parent;
-  return StyleSheet.flatten(at!.props.style);
-};
+describe("a seat's words sit where tableRects places them", () => {
+  describe.each(['top', 'left', 'right'] as const)('on the %s seat', (place) => {
+    const lines = seatLines(LAYOUT, place);
+    const at = LAYOUT.seats[place];
+    const inSeat = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) => ({ left: x - at.x, top: y - at.y, width: w, height: h });
 
-describe("a seat's name sits where tableRects places it", () => {
-  for (const place of ['top', 'left', 'right'] as const) {
-    it(`on the ${place} seat: its label's box and alignment, and the name's face, are the ones the solver reads`, async () => {
-      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={13} scale={SCALE} nameInset={INSET} />);
-      const nameNode = screen.getByTestId('seat-name');
-      const label = StyleSheet.flatten(nameNode.parent!.props.style);
-      const name = StyleSheet.flatten(nameNode.props.style);
-      const anchor = seatAnchor(place);
+    it("the name's box and face are the ones the solver reads", async () => {
+      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={CARDS} />);
+      expect(StyleSheet.flatten(screen.getByTestId('seat-line').props.style)).toMatchObject(inSeat(seatNameRow(lines.name, PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect));
+      const name = StyleSheet.flatten(screen.getByTestId('seat-name').props.style);
       const set = seatNameSet(SCALE);
-      expect(label.alignItems).toBe(SEAT_LABEL_ALIGN[anchor]);
-      expect(label.left).toBe(seatLabelLeft(anchor, SCALE, INSET));
-      expect(label.width).toBe(seatLabelW(anchor, SCALE));
-      expect(label.bottom).toBe(SEAT_DISC * SCALE + seatNameRise(place, SCALE, 0, seatLabelRise(place, SCALE)));
-      expect(name.fontFamily).toBe(NOTICE_FACES[set.face].fontFamily);
-      expect(name.fontSize).toBe(set.size);
-      expect(name.letterSpacing).toBe(set.tracking);
-      expect(set.upper).toBe(false);
-      expect(name.textTransform ?? 'none').toBe('none');
+      expect([name.fontFamily, name.fontSize, name.textTransform ?? 'none']).toEqual([NOTICE_FACES[set.face].fontFamily, set.size, 'none']);
       await r.unmount();
     });
 
-    it(`on the ${place} seat, vacated: the name and the badge stand where the solver reads them`, async () => {
-      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={13} scale={SCALE} nameInset={INSET} vacated />);
-      const height = seatBadgeH('vacated', SCALE);
-      const rise = seatLabelRise(place, SCALE);
-      const slot = seatBadgeSlot(place, SCALE, INSET, height, rise, Infinity);
-      const anchor = seatAnchor(place);
-      const name = placedAt(screen.getByTestId('seat-name'));
-      const badge = placedAt(screen.getByTestId('seat-vacated-chip'));
-      expect(name.bottom).toBe(SEAT_DISC * SCALE + seatNameRise(place, SCALE, height, rise));
-      expect(name.left).toBe(seatLabelLeft(anchor, SCALE, INSET));
-      expect(name.width).toBe(seatLabelW(anchor, SCALE));
-      expect(name.alignItems).toBe(SEAT_LABEL_ALIGN[anchor]);
-      expect(badge.bottom).toBe(SEAT_DISC * SCALE - slot.top - height);
-      expect(badge.left).toBe(slot.left);
-      expect(badge.width).toBe(slot.width);
-      expect(badge.alignItems).toBe(slot.align);
-      if (place === 'top') expect(name.bottom).toBe(SEAT_DISC * SCALE + seatNameRise(place, SCALE, 0, rise));
-      else expect(name.bottom).toBeGreaterThan(SEAT_DISC * SCALE + seatNameRise(place, SCALE, 0, rise));
+    it.each(MARKS)('%s: what became of it stands under the name, or beside it at the top seat', async (_, state, props) => {
+      const r = await render(<OpponentSeat place={place} player={PLAYER} isActive={false} cardCount={CARDS} {...props} />);
+      const under = inSeat(seatMarkRow(lines.mark, seatNameRow(roomBeside(lines.name, state, SCALE, 'en', PixelRatio.getFontScale()), PLAYER.name, CARDS, SCALE, 'en', PixelRatio.getFontScale()).rect, state, SCALE, 'en', PixelRatio.getFontScale()).rect);
+      const boxes = r.container.queryAll((n) => StyleSheet.flatten(n.props.style)?.top === under.top).map((n) => StyleSheet.flatten(n.props.style));
+      expect(boxes).toEqual([expect.objectContaining(under)]);
       await r.unmount();
     });
-  }
+  });
 });

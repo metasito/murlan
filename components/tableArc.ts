@@ -150,8 +150,8 @@ export interface ArcBudget {
   rise: number;
 }
 
-/** The viewer's own hand: nearly flat, so the width budget is what binds. */
-export const HAND_ARC: ArcBudget = { radius: 2200, stepRatio: 0.68, rise: 15 };
+/** The viewer's own hand, turned about a point far under the screen: gentle, so every rank stands upright and the width budget is what binds. */
+export const HAND_ARC: ArcBudget = { radius: 1700, stepRatio: 0.68, rise: 15 };
 
 /**
  * One arc, solved against its budget. `room` is the width share this arc is

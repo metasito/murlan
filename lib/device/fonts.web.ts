@@ -1,10 +1,8 @@
 /**
  * Web loads its faces through CSS, not `useFonts`.
  *
- * `@expo-google-fonts/*` ships TTF only — about 2 MB across the weights the app
- * uses — so importing any of them here would put every byte in the web bundle
- * whether or not a glyph is ever drawn from it. The browser gets the WOFF2
- * subsets in public/fonts instead, declared by the @font-face block in
+ * The native TTFs carry every glyph of the family, so requiring them here would
+ * put them all in the web bundle. The browser gets the WOFF2 subsets in public/fonts instead, declared by the @font-face block in
  * public/index.html and fetched only when text is first painted in that face.
  *
  * Rebuild the subsets with `node scripts/build-fonts.mjs`;

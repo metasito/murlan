@@ -2,11 +2,22 @@ import { useEffect, useRef } from "react";
 import { router, useSegments } from "expo-router";
 import { useInvites } from "./SocketContext";
 import { useOnlineConnection, useOnlineRoom } from "./onlineGameHooks";
-import { NO_TABLE, inviteNavigation, navigationFor, onlineRouteOf, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
+import { goHome } from "@/lib/goHome";
+import { readTableHandles } from "@/lib/tableHandles";
+import { toTable } from "@/components/rooms/flightPlan";
+import { NO_TABLE, opensTable, inviteNavigation, navigationFor, onlineRouteOf, type Navigation, type OnlineFacts, type OnlineRoute } from "./onlineRouting";
+
+function follow(navigation: Navigation): void {
+  if (navigation?.kind === "home") goHome();
+  else if (navigation) router[navigation.kind](navigation.to);
+}
+
+/** Longer than a navigation away from a table just given up takes to land. */
+const LANDING_MS = 800;
 
 /** Mounted once, inside `OnlineGameProvider`, in `app/(online)/_layout.tsx`: screens only render. */
 export function useOnlineRouting(): void {
-  const { room, hasGame, isSpectator, entrySource, joinRoom } = useOnlineRoom();
+  const { room, hasGame, isSpectator, toMenu, entrySource, joinRoom } = useOnlineRoom();
   const { connected, rejoinFailed, clearRejoinFailed } = useOnlineConnection();
   const { accepted: acceptedInvite, clearAccepted: clearAcceptedInvite, accept: acceptInvite, openWith } = useInvites();
   const here = onlineRouteOf(useSegments());
@@ -21,28 +32,63 @@ export function useOnlineRouting(): void {
     left: null,
   });
 
+  // A table is opened once its room has cleared, and by then its facts may be others or the player elsewhere.
+  const now = useRef<{ facts: OnlineFacts; here: OnlineRoute | null }>({ facts: NO_TABLE, here: null });
+  useEffect(() => () => void (now.current.here = null), []);
+
   useEffect(() => {
     const next: OnlineFacts = {
       roomId,
       hasGame,
       isSpectator: Boolean(isSpectator),
       rejoinFailed: Boolean(rejoinFailed),
+      toMenu,
     };
+    now.current = { facts: next, here };
     const { facts: prev, here: was, left } = seen.current;
     if (was === here && sameFacts(prev, next)) return;
     if (left === here) return;
 
     const navigation = navigationFor(prev, next, here, entrySource);
     seen.current = { facts: next, here, left: navigation ? here : null };
-    if (navigation) router[navigation.kind](navigation.to);
-    if (next.rejoinFailed) clearRejoinFailed();
-  }, [roomId, hasGame, isSpectator, rejoinFailed, here, entrySource, clearRejoinFailed]);
+    const go = (facts: OnlineFacts, to: Navigation) => {
+      follow(to);
+      if (facts.rejoinFailed) clearRejoinFailed();
+    };
+    if (!opensTable(navigation)) {
+      go(next, navigation);
+      return;
+    }
+    toTable(() => {
+      const { facts, here: at } = now.current;
+      if (at !== here) return;
+      const judged = sameFacts(next, facts) ? null : navigationFor(next, facts, here, entrySource);
+      seen.current = { facts, here, left: here };
+      go(facts, judged ?? navigation);
+    });
+  }, [roomId, hasGame, isSpectator, rejoinFailed, toMenu, here, entrySource, clearRejoinFailed]);
+
+  // The browser's own way forward leads to the table again after it was left: with nothing kept to come back to, nothing is coming.
+  const empty = here === "game" && !roomId && !hasGame;
+  useEffect(() => {
+    if (!empty) return;
+    let still = true;
+    const asked = setTimeout(() => {
+      void readTableHandles().then((kept) => {
+        if (still && !kept.roomId && !kept.waitingCode) goHome();
+      });
+    }, LANDING_MS);
+    return () => {
+      still = false;
+      clearTimeout(asked);
+    };
+  }, [empty]);
 
   useEffect(() => {
     openWith((code) => {
       const navigation = inviteNavigation({ roomId, hasGame }, here);
-      if (navigation) router[navigation.kind](navigation.to);
-      else acceptInvite(code);
+      follow(navigation);
+      acceptInvite(code);
     });
     return () => openWith(null);
   }, [openWith, acceptInvite, roomId, hasGame, here]);
@@ -67,6 +113,7 @@ function sameFacts(a: OnlineFacts, b: OnlineFacts): boolean {
     a.roomId === b.roomId &&
     a.hasGame === b.hasGame &&
     a.isSpectator === b.isSpectator &&
-    a.rejoinFailed === b.rejoinFailed
+    a.rejoinFailed === b.rejoinFailed &&
+    a.toMenu === b.toMenu
   );
 }

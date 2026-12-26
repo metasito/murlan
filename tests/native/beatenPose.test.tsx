@@ -1,122 +1,107 @@
-// tests/native/beatenPose.test.tsx — a play takes the beaten pose from the throw that beats it,
-// on its own views, even while they are still in the air (D4 #5, task 4's review M2).
-import { describe, it, expect, jest, afterEach } from "@jest/globals";
-import { act, render, screen, within } from "@testing-library/react-native";
-import { Easing, makeMutable } from "react-native-reanimated";
+// tests/native/beatenPose.test.tsx — a play is pushed aside by the play that lands over it, and by nothing else.
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { act, render, screen } from "@testing-library/react-native";
+import { makeMutable } from "react-native-reanimated";
 import { getAnimatedStyle } from "./harness/animatedStyle";
 import { NO_LANDING } from "@/components/table/useFlightClock";
 import { card, fireLanding, flightOf, pileOf } from "./helpers/landing";
 import { setMotionPreference } from "@/lib/accessibility";
-import { Beaten, Motion } from "@/lib/theme";
+import type { ImpactTier } from "@/components/impact";
+import { Motion } from "@/lib/theme";
 
 const HIDDEN = { includeHiddenElements: true };
-const FRAME = 16;
 const FROM = { x: -180, y: 160, rot: 24, scale: 1.2 };
-const A = flightOf("a", [card("a1", "3", "clubs"), card("a2", "3", "hearts")], [FROM, FROM]);
-const B = flightOf("b", [card("b1", "4", "clubs"), card("b2", "4", "hearts")], [FROM, FROM]);
-const C = flightOf("c", [card("c1", "5", "clubs"), card("c2", "5", "hearts")], [FROM, FROM]);
-const easeOut = Easing.bezierFn(0, 0, 0.58, 1);
-const cssEase = Easing.bezierFn(0.25, 0.1, 0.25, 1);
-const inverse = (f: (x: number) => number, y: number) => {
-  let [lo, hi] = [0, 1];
-  for (let i = 0; i < 40; i++) [lo, hi] = f((lo + hi) / 2) < y ? [(lo + hi) / 2, hi] : [lo, (lo + hi) / 2];
-  return (lo + hi) / 2;
-};
-const RESTING = { opacity: 1, rotate: Beaten.rotateDeg, drop: Beaten.drop };
+const play = (key: string, rank: "3" | "4" | "5") => flightOf(key, [card(`${key}1`, rank, "clubs"), card(`${key}2`, rank, "hearts")], [FROM, FROM]);
+const [A, B, C] = [play("a", "3"), play("b", "4"), play("c", "5")];
+const STRAIGHT = { x: 0, turn: 0, opacity: 1 };
 
-function styleOf(node: Parameters<typeof getAnimatedStyle>[0]) {
-  const s = getAnimatedStyle(node) as { opacity?: number; transform?: Record<string, number | string>[] };
-  const t = s.transform ?? [];
-  return {
-    opacity: s.opacity ?? 1,
-    rotate: parseFloat(String(t.find((x) => "rotate" in x)?.rotate ?? "0")),
-    drop: Number(t.find((x) => "translateY" in x)?.translateY ?? 0),
-  };
-}
-
-async function beatMidFlight() {
-  const signal = makeMutable(NO_LANDING);
-  const view = await render(pileOf({ plays: [A], flights: [A], signal }));
-  await step(FRAME);
-  await view.rerender(pileOf({ plays: [A, B], flights: [A, B], signal }));
-  return { view, signal };
+function poseOf(id: string) {
+  const s = getAnimatedStyle(screen.getByTestId(id, HIDDEN)) as { opacity?: number; transform?: Record<string, number | string>[] };
+  const of = (k: string) => s.transform?.find((t) => k in t)?.[k];
+  return { x: Number(of("translateX") ?? 0) + 0, turn: parseFloat(String(of("rotate") ?? 0)) + 0, opacity: s.opacity ?? 1 };
 }
 
 const step = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
-const beatenGroup = () => screen.getByTestId("pile-prev-layer", HIDDEN);
-const turnOf = () => styleOf(beatenGroup()).rotate / Beaten.rotateDeg;
 
-afterEach(() => {
-  setMotionPreference("system");
-  jest.useRealTimers();
-});
+async function overAPlay() {
+  const signal = makeMutable(NO_LANDING);
+  const view = await render(pileOf({ plays: [A], signal }));
+  await view.rerender(pileOf({ plays: [A, B], signal }));
+  await step(16);
+  const land = (key: string, tier: ImpactTier = "pair") => act(async () => fireLanding(signal, { cards: 2, tier, key }));
+  return { view, signal, land };
+}
 
-describe("the beaten pose (D4 #5)", () => {
-  it("turns a play still in the air over the mockup's ease-out, and hands it to the felt unchanged", async () => {
+describe("the beaten pose", () => {
+  beforeEach(() => {
     jest.useFakeTimers();
-    const { view, signal } = await beatMidFlight();
+    setMotionPreference("off");
+  });
+  afterEach(async () => {
+    jest.useRealTimers();
+    await act(async () => setMotionPreference("system"));
+  });
+
+  it("is taken from the contact of the play over it, over the beaten step, and not from its own landing", async () => {
+    const { view, land } = await overAPlay();
+    await land(A.key);
+    await step(Motion.beaten);
+    expect(poseOf("pile-prev-layer")).toEqual(STRAIGHT);
+
+    await land(B.key);
     await step(Motion.beaten / 2);
-
-    const group = beatenGroup();
-    expect(within(group).getAllByTestId("flying-card", HIDDEN)).toHaveLength(2);
-    const k = turnOf();
-    expect(k).toBeGreaterThanOrEqual(easeOut(Motion.beaten / 2 / Motion.beaten));
-    expect(k).toBeLessThanOrEqual(easeOut((Motion.beaten / 2 + 2 * FRAME) / Motion.beaten));
-    expect(styleOf(group).opacity).toBe(1);
-    const shades = within(group).getAllByTestId("beaten-shade", HIDDEN);
-    expect(shades).toHaveLength(2);
-    const progress = inverse(easeOut, k);
-    for (const s of shades) expect(styleOf(s).opacity).toBeCloseTo(cssEase(progress), 4);
-
-    await step(Motion.beaten / 2 - 2 * FRAME);
-    expect(turnOf()).toBeLessThan(1);
-    await step(2 * FRAME);
-    expect(styleOf(group)).toEqual(RESTING);
-    for (const s of shades) expect(styleOf(s).opacity).toBe(1);
-
-    await step(A.spec.end);
-    await view.rerender(pileOf({ plays: [A, B], flights: [B], signal }));
-    await step(FRAME);
-    expect(within(beatenGroup()).queryAllByTestId("flying-card", HIDDEN)).toHaveLength(0);
-    expect(styleOf(beatenGroup())).toEqual(RESTING);
+    const halfway = poseOf("pile-prev-layer");
+    await step(Motion.beaten);
+    const at = poseOf("pile-prev-layer");
+    expect(halfway.x).toBeLessThan(0);
+    expect(at.x).toBeLessThan(halfway.x);
+    expect(at.turn).toBeLessThan(0);
     await view.unmount();
   });
 
-  it("is knocked by the play that lands on it, never by its own landing", async () => {
-    jest.useFakeTimers();
-    const { view, signal } = await beatMidFlight();
-    await step(Motion.beaten + FRAME);
+  it("is knocked farther by a bomb, and comes most of the way back", async () => {
+    const plain = await overAPlay();
+    await plain.land(B.key);
+    await step(3 * Motion.beaten);
+    const beaten = poseOf("pile-prev-layer");
+    await plain.view.unmount();
 
-    await act(async () => fireLanding(signal, { cards: 4, heavy: true, key: A.key }));
-    await step(Motion.duration.flash / 2);
-    expect(styleOf(beatenGroup()).drop).toBe(Beaten.drop);
-
-    await step(A.spec.end);
-    await view.rerender(pileOf({ plays: [A, B], flights: [B], signal }));
-    await act(async () => fireLanding(signal, { cards: 4, heavy: true, key: B.key }));
-    await step(Motion.duration.flash / 2);
-    expect(styleOf(beatenGroup()).drop).toBeGreaterThan(Beaten.drop);
+    const { view, land } = await overAPlay();
+    await land(B.key, "bomb");
+    await step(Motion.beaten);
+    const struck = poseOf("pile-prev-layer");
+    await step(2 * Motion.beaten);
+    const rest = poseOf("pile-prev-layer");
+    expect(struck.x).toBeLessThan(rest.x);
+    expect(rest.x).toBeLessThan(beaten.x);
     await view.unmount();
   });
 
-  it("keeps its turn when a third throw buries it in the air", async () => {
-    jest.useFakeTimers();
-    const { view, signal } = await beatMidFlight();
-    await step(2 * FRAME);
-    await view.rerender(pileOf({ plays: [A, B, C], flights: [A, B, C], signal }));
-    await step(Motion.beaten + FRAME);
-
-    expect(styleOf(screen.getByTestId("pile-buried-layer", HIDDEN)).rotate).toBe(Beaten.rotateDeg);
+  it("goes out of sight as a second play covers it", async () => {
+    const { view, signal, land } = await overAPlay();
+    await land(B.key);
+    await step(Motion.beaten);
+    await view.rerender(pileOf({ plays: [A, B, C], signal }));
+    await step(16);
+    expect(poseOf("pile-buried-layer").opacity).toBe(1);
+    await land(C.key);
+    await step(2 * Motion.beaten);
+    expect(poseOf("pile-buried-layer").opacity).toBe(0);
+    expect(poseOf("pile-prev-layer").x).toBeLessThan(0);
     await view.unmount();
   });
 
-  it("takes the pose at once under reduced motion", async () => {
-    jest.useFakeTimers();
+  it("is taken at once under reduced motion, with no knock", async () => {
     setMotionPreference("on");
-    const { view } = await beatMidFlight();
-    await step(0);
-
-    expect(styleOf(beatenGroup())).toEqual(RESTING);
+    const signal = makeMutable(NO_LANDING);
+    const view = await render(pileOf({ plays: [A], signal }));
+    const over = flightOf("b", B.combo.cards, [FROM, FROM], true);
+    await view.rerender(pileOf({ plays: [A, over], flights: [{ ...over, force: "bomb", landing: { ...over.landing, tier: "bomb" } }], signal }));
+    await step(48);
+    const at = poseOf("pile-prev-layer");
+    await step(3 * Motion.beaten);
+    expect(at.x).toBeLessThan(0);
+    expect(poseOf("pile-prev-layer")).toEqual(at);
     await view.unmount();
   });
 });

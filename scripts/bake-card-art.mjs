@@ -1,25 +1,22 @@
-// Bakes the card backs, their foil masks and glints and the face's plastic stock into assets/images/cards/.
+// Bakes the card backs and the face's plastic stock into assets/images/cards/.
 //
 //   node scripts/bake-card-art.mjs [outDir]
 //
-// The drawing is the-lantern-table mockup's `backURL`, plus felt-and-card-materials' grain and foil
-// (origin/research/lantern-assets). CanvasKit's wasm raster and WebP encoder are the same bytes on
+// CanvasKit's wasm raster and WebP encoder are the same bytes on
 // every OS, which tests/tooling/cardArt.test.ts relies on; a browser canvas is not.
 import { createRequire } from "node:module";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { CardBacks, CardFaceGradient, CardGloss } from "../lib/tokens.ts";
-import { SPOT_STOPS } from "../components/table/glossStops.ts";
-import { foilGlintColor } from "../components/table/cardGloss.ts";
-import { CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "../components/cardFaceModel.ts";
+import { CardBacks, CardFaceGradient, TableLook } from "../lib/tokens.ts";
+import { BAKED, CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "../components/cardFaceModel.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.resolve(process.argv[2] ?? path.join(repoRoot, "assets", "images", "cards"));
 
 // @1x covers a card drawn at up to twice the table's base scale.
-const BASE_SCALE = 2;
+const BASE_SCALE = BAKED.table;
 const DENSITIES = [["", 1], ["@2x", 2], ["@3x", 3]];
 const QUALITY = 90;
 const GRAIN = 4;
@@ -29,9 +26,7 @@ const CanvasKitInit = skiaRequire("canvaskit-wasm/bin/full/canvaskit.js");
 const CK = await CanvasKitInit({ locateFile: (f) => skiaRequire.resolve(`canvaskit-wasm/bin/full/${f}`) });
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const shade = (hex, k) => rgb(hex).map((v) => Math.min(255, Math.round(v * (1 - k))));
 const color = ([r, g, b], a = 1) => CK.Color(r, g, b, a);
-const f = (n) => n.toFixed(1);
 
 function mulberry32(seed) {
   return () => {
@@ -40,17 +35,6 @@ function mulberry32(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-function starPath(cx, cy, r, n) {
-  const ri = r * (n <= 4 ? 0.36 : 0.46);
-  const pts = [];
-  for (let i = 0; i < n * 2; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / n;
-    const q = i % 2 ? ri : r;
-    pts.push(`${f(cx + Math.cos(a) * q)} ${f(cy + Math.sin(a) * q)}`);
-  }
-  return `M${pts.join("L")}Z`;
 }
 
 function paint(style, rgba, width = 0) {
@@ -102,67 +86,61 @@ function render(w, h, draw, grain) {
   return bytes;
 }
 
-function backGeometry(spec, ww, hh) {
-  const m = ww * 0.12;
-  const iw = ww - 2 * m;
-  const ih = hh - 2 * m;
-  const st = ih / spec.lattice;
-  let lattice = "";
-  for (let k = -ih; k < iw + ih; k += st) {
-    const x = m + k;
-    lattice += `M${f(x)} ${f(m)}L${f(x - ih)} ${f(m + ih)}M${f(x - ih)} ${f(m)}L${f(x)} ${f(m + ih)}`;
-  }
-  return {
-    lw: ww * 0.018,
-    frame: CK.RRectXY(CK.XYWHRect(m, m, iw, ih), ww * 0.05, ww * 0.05),
-    lattice: CK.Path.MakeFromSVGString(lattice),
-    star: CK.Path.MakeFromSVGString(starPath(ww / 2, hh / 2, ww * 0.19, spec.starPoints)),
-    disc: [ww / 2, hh / 2, ww * 0.19 * 1.15],
-  };
+const hatPicture = (file) => CK.MakeImageFromEncoded(readFileSync(path.join(repoRoot, "scripts", "art", file)));
+const HAT = hatPicture("back_hat.webp");
+const LARGE_HAT = hatPicture("back_hat_large.webp");
+
+/** A back's colour as the lamp over the table shows it: its own hue, clearer and stronger, so it stands off a cloth of its own colour. */
+const LIT = { saturation: 1.95, lightness: 1.7 };
+function litColor(hex) {
+  const [r, g, b] = rgb(hex).map((v) => v / 255);
+  const [hi, lo] = [Math.max(r, g, b), Math.min(r, g, b)];
+  const [mid, chroma] = [(hi + lo) / 2, hi - lo];
+  const saturation = Math.min(0.62, (chroma / (1 - Math.abs(2 * mid - 1))) * LIT.saturation);
+  const lightness = mid * LIT.lightness;
+  const spread = (saturation * (1 - Math.abs(2 * lightness - 1))) / 2;
+  return [r, g, b].map((v) => Math.round(255 * (lightness + ((v - mid) / (chroma / 2)) * spread)));
 }
 
-function drawBack(spec) {
+/** In shares of the back's width: the ivory edge round the field, the line inside it, the corners of both, and the hat. */
+const BACK = { edge: 0.041, corner: 0.049, line: 0.103, lineW: 0.011, hat: 0.675, light: 0.42 };
+
+const roundedIn = (inset, ww, hh) => CK.RRectXY(CK.XYWHRect(inset * ww, inset * ww, ww - 2 * inset * ww, hh - 2 * inset * ww), BACK.corner * ww, BACK.corner * ww);
+const line = (canvas, ink, ww, hh) => canvas.drawRRect(roundedIn(BACK.line, ww, hh), paint("stroke", ink, BACK.lineW * ww));
+
+function drawBack(spec, hat = HAT) {
   return (canvas, ww, hh) => {
-    const g = backGeometry(spec, ww, hh);
+    canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), paint("fill", color(rgb(TableLook.ivory))));
     const field = new CK.Paint();
-    field.setShader(CK.Shader.MakeRadialGradient(
-      [ww / 2, hh / 2], Math.hypot(ww, hh) / 2, spec.field.map((c) => color(rgb(c))), [0, 0.25, 0.5, 0.75, 1], CK.TileMode.Clamp,
-    ));
-    canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), field);
-    canvas.save();
-    canvas.clipRRect(g.frame, CK.ClipOp.Intersect, true);
-    if (spec.emboss) {
-      for (const [d, ink] of [[0.6, color([0, 0, 0], 0.6)], [-0.6, color([255, 236, 210], 0.16)]]) {
-        canvas.save();
-        canvas.translate(g.lw * d, g.lw * d);
-        canvas.drawPath(g.lattice, paint("stroke", ink, g.lw));
-        canvas.restore();
-      }
-    } else {
-      canvas.drawPath(g.lattice, paint("stroke", color(shade(spec.ink, 0.3)), g.lw));
-    }
-    canvas.restore();
-    const edge = spec.emboss ? color([0, 0, 0], 0.55) : color(shade(spec.ink, 0.3));
-    canvas.drawRRect(g.frame, paint("stroke", edge, g.lw * 1.3));
-    canvas.drawCircle(...g.disc, paint("fill", color(rgb(spec.field[4]))));
-    canvas.drawPath(g.star, paint("fill", color(shade(spec.ink, 0.12))));
+    field.setAntiAlias(true);
+    field.setShader(CK.Shader.MakeRadialGradient([ww / 2, hh * BACK.light], ww * 0.8, spec.field.map((c) => color(litColor(c))), [0, 1], CK.TileMode.Clamp));
+    canvas.drawRRect(roundedIn(BACK.edge, ww, hh), field);
+    line(canvas, color(rgb(spec.ink)), ww, hh);
+    const w = BACK.hat * ww;
+    const h = (w * hat.height()) / hat.width();
+    canvas.drawImageRectOptions(hat, CK.XYWHRect(0, 0, hat.width(), hat.height()), CK.XYWHRect((ww - w) / 2, (hh - h) / 2, w, h), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
   };
 }
 
-function drawFoil(spec) {
-  return (canvas, ww, hh) => {
-    const g = backGeometry(spec, ww, hh);
-    const white = color([255, 255, 255]);
-    if (!spec.emboss) {
-      canvas.save();
-      canvas.clipRRect(g.frame, CK.ClipOp.Intersect, true);
-      canvas.drawPath(g.lattice, paint("stroke", white, g.lw));
-      canvas.restore();
-      canvas.drawRRect(g.frame, paint("stroke", white, g.lw * 1.3));
-    }
-    canvas.drawPath(g.star, paint("fill", white));
-  };
-}
+// ─── The viewer's own cards, their thickness in the picture ───────────────────
+
+const PAPER_SIDE = "#A39B90";
+
+/** The viewer's own stock, in shares of its width: the side it shows, the lit rim round its face and its corner. */
+const HELD_STOCK = { side: 0.009, rim: 0.014, corner: 0.09 };
+/** How much of the light a card has lost on its way out to the end of a full hand. A baked step each: a filter per card is a layer per card on a phone. */
+const HELD_LOST = { stock_held: 0, stock_held_out: 0.015, stock_held_end: 0.03 };
+const drawHeldStock = (lost) => (canvas, w, h) => {
+  const [side, rim, corner] = [HELD_STOCK.side * w, HELD_STOCK.rim * w, HELD_STOCK.corner * w];
+  const sheet = (inset, right, round) => CK.RRectXY(CK.XYWHRect(inset, inset, w - right - inset, 2 * h), round, round);
+  canvas.drawRRect(sheet(0, 0, corner), paint("fill", color(rgb(PAPER_SIDE))));
+  canvas.drawRRect(sheet(0, side, corner), paint("fill", color(rgb("#FFFFFF"))));
+  canvas.save();
+  canvas.clipRRect(sheet(rim, side, corner - rim), CK.ClipOp.Intersect, true);
+  drawStock(canvas, w, h);
+  canvas.restore();
+  if (lost > 0) canvas.drawRRect(sheet(0, 0, corner), paint("fill", color([0, 0, 0], lost)));
+};
 
 function drawStock(canvas, w, h) {
   const p = new CK.Paint();
@@ -172,44 +150,15 @@ function drawStock(canvas, w, h) {
   canvas.drawRect(CK.XYWHRect(0, 0, w, h), p);
 }
 
-// At full alpha: the overlay's opacity carries the mockup's `.3·L`, so the mid stop is `.1 / .3` of it.
-function drawGlossSpot(canvas, w) {
-  const p = new CK.Paint();
-  p.setShader(CK.Shader.MakeRadialGradient(
-    [w / 2, w / 2], w / 2,
-    SPOT_STOPS.map((s) => color(rgb(s.color), s.alpha)),
-    SPOT_STOPS.map((s) => s.at), CK.TileMode.Clamp, undefined, 1,
-  ));
-  canvas.drawRect(CK.XYWHRect(0, 0, w, w), p);
-}
-
-// A back's foil glint as native draws it (`FoilGlint`): the glint colour screened over the back's own pixels, through its foil.
-// Drawn plainly at an opacity, it is exactly that screen at that alpha, with no mask view or blend at draw time.
-function glint(spec) {
-  return (w, h) => {
-    const back = pixels(w, h, drawBack(spec), GRAIN);
-    const foil = pixels(w, h, drawFoil(spec), 0);
-    const tint = rgb(foilGlintColor(spec.ink));
-    const out = new Uint8Array(back.length);
-    for (let i = 0; i < out.length; i += 4) {
-      if (!foil[i + 3]) continue;
-      for (let c = 0; c < 3; c++) out[i + c] = Math.round(255 - ((255 - tint[c]) * (255 - back[i + c])) / 255);
-      out[i + 3] = foil[i + 3];
-    }
-    return encode(w, h, out);
-  };
-}
+/** A hand's card runs on past the screen's edge (`HandRow.tail`), by about this much of its face. */
+const HELD_LENGTH = 1.2;
 
 const drawn = (draw, grain) => (w, h) => render(w, h, draw, grain);
 
 const jobs = [
-  ...Object.entries(CardBacks).flatMap(([id, spec]) => [
-    [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawBack(spec), GRAIN)],
-    [`foil_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawFoil(spec), 0)],
-    [`glint_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), glint(spec)],
-  ]),
+  ...Object.entries(CardBacks).map(([id, spec]) => [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawBack(spec), 0)]),
   ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawn(drawStock, GRAIN)],
-  ["gloss_spot", 2 * CardGloss.spot.radius * BASE_SCALE, 2 * CardGloss.spot.radius * BASE_SCALE, drawn(drawGlossSpot, 0)],
+  ...Object.entries(HELD_LOST).map(([name, lost]) => [name, CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, drawn(drawHeldStock(lost), GRAIN)]),
 ];
 
 mkdirSync(outDir, { recursive: true });
@@ -218,3 +167,11 @@ for (const [name, w, h, produce] of jobs) {
     writeFileSync(path.join(outDir, `${name}${suffix}.webp`), produce(w * density, h * density));
   }
 }
+
+/** The same for a card drawn past the table's own size, each in a single density. */
+mkdirSync(path.join(outDir, "large"), { recursive: true });
+const large = (name, w, h, draw, grain) => writeFileSync(path.join(outDir, "large", `${name}.webp`), render(w, h, draw, grain));
+for (const [id, spec] of Object.entries(CardBacks)) large(`back_${id}`, CARD_BACK_W(BAKED.largeBack), CARD_BACK_H(BAKED.largeBack), drawBack(spec, LARGE_HAT), 0);
+const [stockW, stockH] = [CARD_W(BAKED.largeStock), CARD_H(BAKED.largeStock)];
+large("stock", stockW, stockH, drawStock, GRAIN);
+for (const [name, lost] of Object.entries(HELD_LOST)) large(name, stockW, stockH * HELD_LENGTH, drawHeldStock(lost), GRAIN);

@@ -1,9 +1,13 @@
+import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { installVirtualClock, step, takeOver } from "./helpers/virtualClock";
+import { installVirtualClock, step, stepFrames, takeOver } from "./helpers/virtualClock";
 import { belowCapsTable, botMove, pairsTable } from "./helpers/seededTables";
 import { legalGioca } from "./helpers/bot.ts";
 import { HAND_CARD_BOXES } from "./helpers/selectors.ts";
+import { countDrawnCards } from "./helpers/drawnCards";
 
+/** A hand card's stock runs on under the screen's edge, so its box is held to by its head: the flying card has no such foot. */
+const head = (b: { x: number; y: number; width: number }) => ({ x: b.x + b.width / 2, y: b.y });
 const centre = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
 
 test("a thrown card's first frame is where the viewer last saw it", async ({ page, baseURL }) => {
@@ -14,13 +18,13 @@ test("a thrown card's first frame is where the viewer last saw it", async ({ pag
   await hand.nth(0).click({ force: true, position: { x: 16, y: 30 } });
   await hand.nth(1).click({ force: true, position: { x: 16, y: 30 } });
   await step(page);
-  const before = [centre((await hand.nth(0).boundingBox())!), centre((await hand.nth(1).boundingBox())!)];
+  const before = [head((await hand.nth(0).boundingBox())!), head((await hand.nth(1).boundingBox())!)];
   await legalGioca(page).click({ force: true });
   await step(page);
   const flying = page.locator('[data-testid="flying-card"]');
   await expect(flying).toHaveCount(2);
   for (let i = 0; i < 2; i++) {
-    const at = centre((await flying.nth(i).boundingBox())!);
+    const at = head((await flying.nth(i).boundingBox())!);
     expect(Math.hypot(at.x - before[i].x, at.y - before[i].y), `card ${i} starts in its own hand slot`).toBeLessThanOrEqual(2);
   }
 });
@@ -67,3 +71,37 @@ test("on its first frame the flier paints above the hand slot and the fan it lea
   await flier.evaluate((e) => ((e as HTMLElement).style.visibility = ""));
   expect(shown.equals(hidden), "hiding the flier changed nothing: something paints over it").toBe(false);
 });
+
+const throwUp = async (page: Page, card: Locator) => {
+  const at = (await card.boundingBox())!;
+  await page.mouse.move(at.x + 12, at.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 12, at.y - 40, { steps: 4 });
+  await page.mouse.move(at.x + 12, at.y - 120, { steps: 4 });
+  await step(page);
+  await page.mouse.up();
+};
+const kingByKey = async (page: Page) => {
+  await page.locator(HAND_CARD_BOXES).nth(9).click({ force: true, position: { x: 12, y: 30 } });
+  await step(page);
+  await legalGioca(page).click({ force: true });
+};
+
+for (const { thrown, open, play } of [
+  { thrown: "your king by its key", open: pairsTable, play: kingByKey },
+  { thrown: "your king by a drag", open: pairsTable, play: (page: Page) => throwUp(page, page.locator(HAND_CARD_BOXES).nth(9)) },
+  { thrown: "an opponent's cards", open: belowCapsTable, play: botMove },
+]) {
+  test(`${thrown}: no card is missing or without its picture between the hand and the pile`, async ({ page, baseURL }) => {
+    await installVirtualClock(page, 1259);
+    await open(page, baseURL!);
+    await takeOver(page);
+    const drawn = await countDrawnCards(page);
+    await play(page);
+    await stepFrames(page, 60);
+    await expect(page.locator('[data-testid="pile-area"] [data-testid="pile-card"]')).not.toHaveCount(0);
+    const { before, fewest, tasks } = await drawn();
+    expect(tasks, "the throw was watched").toBeGreaterThan(20);
+    expect(fewest, "cards drawn at once, at the fewest").toBe(before);
+  });
+}

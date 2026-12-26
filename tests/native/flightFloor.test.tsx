@@ -29,8 +29,8 @@ describe('a banner always dismisses itself', () => {
     const onDismiss = jest.fn();
     const r = await render(
       withSafeArea(
-        <NotificationBanner
-          notification={{ id: 'n1', message: 'ciao', type: 'game_info' } as any}
+        <NotificationBanner over="table"
+          notification={{ title: '', message: 'ciao', type: 'game_info' }}
           onDismiss={onDismiss}
         />
       )
@@ -52,7 +52,7 @@ describe('a banner always dismisses itself', () => {
   it('does not dismiss a banner that is already gone', async () => {
     const onDismiss = jest.fn();
     const r = await render(
-      withSafeArea(<NotificationBanner notification={null} onDismiss={onDismiss} />)
+      withSafeArea(<NotificationBanner over="table" notification={null} onDismiss={onDismiss} />)
     );
     await act(async () => {
       jest.advanceTimersByTime(30_000);

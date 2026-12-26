@@ -67,12 +67,15 @@ test("the STREAMINFO reader reads a planted header", () => {
   assert.deepEqual(streamInfo(b), { sampleRate: 48000, channels: 2, bits: 16, samples: 1315611 });
 });
 
+/** Sixteen bars and twenty-four: whole bars of one tempo, so a change of screen changes the arrangement and never the beat. */
+const SAMPLES: Record<string, number> = { menu: 1_920_000, hand: 2_880_000 };
+
 test("each FLAC is 48 kHz 16-bit stereo, the WebM's length, and not a silent stub", () => {
   for (const track of tracksFor("musicTracks.ts", "flac")) {
     const bytes = readFileSync(path.join(repoRoot, "assets", "music", "native", `${track}.flac`));
     const info = streamInfo(bytes);
     assert.deepEqual({ ...info, samples: undefined }, { sampleRate: 48000, channels: 2, bits: 16, samples: undefined }, track);
-    assert.equal(info.samples, 1315611, `${track}.flac is not the loop's 27.408562 s at 48 kHz`);
+    assert.equal(info.samples, SAMPLES[track], `${track}.flac is not its bars at 96 to the minute, 48 kHz`);
     assert.ok(bytes.length / info.samples > 0.3, `${track}.flac compresses like silence`);
   }
 });

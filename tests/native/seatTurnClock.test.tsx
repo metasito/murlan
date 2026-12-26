@@ -12,6 +12,7 @@
 // on a real table.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { makeMutable } from 'react-native-reanimated';
@@ -19,11 +20,12 @@ import { getAnimatedStyle } from './harness/animatedStyle';
 
 import { GameTable } from '@/components/GameTable';
 import { useCountdown } from '@/components/table/countdown';
-import { WindowTurnChip } from '@/components/table/notices/hud';
+import { KeyClock } from '@/components/table/keyClock';
+import { keyClockSeconds } from './helpers/keyClock';
 import { CountdownRing } from '@/components/table/seats';
 import type { TurnTimerConfig } from '@/components/turnTimerUi';
 import { urgentThresholdSeconds } from '@/components/turnTimerUi';
-import { Handoff, Reading } from '@/lib/theme';
+import { Reading } from '@/lib/theme';
 import type { Card, Combination, GameState, Player } from '@/lib/game/gameEngine';
 import type { OwnLink } from '@/lib/ownLink';
 import { setMotion } from './harness/env';
@@ -99,15 +101,24 @@ const gate = () => screen.queryByTestId('start-reason-gate', { includeHiddenElem
 /**
  * Mounting the table schedules the sweep rather than drawing it, so counting
  * the clocks straight after `render` counts whatever the machine happened to
- * have reached. Running what the mount queued settles it the same way on any
- * machine.
+ * have reached. A few frames run what the mount queued, the same way on any
+ * machine, and leave the clock's own timer waiting.
  */
 async function renderSettled(ui: React.ReactElement) {
   await render(ui);
   await act(async () => {
-    jest.runOnlyPendingTimers();
+    jest.advanceTimersByTime(50);
   });
 }
+
+/** The degrees the hand held before the figure leaves of the ring, and of those the part that drains first. */
+const [SPAN, FIRST] = [230, 50];
+/** How much of its window the ring has let go, 0 to 1. */
+const swept = () => {
+  const turned = (part: 'first' | 'last') =>
+    parseFloat((getAnimatedStyle(screen.getByTestId(`seat-turn-clock-${part}`, { includeHiddenElements: true })) as { transform: { rotate: string }[] }).transform[0].rotate);
+  return (Math.min(turned('first'), FIRST) + turned('last')) / SPAN;
+};
 
 beforeEach(() => setMotion('on'));
 
@@ -133,21 +144,16 @@ describe("a seat's turn clock", () => {
     await act(async () => {
       jest.advanceTimersByTime((OFFLINE_TIMER.seconds * 1000 * 3) / 4);
     });
-    const turn = (testID: string) => {
-      const style = getAnimatedStyle(screen.getByTestId(testID)) as { transform: { rotate: string }[] };
-      return parseFloat(style.transform[0].rotate);
-    };
-    expect(turn('seat-turn-clock-right')).toBeCloseTo(180, 0);
     // Settling the mount runs its pending timers, which moves the clock a little further.
-    expect(turn('seat-turn-clock-left')).toBeGreaterThan(80);
-    expect(turn('seat-turn-clock-left')).toBeLessThan(120);
+    expect(swept()).toBeGreaterThan(0.74);
+    expect(swept()).toBeLessThan(0.83);
   });
 
   it("holds its sweep while the viewer's own link is down, and runs on from where it stood", async () => {
     await setMotion('off');
     const ui = (ownLink: OwnLink) => table(state({ lastPlayedCombination: single(KING), lastPlayedBy: 0 }), OFFLINE_TIMER, ownLink);
     const view = await render(ui('up'));
-    const right = () => parseFloat((getAnimatedStyle(screen.getByTestId('seat-turn-clock-right')) as { transform: { rotate: string }[] }).transform[0].rotate);
+    const right = () => swept() * 360;
     const advance = async (ms: number) => {
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -167,7 +173,7 @@ describe("a seat's turn clock", () => {
 
   it("holds the viewer's own count while the link is down, and runs on from where it stood", async () => {
     const ui = (ownLink: OwnLink) => table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER, ownLink);
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
+    const count = () => keyClockSeconds(OFFLINE_TIMER.seconds);
     const advance = async (ms: number) => {
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -185,34 +191,21 @@ describe("a seat's turn clock", () => {
     await view.unmount();
   });
 
-  it("hands the viewer's last seconds from the chip to the keys' clock: one count on screen at a time", async () => {
-    await setMotion('off');
-    await render(table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER));
-    const opacity = (el: Parameters<typeof getAnimatedStyle>[0]) => (getAnimatedStyle(el) as { opacity: number }).opacity;
-    const chip = () => {
-      const clock = screen.queryByTestId('turn-chip-clock', { includeHiddenElements: true });
-      return clock ? { count: screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children, opacity: opacity(clock) } : null;
-    };
-    const keys = () => screen.getAllByTestId('key-clock', { includeHiddenElements: true }).map(opacity);
-    const urgent = urgentThresholdSeconds(OFFLINE_TIMER.seconds);
-    await act(async () => {
-      jest.advanceTimersByTime((OFFLINE_TIMER.seconds - urgent - 1) * 1000);
-    });
-    expect([chip(), Math.max(...keys())]).toEqual([{ count: urgent + 1, opacity: 1 }, 0]);
-    await act(async () => {
-      jest.advanceTimersByTime(1100 + Handoff.clockOutMs);
-    });
-    // The fade reports its end a hop later, from the UI thread.
-    await act(async () => {
-      jest.advanceTimersByTime(500);
-    });
-    expect([chip(), Math.min(...keys())]).toEqual([null, 1]);
-    await screen.unmount();
+  it("counts the viewer's last seconds in front of their key, large enough to read", async () => {
+    const all = { includeHiddenElements: true };
+    const view = await render(table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER));
+    await act(async () => void jest.advanceTimersByTime((OFFLINE_TIMER.seconds - 2) * 1000));
+    const count = screen.getByTestId('key-clock-count', all);
+    expect(count).toHaveTextContent('2');
+    expect(StyleSheet.flatten(count.props.style).fontSize).toBeGreaterThanOrEqual(13);
+    const drawn = screen.getByTestId('btn-gioca-box', all).queryAll((n) => ['btn-gioca', 'key-clock'].includes(n.props.testID as string));
+    expect(drawn.map((n) => n.props.testID)).toEqual(['btn-gioca', 'key-clock']);
+    await view.unmount();
   });
 
   it("counts on from a hold to the millisecond the ring holds, not from a whole second", async () => {
     const ui = (ownLink: OwnLink) => table(state({ currentTurnIndex: 0, lastPlayedCombination: single(KING), lastPlayedBy: 3 }), OFFLINE_TIMER, ownLink);
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
+    const count = () => keyClockSeconds(OFFLINE_TIMER.seconds);
     const advance = async (ms: number) => {
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -231,7 +224,7 @@ describe("a seat's turn clock", () => {
 
   it('holds its sweep while a caught-up throw is in the air, and never for an ordinary one', async () => {
     await setMotion('off');
-    const right = () => parseFloat((getAnimatedStyle(screen.getByTestId('seat-turn-clock-right')) as { transform: { rotate: string }[] }).transform[0].rotate);
+    const right = () => swept() * 360;
     const sweptBy = async (catchUp: boolean, ...steps: number[]) => {
       const view = await render(table(state({ lastPlayedCombination: single(KING), lastPlayedBy: 0 }), OFFLINE_TIMER, 'up', catchUp));
       const seen: number[] = [];
@@ -254,8 +247,8 @@ describe("a seat's turn clock", () => {
   });
 
   const opacity = (testID: string) =>
-    (getAnimatedStyle(screen.getByTestId(testID)) as { opacity: number }).opacity;
-  const red = () => [opacity('seat-turn-clock-urgent-right'), opacity('seat-turn-clock-urgent-left')];
+    (getAnimatedStyle(screen.getByTestId(testID, { includeHiddenElements: true })) as { opacity: number }).opacity;
+  const red = () => [opacity('seat-turn-clock-urgent-first'), opacity('seat-turn-clock-urgent-last')];
   const urgentAt = (OFFLINE_TIMER.seconds - urgentThresholdSeconds(OFFLINE_TIMER.seconds)) * 1000;
 
   it('turns red and pulses from the urgent threshold, not before', async () => {
@@ -280,7 +273,7 @@ describe("a seat's turn clock", () => {
   it('turns red without pulsing under reduced motion', async () => {
     await renderSettled(table(state({ lastPlayedCombination: single(KING), lastPlayedBy: 0 }), OFFLINE_TIMER));
     await act(async () => {
-      jest.advanceTimersByTime(urgentAt - 1000);
+      jest.advanceTimersByTime(urgentAt - 1500);
     });
     expect(red()).toEqual([0, 0]);
     for (let i = 0; i < 20; i++) {
@@ -425,12 +418,13 @@ describe("a seat's turn clock", () => {
     expect(left).toBeLessThanOrEqual(ONLINE_TIMER.seconds);
     await screen.unmount();
     await renderSettled(table(state(EXCHANGE(0)), OFFLINE_TIMER));
-    expect(screen.queryByTestId('turn-chip-clock', { includeHiddenElements: true })).toBeNull();
+    await act(async () => void jest.runOnlyPendingTimers());
+    expect(keyClockSeconds(OFFLINE_TIMER.seconds)).toBe(OFFLINE_TIMER.seconds);
     expect(spoken()).toEqual([]);
   });
 });
 
-describe('the chip and the ring on one window', () => {
+describe('the key and the ring on one window', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
     await setMotion('off');
@@ -443,7 +437,7 @@ describe('the chip and the ring on one window', () => {
     const clock = useCountdown({ seconds: OFFLINE_TIMER.seconds, resetKey: 'turn', running: true, held });
     return (
       <>
-        <WindowTurnChip countdown={clock} active scale={1} lit chipText="" spokenSeat="" />
+        <KeyClock clock={clock} timed fade={makeMutable(1)} width={118} height={65} corner={15} scale={1} />
         <CountdownRing size={40} clock={clock} leaving={false} scale={1} fade={makeMutable(1)} />
       </>
     );
@@ -455,11 +449,6 @@ describe('the chip and the ring on one window', () => {
   }
 
   it('keeps its sweep when the server re-syncs the same window, and ends with what the server says is left', async () => {
-    const swept = () =>
-      (['seat-turn-clock-right', 'seat-turn-clock-left'] as const).reduce(
-        (sum, testID) => sum + parseFloat((getAnimatedStyle(screen.getByTestId(testID)) as { transform: { rotate: string }[] }).transform[0].rotate),
-        0
-      ) / 360;
     const advance = async (ms: number) => {
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -477,11 +466,6 @@ describe('the chip and the ring on one window', () => {
   });
 
   it("keeps the table's seat ring sweeping when an online re-sync of the same deadline brings a new length", async () => {
-    const swept = () =>
-      (['seat-turn-clock-right', 'seat-turn-clock-left'] as const).reduce(
-        (sum, testID) => sum + parseFloat((getAnimatedStyle(screen.getByTestId(testID)) as { transform: { rotate: string }[] }).transform[0].rotate),
-        0
-      ) / 360;
     const advance = async (ms: number) => {
       await act(async () => {
         jest.advanceTimersByTime(ms);
@@ -499,13 +483,10 @@ describe('the chip and the ring on one window', () => {
     await view.unmount();
   });
 
-  it("shows the ring's own remainder as the chip's count, across a hold and a resume", async () => {
-    const count = () => screen.getByTestId('turn-chip-count', { includeHiddenElements: true }).props.children;
+  it("shows a seat's own remainder round the viewer's key, across a hold and a resume", async () => {
+    const count = () => keyClockSeconds(OFFLINE_TIMER.seconds);
     const ringLeftMs = () => {
-      const turned = (testID: string) =>
-        parseFloat((getAnimatedStyle(screen.getByTestId(testID)) as { transform: { rotate: string }[] }).transform[0].rotate);
-      const swept = (turned('seat-turn-clock-right') + turned('seat-turn-clock-left')) / 360;
-      return OFFLINE_TIMER.seconds * 1000 * (1 - swept);
+      return OFFLINE_TIMER.seconds * 1000 * (1 - swept());
     };
     const advance = async (ms: number) => {
       await act(async () => {

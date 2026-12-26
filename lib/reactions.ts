@@ -21,11 +21,9 @@ export type TableReaction = TableEmoji | TablePhrase;
 
 /** How long an emoji stays mounted. It has faded out well before this. */
 export const REACTION_TTL_MS = 2500;
-/** How long a phrase stays mounted, its fades included. */
+/** How long a phrase stays mounted, its fades included; the viewer knows their own. */
 export const PHRASE_TTL_MS = Reading.notice;
-
-/** A burst rolls off the oldest rather than piling up on the felt. */
-const MAX_ON_SCREEN = 10;
+export const OWN_PHRASE_MS = 1500;
 
 let current: TableReaction[] = [];
 const listeners = new Set<() => void>();
@@ -46,11 +44,10 @@ function keep(next: TableReaction[]): void {
   emit();
 }
 
-/** Shows a reaction and schedules its own removal. A seat's phrase takes the place of its last one. */
+/** Shows a reaction and schedules its own removal. It takes the place of whatever its seat said last, so a burst never piles up. */
 export function pushReaction(reaction: Omit<TableEmoji, "id"> | Omit<TablePhrase, "id">): void {
   const id = `r${nextId++}`;
-  const replaces = (r: TableReaction) => reaction.phrase !== undefined && r.phrase !== undefined && r.fromSeat === reaction.fromSeat;
-  keep([...current.filter((r) => !replaces(r)).slice(1 - MAX_ON_SCREEN), { ...reaction, id }]);
+  keep([...current.filter((r) => r.fromSeat !== reaction.fromSeat), { ...reaction, id }]);
   timers.set(
     id,
     setTimeout(() => keep(current.filter((r) => r.id !== id)), reaction.phrase === undefined ? REACTION_TTL_MS : PHRASE_TTL_MS)

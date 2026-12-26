@@ -5,7 +5,7 @@
 // 3♠ — the two cases where "too low" teaches the wrong rule.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -176,8 +176,10 @@ describe('the start-card banner names the real fallback card', () => {
   it('the viewer opens: banner names the actual card, not the 3♠', async () => {
     const r = await render(table(state({ openingCard: FIVE_H, currentTurnIndex: 0 })));
 
-    const panel = within(screen.getByTestId('notice-whoStarts', { includeHiddenElements: true }));
-    expect(panel.getByText('You start – you hold the 5♥', { includeHiddenElements: true })).toBeTruthy();
+    const words = within(screen.getByTestId('who-starts', { includeHiddenElements: true }));
+    expect(words.getByText('You start', { includeHiddenElements: true })).toBeTruthy();
+    expect(words.getByText(' · 5♥', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('who-starts-status').props.accessibilityLabel).toContain('You start – you hold the 5♥');
     expect(screen.queryByText('♠')).toBeNull();
 
     await r.unmount();
@@ -186,8 +188,10 @@ describe('the start-card banner names the real fallback card', () => {
   it('another seat opens: banner names the actual card, not the 3♠', async () => {
     const r = await render(table(state({ openingCard: FIVE_H, currentTurnIndex: 1 })));
 
-    const panel = within(screen.getByTestId('notice-whoStarts', { includeHiddenElements: true }));
-    expect(panel.getByText('Besi starts – holds the 5♥', { includeHiddenElements: true })).toBeTruthy();
+    const words = within(screen.getByTestId('who-starts', { includeHiddenElements: true }));
+    expect(words.getByText('Besi', { includeHiddenElements: true })).toBeTruthy();
+    expect(words.getByText(' starts · 5♥', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByTestId('who-starts-status').props.accessibilityLabel).toContain('Besi starts – holds the 5♥');
     expect(screen.queryByText('♠')).toBeNull();
 
     await r.unmount();
@@ -209,7 +213,8 @@ describe('tapping an unavailable GIOCA', () => {
   it('answers with the rigid haptic, the refusal sound and the reason in words', async () => {
     const r = await refusedTable();
 
-    expect(screen.queryByText(sentence(t('gameTable.playA11ySpokenWrongType')))).toBeNull();
+    const spoken = () => screen.getByTestId('float-status').props.accessibilityLabel;
+    expect(spoken()).not.toBe(sentence(t('gameTable.playA11ySpokenWrongType')));
 
     await act(async () => {
       fireEvent.press(screen.getByTestId('btn-gioca'));
@@ -218,8 +223,8 @@ describe('tapping an unavailable GIOCA', () => {
     expect(haptics()).toContain('rigid');
     expect(sounds().filter((s) => s === 'reject')).toHaveLength(1);
     expect(haptics()).not.toContain('notificationError');
-    const hidden = { includeHiddenElements: true };
-    expect(within(screen.getByTestId('notice-rejectFloat', hidden)).getByText(sentence(t('gameTable.playA11ySpokenWrongType')), hidden)).toBeTruthy();
+    await waitFor(() => expect(spoken()).toBe(sentence(t('gameTable.playA11ySpokenWrongType'))));
+    expect(within(screen.getByTestId('btn-gioca')).getByText(t('gameTable.need.single'), { includeHiddenElements: true })).toBeTruthy();
 
     await r.unmount();
   });

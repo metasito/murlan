@@ -4,29 +4,26 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 
-import { CARD_H, CARD_W, FIELD_SCALE, handCardSize } from "./cardFaceModel.ts";
-import { pileSlots } from "./flightPose.ts";
-import { fanCorners, seatLabelRise } from "./fanGeometry.ts";
-import { layoutHandRow } from "./handLayout.ts";
-import { CHIP_H, drawnDisc, SEAT_LABEL_ALIGN, SEAT_NAME_LINE, seatAnchor, seatLabelLeft, seatBadgeSlot, seatLabelW, seatNameRise, seatNameSet } from "./seatLayout.ts";
-import type { OpponentSide } from "./seatLayout.ts";
-import { aligned, type Align } from "./flexAlign.ts";
-import { faceWordsWidth, noticeWidth, vacatedName, widestDigits, type NoticeContent, type NoticeLocale, type Pricing } from "./table/noticeWidth.ts";
-import { seatBadgeH } from "./table/noticeModel.ts";
-import { scorePillBox, type PillWords } from "./table/scorePillModel.ts";
+import { CARD_H, CARD_W, handCardSize } from "./cardFaceModel.ts";
+import { fieldSlots } from "./flightPose.ts";
+import { fanCorners } from "./fanGeometry.ts";
+import { layoutHandRow, risen } from "./handLayout.ts";
+import { CLEAR, figureReach, KEY_RING, KEY_RING_REACH, KEY_SIDE, OVER_INSET, SEAT_COUNT, SEAT_RING, SEAT_SECONDS, SLAB_SIDE, type FlyDirection, type OpponentSide } from "./seatLayout.ts";
+import type { Align } from "./flexAlign.ts";
+import { sentencePlate, type NoticeContent, type NoticeLocale } from "./table/noticeWidth.ts";
+import { besidePartner, marksSeat, roomBeside, seatMarkRow, seatNameRow, type SeatMarkState } from "./table/seatWords.ts";
+import { pillAround, scorePillBox, type PillWords } from "./table/scorePillModel.ts";
 import type { EdgeInsets } from "./tableFrame.ts";
-import { tableLayout, type Rect, type TableLayout } from "./tableLayout.ts";
+import { pileScale, seatLines, tableLayout, watchedSeat, type Rect, type TableLayout } from "./tableLayout.ts";
 
 export type { Rect };
 
 export const RECT_NAMES = [
   "window",
-  "rail",
-  "railMenu",
-  "railFoot",
-  "hudCombo",
+  "menu",
+  "reactions",
   "hudTurn",
-  "pileNote",
+  "slab",
   "scorePill",
   "seatTop",
   "seatLeft",
@@ -50,25 +47,43 @@ export type RectName = (typeof RECT_NAMES)[number];
 
 export interface TableState {
   /** Who sits each side and the cards they hold, 0 once they have gone out; null for a side no one sits. */
-  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatBadgeState } | null>;
+  seats: Record<OpponentSide, { name: string; cards: number; badge?: SeatMarkState; partner?: boolean; /** On move: its hand is held up. */ onTurn?: boolean } | null>;
   hand: { cards: number; onTurn: boolean; faceDown: boolean };
-  /** Cards in the combination on top of the pile; 0 on an empty table. */
+  /** The viewer only watches: who sits where they look from, in PASSA's place beside the hand, which lies face down. No key stands on the table. */
+  watched?: { name: string; badge?: SeatMarkState };
+  /** Cards in the combination on top of the pile, 0 on an empty table; and the side it came from, toward which it lies turned. */
   pile: number;
-  chips: { combo: NoticeContent; turn: NoticeContent; /** The exchange's note under the pile, while it has one. */ note?: NoticeContent; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
+  pileFrom?: FlyDirection;
+  /** Why a move was refused is being said, in all the room it has. */
+  refused?: boolean;
+  /** What the exchange has its slab for. */
+  exchange?: "pass" | "ask";
+  chips: { /** The table's sentence, empty while it has none. */ turn: NoticeContent; /** Whether the slab of a vote or of a watcher stands in the sentence's place, and the name gives way to it alike. */ slab?: boolean; /** The score pill's words as measured, in points; left out, they fit its own width. */ score?: PillWords };
 }
-
-/** The badge under a seat's name: its player has left, or is reconnecting with `seconds` of grace shown. */
-export type SeatBadgeState = { kind: "vacated" } | { kind: "reconnecting"; seconds: number };
 
 /** One card as drawn: its four corners, in order round the card. */
 export type Card = readonly (readonly [number, number])[];
 
+/** What the eye sees of the table: its keys without the room a finger has round them, but with the side they stand on, and every seat's figure, clock and prize. */
+export const DRAWN_NAMES = [
+  "menuKey", "reactionsKey", "score", "sentence", "slab", "refusal", "passaKey", "giocaKey", "giocaCount", "handCards", "pileCards",
+  "figureTop", "figureLeft", "figureRight", "ringTop", "ringLeft", "ringRight", "secondsTop", "secondsLeft", "secondsRight",
+  "heldTop", "heldLeft", "heldRight", "callTop", "callLeft", "callRight", "markTop", "markLeft", "markRight",
+  "figureWatched", "ringWatched", "secondsWatched", "callWatched", "markWatched",
+] as const;
+export type DrawnName = (typeof DRAWN_NAMES)[number];
+
 export interface TableRects {
   layout: TableLayout;
+  drawn: Record<DrawnName, Rect | null>;
+  /** The table's rim, which a side player and their words stand outside of. */
+  rim: Rect;
+  /** What the device leaves the table. */
+  safe: Rect;
   rects: Record<RectName, Rect | null>;
   /** The cards inside a fan's or the pile's rect, which are what may not touch: the rect's corners beside a turned card are bare felt. */
   cards: Partial<Record<RectName, readonly Card[]>>;
-  /** How far past the window a rect is drawn on purpose: the hand's crop and tilt. */
+  /** How far past the window a rect is drawn on purpose: the hand's crop, tilt and hidden foot. */
   bleed: Partial<Record<RectName, { bottom: number }>>;
   /** Where a rect sized by priced words holds the words drawn in it, which may run narrower than the price. */
   aligns: Partial<Record<RectName, Align>>;
@@ -76,16 +91,9 @@ export interface TableRects {
   overcount: Partial<Record<RectName, number>>;
   /** A rect the table holds to its room, narrower than its words need. */
   capped: Partial<Record<RectName, boolean>>;
-  /** A rect whose words must stay whole and are drawn cut at its room: a pill of catalogue words alone, which a name or a clock does not bound. */
-  cut: Partial<Record<RectName, boolean>>;
 }
 
-/** The turn chip is saying the exchange's instruction, which is no use cut: a name or a clock may be, a sentence of the catalogue may not. */
-const isExchangeWords = (turn: NoticeContent) =>
-  turn.some((part) => "runs" in part && part.runs.some((r) => r.run.startsWith("text:exchange.")));
-
 const box = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
-const centred = (cx: number, cy: number, w: number, h: number): Rect => box(cx - w / 2, cy - h / 2, w, h);
 
 /** A `w`×`h` card turned `rot` degrees about its centre. */
 function turned(cx: number, cy: number, w: number, h: number, rot: number): Card {
@@ -114,104 +122,74 @@ export function tableRects(input: {
   locale: NoticeLocale;
   state: TableState;
   playOnLeft?: boolean;
+  /** Whether the table has its reactions key, as one played online has. */
+  reactions?: boolean;
 }): TableRects {
-  const { width, height, insets, locale, state, playOnLeft } = input;
-  const layout = tableLayout({ width, height, insets, playOnLeft });
-  const { scale, frame, anchors, chips, rail, handZone, buttons } = layout;
+  const { width, height, insets, locale, state, playOnLeft, reactions } = input;
+  const layout = tableLayout({ width, height, insets, playOnLeft, reactions });
+  const { scale, frame, anchors, furniture: u, corners, handZone, buttons } = layout;
 
-  const score = state.chips.score ?? {};
-  const comboRoom = layout.chipRow({ combo: 0, turn: 0, score }).combo.room;
-  const comboShown = state.chips.combo.length > 0;
-  const comboW = comboShown ? noticeWidth("hudCombo", locale, chips, state.chips.combo, "snapped", comboRoom) : 0;
-  const turnRoom = layout.chipRow({ combo: comboW, turn: 0, score }).turn.room;
-  const turnW = noticeWidth("turn", locale, chips, state.chips.turn, "snapped", turnRoom);
-  const hud = layout.chipRow({ combo: comboW, turn: turnW, score });
-  const overcount: TableRects["overcount"] = {
-    hudCombo: comboShown ? comboW - noticeWidth("hudCombo", locale, chips, state.chips.combo, "linear", comboRoom) : 0,
-    hudTurn: turnW - noticeWidth("turn", locale, chips, state.chips.turn, "linear", turnRoom),
-  };
-  const turnCentred = layout.pill.centreX - turnW / 2;
-  const turnAlign: Align = Math.abs(hud.turn.left - turnCentred) < EPS ? "center" : hud.turn.left > turnCentred ? "flex-start" : "flex-end";
-  const capped: TableRects["capped"] = {
-    hudCombo: comboShown && noticeWidth("hudCombo", locale, chips, state.chips.combo) > comboRoom + EPS,
-    hudTurn: noticeWidth("turn", locale, chips, state.chips.turn) > turnRoom + EPS,
-  };
-  const note = state.chips.note;
-  const noteRoom = layout.pileNote.room;
-  const noteW = note ? noticeWidth("pileNote", locale, scale, note, "snapped", noteRoom) : 0;
-  if (note) {
-    overcount.pileNote = noteW - noticeWidth("pileNote", locale, scale, note, "linear", noteRoom);
-    capped.pileNote = noticeWidth("pileNote", locale, scale, note) > noteRoom + EPS;
+  const { sentence } = layout;
+  const said = state.chips.turn;
+  const heard = said.length > 0 || state.chips.slab === true;
+  const plate = said.length > 0 ? sentencePlate(locale, u, said, "snapped", sentence.w) : null;
+  const overcount: TableRects["overcount"] = {};
+  const capped: TableRects["capped"] = {};
+  if (plate) {
+    overcount.hudTurn = plate.w - sentencePlate(locale, u, said, "linear", sentence.w).w;
+    capped.hudTurn = sentencePlate(locale, u, said).w > sentence.w + EPS;
   }
-  const whole = (content: NoticeContent) => content.every((part) => "runs" in part || "icon" in part);
-  const cut: TableRects["cut"] = {
-    hudCombo: comboShown && whole(state.chips.combo) && capped.hudCombo,
-    pileNote: note !== undefined && whole(note) && capped.pileNote,
-    hudTurn: isExchangeWords(state.chips.turn) && capped.hudTurn,
-  };
-  const pill = scorePillBox(0, 0, hud.score);
-  const chipH = CHIP_H(chips);
+  const pill = scorePillBox(0, pillAround(layout.pill, state.chips.score ?? {}));
 
-  const ring = drawnDisc(scale);
-  const seat = (dir: OpponentSide) => centred(anchors[dir].x, anchors[dir].y, ring, ring);
   const fan = (dir: OpponentSide): Card[] => {
-    const count = state.seats[dir]?.cards ?? 0;
-    if (count === 0) return [];
-    return fanCorners(layout.seatPoint(dir), dir, count, scale).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
+    const who = state.seats[dir];
+    if (!who || who.cards === 0) return [];
+    return fanCorners(layout.seatPoint(dir), dir, who.cards, scale, { lift: who.onTurn ? 1 : 0, low: who.badge?.kind === "passed" ? 1 : 0 }).map((card) => card.map(([x, y]): [number, number] => [anchors.pile.x + x, anchors.pile.y + y]));
   };
   const fans = { top: fan("top"), left: fan("left"), right: fan("right") };
-  const { face, ...nameSet } = seatNameSet(scale);
-  const rise = (dir: OpponentSide) => seatLabelRise(dir, scale);
   const named = (dir: OpponentSide, as: RectName): Rect | null => {
     const who = state.seats[dir];
     if (!who) return null;
-    const anchor = seatAnchor(dir);
-    const labelW = seatLabelW(anchor, scale);
-    const priced = (pricing: Pricing) => faceWordsWidth(face, nameSet, locale, who.name, pricing);
-    const w = Math.min(priced("snapped"), labelW);
-    overcount[as] = w - Math.min(priced("linear"), labelW);
-    capped[as] = priced("snapped") > labelW + EPS;
-    const bottom = anchors[dir].y - ring / 2 - seatNameRise(dir, scale, seatBadgeH(who.badge?.kind, scale), rise(dir));
-    const labelLeft = anchors[dir].x - ring / 2 + seatLabelLeft(anchor, scale, layout.nameInset[dir]);
-    return box(aligned(SEAT_LABEL_ALIGN[anchor], labelLeft, labelW, w), bottom - SEAT_NAME_LINE * scale, w, SEAT_NAME_LINE * scale);
+    const room = seatLines(layout, dir, heard).name;
+    const line = roomBeside(besidePartner(room, who.partner === true, scale), marksSeat(room, scale) ? who.badge ?? null : null, scale, locale);
+    const { rect, need } = seatNameRow(line, who.name, who.cards || null, scale, locale);
+    overcount[as] = rect.w - Math.min(seatNameRow(line, who.name, who.cards || null, scale, locale, 1, "linear").need, rect.w);
+    capped[as] = need > rect.w + EPS;
+    return rect;
   };
-  const badged = (dir: OpponentSide, as: RectName): Rect | null => {
+  const badged = (dir: OpponentSide, as: RectName, under: Rect | null): Rect | null => {
     const who = state.seats[dir];
-    if (!who?.badge) return null;
-    const { kind } = who.badge;
-    const h = seatBadgeH(kind, scale);
-    const slot = seatBadgeSlot(dir, scale, layout.nameInset[dir], h, rise(dir), layout.badgeRoom[dir]);
-    const counted = (words: string): NoticeContent =>
-      kind === "vacated"
-        ? [{ runs: [{ run: "text:game.seatLeft", slots: [vacatedName(who.name, locale, scale, slot.width)] }] }]
-        : [{ runs: [{ run: "text:gameTable.seatReconnecting", slots: [words] }] }];
-    const shown = who.badge.kind === "reconnecting" ? String(who.badge.seconds) : "";
-    const widest = counted(widestDigits(kind, scale, shown.length));
-    const w = noticeWidth(kind, locale, scale, widest, "snapped", slot.width);
-    overcount[as] = w - noticeWidth(kind, locale, scale, counted(shown), "linear", slot.width);
-    if (noticeWidth(kind, locale, scale, widest) > slot.width + EPS) capped[as] = true;
-    const slotLeft = anchors[dir].x - ring / 2 + slot.left;
-    return box(aligned(slot.align, slotLeft, slot.width, w), anchors[dir].y - ring / 2 + slot.top, w, h);
+    const line = seatLines(layout, dir, heard).mark;
+    if (!who?.badge || !under || !marksSeat(line, scale)) return null;
+    const { rect, need } = seatMarkRow(line, under, who.badge, scale, locale);
+    overcount[as] = rect.w - Math.min(seatMarkRow(line, under, who.badge, scale, locale, 1, "linear").need, rect.w);
+    capped[as] = need > rect.w + EPS;
+    return rect;
   };
 
-  const fieldW = CARD_W(scale * FIELD_SCALE);
-  const fieldH = CARD_H(scale * FIELD_SCALE);
-  const pileCards = pileSlots(state.pile, fieldW, frame.fieldRoomW, fieldH).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
+  const fieldW = CARD_W(scale * pileScale(state.pile));
+  const fieldH = CARD_H(scale * pileScale(state.pile));
+  const pileCards = (state.pile > 0 ? fieldSlots(state.pile, state.pileFrom ?? "bottom", fieldW, fieldH, frame.fieldRoomW).slots : []).map((at) => turned(anchors.pile.x + at.x, anchors.pile.y + at.y, fieldW, fieldH, at.rot));
 
-  const size = handCardSize(scale, state.hand.onTurn, state.hand.faceDown);
   const row = layoutHandRow({
     ids: Array.from({ length: state.hand.cards }, (_, i) => String(i)),
-    size,
+    size: handCardSize(scale, state.hand.onTurn, state.hand.faceDown),
     roomW: frame.handRoomW,
     availW: layout.handWindow.w,
-    bottomPad: frame.bottomPad,
     ceiling: layout.handCeiling,
+    raise: layout.handRaise,
   });
+  const { size } = row;
   const rowLeft = anchors.bottom.x + row.left;
   const rowTop = anchors.bottom.y + row.base - row.visibleH;
   let hand: Rect | null = null;
   if (row.cards.length > 0) {
-    const drawn = span(row.cards.map((c) => cover(turned(rowLeft + c.left + c.shift + size.w / 2, rowTop + row.visibleH - c.bottom - size.h / 2, size.w, size.h, c.rot))))!;
+    const drawn = span(
+      row.cards.map((c) => {
+        const tail = risen(-row.tail / 2, c.rot);
+        return cover(turned(rowLeft + c.left + c.shift + size.w / 2 + tail.dx, rowTop + row.visibleH - c.bottom - size.h / 2 + tail.dy, size.w, size.h + row.tail, c.rot));
+      })
+    )!;
     if (row.scrollable) {
       const x0 = Math.max(drawn.x, layout.handWindow.x);
       const y0 = Math.max(drawn.y, rowTop - row.topClearance);
@@ -221,62 +199,131 @@ export function tableRects(input: {
     } else hand = drawn;
   }
 
+  const reaches = (dir: OpponentSide, medal: Rect | null) => {
+    if (!medal) return { figure: null, ring: null, seconds: null };
+    const [x, y, m] = [medal.x + medal.w / 2, medal.y + medal.h / 2, (u * medal.w) / layout.seats[dir].w];
+    const [reach, out, k] = [figureReach(scale, dir, medal.w), SEAT_SECONDS.out[dir === "top" ? "top" : "side"] * m, SEAT_SECONDS];
+    return {
+      figure: box(x - reach.half, y - reach.over, 2 * reach.half, reach.over + reach.eyes),
+      ring: box(medal.x - SEAT_RING * m, medal.y - SEAT_RING * m, medal.w + 2 * SEAT_RING * m, medal.h + 2 * SEAT_RING * m),
+      seconds: box(dir === "right" ? medal.x + medal.w + out - k.w * m : medal.x - out, y + k.low * medal.h - (k.h * m) / 2, k.w * m, k.h * m),
+    };
+  };
+  const sits = (dir: OpponentSide) => reaches(dir, state.seats[dir] && layout.seats[dir]);
+  const seen = { top: sits("top"), left: sits("left"), right: sits("right") };
+  const own = state.watched && watchedSeat(layout);
+  const beside = own && seatNameRow(roomBeside(own.line, state.watched!.badge ?? null, scale, locale), state.watched!.name, state.hand.cards, scale, locale).rect;
+  const ownSeat = {
+    ...reaches("left", own?.at ?? null),
+    call: beside ?? null,
+    mark: own && beside && state.watched!.badge ? seatMarkRow(own.line, beside, state.watched!.badge, scale, locale).rect : null,
+  };
+  /** A key as tall as its row in the middle of its touch box, on its side. */
+  const key = (r: Rect | null) => r && box(r.x + (r.w - layout.topRow.h) / 2, r.y + (r.h - layout.topRow.h) / 2, layout.topRow.h, layout.topRow.h + SLAB_SIDE * u);
+
+  const names = { top: named("top", "nameTop"), left: named("left", "nameLeft"), right: named("right", "nameRight") };
+  const badges = { top: badged("top", "badgeTop", names.top), left: badged("left", "badgeLeft", names.left), right: badged("right", "badgeRight", names.right) };
+  const spoken = plate && box(sentence.x + sentence.w - plate.w, sentence.y, plate.w, plate.h);
+  const passed = state.exchange === undefined ? null : layout.exchangeSlab[state.exchange];
+  /** A name's line from its partner's mark on, as tall as the count on it: a last card's is the larger. */
+  const call = (dir: OpponentSide) => {
+    const r = names[dir];
+    const over = state.seats[dir]?.cards === 1 ? ((SEAT_COUNT.last.h - SEAT_COUNT.h) / 2) * u : 0;
+    if (!r) return null;
+    const from = dir === "top" && state.seats.top?.partner ? seatLines(layout, dir).name.left : r.x;
+    return box(from, r.y - over, r.x + r.w - from, r.h + 2 * over);
+  };
+  const held = { top: span(fans.top.map(cover)), left: span(fans.left.map(cover)), right: span(fans.right.map(cover)) };
+  const pile = span(pileCards.map(cover));
+  const ringOut = (KEY_RING.off + KEY_RING.stroke / 2) * u;
   return {
     layout,
+    drawn: {
+      menuKey: key(corners.menu),
+      reactionsKey: key(corners.reactions),
+      score: box(pill.x, pill.y, pill.w, pill.h + SLAB_SIDE * u),
+      sentence: spoken,
+      slab: passed,
+      refusal: state.refused && state.pile === 0 ? layout.refusal : null,
+      passaKey: own ? null : { ...buttons.passa, h: buttons.passa.h + KEY_SIDE * u },
+      giocaKey: own ? null : box(buttons.gioca.x - KEY_RING_REACH * u, buttons.gioca.y - KEY_RING_REACH * u, buttons.gioca.w + 2 * KEY_RING_REACH * u, buttons.gioca.h + KEY_SIDE * u + 2 * KEY_RING_REACH * u),
+      giocaCount: own ? null : box(buttons.gioca.x + (buttons.gioca.w - SEAT_SECONDS.w * u) / 2, buttons.gioca.y - ringOut - (SEAT_SECONDS.h * u) / 2, SEAT_SECONDS.w * u, SEAT_SECONDS.h * u),
+      handCards: hand,
+      pileCards: pile,
+      figureTop: seen.top.figure,
+      figureLeft: seen.left.figure,
+      figureRight: seen.right.figure,
+      ringTop: seen.top.ring,
+      ringLeft: seen.left.ring,
+      ringRight: seen.right.ring,
+      secondsTop: seen.top.seconds,
+      secondsLeft: seen.left.seconds,
+      secondsRight: seen.right.seconds,
+      heldTop: held.top,
+      heldLeft: held.left,
+      heldRight: held.right,
+      callTop: call("top"),
+      callLeft: call("left"),
+      callRight: call("right"),
+      markTop: badges.top,
+      markLeft: badges.left,
+      markRight: badges.right,
+      figureWatched: ownSeat.figure,
+      ringWatched: ownSeat.ring,
+      secondsWatched: ownSeat.seconds,
+      callWatched: ownSeat.call,
+      markWatched: ownSeat.mark,
+    },
+    rim: layout.rim,
+    safe: box(insets.left, insets.top, width - insets.left - insets.right, height - insets.top - insets.bottom * OVER_INSET),
     rects: {
       window: box(0, 0, width, height),
-      rail: box(0, 0, rail.width, height),
-      railMenu: rail.menu,
-      railFoot: rail.foot,
-      hudCombo: comboShown ? box(hud.combo.left, hud.combo.top, comboW, chipH) : null,
-      hudTurn: box(hud.turn.left, hud.turn.top, turnW, chipH),
-      pileNote: note ? box(layout.pileNote.centreX - noteW / 2, layout.pileNote.top, noteW, layout.pileNote.h) : null,
+      menu: corners.menu,
+      reactions: corners.reactions,
+      hudTurn: spoken,
+      slab: passed,
       scorePill: box(pill.x, pill.y, pill.w, pill.h),
-      seatTop: state.seats.top && seat("top"),
-      seatLeft: state.seats.left && seat("left"),
-      seatRight: state.seats.right && seat("right"),
-      nameTop: named("top", "nameTop"),
-      nameLeft: named("left", "nameLeft"),
-      nameRight: named("right", "nameRight"),
-      badgeTop: badged("top", "badgeTop"),
-      badgeLeft: badged("left", "badgeLeft"),
-      badgeRight: badged("right", "badgeRight"),
-      fanTop: span(fans.top.map(cover)),
-      fanLeft: span(fans.left.map(cover)),
-      fanRight: span(fans.right.map(cover)),
-      pile: span(pileCards.map(cover)),
+      seatTop: state.seats.top && layout.seats.top,
+      seatLeft: state.seats.left && layout.seats.left,
+      seatRight: state.seats.right && layout.seats.right,
+      nameTop: names.top,
+      nameLeft: names.left,
+      nameRight: names.right,
+      badgeTop: badges.top,
+      badgeLeft: badges.left,
+      badgeRight: badges.right,
+      fanTop: held.top,
+      fanLeft: held.left,
+      fanRight: held.right,
+      pile,
       handZone: handZone,
-      passa: buttons.passa,
-      gioca: buttons.gioca,
+      passa: own ? null : buttons.passa,
+      gioca: own ? null : buttons.gioca,
       hand,
     },
     cards: { fanTop: fans.top, fanLeft: fans.left, fanRight: fans.right, pile: pileCards },
-    bleed: { hand: { bottom: row.crop + row.tiltOverhang } },
+    bleed: { hand: { bottom: row.crop + row.tiltOverhang + (row.scrollable ? 0 : row.tail) } },
     aligns: {
-      hudCombo: "flex-start",
-      hudTurn: turnAlign,
-      pileNote: "center",
-      nameTop: SEAT_LABEL_ALIGN[seatAnchor("top")],
-      nameLeft: SEAT_LABEL_ALIGN[seatAnchor("left")],
-      nameRight: SEAT_LABEL_ALIGN[seatAnchor("right")],
-      badgeTop: seatBadgeSlot("top", scale, layout.nameInset.top, 0, 0, Infinity).align,
-      badgeLeft: seatBadgeSlot("left", scale, layout.nameInset.left, 0, 0, Infinity).align,
-      badgeRight: seatBadgeSlot("right", scale, layout.nameInset.right, 0, 0, Infinity).align,
+      hudTurn: "flex-end",
+      nameTop: "flex-start",
+      nameLeft: "center",
+      nameRight: "center",
+      badgeTop: "flex-start",
+      badgeLeft: "center",
+      badgeRight: "center",
     },
     overcount,
     capped,
-    cut,
   };
 }
 
 type Pair = readonly [RectName, RectName];
 
 const SOLID: readonly RectName[] = [
-  "railMenu",
-  "railFoot",
-  "hudCombo",
+  "menu",
+  "reactions",
   "hudTurn",
-  "pileNote",
+  "slab",
   "scorePill",
   "seatTop",
   "seatLeft",
@@ -299,18 +346,54 @@ const SOLID: readonly RectName[] = [
 const pairs = (names: readonly RectName[]): Pair[] =>
   names.flatMap((a, i) => names.slice(i + 1).map((b): Pair => [a, b]));
 
-/**
- * What must hold on every table. Everything solid keeps clear of everything else solid, the rail
- * keeps clear of all but its own knobs, and the hand zone only contains. A seat's ring and its own
- * fan are one stack, so they are not paired.
- */
+/** Each hand is held up before its own seat's figure, and an exchanged card lies on its slab. */
+const HELD_BEFORE: readonly Pair[] = [["slab", "pile"], ["seatTop", "fanTop"], ["seatLeft", "fanLeft"], ["seatRight", "fanRight"]];
+
+/** What must hold on every table. Everything solid keeps clear of everything else solid but a hand and the figure holding it, a card and the slab it is passed on, and the hand zone only contains. */
 export const TABLE_RULES: { inside: readonly RectName[]; apart: readonly Pair[] } = {
   inside: RECT_NAMES.filter((name) => name !== "window"),
-  apart: [
-    ...pairs(SOLID).filter(([a, b]) => ![["seatTop", "fanTop"], ["seatLeft", "fanLeft"], ["seatRight", "fanRight"]].some(([x, y]) => x === a && y === b)),
-    ...SOLID.filter((name) => name !== "railMenu" && name !== "railFoot").map((name): Pair => ["rail", name]),
-  ],
+  apart: pairs(SOLID).filter(([a, b]) => !HELD_BEFORE.some(([seat, fan]) => a === seat && b === fan)),
 };
+
+/** What is one player's stands together, but their words stand clear of it and their hand below their eyes; and what is one key's. */
+const TOGETHER: readonly (readonly DrawnName[])[] = [
+  ["figureTop", "ringTop", "secondsTop"],
+  ["heldTop", "ringTop", "secondsTop"],
+  ["figureLeft", "ringLeft", "secondsLeft"],
+  ["heldLeft", "ringLeft", "secondsLeft"],
+  ["figureRight", "ringRight", "secondsRight"],
+  ["heldRight", "ringRight", "secondsRight"],
+  ["figureWatched", "ringWatched", "secondsWatched"],
+  ["giocaKey", "giocaCount"],
+  ["slab", "pileCards"],
+];
+/** A player's hand may come right up to their own eyes, and their words read as one line, or as two; a watched one's stand right under them. */
+const NEAR: readonly (readonly DrawnName[])[] = [["figureTop", "heldTop"], ["figureLeft", "heldLeft"], ["figureRight", "heldRight"], ["callTop", "markTop"], ["callLeft", "markLeft"], ["callRight", "markRight"], ["figureWatched", "ringWatched", "secondsWatched", "callWatched", "markWatched"]];
+const SIDES: readonly DrawnName[] = ["figureLeft", "ringLeft", "secondsLeft", "heldLeft", "callLeft", "markLeft", "figureRight", "ringRight", "secondsRight", "heldRight", "callRight", "markRight"];
+
+const apart = (a: Rect, b: Rect) => Math.max(b.x - a.x - a.w, a.x - b.x - b.w, b.y - a.y - a.h, a.y - b.y - b.h);
+
+/** Every two things the eye sees that stand nearer than `CLEAR` has them, with how near, in words; empty on a table where each is seen whole. `where` names the drawn boxes, the solver's or the browser's. */
+export function crowded({ drawn, rim, safe }: Pick<TableRects, "rim" | "safe"> & { drawn: Partial<Record<DrawnName, Rect | null>> }): string[] {
+  const out: string[] = [];
+  const seen = DRAWN_NAMES.flatMap((name) => (drawn[name] ? [{ name, r: drawn[name] }] : []));
+  const said = (what: string, by: number) => out.push(`${what} by ${by.toFixed(1)}`);
+  seen.forEach(({ name: a, r }, i) => {
+    const edges = [r.x - safe.x, safe.x + safe.w - r.x - r.w, r.y - safe.y, ...(a === "handCards" ? [] : [safe.y + safe.h - r.y - r.h])];
+    if (Math.min(...edges) < CLEAR.edge - EPS) said(`${a} is off the edge`, Math.min(...edges));
+    if (SIDES.includes(a)) {
+      const off = Math.max(rim.x - r.x - r.w, r.x - rim.x - rim.w);
+      if (off < CLEAR.apart - EPS) said(`${a} is off the rim`, off);
+    }
+    for (const { name: b, r: s } of seen.slice(i + 1)) {
+      const both = (group: readonly DrawnName[]) => group.includes(a) && group.includes(b);
+      if (TOGETHER.some(both)) continue;
+      const least = NEAR.some(both) ? 0 : CLEAR.apart;
+      if (apart(r, s) < least - EPS) said(`${a} is off ${b}`, apart(r, s));
+    }
+  });
+  return out;
+}
 
 /** Float noise, far under a device pixel; neither side of a rule is moved by it. */
 const EPS = 1e-6;
@@ -320,7 +403,7 @@ export function intersects(a: Rect, b: Rect): boolean {
 }
 
 /** Two convex cards touch unless an edge of one has the other wholly on its far side. */
-function cardsTouch(a: Card, b: Card): boolean {
+export function cardsTouch(a: Card, b: Card): boolean {
   for (const poly of [a, b])
     for (let i = 0; i < poly.length; i++) {
       const [x0, y0] = poly[i];
@@ -335,8 +418,8 @@ function cardsTouch(a: Card, b: Card): boolean {
 const asCard = (r: Rect): Card => turned(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, 0);
 
 /** The rules a table breaks, each in words; empty when it keeps them all. */
-export function brokenRules(table: Pick<TableRects, "rects" | "bleed"> & Partial<Pick<TableRects, "cards" | "cut">>): string[] {
-  const { rects, bleed, cards = {}, cut = {} } = table;
+export function brokenRules(table: Pick<TableRects, "rects" | "bleed"> & Partial<Pick<TableRects, "cards">>): string[] {
+  const { rects, bleed, cards = {} } = table;
   const out: string[] = [];
   const win = rects.window!;
   for (const name of TABLE_RULES.inside) {
@@ -348,7 +431,6 @@ export function brokenRules(table: Pick<TableRects, "rects" | "bleed"> & Partial
       out.push(`${name} leaves the window`);
     }
   }
-  for (const name of Object.keys(cut) as RectName[]) if (cut[name]) out.push(`${name} cuts its words`);
   for (const [a, b] of TABLE_RULES.apart) {
     const [ra, rb] = [rects[a], rects[b]];
     if (!ra || !rb || !intersects(ra, rb)) continue;

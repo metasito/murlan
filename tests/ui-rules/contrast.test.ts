@@ -8,16 +8,11 @@
 //
 // Imports lib/tokens — the same palette — not lib/theme, whose Shadow helper pulls
 // react-native in; that and the extension — docs/agents/checks.md, "Node's TypeScript loader".
-import { Colors, Garnet, Gradient, FeltGradients, NoticePalette, Selected } from "../../lib/tokens.ts";
+import { Colors, FeltGradients, Enamel, Menu, NoticePalette, RoomGround, TableLook, TablePlain, over } from "../../lib/tokens.ts";
 import { contrastRatio, relativeLuminance } from "../../lib/contrast.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
-import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourceArrays } from "../helpers/contrastColours.ts";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const sourceArray = sourceArrays(root, readsOf(root, "tests/native/tableTextContrast.test.tsx"));
+import { BODY_MIN, LARGE_MIN, resolve } from "../helpers/contrastColours.ts";
 
 test("lib/contrast reads hex pairs either way round, from 1:1 to 21:1", () => {
   assert.equal(relativeLuminance([255, 255, 255]), 1);
@@ -38,7 +33,7 @@ const SURFACES = {
 } as const;
 
 test("the notice palette holds every shape, each with a tone", () => {
-  assert.deepEqual(Object.keys(NoticePalette).sort(), ["chip", "float", "panel", "pill"]);
+  assert.deepEqual(Object.keys(NoticePalette).sort(), ["bar", "chip", "float", "pill"]);
   for (const tones of Object.values(NoticePalette)) assert.ok(Object.keys(tones).length > 0);
 });
 
@@ -49,7 +44,9 @@ for (const [shape, tones] of Object.entries(NoticePalette)) {
     test(`a ${tone} notice ${shape}'s every ink clears body contrast on every felt stop`, () => {
       const inks = Object.entries({ ink: paint.ink, strong: paint.strong, warn: paint.warn, quiet: paint.quiet }).filter(([, ink]) => ink !== undefined);
       for (const [felt, gradient] of Object.entries(FeltGradients)) {
-        for (const stop of gradient) {
+        // A mark with no plate is a seat's, which stands in the room.
+        const under = paint.fill === Colors.bgClear ? [TablePlain[felt as keyof typeof TablePlain].room] : gradient;
+        for (const stop of under) {
           for (const surface of [paint.fill, paint.top ?? paint.fill].map((fill) => resolve(fill, stop))) {
             for (const [which, ink] of inks as [string, string][]) {
               const ratio = contrastRatio(resolve(ink, surface), surface);
@@ -151,11 +148,8 @@ test("Colors.textMuted clears body text contrast on felt (the previously-failing
 
 for (const [name, ink, fill] of [
   ["actionInk on action", Colors.actionInk, Colors.action],
-  ["chosenInk on Selected", Colors.chosenInk, Selected.backgroundColor],
-  ["chosenInkBright on Selected", Colors.chosenInkBright, Selected.backgroundColor],
+  ["the ivory key's words on it", Enamel.ivory.ink, Enamel.ivory.foot],
   ["controlInk on control", Colors.controlInk, Colors.control],
-  ["markInk on mark", Colors.markInk, Colors.mark],
-  ["avatarInk on avatar", Colors.avatarInk, Colors.avatar],
 ] as const) {
   test(`${name} clears body text contrast`, () => {
     const ratio = contrastRatio(ink, fill);
@@ -170,46 +164,41 @@ test("Colors.dangerInk on Colors.danger clears body text contrast (button labels
   assert.ok(ratio >= BODY_MIN, `dangerInk vs danger: ${ratio.toFixed(2)}:1`);
 });
 
-// --- The table's two keys: GIOCA and PASSA (components/table/actions.tsx) --
-// Both labels sit on a raked gradient rather than a flat fill, so the pair to
-// check is the label against each stop the gradient actually visits —
-// including the pressed variant, which is on screen for exactly as long as
-// the finger reading the label is still down. FontSize.lg (18) Rajdhani Bold
-// falls short of the 18.66px bold floor, so BODY_MIN applies, same as
-// components/MenuButton.tsx's own primary label a few lines below.
+// --- The table's keys (components/table/actions.tsx) --
+// The label shrinks under the large-text bar on a small phone, so body contrast applies throughout.
+test("the keys' labels clear body text contrast on their faces", () => {
+  for (const [what, ink, face] of [
+    ["Gioca", TableLook.ink, TableLook.gold],
+    ["Passa", Colors.white, Colors.danger],
+    ["Gioca with nothing to play", resolve(Enamel.off.ink, Enamel.off.face), Enamel.off.face],
+    ["Passa with nothing to pass", Enamel.redOff.ink, Enamel.redOff.face],
+  ] as const) {
+    const ratio = contrastRatio(ink, face);
+    assert.ok(ratio >= BODY_MIN, `${what}: ${ratio.toFixed(2)}:1`);
+  }
+});
 
-// Both the resting gradient (Gradient.playButton, a real token — not a copy)
-// and the pressed one (GIOCA_GRADIENT_PRESSED, a component-local array) are
-// read rather than retyped, so a stop either one adds is caught without
-// anyone remembering to mirror it here.
-const GIOCA_GRADIENT_STOPS = [...new Set([...Gradient.playButton, ...sourceArray("GIOCA_GRADIENT_PRESSED")])];
+// --- Words on a room and on the panels that stand in it (components/RoomBackdrop.tsx, components/Panel.tsx) --
 
-for (const stop of GIOCA_GRADIENT_STOPS) {
-  test(`GIOCA's label (Colors.bg) clears body text contrast on gradient stop ${stop}`, () => {
-    const ratio = contrastRatio(Colors.bg, stop);
-    assert.ok(ratio >= BODY_MIN, `bg vs ${stop}: ${ratio.toFixed(2)}:1`);
-  });
-}
+const ROOMS = Object.keys(RoomGround) as (keyof typeof RoomGround)[];
+const ROOM_WORDS = { text: Colors.text, textSecondary: Colors.textSecondary, textMuted: Colors.textMuted, accentText: Colors.accentText };
 
-const PASSA_GRADIENT_STOPS = [...new Set([...Gradient.garnet, ...sourceArray("PASS_GRADIENT_PRESSED")])];
+test("a small note standing on a room's own floor clears body contrast on all four", () => {
+  for (const room of ROOMS) {
+    const floor = over(RoomGround[room][0], Menu.foot[room], Menu.dimmed[room]);
+    const ratio = contrastRatio(resolve(Menu.line, floor), floor);
+    assert.ok(ratio >= BODY_MIN, `${room}: ${ratio.toFixed(2)}:1`);
+  }
+});
 
-for (const stop of PASSA_GRADIENT_STOPS) {
-  test(`PASSA's label (Garnet.label) clears body text contrast on gradient stop ${stop}`, () => {
-    const ratio = contrastRatio(Garnet.label, stop);
-    assert.ok(ratio >= BODY_MIN, `Garnet.label vs ${stop}: ${ratio.toFixed(2)}:1`);
-  });
-}
-
-// components/MenuButton.tsx's own primary label — the reference the two above
-// are held to. Confirms the home screen's gold buttons are not the same
-// regression in disguise.
-const MENU_BUTTON_GRADIENT_STOPS = [
-  ...new Set([...Gradient.menuButton, ...Gradient.menuButtonPressed]),
-];
-
-for (const stop of MENU_BUTTON_GRADIENT_STOPS) {
-  test(`MenuButton's primary label (Colors.actionInk) clears body text contrast on gradient stop ${stop}`, () => {
-    const ratio = contrastRatio(Colors.actionInk, stop);
-    assert.ok(ratio >= BODY_MIN, `actionInk vs ${stop}: ${ratio.toFixed(2)}:1`);
-  });
+for (const room of ROOMS) {
+  const lit = over(RoomGround[room][0], Menu.shade, Menu.quiet);
+  for (const [on, surface] of Object.entries({ room: lit, foot: Menu.foot[room], panel: resolve(Enamel.ground, lit) })) {
+    test(`words clear body contrast on ${room}'s ${on}`, () => {
+      for (const [name, ink] of Object.entries(ROOM_WORDS)) {
+        const ratio = contrastRatio(resolve(ink, surface), surface);
+        assert.ok(ratio >= BODY_MIN, `${name} vs ${surface} is only ${ratio.toFixed(2)}:1`);
+      }
+    });
+  }
 }

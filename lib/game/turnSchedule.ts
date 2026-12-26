@@ -38,7 +38,7 @@ export function underDeadline(table: TableKind, action: TurnAction, bot: boolean
 export const BOT_THINK_MS = 1200;
 
 /** A bot's think while the round is `playingOut`, by what it follows; `moment` is a bomb, a royal straight or a hand emptied. */
-export const PLAYING_OUT_THINK_MS = { play: 200, pass: 200, trickClosed: 450, moment: 700 } as const;
+export const PLAYING_OUT_THINK_MS = { play: 100, pass: 100, trickClosed: 450, moment: 500 } as const;
 
 /** docs/GAME-RULES.md § Decisions, "The turn clock": the offline player's own choice of how long the turns `TURN_POLICY` times there run. */
 export const OFFLINE_CLOCKS = ["standard", "relaxed", "off"] as const;

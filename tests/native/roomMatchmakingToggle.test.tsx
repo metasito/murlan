@@ -18,7 +18,7 @@ jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
 }));
 
-jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: () => {} }));
+jest.mock('expo-router/react-navigation', () => ({ ...jest.requireActual<object>('expo-router/react-navigation'), usePreventRemove: () => {} }));
 
 // The code card's note is a plain child the room screen draws on every render of its own, so its
 // renders count the screen's without standing in for any state.
@@ -29,12 +29,8 @@ jest.mock('@/components/RoomKindNote', () =>
   })
 );
 
-const roomModule = require('@/app/(online)/room') as {
-  default: React.ComponentType;
-  BOTS_OFFERED_AFTER_MS: number;
-};
-const RoomScreen = roomModule.default;
-const { BOTS_OFFERED_AFTER_MS } = roomModule;
+const RoomScreen = (require('@/app/(online)/room') as { default: React.ComponentType }).default;
+const { BOTS_OFFERED_AFTER_MS } = require('@/components/screens/WaitingRoomScreen') as { BOTS_OFFERED_AFTER_MS: number };
 const COUNTDOWN_STEP_MS = 1_000;
 
 
@@ -50,24 +46,31 @@ async function renderRoom(visibility: 'public' | 'private' = 'private') {
   return view;
 }
 
+/** Who may sit in the empty places is asked behind one of them. */
+const openPlaces = (view: Awaited<ReturnType<typeof renderRoom>>) => fireEvent.press(view.getAllByRole('button', { name: locale['room.invite'] })[0]!);
+
 describe('the room screen matchmaking toggle', () => {
   it('reads off the room rather than off a local copy of it', async () => {
     const closed = await renderRoom();
+    await openPlaces(closed);
     expect(closed.getByRole('switch', { name: MATCHMAKING, checked: false })).toBeTruthy();
     await closed.unmount();
 
     const open = await renderRoom('public');
+    await openPlaces(open);
     expect(open.getByRole('switch', { name: MATCHMAKING, checked: true })).toBeTruthy();
     await open.unmount();
   });
 
   it('asks the server to open the room, and to close it again', async () => {
     const view = await renderRoom();
+    await openPlaces(view);
     await fireEvent.press(view.getByRole('switch', { name: MATCHMAKING }));
     expect(view.socket().sentAs('room:setVisibility')).toEqual([expect.objectContaining({ visibility: 'public' })]);
     await view.unmount();
 
     const opened = await renderRoom('public');
+    await openPlaces(opened);
     await fireEvent.press(opened.getByRole('switch', { name: MATCHMAKING }));
     expect(opened.socket().sentAs('room:setVisibility')).toEqual([expect.objectContaining({ visibility: 'private' })]);
     await opened.unmount();

@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Linking, Share, Text } from 'react-native';
+import { Linking, Share, StyleSheet, Text } from 'react-native';
 import Constants from 'expo-constants';
 
 import { renderApp } from './harness/renderApp';
@@ -33,6 +33,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useBanner } from '@/context/NotificationContext';
 import { getApiUrl } from '@/lib/query-client';
 import { en as locale } from '@/locales/en';
+import { FontSize } from '@/lib/theme';
 import { setWindow } from './harness/env';
 
 const SIGNED_IN = { id: 'u1', username: 'Ana', tutorialSeenAt: null };
@@ -50,16 +51,17 @@ function Probe() {
   );
 }
 
-async function mount(user: typeof SIGNED_IN | null) {
+async function mount(user: typeof SIGNED_IN | null, view: 'settings.viewHelp' | 'settings.viewAccount' = 'settings.viewHelp') {
   await setWindow({ width: 568, height: 320 });
   await renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} />
+      <SettingsModal visible onClose={() => {}} onLeave={() => {}} />
     </>,
     user ? { user } : {}
   );
   if (user) await waitFor(() => expect(screen.getByTestId('user').props.children).toBe(user.username));
+  await fireEvent.press(screen.getByLabelText(locale[view]));
 }
 
 let opened: jest.SpiedFunction<typeof Linking.openURL>;
@@ -87,6 +89,7 @@ describe('the legal pages', () => {
         expect(opened).toHaveBeenCalledTimes(1);
         const url = String(opened.mock.calls[0]![0]);
         expect(new URL(url).pathname).toBe(path);
+        expect(new URL(url).searchParams.get('lang')).toBe('en');
         expect(new URL(url).origin).toBe(new URL(getApiUrl()).origin);
         expect(screen.getByTestId('banner').props.children).toBe('none');
       });
@@ -106,7 +109,7 @@ describe('the legal pages', () => {
 
 describe('downloading my data', () => {
   it("opens the server's single-use link in the browser, never the share sheet", async () => {
-    await mount(SIGNED_IN);
+    await mount(SIGNED_IN, 'settings.viewAccount');
     await act(async () => {
       fireEvent.press(screen.getByLabelText(locale['settings.exportData']));
     });
@@ -120,7 +123,7 @@ describe('downloading my data', () => {
 
   it('says so when the server refuses', async () => {
     route('POST', '/api/users/me/export/link', { status: 500, body: 'nope' });
-    await mount(SIGNED_IN);
+    await mount(SIGNED_IN, 'settings.viewAccount');
     await act(async () => {
       fireEvent.press(screen.getByLabelText(locale['settings.exportData']));
     });
@@ -129,7 +132,8 @@ describe('downloading my data', () => {
   });
 
   it('is not offered to a signed-out player', async () => {
-    await mount(null);
+    await mount(null, 'settings.viewAccount');
+    expect(screen.getByLabelText(locale['settings.signIn'])).toBeTruthy();
     expect(screen.queryByLabelText(locale['settings.exportData'])).toBeNull();
   });
 });
@@ -138,6 +142,6 @@ describe('the version line', () => {
   it("names the app's version", async () => {
     expect(Constants.expoConfig?.version).toBe(VERSION);
     await mount(SIGNED_IN);
-    expect(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION))).toBeTruthy();
+    expect(StyleSheet.flatten(screen.getByText(locale['settings.version'].replace('{{version}}', VERSION)).props.style).fontSize).toBe(FontSize.sm);
   });
 });

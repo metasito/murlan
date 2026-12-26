@@ -17,7 +17,7 @@ import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { atRest } from "./helpers/settle";
 import { tapPoint } from "./helpers/press";
 import { paintedFrames, type EachPaint } from "./helpers/virtualClock";
-import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens";
 
 const VIEWPORT = { width: 844, height: 390 };
 const RAIL = '[data-testid="control-rail"]';
@@ -65,15 +65,11 @@ test.describe("the rail's settings sheet", () => {
     await expect(page.locator(SHEET)).toBeVisible();
     await expect(knob).toHaveAttribute("aria-expanded", "true");
 
-    // The veil is what closes the sheet on an outside tap, and it must start
-    // no further left than the rail's own outer edge — short of that, it
-    // covers the knob it exists beside, and closing the sheet takes two taps
-    // instead of one.
-    const railBox = (await page.locator(RAIL).boundingBox())!;
+    // The veil is what closes the sheet on an outside tap: over the knob,
+    // closing the sheet would take two taps instead of one.
+    const knobBox = (await knob.boundingBox())!;
     const veilBox = (await page.locator(VEIL).boundingBox())!;
-    expect(veilBox.x, "the veil reaches under the rail and covers the knob").toBeGreaterThanOrEqual(
-      railBox.x + railBox.width - 1
-    );
+    expect(veilBox.x, "the veil covers the knob").toBeGreaterThanOrEqual(knobBox.x + knobBox.width - 1);
 
     // The knob itself — not the veil — is what a player taps to close it
     // again, and it has to still be there to tap.
@@ -84,7 +80,7 @@ test.describe("the rail's settings sheet", () => {
     // Reopen and close through the veil instead, proving that path too.
     await knob.click();
     await expect(page.locator(SHEET)).toBeVisible();
-    await page.locator(VEIL).click({ position: { x: 5, y: 5 } });
+    await page.locator(VEIL).click({ position: { x: veilBox.width - 5, y: 5 } });
     await expect(page.locator(SHEET)).toHaveCount(0);
   });
 
@@ -101,9 +97,8 @@ test.describe("the rail's settings sheet", () => {
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
 
-    const railRight = await page.locator(RAIL).evaluate((el) => el.getBoundingClientRect().right);
     const entrance = page.evaluate(
-      ({ x, y, sheet, railRight }) =>
+      ({ x, y, sheet, veil }) =>
         new Promise<{ covered: string[]; slid: boolean }>((resolve) => {
           const covered: string[] = [];
           let slid = false;
@@ -112,7 +107,7 @@ test.describe("the rail's settings sheet", () => {
             const el = document.querySelector(sheet);
             if (el) {
               since ||= t;
-              if (el.getBoundingClientRect().left < railRight - 1) slid = true;
+              if (el.getBoundingClientRect().left < document.querySelector(veil)!.getBoundingClientRect().left - 1) slid = true;
               const hit = document.elementFromPoint(x, y);
               if (hit?.closest('[role="button"][aria-label="Impostazioni"]') == null) {
                 covered.push(`${Math.round(t - since)}ms: ${hit?.closest("[data-testid]")?.getAttribute("data-testid")}`);
@@ -125,7 +120,7 @@ test.describe("the rail's settings sheet", () => {
           };
           (window as unknown as { murlanEachPaint: EachPaint }).murlanEachPaint(sample);
         }),
-      { x, y, sheet: SHEET, railRight }
+      { x, y, sheet: SHEET, veil: VEIL }
     );
     await knob.click();
     const { covered, slid } = await entrance;
@@ -217,7 +212,7 @@ test.describe("the rail's settings sheet", () => {
     );
   });
 
-  test("the shared rows show unscrolled with only the table's own row past the fold, and the list scrolls cleanly when cramped", async ({
+  test("every row shows unscrolled in a roomy window, and the list scrolls cleanly when cramped", async ({
     page,
     baseURL,
   }) => {
@@ -230,20 +225,8 @@ test.describe("the rail's settings sheet", () => {
     const overflowOf = async () =>
       rows.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
 
-    // The window's surplus height becomes pad, so the list's room is the same in design units at
-    // every size, and it holds all but the last row.
     const roomy = await overflowOf();
-    const listBox = (await rows.boundingBox())!;
-    const musicBox = (await page.getByTestId("settings-row-Musica").boundingBox())!;
-    expect(musicBox.y + musicBox.height, "a shared row is cut by the list unscrolled").toBeLessThanOrEqual(
-      listBox.y + listBox.height + 1
-    );
-    const clockBox = (await page.getByTestId("settings-row-Tempo per turno").boundingBox())!;
-    // The slack is the bottom padding each stacked row above the fold gained: the room is fixed, so
-    // it joins what is past the fold.
-    expect(roomy.scroll - roomy.client, "more than one row is past the fold").toBeLessThanOrEqual(
-      clockBox.height + 2 + 3 * Spacing.sm
-    );
+    expect(roomy.scroll, "a row is past the fold").toBeLessThanOrEqual(roomy.client + 1);
 
     // Exit shrinks the window under it — the row list is the only flexible
     // part of the sheet, so it is the one that gives.
@@ -270,6 +253,27 @@ test.describe("the rail's settings sheet", () => {
     await expect(page.getByRole("switch", { name: "Gioca a sinistra" })).toBeVisible();
     await page.getByRole("button", { name: "Lascia la partita" }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("button", { name: "Lascia la partita" })).toBeVisible();
+  });
+
+  test("every row stands whole without scrolling, clear of both keys, at 844 and wider, in every language", async ({ page, baseURL }) => {
+    test.setTimeout(2 * 60_000);
+    await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
+    const cut: string[] = [];
+    for (const [name, L] of Object.entries({ en, it, sq }) as [string, typeof it][]) {
+      await openSheet(page, baseURL!, name, L, VIEWPORT);
+      for (const [width, height] of [[844, 390], [932, 430], [1180, 820]]) {
+        await page.setViewportSize({ width, height });
+        await atRest(page, SHEET);
+        const list = await page.locator(ROWS).evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+        if (list.scroll > list.client + 1) cut.push(`${name} ${width}: the rows are ${list.scroll} high in ${list.client}`);
+        const sheet = (await page.locator(SHEET).boundingBox())!;
+        for (const key of ["btn-passa-box", "btn-gioca-box"]) {
+          const box = (await page.getByTestId(key).boundingBox())!;
+          if (sheet.y + sheet.height > box.y && box.x < sheet.x + sheet.width) cut.push(`${name} ${width}: the sheet reaches ${key}`);
+        }
+      }
+    }
+    expect(cut).toEqual([]);
   });
 
   // A rendered rect, because nothing else answers this: the exit's box is padding around a
@@ -424,13 +428,13 @@ test("the turn clock's chips sit whole on one line inside the sheet at every pho
     for (const phone of PHONES) {
       await page.setViewportSize({ width: phone.width, height: phone.height });
       const where = `${name} ${phone.name}`;
-      // Read until the sheet's slide-in has settled against the rail.
+      // Read until the sheet's slide-in has settled at its veil's edge.
       await expect(async () => {
         const problems: string[] = [];
-        const rail = (await page.locator(RAIL).boundingBox())!;
+        const veil = (await page.locator(VEIL).boundingBox())!;
         const sheet = (await page.locator(SHEET).boundingBox())!;
-        expect(sheet.x, `${where}: the sheet is still sliding`).toBeGreaterThanOrEqual(rail.x + rail.width - 1);
-        expect(sheet.x, `${where}: the sheet is still sliding`).toBeLessThanOrEqual(rail.x + rail.width + 1);
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeGreaterThanOrEqual(veil.x - 1);
+        expect(sheet.x, `${where}: the sheet is still sliding`).toBeLessThanOrEqual(veil.x + 1);
         const boxes = await clockChipBoxes(page, clocks);
         const list = (await page.locator(ROWS).boundingBox())!;
         for (const b of boxes) {
@@ -458,7 +462,7 @@ test("the turn clock's chips grow with the sheet's own words from a phone to a d
     const [chip] = await clockChipBoxes(page, clocks);
     const px = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
     const label = await page.getByText(it["settings.turnClock"], { exact: true }).evaluate(px);
-    const caption = await page.getByRole("radio", { name: chipName(clocks[0]) }).locator("> *").last().evaluate(px);
+    const caption = await page.getByRole("radio", { name: chipName(clocks[0]) }).locator("div").last().evaluate(px);
     return { label, chip: chip.height / label, caption: caption / label };
   };
   const phone = await against({ width: 874, height: 402 });
@@ -475,7 +479,8 @@ test("scrolled to its end, the settings list shows its last row whole under no f
   const failures: string[] = [];
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ it, sq }) as [string, typeof it][]) {
-    await openSheet(page, baseURL!, name, L, { width: 874, height: 402 });
+    // A phone's browser with its bars out: every taller window shows the rows whole.
+    await openSheet(page, baseURL!, name, L, { width: 640, height: 240 });
     const rows = page.locator(ROWS);
     await rows.waitFor();
     const metrics = () =>

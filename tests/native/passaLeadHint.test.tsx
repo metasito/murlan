@@ -65,7 +65,7 @@ describe('tapping PASSA when the viewer must lead', () => {
     const r = await mount(state({}), onPass);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('btn-passa'));
+      fireEvent.press(screen.getByTestId('btn-passa', { includeHiddenElements: true }));
     });
 
     expect(onPass).not.toHaveBeenCalled();
@@ -81,7 +81,7 @@ describe('tapping PASSA when the viewer must lead', () => {
   it('stays operable to assistive tech and says why in its name', async () => {
     const r = await mount(state({}), jest.fn());
 
-    const props = screen.getByTestId('btn-passa').props;
+    const props = screen.getByTestId('btn-passa', { includeHiddenElements: true }).props;
     expect(props.accessibilityState?.disabled).toBe(false);
     expect(props.accessibilityLabel).toBe(t('gameTable.passA11yLead'));
 
@@ -93,13 +93,13 @@ describe('tapping PASSA when the viewer must lead', () => {
     const r = await mount(state({ currentTurnIndex: 1 }), onPass);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('btn-passa'));
+      fireEvent.press(screen.getByTestId('btn-passa', { includeHiddenElements: true }));
     });
 
     expect(onPass).not.toHaveBeenCalled();
     expect(sounds().filter((s) => s === 'reject')).toHaveLength(0);
     expect(screen.queryByTestId('notice-rejectFloat', hidden)).toBeNull();
-    expect(screen.getByTestId('btn-passa').props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByTestId('btn-passa', { includeHiddenElements: true }).props.accessibilityState?.disabled).toBe(true);
 
     await r.unmount();
   });
@@ -109,7 +109,7 @@ describe('tapping PASSA when the viewer must lead', () => {
     const r = await mount(state({ lastPlayedCombination: single(card('K', 'hearts')), lastPlayedBy: 1 }), onPass);
 
     await act(async () => {
-      fireEvent.press(screen.getByTestId('btn-passa'));
+      fireEvent.press(screen.getByTestId('btn-passa', { includeHiddenElements: true }));
     });
 
     expect(onPass).toHaveBeenCalledTimes(1);

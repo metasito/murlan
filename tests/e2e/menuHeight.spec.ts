@@ -12,6 +12,8 @@ import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+import { GUIDE_PLACES, ROOM_PLACES, SETTLE_CEILING_MS, SIGNED_OUT_PLACES, sweep } from "./helpers/menuPlaces";
+import { it } from "../../locales/it.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -21,9 +23,6 @@ const PHONE_LANDSCAPE = PHONES.find((p) => p.name === "iPhone 12")!;
 const PHONE_PORTRAIT = { width: PHONE_LANDSCAPE.height, height: PHONE_LANDSCAPE.width };
 const TABLET_LANDSCAPE = { width: 1112, height: 834 };
 const TABLET_PORTRAIT = { width: 834, height: 1112 };
-
-/** Long enough for a resize to reach a commit on a loaded runner. */
-const SETTLE_CEILING_MS = 2_000;
 
 interface Screen {
   name: string;
@@ -130,77 +129,46 @@ async function scrolls(page: Page): Promise<boolean> {
   );
 }
 
-// The other half of the same rule, and the one a share-of-the-window check
-// cannot see: making a region take the slack must not cost the screen its
-// scroll. `flexShrink: 0` on a ScrollView is exactly that mistake — the
-// scroller grows to its content instead of scrolling it, and on a short window
-// the last control is below the fold with no way to reach it.
-test("the online lobby still scrolls when its content does not fit", async ({
-  page,
-  baseURL,
-}) => {
+// The hub has nothing to scroll, so on a window shorter than any handset in `phones.ts` its two
+// ways on must still both be whole on the screen.
+test("the online lobby keeps both its ways on in the shortest window", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
-  // Shorter than any handset in `phones.ts`, which is the point: the assertion
-  // is that overflow scrolls, not that this window is one anybody has.
   await page.setViewportSize({ width: 320, height: 480 });
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("h"));
   await goToOnlineLobby(page);
   await settled(page, SETTLE_CEILING_MS);
-
-  expect(await scrolls(page), "nothing on the lobby scrolls at 320x480").toBe(true);
-
-  const join = page.getByRole("button", { name: "Inserisci codice stanza" });
-  await join.scrollIntoViewIfNeeded();
-  await expect(join).toBeVisible();
+  await page.getByLabel(it["onlineLobby.roomCodeA11yLabel"]).fill("ABC123");
+  for (const name of [it["onlineLobby.createRoom"], it["onlineLobby.enter"]]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+  }
 });
 
 for (const screen of SCREENS) {
-  for (const [orientation, short, tall] of [
-    ["landscape", PHONE_LANDSCAPE, TABLET_LANDSCAPE],
-    ["portrait", PHONE_PORTRAIT, TABLET_PORTRAIT],
-  ] as const) {
-    test(`${screen.name} uses the height a tablet gives it, in ${orientation}`, async ({
-      page,
-      baseURL,
-    }) => {
-      test.setTimeout(90_000);
-      await page.setViewportSize(short);
-      await openApp(page, baseURL!);
-      await registerNewAccount(page, uniqueUsername("h"));
-      await screen.open(page);
-
-      // `MENU_HEIGHT_CAPTURE=<dir>` photographs what the numbers describe,
-      // as the #585 fix's own capture run did.
-      const capture = process.env.MENU_HEIGHT_CAPTURE;
-      const slug = screen.name.replace(/[^a-z]+/gi, "-").replace(/^-|-$/g, "");
-      const shoot = async (at: string) => {
-        if (capture) await page.screenshot({ path: `${capture}/${slug}__${at}.png` });
-      };
-
+  test(`${screen.name} uses the height a tablet gives it, lying down and upright`, async ({ page, baseURL }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize(PHONE_LANDSCAPE);
+    await openApp(page, baseURL!);
+    await registerNewAccount(page, uniqueUsername("h"));
+    await screen.open(page);
+    for (const [short, tall] of [
+      [PHONE_LANDSCAPE, TABLET_LANDSCAPE],
+      [PHONE_PORTRAIT, TABLET_PORTRAIT],
+    ] as const) {
       const onPhone = await bottomAt(page, short);
-      await shoot(`phone-${orientation}`);
       const onTablet = await bottomAt(page, tall);
-      await shoot(`tablet-${orientation}`);
       const owed = Math.round(tall.height * screen.fill);
-      console.log(
-        `HEIGHT\t${screen.name}\t${orientation}\t${short.height}px→y=${onPhone}\t` +
-          `${tall.height}px→y=${onTablet}\towed=${owed}`
-      );
-
-      // A screen with more content than the tall window holds scrolls; it has
-      // no slack to strand, and an identical bottom there means "the same
-      // content", not "a void" (/rules, /profile).
-      expect(await scrolls(page), `whether ${screen.name} scrolls at ${tall.height}px`).toBe(screen.scrolls);
-      if (screen.scrolls) return;
-
+      // A screen with more content than the tall window holds scrolls; it has no slack to strand, and an identical bottom
+      // there means "the same content", not "a void".
+      expect(await scrolls(page), `whether ${screen.name} scrolls at ${tall.width}x${tall.height}`).toBe(screen.scrolls);
+      if (screen.scrolls) continue;
       expect(
         onTablet,
         `${screen.name} ended at y=${onPhone} in a ${short.height}px window and y=${onTablet} in a ` +
           `${tall.height}px one; it has to reach y=${owed} to have used the height it was given`
       ).toBeGreaterThanOrEqual(owed);
-    });
-  }
+    }
+  });
 }
 
 // The ladder's card sizes to its rows, so on a tall portrait window the board
@@ -224,13 +192,14 @@ const DESIGNED = { width: 1152, height: 720 };
 test("a menu and its dialog are drawn larger on a desktop, and a drag still follows the pointer", async ({ page, baseURL }) => {
   await page.setViewportSize(DESIGNED);
   await openApp(page, baseURL!);
-  const play = page.getByRole("button", { name: "Gioca contro i bot" });
+  const play = page.getByTestId("home-hero");
   const small = (await play.boundingBox())!;
   await page.setViewportSize(HD);
   await settled(page, SETTLE_CEILING_MS);
   const large = (await play.boundingBox())!;
-  expect(large.height / small.height).toBeCloseTo(HD.height / DESIGNED.height, 1);
-  expect(large.width / small.width).toBeCloseTo(HD.height / DESIGNED.height, 1);
+  // Home's words are as wide as its window allows, at either size.
+  expect(large.height / small.height).toBeCloseTo(HD.width / DESIGNED.width, 1);
+  expect(large.width / small.width).toBeCloseTo(HD.width / DESIGNED.width, 1);
   const reach = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
   expect(reach, "the enlarged menu reaches past its window").toEqual([HD.width, HD.height]);
 
@@ -250,3 +219,5 @@ test("a menu and its dialog are drawn larger on a desktop, and a drag still foll
   await tapPoint(page, 8, HD.height / 2);
   await expect(slider, "a press beside the dialog did not close it").toBeHidden();
 });
+
+sweep("the rules, the lesson, the settings and the rooms", [GUIDE_PLACES, [...ROOM_PLACES, ...SIGNED_OUT_PLACES]]);

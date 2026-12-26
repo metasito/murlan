@@ -1,36 +1,40 @@
 // tests/native/matchBoardFinish.test.tsx — a lost match's board says where the viewer finished, as an
 // ordinal of the table's size, and the board's keys read as the table's keys do.
-import { describe, it, expect, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { MatchBoardButtons, MatchWinnerBox, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
-import { PressedFace } from '@/lib/theme';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { BoardButton, MatchBoardButtons, matchTitleText, matchWinnerSpoken, type MatchWinner } from '@/components/table/matchBoard';
+import { BOARD } from '@/components/table/matchBoardModel';
+import { Enamel, Font } from '@/lib/theme';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { t } from '@/lib/i18n';
 
 const HIDDEN = { includeHiddenElements: true };
+const labelInk = () => StyleSheet.flatten(screen.getAllByTestId('board-key-label', HIDDEN).at(-1)!.props.style).color;
 const lost = (place: number, of: number): MatchWinner => ({ name: 'Luan', mine: false, draw: false, total: 21, finish: { place, of } });
 
-describe('the match board, lost', () => {
+describe('what the match board is headed', () => {
   it.each([
-    [2, 4, 'You · 2nd of 4'],
-    [3, 3, 'You · 3rd of 3'],
-    [4, 4, 'You · 4th of 4'],
-    [2, 2, 'You · 2nd of 2'],
-  ])('names place %i of %i', async (place, of, words) => {
-    await render(<MatchWinnerBox winner={lost(place, of)} unit={1} height={252} />);
-    expect(screen.getByTestId('match-finish', HIDDEN).props.children).toBe(words);
+    [2, 4, '2nd place', 'You · 2nd of 4'],
+    [3, 3, '3rd place', 'You · 3rd of 3'],
+  ])('lost, the viewer is told place %i of %i first', async (place, of, title, words) => {
+    expect(matchTitleText(lost(place, of), t)).toBe(title);
     expect(matchWinnerSpoken(lost(place, of), t)).toContain(words);
   });
 
-  it('says nothing of a finish on a win', async () => {
-    await render(<MatchWinnerBox winner={{ name: 'Ana', mine: true, draw: false, total: 21 }} unit={1} height={252} />);
-    expect(screen.queryByTestId('match-finish', HIDDEN)).toBeNull();
+  it('lost between two, it names who won', () => {
+    expect(matchTitleText(lost(2, 2), t)).toBe(t('matchBoard.winsName', { name: 'Luan' }));
+    expect(matchWinnerSpoken(lost(2, 2), t)).toContain('You · 2nd of 2');
+  });
+
+  it('won, it says so', async () => {
+    expect(matchTitleText({ name: 'You', mine: true, draw: false, total: 21 }, t)).toBe(t('matchBoard.youWon'));
   });
 });
 
 describe('the match board keys', () => {
-  it('are 40 tall at unit 1, label as the keys do, and keep the primary on the right', async () => {
+  it('are as tall as the board gives them at unit 1, label as the keys do, and keep the primary on the right', async () => {
     await render(
       <MatchBoardButtons
         actions={{ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-new-match' } }}
@@ -39,36 +43,39 @@ describe('the match board keys', () => {
       />
     );
     const faces = screen.getAllByTestId('board-key-face', HIDDEN);
-    expect(faces.map((f) => StyleSheet.flatten(f.props.style).height)).toEqual([40, 40]);
+    expect(faces.map((f) => StyleSheet.flatten(f.props.style).height)).toEqual([BOARD.keys.h, BOARD.keys.h]);
     const labels = screen.getAllByTestId('board-key-label', HIDDEN).map((l) => StyleSheet.flatten(l.props.style));
-    expect(labels.every((s) => s.textTransform === 'uppercase' && Number(s.letterSpacing) > 0)).toBe(true);
+    expect(labels.every((s) => s.textTransform === undefined && s.fontFamily === Font.title)).toBe(true);
     const order = screen.getAllByRole('button', HIDDEN).map((b) => b.props.testID);
     expect(order).toEqual(['btn-home', 'btn-new-match']);
   });
 });
 
 describe('the match board keys under a finger', () => {
-  const faceStyle = (i: number) => StyleSheet.flatten(screen.getAllByTestId('board-key-face', HIDDEN)[i].props.style);
+  const sunk = (i: number) => {
+    const { transform } = getAnimatedStyle(screen.getAllByTestId('board-key-face', HIDDEN)[i]) as { transform?: { translateY: number }[] };
+    return transform?.[0]?.translateY ?? 0;
+  };
 
-  it('take the menu buttons\' pressed face while down, and give it back on release', async () => {
+  beforeEach(() => void jest.useFakeTimers());
+  afterEach(() => void jest.useRealTimers());
+  const settle = () => act(async () => void jest.advanceTimersByTime(2_000));
+
+  it('go down while held, and come back on release', async () => {
     await render(<MatchBoardButtons actions={{ onHome: () => {}, again: { onPress: () => {}, testID: 'btn-new-match' } }} unit={1} live />);
-    const rest = [faceStyle(0).backgroundColor, faceStyle(1).backgroundColor];
     await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn');
-    expect(faceStyle(0).backgroundColor).toBe(PressedFace.secondary.backgroundColor);
-    expect(faceStyle(0).borderColor).toBe(PressedFace.secondary.borderColor);
+    await settle();
+    expect(sunk(0)).toBeGreaterThan(0);
     await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressOut');
-    expect(faceStyle(0).backgroundColor).toBe(rest[0]);
-    await fireEvent(screen.getByTestId('btn-new-match', HIDDEN), 'pressIn');
-    expect(faceStyle(1).backgroundColor).toBe(PressedFace.primary.backgroundColor);
-    await fireEvent(screen.getByTestId('btn-new-match', HIDDEN), 'pressOut');
-    expect(faceStyle(1).backgroundColor).toBe(rest[1]);
+    await settle();
+    expect(sunk(0)).toBeCloseTo(0);
   });
 
-  it('show nothing while the board is not live', async () => {
-    await render(<MatchBoardButtons actions={{ onHome: () => {}, again: null }} unit={1} live={false} />);
-    const rest = faceStyle(0).backgroundColor;
+  it('do not move while the board is not live', async () => {
+    await render(<BoardButton label="Menu" testID="btn-home" onPress={() => {}} unit={1} live={false} />);
     await fireEvent(screen.getByTestId('btn-home', HIDDEN), 'pressIn');
-    expect(faceStyle(0).backgroundColor).toBe(rest);
+    await settle();
+    expect(sunk(0)).toBe(0);
   });
 });
 
@@ -80,7 +87,7 @@ describe('the match board, once the viewer has voted for the rematch', () => {
     await render(<MatchBoardButtons actions={again(voted)} unit={1} live />);
     expect(screen.getByTestId('board-vote-check', HIDDEN)).toBeTruthy();
     expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityState).toMatchObject({ selected: true, disabled: false });
-    expect(screen.queryByTestId('board-key-fill', HIDDEN)).toBeNull();
+    expect(labelInk()).not.toBe(Enamel.gold.ink);
     expect(screen.getByText(t('roundOverOverlay.nextRoundWaiting', { count: 1, total: 2 }), HIDDEN)).toBeTruthy();
   });
 
@@ -96,7 +103,7 @@ describe('the match board, once the viewer has voted for the rematch', () => {
   it('keeps the fill and no check before the vote', async () => {
     await render(<MatchBoardButtons actions={again({ ...voted, voted: false, votes: 0 })} unit={1} live />);
     expect(screen.queryByTestId('board-vote-check', HIDDEN)).toBeNull();
-    expect(screen.getByTestId('board-key-fill', HIDDEN)).toBeTruthy();
+    expect(labelInk()).toBe(Enamel.gold.ink);
     expect(screen.getByTestId('btn-rivincita', HIDDEN).props.accessibilityHint).toBeUndefined();
   });
 });

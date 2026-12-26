@@ -12,11 +12,15 @@ import {
   readExchangeLegs,
   readExchangeSeats,
   readHandArrival,
+  tradersAt,
   type ExchangeStages,
 } from "../../components/table/exchangeModel.ts";
 import type { CardFrom } from "../../components/flightPose.ts";
 import { arrangeOpponents } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
+import { intersects } from "../../components/tableRects.ts";
+import { CARD_H, CARD_W, FIELD_SCALE } from "../../components/cardFaceModel.ts";
+import { CLOTH_SLAB } from "../../components/table/clothSlabModel.ts";
 import { LEG, legPose, type LegStage } from "../../lib/timeline/exchangeTimeline.ts";
 import { buildExchangeAnnounce } from "../../lib/game/sharedGameFlow.ts";
 import type { Card, GameState, Player } from "../../lib/game/gameEngine.ts";
@@ -50,17 +54,18 @@ const notes = (viewerSeat: number, over: Partial<Parameters<typeof exchangeNotes
   });
 
 test("nothing shown says nothing", () => {
-  assert.deepEqual(notes(WINNER, { shown: null }), { chip: null, pillNote: null, prompt: null });
+  assert.deepEqual(notes(WINNER, { shown: null }), { chip: null, spoken: null, pillNote: null, prompt: null });
 });
 
-test("until the received card is read, the chip only names the exchange", () => {
-  assert.equal(notes(WINNER).chip, "exchange.chipTitle");
+test("until the received card is read nothing but its note is drawn, and a reader is told of the exchange", () => {
+  assert.equal(notes(WINNER).chip, null);
+  assert.equal(notes(WINNER).spoken, "exchange.chipTitle");
 });
 
-test("the winner is asked, above the hand, to give to the loser, and told the card came to them", () => {
+test("the winner is asked, in one place, to give to the loser, and told the card came to them", () => {
   const { chip, pillNote, prompt } = notes(WINNER, { stages: stages({ receive: "rest", ready: true }) });
   assert.equal(prompt, 'exchange.chipGive {"name":"Ana"}');
-  assert.equal(chip, "exchange.chipTitle", "the chip names the exchange; the ask stands where the choice is made");
+  assert.equal(chip, null, "the ask stands alone");
   assert.deepEqual(pillNote, { text: 'exchange.pileGivesYou {"from":"Ana","card":"A♠"}', testID: "exchange-pill-note" });
 });
 
@@ -98,14 +103,15 @@ test("a Joker is named in words, never by the card face's short index", () => {
 
 test("after the phase has closed, the winner's give still reads as theirs", () => {
   const { chip, pillNote } = notes(WINNER, { shown: given, stages: stages({ receive: "landed", give: "rest", ready: true }), live: INACTIVE_EXCHANGE });
-  assert.equal(chip, "exchange.chipTitle");
+  assert.equal(chip, null);
   assert.deepEqual(pillNote, { text: 'exchange.pileYouGive {"card":"7♥","to":"Ana"}', testID: "exchange-pill-note" });
 });
 
 test("two jokers: no exchange, the jokers on the pile while they rest there", () => {
   const jokers = buildExchangeAnnounce(PLAYERS, { ...phase, kind: "twoJokers" });
   assert.deepEqual(notes(LOSER, { shown: jokers, live: INACTIVE_EXCHANGE }), {
-    chip: "exchange.chipTitle",
+    chip: null,
+    spoken: "exchange.chipTitle",
     pillNote: { text: "exchangeAnnouncement.noExchangeText", testID: "exchange-pill-note", joker: true },
     prompt: null,
   });
@@ -365,12 +371,12 @@ describe("readExchangeLegs", () => {
       origins
     );
 
-  test("every leg rests face up on the pile's own centre, at a played card's size", () => {
+  test("every leg rests face up on its slab over the pile's centre, at a played card's size", () => {
     for (const [winner, loser] of [[0, 2], [1, 3], [2, 1], [3, 0]]) {
       const { receive, give } = legs(winner, loser);
       for (const leg of [receive, give]) {
         const p = legPose(LEG.rest, leg);
-        assert.deepEqual({ x: p.x, y: p.y, scale: p.scale, face: p.face }, { x: 0, y: 0, scale: 1, face: true }, `${winner}>${loser}`);
+        assert.deepEqual({ x: p.x, y: p.y, scale: p.scale, face: p.face }, { x: 0, y: -LAYOUT.exchangeSlab.lift, scale: 1, face: true }, `${winner}>${loser}`);
       }
     }
   });
@@ -398,10 +404,38 @@ describe("readExchangeLegs", () => {
     assert.equal(receive.fromFace, false);
   });
 
-  test("a side seat's own hand places the card it exchanges", () => {
-    const at = (leftCards: number) =>
-      legs(3, 0, [seat("me", 5), seat("right", 6), seat("top", 7), seat("left", leftCards)]).receive.to;
-    assert.notDeepEqual(at(1), at(13));
+  test("a card starts and ends at a figure's inner edge and covers neither figure nor a word said of it, at every size", () => {
+    for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430], [1180, 820], [1920, 1080]])
+      for (const insets of [{ top: 0, bottom: 0, left: 0, right: 0 }, { top: 0, bottom: 21, left: 59, right: 59 }])
+        for (const n of [2, 3, 4]) {
+          const l = tableLayout({ width, height, insets });
+          const table = players.slice(0, n);
+          const seating = { viewerSeat: 0, players: table, opponents: arrangeOpponents(table, 0) };
+          const u = l.furniture;
+          const { pass } = l.exchangeSlab;
+          const { left, right } = tradersAt(l);
+          const wordsAt = { x: left.x, y: pass.y + pass.h - (CLOTH_SLAB.over + CLOTH_SLAB.line + CLOTH_SLAB.noteLine) * u, w: right.x + right.w - left.x, h: 1 };
+          for (let winner = 0; winner < n; winner++)
+            for (let loser = 0; loser < n; loser++) {
+              if (winner === loser) continue;
+              for (const own of [undefined, -1, 1]) {
+                const origins = own && new Map(["taken", "given"].map((id) => [id, { x: own * (l.handWindow.w / 2 - 20 * u), y: 0, rot: 8 * own, scale: 1.2 }]));
+                for (const twoJokers of [false, true]) {
+                  const { receive, give, jokers } = readExchangeLegs(announced(winner, loser, twoJokers), l, seating, origins || undefined);
+                  for (const [leg, giver, receiver] of twoJokers ? jokers.map((j) => [j, loser, loser] as const) : ([[receive, loser, winner], [give, winner, loser]] as const))
+                    for (let ms = 0; ms < LEG.end; ms += 10) {
+                      const p = legPose(ms, leg);
+                      const [w, h] = [CARD_W(l.scale * FIELD_SCALE) * p.scale, CARD_H(l.scale * FIELD_SCALE) * p.scale];
+                      const card = { x: l.anchors.pile.x + p.x - w / 2, y: l.anchors.pile.y + p.y - h / 2, w, h };
+                      const at = `${width}x${height} ${n}: ${giver}>${receiver} at ${ms}`;
+                      for (const figure of [left, right]) assert.equal(intersects(card, figure), false, `${at} covers a figure`);
+                      const said = !(ms < LEG.rest && giver === 0) && !(ms >= LEG.tuck && receiver === 0);
+                      if (said) assert.equal(intersects(card, wordsAt), false, `${at} covers what is said`);
+                    }
+                }
+              }
+            }
+        }
   });
 });
 
@@ -471,7 +505,7 @@ describe("a one-way exchange: the winner holds nothing to give back", () => {
     assert.equal(asked(WINNER).pillNote?.text, 'exchange.pileGivesYou {"from":"Ana","card":"A♠"}');
     assert.equal(asked(LOSER).pillNote?.text, 'exchange.pileYouGive {"card":"A♠","to":"Cim"}');
     assert.equal(asked(WATCHER).pillNote?.text, 'exchange.pileGives {"from":"Ana","card":"A♠","to":"Cim"}');
-    assert.equal(asked(WINNER).chip, "exchange.chipTitle");
+    assert.equal(asked(WINNER).chip, null);
   });
 
   test("once the receive is read, the turn pill names the winner one-way and the last-played pill says there is nothing to give back", () => {
@@ -479,6 +513,7 @@ describe("a one-way exchange: the winner holds nothing to give back", () => {
     for (const seat of [LOSER, WATCHER]) {
       assert.deepEqual(asked(seat, read), {
         chip: 'exchange.chipOneWay {"name":"Cim"}',
+        spoken: 'exchange.chipOneWay {"name":"Cim"}',
         pillNote: { text: "exchange.pillNothing", testID: "exchange-pill-note" },
         prompt: null,
       });

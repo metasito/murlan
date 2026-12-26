@@ -114,7 +114,7 @@ export async function playAnyLegal(page: Page): Promise<string | null> {
   return null;
 }
 
-async function tableDescription(page: Page): Promise<string | null> {
+export async function tableDescription(page: Page): Promise<string | null> {
   const table = page.locator(TABLE);
   if ((await table.count()) === 0) return null;
   try {

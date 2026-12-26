@@ -21,10 +21,6 @@ describe("copy findings hold in every locale", () => {
       assert.match(c["onlineGame.quitConfirmTitle"], /\?$/);
     });
 
-    test(`${name}: an empty table is not set off by dashes`, () => {
-      assert.doesNotMatch(c["gameShared.emptyTable"], /[–—-]/);
-    });
-
     test(`${name}: the profile verify card talks of verifying, not of recovery`, () => {
       assert.doesNotMatch(c["profile.verifyEmailBody"], /recover|recuper|rikuper|rivendos|reset/i);
     });
@@ -34,7 +30,7 @@ describe("copy findings hold in every locale", () => {
     });
 
     test(`${name}: history speaks of rounds throughout`, () => {
-      for (const key of ["history.cardTitle", "history.emptyTitle", "history.emptyBody"]) {
+      for (const key of ["history.title", "history.emptyTitle", "history.emptyBody"]) {
         assert.doesNotMatch(c[key], /\b(?:matches|match|partit[ae]|ndeshj\p{L}*)\b/iu, key);
       }
     });

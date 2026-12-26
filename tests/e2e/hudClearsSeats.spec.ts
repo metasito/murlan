@@ -1,14 +1,21 @@
-// The table's HUD: the round's result and a last card's badge stand clear of the seats (Impeccable
-// F5, F13), and the standings grow out of the score pill, short of the turn chip. Only a browser
+// The table's HUD: the round's podium stands on the cloth, a last card's badge clear of the seats (Impeccable
+// F5, F13), and the standings hang from the score pill, short of the seats on either side and of the menu key. Only a browser
 // can say it: `react-test-renderer` runs no flexbox.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { offlineSave, resumeOnVirtualClock, resumeSaved } from "./helpers/offlineSeed";
 import { playLowest } from "./helpers/seededTables";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
+import { seenRects } from "./helpers/drawnRects";
+import { setSafeArea } from "./helpers/safeArea";
 import { atRest } from "./helpers/settle";
 import { installVirtualClock, STEP_MS, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { ROUND_STEPS, roundResultDealMs } from "../../lib/timeline/roundEnding";
+import { OVER_INSET } from "../../components/seatLayout";
+import { crowded } from "../../components/tableRects";
+import { createDeck } from "../../lib/game/gameEngine";
+import { SETTINGS_KEY } from "../../lib/storageKeys";
+import { it } from "../../locales/it";
 
 type Box = { x: number; y: number; width: number; height: number };
 const PHONES = [
@@ -18,6 +25,7 @@ const PHONES = [
 /** Layout rounds; a sub-pixel touch is not something anyone can see. */
 const TOLERANCE = 1;
 const SEATS = '[data-testid="top-seat"], [data-testid^="side-seat-"], [data-testid="seat-name"]';
+const MENU_KEY = `[aria-label="${it["gameTable.settingsA11yLabel"]}"]`;
 
 const overlaps = (a: Box, b: Box) =>
   Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > TOLERANCE &&
@@ -33,21 +41,22 @@ async function boxes(page: Page, selector: string): Promise<Box[]> {
 }
 
 function inPlace(panel: Box, rest: Box, where: string) {
-  expect(panel.width, `${where}: the standings never opened`).toBeGreaterThan(rest.width + 20);
-  expect(Math.abs(panel.x + panel.width - rest.x - rest.width), `${where}: the standings leave the pill's right edge`).toBeLessThanOrEqual(TOLERANCE);
+  expect(panel.height, `${where}: the standings never opened`).toBeGreaterThan(rest.height * 2);
+  expect(panel.x, `${where}: the standings start before the pill does`).toBeGreaterThanOrEqual(rest.x - TOLERANCE);
+  expect(panel.x, `${where}: the standings part from the pill`).toBeLessThan(rest.x + rest.width);
   expect(Math.abs(panel.y - rest.y), `${where}: the standings leave the pill's top`).toBeLessThanOrEqual(TOLERANCE);
 }
 
 async function clearOfSeats(page: Page, what: string, selector: string, where: string) {
   const [panel] = await boxes(page, selector);
   expect(panel, `${where}: ${what} is not laid out`).toBeTruthy();
-  const seats = await boxes(page, SEATS);
-  expect(seats.length, `${where}: no seats measured`).toBeGreaterThanOrEqual(6);
+  const seats = await boxes(page, `${SEATS}, ${MENU_KEY}`);
+  expect(seats.length, `${where}: not every seat, name and the menu key measured`).toBeGreaterThanOrEqual(7);
   const hit = seats.filter((s) => overlaps(panel, s));
   expect(hit, `${where}: ${what} at ${JSON.stringify(panel)} covers ${JSON.stringify(hit)}`).toEqual([]);
 }
 
-test("the open standings keep the closed pill's right edge and top, and stop short of the turn chip — 844, 667 and 1180", async ({ page, baseURL }) => {
+test("the open standings hang from the closed pill's top, clear of every seat — 844, 667 and 1180", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await resumeSaved(page, baseURL!, offlineSave({ seats: 4, hand: 8, scores: { player_0: 3, player_1: 2, player_2: 1 } }), { holdTurn: true });
   for (const vp of [...PHONES, { width: 1180, height: 820 }]) {
@@ -57,8 +66,7 @@ test("the open standings keep the closed pill's right edge and top, and stop sho
     await page.getByTestId("score-pill").click();
     await atRest(page, '[data-testid="score-pill-plate"]');
     const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
-    const [chip] = await boxes(page, '[data-testid="notice-turn"]');
-    expect(panel.x, `${vp.width}×${vp.height}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
+    await clearOfSeats(page, "the standings", '[data-testid="score-pill-plate"]', `${vp.width}×${vp.height}`);
     inPlace(panel, rest, `${vp.width}×${vp.height}`);
     if (vp.width === 1180) {
       await page.setViewportSize(PHONES[1]);
@@ -73,15 +81,46 @@ test("the open standings keep the closed pill's right edge and top, and stop sho
   }
 });
 
+/** The table's windows, and the notch each phone may have at either side with its home bar under it. */
+const FULL_AT = [[568, 320], [667, 375], [740, 360], [844, 390], [932, 430], [1180, 820], [1440, 900]] as const;
+const NOTCH = { top: 0, bottom: 21, left: 62, right: 62 };
+const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
+const LONG_NAMES = ["Ana", "Massimiliano_Ferr_87", "Alessandro_Bianchi_9", "Wilhelmina_Wagner_90"];
+const FIVE = ["5_clubs", "6_hearts", "7_spades", "8_diamonds", "9_clubs"];
+
+for (const [seats, playOnLeft] of [[4, false], [4, true], [3, false], [2, true]] as const)
+  test(`with ${seats} at the table${playOnLeft ? ", played on the left" : ""}, full hands, long names and a play on it, everything drawn is clear of everything else, the rim and the glass, at every size`, async ({ page, baseURL }) => {
+    test.setTimeout(4 * 60_000);
+    await page.setViewportSize(PHONES[0]);
+    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft })] as const);
+    const free = createDeck().map((c) => c.id).filter((id) => !FIVE.includes(id));
+    const holding = Array.from({ length: seats }, (_, i) => free.slice(12 * i, 12 * (i + 1)));
+    const save = offlineSave({ seats, holding, names: LONG_NAMES, scores: { player_0: 100 }, target: 101, pile: { cards: FIVE, by: 1 }, state: { passCount: seats - 2 } });
+    await resumeSaved(page, baseURL!, save, { holdTurn: true });
+    const broken: string[] = [];
+    for (const [width, height] of FULL_AT)
+      for (const insets of width >= 740 && height < 500 ? [NONE, NOTCH] : [NONE]) {
+        await page.setViewportSize({ width, height });
+        await setSafeArea(page, insets.left, insets.bottom, insets.right, insets.top);
+        await atRest(page, '[data-testid="game-table"]');
+        const { cloth, ...drawn } = await seenRects(page);
+        const where = `${width}×${height}${insets === NOTCH ? " with a notch" : ""}`;
+        expect(Object.keys(drawn).length, `${where}: only ${Object.keys(drawn).join(", ")} drawn`).toBeGreaterThanOrEqual(7 + 3 * (seats - 1));
+        const safe = { x: insets.left, y: insets.top, w: width - insets.left - insets.right, h: height - insets.bottom * OVER_INSET };
+        broken.push(...crowded({ drawn, rim: cloth!, safe }).map((said) => `${where}: ${said}`));
+      }
+    expect(broken).toEqual([]);
+  });
+
 const ENDINGS = [
   // The viewer's only card, a 2, goes out first; the bots run theirs out behind it.
-  { outcome: "win", turn: 0, holding: [["2_hearts"], ["3_clubs", "4_clubs", "6_hearts"], ["A_hearts"], ["K_hearts"]], medals: 2, trophy: 1 },
+  { outcome: "win", turn: 0, holding: [["2_hearts"], ["3_clubs", "4_clubs", "6_hearts"], ["A_hearts"], ["K_hearts"]], trophy: 1 },
   // Every bot's last card beats the one before, so the round is over before the viewer's turn.
-  { outcome: "loss", turn: 3, holding: [["4_diamonds", "8_diamonds", "10_hearts", "Q_diamonds"], ["2_hearts"], ["A_hearts"], ["K_clubs"]], medals: 3, trophy: 0 },
+  { outcome: "loss", turn: 3, holding: [["4_diamonds", "8_diamonds", "10_hearts", "Q_diamonds"], ["2_hearts"], ["A_hearts"], ["K_clubs"]], trophy: 0 },
 ];
 const ENDING_SIZES = [{ width: 874, height: 402 }, ...PHONES.slice(1), { width: 1180, height: 820 }];
 const SEED = 1255;
-/** From the result showing to its standings open and re-ranked, and what a resize then gets of the clock: together inside the result's hold, which deals the next round. */
+/** From the result showing to everybody standing with their medal and points, and what a resize then gets of the clock: together inside the result's hold, which deals the next round. */
 const PAID_OUT = Math.ceil((ROUND_STEPS.close - ROUND_STEPS.open) / STEP_MS);
 const RELAID = 20;
 if ((PAID_OUT + ENDING_SIZES.length * RELAID) * STEP_MS > roundResultDealMs(false) / 2) throw new Error("the ending's frames near the next deal");
@@ -94,11 +133,11 @@ async function resizeTo(page: Page, vp: { width: number; height: number }) {
   await atRest(page, '[data-testid="game-table"]');
 }
 
-/** Every frame of the ending: what the result or the standings, as drawn, came to touch. */
+/** Every frame of the ending: what the result, as drawn, came to touch. */
 function watchEnding(page: Page) {
   return page.addInitScript(() => {
-    const w = window as unknown as { __seen: { hits: string[]; piles: number; notes: number } };
-    w.__seen = { hits: [], piles: 0, notes: 0 };
+    const w = window as unknown as { __seen: { hits: string[]; plates: number; notes: number } };
+    w.__seen = { hits: [], plates: 0, notes: 0 };
     const shown = (sel: string) =>
       [...document.querySelectorAll(sel)].filter((el) => {
         for (let up: Element | null = el; up; up = up.parentElement) {
@@ -109,15 +148,14 @@ function watchEnding(page: Page) {
       }).map((el) => el.getBoundingClientRect());
     const touch = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
     const step = () => {
-      const [note] = shown('[data-testid="notice-roundResult"]');
-      const piles = shown('[data-testid="pile-area"] [data-testid="pile-card"]');
-      const [chip] = shown('[data-testid="notice-turn"]');
+      const [note] = shown('[data-testid="round-onward"]');
       const [panel] = shown('[data-testid="score-pill-plate"]');
+      const plates = shown('[data-testid="podium-plate"], [data-testid="podium-mine"]');
       if (note) {
         w.__seen.notes++;
-        w.__seen.piles += piles.length;
-        for (const [name, a, b] of [["note/chip", note, chip], ["note/panel", note, panel], ["panel/chip", panel, chip], ...piles.map((p) => ["note/pile", note, p] as const)] as const) {
-          if (a && b && touch(a, b)) w.__seen.hits.push(`${name} ${JSON.stringify([a, b])}`);
+        w.__seen.plates += plates.length;
+        for (const [name, b] of [["panel", panel], ...plates.map((p) => ["plate", p] as const)] as const) {
+          if (b && touch(note, b)) w.__seen.hits.push(`note/${name} ${JSON.stringify([note, b])}`);
         }
       }
       requestAnimationFrame(step);
@@ -126,70 +164,59 @@ function watchEnding(page: Page) {
   });
 }
 
-for (const { outcome, turn, holding, medals, trophy } of ENDINGS) {
-  test(`a round's ${outcome}: the result, the standings, the medals, the pile and the turn chip stay clear of one another`, async ({ page, baseURL }) => {
+for (const { outcome, turn, holding, trophy } of ENDINGS) {
+  test(`a round's ${outcome}: the players stand on the cloth with their medals and points, clear of one another, the score and the result`, async ({ page, baseURL }) => {
     test.setTimeout(3 * 60_000);
     await page.setViewportSize(ENDING_SIZES[0]);
     await installVirtualClock(page, SEED);
     await watchEnding(page);
     await resumeOnVirtualClock(page, baseURL!, offlineSave({ seats: 4, length: "match", turn, holding }), undefined, {});
-    const plate = page.getByTestId("score-pill-plate");
-    await stepUntil(page, () => plate.isVisible(), "the table", { chunkMs: STEP_MS });
-    const [rest] = await boxes(page, '[data-testid="score-pill-plate"]');
-    const result = page.getByTestId("notice-roundResult");
+    await stepUntil(page, () => page.getByTestId("score-pill-plate").isVisible(), "the table", { chunkMs: STEP_MS });
+    const result = page.getByTestId("round-onward");
     if (outcome === "win") {
       await stepUntil(page, () => page.locator(HAND_CARD_BOXES).first().isVisible(), "the hand");
       await playLowest(1)(page);
     }
     await stepUntil(page, () => result.isVisible(), "the round's result", { chunkMs: STEP_MS });
     await stepFrames(page, PAID_OUT);
-    await expect(page.getByTestId("seat-medal")).toHaveCount(medals);
     await expect(page.getByTestId("round-result-trophy")).toHaveCount(trophy);
-    inPlace((await boxes(page, '[data-testid="score-pill-plate"]'))[0], rest, `${outcome} at ${ENDING_SIZES[0].width}`);
-    const seen = await page.evaluate(() => (window as unknown as { __seen: { hits: string[]; piles: number; notes: number } }).__seen);
+    await expect(page.getByTestId("podium-medal")).toHaveCount(4 - trophy);
+    const seen = await page.evaluate(() => (window as unknown as { __seen: { hits: string[]; plates: number; notes: number } }).__seen);
     expect(seen.notes, "the result was never sampled").toBeGreaterThan(0);
-    expect(seen.piles, "the pile was never drawn beside the result").toBeGreaterThan(0);
+    expect(seen.plates, "no player's points were drawn beside the result").toBeGreaterThan(0);
     expect([...new Set(seen.hits)].slice(0, 5)).toEqual([]);
     for (const vp of ENDING_SIZES) {
       const where = `${vp.width}×${vp.height}`;
       await resizeTo(page, vp);
-      await clearOfSeats(page, "the round's result", '[data-testid="notice-roundResult"]', where);
-      const [panel] = await boxes(page, '[data-testid="score-pill-plate"]');
-      const [chip] = await boxes(page, '[data-testid="notice-turn"]');
-      const struck = await boxes(page, '[data-testid="seat-medal"]');
-      const names = await boxes(page, '[data-testid="seat-name"]');
-      expect([panel, chip].every(Boolean) && struck.length === medals && names.length === 3, `${where}: not everything is laid out`).toBe(true);
-      expect(panel.x, `${where}: the standings reach the turn chip`).toBeGreaterThan(chip.x + chip.width);
-      expect(struck.filter((m) => names.some((b) => overlaps(m, b))), `${where}: a medal covers a name`).toEqual([]);
-      const [rule] = await page.getByTestId("score-pill-rule").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().bottom));
-      const tops = await boxes(page, '[data-testid="score-pill-row"]');
-      expect(tops.length, `${where}: the standings' rows`).toBe(4);
-      expect(rule, `${where}: the header's rule cuts the first row`).toBeLessThanOrEqual(Math.min(...tops.map((r) => r.y)) + TOLERANCE);
+      const [cloth] = await boxes(page, '[data-testid="table-cloth"]');
+      const frames = await boxes(page, '[data-testid="podium-portrait"]');
+      const plates = await boxes(page, '[data-testid="podium-plate"], [data-testid="podium-mine"]');
+      const [note] = await boxes(page, '[data-testid="round-onward"]');
+      const [score] = await boxes(page, '[data-testid="score-pill-plate"]');
+      expect([frames.length, plates.length, note && score && cloth ? 1 : 0], `${where}: not everything is laid out`).toEqual([4, 4, 1]);
+      for (const one of [...frames, ...plates]) expect(overlaps(one, note), `${where}: ${JSON.stringify(one)} reaches the key on`).toBe(false);
+      const standing = [...frames, ...plates];
+      for (const one of standing) {
+        const inside = one.x >= cloth.x && one.x + one.width <= cloth.x + cloth.width && one.y >= cloth.y && one.y + one.height <= vp.height + TOLERANCE;
+        expect(inside, `${where}: ${JSON.stringify(one)} leaves the cloth ${JSON.stringify(cloth)}`).toBe(true);
+        expect(overlaps(one, score), `${where}: ${JSON.stringify(one)} reaches the score`).toBe(false);
+        expect(standing.filter((other) => other !== one && overlaps(one, other)), `${where}: ${JSON.stringify(one)} covers another`).toEqual([]);
+      }
+      const [first, ...rest] = frames.map((f) => f.width);
+      for (const w of rest) expect(first / w, `${where}: the winner's frame over the others'`).toBeCloseTo(1.3, 1);
     }
   });
 }
 
-test("a last card's badge leaves the seat's initial readable", async ({ page, baseURL }) => {
+test("a last card's badge stands beside the seat's name, clear of it and of the medal", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   await page.setViewportSize(PHONES[0]);
   const holding = [["3_hearts", "4_hearts", "6_clubs", "8_spades", "9_hearts"], ["10_clubs"], ["J_diamonds"], ["Q_clubs"]];
   await resumeSaved(page, baseURL!, offlineSave({ seats: 4, holding }), { holdTurn: true });
   await atRest(page, '[data-testid="game-table"]');
-  const seats = await page.locator('[data-testid="seat-ring"]').evaluateAll((rings) =>
-    rings.map((ring) => {
-      const disc = ring.querySelector('[data-testid="seat-disc"]');
-      const glyph = disc && [...disc.querySelectorAll("*")].find((e) => e.childElementCount === 0 && e.textContent?.trim());
-      const badge = ring.querySelector('[data-testid="seat-card-count"]');
-      const range = document.createRange();
-      if (glyph) range.selectNodeContents(glyph);
-      const r = (b: DOMRect | undefined) => b && { x: b.x, y: b.y, width: b.width, height: b.height };
-      return { glyph: r(glyph ? range.getBoundingClientRect() : undefined), badge: r(badge?.getBoundingClientRect()), label: badge?.textContent ?? "" };
-    })
-  );
-  expect(seats.length).toBe(3);
-  for (const [i, s] of seats.entries()) {
-    expect(s.glyph && s.badge, `seat ${i} draws no initial or no badge`).toBeTruthy();
-    expect(s.label, `seat ${i}'s badge`).toBe("1");
-    expect(overlaps(s.glyph!, s.badge!), `seat ${i}: the badge ${JSON.stringify(s.badge)} covers the initial ${JSON.stringify(s.glyph)}`).toBe(false);
-  }
+  const badges = await boxes(page, '[data-testid="seat-card-count"]');
+  expect(await page.getByTestId("seat-card-count").allTextContents()).toEqual(["1", "1", "1"]);
+  const others = [...(await boxes(page, '[data-testid="seat-name"]')), ...(await boxes(page, '[data-testid="seat-disc"]'))];
+  expect(others).toHaveLength(6);
+  for (const badge of badges) expect(others.filter((b) => overlaps(b, badge)), `the badge ${JSON.stringify(badge)} covers a name or a medal`).toEqual([]);
 });

@@ -1,27 +1,29 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
-import { ChoiceChips, type Choice } from "@/components/ChoiceChips";
+import { ModalBanner } from "@/components/ModalBanner";
+import { Avatar } from "@/components/Avatar";
+import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
+import { Track } from "@/components/parts/Track";
 import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
 import { MenuButton } from "@/components/MenuButton";
 import { useNotification } from "@/context/NotificationContext";
-import { a11yHidden } from "@/lib/a11y";
 import { serverErrorMessage } from "@/lib/apiError";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { useTranslation } from "@/lib/i18n";
 import { markBlocked, markStale, stale } from "@/lib/queries";
 import { api } from "@/lib/query-client";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
-import { Colors, Font, FontSize, pressDim, Radius, Shadow, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
 import {
   PLAYER_REPORT_DETAILS_MAX,
   PLAYER_REPORT_REASONS,
   type PlayerReportReason,
 } from "@/shared/playerReport";
 
-type Step = "menu" | "record" | "report" | "block" | "remove";
+export type PlayerStep = "menu" | "record" | "report" | "block" | "remove";
 
 const REASON_LABEL = {
   offensive_username: "playerMenu.reasonOffensiveUsername",
@@ -30,36 +32,44 @@ const REASON_LABEL = {
   other: "playerMenu.reasonOther",
 } as const satisfies Record<PlayerReportReason, string>;
 
-const CARD_MAX_W = 340;
 /** Lying down there is width to spare and no height: the reasons take one row and the buttons one line. */
 const REPORT_MAX_W = 480;
 const DETAILS_LINES = 3;
 
+interface Player {
+  id: string;
+  username: string;
+}
+
 /**
- * Report and Block for another player, behind one glyph so a row keeps room for its own actions.
- * One modal whose content changes step, never a second modal opened from the first: iOS will not
- * present a modal while another is still dismissing.
+ * What can be done about another player, a step at a time. One modal whose content changes step, never a second
+ * modal opened from the first: iOS will not present a modal while another is still dismissing. A page that is laid
+ * out anew as the phone is turned keeps it outside of what it lays out, or turning closes it.
  */
-export function PlayerMenu({
+export function PlayerSheet({
   player,
+  step,
+  onStep,
   onBlocked,
   onRemoveFriend,
-  friendRow,
+  onInvite,
 }: {
-  player: { id: string; username: string };
+  player: Player;
+  /** `record`, the rounds the two played together, is a friend's; null is closed. */
+  step: PlayerStep | null;
+  onStep: (step: PlayerStep | null) => void;
   onBlocked?: () => void;
-  /** Offered only on a friend's row: removing is confirmed here, in the menu's own modal. */
+  /** Offered only on a friend: removing is confirmed here. */
   onRemoveFriend?: () => void;
-  /** A friend's row, drawn beside the glyph: pressing it opens the rounds the two played together. */
-  friendRow?: { a11yLabel: string; face: React.ReactNode };
+  /** While they can be asked to a table. */
+  onInvite?: () => void;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { showNotification, notifyError } = useNotification();
-  const [step, setStep] = useState<Step | null>(null);
   const [reason, setReason] = useState<PlayerReportReason>("offensive_username");
   const [details, setDetails] = useState("");
-  const close = () => setStep(null);
+  const close = () => onStep(null);
   const { username } = player;
 
   const { busy: blocking, submit: block } = useGuardedSubmit(async () => {
@@ -73,7 +83,7 @@ export function PlayerMenu({
     await markBlocked(qc, player);
     markStale(qc, stale.afterBlock);
     showNotification({
-      type: "game_info",
+      type: "done",
       title: t("playerMenu.blockedTitle"),
       message: t("playerMenu.blockedBody", { username }),
     });
@@ -92,212 +102,227 @@ export function PlayerMenu({
     close();
     setDetails("");
     showNotification({
-      type: "game_info",
+      type: "done",
       title: t("playerMenu.reportedTitle"),
       message: t("playerMenu.reportedBody"),
     });
   });
 
-  const reasons: Choice<PlayerReportReason>[] = PLAYER_REPORT_REASONS.map((value) => ({
-    value,
-    label: t(REASON_LABEL[value]),
-  }));
+  const titles: Record<PlayerStep, string> = {
+    menu: username,
+    record: t("friendRecord.title", { username }),
+    remove: t("friends.removeConfirmTitle"),
+    block: t("playerMenu.blockConfirmTitle", { username }),
+    report: t("playerMenu.reportTitle", { username }),
+  };
+  /** The steps that ask nothing: they are about the player, and close from the corner. */
+  const named = step === "menu" || step === "record";
 
   return (
-    <>
-      {friendRow && (
-        <Pressable
-          onPress={() => setStep("record")}
-          style={pressDim(styles.friendRow)}
-          accessibilityRole="button"
-          accessibilityLabel={friendRow.a11yLabel}
-          testID="friend-row"
+    <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
+      <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={[styles.backdrop, step === "report" && styles.reportBackdrop]} pointerEvents="box-none">
+        {step !== null && (
+        <DialogCard
+          key={step}
+          title={titles[step]}
+          titleLines={named ? 1 : undefined}
+          lead={named && <Avatar name={username} size="md" />}
+          close={named ? { label: t("common.close"), onPress: close } : undefined}
+          style={step === "report" && styles.reportCard}
         >
-          <View style={styles.friendFace} {...a11yHidden()}>{friendRow.face}</View>
-        </Pressable>
-      )}
-      <IconButton
-        name="ellipsis-horizontal-outline"
-        label={t("playerMenu.openA11yLabel", { username })}
-        onPress={() => setStep("menu")}
-        color={Colors.textMuted}
-        testID="player-menu"
-      />
-      <AppModal visible={step !== null} onRequestClose={close} onBackdropPress={close} accessibilityLabel={username}>
-        <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.backdrop} pointerEvents="box-none">
-          <View style={[styles.card, step === "report" && styles.reportCard]} accessibilityViewIsModal accessibilityRole="none">
-            {step === "menu" && (
-              <>
-                <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-                  {username}
-                </Text>
+          {step === "menu" && (
+            <>
+              <MenuButton
+                label={t("playerMenu.report")}
+                accessibilityLabel={t("playerMenu.reportTitle", { username })}
+                variant="secondary"
+                onPress={() => onStep("report")}
+              />
+              {onRemoveFriend && (
                 <MenuButton
-                  label={t("playerMenu.report")}
-                  accessibilityLabel={t("playerMenu.reportTitle", { username })}
+                  label={t("friends.removeConfirmTitle")}
+                  accessibilityLabel={t("friends.removeA11yLabel", { username })}
                   variant="secondary"
-                  onPress={() => setStep("report")}
+                  onPress={() => onStep("remove")}
                 />
-                {onRemoveFriend && (
-                  <MenuButton
-                    label={t("friends.removeConfirmTitle")}
-                    accessibilityLabel={t("friends.removeA11yLabel", { username })}
-                    variant="secondary"
-                    onPress={() => setStep("remove")}
-                  />
-                )}
-                <MenuButton
-                  label={t("playerMenu.block")}
-                  accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
-                  variant="danger"
-                  onPress={() => setStep("block")}
-                />
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
-              </>
-            )}
+              )}
+              <MenuButton
+                label={t("playerMenu.block")}
+                accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
+                variant="danger"
+                onPress={() => onStep("block")}
+              />
+            </>
+          )}
 
-            {step === "record" && (
-              <>
-                <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
-                  {t("friendRecord.title", { username })}
-                </Text>
-                <FriendRecord friend={player} />
-                <MenuButton label={t("common.close")} variant="ghost" onPress={close} />
-              </>
-            )}
-
-            {step === "remove" && onRemoveFriend && (
-              <>
-                <Text style={styles.title} accessibilityRole="header">
-                  {t("friends.removeConfirmTitle")}
-                </Text>
-                <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
-                <View style={styles.actions}>
-                  <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
-                  </View>
+          {step === "record" && (
+            <>
+              <FriendRecord friend={player} />
+              <View style={styles.actions}>
+                <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => onStep("menu")} testID="player-menu" />
+                {onInvite && (
                   <View style={styles.action}>
                     <MenuButton
-                      label={t("friends.removeConfirmConfirm")}
-                      accessibilityLabel={t("friends.removeA11yLabel", { username })}
-                      variant="danger"
+                      label={t("room.invite")}
+                      accessibilityLabel={t("room.inviteA11yLabel", { username })}
+                      haptic="medium"
                       onPress={() => {
                         close();
-                        onRemoveFriend();
+                        onInvite();
                       }}
                     />
                   </View>
-                </View>
-              </>
-            )}
+                )}
+              </View>
+            </>
+          )}
 
-            {step === "block" && (
-              <>
-                <Text style={styles.title} accessibilityRole="header">
-                  {t("playerMenu.blockConfirmTitle", { username })}
-                </Text>
-                <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
-                <View style={styles.actions}>
-                  <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
-                  </View>
-                  <View style={styles.action}>
-                    <MenuButton
-                      label={t("playerMenu.block")}
-                      accessibilityLabel={t("playerMenu.blockConfirmA11yLabel", { username })}
-                      variant="danger"
-                      loading={blocking}
-                      onPress={block}
-                    />
-                  </View>
+          {step === "remove" && onRemoveFriend && (
+            <>
+              <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
-              </>
-            )}
+                <View style={styles.action}>
+                  <MenuButton
+                    label={t("friends.removeConfirmConfirm")}
+                    accessibilityLabel={t("friends.removeA11yLabel", { username })}
+                    variant="danger"
+                    onPress={() => {
+                      close();
+                      onRemoveFriend();
+                    }}
+                  />
+                </View>
+              </View>
+            </>
+          )}
 
-            {step === "report" && (
-              <>
-                <Text style={styles.title} accessibilityRole="header">
-                  {t("playerMenu.reportTitle", { username })}
-                </Text>
-                <Text style={styles.body}>{t("playerMenu.reportReasonLabel")}</Text>
-                <ChoiceChips
-                  choices={reasons}
-                  value={reason}
-                  onChange={setReason}
-                  weight="caption"
-                  fill={false}
-                  a11yLabel={t("playerMenu.reportReasonLabel")}
-                />
-                <TextInput
-                  style={styles.details}
-                  value={details}
-                  onChangeText={setDetails}
-                  placeholder={t("playerMenu.reportDetailsPlaceholder")}
-                  placeholderTextColor={Colors.textMuted}
-                  multiline
-                  numberOfLines={DETAILS_LINES}
-                  maxLength={PLAYER_REPORT_DETAILS_MAX}
-                  accessibilityLabel={t("playerMenu.reportDetailsA11yLabel")}
-                />
-                <View style={styles.actions}>
-                  <View style={styles.action}>
-                    <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} />
-                  </View>
-                  <View style={styles.action}>
-                    <MenuButton
-                      label={t("playerMenu.reportSend")}
-                      accessibilityLabel={t("playerMenu.reportSendA11yLabel", { username })}
-                      loading={reporting}
-                      onPress={report}
-                    />
-                  </View>
+          {step === "block" && (
+            <>
+              <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
-              </>
-            )}
-          </View>
-        </KeyboardAvoidingView>
-      </AppModal>
+                <View style={styles.action}>
+                  <MenuButton
+                    label={t("playerMenu.block")}
+                    accessibilityLabel={t("playerMenu.blockConfirmA11yLabel", { username })}
+                    variant="danger"
+                    loading={blocking}
+                    onPress={block}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+
+          {step === "report" && (
+            <>
+              <Text style={styles.body}>{t("playerMenu.reportReasonLabel")}</Text>
+              <Track
+                options={PLAYER_REPORT_REASONS.map((value) => ({ value, label: t(REASON_LABEL[value]) }))}
+                value={reason}
+                onChange={setReason}
+                columns={2}
+                a11yLabel={t("playerMenu.reportReasonLabel")}
+              />
+              <TextInput
+                style={styles.details}
+                value={details}
+                onChangeText={setDetails}
+                placeholder={t("playerMenu.reportDetailsPlaceholder")}
+                placeholderTextColor={Colors.textMuted}
+                multiline
+                numberOfLines={DETAILS_LINES}
+                maxLength={PLAYER_REPORT_DETAILS_MAX}
+                accessibilityLabel={t("playerMenu.reportDetailsA11yLabel")}
+              />
+              <View style={styles.actions}>
+                <View style={styles.action}>
+                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
+                </View>
+                <View style={styles.action}>
+                  <MenuButton
+                    label={t("playerMenu.reportSend")}
+                    accessibilityLabel={t("playerMenu.reportSendA11yLabel", { username })}
+                    loading={reporting}
+                    onPress={report}
+                  />
+                </View>
+              </View>
+            </>
+          )}
+        </DialogCard>
+        )}
+      </KeyboardAvoidingView>
+      <ModalBanner />
+    </AppModal>
+  );
+}
+
+/** Report and Block for another player, behind one glyph so a row keeps room for its own actions. */
+export function PlayerMenu({
+  player,
+  onBlocked,
+  opener,
+  menuStyle,
+}: {
+  player: Player;
+  onBlocked?: () => void;
+  /** What is pressed instead of the glyph, where the player stands large enough to be pressed themselves. */
+  opener?: React.ReactNode;
+  /** Places the glyph, or `opener`. */
+  menuStyle?: StyleProp<ViewStyle>;
+}) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState<PlayerStep | null>(null);
+  const { username } = player;
+  return (
+    <>
+      {opener ? (
+        <Pressable
+          onPress={() => setStep("menu")}
+          style={pressDim(styles.opener, menuStyle)}
+          accessibilityRole="button"
+          accessibilityLabel={t("playerMenu.openA11yLabel", { username })}
+          testID="player-menu"
+        >
+          {opener}
+        </Pressable>
+      ) : (
+        <IconButton
+          name="ellipsis-horizontal-outline"
+          label={t("playerMenu.openA11yLabel", { username })}
+          onPress={() => setStep("menu")}
+          color={Colors.textMuted}
+          style={menuStyle}
+          testID="player-menu"
+        />
+      )}
+      <PlayerSheet player={player} step={step} onStep={setStep} onBlocked={onBlocked} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  friendRow: { flex: 1, alignSelf: "stretch", minHeight: TOUCH_TARGET_MIN, justifyContent: "center" },
-  friendFace: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
-  backdrop: {
-    flex: 1,
-    backgroundColor: Colors.overlay,
-    justifyContent: "center",
-    alignItems: "center",
-    padding: Spacing.lg,
-  },
-  card: {
-    width: "100%",
-    maxWidth: CARD_MAX_W,
-    backgroundColor: Colors.bgCard,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-    ...Shadow.overlay,
-  },
-  reportCard: { maxWidth: REPORT_MAX_W },
-  title: {
-    ...Type.heading,
-    color: Colors.headingText,
-    letterSpacing: Tracking.title,
-    marginBottom: Spacing.xs,
-  },
+  opener: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
+  backdrop: dialogBackdrop,
+  reportCard: { maxWidth: REPORT_MAX_W, maxHeight: "100%", padding: Spacing.md, gap: Spacing.sm },
+  /** All of a report on the lowest phone lying down: its words' box gives up what is missing. */
+  reportBackdrop: { paddingVertical: Spacing.xs },
   body: { ...Type.body, color: Colors.textSecondary },
   details: {
-    backgroundColor: Colors.bgSurface,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Colors.border,
+    ...Surface.sunk,
+    borderRadius: Radius.md,
     color: Colors.text,
     fontFamily: Font.text,
     fontSize: FontSize.md,
-    minHeight: TOUCH_TARGET_MIN * 2,
+    flexBasis: TOUCH_TARGET_MIN * 2,
+    flexShrink: 1,
+    minHeight: TOUCH_TARGET_MIN,
     padding: Spacing.cosy,
     textAlignVertical: "top",
   },

@@ -13,22 +13,23 @@ import path from "node:path";
 import { describe, jest, test } from "@jest/globals";
 import { minimatch } from "minimatch";
 import { Platform, StyleSheet } from "react-native";
-import { CardFaceGradient, Colors, FeltGradients, Gradient } from "../../lib/tokens.ts";
+import { CardFaceGradient, Colors, Enamel, FeltGradients, RoomGround, TableLook, TablePlain } from "../../lib/tokens.ts";
 import { FOUR_COLOUR_SUIT_COLORS, SUIT_COLORS } from "../../components/CardView";
 import { contrastRatio } from "../../lib/contrast.ts";
 import { NOTICE_FACES } from "../../components/table/noticeModel.ts";
 import { loadedAs, OSES, platformVariant, restoreVariants, variantsOf, variantTargets, type OS, type Variants } from "./harness/platformVariants";
-import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourceArrays, sourcesRead, withOpacity } from "../helpers/contrastColours.ts";
+import { BODY_MIN, LARGE_MIN, readsOf, resolve, sourcesRead, withOpacity } from "../helpers/contrastColours.ts";
 
 const repoRoot = path.resolve(__dirname, "..", "..");
 const THIS_TEST = "tests/native/tableTextContrast.test.tsx";
 const reads = readsOf(repoRoot, THIS_TEST);
 const { CLIENT } = require("../../eslint.guards.cjs") as { CLIENT: string[] };
-const sourceArray = sourceArrays(repoRoot, reads);
 const COMPONENT_FILES = sourcesRead(repoRoot, reads);
 const READ = new Set(COMPONENT_FILES.map(([file]) => file));
 const parsed = new Map(COMPONENT_FILES.map(([file, src]) => [file, ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)]));
 
+/** expo-router reads its address as it loads for the web, which every browser has. */
+(globalThis as { location?: unknown }).location ??= { href: "http://localhost/" };
 
 /** What `Platform.select` answers on `os`: the branch a phone or the browser would take. */
 const pickFor = (os: OS, spec: Record<string, unknown>) =>
@@ -121,24 +122,15 @@ function isNoticeFaces(source: ts.SourceFile, name: string): boolean {
   return imported && !hidden;
 }
 
-/** The initialiser of the `const color` CardView computes after `rankText`: the one ink its rank text is given. */
+/** The initialiser of the `const color` CardView computes after `suitColors`: the one ink its face is drawn in. */
 function cardColorInit(source: ts.SourceFile): ts.Expression | undefined {
   let found: ts.Expression | undefined;
   const visit = (n: ts.Node): void => {
-    if (ts.isVariableDeclaration(n) && n.name.getText() === "color" && n.initializer && source.text.slice(0, n.pos).includes("const rankText")) found = n.initializer;
+    if (ts.isVariableDeclaration(n) && n.name.getText() === "color" && n.initializer && source.text.slice(0, n.pos).includes("const suitColors")) found = n.initializer;
     ts.forEachChild(n, visit);
   };
   visit(source);
   return found;
-}
-
-/** Whether `prop` is `{ color }` or `color: color` with that `color` bound to the declaration `cardInks` reads. */
-function namesCardInk(prop: ts.ObjectLiteralElementLike): boolean {
-  const value = ts.isShorthandPropertyAssignment(prop) ? prop.name : ts.isPropertyAssignment(prop) ? prop.initializer : undefined;
-  if (!value || !ts.isIdentifier(value) || value.text !== "color") return false;
-  const declared = declarationsInScope(value);
-  const init = cardColorInit(prop.getSourceFile());
-  return declared !== "bound" && init !== undefined && declared.length === 1 && declared[0] === init;
 }
 
 /** What the nearest scope declaring `id`'s name initialises it with, or "bound" where a parameter or a pattern binds it. */
@@ -188,7 +180,6 @@ function styleRefs(file: string, source: ts.SourceFile, expr: ts.Node, out: Foun
     for (const p of expr.properties) {
       const key = ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p) ? nameOf(p.name) : undefined;
       if (key === undefined) unread("an object entry this audit cannot name");
-      else if (file === CARD_VIEW && key === "color" && namesCardInk(p)) continue;
       else if (INLINE_COLOUR_KEYS.has(key)) unread(`an inline ${key}`, "inline colour");
       else if (key === "opacity") unread("an inline opacity");
     }
@@ -483,62 +474,80 @@ const ANY_STOP = [0, 1, 2, 3, 4];
  */
 type Backdrop = { plate?: string | string[]; gradient?: readonly string[]; stops?: number[]; measuredBy?: string };
 const MEASURED = { measuredBy: "tests/e2e/seatNameContrast.spec.ts" };
-const GIOCA = [...Gradient.playButton, ...sourceArray("GIOCA_GRADIENT_PRESSED")];
-const PASSA = [...Gradient.garnet, ...sourceArray("PASS_GRADIENT_PRESSED")];
-const SHEET = sourceArray("SHEET_GRADIENT");
-const SCORE_PILL = { gradient: [Colors.scorePillTop, Colors.scorePillFoot] };
-const SCORE_ROW = { ...SCORE_PILL, plate: "styles.rowMine" };
+const OFF_KEY = [Enamel.off.face, Enamel.redOff.face];
+const SHEET = [Enamel.slab.lit, Enamel.slab.foot];
+const SCORE_PILL = { gradient: [Enamel.slab.lit, Enamel.slab.foot] };
+const IVORY = { gradient: [Enamel.ivory.lit, Enamel.ivory.foot] };
+/** What the match's end is written over: its room's own light, brightest where the words stand. */
+const ROOMS = { gradient: Object.values(RoomGround).map(([lit]) => lit) };
+/** Where the seats stand: a room past the light in its middle. */
+const BESIDE_CLOTH = { gradient: Object.values(RoomGround).map(([, dark]) => dark) };
+/** The rooms a match can end in with the table closing after it. */
+const ONLINE_ROOMS = { gradient: [RoomGround.online[0], RoomGround.friends[0]] };
+const CLOTHS = { gradient: Object.values(TablePlain).map(({ cloth }) => cloth) };
 const ON_TABLE: Record<string, Backdrop> = {
-  "components/ReactionLayer.tsx:styles.phraseName": { plate: "styles.phrase" },
-  "components/ReactionLayer.tsx:styles.phraseWords": { plate: "styles.phrase" },
-  "components/ReactionLayer.tsx:styles.phraseBtnText": { plate: ["styles.panel", "styles.phraseBtn", "styles.emojiBtnPressed"] },
-  "components/table/actions.tsx:styles.playBtnLabel": { gradient: GIOCA },
-  "components/table/actions.tsx:styles.playBtnSub": { gradient: GIOCA },
-  // PASSA's dim fill is a sibling of its label, not an ancestor; both buttons draw the same one.
-  "components/table/actions.tsx:styles.btnDimLabel": { plate: "styles.btnDimFace" },
-  "components/table/actions.tsx:styles.softLabel": { plate: "styles.btnDimFace" },
-  "components/table/actions.tsx:styles.passBtnLabel": { gradient: PASSA },
-  "components/table/scorePill.tsx:styles.you": SCORE_PILL,
+  "components/ReactionLayer.tsx:styles.phraseName": IVORY,
+  "components/ReactionLayer.tsx:styles.phraseWords": IVORY,
+  "components/ReactionLayer.tsx:styles.sender": CLOTHS,
+  "components/ReactionLayer.tsx:styles.phraseBtnText": SCORE_PILL,
+  "components/table/actions.tsx:styles.goldLabel": { gradient: [TableLook.gold, TableLook.gold] },
+  "components/table/actions.tsx:styles.redLabel": { gradient: [Colors.danger, Colors.danger] },
+  "components/table/actions.tsx:styles.offLabel": { gradient: OFF_KEY },
+  "components/table/actions.tsx:styles.shutLabel": { gradient: OFF_KEY },
+  "components/table/actions.tsx:styles.asks": { gradient: OFF_KEY },
+  "components/table/actions.tsx:styles.sub": { gradient: [TableLook.gold, TableLook.gold] },
+  "components/table/keyClock.tsx:styles.count": { plate: "styles.bead" },
+  "components/table/clothWord.tsx:styles.mine": CLOTHS,
+  "components/table/ClothSlab.tsx:styles.sentence": SCORE_PILL,
+  "components/table/ClothSlab.tsx:styles.note": SCORE_PILL,
+  "components/table/ClothSlab.tsx:styles.lineText": SCORE_PILL,
+  "components/table/ExchangeSlab.tsx:styles.name": SCORE_PILL,
+  "components/table/MatchStopped.tsx:styles.sentence": ONLINE_ROOMS,
+  "components/table/medal.tsx:styles.place": { plate: "styles.plain" },
+  "components/table/clothWord.tsx:styles.theirs": CLOTHS,
+  "components/table/whoStarts.tsx:styles.under": CLOTHS,
+  "components/table/finishStand.tsx:styles.under": CLOTHS,
+  "components/table/roundPodium.tsx:styles.ink": CLOTHS,
+  "components/table/roundPodium.tsx:styles.gain": CLOTHS,
+  "components/table/roundPodium.tsx:styles.nothing": CLOTHS,
+  "components/table/roundPodium.tsx:styles.mineInk": IVORY,
+  "components/table/scorePill.tsx:styles.title": SCORE_PILL,
   "components/table/scorePill.tsx:styles.total": SCORE_PILL,
   "components/table/scorePill.tsx:styles.of": SCORE_PILL,
-  "components/table/scorePill.tsx:styles.badgeText": { gradient: Gradient.playButton },
-  "components/table/scorePill.tsx:styles.head": SCORE_PILL,
-  "components/table/scorePill.tsx:styles.sub": SCORE_PILL,
-  "components/table/scorePill.tsx:styles.place": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.discText": { gradient: [Colors.seatDisc, Colors.seatDiscDeep] },
-  "components/table/scorePill.tsx:styles.name": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.nameMine": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.gain": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.gainNone": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.rowTotal": SCORE_ROW,
-  "components/table/scorePill.tsx:styles.placeWon": SCORE_ROW,
-  "components/table/matchBoard.tsx:styles.label": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.finish": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.name": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.nameMine": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.ratingLine": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.ratingGain": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.ratingLoss": SCORE_PILL,
-  "components/table/matchBoard.tsx:styles.btnText": { plate: "styles.btn" },
-  "components/table/matchBoard.tsx:styles.btnTextPrimary": { gradient: Gradient.playButton },
-  "components/table/matchBoard.tsx:styles.btnTextVoted": { plate: "styles.btn" },
+  "components/table/scorePill.tsx:styles.race": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.ink": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.gain": SCORE_PILL,
+  "components/table/scorePill.tsx:styles.badgeText": { gradient: [TableLook.ivory, TableLook.ivory] },
+  "components/table/scorePill.tsx:styles.mineInk": IVORY,
+  "components/table/scorePill.tsx:styles.mineGain": IVORY,
+  "components/table/matchBoard.tsx:styles.gain": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.nothing": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.quiet": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.ratingLine": ONLINE_ROOMS,
+  "components/table/matchBoard.tsx:styles.ratingGain": ONLINE_ROOMS,
+  "components/table/matchBoard.tsx:styles.ratingLoss": ONLINE_ROOMS,
+  "components/table/matchBoard.tsx:styles.ink": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.votedInk": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.title": ROOMS,
+  "components/table/matchBoard.tsx:styles.sub": ROOMS,
+  "components/table/matchBoard.tsx:styles.frameName": SCORE_PILL,
+  "components/table/matchBoard.tsx:styles.stops": ONLINE_ROOMS,
+  "components/table/matchBoard.tsx:styles.mineInk": IVORY,
+  "components/table/matchBoard.tsx:styles.goldInk": { gradient: [Enamel.gold.face, Enamel.gold.face] },
+  "components/table/seats.tsx:seatStyles.name": MEASURED,
+  "components/table/seats.tsx:seatStyles.gold": BESIDE_CLOTH,
+  "components/table/seats.tsx:seatStyles.countText": { plate: "seatStyles.count" },
+  "components/table/seats.tsx:seatStyles.countTextLast": { plate: "seatStyles.countLast" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.title": { plate: "portraitOverlayStyles.overlay" },
   "components/table/rotateOverlay.tsx:portraitOverlayStyles.sub": { plate: "portraitOverlayStyles.overlay" },
-  // The disc's own gradient is darker than both stand-in stops.
-  "components/table/seats.tsx:seatStyles.discInitials": { stops: [3, 4] },
-  "components/table/seats.tsx:seatStyles.countBubbleText": { plate: "seatStyles.countBubble" },
-  "components/table/seats.tsx:seatStyles.countBubbleTextLast": { plate: "seatStyles.countBubbleLast" },
-  "components/table/seats.tsx:seatStyles.oppName": MEASURED,
-  "components/table/seats.tsx:seatStyles.oppNameActive": MEASURED,
-  "components/SettingsRow.tsx:styles.label": { gradient: SHEET, plate: "sheetStyles.group" },
-  "components/SettingsRow.tsx:styles.hint": { gradient: SHEET, plate: "sheetStyles.group" },
-  "components/table/settingsSheet.tsx:sheetStyles.header": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.foot": { gradient: SHEET },
-  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: SHEET, plate: "sheetStyles.exit" },
+  "components/table/settingsSheet.tsx:sheetStyles.title": { gradient: SHEET },
+  "components/table/settingsSheet.tsx:sheetStyles.exitLabel": { gradient: [Enamel.redOff.face, Enamel.redOff.face] },
 };
 
 /** A disabled control's label is held to the large-text bar, WCAG's floor for inactive UI. */
-const DISABLED = new Set(["components/table/actions.tsx:styles.btnDimLabel"]);
+const DISABLED = new Set(["components/table/actions.tsx:styles.offLabel", "components/table/actions.tsx:styles.shutLabel"]);
+/** Words of display size, which WCAG holds to the large-text bar. */
+const LARGE = new Set(["components/table/clothWord.tsx:styles.mine", "components/table/clothWord.tsx:styles.theirs", "components/table/matchBoard.tsx:styles.title", "components/table/matchBoard.tsx:styles.sub", "components/table/matchBoard.tsx:styles.ratingGain", "components/table/matchBoard.tsx:styles.ratingLoss"]);
 
 test("every <TableText> style is one this audit can follow to a sheet the modules made", () => {
   assert.deepEqual(FOUND.unread.map((u) => u.text), [], "a style the audit cannot read passes it by not looking: name it through a StyleSheet entry");
@@ -571,9 +580,9 @@ test("every inked <TableText> style says what it is painted over", () => {
   assert.deepEqual(stale, [], "no <TableText> names these any more");
 });
 
-test("only the seat name's two inks are left to the device to measure", () => {
+test("only the seat name's ink is left to the device to measure", () => {
   const measured = Object.keys(ON_TABLE).filter((id) => ON_TABLE[id]!.measuredBy !== undefined);
-  assert.deepEqual(measured, ["components/table/seats.tsx:seatStyles.oppName", "components/table/seats.tsx:seatStyles.oppNameActive"]);
+  assert.deepEqual(measured, ["components/table/seats.tsx:seatStyles.name"]);
 });
 
 test("no <TableText> style paints its own plate: table text sits on the felt or inside a notice", () => {
@@ -585,7 +594,7 @@ test("the pile inks no text of its own: its notices are TableNotice's plate, in 
   assert.ok(TABLE_TEXT.some((r) => r.file === TABLE_NOTICE), "TableNotice inks no <TableText> style");
 });
 
-/** Every ink the card's rank text is given: the leaves of the `color` it computes, each a token or the suit table. */
+/** Every ink the card's face is given: the leaves of the `color` it computes, each a token or the suit table. */
 function cardInks(source: ts.SourceFile): Set<string> {
   const inks = new Set<string>();
   const leaf = (e: ts.Expression): void => {
@@ -598,7 +607,7 @@ function cardInks(source: ts.SourceFile): Set<string> {
     throw new Error(`${CARD_VIEW}: a card ink this audit cannot read: ${e.getText().slice(0, 60)}`);
   };
   const init = cardColorInit(source);
-  assert.ok(init, `${CARD_VIEW}: no \`const color\` after \`rankText\`: the card's ink is computed elsewhere now`);
+  assert.ok(init, `${CARD_VIEW}: no \`const color\` after \`suitColors\`: the card's ink is computed elsewhere now`);
   leaf(init);
   return inks;
 }
@@ -618,7 +627,7 @@ describe("the card's rank and suit ink on its face", () => {
   });
 
   test("an ink the face washes out, or one this audit cannot read, fails", () => {
-    const plant = (expr: string) => cardInks(asSource(CARD_VIEW, `const rankText = 1;\nconst color = ${expr};`));
+    const plant = (expr: string) => cardInks(asSource(CARD_VIEW, `const suitColors = 1;\nconst color = ${expr};`));
     assert.deepEqual([...plant("a ? Colors.heart : Colors.cardInk")].sort(), [Colors.cardInk, Colors.heart].sort());
     assert.throws(() => assertOnCardFace(plant("a ? Colors.heart : Colors.cardPaperEdge")), /is only .*:1/);
     assert.throws(() => plant("a ? Colors.heart : pick()"), /card ink this audit cannot read/);
@@ -751,22 +760,6 @@ describe("the audit sees what a text scan of `key: {` could not", () => {
     }
   });
 
-  test("CardView's inline colour is its computed ink and no other", () => {
-    const real = readFileSync(path.join(repoRoot, CARD_VIEW), "utf8");
-    const inCard = (text: string) => {
-      const sources = new Map([[CARD_VIEW, asSource(CARD_VIEW, text)], [TABLE_TEXT_FILE, asSource(TABLE_TEXT_FILE, "export function TableText() {}")]]);
-      return unreadIn(CARD_VIEW, tableTextIn(CARD_VIEW, sources.get(CARD_VIEW)!, tableTextGraph(sources)));
-    };
-    const withBottom = (ink: string) => real.replace('{ top: "auto", bottom: inset, color },', `{ top: "auto", bottom: inset, ${ink} },`);
-    assert.ok(withBottom("color: Colors.cardPaperEdge") !== real, "the plant found nothing to replace");
-    assert.deepEqual(inCard(real), []);
-    assert.deepEqual(inCard(withBottom("color: color")), []);
-    assert.equal(inCard(withBottom("color: Colors.cardPaperEdge")).length, 1);
-    assert.equal(inCard(withBottom("color: Colors.spade")).length, 1);
-    assert.equal(inCard(withBottom("backgroundColor: color")).length, 1);
-    assert.equal(inCard(real.replace("const color = card.isJoker", "const other = 1;\n  const color2 = card.isJoker")).length, 2, "a `color` bound to nothing the audit reads is not the card's ink");
-  });
-
   test("TableText is followed through an alias, a renamed import and a spread", () => {
     assert.deepEqual(scan(PLANT, `${IMPORT}const Label = TableText;\nconst a = <Label style={styles.viaAlias} />;`).keys, ["viaAlias"]);
     assert.deepEqual(scan(PLANT, 'import { TableText as Small } from "./table/TableText";\nconst a = <Small style={styles.viaRename} />;').keys, ["viaRename"]);
@@ -845,7 +838,7 @@ for (const ref of TABLE_TEXT) {
   const id = idOf(ref);
   const backdrop = ON_TABLE[id];
   if (!backdrop) continue;
-  const min = DISABLED.has(id) ? LARGE_MIN : BODY_MIN;
+  const min = DISABLED.has(id) || LARGE.has(id) ? LARGE_MIN : BODY_MIN;
   const spec = backdrop.measuredBy;
   if (spec) {
     test(`the table's ${id} is measured over the real felt by ${spec}`, () => {

@@ -2,6 +2,7 @@
 // docs/agents/checks.md, "Node's TypeScript loader".
 import { Hold, Motion } from "../tokens.ts";
 import { DEAL_GATE_OFFSET_MS, dealEndMs } from "./dealTimeline.ts";
+import { clamp01, eased, mix } from "./easing.ts";
 
 interface Point { x: number; y: number; rot: number }
 interface From extends Point { scale: number }
@@ -13,18 +14,12 @@ export type LegStage = "waiting" | "flying" | "rest" | "tuck" | "landed";
 export interface LegTimes { rest: number; tuck: number; end: number }
 
 const X = Motion.exchange;
-const ARC = 30;
-const clamp01 = (k: number) => {
-  "worklet";
-  return Math.min(1, Math.max(0, k));
-};
+/** A card goes aside first and up or down after, so that it passes under what stands at either side of its place: the shares of the way each takes. */
+const ASIDE = 0.55;
+const UP_FROM = 0.3;
 const ease = (k: number) => {
   "worklet";
   return 1 - Math.pow(1 - clamp01(k), 3);
-};
-const lerp = (a: number, b: number, e: number) => {
-  "worklet";
-  return a + (b - a) * e;
 };
 const turn = (k: number) => {
   "worklet";
@@ -70,18 +65,19 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
     const k = t / X.lift;
     return {
       ...from,
-      scale: lerp(from.scale, rest.scale, ease(k)),
+      scale: mix(from.scale, rest.scale, ease(k)),
       visible: true,
       face: p.fromFace || k >= 0.5,
       flip: p.fromFace ? 1 : turn(k),
     };
   }
   if (t < times.rest) {
-    const e = ease((t - X.lift) / X.fly);
+    const k = (t - X.lift) / X.fly;
+    const e = ease(k / ASIDE);
     return {
-      x: lerp(from.x, rest.x, e),
-      y: lerp(from.y, rest.y, e) - ARC * Math.sin(Math.PI * e),
-      rot: lerp(from.rot, rest.rot, e),
+      x: mix(from.x, rest.x, e),
+      y: mix(from.y, rest.y, eased(clamp01((k - UP_FROM) / (1 - UP_FROM)), "inOut")),
+      rot: mix(from.rot, rest.rot, e),
       scale: rest.scale,
       visible: true,
       face: true,
@@ -89,12 +85,13 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
     };
   }
   const k = (t - times.tuck) / X.tuck;
-  const e = ease(k);
+  const e = ease(k / ASIDE);
+  const down = eased(k, "inOut");
   return {
-    x: lerp(rest.x, to.x, e),
-    y: lerp(rest.y, to.y, e),
-    rot: lerp(rest.rot, to.rot, e),
-    scale: lerp(rest.scale, to.scale, e),
+    x: mix(rest.x, to.x, e),
+    y: mix(rest.y, to.y, down),
+    rot: mix(rest.rot, to.rot, e),
+    scale: mix(rest.scale, to.scale, down),
     visible: true,
     face: p.toFace || k < 0.5,
     flip: p.toFace ? 1 : turn(k),

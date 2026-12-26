@@ -38,7 +38,7 @@ afterEach(() => {
 const stillPill = () => {
   const { TableNotice, NoticeText } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
   return (
-    <TableNotice kind="hudCombo" tone="neutral" scale={1} still>
+    <TableNotice kind="turn" tone="ok" scale={1} still>
       <NoticeText>combo</NoticeText>
     </TableNotice>
   );
@@ -48,11 +48,12 @@ const rows = <K extends DiagRow['k']>(k: K) => mockRows.filter((r): r is Extract
 const FRAME = 17;
 
 describe('a diagnostics build times every notice in UI frames', () => {
-  it('a pill records its 160 ms entrance, a float its 100 ms entrance and exit, a still mark only that it showed', async () => {
+  it('a pill records its 160 ms entrance, the bar its 100 ms, a float its 100 ms entrance and exit, a still mark only that it showed', async () => {
     for (const [fixture, want] of [
-      [gallery.hudCombo[0], [['hudCombo', 'pill', 'enter', 160]]],
+      [gallery.emptyHand[0], [['emptyHand', 'pill', 'enter', 160]]],
+      [gallery.turn[0], [['turn', 'bar', 'enter', 100]]],
       [gallery.passFloat[0], [['passFloat', 'float', 'enter', 100], ['passFloat', 'float', 'exit', 100]]],
-      [{ render: () => stillPill() }, [['hudCombo', 'pill', 'still', 0]]],
+      [{ render: () => stillPill() }, [['turn', 'bar', 'still', 0]]],
     ] as const) {
       mockRows.length = 0;
       const view = await render(fixture.render(1));
@@ -73,7 +74,7 @@ describe('a diagnostics build times every notice in UI frames', () => {
     setMotionPreference('on');
     for (const [kind, fixture, want] of [
       ['passFloat', gallery.passFloat[0], [['enter', 100], ['exit', 100]]],
-      ['hudCombo', gallery.hudCombo[0], [['enter', 160]]],
+      ['emptyHand', gallery.emptyHand[0], [['enter', 160]]],
     ] as const) {
       mockRows.length = 0;
       const view = await render(<><ReducedMotionConfig mode={ReduceMotion.Always} />{fixture.render(1)}</>);
@@ -90,7 +91,7 @@ describe('a diagnostics build times every notice in UI frames', () => {
   it('a pill already showing records no second entrance when its effect re-runs for another prop', async () => {
     const { TableNotice, NoticeText } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
     const pill = (still: boolean) => (
-      <TableNotice kind="hudCombo" tone="neutral" scale={1} still={still}>
+      <TableNotice kind="turn" tone="ok" scale={1} still={still}>
         <NoticeText>combo</NoticeText>
       </TableNotice>
     );
@@ -106,7 +107,7 @@ describe('a diagnostics build times every notice in UI frames', () => {
 
   it('a notice inside the gallery stamps its rows gallery, one outside stamps none', async () => {
     const { NoticeSource } = require('@/components/table/TableNotice') as typeof import('@/components/table/TableNotice');
-    const pill = gallery.hudCombo[0];
+    const pill = gallery.turn[0];
     let view = await render(<NoticeSource.Provider value="gallery">{pill.render(1)}</NoticeSource.Provider>);
     await advance(2000);
     await view.unmount();
@@ -154,31 +155,5 @@ describe('a diagnostics build times every notice in UI frames', () => {
     const exits = rows('notice').slice(1).map((r) => r.phase);
     expect(exits).toHaveLength(1);
     expect(['exit', 'unmounted']).toContain(exits[0]);
-  });
-
-  it("the reconnecting dot records each 900 ms blink, and under reduced motion no blink and an opacity of 1", async () => {
-    const reconnecting = gallery.turn.find((f) => f.name === 'reconnecting')!;
-    let view = await render(reconnecting.render(1));
-    const opacity = () => (getAnimatedStyle(screen.getByTestId('turn-chip-dot', { includeHiddenElements: true })) as { opacity: number }).opacity;
-    await advance(450 + FRAME);
-    expect(opacity()).toBeLessThan(0.3);
-    await advance(450);
-    expect(opacity()).toBeGreaterThan(0.9);
-    await advance(2000);
-    const periods = rows('blink').map((r) => r.period);
-    expect(periods.length).toBeGreaterThanOrEqual(2);
-    for (const p of periods) expect(Math.abs(p - 900)).toBeLessThan(2 * FRAME);
-    await view.unmount();
-
-    mockRows.length = 0;
-    setMotionPreference('on');
-    view = await render(reconnecting.render(1));
-    await advance(2000);
-    await view.unmount();
-    expect(rows('blink')).toEqual([]);
-    const dots = rows('dot');
-    expect(dots.length).toBeGreaterThanOrEqual(10);
-    expect(dots.at(-1)!.t - dots[0].t).toBeGreaterThanOrEqual(1800);
-    expect(new Set(dots.map((r) => `${r.kind} ${r.opacity}`))).toEqual(new Set(['turn 1']));
   });
 });

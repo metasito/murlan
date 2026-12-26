@@ -99,7 +99,7 @@ describe('the score pill', () => {
     await r.unmount();
   });
 
-  it('makes room for the words it is told it draws, from its right edge leftward', async () => {
+  it('makes room for the words it is told it draws, from its left edge rightward', async () => {
     const r = await render(table());
     const box = () => getAnimatedStyle(pill().parent!) as { left: number; width: number };
     const draws = async (width: number) => {
@@ -113,7 +113,7 @@ describe('the score pill', () => {
     const drawn = await draws(40);
     const grown = await draws(100);
     expect(grown.width - drawn.width).toBeCloseTo(60);
-    for (const { left, width } of [drawn, grown]) expect(left + width).toBeCloseTo(rest.left + rest.width);
+    for (const { left } of [drawn, grown]) expect(left).toBeCloseTo(rest.left);
     await r.unmount();
   });
 
@@ -156,8 +156,7 @@ describe('the score pill', () => {
     const r = await render(table({ teams: true }));
     expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabel', 16, { target: 21, position: positionLabel(1, t) }));
     await press(pill());
-    const team = (x: string) => t('lobby.team', { team: x });
-    shownStandings(standingsSaying([row(1, team('A'), 16), row(2, team('B'), 15)]));
+    shownStandings(standingsSaying([row(1, t('scorePill.us'), 16), row(2, t('scorePill.them'), 15)]));
     await r.unmount();
   });
 

@@ -152,17 +152,13 @@ describe('bots playing a round out', () => {
     await view.unmount();
   });
 
-  it("shows a trick's winner before the lead, which takes the tag down", async () => {
+  it("gives a taken trick longer than a pass that closes nothing before the lead", async () => {
     const view = await mount(TRICK_CLOSES);
     const closing = await nextMove(view);
     expect(view.result.current.gameState?.lastMove).toMatchObject({ kind: 'pass', closedTrick: true });
-    const tag = () => screen.queryByTestId('notice-trickWinner', hidden) !== null;
-    expect(tag()).toBe(true);
     const held = await nextMove(view);
     expect(held).toBeGreaterThan(closing);
     expect(held).toBeLessThan(BOT_THINK_MS);
-    await wait(FRAME);
-    expect(tag()).toBe(false);
     await view.unmount();
   });
 
@@ -172,7 +168,7 @@ describe('bots playing a round out', () => {
     await nextMove(view);
     await nextMove(view);
     const from = seqOf(view);
-    const named = () => screen.queryAllByText(t('gameShared.turnOf', { name: 'Luan' }), hidden).length > 0;
+    const named = () => screen.queryAllByLabelText(t('gameTable.a11yTurnOf', { name: 'Luan' }), hidden).length > 0;
     let shown = 0;
     while (seqOf(view) === from) {
       await wait(FRAME);

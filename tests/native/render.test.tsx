@@ -87,7 +87,7 @@ describe('NotificationBanner', () => {
   // reachable are two different claims, and this one is about mounting.
   it('stays mounted with no notification', async () => {
     const view = await render(
-      withSafeArea(<NotificationBanner notification={null} onDismiss={() => {}} />)
+      withSafeArea(<NotificationBanner over="table" notification={null} onDismiss={() => {}} />)
     );
     expect(view.getByRole('alert', { includeHiddenElements: true })).toBeTruthy();
     await view.unmount();
@@ -96,7 +96,7 @@ describe('NotificationBanner', () => {
   it('shows the message it is given', async () => {
     const view = await render(
       withSafeArea(
-        <NotificationBanner
+        <NotificationBanner over="table"
           notification={{ type: 'game_info', title: 'Titolo', message: 'Messaggio' }}
           onDismiss={() => {}}
         />
@@ -112,8 +112,8 @@ describe('NotificationBanner', () => {
   it('keeps the close button out of the alert', async () => {
     const view = await render(
       withSafeArea(
-        <NotificationBanner
-          notification={{ type: 'game_info', title: 'Titolo', message: 'Messaggio' }}
+        <NotificationBanner over="table"
+          notification={{ type: 'game_info', title: 'Titolo', message: 'Messaggio', sticky: true }}
           onDismiss={() => {}}
         />
       )

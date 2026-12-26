@@ -74,9 +74,10 @@ const tap = async (c: Card) => {
   });
 };
 
-const passaBorder = () => {
-  expect(StyleSheet.flatten(screen.getByTestId('btn-passa').props.style).borderWidth).toBeUndefined();
-  return StyleSheet.flatten(screen.getByTestId('btn-passa-surface').props.style).borderWidth;
+/** The line round PASSA, which the only move wears twice as wide. */
+const passaLine = () => {
+  expect(StyleSheet.flatten(screen.getByTestId('btn-passa', { includeHiddenElements: true }).props.style).borderWidth).toBeUndefined();
+  return Number(StyleSheet.flatten(screen.getByTestId('btn-passa-surface', { includeHiddenElements: true }).props.style).borderWidth);
 };
 
 describe('the legal plays of a hand', () => {
@@ -101,7 +102,7 @@ describe('the legal plays of a hand', () => {
   it('are not counted at all for a lead, where PASSA is not offered', async () => {
     const r = await render(table(state()));
 
-    expect(screen.getByTestId('btn-passa')).toBeTruthy();
+    expect(screen.getByTestId('btn-passa', { includeHiddenElements: true })).toBeTruthy();
     expect(legalPlays).not.toHaveBeenCalled();
     await r.unmount();
   });
@@ -118,23 +119,24 @@ describe('the legal plays of a hand', () => {
 
   it('still mark PASSA as the only move when nothing beats the pile', async () => {
     const r = await render(table(onPile()));
-    expect(passaBorder()).toBeUndefined();
+    const plain = passaLine();
+    expect(plain).toBeGreaterThan(0);
 
     await r.rerender(table(onPile({ lastPlayedCombination: JACKS })));
 
-    expect(passaBorder()).toBe(2);
+    expect(passaLine()).toBe(2 * plain);
     await r.unmount();
   });
 
   it('follow the start card and whether the opening play is made', async () => {
     const r = await render(table(onPile({ openingCard: SEVEN_H })));
-    expect(passaBorder()).toBeUndefined();
+    const plain = passaLine();
 
     await r.rerender(table(onPile({ openingCard: THREE_S })));
-    expect(passaBorder()).toBe(2);
+    expect(passaLine()).toBe(2 * plain);
 
     await r.rerender(table(onPile({ openingCard: null })));
-    expect(passaBorder()).toBeUndefined();
+    expect(passaLine()).toBe(plain);
     await r.unmount();
   });
 });

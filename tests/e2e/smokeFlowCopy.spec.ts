@@ -40,7 +40,7 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test("every string smoke.yaml waits for on home is rendered there", async ({ page, baseURL }) => {
   // The state both device loops are always in: `clearState: true` means no account
-  // and no saved game, so `homeMenu` promotes `online` into the hero.
+  // and no saved game, so `homeMenu` stands the game against bots in front.
   await openApp(page, baseURL!);
 
   const expected = homeAssertions();

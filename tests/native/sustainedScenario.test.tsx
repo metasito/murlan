@@ -21,9 +21,6 @@ it('sustained marks one window per 30 s of the minutes asked, frames each, over 
     sleep: async () => {},
     frames: (on) => void log.push(`frames ${on}`),
     armFrames: async (on) => void log.push(`arm ${on}`),
-    feltSample: async () => {
-      throw new Error('unused');
-    },
     gallery: {},
     showNotice: () => {},
   });

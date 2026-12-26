@@ -9,8 +9,6 @@ import {
   pulseRepeats,
   CLOCK_RUNNING_OUT_SECONDS,
   turnPresentation,
-  chipDrawsSeconds,
-  keyClockShows,
 } from "../../components/turnTimerUi.ts";
 import { describeTableForA11y, type TableA11yStrings } from "../../components/tableA11y.ts";
 import type { TFn } from "../../lib/i18n.ts";
@@ -53,23 +51,27 @@ describe("passKeyOf", () => {
 });
 
 describe("keysShown", () => {
-  const base = { roundOver: false, isFinished: false, exchangeOpen: false, isNewTrick: false, matchOnTable: false };
+  const base = { asked: true, roundOver: false, isFinished: false, exchangeOpen: false, isNewTrick: false, matchOnTable: false };
 
-  test("both keys and the hand while a round is being played", () => {
-    assert.deepEqual(keysShown(base), { passa: true, gioca: true, hand: true });
+  test("the keys only keep their place while another seat is on the move", () => {
+    assert.deepEqual(keysShown({ ...base, asked: false }), { passa: false, gioca: false, hand: true, keysStand: true });
+  });
+
+  test("both keys and the hand while the viewer is asked for a play", () => {
+    assert.deepEqual(keysShown(base), { passa: true, gioca: true, hand: true, keysStand: true });
   });
 
   test("the exchange keeps GIOCA, which confirms the give, and drops PASSA, which does nothing there", () => {
-    assert.deepEqual(keysShown({ ...base, exchangeOpen: true }), { passa: false, gioca: true, hand: true });
+    assert.deepEqual(keysShown({ ...base, exchangeOpen: true }), { passa: false, gioca: true, hand: true, keysStand: true });
   });
 
   test("under a round's result neither key does anything; under the match board the hand goes too", () => {
-    assert.deepEqual(keysShown({ ...base, roundOver: true }), { passa: false, gioca: false, hand: true });
-    assert.deepEqual(keysShown({ ...base, roundOver: true, matchOnTable: true }), { passa: false, gioca: false, hand: false });
+    assert.deepEqual(keysShown({ ...base, roundOver: true }), { passa: false, gioca: false, hand: true, keysStand: false });
+    assert.deepEqual(keysShown({ ...base, roundOver: true, matchOnTable: true }), { passa: false, gioca: false, hand: false, keysStand: false });
   });
 
   test("once the viewer is out, neither key has anything left to do", () => {
-    assert.deepEqual(keysShown({ ...base, isFinished: true }), { passa: false, gioca: false, hand: true });
+    assert.deepEqual(keysShown({ ...base, isFinished: true }), { passa: false, gioca: false, hand: true, keysStand: false });
   });
 });
 
@@ -158,30 +160,30 @@ describe("pulseRepeats", () => {
  * viewer's, still holding cards; a row with it set while the round is over or dealing is
  * left out, since the chip and the screen reader then read it as false.
  *
- * [roundOver, matchOver, dealing, viewerOnMove, exchangeChip, chip, spoken, lit, a11y]
+ * [roundOver, matchOver, dealing, viewerOnMove, exchange, spoken, a11y]
  */
 type Bit = 0 | 1;
-const TURN_TABLE: [Bit, Bit, Bit, Bit, Bit, string, string, Bit, string][] = [
-  [0, 0, 0, 0, 0, "gameShared.turnOf(Ana)", "gameTable.a11yTurnOf(Ana)", 0, "a11y.turnOf(Ana)"],
-  [0, 0, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 0, 0, 1, 0, "gameShared.yourTurn", "gameTable.a11yYourTurn", 1, "a11y.yourTurn"],
-  [0, 0, 0, 1, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 0, 1, 0, 0, "gameShared.dealing", "gameTable.a11yDealing", 0, "a11y.dealing"],
-  [0, 0, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.dealing"],
-  [0, 1, 0, 0, 0, "gameShared.turnOf(Ana)", "gameTable.a11yTurnOf(Ana)", 0, "a11y.turnOf(Ana)"],
-  [0, 1, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 1, 0, 1, 0, "gameShared.yourTurn", "gameTable.a11yYourTurn", 1, "a11y.yourTurn"],
-  [0, 1, 0, 1, 1, "CHIP", "CHIP", 1, "a11y.give(L)"],
-  [0, 1, 1, 0, 0, "gameShared.dealing", "gameTable.a11yDealing", 0, "a11y.dealing"],
-  [0, 1, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.dealing"],
-  [1, 0, 0, 0, 0, "gameShared.roundOver", "gameTable.a11yRoundOver", 0, "a11y.roundOver"],
-  [1, 0, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.roundOver"],
-  [1, 0, 1, 0, 0, "gameShared.roundOver", "gameTable.a11yRoundOver", 0, "a11y.roundOver"],
-  [1, 0, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.roundOver"],
-  [1, 1, 0, 0, 0, "gameShared.matchOver", "gameTable.a11yMatchOver", 0, "a11y.matchOver"],
-  [1, 1, 0, 0, 1, "CHIP", "CHIP", 1, "a11y.matchOver"],
-  [1, 1, 1, 0, 0, "gameShared.matchOver", "gameTable.a11yMatchOver", 0, "a11y.matchOver"],
-  [1, 1, 1, 0, 1, "CHIP", "CHIP", 1, "a11y.matchOver"],
+const TURN_TABLE: [Bit, Bit, Bit, Bit, Bit, string, string][] = [
+  [0, 0, 0, 0, 0, "gameTable.a11yTurnOf(Ana)", "a11y.turnOf(Ana)"],
+  [0, 0, 0, 0, 1, "EXCHANGE", "a11y.give(L)"],
+  [0, 0, 0, 1, 0, "gameTable.a11yYourTurn", "a11y.yourTurn"],
+  [0, 0, 0, 1, 1, "EXCHANGE", "a11y.give(L)"],
+  [0, 0, 1, 0, 0, "gameTable.a11yDealing", "a11y.dealing"],
+  [0, 0, 1, 0, 1, "EXCHANGE", "a11y.dealing"],
+  [0, 1, 0, 0, 0, "gameTable.a11yTurnOf(Ana)", "a11y.turnOf(Ana)"],
+  [0, 1, 0, 0, 1, "EXCHANGE", "a11y.give(L)"],
+  [0, 1, 0, 1, 0, "gameTable.a11yYourTurn", "a11y.yourTurn"],
+  [0, 1, 0, 1, 1, "EXCHANGE", "a11y.give(L)"],
+  [0, 1, 1, 0, 0, "gameTable.a11yDealing", "a11y.dealing"],
+  [0, 1, 1, 0, 1, "EXCHANGE", "a11y.dealing"],
+  [1, 0, 0, 0, 0, "gameTable.a11yRoundOver", "a11y.roundOver"],
+  [1, 0, 0, 0, 1, "EXCHANGE", "a11y.roundOver"],
+  [1, 0, 1, 0, 0, "gameTable.a11yRoundOver", "a11y.roundOver"],
+  [1, 0, 1, 0, 1, "EXCHANGE", "a11y.roundOver"],
+  [1, 1, 0, 0, 0, "gameTable.a11yMatchOver", "a11y.matchOver"],
+  [1, 1, 0, 0, 1, "EXCHANGE", "a11y.matchOver"],
+  [1, 1, 1, 0, 0, "gameTable.a11yMatchOver", "a11y.matchOver"],
+  [1, 1, 1, 0, 1, "EXCHANGE", "a11y.matchOver"],
 ];
 
 /**
@@ -242,7 +244,7 @@ describe("the turn chip and its clocks", () => {
     assert.equal(new Set(clockRows.map((r) => JSON.stringify(r))).size, 128);
   });
 
-  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, , , , a11y] of TURN_TABLE) {
+  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, , a11y] of TURN_TABLE) {
     test(`a11y for ${[roundOver, matchOver, dealing, viewerOnMove, exchange].join("")}`, () => {
       const said = describeTableForA11y(
         {
@@ -270,7 +272,7 @@ describe("the turn chip and its clocks", () => {
     matchOver: false,
     dealing: false,
     shownTurnIsMine: false,
-    exchange: { chip: null, choiceOpen: false, viewerIsWinner: false, open: false, winnerSeat: null },
+    exchange: { spoken: null, open: false, winnerSeat: null },
     isMyTurn: false,
     isFinished: false,
     isNewTrick: false,
@@ -282,7 +284,11 @@ describe("the turn chip and its clocks", () => {
     t: fakeT,
   };
 
-  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, chip, spoken, lit] of TURN_TABLE) {
+  test("an exchange with nothing to draw is still told to a reader", () => {
+    assert.deepEqual(turnPresentation({ ...base, exchange: { spoken: "EXCHANGE", open: true, winnerSeat: 0 } }).chip, { spoken: "EXCHANGE" });
+  });
+
+  for (const [roundOver, matchOver, dealing, viewerOnMove, exchange, spoken] of TURN_TABLE) {
     test(`chip for ${[roundOver, matchOver, dealing, viewerOnMove, exchange].join("")}`, () => {
       const shown = turnPresentation({
         ...base,
@@ -290,24 +296,17 @@ describe("the turn chip and its clocks", () => {
         matchOver: matchOver === 1,
         dealing: dealing === 1,
         shownTurnIsMine: viewerOnMove === 1,
-        exchange: exchange ? { chip: "CHIP", choiceOpen: true, viewerIsWinner: true, open: true, winnerSeat: null } : base.exchange,
+        exchange: exchange ? { spoken: "EXCHANGE", open: true, winnerSeat: null } : base.exchange,
       }).chip;
-      assert.deepEqual(shown, { text: chip, spoken, lit: lit === 1 });
+      assert.deepEqual(shown, { spoken });
     });
   }
 
   test("a viewer gone out keeps the turn until the table hands it on, with no count, and the count is drawn while the deal flies", () => {
     const out = turnPresentation({ ...base, shownTurnIsMine: true, isFinished: true });
-    assert.deepEqual([out.chip.text, out.chip.lit, out.clock.revealed], ["gameShared.yourTurn", true, false]);
+    assert.deepEqual([out.chip.spoken, out.clock.revealed], ["gameTable.a11yYourTurn", false]);
     const dealing = turnPresentation({ ...base, shownTurnIsMine: true, dealing: true });
-    assert.deepEqual([dealing.chip.text, dealing.chip.lit, dealing.clock.revealed], ["gameShared.dealing", false, true]);
-  });
-
-  test("an exchange chip lights only for the winner whose choice is open", () => {
-    for (const [choiceOpen, viewerIsWinner] of [[false, true], [true, false], [false, false]]) {
-      const shown = turnPresentation({ ...base, shownTurnIsMine: true, exchange: { chip: "CHIP", choiceOpen, viewerIsWinner, open: true, winnerSeat: null } });
-      assert.equal(shown.chip.lit, false);
-    }
+    assert.deepEqual([dealing.chip.spoken, dealing.clock.revealed], ["gameTable.a11yDealing", true]);
   });
 
   test("both timer questions", () => {
@@ -388,7 +387,7 @@ describe("the turn chip and its clocks", () => {
     assert.deepEqual([answer.clock.active, answer.window.running, answer.window.onExpire], [true, true, onExpire]);
   });
 
-  test("the next-round vote takes the chip's countdown, which nothing holds and nothing expires", () => {
+  test("the next-round vote takes the one countdown, which nothing holds and nothing expires", () => {
     const onExpire = () => {};
     const shown = turnPresentation({
       ...base,
@@ -420,29 +419,6 @@ describe("the turn chip and its clocks", () => {
         assert.equal(shown.clock.active, TURN_POLICY[table][action].timed, `${table} ${action}`);
       }
     }
-  });
-
-  test("the keys count down only the viewer's own deadline: never a seat's, an untimed lead's or a vote's", () => {
-    const mine = { ...base, shownTurnIsMine: true, isMyTurn: true, timer: { seconds: 30, table: "offline" as const } };
-    assert.equal(turnPresentation(mine).keyClock, true, "a timed follow");
-    assert.equal(turnPresentation({ ...mine, isNewTrick: true }).keyClock, false, "an offline lead has no deadline");
-    assert.equal(turnPresentation({ ...mine, shownTurnIsMine: false, isMyTurn: false, shownTurnSeat: 1 }).keyClock, false, "a seat's turn");
-    assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).clock.active, true, "the floor: a vote runs the chip");
-    assert.equal(turnPresentation({ ...mine, vote: { seconds: 10, resetKey: "v", voted: false } }).keyClock, false, "a vote");
-    assert.equal(turnPresentation({ ...mine, timer: undefined }).keyClock, false, "no clock at all");
-  });
-
-  test("the chip draws the seconds only where the keys do not: one count on screen at a time", () => {
-    const mine = { ...base, shownTurnIsMine: true, isMyTurn: true, timer: { seconds: 30, table: "offline" as const } };
-    const urgent = urgentThresholdSeconds(30);
-    const chip = (p: ReturnType<typeof turnPresentation>, left: number) => chipDrawsSeconds({ revealed: p.clock.revealed, keyClock: p.keyClock }, left, 30);
-    assert.deepEqual([keyClockShows(urgent * 1000, 30), keyClockShows(urgent * 1000 + 1, 30)], [true, false]);
-    const keyed = turnPresentation(mine);
-    assert.deepEqual([keyed.keyClock, chip(keyed, urgent + 1), chip(keyed, urgent)], [true, true, false], "the chip counts until the keys' ring shows");
-    const vote = turnPresentation({ ...mine, roundOver: true, vote: { seconds: 10, resetKey: "v", voted: false } });
-    assert.deepEqual([vote.keyClock, chip(vote, 1)], [false, true]);
-    const seat = turnPresentation({ ...mine, shownTurnIsMine: false, isMyTurn: false, shownTurnSeat: 1 });
-    assert.equal(chip(seat, 30), false, "a seat's turn draws no count in the chip");
   });
 
   test("the give row is the policy's too: offline it has no deadline, online it has one the chip counts down", () => {

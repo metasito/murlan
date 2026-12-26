@@ -78,7 +78,9 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
   test is where you find out.
 - **`locales/en.ts`, `it.ts` and `sq.ts`** back every `t()` call (components/CLAUDE.md's
   translation-coverage rule); `DEFAULT_LOCALE` and every fallback in `lib/i18n.ts` resolve to
-  English.
+  English. `shared/catalogs.ts` holds all three; on web `metro.config.js` answers with
+  `shared/catalogs.web.ts`, which has English and downloads another when it is chosen, so a client
+  reads a string through `translate` and never through `catalogs`.
 
 ## 2. Data flow
 
@@ -249,7 +251,7 @@ Each was proposed for consolidation, researched and refused; read the entry befo
   finding and was reviewed separately on 2026-09-10: the blocks rhyme but differ in the busy flag
   they set, the success action they take (`setStep`, `router.replace`, `refreshUser`, a cache
   invalidation, a notification) and the surface the error lands on, so a shared hook would take
-  five callbacks and save nothing. `app/auth.tsx` and `app/recover.tsx` additionally carry #897's
+  five callbacks and save nothing. `app/auth.tsx` and `components/screens/RecoverScreen.tsx` additionally carry #897's
   enumeration-safety behaviour on their success paths, which must survive any change to them.
 
 - **The online table's surface** — the fields a screen reads from `OnlineGameContext`, exposed

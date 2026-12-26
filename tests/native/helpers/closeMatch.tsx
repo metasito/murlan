@@ -7,10 +7,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GameTable } from '@/components/GameTable';
 import type { Combination, GameState, Player } from '@/lib/game/gameEngine';
 import * as feedback from '@/lib/device/feedback';
-import * as particles from '@/components/table/particles';
-import * as coneRain from '@/components/table/coneRain';
-import * as impact from '@/components/impact';
-import { lampControls, type Pool } from '@/components/table/lampRig';
 import { bootFeedback, haptics, settle } from './feedback';
 import { card, PAIR } from './landing';
 import { aThreePlayed } from '../../support/game';
@@ -84,28 +80,20 @@ export const table = (c: Case, over: boolean, decided = over) => {
 };
 
 export async function closeMatch(c: Case) {
-  const target = jest.spyOn(lampControls, 'setTarget');
   const r = await render(table(c, false));
   await settle(2000);
   await bootFeedback();
-  const motes = jest.spyOn(particles, 'roundMotes');
-  const rain = jest.spyOn(coneRain, 'startRain');
-  const trauma = jest.spyOn(impact, 'traumaFor');
-  const level = jest.spyOn(lampControls, 'hold');
   const sent = jest.spyOn(feedback, 'event');
-  const aimBefore = target.mock.calls.at(-1)?.[1] as Pool | undefined;
-  target.mockClear();
   const tapsBefore = haptics().length;
   await act(async () => r.rerender(table(c, true)));
   await act(async () => {
     jest.advanceTimersByTime(16);
   });
-  const motesBeforeLanding = motes.mock.calls.length;
   await settle(1500);
   const momentsOf = (kind: string) => sent.mock.calls.flatMap(([ms, at]) => ms.filter((m) => m.kind === kind).map((m) => ({ m, at: at! })));
   const stingMoments = momentsOf('matchOver');
   return {
-    r, motes, rain, trauma, target, level, aimBefore, motesBeforeLanding,
+    r,
     landed: momentsOf('landing')[0]?.at,
     stings: stingMoments.map(({ at }) => at),
     stingOutcomes: stingMoments.map(({ m }) => (m.kind === 'matchOver' ? m.outcome : undefined)),

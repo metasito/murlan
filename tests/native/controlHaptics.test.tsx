@@ -4,10 +4,10 @@ import { Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { IconButton } from '@/components/IconButton';
 import { MenuButton } from '@/components/MenuButton';
-import { SegmentedControl } from '@/components/SegmentedControl';
-import { SettingsRow } from '@/components/SettingsRow';
+import { Track } from '@/components/parts/Track';
 import { Toggle } from '@/components/Toggle';
 import { RailKnob } from '@/components/table/chrome';
+import { SheetSwitch } from '@/components/table/settingsSheet';
 import { SettingsProvider, useSettings } from '@/context/SettingsContext';
 import { hapticsEnabled } from '@/lib/device/feedback';
 import { bootFeedback, haptics } from './helpers/feedback';
@@ -22,7 +22,7 @@ function HapticsSwitch() {
 
 function HapticsRow() {
   const { hapticsEnabled: on, setHapticsEnabled } = useSettings();
-  return <SettingsRow icon="eye-outline" label="x" onPress={() => setHapticsEnabled(!on)} checked={on} />;
+  return <SheetSwitch scale={1} icon="eye-outline" label="x" a11yHint="y" onChange={setHapticsEnabled} on={on} />;
 }
 
 describe('a control answers its own press', () => {
@@ -34,10 +34,10 @@ describe('a control answers its own press', () => {
     ['a MenuButton whose outcome answers', <MenuButton key="k" label="x" onPress={noop} haptic={null} />, []],
     ['a disabled MenuButton', <MenuButton key="k" label="x" onPress={noop} disabled />, []],
     ['IconButton', <IconButton key="k" name="close-outline" label="x" onPress={noop} />, ['impactLight']],
-    ['RailKnob', <RailKnob key="k" a11yLabel="x" size={44} onPress={noop}><Text>k</Text></RailKnob>, ['impactLight']],
+    ['RailKnob', <RailKnob key="k" a11yLabel="x" size={44} scale={1} onPress={noop}><Text>k</Text></RailKnob>, ['impactLight']],
     ['Toggle', <Toggle key="k" value={false} onValueChange={noop} a11yLabel="x" />, ['selection']],
-    ['SettingsRow', <SettingsRow key="k" icon="eye-outline" label="x" onPress={noop} checked />, ['selection']],
-    ['SegmentedControl', <SegmentedControl key="k" segments={[{ key: 'a', label: 'x' }]} selected="a" onSelect={noop} />, ['selection']],
+    ['SheetSwitch', <SheetSwitch key="k" scale={1} icon="eye-outline" label="x" a11yHint="y" onChange={noop} on />, ['selection']],
+    ['Track', <Track key="k" options={[{ value: 'a', label: 'x' }]} value="a" onChange={noop} />, ['selection']],
   ] as const)('%s', async (_, control, felt) => {
     const r = await render(control as React.ReactElement);
     await press('x');

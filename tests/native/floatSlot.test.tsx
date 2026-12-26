@@ -9,6 +9,8 @@ import { en } from '@/locales/en';
 import { FloatSlot, type Float } from '@/components/table/notices/floats';
 import { NoticeText, TableNotice } from '@/components/table/TableNotice';
 import { noticeRise, noticeTiming } from '@/components/table/noticeModel';
+import { createSelectionStore } from '@/components/table/selection';
+import { refusalMs } from '@/components/table/floatModel';
 import { useTableFloat } from '@/components/table/useTableFloat';
 import type { NotificationData } from '@/context/NotificationContext';
 import { GameTable } from '@/components/GameTable';
@@ -21,9 +23,10 @@ const AT = { x: 200, y: 100 };
 const { enter, exit } = Motion.mark;
 const hold = Hold.mark;
 
-const BESIDE = { giocaTopFromBottom: 60, left: 0, right: 0, mirrored: false };
+const REFUSAL = { x: 460, y: 48, w: 236, h: 90 };
+const CHOICE = createSelectionStore();
 const BETWEEN = { x: 60, y: 240, w: 700, h: 400 };
-const slot = (float: Float | null) => <FloatSlot float={float} at={AT} beside={BESIDE} between={BETWEEN} scale={1} veiled={false} />;
+const slot = (float: Float | null) => <FloatSlot float={float} at={AT} refusal={REFUSAL} choice={CHOICE} between={BETWEEN} scale={1} veiled={false} />;
 const drawn = () => {
   const style = getAnimatedStyle(screen.getByTestId(PLATE, hidden)) as { opacity?: number; transform?: Record<string, number>[] };
   return { opacity: style.opacity, rise: style.transform?.find((t) => 'translateY' in t)?.translateY };
@@ -66,7 +69,7 @@ describe('the float slot', () => {
     const note = { type: 'game_info' as const, title: 'While you were away', hold: 4000 };
     const gone = jest.fn();
     const r = await render(
-      <FloatSlot float={{ id: 1, kind: 'note', text: '+3 pts', live: true, note }} at={AT} beside={BESIDE} between={BETWEEN} onNoteGone={gone} scale={1} veiled={false} />
+      <FloatSlot float={{ id: 1, kind: 'note', text: '+3 pts', live: true, note }} at={AT} refusal={REFUSAL} choice={CHOICE} between={BETWEEN} onNoteGone={gone} scale={1} veiled={false} />
     );
     // `getAnimatedStyle` walks every style value and trips on the undefined `height` of a plate sized by `minHeight`.
     const opacity = () => (screen.getByTestId('notice-tableNote', hidden).props.jestAnimatedStyle as { value: { opacity?: number } }).value.opacity;
@@ -116,7 +119,7 @@ describe('the float slot', () => {
     expect(drawn().opacity).toBe(1);
     expect(liveRegion().props.accessibilityLabel).toBe('');
 
-    await r.rerender(<FloatSlot float={quiet} at={AT} beside={BESIDE} between={BETWEEN} scale={1} veiled />);
+    await r.rerender(<FloatSlot float={quiet} at={AT} refusal={REFUSAL} choice={CHOICE} between={BETWEEN} scale={1} veiled />);
     await r.rerender(slot(quiet));
     await advance(16);
     expect(liveRegion().props.accessibilityLabel).toBe('');
@@ -131,6 +134,37 @@ describe('the float slot', () => {
     expect(liveRegion().props.accessibilityLabel).toBe('');
     await advance(16);
     expect(liveRegion().props.accessibilityLabel).toBe('carta troppo bassa');
+    await r.unmount();
+  });
+
+  it('a refusal is read for as long as its words take, and goes the moment the choice is another', async () => {
+    const said = jest.fn();
+    const choice = createSelectionStore({ mode: 'play', ids: ['a'], held: ['a', 'b'] });
+    const text = 'Play the same type of combination, or pass';
+    const refused = <FloatSlot float={{ id: 1, kind: 'reject', text, live: true }} at={AT} refusal={REFUSAL} choice={choice} between={BETWEEN} onSaid={said} scale={1} veiled={false} />;
+    const r = await render(refused);
+    await advance(enter + refusalMs(text) - 32);
+    await act(async () => choice.set({ ...choice.get() }));
+    expect(said).not.toHaveBeenCalled();
+    await advance(exit + 64);
+    expect(said).toHaveBeenCalledTimes(1);
+    await r.unmount();
+
+    said.mockClear();
+    const again = await render(refused);
+    await advance(enter + 16);
+    await act(async () => choice.set({ ...choice.get(), ids: ['a', 'b'] }));
+    expect(said).toHaveBeenCalledTimes(1);
+    await again.rerender(<FloatSlot float={{ id: 1, kind: 'reject', text, live: true, over: true }} at={AT} refusal={REFUSAL} choice={choice} between={BETWEEN} onSaid={said} scale={1} veiled={false} />);
+    expect(screen.queryByTestId('notice-rejectFloat', hidden)).toBeNull();
+    await again.unmount();
+  });
+
+  it('a refusal with no place on the cloth is heard and not drawn: the key says it', async () => {
+    const r = await render(<FloatSlot float={{ id: 1, kind: 'reject', text: 'Too low', live: true }} at={AT} refusal={null} choice={CHOICE} between={BETWEEN} scale={1} veiled={false} />);
+    await advance(16);
+    expect(liveRegion().props.accessibilityLabel).toBe('Too low');
+    expect(screen.queryByTestId('notice-rejectFloat', hidden)).toBeNull();
     await r.unmount();
   });
 

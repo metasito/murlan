@@ -15,16 +15,19 @@
 
 import { test, expect } from "./fixtures";
 import type { Page } from "@playwright/test";
-import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
+import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
+import { button, cutKeys, FINISHED, inEveryLanguage, laidOut, SETTLE_CEILING_MS, speak, STATS } from "./helpers/menuPlaces";
+import { windowsOf } from "./helpers/menuWindows";
+import { CARD_BACK_IDS, TABLE_FELT_IDS } from "../../lib/cosmetics.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+
+test.use({ reducedMotion: "reduce" });
 
 /** The smallest handset the layout suite claims, read rather than restated. */
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
-
-const SETTLE_CEILING_MS = 2_000;
 
 interface Screen {
   name: string;
@@ -53,7 +56,7 @@ const SCREENS: Screen[] = [
     name: "/lobby",
     pinned: "Inizia partita",
     open: async (page) => {
-      await page.getByRole("button", { name: "Gioca contro i bot" }).click();
+      await openWay(page, "Gioca contro i bot");
       await page.getByRole("button", { name: "Inizia partita" }).waitFor();
     },
   },
@@ -64,10 +67,9 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    // Its Start button is disabled until the room fills, so it reads as a wait.
-    // Fixed at the foot, and the one control this screen must not let scroll.
+    // Its Start comes with the second player; until then a line stands there, and these are the keys fixed at the foot.
     name: "/(online)/room",
-    pinned: "In attesa di giocatori",
+    pinned: "Smazzata singola: Una sola smazzata",
     open: async (page) => {
       await goToOnlineLobby(page);
       await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
@@ -163,7 +165,11 @@ async function survey(page: Page): Promise<Control[]> {
         if (p === document.body || p === document.documentElement) continue;
         const cs = getComputedStyle(p);
         const scrolls = (v: string) => v === "auto" || v === "scroll";
-        if (scrolls(cs.overflowY) || scrolls(cs.overflowX)) continue;
+        if (scrolls(cs.overflowY) || scrolls(cs.overflowX)) {
+          // What clips the scroller from outside clips its window, not what can still be scrolled into it.
+          if (p.scrollHeight > p.clientHeight + 1 && top >= p.getBoundingClientRect().bottom - 1) return { top, bottom, left, right };
+          continue;
+        }
         if (cs.overflow === "visible") continue;
         const clip = p.getBoundingClientRect();
         top = Math.max(top, clip.top);
@@ -236,22 +242,16 @@ async function survey(page: Page): Promise<Control[]> {
   }, CONTROL_SELECTOR);
 }
 
-test.describe(`every control is reachable on an ${SMALLEST.name}`, () => {
-  for (const screen of SCREENS) {
-    test(`${screen.name} — nothing is stranded below the fold`, async ({ page, baseURL }) => {
-      test.setTimeout(120_000);
-      await page.setViewportSize({ width: SMALLEST.width, height: SMALLEST.height });
-      await openApp(page, baseURL!);
-      await registerNewAccount(page, uniqueUsername("fit"));
+test(`every control is reachable on an ${SMALLEST.name}: nothing is stranded below the fold of a menu screen`, async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: SMALLEST.width, height: SMALLEST.height });
+  await openApp(page, baseURL!);
+  await registerNewAccount(page, uniqueUsername("fit"));
+  for (const [i, screen] of SCREENS.entries()) {
+    await test.step(screen.name, async () => {
+      if (i > 0) await page.goto("/");
       await screen.open(page);
       await settled(page, SETTLE_CEILING_MS);
-
-      // The ticket's own first finding: the capture the original report linked
-      // was never in the repo, so the measurement had no artefact behind it.
-      await test.info().attach(`${screen.name.replace(/\W+/g, "-")}__se-landscape.png`, {
-        body: await page.screenshot(),
-        contentType: "image/png",
-      });
 
       const controls = await survey(page);
       expect(controls.length, `${screen.name} rendered no controls at all`).toBeGreaterThan(0);
@@ -263,7 +263,7 @@ test.describe(`every control is reachable on an ${SMALLEST.name}`, () => {
       const stranded = controls.filter((c) => !c.reachable);
       expect(
         stranded.map(where),
-        `${SMALLEST.width}x${SMALLEST.height} — these cannot be reached by scrolling, so ` +
+        `${screen.name} at ${SMALLEST.width}x${SMALLEST.height} — these cannot be reached by scrolling, so ` +
           `the player can never operate them. ${context}`
       ).toEqual([]);
 
@@ -281,43 +281,152 @@ test.describe(`every control is reachable on an ${SMALLEST.name}`, () => {
   }
 });
 
-const FINISHED = {
-  id: "h1", userId: "me", finishedAt: "2026-01-01T00:00:00.000Z", gameMode: "free_for_all", placement: 1, playerCount: 4, points: 3,
-  opponents: [], participants: [{ name: "Ana", bot: false }], replayId: null, ratingDelta: null, abandoned: false,
-};
-const STATS = {
-  userId: "me", roundsPlayed: 12, roundsWon: 5, matchesWon: 2, currentStreak: 1, bestStreak: 3, dailyStreak: 2, bombsPlayed: 4,
-  updatedAt: "2026-01-01T00:00:00.000Z",
-};
-
 test("/profile's stats fill their grid and a played round names its mode whole, in Albanian", async ({ page, baseURL }) => {
   test.setTimeout(120_000);
   await openApp(page, baseURL!);
   await registerNewAccount(page, uniqueUsername("stats"));
   await page.route(/\/api\/stats\/(me|history)(\?|$)/, (route) =>
-    route.fulfill({ json: route.request().url().includes("history") ? [FINISHED] : STATS })
+    route.fulfill({ json: route.request().url().includes("history") ? [{ ...FINISHED, gameMode: "teams" }] : STATS })
   );
   await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, "sq"]);
   const failures: string[] = [];
-  for (const { width, height } of [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }]) {
-    await page.setViewportSize({ width, height });
-    await page.goto("/profile");
-    const grid = page.getByTestId("profile-stats");
-    await grid.waitFor();
+  const SIZES = [{ width: 320, height: 568 }, { width: 375, height: 667 }, { width: 874, height: 402 }, { width: 1440, height: 900 }];
+  await page.goto("/profile?view=numbers");
+  const grid = page.getByTestId("profile-stats");
+  await grid.waitFor();
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
     await settled(page, SETTLE_CEILING_MS);
-    const { edge, rights } = await grid.evaluate((el) => {
+    const { edge, rights, tiles } = await grid.evaluate((el) => {
       const rows: Record<number, number> = {};
       for (const tile of el.children) {
         const r = tile.getBoundingClientRect();
         rows[Math.round(r.top)] = Math.max(rows[Math.round(r.top)] ?? 0, Math.round(r.right));
       }
-      return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows) };
+      return { edge: Math.round(el.getBoundingClientRect().right), rights: Object.values(rows), tiles: el.children.length };
     });
-    expect(rights.length, `${width}: more than one row`).toBeGreaterThan(1);
-    if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${width}: rows end at ${rights}, the grid at ${edge}`);
-
-    const { text, shown, needed } = await page.getByTestId("history-mode").first().evaluate((el) => ({ text: el.textContent, shown: [el.clientWidth, el.clientHeight], needed: [el.scrollWidth, el.scrollHeight] }));
-    if (needed.some((size, i) => size > shown[i]! + 1)) failures.push(`${width}: "${text}" needs ${needed}px and has ${shown}`);
+    expect(tiles, `${size.width}: every number has its tile`).toBeGreaterThan(3);
+    if (rights.some((right) => Math.abs(right - edge) > 2)) failures.push(`${size.width}: rows end at ${rights}, the grid at ${edge}`);
+  }
+  await page.goto("/history");
+  const played = page.getByTestId("history-mode").first();
+  await played.waitFor();
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await settled(page, SETTLE_CEILING_MS);
+    const { text, shown, needed } = await played.evaluate((el) => ({ text: el.textContent, shown: [el.clientWidth, el.clientHeight], needed: [el.scrollWidth, el.scrollHeight] }));
+    if (needed.some((need, i) => need > shown[i]! + 1)) failures.push(`${size.width}: "${text}" needs ${needed}px and has ${shown}`);
   }
   expect(failures).toEqual([]);
 });
+
+/** An account that has done nothing yet, whom one friend waits for. */
+const NOTHING: [RegExp, unknown][] = [
+  [/\/api\/friends\/requests/, [{ id: "q1", userId: "u9", username: "Teuta", createdAt: "2026-01-01T00:00:00.000Z" }]],
+  [/\/api\/ratings\/me/, { rating: 1000, rounds: 0, provisional: true, season: "2026-12" }],
+  [/\/api\/stats\/me/, { ...STATS, roundsPlayed: 0, roundsWon: 0, matchesWon: 0, currentStreak: 0, bestStreak: 0, dailyStreak: 0, bombsPlayed: 0 }],
+  [/\/api\/(friends|blocks|ratings|stats)/, []],
+];
+
+test("no key is cut where a screen has nothing yet, or only a message", async ({ browser, baseURL }) => {
+  test.setTimeout(240_000);
+  await inEveryLanguage(browser, baseURL!, ["a message", "nothing yet"], async (page, locale, say, part) => {
+    const failures: string[] = [];
+    const look = async (state: string, whole: string[], goesOn = false) => {
+      await settled(page, SETTLE_CEILING_MS);
+      for (const size of windowsOf(locale).filter(({ width, height }) => width > height)) {
+        await page.setViewportSize(size);
+        await laidOut(page);
+        failures.push(...(await cutKeys(page, whole, goesOn)).map((told) => `${state} ${size.width}x${size.height}: ${told}`));
+      }
+    };
+    if (part === "a message") {
+      await speak(page, locale);
+      await page.goto("/auth");
+      await page.getByRole("tab", { name: say("auth.tabRegister") }).click();
+      const name = uniqueUsername("cut");
+      await page.getByLabel(say("auth.usernameLabel"), { exact: true }).fill(name);
+      await page.getByLabel(say("auth.emailLabel"), { exact: true }).fill(`${name}@example.test`);
+      await page.getByLabel(say("auth.passwordLabel"), { exact: true }).fill("e2e-test-pw");
+      await page.getByRole("button", { name: say("auth.tabRegister"), exact: true }).click();
+      await page.waitForURL(/\/verify-email/);
+      await page.route(/\/api\/auth\/resend-verification/, (route) => route.fulfill({ json: { ok: true } }));
+      await button(page, say("verifyEmail.resend")).click();
+      await page.getByText(say("verifyEmail.resendSent").split("{{email}}")[0].trim()).first().waitFor();
+      await look("a new code sent", [say("verifyEmail.submit"), say("verifyEmail.resend")]);
+      await page.route(/\/api\/auth\/verify-email/, (route) => route.fulfill({ json: { ok: true } }));
+      await page.getByLabel(say("verifyEmail.codeA11yLabel"), { exact: true }).fill("123456");
+      await page.getByRole("button", { name: say("verifyEmail.submit"), exact: true }).click();
+      await page.getByRole("button", { name: say("verifyEmail.done"), exact: true }).waitFor();
+      await look("verified", [say("verifyEmail.done")]);
+      await page.goBack();
+      await page.getByRole("button", { name: say("auth.checkEmailContinue"), exact: true }).waitFor();
+      await look("check your email", [say("auth.checkEmailContinue")]);
+      return failures;
+    }
+
+    await registerNewAccount(page, uniqueUsername("cut"));
+    await speak(page, locale);
+    await page.route(/\/api\//, (route) => {
+      const hit = route.request().method() === "GET" && NOTHING.find(([url]) => url.test(route.request().url()));
+      return hit ? route.fulfill({ json: hit[1] }) : route.continue();
+    });
+    for (const [path, whole] of [
+      ["/profile", [say("quickmatch.title")]],
+      ["/history", [say("quickmatch.title")]],
+      ["/leaderboard", [say("quickmatch.title")]],
+      ["/friends", (["friends.acceptRequestA11yLabel", "friends.declineRequestA11yLabel"] as const).map((key) => say(key).replace("{{username}}", "Teuta"))],
+    ] as const) {
+      await page.goto(path);
+      await page.getByRole("button", { name: whole[0], exact: true }).first().waitFor();
+      await look(path, [...whole], path === "/friends");
+    }
+    await page.goto("/leaderboard");
+    await page.getByRole("tab", { name: say("ladder.scopeFriends") }).click();
+    await page.getByRole("button", { name: say("ladder.friendsEmptyAction"), exact: true }).waitFor();
+    await look("/leaderboard, friends", [say("ladder.friendsEmptyAction")]);
+    return failures;
+  });
+});
+
+test("a cloth's sample, a back to choose and a phone's table behind them are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
+  // The app picks its copies by the screen's density, so each is a screen of that density.
+  for (const [density, windows] of [[3, [[568, 320], [844, 390], [390, 844]]], [2, [[1180, 820], [820, 1180], [1376, 1032], [1032, 1376]]]] as const) {
+    const context = await browser.newContext({ deviceScaleFactor: density, locale: "it-IT" });
+    const page = await context.newPage();
+    await openApp(page, baseURL!);
+    await page.goto("/profile");
+    for (const [width, height] of windows) await drawnFromEnough(page, width, height, density);
+    await context.close();
+  }
+});
+
+async function drawnFromEnough(page: Page, width: number, height: number, density: number): Promise<void> {
+  // Its own width and not its box's: a card lies turned.
+  const pictures = () =>
+    // The table behind the page has no copy fine enough for a 13-inch iPad yet (docs/research/2026-12-25-picture-resolution/REPORT.md).
+    page.locator(`${density === 3 ? '[data-testid="look-cloth"] [data-testid="table-picture"], ' : ""}[data-testid="look-sample"], :is([data-testid="profile-look"], [data-testid="look-table"]) [data-testid="card-box-back"]`).evaluateAll((all) => {
+      const larger = (el: Element | null): number => {
+        if (!el) return 1;
+        const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
+        return Math.hypot(a, b) * larger(el.parentElement);
+      };
+      return all.map((el) => ({
+        of: (el as HTMLElement).dataset.testid,
+        has: el.querySelector("img")?.naturalWidth ?? 0,
+        w: (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el),
+      }));
+    });
+  await page.setViewportSize({ width, height });
+  await page.getByTestId("look-sample").first().waitFor();
+  await settled(page, SETTLE_CEILING_MS);
+  const drawn = await pictures();
+  const many = (of: string) => drawn.filter((picture) => picture.of === of).length;
+  expect(many("look-sample"), `${width}: samples`).toBeGreaterThan(TABLE_FELT_IDS.length);
+  if (density === 3) expect(many("table-picture"), `${width}: the table`).toBeGreaterThan(0);
+  expect(many("card-box-back"), `${width}: every back, and the chosen one again`).toBe(CARD_BACK_IDS.length + 1);
+  // A sharp one may still be on its way.
+  await expect
+    .poll(async () => (await pictures()).filter(({ has, w }) => has < w * density).map(({ of, has, w }) => `${of} is ${has} wide and drawn over ${Math.round(w * density)}`), { message: `${width}x${height}` })
+    .toEqual([]);
+}

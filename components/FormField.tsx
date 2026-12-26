@@ -1,14 +1,23 @@
-import React, { ReactNode, useState } from "react";
-import { View, Text, StyleSheet, Platform } from "react-native";
+import React, { createContext, type ReactNode, type Ref, use, useEffect, useState } from "react";
+import { View, Text, StyleSheet, Platform, Pressable, TextInput, type TextInputInstance, type TextInputProps } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { InlineError } from "@/components/InlineError";
-import { MenuButton } from "@/components/MenuButton";
-import { a11yHidden } from "@/lib/a11y";
-import { Colors, Font, FontSize, IconSize, Radius, Spacing, Type } from "@/lib/theme";
+import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { fitSize } from "@/components/nameFit";
+import { useShake } from "@/components/parts/useShake";
+import { useOnSlab } from "@/components/Panel";
+import { a11yHidden, a11yState } from "@/lib/a11y";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { useFontScale } from "@/lib/device/orientation";
+import { useOwnedValue } from "@/lib/motion";
+import { uiFeedback } from "@/lib/device/feedback";
+import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, Motion, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
-const BODY_LINE_H = FontSize.sm * 1.4;
+const LABEL_H = 18;
+/** What the field under it is called, for the input to say in its own middle while it is empty. */
+const Label = createContext<string | undefined>(undefined);
 
 /**
  * The labelled input row every account screen is built out of. `children` is
@@ -16,43 +25,141 @@ const BODY_LINE_H = FontSize.sm * 1.4;
  * carry more than the input — a reveal-password toggle, an `useA11yHint`
  * node — and those sit inside the same bordered box.
  *
- * Style the field itself with `fieldStyles.input`: the input is the row's
- * whole box, glyph column and edges included, so a tap anywhere on the row
- * lands in it. A trailing control after it overlaps its right padding.
+ * The field itself is a `FieldInput`, or without a label a `TextInput` in `fieldStyles.input`: the input
+ * is the row's whole box, glyph column and edges included, so a tap anywhere on the row lands in it. A trailing control after it overlaps its right padding.
  */
 export function FormField({
   label,
   icon,
   hint,
   error,
+  refused: marked,
+  errorTestID,
   children,
 }: {
-  label: string;
+  /** Omitted where the heading over the field already says it. */
+  label?: string;
   icon: IconName;
   /** The field's rule, stated up front; `error` takes its place. */
   hint?: string;
+  /** Empty: marked, and the sentence stands under another. */
   error?: string;
+  /** The same, where the page itself says why. */
+  refused?: string;
+  errorTestID?: string;
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
+  const refused = marked ?? error;
+  const text = useFontScale();
+  const no = useShake(refused);
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.row, !!error && styles.rowRefused, focused && styles.rowFocused]} {...focusWithin(setFocused)}>
-        {children}
+      <Animated.View testID="field-row" style={[styles.row, { minHeight: label ? fieldH(text) : FIELD_H }, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
+        <Label value={label}>{children}</Label>
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
-      </View>
-      {error ? <FieldError text={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+        {refused !== undefined ? <View testID="field-refused" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.refused]} /> : null}
+      </Animated.View>
+      {error ? <FieldError text={error} testID={errorTestID} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** The input of a labelled field: its label stands where the words will, and goes over them once there are any or it is typed in. */
+export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
+  const label = use(Label);
+  const reduceMotion = usePrefersReducedMotion();
+  const text = useFontScale();
+  const [typing, setTyping] = useState(false);
+  const over = typing || value !== "";
+  const up = useOwnedValue(over ? 1 : 0);
+  useEffect(() => {
+    const to = over ? 1 : 0;
+    if (up.get() !== to) up.set(reduceMotion ? to : withTiming(to, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }));
+  }, [over, reduceMotion, up]);
+  const down = (fieldH(text) - LABEL_H * text) / 2 - LABEL_TOP;
+  const moved = useAnimatedStyle(() => {
+    const at = up.get();
+    return { transform: [{ translateY: (1 - at) * down }, ...evenly(1 + (1 - at) * (AT_REST - 1))] };
+  });
+  return (
+    <>
+      <TextInput
+        placeholderTextColor={Colors.textMuted}
+        {...input}
+        ref={ref}
+        value={value}
+        placeholder={typing ? placeholder : undefined}
+        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, style]}
+        onFocus={(e) => {
+          setTyping(true);
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setTyping(false);
+          onBlur?.(e);
+        }}
+      />
+      <Animated.View testID="field-label" style={[styles.label, moved]} {...a11yHidden()}>
+        <Text style={styles.labelWords} numberOfLines={1}>{label}</Text>
+      </Animated.View>
+    </>
+  );
+}
+
+/** An address is set smaller before any of it goes out of sight; past that its end stands there, until it is typed in. */
+export function EmailInput({ value, style, ref, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
+  const [w, setW] = useState(0);
+  const [typing, setTyping] = useState(false);
+  const text = useFontScale();
+  const room = (w - TEXT_INSET - Spacing.wide) / text;
+  const size = typing || w === 0 ? EMAIL.full : fitSize(value.length, room, EMAIL);
+  const cut = !typing && w > 0 && value.length * EMAIL.letter * size > room;
+  return (
+    <>
+      <FieldInput
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="email-address"
+        {...input}
+        ref={ref}
+        value={value}
+        style={[{ fontSize: size }, cut && styles.under]}
+        onLayout={(e) => setW(e.nativeEvent.layout.width)}
+        onFocus={(e) => {
+          setTyping(true);
+          input.onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          setTyping(false);
+          input.onBlur?.(e);
+        }}
+      />
+      {cut && (
+        <View pointerEvents="none" style={[styles.end, { top: LABEL_TOP + LABEL_H * text }]} {...a11yHidden()}>
+          <Text style={[styles.endWords, { fontSize: size }]}>{value}</Text>
+        </View>
+      )}
+    </>
+  );
+}
+
+/** The fields of a form, one under the other, or `across` two to a line where the window is low. */
+export function FormRow({ across = false, children }: { across?: boolean; children: ReactNode }) {
+  return (
+    <View style={across ? styles.across : styles.down}>
+      {React.Children.map(children, (field) => field && <View style={across && styles.share}>{field}</View>)}
     </View>
   );
 }
 
 /** Why the server refused the field above it. */
 export function FieldError({ text, testID = "field-error" }: { text: string; testID?: string }) {
+  const onSlab = useOnSlab();
   return (
-    <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
+    <Text style={[styles.error, !onSlab && styles.onWall]} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
       {text}
     </Text>
   );
@@ -66,31 +173,10 @@ function focusWithin(set: (focused: boolean) => void) {
 }
 
 /**
- * A sentence about what just happened, announced rather than landed on — so
- * it is a live region and never `accessible`, which would make it a leaf
- * with no label of its own to speak.
- */
-export function FormNotice({ tone, text }: { tone: "error" | "success"; text: string }) {
-  if (tone === "error") return <InlineError message={text} testID="form-error" />;
-  return (
-    <View style={styles.notice} accessibilityLiveRegion="polite">
-      <Ionicons name="checkmark-circle-outline" size={IconSize.s} color={Colors.success} {...a11yHidden()} />
-      <Text style={styles.noticeText}>{text}</Text>
-    </View>
-  );
-}
-
-/**
  * The quiet way out of a form: a detour (forgot password, already have a
- * code, the legal pages), never the form's own action, which is the gold
- * MenuButton above it.
+ * code), never the form's own action, which is the gold key over it.
  */
-export function FormLink({
-  label,
-  onPress,
-  disabled = false,
-  busyLabel,
-}: {
+export function FormLink({ label, onPress, disabled = false, busyLabel }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -98,23 +184,39 @@ export function FormLink({
   busyLabel?: string;
 }) {
   return (
-    <View style={styles.link}>
-      <MenuButton
-        label={busyLabel ?? label}
-        accessibilityLabel={label}
-        onPress={onPress}
-        disabled={disabled}
-        busy={!!busyLabel}
-        variant="ghost"
-        fullWidth={false}
-      />
-    </View>
+    <Pressable
+      onPress={() => {
+        uiFeedback("light");
+        onPress();
+      }}
+      disabled={disabled}
+      accessibilityLabel={label}
+      {...a11yState({ role: "button", disabled, busy: !!busyLabel })}
+      style={pressDim(styles.link)}
+    >
+      <Text style={styles.linkWords} {...a11yHidden()}>{busyLabel ?? label}</Text>
+    </Pressable>
   );
 }
 
+/** Less than half, for the gap between two; one left over takes the whole line. */
+const TWO_ACROSS = "42%";
 /** One step above the touch floor: a form row is typed into, not just tapped. */
 const FIELD_H = 52;
+const TYPED_LEADING = 1.3;
+const LABEL_TOP = 5;
+/** As high as the label over a line of what is typed, both as large as the player's text. */
+const fieldH = (text: number) => FIELD_H + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
+const wordsTop = (text: number) => LABEL_TOP + LABEL_H * text - Spacing.xs;
+/** How much larger the label is in the empty field, as large as what is typed there. */
+const AT_REST = FontSize.md / FontSize.sm;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
+
+/** Of the field, so that the label larger still ends in it. */
+const LABEL_MOST = "68%";
+
+/** A letter of an address is about this much of its size wide. */
+const EMAIL = { letter: 0.56, least: 13, full: FontSize.md };
 
 export const fieldStyles = StyleSheet.create({
   input: {
@@ -129,34 +231,31 @@ export const fieldStyles = StyleSheet.create({
     color: Colors.text,
     ...(Platform.OS === "web" ? ({ outlineStyle: "none" } as object) : null),
   },
-  body: { ...Type.body, lineHeight: BODY_LINE_H },
 });
 
 const styles = StyleSheet.create({
   field: { gap: Spacing.slim },
-  label: { ...Type.label, color: Colors.textSecondary, paddingLeft: Spacing.xxs },
+  across: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", gap: Spacing.sm },
+  down: { gap: Spacing.sm },
+  share: { flexGrow: 1, flexBasis: TWO_ACROSS },
+  label: { position: "absolute", left: TEXT_INSET, top: LABEL_TOP, maxWidth: LABEL_MOST, pointerEvents: "none", transformOrigin: "left center" },
+  labelWords: { fontFamily: Font.small, fontSize: FontSize.sm, lineHeight: LABEL_H, color: Colors.textMuted },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: Colors.bgCard,
+    ...Surface.sunk,
     borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.borderStrong,
-    minHeight: FIELD_H,
   },
-  rowFocused: { borderColor: Colors.focusRing, outlineColor: Colors.focusRing, outlineWidth: 1, outlineStyle: "solid" },
-  rowRefused: { borderColor: Colors.dangerDim },
-  hint: { ...Type.caption, paddingHorizontal: Spacing.xxs },
-  error: { ...Type.caption, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
+  rowFocused: { outlineColor: Colors.focusRing, outlineWidth: 2, outlineStyle: "solid" },
+  refused: { borderRadius: Radius.md, boxShadow: EnamelEdge.refused },
+  under: { color: "transparent" },
+  end: { position: "absolute", left: TEXT_INSET, right: Spacing.wide, bottom: Spacing.xs, overflow: "hidden", justifyContent: "center" },
+  // Wider than any address, so that it never breaks, and held at its end.
+  endWords: { position: "absolute", right: 0, width: 2000, textAlign: "right", fontFamily: Font.text, color: Colors.text },
+  hint: { ...Type.body, color: Menu.line, paddingHorizontal: Spacing.xxs },
+  error: { ...Type.body, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
+  onWall: { color: Menu.words },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
-  link: { alignSelf: "center" },
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    borderRadius: Radius.sm,
-    padding: Spacing.cosy,
-    backgroundColor: Colors.successMuted,
-  },
-  noticeText: { fontFamily: Font.text, fontSize: FontSize.sm, flex: 1, color: Colors.success },
+  link: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, alignSelf: "center", justifyContent: "center", paddingHorizontal: Spacing.sm },
+  linkWords: { fontFamily: Font.title, fontSize: FontSize.md, textAlign: "center", textDecorationLine: "underline", color: Menu.words },
 });

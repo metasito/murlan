@@ -9,7 +9,6 @@ import { DEFAULT_MUSIC_VOLUME, migrateAudio, withVolume, type AudioLevel } from 
 import { isOfflineClock, type OfflineClock } from "@/lib/game/turnSchedule";
 import {
   DEFAULT_CARD_BACK,
-  DEFAULT_TABLE_FELT,
   isCardBackId,
   isTableFeltId,
   setCosmetics,
@@ -30,7 +29,8 @@ interface Settings {
   screenShake: boolean;
   motion: MotionPreference;
   cardBack: CardBackId;
-  tableFelt: TableFeltId;
+  /** Null follows the mode. */
+  cloth: TableFeltId | null;
   /** PASSA and GIOCA swap sides, for a left thumb. */
   playOnLeft: boolean;
   focusMode: boolean;
@@ -52,7 +52,7 @@ interface SettingsContextValue extends Settings {
   setScreenShake: (v: boolean) => void;
   setMotion: (v: MotionPreference) => void;
   setCardBack: (v: CardBackId) => void;
-  setTableFelt: (v: TableFeltId) => void;
+  setCloth: (v: TableFeltId | null) => void;
 }
 
 const DEFAULT_SOUND_VOLUME = 1;
@@ -66,7 +66,7 @@ const defaults: Settings = {
   screenShake: true,
   motion: "system",
   cardBack: DEFAULT_CARD_BACK,
-  tableFelt: DEFAULT_TABLE_FELT,
+  cloth: null,
   playOnLeft: false,
   focusMode: false,
   offlineClock: "standard",
@@ -95,6 +95,16 @@ const withMusic = (s: Settings, l: AudioLevel): Settings => ({
 });
 
 /**
+ * Older builds wrote `tableFelt` on every install, chosen or not: their default under that name is
+ * no sign of a choice, any other cloth is one.
+ */
+const UNCHOSEN_TABLE_FELT: TableFeltId = "verde";
+function storedCloth(v: Record<string, unknown>): TableFeltId | null {
+  if ("cloth" in v) return isTableFeltId(v.cloth) ? v.cloth : null;
+  return isTableFeltId(v.tableFelt) && v.tableFelt !== UNCHOSEN_TABLE_FELT ? v.tableFelt : null;
+}
+
+/**
  * A stored value written by an older build can be any shape at all, and a bad
  * one here is silent: a string volume mutes the game, an unknown motion value
  * freezes every animation. Each field is validated rather than spread in.
@@ -105,7 +115,7 @@ function parseStored(v: Record<string, unknown>): Partial<Settings> {
   if (typeof v.screenShake === "boolean") out.screenShake = v.screenShake;
   if (isMotionPreference(v.motion)) out.motion = v.motion;
   if (isCardBackId(v.cardBack)) out.cardBack = v.cardBack;
-  if (isTableFeltId(v.tableFelt)) out.tableFelt = v.tableFelt;
+  out.cloth = storedCloth(v);
   if (typeof v.playOnLeft === "boolean") out.playOnLeft = v.playOnLeft;
   if (typeof v.focusMode === "boolean") out.focusMode = v.focusMode;
   if (isOfflineClock(v.offlineClock)) out.offlineClock = v.offlineClock;
@@ -155,8 +165,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, [settings.screenShake]);
 
   useEffect(() => {
-    setCosmetics(settings.cardBack, settings.tableFelt);
-  }, [settings.cardBack, settings.tableFelt]);
+    setCosmetics(settings.cardBack, settings.cloth);
+  }, [settings.cardBack, settings.cloth]);
 
   useEffect(() => {
     setTableChoices({ playOnLeft: settings.playOnLeft, focusMode: settings.focusMode, offlineClock: settings.offlineClock, fourColourSuits: settings.fourColourSuits });
@@ -179,8 +189,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setSettings((s) => ({ ...s, motion: v })), []);
   const setCardBack = useCallback((v: CardBackId) =>
     setSettings((s) => ({ ...s, cardBack: v })), []);
-  const setTableFelt = useCallback((v: TableFeltId) =>
-    setSettings((s) => ({ ...s, tableFelt: v })), []);
+  const setCloth = useCallback((v: TableFeltId | null) =>
+    setSettings((s) => ({ ...s, cloth: v })), []);
   const setPlayOnLeft = useCallback((v: boolean) =>
     setSettings((s) => ({ ...s, playOnLeft: v })), []);
   const setFocusMode = useCallback((v: boolean) =>
@@ -203,7 +213,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setScreenShake,
       setMotion,
       setCardBack,
-      setTableFelt,
+      setCloth,
     }),
     [
       settings,
@@ -217,7 +227,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setScreenShake,
       setMotion,
       setCardBack,
-      setTableFelt,
+      setCloth,
     ]
   );
 

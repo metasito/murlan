@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 
 import { MenuButton } from '@/components/MenuButton';
-import { Colors } from '@/lib/theme';
+import { Enamel, Font } from '@/lib/theme';
 
 async function renderedStyles(variant: 'primary' | 'secondary' | 'danger' | 'ghost') {
   const view = await render(<MenuButton label="Gioca" variant={variant} onPress={() => {}} />);
@@ -20,27 +20,19 @@ async function renderedStyles(variant: 'primary' | 'secondary' | 'danger' | 'gho
   return styles;
 }
 
+const SIDE = { primary: Enamel.gold.side, secondary: Enamel.slab.side, danger: Enamel.red.side, ghost: Enamel.slab.side };
+
 // iOS reads `overflow: hidden` as masksToBounds, and a masked layer casts no shadow.
-describe('MenuButton casts its shadow from a view that does not clip', () => {
-  it.each(['primary', 'secondary', 'danger'] as const)('%s', async (variant) => {
+describe('MenuButton stands on an edge of its own', () => {
+  it.each(['primary', 'secondary', 'danger', 'ghost'] as const)('%s', async (variant) => {
     const styles = await renderedStyles(variant);
-    const clipped = styles.filter((s) => s.overflow === 'hidden');
-    expect(clipped).not.toHaveLength(0);
-    expect(clipped.every((s) => s.boxShadow === undefined)).toBe(true);
-    expect(styles.some((s) => s.boxShadow !== undefined && s.overflow !== 'hidden')).toBe(true);
+    expect(styles.filter((s) => s.overflow === 'hidden')).toEqual([]);
+    expect(styles.filter((s) => s.backgroundColor === SIDE[variant])).toHaveLength(1);
   });
 });
 
-describe('the ghost tier is a text link', () => {
-  it('casts no shadow', async () => {
-    const styles = await renderedStyles('ghost');
-    expect(styles.length).toBeGreaterThan(2);
-    expect(styles.filter((s) => s.boxShadow !== undefined || s.shadowOpacity !== undefined)).toEqual([]);
-  });
-
-  it('is gold Inter 600', async () => {
-    const styles = await renderedStyles('ghost');
-    const label = styles.find((s) => typeof s.fontFamily === 'string');
-    expect(label).toMatchObject({ fontFamily: 'Inter_600SemiBold', color: Colors.accentText });
-  });
+it('the ghost tier is a black key with white words', async () => {
+  const styles = await renderedStyles('ghost');
+  const label = styles.find((s) => typeof s.fontFamily === 'string');
+  expect(label).toMatchObject({ fontFamily: Font.title, color: Enamel.slab.ink });
 });

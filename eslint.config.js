@@ -127,13 +127,13 @@ module.exports = defineConfig([
           object: "router",
           property: "back",
           message:
-            "Leave through `leaveScreen` (components/ScreenHeader.tsx): a screen a link opened has no history, and a bare back does nothing there.",
+            "Leave through `leaveScreen` (lib/goHome.ts): a screen a link opened has no history, and a bare back does nothing there.",
         },
       ],
     },
   },
   {
-    files: ["components/ScreenHeader.tsx"],
+    files: ["lib/goHome.ts"],
     rules: { "no-restricted-properties": "off" },
   },
   {
@@ -198,13 +198,12 @@ module.exports = defineConfig([
     // `globals` polices render purity for the React Compiler, which never
     // compiles this suite. What it flags is a Probe assigning a hook's return
     // value to a module-scope `let` so the test body can drive it. A test that
-    // only reads that value wants `renderHook` instead; in these three the
-    // rendered consumer *is* the subject — an animated `paddingTop`, the
+    // only reads that value wants `renderHook` instead; in these two the
+    // rendered consumer *is* the subject — the
     // settings sheet's rows, the banner `<SettingsModal>` draws — and the Probe
     // is only how the hook gets driven. `tests/ui-rules/hooksLint` asks the rule which
     // files still report, so this list cannot outlive what it is for.
     files: [
-      "tests/native/bannerMakesRoom.test.tsx",
       "tests/native/gameSettingsSheetRows.test.tsx",
       "tests/native/settingsOverlay.test.tsx",
     ],

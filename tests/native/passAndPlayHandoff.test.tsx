@@ -3,11 +3,13 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { activate } from './tapHelpers';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { Card, GameState } from '@/lib/game/gameEngine';
 import { useGameTable } from '@/context/GameContext';
 import { aThreePlayed, state } from '../support/game';
+import { setWindow } from './harness/env';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
 jest.mock('expo-router', () => ({
@@ -41,6 +43,8 @@ import GameScreen from '@/app/game';
 import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
 import { cardSpokenName } from '@/lib/cardNames';
 import { t, tn } from '@/lib/i18n';
+import { Motion } from '@/lib/theme';
+import { handTurnMs } from '@/components/table/dealPose';
 
 const HUMAN_TURN_SECONDS = offlineTurnSeconds('standard')!;
 
@@ -69,6 +73,8 @@ const cover = () => screen.queryByText(t('offlineGame.handOffTitle', { name: 'An
 const coverFor = (name: string) => screen.queryByText(t('offlineGame.handOffTitle', { name })) !== null;
 const reveal = () => act(async () => { await fireEvent.press(screen.getByTestId('confirm-accept')); });
 const wait = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+/** The cover has faded off the table. */
+const gone = () => wait(Motion.duration.notice + 50);
 const clockAt = (left: number) =>
   screen.queryByLabelText(`${t('gameTable.a11yYourTurn')} ${tn('gameTable.a11ySecondsLeft', left)}`) !== null;
 const turnOfRound = (table: GameState, seat: number, over: Partial<GameState> = {}): GameState => ({ ...table, currentTurnIndex: seat, ...over });
@@ -87,15 +93,52 @@ describe('pass and play', () => {
     for (const c of [SEAT0_LEAD, SEAT0_REST, SEAT1_CARD]) expect(inHand(c)).toBe(false);
 
     await reveal();
+    await gone();
     expect(cover()).toBeNull();
     expect(cardShown(SEAT0_REST)).toBe(true);
     expect(inHand(SEAT1_CARD)).toBe(false);
     await view.unmount();
   });
 
+  it('deals in the sight of everybody first: whom the device goes to is asked once the cards are down', async () => {
+    const view = await mount({ ...LEADING, playedRanks: aThreePlayed().map(() => 0) });
+    expect(cover()).toBeNull();
+    for (const c of [SEAT0_LEAD, SEAT0_REST, SEAT1_CARD]) expect(inHand(c)).toBe(false);
+    for (let i = 0; i < 40 && cover() === null; i++) await wait(100);
+    expect(coverFor('Ana')).toBe(true);
+    expect(inHand(SEAT0_REST)).toBe(false);
+    await reveal();
+    expect(cardShown(SEAT0_REST)).toBe(true);
+    await view.unmount();
+  });
+
+  it('asks as large as the table round it: half as large again on a tablet as on a phone', async () => {
+    const drawn = async (width: number, height: number) => {
+      await setWindow({ width, height });
+      const view = await mount(LEADING);
+      const size = (words: string) => StyleSheet.flatten(screen.getByText(words, hideAll).props.style).fontSize;
+      const sizes = [size(t('offlineGame.handOffTitle', { name: 'Ana' })), size(t('offlineGame.handOffBody', { name: 'Ana' })), size(t('offlineGame.handOffReveal'))];
+      await view.unmount();
+      return sizes;
+    };
+    const tablet = await drawn(1180, 820);
+    const phone = await drawn(844, 390);
+    expect(tablet).toEqual(phone.map((px) => 1.5 * px));
+  });
+
+  it('turns the backs over in the hand of whoever takes the device, and leaves none behind', async () => {
+    const view = await mount(LEADING);
+    await reveal();
+    expect(screen.queryAllByTestId('hand-turning-back', hideAll)).toHaveLength(2);
+    await wait(handTurnMs(2) + 100);
+    expect(screen.queryAllByTestId('hand-turning-back', hideAll)).toHaveLength(0);
+    await view.unmount();
+  });
+
   it('hides both hands between two turns, and starts the clock only once the next player looks', async () => {
     const view = await mount(LEADING);
     await reveal();
+    await wait(400);
     await act(async () => {
       await activate(screen.getByLabelText(cardSpokenName(SEAT0_LEAD, t)));
     });
@@ -114,7 +157,7 @@ describe('pass and play', () => {
     await reveal();
     expect(cardShown(SEAT1_CARD)).toBe(true);
     expect(inHand(SEAT0_REST)).toBe(false);
-    expect(screen.getByTestId('btn-passa').props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
+    expect(screen.getByTestId('btn-passa', { includeHiddenElements: true }).props.accessibilityState).toEqual(expect.objectContaining({ disabled: false }));
     await wait(100);
     expect(clockAt(HUMAN_TURN_SECONDS)).toBe(true);
     await wait(2000);
@@ -135,6 +178,7 @@ describe('pass and play', () => {
     await reveal();
     await act(async () => view.result.current.playCards([SEAT0_LEAD.id]));
     expect(view.result.current.gameState?.currentTurnIndex).toBe(2);
+    await gone();
     expect(cover()).toBeNull();
     expect(inHand(SEAT0_REST)).toBe(true);
     expect(inHand(besi)).toBe(false);
@@ -174,6 +218,7 @@ describe('pass and play', () => {
 
     await act(async () => view.result.current.chooseExchangeCard(given.id));
     expect(view.result.current.exchangeAnnouncing).toBe(true);
+    await gone();
     expect(cover()).toBeNull();
     expect(inHand(winnerCard)).toBe(true);
     expect(inHand(loserCard)).toBe(false);

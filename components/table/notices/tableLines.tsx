@@ -1,21 +1,12 @@
 import { useTranslation } from "@/lib/i18n";
-import { NoticeGlyph, NoticeText, TableNotice } from "../TableNotice";
-
-export function WaitingLine({ scale }: { scale: number }) {
-  const { t } = useTranslation();
-  return (
-    <TableNotice kind="waitingOthers" tone="gold" scale={scale}>
-      <NoticeGlyph name="trophy" step="s" />
-      <NoticeText>{t("gameTable.waitingOthers")}</NoticeText>
-    </TableNotice>
-  );
-}
+import { NoticeIcon } from "../noticeIcon";
+import { NoticeText, TableNotice } from "../TableNotice";
 
 export function EmptyHandLine({ scale }: { scale: number }) {
   const { t } = useTranslation();
   return (
     <TableNotice kind="emptyHand" tone="gold" scale={scale}>
-      <NoticeGlyph name="checkmark-circle" step="s" />
+      <NoticeIcon name="checkmark-circle" />
       <NoticeText>{t("gameShared.emptyHand")}</NoticeText>
     </TableNotice>
   );

@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { memo, useCallback, useMemo, useState } from "react";
+import { propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { SharedValue } from "react-native-reanimated";
 import { A11yStatus } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
@@ -10,27 +11,20 @@ import { StraightHand, useHandArrival, type HandDeal } from "./hand";
 import { useReceivedMark } from "./receivedMark";
 import { HandStatus, type SettledSelection } from "./selectionLeaves";
 import { arrangedLabel } from "./spokenLabels";
+import { usePlaySubmit, type PlayActions } from "./usePlaySubmit";
 import type { TableFacts } from "@/lib/table/stagedPlay";
 import type { HandSelection } from "./useSelection";
 
-/**
- * The viewer's own row: the hand as the exchange leaves it on the table, arranged, and announced.
- * Its own module so a test mocking `StraightHand` off `./hand` still sees every render of it.
- */
-export function HandRow({
-  facts,
-  turnShown,
-  viewerSeat,
-  arrangement,
-  exchange,
-  deal,
-  geometry,
-  selection,
-  moves,
-}: {
+const NO_DROP: PlayActions = { onPlay: () => {}, onRefuse: () => {}, rejectPlay: () => {} };
+
+interface HandRowProps {
   facts: TableFacts;
   /** The turn as the table shows it, which waits out the deal. */
   turnShown: boolean;
+  /** The hand is as large as it is on the turn. */
+  handOnTurn: boolean;
+  /** The viewer has something to do with the hand (`handRaised`). */
+  lit: boolean;
   /** Null for a spectator, whose hand is backs and is nobody's to arrange. */
   viewerSeat: number | null;
   arrangement: HandOrder;
@@ -44,15 +38,39 @@ export function HandRow({
   geometry: {
     availW: number;
     roomW: number;
-    bottomPad: number;
     ceiling: number;
+    raise: number;
     scale: number;
     onOrigins: (origins: ReadonlyMap<string, CardFrom>) => void;
   };
   /** The round's latest move, for the mark on the received card. */
   moves: { seq: number; ownPlay: boolean };
   selection: { store: SettledSelection; ui: HandSelection; onActivate: (id: string) => void; onClear: () => void; onRefused?: () => void };
-}) {
+  /** Shakes the chosen cards as it shakes the key that refused them. */
+  rejectX: SharedValue<number>;
+  /** How a drag onto the table plays, and the light it is told by; absent where GIOCA is not there to be pressed. */
+  drop?: PlayActions & { facts: TableFacts; armed: SharedValue<boolean> };
+}
+
+/**
+ * The viewer's own row: the hand as the exchange leaves it on the table, arranged, and announced.
+ * Its own module so a test mocking `StraightHand` off `./hand` still sees every render of it.
+ */
+export const HandRow = memo(function HandRow({
+  facts,
+  turnShown,
+  handOnTurn,
+  lit,
+  viewerSeat,
+  arrangement,
+  exchange,
+  deal,
+  geometry,
+  selection,
+  moves,
+  rejectX,
+  drop,
+}: HandRowProps) {
   const { t } = useTranslation();
   const spectating = viewerSeat === null;
   const { arranged: shownHand, moveTo, order } = arrangement;
@@ -70,9 +88,9 @@ export function HandRow({
   // for whoever asked, so the live region below says where it went.
   const [arranged, setArranged] = useState<{ id: string; to: number } | null>(null);
   const arrange = useCallback(
-    (id: string, to: number) => {
-      moveTo(id, to);
-      setArranged({ id, to });
+    (moved: string | readonly string[], to: number) => {
+      moveTo(moved, to);
+      setArranged({ id: typeof moved === "string" ? moved : moved[0], to });
     },
     [moveTo]
   );
@@ -87,6 +105,14 @@ export function HandRow({
             t
           ),
     [arranged, shownHand, handOnTable.length, t]
+  );
+
+  const { read, submit } = usePlaySubmit({ facts: drop?.facts ?? facts, ...(drop ?? NO_DROP) });
+  const armed = drop?.armed;
+  const settled = deal.hand === undefined && !holding && exchange.giveableIds === undefined;
+  const play = useMemo(
+    () => (settled && armed !== undefined ? { legal: (ids: readonly string[]) => read(ids).playable, submit, armed } : undefined),
+    [armed, settled, read, submit]
   );
 
   return (
@@ -107,19 +133,23 @@ export function HandRow({
         availW={geometry.availW}
         roomW={geometry.roomW}
         isMyTurn={turnShown && !facts.isFinished}
+        large={handOnTurn && !facts.isFinished}
+        lit={lit}
         scale={geometry.scale}
         // Off whenever a card is held back or lent: the fan is drawn
         // without the state's hand, but `arrange` moves within it, so
         // a drop would land a slot from where the finger let go.
         onReorder={spectating || holding ? undefined : arrange}
+        play={spectating ? undefined : play}
         arrivingIndex={arrivingIndex}
         descendingId={descendingId}
         receivedId={receivedId}
         onRefused={selection.onRefused}
         markedId={markedId}
         lifted={exchange.lifted}
-        handBottomPad={geometry.bottomPad}
+        rejectX={rejectX}
         ceiling={geometry.ceiling}
+        raise={geometry.raise}
         onOrigins={geometry.onOrigins}
         // Only while the opening is still owed. Named rather than
         // counted to: Maestro's `index` sorts by position, and the
@@ -129,4 +159,4 @@ export function HandRow({
       />
     </HandStatus>
   );
-}
+}, propsEqualExcept<HandRowProps>({ exchange: shallowEqual, deal: shallowEqual, geometry: shallowEqual, moves: shallowEqual, selection: shallowEqual, drop: shallowEqual }));

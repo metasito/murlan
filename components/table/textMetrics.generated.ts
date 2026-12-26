@@ -2,883 +2,347 @@
 export const TEXT_METRICS = {
   "faces": {
     "regular": {
-      "family": "Rajdhani_600SemiBold",
+      "family": "SpecialGothic_Small",
       "upem": 1000,
-      "widestGlyph": 802,
-      "tabularDigit": 533,
+      "widestGlyph": 811,
+      "tabularDigit": 545,
       "tabularDigits": {
-        "0": 528,
-        "1": 327,
-        "2": 487,
-        "3": 504,
-        "4": 533,
-        "5": 497,
-        "6": 515,
-        "7": 412,
-        "8": 533,
-        "9": 515
+        "0": 545,
+        "1": 545,
+        "2": 545,
+        "3": 545,
+        "4": 545,
+        "5": 545,
+        "6": 545,
+        "7": 545,
+        "8": 545,
+        "9": 545
       },
       "advances": {
-        "0": 528,
-        "1": 327,
-        "2": 487,
-        "3": 504,
-        "4": 533,
-        "5": 497,
-        "6": 515,
-        "7": 412,
-        "8": 533,
-        "9": 515,
-        " ": 238,
-        "!": 238,
-        "\"": 344,
-        "#": 672,
-        "$": 518,
-        "%": 732,
-        "&": 610,
-        "'": 187,
-        "(": 297,
-        ")": 297,
-        "*": 401,
-        "+": 549,
-        ",": 199,
-        "-": 312,
-        ".": 199,
-        "/": 404,
-        ":": 199,
-        ";": 199,
-        "<": 544,
-        "=": 554,
-        ">": 554,
-        "?": 469,
-        "@": 749,
-        "A": 548,
-        "B": 552,
-        "C": 540,
-        "D": 555,
-        "E": 480,
-        "F": 454,
-        "G": 543,
-        "H": 574,
-        "I": 253,
-        "J": 513,
-        "K": 548,
-        "L": 450,
-        "M": 715,
-        "N": 583,
-        "O": 552,
-        "P": 528,
-        "Q": 564,
-        "R": 542,
-        "S": 548,
-        "T": 434,
-        "U": 557,
-        "V": 513,
-        "W": 802,
-        "X": 526,
-        "Y": 508,
-        "Z": 506,
-        "[": 309,
-        "\\": 404,
-        "]": 309,
-        "^": 494,
-        "_": 372,
-        "`": 287,
-        "a": 512,
-        "b": 518,
-        "c": 405,
-        "d": 518,
-        "e": 493,
-        "f": 335,
-        "g": 514,
-        "h": 517,
-        "i": 233,
-        "j": 233,
-        "k": 456,
-        "l": 233,
-        "m": 787,
-        "n": 517,
-        "o": 504,
-        "p": 518,
-        "q": 512,
-        "r": 335,
-        "s": 435,
-        "t": 351,
-        "u": 517,
-        "v": 448,
-        "w": 691,
-        "x": 443,
-        "y": 467,
-        "z": 432,
-        "{": 308,
-        "|": 222,
-        "}": 308,
-        "~": 549,
-        "§": 476,
-        "°": 348,
-        "·": 207,
-        "À": 547,
-        "Ç": 540,
-        "È": 480,
-        "É": 480,
-        "Ë": 480,
-        "Ì": 253,
-        "Ò": 552,
-        "×": 510,
-        "Ù": 557,
-        "à": 512,
-        "ç": 405,
-        "è": 493,
-        "é": 493,
-        "ë": 493,
-        "ì": 233,
-        "ò": 504,
-        "ù": 517,
-        "–": 400,
-        "—": 597,
-        "’": 183,
-        "•": 286,
-        "…": 601,
-        "−": 549
+        "0": 572,
+        "1": 313,
+        "2": 499,
+        "3": 525,
+        "4": 541,
+        "5": 517,
+        "6": 539,
+        "7": 451,
+        "8": 540,
+        "9": 535,
+        " ": 171,
+        "!": 228,
+        "\"": 347,
+        "#": 610,
+        "$": 501,
+        "%": 692,
+        "&": 567,
+        "'": 180,
+        "(": 266,
+        ")": 266,
+        "*": 391,
+        "+": 401,
+        ",": 209,
+        "-": 327,
+        ".": 215,
+        "/": 334,
+        ":": 223,
+        ";": 225,
+        "<": 386,
+        "=": 403,
+        ">": 386,
+        "?": 453,
+        "@": 691,
+        "A": 583,
+        "B": 555,
+        "C": 570,
+        "D": 578,
+        "E": 494,
+        "F": 459,
+        "G": 590,
+        "H": 586,
+        "I": 242,
+        "J": 361,
+        "K": 544,
+        "L": 457,
+        "M": 736,
+        "N": 573,
+        "O": 608,
+        "P": 535,
+        "Q": 610,
+        "R": 550,
+        "S": 527,
+        "T": 507,
+        "U": 569,
+        "V": 568,
+        "W": 811,
+        "X": 548,
+        "Y": 539,
+        "Z": 482,
+        "[": 272,
+        "\\": 334,
+        "]": 272,
+        "^": 420,
+        "_": 368,
+        "`": 382,
+        "a": 467,
+        "b": 508,
+        "c": 465,
+        "d": 508,
+        "e": 471,
+        "f": 317,
+        "g": 497,
+        "h": 492,
+        "i": 227,
+        "j": 227,
+        "k": 464,
+        "l": 227,
+        "m": 732,
+        "n": 492,
+        "o": 496,
+        "p": 508,
+        "q": 508,
+        "r": 349,
+        "s": 430,
+        "t": 344,
+        "u": 490,
+        "v": 472,
+        "w": 672,
+        "x": 442,
+        "y": 455,
+        "z": 410,
+        "{": 316,
+        "|": 218,
+        "}": 316,
+        "~": 417,
+        "§": 479,
+        "°": 349,
+        "·": 218,
+        "À": 583,
+        "Ç": 570,
+        "È": 494,
+        "É": 494,
+        "Ë": 494,
+        "Ì": 242,
+        "Ò": 608,
+        "×": 359,
+        "Ù": 569,
+        "à": 467,
+        "ç": 465,
+        "è": 471,
+        "é": 471,
+        "ë": 471,
+        "ì": 227,
+        "ò": 496,
+        "ù": 490,
+        "–": 467,
+        "—": 757,
+        "’": 199,
+        "•": 306,
+        "…": 685,
+        "→": 750,
+        "−": 401
       }
     },
     "bold": {
-      "family": "Rajdhani_700Bold",
+      "family": "SpecialGothic_Name",
       "upem": 1000,
-      "widestGlyph": 807,
-      "tabularDigit": 542,
+      "widestGlyph": 899,
+      "tabularDigit": 585,
       "tabularDigits": {
-        "0": 536,
-        "1": 334,
-        "2": 493,
-        "3": 509,
-        "4": 541,
-        "5": 506,
-        "6": 525,
-        "7": 431,
-        "8": 542,
-        "9": 525
+        "0": 585,
+        "1": 585,
+        "2": 585,
+        "3": 585,
+        "4": 585,
+        "5": 585,
+        "6": 585,
+        "7": 585,
+        "8": 585,
+        "9": 585
       },
       "advances": {
-        "0": 536,
-        "1": 334,
-        "2": 493,
-        "3": 509,
-        "4": 541,
-        "5": 506,
-        "6": 525,
-        "7": 431,
-        "8": 542,
-        "9": 525,
-        " ": 220,
-        "!": 238,
-        "\"": 353,
-        "#": 669,
-        "$": 527,
-        "%": 741,
-        "&": 618,
-        "'": 188,
-        "(": 306,
-        ")": 306,
-        "*": 398,
-        "+": 565,
-        ",": 204,
-        "-": 312,
-        ".": 204,
-        "/": 409,
-        ":": 204,
-        ";": 204,
-        "<": 563,
-        "=": 567,
-        ">": 567,
-        "?": 466,
-        "@": 746,
-        "A": 557,
-        "B": 555,
-        "C": 538,
-        "D": 553,
-        "E": 479,
-        "F": 450,
-        "G": 545,
-        "H": 576,
-        "I": 267,
-        "J": 521,
-        "K": 558,
-        "L": 449,
-        "M": 726,
-        "N": 585,
-        "O": 552,
-        "P": 530,
-        "Q": 569,
-        "R": 547,
-        "S": 539,
-        "T": 443,
-        "U": 560,
-        "V": 521,
-        "W": 807,
-        "X": 540,
-        "Y": 517,
-        "Z": 521,
-        "[": 323,
-        "\\": 409,
-        "]": 323,
-        "^": 511,
-        "_": 372,
-        "`": 298,
-        "a": 518,
-        "b": 526,
-        "c": 411,
-        "d": 526,
-        "e": 494,
-        "f": 354,
-        "g": 519,
-        "h": 523,
-        "i": 247,
-        "j": 247,
-        "k": 472,
-        "l": 247,
-        "m": 798,
-        "n": 523,
-        "o": 509,
-        "p": 526,
-        "q": 518,
-        "r": 349,
-        "s": 438,
-        "t": 353,
-        "u": 523,
-        "v": 468,
-        "w": 696,
-        "x": 462,
-        "y": 471,
-        "z": 449,
-        "{": 315,
-        "|": 231,
-        "}": 315,
-        "~": 565,
-        "§": 490,
-        "°": 379,
-        "·": 207,
-        "À": 556,
-        "Ç": 538,
-        "È": 479,
-        "É": 479,
-        "Ë": 479,
-        "Ì": 267,
-        "Ò": 552,
-        "×": 521,
-        "Ù": 560,
-        "à": 518,
-        "ç": 411,
-        "è": 494,
-        "é": 494,
-        "ë": 494,
-        "ì": 247,
-        "ò": 509,
-        "ù": 523,
-        "–": 395,
-        "—": 633,
-        "’": 185,
-        "•": 294,
-        "…": 607,
-        "−": 565
+        "0": 633,
+        "1": 357,
+        "2": 554,
+        "3": 584,
+        "4": 617,
+        "5": 576,
+        "6": 593,
+        "7": 503,
+        "8": 595,
+        "9": 591,
+        " ": 178,
+        "!": 256,
+        "\"": 388,
+        "#": 667,
+        "$": 565,
+        "%": 766,
+        "&": 645,
+        "'": 199,
+        "(": 298,
+        ")": 298,
+        "*": 427,
+        "+": 433,
+        ",": 249,
+        "-": 357,
+        ".": 248,
+        "/": 392,
+        ":": 257,
+        ";": 257,
+        "<": 410,
+        "=": 433,
+        ">": 410,
+        "?": 504,
+        "@": 750,
+        "A": 664,
+        "B": 621,
+        "C": 639,
+        "D": 645,
+        "E": 548,
+        "F": 506,
+        "G": 660,
+        "H": 657,
+        "I": 272,
+        "J": 400,
+        "K": 623,
+        "L": 507,
+        "M": 825,
+        "N": 649,
+        "O": 683,
+        "P": 597,
+        "Q": 684,
+        "R": 613,
+        "S": 596,
+        "T": 570,
+        "U": 628,
+        "V": 651,
+        "W": 899,
+        "X": 624,
+        "Y": 617,
+        "Z": 545,
+        "[": 303,
+        "\\": 392,
+        "]": 303,
+        "^": 472,
+        "_": 394,
+        "`": 406,
+        "a": 514,
+        "b": 562,
+        "c": 508,
+        "d": 562,
+        "e": 517,
+        "f": 358,
+        "g": 547,
+        "h": 539,
+        "i": 257,
+        "j": 257,
+        "k": 524,
+        "l": 257,
+        "m": 803,
+        "n": 539,
+        "o": 548,
+        "p": 562,
+        "q": 562,
+        "r": 394,
+        "s": 476,
+        "t": 391,
+        "u": 538,
+        "v": 525,
+        "w": 741,
+        "x": 494,
+        "y": 503,
+        "z": 459,
+        "{": 355,
+        "|": 236,
+        "}": 355,
+        "~": 459,
+        "§": 536,
+        "°": 372,
+        "·": 254,
+        "À": 664,
+        "Ç": 639,
+        "È": 548,
+        "É": 548,
+        "Ë": 548,
+        "Ì": 272,
+        "Ò": 683,
+        "×": 385,
+        "Ù": 628,
+        "à": 514,
+        "ç": 509,
+        "è": 517,
+        "é": 517,
+        "ë": 517,
+        "ì": 257,
+        "ò": 548,
+        "ù": 538,
+        "–": 505,
+        "—": 820,
+        "’": 226,
+        "•": 343,
+        "…": 784,
+        "→": 754,
+        "−": 433
       }
     }
   },
-  "fallbackEm": {
-    "U+2660": 1.05
-  },
+  "fallbackEm": {},
   "runs": {
     "it": {
-      "hudCombo": {
-        "text:gameShared.emptyTable": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5189,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.you": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 951,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.single": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 3102,
-          "chars": 7,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.pair": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2864,
-          "chars": 6,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.triple": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 1477,
-          "chars": 4,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.straight": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2233,
-          "chars": 5,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.bomb": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2906,
-          "chars": 5,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.royalStraight": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 4555,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:gameShared.comboMultiplier": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 741,
-          "chars": 2,
-          "fallback": [],
-          "slots": [
-            "count"
-          ]
-        }
-      },
-      "pileNote": {
-        "text:exchange.pileGives": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2442,
-          "chars": 7,
-          "fallback": [],
-          "slots": [
-            "from",
-            "card",
-            "to"
-          ]
-        },
-        "text:exchange.pileYouGive": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2496,
-          "chars": 7,
-          "fallback": [],
-          "slots": [
-            "card",
-            "to"
-          ]
-        },
-        "text:exchange.pileGivesYou": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2304,
-          "chars": 7,
-          "fallback": [],
-          "slots": [
-            "from",
-            "card"
-          ]
-        },
-        "text:exchange.pillNothing": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 7882,
-          "chars": 18,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchangeAnnouncement.noExchangeText": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 12796,
-          "chars": 30,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "turn": {
-        "text:gameShared.matchOver": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4747,
-          "chars": 12,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.roundOver": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5908,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.dealing": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5356,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.yourTurn": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4558,
-          "chars": 12,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.turnOf": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3534,
-          "chars": 9,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "text:exchange.chipTitle": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3507,
-          "chars": 7,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.chipOneWay": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7567,
-          "chars": 19,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "text:exchange.chipOneWayYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7628,
-          "chars": 19,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.waitingForYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5710,
-          "chars": 15,
-          "fallback": [],
-          "slots": [
-            "winner"
-          ]
-        },
-        "text:exchange.watching": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4866,
-          "chars": 13,
-          "fallback": [],
-          "slots": [
-            "winner",
-            "loser"
-          ]
-        },
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6050,
-          "chars": 14,
-          "fallback": [],
-          "slots": []
-        },
-        "text:onlineGame.connectionLost": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7719,
-          "chars": 17,
-          "fallback": [],
-          "slots": []
-        },
         "text:onlineGame.backOnline": {
-          "face": "regular",
-          "upper": false,
+          "face": "bold",
           "tabular": false,
-          "units": 6251,
+          "units": 6561,
           "chars": 15,
-          "fallback": [],
-          "slots": []
-        },
-        "text:onlineGame.reconnecting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6429,
-          "chars": 14,
           "fallback": [],
           "slots": []
         },
         "text:server.PLAYER_RECONNECTED": {
-          "face": "regular",
-          "upper": false,
+          "face": "bold",
           "tabular": false,
-          "units": 6147,
+          "units": 6303,
           "chars": 16,
           "fallback": [],
           "slots": [
             "username"
           ]
-        },
-        "key:common.retry": {
-          "face": "bold",
-          "upper": true,
-          "tabular": false,
-          "units": 3521,
-          "chars": 7,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "offline": {
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6050,
-          "chars": 14,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "whoStarts": {
-        "main:gameShared.startReasonCard": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5261,
-          "chars": 16,
-          "fallback": [],
-          "slots": [
-            "name",
-            "rank",
-            "suit"
-          ]
-        },
-        "main:gameShared.startReasonLostRound": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 12109,
-          "chars": 30,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameShared.startReasonWonNoExchange": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 14594,
-          "chars": 36,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameTable.startCardBannerSelf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5886,
-          "chars": 18,
-          "fallback": [],
-          "slots": [
-            "rank",
-            "suit"
-          ]
-        },
-        "sub:gameShared.startReasonCardSub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 11166,
-          "chars": 31,
-          "fallback": [
-            "U+2660"
-          ],
-          "slots": []
-        },
-        "sub:gameShared.startReasonOneWaySub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15896,
-          "chars": 40,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "sub:gameShared.startReasonOneWaySubYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15445,
-          "chars": 39,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8466,
-          "chars": 20,
-          "fallback": [],
-          "slots": []
-        },
-        "disc:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 966,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "leftTable": {
-        "main:onlineGame.leftTableTitle": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 12520,
-          "chars": 31,
-          "fallback": [],
-          "slots": []
-        },
-        "sub:onlineGame.leftTableBody": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 28429,
-          "chars": 69,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "roundResult": {
-        "main:gameTable.roundFinished": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4432,
-          "chars": 11,
-          "fallback": [],
-          "slots": [
-            "position"
-          ]
-        },
-        "main:result.position1": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 713,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position2": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 872,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position3": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 888,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position4": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 920,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8466,
-          "chars": 20,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameTable.roundPoints": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2146,
-          "chars": 5,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameTable.roundTotal": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2527,
-          "chars": 6,
-          "fallback": [],
-          "slots": []
         }
       },
       "passed": {
         "text:gameShared.passedLabel": {
-          "face": "bold",
-          "upper": false,
+          "face": "regular",
           "tabular": false,
-          "units": 2717,
+          "units": 2346,
           "chars": 5,
           "fallback": [],
           "slots": []
         }
       },
-      "trickWinner": {
-        "text:gameShared.you": {
-          "face": "bold",
-          "upper": false,
+      "away": {
+        "text:seat.offline": {
+          "face": "regular",
           "tabular": false,
-          "units": 966,
-          "chars": 2,
+          "units": 2659,
+          "chars": 7,
           "fallback": [],
           "slots": []
-        }
-      },
-      "reconnecting": {
-        "text:gameTable.seatReconnecting": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 7168,
-          "chars": 16,
-          "fallback": [],
-          "slots": [
-            "seconds"
-          ]
-        }
-      },
-      "vacated": {
-        "text:game.seatLeft": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2068,
-          "chars": 6,
-          "fallback": [],
-          "slots": [
-            "username"
-          ]
         }
       },
       "passFloat": {
         "text:gameShared.passedLabel": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 2724,
+          "units": 2346,
           "chars": 5,
           "fallback": [],
           "slots": []
         },
         "text:game.autoPassTitle": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 9101,
+          "units": 8436,
           "chars": 20,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.chipGive": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8101,
-          "chars": 21,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        }
-      },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15859,
-          "chars": 43,
           "fallback": [],
           "slots": []
         }
@@ -886,640 +350,69 @@ export const TEXT_METRICS = {
       "emptyHand": {
         "text:gameShared.emptyHand": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 4631,
+          "units": 4424,
           "chars": 12,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "roundVote": {
-        "text:result.nextRound": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7980,
-          "chars": 17,
-          "fallback": [],
-          "slots": []
-        },
-        "text:roundOverOverlay.nextRoundWaiting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3100,
-          "chars": 8,
-          "fallback": [],
-          "slots": [
-            "count",
-            "total"
-          ]
-        }
-      },
-      "endMatchVote": {
-        "text:game.endMatchVoteShort": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7758,
-          "chars": 18,
           "fallback": [],
           "slots": []
         }
       }
     },
     "en": {
-      "hudCombo": {
-        "text:gameShared.emptyTable": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4406,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.you": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 1529,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.single": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2569,
-          "chars": 6,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.pair": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 1644,
-          "chars": 4,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.triple": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2306,
-          "chars": 6,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.straight": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 3401,
-          "chars": 8,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.bomb": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2388,
-          "chars": 4,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.royalStraight": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 5812,
-          "chars": 14,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:gameShared.comboMultiplier": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 741,
-          "chars": 2,
-          "fallback": [],
-          "slots": [
-            "count"
-          ]
-        }
-      },
-      "pileNote": {
-        "text:exchange.pileGives": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 3908,
-          "chars": 11,
-          "fallback": [],
-          "slots": [
-            "from",
-            "card",
-            "to"
-          ]
-        },
-        "text:exchange.pileYouGive": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5019,
-          "chars": 13,
-          "fallback": [],
-          "slots": [
-            "card",
-            "to"
-          ]
-        },
-        "text:exchange.pileGivesYou": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4329,
-          "chars": 11,
-          "fallback": [],
-          "slots": [
-            "from",
-            "card"
-          ]
-        },
-        "text:exchange.pillNothing": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 7483,
-          "chars": 17,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchangeAnnouncement.noExchangeText": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 11483,
-          "chars": 26,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "turn": {
-        "text:gameShared.matchOver": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4518,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.roundOver": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4616,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.dealing": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3057,
-          "chars": 7,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.yourTurn": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3822,
-          "chars": 9,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.turnOf": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2580,
-          "chars": 7,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "text:exchange.chipTitle": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3881,
-          "chars": 8,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.chipOneWay": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6265,
-          "chars": 16,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "text:exchange.chipOneWayYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7794,
-          "chars": 19,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.waitingForYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5423,
-          "chars": 14,
-          "fallback": [],
-          "slots": [
-            "winner"
-          ]
-        },
-        "text:exchange.watching": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3935,
-          "chars": 11,
-          "fallback": [],
-          "slots": [
-            "winner",
-            "loser"
-          ]
-        },
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4615,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "text:onlineGame.connectionLost": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6342,
-          "chars": 15,
-          "fallback": [],
-          "slots": []
-        },
         "text:onlineGame.backOnline": {
-          "face": "regular",
-          "upper": false,
+          "face": "bold",
           "tabular": false,
-          "units": 4660,
+          "units": 5002,
           "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "text:onlineGame.reconnecting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6092,
-          "chars": 13,
           "fallback": [],
           "slots": []
         },
         "text:server.PLAYER_RECONNECTED": {
-          "face": "regular",
-          "upper": false,
+          "face": "bold",
           "tabular": false,
-          "units": 3234,
+          "units": 3445,
           "chars": 9,
           "fallback": [],
           "slots": [
             "username"
           ]
-        },
-        "key:common.retry": {
-          "face": "bold",
-          "upper": true,
-          "tabular": false,
-          "units": 4238,
-          "chars": 9,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "offline": {
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4615,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "whoStarts": {
-        "main:gameShared.startReasonCard": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 7557,
-          "chars": 20,
-          "fallback": [],
-          "slots": [
-            "name",
-            "rank",
-            "suit"
-          ]
-        },
-        "main:gameShared.startReasonLostRound": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9291,
-          "chars": 24,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameShared.startReasonWonNoExchange": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 11260,
-          "chars": 27,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameTable.startCardBannerSelf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9953,
-          "chars": 25,
-          "fallback": [],
-          "slots": [
-            "rank",
-            "suit"
-          ]
-        },
-        "sub:gameShared.startReasonCardSub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8528,
-          "chars": 22,
-          "fallback": [
-            "U+2660"
-          ],
-          "slots": []
-        },
-        "sub:gameShared.startReasonOneWaySub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 15451,
-          "chars": 38,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "sub:gameShared.startReasonOneWaySubYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 16980,
-          "chars": 41,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6332,
-          "chars": 15,
-          "fallback": [],
-          "slots": []
-        },
-        "disc:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1549,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "leftTable": {
-        "main:onlineGame.leftTableTitle": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9635,
-          "chars": 23,
-          "fallback": [],
-          "slots": []
-        },
-        "sub:onlineGame.leftTableBody": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 25263,
-          "chars": 62,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "roundResult": {
-        "main:gameTable.roundFinished": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5341,
-          "chars": 13,
-          "fallback": [],
-          "slots": [
-            "position"
-          ]
-        },
-        "main:result.position1": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1125,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position2": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1542,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position3": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1384,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position4": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 1417,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6332,
-          "chars": 15,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameTable.roundPoints": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2568,
-          "chars": 6,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameTable.roundTotal": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2034,
-          "chars": 5,
-          "fallback": [],
-          "slots": []
         }
       },
       "passed": {
         "text:gameShared.passedLabel": {
-          "face": "bold",
-          "upper": false,
+          "face": "regular",
           "tabular": false,
-          "units": 3197,
+          "units": 2829,
           "chars": 6,
           "fallback": [],
           "slots": []
         }
       },
-      "trickWinner": {
-        "text:gameShared.you": {
-          "face": "bold",
-          "upper": false,
+      "away": {
+        "text:seat.offline": {
+          "face": "regular",
           "tabular": false,
-          "units": 1549,
-          "chars": 3,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "reconnecting": {
-        "text:gameTable.seatReconnecting": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 6819,
-          "chars": 15,
-          "fallback": [],
-          "slots": [
-            "seconds"
-          ]
-        }
-      },
-      "vacated": {
-        "text:game.seatLeft": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2283,
+          "units": 2659,
           "chars": 7,
           "fallback": [],
-          "slots": [
-            "username"
-          ]
+          "slots": []
         }
       },
       "passFloat": {
         "text:gameShared.passedLabel": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 3207,
+          "units": 2829,
           "chars": 6,
           "fallback": [],
           "slots": []
         },
         "text:game.autoPassTitle": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 4132,
-          "chars": 9,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.chipGive": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6200,
-          "chars": 17,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        }
-      },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 14238,
-          "chars": 35,
+          "units": 7734,
+          "chars": 20,
           "fallback": [],
           "slots": []
         }
@@ -1527,640 +420,69 @@ export const TEXT_METRICS = {
       "emptyHand": {
         "text:gameShared.emptyHand": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 4975,
+          "units": 4722,
           "chars": 10,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "roundVote": {
-        "text:result.nextRound": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4499,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "text:roundOverOverlay.nextRoundWaiting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2967,
-          "chars": 7,
-          "fallback": [],
-          "slots": [
-            "count",
-            "total"
-          ]
-        }
-      },
-      "endMatchVote": {
-        "text:game.endMatchVoteShort": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4720,
-          "chars": 11,
           "fallback": [],
           "slots": []
         }
       }
     },
     "sq": {
-      "hudCombo": {
-        "text:gameShared.emptyTable": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5586,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.you": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 667,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.single": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 4172,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.pair": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2479,
-          "chars": 5,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.triple": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 2741,
-          "chars": 6,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.straight": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 3040,
-          "chars": 7,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.bomb": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 3727,
-          "chars": 8,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:term.combo.royalStraight": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 7975,
-          "chars": 18,
-          "fallback": [],
-          "slots": []
-        },
-        "strong:gameShared.comboMultiplier": {
-          "face": "bold",
-          "upper": false,
-          "tabular": true,
-          "units": 741,
-          "chars": 2,
-          "fallback": [],
-          "slots": [
-            "count"
-          ]
-        }
-      },
-      "pileNote": {
-        "text:exchange.pileGives": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2394,
-          "chars": 8,
-          "fallback": [],
-          "slots": [
-            "from",
-            "card",
-            "to"
-          ]
-        },
-        "text:exchange.pileYouGive": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 3084,
-          "chars": 10,
-          "fallback": [],
-          "slots": [
-            "card",
-            "to"
-          ]
-        },
-        "text:exchange.pileGivesYou": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 2774,
-          "chars": 8,
-          "fallback": [],
-          "slots": [
-            "from",
-            "card"
-          ]
-        },
-        "text:exchange.pillNothing": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 6410,
-          "chars": 16,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchangeAnnouncement.noExchangeText": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 10228,
-          "chars": 23,
-          "fallback": [],
-          "slots": []
-        }
-      },
       "turn": {
-        "text:gameShared.matchOver": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6418,
-          "chars": 14,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.roundOver": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5966,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.dealing": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5038,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.yourTurn": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4420,
-          "chars": 10,
-          "fallback": [],
-          "slots": []
-        },
-        "text:gameShared.turnOf": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3570,
-          "chars": 8,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "text:exchange.chipTitle": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4339,
-          "chars": 8,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.chipOneWay": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6283,
-          "chars": 17,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "text:exchange.chipOneWayYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 6365,
-          "chars": 16,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.waitingForYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5585,
-          "chars": 14,
-          "fallback": [],
-          "slots": [
-            "winner"
-          ]
-        },
-        "text:exchange.watching": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4767,
-          "chars": 12,
-          "fallback": [],
-          "slots": [
-            "winner",
-            "loser"
-          ]
-        },
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4568,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        },
-        "text:onlineGame.connectionLost": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5795,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
         "text:onlineGame.backOnline": {
-          "face": "regular",
-          "upper": false,
+          "face": "bold",
           "tabular": false,
-          "units": 5296,
+          "units": 5614,
           "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:onlineGame.reconnecting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4784,
-          "chars": 12,
           "fallback": [],
           "slots": []
         },
         "text:server.PLAYER_RECONNECTED": {
-          "face": "regular",
-          "upper": false,
+          "face": "bold",
           "tabular": false,
-          "units": 3476,
+          "units": 3578,
           "chars": 9,
           "fallback": [],
           "slots": [
             "username"
           ]
-        },
-        "key:common.retry": {
-          "face": "bold",
-          "upper": true,
-          "tabular": false,
-          "units": 5869,
-          "chars": 12,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "offline": {
-        "text:offlineBanner.text": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 4568,
-          "chars": 11,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "whoStarts": {
-        "main:gameShared.startReasonCard": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4392,
-          "chars": 13,
-          "fallback": [],
-          "slots": [
-            "name",
-            "rank",
-            "suit"
-          ]
-        },
-        "main:gameShared.startReasonLostRound": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9228,
-          "chars": 23,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameShared.startReasonWonNoExchange": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 11284,
-          "chars": 29,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "main:gameTable.startCardBannerSelf": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5064,
-          "chars": 15,
-          "fallback": [],
-          "slots": [
-            "rank",
-            "suit"
-          ]
-        },
-        "sub:gameShared.startReasonCardSub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5366,
-          "chars": 14,
-          "fallback": [
-            "U+2660"
-          ],
-          "slots": []
-        },
-        "sub:gameShared.startReasonOneWaySub": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 17000,
-          "chars": 43,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        },
-        "sub:gameShared.startReasonOneWaySubYou": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 17316,
-          "chars": 44,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8507,
-          "chars": 20,
-          "fallback": [],
-          "slots": []
-        },
-        "disc:gameShared.you": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 690,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "leftTable": {
-        "main:onlineGame.leftTableTitle": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9727,
-          "chars": 25,
-          "fallback": [],
-          "slots": []
-        },
-        "sub:onlineGame.leftTableBody": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 23288,
-          "chars": 56,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "roundResult": {
-        "main:gameTable.roundFinished": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 9228,
-          "chars": 21,
-          "fallback": [],
-          "slots": [
-            "position"
-          ]
-        },
-        "main:result.position1": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 713,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position2": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 872,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position3": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 888,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "main:result.position4": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 920,
-          "chars": 2,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameShared.startReasonDismiss": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8507,
-          "chars": 20,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameTable.roundPoints": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 1710,
-          "chars": 4,
-          "fallback": [],
-          "slots": []
-        },
-        "hint:gameTable.roundTotal": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 3038,
-          "chars": 8,
-          "fallback": [],
-          "slots": []
         }
       },
       "passed": {
         "text:gameShared.passedLabel": {
-          "face": "bold",
-          "upper": false,
+          "face": "regular",
           "tabular": false,
-          "units": 2383,
+          "units": 1953,
           "chars": 5,
           "fallback": [],
           "slots": []
         }
       },
-      "trickWinner": {
-        "text:gameShared.you": {
-          "face": "bold",
-          "upper": false,
+      "away": {
+        "text:seat.offline": {
+          "face": "regular",
           "tabular": false,
-          "units": 690,
-          "chars": 2,
+          "units": 3313,
+          "chars": 9,
           "fallback": [],
           "slots": []
-        }
-      },
-      "reconnecting": {
-        "text:gameTable.seatReconnecting": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 5510,
-          "chars": 14,
-          "fallback": [],
-          "slots": [
-            "seconds"
-          ]
-        }
-      },
-      "vacated": {
-        "text:game.seatLeft": {
-          "face": "bold",
-          "upper": false,
-          "tabular": false,
-          "units": 4252,
-          "chars": 11,
-          "fallback": [],
-          "slots": [
-            "username"
-          ]
         }
       },
       "passFloat": {
         "text:gameShared.passedLabel": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 2351,
+          "units": 1953,
           "chars": 5,
           "fallback": [],
           "slots": []
         },
         "text:game.autoPassTitle": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 6774,
-          "chars": 15,
-          "fallback": [],
-          "slots": []
-        },
-        "text:exchange.chipGive": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 7995,
-          "chars": 21,
-          "fallback": [],
-          "slots": [
-            "name"
-          ]
-        }
-      },
-      "waitingOthers": {
-        "text:gameTable.waitingOthers": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 16364,
-          "chars": 42,
+          "units": 7433,
+          "chars": 18,
           "fallback": [],
           "slots": []
         }
@@ -2168,44 +490,9 @@ export const TEXT_METRICS = {
       "emptyHand": {
         "text:gameShared.emptyHand": {
           "face": "regular",
-          "upper": false,
           "tabular": false,
-          "units": 6428,
+          "units": 6061,
           "chars": 14,
-          "fallback": [],
-          "slots": []
-        }
-      },
-      "roundVote": {
-        "text:result.nextRound": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 5333,
-          "chars": 13,
-          "fallback": [],
-          "slots": []
-        },
-        "text:roundOverOverlay.nextRoundWaiting": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 2252,
-          "chars": 6,
-          "fallback": [],
-          "slots": [
-            "count",
-            "total"
-          ]
-        }
-      },
-      "endMatchVote": {
-        "text:game.endMatchVoteShort": {
-          "face": "regular",
-          "upper": false,
-          "tabular": false,
-          "units": 8697,
-          "chars": 20,
           "fallback": [],
           "slots": []
         }
@@ -2213,82 +500,13 @@ export const TEXT_METRICS = {
     }
   },
   "dynamic": {
-    "hudCombo": {
-      "text": {
-        "face": "regular",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "maxWidth": 88,
-          "lines": 1,
-          "on": "run"
-        }
-      }
-    },
-    "turn": {
-      "strong": {
-        "face": "bold",
-        "upper": false,
-        "tabular": true,
-        "bound": {
-          "chars": 2
-        }
-      }
-    },
-    "whoStarts": {
-      "name": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "chars": 30
-        }
-      },
-      "initial": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "chars": 1
-        }
-      },
-      "tile": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "chars": 2
-        }
-      }
-    },
-    "roundResult": {
-      "strong": {
-        "face": "bold",
-        "upper": false,
-        "tabular": true,
-        "bound": {
-          "chars": 3
-        }
-      }
-    },
-    "trickWinner": {
-      "text": {
-        "face": "bold",
-        "upper": false,
-        "tabular": false,
-        "bound": {
-          "chars": 30
-        }
-      }
-    },
     "rejectFloat": {
       "text": {
         "face": "regular",
-        "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 252.2388059701493,
-          "lines": 2,
+          "maxWidth": 291.044776119403,
+          "lines": 5,
           "on": "plate"
         }
       }
@@ -2296,10 +514,9 @@ export const TEXT_METRICS = {
     "errorToast": {
       "text": {
         "face": "regular",
-        "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 407.4626865671642,
+          "maxWidth": 465.6716417910448,
           "lines": 1,
           "on": "plate"
         }
@@ -2308,20 +525,18 @@ export const TEXT_METRICS = {
     "tableNote": {
       "text": {
         "face": "regular",
-        "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 407.4626865671642,
+          "maxWidth": 465.6716417910448,
           "lines": 2,
           "on": "plate"
         }
       },
       "strong": {
         "face": "bold",
-        "upper": false,
         "tabular": true,
         "bound": {
-          "maxWidth": 407.4626865671642,
+          "maxWidth": 465.6716417910448,
           "lines": 2,
           "on": "plate"
         }
@@ -2330,42 +545,20 @@ export const TEXT_METRICS = {
     "tableNoteRow": {
       "text": {
         "face": "regular",
-        "upper": false,
         "tabular": false,
         "bound": {
-          "maxWidth": 814.9253731343284,
+          "maxWidth": 931.3432835820896,
           "lines": 1,
           "on": "plate"
         }
       },
       "strong": {
         "face": "bold",
-        "upper": false,
         "tabular": true,
         "bound": {
-          "maxWidth": 814.9253731343284,
+          "maxWidth": 931.3432835820896,
           "lines": 1,
           "on": "plate"
-        }
-      }
-    },
-    "endMatchVote": {
-      "badge": {
-        "face": "bold",
-        "upper": false,
-        "tabular": true,
-        "bound": {
-          "chars": 3
-        }
-      }
-    },
-    "roundVote": {
-      "badge": {
-        "face": "bold",
-        "upper": false,
-        "tabular": true,
-        "bound": {
-          "chars": 3
         }
       }
     }

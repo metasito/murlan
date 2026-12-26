@@ -1,27 +1,38 @@
-// The bar every menu screen opens with: a way back, a centred title, and
-// whatever that screen puts on the right.
-//
-// The title is centred by balancing the back control with a spacer, both at
-// the TOUCH_TARGET_MIN width the control itself takes.
-import React from "react";
+import React, { useState } from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { router } from "expo-router";
-import { IconButton } from "@/components/IconButton";
-import { Colors, FontSize, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN, Tracking, Type } from "@/lib/theme";
+import Animated from "react-native-reanimated";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { HomeMode } from "@/components/homeMenuModel";
+import { SlabKey } from "@/components/parts/Slab";
+import { a11yHidden } from "@/lib/a11y";
+import { useNamePlace } from "@/components/bannerPlace";
+import { ModeObject } from "@/components/ModeObject";
+import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
+import { fitSize, stepDown } from "@/components/nameFit";
+import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
+import { useFontScale } from "@/lib/device/orientation";
+import { Enamel, Font, FontSize, IconSize, Menu, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { leaveScreen } from "@/lib/goHome";
+import { useInFront } from "@/lib/useInFront";
 import { useTranslation } from "@/lib/i18n";
 
-/** A typed URL or an opened link can start the stack here, with nothing under it. */
-export function leaveScreen() {
-  if (router.canGoBack()) router.back();
-  else router.replace("/");
-}
+const OBJECT = 36;
+/** Of the title's size, where it has a line under it. */
+const OVER_LINE = 0.82;
+/** The screen's views, beside the title: as wide as this, or this share of the page. */
+const TABS = { w: 320, share: 0.56 };
+/** A letter's share of its size, in the title's wide face. */
+const LETTER = 0.62;
 
+/** The row every menu screen opens with: a way back, the title in home's own face, and whatever that screen puts on the right. */
 export function ScreenHeader({
   title,
   onBack,
   right,
+  tabs,
   backLabel,
-  subtitle,
+  subtitle: under,
+  object,
 }: {
   /** Omitted where the body below already names the screen. */
   title?: string;
@@ -29,28 +40,60 @@ export function ScreenHeader({
   subtitle?: React.ReactNode;
   /** Defaults to going back. Pass one where leaving needs a confirmation. */
   onBack?: () => void;
-  /** Sits opposite the back control; the spacer that centres the title if absent. */
+  /** Sits at the far end of the row. */
   right?: React.ReactNode;
+  /** The track that turns to another view of this screen: at the far end of the row, or upright in a row of its own. */
+  tabs?: React.ReactNode;
   backLabel?: string;
+  /** The way to play this screen belongs to, shown by its thing beside the title. */
+  object?: HomeMode;
 }) {
   const { t } = useTranslation();
-  return (
-    <View style={styles.bar} testID="screen-header">
-      <IconButton
-        name="chevron-back-outline"
-        label={backLabel ?? t("common.back")}
-        onPress={onBack ?? leaveScreen}
-      />
-      <View style={styles.titleBlock}>
+  const page = usePage();
+  const { lying, across, head } = page;
+  const inFront = useInFront();
+  // What lasts is said in the row itself: a slab hung over the page would cover it for as long.
+  useConnectionClaim(inFront);
+  const offline = useDeviceOffline();
+  const subtitle = offline ? <OfflineLine /> : under;
+  const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
+  const [room, setRoom] = useState(0);
+  const [titled, setTitled] = useState(0);
+  const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
+  const fit = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
+  const size = fit < full ? stepDown(fit) : full;
+  const named = useNamePlace(inFront && room > 0, {
+    left: page.left + head.back + (object ? head.gap + OBJECT : 0) + head.gap,
+    width: room,
+    taken: subtitle ? undefined : Math.min(room, titled),
+    k: head.k,
+    size,
+    middle: head.y + head.back / 2,
+  });
+  const tall = useFontScale() > 1;
+  const bar = (
+    <View style={[styles.bar, { minHeight: head.back, marginBottom: page.top - head.y - head.back }]} testID="screen-header">
+      <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} k={head.k} style={{ width: head.back, height: head.back }}>
+        <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
+      </SlabKey>
+      {object && <View style={{ marginLeft: head.gap }}><ModeObject mode={object} size={OBJECT} /></View>}
+      <Animated.View style={[styles.titleBlock, { marginLeft: head.gap }, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {title ? (
-          <Text style={styles.title} accessibilityRole="header">
+          <Text onLayout={(e) => setTitled(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
             {title}
           </Text>
         ) : null}
         {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
-      </View>
-      {right ? <View style={styles.rightSlot}>{right}</View> : <View style={styles.balance} />}
+      </Animated.View>
+      {end ? <View style={[styles.rightSlot, { marginLeft: head.gap }, tall && styles.rightTall]}>{end}</View> : null}
     </View>
+  );
+  if (lying || !tabs) return bar;
+  return (
+    <>
+      {bar}
+      <View style={styles.tabs}>{tabs}</View>
+    </>
   );
 }
 
@@ -59,20 +102,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
-    minHeight: SCREEN_HEADER_H,
-    marginBottom: Spacing.xs,
-    borderBottomWidth: SCREEN_HEADER_H - TOUCH_TARGET_MIN,
-    borderBottomColor: Colors.border,
   },
-  titleBlock: { flex: 1, alignItems: "center" },
-  title: {
-    textAlign: "center",
-    ...Type.heading,
-    fontSize: FontSize.lg,
-    letterSpacing: Tracking.title,
-  },
-  subtitle: { ...Type.caption, textAlign: "center" },
-  balance: { width: TOUCH_TARGET_MIN },
+  tabs: { minHeight: HEADER_TABS_H },
+  titleBlock: { flex: 1 },
+  title: { alignSelf: "flex-start", maxWidth: "100%", fontFamily: Font.display, color: Menu.words },
+  subtitle: { ...Type.body, color: Menu.line },
   // A control's own margin must not grow the bar past the back target.
   rightSlot: { height: TOUCH_TARGET_MIN, justifyContent: "center" },
+  /** Larger text makes the control taller than the back target, and the bar with it. */
+  rightTall: { height: undefined, minHeight: TOUCH_TARGET_MIN },
 });

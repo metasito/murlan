@@ -6,31 +6,34 @@ import { returnPathFor } from "@/lib/authRedirect";
 import { OnlineGameProvider } from "@/context/OnlineGameContext";
 import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
-import { View, ActivityIndicator } from "react-native";
-import { zoomedScreen } from "@/lib/device/orientation";
-import { Colors } from '@/lib/theme';
+import { leavesGroupWith } from "@/lib/goHome";
+import { SCREENS, zoomedScreen } from "@/lib/device/orientation";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
+import { RoomWait } from "@/components/RoomWait";
+import { comesFromRoom } from "@/components/rooms/flightPlan";
 import { SeatElsewhereDialog } from "@/components/SeatElsewhereDialog";
 
 export const ErrorBoundary = routeErrorBoundary("online");
 
-/**
- * From a replaced session the menu is the stack above's `index`: a href of "/" names this group's own
- * lobby from inside it, and `useResumeOnline` reopens the socket only as the group mounts again.
- */
-function useMenuFromReplaced() {
+/** The menu is the stack above's `index`; from a replaced session `useResumeOnline` reopens the socket only as the group mounts again. */
+function useWayHome() {
   const navigation = useNavigation();
   const { leaveWith } = useSessionReplaced();
   useEffect(() => {
-    leaveWith(() => navigation.dispatch(StackActions.popTo("index")));
-    return () => leaveWith(null);
+    const home = () => navigation.dispatch(StackActions.popTo("index"));
+    leaveWith(home);
+    const forget = leavesGroupWith(home);
+    return () => {
+      leaveWith(null);
+      forget();
+    };
   }, [navigation, leaveWith]);
 }
 
 function FollowTable() {
   useOnlineRouting();
   useResumeOnline();
-  useMenuFromReplaced();
+  useWayHome();
   return null;
 }
 
@@ -38,24 +41,18 @@ export default function OnlineLayout() {
   const { user, loading } = useAuth();
   const here = returnPathFor(useSegments(), useGlobalSearchParams());
 
-  if (loading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: Colors.bg, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={Colors.accentText} />
-      </View>
-    );
-  }
+  if (loading) return <RoomWait />;
 
   if (!user) return <Redirect href={{ pathname: "/auth", params: { next: here } }} />;
 
   return (
     <OnlineGameProvider userId={user.id}>
       <FollowTable />
-      <Stack screenOptions={{ headerShown: false, animation: "fade" }} screenLayout={zoomedScreen}>
+      <Stack screenOptions={SCREENS} screenLayout={zoomedScreen}>
         {/* An invite opened from any screen brings the one lobby forward, never a second. */}
         <Stack.Screen name="index" dangerouslySingular />
         <Stack.Screen name="room" />
-        <Stack.Screen name="game" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="game" options={() => ({ animation: comesFromRoom() ? "none" : "fade" })} />
         <Stack.Screen name="friends" />
         <Stack.Screen name="replay" />
         <Stack.Screen name="leaderboard" />

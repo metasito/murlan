@@ -9,13 +9,12 @@ import { holdGrey, linkHeld, type OwnLink } from "@/lib/ownLink";
 import { viewFilterGrey } from "@/lib/platform";
 import { Reconnect } from "@/lib/theme";
 import { greyFilter, iosGrey } from "./linkGrey";
-import type { LampRig } from "./useLampRig";
 
 /** The mockup's `#turn` class for each state, which the parity trace names its onsets by. */
 const PILL_CLASS: Record<OwnLink, string> = { up: "", dropped: "", reconnecting: "net", back: "ok", lost: "bad" };
 
-/** The table holding its breath while the viewer's own link is down: the grey, the freeze, the dimmed lamp and the chime back. */
-export function useLinkHold(link: OwnLink, rig: Pick<LampRig, "freeze" | "hold">, missedInFlight = false) {
+/** The table holding its breath while the viewer's own link is down: the grey, the held clock and the chime back. */
+export function useLinkHold(link: OwnLink, missedInFlight = false) {
   const reduceMotion = usePrefersReducedMotion();
   const held = linkHeld(link);
   const grey = useSharedValue(holdGrey(link));
@@ -40,16 +39,18 @@ export function useLinkHold(link: OwnLink, rig: Pick<LampRig, "freeze" | "hold">
   });
   const wake = useDuring(step);
 
-  const rampedFor = useRef(`${held}${reduceMotion}`);
+  const rampedFor = useRef({ held, reduceMotion });
   useEffect(() => {
-    rig.freeze(held ? 1 : 0);
-    if (rampedFor.current === `${held}${reduceMotion}`) return;
-    rampedFor.current = `${held}${reduceMotion}`;
+    const was = rampedFor.current;
+    if (was.held === held && was.reduceMotion === reduceMotion) return;
+    rampedFor.current = { held, reduceMotion };
     const to = held ? Reconnect.grey : 0;
+    // Asking for less motion, or for more, with nothing on its way starts no frames.
+    if (was.held === held && grey.get() === to) return;
     if (reduceMotion) grey.set(to);
     ramp.set({ to, perMs: Reconnect.grey / (held ? Reconnect.greyIn : Reconnect.greyOut), startedAt: -1, from: 0, at: stampChange() });
     wake();
-  }, [held, reduceMotion, grey, ramp, rig, wake]);
+  }, [held, reduceMotion, grey, ramp, wake]);
 
   useEffect(() => {
     const before = was.current;
@@ -58,12 +59,7 @@ export function useLinkHold(link: OwnLink, rig: Pick<LampRig, "freeze" | "hold">
     if (linkHeld(link) && !linkHeld(before)) traceOnset("moment", "drop");
     if (PILL_CLASS[before] !== PILL_CLASS[link]) traceOnset("moment", `net-${PILL_CLASS[link]}`);
     if (link === "back") event([{ kind: "reconnected" }]);
-  }, [link, rig]);
-
-  const lost = link === "lost";
-  useEffect(() => {
-    rig.hold("link", lost ? Reconnect.lamp : null, Reconnect.lampRate);
-  }, [lost, rig]);
+  }, [link]);
 
   useTraceSource(
     "grey",
