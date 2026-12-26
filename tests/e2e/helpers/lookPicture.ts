@@ -13,6 +13,12 @@ export const EXACT = { animations: "allow", threshold: 0, maxDiffPixels: 0 } as 
 /** Card edges and dimmed card backs round either way by 1 of 255, run to run: 0.0038 is the smallest threshold that allows it. */
 export const LOOK_THRESHOLD = 0.0038;
 
+/**
+ * For `test.use` at a spec's top level. Chromium repaints part of a tile over what the tile already holds, as its own timing has
+ * it, and a leaning card's edge blended twice moves by up to 23 of 255: every tile is painted whole.
+ */
+export const WHOLE_TILES = { launchOptions: { args: ["--disable-partial-raster"] } };
+
 /** The scene `open` builds, once its cloth is painted and `move` has run for `frames`. */
 export async function drawTable(
   page: Page,
