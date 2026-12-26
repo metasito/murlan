@@ -8,19 +8,20 @@ import { TABLE_COPIES, tablePictures } from "@/components/table/tableArt";
 import { clothCopyFor } from "@/components/table/clothRect";
 import { tableLayout } from "@/components/tableLayout";
 import type { TableFeltId } from "@/lib/cosmetics";
-import type { Locale } from "@/lib/i18n";
+import type { Locale, TFn } from "@/lib/i18n";
 import { linkPictures } from "./CodeTiles";
 import type { RoomDraft } from "./flightPlan";
 import { hasJester } from "./Seats";
 import { suitPictures } from "./suits";
+import { firstTable } from "./useTableSetup";
 
 export { insidePicture } from "@/components/parts/Room";
 export { HandOffCard } from "./HandOffCard";
 export { FlyingRoom } from "./FlyingRoom";
 
-/** Whether the thing on home's front card is among what the camera takes in and brings back: bots without the jester leave home's own where it is. */
-export const bringsObject = (mode: HomeMode, draft: RoomDraft | undefined): boolean =>
-  mode === "online" || mode === "friends" || (mode === "offline" && !!draft && "table" in draft && hasJester(draft.table));
+/** Whether the thing on home's front card is among what the camera takes in and brings back: bots without the jester leave home's own where it is. With no `draft` the room opens on its first table, `me` at it. */
+export const bringsObject = (mode: HomeMode, draft: RoomDraft | undefined, me: string, t: TFn): boolean =>
+  mode === "online" || mode === "friends" || (mode === "offline" && hasJester(draft && "table" in draft ? draft.table : firstTable(mode, me, t)));
 
 /** Every picture a room's things are drawn from. */
 export const roomPictures = (): number[] => [...framePictures(), ...portraitPictures(), ...suitPictures(), ...linkPictures()];

@@ -22,14 +22,13 @@ appId: "${MAESTRO_APP_ID}"
     arguments:
       AppleLanguages: "(it-IT)"
       AppleLocale: "it_IT"
-# Declared, not inherited. `offline-game.yaml` rotates the device to landscape
-# to be able to read its own screen (#685), and `clearState` above resets the
-# app rather than the device - so a flow that assumed portrait would be reading
-# the menus' landscape branch, where the mode tiles sit in a `ScrollView` and
-# `assertVisible` does not scroll to what is below the fold. Asked for here
-# rather than restored by the other flow, because a flow that fails never
-# reaches its own last step.
-- setOrientation: PORTRAIT
+# Declared, not inherited: the app lies down whichever way the device is held, and in an upright
+# simulator XCUITest returns half of its tree (#685). Android turns itself (#768).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - setOrientation: LANDSCAPE_LEFT
 # Waited for and exited on the Skip button, which the header carries on every beat.
 # "GUIDA RAPIDA" is the card title of an `info` beat only — a `play` beat titles the card
 # after itself and `complete` has its own — so gating on it would skip the block on most of

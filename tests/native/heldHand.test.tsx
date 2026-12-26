@@ -92,12 +92,12 @@ describe("an opponent's hand as things happen to its seat", () => {
   /** How far down the hand is drawn, and how much larger: on iOS its backs are, each in its own matrix, and never a view they stand in. */
   const at4 = (dy: number, s: number) => `${dy.toFixed(4)} ${s.toFixed(4)}`;
   const pose = () => {
-    const [{ translateY }, scaled] = (getAnimatedStyle(screen.getByTestId('seat-hand', opts)) as unknown as { transform: [{ translateY: number }, { scale: number }?] }).transform;
+    const [{ translateY }, scaled] = (getAnimatedStyle(screen.getByTestId('seat-hand', opts)) as unknown as { transform: [{ translateY: number }, { scaleX: number }?, { scaleY: number }?] }).transform;
     expect(scaled === undefined).toBe(Platform.OS === 'ios');
     const backs = screen.getAllByTestId('seat-back', opts);
     const across = backCorners(backs[0]);
     const [[x0], [x1]] = heldFan('top', backs.length, LAYOUT.scale).backs[0].corners;
-    return at4(translateY, scaled?.scale ?? (across[1][0] - across[0][0]) / (x1 - x0));
+    return at4(translateY, scaled?.scaleX ?? (across[1][0] - across[0][0]) / (x1 - x0));
   };
   const wait = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
   const REST = at4(0, 1);

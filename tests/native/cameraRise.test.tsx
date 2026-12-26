@@ -66,3 +66,29 @@ it('is heard once a flight, and never by a player who asked for less motion', as
   expect(event).not.toHaveBeenCalled();
   event.mockRestore();
 });
+
+it('stays inside the card until the table lies over home, not only until home is no longer the screen looked at', async () => {
+  type Seen = { focused: boolean; covered: boolean };
+  const camera = await renderHook(({ focused, covered }: Seen) => useCamera(focused, true, () => {}, undefined, covered), { initialProps: { focused: true, covered: false } });
+  await act(async () => camera.result.current.dive('offline', () => {}));
+  await act(async () => void jest.advanceTimersByTime(FLOWN_MS.table + 200));
+  const inside = camera.result.current.flight.clock.get();
+  expect(inside).toBeGreaterThan(0);
+
+  await camera.rerender({ focused: false, covered: false });
+  expect(camera.result.current.passing).toBe('offline');
+  expect(camera.result.current.flight.clock.get()).toBe(inside);
+
+  await camera.rerender({ focused: false, covered: true });
+  expect(camera.result.current.passing).toBeNull();
+  expect(camera.result.current.flight.clock.get()).toBe(0);
+});
+
+it('can fly again when home is back without ever having been covered', async () => {
+  const camera = await renderHook(({ focused }: { focused: boolean }) => useCamera(focused, true, () => {}, undefined, false), { initialProps: { focused: true } });
+  await act(async () => camera.result.current.dive('offline', () => {}));
+  await act(async () => void jest.advanceTimersByTime(FLOWN_MS.table + 200));
+  await camera.rerender({ focused: false });
+  await camera.rerender({ focused: true });
+  expect(camera.result.current.passing).toBeNull();
+});

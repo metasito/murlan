@@ -24,6 +24,7 @@ import { keptDraft } from "@/components/rooms/flightPlan";
 import { lastWay } from "@/components/rooms/way";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
+import { useCovered } from "@/components/rooms/useCovered";
 import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
 import { useAuth } from "@/context/AuthContext";
@@ -281,7 +282,7 @@ export default function HomeScreen() {
   const { flight, trip, passing, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
-  }, turn);
+  }, turn, useCovered(homeFocused));
   const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
   useStandsUnderPages(menu.front, flight);
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
@@ -421,7 +422,7 @@ export default function HomeScreen() {
         turn={turn}
         deal={deal}
         flight={flight}
-        flies={trip && rooms?.bringsObject(trip.mode, trip.way === "out" ? trip.draft : keptDraft(trip.mode)) ? trip.mode : null}
+        flies={trip && rooms?.bringsObject(trip.mode, trip.way === "out" ? trip.draft : keptDraft(trip.mode), user?.username ?? t("lobby.defaultPlayerName1"), t) ? trip.mode : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => choose(mode))}
         onTake={(mode) => whenHome(() => take(mode))}

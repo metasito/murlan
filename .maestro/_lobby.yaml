@@ -13,13 +13,6 @@ appId: "${MAESTRO_APP_ID}"
 - tapOn:
     text: "Inizia partita"
     waitToSettleTimeoutMs: 500
-# iOS draws this landscape-locked screen turned inside a portrait simulator and XCUITest then returns
-# half the tree (#685). Android rotates itself and a second request never returns (#768).
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - setOrientation: LANDSCAPE_LEFT
 - extendedWaitUntil:
     visible:
       id: "game-table"

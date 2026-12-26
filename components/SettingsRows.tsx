@@ -30,5 +30,5 @@ export function SettingsColumns({ least, gap, children }: { least: number; gap: 
 
 const styles = StyleSheet.create({
   columns: { flexDirection: "row", flexWrap: "wrap", rowGap: Spacing.cosy },
-  column: { flexGrow: 1, flexShrink: 1, gap: Spacing.cosy },
+  column: { flexGrow: 1, flexShrink: 1, gap: Spacing.cosy, justifyContent: "space-between" },
 });

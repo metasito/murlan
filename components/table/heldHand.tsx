@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withSequence, withTiming } from "react-native-reanimated";
 import { between, handShift, heldFan, REST, stayed, stoodIn, type HeldFan } from "@/components/fanGeometry";
 import { keyScale, seatDisc, type OpponentSide } from "@/components/seatLayout";
@@ -102,6 +102,8 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
     const { s, dy } = handShift({ lift: lift.value, low: low.value }, u);
     return { transform: EACH_NEARER ? [{ translateY: dy }] : [{ translateY: dy }, ...evenly(s)] };
   });
+  // As much larger as the backs it is cast by, and about the grip as they are.
+  const cast = useAnimatedStyle(() => ({ transform: EACH_NEARER ? [...evenly(nearer.get())] : [] }));
   const middle = seatDisc(scale, side) / 2;
   return (
     <Animated.View
@@ -110,7 +112,7 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
       style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, posed]}
       {...a11yHidden()}
     >
-      {shadow && <View testID="seat-hand-shadow" style={[styles.shadow, boxStyle(shadow)]} />}
+      {shadow && <Animated.View testID="seat-hand-shadow" style={[styles.shadow, boxStyle(shadow), { transformOrigin: [-shadow.x, -shadow.y, 0] }, cast]} />}
       {backs.map((back, i) => (
         <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} nearer={EACH_NEARER ? nearer : undefined} backId={backId} zIndex={i} down={state.passed} />
       ))}

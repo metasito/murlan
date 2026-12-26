@@ -25,6 +25,8 @@ export function useFigureAct(side: OpponentSide, unit: number) {
       if (ACTS[next].mood !== "calm") scheduleOnRN(feel, next);
       if (reduceMotion) return;
       const { moves } = ACTS[next];
+      // The least of them, and never at the cost of one that is under way.
+      if (next === "puts" && elapsed.get() > 0 && elapsed.get() < ACTS[act.get()].moves) return;
       act.set(next);
       elapsed.set(0);
       elapsed.set(withTiming(moves, { duration: moves, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));

@@ -87,7 +87,7 @@ Not made: each is a long Blender run, and the machine had no memory free for one
 | tall_* on an iPad | 6.5 pixels to a unit, 2860x5720 | The same `table` render at 8 |
 | cards/faces at 2560 | 452x725 | `PX=725 python scripts/art/cards/crowned.py`; 26 renders |
 
-`room/link_*` has a scene on `main` (`scripts/art/scenes/link.py`), but it draws another link: rounder ends,
+`room/link_*` has a scene, link.py, on `main`, but it draws another link: rounder ends,
 another pink. The shipped ones stay until their own scene turns up.
 
 ## What needs a new export: no source in the repo, in git history or on GitHub

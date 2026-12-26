@@ -27,8 +27,9 @@ type Trip = { mode: HomeMode; way: "in"; taken: boolean } | { mode: HomeMode; wa
  * any more, and comes back out of it the same way. A room opened by its address, or left by the browser's
  * own way back, is simply there or gone, and so is one whose code is not here yet (`ready`). To a table
  * it goes through the card, and comes up out of the card of the one that was left: `onRise` brings that to the front.
+ * `covered` is when it may put itself back in order unseen.
  */
-export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeMode) => void, turn?: SharedValue<number>) {
+export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeMode) => void, turn?: SharedValue<number>, covered = !focused) {
   const reduceMotion = usePrefersReducedMotion() || e2e.noFlight;
   const clock = useOwnedValue(0);
   const [under] = useState(() => !reduceMotion && rises());
@@ -95,7 +96,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   }, [fly, focused, home, way]);
 
   // Covered by the room's own screen: home puts itself back in order out of sight.
-  if (!focused && trip?.way === "in") setTrip(null);
+  if (covered && trip?.way === "in") setTrip(null);
   useEffect(() => {
     if (!way && focused) backHome();
   }, [focused, way]);
@@ -136,13 +137,19 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   };
   const latest = useRef(onRise);
   const pass = useRef(setPassing);
+  const again = useRef(setTrip);
   useLayoutEffect(() => {
     latest.current = onRise;
   });
   useLayoutEffect(() => {
     if (!focused) return;
     const mode = takeRise();
-    if (!mode) return;
+    if (!mode) {
+      // Back before it was ever covered.
+      pass.current(null);
+      again.current((now) => (now?.way === "in" ? null : now));
+      return;
+    }
     latest.current(mode);
     if (reduceMotion) return;
     to.set("table");
@@ -153,7 +160,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     return () => clearTimeout(drawn);
   }, [clock, fly, focused, heading, reduceMotion, to]);
   // Covered by the table: home is itself again out of sight.
-  if (!focused && passing) setPassing(null);
+  if (covered && passing) setPassing(null);
 
   /** `taken`: from its place behind the front card. */
   const enter = (mode: HomeMode, taken = false) => {

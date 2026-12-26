@@ -6,7 +6,7 @@ import { useSuitColors } from "@/components/CardView";
 import { suitMarksPath } from "@/components/cardFaceModel";
 import { Slab } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
-import { Named, SIGN_W, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
+import { large, Named, SIGN_W, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
 import { useSound } from "@/components/SettingsRows";
 import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useNotification } from "@/context/NotificationContext";
@@ -40,11 +40,11 @@ const MARK = { size: 13, every: 15 };
 const MARKS_W = MARK.every + MARK.size;
 
 /** The four suits on a chip of card, in the colours the hand now has them. */
-function SuitMarks() {
+function SuitMarks({ k }: { k: number }) {
   const colors = useSuitColors();
   return (
-    <Slab of="ivory" corner={Radius.sm} style={styles.marks}>
-      <Svg width={MARKS_W} height={MARKS_W}>
+    <Slab of="ivory" corner={Radius.sm * k} style={[styles.marks, { width: SIGN_W * k, height: SIGN_W * k }]}>
+      <Svg width={MARKS_W * k} height={MARKS_W * k} viewBox={`0 0 ${MARKS_W} ${MARKS_W}`} preserveAspectRatio="xMidYMid meet">
         {SUITS.map((suit, i) => (
           <Path key={suit} fill={colors[suit]} d={suitMarksPath(suit, [{ x: (i % 2) * MARK.every + MARK.size / 2, y: Math.floor(i / 2) * MARK.every + MARK.size / 2, size: MARK.size, flipped: false }])} />
         ))}
@@ -117,7 +117,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
       )}
       <ShakeKey k={k} style={beside(clock)} />
       <View style={beside(track)}>
-        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks />} />
+        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k)} />} />
       </View>
     </>
   );
@@ -153,5 +153,5 @@ const styles = StyleSheet.create({
   volumes: { flexDirection: "row", gap: Spacing.cosy },
   switches: { flexGrow: 1, gap: Spacing.cosy, justifyContent: "flex-end" },
   box: { flexGrow: 1 },
-  marks: { width: SIGN_W, height: SIGN_W, alignItems: "center", justifyContent: "center" },
+  marks: { alignItems: "center", justifyContent: "center" },
 });
