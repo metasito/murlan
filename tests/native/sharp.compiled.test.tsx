@@ -20,15 +20,19 @@ beforeEach(() => {
   jest.replaceProperty(Platform, "OS", "web");
   jest.spyOn(Asset, "fromModule").mockImplementation((picture) => ({ uri: String(picture) }) as Asset);
   Object.assign(window, {
+    innerWidth: 800,
+    innerHeight: 400,
     Image: class {
       src = "";
+      naturalWidth = 1;
+      naturalHeight = 1;
       decode = () => new Promise<void>((come, fail) => (decoded[this.src] = { come, fail }));
     },
   });
 });
 afterEach(() => {
   jest.restoreAllMocks();
-  Reflect.deleteProperty(window, "Image");
+  for (const own of ["Image", "innerWidth", "innerHeight"]) Reflect.deleteProperty(window, own);
 });
 
 test("the sharp copy is drawn once it has come, and at once from then on", async () => {
