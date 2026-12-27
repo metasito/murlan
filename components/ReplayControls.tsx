@@ -23,7 +23,7 @@ import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cardRankText } from "@/lib/cardNames";
 import { nextMoment, type ReplayDto, type ReplayMoment } from "@/lib/game/replay";
-import { Colors, Enamel, FontSize, IconSize, Radius, pressDim, Shadow, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Enamel, FontSize, IconSize, Radius, pressDim, Shadow, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { a11yHidden, a11yValue } from "@/lib/a11y";
 import { IconButton } from "@/components/IconButton";
 import { suitMarksPath } from "@/components/cardFaceModel";
@@ -324,12 +324,12 @@ export function ReplayMoveList({
                 {row.i + 1}
               </Text>
               <View style={styles.moveSaid}>
-              <Text style={styles.moveName} numberOfLines={1} {...a11yHidden()}>
+              <Text style={styles.moveName} numberOfLines={1} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
                 {row.name}
               </Text>
                 <View style={styles.moveDone}>
                   {row.mark && <GrandMark of={row.mark} k={1} />}
-                  <Text style={[styles.moveAction, row.mark && styles.moveGrand]} numberOfLines={1} {...a11yHidden()}>
+                  <Text style={[styles.moveAction, row.mark && styles.moveGrand]} numberOfLines={1} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
                     {row.action}
                   </Text>
                 </View>

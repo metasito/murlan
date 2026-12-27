@@ -39,7 +39,7 @@ import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { queryKey, useApi } from "@/lib/queries";
 import { getApiUrl } from "@/lib/query-client";
-import { Enamel, Font, Highlight, IconSize, Menu, Motion, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Highlight, IconSize, Menu, Motion, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** Long enough to read as a confirmation rather than as a flicker. */
@@ -362,7 +362,7 @@ export function WaitingRoomScreen() {
               style={absoluteBox(bots)}
             >
               <View style={[styles.botsWords, narrow && styles.botsOver, { gap: botsGap }]}>
-                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.botsText, { fontSize: botsSize, color: Enamel[botsNext ? "gold" : "slab"].ink }]} {...a11yHidden()}>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[styles.botsText, { fontSize: botsSize, color: Enamel[botsNext ? "gold" : "slab"].ink }]} {...a11yHidden()}>
                   {t("room.fillWithBotsLabel")}
                 </Text>
                 <SwitchVisual on={fillWithBots} scale={narrow ? SWITCH_SMALL : SWITCH * Math.max(1, k)} />

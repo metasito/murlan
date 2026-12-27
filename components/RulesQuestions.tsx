@@ -8,7 +8,7 @@ import { useTextRoom } from "@/components/textRoom";
 import { a11yHidden, a11yState, a11yVeiled } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, Enamel, Font, FontSize, IconSize, motionMs, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, IconSize, motionMs, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 export interface Question {
   question: string;
@@ -49,7 +49,7 @@ export function QuestionsView({ page: { across, h }, questions }: { page: Page; 
               style={pressDim([styles.row, { height: rowH }])}
             >
               <View style={[styles.rowFace, chosen && styles.chosen]}>
-                <Text numberOfLines={2} style={[styles.asked, chosen && styles.askedNow]} {...a11yHidden()}>{item.question}</Text>
+                <Text numberOfLines={2} style={[styles.asked, chosen && styles.askedNow]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{item.question}</Text>
               </View>
             </Pressable>
           );

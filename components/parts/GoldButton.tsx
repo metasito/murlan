@@ -5,7 +5,7 @@ import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, Font, Radius, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Radius, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 export const KEY_CORNER = Radius.key;
 export const SIDE = 5;
@@ -119,7 +119,7 @@ export function GoldText({ text, size, lines = 1, color = Enamel.gold.ink }: { t
   return (
     <Text
       numberOfLines={lines}
-      adjustsFontSizeToFit
+      adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}
       style={[styles.text, { fontSize: size, lineHeight: size * LEADING, color }]}
     >
       {text}

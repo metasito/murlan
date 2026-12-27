@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 import { placesBehind, TITLE_LEADING, wordsPose, type HomeLayout } from "@/components/homeCardField";
 import { atHome, beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
-import { Font, Menu } from "@/lib/theme";
+import { Font, Menu, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { along } from "@/lib/timeline/easing";
 
 const LINE_LEADING = 1.35;
@@ -34,7 +34,7 @@ function Wording({ wording, index, front, turn, layout, flight }: { wording: Hom
         <Text
           accessibilityRole="header"
           numberOfLines={1}
-          adjustsFontSizeToFit
+          adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}
           style={[styles.title, { fontSize: title, lineHeight: title * TITLE_LEADING }]}
         >
           {wording.title}

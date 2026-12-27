@@ -27,7 +27,7 @@ import { useTranslation } from "@/lib/i18n";
 import { onePlane } from "@/lib/onePlane";
 import { useOwnedValue } from "@/lib/motion";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
-import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
@@ -233,7 +233,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: box.keyY, height: box.keyH }, sunk]}>
           <Slab of="ivory" k={Math.max(1, k)} style={[styles.key, { gap: 5 * k }]}>
             {set.pips && <Pips difficulty={bot.difficulty} k={Math.max(1, k)} />}
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.level, { fontSize: set.level }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[styles.level, { fontSize: set.level }]}>
               {level}
             </Text>
           </Slab>

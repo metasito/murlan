@@ -21,8 +21,11 @@ import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
 import { evenly } from "@/lib/evenly";
+import { keyLabelSize } from "@/components/nameFit";
 
 const LABEL_FS = 19;
+/** A key's words at the size they fit its width whole: "Vazhdo" shrinks, it does not split. */
+const labelSize = (words: string, width: number, scale: number): number => keyLabelSize(words, width - 2 * KEY_BORDER * scale, tableFontSize(LABEL_FS, scale));
 /** Smaller than the one-word keys': the retry's words are the longest a key carries. */
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = KEY_SIDE;
@@ -150,7 +153,7 @@ export function GiocaButton({
       scale={scale}
       over={ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={ready ? TableLook.gold : WAITING} />}
     >
-      <TableText style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{label}</TableText>
+      <TableText numberOfLines={1} style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: labelSize(label, width, scale) }]}>{label}</TableText>
       {sub !== null && (
         <Animated.View style={!ready && asking}>
           <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
@@ -191,9 +194,9 @@ export function OnwardKey({ ready, clock, onTouch, onPress, testID, a11yLabel, s
         over={clock && <KeyClock clock={clock} timed countsOut width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={spent ? WAITING : TableLook.gold} />}
       >
         {spent ? (
-          <TableText style={[styles.sub, styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>{t("roundOverOverlay.nextRoundWaiting", { count: ready!.votes, total: ready!.total })}</TableText>
+          <TableText numberOfLines={2} style={[styles.sub, styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>{t("roundOverOverlay.nextRoundWaiting", { count: ready!.votes, total: ready!.total })}</TableText>
         ) : (
-          <TableText style={[styles.label, styles.goldLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("result.nextRound")}</TableText>
+          <TableText numberOfLines={1} style={[styles.label, styles.goldLabel, { fontSize: labelSize(t("result.nextRound"), width, scale) }]}>{t("result.nextRound")}</TableText>
         )}
         {ready && (
           <View style={[styles.marks, { gap: mark / 2 }]}>
@@ -252,7 +255,7 @@ export function PassaButton({
       width={width}
       scale={scale}
     >
-      <TableText style={[styles.label, canPass ? styles.redLabel : styles.shutLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
+      <TableText numberOfLines={1} style={[styles.label, canPass ? styles.redLabel : styles.shutLabel, { fontSize: labelSize(t("gameTable.passLabel"), width, scale) }]}>{t("gameTable.passLabel")}</TableText>
     </TableKey>
   );
 }

@@ -11,7 +11,7 @@ import { OfflineLine, useConnectionClaim, useDeviceOffline } from "@/components/
 import { fitSize, stepDown } from "@/components/nameFit";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { useFontScale } from "@/lib/device/orientation";
-import { Enamel, Font, FontSize, IconSize, Menu, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { leaveScreen } from "@/lib/goHome";
 import { useInFront } from "@/lib/useInFront";
 import { useTranslation } from "@/lib/i18n";
@@ -79,7 +79,7 @@ export function ScreenHeader({
       {object && <View style={{ marginLeft: head.gap }}><ModeObject mode={object} size={OBJECT} /></View>}
       <Animated.View style={[styles.titleBlock, { marginLeft: head.gap }, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
         {title ? (
-          <Text onLayout={(e) => setTitled(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
+          <Text onLayout={(e) => setTitled(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} accessibilityRole="header">
             {title}
           </Text>
         ) : null}

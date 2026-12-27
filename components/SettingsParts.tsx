@@ -11,7 +11,7 @@ import { a11yHidden } from "@/lib/a11y";
 import { volumeText } from "@/lib/audioLevel";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
-import { Enamel, Font, FontSize, IconSize, Radius, Spacing } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Radius, Spacing, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 export const TRACK_H = 48;
 /** The width a switch's sign stands in. */
@@ -27,7 +27,7 @@ export function Named({ label, note, k, style, children }: { label: string; note
     <View testID={`settings-row-${label}`} style={style}>
       <View style={[styles.name, !lying && styles.airy]} {...a11yHidden()}>
         <TrackLabel k={k} style={styles.label}>{label}</TrackLabel>
-        {note ? <Text numberOfLines={1} style={styles.note}>{note}</Text> : null}
+        {note ? <Text numberOfLines={1} style={styles.note} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{note}</Text> : null}
       </View>
       {children}
     </View>

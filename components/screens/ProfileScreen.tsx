@@ -38,7 +38,7 @@ import { positionLabel } from "@/lib/placement";
 import { newestFirst, RECENT_FORM_LIMIT, recentForm } from "@/lib/profileStats";
 import { markStale, queryKey, stale, useApi } from "@/lib/queries";
 import { ratingWords } from "@/lib/ratingWords";
-import { Colors, Font, FontSize, IconSize, Motion, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconSize, Motion, Spacing, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { useGuardedSubmit } from "@/lib/useGuardedSubmit";
 import type { RatingDto, RoundHistoryDto, UserStatsDto } from "@/shared/http";
 import { USERNAME_MAX } from "@/shared/username";
@@ -78,8 +78,8 @@ function RatingKey({ rating, w, h }: { rating?: RatingDto; w: number; h: number 
         {rating && !stacked && <Text style={styles.rating} {...a11yHidden()}>{rating.rating}</Text>}
         <View style={styles.words} {...a11yHidden()}>
           {stacked && <Text style={styles.rating}>{rating.rating}</Text>}
-          {!(words && w < SEASON_FROM) && <Text numberOfLines={1} style={styles.strong}>{words ? words.season : t("ladder.open")}</Text>}
-          {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} style={[styles.label, styles.close]}>{words.rounds}</Text>}
+          {!(words && w < SEASON_FROM) && <Text numberOfLines={1} style={styles.strong} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{words ? words.season : t("ladder.open")}</Text>}
+          {words && <Text numberOfLines={w < SEASON_FROM ? 3 : 1} style={[styles.label, styles.close]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{words.rounds}</Text>}
         </View>
         <More />
       </View>
@@ -122,7 +122,7 @@ function FormKey({ history, w, h }: { history: RoundHistoryDto[]; w: number; h: 
     <SlabKey label={`${t("history.doorA11yLabel", { n: history.length })}. ${t("profile.formRecentA11yLabel", { results })}`} onPress={() => router.push("/(online)/history")} style={{ height: h }}>
       <View style={styles.key}>
         <View style={styles.words} {...a11yHidden()}>
-          <Text numberOfLines={1} style={styles.label}>{tn("profile.formSampleNote", shown.length)}</Text>
+          <Text numberOfLines={1} style={styles.label} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{tn("profile.formSampleNote", shown.length)}</Text>
           <View style={styles.medals}>
             {shown.map((hand) => <Placing key={hand.id} placement={hand.placement} seats={hand.playerCount} size={PLACING} />)}
           </View>
@@ -195,7 +195,7 @@ function AccountKey({ word, onPress }: { word: string; onPress: () => void }) {
   return (
     <Strip label={word} onPress={onPress}>
       <Ionicons name="mail-outline" size={IconSize.m} color={Colors.text} {...a11yHidden()} />
-      <Text numberOfLines={1} style={[styles.strong, styles.words]} {...a11yHidden()}>{word}</Text>
+      <Text numberOfLines={1} style={[styles.strong, styles.words]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{word}</Text>
       <More />
     </Strip>
   );

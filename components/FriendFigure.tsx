@@ -8,7 +8,7 @@ import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { wholeOnFocus } from "@/lib/platform";
-import { Enamel, Font, FontSize, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 /** How far a hat stands out over its frame, and a frame's corner, both of the frame's width. */
 export const HAT = 0.2;
@@ -105,7 +105,7 @@ export function FriendFigure({
         {words !== undefined && (
           <View style={styles.line}>
             {mark}
-            <Text style={[styles.state, { fontSize: lineSize(w, words) }]} numberOfLines={2} {...(open && a11yHidden())}>{words}</Text>
+            <Text style={[styles.state, { fontSize: lineSize(w, words) }]} numberOfLines={2} {...(open && a11yHidden())} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{words}</Text>
           </View>
         )}
       </View>

@@ -22,7 +22,7 @@ import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { fetchInTurn } from "@/lib/pictures";
 import { useDensity } from "@/lib/sharp";
-import { Font, Menu, Motion, motionMs, Type } from "@/lib/theme";
+import { Font, Menu, Motion, motionMs, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { clamp01, eased, mix } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
 
@@ -166,8 +166,8 @@ export function LookStage({ page }: { page: Page }) {
   return (
     <View style={{ width: page.across, height: at.h }}>
       <View pointerEvents="none" style={[styles.at, styles.named, !page.lying && styles.over, boxStyle(at.name)]} {...a11yHidden()}>
-        <Text testID="look-name" numberOfLines={1} style={[styles.name, { fontSize: fitSize(back.length, at.name.w, NAME) }]}>{back}</Text>
-        <Text numberOfLines={2} style={styles.what}>{t("profile.lookCardBack")}</Text>
+        <Text testID="look-name" numberOfLines={1} style={[styles.name, { fontSize: fitSize(back.length, at.name.w, NAME) }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{back}</Text>
+        <Text numberOfLines={2} style={styles.what} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{t("profile.lookCardBack")}</Text>
       </View>
       <View testID="look-table" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
         {layers.map(({ value, id }) => (

@@ -25,7 +25,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { teamForSeat } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { EnamelEdge, Font, FontSize, Menu, Spacing, SunkRoom } from "@/lib/theme";
+import { EnamelEdge, Font, FontSize, Menu, Spacing, SunkRoom, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
 const TITLE = { size: 22, letter: 0.62 };
@@ -97,7 +97,7 @@ export function HubRoom({
   const panelOf = ({ panel, head }: HubPanel, title: string) => (
     <Arriving beat="words" x={panel.x} y={panel.y}>
       <View style={[styles.panel, { width: panel.w, height: panel.h, borderRadius: CORNER * k }]}>
-        <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { top: head.y - panel.y, fontSize: heading, lineHeight: head.h }]}>{title}</Text>
+        <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { top: head.y - panel.y, fontSize: heading, lineHeight: head.h }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{title}</Text>
       </View>
     </Arriving>
   );
@@ -127,7 +127,7 @@ export function HubRoom({
         {wrong ? (
           <View style={styles.wrong}>
             <Mark of="wrong" />
-            <Text accessibilityRole="alert" numberOfLines={2} style={[styles.wrongWords, { fontSize: words, lineHeight: words * LINE_LEADING }]}>{wrong}</Text>
+            <Text accessibilityRole="alert" numberOfLines={2} style={[styles.wrongWords, { fontSize: words, lineHeight: words * LINE_LEADING }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{wrong}</Text>
           </View>
         ) : (
           notice ?? <RoomWords k={large}>{typed ? t("onlineLobby.codeWhole") : typing}</RoomWords>

@@ -11,7 +11,7 @@ import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { decimal, useTranslation } from "@/lib/i18n";
 import { placementColor, positionLabel } from "@/lib/placement";
 import { byTable, placementDistribution } from "@/lib/profileStats";
-import { Colors, Font, FontSize, Menu, Opacity, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Menu, Opacity, Radius, Spacing, Surface, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import type { RoundHistoryDto, UserStatsDto } from "@/shared/http";
 
 /** A figure's tile. */
@@ -37,8 +37,8 @@ export const ABREAST_UP_TO = 1.4;
 export function Figured({ value, label, line = false }: { value: string; label: string; line?: boolean }) {
   return (
     <View style={[styles.figured, line && styles.inLine]} {...a11yHidden()}>
-      <Text numberOfLines={1} adjustsFontSizeToFit={!line} style={styles.value}>{value}</Text>
-      <Text numberOfLines={2} style={[styles.label, line && styles.besideIt]}>{label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit={!line} minimumFontScale={TEXT_FIT_MIN_SCALE} style={styles.value}>{value}</Text>
+      <Text numberOfLines={2} style={[styles.label, line && styles.besideIt]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{label}</Text>
     </View>
   );
 }

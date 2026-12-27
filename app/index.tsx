@@ -52,6 +52,7 @@ import {
   Menu,
   Radius,
   Spacing,
+  TEXT_FIT_MIN_SCALE,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
 import { evenly } from "@/lib/evenly";
@@ -107,9 +108,9 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
     <A11yStatus label={said} />
     <View testID="home-invite" style={{ minHeight: title * TITLE_LEADING }} {...a11yGroup(said)}>
       <View style={[styles.inviteLine, { columnGap: size * INVITE_SPACE }]} {...a11yHidden()}>
-        {!!before && <Text numberOfLines={1} style={[styles.inviteText, line]}>{before}</Text>}
-        <Text numberOfLines={1} style={[styles.inviteText, styles.inviteName, line]}>{from}</Text>
-        {!!after && <Text numberOfLines={1} style={[styles.inviteText, line]}>{after}</Text>}
+        {!!before && <Text numberOfLines={1} style={[styles.inviteText, line]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{before}</Text>}
+        <Text numberOfLines={1} style={[styles.inviteText, styles.inviteName, line]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{from}</Text>
+        {!!after && <Text numberOfLines={1} style={[styles.inviteText, line]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{after}</Text>}
       </View>
     </View>
     </>

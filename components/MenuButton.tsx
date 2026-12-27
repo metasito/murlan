@@ -10,7 +10,7 @@ import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
 import { IS_KEY } from '@/components/parts/keyInput';
 import { useSink } from '@/components/parts/press';
 import { useFontScale } from '@/lib/device/orientation';
-import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TEXT_FIT_MIN_SCALE, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
@@ -82,7 +82,7 @@ export function MenuButton({
         <>
           {/* The caller builds the icon, so the hide goes on a wrapper. */}
           {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2}>
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
             {label}
           </Text>
         </>

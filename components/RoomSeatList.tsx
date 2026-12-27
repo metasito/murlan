@@ -13,7 +13,7 @@ import { tallRoom } from "@/components/textRoomModel";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { BOT_PERSONALITIES, botSeatNames, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { TEAMS_PLAYER_COUNT, teamForSeat, type GameMode } from "@/lib/game/gameEngine";
-import { Enamel, Font, IconSize, Menu } from "@/lib/theme";
+import { Enamel, Font, IconSize, Menu, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { isBotSeatKey } from "@/lib/game/botSeat";
 import { useTranslation } from "@/lib/i18n";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -202,7 +202,7 @@ export function RoomSeatList({
             foot: (
               <>
                 {note && (
-                  <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit {...a11yHidden()}>
+                  <Text style={[styles.note, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} {...a11yHidden()}>
                     {note}
                   </Text>
                 )}
