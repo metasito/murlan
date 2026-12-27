@@ -133,6 +133,7 @@ export function PlayerSheet({
           {step === "menu" && (
             <>
               <MenuButton
+                size="sm"
                 label={t("playerMenu.report")}
                 accessibilityLabel={t("playerMenu.reportTitle", { username })}
                 variant="secondary"
@@ -140,6 +141,7 @@ export function PlayerSheet({
               />
               {onRemoveFriend && (
                 <MenuButton
+                  size="sm"
                   label={t("friends.removeConfirmTitle")}
                   accessibilityLabel={t("friends.removeA11yLabel", { username })}
                   variant="secondary"
@@ -147,6 +149,7 @@ export function PlayerSheet({
                 />
               )}
               <MenuButton
+                size="sm"
                 label={t("playerMenu.block")}
                 accessibilityLabel={t("playerMenu.blockA11yLabel", { username })}
                 variant="danger"
@@ -163,6 +166,7 @@ export function PlayerSheet({
                 {onInvite && (
                   <View style={styles.action}>
                     <MenuButton
+                      size="sm"
                       label={t("room.invite")}
                       accessibilityLabel={t("room.inviteA11yLabel", { username })}
                       haptic="medium"
@@ -186,6 +190,7 @@ export function PlayerSheet({
                 </View>
                 <View style={styles.action}>
                   <MenuButton
+                    size="sm"
                     label={t("friends.removeConfirmConfirm")}
                     accessibilityLabel={t("friends.removeA11yLabel", { username })}
                     variant="danger"
@@ -208,6 +213,7 @@ export function PlayerSheet({
                 </View>
                 <View style={styles.action}>
                   <MenuButton
+                    size="sm"
                     label={t("playerMenu.block")}
                     accessibilityLabel={t("playerMenu.blockConfirmA11yLabel", { username })}
                     variant="danger"
@@ -246,6 +252,7 @@ export function PlayerSheet({
                 </View>
                 <View style={styles.action}>
                   <MenuButton
+                    size="sm"
                     label={t("playerMenu.reportSend")}
                     accessibilityLabel={t("playerMenu.reportSendA11yLabel", { username })}
                     loading={reporting}
