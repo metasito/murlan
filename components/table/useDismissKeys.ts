@@ -1,21 +1,30 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
-/**
- * Closes on Escape, but only when nothing sits above the layer already — a
- * react-native-web Modal (the exit confirmation) wires its own Escape
- * handler onto itself while `active`, and both listeners otherwise fire on
- * the same keypress, closing the confirmation *and* the layer behind it in
- * one tap of a key the player only meant for the dialog on top.
- */
-export function useEscapeToClose(onEscape: () => void) {
+/** What an Escape can close, the newest last. */
+const layers: { readonly current: () => void }[] = [];
+
+// Heard before any react-native-web Modal's own listener, which is added as that opens: the dialog one
+// Escape closes must still be there when this looks for it, or the layer behind it closes on the same key.
+if (typeof document !== "undefined")
+  document.addEventListener("keyup", (e) => {
+    if (e.key !== "Escape" || e.isComposing) return;
+    const { value, type } = e.target as Partial<HTMLInputElement>;
+    if (value && type !== "checkbox") return;
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    layers.at(-1)?.current();
+  });
+
+/** While `active`, Escape calls `onEscape`, unless a dialog or a layer opened since is over it, or words are being typed. */
+export function useEscapeToClose(onEscape: () => void, active = true) {
+  const latest = useRef(onEscape);
   useEffect(() => {
-    if (typeof document === "undefined") return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-      onEscape();
-    };
-    document.addEventListener("keyup", handler);
-    return () => document.removeEventListener("keyup", handler);
+    latest.current = onEscape;
   }, [onEscape]);
+  useEffect(() => {
+    if (!active) return;
+    layers.push(latest);
+    return () => {
+      layers.splice(layers.indexOf(latest), 1);
+    };
+  }, [active]);
 }

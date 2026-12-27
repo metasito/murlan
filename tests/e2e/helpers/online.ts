@@ -68,11 +68,11 @@ export async function fillWithBotsAndStart(page: Page): Promise<void> {
   // react-native-web's Switch renders both a wrapping div and an inner
   // checkbox input under the same role/label.
   await page.getByRole("switch", { name: it["room.fillWithBotsA11yLabel"] }).first().click();
-  await page.getByRole("button", { name: it["room.startGame"] }).click();
+  await page.getByRole("button", { name: it["lobby.start"] }).click();
   await page.waitForURL(/\/game/);
 }
 
 export async function startRoom(page: Page): Promise<void> {
-  await page.getByRole("button", { name: it["room.startGame"] }).click();
+  await page.getByRole("button", { name: it["lobby.start"] }).click();
   await page.waitForURL(/\/game/);
 }

@@ -12,6 +12,7 @@ import { fitSize, stepDown } from "@/components/nameFit";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import { useFontScale } from "@/lib/device/orientation";
 import { Enamel, Font, FontSize, IconSize, Menu, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { useScreenKeys } from "@/components/useScreenKeys";
 import { leaveScreen } from "@/lib/goHome";
 import { useInFront } from "@/lib/useInFront";
 import { useTranslation } from "@/lib/i18n";
@@ -52,6 +53,7 @@ export function ScreenHeader({
   const page = usePage();
   const { lying, across, head } = page;
   const inFront = useInFront();
+  useScreenKeys(onBack ?? leaveScreen, inFront);
   // What lasts is said in the row itself: a slab hung over the page would cover it for as long.
   useConnectionClaim(inFront);
   const offline = useDeviceOffline();
