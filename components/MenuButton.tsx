@@ -5,7 +5,7 @@ import {
 } from 'react-native';
 import { Gradient } from "@/components/parts/Gradient";
 import Animated from 'react-native-reanimated';
-import { keyStep } from '@/components/nameFit';
+import { keyStep, picturedStep } from '@/components/nameFit';
 import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
 import { IS_KEY } from '@/components/parts/keyInput';
 import { useSink } from '@/components/parts/press';
@@ -51,6 +51,8 @@ const SHADED = {
 /** The light on a shaded key's upper edge. */
 const LIP = 1.5;
 const LEADING = 1.3;
+/** The picture is set in the line, so it stays against its words where they go over two. */
+const PICTURE_GAP = "\u00a0\u00a0";
 const KEY = { sm: { h: 48, words: FontSize.lg }, md: { h: 56, words: FontSize.xl } };
 const PAD = { full: Spacing.sm, own: Spacing.lg };
 
@@ -71,19 +73,17 @@ export function MenuButton({
   const text = useFontScale();
   const { h, words: full } = KEY[size];
   const pad = (fullWidth ? PAD.full : PAD.own) * k;
-  const words = w > 0 && fullWidth ? keyStep(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / (text * k), full) : full;
+  const words = w > 0 && fullWidth ? (icon ? picturedStep : keyStep)(label, (w - 2 * pad - (icon ? IconSize.m + Spacing.sm : 0)) / (text * k), full) : full;
   const face = (
     <View style={[styles.face, { minHeight: h * k - side, paddingHorizontal: pad }]}>
       {loading ? (
         <ActivityIndicator color={ink} />
       ) : (
-        <>
-          {/* The caller builds the icon, so the hide goes on a wrapper. */}
-          {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
-            {label}
-          </Text>
-        </>
+        <Text {...a11yHidden()} style={[styles.label, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
+          {icon}
+          {icon ? PICTURE_GAP : null}
+          {label}
+        </Text>
       )}
     </View>
   );
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   /** A key stretched by its row (a paired Cancel beside a wrapping label) fills that height, face and all. */
   fill: { flexGrow: 1 },
   fullWidth: { width: '100%' },
-  face: { flexGrow: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
+  face: { flexGrow: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
   label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.display },
