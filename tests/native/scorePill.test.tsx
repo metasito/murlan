@@ -152,6 +152,13 @@ describe('the score pill', () => {
     await r.unmount();
   });
 
+  it('names no place until somebody has scored, as it shows none', async () => {
+    const r = await render(table({ score: { scores: {}, target: 21 } }));
+    expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabelUnplaced', 0, { target: 21 }));
+    expect(screen.queryByText(t('scorePill.place', { position: positionLabel(1, t) }), { includeHiddenElements: true })).toBeNull();
+    await r.unmount();
+  });
+
   it('reads one row per team in teams mode, partners summed', async () => {
     const r = await render(table({ teams: true }));
     expect(pill().props.accessibilityLabel).toBe(tn('scorePill.a11yLabel', 16, { target: 21, position: positionLabel(1, t) }));
