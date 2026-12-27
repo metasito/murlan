@@ -99,6 +99,25 @@ describe("every tier: never lead the exact card known to lose", () => {
       assert.equal(choice?.cards[0].rank, "3", "spent the 2 on a lead");
     });
 
+    test(`${personality} leads a straight through its 2 when one more play empties the hand`, () => {
+      const hand = [c("3", "hearts"), c("4", "clubs"), c("5", "clubs"), c("9", "spades"), c("A", "hearts"), c("2", "diamonds")];
+      const me = makePlayer(0, hand, { type: "bot", personality });
+      const knownOpponentCards = [c("2", "spades")];
+
+      const choice = botChoosePlay(viewOf(me, { opponentHandCounts: [8], knownOpponentCards }), () => 0.5);
+
+      assert.equal(choice?.cards.length, 5, "led a single under the known 2");
+    });
+
+    test(`${personality} with two cards left leads the low one and keeps its 2 to go out on`, () => {
+      const me = makePlayer(0, [c("3", "hearts"), c("2", "diamonds")], { type: "bot", personality });
+      const knownOpponentCards = [c("K", "spades")];
+
+      const choice = botChoosePlay(viewOf(me, { opponentHandCounts: [8], knownOpponentCards }), () => 0.5);
+
+      assert.equal(choice?.cards[0].rank, "3");
+    });
+
     test(`${personality} still leads something when every play loses to the known card`, () => {
       const hand = [c("4", "hearts"), c("5", "clubs")];
       const me = makePlayer(0, hand, { type: "bot", personality });
