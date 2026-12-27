@@ -6,7 +6,7 @@ import { useSuitColors } from "@/components/CardView";
 import { suitMarksPath } from "@/components/cardFaceModel";
 import { Slab } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
-import { large, Named, SIGN_W, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
+import { large, Named, SIGN_W, STACKED_SWITCH, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
 import { useSound } from "@/components/SettingsRows";
 import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useNotification } from "@/context/NotificationContext";
@@ -116,7 +116,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
       )}
       <ShakeKey k={k} style={lying ? cell : box} stacked={lying} />
       <View style={lying ? cell : box}>
-        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k)} />} stacked={lying} />
+        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k) * (lying ? STACKED_SWITCH : 1)} />} stacked={lying} />
       </View>
       <View style={lying ? cell : box}>
         <SwitchKey icon="eye-off-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} k={k} stacked={lying} />

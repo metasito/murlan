@@ -1,13 +1,15 @@
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
+import { fitStep } from "@/components/nameFit";
 import { usePage } from "@/components/pageFrame";
 import { Figure } from "@/components/parts/Figure";
 import { figuresAt } from "@/components/parts/figureModel";
 import { STRIP, Strip } from "@/components/parts/Strip";
 import { Placing } from "@/components/PlaceMedal";
 import { a11yHidden } from "@/lib/a11y";
+import { useFontScale } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { modeLabel } from "@/lib/modeLabel";
 import { positionLabel } from "@/lib/placement";
@@ -32,6 +34,8 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
   const seats = participants.map(({ name, bot }) => ({ name: name ?? t(bot ? "history.botSeat" : "history.unknownSeat"), type: bot ? ("bot" as const) : ("human" as const) }));
   const names = seats.map(({ name }) => name).join(", ");
   const looks = figuresAt(seats);
+  const [w, setW] = useState(0);
+  const text = useFontScale();
   const wide = usePage().across >= FIGURES_FROM;
   const teams = gameMode !== "free_for_all";
   const summary = [
@@ -51,8 +55,8 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
       {wide && <View style={styles.figures} {...a11yHidden()}>
         {seats.slice(0, MOST).map(({ name }, i) => <Figure key={i} name={name} look={looks[i]} size={FIGURE} />)}
       </View>}
-      <View style={styles.words} {...a11yHidden()}>
-        <Text testID="history-names" numberOfLines={wide ? 1 : 2} style={[styles.names, !wide && styles.namesTight]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{names || players}</Text>
+      <View style={styles.words} {...a11yHidden()} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        <Text testID="history-names" numberOfLines={wide ? 1 : 2} style={[styles.names, !wide && styles.namesTight, wide && w > 0 && { fontSize: fitStep(names.length, w / text, NAMES) }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{names || players}</Text>
         {/* Every man for himself is what a round is unless it says otherwise. */}
         {(wide || teams) && <Text testID="history-mode" numberOfLines={1} style={styles.when} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{[teams && mode, wide && when].filter(Boolean).join(" · ")}</Text>}
       </View>
@@ -67,6 +71,9 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
     </Strip>
   );
 }
+
+/** Names after one another, on one line. */
+const NAMES = { letter: 0.45, least: FontSize.sm, full: FontSize.md };
 
 const styles = StyleSheet.create({
   strip: { paddingRight: STRIP.end, gap: Spacing.sm },

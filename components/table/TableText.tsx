@@ -16,6 +16,7 @@ import { TABLE_FONT_SCALE_MAX, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { UNKERNED } from "@/lib/platform";
 
 export function TableText({ style, grows = TABLE_FONT_SCALE_MAX, numberOfLines, adjustsFontSizeToFit, minimumFontScale = TEXT_FIT_MIN_SCALE, ...props }: TextProps & { grows?: number }) {
+  const cap = Math.min(grows, TABLE_FONT_SCALE_MAX);
   return (
     <Text
       {...props}
@@ -23,7 +24,7 @@ export function TableText({ style, grows = TABLE_FONT_SCALE_MAX, numberOfLines, 
       adjustsFontSizeToFit={adjustsFontSizeToFit ?? numberOfLines != null}
       minimumFontScale={minimumFontScale}
       style={UNKERNED ? [UNKERNED, style] : style}
-      maxFontSizeMultiplier={Math.min(grows, TABLE_FONT_SCALE_MAX)}
+      maxFontSizeMultiplier={cap}
     />
   );
 }

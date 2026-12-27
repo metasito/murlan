@@ -46,8 +46,8 @@ export function InsideFades({ hasPast, hasMore, sideways = false }: { hasPast: b
   if (sideways) {
     return (
       <>
-        {hasPast && <Gradient pointerEvents="none" {...FADE} angle={LEFTWARDS} style={[styles.side, styles.left]} {...a11yHidden()} />}
-        {hasMore && <Gradient testID="more-beside" pointerEvents="none" {...FADE} angle={RIGHTWARDS} style={[styles.side, styles.right]} {...a11yHidden()} />}
+        {hasPast && <Gradient pointerEvents="none" {...FADE} angle={LEFTWARDS} style={[styles.sideFade, styles.left]} {...a11yHidden()} />}
+        {hasMore && <Gradient testID="more-beside" pointerEvents="none" {...FADE} angle={RIGHTWARDS} style={[styles.sideFade, styles.right]} {...a11yHidden()} />}
       </>
     );
   }
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   fade: { position: "absolute", left: 0, right: 0 },
   head: { top: 0, transform: [{ scaleY: -1 }] },
   foot: { bottom: 0 },
-  side: { position: "absolute", top: 0, bottom: 0, width: SLAB_FADE_H },
+  sideFade: { position: "absolute", top: 0, bottom: 0, width: SLAB_FADE_H },
   left: { left: 0 },
   right: { right: 0 },
 });
