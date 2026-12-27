@@ -14,7 +14,7 @@ import { drawnFrom, inTwo, useSharpest } from "@/lib/sharp";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
-/** A phone draws its walls from the small ones: its app packs no others, its browser asks for none. */
+/** A phone's app packs only the small walls. */
 const WEB = Platform.OS === "web";
 const ROOMS: Record<HomeMode, () => number> = {
   online: inTwo(2532, () => require("../assets/images/home/room_online.webp") as number, WEB ? () => require("../assets/images/home/large/room_online.webp") as number : null),
@@ -27,9 +27,9 @@ const ROOMS: Record<HomeMode, () => number> = {
 const ROOM_WIDE = 2532 / 1170;
 /** How large that picture is drawn, in windows. */
 const DRAWN = 1.5;
-/** The most of a phone's height on its side. Four of the large walls are over a hundred megabytes decoded there, for a wall. */
+const drawnWide = ({ width, height }: { width: number; height: number }) => DRAWN * Math.max(width, height * ROOM_WIDE);
+/** The most of a phone's height on its side. Its browser keeps large only the walls in sight: all four are over a hundred megabytes decoded. */
 const PHONE_TALL = 500;
-const drawnWide = ({ width, height }: { width: number; height: number }) => (height < PHONE_TALL ? 0 : DRAWN * Math.max(width, height * ROOM_WIDE));
 
 /** What the room behind home is drawn from in this window, to fetch before it is shown. */
 export const backdropPictures = (mode: HomeMode, window: { width: number; height: number }, density: number): number[] => drawnFrom(ROOMS[mode](), drawnWide(window), density);
@@ -38,21 +38,22 @@ export const backdropPictures = (mode: HomeMode, window: { width: number; height
 const seen = new Set<HomeMode>();
 
 /** Its own plain colour, which needs nothing from the network, and its picture over that once it is in. */
-function Room({ mode, index, turn, front, pictured }: { mode: HomeMode; index: number; turn: SharedValue<number>; front: boolean; pictured: boolean }) {
+function Room({ mode, index, turn, front, near, pictured }: { mode: HomeMode; index: number; turn: SharedValue<number>; front: boolean; near: boolean; pictured: boolean }) {
   const covers = useAnimatedStyle(() => ({ opacity: roomSeen(index, turn.get()) }));
   return (
     <Animated.View testID={`home-wall-${mode}`} style={[StyleSheet.absoluteFill, covers]}>
       <Gradient colors={Menu.room[mode]} angle={CORNERWARDS} style={StyleSheet.absoluteFill} />
-      {pictured && <RoomPicture mode={mode} front={front} />}
+      {pictured && <RoomPicture mode={mode} front={front} near={near} />}
     </Animated.View>
   );
 }
 
-function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
+function RoomPicture({ mode, front, near }: { mode: HomeMode; front: boolean; /** In front, or seen until the one in front has covered it. */ near: boolean }) {
   const reduceMotion = usePrefersReducedMotion();
   const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
   const shown = useAnimatedStyle(() => ({ opacity: picture.get() }));
-  const source = useSharpest(ROOMS[mode](), drawnWide(useOrientedWindow()));
+  const window = useOrientedWindow();
+  const source = useSharpest(ROOMS[mode](), near || window.height >= PHONE_TALL ? drawnWide(window) : 0);
   const { asked, onError, onLoad } = usePicture(source);
   return (
     <Animated.Image
@@ -80,12 +81,14 @@ export function HomeBackdrop({ mode, turn, warm = false, flight }: { mode: HomeM
   useEffect(() => still.set(index), [index, still]);
   const [been, setBeen] = useState<readonly HomeMode[]>([mode]);
   if (!been.includes(mode)) setBeen([...been, mode]);
+  const [near, setNear] = useState<readonly HomeMode[]>([mode]);
+  if (near[0] !== mode) setNear([mode, near[0]]);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none" {...a11yHidden()}>
       <Animated.View style={[StyleSheet.absoluteFill, nearer]}>
         {WAYS_TO_PLAY.map((way, i) => (
-          <Room key={way} mode={way} index={i} turn={turn ?? still} front={way === mode} pictured={warm || been.includes(way)} />
+          <Room key={way} mode={way} index={i} turn={turn ?? still} front={way === mode} near={near.includes(way)} pictured={warm || been.includes(way)} />
         ))}
       </Animated.View>
       <Gradient colors={SIDE_SHADE} locations={SIDE_STOPS} angle={90} style={StyleSheet.absoluteFill} />
