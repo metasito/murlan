@@ -1,10 +1,10 @@
 // tests/native/lobbyReplaceSaved.test.tsx — Start never replaces a resumable
 // offline match without asking.
-import { describe, it, expect, jest } from '@jest/globals';
+import { beforeEach, describe, it, expect, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { decodeOfflineSave, OFFLINE_SAVE_KEY } from '@/lib/offlineSave';
 import React from 'react';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import { en as locale } from '@/locales/en';
 import { setWindow } from './harness/env';
@@ -17,6 +17,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ mode: 'bot' }),
 }));
 
+import { router } from 'expo-router';
 import LobbyScreen from '@/app/lobby';
 
 const SAVED = state({ openingCard: null, playedRanks: aThreePlayed() });
@@ -38,6 +39,7 @@ const show = async (saved = false) => {
 const start = () => fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
 describe('Start in the lobby', () => {
+  beforeEach(() => jest.mocked(router.replace).mockClear());
   it('deals straight away when nothing is saved', async () => {
     const view = await show();
     await start();
@@ -62,7 +64,13 @@ describe('Start in the lobby', () => {
   it('deals once Replace is confirmed', async () => {
     const view = await show(true);
     await start();
-    await fireEvent.press(screen.getByTestId('confirm-accept'));
+    const accept = screen.getByTestId('confirm-accept');
+    // Both of a double tap land before the question is off the screen.
+    await act(async () => {
+      void fireEvent.press(accept);
+      void fireEvent.press(accept);
+    });
+    expect(jest.mocked(router.replace)).toHaveBeenCalledTimes(1);
     expect(view.result.current).not.toBeNull();
     expect(view.result.current).not.toEqual(SAVED);
     await view.unmount();
