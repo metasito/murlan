@@ -51,6 +51,13 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
     ] as const) {
       await page.getByTestId("friend-row").click();
       await page.getByTestId("player-menu").click();
+      await resized(page, 568, 320);
+      const menu = page.getByRole("dialog").getByRole("button");
+      for (const button of await menu.all()) {
+        if ((await button.getAttribute("aria-label")) === L["common.close"]) continue;
+        const box = (await button.boundingBox())!;
+        if (box.y < 0 || box.y + box.height > 320) found.push(`${locale} menu 568x320: a button runs from ${Math.round(box.y)} to ${Math.round(box.y + box.height)}`);
+      }
       await page.getByRole("button", { name: open, exact: true }).click();
       const act = page.getByRole("button", { name: go, exact: true });
       const cancel = page.getByRole("button", { name: L["common.cancel"], exact: true });
@@ -59,6 +66,7 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
         await resized(page, width, height);
         const [a, c] = [(await act.boundingBox())!, (await cancel.boundingBox())!];
         if (Math.abs(a.y + a.height / 2 - c.y - c.height / 2) > 1) found.push(`${where}: Cancel is off its row`);
+        if (Math.abs(a.height - c.height) > 1) found.push(`${where}: Cancel is ${Math.round(c.height)} high beside ${Math.round(a.height)}`);
         const title = (await page.getByRole("heading", { name: FRIEND.username }).last().boundingBox())!;
         if (title.y < 0 || a.y + a.height > height) found.push(`${where}: the dialog runs from ${Math.round(title.y)} to ${Math.round(a.y + a.height)}`);
         if (step === "block") continue;

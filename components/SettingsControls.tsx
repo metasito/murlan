@@ -43,7 +43,7 @@ const MARKS_W = MARK.every + MARK.size;
 function SuitMarks({ k }: { k: number }) {
   const colors = useSuitColors();
   return (
-    <Slab of="ivory" corner={Radius.sm * k} style={[styles.marks, { width: SIGN_W * k, height: SIGN_W * k }]}>
+    <Slab of="ivory" k={k} corner={Radius.sm} style={[styles.marks, { width: SIGN_W * k, height: SIGN_W * k }]}>
       <Svg width={MARKS_W * k} height={MARKS_W * k} viewBox={`0 0 ${MARKS_W} ${MARKS_W}`} preserveAspectRatio="xMidYMid meet">
         {SUITS.map((suit, i) => (
           <Path key={suit} fill={colors[suit]} d={suitMarksPath(suit, [{ x: (i % 2) * MARK.every + MARK.size / 2, y: Math.floor(i / 2) * MARK.every + MARK.size / 2, size: MARK.size, flipped: false }])} />

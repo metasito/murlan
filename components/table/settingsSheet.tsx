@@ -92,7 +92,7 @@ export function GameSettingsSheet({
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
   const { sounds, music, vibration } = useSound();
-  const { hasMore, scroller } = useMoreBelow(ROWS_FADE_H * scale);
+  const { hasMore, hasPast, scroller } = useMoreBelow(ROWS_FADE_H * scale);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const exitSize = tableFontSize(FontSize.md, scale);
@@ -178,6 +178,14 @@ export function GameSettingsSheet({
               >
                 {rows}
               </ScrollView>
+              {hasPast && (
+                <Gradient
+                  testID="settings-rows-fade-top"
+                  pointerEvents="none"
+                  colors={[Enamel.ground, withAlpha(Enamel.ground, 0)]}
+                  style={[sheetStyles.rowsFade, sheetStyles.rowsFadeTop, { height: ROWS_FADE_H * scale }]}
+                />
+              )}
               {hasMore && (
                 <Gradient
                   testID="settings-rows-fade"
@@ -215,6 +223,7 @@ const sheetStyles = StyleSheet.create({
   },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
+  rowsFadeTop: { top: 0, bottom: undefined },
   exit: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   exitLabel: { fontFamily: Font.tableBold, color: Enamel.redOff.ink, flexShrink: 1 },
 });

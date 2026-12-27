@@ -102,10 +102,10 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
 
             <View style={styles.modalActions}>
               <View style={styles.modalAction}>
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
+                <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
               </View>
               <View style={styles.modalAction}>
-                <MenuButton
+                <MenuButton style={styles.fill}
                   label={saving ? t("profile.changePasswordSaving") : t("common.save")}
                   onPress={submit}
                   disabled={saving || !currentPassword || !newPassword}
@@ -177,10 +177,10 @@ export function AddEmailDialog({ open, onClose, onAdded }: Asked & { onAdded: ()
 
             <View style={styles.modalActions}>
               <View style={styles.modalAction}>
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
+                <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
               </View>
               <View style={styles.modalAction}>
-                <MenuButton
+                <MenuButton style={styles.fill}
                   label={saving ? t("profile.addEmailSaving") : t("common.save")}
                   onPress={submit}
                   disabled={saving || !email.trim()}
@@ -226,10 +226,10 @@ export function VerifyEmailDialog({ open, onClose, email, onCode }: Asked & { em
           )}
           <View style={styles.modalActions}>
             <View style={styles.modalAction}>
-              <MenuButton label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")} variant="ghost" onPress={resend} disabled={resending} />
+              <MenuButton style={styles.fill} label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")} variant="ghost" onPress={resend} disabled={resending} />
             </View>
             <View style={styles.modalAction}>
-              <MenuButton label={t("profile.verifyEmailEnterCode")} onPress={onCode} />
+              <MenuButton style={styles.fill} label={t("profile.verifyEmailEnterCode")} onPress={onCode} />
             </View>
           </View>
         </DialogCard>
@@ -246,6 +246,7 @@ const styles = StyleSheet.create({
   fields: { flexShrink: 1, minHeight: 0 },
   fieldsContent: { gap: Spacing.cosy },
   modalHint: Type.body,
-  modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
+  modalActions: { flexDirection: "row", alignItems: "stretch", gap: Spacing.sm, marginTop: Spacing.sm },
   modalAction: { flex: 1 },
+  fill: { flexGrow: 1 },
 });
