@@ -41,7 +41,10 @@ export const BUNDLE_INPUTS = [
   "node_modules/.package-lock.json",
 ];
 
-/** The `EXPO_PUBLIC_*` values a build inlines, as the stamp records them. */
+/**
+ * The `EXPO_PUBLIC_*` values a build inlines, as the stamp records them.
+ * @param {Record<string, string | undefined>} env
+ */
 export function inlinedEnv(env = process.env) {
   return Object.fromEntries(
     Object.keys(env)
@@ -70,6 +73,10 @@ function newestInputMs(root, inputs) {
 /**
  * True only when `distDir` holds a stamped bundle of the current tree under
  * the current inlined env. `inputs` is injectable for tests.
+ * @param {string} root
+ * @param {string} distDir
+ * @param {Record<string, string | undefined>} env
+ * @param {string[]} inputs
  */
 export function distIsFresh(root, distDir, env = process.env, inputs = BUNDLE_INPUTS) {
   try {
@@ -83,7 +90,12 @@ export function distIsFresh(root, distDir, env = process.env, inputs = BUNDLE_IN
   }
 }
 
-/** Record a just-checked export. `startedAt` is when the export began, not when it finished. */
+/**
+ * Record a just-checked export. `startedAt` is when the export began, not when it finished.
+ * @param {string} distDir
+ * @param {number} startedAt
+ * @param {Record<string, string | undefined>} env
+ */
 export function writeStamp(distDir, startedAt, env = process.env) {
   writeFileSync(path.join(distDir, STAMP), JSON.stringify({ startedAt, env: inlinedEnv(env) }));
 }
