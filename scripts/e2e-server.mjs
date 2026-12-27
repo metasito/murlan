@@ -37,6 +37,8 @@ import { routineRequest } from "./lib/routineRequest.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLAY = process.argv.includes("--play");
+const API_ONLY = process.argv.includes("--api-only"); // iPhone dev client: JS from Metro, server is API/socket only — no web export
+if (API_ONLY && !PLAY) throw new Error("--api-only needs --play");
 const EXPORT_ONLY = process.argv.includes("--export");
 if (PLAY && EXPORT_ONLY) throw new Error("--export builds the E2E bundle; --play is a server");
 const PORT = String(PLAY ? PLAY_PORT : 0);
@@ -100,6 +102,7 @@ if (!PLAY) {
 }
 
 const build =
+  API_ONLY ? Promise.resolve() :
   process.env.E2E_SKIP_BUILD !== "1" || !existsSync(path.join(ROOT, DIST, "index.html"))
     ? run(
         "npx",
@@ -107,10 +110,11 @@ const build =
         ["expo", "export", "--platform", "web", "--output-dir", DIST, ...(PLAY ? ["--clear"] : [])]
       )
     : Promise.resolve();
+console.log(`[server] starting Docker Postgres+Valkey${API_ONLY ? " (api-only, no web export)" : " + web export"}…`);
 await Promise.all([...(EXPORT_ONLY ? [] : [run(process.execPath, [DEV_STACK, "up"])]), build]).catch(stopTheRest);
+console.log("[server] Docker stack up; starting game server…");
 
-assertBundleHasRoutes(path.join(ROOT, DIST), path.join(ROOT, "app"));
-assertMark(PLAY ? "--absent" : "--present", [path.join(ROOT, DIST)]);
+if (!API_ONLY) { assertBundleHasRoutes(path.join(ROOT, DIST), path.join(ROOT, "app")); assertMark(PLAY ? "--absent" : "--present", [path.join(ROOT, DIST)]); }
 if (EXPORT_ONLY) process.exit(0);
 
 Object.assign(process.env, stackUrls());
@@ -119,6 +123,6 @@ process.env.SESSION_COOKIE_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2
 process.env.SOCKET_TICKET_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-test-secret";
 process.env.RATE_LIMIT_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-test-secret";
 process.env.PORT = PORT;
-process.env.MURLAN_WEB_DIST = DIST;
+process.env.MURLAN_WEB_DIST = API_ONLY ? "dist-none-api-only" : DIST; // never serve a stale bundle api-only
 
 await run(process.execPath, [path.join(ROOT, "server", "index.ts"), ...(PLAY ? [] : [ownerArg(process.pid)])], PLAY ? {} : { drop: routineRequest });

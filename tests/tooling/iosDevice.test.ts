@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PassThrough, Writable } from "node:stream";
-import { artifactFor, benchUrl, errorLine, lanAddress, metroEnv, needsInstall, parseDevices, pickRun, readHidden } from "../../scripts/ios-device.mjs";
+import { artifactFor, benchUrl, errorLine, isAnisetteError, lanAddress, metroEnv, needsInstall, parseDevices, pickRun, readHidden, serverReady } from "../../scripts/ios-device.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -93,8 +93,21 @@ test("--bench fetches the Release bench build, never the dev client", () => {
   assert.equal(benchUrl("192.168.1.5"), "murlan://bench?host=192.168.1.5&scenario=all");
 });
 
-test("the game server is never started on a reused dist", () => {
+test("the device server is api-only: no web export on the iPhone path", () => {
   const src = readFileSync(path.join(import.meta.dirname, "..", "..", "scripts", "ios-device.mjs"), "utf8");
-  assert.match(src, /"e2e-server\.mjs"\), "--play"\]/, "the scan no longer sees the server spawn");
-  assert.match(src, /E2E_SKIP_BUILD: undefined/);
+  assert.match(src, /"e2e-server\.mjs"\), "--play", "--api-only"\]/);
+  assert.doesNotMatch(src, /E2E_SKIP_BUILD/);
+});
+
+test("server readiness needs db and redis connected, not just an open port", async () => {
+  const fake = (body: object, ok = true) => async () => ({ ok, json: async () => body });
+  assert.equal(await serverReady(fake({ db: "connected", redis: "connected" })), true);
+  assert.equal(await serverReady(fake({ db: "connected", redis: "down" })), false);
+  assert.equal(await serverReady(fake({}, false)), false);
+  assert.equal(await serverReady(async () => { throw new Error("refused"); }), false);
+});
+
+test("anisette failures are recognised for server rotation", () => {
+  for (const e of ["Error: Anisette error: Provisioning socket error HTTP error: 502 Bad Gateway", "Error: HTTP request error 503 attempting to connect to https://gsa.apple.com/grandslam/GsService2", "Error: Plist error: Serde(\"invalid type: string \\\"<html>\\\"\")", "unknown variant `Busy`"]) assert.equal(isAnisetteError(e), true, e);
+  assert.equal(isAnisetteError("Error: Device ID 86 not found"), false);
 });
