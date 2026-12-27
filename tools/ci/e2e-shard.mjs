@@ -38,8 +38,8 @@ export const SHARD_OVERHEAD_SECONDS = 83;
 export const SHARD_NOISE = 1.32;
 /** Not the documented 20: at 2026-11-11T13:48:34Z, 42 Linux jobs of every workflow ran at once with none queued over 5 s (#2070). */
 export const MAX_CONCURRENT_JOBS = 42;
-/** What that leaves beside every job ci.yml starts with the shards; `e2eShardSplit.test.ts` counts them. */
-export const MAX_SHARDS = 17;
+/** 26 shards beside the 10 other jobs ci.yml starts with them is 36, inside the proven 42; `e2eShardSplit.test.ts` counts the 10. */
+export const MAX_SHARDS = 26;
 
 /**
  * What Playwright runs from `dir` on a pull request: a recursive walk kept to `prSpec`, as paths
