@@ -52,7 +52,7 @@ test("the teams differ in shape, not colour alone: a disc against a diamond, eac
   const mark = read("components/TeamMark.tsx");
   assert.match(mark, /TeamColor\[team\]/, "the one place a team's colour is read");
   assert.match(mark, /team === "B" \? \[\{ rotate: "45deg" \}\]/, "team B is struck as a diamond");
-  assert.match(mark, /t\("team\.label", \{ team \}\)/, "and either mark says which team it is");
+  assert.match(mark, /t\("lobby\.team", \{ team \}\)/, "and either mark says which team it is, in the one keyed team name");
 });
 
 test("info blue is a notice's alone, and no screen keeps its own team or accent colour", () => {
