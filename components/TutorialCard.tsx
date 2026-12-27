@@ -8,6 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { CARD_W, cardRadius } from "@/components/cardFaceModel";
+import { CardMark } from "@/components/CardMark";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { Colors, Motion, TOUCH_TARGET_MIN } from "@/lib/theme";
@@ -17,7 +18,6 @@ import { cardSpokenName } from "@/lib/cardNames";
 import type { Card } from "@/lib/game/gameEngine";
 
 const LIFT = 14;
-const MARK = 3;
 const RECEIVED = { rise: 12, edge: 2 };
 
 interface TutorialCardProps {
@@ -92,14 +92,12 @@ export function TutorialCard({ card, selected, disabled = false, onPress, testID
         <CardView card={card} selected={selected} scale={scale} decorative />
       </Pressable>
       {received && <View testID="tutorial-received" pointerEvents="none" style={[styles.received, { borderRadius: cardRadius(CARD_W(scale)) }]} />}
-      {/* A border: a shadow's spread draws no line on an older Android. */}
-      {marked && <View testID="tutorial-mark" pointerEvents="none" style={[styles.mark, { borderRadius: cardRadius(CARD_W(scale)) + MARK }]} />}
+      {marked && <CardMark testID="tutorial-mark" scale={scale} />}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  mark: { position: "absolute", left: -MARK, right: -MARK, top: -MARK, bottom: -MARK, borderWidth: MARK, borderColor: Colors.mark },
   received: { ...StyleSheet.absoluteFill, borderWidth: RECEIVED.edge, borderColor: Colors.accentText },
   target: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
 });
