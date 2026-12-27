@@ -52,9 +52,7 @@ export const ABANDONED_GAME_MAX_AGE_MS = 24 * 60 * 60_000;
 /**
  * How long a `rooms` row may live before the sweeper takes it.
  *
- * Derived from `created_at` rather than a "finished at" column, because a
- * timestamp on `rooms` would be a new column on a table written every time
- * anyone opens a table — the write that breaks until `db:push` runs. No game
+ * Derived from `created_at` rather than a "finished at" column: no game
  * lasts a day, so age alone separates a live room from a dead one, and it
  * covers the rooms a restart stranded in `waiting` as well as the finished
  * ones.
@@ -117,6 +115,12 @@ export async function pruneStaleRooms(): Promise<number> {
   const cutoff = new Date(now() - STALE_ROOM_MAX_AGE_MS);
   let total = 0;
   for (let i = 0; i < MAX_BATCHES; i++) {
+    // Live rooms are excluded in the query, not filtered from the batch:
+    // a full batch of them would otherwise be re-selected every sweep and
+    // starve every stale room behind it. One uuid[] parameter however many
+    // are live — `sql.param` binds the array whole, where a plain array in
+    // the template would expand to a parameter per room.
+    const live = [...liveGames.keys()];
     const { rows } = await db().execute<{ id: string }>(
       sql`SELECT ${rooms.id} AS id FROM ${rooms}
           WHERE ${lt(rooms.createdAt, cutoff)}
@@ -124,10 +128,15 @@ export async function pruneStaleRooms(): Promise<number> {
               SELECT 1 FROM ${activeGames}
               WHERE ${activeGames.roomId} = ${rooms.id} AND ${gte(activeGames.updatedAt, cutoff)}
             )
+            ${live.length > 0 ? sql`AND ${rooms.id} <> ALL(${sql.param(live)}::uuid[])` : sql``}
+          ORDER BY ${rooms.createdAt}, ${rooms.id}
           LIMIT ${STALE_ROOM_BATCH}`
     );
     const ids = rows.map((r) => r.id).filter((id) => !liveGames.has(id));
-    if (ids.length === 0) break;
+    if (ids.length === 0) {
+      if (rows.length < STALE_ROOM_BATCH) break;
+      continue;
+    }
     const gone = await transaction((tx) => roomStore.purgeRooms(tx, ids));
     total += gone;
     if (rows.length < STALE_ROOM_BATCH || gone === 0) break;

@@ -14,6 +14,22 @@
  * INVALID index a failed concurrent build left behind is refused by name
  * rather than dropped and rebuilt here.
  *
+ * Existence is not enough: what already exists is checked against the
+ * baseline's definitions — a column's type, nullability and whether it has
+ * a default; an index's table, uniqueness, method, plain columns and
+ * whether it is an expression or partial index; and the primary-key,
+ * unique and foreign-key constraints. A mismatch refuses the boot naming
+ * the drift, rather than serving on a schema `shared/schema.ts` does not
+ * describe. Default values and expression text are not compared: Postgres
+ * deparses both into its own spelling, and a comparison that cannot tell
+ * respelling from drift would refuse correct databases.
+ *
+ * A `NOT NULL` column with no default cannot be added to a populated
+ * table. The baseline's such columns are pinned by name in
+ * tests/server/schemaDdl.test.ts (`columnsUnsafeToAdd`), so adding another
+ * one fails in CI — where a default or a backfill can still be chosen —
+ * instead of first failing on a production boot.
+ *
  * The `session` table is included because nothing else can create it:
  * `drizzle.config.ts` excludes it from push, and `server/http/session.ts`
  * runs connect-pg-simple with `createTableIfMissing: false`.
@@ -113,7 +129,7 @@ function indexExpression(expr: SQL, indexName: string, tableName: string): strin
 }
 
 type TableConfig = ReturnType<typeof getTableConfig>;
-type ForeignKeyRef = { table: string; column: string; onDelete: string | undefined };
+type ForeignKeyRef = { table: string; column: string; onDelete: string | undefined; onUpdate: string | undefined };
 
 function foreignKeysByColumn(cfg: TableConfig): Map<string, ForeignKeyRef> {
   const map = new Map<string, ForeignKeyRef>();
@@ -132,6 +148,7 @@ function foreignKeysByColumn(cfg: TableConfig): Map<string, ForeignKeyRef> {
       table: foreignCfg.name,
       column: foreignColumn.name,
       onDelete: fk.onDelete,
+      onUpdate: fk.onUpdate,
     });
   }
   return map;
@@ -161,6 +178,9 @@ function columnDefinition(
     let clause = `REFERENCES ${quoteIdent(fk.table)}(${quoteIdent(fk.column)})`;
     if (fk.onDelete && fk.onDelete !== "no action") {
       clause += ` ON DELETE ${fk.onDelete.toUpperCase()}`;
+    }
+    if (fk.onUpdate && fk.onUpdate !== "no action") {
+      clause += ` ON UPDATE ${fk.onUpdate.toUpperCase()}`;
     }
     parts.push(clause);
   }
@@ -265,11 +285,37 @@ const SESSION_TABLE = `CREATE TABLE IF NOT EXISTS "session" (
   "sess" json NOT NULL,
   "expire" timestamp(6) NOT NULL
 );`;
+const SESSION_COLUMNS = [
+  { name: "sid", definition: "varchar NOT NULL COLLATE \"default\"", type: "character varying" },
+  { name: "sess", definition: "json NOT NULL", type: "json" },
+  { name: "expire", definition: "timestamp(6) NOT NULL", type: "timestamp(6) without time zone" },
+] as const;
 const SESSION_INDEXES = [
-  { name: "IDX_session_expire", on: `"session" ("expire")` },
+  {
+    name: "IDX_session_expire",
+    on: `"session" ("expire")`,
+    definition: { table: "session", unique: false, method: "btree", columns: ["expire"], expression: false, predicate: false },
+  },
   // Written as every by-account session query writes it (`sess->>'userId'`), or the planner cannot match it.
-  { name: "session_user_id_idx", on: `"session" ((sess->>'userId'))` },
-];
+  {
+    name: "session_user_id_idx",
+    on: `"session" ((sess->>'userId'))`,
+    definition: { table: "session", unique: false, method: "btree", columns: [], expression: true, predicate: false },
+  },
+] as const;
+
+/** A column as the catalog reports it: `type` is Postgres' `format_type` spelling. */
+export type CatalogColumn = { type: string; notNull: boolean; hasDefault: boolean };
+
+/** An index as the catalog reports it; `columns` holds its plain columns only. */
+export type CatalogIndex = {
+  table: string;
+  unique: boolean;
+  method: string;
+  columns: readonly string[];
+  expression: boolean;
+  predicate: boolean;
+};
 
 /** What the database already holds, as `ensureSchema` reads it from the catalog. */
 export type SchemaCatalog = {
@@ -284,9 +330,223 @@ export type SchemaCatalog = {
   enumValues?: ReadonlySet<string>;
   /** Indexes a failed `CREATE INDEX CONCURRENTLY` left behind (`pg_index.indisvalid` false). */
   invalidIndexes?: ReadonlySet<string>;
+  /**
+   * Definitions of what exists, keyed as `columns` and by index name. The
+   * boot catalog read always supplies them and drift against them refuses
+   * the boot; a name-only catalog (a test fake) skips that check.
+   */
+  columnDefinitions?: ReadonlyMap<string, CatalogColumn>;
+  indexDefinitions?: ReadonlyMap<string, CatalogIndex>;
+  /**
+   * Primary-key, unique and foreign-key constraints, encoded as
+   * `p:table:cols`, `u:table:cols` and
+   * `f:table.col->foreignTable.foreignCol:delete=action:update=action`.
+   */
+  constraints?: ReadonlySet<string>;
 };
 
 const EMPTY_CATALOG: SchemaCatalog = { columns: new Set(), indexes: new Set() };
+
+function baselineConfigs(): { cfg: TableConfig }[] {
+  const tables = Object.values(schema).filter((v) => is(v, PgTable)) as PgTable[];
+  return tables.map((table) => ({ cfg: getTableConfig(table as PgTable<any>) }));
+}
+
+/**
+ * `table.column` for every baseline column that cannot be added to a
+ * populated table: `NOT NULL` with no default to fill the rows already
+ * there. Pinned by name in tests, so a new one is a CI failure with the
+ * choice still open, not a production boot failure with it closed.
+ */
+export function columnsUnsafeToAdd(): string[] {
+  const unsafe: string[] = [];
+  for (const { cfg } of baselineConfigs()) {
+    for (const col of cfg.columns) {
+      if (effectiveNotNull(cfg, col) && !col.hasDefault) unsafe.push(`${cfg.name}.${col.name}`);
+    }
+  }
+  for (const col of SESSION_COLUMNS) unsafe.push(`session.${col.name}`);
+  return unsafe.sort();
+}
+
+/**
+ * Whether Postgres holds the column `NOT NULL` (`attnotnull`), declared or
+ * not: a primary-key column is `NOT NULL` by definition, so a composite-key
+ * column declared without `.notNull()` still cannot be added to a populated
+ * table and still reports `attnotnull` in the catalog.
+ */
+export function effectiveNotNull(cfg: TableConfig, col: TableConfig["columns"][number]): boolean {
+  return (
+    col.notNull ||
+    col.primary ||
+    cfg.primaryKeys.some((pk) => pk.columns.some((pkCol) => pkCol.name === col.name))
+  );
+}
+
+/**
+ * The `format_type` spelling of a type `shared/schema.ts` declares. An
+ * allowlist, not a guess: Postgres respells some declared types
+ * (`serial` is stored as `integer`, `varchar` reported as
+ * `character varying`), so an unlisted type throws here — where its
+ * spelling can be added deliberately — instead of being assumed identical
+ * and refusing every correct database as drifted. An enum's name is its
+ * own spelling either way.
+ */
+function catalogType(col: TableConfig["columns"][number], tableName: string): string {
+  if (col.columnType === "PgEnumColumn") return col.getSQLType().toLowerCase();
+  const type = col.getSQLType().toLowerCase();
+  const translated: Record<string, string> = {
+    serial: "integer",
+    smallserial: "smallint",
+    bigserial: "bigint",
+    timetz: "time with time zone",
+  };
+  if (translated[type]) return translated[type];
+  const varchar = /^varchar(\(\d+\))?$/.exec(type);
+  if (varchar) return `character varying${varchar[1] ?? ""}`;
+  const char = /^char(?:\((\d+)\))?$/.exec(type);
+  if (char) return `character(${char[1] ?? "1"})`;
+  const timetz = /^timetz(\(\d+\))$/.exec(type);
+  if (timetz) return `time${timetz[1]} with time zone`;
+  const naive = /^(timestamp|time)(\(\d+\))?$/.exec(type);
+  if (naive) return `${naive[1]}${naive[2] ?? ""} without time zone`;
+  if (/^(timestamp|time)(\(\d+\))? with time zone$/.test(type)) return type;
+  if (["uuid", "text", "integer", "smallint", "bigint", "boolean", "jsonb"].includes(type)) return type;
+  throw new Error(
+    `schemaStatements: column "${tableName}.${col.name}" has unsupported type "${type}" — ` +
+      `add its format_type spelling to catalogType() in server/store/schemaDdl.ts.`
+  );
+}
+
+/** A catalog type with any schema qualifier dropped: an enum is the same type either way. */
+function unqualifiedType(type: string): string {
+  const lowered = type.toLowerCase();
+  const dot = lowered.lastIndexOf(".");
+  return dot > 0 && /^[a-z_][a-z0-9_]*$/.test(lowered.slice(dot + 1)) ? lowered.slice(dot + 1) : lowered;
+}
+
+type ExpectedConstraint = { key: string; table: string; columns: string[]; label: string };
+
+function expectedConstraints(configs: { cfg: TableConfig }[]): ExpectedConstraint[] {
+  const constraints: ExpectedConstraint[] = [
+    { key: "p:session:sid", table: "session", columns: ["sid"], label: 'primary key on "session" ("sid")' },
+  ];
+  for (const { cfg } of configs) {
+    for (const col of cfg.columns) {
+      if (col.primary) {
+        constraints.push({
+          key: `p:${cfg.name}:${col.name}`,
+          table: cfg.name,
+          columns: [col.name],
+          label: `primary key on "${cfg.name}" ("${col.name}")`,
+        });
+      }
+      if (col.isUnique) {
+        constraints.push({
+          key: `u:${cfg.name}:${col.name}`,
+          table: cfg.name,
+          columns: [col.name],
+          label: `unique constraint on "${cfg.name}" ("${col.name}")`,
+        });
+      }
+    }
+    for (const pk of cfg.primaryKeys) {
+      const columns = pk.columns.map((c) => c.name);
+      constraints.push({
+        key: `p:${cfg.name}:${columns.join(",")}`,
+        table: cfg.name,
+        columns,
+        label: `primary key on "${cfg.name}" (${columns.map(quoteIdent).join(", ")})`,
+      });
+    }
+    for (const [column, fk] of foreignKeysByColumn(cfg)) {
+      const onDelete = fk.onDelete ?? "no action";
+      const onUpdate = fk.onUpdate ?? "no action";
+      constraints.push({
+        key: `f:${cfg.name}.${column}->${fk.table}.${fk.column}:delete=${onDelete}:update=${onUpdate}`,
+        table: cfg.name,
+        columns: [column],
+        label:
+          `foreign key "${cfg.name}"."${column}" references "${fk.table}" ("${fk.column}") ` +
+          `on delete ${onDelete}, on update ${onUpdate}`,
+      });
+    }
+  }
+  return constraints;
+}
+
+const describeColumn = (col: CatalogColumn) =>
+  `${col.type}${col.notNull ? " NOT NULL" : ""}${col.hasDefault ? " with a default" : " with no default"}`;
+const describeIndex = (idx: CatalogIndex) =>
+  `${idx.unique ? "unique " : ""}${idx.method} index on "${idx.table}" (${idx.columns.join(", ")})` +
+  `${idx.expression ? " with an expression" : ""}${idx.predicate ? " with a predicate" : ""}`;
+
+/**
+ * Refuses a database whose existing definitions drift from the baseline:
+ * the additive statements would skip everything named here and serve on a
+ * schema `shared/schema.ts` does not describe. Only what exists is judged —
+ * what is missing is the statements' job, including a unique or foreign-key
+ * constraint an `ADD COLUMN` is about to create with its column.
+ */
+function assertNoDrift(
+  existing: SchemaCatalog,
+  columns: ReadonlyMap<string, CatalogColumn>,
+  indexes: ReadonlyMap<string, CatalogIndex>,
+  constraints: ExpectedConstraint[]
+): void {
+  const drift: string[] = [];
+  if (existing.columnDefinitions) {
+    for (const [name, expected] of columns) {
+      if (!existing.columns.has(name)) continue;
+      const actual = existing.columnDefinitions.get(name);
+      if (!actual) {
+        drift.push(`column "${name}" has no catalog definition`);
+      } else if (
+        unqualifiedType(actual.type) !== expected.type ||
+        actual.notNull !== expected.notNull ||
+        actual.hasDefault !== expected.hasDefault
+      ) {
+        drift.push(`column "${name}" is ${describeColumn(actual)}, the baseline declares ${describeColumn(expected)}`);
+      }
+    }
+  }
+  if (existing.indexDefinitions) {
+    for (const [name, expected] of indexes) {
+      if (!existing.indexes.has(name)) continue;
+      const actual = existing.indexDefinitions.get(name);
+      if (!actual) {
+        drift.push(`index "${name}" has no catalog definition`);
+      } else if (
+        actual.table !== expected.table ||
+        actual.unique !== expected.unique ||
+        actual.method !== expected.method ||
+        actual.expression !== expected.expression ||
+        actual.predicate !== expected.predicate ||
+        actual.columns.length !== expected.columns.length ||
+        actual.columns.some((column, i) => column !== expected.columns[i])
+      ) {
+        drift.push(`index "${name}" is a ${describeIndex(actual)}, the baseline declares a ${describeIndex(expected)}`);
+      }
+    }
+  }
+  if (existing.constraints) {
+    for (const constraint of constraints) {
+      const present =
+        (existing.tables?.has(constraint.table) ?? false) &&
+        constraint.columns.every((column) => existing.columns.has(`${constraint.table}.${column}`));
+      if (present && !existing.constraints.has(constraint.key)) {
+        drift.push(`missing ${constraint.label}`);
+      }
+    }
+  }
+  if (drift.length > 0) {
+    throw new Error(
+      `Database schema does not match the shared/schema.ts baseline: ${drift.join("; ")}. ` +
+        `Boot will not rewrite an existing definition; fix the database as the migrator ` +
+        `(docs/DEPLOY-RUNBOOK.md) or correct shared/schema.ts, then start the server again.`
+    );
+  }
+}
 
 function createIndex(unique: boolean, name: string, on: string): string {
   return `CREATE ${unique ? "UNIQUE " : ""}INDEX CONCURRENTLY IF NOT EXISTS ${quoteIdent(name)} ON ${on};`;
@@ -304,8 +564,7 @@ function createIndex(unique: boolean, name: string, on: string): string {
  * for anything else rather than emitting incomplete DDL.
  */
 export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): string[] {
-  const tables = Object.values(schema).filter((v) => is(v, PgTable)) as PgTable[];
-  const configs = tables.map((table) => ({ cfg: getTableConfig(table as PgTable<any>) }));
+  const configs = baselineConfigs();
   assertSupported(configs);
 
   const enumStatements: string[] = [];
@@ -348,6 +607,8 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
   const tableStatements: string[] = [];
   const addColumnStatements: string[] = [];
   const indexStatements: string[] = [];
+  const expectedColumns = new Map<string, CatalogColumn>();
+  const expectedIndexes = new Map<string, CatalogIndex>();
   const ensureIndex = (name: string, create: string) => {
     if (!existing.indexes.has(name)) indexStatements.push(create);
   };
@@ -367,6 +628,11 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
     }
 
     for (const col of cfg.columns) {
+      expectedColumns.set(`${cfg.name}.${col.name}`, {
+        type: catalogType(col, cfg.name),
+        notNull: effectiveNotNull(cfg, col),
+        hasDefault: col.hasDefault,
+      });
       if (!tableExists || existing.columns.has(`${cfg.name}.${col.name}`)) continue;
       addColumnStatements.push(
         `ALTER TABLE ${quoteIdent(cfg.name)} ADD COLUMN IF NOT EXISTS ` +
@@ -382,8 +648,13 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
             `update schemaStatements() in server/store/schemaDdl.ts.`
         );
       }
+      const plainColumns: string[] = [];
+      let expression = false;
       const cols = idx.config.columns.map((c) => {
-        if (is(c, SQL)) return indexExpression(c, indexName, cfg.name);
+        if (is(c, SQL)) {
+          expression = true;
+          return indexExpression(c, indexName, cfg.name);
+        }
         const colName = (c as { name?: string }).name;
         if (!colName) {
           throw new Error(
@@ -392,6 +663,7 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
               `schemaStatements() in server/store/schemaDdl.ts.`
           );
         }
+        plainColumns.push(colName);
         return quoteIdent(colName);
       });
       // btree is Postgres' default and the only method the plain `.on(...)`
@@ -401,6 +673,14 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
       const predicate = idx.config.where
         ? renderSqlExpression(idx.config.where, `index "${indexName}"'s WHERE clause`, cfg.name)
         : undefined;
+      expectedIndexes.set(indexName, {
+        table: cfg.name,
+        unique: Boolean(idx.config.unique),
+        method: method ?? "btree",
+        columns: plainColumns,
+        expression,
+        predicate: Boolean(idx.config.where),
+      });
       ensureIndex(
         indexName,
         createIndex(
@@ -411,22 +691,26 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
       );
     }
   }
+  for (const col of SESSION_COLUMNS) {
+    expectedColumns.set(`session.${col.name}`, { type: col.type, notNull: true, hasDefault: false });
+  }
   if (!existing.tables?.has("session")) {
     tableStatements.push(SESSION_TABLE);
   } else {
-    for (const [column, definition] of [
-      ["sid", "varchar NOT NULL COLLATE \"default\""],
-      ["sess", "json NOT NULL"],
-      ["expire", "timestamp(6) NOT NULL"],
-    ] as const) {
-      if (!existing.columns.has(`session.${column}`)) {
+    for (const col of SESSION_COLUMNS) {
+      if (!existing.columns.has(`session.${col.name}`)) {
         addColumnStatements.push(
-          `ALTER TABLE "session" ADD COLUMN IF NOT EXISTS ${quoteIdent(column)} ${definition};`
+          `ALTER TABLE "session" ADD COLUMN IF NOT EXISTS ${quoteIdent(col.name)} ${col.definition};`
         );
       }
     }
   }
-  for (const { name, on } of SESSION_INDEXES) ensureIndex(name, createIndex(false, name, on));
+  for (const { name, on, definition } of SESSION_INDEXES) {
+    expectedIndexes.set(name, definition);
+    ensureIndex(name, createIndex(false, name, on));
+  }
+
+  assertNoDrift(existing, expectedColumns, expectedIndexes, expectedConstraints(configs));
 
   return [
     ...enumStatements,
@@ -438,23 +722,79 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
 }
 
 async function readCatalog(db: Pick<Pool, "query">): Promise<SchemaCatalog> {
-  const { rows } = await db.query<{ kind: string; name: string }>(
-    `SELECT 'column' AS kind, table_name || '.' || column_name AS name
-       FROM information_schema.columns WHERE table_schema = current_schema()
+  const { rows } = await db.query<{
+    kind: string;
+    name: string;
+    definition: CatalogColumn | CatalogIndex | null;
+  }>(
+    `SELECT 'column' AS kind, t.relname || '.' || a.attname AS name,
+            jsonb_build_object(
+              'type', format_type(a.atttypid, a.atttypmod),
+              'notNull', a.attnotnull,
+              'hasDefault', d.adbin IS NOT NULL
+            ) AS definition
+       FROM pg_class t
+       JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum > 0 AND NOT a.attisdropped
+       LEFT JOIN pg_attrdef d ON d.adrelid = t.oid AND d.adnum = a.attnum
+      WHERE t.relnamespace = current_schema()::regnamespace AND t.relkind IN ('r', 'p')
      UNION ALL
-     SELECT CASE c.relkind WHEN 'S' THEN 'sequence' ELSE 'table' END, c.relname
+     SELECT CASE c.relkind WHEN 'S' THEN 'sequence' ELSE 'table' END, c.relname, NULL::jsonb
        FROM pg_class c
       WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p', 'S')
      UNION ALL
-     SELECT CASE WHEN i.indisvalid THEN 'index' ELSE 'invalid_index' END, c.relname
-       FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+     SELECT CASE WHEN i.indisvalid THEN 'index' ELSE 'invalid_index' END, c.relname,
+            jsonb_build_object(
+              'table', tbl.relname,
+              'unique', i.indisunique,
+              'method', am.amname,
+              'columns', COALESCE(
+                (SELECT jsonb_agg(a.attname ORDER BY k.ord)
+                   FROM unnest(i.indkey) WITH ORDINALITY AS k(attnum, ord)
+                   JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+                  WHERE k.attnum > 0),
+                '[]'::jsonb
+              ),
+              'expression', EXISTS (SELECT 1 FROM unnest(i.indkey) AS k(attnum) WHERE k.attnum = 0),
+              'predicate', i.indpred IS NOT NULL
+            )
+       FROM pg_index i
+       JOIN pg_class c ON c.oid = i.indexrelid
+       JOIN pg_class tbl ON tbl.oid = i.indrelid
+       JOIN pg_am am ON am.oid = c.relam
       WHERE c.relnamespace = current_schema()::regnamespace
      UNION ALL
-     SELECT 'enum_type', t.typname
+     SELECT 'constraint',
+            CASE con.contype
+              WHEN 'f' THEN 'f:' || tbl.relname || '.' || cols.names || '->' || ftbl.relname || '.' || fcols.names
+                || ':delete=' || CASE con.confdeltype
+                     WHEN 'c' THEN 'cascade' WHEN 'r' THEN 'restrict'
+                     WHEN 'n' THEN 'set null' WHEN 'd' THEN 'set default' ELSE 'no action' END
+                || ':update=' || CASE con.confupdtype
+                     WHEN 'c' THEN 'cascade' WHEN 'r' THEN 'restrict'
+                     WHEN 'n' THEN 'set null' WHEN 'd' THEN 'set default' ELSE 'no action' END
+              ELSE con.contype::text || ':' || tbl.relname || ':' || cols.names
+            END,
+            NULL::jsonb
+       FROM pg_constraint con
+       JOIN pg_class tbl ON tbl.oid = con.conrelid
+       LEFT JOIN pg_class ftbl ON ftbl.oid = con.confrelid
+       CROSS JOIN LATERAL (
+         SELECT string_agg(a.attname, ',' ORDER BY k.ord) AS names
+           FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord)
+           JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum
+       ) cols
+       LEFT JOIN LATERAL (
+         SELECT string_agg(a.attname, ',' ORDER BY k.ord) AS names
+           FROM unnest(con.confkey) WITH ORDINALITY AS k(attnum, ord)
+           JOIN pg_attribute a ON a.attrelid = con.confrelid AND a.attnum = k.attnum
+       ) fcols ON con.contype = 'f'
+      WHERE tbl.relnamespace = current_schema()::regnamespace AND con.contype IN ('p', 'u', 'f')
+     UNION ALL
+     SELECT 'enum_type', t.typname, NULL::jsonb
        FROM pg_type t
       WHERE t.typnamespace = current_schema()::regnamespace AND t.typtype = 'e'
      UNION ALL
-     SELECT 'enum_value', t.typname || '.' || e.enumlabel
+     SELECT 'enum_value', t.typname || '.' || e.enumlabel, NULL::jsonb
        FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid
       WHERE t.typnamespace = current_schema()::regnamespace`
   );
@@ -466,8 +806,19 @@ async function readCatalog(db: Pick<Pool, "query">): Promise<SchemaCatalog> {
     sequence: new Set(),
     enum_value: new Set(),
     enum_type: new Set(),
+    constraint: new Set(),
   };
-  for (const row of rows) sets[row.kind]?.add(row.name);
+  const columnDefinitions = new Map<string, CatalogColumn>();
+  const indexDefinitions = new Map<string, CatalogIndex>();
+  for (const row of rows) {
+    sets[row.kind]?.add(row.name);
+    if (row.kind === "column" && row.definition) {
+      columnDefinitions.set(row.name, row.definition as CatalogColumn);
+    }
+    if (row.kind === "index" && row.definition) {
+      indexDefinitions.set(row.name, row.definition as CatalogIndex);
+    }
+  }
   return {
     columns: sets.column!,
     indexes: sets.index!,
@@ -476,12 +827,15 @@ async function readCatalog(db: Pick<Pool, "query">): Promise<SchemaCatalog> {
     sequences: sets.sequence!,
     enumValues: sets.enum_value!,
     enumTypes: sets.enum_type!,
+    columnDefinitions,
+    indexDefinitions,
+    constraints: sets.constraint!,
   };
 }
 
 /** Every index name the baseline declares, session indexes included. */
 function baselineIndexNames(): Set<string> {
-  const names = new Set(SESSION_INDEXES.map((index) => index.name));
+  const names = new Set<string>(SESSION_INDEXES.map((index) => index.name));
   for (const table of Object.values(schema).filter((v) => is(v, PgTable)) as PgTable[]) {
     for (const idx of getTableConfig(table as PgTable<any>).indexes) {
       if (idx.config.name) names.add(idx.config.name);

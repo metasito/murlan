@@ -39,12 +39,11 @@ export const users = pgTable(
     uniqueIndex("users_email_verified_lower_uq")
       .on(sql`lower(${t.email})`)
       .where(sql`${t.emailVerifiedAt} is not null`),
-    // Non-unique, unconditional (#894 review, finding 5): getUserByEmail's
-    // `lower(email) = lower($1)` (request-password-reset, register's
-    // username/email pre-checks) has no index to use once
-    // docs/DEPLOY-RUNBOOK.md's step drops the old unconditional unique
-    // index — the partial one above only covers verified rows, which this
-    // predicate does not imply. Without this, that lookup is a seq scan.
+    // Non-unique, unconditional: getUserByEmail's `lower(email) = lower($1)`
+    // (request-password-reset, register's username/email pre-checks) cannot
+    // use the partial index above, which covers verified rows only and this
+    // predicate does not imply verified. Without this, that lookup is a
+    // seq scan.
     index("users_email_lower_idx").on(sql`lower(${t.email})`),
   ]
 );
@@ -338,8 +337,7 @@ export const playerReports = pgTable("player_reports", {
  * EVENT_RETENTION_DAYS, matching client_errors.
  *
  * `name` is a plain text column rather than a pgEnum: the closed set lives in
- * shared/events.ts, where adding one is a type error at every call site, and an
- * enum would additionally need a migration this schema module cannot write.
+ * shared/events.ts, where adding one is a type error at every call site.
  */
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().default(uuidv7),

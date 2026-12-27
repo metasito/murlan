@@ -215,7 +215,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // cannot be reached. A rename that updated only the state would come back
   // under the old name on the next launch, offline, with nothing to see.
   const rename = useCallback(async (username: string) => {
+    const asked = generation.current;
     const data = await api("PATCH users/me", { body: { username } });
+    if (asked !== generation.current) return;
     setUser(data);
     await cacheUser(data);
   }, []);
@@ -231,7 +233,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // `user.email`, so the state has to update in the same place the request
   // lands, not wait for the next GET auth/me poll.
   const addEmail = useCallback(async (email: string) => {
+    const asked = generation.current;
     const data = await api("POST auth/add-email", { body: { email, locale: getLocale() } });
+    if (asked !== generation.current) return;
     setUser(data);
     await cacheUser(data);
   }, []);

@@ -2,6 +2,8 @@
 // Bump PROTOCOL_VERSION with any change to this file or to a type it sends:
 // tests/server/protocolVersion.test.ts holds the file, tests/server/storedShapeVersions.test.ts
 // the types. Raise MIN_PROTOCOL_VERSION to turn away the bundles a change breaks.
+// A bundle newer than the server is accepted: during a rolling deploy the
+// client can land first, and MIN is the floor that protects the server.
 import { z } from "./zod.ts";
 import { matchLengthSchema } from "./gameStateSchema.ts";
 import type { Card, GameState, MatchLength, Player } from "../lib/game/gameEngine.ts";

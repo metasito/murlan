@@ -122,7 +122,32 @@ async function derive(plain: string, nonce: Buffer, cost: Cost, tagLength: numbe
 const unpadded = (bytes: Buffer) => bytes.toString("base64").replace(/=+$/, "");
 const header = ({ memory, passes, parallelism }: Cost) => `$argon2id$v=19$m=${memory},t=${passes},p=${parallelism}$`;
 
-const ARGON2ID = /^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]{11,})\$([A-Za-z0-9+/]{16,})$/;
+// Salt, tag and cost-digit lengths are capped in the pattern itself, so a
+// stored value cannot make the decoder allocate, or the cost parse read an
+// unbounded digit string, before the cost bounds below are checked. The caps
+// sit above the envelope below, so an in-envelope hash still matches.
+const ARGON2ID = /^\$argon2id\$v=19\$m=(\d{1,6}),t=(\d{1,2}),p=(\d{1,2})\$([A-Za-z0-9+/]{11,43})\$([A-Za-z0-9+/]{22,86})$/;
+
+/**
+ * The envelope a stored hash may name and still be derived: generous room
+ * round the writer's cost for a future bump, refused past it. A stored row
+ * is not trusted input — a tampered or corrupted `m=` must not turn one
+ * login attempt into an unbounded memory/CPU derivation.
+ */
+const MAX_STORED_COST = { memory: 65_536, passes: 5, parallelism: 4, memoryPasses: 262_144 };
+const MIN_STORED_MEMORY = 256;
+
+function storedCostInBounds(cost: Cost): boolean {
+  return (
+    cost.memory >= MIN_STORED_MEMORY &&
+    cost.memory <= MAX_STORED_COST.memory &&
+    cost.passes >= 1 &&
+    cost.passes <= MAX_STORED_COST.passes &&
+    cost.parallelism >= 1 &&
+    cost.parallelism <= MAX_STORED_COST.parallelism &&
+    cost.memory * cost.passes <= MAX_STORED_COST.memoryPasses
+  );
+}
 
 export async function hashPassword(plain: string): Promise<string> {
   const nonce = randomBytes(SALT_BYTES);
@@ -132,12 +157,21 @@ export async function hashPassword(plain: string): Promise<string> {
 
 /** `outdated` asks a caller that has the right password in hand to store `hashPassword` of it. */
 export async function verifyPassword(plain: string, stored: string): Promise<{ ok: boolean; outdated: boolean }> {
-  const outdated = !stored.startsWith(header(COST));
   const [, memory, passes, parallelism, nonce, tag] = ARGON2ID.exec(stored) ?? [];
-  if (!nonce || !tag) return { ok: false, outdated };
+  if (!nonce || !tag) return { ok: false, outdated: true };
+  const salt = Buffer.from(nonce, "base64");
   const expected = Buffer.from(tag, "base64");
   const cost = { memory: Number(memory), passes: Number(passes), parallelism: Number(parallelism) };
-  const actual = await derive(plain, Buffer.from(nonce, "base64"), cost, expected.length);
+  const outdated =
+    cost.memory !== COST.memory ||
+    cost.passes !== COST.passes ||
+    cost.parallelism !== COST.parallelism ||
+    salt.length !== SALT_BYTES ||
+    expected.length !== TAG_BYTES;
+  if (!storedCostInBounds(cost) || salt.length < 8 || expected.length < 16) {
+    return { ok: false, outdated: true };
+  }
+  const actual = await derive(plain, salt, cost, expected.length);
   return { ok: timingSafeEqual(actual, expected), outdated };
 }
 

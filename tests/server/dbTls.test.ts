@@ -204,6 +204,22 @@ describe("checkBootEnv", () => {
     }
   });
 
+  test("RATE_LIMIT_SECRET_PREVIOUS refuses set, empty or not, in every environment", () => {
+    // Rate-limit keys are lookups, not verifications: a previous secret
+    // would silently do nothing, so setting one is refused rather than
+    // ignored — empty as a templating accident, non-empty as no-effect.
+    for (const env of [production, base]) {
+      assert.throws(
+        () => checkBootEnv({ ...env, RATE_LIMIT_SECRET_PREVIOUS: strong("rate-limit-previous") }),
+        /RATE_LIMIT_SECRET_PREVIOUS has no effect/
+      );
+      assert.throws(
+        () => checkBootEnv({ ...env, RATE_LIMIT_SECRET_PREVIOUS: "" }),
+        /RATE_LIMIT_SECRET_PREVIOUS is set but empty/
+      );
+    }
+  });
+
   test("an application_name in the URL is warned about, since it replaces every pool's own name", () => {
     let warned = 0;
     const warn = () => void warned++;

@@ -43,6 +43,42 @@ test("a stored value that is no hash refuses rather than throws", async () => {
   }
 });
 
+test("a stored hash naming a cost outside the envelope refuses without deriving", async (t) => {
+  const salt = "A".repeat(22);
+  const tag = "A".repeat(43);
+  const stored = [
+    `$argon2id$v=19$m=999999999,t=2,p=1$${salt}$${tag}`,
+    `$argon2id$v=19$m=1234567,t=2,p=1$${salt}$${tag}`,
+    `$argon2id$v=19$m=19456,t=99,p=1$${salt}$${tag}`,
+    `$argon2id$v=19$m=19456,t=100,p=1$${salt}$${tag}`,
+    `$argon2id$v=19$m=19456,t=2,p=99$${salt}$${tag}`,
+    `$argon2id$v=19$m=19456,t=2,p=100$${salt}$${tag}`,
+    `$argon2id$v=19$m=65536,t=5,p=1$${salt}$${tag}`,
+    `$argon2id$v=19$m=19456,t=2,p=1$${"A".repeat(100)}$${tag}`,
+    `$argon2id$v=19$m=19456,t=2,p=1$${salt}$${"A".repeat(200)}`,
+  ];
+  const { costs } = await argon2Calls(t, async () => {
+    for (const value of stored) {
+      assert.deepEqual(await verifyPassword(PASSWORD, value), { ok: false, outdated: true }, value);
+    }
+  });
+  assert.equal(costs.length, 0, "an out-of-envelope stored hash was derived anyway");
+});
+
+test("a hash at the current cost with a nonstandard tag length verifies and is outdated", async () => {
+  const nonce = crypto.randomBytes(16);
+  const tag = await new Promise<Buffer>((resolve, reject) => {
+    crypto.argon2(
+      "argon2id",
+      { message: PASSWORD, nonce, memory: 19_456, passes: 2, parallelism: 1, tagLength: 16 },
+      (err, derived) => (err ? reject(err) : resolve(derived))
+    );
+  });
+  const unpadded = (bytes: Buffer) => bytes.toString("base64").replace(/=+$/, "");
+  const stored = `$argon2id$v=19$m=19456,t=2,p=1$${unpadded(nonce)}$${unpadded(tag)}`;
+  assert.deepEqual(await verifyPassword(PASSWORD, stored), { ok: true, outdated: true });
+});
+
 test("ten checks at once leave the event loop idle", async () => {
   const stored = await hashPassword(PASSWORD);
   const before = performance.eventLoopUtilization();

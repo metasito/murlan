@@ -9,11 +9,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Pool } from "pg";
+import { getTableConfig, pgTable, primaryKey, text, uuid } from "drizzle-orm/pg-core";
 import {
   schemaStatements,
   applySchema,
+  columnsUnsafeToAdd,
+  effectiveNotNull,
   resolveSchemaDdlTimeoutMs,
-  type SchemaCatalog,
+  type CatalogColumn,
+  type CatalogIndex,
 } from "../../server/store/schemaDdl.ts";
 
 const statements = schemaStatements();
@@ -91,22 +95,20 @@ test("the email uniqueness index is partial, not unconditional (#897)", () => {
   assert.match(create, /ON "users" \(\(lower\("email"\)\)\)/);
   assert.match(create, /WHERE "email_verified_at" is not null;$/);
 
-  // The index this one replaces must never come back unconditional — that
+  // An unconditional unique index on email must never be declared — that
   // silently drops the "unverified accounts may share an address" property
   // this partial index exists to grant.
   assert.ok(
     !statements.some((s) => /users_email_lower_uq/.test(s)),
-    "the old unconditional email index must not be re-declared in shared/schema.ts " +
-      "(dropping it from a database that already has it is docs/DEPLOY-RUNBOOK.md's job, not this module's)"
+    "an unconditional email unique index must not be declared in shared/schema.ts"
   );
 });
 
 test("getUserByEmail's unconditional lookup has an index it can use (#894 review, finding 5)", () => {
-  // Once docs/DEPLOY-RUNBOOK.md's step drops the old unconditional unique
-  // index, the only other lower(email) index is the partial, verified-only
-  // one above — which Postgres cannot use for a predicate that does not
-  // imply "verified". getUserByEmail's `lower(email) = lower($1)` needs its
-  // own, non-unique index.
+  // The only other lower(email) index is the partial, verified-only one
+  // above — which Postgres cannot use for a predicate that does not imply
+  // "verified". getUserByEmail's `lower(email) = lower($1)` needs its own,
+  // non-unique index.
   const create = statements.find((s) => /"users_email_lower_idx"/.test(s));
   assert.ok(create, "no users_email_lower_idx statement");
   assert.match(create, /^CREATE INDEX/);
@@ -206,8 +208,48 @@ test("the friends uniqueness indexes forbid every duplicate add/accept can race 
 });
 
 
-/** The catalog a database holding exactly `list` would report. */
-type CatalogSets = { [K in keyof Required<SchemaCatalog>]: Set<string> };
+/** The catalog a database holding exactly `list` would report, definitions included. */
+type CatalogSets = {
+  columns: Set<string>;
+  indexes: Set<string>;
+  tables: Set<string>;
+  sequences: Set<string>;
+  enumValues: Set<string>;
+  enumTypes: Set<string>;
+  invalidIndexes: Set<string>;
+  columnDefinitions: Map<string, CatalogColumn>;
+  indexDefinitions: Map<string, CatalogIndex>;
+  constraints: Set<string>;
+};
+
+/**
+ * `format_type`'s spelling of a type as the DDL writes it, hand-written
+ * rather than imported from schemaDdl.ts: the fake catalog must describe a
+ * database the way Postgres would, or a wrong spelling in the code under
+ * test would agree with itself here and refuse a correct database at boot.
+ * Every type whose spelling changes is listed, used by the baseline today
+ * or not, so the first column of such a type is judged against Postgres'
+ * spelling and not the declared one.
+ */
+function catalogType(declared: string): string {
+  const translated: Record<string, string> = {
+    serial: "integer",
+    smallserial: "smallint",
+    bigserial: "bigint",
+    char: "character(1)",
+    timetz: "time with time zone",
+  };
+  if (translated[declared]) return translated[declared];
+  const varchar = /^varchar(\(\d+\))?$/.exec(declared);
+  if (varchar) return `character varying${varchar[1] ?? ""}`;
+  const char = /^char(\(\d+\))$/.exec(declared);
+  if (char) return `character${char[1]}`;
+  const timetz = /^timetz(\(\d+\))$/.exec(declared);
+  if (timetz) return `time${timetz[1]} with time zone`;
+  const naive = /^(timestamp|time)(\(\d+\))?$/.exec(declared);
+  if (naive) return `${naive[1]}${naive[2] ?? ""} without time zone`;
+  return declared;
+}
 
 function catalogOf(list: string[]): CatalogSets {
   const columns = new Set<string>();
@@ -216,14 +258,77 @@ function catalogOf(list: string[]): CatalogSets {
   const sequences = new Set<string>();
   const enumValues = new Set<string>();
   const enumTypes = new Set<string>();
+  const columnDefinitions = new Map<string, CatalogColumn>();
+  const indexDefinitions = new Map<string, CatalogIndex>();
+  const constraints = new Set<string>();
   for (const s of list) {
     const table = /^CREATE TABLE IF NOT EXISTS "([^"]+)"/.exec(s)?.[1];
     if (table) {
       tables.add(table);
-      for (const [, column] of s.matchAll(/^ {2}"([^"]+)"/gm)) columns.add(`${table}.${column}`);
+      for (const [, column, definition] of s.matchAll(/^ {2}"([^"]+)" (.*?),?$/gm)) {
+        columns.add(`${table}.${column}`);
+        // A declared type may itself contain spaces (`time with time zone`).
+        const declaredType = /^(?:timestamp|time)(?:\(\d+\))? with time zone|\S+/.exec(definition)![0];
+        columnDefinitions.set(`${table}.${column}`, {
+          type: catalogType(declaredType),
+          // A primary-key column reports attnotnull whether NOT NULL was written or not.
+          notNull: /\bNOT NULL\b/.test(definition) || /\bPRIMARY KEY\b/.test(definition),
+          hasDefault: /\bDEFAULT\b/.test(definition),
+        });
+        if (/\bPRIMARY KEY\b/.test(definition)) constraints.add(`p:${table}:${column}`);
+        if (/\bUNIQUE\b/.test(definition)) constraints.add(`u:${table}:${column}`);
+        const fk = /REFERENCES "([^"]+)"\("([^"]+)"\)(?: ON DELETE ([A-Z ]+?))?(?: ON UPDATE ([A-Z ]+?))?$/.exec(definition);
+        if (fk) {
+          constraints.add(
+            `f:${table}.${column}->${fk[1]}.${fk[2]}:delete=${(fk[3] ?? "no action").toLowerCase()}` +
+              `:update=${(fk[4] ?? "no action").toLowerCase()}`
+          );
+        }
+      }
+      for (const [, cols] of s.matchAll(/^ {2}PRIMARY KEY \(([^)]*)\)/gm)) {
+        const pkColumns = [...cols.matchAll(/"([^"]+)"/g)].map((m) => m[1]!);
+        constraints.add(`p:${table}:${pkColumns.join(",")}`);
+        // Composite-key columns report attnotnull even declared without .notNull().
+        for (const pkColumn of pkColumns) {
+          const definition = columnDefinitions.get(`${table}.${pkColumn}`);
+          if (definition) definition.notNull = true;
+        }
+      }
     }
-    const idx = /^CREATE (?:UNIQUE )?INDEX CONCURRENTLY IF NOT EXISTS "([^"]+)"/.exec(s)?.[1];
-    if (idx) indexes.add(idx);
+    const idx = /^CREATE (UNIQUE )?INDEX CONCURRENTLY IF NOT EXISTS "([^"]+)" ON "([^"]+)"(?: USING "([^"]+)")? \((.*)\)( WHERE .*)?;$/.exec(s);
+    if (idx) {
+      const [, unique, name, onTable, method, terms, predicate] = idx;
+      indexes.add(name!);
+      const plain: string[] = [];
+      let expression = false;
+      // Split the term list on its top-level commas: a term that is one
+      // quoted name is a plain column, anything else an expression.
+      let depth = 0;
+      let term = "";
+      const split: string[] = [];
+      for (const ch of terms!) {
+        if (ch === "(") depth++;
+        if (ch === ")") depth--;
+        if (ch === "," && depth === 0) {
+          split.push(term);
+          term = "";
+        } else term += ch;
+      }
+      split.push(term);
+      for (const part of split) {
+        const plainColumn = /^"([^"]+)"$/.exec(part.trim());
+        if (plainColumn) plain.push(plainColumn[1]!);
+        else expression = true;
+      }
+      indexDefinitions.set(name!, {
+        table: onTable!,
+        unique: Boolean(unique),
+        method: method ?? "btree",
+        columns: plain,
+        expression,
+        predicate: Boolean(predicate),
+      });
+    }
     const seq = /^CREATE SEQUENCE IF NOT EXISTS "([^"]+)"/.exec(s)?.[1];
     if (seq) sequences.add(seq);
     const enumType = /CREATE TYPE "([^"]+)" AS ENUM \(([^)]*)\)/.exec(s);
@@ -232,7 +337,18 @@ function catalogOf(list: string[]): CatalogSets {
       for (const [, value] of enumType[2].matchAll(/'([^']*)'/g)) enumValues.add(`${enumType[1]}.${value}`);
     }
   }
-  return { columns, indexes, tables, sequences, enumValues, enumTypes, invalidIndexes: new Set() };
+  return {
+    columns,
+    indexes,
+    tables,
+    sequences,
+    enumValues,
+    enumTypes,
+    invalidIndexes: new Set(),
+    columnDefinitions,
+    indexDefinitions,
+    constraints,
+  };
 }
 
 test("what the catalog already holds is not created again", () => {
@@ -266,6 +382,132 @@ test("what the catalog already holds is not created again", () => {
   assert.match(missingValue[0], /^ALTER TYPE "[^"]+" ADD VALUE IF NOT EXISTS /);
 });
 
+test("a definition that drifted from the baseline refuses, naming the drift", () => {
+  const full = catalogOf(statements);
+  const drifted = (change: (catalog: CatalogSets) => void) => {
+    const catalog = catalogOf(statements);
+    change(catalog);
+    return () => schemaStatements(catalog);
+  };
+  assert.deepEqual(schemaStatements(full), [], "the undrifted catalog is refused");
+  assert.throws(
+    drifted((c) => c.columnDefinitions.set("users.friend_code", { type: "character varying(9)", notNull: true, hasDefault: false })),
+    /column "users\.friend_code" is character varying\(9\).*baseline declares character varying\(6\)/
+  );
+  assert.throws(
+    drifted((c) => c.columnDefinitions.set("users.email", { type: "text", notNull: true, hasDefault: false })),
+    /column "users\.email" is text NOT NULL/
+  );
+  assert.throws(
+    drifted((c) => c.columnDefinitions.set("users.is_admin", { type: "boolean", notNull: true, hasDefault: false })),
+    /column "users\.is_admin" is boolean NOT NULL with no default/
+  );
+  assert.throws(
+    drifted((c) =>
+      c.indexDefinitions.set("users_email_lower_idx", {
+        table: "users", unique: false, method: "btree", columns: ["email"], expression: false, predicate: false,
+      })
+    ),
+    /index "users_email_lower_idx"/
+  );
+  assert.throws(
+    drifted((c) => c.constraints.delete("u:users:username")),
+    /missing unique constraint on "users" \("username"\)/
+  );
+  assert.throws(
+    drifted((c) => c.constraints.delete("f:friends.user_id->users.id:delete=no action:update=no action")),
+    /missing foreign key "friends"\."user_id"/
+  );
+});
+
+test("the columns that cannot be added to a populated table are the baseline's, by name", () => {
+  // A new NOT NULL column with no default belongs in this list only with a
+  // backfill plan: adding it to a populated table fails at boot, so the
+  // choice — a default, a nullable column, a backfill — is made here, in
+  // CI, rather than discovered on a production deploy.
+  assert.deepEqual(columnsUnsafeToAdd(), [
+    "active_games.game_state",
+    "active_games.room_id",
+    "auth_tokens.expires_at",
+    "auth_tokens.purpose",
+    "auth_tokens.token_hash",
+    "auth_tokens.user_id",
+    "bug_reports.description",
+    "bug_reports.user_id",
+    "client_errors.fingerprint",
+    "client_errors.message",
+    "events.name",
+    "friends.friend_user_id",
+    "friends.user_id",
+    "game_invites.invitee_id",
+    "game_invites.inviter_id",
+    "game_invites.room_id",
+    "player_reports.reason",
+    "player_reports.reported_username",
+    "player_reports.reporter_id",
+    "push_tokens.locale",
+    "push_tokens.platform",
+    "push_tokens.token",
+    "push_tokens.user_id",
+    "room_players.room_id",
+    "room_players.seat_index",
+    "room_players.user_id",
+    "rooms.code",
+    "rooms.host_user_id",
+    "round_history.game_mode",
+    "round_history.placement",
+    "round_history.player_count",
+    "round_history.points",
+    "round_history.user_id",
+    "round_replays.game_mode",
+    "round_replays.room_id",
+    "server_errors.level",
+    "server_errors.message",
+    "session.expire",
+    "session.sess",
+    "session.sid",
+    "socket_ticket_nonces.expires_at",
+    "socket_ticket_nonces.nonce",
+    "user_achievements.achievement_id",
+    "user_achievements.user_id",
+    "user_blocks.blocked_id",
+    "user_blocks.blocker_id",
+    "user_ratings.rating",
+    "user_ratings.season",
+    "user_ratings.user_id",
+    "user_stats.user_id",
+    "users.friend_code",
+    "users.password",
+    "users.username",
+  ]);
+});
+
+test("a composite primary-key column is NOT NULL whether declared so or not", () => {
+  // Postgres makes every primary-key column NOT NULL: one declared without
+  // .notNull() still reports attnotnull and still cannot be added to a
+  // populated table, so both the drift check and columnsUnsafeToAdd read
+  // effectiveNotNull rather than the declared flag alone. The baseline's
+  // composite keys declare .notNull() today, which is why this is pinned on
+  // a table of its own instead of through the pinned list above.
+  const table = pgTable(
+    "composite_pk_probe",
+    {
+      leftId: uuid("left_id"),
+      rightId: uuid("right_id").notNull(),
+      note: text("note"),
+      singleId: uuid("single_id").primaryKey(),
+    },
+    (t) => [primaryKey({ columns: [t.leftId, t.rightId] })]
+  );
+  const cfg = getTableConfig(table);
+  const byName = new Map(cfg.columns.map((col) => [col.name, col]));
+  assert.equal(byName.get("left_id")!.notNull, false, "the probe must declare the gap it pins");
+  assert.equal(effectiveNotNull(cfg, byName.get("left_id")!), true);
+  assert.equal(effectiveNotNull(cfg, byName.get("right_id")!), true);
+  assert.equal(effectiveNotNull(cfg, byName.get("single_id")!), true);
+  assert.equal(effectiveNotNull(cfg, byName.get("note")!), false);
+});
+
 test("columns are added before the indexes that may target them", () => {
   const full = catalogOf(statements);
   const partial = schemaStatements({ ...full, columns: new Set(), indexes: new Set() });
@@ -295,7 +537,16 @@ function fakeDatabase(catalog: CatalogSets, refusals = 0) {
             ...[...catalog.sequences].map((name) => ({ kind: "sequence", name })),
             ...[...catalog.enumValues].map((name) => ({ kind: "enum_value", name })),
             ...[...catalog.enumTypes].map((name) => ({ kind: "enum_type", name })),
-          ],
+            ...[...catalog.constraints].map((name) => ({ kind: "constraint", name })),
+          ].map((row) => ({
+            ...row,
+            definition:
+              row.kind === "column"
+                ? catalog.columnDefinitions.get(row.name)
+                : row.kind === "index"
+                  ? catalog.indexDefinitions.get(row.name)
+                  : null,
+          })),
         };
       }
       return { rows: [] };
