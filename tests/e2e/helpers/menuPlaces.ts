@@ -78,28 +78,25 @@ const FULL: [RegExp, unknown][] = [
 export const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name, exact: true });
 /** A name, and the way there from wherever the place before it in the list left the page. */
 type Place = [string, (page: Page, say: Say) => Promise<unknown>];
-/** Home and its cards. */
+/** Home and the ways to play. */
 export const HOME_PLACES: Place[] = [
   ["home, online", (page) => page.goto("/")],
   ["home, second card", nextCard],
   ["home, third card", nextCard],
   ["home, fourth card", nextCard],
-];
-/** The ways to play, and whom with. */
-export const WAYS_IN: Place[] = [
   ["against bots", (page) => page.goto("/lobby?mode=bot")],
   ["pass and play", (page) => page.goto("/lobby?mode=local")],
   ["quick match", (page) => page.goto("/quickmatch")],
-  ["friends", (page) => page.goto("/friends")],
-  ["ranking", (page) => page.goto("/leaderboard")],
 ];
 /** The formats' names may need two lines in a window no wider than this. */
 const LOW_LYING = 667;
 /** The pages of a player. */
 export const PLAYER_PLACES: Place[] = [
+  ["friends", (page) => page.goto("/friends")],
+  ["ranking", (page) => page.goto("/leaderboard")],
   ["profile", (page) => page.goto("/profile")],
   ["profile, goals", async (page, say) => { await page.getByRole("tab", { name: say("profile.achievementsTitle"), exact: true }).click(); }],
-  ["personalise", async (page, say) => { await page.getByRole("tab", { name: say("home.customize") }).click(); await page.getByTestId("profile-look").waitFor(); }],
+  ["personalise", async (page, say) => { await page.goto("/profile"); await page.getByRole("tab", { name: say("home.customize") }).click(); await page.getByTestId("profile-look").waitFor(); }],
   ["profile, numbers", (page) => page.goto("/profile?view=numbers")],
   ["history", (page) => page.goto("/history")],
 ];
@@ -139,19 +136,12 @@ async function restingOverlaps(page: Page): Promise<string[]> {
   return drawnOverlaps(page);
 }
 
-/**
- * What the server is asked for from the next page on, answered inside the page: a `page.route` would turn off the
- * browser's cache, and every page then fetches and compiles the whole game anew.
- */
-export const answered = (page: Page, table: readonly [RegExp, unknown][]) =>
-  page.addInitScript((answers) => {
-    const asked = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
-      const { url, method } = input instanceof Request ? input : { url: String(input), method: init?.method ?? "GET" };
-      const hit = method === "GET" && answers.find(([source]) => new RegExp(source).test(url));
-      return hit ? new Response(hit[1], { headers: { "Content-Type": "application/json" } }) : asked(input, init);
-    };
-  }, table.map(([url, json]) => [url.source, JSON.stringify(json)] as const));
+/** Has every list full, under the longest names. */
+export const fullLists = (page: Page) =>
+  page.route(/\/api\//, (route) => {
+    const hit = route.request().method() === "GET" && FULL.find(([url]) => url.test(route.request().url()));
+    return hit ? route.fulfill({ json: hit[1] }) : route.continue();
+  });
 
 /** What has no account: the settings and the look, which then stand on their own. */
 export const SIGNED_OUT_PLACES: Place[] = [
@@ -246,10 +236,8 @@ async function endsElsewhere(page: Page, columns: readonly ("left" | "right")[])
   const { last } = stageChrome(page.viewportSize()!, { top: 0, bottom: 0, left: 0, right: 0 });
   const middle = page.viewportSize()!.width / 2;
   const things = await drawn(page);
-  // From where its keys begin: a short line that starts there may end before the window's middle.
-  const edge = Math.min(...things.filter(({ key, left, right }) => key && (left + right) / 2 > middle).map(({ left }) => left));
   return columns.flatMap((column) => {
-    const foot = Math.max(...things.filter(({ left }) => (left < edge - 1.5) === (column === "left")).map(({ bottom }) => bottom));
+    const foot = Math.max(...things.filter(({ left, right }) => ((left + right) / 2 < middle) === (column === "left")).map(({ bottom }) => bottom));
     return last - foot >= LIP.least && last - foot <= LIP.most ? [] : [`the ${column} ends at ${foot.toFixed(1)}, with the page's last line at ${last.toFixed(1)}`];
   });
 }
@@ -296,12 +284,11 @@ export const laidOut = (page: Page) =>
     const end = performance.now() + ceiling;
     let was = "";
     let since = performance.now();
-    let still = 0;
     while (performance.now() < end) {
-      await frame();
+      for (let i = 0; i < 3; i++) await frame();
       const now = read();
-      if (now !== was) [was, since, still] = [now, performance.now(), 0];
-      else if (++still >= 3 && performance.now() - since >= 100) return;
+      if (now !== was) [was, since] = [now, performance.now()];
+      else if (performance.now() - since >= 100) return;
     }
   }, SETTLE_CEILING_MS);
 
@@ -333,7 +320,7 @@ export function sweep(what: string, parts: Place[][]) {
     test.setTimeout(240_000);
     await inEveryLanguage(browser, baseURL!, parts, async (page, locale, say, places) => {
       await registerNewAccount(page, uniqueUsername(OWN).padEnd(USERNAME_MAX, "mw"));
-      await answered(page, FULL);
+      await fullLists(page);
       await speak(page, locale);
       const met: string[] = [];
       for (const [place, open] of places) {
