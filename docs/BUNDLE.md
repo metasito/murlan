@@ -279,7 +279,7 @@ Total: **15.00 MB** across 266 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.20 MB** across 51 declared dependencies.
+Total: **127.20 MB** across 50 declared dependencies.
 
 | Package | Installed size |
 |---|---|

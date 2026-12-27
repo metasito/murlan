@@ -686,12 +686,8 @@ export const Motion = {
    */
   /** Reanimated's own mass is 4, which would leave every one of these ringing at half its damping: each states 1. */
   spring: {
-    settle:   { mass: 1, damping: 10, stiffness: 200 },
-    gentle:   { mass: 1, damping: 10, stiffness: 180 },
     /** The home menu's hand, turned from one way to play to the next. */
     turn:     { mass: 1, damping: 22.6, stiffness: 200 },
-    entrance: { mass: 1, damping: 12, stiffness: 200 },
-    reveal:   { mass: 1, damping: 8,  stiffness: 150 },
     // Direct manipulation: the object must arrive under the finger with no
     // visible wobble, which means critical damping — damping = 2·sqrt(stiffness)
     // at unit mass. Anything below that overshoots and rings under the finger.

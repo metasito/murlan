@@ -1145,7 +1145,7 @@ const GUARDS = [
   },
   {
     id: "repeat-through-motion",
-    why: "A repeat is lib/motion.ts's: run an endless one with `useLoop`, which never starts under reduced motion and is cancelled when it stops or its owner unmounts, and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
+    why: "A repeat is lib/motion.ts's: run an endless one with `useAmbient`, which never starts under reduced motion, and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
     selector: [
       'CallExpression[callee.name="withRepeat"]',
       'MemberExpression[property.name="withRepeat"]',
@@ -1154,7 +1154,7 @@ const GUARDS = [
       'ExportSpecifier[local.name="withRepeat"]',
     ].join(", "),
     files: SCREENS,
-    ignores: [{ glob: "lib/motion.ts", reason: "useLoop and repeatTimes, the two owners of a repeat" }],
+    ignores: [{ glob: "lib/motion.ts", reason: "repeatTimes, the owner of a repeat" }],
     plant: { file: "components/Plant.tsx", code: [
       'import { withRepeat } from "react-native-reanimated";',
       'import { withRepeat as again } from "react-native-reanimated";',
@@ -1164,7 +1164,7 @@ const GUARDS = [
       'a.value = R["withRepeat"](b, 2);',
     ].join("\n"), hits: 6 },
     spare: [
-      "useLoop(a, () => ({ cycle: b }));",
+      "const style = useAmbient(spec);",
       'a.value = R["withRepeatCount"];',
       "a.value = repeatTimes(b, beats);",
       '// withRepeat(b, -1)\nconst s = "withRepeat(b, -1)";',
@@ -1520,7 +1520,7 @@ const GUARDS = [
   },
   {
     id: "one-animation-owner",
-    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useLoop from there, and a CSS animation only through it. The exemptions are pinned in tests/ui-rules/animationOwner.test.ts and only shrink.",
+    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useAmbient from there, and a CSS animation only through it. The exemptions are pinned in tests/ui-rules/animationOwner.test.ts and only shrink.",
     selector: 'Identifier[name=/^(useFrameCallback|requestAnimationFrame|withRepeat|animationName)$/], Literal[value="animationName"]',
     files: CLIENT,
     ignores: [
@@ -1532,7 +1532,7 @@ const GUARDS = [
       { file: "components/Plant.tsx", code: ["useFrameCallback(step, true);", "const id = requestAnimationFrame(tick);", "window.requestAnimationFrame(tick);", "value.set(withRepeat(1, -1));", "const style = { animationName: [] };", 'const style = { "animationName": [] };'].join("\n"), hits: 6 },
       { file: "lib/errorReporting.ts", code: "const raf = requestAnimationFrame;", hits: 1 },
     ],
-    spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "useLoop(glow, () => ({ cycle: 1 }));", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
+    spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "const style = useAmbient(spec);", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "press-feedback",

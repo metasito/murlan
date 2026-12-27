@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppState, Platform, type ViewStyle } from "react-native";
 import {
   cancelAnimation,
@@ -7,10 +7,8 @@ import {
   useFrameCallback,
   useSharedValue,
   withRepeat,
-  withSequence,
   type FrameCallback,
   type FrameInfo,
-  type ReduceMotion,
   type SharedValue,
 } from "react-native-reanimated";
 import { isRNRuntime, scheduleOnRN } from "react-native-worklets";
@@ -21,39 +19,6 @@ export function useOwnedValue<T>(initial: T): SharedValue<T> {
   const value = useSharedValue(initial);
   useEffect(() => () => cancelAnimation(value), [value]);
   return value;
-}
-
-export interface Loop {
-  /** One pass, run again each time it ends. */
-  cycle: number;
-  /** Plays every other pass backwards instead of jumping back to the start. */
-  reverse?: boolean;
-  /** Runs once, before the first pass. */
-  lead?: number;
-  reduceMotion?: ReduceMotion;
-}
-
-/**
- * Runs `value` on an endless loop while `loop` is given and the player has not asked for less
- * motion, and cancels it the moment either stops holding, or on unmount. The loop is built when it
- * starts; a new `loop` while one runs restarts it only when `key` changes. Where the value rests
- * when no loop runs is the caller's to set.
- */
-export function useLoop(value: SharedValue<number>, loop: (() => Loop) | null, key?: string | number): void {
-  const reduceMotion = usePrefersReducedMotion();
-  const running = loop !== null && !reduceMotion;
-  const latest = useRef(loop);
-  useLayoutEffect(() => {
-    latest.current = loop;
-  });
-  useEffect(() => {
-    const build = latest.current;
-    if (!running || !build) return;
-    const { cycle, reverse = false, lead, reduceMotion: mode } = build();
-    const repeated = withRepeat(cycle, -1, reverse, undefined, mode);
-    value.set(lead === undefined ? repeated : withSequence(lead, repeated));
-    return () => cancelAnimation(value);
-  }, [running, value, key]);
 }
 
 /** Penner's easeInOutSine as a bezier: within 0.0175 of the move from `Easing.inOut(Easing.sin)`. */

@@ -474,8 +474,7 @@ balancer fails open when all are unready. `probe-health.mjs` passes only a 200 w
 **Alerts** attach to `/metrics` once #1107 picks a scraper; rules and rationale in
 `deploy/alerts.yml`, SLOs in `docs/BACKEND-HARNESS.md`. Likeliest to meet:
 
-- `round_results_pending_age_seconds` above 60 (D17 in
-  `docs/research/2026-11-01-system-audit/TICKETS.md`): a finished round's result has not landed.
+- `round_results_pending_age_seconds` above 60: a finished round's result has not landed.
   The age is already a duration, so the rule carries no extra `for:`.
 - Any increase in `store_misconfigured_total` (10 m window) or in `store_evicted_keys`
   (15 m window): the key-value store is not the one `deploy/runtime.json` names, or it lost
