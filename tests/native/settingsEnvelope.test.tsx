@@ -8,6 +8,7 @@ import { render, act, fireEvent, waitFor } from "@testing-library/react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { SettingsProvider, useSettings } from "@/context/SettingsContext";
+import { readStoredSettings } from "@/lib/storedSettings";
 import { SETTINGS_BACKUP_KEY, SETTINGS_KEY } from "@/lib/storageKeys";
 import { SETTINGS_VERSION, encodeStoredSettings } from "@/lib/settingsEnvelope";
 
@@ -84,4 +85,12 @@ test("a corrupt primary falls back to the backup; corrupt in both is defaults", 
   await act(async () => {});
   expect(again.getByText("playOnLeft: false")).toBeTruthy();
   await again.unmount();
+});
+
+test("who reads the settings before the provider falls back to the backup too, and never past a newer build's", async () => {
+  await AsyncStorage.setItem(SETTINGS_BACKUP_KEY, encodeStoredSettings({ motion: "reduce" }));
+  await AsyncStorage.setItem(SETTINGS_KEY, "{torn write");
+  expect(await readStoredSettings()).toEqual({ motion: "reduce" });
+  await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ version: SETTINGS_VERSION + 1, settings: {} }));
+  expect(await readStoredSettings()).toBeNull();
 });

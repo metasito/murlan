@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Slab } from "@/components/parts/Slab";
-import { a11yHidden } from "@/lib/a11y";
+import { A11yArriving, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { Colors, Enamel, enamelEdge, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, withEdge, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
@@ -25,17 +25,18 @@ export function Mark({ of, children }: { of: "done" | "failed" | "wrong" | "wait
 }
 
 /**
- * One sentence on a piece of black enamel, about what just happened or is happening: announced, never landed on, so it is a
- * live region and not `accessible`. A place with nowhere to scroll passes `lines`; `onDismiss` adds a close box laid out at
+ * One sentence on a piece of black enamel, about what just happened or is happening: announced, never landed on, by a live
+ * region of its own. A place with nowhere to scroll passes `lines`; `onDismiss` adds a close box laid out at
  * its glyph's size, so one line keeps its height.
  */
 export function Note({ of, children, onDismiss, lines, testID }: { of: "done" | "failed" | "waiting"; children: string; onDismiss?: () => void; lines?: number; testID?: string }) {
   const { t } = useTranslation();
   return (
-    <View accessibilityRole={of === "failed" ? "alert" : undefined} accessibilityLiveRegion="polite" testID={testID}>
+    <View testID={testID}>
+      <A11yArriving label={children} role={of === "failed" ? "alert" : "text"} />
       <Slab style={styles.slab}>
         <Mark of={of} />
-        <Text style={styles.text} numberOfLines={lines} adjustsFontSizeToFit={lines != null} minimumFontScale={TEXT_FIT_MIN_SCALE}>
+        <Text {...a11yHidden()} style={styles.text} numberOfLines={lines} adjustsFontSizeToFit={lines != null} minimumFontScale={TEXT_FIT_MIN_SCALE}>
           {children}
         </Text>
         {onDismiss && (

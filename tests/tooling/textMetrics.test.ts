@@ -134,7 +134,6 @@ const NOT_NOTICE_TEXT: Record<string, { why: string; keys: string[]; opaque: str
   },
   "lib/placement.ts": { why: "a place's ordinal, the words a notice's slot is filled with", keys: [], opaque: ['positionLabel: t(positionLabelKey(placement) ?? "result.position4")'] },
   "lib/cardNames.ts": { why: "spoken card names", keys: ["cardView.jokerBlack", "cardView.jokerColored", "cards.nameFormat", "cards.rankNumberPlural"], opaque: ["rankSpokenName: t(key)", "rankSpokenPlural: t(key)", "suitSpokenName: t(key)"] },
-  "components/TeamMark.tsx": { why: "the team's spoken name on its shape mark, never drawn", keys: ["lobby.team"], opaque: [] },
   "components/table/roundPodium.tsx": { why: "the podium plate's spoken label — team, place and points — never drawn as a run", keys: ["lobby.team", "seat.finishedA11yLabel", "gameTable.roundPointsA11yLabel"], opaque: [] },
   "lib/game/scorePill.ts": { why: "the score pill's rows, which are no notice kind", keys: ["lobby.team", "result.singleRoundFormat", "scorePill.race"], opaque: [] },
   "components/table/useTableFloat.ts": { why: "the title it leaves off a note, which only says that this is one", keys: ["common.notice"], opaque: [] },

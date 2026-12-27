@@ -5,10 +5,9 @@ import { render } from "@testing-library/react-native";
 
 import { TeamDot, TeamRing } from "@/components/TeamMark";
 import { TeamColor } from "@/lib/theme";
-import { en } from "@/locales/en";
 
 describe("a team's mark", () => {
-  it("team A is a gold disc and team B a pewter diamond, each saying its team", async () => {
+  it("team A is a gold disc and team B a pewter diamond, and who carries it says its team", async () => {
     const view = await render(
       <>
         <TeamDot team="A" size={10} />
@@ -26,8 +25,10 @@ describe("a team's mark", () => {
     const bStyle = StyleSheet.flatten(b.props.style);
     expect(bStyle.backgroundColor).toBe(TeamColor.B);
     expect(bStyle.transform).toEqual([{ rotate: "45deg" }]);
-    expect(a.props.accessibilityLabel).toBe(en["lobby.team"].replace("{{team}}", "A"));
-    expect(b.props.accessibilityLabel).toBe(en["lobby.team"].replace("{{team}}", "B"));
+    for (const mark of [a, b]) {
+      expect(mark.props.accessibilityLabel).toBeUndefined();
+      expect(mark.props.accessibilityElementsHidden).toBe(true);
+    }
     await view.unmount();
   });
 

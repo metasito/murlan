@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
 import { ModalBanner } from "@/components/ModalBanner";
 import { Avatar } from "@/components/Avatar";
-import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
+import { DialogBody, DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { Track } from "@/components/parts/Track";
 import { FriendRecord } from "@/components/FriendRecord";
 import { IconButton } from "@/components/IconButton";
@@ -183,7 +183,9 @@ export function PlayerSheet({
 
           {step === "remove" && onRemoveFriend && (
             <>
-              <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
+              <DialogBody>
+                <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
+              </DialogBody>
               <View style={styles.paired}>
                 <View style={styles.action}>
                   <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
@@ -206,7 +208,9 @@ export function PlayerSheet({
 
           {step === "block" && (
             <>
-              <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
+              <DialogBody>
+                <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
+              </DialogBody>
               <View style={styles.paired}>
                 <View style={styles.action}>
                   <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />

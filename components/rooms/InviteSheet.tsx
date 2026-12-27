@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { ModalBanner } from "@/components/ModalBanner";
-import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
+import { DialogCard, DialogRow, dialogBackdrop } from "@/components/DialogCard";
 import { FIGURE_APART, figureWidth, FrameKey, FriendFigure } from "@/components/FriendFigure";
 import { RoomKindNote } from "@/components/RoomKindNote";
 import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
@@ -75,7 +75,7 @@ function OnlineFriends({
       ) : isError && friendsData === undefined ? null : invitable.length === 0 ? (
         <EmptyBlock title={t(onlineFriends.length > 0 ? "room.friendsAllHere" : "room.noFriendsOnline")} />
       ) : (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.toEdges} contentContainerStyle={styles.friends}>
+        <DialogRow style={styles.toEdges} contentStyle={styles.friends}>
           {invitable.map((friend) => {
             const sent = sentIds.has(friend.id);
             return (
@@ -90,7 +90,7 @@ function OnlineFriends({
               </FriendFigure>
             );
           })}
-        </ScrollView>
+        </DialogRow>
       )}
     </View>
   );
