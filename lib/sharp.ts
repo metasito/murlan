@@ -21,9 +21,8 @@ const coming = new Map<PictureSource, Promise<void>>();
 /** The larger copy of a picture that has one, by the small one. */
 const larger = new Map<PictureSource, readonly Copy[]>();
 
-/** A picture kept `px` across and larger besides: it goes by its small copy everywhere, and what draws it finds the other here. `null` where a build goes without. */
-export function inTwo(px: number, small: () => number, large: (() => number) | null): () => number {
-  if (!large) return small;
+/** A picture kept `px` across and larger besides: it goes by its small copy everywhere, and what draws it finds the other here. */
+export function inTwo(px: number, small: () => number, large: () => number): () => number {
   return () => {
     const picture = small();
     if (!larger.has(picture)) larger.set(picture, [{ px, picture: small }, { px: Infinity, picture: large }]);

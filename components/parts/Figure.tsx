@@ -14,18 +14,18 @@ const WEB = Platform.OS === "web";
 
 const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
   bot: {
-    crown: inTwo(300, () => require("../../assets/images/table/bust_right.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bust_right.webp") as number : null),
-    horns: inTwo(300, () => require("../../assets/images/table/bust_top.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bust_top.webp") as number : null),
-    nightcap: inTwo(300, () => require("../../assets/images/table/bust_left.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bust_left.webp") as number : null),
-    cone: inTwo(300, () => require("../../assets/images/table/bot_cone.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bot_cone.webp") as number : null),
-    topper: inTwo(300, () => require("../../assets/images/table/bot_topper.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/bot_topper.webp") as number : null),
+    crown: inTwo(300, () => require("../../assets/images/table/bust_right.webp") as number, () => require("../../assets/images/table/large/bust_right.webp") as number),
+    horns: inTwo(300, () => require("../../assets/images/table/bust_top.webp") as number, () => require("../../assets/images/table/large/bust_top.webp") as number),
+    nightcap: inTwo(300, () => require("../../assets/images/table/bust_left.webp") as number, () => require("../../assets/images/table/large/bust_left.webp") as number),
+    cone: inTwo(300, () => require("../../assets/images/table/bot_cone.webp") as number, () => require("../../assets/images/table/large/bot_cone.webp") as number),
+    topper: inTwo(300, () => require("../../assets/images/table/bot_topper.webp") as number, () => require("../../assets/images/table/large/bot_topper.webp") as number),
   },
   person: {
-    crown: inTwo(300, () => require("../../assets/images/table/person_crown.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_crown.webp") as number : null),
-    horns: inTwo(300, () => require("../../assets/images/table/person_horns.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_horns.webp") as number : null),
-    nightcap: inTwo(300, () => require("../../assets/images/table/person_nightcap.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_nightcap.webp") as number : null),
-    cone: inTwo(300, () => require("../../assets/images/table/person_cone.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_cone.webp") as number : null),
-    topper: inTwo(300, () => require("../../assets/images/table/person_topper.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/table/large/person_topper.webp") as number : null),
+    crown: inTwo(300, () => require("../../assets/images/table/person_crown.webp") as number, () => require("../../assets/images/table/large/person_crown.webp") as number),
+    horns: inTwo(300, () => require("../../assets/images/table/person_horns.webp") as number, () => require("../../assets/images/table/large/person_horns.webp") as number),
+    nightcap: inTwo(300, () => require("../../assets/images/table/person_nightcap.webp") as number, () => require("../../assets/images/table/large/person_nightcap.webp") as number),
+    cone: inTwo(300, () => require("../../assets/images/table/person_cone.webp") as number, () => require("../../assets/images/table/large/person_cone.webp") as number),
+    topper: inTwo(300, () => require("../../assets/images/table/person_topper.webp") as number, () => require("../../assets/images/table/large/person_topper.webp") as number),
   },
 };
 

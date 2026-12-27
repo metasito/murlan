@@ -1,89 +1,59 @@
-import { Platform } from "react-native";
 import type { TableFeltId } from "@/lib/cosmetics";
 import type { Suit } from "@/lib/game/gameEngine";
 import type { Locale } from "@/lib/i18n";
-import type { Rect } from "@/components/tableLayout";
-import { clothCopyFor, type ClothCopy } from "./clothRect";
+import type { ClothCopy } from "./clothRect";
 
-type Pictures<Of extends ClothCopy> = Record<TableFeltId, Record<Of, () => number>>;
-
-/** Per cloth, the table seen from above in its room, in the copies a phone and a tablet can use. */
-const IN_THE_APP: Pictures<"whole" | "table" | "tall"> = {
+/** Per cloth, the table seen from above in its room, in each of its copies (`clothCopyFor`): the head of it is what the page that chooses a cloth shows. */
+export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> = {
   verde: {
     whole: () => require("../../assets/images/table/cloth_verde.webp") as number,
     table: () => require("../../assets/images/table/sharp/table_verde.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_verde.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_verde.webp") as number,
     tall: () => require("../../assets/images/table/sharp/tall_verde.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_verde.webp") as number,
   },
   blu: {
     whole: () => require("../../assets/images/table/cloth_blu.webp") as number,
     table: () => require("../../assets/images/table/sharp/table_blu.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_blu.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_blu.webp") as number,
     tall: () => require("../../assets/images/table/sharp/tall_blu.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_blu.webp") as number,
   },
   bordeaux: {
     whole: () => require("../../assets/images/table/cloth_bordeaux.webp") as number,
     table: () => require("../../assets/images/table/sharp/table_bordeaux.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_bordeaux.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_bordeaux.webp") as number,
     tall: () => require("../../assets/images/table/sharp/tall_bordeaux.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_bordeaux.webp") as number,
   },
   rosso: {
     whole: () => require("../../assets/images/table/cloth_rosso.webp") as number,
     table: () => require("../../assets/images/table/sharp/table_rosso.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_rosso.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_rosso.webp") as number,
     tall: () => require("../../assets/images/table/sharp/tall_rosso.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_rosso.webp") as number,
   },
   notte: {
     whole: () => require("../../assets/images/table/cloth_notte.webp") as number,
     table: () => require("../../assets/images/table/sharp/table_notte.webp") as number,
+    tableLarge: () => require("../../assets/images/table/sharp/table_large_notte.webp") as number,
+    head: () => require("../../assets/images/table/sharp/head_notte.webp") as number,
     tall: () => require("../../assets/images/table/sharp/tall_notte.webp") as number,
+    headLarge: () => require("../../assets/images/table/sharp/head_large_notte.webp") as number,
   },
   petrolio: {
     whole: () => require("../../assets/images/table/cloth_petrolio.webp") as number,
     table: () => require("../../assets/images/table/sharp/table_petrolio.webp") as number,
-    tall: () => require("../../assets/images/table/sharp/tall_petrolio.webp") as number,
-  },
-};
-
-/** Those a browser's window may ask for besides. The app's build leaves out what this condition does. */
-const ON_THE_WEB: Pictures<"tableLarge" | "head" | "headLarge"> | null = Platform.OS === "web" ? {
-  verde: {
-    tableLarge: () => require("../../assets/images/table/sharp/table_large_verde.webp") as number,
-    head: () => require("../../assets/images/table/sharp/head_verde.webp") as number,
-    headLarge: () => require("../../assets/images/table/sharp/head_large_verde.webp") as number,
-  },
-  blu: {
-    tableLarge: () => require("../../assets/images/table/sharp/table_large_blu.webp") as number,
-    head: () => require("../../assets/images/table/sharp/head_blu.webp") as number,
-    headLarge: () => require("../../assets/images/table/sharp/head_large_blu.webp") as number,
-  },
-  bordeaux: {
-    tableLarge: () => require("../../assets/images/table/sharp/table_large_bordeaux.webp") as number,
-    head: () => require("../../assets/images/table/sharp/head_bordeaux.webp") as number,
-    headLarge: () => require("../../assets/images/table/sharp/head_large_bordeaux.webp") as number,
-  },
-  rosso: {
-    tableLarge: () => require("../../assets/images/table/sharp/table_large_rosso.webp") as number,
-    head: () => require("../../assets/images/table/sharp/head_rosso.webp") as number,
-    headLarge: () => require("../../assets/images/table/sharp/head_large_rosso.webp") as number,
-  },
-  notte: {
-    tableLarge: () => require("../../assets/images/table/sharp/table_large_notte.webp") as number,
-    head: () => require("../../assets/images/table/sharp/head_notte.webp") as number,
-    headLarge: () => require("../../assets/images/table/sharp/head_large_notte.webp") as number,
-  },
-  petrolio: {
     tableLarge: () => require("../../assets/images/table/sharp/table_large_petrolio.webp") as number,
     head: () => require("../../assets/images/table/sharp/head_petrolio.webp") as number,
+    tall: () => require("../../assets/images/table/sharp/tall_petrolio.webp") as number,
     headLarge: () => require("../../assets/images/table/sharp/head_large_petrolio.webp") as number,
   },
-} : null;
-
-/** A cloth's whole picture, which stands until a sharper piece has come. */
-export const wholeCloth = (id: TableFeltId): { of: ClothCopy; picture: () => number } => ({ of: "whole", picture: IN_THE_APP[id].whole });
-
-/** The copy of a cloth to draw where the table's rim is `rim`, one of its points over `density` pixels. */
-export function sharpCloth(id: TableFeltId, rim: Rect, window: { width: number; height: number }, density: number): { of: ClothCopy; picture: () => number } {
-  const kept: Partial<Record<ClothCopy, () => number>> = { ...IN_THE_APP[id], ...ON_THE_WEB?.[id] };
-  const of = clothCopyFor(rim, window, density, (copy) => copy in kept);
-  return { of, picture: kept[of] ?? IN_THE_APP[id].whole };
-}
+};
 
 /** The light of the carved suit, in each cloth's own. */
 export const SUIT_LIGHT_ART: Record<TableFeltId, () => number> = {
@@ -142,7 +112,7 @@ export const playPictures = (locale: Locale): number[] =>
 
 /** What a table on one of these cloths is drawn from, to be fetched before it opens. */
 export const tablePictures = (cloths: readonly TableFeltId[], locale: Locale): number[] => [
-  ...cloths.flatMap((id) => [IN_THE_APP[id].whole(), SUIT_LIGHT_ART[id]()]),
+  ...cloths.flatMap((id) => [TABLE_COPIES[id].whole(), SUIT_LIGHT_ART[id]()]),
   GROOVE_ART(),
   BOMB_ART[locale].art(),
   ROYAL_ART[locale].art(),

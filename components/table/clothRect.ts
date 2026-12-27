@@ -19,13 +19,13 @@ export type ClothCopy = keyof typeof CLOTH_COPIES;
 const SMALLEST_FIRST = Object.keys(CLOTH_COPIES) as ClothCopy[];
 
 /** The copy to draw a table from whose rim is `rim`: of those that reach the window's edges, the smallest with a pixel for each of the screen's, or the sharpest. */
-export function clothCopyFor(rim: Rect, window: { width: number; height: number }, density: number, kept: (id: ClothCopy) => boolean = () => true): ClothCopy {
+export function clothCopyFor(rim: Rect, window: { width: number; height: number }, density: number): ClothCopy {
   const unit = rim.w / RIM_ART.rimW;
   const seen = { left: TABLE_ART.rimX - rim.x / unit, top: TABLE_ART.rimY - rim.y / unit };
   const [right, foot] = [Math.min(TABLE_ART.w, seen.left + window.width / unit), Math.min(TABLE_ART.h, seen.top + window.height / unit)];
   const reach = SMALLEST_FIRST.filter((id) => {
     const { x, y, w, h } = CLOTH_COPIES[id];
-    return kept(id) && x <= Math.max(0, seen.left) && y <= Math.max(0, seen.top) && x + w >= right && y + h >= foot;
+    return x <= Math.max(0, seen.left) && y <= Math.max(0, seen.top) && x + w >= right && y + h >= foot;
   });
   return reach.find((id) => CLOTH_COPIES[id].px >= unit * density) ?? reach[reach.length - 1] ?? "whole";
 }

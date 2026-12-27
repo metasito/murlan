@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { roomCloth, roomShape, type RoomShape } from "@/components/parts/roomCloth";
 import { Gradient } from "@/components/parts/Gradient";
@@ -12,23 +12,23 @@ import { Menu, RoomGround, withAlpha } from "@/lib/theme";
 
 const INSIDE: Record<HomeMode, Record<RoomShape, () => number>> = {
   online: {
-    wide: inTwo(2532, () => require("../../assets/images/room/online_wide.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/online_wide.webp") as number : null),
-    mid: inTwo(1950, () => require("../../assets/images/room/online_mid.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/online_mid.webp") as number : null),
+    wide: inTwo(2532, () => require("../../assets/images/room/online_wide.webp") as number, () => require("../../assets/images/room/large/online_wide.webp") as number),
+    mid: inTwo(1950, () => require("../../assets/images/room/online_mid.webp") as number, () => require("../../assets/images/room/large/online_mid.webp") as number),
     tall: () => require("../../assets/images/room/online_tall.webp") as number,
   },
   friends: {
-    wide: inTwo(2532, () => require("../../assets/images/room/friends_wide.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/friends_wide.webp") as number : null),
-    mid: inTwo(1950, () => require("../../assets/images/room/friends_mid.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/friends_mid.webp") as number : null),
+    wide: inTwo(2532, () => require("../../assets/images/room/friends_wide.webp") as number, () => require("../../assets/images/room/large/friends_wide.webp") as number),
+    mid: inTwo(1950, () => require("../../assets/images/room/friends_mid.webp") as number, () => require("../../assets/images/room/large/friends_mid.webp") as number),
     tall: () => require("../../assets/images/room/friends_tall.webp") as number,
   },
   offline: {
-    wide: inTwo(2532, () => require("../../assets/images/room/bots_wide.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/bots_wide.webp") as number : null),
-    mid: inTwo(1950, () => require("../../assets/images/room/bots_mid.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/bots_mid.webp") as number : null),
+    wide: inTwo(2532, () => require("../../assets/images/room/bots_wide.webp") as number, () => require("../../assets/images/room/large/bots_wide.webp") as number),
+    mid: inTwo(1950, () => require("../../assets/images/room/bots_mid.webp") as number, () => require("../../assets/images/room/large/bots_mid.webp") as number),
     tall: () => require("../../assets/images/room/bots_tall.webp") as number,
   },
   passAndPlay: {
-    wide: inTwo(2532, () => require("../../assets/images/room/passAndPlay_wide.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/passAndPlay_wide.webp") as number : null),
-    mid: inTwo(1950, () => require("../../assets/images/room/passAndPlay_mid.webp") as number, Platform.OS === "web" ? () => require("../../assets/images/room/large/passAndPlay_mid.webp") as number : null),
+    wide: inTwo(2532, () => require("../../assets/images/room/passAndPlay_wide.webp") as number, () => require("../../assets/images/room/large/passAndPlay_wide.webp") as number),
+    mid: inTwo(1950, () => require("../../assets/images/room/passAndPlay_mid.webp") as number, () => require("../../assets/images/room/large/passAndPlay_mid.webp") as number),
     tall: () => require("../../assets/images/room/passAndPlay_tall.webp") as number,
   },
 };
