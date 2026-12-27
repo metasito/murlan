@@ -56,6 +56,12 @@ const RNW_COMMONJS = RNW_DIST + "cjs" + path.sep;
 const CATALOGS = path.resolve(__dirname, "shared", "catalogs.ts");
 const CATALOGS_ON_DEMAND = path.resolve(__dirname, "shared", "catalogs.web.ts");
 
+// The same `.ts` trap: lib/i18n.ts names deviceLocale.ts for Node, and a web
+// page reads its languages from the navigator rather than shipping
+// expo-localization in the first load to be told them.
+const DEVICE_LOCALE = path.resolve(__dirname, "lib", "device", "deviceLocale.ts");
+const DEVICE_LOCALE_WEB = path.resolve(__dirname, "lib", "device", "deviceLocale.web.ts");
+
 const defaultResolve = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
@@ -65,6 +71,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (resolved.type !== "sourceFile") return resolved;
   if (resolved.filePath.startsWith(ZOD_LOCALES) || ZOD_UNUSED.some((f) => resolved.filePath.startsWith(f))) return { type: "empty" };
   if (platform === "web" && resolved.filePath === CATALOGS) return { type: "sourceFile", filePath: CATALOGS_ON_DEMAND };
+  if (platform === "web" && resolved.filePath === DEVICE_LOCALE) return { type: "sourceFile", filePath: DEVICE_LOCALE_WEB };
   if (platform === "web" && resolved.filePath === ROUTER_TABS) return { type: "empty" };
   if (platform === "web" && resolved.filePath === BOTTOM_TABS) return { type: "sourceFile", filePath: TAB_BAR_HEIGHT };
   if (platform === "web" && resolved.filePath.startsWith(RNW_COMMONJS)) {

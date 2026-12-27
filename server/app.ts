@@ -19,7 +19,7 @@ import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
 import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, publicOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
-import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
+import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset } from "./http/staticPaths.ts";
 import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
@@ -146,6 +146,11 @@ function configureWebBuild(app: express.Application) {
   // the only reader, from sourcemaps/, never over HTTP.
   app.use(function refuseSourceMaps(req: Request, res: Response, next: NextFunction) {
     if (req.path.endsWith(".map")) return res.status(404).end();
+    next();
+  });
+
+  app.use(function refuseUnservedAssets(req: Request, res: Response, next: NextFunction) {
+    if (isUnservedAsset(req.path)) return res.status(404).end();
     next();
   });
 

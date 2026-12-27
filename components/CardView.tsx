@@ -183,7 +183,7 @@ export function useWarmCardArt(): void {
 function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
   const source = useDeckPictures()[card.suit ? `${card.rank}_${card.suit}` : card.rank];
   if (!source) return null;
-  return <Image source={source()} style={[styles.picture, pictureRect(w, h)]} resizeMode="contain" {...a11yHidden()} />;
+  return <Image source={source()} style={[styles.picture, pictureRect(w, h)]} resizeMode="contain" fadeDuration={0} {...a11yHidden()} />;
 }
 
 // ─── Card back and stock ──────────────────────────────────────────────────────
@@ -251,7 +251,7 @@ export function HeldCardArt() {
   return (
     <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
       {art.map((load, i) => (
-        <Image key={i} testID="held-art" source={load()} resizeMode="stretch" style={styles.unseen} />
+        <Image key={i} testID="held-art" source={load()} resizeMode="stretch" fadeDuration={0} style={styles.unseen} />
       ))}
     </View>
   );
@@ -388,7 +388,7 @@ function CardViewBase({
           testID="card-box-back"
           style={[styles.card, { width: w, height: h }, styles.cardBack, backStyle]}
         >
-          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
         </View>
       </View>
     );
@@ -439,7 +439,7 @@ function CardViewBase({
           style={[styles.card, styles.stock, heldTurn !== undefined && styles.heldStock, { width: w, height: h + tail }, stockStyle]}
         >
           {selectedHint.node}
-          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
           {(card.isJoker || (!compact && PICTURE_RANKS.has(card.rank))) && <FacePicture card={card} w={w} h={h} />}
           <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
         </View>

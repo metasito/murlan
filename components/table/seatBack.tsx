@@ -72,7 +72,7 @@ export const SeatBack = memo(function SeatBack({ id, back, left, closed, nearer,
   });
   return (
     <Animated.View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), { zIndex }, painted as ViewStyle, standing]}>
-      {!WEB && <Image source={art} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />}
+      {!WEB && <Image source={art} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />}
       {!WEB && <View style={[StyleSheet.absoluteFill, { borderRadius: cardRadius(back.w), backgroundImage: light } as ViewStyle]} />}
     </Animated.View>
   );

@@ -13,7 +13,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'r1' }),
 }));
 
-// Missing at first, for the one asked for as the module loads, ahead of this line; a chunk that is in stays in.
+// Missing at first, so the chunk the first test opens cannot be had; a chunk that is in stays in.
 let mockArrives: boolean | undefined;
 jest.mock('@/components/replayChunk', () => ({
   replayChunk: async () => {

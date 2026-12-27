@@ -35,6 +35,8 @@ const PASS_THROUGH = new Set([
   "compression",
   "session",
   "refuseSourceMaps",
+  // Answers 404 only for the assets web never fetches (server/http/staticPaths.ts).
+  "refuseUnservedAssets",
   "precompressed",
   "serveStatic",
   "errorHandler",

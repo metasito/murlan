@@ -32,6 +32,7 @@ import {
 } from "../shared/i18n.ts";
 import type { ServerPayload } from "../shared/protocol.ts";
 import { LOCALE_KEY as STORAGE_KEY } from "./storageKeys.ts";
+import { deviceLanguages } from "./device/deviceLocale.ts";
 
 export {
   DEFAULT_LOCALE,
@@ -63,22 +64,9 @@ function notify() {
 
 /** Best match between the device's preferred languages and our locales. */
 export function detectDeviceLocale(): Locale {
-  try {
-    // Deferred require, not a static import: keeps this module importable
-    // under plain Node (tests/ui-rules/i18n.test.ts, via `node --test`) without
-    // pulling in expo-localization's native binding, which only resolves
-    // inside the Expo/RN runtime — and doubles as the try/catch's coverage
-    // for "expo-localization unavailable" on top of the lookup itself.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred on purpose, see above.
-    const Localization = require("expo-localization") as typeof import("expo-localization");
-    const deviceLocales = Localization.getLocales?.() ?? [];
-    for (const entry of deviceLocales) {
-      const code = entry.languageCode?.toLowerCase();
-      if (isLocale(code)) return code;
-    }
-  } catch {
-    // expo-localization can be unavailable in some test/web environments —
-    // fall through to the default rather than throwing at startup.
+  for (const language of deviceLanguages()) {
+    const code = language.toLowerCase().split("-")[0];
+    if (isLocale(code)) return code;
   }
   return DEFAULT_LOCALE;
 }
@@ -148,7 +136,7 @@ export function fetchCatalogs(): void {
 
 const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** How long the first screen waits for its language before it opens in English. */
-const FIRST_WORDS_MS = 4_000;
+const FIRST_WORDS_MS = 800;
 const RETRIES_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 32_000];
 
 async function speakOnceHere(locale: Locale): Promise<void> {
@@ -163,6 +151,22 @@ async function speakOnceHere(locale: Locale): Promise<void> {
   }
 }
 
+/**
+ * The saved language read synchronously on web, where AsyncStorage is localStorage
+ * under the same unprefixed key (`lib/storageKeys.ts`); null anywhere else, and
+ * where the store is blocked. Only `wanted` and the download start from it:
+ * `currentLocale` stays English until the words are here, so the page is never
+ * announced in a language it is not speaking yet.
+ */
+function savedOnWeb(): Locale | null {
+  try {
+    const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
+    return isLocale(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 let initPromise: Promise<Locale> | null = null;
 
 /**
@@ -173,8 +177,11 @@ let initPromise: Promise<Locale> | null = null;
 export function initLocale(): Promise<Locale> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
-    const locale = isLocale(saved) ? saved : detectDeviceLocale();
+    let locale = savedOnWeb();
+    if (!locale) {
+      const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+      locale = isLocale(saved) ? saved : detectDeviceLocale();
+    }
     wanted = locale;
     if (loadCatalog(locale)) await Promise.race([speakOnceHere(locale), after(FIRST_WORDS_MS)]);
     else currentLocale = locale;

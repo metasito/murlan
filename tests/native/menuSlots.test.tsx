@@ -4,6 +4,7 @@ import { beforeEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, renderHook } from '@testing-library/react-native';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
+import { useSettingsDoor } from '@/components/useSettingsDoor';
 import { renderApp } from './harness/renderApp';
 
 const mockReload = jest.fn(async () => {});
@@ -24,7 +25,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
 }));
 
-// Missing at first, for the ones asked for as the module loads, ahead of this line.
+// Missing at first, so a chunk asked for ahead of this line cannot be had; a chunk that is in stays in.
 let mockArrives: boolean | undefined;
 async function mockChunk(name: string) {
   if (!mockArrives) throw new Error('Loading chunk failed');
@@ -39,9 +40,20 @@ jest.mock('@/components/menuChunks', () => ({
   tutorialChunk: () => mockChunk('the tutorial'),
 }));
 
-import { RulesSlot, SettingsSlot } from '@/components/menuSlots.web';
-import { GameSettingsSheet } from '@/components/table/settingsSheetSlot.web';
-import { useSettingsDoor } from '@/components/useSettingsDoor';
+// Idle preloads are tests/ui-rules/chunk.test.ts's subject. Here a chunk is
+// fetched only when it is opened, so idle time never comes: a preload landing
+// mid-file would have the settings in before the test that cannot have them.
+const idleHost = globalThis as { requestIdleCallback?: unknown; cancelIdleCallback?: unknown };
+const realIdle = idleHost.requestIdleCallback;
+const realCancelIdle = idleHost.cancelIdleCallback;
+idleHost.requestIdleCallback = () => 0;
+idleHost.cancelIdleCallback = () => {};
+const { RulesSlot, SettingsSlot } = require('@/components/menuSlots.web') as typeof import('@/components/menuSlots.web');
+const { GameSettingsSheet } = require('@/components/table/settingsSheetSlot.web') as typeof import('@/components/table/settingsSheetSlot.web');
+if (realIdle) idleHost.requestIdleCallback = realIdle;
+else delete idleHost.requestIdleCallback;
+if (realCancelIdle) idleHost.cancelIdleCallback = realCancelIdle;
+else delete idleHost.cancelIdleCallback;
 
 const say = (key: Parameters<typeof translate>[1]) => translate(DEFAULT_LOCALE, key);
 

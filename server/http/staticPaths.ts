@@ -26,6 +26,24 @@ const SHELL_FILES = new Set([
 const STATIC_MOUNT = /^\/(assets|_expo)\//;
 
 /**
+ * Under `assets/`, what web never fetches: the FLAC loops are the native
+ * encode (web resolves the WebM twin, `lib/device/musicTracks.web.ts`), and
+ * the READMEs and licence text are for the repository. Decoded first, because
+ * `express.static` decodes too — `menu%2eflac` is the same file.
+ */
+const UNSERVED_ASSET = /^\/assets\/.*\.(?:flac|md|txt)$/i;
+
+export function isUnservedAsset(pathname: string): boolean {
+  let decoded = pathname;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // A malformed escape names no file the mount could serve either.
+  }
+  return UNSERVED_ASSET.test(decoded);
+}
+
+/**
  * Marks a request the SPA catch-all answered. `express.static` sets no
  * `req.route` and neither does a wildcard worth logging, so without this a missing
  * build file and an address nobody has are the same line: both 404, both with no
