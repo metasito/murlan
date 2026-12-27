@@ -142,7 +142,7 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
   return (
     <Animated.View style={[styles.action, box]}>
       <GoldButton text={text} size={size} k={k} label={label ?? action.text} hint={hint} tone={tone} onPress={onPress} disabled={disabled} feedback={feedback} testID={testID} style={styles.fill}>
-        <Animated.View style={now}>
+        <Animated.View style={[{ maxWidth: inside * large }, now]}>
           <GoldText text={text} size={size} lines={onOne(text, step) ? 1 : 2} color={Enamel[disabled ? "off" : (tone ?? "gold")].ink} />
         </Animated.View>
         {flight && was ? (
