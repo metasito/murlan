@@ -6,22 +6,7 @@ type Recorder = { start(): void; frames: TraceFrame[] };
 /** A screenshot `style` that leaves the motes and the moth out of a sample of the felt. */
 export const UNLIT_AIR = '[data-testid="particles"], [data-testid="air"] { visibility: hidden !important; }';
 
-/** This browser draws WebGL on SwiftShader, where the table keeps its fallback felt: a spec of Skia's pixels asks for them. */
-export async function skiaOnSoftware(page: Page): Promise<void> {
-  await page.addInitScript(() => void ((window as unknown as { murlanSkiaOnSoftware: boolean }).murlanSkiaOnSoftware = true));
-}
-
 export const startTrace = (page: Page) => page.evaluate(() => (window as unknown as { murlanTrace: Recorder }).murlanTrace.start());
-
-/** Starts the table's trace and waits until it has drawn the Skia felt, so a pixel read is of that felt. */
-export async function untilSkiaFelt(page: Page, timeout = 60_000): Promise<void> {
-  await startTrace(page);
-  await page.waitForFunction(
-    () => (window as unknown as { murlanTrace: Recorder }).murlanTrace.frames.at(-1)?.felt === "skia",
-    undefined,
-    { timeout }
-  );
-}
 
 /**
  * In the page: the table's cloth is painted, whether the felt's own canvas draws it or pictures do.
