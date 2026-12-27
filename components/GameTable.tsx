@@ -150,7 +150,7 @@ import { clothOf } from "@/components/table/clothRect";
 import { ClothDark, ClothLight, TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { refuses } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
-import { botDifficultyOf, figuresAt, type AtTable } from "@/components/parts/figureModel";
+import { botDifficultyOf, figureOf, figuresAt, type AtTable } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { DealFlights, useDeal } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
@@ -268,6 +268,8 @@ export interface GameTableProps {
    * places and would put a branch in each of them.
    */
   spectating?: boolean;
+  /** Who is spectating, for the portrait that stands in the room they open the table from. */
+  watcher?: string;
   hand?: TableHand;
 
   /** Only ever called with a selection that is a legal play. */
@@ -363,6 +365,7 @@ export function GameTable({
   matchRating,
   viewerSeat,
   spectating = false,
+  watcher,
   hand = "faces",
   onPlay,
   onPass,
@@ -662,11 +665,11 @@ export function GameTable({
     if (!arrival) return null;
     const { clock, seats: places } = arrival;
     return players.map((_, seat) => {
-      const from = places[seat];
+      const from = spectating ? null : places[seat];
       const sits = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);
       return from && sits ? { clock, sits, from } : undefined;
     });
-  }, [arrival, opponents, players]);
+  }, [arrival, opponents, players, spectating]);
   /** Nobody who sits here was seen in the room that lies down into the table, so all that is on it comes with its light. */
   const bare = comings !== null && !comings.some(Boolean);
   // The room stays until it lies down into the next match's table.
@@ -1165,14 +1168,18 @@ export function GameTable({
     );
   };
 
+  const nearSide = ({ w }: { w: number }) => ({ x: W / 2, y: H + w, w });
+  const watches = spectating && arrival?.seats[0];
   const leavers = !arrival
     ? NOBODY
+    : spectating
+    ? watches && watcher ? [{ name: watcher, look: figureOf(watcher), from: watches, to: nearSide(watches), sits: "bottom" as const }] : NOBODY
     : players.flatMap((p, seat): Leaving[] => {
         const from = arrival.seats[seat];
         const place = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);
         if (!from || (seat !== viewerSeat && !place)) return [];
         const at = place && layout.seats[place];
-        const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : { x: W / 2, y: H + from.w, w: from.w };
+        const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : nearSide(from);
         return [{ name: p.name, look: looks[seat], from, to, sits: place ?? "bottom" }];
       });
 

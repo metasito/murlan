@@ -73,7 +73,8 @@ export default function OnlineGameScreen() {
   } = useOnlineTable();
   const { turnRemainingMs, turnDeadlineMs } = useOnlineTurnClock();
   const { room, isSpectator, entrySource, leaveRoom: giveUpSeat } = useOnlineRoom();
-  const mode: HomeMode = room && !room.autoStart ? "friends" : "online";
+  // Whoever watches came in by a code, out of the friends' room.
+  const mode: HomeMode = isSpectator || (room && !room.autoStart) ? "friends" : "online";
   const {
     pill,
     reconnectNotice,
@@ -252,6 +253,7 @@ export default function OnlineGameScreen() {
       // than as an empty hand.
       viewerSeat={viewerSeat}
       spectating={isSpectator}
+      watcher={user?.username}
       disconnectedSeats={disconnectedSeats}
       onPlay={playCards}
       onPass={pass}
