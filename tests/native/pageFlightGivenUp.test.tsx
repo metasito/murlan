@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { act, render } from "@testing-library/react-native";
 import { useSharedValue } from "react-native-reanimated";
 import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
-import { usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
+import { flownOut, usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
 
 let home: Flight;
 function Home() {
@@ -53,4 +53,21 @@ it("lets the page itself fly on from where its waiting was", async () => {
   expect(home.clock.get()).toBeGreaterThan(passed);
   await pass(CAMERA_MS.in * 2);
   expect(home.clock.get()).toBe(0);
+});
+
+it("leaves once however often Back is pressed on the way out", async () => {
+  const gone = jest.fn();
+  await render(<><Home /><Page /></>);
+  await pass(CAMERA_MS.drawn);
+  await pass(CAMERA_MS.in * 2);
+  await act(async () => flownOut(gone));
+  await pass(CAMERA_MS.drawn);
+  await pass(PAGE_MS.out / 2);
+  await pass(PAGE_MS.out / 4);
+  const back = home.clock.get();
+  expect(back).toBeGreaterThan(0);
+  await act(async () => flownOut(gone));
+  expect(home.clock.get()).toBe(back);
+  await pass(CAMERA_MS.out * 2);
+  expect(gone).toHaveBeenCalledTimes(1);
 });
