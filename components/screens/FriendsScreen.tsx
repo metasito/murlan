@@ -21,7 +21,7 @@ import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
-import { useNotification } from "@/context/NotificationContext";
+import { useNotification, type NotificationData } from "@/context/NotificationContext";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites, usePresence } from "@/context/SocketContext";
 import { A11yStatus } from "@/lib/a11y";
@@ -93,7 +93,7 @@ export function FriendsScreen() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchDone, setSearchDone] = useState(false);
   const [searchNonce, setSearchNonce] = useState(0);
-  const { showNotification, notifyError } = useNotification();
+  const { showNotification, withdrawNotification, notifyError } = useNotification();
 
   useEffect(() => {
     if (joinError) {
@@ -154,12 +154,16 @@ export function FriendsScreen() {
 
   // A decline is held for the length of its toast: the row is hidden from the
   // list by id, so Undo only lifts the hold and a refetch cannot bring it back.
-  const held = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // The toast goes with the hold, or it would offer an undo that no longer is.
+  const held = useRef<{ id: string; timer: ReturnType<typeof setTimeout>; toast: NotificationData } | null>(null);
   const releaseHold = useCallback(() => {
-    if (held.current) clearTimeout(held.current.timer);
+    if (held.current) {
+      clearTimeout(held.current.timer);
+      withdrawNotification(held.current.toast);
+    }
     held.current = null;
     setHeldId(null);
-  }, []);
+  }, [withdrawNotification]);
   const commitDecline = useCallback(() => {
     const h = held.current;
     if (!h) return;
@@ -177,9 +181,7 @@ export function FriendsScreen() {
   function handleDecline(r: { id: string }) {
     if (held.current?.id === r.id) return;
     commitDecline();
-    held.current = { id: r.id, timer: setTimeout(commitDecline, Reading.notice) };
-    setHeldId(r.id);
-    showNotification({
+    const toast: NotificationData = {
       type: "game_info",
       title: t("friends.declinedTitle"),
       message: t("friends.declinedUndo"),
@@ -187,7 +189,10 @@ export function FriendsScreen() {
       onPress: () => {
         if (held.current?.id === r.id) releaseHold();
       },
-    });
+    };
+    held.current = { id: r.id, timer: setTimeout(commitDecline, Reading.notice), toast };
+    setHeldId(r.id);
+    showNotification(toast);
   }
 
   function handleAccept(id: string) {
