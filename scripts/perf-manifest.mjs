@@ -146,6 +146,15 @@ export function renderPrTable(manifest) {
       `| ${metric} | ${manifest.rawSamples[metric].length} | ${p.p50} | ${p.p95} | ${p.p99} |`,
     );
   }
+  // A bench manifest (scripts/perf-from-bench.mjs) also carries what percentiles
+  // cannot say: how many refreshes were missed outright, and the worst frame.
+  if (isObject(manifest.frameSummary)) {
+    for (const [scenario, s] of Object.entries(manifest.frameSummary).sort()) {
+      if (isObject(s) && Number.isFinite(s.droppedFrames) && Number.isFinite(s.worst)) {
+        lines.push("", `${scenario}: ${s.droppedFrames} dropped frames, worst ${s.worst} ms at ${s.hz} Hz`);
+      }
+    }
+  }
   return lines.join("\n");
 }
 

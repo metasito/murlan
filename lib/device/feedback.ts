@@ -2,7 +2,7 @@ import { makeMutable } from "react-native-reanimated";
 import { scheduleOnUI } from "react-native-worklets";
 import { readStoredSettings } from "@/lib/storedSettings";
 import { LATE_SOUND_MS } from "@/lib/tokens";
-import { DEFAULT_MUSIC_VOLUME } from "@/lib/audioLevel";
+import { DEFAULT_MUSIC_VOLUME, sliderGain } from "@/lib/audioLevel";
 import { E2E_FAST } from "@/lib/e2eConfig";
 import { traceOnset } from "@/lib/e2eTrace";
 import { audioState, cut, durationMs, engineStats, music, play, ramp, setBusTrim, startAudio } from "./audioEngine";
@@ -22,8 +22,6 @@ const STING_DUCK_GAIN = 0.355;
 const STING_DUCK_IN_MS = 60;
 const STING_DUCK_OUT_MS = 400;
 const STING_LEFT_FADE_MS = 600;
-/** The menu's loop is mastered some 7 LU over the card sounds and the table's 2: this brings both under without costing the slider its range. */
-const MUSIC_HEADROOM = 0.7;
 const UI_SOUNDS = { seatFill: "seat_fill", roomFull: "room_full" } as const;
 
 let soundVolume = 1;
@@ -35,7 +33,7 @@ let stings: SoundId[] = [];
 let played: Played[] = [];
 let pending: { moments: Moment[]; at?: number; sentAt: number }[] = [];
 const generation = makeMutable(0);
-const trimMusic = () => setBusTrim("music", musicVolume * MUSIC_HEADROOM);
+const trimMusic = () => setBusTrim("music", sliderGain(musicVolume));
 trimMusic();
 
 // Read before SettingsProvider mounts, so a stored "off" holds from the first tap (CONTEXT.md, Feedback master state).
@@ -203,8 +201,8 @@ export function backgroundMusic(next: TrackId): void {
 
 export function setSoundVolume(v: number): void {
   soundVolume = clamp01(v);
-  setBusTrim("sfx", soundVolume);
-  setBusTrim("sting", soundVolume);
+  setBusTrim("sfx", sliderGain(soundVolume));
+  setBusTrim("sting", sliderGain(soundVolume));
 }
 
 export function setMusicVolume(v: number): void {
