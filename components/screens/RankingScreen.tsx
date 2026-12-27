@@ -2,12 +2,16 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { AppModal } from "@/components/AppModal";
+import { useCardPlace } from "@/components/AskCard";
 import { Avatar } from "@/components/Avatar";
+import { CardTold } from "@/components/CardTold";
 import { DialogBody, DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { IconButton } from "@/components/IconButton";
+import { MenuButton } from "@/components/MenuButton";
 import { MenuLayout } from "@/components/MenuLayout";
 import { nameSet, nameFits, nameWidth } from "@/components/nameFit";
 import { ASIDE_GAP, HEADER_TABS_H, usePage } from "@/components/pageFrame";
+import { OneCard } from "@/components/OneCard";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
@@ -18,7 +22,7 @@ import { PlaceMedal } from "@/components/PlaceMedal";
 import { PlayerMenu } from "@/components/PlayerMenu";
 import { FreePlace } from "@/components/rooms/SunkPlace";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
+import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
 import { useAuth } from "@/context/AuthContext";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
@@ -188,6 +192,7 @@ export function RankingScreen() {
   const [scope, setScope] = useState<keyof typeof ladderBoards>("global");
   const boardQuery = useApi(ladderBoards[scope]);
   const meQuery = useApi(queryKey("ratings/me"));
+  const card = useCardPlace({ headed: true, tabbed: true });
   const text = useTextRoom();
   const scale = Math.max(1, useFontScale());
   const stripH = useStripH();
@@ -196,9 +201,20 @@ export function RankingScreen() {
   const me = meQuery.data;
   const nobody = boardQuery.isSuccess && scope === "global" && board.length === 0;
   const friendsAlone = boardQuery.isSuccess && scope === "friends" && board.length <= 1;
+  const empty = nobody
+    ? {
+        title: t("ladder.emptyTitle"),
+        body: t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS, playOnline: t("quickmatch.title") }),
+        key: { label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") },
+      }
+    : friendsAlone && {
+        title: t("ladder.friendsEmptyTitle"),
+        body: t("ladder.friendsEmptyBody"),
+        key: { label: t("ladder.friendsEmptyAction"), onPress: () => router.push("/(online)/friends") },
+      };
   const { lying, across, h: pageH } = usePage();
   const h = lying ? pageH - LIP : pageH - HEADER_TABS_H;
-  const podiumW = lying ? Math.max(across * PODIUM_W.share, nobody || friendsAlone ? 0 : Math.min(PODIUM_W.names, across - ASIDE_GAP - PODIUM_W.listLeast)) : across;
+  const podiumW = lying ? Math.max(across * PODIUM_W.share, Math.min(PODIUM_W.names, across - ASIDE_GAP - PODIUM_W.listLeast)) : across;
   const w = lying ? across - podiumW - ASIDE_GAP : across;
   const place = board.findIndex((entry) => entry.userId === user?.id);
   const onPodium = place >= 0 && place < STAND.length;
@@ -218,24 +234,18 @@ export function RankingScreen() {
       retry={{ label: t("common.retry"), a11yLabel: t("ladder.errorRetry"), onPress: () => Promise.all([boardQuery.refetch(), meQuery.refetch()]) }}
     />
   );
+  const loading = (boardQuery.isLoading || meQuery.isLoading) && <LoadingBlock label={t(boardQuery.isLoading ? "ladder.loadingA11yLabel" : "ladder.meLoadingA11yLabel")} />;
+  const ratingFailed = meQuery.isError && !boardQuery.isError && (
+    <ErrorBlock
+      stale={boardQuery.data !== undefined}
+      title={t("ladder.meErrorTitle")}
+      retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
+    />
+  );
   const list = (
     <>
-      {(boardQuery.isLoading || meQuery.isLoading) && <LoadingBlock label={t(boardQuery.isLoading ? "ladder.loadingA11yLabel" : "ladder.meLoadingA11yLabel")} />}
+      {loading}
       {boardQuery.data !== undefined && failed}
-      {nobody && (
-        <EmptyBlock
-          title={t("ladder.emptyTitle")}
-          body={t("ladder.emptyBody", { n: PROVISIONAL_ROUNDS, playOnline: t("quickmatch.title") })}
-          action={{ label: t("quickmatch.title"), onPress: () => router.push("/(online)/quickmatch") }}
-        />
-      )}
-      {friendsAlone && (
-        <EmptyBlock
-          title={t("ladder.friendsEmptyTitle")}
-          body={t("ladder.friendsEmptyBody")}
-          action={{ label: t("ladder.friendsEmptyAction"), onPress: () => router.push("/(online)/friends") }}
-        />
-      )}
       {rest.length > 0 && (
         <StripList key={scope} testID="ladder-list" h={(lying ? h : h - podium.tall - Spacing.md) - underH} count={rest.length} own={mine ? { at: place < 0 ? place : own, strip: mine } : undefined} onNear={() => setDrawn((n) => Math.min(rest.length, n + DRAWN))}>
           {rest.slice(0, drawn).map((entry) => {
@@ -279,10 +289,22 @@ export function RankingScreen() {
         />
       }
       open
+      card={empty ? card : undefined}
       scrollable={text > 1}
     >
       {failed && boardQuery.data === undefined ? (
         <View style={[styles.failed, { minHeight: h }]}>{failed}</View>
+      ) : empty ? (
+        <View testID={`ladder-rows-${scope}`}>
+          <OneCard place={card} name={user?.username}>
+            <CardTold title={empty.title} body={empty.body}>
+              {me && user && <Mine me={me} rank={board[place]?.rank} name={user.username} w={card.column.w} />}
+              {loading}
+              {ratingFailed}
+              <MenuButton {...empty.key} variant="primary" />
+            </CardTold>
+          </OneCard>
+        </View>
       ) : (
         <View testID={`ladder-rows-${scope}`} style={lying ? [styles.beside, { height: h }] : styles.under}>
           <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
@@ -290,13 +312,7 @@ export function RankingScreen() {
             {list}
             {rest.length === 0 && mine}
             {me && onPodium && <OnPodium me={me} w={w} />}
-            {meQuery.isError && !boardQuery.isError && (
-              <ErrorBlock
-                stale={boardQuery.data !== undefined}
-                title={t("ladder.meErrorTitle")}
-                retry={{ label: t("common.retry"), a11yLabel: t("ladder.meRetryA11yLabel"), onPress: () => meQuery.refetch() }}
-              />
-            )}
+            {ratingFailed}
           </View>
         </View>
       )}
