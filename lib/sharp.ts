@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Image, PixelRatio, Platform } from "react-native";
 import { Asset } from "expo-asset";
 import { useZoom } from "@/lib/device/orientation";
-import type { PictureSource } from "@/lib/pictures";
+import { AGAIN_AFTER_MS, type PictureSource } from "@/lib/pictures";
 import { HeldPictures } from "@/lib/sharpHeld";
 
 /** One of the sizes a picture is kept in, and its pixels across. */
@@ -60,7 +60,7 @@ export const inDensities = (px: number): number => px * (Platform.OS === "web" ?
 /** How many of the screen's pixels one point of the page is drawn over. */
 export const useDensity = (): number => useZoom() * PixelRatio.get();
 
-/** `sharp` once it can be drawn without a wait, and `until` before. One that does not come leaves `until` standing. */
+/** `sharp` once it can be drawn without a wait, and `until` before. One that does not come is asked for again as any picture is (`usePicture`), and leaves `until` standing. */
 export function useBrought<T extends { picture: () => PictureSource }>(sharp: T, until: T): T {
   const [came, setCame] = useState<PictureSource | null>(null);
   const picture = sharp.picture();
@@ -69,9 +69,19 @@ export function useBrought<T extends { picture: () => PictureSource }>(sharp: T,
   useEffect(() => {
     if (here) return;
     let wanted = true;
-    bring(picture).then(() => wanted && setCame(picture), () => {});
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const ask = (failures: number) => {
+      bring(picture).then(
+        () => wanted && setCame(picture),
+        () => {
+          if (wanted && failures < AGAIN_AFTER_MS.length) again = setTimeout(() => ask(failures + 1), AGAIN_AFTER_MS[failures]);
+        }
+      );
+    };
+    ask(0);
     return () => {
       wanted = false;
+      clearTimeout(again);
     };
   }, [here, picture]);
   const drawn = here ? sharp : until;

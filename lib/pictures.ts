@@ -21,7 +21,7 @@ export async function fetchInTurn(groups: readonly (readonly number[])[], wanted
 export type PictureSource = number | { uri: string };
 
 /** How long after each failure a picture is asked for again; past the last one it stays away. */
-const AGAIN_AFTER_MS = [1500, 6000];
+export const AGAIN_AFTER_MS = [1500, 6000];
 
 /**
  * Asks again for a picture that failed to come. `missing` says when to draw something in its place: from its first
