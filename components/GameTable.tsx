@@ -74,6 +74,7 @@ import { pillSays, ScorePill, standingName, standingsSpoken, usePillNeeds } from
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
+import { useLookUp } from "@/components/table/lookUp";
 import { LeavingRoom, useArrival, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
@@ -655,6 +656,7 @@ export function GameTable({
 
   const arrival = useArrival();
   const rise = useTableRise(arrival, H);
+  const carried = useTableRise(arrival, H);
   const standing = useStanding(arrival);
   const comings = useMemo(() => {
     if (!arrival) return null;
@@ -664,6 +666,8 @@ export function GameTable({
       return from && seat !== viewerSeat ? { clock, order: seat, from } : undefined;
     });
   }, [arrival, players, viewerSeat]);
+  /** Nobody who sits here was seen in the room the table comes out of, so all that is on it comes up with it. */
+  const bare = comings !== null && !comings.some(Boolean);
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
     layout,
@@ -887,6 +891,8 @@ export function GameTable({
       if (down && was === false) scheduleOnRN(setRoomUp, false);
     }
   );
+  const leaving = useLookUp(matchEnding.clock, matchOnTable);
+  const sinks = roomUp || leaving;
   const clothSinking = useTableSinking(matchEnding.clock, H);
   const tableSinking = useTableSinking(matchEnding.clock, H);
   const effects = useRef<ParticleEmitter>(null);
@@ -1182,18 +1188,20 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} rise={arrival && !roomUp ? rise : clothSinking}>
+          <TablePicture rim={layout.rim} rise={arrival && !sinks ? rise : clothSinking}>
             <TurnLight places={layout.turnLight} on={lightOn} lasts={lasts} />
           </TablePicture>
           <ClothDark dark={clothDark} />
           <ClothLight rim={layout.rim} landing={landingSignal} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
-          {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arrival && standing]}>
+            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+            {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
+          </Animated.View>
         </Animated.View>
       </Animated.View>
 
-      {arrival && <LeavingRoom arrival={arrival} height={H} portraits={leavers} />}
+      {arrival && <LeavingRoom arrival={arrival} height={H} portraits={leavers} over={bare} />}
 
       <Animated.View testID="game-layer" style={[styles.game, { bottom: dockH, right: side }, clipOverflow, TABLE_Z]}>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
@@ -1253,7 +1261,7 @@ export function GameTable({
           </Animated.View>
         )}
 
-        {matchOnTable && matchBoard && pillStandings && matchScore && (
+        {matchOnTable && !leaving && matchBoard && pillStandings && matchScore && (
           <Animated.View {...behindVeil} exiting={reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap)} testID="match-board-layer" pointerEvents="box-none" style={styles.matchLayer}>
             <A11yVeil veil={behindVeil}>
               <MatchBoard
@@ -1406,7 +1414,7 @@ export function GameTable({
             layout.tableBox,
             greyStyle,
             { transformOrigin: `${W / 2 - layout.tableBox.left}px ${H / 2 - layout.tableBox.top}px` },
-            tableSinking,
+            bare && !sinks ? carried : tableSinking,
           ]}
         >
           <A11yVeil veil={behindVeil}>
@@ -1625,6 +1633,12 @@ export function GameTable({
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray, podiumNow ? standsOf(podiumNow) : undefined)}</A11yVeil>
 
+        {leaving && !matchOnTable && (
+          <View {...a11yHidden()} style={styles.lookingUp}>
+            <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />
+          </View>
+        )}
+
         <RotateOverlay up={portrait} />
       </Animated.View>
       {dock && dockH > 0 && (
@@ -1662,6 +1676,8 @@ const styles = StyleSheet.create({
   pileSaid: { position: "absolute", zIndex: Layer.moment },
   pillLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: Layer.moment },
   greyScrim: { ...StyleSheet.absoluteFill, zIndex: Layer.greyScrim, backgroundColor: Colors.shadow },
+  /** Over all that lies on the table or stands at its edge, which it covers as it comes down. */
+  lookingUp: { ...StyleSheet.absoluteFill, zIndex: Layer.sheet },
   matchLayer: { ...StyleSheet.absoluteFill, zIndex: Layer.matchBoard },
   handSlot: { position: "absolute", justifyContent: HAND_ZONE_ALIGN },
   handButton: { position: "absolute" },

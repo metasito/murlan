@@ -15,7 +15,7 @@ import type { GameState, MatchLength, Player } from '@/lib/game/gameEngine';
 import { MATCH_BACK, matchEndingOnsets } from '@/lib/timeline/matchEnding';
 import { t, tn } from '@/lib/i18n';
 import { positionLabel } from '@/lib/placement';
-import { Layer } from '@/lib/theme';
+import { Motion, Layer } from '@/lib/theme';
 import { StyleSheet } from 'react-native';
 import { aThreePlayed, state } from '../support/game';
 import { useGameTable } from '@/context/GameContext';
@@ -75,6 +75,7 @@ const METRICS = { frame: { x: 0, y: 0, width: 844, height: 390 }, insets: { top:
 const HIDDEN = { includeHiddenElements: true };
 const { room: closing, settled } = matchEndingOnsets(4);
 /** `ms` of frames: a flight's clock runs on frame callbacks, which one long jump skips. */
+const BOARD_FADES = Motion.duration.tap + 16;
 const advance = async (ms: number) => {
   for (let t = 0; t < ms; t += 16) await act(async () => void jest.advanceTimersByTime(Math.min(16, ms - t)));
 };
@@ -239,6 +240,8 @@ describe('New match on the board', () => {
     const view = await mount('offline');
     await advance(settled + 100);
     await fireEvent.press(screen.getByTestId('btn-home', HIDDEN));
+    // The board fades before its table is left.
+    await advance(BOARD_FADES);
     expect(view.result.current.gameState).toBeNull();
     expect(router.replace).toHaveBeenCalledWith('/');
     await view.unmount();
@@ -350,6 +353,8 @@ describe('the last opponent walking out once a round has been counted', () => {
     expect(screen.queryByTestId('exchange-prompt', HIDDEN)).toBeNull();
     expect(pressable('btn-home')).toBe(true);
     await fireEvent.press(screen.getByTestId('btn-home', HIDDEN));
+    // The board fades before its table is left.
+    await advance(BOARD_FADES);
     expect(live.sentAs('room:leave')).toHaveLength(1);
     await view.unmount();
   });

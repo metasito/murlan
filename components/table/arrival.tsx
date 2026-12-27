@@ -143,7 +143,7 @@ function Gone({ clock, children }: { clock: SharedValue<number>; children: React
 }
 
 /** The room going up out of sight with the portraits that were in it, until each is its own seat at the table. */
-export function LeavingRoom({ arrival, height, portraits }: { arrival: Arrival; height: number; portraits: readonly Leaving[] }) {
+export function LeavingRoom({ arrival, height, portraits, over }: { arrival: Arrival; height: number; portraits: readonly Leaving[]; /** What lies on the table comes up with it, from under the room. */ over: boolean }) {
   const { clock, mode } = arrival;
   const room = useAnimatedStyle(() => {
     const { y, scale } = roomPose(lookedDown(clock.value), height);
@@ -151,7 +151,7 @@ export function LeavingRoom({ arrival, height, portraits }: { arrival: Arrival; 
   });
   return (
     <Gone clock={clock}>
-      <View testID="leaving-room" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, styles.over]}>
+      <View testID="leaving-room" pointerEvents="none" {...a11yHidden()} style={[StyleSheet.absoluteFill, styles.over, over && styles.overAll]}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.room, room]}>
           <Room mode={mode} />
         </Animated.View>
@@ -165,6 +165,7 @@ export function LeavingRoom({ arrival, height, portraits }: { arrival: Arrival; 
 
 const styles = StyleSheet.create({
   over: { zIndex: Layer.table, overflow: "hidden" },
+  overAll: { zIndex: Layer.moment },
   room: { transformOrigin: "50% 100%" },
   portrait: { position: "absolute" },
 });

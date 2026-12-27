@@ -34,6 +34,7 @@ import {
   ReactionPanel,
   ReactionTrigger,
 } from "@/components/ReactionLayer";
+import { fromTable, riseInto } from "@/components/rooms/flightPlan";
 import { MenuButton } from "@/components/MenuButton";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { RoomModeProvider } from "@/components/roomMode";
@@ -70,7 +71,8 @@ export default function OnlineGameScreen() {
     reclaimSeat,
   } = useOnlineTable();
   const { turnRemainingMs, turnDeadlineMs } = useOnlineTurnClock();
-  const { room, isSpectator, entrySource, leaveRoom } = useOnlineRoom();
+  const { room, isSpectator, entrySource, leaveRoom: giveUpSeat } = useOnlineRoom();
+  const mode: HomeMode = room && !room.autoStart ? "friends" : "online";
   const {
     pill,
     reconnectNotice,
@@ -115,6 +117,14 @@ export default function OnlineGameScreen() {
     setOverSeen(matchOver);
     if (matchOver) setPhrasesHidden(false);
   }
+  const leaveRoom = useCallback(
+    (to?: "menu") =>
+      fromTable(() => {
+        if (to === "menu") riseInto(mode);
+        giveUpSeat(to);
+      }),
+    [giveUpSeat, mode]
+  );
   const requestLeave = useCallback(
     () =>
       matchIsOver
@@ -139,7 +149,6 @@ export default function OnlineGameScreen() {
   // coming, because the request that would have produced it was refused. The
   // two are indistinguishable from here, so the screen offers what is right
   // either way — a way off it.
-  const mode: HomeMode = room && !room.autoStart ? "friends" : "online";
   if (!gameState) {
     return (
       <RoomWait room={mode}>
