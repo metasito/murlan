@@ -4,6 +4,7 @@ import { Gradient } from "@/components/parts/Gradient";
 import Animated from "react-native-reanimated";
 import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
+import { SIDE } from "@/components/parts/GoldButton";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import { Enamel, enamelEdge, Font, Opacity, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
@@ -21,9 +22,9 @@ const FACE = {
 } as const;
 
 /** A piece of black enamel: a name's plate, a notice, a long list's ground; of ivory what somebody says or has chosen, and of the gold button's enamel the one key a row is about. Its size is the caller's, its look is not. */
-export function Slab({ k = 1, corner = CORNER, of = "slab", flat = false, style, testID, children }: { k?: number; corner?: number; of?: keyof typeof FACE; /** Laid into another piece, on no side of its own. */ flat?: boolean; style?: StyleProp<ViewStyle>; testID?: string; children?: ReactNode }) {
+export function Slab({ k = 1, corner = CORNER, of = "slab", flat = false, side, style, testID, children }: { k?: number; corner?: number; of?: keyof typeof FACE; /** How deep its own side is. */ side?: number; /** Laid into another piece, on no side of its own. */ flat?: boolean; style?: StyleProp<ViewStyle>; testID?: string; children?: ReactNode }) {
   return (
-    <Gradient testID={testID} colors={FACE[of]} style={[{ borderRadius: corner * k }, !flat && enamelEdge(of, k), style]}>
+    <Gradient testID={testID} colors={FACE[of]} style={[{ borderRadius: corner * k }, !flat && enamelEdge(of, k, { side }), style]}>
       {children}
     </Gradient>
   );
@@ -46,6 +47,7 @@ export function SlabKey({
   face,
   gold,
   ivory,
+  paired = false,
   testID,
   style,
   children,
@@ -69,6 +71,8 @@ export function SlabKey({
   face?: number;
   gold?: boolean;
   ivory?: boolean;
+  /** In a row with a gold key: its side is as deep as that one's and within its size, so that both end on one line. */
+  paired?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
@@ -93,8 +97,8 @@ export function SlabKey({
       {...IS_KEY}
       style={[styles.key, plate !== undefined && styles.round, face !== undefined && styles.low, style]}
     >
-      <Animated.View style={[plate !== undefined ? { width: plate, height: plate } : face !== undefined ? { height: face } : styles.fill, sunk]}>
-        <Slab k={k} corner={corner} of={gold ? "gold" : ivory ? "ivory" : "slab"} style={styles.middle}>
+      <Animated.View style={[plate !== undefined ? { width: plate, height: plate } : face !== undefined ? { height: face } : [styles.fill, paired && { paddingBottom: SIDE * k }], sunk]}>
+        <Slab k={k} side={paired ? SIDE : undefined} corner={corner} of={gold ? "gold" : ivory ? "ivory" : "slab"} style={styles.middle}>
           <View style={[styles.row, disabled && styles.off]}>{children}</View>
         </Slab>
       </Animated.View>

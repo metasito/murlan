@@ -28,7 +28,7 @@ import { useTranslation } from "@/lib/i18n";
 import { EnamelEdge, Font, FontSize, Menu, Spacing, SunkRoom, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { ROOM_CODE_LENGTH } from "@/shared/roomCode";
 
-const TITLE = { size: 22, letter: 0.62 };
+const TITLE = { size: 22, letter: 0.62, leading: 1.3 };
 const LINE = 16;
 const LINE_LEADING = 1.25;
 const LEAST_GAP = 10;
@@ -93,11 +93,12 @@ export function HubRoom({
   const typing = t("onlineLobby.roomCodeA11yHint");
   const titles = [t("onlineLobby.createRoomTitle"), t("onlineLobby.joinRoomTitle")];
   const heading = Math.min(...titles.map((title) => fitStep(title.length, create.head.w / large, { letter: TITLE.letter, least: FontSize.md, full: TITLE.size }))) * large;
+  const titleH = Math.max(create.head.h, heading * TITLE.leading);
   const words = LINE * large;
   const panelOf = ({ panel, head }: HubPanel, title: string) => (
     <Arriving beat="words" x={panel.x} y={panel.y}>
       <View style={[styles.panel, { width: panel.w, height: panel.h, borderRadius: CORNER * k }]}>
-        <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { top: head.y - panel.y, fontSize: heading, lineHeight: head.h }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{title}</Text>
+        <Text accessibilityRole="header" numberOfLines={1} style={[styles.title, { top: head.y - panel.y - (titleH - head.h) / 2, fontSize: heading, lineHeight: titleH }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{title}</Text>
       </View>
     </Arriving>
   );
@@ -134,7 +135,7 @@ export function HubRoom({
         )}
       </Arriving>
       <Arriving beat="action" x={join.watch.x} y={join.watch.y} style={{ width: join.watch.w, height: join.watch.h }}>
-        <SlabKey k={k} label={t("onlineLobby.watch")} hint={t("onlineLobby.watchA11yHint")} feedback="medium" disabled={!typed} onPress={onWatch} style={styles.fill}>
+        <SlabKey k={k} label={t("onlineLobby.watch")} hint={t("onlineLobby.watchA11yHint")} feedback="medium" disabled={!typed} onPress={onWatch} style={styles.fill} paired>
           <SlabText size={FontSize.md * large}>{t("onlineLobby.watch")}</SlabText>
         </SlabKey>
       </Arriving>

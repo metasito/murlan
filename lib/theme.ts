@@ -104,8 +104,8 @@ export const EnamelEdge = {
   pressed: (w: number) => `inset 0px ${w * 0.03}px ${w * 0.05}px rgba(0,0,0,0.55), 0px 1.5px 0px rgba(255,255,255,0.22)`,
   window: (w: number) => `inset 0px ${w * 0.04}px ${w * 0.1}px rgba(0,0,0,0.5), 0px 1px 0px rgba(255,255,255,0.16)`,
   tray: (own: boolean) => `inset 0px 0px 0px 1.5px ${own ? "rgba(255,255,255,0.75)" : "rgba(0,0,0,0.7)"}, inset 0px 4px 9px rgba(0,0,0,0.45), 0px 1px 0px rgba(255,255,255,0.16)`,
-  slab: (k: number) => `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${EDGE * k}px 0px ${Enamel.slab.side}`,
-  gold: (k: number) => `inset 0px 1px 0px ${Enamel.gold.lip}, 0px ${EDGE * k}px 0px ${Enamel.gold.side}`,
+  slab: (k: number, side = EDGE) => `inset 0px 1px 0px ${Enamel.slab.lip}, inset 0px 0px 0px 1px ${Enamel.slab.edge}, 0px ${side * k}px 0px ${Enamel.slab.side}`,
+  gold: (k: number, side = EDGE) => `inset 0px 1px 0px ${Enamel.gold.lip}, 0px ${side * k}px 0px ${Enamel.gold.side}`,
   ivory: (k: number, side = EDGE) => `0px ${side * k}px 0px ${Enamel.ivory.side}`,
   sunk: `inset 0px 2px 5px #000000, 0px 1px 0px ${Enamel.track.under}`,
 } as const;
@@ -118,7 +118,7 @@ export const cardEdge = (boxShadow: string) => withEdge(boxShadow, withAlpha('#0
 
 /** A piece of enamel on its side, `k` times as large, over what it casts besides. */
 export const enamelEdge = (of: "slab" | "gold" | "ivory", k = 1, { side = EDGE, cast }: { side?: number; cast?: string } = {}) => {
-  const edge = of === "ivory" ? EnamelEdge.ivory(k, side) : EnamelEdge[of](k);
+  const edge = EnamelEdge[of](k, side);
   return withEdge(cast ? `${edge}, ${cast}` : edge, Enamel[of].side, side * k);
 };
 export const sunkEdge = withEdge(EnamelEdge.sunk, Enamel.track.under, 1);

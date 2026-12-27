@@ -7,7 +7,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
-import { KeyFace, KEY_TRAVEL } from "@/components/parts/GoldButton";
+import { KeyFace, KEY_TRAVEL, SIDE as KEY_SIDE } from "@/components/parts/GoldButton";
 import { FIGURE_AT, Portrait, portraitPictures } from "@/components/parts/Portrait";
 import { useSink } from "@/components/parts/press";
 import { insidePictures, Room } from "@/components/parts/Room";
@@ -599,8 +599,8 @@ export function BoardButton({
 
 function SlabFace({ unit: u, height, sunk, children }: { unit: number; height: number; sunk: ReturnType<typeof useSink>["sunk"]; children: ReactNode }) {
   return (
-    <Animated.View testID="board-key-face" style={[{ height }, sunk]}>
-      <Slab k={u} style={styles.slab}>{children}</Slab>
+    <Animated.View testID="board-key-face" style={[{ height, paddingBottom: KEY_SIDE * u }, sunk]}>
+      <Slab k={u} side={KEY_SIDE} style={styles.slab}>{children}</Slab>
     </Animated.View>
   );
 }

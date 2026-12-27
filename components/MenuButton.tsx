@@ -48,8 +48,7 @@ const SHADED = {
   slab: [Enamel.slab.lit, Enamel.slab.foot, Enamel.slab.lip],
   ivory: [Enamel.ivory.lit, Enamel.ivory.foot, Enamel.ivory.lit],
 } as const;
-/** How much of a black key's foot shows its side, and the light on a shaded key's upper edge. */
-const SLAB_SIDE = 3;
+/** The light on a shaded key's upper edge. */
 const LIP = 1.5;
 const LEADING = 1.3;
 const KEY = { sm: { h: 48, words: FontSize.lg }, md: { h: 56, words: FontSize.xl } };
@@ -65,8 +64,7 @@ export function MenuButton({
   const reasonText = dead ? reason : undefined;
   const hintProps = useA11yHint(reasonText ?? hint);
   const tone = dead ? 'off' : TONE[variant];
-  const dark = tone === 'slab';
-  const side = (dark ? SLAB_SIDE : KEY_SIDE) * k;
+  const side = KEY_SIDE * k;
   const { sunk, sink } = useSink(side - 1);
   const ink = Enamel[tone].ink;
   const [w, setW] = useState(0);
@@ -82,7 +80,7 @@ export function MenuButton({
         <>
           {/* The caller builds the icon, so the hide goes on a wrapper. */}
           {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
+          <Text {...a11yHidden()} style={[styles.label, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
             {label}
           </Text>
         </>
@@ -138,9 +136,7 @@ const styles = StyleSheet.create({
   face: { flexGrow: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
-  label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.title },
-  /** The gold and the red key speak in the face of `GoldButton`. */
-  main: { fontFamily: Font.display },
+  label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.display },
   loading: { opacity: Opacity.disabled },
   reason: { ...Type.body, textAlign: 'center', marginTop: Spacing.xxs },
 });
