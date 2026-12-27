@@ -124,7 +124,8 @@ const build =
       // No --clear: metro.config.js keys the transform cache on the checkout and the
       // EXPO_PUBLIC_* values, so a flagged build cannot leak into an unflagged one.
       run(process.execPath, [
-        path.join(ROOT, "node_modules", "expo", "bin", "cli"),
+        // Resolved, not joined onto ROOT: a git worktree has no node_modules of its own.
+        fileURLToPath(import.meta.resolve("expo/bin/cli")),
         "export", "--platform", "web", "--output-dir", DIST,
       ]);
 console.log(
