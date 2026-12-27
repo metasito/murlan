@@ -1,5 +1,6 @@
-import { useEffect } from "react";
-import { Easing, FadeInDown, FadeInLeft, FadeInUp, FadeOut, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { useEffect, useState } from "react";
+import { Easing, FadeInDown, FadeInLeft, FadeInUp, FadeOut, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
@@ -30,3 +31,19 @@ export function useLanding() {
 
 /** What landed so goes faster than it came; on a view round the one that lands, whose light it would write over. */
 export const Leaves = FadeOut.duration(Motion.duration.tap);
+
+/** `Leaves` for what may be asked back before it has gone: it stays mounted while it fades, and comes back from the light it had. */
+export function useLeaving(open: boolean) {
+  const reduceMotion = usePrefersReducedMotion();
+  const [there, setThere] = useState(open);
+  if (open && !there) setThere(true);
+  const light = useOwnedValue(0);
+  useEffect(() => {
+    light.set(
+      withTiming(open ? 1 : 0, { duration: reduceMotion ? 0 : Motion.duration.tap, reduceMotion: ReduceMotion.Never }, (finished) => {
+        if (finished && !open) scheduleOnRN(setThere, false);
+      })
+    );
+  }, [open, reduceMotion, light]);
+  return { there: open || there, style: useAnimatedStyle(() => ({ opacity: light.get() })) };
+}

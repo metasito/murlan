@@ -5,8 +5,8 @@
 // the tap away from it along with everything else.
 
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Animated from "react-native-reanimated";
+import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { RAIL_TESTID } from "./chrome";
 import { useBackToClose } from "@/lib/useBackGuard";
@@ -24,7 +24,7 @@ import { useMoreBelow } from "@/components/useMoreBelow";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { useSettings } from "@/context/SettingsContext";
-import { a11yDialog, a11yHidden, a11yTabStop, useFocusTrap } from "@/lib/a11y";
+import { a11yDialog, a11yHidden, a11yTabStop, a11yVeiled, useFocusTrap } from "@/lib/a11y";
 
 const SHEET_TESTID = "settings-sheet";
 
@@ -52,6 +52,18 @@ export interface GameSettingsSheetProps {
   extra?: ReactNode;
   /** The table keeps its own time, so the player sets it. */
   clock?: boolean;
+  /** Closed it is on its way out: still drawn, and out of every player's reach. */
+  open?: boolean;
+  light?: AnimatedStyle<ViewStyle>;
+}
+
+function SheetHolds({ onClose }: { onClose: () => void }) {
+  useEscapeToClose(onClose);
+  useBackToClose(onClose);
+  // The veil covers pixels and nothing else, so without this the hand, PASSA
+  // and GIOCA all stay in the tab order behind it.
+  useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
+  return null;
 }
 
 /** A key's lower edge and shadow, which the list would cut at its own sides. */
@@ -79,6 +91,8 @@ export function GameSettingsSheet({
   onExit,
   extra,
   clock = false,
+  open = true,
+  light,
 }: GameSettingsSheetProps) {
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
@@ -86,11 +100,7 @@ export function GameSettingsSheet({
   // that exists solely while the player has it open — depends on the provider
   // being mounted above it; the table reads its two through `useTableChoices`.
   const { focusMode, setFocusMode, playOnLeft, setPlayOnLeft } = useSettings();
-  useEscapeToClose(onClose);
-  useBackToClose(onClose);
-  // The veil covers pixels and nothing else, so without this the hand, PASSA
-  // and GIOCA all stay in the tab order behind it.
-  useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
+  const reach = open ? undefined : ("none" as const);
   const { sounds, music, vibration } = useSound();
   const { hasMore, hasPast, scroller } = useMoreBelow(ROWS_FADE_H * scale);
   const titleSize = tableFontSize(FontSize.lg, scale);
@@ -119,10 +129,14 @@ export function GameSettingsSheet({
 
   return (
     <>
+      {open && <SheetHolds onClose={onClose} />}
       {/* Two halves: the menu knob that opened this has to stay lit and reachable to close it again. */}
-      <Pressable testID="settings-veil-edge" onPress={onClose} {...a11yHidden()} {...a11yTabStop(false)} style={[sheetStyles.veil, { left: 0, width: rail, zIndex: Layer.rail - 1 }]} />
+      <Pressable testID="settings-veil-edge" pointerEvents={reach} onPress={onClose} {...a11yHidden()} {...a11yTabStop(false)} style={[sheetStyles.veil, { left: 0, width: rail, zIndex: Layer.rail - 1 }]}>
+        <Animated.View style={[sheetStyles.shade, light]} />
+      </Pressable>
       <Pressable
         testID="settings-veil"
+        pointerEvents={reach}
         onPress={onClose}
         {...a11yHidden()}
         {...a11yTabStop(false)}
@@ -130,9 +144,11 @@ export function GameSettingsSheet({
           sheetStyles.veil,
           { left: rail, right: 0, zIndex: SHEET_Z },
         ]}
-      />
+      >
+        <Animated.View style={[sheetStyles.shade, light]} />
+      </Pressable>
       {/* The slide starts a screen-width left; unclipped, it covers the knob mid-tap. */}
-      <View style={[sheetStyles.sheetClip, { left: rail, zIndex: SHEET_Z + 1 }]}>
+      <Animated.View testID="settings-place" {...a11yVeiled(!open)} pointerEvents={reach ?? "box-none"} style={[sheetStyles.sheetClip, { left: rail, zIndex: SHEET_Z + 1 }, light]}>
         <Animated.View
           testID={SHEET_TESTID}
           {...a11yDialog(t("gameSettingsSheet.title"))}
@@ -197,7 +213,7 @@ export function GameSettingsSheet({
             </View>
           </View>
         </Animated.View>
-      </View>
+      </Animated.View>
     </>
   );
 }
@@ -209,9 +225,9 @@ const sheetStyles = StyleSheet.create({
     position: "absolute",
     top: 0,
     bottom: 0,
-    backgroundColor: Scrim.medium,
   },
-  sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
+  shade: { flex: 1, backgroundColor: Scrim.medium },
+  sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden" },
   sheetPos: { position: "absolute", left: 0, pointerEvents: "box-none" },
   sheet: { flexShrink: 1, ...Surface.ground },
   head: { flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },

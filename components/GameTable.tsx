@@ -128,7 +128,7 @@ import { HAND_STOP } from "@/components/table/useTableKeys";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { HandRow } from "@/components/table/handRow";
 import { RotateOverlay } from "@/components/table/rotateOverlay";
-import { GameSettingsSheet } from "@/components/table/settingsSheetSlot";
+import { MenuSheet } from "@/components/table/menuSheet";
 import { clipOverflow } from "@/lib/platform";
 import { useShownTurn, useTableFeedback } from "@/components/useTableFeedback";
 import { useHandOrder } from "@/components/useHandOrder";
@@ -1357,27 +1357,26 @@ export function GameTable({
 
         {darkenStyle && <Animated.View testID="grey-scrim" pointerEvents="none" {...a11yHidden()} style={[styles.greyScrim, darkenStyle]} />}
 
-        {settingsOpen && (
-          <GameSettingsSheet
-            rail={frame.rail}
-            topPad={frame.topPad + frame.surplus + CLEAR.edge}
-            bottomPad={layout.keysTop + CLEAR.apart}
-            room={W - frame.rail - frame.tableRight}
-            scale={keyScale(scale)}
-            extra={
-              <>
-                {endMatchVote && <EndMatchVote {...endMatchVote} scale={keyScale(scale)} onPress={() => { closeSettings(); endMatchVote.onPress(); }} />}
-                {sheetExtra?.(keyScale(scale))}
-              </>
-            }
-            clock={ownClock}
-            onClose={closeSettings}
-            onExit={() => {
-              closeSettings();
-              onQuit();
-            }}
-          />
-        )}
+        <MenuSheet
+          open={settingsOpen}
+          rail={frame.rail}
+          topPad={frame.topPad + frame.surplus + CLEAR.edge}
+          bottomPad={layout.keysTop + CLEAR.apart}
+          room={W - frame.rail - frame.tableRight}
+          scale={keyScale(scale)}
+          extra={
+            <>
+              {endMatchVote && <EndMatchVote {...endMatchVote} scale={keyScale(scale)} onPress={() => { closeSettings(); endMatchVote.onPress(); }} />}
+              {sheetExtra?.(keyScale(scale))}
+            </>
+          }
+          clock={ownClock}
+          onClose={closeSettings}
+          onExit={() => {
+            closeSettings();
+            onQuit();
+          }}
+        />
 
         <View
           testID="banner-band"
