@@ -116,8 +116,6 @@ export const en = {
   "server.NO_VACANCY_TO_END": "There's nobody to vote on ending the match yet",
 
   // ---------------------------------------------------------------- auth.*
-  "auth.subtitle": "Sign in to play online",
-  "auth.subtitleRegister": "Create an account to play online",
   "auth.whyFriends": "Sign in to see your friends",
   "auth.whyRanking": "Sign in to see the ranking",
   "auth.whyHistory": "Sign in to look back at your matches",
@@ -134,7 +132,9 @@ export const en = {
   "auth.submitLogin": "Sign in",
   "auth.submitRegister": "Sign up",
   "auth.usernameRule": "{{min}} to {{max}} characters: letters, numbers and underscores.",
+  "auth.usernameRuleShort": "{{min}}–{{max}} letters, numbers\u00a0or\u00a0_",
   "auth.passwordRule": "At least {{min}} characters. Common passwords are refused.",
+  "auth.passwordRuleShort": "At least {{min}} characters",
   "auth.missingFields": "Enter a username and password",
   "auth.missingFieldsRegister": "Enter a username, email and password",
   "auth.unknownError": "Unknown error",

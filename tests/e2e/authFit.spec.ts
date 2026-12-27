@@ -1,5 +1,6 @@
 // The account form on a landscape phone, in each language: the submit button holds its whole label
-// on one line, and each field's rule or refusal is whole, inside the card and can be scrolled to while it is typed in.
+// on one line, each field's rule or refusal is whole, inside the card and can be scrolled to while it is typed in, and the name's
+// field and the key keep their rows from one tab to the other.
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { laidOut } from "./helpers/menuPlaces";
@@ -15,9 +16,8 @@ const PHONES = [
 ];
 const ONE_LINE_BUTTON_MAX_H = 60;
 const HALF_PT = 0.5;
-/** A portrait's height and how far its shadow falls, in its widths (components/parts/Frame.tsx). */
-const FRAME_TALL = 1.4;
-const SHADE_FALL = 0.367;
+/** A row gives this up where the words beside the key stand higher than it. */
+const ROW_MOST = 12;
 
 /** How far `el`'s words run outside its own box and outside `within`'s, in points. */
 async function overflow(el: Locator, within: Locator): Promise<number> {
@@ -83,22 +83,32 @@ for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
         }
       };
 
+      const topOf = async (el: Locator) => Math.round((await el.boundingBox())!.y);
+      const rowsOf = async (submit: string) => {
+        await page.getByTestId("card-form").last().evaluate((el) => el.scrollTo(0, 0));
+        return [await topOf(page.getByLabel(t("auth.usernameLabel"), { exact: true })), await topOf(page.getByRole("button", { name: submit, exact: true }).last())];
+      };
+      const rows: number[][] = [];
       const places: { x: number; y: number; width: number; height: number }[] = [];
       await onEach(async (size) => {
         await submitFits(page, t("auth.submitLogin"), `${size}: the sign-in button`);
         const portrait = (await page.getByTestId("portrait").last().boundingBox())!;
         places.push(portrait);
-        const room = await page.getByTestId("menu-content").last().evaluate((el) => el.parentElement!.parentElement!.getBoundingClientRect().bottom);
-        expect(portrait.y + portrait.width * (FRAME_TALL + SHADE_FALL), `${size}: the shadow under the portrait is cut`).toBeLessThanOrEqual(room + HALF_PT);
+        const card = (await page.getByTestId("one-card").last().boundingBox())!;
+        expect(card.y + card.height, `${size}: the card is cut`).toBeLessThanOrEqual(page.viewportSize()!.height);
+        expect(portrait.y + portrait.height, `${size}: the figure stands out of its card`).toBeLessThanOrEqual(card.y + card.height + HALF_PT);
+        rows.push(await rowsOf(t("auth.submitLogin")));
       });
 
       await page.getByRole("tab", { name: t("auth.tabRegister") }).click();
       await onEach(async (size) => {
         expect(await page.getByTestId("portrait").last().boundingBox(), `${size}: the portrait moved from one tab to the other`).toEqual(places.shift());
+        const before = rows.shift()!;
+        (await rowsOf(t("auth.submitRegister"))).forEach((y, i) => expect(Math.abs(y - before[i]!), `${size}: the ${i ? "key" : "name's field"} moved from one tab to the other`).toBeLessThanOrEqual(ROW_MOST));
         await page.getByLabel(t("auth.usernameLabel"), { exact: true }).focus();
-        await noteFits(page, t("auth.usernameRule", { min: USERNAME_MIN, max: USERNAME_MAX }), `${size}: the username rule`);
+        await noteFits(page, t("auth.usernameRuleShort", { min: USERNAME_MIN, max: USERNAME_MAX }), `${size}: the username rule`);
         await page.getByLabel(t("auth.passwordLabel"), { exact: true }).focus();
-        await noteFits(page, t("auth.passwordRule", { min: PASSWORD_MIN }), `${size}: the password rule`);
+        await noteFits(page, t("auth.passwordRuleShort", { min: PASSWORD_MIN }), `${size}: the password rule`);
         await submitFits(page, t("auth.submitRegister"), `${size}: the sign-up button`);
       });
 

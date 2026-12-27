@@ -109,8 +109,6 @@ export const it: Record<keyof typeof en, string> = {
   "server.NO_VACANCY_TO_END": "Non c'è ancora nessuno su cui votare per terminare la partita",
 
   // ---------------------------------------------------------------- auth.*
-  "auth.subtitle": "Accedi per giocare online",
-  "auth.subtitleRegister": "Crea un account per giocare online",
   "auth.whyFriends": "Accedi per vedere i tuoi amici",
   "auth.whyRanking": "Accedi per vedere la classifica",
   "auth.whyHistory": "Accedi per rivedere le tue partite",
@@ -127,7 +125,9 @@ export const it: Record<keyof typeof en, string> = {
   "auth.submitLogin": "Accedi",
   "auth.submitRegister": "Crea account",
   "auth.usernameRule": "Da {{min}} a {{max}} caratteri: lettere, numeri e trattini bassi.",
+  "auth.usernameRuleShort": "{{min}}–{{max}} lettere, numeri\u00a0o\u00a0_",
   "auth.passwordRule": "Almeno {{min}} caratteri. Le password più comuni non sono accettate.",
+  "auth.passwordRuleShort": "Almeno {{min}} caratteri",
   "auth.missingFields": "Inserisci nome utente e password",
   "auth.missingFieldsRegister": "Inserisci nome utente, email e password",
   "auth.unknownError": "Errore sconosciuto",
