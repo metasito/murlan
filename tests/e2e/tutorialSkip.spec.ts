@@ -230,6 +230,24 @@ test("a touch goes on at once, and the way back lays the step anew, with the key
   await expect(button(PLAY)).toBeDisabled();
 });
 
+test("the card the keyboard is on is ringed and stands clear of its neighbours", async ({ page, baseURL }) => {
+  await page.setViewportSize(SHORTEST);
+  await page.goto(baseURL!);
+  await atStep(page, 1).waitFor({ timeout: 30_000 });
+  await settled(page, SETTLE_CEILING_MS);
+  const drawn = () =>
+    page.evaluate(() => {
+      const card = document.activeElement?.closest<HTMLElement>('[data-testid^="hand-card-"]');
+      if (!card) return null;
+      const z = (el: Element) => Number(getComputedStyle(el).zIndex) || 0;
+      const box = getComputedStyle(card.querySelector('[data-testid="card-box"]')!);
+      const others = [...document.querySelectorAll('[data-testid^="hand-card-"]')].filter((el) => el !== card);
+      return { ring: box.outlineStyle, width: parseFloat(box.outlineWidth), over: others.every((el) => z(card) > z(el)) };
+    });
+  for (let i = 0; i < 12 && (await drawn()) === null; i++) await page.keyboard.press("Tab");
+  expect(await drawn()).toEqual({ ring: "solid", width: 3, over: true });
+});
+
 test("lying down, a step keeps clear of the island and the home bar", async ({ page, baseURL }) => {
   await page.setViewportSize(NOTCHED);
   await page.addInitScript(({ side, bottom }) => {
