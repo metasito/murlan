@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { Gradient } from "@/components/parts/Gradient";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import { roomSeen } from "@/components/homeCardField";
@@ -14,11 +14,13 @@ import { inTwo, useSharpest } from "@/lib/sharp";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
+/** A phone draws its walls from the small ones: four of the large are over a hundred megabytes decoded, for a wall. */
+const WEB = Platform.OS === "web";
 const ROOMS: Record<HomeMode, () => number> = {
-  online: inTwo(2532, () => require("../assets/images/home/room_online.webp") as number, () => require("../assets/images/home/large/room_online.webp") as number),
-  friends: inTwo(2532, () => require("../assets/images/home/room_friends.webp") as number, () => require("../assets/images/home/large/room_friends.webp") as number),
-  offline: inTwo(2532, () => require("../assets/images/home/room_bots.webp") as number, () => require("../assets/images/home/large/room_bots.webp") as number),
-  passAndPlay: inTwo(2532, () => require("../assets/images/home/room_passAndPlay.webp") as number, () => require("../assets/images/home/large/room_passAndPlay.webp") as number),
+  online: inTwo(2532, () => require("../assets/images/home/room_online.webp") as number, WEB ? () => require("../assets/images/home/large/room_online.webp") as number : null),
+  friends: inTwo(2532, () => require("../assets/images/home/room_friends.webp") as number, WEB ? () => require("../assets/images/home/large/room_friends.webp") as number : null),
+  offline: inTwo(2532, () => require("../assets/images/home/room_bots.webp") as number, WEB ? () => require("../assets/images/home/large/room_bots.webp") as number : null),
+  passAndPlay: inTwo(2532, () => require("../assets/images/home/room_passAndPlay.webp") as number, WEB ? () => require("../assets/images/home/large/room_passAndPlay.webp") as number : null),
 };
 
 export const backdropPicture = (mode: HomeMode) => ROOMS[mode]();
@@ -59,7 +61,7 @@ function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
       onError={onError}
       onLoad={() => {
         onLoad?.();
-        if (!seen.has(mode)) picture.set(!front ? 1 : withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }));
+        picture.set(seen.has(mode) || !front ? 1 : withTiming(1, { duration: motionMs("reveal", reduceMotion), reduceMotion: ReduceMotion.Never }));
         seen.add(mode);
       }}
     />

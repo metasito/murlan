@@ -21,11 +21,11 @@ const coming = new Map<PictureSource, Promise<void>>();
 /** The larger copy of a picture that has one, by the small one. */
 const larger = new Map<PictureSource, readonly Copy[]>();
 
-/** A picture kept `px` across and larger besides: it goes by its small copy everywhere, and what draws it finds the other here. */
-export function inTwo(px: number, small: () => number, large: () => number): () => number {
+/** A picture kept `px` across and larger besides, where this device has any use for that: it goes by its small copy everywhere, and what draws it finds the other here. */
+export function inTwo(px: number, small: () => number, large: (() => number) | null): () => number {
   return () => {
     const picture = small();
-    if (!larger.has(picture)) larger.set(picture, [{ px, picture: small }, { px: Infinity, picture: large }]);
+    if (large && !larger.has(picture)) larger.set(picture, [{ px, picture: small }, { px: Infinity, picture: large }]);
     return picture;
   };
 }
