@@ -1,5 +1,5 @@
 /** What home needs to fly into a room. On web it comes with the inner screens, after the first load: until then a room simply opens. */
-import { PixelRatio } from "react-native";
+import { Dimensions, PixelRatio } from "react-native";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { framePictures } from "@/components/parts/Frame";
 import { portraitPictures } from "@/components/parts/Portrait";
@@ -26,8 +26,10 @@ export const bringsObject = (mode: HomeMode, draft: RoomDraft | undefined, me: s
 /** Every picture a room's things are drawn from. */
 export const roomPictures = (): number[] => [...framePictures(), ...portraitPictures(), ...suitPictures(), ...linkPictures()];
 
-/** Every picture a table out of any of the rooms opens with in this window, a browser's: its cloth sharp last. */
-export function tableOfRooms(chosen: TableFeltId | null, locale: Locale, window: { width: number; height: number }): number[] {
+/** Every picture a table out of any of the rooms opens with in a browser: its cloth sharp last. By the window itself: a table is not drawn larger with it, as home is (lib/device/orientation.tsx). */
+export function tableOfRooms(chosen: TableFeltId | null, locale: Locale): number[] {
+  const { width, height } = Dimensions.get("window");
+  const window = { width, height };
   const cloths = chosen ? [chosen] : Object.values(CLOTH_OF_MODE);
   const { rim } = tableLayout({ ...window, insets: { top: 0, right: 0, bottom: 0, left: 0 } });
   const copy = clothCopyFor(rim, window, PixelRatio.get());
