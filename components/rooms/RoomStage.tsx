@@ -24,7 +24,7 @@ import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useInFront } from "@/lib/useInFront";
-import { Enamel, Font, FontSize, IconSize, Menu, Spacing } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Menu, Spacing, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { along, mix } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
 
@@ -92,7 +92,7 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
           <ModeObject mode={mode} size={object} />
         </View>
         <View style={{ marginLeft: aside, paddingTop: ((title.size - size) * ROOM_TITLE_LEADING) / 2 }}>
-          <Text accessibilityRole="header" onLayout={(e) => setTitled(e.nativeEvent.layout.width)} numberOfLines={1} adjustsFontSizeToFit style={[letters(size), styles.titleOwn]}>
+          <Text accessibilityRole="header" onLayout={(e) => setTitled(e.nativeEvent.layout.width)} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[letters(size), styles.titleOwn]}>
             {text}
           </Text>
           {offline && <OfflineLine />}
@@ -101,7 +101,7 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
       </Animated.View>
       {flight ? (
         <Animated.View style={[styles.was, { left: words.x - title.x, top: words.y - title.y, width: words.w }, before]} {...a11yHidden()}>
-          <Text numberOfLines={1} style={letters(words.title)}>{was}</Text>
+          <Text numberOfLines={1} style={letters(words.title)} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{was}</Text>
         </Animated.View>
       ) : null}
     </Animated.View>

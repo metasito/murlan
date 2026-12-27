@@ -13,7 +13,7 @@ import { useTextRoom } from "@/components/textRoom";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import type { Card } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, FontSize, IconSize, Menu, Spacing, Type } from "@/lib/theme";
+import { Colors, FontSize, IconSize, Menu, Spacing, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 export interface SettingsAction {
   icon: React.ReactElement;
@@ -91,7 +91,7 @@ export function AccountKeys({ page, user, rows, last, onSignIn }: { page: Page; 
         <Portrait name={user?.username ?? JESTER} w={w} />
         <View style={[styles.under, { width: plate }]} {...a11yHidden()}>
           <PortraitName name={who} room={plate} />
-          <Text numberOfLines={1} ellipsizeMode="middle" style={styles.state}>{state}</Text>
+          <Text numberOfLines={1} ellipsizeMode="middle" style={styles.state} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{state}</Text>
         </View>
       </View>
       {user ? (

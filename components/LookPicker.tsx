@@ -11,7 +11,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { CARD_BACK_IDS, cardBackNameKey, TABLE_FELT_IDS, tableFeltNameKey, type TableFeltId } from "@/lib/cosmetics";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, FontSize, Motion, Radius, Spacing, Surface } from "@/lib/theme";
+import { Enamel, Font, FontSize, Motion, Radius, Spacing, Surface, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 /** A piece of each table as it is rendered: its rim, its grain and the suit carved in it. */
 const PIECES: Record<TableFeltId, () => number> = {
@@ -85,7 +85,7 @@ export function LookPicker({ places: { deck, cloths, swatch } }: { places: LookP
               <View style={[styles.swatch, { height: swatch }, selected ? styles.swatchChosen : styles.swatchKey]}>
                 <Sample cloths={id === BY_MODE ? EVERY_MODES : [id]} w={cloths[i].w - 2 * RING} />
               </View>
-              <Text numberOfLines={1} adjustsFontSizeToFit style={styles.name}>{label}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={styles.name}>{label}</Text>
             </PictureChoice>
           );
         })}

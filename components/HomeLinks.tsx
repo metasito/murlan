@@ -8,7 +8,7 @@ import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState } from "@/lib/a11y";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Font, FontSize, Menu, Opacity, Radius, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Colors, Font, FontSize, Menu, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { boxStyle } from "@/components/boxStyle";
 
 const GLYPH_BOX = "0 0 24 24";
@@ -118,8 +118,7 @@ function HomeLink({ text, label = text, testID, glyph, face, badge, offReason, s
       <Text
         {...a11yHidden()}
         numberOfLines={1}
-        style={[styles.text, strong && styles.strong, { fontSize: beside ? Math.max(TEXT_MIN, TEXT * k) : UPRIGHT_TEXT }, strong && beside && { maxWidth: NAME_MAX * k }]}
-      >
+        style={[styles.text, strong && styles.strong, { fontSize: beside ? Math.max(TEXT_MIN, TEXT * k) : UPRIGHT_TEXT }, strong && beside && { maxWidth: NAME_MAX * k }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
         {text}
       </Text>
       </Animated.View>

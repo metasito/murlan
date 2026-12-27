@@ -13,7 +13,7 @@ import { a11yGroup } from "@/lib/a11y";
 import { comboName } from "@/lib/comboName";
 import { getCardDisplayRank, RANK_ORDER, type Card, type CombinationType, type Rank, type Suit } from "@/lib/game/gameEngine";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
-import { Colors, Enamel, Font, FontSize, IconSize, Menu, Radius, Spacing, Surface, Type } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, IconSize, Menu, Radius, Spacing, Surface, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 const card = (rank: Rank, suit: Suit | null): Card => ({ id: `${rank}_${suit ?? "joker"}`, rank, suit, isJoker: suit === null });
 const run = (ranks: Rank[], suits: Suit[]): Card[] => ranks.map((rank, i) => card(rank, suits[i % suits.length]));
@@ -122,7 +122,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
             <View style={[styles.key, type === shown && styles.keyShown]}>
               <CardFan cards={COMBOS[type].cards} w={keyW - within} h={keyH - GRID.name - within} />
               <View style={[styles.keyName, { marginHorizontal: side - GRID.pad - GRID.ring }]}>
-                <Text numberOfLines={2} style={[styles.keyWord, { fontSize: wordSize }]}>{comboName(type, t)}</Text>
+                <Text numberOfLines={2} style={[styles.keyWord, { fontSize: wordSize }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{comboName(type, t)}</Text>
               </View>
             </View>
           </PictureChoice>

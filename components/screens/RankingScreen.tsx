@@ -28,7 +28,7 @@ import { useTranslation, type TFn } from "@/lib/i18n";
 import { podiumMetal } from "@/lib/placement";
 import { ladderBoards, queryKey, useApi } from "@/lib/queries";
 import { ratingWords } from "@/lib/ratingWords";
-import { Colors, Enamel, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Enamel, Font, FontSize, Radius, Spacing, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import type { LeaderboardEntryDto, RatingDto } from "@/shared/http";
 
 /** Beside the list the podium has this share of the page, and more where its names need it and the list has its least to spare. */
@@ -155,8 +155,8 @@ function Mine({ me, rank, name, w }: { me: RatingDto; rank?: number; name: strin
         <Text style={[styles.rank, close && styles.rankClose, text > 1 && { width: STRIP.place * text }, styles.ink]} {...a11yHidden()}>{rank === undefined ? "–" : rank}</Text>
         {faced && <Avatar name={name} size="sm" />}
         <View style={styles.named} {...a11yHidden()}>
-          <Text numberOfLines={1} style={[styles.name, styles.ink, size]}>{name}</Text>
-          {told && <Text numberOfLines={1} style={[styles.rounds, styles.ink]}>{short}</Text>}
+          <Text numberOfLines={1} style={[styles.name, styles.ink, size]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{name}</Text>
+          {told && <Text numberOfLines={1} style={[styles.rounds, styles.ink]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{short}</Text>}
         </View>
         <Text style={[styles.rating, close && styles.ratingClose, styles.ink]} {...a11yHidden()}>{me.rating}</Text>
       </View>
@@ -245,7 +245,7 @@ export function RankingScreen() {
                 <View style={[styles.told, close && styles.toldClose]} {...a11yGroup(spoken(entry, self, t))}>
                   <Text style={[styles.rank, close && styles.rankClose, scale > 1 && { width: STRIP.place * scale }, self && styles.ink]} {...a11yHidden()}>{entry.rank}</Text>
                   {faced && <Avatar name={entry.username} size="sm" />}
-                  <Text numberOfLines={1} style={[styles.name, size, self && styles.ink]} {...a11yHidden()}>{entry.username}</Text>
+                  <Text numberOfLines={1} style={[styles.name, size, self && styles.ink]} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{entry.username}</Text>
                   <Text style={[styles.rating, close && styles.ratingClose, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>
                 </View>
                 {self ? <View style={styles.menuSlot} /> : <PlayerMenu player={{ id: entry.userId, username: entry.username }} />}

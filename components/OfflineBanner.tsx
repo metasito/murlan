@@ -11,7 +11,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { zoomed } from "@/lib/device/orientation";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, FontSize, Layer, Motion, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, FontSize, Layer, Motion, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 /** On the narrowest phone at the largest letters. */
 const LINES_MAX = 3;
@@ -72,7 +72,7 @@ export function OfflineLine() {
   return (
     <View testID="offline-line" accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.line}>
       <PresenceDot size={DOT} online={false} style={styles.dot} />
-      <Text numberOfLines={1} adjustsFontSizeToFit style={styles.words}>{t("offlineBanner.text")}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={styles.words}>{t("offlineBanner.text")}</Text>
     </View>
   );
 }
@@ -102,7 +102,7 @@ export function OfflineBanner({ over }: { over: BannerOver }) {
     >
       <Slab testID="notice-offline" style={[styles.slab, zoomed(zoom)]}>
         <Mark of="failed" />
-        <Text testID="offline-banner-text" numberOfLines={LINES_MAX} style={styles.words}>
+        <Text testID="offline-banner-text" numberOfLines={LINES_MAX} style={styles.words} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
           {t("offlineBanner.text")}
         </Text>
       </Slab>

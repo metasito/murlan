@@ -566,6 +566,9 @@ export const Layer = {
 // and stay fully scalable.
 export const TABLE_FONT_SCALE_MAX = 1.2;
 
+/** How far capped words may shrink to fit their box before they are cut: a word is never split across lines, so the size gives first. */
+export const TEXT_FIT_MIN_SCALE = 0.6;
+
 export const Radius = {
   sm: 8, md: 12, key: 15, lg: 20, xl: 32, full: 9999,
 };

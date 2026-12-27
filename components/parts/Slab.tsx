@@ -6,7 +6,7 @@ import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, enamelEdge, Font, Opacity, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, enamelEdge, Font, Opacity, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 /** What a slab's own side takes under it: the last one on a page ends this much over the page's foot. */
 export const LIP = Spacing.xs;
@@ -106,7 +106,7 @@ export function SlabKey({
 /** The words on a slab that is pressed: the key itself says them aloud. */
 export function SlabText({ size, lines = 1, color = Enamel.slab.ink, align = "center", children }: { size: number; lines?: number; color?: string; align?: "center" | "left"; children: string }) {
   return (
-    <Text {...a11yHidden()} numberOfLines={lines} adjustsFontSizeToFit style={[styles.words, { fontSize: size, lineHeight: size * LEADING, color, textAlign: align }]}>
+    <Text {...a11yHidden()} numberOfLines={lines} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[styles.words, { fontSize: size, lineHeight: size * LEADING, color, textAlign: align }]}>
       {children}
     </Text>
   );

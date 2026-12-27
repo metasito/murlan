@@ -14,7 +14,7 @@ import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { onePlane } from "@/lib/onePlane";
-import { Enamel, Font, Motion } from "@/lib/theme";
+import { Enamel, Font, Motion, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { absoluteBox } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
 
@@ -143,7 +143,7 @@ export function Portrait({
 export function PortraitName({ name, room, k = 1, size = UNDER_FRAME.name, style }: { name: string; room: number; k?: number; size?: number; style?: StyleProp<TextStyle> }) {
   const text = useFontScale();
   return (
-    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameSet(name, room / k, size, text) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]}>
+    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameSet(name, room / k, size, text) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
       {name}
     </Text>
   );

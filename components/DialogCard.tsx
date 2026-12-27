@@ -8,7 +8,7 @@ import { pastPhone } from "@/components/seatLayout";
 import { useLanding } from "@/components/sheetMotion";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 const CARD_MAX_W = 420;
 /** What a face at its left adds to it. */
@@ -34,7 +34,7 @@ export function DialogTitle({ title, lines, close, lead, style, k = 1 }: { title
   return (
     <View style={[styles.titleRow, close && styles.titleRowClosable, style]}>
       {lead}
-      <Text style={[styles.title, k !== 1 && { fontSize: styles.title.fontSize * k }]} accessibilityRole="header" numberOfLines={lines}>
+      <Text style={[styles.title, k !== 1 && { fontSize: styles.title.fontSize * k }]} accessibilityRole="header" numberOfLines={lines} adjustsFontSizeToFit={lines != null} minimumFontScale={TEXT_FIT_MIN_SCALE}>
         {title}
       </Text>
       {close && (

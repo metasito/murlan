@@ -4,7 +4,7 @@ import { EmptyBlock, ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
 import { queryKey, useApi } from "@/lib/queries";
-import { Colors, Font, FontSize, Spacing, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, Spacing, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 /** Who placed better in the rounds the viewer and a friend played at one table. */
 export function FriendRecord({ friend }: { friend: { id: string; username: string } }) {
@@ -49,7 +49,7 @@ export function FriendRecord({ friend }: { friend: { id: string; username: strin
       >
         {sides.map((side) => (
           <View key={side.key} style={styles.side} {...a11yHidden()}>
-            <Text style={styles.name} numberOfLines={1}>{side.name}</Text>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{side.name}</Text>
             <Text style={[styles.rounds, side.ahead && styles.ahead]}>{side.rounds}</Text>
           </View>
         ))}
