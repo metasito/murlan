@@ -69,6 +69,19 @@ test("lying down, the waiting cards step evenly to the same margin the words kee
   }
 });
 
+test("lying down, a waiting card's object stands whole in the strip that shows", () => {
+  // What the frame leaves an object of a card's width (`HomeCards`).
+  const objectW = (side: number) => 0.92 - 0.135 - 2 * side;
+  for (const { name, layout } of named.filter((n) => n.layout.landscape)) {
+    const { places, strips, w } = layout.cards;
+    places.slice(1).forEach(({ side, scale }, i) => {
+      const from = 0.5 - strips[i].w / (w * scale);
+      assert.ok(side - objectW(side) / 2 >= from, `${name}: card ${i + 1} stands before its object`);
+      assert.ok(side + objectW(side) / 2 <= 0.5, `${name}: card ${i + 1}'s object leaves the card`);
+    });
+  }
+});
+
 test("on the design's own window the front card is 231 by 323 and centred at 427, 179", () => {
   const { front } = homeLayout({ width: 844, height: 390 }, NONE).cards;
   const drawn = [front.w, front.h, front.x + front.w / 2, front.y + front.h / 2];
