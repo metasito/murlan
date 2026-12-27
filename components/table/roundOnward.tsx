@@ -15,7 +15,8 @@ const FOCUS_SHOWN = [byTestId(CONTINUE)];
 /** The one way on from a round: the viewer's own to take where they move the table on, else their vote for the next. */
 export function RoundOnward({ vote, clock, onContinue, touchSpent, spoken, ending, ...key }: {
   vote: RoundVoteNote | null;
-  clock: CountdownClock;
+  /** What is left before the table moves on without the viewer. */
+  clock?: CountdownClock;
   onContinue?: () => void;
   /** The touch under way already did something else: it settled the count or closed the panel. */
   touchSpent: RefObject<boolean>;
@@ -48,7 +49,7 @@ export function RoundOnward({ vote, clock, onContinue, touchSpent, spoken, endin
             {...key}
             testID="btn-next-round"
             ready={vote}
-            clock={vote.deadline && clock}
+            clock={clock}
             onPress={vote.onPress}
             a11yLabel={vote.voted ? t("roundOverOverlay.waitingA11yLabel", { count: vote.votes, total: vote.total }) : t("roundOverOverlay.nextRoundA11yLabel")}
           />
@@ -57,6 +58,7 @@ export function RoundOnward({ vote, clock, onContinue, touchSpent, spoken, endin
         <OnwardKey
           {...key}
           testID={CONTINUE}
+          clock={clock}
           onTouch={() => {
             spent.current = touchSpent.current;
           }}

@@ -85,7 +85,7 @@ import { matchBoardFor, pillRace, scorePillStandings } from "@/lib/game/scorePil
 import { useTranslation } from "@/lib/i18n";
 import { WindowTurnChip } from "@/components/table/notices/hud";
 import { chipConnection, linkIsDown, tableConnection, type ConnectionNote } from "@/components/table/connectionNote";
-import { useCountdown } from "@/components/table/countdown";
+import { useCountdown, type CountdownClock } from "@/components/table/countdown";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import {
   ControlRail,
@@ -290,8 +290,8 @@ export interface GameTableProps {
    * catch-up's timing and hands the turn on as it lands, and this hears each throw leave (true) and land (false).
    */
   onPlayOutThrow?: (inAir: boolean) => void;
-  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. */
-  roundResult?: { onContinue: () => void };
+  /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. `clock` is the time the table leaves them before it moves on by itself. */
+  roundResult?: { onContinue: () => void; clock?: CountdownClock };
 
   turnTimer?: TurnTimerConfig;
   exchangeAnnouncement?: ExchangeAnnouncementSlot;
@@ -1301,7 +1301,7 @@ export function GameTable({
               {roundPlace > 0 && <RoundResultSpoken spoken={roundSpoken} ending={roundEnding.clock} />}
               <RoundOnward
                 vote={roundVote}
-                clock={countdown}
+                clock={roundVote ? roundVote.deadline && countdown : roundResult?.clock}
                 onContinue={roundResult?.onContinue}
                 touchSpent={touchSpent}
                 spoken={roundSpoken}
