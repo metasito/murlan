@@ -13,6 +13,9 @@ require('react-native-reanimated').setUpTests?.();
 // millisecond, a thousand frames of every running animation per second settled.
 globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), FRAME_MS) as unknown as number;
 
+// A test that stands on the web has a browser's pictures, and here none of them ever comes.
+Object.assign(window, { Image: class { src = ''; decode = () => new Promise<void>(() => {}); } });
+
 // jest-expo's stand-in answers addListener with a promise, where the real module returns a subscription.
 jest.mock('expo-screen-orientation', () => ({
   ...jest.requireActual<object>('expo-screen-orientation'),
