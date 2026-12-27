@@ -5,7 +5,7 @@ import { Gradient } from "@/components/parts/Gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { clamp, Easing, useAnimatedStyle, ReduceMotion, useDerivedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, cardPose, frontAt, namesSize, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, frontAt, namesSize, panLanding, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { Portrait } from "@/components/parts/Portrait";
@@ -100,9 +100,6 @@ const HELD = { shrink: 0.03, down: 0.0125 };
 const DRAG_SLOP = 7;
 /** A finger's travel that turns the hand by one card, in card widths. */
 const DRAG_PER_CARD = 0.85;
-/** How far ahead a flick is read, in seconds, and its most, in cards: under a half, so a quick swipe turns one card and not two. */
-const FLICK_S = 0.16;
-const FLICK_MAX = 0.45;
 const DRAG_MAX = 2;
 /** Where a card is dealt from after the opening, in card widths from its place, and how it is turned there. */
 const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
@@ -377,12 +374,11 @@ export function HomeCards({
     onDeactivate: (e) => {
       const speed = clamp(-e.velocityX / perCard, -SPEED_MAX, SPEED_MAX);
       const base = aim.get();
-      let to = clamp(Math.round(turn.get() + clamp(speed * FLICK_S, -FLICK_MAX, FLICK_MAX)), base - DRAG_MAX, base + DRAG_MAX);
-      const onward = to < base ? -1 : 1;
-      while (blocked[frontAt(to)]) to += onward;
+      const to = panLanding({ turn: turn.get(), aim: base, speed, blocked, canceled: e.canceled });
       const changed = frontAt(to) !== frontAt(base);
       aim.set(to);
-      turn.set(reduceMotion ? to : withSpring(to, { ...Motion.spring.turn, velocity: speed }));
+      // A cancelled pan was never let go, so its flick carries no spring either.
+      turn.set(reduceMotion ? to : withSpring(to, { ...Motion.spring.turn, velocity: e.canceled ? 0 : speed }));
       if (changed) scheduleOnRN(chose, frontAt(to));
     },
   });

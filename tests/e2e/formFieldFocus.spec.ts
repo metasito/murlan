@@ -86,4 +86,14 @@ test("the username being changed is ringed once, and a form's Cancel sits level 
   await page.getByRole("tab", { name: it["settings.viewAccount"], exact: true }).click();
   await page.getByRole("button", { name: it["profile.changePasswordAction"], exact: true }).click();
   await level("change password");
+
+  // The keyboard takes half a landscape phone: the fields scroll, Cancel and Save stay put.
+  await page.setViewportSize({ width: 844, height: 240 });
+  for (const name of [it["common.cancel"], it["common.save"]]) {
+    const box = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
+    expect(box.y, `${name} starts above the window`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${name} ends below the window`).toBeLessThanOrEqual(240);
+  }
+  await page.getByTestId("input-current-password").scrollIntoViewIfNeeded();
+  await expect(page.getByTestId("input-current-password")).toBeVisible();
 });

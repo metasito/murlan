@@ -116,6 +116,15 @@ jobs:
           fi
           node tools/ci/scope.mjs "$base" | tee -a "$GITHUB_OUTPUT"
 
+      # What the change touches, read against whatever its body claims; an identity field
+      # moving without a record under docs/adr/ fails here (tools/ci/scopeManifest.mjs).
+      # --allow-empty: a head the base already contains changes nothing, and the summary
+      # saying so is the answer, not a failure to look.
+      - name: Areas touched
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: node tools/ci/scopeManifest.mjs "${{ github.event.pull_request.base.sha }}" --allow-empty | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Every shard must split the suite from the same numbers, so they are settled once, here.
       # Only a run whose every browser shard passed uploads `e2e-timings` (browser-report), so
       # none of these is a red run's.

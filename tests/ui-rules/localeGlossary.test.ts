@@ -10,11 +10,9 @@ type Rule = { why: string; re: RegExp; sample: string; keys?: string[] };
 /** A word, not a fragment of one: `\b` is ASCII-only, and Albanian ends words in ë and ç. */
 const word = (body: string, flags = "iu") => new RegExp(`(?<!\\p{L})(?:${body})(?!\\p{L})`, flags);
 
-/** Keys whose shouting is a deliberate label: the table keys and a code field's placeholder. */
+/** Keys whose shouting is a deliberate label: a passed seat, and the hint naming the table keys. */
 const CAPS_KEYS = [
   "gameShared.passedLabel",
-  "gameTable.passLabel",
-  "gameTable.playLabelGioca",
   "gameSettingsSheet.playOnLeftA11yHint",
 ];
 

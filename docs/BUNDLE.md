@@ -279,7 +279,7 @@ Total: **15.00 MB** across 266 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **137.37 MB** across 55 declared dependencies.
+Total: **127.65 MB** across 53 declared dependencies.
 
 | Package | Installed size |
 |---|---|
@@ -289,7 +289,6 @@ Total: **137.37 MB** across 55 declared dependencies.
 | drizzle-orm | 10.03 MB |
 | react-native-audio-api | 9.14 MB |
 | react-dom | 7.77 MB |
-| @expo-google-fonts/inter | 7.67 MB |
 | zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
 | react-native-reanimated | 4.88 MB |
@@ -299,7 +298,6 @@ Total: **137.37 MB** across 55 declared dependencies.
 | react-native-gesture-handler | 3.06 MB |
 | react-native-web | 2.87 MB |
 | expo-font | 2.84 MB |
-| @expo-google-fonts/rajdhani | 2.05 MB |
 | expo | 1.91 MB |
 | @tanstack/react-query | 1.71 MB |
 | socket.io | 1.60 MB |
@@ -341,7 +339,7 @@ Total: **137.37 MB** across 55 declared dependencies.
 
 ## Notes
 
-- `node_modules/` installed size is not the same as what Metro ships to the device, but Metro does not tree-shake assets. A module that is reached at all contributes every asset it requires, so the root module of `@expo/vector-icons` (one `.ttf` per icon family) or of an `@expo-google-fonts/*` package (one `.ttf` per weight and italic) ships the whole package. Both are therefore imported by subpath — `@expo/vector-icons/Ionicons`, `@expo-google-fonts/inter/400Regular` — which `tests/tooling/assetBarrels.test.ts` pins.
+- `node_modules/` installed size is not the same as what Metro ships to the device, but Metro does not tree-shake assets. A module that is reached at all contributes every asset it requires, so the root module of `@expo/vector-icons` (one `.ttf` per icon family) ships the whole package. It is therefore imported by subpath — `@expo/vector-icons/Ionicons` — which `tests/tooling/assetBarrels.test.ts` pins. The app's own faces are not a package at all: the `SpecialGothic_*.ttf` files under `assets/fonts/` are required one by one (`lib/device/fonts.ts`), no `@expo-google-fonts/*` package is imported — one would load a second family — and the same test pins the faces loaded to exactly the faces styles name.
 - `assets/fonts/SpecialGothic.variable.ttf` and its licence are bake inputs, not shipped media: `app.json`'s asset bundle patterns name only the built `SpecialGothic_*.ttf` faces and `*.subset.ttf`, so the source font above does not reach a device. `tests/tooling/repoLayout.test.ts` pins that.
 - `assets/images/icon.png` is the largest image: the App Store marketing icon is pinned at 1024 px. `assets/images/splash-icon.png` is 512 px, because `expo-splash-screen` draws it at a fixed 100 pt; `tests/tooling/splashIconSize.test.ts` holds it there (issue #31).
 - The web first load is the scripts `dist/index.html` names; everything else Metro splits out is fetched on demand. No web file imports `@shopify/react-native-skia`: the table's effects are a 2D canvas there (`components/table/particleLayer.web.tsx`). `npm run bundle:budget` holds the first load and the deferred JS to budgets of their own and fails if CanvasKit reaches the first load.

@@ -25,7 +25,6 @@ import { servePrecompressed } from "./http/precompressed.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
 import { registerLegalPages } from "./http/legalPages.ts";
-import { mountCanvasKit } from "./http/canvasKit.ts";
 import { createHash } from "node:crypto";
 import * as fs from "fs";
 import * as path from "path";
@@ -75,7 +74,7 @@ function socketOrigins(): string[] {
 // http dev server.
 const cspDirectives = () => ({
   "default-src": ["'self'"],
-  "script-src": ["'self'", "'wasm-unsafe-eval'", ...inlineScriptHashes()],
+  "script-src": ["'self'", ...inlineScriptHashes()],
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:", "blob:"],
   "font-src": ["'self'", "data:"],
@@ -153,8 +152,6 @@ function configureWebBuild(app: express.Application) {
   // Unhashed source assets — a deploy can change what a given path serves,
   // so this cannot be cached as long as the content-hashed build output below.
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets"), { maxAge: "1h" }));
-
-  mountCanvasKit(app);
 
   if (hasWebBuild) {
     app.use(servePrecompressed(distPath));

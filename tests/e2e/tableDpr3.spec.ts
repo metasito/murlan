@@ -12,6 +12,7 @@ import { heldTurnTable, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { PHONES } from "./helpers/phones";
+import { sideBySide } from "./helpers/sideBySide";
 import { PNG } from "pngjs";
 
 // Phones draw glyphs at fractional advances; headless Chromium on Linux rounds each per density, and a box sized to its words moves by a point.
@@ -124,7 +125,7 @@ function runs(diff: Float32Array, atLeast: number): Run[] {
 test("a seeded table at DPR 3 draws what it draws at DPR 2, point for point", async ({ browser, baseURL }) => {
   test.setTimeout(3 * 60_000);
   expect({ width: PHONE.width, height: PHONE.height }).toEqual(STAGE);
-  const [three, two] = await Promise.all([3, 2].map((dpr) => tableAt(browser, baseURL!, dpr)));
+  const [three, two] = await sideBySide([3, 2].map((dpr) => () => tableAt(browser, baseURL!, dpr)));
   const between = (shot: "whole" | "unmarked") => {
     const [a, b] = [perPoint(three[shot], 3), perPoint(two[shot], 2)];
     return Float32Array.from({ length: STAGE.width * STAGE.height }, (_, i) => Math.max(...[0, 1, 2].map((c) => Math.abs(a[i * 3 + c] - b[i * 3 + c]))));

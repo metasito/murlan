@@ -6,6 +6,7 @@ import { stageChrome } from "../../../components/rooms/stageChrome.ts";
 import { openApp, registerNewAccount, uniqueUsername } from "./navigation";
 import { LOCALES, windowsOf, type Locale } from "./menuWindows";
 import { atRest, settled } from "./settle";
+import { sideBySide } from "./sideBySide";
 import { drawnOverlaps } from "./drawnOverlaps";
 import { ACHIEVEMENTS } from "../../../lib/achievements.ts";
 import { LOCALE_KEY, TUTORIAL_PROGRESS_KEY } from "../../../lib/storageKeys.ts";
@@ -293,14 +294,19 @@ export const laidOut = (page: Page) =>
 
 /** A page of its own for each part in each language, all at once: most of a sweep is waiting for a page to come and to rest. */
 export async function inEveryLanguage<Part>(browser: Browser, baseURL: string, parts: Part[], run: (page: Page, locale: Locale, say: Say, part: Part) => Promise<string[]>): Promise<void> {
-  const told = await Promise.all(
-    LOCALES.flatMap((locale) => parts.map((part) => ({ locale, part }))).map(async ({ locale, part }) => {
+  const told = await sideBySide(
+    LOCALES.flatMap((locale) => parts.map((part) => ({ locale, part }))).map(({ locale, part }) => async () => {
       const context = await browser.newContext({ viewport: OPENED_IN, reducedMotion: "reduce" });
-      const page = await context.newPage();
-      await openApp(page, baseURL);
-      const found = await run(page, locale, (key) => WORDS[locale][key], part);
-      await context.close();
-      return found.map((fault) => `${locale} ${fault}`);
+      try {
+        const page = await context.newPage();
+        await openApp(page, baseURL);
+        const found = await run(page, locale, (key) => WORDS[locale][key], part);
+        return found.map((fault) => `${locale} ${fault}`);
+      } catch (cause) {
+        throw new Error(`in ${locale}`, { cause });
+      } finally {
+        await context.close();
+      }
     })
   );
   expect(told.flat()).toEqual([]);
