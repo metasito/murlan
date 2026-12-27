@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { KEY_LETTER, keyLabelSize, keyStep, longestWord } from "../../components/nameFit.ts";
+import { KEY_LETTER, keyLabelSize, keyStep, longestWord, twoLineStep } from "../../components/nameFit.ts";
 import { FontSize, TEXT_FIT_MIN_SCALE } from "../../lib/tokens.ts";
 import { en } from "../../locales/en.ts";
 import { it as itLocale } from "../../locales/it.ts";
@@ -97,14 +97,15 @@ describe("a key's words fit whole at every width", () => {
   });
 
   test("the longest words the catalogues carry fit a menu key whole, or rest at the floor", () => {
-    const words = ["paparashikueshëm", "padisponueshëm", "automaticamente", "definitivamente", "consecutively", "Shkruaj kodin e dhomës"];
+    const words = ["paparashikueshëm", "Pakëso shkëlqimet", "padisponueshëm", "automaticamente", "definitivamente", "consecutively", "Shkruaj kodin e dhomës"];
     for (const label of words) {
       for (const room of [64, 90, 130, 200]) {
-        const size = keyStep(label, room, FontSize.xl);
-        assert.ok(
-          longestWord(label) * KEY_LETTER * size <= room + 1e-9 || size === FontSize.xs * TEXT_FIT_MIN_SCALE,
-          `${label} at ${size} in ${room} would split`
-        );
+        for (const size of [keyStep(label, room, FontSize.xl), twoLineStep(label, room, FontSize.md)]) {
+          assert.ok(
+            longestWord(label) * KEY_LETTER * size <= room + 1e-9 || size === FontSize.xs * TEXT_FIT_MIN_SCALE,
+            `${label} at ${size} in ${room} would split`
+          );
+        }
       }
     }
   });

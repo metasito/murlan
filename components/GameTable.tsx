@@ -67,6 +67,7 @@ import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { exchangeSays } from "@/components/table/exchangeModel";
 import { ExchangeSlab } from "@/components/table/ExchangeSlab";
 import { LineSlab } from "@/components/table/ClothSlab";
+import { lineHolds } from "@/components/table/clothSlabModel";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
@@ -1131,7 +1132,7 @@ export function GameTable({
   });
   const watched = spectating && !wentOut ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
-  const watchingSaid = spectating && !link && !gameState.roundOver;
+  const watchingSaid = spectating && !link && !gameState.roundOver && lineHolds(t("gameTable.watching"), layout.sentence.w, furniture);
   const heard = voteCalls || watchingSaid || (link !== null && !linkIsDown(link));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");

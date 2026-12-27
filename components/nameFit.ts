@@ -37,6 +37,13 @@ const KEY_WORDS = { letter: KEY_LETTER, full: 0.82 };
 /** The longest word in `words`, in letters: the one a line may never split. */
 export const longestWord = (words: string): number => Math.max(...words.split(/\s+/).filter(Boolean).map((word) => [...word].length), 1);
 
+/** The size of `words` in a `room` of two lines: `full`, or smaller before a word is split or a third line begun. */
+export function twoLineStep(words: string, room: number, full: number): number {
+  const wordFits = room / (longestWord(words) * KEY_WORDS.letter);
+  const step = stepDown(Math.min(full, wordFits, (2 * KEY_WORDS.full * room) / (words.length * KEY_WORDS.letter)));
+  return Math.min(step, Math.max(wordFits, FontSize.xs * TEXT_FIT_MIN_SCALE));
+}
+
 /**
  * The size of a key's words in `room`: on one line, or over two where that would set them smaller
  * than what is read. Below what is read the size keeps giving until the longest word fits whole —
@@ -49,7 +56,7 @@ export function keyStep(words: string, room: number, full: number): number {
   const stepped =
     line >= FontSize.md || !words.includes(" ")
       ? Math.max(least, line)
-      : Math.max(least, stepDown(Math.min(FontSize.lg, wordFits, (2 * KEY_WORDS.full * room) / (words.length * KEY_WORDS.letter))));
+      : Math.max(least, twoLineStep(words, room, FontSize.lg));
   // `stepDown` rests at `xs`; where even that splits the longest word, the exact fit (to the floor) wins.
   return Math.min(stepped, Math.max(least, wordFits));
 }

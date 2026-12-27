@@ -81,16 +81,17 @@ splash-icon.png (512) is drawn 100 points wide, 400 pixels at most.
 - **Selection**: `lib/sharp.ts` kept the soft copy for good where the sharp one came late.
 
 The columns of a picture made again are the first measurement divided by how much it grew, not a new measurement.
-`tests/e2e/pictures.spec.ts` measures a 1920x1080 window at 1x, an iPhone 17 Pro and an iPad 13" on every run.
+`tests/e2e/sharpArrives.spec.ts` measures a 1920x1080 window at 1x, an iPhone 17 Pro and an iPad 13" on every run.
 
 ## What is still short, and why
 
-Named in `tools/ci/pictureDebt.mjs`, which that check reads: no picture may be drawn wider than its entry says.
+Named in `tools/ci/pictureDebt.json`, which that check reads: no picture may be drawn wider than its entry says.
 
 | Picture | Ships | Wanted on phones, tablets, 1440 | Why not |
 | --- | --- | --- | --- |
 | home/large/room_*, on the web | 4096x1893 | 6710x3101 | The iPad asks for it, and it decodes to 83 MB for a wall with no detail but one carved suit. 4096 is the most every GPU takes in one piece, and enough for a 1920x1080 window and a Pro held flat; a 1440 at 2x wants 5849. Held upright, only the plain middle of the wall shows |
 | home/room_*, in the app | 2532x1170 | 4303x1989 | The app keeps the smaller one: the same wall, and four of them to fetch |
+| home/large/shadow; room/large/depth | 1080x1410; 600x840 | 1430x1867; 740x1036 | Blurs: more pixels would not show |
 | table/sharp/tall_*, on an iPad | 1760x3520 | 2860x5720 | 65 MB decoded, to stand behind a page. `scripts/art/table/cloth.py`, its `PIECES`, then `finish.py`; 6 renders |
 | table/cloth_*, behind the tutorial on an iPad | 2000x1760 | 3200x2816 | No sharper copy reaches the window's edges. The same render |
 

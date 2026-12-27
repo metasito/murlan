@@ -15,7 +15,7 @@ export function TableTrack({ value, onChange, width, height, k }: { value: Quick
       testID="table-track"
       options={QUICK_MODE_IDS.map((id) => {
         const { gameMode, label } = QUICK_MODES[id];
-        const pairs = t(label).replaceAll(" ", narrow ? "" : "\u00a0").replace("vs", narrow ? "v" : "vs");
+        const pairs = narrow ? t(label).replace(/ .+ /, "v") : t(label).replaceAll(" ", "\u00a0");
         return { value: id, label: gameMode === "teams" ? pairs : id, a11yLabel: t(label) };
       })}
       value={value}

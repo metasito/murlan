@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **17.58 MB** across 318 files.
+Total: **17.47 MB** across 318 files.
 
 | File | Size |
 |---|---|
@@ -27,7 +27,6 @@ Total: **17.58 MB** across 318 files.
 | assets/images/table/sharp/table_large_blu.webp | 234.2 KB |
 | assets/images/table/sharp/table_large_petrolio.webp | 228.9 KB |
 | assets/images/table/sharp/table_large_bordeaux.webp | 227.5 KB |
-| assets/images/home/opening.webp | 219.7 KB |
 | assets/images/table/sharp/table_large_notte.webp | 185.1 KB |
 | assets/images/table/sharp/head_verde.webp | 175.5 KB |
 | assets/images/table/sharp/head_petrolio.webp | 156.7 KB |
@@ -39,6 +38,7 @@ Total: **17.58 MB** across 318 files.
 | assets/images/table/outline_clubs.webp | 120.0 KB |
 | assets/images/table/sharp/tall_rosso.webp | 110.7 KB |
 | assets/images/table/sharp/tall_petrolio.webp | 110.2 KB |
+| assets/images/home/opening.webp | 107.4 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
 | assets/images/table/sharp/tall_blu.webp | 106.9 KB |
 | assets/images/table/sharp/table_verde.webp | 106.7 KB |
@@ -239,12 +239,12 @@ Total: **17.58 MB** across 318 files.
 | assets/images/cards/faces/ace_of_clubs_green.webp | 10.9 KB |
 | assets/images/cards/faces/ace_of_clubs.webp | 10.8 KB |
 | assets/sounds/run_long.mp3 | 10.1 KB |
-| assets/images/table/person_horns.webp | 10.1 KB |
 | assets/images/table/person_crown.webp | 9.9 KB |
 | assets/images/cards/faces/ace_of_hearts.webp | 9.9 KB |
-| assets/images/table/bust_right.webp | 9.8 KB |
-| assets/images/table/bust_top.webp | 9.8 KB |
+| assets/images/table/person_horns.webp | 9.7 KB |
+| assets/images/table/bust_right.webp | 9.6 KB |
 | assets/images/reactions/shock.webp | 9.5 KB |
+| assets/images/table/bust_top.webp | 9.5 KB |
 | assets/images/table/run_8.webp | 9.5 KB |
 | assets/images/cards/faces/ace_of_diamonds_blue.webp | 9.5 KB |
 | assets/images/room/suit_club.webp | 9.4 KB |
@@ -252,14 +252,14 @@ Total: **17.58 MB** across 318 files.
 | assets/images/reactions/clown.webp | 9.2 KB |
 | assets/images/cards/faces/ace_of_spades.webp | 9.0 KB |
 | assets/sounds/turn.mp3 | 8.9 KB |
-| assets/images/table/person_nightcap.webp | 8.8 KB |
 | assets/images/table/run_9.webp | 8.8 KB |
 | assets/images/reactions/fire.webp | 8.7 KB |
 | assets/images/reactions/applause.webp | 8.7 KB |
 | assets/images/cards/faces/ace_of_diamonds.webp | 8.7 KB |
-| assets/images/table/bust_left.webp | 8.6 KB |
 | assets/sounds/reconnected.mp3 | 8.6 KB |
+| assets/images/table/person_nightcap.webp | 8.5 KB |
 | assets/images/reactions/laugh.webp | 8.4 KB |
+| assets/images/table/bust_left.webp | 8.3 KB |
 | assets/images/room/suit_heart.webp | 8.3 KB |
 | assets/images/room/suit_spade.webp | 8.2 KB |
 | assets/images/reactions/frustrated.webp | 7.8 KB |
@@ -269,15 +269,15 @@ Total: **17.58 MB** across 318 files.
 | assets/images/cards/large/stock_held_out.webp | 7.4 KB |
 | assets/sounds/trick_start.mp3 | 7.3 KB |
 | assets/images/cards/large/stock_held.webp | 7.2 KB |
-| assets/images/table/bot_topper.webp | 7.2 KB |
 | assets/images/room/suit_diamond.webp | 7.1 KB |
+| assets/images/table/bot_topper.webp | 7.1 KB |
 | assets/sounds/exchange.mp3 | 7.0 KB |
 | assets/images/table/run_7.webp | 7.0 KB |
-| assets/images/table/person_cone.webp | 6.6 KB |
+| assets/images/table/person_cone.webp | 6.5 KB |
 | assets/images/cards/back_zaffiro@3x.webp | 6.5 KB |
 | assets/images/cards/back_smeraldo@3x.webp | 6.4 KB |
-| assets/images/table/bot_cone.webp | 6.3 KB |
 | assets/images/cards/back_inchiostro@3x.webp | 6.3 KB |
+| assets/images/table/bot_cone.webp | 6.3 KB |
 | assets/images/cards/back_oro@3x.webp | 6.2 KB |
 | assets/images/cards/back_rubino@3x.webp | 6.2 KB |
 | assets/images/room/frame.webp | 5.8 KB |
@@ -331,19 +331,19 @@ Total: **17.58 MB** across 318 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.17 MB** across 50 declared dependencies.
+Total: **127.09 MB** across 50 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 22.35 MB |
-| react-native-worklets | 17.10 MB |
+| react-native | 22.37 MB |
+| react-native-worklets | 17.12 MB |
 | @shopify/react-native-skia | 11.11 MB |
 | drizzle-orm | 10.03 MB |
-| react-native-audio-api | 9.12 MB |
+| react-native-audio-api | 9.14 MB |
 | react-dom | 7.77 MB |
 | zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
-| react-native-reanimated | 4.87 MB |
+| react-native-reanimated | 4.88 MB |
 | expo-router | 4.07 MB |
 | react-native-svg | 3.65 MB |
 | react-native-screens | 3.52 MB |
@@ -363,7 +363,6 @@ Total: **127.17 MB** across 50 declared dependencies.
 | expo-clipboard | 262.1 KB |
 | react-native-safe-area-context | 243.5 KB |
 | expo-asset | 217.3 KB |
-| socket.io-adapter | 208.8 KB |
 | expo-screen-orientation | 185.3 KB |
 | source-map | 181.3 KB |
 | @prometheus-io/client | 181.0 KB |
@@ -382,6 +381,7 @@ Total: **127.17 MB** across 50 declared dependencies.
 | @socket.io/redis-streams-adapter | 73.5 KB |
 | expo-keep-awake | 66.8 KB |
 | react-native-turbo-haptics | 59.4 KB |
+| socket.io-adapter | 57.7 KB |
 | rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
 | @socket.io/component-emitter | 8.8 KB |

@@ -10,6 +10,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { e2e } from "@/lib/e2eConfig";
 import { useOwnedValue } from "@/lib/motion";
+import { useInFront } from "@/lib/useInFront";
 import { Motion } from "@/lib/theme";
 import { along, eased, mix } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
@@ -56,6 +57,16 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
   const front = useRef(inFront);
   useEffect(() => void (front.current = inFront), [inFront]);
   const [going, setGoing] = useState(false);
+  const inFront = useInFront();
+  const [was, setWas] = useState(inFront);
+  // A table laid over the room uncovers this same room when it is left.
+  if (was !== inFront) {
+    setWas(inFront);
+    if (inFront) setGoing(false);
+  }
+  useEffect(() => {
+    if (inFront) gone.set(0);
+  }, [gone, inFront]);
   const brings = stands && lying && !reduceMotion;
   useEffect(() => {
     if (!brings) return;

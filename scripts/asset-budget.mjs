@@ -27,19 +27,19 @@ export const IMAGES_DIR = path.join(ROOT, "assets", "images");
 
 /**
  * Measured with the menus' pictures in two sizes, 2026-12-27: 275 images,
- * 12,883,019 bytes in total, the table group 7,891,062 of it. The budget is
+ * 12,766,293 bytes in total, the table group 7,889,342 of it. The budget is
  * the measurement, not headroom over it — a budget above today's size is
  * permission to grow into it unreviewed.
  */
 /** @type {Record<string, ScreenBudget>} */
 export const SCREEN_BUDGETS = {
   cards: { bytes: 673_532, maxTexturePx: 1188 },
-  home: { bytes: 1_521_876, maxTexturePx: 4096 },
+  home: { bytes: 1_406_870, maxTexturePx: 4096 },
   medals: { bytes: 83_440, maxTexturePx: 320 },
   reactions: { bytes: 74_738, maxTexturePx: 224 },
   room: { bytes: 2_039_862, maxTexturePx: 3204 },
   root: { bytes: 598_509, maxTexturePx: 1024 },
-  table: { bytes: 7_891_062, maxTexturePx: 3520 },
+  table: { bytes: 7_889_342, maxTexturePx: 3520 },
 };
 
 /** Pixel dimensions from a PNG or WebP header, or null when unreadable. @param {Buffer} buf @returns {{ width: number, height: number } | null} */
