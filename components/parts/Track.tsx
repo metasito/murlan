@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import React, { useEffect, useRef, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { useFontScale } from "@/lib/device/orientation";
 import { Gradient } from "@/components/parts/Gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
@@ -13,14 +13,14 @@ import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, enamelEdge, Font, FontSize, Motion, sunkEdge, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { Enamel, enamelEdge, Font, FontSize, Motion, pressDim, sunkEdge, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 export interface TrackOption<T> {
   value: T;
   label: string;
   /** A quieter line under the label. */
   detail?: string;
-  /** Said instead where the label does not go on one line: then it never goes over two. */
+  /** Said instead where the label does not go on one line: neither ever goes over two. */
   short?: string;
   /** Spoken instead of the label, where the label alone says too little. */
   a11yLabel?: string;
@@ -55,6 +55,8 @@ const DETAILED_TALL = 0.88;
 const ENDS = { roomy: 16, least: 7 };
 /** Between a label of several words and each end of its key: on less it goes over two lines. */
 const AIR = 6;
+/** How much smaller an option's words stand while it is held. */
+const HELD_SHRINK = 0.06;
 
 /** Shorter than this is a number, set larger. */
 const DIGITS = 3;
@@ -106,6 +108,26 @@ export function Sunk({ corner }: { corner: number }) {
   return <Gradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner }, sunkEdge]} />;
 }
 
+/** Under the finger: the chosen one's key goes down with it, and any other, which has no key yet, gives by itself. */
+function Option({ label, chosen, sink, k, room, style, children, ...press }: Omit<PressableProps, "style" | "children"> & { label: string; chosen: boolean; /** The key's. */ sink: ReturnType<typeof useSink>["sink"]; k: number; /** How wide its words may stand. */ room: number; style: ViewStyle; children: ReactNode }) {
+  const own = useSink(2 * k, HELD_SHRINK);
+  return (
+    <Pressable
+      {...press}
+      accessibilityLabel={label}
+      onPressIn={(chosen ? sink : own.sink).onPressIn}
+      // Both: what is held may be chosen by the time it is let go.
+      onPressOut={() => {
+        sink.onPressOut();
+        own.sink.onPressOut();
+      }}
+      style={chosen ? [styles.option, style] : pressDim(styles.option, style)}
+    >
+      <Animated.View style={[styles.words, { maxWidth: room }, own.sunk]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
 /** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */
 export function Track<T extends string | number>({
   options: asked,
@@ -116,6 +138,7 @@ export function Track<T extends string | number>({
   height: givenH,
   views = false,
   columns,
+  byLabel = false,
   a11yLabel,
   testID,
   style,
@@ -132,6 +155,8 @@ export function Track<T extends string | number>({
   views?: boolean;
   /** In rows of this many, for options too long to stand side by side; `height` is then a row's. */
   columns?: number;
+  /** Keys may be cut to their labels to keep each on one line, before any is said `short`. */
+  byLabel?: boolean;
   a11yLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -142,7 +167,8 @@ export function Track<T extends string | number>({
   const text = Math.max(1, useFontScale());
   const across = columns ?? asked.length;
   const pad = PAD * k;
-  const options = asked.map((option) => (option.short === undefined ? option : { ...option, label: goesOnOne(option.label, width / across - 2 * pad, k, text) ? option.label.replaceAll(" ", "\u00a0") : option.short }));
+  const whole = byLabel && lineCutsOf(asked, width, 2 * (pad + AIR * k)).letter / LETTER.line / text >= SIZE.lined * Math.max(1, k);
+  const options = asked.map((option) => (option.short === undefined || whole ? option : { ...option, label: (goesOnOne(option.label, width / across - 2 * pad, k, text) ? option.label : option.short).replaceAll(" ", "\u00a0") }));
   const rowH = givenH ?? (views ? Math.min(VIEWS_TALL, text) : text) * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
   const height = rowH * Math.ceil(options.length / across);
   const keyH = rowH - 2 * pad - KEY_SIDE * k;
@@ -200,25 +226,25 @@ export function Track<T extends string | number>({
       {options.map((option, i) => {
         const box = boxOf(i);
         return (
-          <Pressable
+          <Option
             key={String(option.value)}
             testID={option.testID}
-            onPressIn={i === chosen ? sink.onPressIn : undefined}
-            onPressOut={i === chosen ? sink.onPressOut : undefined}
+            chosen={i === chosen}
+            sink={sink}
+            k={k}
+            room={box.w}
             onPress={() => {
               uiFeedback("selection");
               onChange(option.value);
             }}
-            accessibilityLabel={option.a11yLabel ?? option.label}
+            label={option.a11yLabel ?? option.label}
             {...a11yState({ role: views ? "tab" : "radio", selected: i === chosen })}
             {...a11yRoving(i === chosen)}
             {...IS_KEY}
-            style={[styles.option, { left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }]}
+            style={{ left: box.x - pad, top: box.y, width: box.w + 2 * pad, height: rowH }}
           >
-            <View style={[styles.words, { maxWidth: box.w }]}>
-              <Words option={option} size={size} w={box.w} k={k} oneLine={oneLine} ink={i === chosen && !sliding ? Enamel.ivory.ink : Enamel.track.ink} />
-            </View>
-          </Pressable>
+            <Words option={option} size={size} w={box.w} k={k} oneLine={oneLine} ink={i === chosen && !sliding ? Enamel.ivory.ink : Enamel.track.ink} />
+          </Option>
         );
       })}
       {sliding && (

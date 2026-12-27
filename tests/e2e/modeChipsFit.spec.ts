@@ -15,10 +15,11 @@ import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { CARD_BACK_IDS, TABLE_FELT_IDS, cardBackNameKey, tableFeltNameKey } from "../../lib/cosmetics.ts";
-import { cutsOf, lineCutsOf } from "../../components/parts/trackCuts.ts";
+import { lineCutsOf } from "../../components/parts/trackCuts.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
-import { MATCH_LENGTH_TITLE } from "../../lib/matchLengthLabel.ts";
+import { MATCH_LENGTH_TITLE, matchLengthOptions } from "../../lib/matchLengthLabel.ts";
+import type { TFn } from "../../lib/i18n";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -255,17 +256,18 @@ test("quick match's tables and the room's places stand centred on a desktop wind
     const [first, last] = await Promise.all([0, 3].map(async (i) => (await page.getByTestId(`room-seat-${i}`).boundingBox())!));
     expect(Math.abs((first!.x + last!.x + last!.width) / 2 - DESKTOP.width / 2), "the room's places are off centre").toBeLessThanOrEqual(1);
   }).toPass({ timeout: 10_000 });
-  const named = MATCH_LENGTHS.map((length) => ({ label: it[MATCH_LENGTH_TITLE[length]] }));
-  const apart = (cuts: number[]) => {
+  const lengths = matchLengthOptions(4, ((key: keyof typeof it) => it[key]) as TFn);
+  const apart = (labels: string[]) => {
+    const { cuts } = lineCutsOf(labels.map((label) => ({ label })), 1, 0);
     const shares = cuts.slice(1).map((end, i) => end - cuts[i]!);
     return Math.max(...shares) / Math.min(...shares);
   };
-  // On a desktop and upright each name stands on one line, in a key as wide as its letters ask.
-  const inWords = apart(cutsOf(named));
-  const inLine = apart(lineCutsOf(named, 1, 0).cuts);
+  // Each name stands on one line, in a key at most as wide as its letters ask: on a small phone, a shorter name.
+  const whole = apart(lengths.map(({ label }) => label));
+  const brief = apart(lengths.map(({ label, short = label }) => short));
   for (const size of [DESKTOP, { width: 667, height: 375 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
-    await even(`the room at ${size.width}`, MATCH_LENGTHS.map((length) => chipName(it[MATCH_LENGTH_TITLE[length]])), (narrowest) => narrowest * (size.width === 667 ? inWords : inLine) + 1);
+    await even(`the room at ${size.width}`, MATCH_LENGTHS.map((length) => chipName(it[MATCH_LENGTH_TITLE[length]])), (narrowest) => narrowest * (size.width === 667 ? brief : whole) + 1);
   }
 });
 

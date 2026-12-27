@@ -18,9 +18,8 @@ import { TableTrack } from "@/components/rooms/TableTrack";
 import type { LocalMode, TableSetup } from "@/components/rooms/useTableSetup";
 import { useAuth } from "@/context/AuthContext";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { MATCH_LENGTHS } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
+import { MATCH_LENGTH_START, matchLengthDetail, matchLengthOptions } from "@/lib/matchLengthLabel";
 
 /**
  * Setting a table on this phone, inside its card. Home draws it while the camera is on its way (`flight`),
@@ -54,10 +53,6 @@ export function TableRoom({
   const { user } = useAuth();
   const count = setup.players.length;
   const id = quickModeOf(count, setup.gameMode);
-  const formats = MATCH_LENGTHS.map((length) => {
-    const label = t(MATCH_LENGTH_TITLE[length]);
-    return { value: length, label, a11yLabel: t("lobby.formatA11yLabel", { format: label, detail: matchLengthDetail(length, count, t) }) };
-  });
 
   return (
     <RoomStage
@@ -67,7 +62,7 @@ export function TableRoom({
       titleWas={t(HOME_MODES[mode].title)}
       flight={flight}
       was={was}
-      action={{ text: t("lobby.start"), short: t("lobby.startShort"), disabled: !ready, feedback: success ? "success" : "light", onPress: onStart }}
+      action={{ text: t(MATCH_LENGTH_START[setup.matchLength]), disabled: !ready, feedback: success ? "success" : "light", onPress: onStart }}
       crossed
       onBack={onBack}
     >
@@ -76,7 +71,7 @@ export function TableRoom({
           <TableTrack value={id} onChange={(next) => setup.setTable(QUICK_MODES[next])} width={table.w} height={table.h} k={k} />
         </Arriving>
         <Arriving beat="row1" x={format.x} y={format.y}>
-          <Track options={formats} value={setup.matchLength} onChange={setup.setMatchLength} width={format.w} height={format.h} k={k} a11yLabel={t("lobby.formatLabel")} />
+          <Track byLabel options={matchLengthOptions(count, t)} value={setup.matchLength} onChange={setup.setMatchLength} width={format.w} height={format.h} k={k} a11yLabel={t("lobby.formatLabel")} />
         </Arriving>
       </View>
       <Seats
