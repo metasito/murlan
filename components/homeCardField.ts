@@ -75,6 +75,17 @@ const DIM = [0, 0.08, 0.18, 0.28] as const;
 /** Upright, where that strip is above the card in front. */
 const SIDE = [0, 0.255, 0.23, 0.205] as const;
 const BEHIND = DIM.length - 1;
+/** On a strip wider than an object needs it moves over no further back than this, which its own panel is as wide as. */
+export const SIDE_LEAST = 0.19;
+/** What a card with its object `side` over shows of its face, in card widths, and what of that the object can fill. */
+export const faceShown = (side: number) => {
+  "worklet";
+  return 0.92 - 2 * Math.max(SIDE_LEAST, side);
+};
+export const objectRoom = (side: number) => {
+  "worklet";
+  return faceShown(side) - 0.135;
+};
 /** What of a card's width its strip and twice that way over come to: its object stands in the middle of the strip. */
 const STRIP_AND_SIDES = 0.93;
 /** No name's line is wider than this, in its own font size: so much a letter, and some over for a short word of wide ones. */
@@ -143,7 +154,7 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
         rx: 0,
         ry: turns[i],
         rz: 0,
-        side: i === 0 ? 0 : (STRIP_AND_SIDES - step / (w * scale)) / 2,
+        side: i === 0 ? 0 : Math.max(SIDE_LEAST, (STRIP_AND_SIDES - step / (w * scale)) / 2),
       })),
       arc: { x: -w * 0.62, y: w * 0.1, ry: 58 },
       front: { x: cx - w / 2, y: cy - (w * CARD_TALL) / 2, w, h: w * CARD_TALL },
