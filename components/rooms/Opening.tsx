@@ -14,17 +14,16 @@ const DEEP = 0.16;
 /** It opens this far past the window, whose corners are then clear of its round ones. */
 const PAST = 1.12;
 const CORNER = 34;
-/** It opens upright, as the card is, and widens into the window's shape. */
-const UPRIGHT = 0.7;
+/** It opens sideways, as tall as the card's picture, in shares of the window's height. */
+const TALL = 0.8;
 
-/** The inside of the front card, opening in the card itself until it is all there is: nothing of it is ever seen through anything. */
+/** The inside of the front card, opening sideways in the card itself until it is all there is: nothing of it is ever seen through anything. */
 export function Opening({ mode, flight }: { mode: HomeMode; flight: Flight }) {
   const { width, height } = useOrientedWindow();
   const { x, y } = homeLayout({ width, height }, useSafeAreaInsets()).cards.places[0];
   const size = (e: number) => {
     "worklet";
-    const upright = Math.min(width, height * UPRIGHT) / width;
-    return { by: Math.max(1e-3, e * PAST * mix(upright, 1, e)), down: Math.max(1e-3, e * PAST) };
+    return { by: Math.max(1e-3, e * PAST), down: mix(TALL, PAST, e) };
   };
   const place = (e: number) => {
     "worklet";

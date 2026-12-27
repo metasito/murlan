@@ -54,7 +54,7 @@ const OUT: Record<Beat, Span> = {
   room: [40, 220, "inOutSoft"],
   title: [0, 360, "inOut"],
   action: [0, 240, "inOut"],
-  seat0: [0, 400, "inOut"],
+  seat0: [0, 150, "inOutSoft"],
   seat1: [30, 380, "out"],
   seat2: [0, 300, "out"],
   seat3: [0, 270, "out"],
