@@ -14,6 +14,7 @@ import { BombFlash } from '@/components/table/bombFlash';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import type { Combination } from '@/lib/game/gameEngine';
 import { setScreenShakeEnabled } from '@/lib/screenShake';
+import { setReduceFlashes } from '@/lib/accessibility';
 import { BombFx } from '@/lib/theme';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import { setMotion } from './harness/env';
@@ -156,6 +157,14 @@ describe('a landing on the cloth', () => {
     await setMotion('on');
     await r.rerender(flash);
     expect(await lands(2 * BombFx.flashGapMs)).toBe(0);
+    // Apart from motion: full animation with flashes reduced still never flashes.
+    await setMotion('off');
+    await act(async () => setReduceFlashes(true));
+    await r.rerender(flash);
+    expect(await lands(2 * BombFx.flashGapMs)).toBe(0);
+    await act(async () => setReduceFlashes(false));
+    await r.rerender(flash);
+    expect(await lands(2 * BombFx.flashGapMs)).toBeGreaterThan(0.5);
     await r.unmount();
   });
 });

@@ -56,7 +56,7 @@ function SuitMarks({ k }: { k: number }) {
 /** One knock of the table, on the key that turns it on. */
 const KNOCK = [5, -3, 0];
 
-function ShakeKey({ k, style }: { k: number; style: object }) {
+function ShakeKey({ k, style, stacked }: { k: number; style: object; stacked?: boolean }) {
   const { t } = useTranslation();
   const { screenShake, setScreenShake } = useSettings();
   const reduceMotion = usePrefersReducedMotion();
@@ -75,6 +75,7 @@ function ShakeKey({ k, style }: { k: number; style: object }) {
           if (on && !reduceMotion) knock.set(withSequence(...KNOCK.map((x) => withTiming(x, { duration: Motion.duration.flash }))));
         }}
         k={k}
+        stacked={stacked}
       />
     </Animated.View>
   );
@@ -96,28 +97,29 @@ async function handleLocale(setLocale: (next: Locale) => Promise<void>, next: Lo
 export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
   const { notifyError } = useNotification();
-  const { motion, setMotion, fourColourSuits, setFourColourSuits } = useSettings();
+  const { motion, setMotion, fourColourSuits, setFourColourSuits, reduceFlashes, setReduceFlashes } = useSettings();
   const { sounds, music, vibration } = useSound();
   const text = Math.max(1, useFontScale());
   const track = TRACK_H * k * text;
   const clock = CLOCK_H * k * text;
   const box = [styles.box, { minHeight: SWITCH.least * text, maxHeight: SWITCH.most * k * text }];
-  /** Lying and with two of them, each switch stands beside a track of the other side, as low as it. */
-  const paired = lying && !vibration;
+  /** Lying down, the switches stand two abreast under the volumes: four of them in one column outgrow a short page. */
+  const cell = [styles.cell, { minHeight: SWITCH.least * text }];
   const nameH = Math.max(NAME.least, NAME.least * k) * NAME.leading * text + Spacing.xs;
-  const under = { marginTop: paired ? nameH : 0 };
   const together = 3 * nameH + 2 * track + clock + 2 * APART;
-  const beside = (h: number) => (paired ? [under, { height: h }] : box);
   const switches = (
     <>
       {vibration && (
-        <View style={box}>
-          <SwitchKey icon="phone-portrait-outline" {...vibration} k={k} />
+        <View style={lying ? cell : box}>
+          <SwitchKey icon="phone-portrait-outline" {...vibration} k={k} stacked={lying} />
         </View>
       )}
-      <ShakeKey k={k} style={beside(clock)} />
-      <View style={beside(track)}>
-        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k)} />} />
+      <ShakeKey k={k} style={lying ? cell : box} stacked={lying} />
+      <View style={lying ? cell : box}>
+        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k)} />} stacked={lying} />
+      </View>
+      <View style={lying ? cell : box}>
+        <SwitchKey icon="eye-off-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} k={k} stacked={lying} />
       </View>
     </>
   );
@@ -139,7 +141,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
           <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={k} />
           <Volume icon="musical-notes-outline" {...music} k={k} />
         </View>
-        {paired ? switches : <View style={styles.switches}>{switches}</View>}
+        {lying ? <View style={styles.grid}>{switches}</View> : <View style={styles.switches}>{switches}</View>}
       </View>
     </View>
   );
@@ -152,6 +154,8 @@ const styles = StyleSheet.create({
   side: { flex: 1, gap: Spacing.sm, justifyContent: "space-between" },
   volumes: { flexDirection: "row", gap: Spacing.cosy },
   switches: { flexGrow: 1, gap: Spacing.cosy, justifyContent: "flex-end" },
+  grid: { flexGrow: 1, flexDirection: "row", flexWrap: "wrap", gap: Spacing.cosy, alignContent: "stretch" },
+  cell: { flexBasis: "47%", flexGrow: 1 },
   box: { flexGrow: 1 },
   marks: { alignItems: "center", justifyContent: "center" },
 });

@@ -25,6 +25,7 @@ import type { RowFigures } from "./matchBoard";
 import { Gradient } from "@/components/parts/Gradient";
 import Svg, { Path } from "react-native-svg";
 import { TableText } from "./TableText";
+import { TeamRing } from "@/components/TeamMark";
 import {
   Colors,
   Enamel,
@@ -33,7 +34,6 @@ import {
   motionMs,
   Opacity,
   TableLook,
-  TeamColor,
   TEAM_RING,
   type Team,
   withAlpha,
@@ -373,7 +373,7 @@ function StandingRowView({
       <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u) }]}>{place}</TableText>
       {seated.map((who, i) => (
         <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2, marginLeft: i > 0 ? -(PX.tuck + PX.between) * u : 0 }}>
-          {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
+          {team && <TeamRing team={team} size={face} stroke={TEAM_RING * u} />}
         </Figure>
       ))}
       <TableText numberOfLines={1} style={[styles.name, ink, { marginLeft: (PX.toName - PX.between) * u, fontSize: tableFontSize(rowNameSize(rowNameNeed(name, locale, PixelRatio.getFontScale()), rowNameRoom(seated.length, gains, openW)), u) }]}>

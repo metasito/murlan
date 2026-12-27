@@ -27,7 +27,8 @@ import { useTranslation } from "@/lib/i18n";
 import { onePlane } from "@/lib/onePlane";
 import { useOwnedValue } from "@/lib/motion";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
-import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { Enamel, Font, Motion, Spacing, TOUCH_TARGET_MIN, type Team, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { TeamDot } from "@/components/TeamMark";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
@@ -225,7 +226,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom(box)) / 2, width: nameRoom(box), alignItems: "center" }}>
         <View style={styles.named}>
-          {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
+          {team && <TeamDot team={team} size={dot} />}
           <PortraitName name={called} room={nameRoom(box) - 2 * dot} k={box.nameSize / UNDER_FRAME.name} />
         </View>
       </View>
@@ -277,7 +278,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
             onPersonality(next.id);
           }}
           disabled={leaving}
-          accessibilityLabel={t("lobby.difficultyA11yLabel", { name: player.name, difficulty: level ?? "" })}
+          accessibilityLabel={[t("lobby.difficultyA11yLabel", { name: player.name, difficulty: level ?? "" }), team && t("lobby.team", { team })].filter(Boolean).join(". ")}
           {...a11yState({ role: "button", disabled: leaving })}
           style={[styles.bot, size]}
         >
@@ -285,7 +286,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
           {under}
         </Pressable>
       ) : (
-        <View style={size} {...a11yGroup(called)}>
+        <View style={size} {...a11yGroup([called, team && t("lobby.team", { team })].filter(Boolean).join(". "))}>
           {portrait}
           <View style={StyleSheet.absoluteFill} {...a11yHidden()}>{under}</View>
         </View>

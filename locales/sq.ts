@@ -240,6 +240,8 @@ export const sq: Record<keyof typeof en, string> = {
   "settings.hapticsA11yHint": "Aktivizo ose çaktivizo reagimin haptik",
   "settings.screenShakeA11yLabel": "Dridhja e ekranit",
   "settings.screenShakeA11yHint": "Aktivizo ose çaktivizo dridhjen e tavolinës",
+  "settings.reduceFlashes": "Pakëso shkëlqimet",
+  "settings.reduceFlashesA11yHint": "Aktivizo ose çaktivizo pakësimin e shkëlqimeve",
   "settings.language": "Gjuha",
   "settings.reportBug": "Raporto një problem",
   "settings.reportBugA11yHint": "Na trego se diçka nuk shkon në lojë",
@@ -566,6 +568,7 @@ export const sq: Record<keyof typeof en, string> = {
   "offlineGame.saveDiscardedTitle": "Ndeshja e ruajtur nuk u rikthye",
   "offlineGame.saveDiscardedBody": "Pas një përditësimi, ndeshja offline e papërfunduar nuk mund të vazhdohet.",
   "offlineGame.resumeUnavailableBody": "Ndeshja jote offline e papërfunduar nuk është më e disponueshme.",
+  "offlineGame.saveNewerBody": "Ndeshja e ruajtur është krijuar nga një version më i ri i Murlanit. Përditëso aplikacionin për ta vazhduar – ndërkohë ruhet e sigurt.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Po rilidhet…",

@@ -563,8 +563,12 @@ export const Layer = {
 // avatar discs — and React Native scales `fontSize` by the OS text setting
 // (up to ~3.1x on iOS) while leaving `width`, `height` and `lineHeight` alone.
 // Capping degrades; `allowFontScaling={false}` would refuse. The menus scroll
-// and stay fully scalable.
-export const TABLE_FONT_SCALE_MAX = 1.2;
+// and stay fully scalable. 1.3 is the most the fixed boxes hold — 1.5 was
+// tried and the e2e clipped-glyph check, which measures the table at exactly
+// this cap, found words cut by their boxes. Capped lines shrink to fit their
+// width rather than split a word, and `TableText` grows the line box with
+// the letters so lines never sit on each other.
+export const TABLE_FONT_SCALE_MAX = 1.3;
 
 /** How far capped words may shrink to fit their box before they are cut: a word is never split across lines, so the size gives first. */
 export const TEXT_FIT_MIN_SCALE = 0.6;

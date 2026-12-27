@@ -17,6 +17,7 @@ import { atRest } from "./helpers/settle";
 
 import { HAND_CARDS, TABLE } from "./helpers/selectors.ts";
 import { it as copy } from "../../locales/it";
+import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens";
 
 // ── A11Y-02 ──────────────────────────────────────────────────────────────────
 
@@ -106,7 +107,7 @@ test("the exchange leaves reachable exactly the cards the rules allow", async ({
 // that the cap is declared; whether the cap is *enough* is a question about
 // glyph metrics inside a card that clips (CardView styles.card is
 // `overflow: hidden`), which only a real text engine can answer.
-const TABLE_FONT_SCALE_MAX = 1.2;
+
 // What iOS goes up to with no cap at all — the state the prop exists to refuse.
 const IOS_MAX_TEXT_SCALE = 3.1;
 /** The pass key's label, the widest a key reads in Italian. */

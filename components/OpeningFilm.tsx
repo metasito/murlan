@@ -9,7 +9,7 @@ import { FIRST_UNDER_HAT, GLOW_CUT, HAT, LETTERS, PLATE, SEAT, SHEET, SUIT_CUTS,
 import { HAT_LANDS, HAT_ORIGIN, hatAt, letterAt, lightAt, logoAt, plateAt, roomAt, SHORT, suitAt, WHOLE, type Cut, type Flying } from "@/components/openingMotion";
 import { FINISHED, openingPlace } from "@/components/openingPlace";
 import { Wordmark } from "@/components/Wordmark";
-import { usePrefersReducedMotion } from "@/lib/accessibility";
+import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { Menu } from "@/lib/theme";
@@ -182,6 +182,7 @@ export function OpeningFilm({
 }) {
   const { width: vw, height: vh } = useOrientedWindow();
   const reduceMotion = usePrefersReducedMotion();
+  const reduceFlashes = useReduceFlashes();
   const cut = whole ? WHOLE : SHORT;
   const [begun, setBegun] = useState(false);
   const [logoIn, setLogoIn] = useState(false);
@@ -219,7 +220,7 @@ export function OpeningFilm({
   const dark = useAnimatedStyle(() => ({ opacity: lightAt(t.get(), cut.from).dark }));
   const flash = useAnimatedStyle(() => {
     const light = lightAt(t.get(), cut.from);
-    return { opacity: light.flash, transform: [...evenly(light.spread)] };
+    return { opacity: reduceFlashes ? 0 : light.flash, transform: [...evenly(light.spread)] };
   });
   const flight = useAnimatedStyle(() => {
     const { home, turn, dip } = logoAt(flies ? t.get() : Math.min(t.get(), cut.reveal), cut.reveal);

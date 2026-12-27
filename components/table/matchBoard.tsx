@@ -15,8 +15,9 @@ import { Room, warmInsides } from "@/components/parts/Room";
 import { roomPose } from "@/components/table/arrivalModel";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
+import { TeamRing } from "@/components/TeamMark";
 import { MedalFace, medalPicture } from "./medal";
-import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TeamColor, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
@@ -374,7 +375,7 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
       <View style={[styles.faces, { gap: (px.between / 2) * u }]}>
         {seated.map((who, i) => (
           <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2 }}>
-            {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
+            {team && <TeamRing team={team} size={face} stroke={TEAM_RING * u} />}
           </Figure>
         ))}
       </View>
