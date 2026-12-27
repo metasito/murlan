@@ -276,10 +276,25 @@ test("a match keeps every hand whole through a lost link, a page loaded again an
         })(),
         (async () => {
           await pickUpFrom(stays, 1, 200, -120);
-          // Let go before the new page listens: react-native-web warns of a release whose press it never saw.
-          await stays.reload({ waitUntil: "commit" });
-          await stays.mouse.up();
+          // Let go after the old page is gone and before the new one listens: react-native-web
+          // warns of a release whose press it never saw, and a cached bundle can be listening
+          // by the time a plain reload commits. Holding the new page's scripts puts the
+          // release in between, every time; routing also turns the HTTP cache off, so no
+          // script slips past the hold from there.
+          let letScriptsGo!: () => void;
+          const scriptsHeld = new Promise<void>((resolve) => (letScriptsGo = resolve));
+          await stays.route("**/*", async (route) => {
+            if (route.request().resourceType() === "script") await scriptsHeld;
+            await route.continue();
+          });
+          try {
+            await stays.reload({ waitUntil: "commit" });
+            await stays.mouse.up();
+          } finally {
+            letScriptsGo();
+          }
           await stays.getByTestId("game-table").waitFor({ timeout: 30_000 });
+          await stays.unrouteAll();
           await expect.poll(() => names(stays).then((n) => n.toSorted()), { message: "the hand it had, after the page was loaded again", timeout: 15_000 }).toEqual(theirs.toSorted());
         })(),
       ]);
