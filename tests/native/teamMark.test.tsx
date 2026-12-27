@@ -6,6 +6,8 @@ import { render } from "@testing-library/react-native";
 import { TeamDot, TeamRing } from "@/components/TeamMark";
 import { TeamColor } from "@/lib/theme";
 
+const HIDDEN = { includeHiddenElements: true };
+
 describe("a team's mark", () => {
   it("team A is a gold disc and team B a pewter diamond, and who carries it says its team", async () => {
     const view = await render(
@@ -14,8 +16,8 @@ describe("a team's mark", () => {
         <TeamDot team="B" size={10} />
       </>
     );
-    const a = view.getByTestId("team-mark-A");
-    const b = view.getByTestId("team-mark-B");
+    const a = view.getByTestId("team-mark-A", HIDDEN);
+    const b = view.getByTestId("team-mark-B", HIDDEN);
     expect(StyleSheet.flatten(a.props.style)).toMatchObject({
       width: 10,
       borderRadius: 5,
@@ -39,8 +41,8 @@ describe("a team's mark", () => {
         <TeamRing team="B" size={40} stroke={2} />
       </>
     );
-    expect(view.getByTestId("team-mark-A")).toBeTruthy();
-    expect(view.getByTestId("team-mark-B")).toBeTruthy();
+    expect(view.getByTestId("team-mark-A", HIDDEN)).toBeTruthy();
+    expect(view.getByTestId("team-mark-B", HIDDEN)).toBeTruthy();
     await view.unmount();
   });
 });
