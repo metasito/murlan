@@ -180,13 +180,30 @@ export function guessProblems(files, timings, fork = false) {
  * in a run cannot red a change that touched no spec; this run's measurement for one it added or
  * changed, or one main has never measured. A slowdown a pull request causes through a helper or app
  * code, under specs it left alone, is priced at main's numbers and shows only once main measures it.
+ *
+ * A changed spec's measurement is read against the run that took it, not raw: the specs left alone
+ * say how much slower this run ran than main's prices, in total, and that share of a changed spec's
+ * measurement is the run's, not the change's. Raw, a pull request into a branch main has not measured
+ * — the redesign, whose push runs ci.yml does not start — is charged the whole distance between that
+ * branch and main for every spec it touches, however little it changed them. A run faster than
+ * main's prices discounts nothing: a lucky runner is not evidence a heavier spec got lighter.
  * @param {Record<string, number>} stable main's prices: the committed file under main's medians
  * @param {Record<string, number>} measured this run's
  * @param {string[]} changed specs the pull request added or changed
  * @returns {Record<string, number>}
  */
 export function judgedPrices(stable, measured, changed) {
-  return resolveTimings(measured, stable, Object.fromEntries(changed.filter((f) => f in measured).map((f) => [f, measured[f]])));
+  const mine = new Set(changed);
+  const alone = Object.keys(stable).filter((f) => !mine.has(f) && f in measured && stable[f] > 0);
+  const runShare = Math.max(
+    1,
+    alone.reduce((sum, f) => sum + measured[f], 0) / Math.max(1, alone.reduce((sum, f) => sum + stable[f], 0))
+  );
+  return resolveTimings(
+    measured,
+    stable,
+    Object.fromEntries(changed.filter((f) => f in measured).map((f) => [f, Math.round((measured[f] / runShare) * 10) / 10]))
+  );
 }
 
 /**
