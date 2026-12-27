@@ -119,7 +119,7 @@ function OpeningStageView() {
         <View style={[styles.whole, styles.night]}>
           {STANDING && (
             <Animated.View style={[{ position: "absolute", ...wordBox(size) }, still]}>
-              <Image testID="opening-word" source={WORD} resizeMode="stretch" style={styles.whole} />
+              <Image testID="opening-word" source={WORD} resizeMode="stretch" fadeDuration={0} style={styles.whole} />
             </Animated.View>
           )}
         </View>

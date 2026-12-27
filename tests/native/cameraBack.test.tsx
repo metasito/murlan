@@ -50,3 +50,17 @@ it('opens the room when nobody asks to go back', async () => {
   await pass(CAMERA_MS.in + 200);
   expect(mockPush).toHaveBeenCalledWith('/(online)/quickmatch');
 });
+
+it('opens one screen however often it is asked while home is in front, and another once home is back', async () => {
+  const camera = await renderHook(({ focused }: { focused: boolean }) => useCamera(focused, false, () => {}), { initialProps: { focused: true } });
+  await act(async () => {
+    camera.result.current.enter('online');
+    camera.result.current.enter('online');
+    camera.result.current.open(() => mockPush('/rules'));
+  });
+  expect(mockPush.mock.calls).toEqual([['/(online)/quickmatch']]);
+  await camera.rerender({ focused: false });
+  await camera.rerender({ focused: true });
+  await act(async () => camera.result.current.open(() => mockPush('/rules')));
+  expect(mockPush).toHaveBeenLastCalledWith('/rules');
+});

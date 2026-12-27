@@ -1,11 +1,13 @@
 import React, { type ReactNode } from "react";
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated from "react-native-reanimated";
 import { SlabKey } from "@/components/parts/Slab";
+import { InsideFades, SLAB_FADE_H } from "@/components/BackdropFade";
 import { tableScale } from "@/components/cardFaceModel";
 import { pastPhone } from "@/components/seatLayout";
 import { useLanding } from "@/components/sheetMotion";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { Enamel, IconSize, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
@@ -75,6 +77,32 @@ export function DialogCard({ title, titleLines, close, lead, face, style, k = 1,
   );
 }
 
+/** What a dialog says and asks for, above its keys: it gives up what large text or the keyboard takes and scrolls, so the keys stay in reach. */
+export function DialogBody({ children }: { children: ReactNode }) {
+  const { hasMore, hasPast, scroller } = useMoreBelow(SLAB_FADE_H);
+  return (
+    <View style={styles.body}>
+      <ScrollView contentContainerStyle={styles.bodyWithin} keyboardShouldPersistTaps="handled" {...scroller}>
+        {children}
+      </ScrollView>
+      <InsideFades hasPast={hasPast} hasMore={hasMore} />
+    </View>
+  );
+}
+
+/** People in a dialog, side by side: they scroll where there are more than its width takes. */
+export function DialogRow({ style, contentStyle, children }: { style?: StyleProp<ViewStyle>; contentStyle: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { hasMore, hasPast, scroller } = useMoreBelow(SLAB_FADE_H, { sideways: true });
+  return (
+    <View style={style}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={contentStyle} {...scroller}>
+        {children}
+      </ScrollView>
+      <InsideFades hasPast={hasPast} hasMore={hasMore} sideways />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     width: "100%",
@@ -86,7 +114,9 @@ const styles = StyleSheet.create({
   },
   faced: { flexDirection: "row", alignItems: "center", gap: Spacing.roomy, maxWidth: CARD_MAX_W + FACE_W },
   says: { flexShrink: 1, minHeight: 0, gap: Spacing.cosy },
-  beside: { flex: 1 },
+  beside: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
+  body: { flexShrink: 1, minHeight: 0 },
+  bodyWithin: { gap: Spacing.cosy },
   titleRow: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   titleRowClosable: { minHeight: TOUCH_TARGET_MIN, marginTop: -Spacing.sm, marginRight: -Spacing.sm },
   title: { ...Type.heading, flex: 1 },

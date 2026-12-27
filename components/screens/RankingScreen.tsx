@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { AppModal } from "@/components/AppModal";
 import { Avatar } from "@/components/Avatar";
-import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
+import { DialogBody, DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
 import { nameSet, nameFits, nameWidth } from "@/components/nameFit";
@@ -132,8 +132,10 @@ function WhatCounts({ me }: { me: RatingDto }) {
       <AppModal visible={asked} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("ladder.whatCountsTitle")}>
         <View style={dialogBackdrop} pointerEvents="box-none">
           <DialogCard title={t("ladder.whatCountsTitle")} close={{ label: t("common.close"), onPress: close }}>
-            <Text style={styles.strong}>{`${season}. ${rounds}.`}</Text>
-            <Text style={styles.body}>{t("ladder.rankedOnlyNote", { playOnline: t("quickmatch.title"), mode2v2: t("quickmatch.mode2v2Label") })}</Text>
+            <DialogBody>
+              <Text style={styles.strong}>{`${season}. ${rounds}.`}</Text>
+              <Text style={styles.body}>{t("ladder.rankedOnlyNote", { playOnline: t("quickmatch.title"), mode2v2: t("quickmatch.mode2v2Label") })}</Text>
+            </DialogBody>
           </DialogCard>
         </View>
       </AppModal>

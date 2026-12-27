@@ -93,7 +93,8 @@
         }
       ],
       "./modules/murlan-diagnostics/app.plugin.js",
-      "./plugins/withSwiftUIFilters.js"
+      "./plugins/withSwiftUIFilters.js",
+      "./plugins/withGameCategory.js"
     ],
     "experiments": {
       "typedRoutes": true,

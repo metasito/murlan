@@ -92,6 +92,21 @@ describe('a quickmatch request', () => {
     await act(async () => view.unmount());
   });
 
+  it('is not called off by the second of two quick taps on its own key, and is by a later one', async () => {
+    const view = await mount();
+    socket().answering = { ok: true };
+    await pickOneVsOne();
+    const cancel = () => act(async () => void fireEvent.press(screen.getByRole('button', { name: en['common.cancel'] })));
+    await cancel();
+    expect(searching()).toBe(true);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(400);
+    });
+    await cancel();
+    expect(searching()).toBe(false);
+    await act(async () => view.unmount());
+  });
+
   it('that the server heard keeps searching', async () => {
     const view = await mount();
     socket().answering = { ok: true };

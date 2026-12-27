@@ -105,7 +105,7 @@ describe('an invite the player has already accepted', () => {
     const r = await mount({ connected: false });
     await accept(r);
 
-    expect(screen.getByText('Joining the table…')).toBeTruthy();
+    expect(await screen.findByText('Joining the table…')).toBeTruthy();
 
     await r.unmount();
   });

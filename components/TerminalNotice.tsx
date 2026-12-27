@@ -1,5 +1,6 @@
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { BackdropFade, SLAB_FADE_H } from "@/components/BackdropFade";
 import type { Mood } from "@/components/parts/Eyes";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { JESTER } from "@/components/parts/figureModel";
@@ -8,6 +9,7 @@ import { Room } from "@/components/parts/Room";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { MenuButton } from "@/components/MenuButton";
 import { NEUTRAL_ROOM } from "@/components/roomMode";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
 type NoticeAction = {
@@ -42,6 +44,7 @@ export function TerminalNotice({
   secondary?: NoticeAction;
 }) {
   const { width, height } = useOrientedWindow();
+  const { hasMore, scroller } = useMoreBelow(SLAB_FADE_H, { head: false });
   const lying = width > height;
   const words = lying && styles.wordsBeside;
   return (
@@ -51,6 +54,7 @@ export function TerminalNotice({
       contentContainerStyle={styles.scroll}
       accessibilityViewIsModal
       accessibilityRole="alert"
+      {...scroller}
     >
       <View style={[styles.content, lying && styles.contentLying]}>
         <Portrait name={JESTER} mood={mood} w={Math.min(FACE.w, (height * (lying ? FACE.beside : FACE.over)) / FRAME_TALL)} />
@@ -82,12 +86,14 @@ export function TerminalNotice({
         </View>
       </View>
     </ScrollView>
+    {hasMore && <BackdropFade testID="more-below" style={styles.moreBelow} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, width: "100%" },
+  moreBelow: { position: "absolute", left: 0, right: 0, bottom: 0, height: SLAB_FADE_H },
   scroll: {
     flexGrow: 1,
     alignItems: "center",

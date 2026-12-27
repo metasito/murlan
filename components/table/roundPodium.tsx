@@ -5,7 +5,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { stampedWord } from "@/components/impact";
 import { botDifficultyOf, type Figure } from "@/components/parts/figureModel";
-import { FRAME_TALL, framePictures } from "@/components/parts/Frame";
+import { FRAME_TALL } from "@/components/parts/Frame";
 import { Portrait, portraitPictures } from "@/components/parts/Portrait";
 import { OPPONENT_SIDES, SEAT_AWAY, type FlyDirection, type OpponentSide } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
@@ -30,9 +30,9 @@ import { boxStyle } from "@/components/boxStyle";
 import { Slab } from "@/components/parts/Slab";
 import { evenly } from "@/lib/evenly";
 
-/** What a podium of `seats` is drawn from, fetched while the last cards are still being played. */
-export function warmPodium(seats: number): void {
-  fetchPictures([...framePictures(), ...portraitPictures(), ...medalPictures(seats)]);
+/** What a podium of `seats` is drawn from, fetched while the last cards are still being played: by the widest frame it can have on a table with furniture this large. */
+export function warmPodium(seats: number, furniture: number, density: number): void {
+  fetchPictures([...portraitPictures(PODIUM.frame * PODIUM.lead * furniture, density), ...medalPictures(seats)]);
 }
 
 type Middle = { x: number; y: number; w: number };

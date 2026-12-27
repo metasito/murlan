@@ -256,21 +256,22 @@ describe("hard tier: leading", () => {
     assert.equal(ids(botChoosePlay(view("gent", hand), KEEP)), "6_clubs,6_hearts");
   });
 
-  test("with only 2s safe to lead it sheds them as a set and keeps the bomb", () => {
+  test("with only its 2s clear of a known card it leads low and keeps them", () => {
     const hand = [
       c("2", "hearts"), c("2", "diamonds"), c("2", "clubs"), c("2", "spades"),
       c("3", "clubs"), c("5", "diamonds"), c("8", "hearts"),
     ];
     const choice = botChoosePlay(view("gent", hand, { knownOpponentCards: [c("K", "spades")] }), KEEP);
-    assert.equal(ids(choice), "2_clubs,2_diamonds,2_hearts");
+    assert.equal(ids(choice), "3_clubs");
   });
-  test("with only a royal straight safe to lead, it leads the royal", () => {
+
+  test("with only a royal straight clear of a known card it leads low and keeps the royal", () => {
     const hand = [
       c("3", "hearts"), c("4", "hearts"), c("5", "hearts"), c("6", "hearts"), c("7", "hearts"),
       c("9", "clubs"), c("10", "clubs"), c("J", "diamonds"), c("Q", "spades"),
     ];
     const choice = botChoosePlay(view("gent", hand, { knownOpponentCards: [c("K", "spades")] }), KEEP);
-    assert.equal(ids(choice), "3_hearts,4_hearts,5_hearts,6_hearts,7_hearts");
+    assert.equal(ids(choice), "9_clubs");
   });
 });
 

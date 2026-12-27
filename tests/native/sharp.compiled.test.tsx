@@ -8,12 +8,14 @@ import { useBrought } from "@/lib/sharp";
 
 const SMALL = { name: "small", picture: () => 1 };
 const SHARP = { name: "sharp", picture: () => 2 };
+const LATE = { name: "sharp", picture: () => 4 };
 const NEVER = { name: "never", picture: () => 3 };
 
 function Drawn({ sharp }: { sharp: typeof SMALL }) {
   return <Text testID="drawn">{useBrought(sharp, SMALL).name}</Text>;
 }
 
+const NONE = window.Image;
 let decoded: Record<string, { come: () => void; fail: () => void }>;
 beforeEach(() => {
   decoded = {};
@@ -32,7 +34,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   jest.restoreAllMocks();
-  for (const own of ["Image", "innerWidth", "innerHeight"]) Reflect.deleteProperty(window, own);
+  window.Image = NONE;
+  for (const own of ["innerWidth", "innerHeight"]) Reflect.deleteProperty(window, own);
 });
 
 test("the sharp copy is drawn once it has come, and at once from then on", async () => {
@@ -49,4 +52,14 @@ test("one that cannot be had leaves the small one standing", async () => {
   await render(<Drawn sharp={NEVER} />);
   await act(async () => decoded["3"].fail());
   expect(screen.getByTestId("drawn")).toHaveTextContent("small");
+});
+
+test("one that failed is asked for again", async () => {
+  jest.useFakeTimers();
+  await render(<Drawn sharp={LATE} />);
+  await act(async () => decoded["4"].fail());
+  await act(async () => void jest.advanceTimersByTime(1500));
+  await act(async () => decoded["4"].come());
+  jest.useRealTimers();
+  expect(screen.getByTestId("drawn")).toHaveTextContent("sharp");
 });

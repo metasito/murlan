@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { MenuButton } from "@/components/MenuButton";
-import { DialogCard, dialogBackdrop, useDialogScale } from "@/components/DialogCard";
+import { DialogBody, DialogCard, dialogBackdrop, useDialogScale } from "@/components/DialogCard";
 import { byTestId, restoreFocus } from "@/lib/focus";
 import { FontSize, Spacing, Type } from "@/lib/theme";
 
@@ -78,7 +78,9 @@ export function ConfirmDialog({
       {request && (
         <View style={styles.backdrop} pointerEvents="box-none">
           <DialogCard title={request.title} face={request.face} k={k}>
-            <Text style={[styles.body, k !== 1 && { fontSize: FontSize.md * k, lineHeight: BODY_LINE_H * k }]}>{request.body}</Text>
+            <DialogBody>
+              <Text style={[styles.body, k !== 1 && { fontSize: FontSize.md * k, lineHeight: BODY_LINE_H * k }]}>{request.body}</Text>
+            </DialogBody>
             {request.alternative && <View style={styles.apart}>{accept}</View>}
             <View style={[styles.actions, request.alternative ? styles.wrapping : styles.apart]}>
               {request.cancelLabel !== undefined && (
