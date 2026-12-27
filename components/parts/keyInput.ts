@@ -1,5 +1,6 @@
 // What a mouse over a key and the keyboard on it look like, in CSS: a state the browser already knows
-// costs no render, and nothing while it is off. The table's cards have their own (components/table/inputStyles.ts).
+// costs no render, and nothing while it is off. The ring is every control's: with no weight, so a field and the
+// table's cards (components/table/inputStyles.ts) draw their own over it.
 import type { ViewProps } from "react-native";
 import { byTestId } from "@/lib/focus";
 import { CHANNELS } from "@/lib/harnessChannels";
@@ -12,7 +13,8 @@ const RESTED_ON = [`${byTestId("control-rail-layer")} *`, byTestId("score-pill")
 const KEY = `[${CHANNELS.key}]:not([aria-disabled="true"])${RESTED_ON.map((resting) => `:not(${resting})`).join("")}`;
 
 const CSS = `
-[${CHANNELS.key}]:focus-visible { outline: ${RING_W}px solid ${Colors.goldLit}; outline-offset: ${RING_W}px; }
+:where(html[data-by-key] :focus-visible) { outline: ${RING_W}px solid ${Colors.goldLit}; outline-offset: ${RING_W}px; }
+[${CHANNELS.key}], ${byTestId("card-box")}, ${byTestId("card-box-back")} { -webkit-user-select: none; user-select: none; }
 @media (hover: hover) and (pointer: fine) { ${KEY}:hover { filter: brightness(${HOVER_BRIGHTNESS}); } }
 ${/* A browser fills a field in and tells the page only once it is touched. */ ""}input:autofill ~ ${byTestId("field-label")} { transform: none !important; }
 ${/* Its own ground is not to be overridden, only cut to the letters, which are filled over it. */ ""}input:autofill { -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: ${Colors.text}; caret-color: ${Colors.text}; }`;
