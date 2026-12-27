@@ -55,10 +55,14 @@ function hasZeroScale(node: TestInstance | null): boolean {
  *  not merely present. Throws if it's missing; fails the test if it's hidden
  *  or scaled to zero. */
 export function getVisibleText(scope: TextScope, matcher: string | RegExp): TestInstance {
-  const node = scope.getByText(matcher, { includeHiddenElements: true });
+  return expectVisible(scope.getByText(matcher, { includeHiddenElements: true }), matcher);
+}
+
+/** The same of a node already found, for words that a live region says beside the drawn ones. */
+export function expectVisible(node: TestInstance, name: string | RegExp): TestInstance {
   expect(node).toBeVisible();
   if (hasZeroScale(node)) {
-    throw new Error(`${String(matcher)} matched a node scaled to zero by a transform on itself or an ancestor`);
+    throw new Error(`${String(name)} matched a node scaled to zero by a transform on itself or an ancestor`);
   }
   return node;
 }
