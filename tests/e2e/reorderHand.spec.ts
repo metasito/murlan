@@ -270,13 +270,9 @@ test.describe("arranging your own hand", () => {
   });
 
   // The gesture counted a touch only inside the row's own box, which the arc and a chosen card stand out of.
-  for (const { name, viewport, playOnLeft } of [
-    { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
-    { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
-    { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
-  ])
-    test(`a finger lifts a card from any part of it that shows, chosen or not, and the hand stays as wide while one is out (${name})`, async ({ browser, baseURL }) => {
-      test.setTimeout(150_000);
+  test("a finger lifts a card from any part of it that shows, chosen or not, and the hand stays as wide while one is out, at every size", async ({ browser, baseURL }) => {
+    test.setTimeout(150_000);
+    const lifted = async ({ name, viewport, playOnLeft }: { name: string; viewport: { width: number; height: number }; playOnLeft: boolean }) => {
       const context = await browser.newContext({ viewport, hasTouch: true, locale: "it-IT", reducedMotion: "reduce" });
       try {
         const page = await context.newPage();
@@ -340,8 +336,18 @@ test.describe("arranging your own hand", () => {
         }
         await finger("touchEnd");
         await rowAtRest(page, count);
+      } catch (cause) {
+        throw new Error(`at ${name}`, { cause });
       } finally {
         await context.close();
       }
-    });
+    };
+    await Promise.all(
+      [
+        { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
+        { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
+        { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
+      ].map(lifted)
+    );
+  });
 });

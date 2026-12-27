@@ -88,29 +88,40 @@ const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
 const LONG_NAMES = ["Ana", "Massimiliano_Ferr_87", "Alessandro_Bianchi_9", "Wilhelmina_Wagner_90"];
 const FIVE = ["5_clubs", "6_hearts", "7_spades", "8_diamonds", "9_clubs"];
 
-for (const [seats, playOnLeft] of [[4, false], [4, true], [3, false], [2, true]] as const)
-  test(`with ${seats} at the table${playOnLeft ? ", played on the left" : ""}, full hands, long names and a play on it, everything drawn is clear of everything else, the rim and the glass, at every size`, async ({ page, baseURL }) => {
-    test.setTimeout(4 * 60_000);
-    await page.setViewportSize(PHONES[0]);
-    await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft })] as const);
-    const free = createDeck().map((c) => c.id).filter((id) => !FIVE.includes(id));
-    const holding = Array.from({ length: seats }, (_, i) => free.slice(12 * i, 12 * (i + 1)));
-    const save = offlineSave({ seats, holding, names: LONG_NAMES, scores: { player_0: 100 }, target: 101, pile: { cards: FIVE, by: 1 }, state: { passCount: seats - 2 } });
-    await resumeSaved(page, baseURL!, save, { holdTurn: true });
-    const broken: string[] = [];
-    for (const [width, height] of FULL_AT)
-      for (const insets of width >= 740 && height < 500 ? [NONE, NOTCH] : [NONE]) {
-        await page.setViewportSize({ width, height });
-        await setSafeArea(page, insets.left, insets.bottom, insets.right, insets.top);
-        await atRest(page, '[data-testid="game-table"]');
-        const { cloth, ...drawn } = await seenRects(page);
-        const where = `${width}×${height}${insets === NOTCH ? " with a notch" : ""}`;
-        expect(Object.keys(drawn).length, `${where}: only ${Object.keys(drawn).join(", ")} drawn`).toBeGreaterThanOrEqual(7 + 3 * (seats - 1));
-        const safe = { x: insets.left, y: insets.top, w: width - insets.left - insets.right, h: height - insets.bottom * OVER_INSET };
-        broken.push(...crowded({ drawn, rim: cloth!, safe }).map((said) => `${where}: ${said}`));
-      }
-    expect(broken).toEqual([]);
-  });
+test("with full hands, long names and a play on it, everything drawn is clear of everything else, the rim and the glass, at every size, with 2, 3 and 4 at the table and played on the left", async ({ browser, baseURL }) => {
+  test.setTimeout(4 * 60_000);
+  const crowdedAt = async ([seats, playOnLeft]: readonly [2 | 3 | 4, boolean]) => {
+    const context = await browser.newContext({ viewport: PHONES[0], locale: "it-IT" });
+    const table = `${seats} at the table${playOnLeft ? ", played on the left" : ""}`;
+    try {
+      const page = await context.newPage();
+      await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [SETTINGS_KEY, JSON.stringify({ playOnLeft })] as const);
+      const free = createDeck().map((c) => c.id).filter((id) => !FIVE.includes(id));
+      const holding = Array.from({ length: seats }, (_, i) => free.slice(12 * i, 12 * (i + 1)));
+      const save = offlineSave({ seats, holding, names: LONG_NAMES, scores: { player_0: 100 }, target: 101, pile: { cards: FIVE, by: 1 }, state: { passCount: seats - 2 } });
+      await resumeSaved(page, baseURL!, save, { holdTurn: true });
+      const broken: string[] = [];
+      for (const [width, height] of FULL_AT)
+        for (const insets of width >= 740 && height < 500 ? [NONE, NOTCH] : [NONE]) {
+          await page.setViewportSize({ width, height });
+          await setSafeArea(page, insets.left, insets.bottom, insets.right, insets.top);
+          await atRest(page, '[data-testid="game-table"]');
+          const { cloth, ...drawn } = await seenRects(page);
+          const where = `${table}, ${width}×${height}${insets === NOTCH ? " with a notch" : ""}`;
+          expect(Object.keys(drawn).length, `${where}: only ${Object.keys(drawn).join(", ")} drawn`).toBeGreaterThanOrEqual(7 + 3 * (seats - 1));
+          const safe = { x: insets.left, y: insets.top, w: width - insets.left - insets.right, h: height - insets.bottom * OVER_INSET };
+          broken.push(...crowded({ drawn, rim: cloth!, safe }).map((said) => `${where}: ${said}`));
+        }
+      return broken;
+    } catch (cause) {
+      throw new Error(`with ${table}`, { cause });
+    } finally {
+      await context.close();
+    }
+  };
+  const told = await Promise.all(([[4, false], [4, true], [3, false], [2, true]] as const).map(crowdedAt));
+  expect(told.flat()).toEqual([]);
+});
 
 const ENDINGS = [
   // The viewer's only card, a 2, goes out first; the bots run theirs out behind it.
