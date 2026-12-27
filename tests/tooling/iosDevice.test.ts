@@ -100,11 +100,11 @@ test("the device server is api-only: no web export on the iPhone path", () => {
 });
 
 test("server readiness needs db and redis connected, not just an open port", async () => {
-  const fake = (body: object, ok = true) => async () => ({ ok, json: async () => body });
+  const fake = (body: object, ok = true) => (async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
   assert.equal(await serverReady(fake({ db: "connected", redis: "connected" })), true);
   assert.equal(await serverReady(fake({ db: "connected", redis: "down" })), false);
   assert.equal(await serverReady(fake({}, false)), false);
-  assert.equal(await serverReady(async () => { throw new Error("refused"); }), false);
+  assert.equal(await serverReady((async () => { throw new Error("refused"); }) as unknown as typeof fetch), false);
 });
 
 test("anisette failures are recognised for server rotation", () => {
