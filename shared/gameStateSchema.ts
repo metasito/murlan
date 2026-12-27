@@ -20,12 +20,26 @@ export const UNSATISFIABLE_EXCHANGE = "an open exchange nobody can give back fro
 
 export const seat = z.int().check(z.nonnegative());
 
-const card = z.object({
-  id: z.string(),
-  suit: z.nullable(z.enum(SUITS)),
-  rank: z.enum(RANK_ORDER),
-  isJoker: z.boolean(),
-});
+// A card is one of the deck's 54, spelled the way createDeck spells it: a suited
+// rank under its own id, or a joker under its rank with no suit. Anything else is
+// a second physical copy wearing a made-up id, which the duplicate check below
+// (by id) cannot see.
+const card = z
+  .object({
+    id: z.string(),
+    suit: z.nullable(z.enum(SUITS)),
+    rank: z.enum(RANK_ORDER),
+    isJoker: z.boolean(),
+  })
+  .check(
+    z.refine(
+      (c) =>
+        c.isJoker
+          ? c.suit === null && c.id === c.rank && (c.rank === "joker_bw" || c.rank === "joker_colored")
+          : c.suit !== null && c.id === `${c.rank}_${c.suit}` && c.rank !== "joker_bw" && c.rank !== "joker_colored",
+      "a card the deck does not hold"
+    )
+  );
 
 const player = z.object({
   id: z.string(),
@@ -109,7 +123,20 @@ const gameStateSchema = z
       const id = repeatedCard(state as GameState);
       if (id !== undefined) ctx.addIssue({ code: "custom", message: `card ${id} more than once` });
     }),
-    z.refine((state) => exchangeIsSatisfiable(state as GameState), UNSATISFIABLE_EXCHANGE)
+    z.refine((state) => exchangeIsSatisfiable(state as GameState), UNSATISFIABLE_EXCHANGE),
+    // Alias zones name a card a hand must still hold: the opening card until it is
+    // played (then the field clears), and an open exchange's taken card in the
+    // winner's hand until the giveback settles it. A phantom alias soft-locks the
+    // round — every play and pass is refused against a card nobody holds. Settled
+    // exchange cards and the start reason are history and may already be played.
+    z.refine((state) => {
+      const s = state as GameState;
+      const holds = (seatIdx: number, id: string) => s.players[seatIdx]?.hand.some((c) => c.id === id) ?? false;
+      if (s.openingCard && !holds(s.currentTurnIndex, s.openingCard.id)) return false;
+      const phase = s.exchangePhase;
+      if (phase?.kind === "open" && !holds(phase.winnerIdx, phase.cardFromLoser.id)) return false;
+      return true;
+    }, "a named card no hand holds")
   );
 
 type Filled<T> = T extends (infer U)[] ? Filled<U>[] : T extends object ? { [K in keyof T]-?: Filled<T[K]> } : T;

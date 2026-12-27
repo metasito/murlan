@@ -104,8 +104,8 @@ export interface SimulateOptions {
   /** Moves (plays + passes + exchange choices) in one round before that round is a stall. */
   maxMovesPerRound?: number;
   /**
-   * Forwarded to every bot choice (`autoMoveForSeat`'s `rng`). Absent means `Math.random`,
-   * unseeded; seeded, the whole match — deal and personality knobs both — replays from `seed`.
+   * Forwarded to every bot choice (`autoMoveForSeat`'s `rng`). Absent means `mulberry32`,
+   * so the whole match — deal and personality knobs both — replays from `seed` alone.
    */
   botRng?: (seed: number) => () => number;
   /** The acting seat's move; null is a stall. Absent, every seat plays as the bot. */
@@ -140,7 +140,7 @@ export function simulateMatch(opts: SimulateOptions): SimulatedMatch {
   const random = rng(opts.seed).source;
   let table = startTable(opts.players, opts.gameMode, opts.length, { random });
   const rounds: SimulatedRound[] = [];
-  const botRng = opts.botRng?.(opts.seed);
+  const botRng = (opts.botRng ?? mulberry32)(opts.seed);
   let endOfLastRound: GameState | null = null;
 
   while (!table.match.over) {
