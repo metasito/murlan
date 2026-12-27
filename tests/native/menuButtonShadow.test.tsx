@@ -40,8 +40,9 @@ it('the ghost tier is a black key with white words', async () => {
 });
 
 it('two keys side by side end on one line, whatever they are made of', async () => {
-  const feet = await Promise.all((['primary', 'secondary', 'danger', 'ghost'] as const).map(async (variant) => (await renderedStyles(variant)).map((s) => s.paddingBottom).filter(Boolean)));
-  expect(new Set(feet.flat())).toEqual(new Set([KEY_SIDE]));
+  const feet: unknown[] = [];
+  for (const variant of ['primary', 'secondary', 'danger', 'ghost'] as const) feet.push(...(await renderedStyles(variant)).map((s) => s.paddingBottom).filter(Boolean));
+  expect(new Set(feet)).toEqual(new Set([KEY_SIDE]));
 });
 
 it('a slab paired with a gold key keeps its side within its size, as deep as that one', async () => {
