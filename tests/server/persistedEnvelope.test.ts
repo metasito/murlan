@@ -104,7 +104,7 @@ describe("persisted game_state envelope", () => {
     const pair = buildCombination([card("9", "hearts"), card("9", "spades")])!;
     const settled = state({
       players: [
-        seat(0, [card("K", "clubs"), joker("colored")]),
+        seat(0, [card("K", "clubs"), joker("colored"), card("3", "spades")]),
         seat(1, [card("4", "clubs")]),
         seat(2, []),
         seat(3, []),
@@ -143,12 +143,12 @@ describe("persisted game_state envelope", () => {
       seats: [],
       opening: null,
       moveLog: [
-        { seat: 0, combo: pair, handCounts: [2, 1, 0, 0] },
-        { seat: 1, combo: null, handCounts: [2, 1, 0, 0] },
+        { seat: 0, combo: pair, handCounts: [3, 1, 0, 0] },
+        { seat: 1, combo: null, handCounts: [3, 1, 0, 0] },
       ],
     };
     const packed = packPersistedState(settled, flags, 0, JOIN_CODE, match, seats, { moveLog: pending.moveLog, replayOpening: null }, [pending]);
-    assert.deepEqual(packed.gameState.players[0]?.hand, ["K_clubs", "joker_colored"]);
+    assert.deepEqual(packed.gameState.players[0]?.hand, ["K_clubs", "joker_colored", "3_spades"]);
     assert.deepEqual(packed.gameState.lastPlayedCombination, { type: "pair", cards: ["9_hearts", "9_spades"], strength: pair.strength });
     assert.equal(packed.gameState.openingCard, "3_spades");
     assert.equal(packed.gameState.startReason?.card, "3_spades");
@@ -156,8 +156,8 @@ describe("persisted game_state envelope", () => {
       kind: "settled", winnerIdx: 0, loserIdx: 1, cardFromLoser: "A_spades", cardToLoser: "5_diamonds", settledAt: 7,
     });
     assert.deepEqual(packed.moveLog, [
-      [0, ["9_hearts", "9_spades"], [2, 1, 0, 0]],
-      [1, null, [2, 1, 0, 0]],
+      [0, ["9_hearts", "9_spades"], [3, 1, 0, 0]],
+      [1, null, [3, 1, 0, 0]],
     ]);
     const back = restore(JSON.parse(JSON.stringify(packed)));
     assert.deepEqual(back.gameState, settled);
