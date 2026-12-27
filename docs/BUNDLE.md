@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **17.58 MB** across 318 files.
+Total: **17.47 MB** across 318 files.
 
 | File | Size |
 |---|---|
@@ -27,7 +27,6 @@ Total: **17.58 MB** across 318 files.
 | assets/images/table/sharp/table_large_blu.webp | 234.2 KB |
 | assets/images/table/sharp/table_large_petrolio.webp | 228.9 KB |
 | assets/images/table/sharp/table_large_bordeaux.webp | 227.5 KB |
-| assets/images/home/opening.webp | 219.7 KB |
 | assets/images/table/sharp/table_large_notte.webp | 185.1 KB |
 | assets/images/table/sharp/head_verde.webp | 175.5 KB |
 | assets/images/table/sharp/head_petrolio.webp | 156.7 KB |
@@ -39,6 +38,7 @@ Total: **17.58 MB** across 318 files.
 | assets/images/table/outline_clubs.webp | 120.0 KB |
 | assets/images/table/sharp/tall_rosso.webp | 110.7 KB |
 | assets/images/table/sharp/tall_petrolio.webp | 110.2 KB |
+| assets/images/home/opening.webp | 107.4 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
 | assets/images/table/sharp/tall_blu.webp | 106.9 KB |
 | assets/images/table/sharp/table_verde.webp | 106.7 KB |
@@ -331,19 +331,19 @@ Total: **17.58 MB** across 318 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.17 MB** across 50 declared dependencies.
+Total: **127.09 MB** across 50 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 22.35 MB |
-| react-native-worklets | 17.10 MB |
+| react-native | 22.37 MB |
+| react-native-worklets | 17.12 MB |
 | @shopify/react-native-skia | 11.11 MB |
 | drizzle-orm | 10.03 MB |
-| react-native-audio-api | 9.12 MB |
+| react-native-audio-api | 9.14 MB |
 | react-dom | 7.77 MB |
 | zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
-| react-native-reanimated | 4.87 MB |
+| react-native-reanimated | 4.88 MB |
 | expo-router | 4.07 MB |
 | react-native-svg | 3.65 MB |
 | react-native-screens | 3.52 MB |
@@ -363,7 +363,6 @@ Total: **127.17 MB** across 50 declared dependencies.
 | expo-clipboard | 262.1 KB |
 | react-native-safe-area-context | 243.5 KB |
 | expo-asset | 217.3 KB |
-| socket.io-adapter | 208.8 KB |
 | expo-screen-orientation | 185.3 KB |
 | source-map | 181.3 KB |
 | @prometheus-io/client | 181.0 KB |
@@ -382,6 +381,7 @@ Total: **127.17 MB** across 50 declared dependencies.
 | @socket.io/redis-streams-adapter | 73.5 KB |
 | expo-keep-awake | 66.8 KB |
 | react-native-turbo-haptics | 59.4 KB |
+| socket.io-adapter | 57.7 KB |
 | rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
 | @socket.io/component-emitter | 8.8 KB |
