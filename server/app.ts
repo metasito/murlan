@@ -251,8 +251,9 @@ export async function createApp(): Promise<CreatedApp> {
 
   // Before the session middleware, which reads `session` on the very first
   // request that carries a cookie — and before any route touches a table.
-  await ensureSchema();
-  await watchConnectionBudget(ownershipConnected);
+  // The budget check only reads pool and server settings, so it runs beside
+  // the schema rather than after it; both still finish before anything listens.
+  await Promise.all([ensureSchema(), watchConnectionBudget(ownershipConnected)]);
   checkMailConfigOnBoot();
 
   // The only paths that carry the session, beside the socket handshake below:
