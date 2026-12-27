@@ -15,8 +15,8 @@ import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
 const MORE_BELOW_H = 24;
-/** A scroller cuts off what rises out of its frame or falls beside it: in a room it reaches this far up, no further than the title row, and to both edges of the window. */
-const OVER = Spacing.sm;
+/** A scroller cuts off what rises out of its frame or falls beside it: in a room it reaches this far up, and to the left as far as a portrait's shadow, short of the window's edge, where a press closes the page. */
+const OVER = { up: Spacing.sm, left: 48, edge: Spacing.cosy };
 const PILL_LINE_H = 44;
 /** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
 const ROOMY = 400;
@@ -67,6 +67,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
   const tall = useTextRoom() > 1 && onSlab;
   const beside = lying && !!aside;
   const offline = useOfflineBanner();
+  const over = Math.max(0, Math.min(OVER.left, page.left - OVER.edge));
 
 
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
@@ -90,7 +91,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
     </ScrollView>
   );
   const content = <View testID="menu-content" style={inner}>{children}</View>;
-  const scrolling = scrollable && !tall ? onSlab ? scrolls(styles.within, undefined, content) : scrolls([styles.fill, { marginTop: -OVER, marginLeft: -page.left, marginRight: -page.right }], [styles.scroll, { paddingTop: OVER, paddingLeft: page.left, paddingRight: page.right }], content) : content;
+  const scrolling = scrollable && !tall ? onSlab ? scrolls(styles.within, undefined, content) : scrolls([styles.fill, { marginTop: -OVER.up, marginLeft: -over }], [styles.scroll, { paddingTop: OVER.up, paddingLeft: over }], content) : content;
   // A list taller than its slab otherwise ends flush at the edge and reads as
   // finished (#587). The platforms' own indicators do not answer it: they
   // appear once you already scroll, which is the thing being decided against.
