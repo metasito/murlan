@@ -19,13 +19,12 @@ import { connectRateLimits } from "./http/rateLimit.ts";
 import { ensureSchema } from "./store/schemaDdl.ts";
 import { ALLOWED_METHODS, allowedOrigins, isAllowedOrigin, publicOrigin, trustProxySetting } from "./http/cors.ts";
 import { checkMailConfigOnBoot } from "./http/mail.ts";
-import { ANSWERED_BY_SHELL, CONTENT_HASHED } from "./http/staticPaths.ts";
+import { ANSWERED_BY_SHELL, CONTENT_HASHED, isUnservedAsset } from "./http/staticPaths.ts";
 import { isClientRoute } from "./http/clientRoutes.ts";
 import { servePrecompressed } from "./http/precompressed.ts";
 import { testOnlyEnv } from "./http/testOnlyEnv.ts";
 import { registerAppLinks } from "./http/appLinks.ts";
 import { registerLegalPages } from "./http/legalPages.ts";
-import { mountCanvasKit } from "./http/canvasKit.ts";
 import { createHash } from "node:crypto";
 import * as fs from "fs";
 import * as path from "path";
@@ -75,7 +74,7 @@ function socketOrigins(): string[] {
 // http dev server.
 const cspDirectives = () => ({
   "default-src": ["'self'"],
-  "script-src": ["'self'", "'wasm-unsafe-eval'", ...inlineScriptHashes()],
+  "script-src": ["'self'", ...inlineScriptHashes()],
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:", "blob:"],
   "font-src": ["'self'", "data:"],
@@ -102,9 +101,20 @@ function setupCors(app: express.Application) {
   });
 }
 
+/**
+ * The largest body any route legitimately accepts is a maxed client-error
+ * report (`ClientErrorSchema` in shared/httpSchemas.ts: ~8.7k chars, ~17 KB
+ * with two-byte characters through both stacks); a maxed bug report is
+ * ~2.3k chars and every auth body under 600. This limit clears that with
+ * headroom, where Express's 100 KB default cleared it by an order of
+ * magnitude no route needs. The socket buffer (`maxHttpBufferSize`) is a
+ * separate bound for a separate protocol and is not this number.
+ */
+export const BODY_LIMIT_BYTES = 32 * 1024;
+
 function setupBodyParsing(app: express.Application) {
-  app.use(express.json());
-  app.use(express.urlencoded({ extended: false }));
+  app.use(express.json({ limit: BODY_LIMIT_BYTES }));
+  app.use(express.urlencoded({ extended: false, limit: BODY_LIMIT_BYTES }));
 }
 
 /**
@@ -150,11 +160,14 @@ function configureWebBuild(app: express.Application) {
     next();
   });
 
+  app.use(function refuseUnservedAssets(req: Request, res: Response, next: NextFunction) {
+    if (isUnservedAsset(req.path)) return res.status(404).end();
+    next();
+  });
+
   // Unhashed source assets — a deploy can change what a given path serves,
   // so this cannot be cached as long as the content-hashed build output below.
   app.use("/assets", express.static(path.resolve(process.cwd(), "assets"), { maxAge: "1h" }));
-
-  mountCanvasKit(app);
 
   if (hasWebBuild) {
     app.use(servePrecompressed(distPath));
@@ -186,7 +199,7 @@ function configureWebBuild(app: express.Application) {
   }
 }
 
-export const __testables = { cspDirectives, configureWebBuild, setupCors };
+export const __testables = { cspDirectives, configureWebBuild, setupCors, setupBodyParsing };
 
 export interface CreatedApp {
   app: express.Express;
@@ -238,8 +251,9 @@ export async function createApp(): Promise<CreatedApp> {
 
   // Before the session middleware, which reads `session` on the very first
   // request that carries a cookie — and before any route touches a table.
-  await ensureSchema();
-  await watchConnectionBudget(ownershipConnected);
+  // The budget check only reads pool and server settings, so it runs beside
+  // the schema rather than after it; both still finish before anything listens.
+  await Promise.all([ensureSchema(), watchConnectionBudget(ownershipConnected)]);
   checkMailConfigOnBoot();
 
   // The only paths that carry the session, beside the socket handshake below:

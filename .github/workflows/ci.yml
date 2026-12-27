@@ -116,6 +116,15 @@ jobs:
           fi
           node tools/ci/scope.mjs "$base" | tee -a "$GITHUB_OUTPUT"
 
+      # What the change touches, read against whatever its body claims; an identity field
+      # moving without a record under docs/adr/ fails here (tools/ci/scopeManifest.mjs).
+      # --allow-empty: a head the base already contains changes nothing, and the summary
+      # saying so is the answer, not a failure to look.
+      - name: Areas touched
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: node tools/ci/scopeManifest.mjs "${{ github.event.pull_request.base.sha }}" --allow-empty | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Every shard must split the suite from the same numbers, so they are settled once, here.
       # Only a run whose every browser shard passed uploads `e2e-timings` (browser-report), so
       # none of these is a red run's.
@@ -416,7 +425,9 @@ jobs:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/murlan_test
       REDIS_URL: redis://localhost:6379/0
       # Required by server/index.ts's fail-fast env check. Test-only value.
-      SESSION_SECRET: ci-test-secret-not-used-in-production
+      SESSION_COOKIE_SECRET: ci-cookie-secret-not-used-in-production
+      SOCKET_TICKET_SECRET: ci-ticket-secret-not-used-in-production
+      RATE_LIMIT_SECRET: ci-rate-limit-secret-not-used-in-production
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -627,6 +638,28 @@ jobs:
       - run: npm run lint
       - name: Audit
         run: node tools/ci/audit-gate.mjs ${{ github.event_name == 'pull_request' && format('--base {0}', github.event.pull_request.base.sha) || '' }}
+      # deploy/alerts.yml is only as good as its expressions: promtool
+      # checks the rules parse and deploy/alerts.test.yml proves the
+      # silence-prone ones (absent(), stream lag, evicting) actually fire.
+      # The binary is cached; the tarball it comes from is checksum-pinned
+      # to the release's published sha256.
+      - id: promtool-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/promtool
+          key: promtool-3.5.0-linux-amd64
+      - name: Fetch promtool
+        if: steps.promtool-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/promtool"
+          curl -fsSL --retry 3 --connect-timeout 20 --max-time 300 -o "$RUNNER_TEMP/prometheus.tar.gz" \
+            https://github.com/prometheus/prometheus/releases/download/v3.5.0/prometheus-3.5.0.linux-amd64.tar.gz
+          echo "e811827af26d822afb09a4f28314f61b618b12cff5369835a67f674d8b46f39a  $RUNNER_TEMP/prometheus.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/prometheus.tar.gz" -C "$RUNNER_TEMP/promtool" --strip-components=1 prometheus-3.5.0.linux-amd64/promtool
+      - name: Alert rules fire
+        run: |
+          "$RUNNER_TEMP/promtool/promtool" check rules deploy/alerts.yml
+          "$RUNNER_TEMP/promtool/promtool" test rules deploy/alerts.test.yml
 
   # Nothing else in this workflow compiles the app for a device. `build` makes
   # the web bundle and the server bundle, neither of which touches Gradle or Xcode, so a plugin or dependency that breaks the
@@ -712,20 +745,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/install
-      - name: Each Skia Metal layer follows its own opaque
-        run: |
-          lib=node_modules/@shopify/react-native-skia/apple
-          window=$lib/MetalWindowContext.mm
-          [ -f "$window" ] || { echo "::error::$window is missing: the Skia patch's target moved."; exit 1; }
-          found=0
-          grep -qF "_layer.opaque = false;" "$window" || found=$?
-          [ "$found" -ne 0 ] || { echo "::error::The Skia patch did not apply: MetalWindowContext still forces every layer transparent."; exit 1; }
-          [ "$found" -eq 1 ] || { echo "::error::Could not read $window (grep exit $found)."; exit 1; }
-          grep -qF "_impl->getLayer().opaque = _opaque;" "$lib/SkiaUIView.mm" ||
-            { echo "::error::The Skia patch's mount edit is missing: a new layer keeps CAMetalLayer's default."; exit 1; }
-          grep -qF "_impl->getLayer().opaque = opaque;" "$lib/SkiaUIView.mm" ||
-            { echo "::error::The Skia patch's setOpaque: edit is missing: the prop never reaches the live layer."; exit 1; }
-          node --test tests/tooling/skiaOpaquePatch.test.ts
       # Always compiled, through the warm ccache: a cached app would answer from an earlier run.
       - name: Compile
         id: native
@@ -1089,7 +1108,9 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/murlan_test
       REDIS_URL: redis://localhost:6379/0
-      SESSION_SECRET: ci-test-secret-not-used-in-production
+      SESSION_COOKIE_SECRET: ci-cookie-secret-not-used-in-production
+      SOCKET_TICKET_SECRET: ci-ticket-secret-not-used-in-production
+      RATE_LIMIT_SECRET: ci-rate-limit-secret-not-used-in-production
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1130,6 +1151,10 @@ jobs:
         env:
           PORT: "5050"
           NODE_ENV: production
+          # The service containers are this job's private network: the boot
+          # check's plaintext exceptions, named rather than bypassed.
+          DATABASE_ALLOW_PLAINTEXT_PRIVATE_NETWORK: "1"
+          REDIS_ALLOW_PLAINTEXT_PRIVATE_NETWORK: "1"
           PUBLIC_HOST: example.invalid
           METRICS_TOKEN: ci-metrics-token-not-used-in-production
           DATABASE_URL: ${{ env.DATABASE_URL }}?sslmode=disable

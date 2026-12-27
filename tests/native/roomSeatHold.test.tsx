@@ -18,7 +18,10 @@ const HOLD_MS = 120_000;
 const HOST = { seatIndex: 0, userId: "u_host", username: "Ana" };
 const HELD_FOR_BEN = { seatIndex: 2, username: "Ben", expiresInMs: HOLD_MS };
 
-const heldLabel = () => t("room.seatHeldFor", { username: "Ben" });
+// A teams seat says its team after its state (components/rooms/Places.tsx):
+// seat 2 partners the host on team A, the open seats beside them are team B.
+const heldLabel = () => `${t("room.seatHeldFor", { username: "Ben" })}. ${t("lobby.team", { team: "A" })}`;
+const waitingLabel = (team: string) => `${t("room.waitingSeat")}. ${t("lobby.team", { team })}`;
 
 function seatList(seatHolds: { seatIndex: number; username: string; expiresInMs: number }[]) {
   return (
@@ -48,7 +51,7 @@ describe("a seat held for an invited friend", () => {
 
     expect(screen.getByLabelText(heldLabel())).toBeTruthy();
     // Four seats: the host's, the one held, and the two still open to anyone.
-    expect(screen.getAllByLabelText(t("room.waitingSeat")).length).toBe(TEAMS_PLAYER_COUNT - 2);
+    expect(screen.getAllByLabelText(waitingLabel("B")).length).toBe(TEAMS_PLAYER_COUNT - 2);
 
     await view.unmount();
   });
@@ -62,7 +65,8 @@ describe("a seat held for an invited friend", () => {
     });
 
     expect(screen.queryByLabelText(heldLabel())).toBeNull();
-    expect(screen.getAllByLabelText(t("room.waitingSeat")).length).toBe(TEAMS_PLAYER_COUNT - 1);
+    expect(screen.getAllByLabelText(waitingLabel("B")).length).toBe(TEAMS_PLAYER_COUNT - 2);
+    expect(screen.getAllByLabelText(waitingLabel("A")).length).toBe(1);
 
     await view.unmount();
   });
@@ -82,7 +86,8 @@ describe("a seat held for an invited friend", () => {
   it("holds nothing when the server sends none", async () => {
     const view = await render(seatList([]));
 
-    expect(screen.getAllByLabelText(t("room.waitingSeat")).length).toBe(TEAMS_PLAYER_COUNT - 1);
+    expect(screen.getAllByLabelText(waitingLabel("B")).length).toBe(TEAMS_PLAYER_COUNT - 2);
+    expect(screen.getAllByLabelText(waitingLabel("A")).length).toBe(1);
     expect(screen.queryByLabelText(heldLabel())).toBeNull();
 
     await view.unmount();

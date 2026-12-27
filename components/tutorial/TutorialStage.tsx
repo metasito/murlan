@@ -34,6 +34,7 @@ import { Enamel, Font, Motion, motionMs, Spacing } from "@/lib/theme";
 import { clamp01 } from "@/lib/timeline/easing";
 import { boxStyle } from "@/components/boxStyle";
 import { fitSize } from "@/components/nameFit";
+import { evenly } from "@/lib/evenly";
 
 const DEA: Player = { id: "dea", name: "Dea", hand: [], type: "bot" };
 const DEA_LOOK = figuresAt([DEA])[0];
@@ -89,7 +90,7 @@ function Taken({ from, style, children }: { from: { dx: number; dy: number; scal
   }, [at, reduceMotion]);
   const flying = useAnimatedStyle(() => {
     const left = 1 - at.get();
-    return { opacity: clamp01(left / TAKEN_FROM), transform: [{ translateX: from.dx * left }, { translateY: from.dy * left }, { scale: 1 + (from.scale - 1) * left }] };
+    return { opacity: clamp01(left / TAKEN_FROM), transform: [{ translateX: from.dx * left }, { translateY: from.dy * left }, ...evenly(1 + (from.scale - 1) * left)] };
   });
   return <Animated.View style={[styles.at, style, flying]}>{children}</Animated.View>;
 }

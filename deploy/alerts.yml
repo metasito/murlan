@@ -1,0 +1,312 @@
+# Prometheus alert rules for the metrics server/shared/metrics.ts exports.
+# Vendor-neutral: load into whatever scraper the host decision brings; scrape
+# /metrics privately with its bearer token (docs/DEPLOY-RUNBOOK.md § Health
+# and metrics). Thresholds and SLOs: docs/BACKEND-HARNESS.md § SLOs.
+# tests/tooling/sloAlerts.test.ts holds every metric named here to one the
+# server actually exports, so a renamed metric fails CI instead of silently
+# alerting on nothing; deploy/alerts.test.yml (promtool test rules, run in
+# CI's lint job) proves the fireable-risk rules actually fire — an alert
+# whose expression can never be true for its `for:` duration is a page that
+# never arrives, and only a rule test catches that.
+groups:
+  - name: murlan-availability
+    rules:
+      # 2m, not one missed scrape: a rolling deploy or restart takes an
+      # instance out of scraping briefly by design, and paging on that
+      # teaches the owner to ignore the page. 2m of silence is past any
+      # single restart and still a small slice of the 99.9%/mo budget
+      # (docs/BACKEND-HARNESS.md § SLOs). A target that vanishes entirely
+      # is MurlanScrapeTargetMissing below — up == 0 cannot fire on it.
+      - alert: MurlanInstanceDown
+        expr: up{job="murlan"} == 0
+        for: 2m
+        labels: { severity: page, slo: availability }
+        annotations:
+          summary: "A murlan instance has not answered a scrape for 2m"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # The 250ms action-latency SLO (docs/BACKEND-HARNESS.md § SLOs).
+      # The 10m rate window is the sample: a shorter one lets a handful of
+      # actions on a quiet server pose as a p95. The 10m for: then requires
+      # that sampled p95 to stay over the SLO, so one slow burst inside an
+      # otherwise healthy window does not page.
+      - alert: MurlanActionP95Slow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(table_action_seconds_bucket[10m]))) > 0.25
+        for: 10m
+        labels: { severity: page, slo: action-p95 }
+        annotations:
+          summary: "Table-action p95 above the 250ms SLO for 10m"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # A proxy, ticket not page: there is no move-ack denominator yet
+      # (docs/BACKEND-HARNESS.md § SLOs, known gaps), so this cannot prove
+      # the 99.95% move-ack SLO either way. 0.01/s is six missed acks a
+      # minute, sustained for 10m — a pattern of sockets not acknowledging,
+      # not one slow client — which is the signal worth a ticket until the
+      # synthetic probe measures the ratio itself.
+      - alert: MurlanStateAcksMissed
+        expr: rate(state_acks_missed_total[10m]) > 0.01
+        for: 10m
+        labels: { severity: ticket, slo: move-ack }
+        annotations:
+          summary: "Sockets are not acknowledging game:state; move-ack SLO at risk"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # 50ms is the sustained-lag ceiling the load harness reads beside a
+      # run (docs/BACKEND-HARNESS.md § Load); the gauge is already a p99
+      # over the last few seconds, so 5m over the line is a loop that is
+      # not recovering between bursts, and every action on that instance
+      # queues behind it — hence page, beside the action-p95 SLO.
+      - alert: MurlanEventLoopLag
+        expr: max(event_loop_lag_p99_seconds) > 0.05
+        for: 5m
+        labels: { severity: page, slo: action-p95 }
+        annotations:
+          summary: "Event-loop lag p99 above 50ms for 5m"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+
+  - name: murlan-store
+    rules:
+      # No for:, and a 10m increase window: the counter is seeded at zero
+      # and only moves when a connect finds the store is not the one
+      # deploy/runtime.json names (wrong engine/policy — an evicting store
+      # drops owners and inboxes silently), so the first increase is
+      # already the event; the window only bounds how long the page stays
+      # firing after it. Waiting for a second occurrence would wait for
+      # more silent loss.
+      - alert: MurlanStoreMisconfigured
+        expr: increase(store_misconfigured_total[10m]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "Key-value store is not the one deploy/runtime.json names"
+          runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics"
+      # store_evicted_keys is cumulative since the store started, so
+      # `> 0` pages forever over a historical eviction — including one from
+      # before the policy was fixed — until the store restarts. increase()
+      # fires on new evictions (and absorbs the counter reset a restart
+      # causes); the absent/NaN rule below covers the store going silent.
+      # No for: — one eviction is state already lost. The 15m window is
+      # how long the page stays firing after the last one, long enough to
+      # be seen and acted on before it clears itself.
+      - alert: MurlanStoreEvicting
+        expr: increase(store_evicted_keys[15m]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "Key-value store evicted keys in the last 15m; state was lost (policy must be noeviction)"
+          runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics"
+      # 85% for 10m, ticket: the sizing in docs/DEPLOY-RUNBOOK.md
+      # § Key-value store memory leaves the last stretch for fragmentation
+      # and a rolling deploy's extra stream, and a noeviction store at
+      # 100% refuses writes outright. 85% sustained is the resize signal
+      # while there is still headroom to act in; a brief spike through it
+      # during a deploy is the headroom being used as sized, hence 10m.
+      # The maxmemory > 0 guard keeps an unlimited store (0) from
+      # dividing into a permanent false ratio.
+      - alert: MurlanStoreMemoryHigh
+        expr: |
+          max(store_used_memory_bytes / clamp_min(store_maxmemory_bytes, 1)) > 0.85
+          and max(store_maxmemory_bytes) > 0
+        for: 10m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Key-value store above 85% of its memory limit"
+          runbook: "docs/DEPLOY-RUNBOOK.md#key-value-store-memory"
+      # The lag gauge reports 0 once nothing has been read for 30s, so a
+      # plain `> 1` can never stay true for a 5m `for:` — that alert was
+      # un-fireable. max_over_time remembers a late read for the window;
+      # the window is the memory, so there is no `for:` on top of it.
+      # 1s is the cross-instance ceiling the load harness reads beside a
+      # run (docs/BACKEND-HARNESS.md § Load: stream-lag p99 < 1s); one
+      # read past it inside 10m is a ticket, not a page, because the
+      # entries still arrive — late, not lost.
+      - alert: MurlanStreamLag
+        expr: max_over_time(redis_stream_lag_seconds[10m]) > 1
+        labels: { severity: ticket }
+        annotations:
+          summary: "Cross-instance stream lag above 1s in the last 10m; tables on other instances hear late"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # The adapter stream carries a heartbeat every 3s, so its read age
+      # growing past 30s is a stuck reader, not a quiet stream. The inbox
+      # stream is legitimately quiet and is deliberately not alerted on.
+      # 30s is ten missed heartbeats — past any single reconnect — and
+      # the 1m for: keeps a reader that recovers on its own from
+      # ticketing; past both, cross-instance delivery is stalled.
+      - alert: MurlanStreamReaderStuck
+        expr: max(redis_stream_read_age_seconds{stream="adapter"}) > 30
+        for: 1m
+        labels: { severity: ticket }
+        annotations:
+          summary: "No adapter-stream entry read for over 30s despite 3s heartbeats; the reader is stuck"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # More than 2 failures in 15m, ticket: a dead instance whose keys
+      # fail the sweep fails it on every 3s heartbeat beat, so a genuinely
+      # stuck sweep trips this in seconds, while one or two transient
+      # failures in a quarter hour do not ticket. The other instances are
+      # still swept, so presence degrades for one member, not the fleet —
+      # ticket, with the logged member naming whose keys to inspect
+      # (docs/DEPLOY-RUNBOOK.md § Health and metrics).
+      - alert: MurlanPresenceSweepsFailing
+        expr: increase(presence_sweeps_failed_total[15m]) > 2
+        labels: { severity: ticket }
+        annotations:
+          summary: "Presence sweeps of a dead instance keep failing; its keys need inspecting"
+          runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics"
+
+  - name: murlan-db
+    rules:
+      # Any queueing at all, but for 5m: a waiter that clears in seconds
+      # is a burst the pool absorbed, while 5m of continuous queueing is
+      # the pool, not the burst, being too small — requests are timing
+      # out behind it. Page, because every table action needs a
+      # connection; the load harness's healthy reading is 0
+      # (docs/BACKEND-HARNESS.md § Load).
+      - alert: MurlanPoolWaiting
+        expr: max(pg_pool_waiting) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Requests queueing for a Postgres connection for 5m"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # Below 0 for 5m, page: headroom is what is left once every instance
+      # seen holds its full share, so negative means the fleet's budget
+      # already overdraws Postgres and the next instance (or a reconnect
+      # storm) cannot connect. 5m rides out the overlap of a rolling
+      # deploy, when a retiring and a replacement instance are both
+      # counted; past that the overdraw is the steady state.
+      - alert: MurlanConnectionHeadroomNegative
+        expr: min(pg_connection_headroom) < 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Fleet connection budget overdrawn; the next instance cannot connect"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # 60s, no for:: the gauge is itself the age of the oldest unlanded
+      # result, so a for: would only add its length to the 60s
+      # (docs/DEPLOY-RUNBOOK.md § Health and metrics). A finished round
+      # whose result has not committed in a minute is stuck, not slow —
+      # ratings and replays wait on it — hence page on first sight.
+      - alert: MurlanPendingResultsStale
+        expr: max(round_results_pending_age_seconds) > 60
+        labels: { severity: page }
+        annotations:
+          summary: "A finished round's result has not landed for over 60s"
+          runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics"
+
+  # A metric that stops being exported makes its alert above silently
+  # never fire, which reads exactly like health. absent() per metric the
+  # server always exports (seeded where a labelled series would otherwise
+  # be born late — see server/shared/metrics.ts), so disappearance itself
+  # alerts. Excluded, deliberately: table_action_seconds_bucket (absent
+  # until the first table action on a quiet server) and the store memory
+  # gauges (present-but-NaN when INFO stops answering, which the
+  # store_evicted_keys NaN rule below covers). absent() is fleet-wide: it
+  # fires when no instance exports the metric, not when one of many stops.
+  # Windows: the scrape target pages at 5m absent — with no target there
+  # is no availability signal at all, and 5m is already past a deploy's
+  # target churn. A single metric tickets at 10m absent: the fleet is
+  # still scraped and its other alerts still work, so the longer window
+  # rides out a rolling deploy (old and new builds exporting different
+  # sets mid-roll) before declaring the series gone rather than renamed
+  # in flight. Ticket, not page, because what is lost is one alert's
+  # sight, not the service.
+  - name: murlan-missing
+    rules:
+      - alert: MurlanScrapeTargetMissing
+        expr: absent(up{job="murlan"})
+        for: 5m
+        labels: { severity: page, metric: up }
+        annotations:
+          summary: "No murlan scrape target at all; MurlanInstanceDown cannot fire on a target that vanished"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      - alert: MurlanMetricMissing
+        expr: absent(event_loop_lag_p99_seconds)
+        for: 10m
+        labels: { severity: ticket, metric: event_loop_lag_p99_seconds }
+        annotations:
+          summary: "event_loop_lag_p99_seconds is no longer exported; its alert is blind"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      - alert: MurlanMetricMissing
+        expr: absent(state_acks_missed_total)
+        for: 10m
+        labels: { severity: ticket, metric: state_acks_missed_total }
+        annotations:
+          summary: "state_acks_missed_total is no longer exported; its alert is blind"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      - alert: MurlanMetricMissing
+        expr: absent(redis_stream_lag_seconds)
+        for: 10m
+        labels: { severity: ticket, metric: redis_stream_lag_seconds }
+        annotations:
+          summary: "redis_stream_lag_seconds is no longer exported; its alert is blind"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      - alert: MurlanMetricMissing
+        expr: absent(store_misconfigured_total)
+        for: 10m
+        labels: { severity: ticket, metric: store_misconfigured_total }
+        annotations:
+          summary: "store_misconfigured_total is no longer exported; its alert is blind"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      # The store gauges read NaN, not absent, when INFO stops answering:
+      # absent() alone would call that healthy. `x != x` is true only of NaN.
+      - alert: MurlanMetricMissing
+        expr: absent(store_evicted_keys) or store_evicted_keys != store_evicted_keys
+        for: 10m
+        labels: { severity: ticket, metric: store_evicted_keys }
+        annotations:
+          summary: "store_evicted_keys is absent or NaN; the store is not answering INFO and eviction is unobserved"
+          runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics"
+      - alert: MurlanMetricMissing
+        expr: absent(pg_pool_waiting)
+        for: 10m
+        labels: { severity: ticket, metric: pg_pool_waiting }
+        annotations:
+          summary: "pg_pool_waiting is no longer exported; its alert is blind"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      - alert: MurlanMetricMissing
+        expr: absent(pg_connection_headroom) or pg_connection_headroom != pg_connection_headroom
+        for: 10m
+        labels: { severity: ticket, metric: pg_connection_headroom }
+        annotations:
+          summary: "pg_connection_headroom is absent or NaN for 10m; the connection budget is unobserved"
+          runbook: "docs/BACKEND-HARNESS.md#slos"
+      - alert: MurlanMetricMissing
+        expr: absent(presence_sweeps_failed_total)
+        for: 10m
+        labels: { severity: ticket, metric: presence_sweeps_failed_total }
+        annotations:
+          summary: "presence_sweeps_failed_total is no longer exported; its alert is blind"
+          runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics"
+      - alert: MurlanMetricMissing
+        expr: absent(round_results_pending_age_seconds)
+        for: 10m
+        labels: { severity: ticket, metric: round_results_pending_age_seconds }
+        annotations:
+          summary: "round_results_pending_age_seconds is no longer exported; its alert is blind"
+          runbook: "docs/DEPLOY-RUNBOOK.md#health-and-metrics"
+
+  - name: murlan-backup
+    rules:
+      # No exporter emits this yet: absent() is the honest state until the
+      # backup job publishes it, and severity ticket keeps it from paging
+      # before launch. Wiring it is part of choosing the host. No for: —
+      # unlike the missing-metric rules above there is no deploy churn to
+      # ride out, because nothing has ever exported it; the ticket is a
+      # standing known-gap marker (docs/BACKEND-HARNESS.md § SLOs) that
+      # clears itself the day the exporter lands.
+      - alert: MurlanBackupAgeUnknown
+        expr: absent(murlan_backup_last_success_timestamp_seconds)
+        labels: { severity: ticket, slo: rpo }
+        annotations:
+          summary: "No backup-age metric; RPO is unproven until the backup job publishes one"
+          runbook: "docs/BACKEND-HARNESS.md#backups"
+      # 2h, no for:, page: the RPO target is 1h (docs/BACKEND-HARNESS.md
+      # § SLOs — hourly dumps or managed PITR), so the SLO is breached at
+      # 1h, but the page waits one further interval: a single late or
+      # slow dump crosses 1h without the schedule being broken, while 2h
+      # means a whole cycle was missed and the gap is still growing. The
+      # age is itself a duration, so a for: would only delay the page
+      # past the threshold it names.
+      - alert: MurlanBackupStale
+        expr: time() - max(murlan_backup_last_success_timestamp_seconds) > 7200
+        labels: { severity: page, slo: rpo }
+        annotations:
+          summary: "Last successful backup over 2h old; RPO SLO (1h) breached"
+          runbook: "docs/BACKEND-HARNESS.md#backups"

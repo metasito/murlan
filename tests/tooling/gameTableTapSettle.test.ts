@@ -7,9 +7,9 @@
 // section (#762).
 //
 // The boundary is taken from the flow rather than named here: a flow that enters the
-// table rotates the device for it, and says so. That means a flow reordered around
-// that line moves this check with it instead of leaving it pointing at a tap that is
-// no longer the one crossing over.
+// table waits for it. That means a flow reordered around that line moves this check
+// with it instead of leaving it pointing at a tap that is no longer the one crossing
+// over.
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -43,38 +43,34 @@ function flatten(commands: unknown[]): Command[] {
   });
 }
 
-/**
- * Flows that enter the game table, which is the only screen locked to landscape —
- * so a flow turning the device that way is on its way there, and one turning it to
- * portrait (`smoke.yaml`, for the menus below the fold) is not.
- */
-function flowsReachingTheTable(): { name: string; commands: Command[]; rotation: number }[] {
+/** Flows that enter the game table, and where each first waits for it. */
+function flowsReachingTheTable(): { name: string; commands: Command[]; arrival: number }[] {
   const found = [];
   for (const name of readdirSync(FLOW_DIR).filter((f) => /\.ya?ml$/.test(f))) {
     const commands = flatten(commandsOf(name));
-    const rotation = commands.findIndex((c) => c.name === "setOrientation" && JSON.stringify(c.value).includes("LANDSCAPE"));
-    if (rotation !== -1) found.push({ name, commands, rotation });
+    const arrival = commands.findIndex((c) => (c.value as { visible?: { id?: string } } | null)?.visible?.id === "game-table");
+    if (arrival !== -1) found.push({ name, commands, arrival });
   }
   return found;
 }
 
 describe("taps that land on the game table", () => {
   test("at least one flow enters the table, or this check is watching nothing", () => {
-    // The whole file passes vacuously if the rotation it keys on is ever renamed or
+    // The whole file passes vacuously if the wait it keys on is ever renamed or
     // dropped, and a green suite would then be reporting a rule nothing applies.
     assert.notEqual(
       flowsReachingTheTable().length,
       0,
-      `no flow under .maestro/ rotates the device, so nothing here located the game ` +
+      `no flow under .maestro/ waits for \`game-table\`, so nothing here located the game ` +
         `table. If the flows now enter it another way, key this check on that instead.`
     );
   });
 
-  for (const { name, commands, rotation } of flowsReachingTheTable()) {
+  for (const { name, commands, arrival } of flowsReachingTheTable()) {
     test(`${name} caps the settle wait from the tap that opens the table onward`, () => {
       const taps = commands.flatMap((c, at) => (c.name === "tapOn" ? [{ at, value: c.value }] : []));
-      const opening = taps.filter((t) => t.at < rotation).pop();
-      assert.ok(opening, `${name} rotates for the table without a tap ever opening it`);
+      const opening = taps.filter((t) => t.at < arrival).pop();
+      assert.ok(opening, `${name} waits for the table without a tap ever opening it`);
 
       const uncapped = taps
         .filter((t) => t.at >= opening.at)

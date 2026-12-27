@@ -19,7 +19,7 @@ import {
   botView,
   bombPossible,
   isExchangeCardStillOut,
-  knownOpponentExchangeCard,
+  knownOpponentExchangeCards,
   losesLeadToExchangeCard,
   outstandingAbove,
 } from "../lib/game/bot.ts";
@@ -262,8 +262,8 @@ interface BlunderCounts {
   forcedLeads: number;
 }
 
-function isKnownCardBlunder(choice: Combination | null, known: Card): boolean {
-  return choice !== null && losesLeadToExchangeCard(choice, known);
+function isKnownCardBlunder(choice: Combination | null, known: Card[]): boolean {
+  return choice !== null && known.some((card) => losesLeadToExchangeCard(choice, card));
 }
 
 function measureExchangeBlunderAvoidance(n: number, seed: number): BlunderCounts {
@@ -290,17 +290,21 @@ function measureExchangeBlunderAvoidance(n: number, seed: number): BlunderCounts
 
       if (isNewTrick) {
         const leader = state.players[seat];
-        const known = knownOpponentExchangeCard(state.exchangePhase, seat);
-        if (known && isExchangeCardStillOut(known, state.playedRanks, leader.hand)) {
+        const known = knownOpponentExchangeCards(state.exchangePhase, seat, undefined).filter(
+          (card) => isExchangeCardStillOut(card, state.playedRanks, leader.hand)
+        );
+        if (known.length > 0) {
           const legalPlays = getAllValidPlays(leader.hand, { toBeat: null, mustInclude: null });
-          const hadSafeAlternative = legalPlays.some((p) => !losesLeadToExchangeCard(p, known));
+          const hadSafeAlternative = legalPlays.some(
+            (p) => !known.some((card) => losesLeadToExchangeCard(p, card))
+          );
 
           if (!hadSafeAlternative) {
             forcedLeads++;
           } else {
             avoidableLeadsChecked++;
             const view = botView(state, seat);
-            const before = botChoosePlay({ ...view, knownOpponentCard: undefined }, mulberry32(dealSeed + turn));
+            const before = botChoosePlay({ ...view, knownOpponentCards: undefined }, mulberry32(dealSeed + turn));
             const after = botChoosePlay(view, mulberry32(dealSeed + turn));
             if (isKnownCardBlunder(before, known)) wouldHaveBlundered++;
             if (isKnownCardBlunder(after, known)) stillBlunders++;

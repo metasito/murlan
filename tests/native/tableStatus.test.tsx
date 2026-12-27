@@ -146,9 +146,9 @@ const filled = (key: keyof typeof locale, vars: Record<string, string>) =>
   Object.entries(vars).reduce((s, [k, v]) => s.replace(`{{${k}}}`, v), locale[key] as string);
 
 const START_CARD = card('start', '3', 'spades');
-const startsSelf = filled('gameTable.startCardBannerSelf', { rank: '3', suit: '♠' });
+const startsSelf = filled('gameTable.startCardBannerSelf', { rank: '3', suit: '♠\uFE0E' });
 const startSpoken = () => screen.getByTestId('who-starts-status', HIDDEN_TOO).props.accessibilityLabel;
-const startsOther = filled('gameShared.startReasonCard', { name: 'Ana', rank: '3', suit: '♠' });
+const startsOther = filled('gameShared.startReasonCard', { name: 'Ana', rank: '3', suit: '♠\uFE0E' });
 
 const dealt = (turn: number): GameState => ({
   ...state(turn),

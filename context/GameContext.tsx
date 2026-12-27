@@ -21,18 +21,17 @@ import {
 import { offlineBotMove } from "@/lib/game/autoMove";
 import * as flow from "@/lib/game/matchFlow";
 import type { OfflineTable } from "@/lib/game/matchFlow";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform, Settings } from "react-native";
 import { initializeOpeningAt, E2E_OPENER_KEY } from "@/lib/e2eOpener";
 import { opener } from "@/lib/e2eConfig";
 import { moveSince } from "@/lib/game/moves";
 import {
-  OFFLINE_SAVE_KEY,
   decodeOfflineSave,
   encodeOfflineSave,
   isResumable,
   type OfflineSave,
 } from "@/lib/offlineSave";
+import { flushOnBackground, offlineSaveSlot } from "@/lib/saveSlots";
 import { useNotification } from "@/context/NotificationContext";
 import { t } from "@/lib/i18n";
 import { exchangeAnnouncementOf, type ExchangeAnnounceData } from "@/lib/game/sharedGameFlow";
@@ -194,7 +193,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const resetGame = useCallback(() => {
     write(null);
     dropBoot();
-    AsyncStorage.removeItem(OFFLINE_SAVE_KEY).catch(() => {});
+    offlineSaveSlot.discard();
   }, [dropBoot, write]);
 
   const resumeGame = useCallback(() => {
@@ -211,44 +210,77 @@ export function GameProvider({ children }: { children: ReactNode }) {
     return true;
   }, [dropBoot, write]);
 
-  // Read once, before anything can overwrite it.
+  // Read once. The slot itself refuses any write or discard that races this
+  // read until it knows what is stored, so nothing here can overwrite a
+  // newer build's save before it has been seen.
   useEffect(() => {
-    AsyncStorage.getItem(OFFLINE_SAVE_KEY)
-      .then((raw) => {
+    offlineSaveSlot
+      .read()
+      .then(({ primary, backup, isProtected }) => {
         setBootSettled(true);
         if (bootPassed.current) return;
-        const stored = decodeOfflineSave(raw);
-        if (stored.kind === "incompatible") {
-          AsyncStorage.removeItem(OFFLINE_SAVE_KEY).catch(() => {});
+        const stored = decodeOfflineSave(primary);
+        if (stored.kind === "ok") {
+          bootRef.current = stored.save;
+          setBootSave(bootRef.current);
+          return;
+        }
+        // A newer build's save is refused and kept, in either slot: the slot
+        // blocks writes and discards, so this match is playable but unsaved
+        // until the app is updated. Never fall back past it to the backup.
+        if (isProtected) {
           showNotification({
             type: "game_info",
             title: t("offlineGame.saveDiscardedTitle"),
-            message: t(stored.cause === "version" ? "offlineGame.saveDiscardedBody" : "offlineGame.resumeUnavailableBody"),
+            message: t("offlineGame.saveNewerBody"),
+          });
+          return;
+        }
+        // The primary is torn, older or invalid: the backup is the previous
+        // whole save. Resume it and heal the primary from it.
+        const fallback = decodeOfflineSave(backup);
+        if (fallback.kind === "ok" && backup !== null) {
+          offlineSaveSlot.write(backup);
+          bootRef.current = fallback.save;
+          setBootSave(bootRef.current);
+          return;
+        }
+        if (stored.kind === "incompatible" || fallback.kind === "incompatible") {
+          offlineSaveSlot.discard();
+          showNotification({
+            type: "game_info",
+            title: t("offlineGame.saveDiscardedTitle"),
+            message: t(
+              stored.kind === "incompatible" && stored.cause === "older"
+                ? "offlineGame.saveDiscardedBody"
+                : "offlineGame.resumeUnavailableBody"
+            ),
           });
         }
-        bootRef.current = stored.kind === "ok" ? stored.save : null;
-        setBootSave(bootRef.current);
       })
       .catch(() => setBootSettled(true));
   }, [showNotification]);
+
+  useEffect(() => flushOnBackground(offlineSaveSlot), []);
 
   /**
    * Written on every change to anything the restore needs.
    *
    * Not debounced: the online path persists to Postgres on every move, and this is a few kilobytes to
-   * local storage. A write that loses a race with the next one costs a move; a debounce that loses the
-   * last write before a kill costs the round, which is the thing this exists to prevent.
+   * local storage. The slot starts the first write at once and coalesces only what queues behind an
+   * in-flight one, so a burst of bot moves costs two writes, an older value never lands after a
+   * newer one, and there is no debounce window for a kill to fall into. Each overwrite first rotates
+   * the previous save into the backup slot, so a torn write loses a move, not the match.
    */
   useEffect(() => {
     if (!table) return;
     if (table.match.over) {
-      AsyncStorage.removeItem(OFFLINE_SAVE_KEY).catch(() => {});
+      offlineSaveSlot.discard();
       return;
     }
-    AsyncStorage.setItem(
-      OFFLINE_SAVE_KEY,
+    offlineSaveSlot.write(
       encodeOfflineSave({ gameState: table.state, match: table.match, dealFirstSeat: table.dealFirstSeat })
-    ).catch(() => {});
+    );
   }, [table]);
 
   const session = useMemo<LocalSession>(

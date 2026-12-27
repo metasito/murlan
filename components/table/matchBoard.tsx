@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -15,8 +15,9 @@ import { Room, warmInsides } from "@/components/parts/Room";
 import { roomPose } from "@/components/table/arrivalModel";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
+import { TeamRing } from "@/components/TeamMark";
 import { MedalFace, medalPicture } from "./medal";
-import { Colors, Enamel, Font, IconSize, Layer, LastCard, PodiumMetal, TableLook, TeamColor, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
 import { withAlpha } from "@/lib/tokens";
 import type { MatchRating, PillRow, PillStandings } from "@/lib/game/scorePill";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
@@ -35,6 +36,7 @@ import { VOTED_INK, VoteCheck } from "./voteLook";
 import { BOARD, dealtAt, winnerFrame, type MatchBoardPlace } from "./matchBoardModel";
 import { boxStyle } from "@/components/boxStyle";
 import { SEATS_MAX } from "@/shared/seats";
+import { evenly } from "@/lib/evenly";
 
 /** Somebody at the table as they are drawn there. */
 export interface Seated {
@@ -123,7 +125,7 @@ export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: 
 export function MatchRoom({ mode, height, ending }: { mode: HomeMode; height: number; ending: SharedValue<number> }) {
   const coming = useAnimatedStyle(() => {
     const { y, scale } = roomPose(1 - matchRoom(ending.value), height);
-    return { transform: [{ translateY: y }, { scale }] };
+    return { transform: [{ translateY: y }, ...evenly(scale)] };
   });
   return (
     <Animated.View testID="match-room" pointerEvents="none" style={[styles.room, coming]}>
@@ -161,7 +163,7 @@ function RatingChange({ rating: { delta, rating }, unit: u, ending }: { rating: 
       {delta !== undefined && <TableText testID="match-rating-delta" style={[styles.ratingLine, delta < 0 ? styles.ratingLoss : styles.ratingGain, { fontSize: px.change * u, lineHeight: px.change * u * px.lead }]}>{signed(delta)}</TableText>}
       {rating !== undefined && (
         <View style={[styles.ratingRow, { gap: px.between * u }]}>
-          <Ionicons name="trophy-outline" size={IconSize.s * u} color={PodiumMetal.gold.ink} {...a11yHidden()} />
+          <Ionicons name="trophy-outline" size={IconSize.s * u} color={Colors.text} {...a11yHidden()} />
           <TableText style={[styles.ratingLine, { fontSize: px.value * u, lineHeight: px.value * u * px.lead }]}><RatingCount rating={rating} delta={delta ?? 0} ending={ending} /></TableText>
         </View>
       )}
@@ -213,7 +215,7 @@ function Glint({ w, ending }: { w: number; ending: SharedValue<number> }) {
       {sides.map((side, i) => (
         <View key={i} style={[styles.side, side]}>
           <Animated.View style={[styles.side, { left: -side.left, top: ((1 - GLINT.h) * tall) / 2 - side.top, width: GLINT.w * w, height: GLINT.h * tall }, across]}>
-            <LinearGradient colors={GLINT_LIGHT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+            <Gradient colors={GLINT_LIGHT} angle={90} style={StyleSheet.absoluteFill} />
           </Animated.View>
         </View>
       ))}
@@ -231,7 +233,7 @@ function WonWord({ unit: u, ending, instead }: { unit: number; ending: SharedVal
   const { asked, missing, onError, onLoad } = usePicture(picture);
   const stamped = useAnimatedStyle(() => {
     const { opacity, scale } = stampedWord(matchStamp(ending.value));
-    return { opacity, transform: [{ scale }] };
+    return { opacity, transform: [...evenly(scale)] };
   });
   const h = BOARD.won.h * u;
   return (
@@ -249,7 +251,7 @@ function MatchMedal({ w, ending }: { w: number; ending: SharedValue<number> }) {
   const size = w * BOARD.medal.w;
   const pressed = useAnimatedStyle(() => {
     const { opacity, scale } = stampedWord(matchMedal(ending.value));
-    return { opacity, transform: [{ scale }] };
+    return { opacity, transform: [...evenly(scale)] };
   });
   return (
     <Animated.View style={[styles.medal, { left: (w - size) / 2, top: w * BOARD.frameTall - size * (1 - BOARD.medal.hangs) }, pressed]}>
@@ -361,7 +363,7 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
   });
   const pop = useAnimatedStyle(() => {
     const k = matchGain(ending.value, turn);
-    return { opacity: Math.min(1, k), transform: [{ scale: k }] };
+    return { opacity: Math.min(1, k), transform: [...evenly(k)] };
   });
   const ink = row.mine ? styles.mineInk : styles.ink;
   const text = { fontSize: tableFontSize(px.text, u) };
@@ -373,7 +375,7 @@ function StandingRow({ row, name, seated, at, dealtAt: turn, gains, unit: u, end
       <View style={[styles.faces, { gap: (px.between / 2) * u }]}>
         {seated.map((who, i) => (
           <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2 }}>
-            {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
+            {team && <TeamRing team={team} size={face} stroke={TEAM_RING * u} />}
           </Figure>
         ))}
       </View>
@@ -431,7 +433,7 @@ export function MatchBoard({
   );
   const titled = useAnimatedStyle(() => {
     const k = matchTitle(ending.value);
-    return { opacity: k, transform: [{ scale: TITLE_FROM + (1 - TITLE_FROM) * k }] };
+    return { opacity: k, transform: [...evenly(TITLE_FROM + (1 - TITLE_FROM) * k)] };
   });
   const listed = useAnimatedStyle(() => ({ opacity: Math.min(1, matchRow(ending.value, 0) * 2) }));
   const keyed = useAnimatedStyle(() => {

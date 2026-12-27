@@ -101,7 +101,7 @@ ticket below.
      - `@types/node` declared at the production Node's major, so typecheck refuses a builtin
        production lacks.
      - `crypto.argon2` hashes passwords, off the event loop (`server/http/passwordHash.ts`).
-       `bcryptjs` stays only to check a hash stored before it, which the next login replaces.
+       No bcrypt fallback: greenfield, no hash predates argon2id.
    - *Rejected:*
      - Running `.ts` in production: the esbuild bundle is the artefact CI boots.
      - zstd: still experimental in Node.

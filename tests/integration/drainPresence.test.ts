@@ -33,7 +33,7 @@ test("a socket closed while shutting down is announced offline, and stop() waits
 
 test("a drained friend who comes back to a peer is never shown offline, and one who never comes back is, once the reconnect spread has passed", { skip: NO_SIGTERM || (hasDatabase() ? false : skipMessage()), timeout: 90_000 }, async () => {
   const peer = await startTestServer();
-  const draining = await boot(process.env.DATABASE_URL!, { SESSION_SECRET: process.env.SESSION_SECRET! });
+  const draining = await boot(process.env.DATABASE_URL!, { SESSION_COOKIE_SECRET: process.env.SESSION_COOKIE_SECRET!, SOCKET_TICKET_SECRET: process.env.SOCKET_TICKET_SECRET!, RATE_LIMIT_SECRET: process.env.RATE_LIMIT_SECRET! });
   try {
     const there = { url: at(draining.port) } as TestServer;
     const returning = await connectAs(there, uniqueUsername("dl_a"));

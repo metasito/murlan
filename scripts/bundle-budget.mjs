@@ -27,7 +27,11 @@ const ROOT = path.resolve(__dirname, "..");
  * One committed number on purpose — raising it is a reviewable diff that shows
  * up in `git log`, not an environment variable someone can set in passing.
  */
-export const BUDGET_BYTES = 930 * 1024;
+// 930 -> 945 (2026-12-27): the accessibility/saves/fair-bots group measured
+// 932.0 KB gzipped on the merge tree — the two-slot save store, the settings
+// envelope, team shape marks and the reduce-flashes choice are first-load
+// code by nature. 945 keeps ~13 KB of headroom under #95's ~1 MB promise.
+export const BUDGET_BYTES = 945 * 1024;
 
 /** What loads after the first paint measured 158 KB with Skia's felt in it (#1257). */
 export const DEFERRED_BUDGET_BYTES = 250_000;
@@ -98,13 +102,15 @@ export function report(total, files, budget = BUDGET_BYTES, label = "Web bundle"
         `with a reason — it is committed so that raising it is reviewable.`,
     };
   }
+  const tight = -delta < budget * 0.02;
   return {
     over: false,
     message:
       `${label} is within budget.\n` +
       `  measured: ${kb(total)} gzipped, across ${files} JS file(s)\n` +
       `  budget:   ${kb(budget)}\n` +
-      `  headroom: ${kb(-delta)}`,
+      `  headroom: ${kb(-delta)}` +
+      (tight ? `\n  headroom is under 2% of the budget: the next honest commit fails here, so make room or raise the budget with a reason in the same change.` : ""),
   };
 }
 

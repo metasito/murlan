@@ -8,10 +8,12 @@
 // real pointer.
 import type { Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
-import { openSeededGame } from "./helpers/offlineSeed";
+import { offlineSave, openSeededGame, resumeSaved } from "./helpers/offlineSeed";
 import { HAND_CARDS, HAND_ZONE, TABLE } from "./helpers/selectors";
+import { PHONE_CPU_RATE } from "./helpers/phones";
 import { PAST_HOLD_MS, tapPoint } from "./helpers/press";
 import { atRest } from "./helpers/settle";
+import { sideBySide } from "./helpers/sideBySide";
 import { SETTINGS_KEY } from "../../lib/storageKeys";
 
 const VIEWPORT = { width: 844, height: 390 };
@@ -114,6 +116,45 @@ test.describe("arranging your own hand", () => {
     // is back where it started by the next one.
     await page.waitForTimeout(1_000); // fixed wait on purpose: nothing marks the next render, so this watches a window
     expect(labels(await handRow(page))).toEqual(labels(after));
+  });
+
+  test("a dropped card goes straight from the finger to its new place, on the turn and off it", async ({ browser, baseURL }) => {
+    test.setTimeout(150_000);
+    for (const turn of [0, 1]) {
+      const context = await browser.newContext({ viewport: VIEWPORT, locale: "it-IT", baseURL });
+      const page = await context.newPage();
+      await resumeSaved(page, baseURL!, offlineSave({ seats: 2, turn }), { holdTurn: true });
+      await atRest(page, HAND);
+      const before = await handRow(page);
+      const [card, over] = [before[1], before.at(-2)!];
+      await page.mouse.move(card.x, card.y);
+      await page.mouse.down();
+      await page.waitForTimeout(PAST_HOLD_MS); // fixed wait on purpose: the hold's length is what the app reads
+      await page.mouse.move(over.x, card.y - 30, { steps: 16 });
+      await rowAtRest(page, before.length - 1);
+      // The held card and the one in the row go by two names, and it is one view.
+      await page.getByTestId(/^hand-held-/).evaluate((card) => {
+        const way: { x: number; y: number }[] = ((window as unknown as { __way: unknown }).__way = []);
+        const sample = () => {
+          const r = card.getBoundingClientRect();
+          way.push({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+          requestAnimationFrame(sample);
+        };
+        sample();
+      });
+      // On a phone's processor, where a row laid out behind the drop takes frames of its own: on a desktop it takes none.
+      await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: PHONE_CPU_RATE });
+      await page.mouse.up();
+      await rowAtRest(page, before.length);
+      const way = await page.evaluate(() => (window as unknown as { __way: { x: number; y: number }[] }).__way);
+      const end = way.at(-1)!;
+      const off = way.map((p) => Math.hypot(p.x - end.x, p.y - end.y));
+      const back = off.flatMap((d, i) => (i > 0 && d > off[i - 1] + 0.5 ? [`frame ${i}: ${off[i - 1].toFixed(1)} then ${d.toFixed(1)} off`] : []));
+      expect(off[0], "the card was let go away from its new place").toBeGreaterThan(10);
+      expect(labels(await handRow(page)).indexOf(card.label), "it was put down somewhere else").toBeGreaterThan(1);
+      expect(back, `turn ${turn}: the card moved away from where it was put`).toEqual([]);
+      await context.close();
+    }
   });
 
   test("works when it is not the viewer's turn", async ({ page, baseURL }) => {
@@ -230,13 +271,9 @@ test.describe("arranging your own hand", () => {
   });
 
   // The gesture counted a touch only inside the row's own box, which the arc and a chosen card stand out of.
-  for (const { name, viewport, playOnLeft } of [
-    { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
-    { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
-    { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
-  ])
-    test(`a finger lifts a card from any part of it that shows, chosen or not, and the hand stays as wide while one is out (${name})`, async ({ browser, baseURL }) => {
-      test.setTimeout(150_000);
+  test("a finger lifts a card from any part of it that shows, chosen or not, and the hand stays as wide while one is out, at every size", async ({ browser, baseURL }) => {
+    test.setTimeout(150_000);
+    const lifted = async ({ name, viewport, playOnLeft }: { name: string; viewport: { width: number; height: number }; playOnLeft: boolean }) => {
       const context = await browser.newContext({ viewport, hasTouch: true, locale: "it-IT", reducedMotion: "reduce" });
       try {
         const page = await context.newPage();
@@ -300,8 +337,18 @@ test.describe("arranging your own hand", () => {
         }
         await finger("touchEnd");
         await rowAtRest(page, count);
+      } catch (cause) {
+        throw new Error(`at ${name}`, { cause });
       } finally {
         await context.close();
       }
-    });
+    };
+    await sideBySide(
+      [
+        { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
+        { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
+        { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
+      ].map((size) => () => lifted(size))
+    );
+  });
 });

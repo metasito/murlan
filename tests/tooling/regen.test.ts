@@ -26,6 +26,13 @@ test("a version's hash is appended to main's history, and nothing main records i
   assert.deepEqual(withEntry(main, main, 2, "x"), { refused: "origin/main already records b for version 2" });
 });
 
+test("a record that predates a version reset restarts, and the guard resumes from the reset record", () => {
+  const beforeReset = { "17": "a", "18": "b" };
+  assert.deepEqual(withEntry(beforeReset, beforeReset, 1, "c"), { record: { "1": "c" }, dropped: ["17", "18"] });
+  assert.deepEqual(withEntry({ "1": "c" }, { "1": "c" }, 1, "x"), { refused: "origin/main already records c for version 1" });
+  assert.deepEqual(withEntry({ "1": "c" }, { "1": "c" }, 2, "d"), { record: { "1": "c", "2": "d" }, dropped: [] });
+});
+
 test("an entry only the branch wrote never shipped, so the record drops it and says so", () => {
   const branch = { "1": "a", "2": "written-then-bumped-past", "3": "stale" };
   assert.deepEqual(withEntry({ "1": "a" }, branch, 3, "c"), { record: { "1": "a", "3": "c" }, dropped: ["2"] });

@@ -1,0 +1,35 @@
+# An allowlist mirroring .dockerignore, minus the server: EAS uploads only what a native
+# build runs. No tests/, tools/, docs/, .claude/, server/, or tooling scripts beyond
+# postinstall and the Metro helpers metro.config.js requires.
+*
+!package.json
+!package-lock.json
+!app.json
+!eas.json
+!babel.config.js
+!metro.config.js
+!tsconfig.json
+!entry.ts
+!.node-version
+!patches
+!app
+!assets
+!components
+!context
+!lib
+!locales
+!modules
+!plugins
+!public
+!shared
+!scripts
+scripts/*
+!scripts/postinstall.mjs
+!scripts/metro
+scripts/metro/*
+!scripts/metro/webExport.js
+!scripts/metro/workletsVersionOk.js
+**/CLAUDE.md
+**/node_modules
+**/.DS_Store
+**/.env*

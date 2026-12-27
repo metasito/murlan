@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Gradient } from "@/components/parts/Gradient";
 import { useRoomMode } from '@/components/roomMode';
 import { Enamel, Menu, Radius, withAlpha } from '@/lib/theme';
 import { a11yHidden } from '@/lib/a11y';
@@ -18,7 +18,7 @@ export function BackdropFade({
 }) {
   const foot = Menu.foot[useRoomMode()];
   return (
-    <LinearGradient
+    <Gradient
       testID={testID}
       colors={[withAlpha(foot, 0), foot, foot]}
       locations={[0, solidFrom, 1]}
@@ -35,7 +35,7 @@ const FADE = { colors: [withAlpha(Enamel.ground, 0), Enamel.ground], locations: 
 
 /** What goes on past a slab's edge, fading out of sight before it. */
 export function SlabFade({ edge, h = SLAB_FADE_H, testID }: { edge: "head" | "foot"; h?: number; testID?: string }) {
-  return <LinearGradient testID={testID} pointerEvents="none" {...FADE} style={[styles.fade, { height: h }, styles[edge]]} {...a11yHidden()} />;
+  return <Gradient testID={testID} pointerEvents="none" {...FADE} style={[styles.fade, { height: h }, styles[edge]]} {...a11yHidden()} />;
 }
 
 const styles = StyleSheet.create({

@@ -74,7 +74,7 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
 
     const dealt = waitForDeal(ivan.socket);
     const started = waitFor(ivan.socket, "game:started", 8_000);
-    ivan.socket.emit("game:rematch_vote");
+    ivan.socket.emit("game:rematch_vote", { wants: true });
     const next = await dealt;
     await started;
 
@@ -133,11 +133,11 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
     );
 
     forceMatchNearTarget(room.roomId, 26, { [sara.user.id]: 1_000_000 });
-    roundOverOf(await driveRound([sara], () => sara.socket.emit("game:rematch_vote"), { onExchange: "wait" }));
+    roundOverOf(await driveRound([sara], () => sara.socket.emit("game:rematch_vote", { wants: true }), { onExchange: "wait" }));
     assert.equal(matchSnapshot(room.roomId)?.matchOver, true, "the forced lead crosses the short final rung");
 
     const dealt = waitForDeal(sara.socket);
-    sara.socket.emit("game:rematch_vote");
+    sara.socket.emit("game:rematch_vote", { wants: true });
     await dealt;
     assert.deepEqual([matchSnapshot(room.roomId)?.matchLength, matchSnapshot(room.roomId)?.matchTarget], ["short", 11]);
     await closeTable(room.roomId, sara);
@@ -158,8 +158,8 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
     const seatedBefore = seatedUsers(room.roomId);
 
     const deals = [jack, kira].map((c) => waitForDeal(c.socket));
-    jack.socket.emit("game:rematch_vote");
-    kira.socket.emit("game:rematch_vote");
+    jack.socket.emit("game:rematch_vote", { wants: true });
+    kira.socket.emit("game:rematch_vote", { wants: true });
     const [jackState, kiraState] = await Promise.all(deals);
 
     for (const state of [jackState, kiraState]) {
@@ -203,7 +203,7 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
     );
 
     const dealt = waitForDeal(nora.socket);
-    nora.socket.emit("game:rematch_vote");
+    nora.socket.emit("game:rematch_vote", { wants: true });
     // Omar never answers: the seat goes, and with it the vote the table was
     // waiting on.
     omar.socket.disconnect();
@@ -247,7 +247,7 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
 
     // The one path that may deal it, still dealing it properly.
     const dealt = waitForDeal(mira.socket);
-    mira.socket.emit("game:rematch_vote");
+    mira.socket.emit("game:rematch_vote", { wants: true });
     const next = await dealt;
     assert.ok(next.exchangePhase, "the next round of a running match carries an exchange phase");
     assert.equal(next.players[next.exchangePhase.winnerIdx].id, over.finishingOrder[0]);
@@ -304,7 +304,7 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
       })
     );
     const voted = waitForWhere(pia.socket, "game:vote_state", (v) => v.votes.length > 0, 5_000);
-    remy.socket.emit("game:rematch_vote");
+    remy.socket.emit("game:rematch_vote", { wants: true });
     await voted;
 
     const votes = waitFor(pia.socket, "game:vote_state", 5_000);
@@ -330,8 +330,8 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
       () => null
     );
     const dealt = waitForDeal(liam.socket);
-    liam.socket.emit("game:rematch_vote");
-    mona.socket.emit("game:rematch_vote");
+    liam.socket.emit("game:rematch_vote", { wants: true });
+    mona.socket.emit("game:rematch_vote", { wants: true });
     await dealt;
     assert.equal(await refused, null, "a vote after the match is never refused");
     assert.equal(matchSnapshot(room.roomId)?.matchOver, false);
@@ -354,8 +354,8 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
     /** Votes another round in and returns the deal both seats were sent. */
     const dealNextRound = async () => {
       const dealt = waitForDeal(pia.socket);
-      pia.socket.emit("game:rematch_vote");
-      quinn.socket.emit("game:rematch_vote");
+      pia.socket.emit("game:rematch_vote", { wants: true });
+      quinn.socket.emit("game:rematch_vote", { wants: true });
       return dealt;
     };
 
@@ -419,7 +419,7 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
 
     // Rotate case: the vote lands mid-match, so the deal moves one seat further.
     let dealt = waitForDeal(a.socket);
-    for (const c of clients) c.socket.emit("game:rematch_vote");
+    for (const c of clients) c.socket.emit("game:rematch_vote", { wants: true });
     const rotated = await dealt;
     assert.equal(
       matchSnapshot(room.roomId)?.dealFirstSeat,
@@ -452,7 +452,7 @@ describe("rematch roster", { skip: hasDatabase() ? false : skipMessage() }, () =
     );
 
     dealt = waitForDeal(a.socket);
-    for (const c of clients) c.socket.emit("game:rematch_vote");
+    for (const c of clients) c.socket.emit("game:rematch_vote", { wants: true });
     const next = await dealt;
     assert.equal(next.players.length, 4);
     assert.equal(

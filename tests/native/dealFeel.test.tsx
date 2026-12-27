@@ -32,7 +32,7 @@ describe("how the viewer's hand is dealt", () => {
         if (k < 0) continue;
         const p = handPoses()[k];
         await r.unmount();
-        return { i, k, ty: along(p, 'translateY'), rot: p.transform?.find((t) => 'rotate' in t)?.rotate, scale: along(p, 'scale') };
+        return { i, k, ty: along(p, 'translateY'), rot: p.transform?.find((t) => 'rotate' in t)?.rotate, scale: along(p, 'scaleX') };
       }
       throw new Error('no dealt card shown');
     };
@@ -54,7 +54,7 @@ describe("how the viewer's hand is dealt", () => {
     await setMotion('on');
     await r.rerender(table());
     for (let t = 0; t < 400; t += 16) await frame();
-    expect(handPoses().map((p) => [p.opacity, along(p, 'scale')])).toEqual(Array(13).fill([1, 1]));
+    expect(handPoses().map((p) => [p.opacity, along(p, 'scaleX')])).toEqual(Array(13).fill([1, 1]));
     await r.unmount();
   });
 
@@ -63,7 +63,7 @@ describe("how the viewer's hand is dealt", () => {
     const r = await render(table());
     for (let t = 0; t < 1200; t += 16) {
       await frame();
-      expect(handPoses().map((p) => [p.opacity, along(p, 'scale')])).toEqual(Array(13).fill([1, 1]));
+      expect(handPoses().map((p) => [p.opacity, along(p, 'scaleX')])).toEqual(Array(13).fill([1, 1]));
     }
     await r.unmount();
   });

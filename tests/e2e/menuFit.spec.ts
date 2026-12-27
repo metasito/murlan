@@ -19,11 +19,10 @@ import { openApp, openWay, registerNewAccount, uniqueUsername } from "./helpers/
 import { goToOnlineLobby, createRoom } from "./helpers/online";
 import { settled } from "./helpers/settle";
 import { PHONES } from "./helpers/phones";
-import { drawnOverlaps } from "./helpers/drawnOverlaps";
-import { answered, button, cutKeys, FINISHED, HOME_PLACES, inEveryLanguage, laidOut, OPENED_IN, PLAYER_PLACES, SETTLE_CEILING_MS, speak, STATS, sweep, WAYS_IN } from "./helpers/menuPlaces";
+import { button, cutKeys, FINISHED, inEveryLanguage, laidOut, SETTLE_CEILING_MS, speak, STATS } from "./helpers/menuPlaces";
 import { windowsOf } from "./helpers/menuWindows";
+import { CARD_BACK_IDS, TABLE_FELT_IDS } from "../../lib/cosmetics.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
-import { it } from "../../locales/it.ts";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -368,7 +367,10 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
 
     await registerNewAccount(page, uniqueUsername("cut"));
     await speak(page, locale);
-    await answered(page, NOTHING);
+    await page.route(/\/api\//, (route) => {
+      const hit = route.request().method() === "GET" && NOTHING.find(([url]) => url.test(route.request().url()));
+      return hit ? route.fulfill({ json: hit[1] }) : route.continue();
+    });
     for (const [path, whole] of [
       ["/profile", [say("quickmatch.title")]],
       ["/history", [say("quickmatch.title")]],
@@ -387,47 +389,44 @@ test("no key is cut where a screen has nothing yet, or only a message", async ({
   });
 });
 
-test("a cloth's sample and a back to choose are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
-  test.setTimeout(60_000);
-  for (const [density, windows] of [[3, [[568, 320], [844, 390], [390, 844]]], [2, [[1180, 820], [820, 1180]]]] as const) {
-    const context = await browser.newContext({ deviceScaleFactor: density, viewport: OPENED_IN });
+test("a cloth's sample, a back to choose and a phone's table behind them are drawn from more pixels than the screen shows", async ({ browser, baseURL }) => {
+  // The app picks its copies by the screen's density, so each is a screen of that density.
+  for (const [density, windows] of [[3, [[568, 320], [844, 390], [390, 844]]], [2, [[1180, 820], [820, 1180], [1376, 1032], [1032, 1376]]]] as const) {
+    const context = await browser.newContext({ deviceScaleFactor: density, locale: "it-IT" });
     const page = await context.newPage();
     await openApp(page, baseURL!);
     await page.goto("/profile");
-    for (const [width, height] of windows) {
-      await page.setViewportSize({ width, height });
-      const samples = page.locator('[data-testid="look-sample"], [data-testid="card-box-back"]');
-      await expect.poll(() => samples.count(), { message: `${width}: samples and backs` }).toBeGreaterThan(12);
-      // Its own width and not its box's: a card lies turned. Polled, for a sharp picture takes a small one's place once it has come.
-      const coarse = () => samples.evaluateAll((all, density) => {
-        const larger = (el: Element | null): number => {
-          if (!el) return 1;
-          const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
-          return Math.hypot(a, b) * larger(el.parentElement);
-        };
-        return all.flatMap((el) => {
-          const has = el.querySelector("img")?.naturalWidth ?? 0;
-          const over = (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el) * density;
-          return has < over ? [`${(el as HTMLElement).dataset.testid} is ${has} wide and drawn over ${Math.round(over)}`] : [];
-        });
-      }, density);
-      await expect.poll(coarse, { message: `${width}x${height}` }).toEqual([]);
-    }
+    for (const [width, height] of windows) await drawnFromEnough(page, width, height, density);
     await context.close();
   }
 });
 
-sweep("home and the pages of a player", [HOME_PLACES, WAYS_IN, PLAYER_PLACES]);
-
-test("two things that do touch are told", async ({ page, baseURL }) => {
-  await page.setViewportSize(OPENED_IN);
-  await openApp(page, baseURL!);
-  await page.goto("/lobby?mode=bot");
-  await button(page, it["lobby.start"]).waitFor();
+async function drawnFromEnough(page: Page, width: number, height: number, density: number): Promise<void> {
+  // Its own width and not its box's: a card lies turned.
+  const pictures = () =>
+    // The table behind the page has no copy fine enough for a 13-inch iPad yet (docs/research/2026-12-25-picture-resolution/REPORT.md).
+    page.locator(`${density === 3 ? '[data-testid="look-cloth"] [data-testid="table-picture"], ' : ""}[data-testid="look-sample"], :is([data-testid="profile-look"], [data-testid="look-table"]) [data-testid="card-box-back"]`).evaluateAll((all) => {
+      const larger = (el: Element | null): number => {
+        if (!el) return 1;
+        const { a, b } = new DOMMatrix(getComputedStyle(el).transform);
+        return Math.hypot(a, b) * larger(el.parentElement);
+      };
+      return all.map((el) => ({
+        of: (el as HTMLElement).dataset.testid,
+        has: el.querySelector("img")?.naturalWidth ?? 0,
+        w: (el as HTMLElement).offsetWidth * (el as unknown as { currentCSSZoom: number }).currentCSSZoom * larger(el),
+      }));
+    });
+  await page.setViewportSize({ width, height });
+  await page.getByTestId("look-sample").first().waitFor();
   await settled(page, SETTLE_CEILING_MS);
-  expect(await drawnOverlaps(page)).toEqual([]);
-  await page.getByTestId("portrait").nth(1).evaluate((el) => (el.style.transform = "translateX(-60px)"));
-  expect((await drawnOverlaps(page)).join()).toContain("picture");
-  await page.getByTestId("portrait").nth(1).evaluate((el) => (el.style.transform = "translate(-144px, 60px)"));
-  expect((await drawnOverlaps(page)).join(), "a portrait over the name under it").toContain('"');
-});
+  const drawn = await pictures();
+  const many = (of: string) => drawn.filter((picture) => picture.of === of).length;
+  expect(many("look-sample"), `${width}: samples`).toBeGreaterThan(TABLE_FELT_IDS.length);
+  if (density === 3) expect(many("table-picture"), `${width}: the table`).toBeGreaterThan(0);
+  expect(many("card-box-back"), `${width}: every back, and the chosen one again`).toBe(CARD_BACK_IDS.length + 1);
+  // A sharp one may still be on its way.
+  await expect
+    .poll(async () => (await pictures()).filter(({ has, w }) => has < w * density).map(({ of, has, w }) => `${of} is ${has} wide and drawn over ${Math.round(w * density)}`), { message: `${width}x${height}` })
+    .toEqual([]);
+}

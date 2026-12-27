@@ -4,7 +4,9 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { useLeft } from "@/components/rooms/leaving";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { onePlane } from "@/lib/onePlane";
 import { clamp01 } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 const FlightContext = createContext<Flight | null>(null);
 
@@ -30,11 +32,11 @@ function Flown({ flight, beat, x, y, door, style, children }: ArrivingProps & { 
   const { width, height } = useOrientedWindow();
   const moving = useAnimatedStyle(() => {
     const e = beatAt(beat, flight.clock.get(), flight.heading.get());
-    if (door) return { opacity: e > 0.02 ? 1 : 0, transform: [{ perspective: 400 }, { rotateY: `${(1 - e) * -100}deg` }] };
+    if (door) return { opacity: e > 0.02 ? 1 : 0, transform: onePlane([{ perspective: 400 }, { rotateY: `${(1 - e) * -100}deg` }]) };
     const size = DEEP + (1 - DEEP) * e;
     return {
       opacity: clamp01(e * 3 - 0.4),
-      transform: [{ translateX: (width / 2 - x) * (1 - size) }, { translateY: (height / 2 - y) * (1 - size) }, { scale: size }],
+      transform: [{ translateX: (width / 2 - x) * (1 - size) }, { translateY: (height / 2 - y) * (1 - size) }, ...evenly(size)],
     };
   });
   return <Animated.View style={[styles.corner, { left: x, top: y }, style, moving]}>{children}</Animated.View>;

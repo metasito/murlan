@@ -24,11 +24,14 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { BOT_PERSONALITIES, difficultyLabelKey, getBotPersonality, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { teamForSeat, type BotDifficulty, type GameMode } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
+import { onePlane } from "@/lib/onePlane";
 import { useOwnedValue } from "@/lib/motion";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
-import { Enamel, Font, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Motion, Spacing, TOUCH_TARGET_MIN, type Team, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { TeamDot } from "@/components/TeamMark";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { absoluteBox } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 const PERSPECTIVE = 7;
 
@@ -190,7 +193,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
     }
     return {
       opacity,
-      transform: [{ translateX: cx - w / 2 }, { translateY: cy - (w * CARD_TALL) / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }],
+      transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - (w * CARD_TALL) / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]),
     };
   });
   const gone = useLeft();
@@ -203,12 +206,12 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
   });
   const frame = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt("frames", flight.clock.get(), flight.heading.get()) : 1;
-    return { opacity: e > 0.001 ? 1 : 0, transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${(1 - e) * -EDGE_ON}deg` }] };
+    return { opacity: e > 0.001 ? 1 : 0, transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${(1 - e) * -EDGE_ON}deg` }]) };
   });
   const figure = useAnimatedStyle(() => {
     const e = flight && hero ? beatAt(beat, flight.clock.get(), flight.heading.get()) : 1;
     return {
-      transform: [{ translateX: mix(HERO_AT.x, 0, e) * w }, { translateY: mix(HERO_AT.y, FIGURE_AT.y, e) * w }, { scale: mix(HERO_AT.scale, FIGURE_AT.scale, e) }],
+      transform: [{ translateX: mix(HERO_AT.x, 0, e) * w }, { translateY: mix(HERO_AT.y, FIGURE_AT.y, e) * w }, ...evenly(mix(HERO_AT.scale, FIGURE_AT.scale, e))],
     };
   });
   const turned = (e: number) => {
@@ -223,7 +226,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
     <Animated.View style={[StyleSheet.absoluteFill, words]} {...a11yHidden(!!bot)}>
       <View style={{ position: "absolute", top: box.nameY, left: (w - nameRoom(box)) / 2, width: nameRoom(box), alignItems: "center" }}>
         <View style={styles.named}>
-          {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
+          {team && <TeamDot team={team} size={dot} />}
           <PortraitName name={called} room={nameRoom(box) - 2 * dot} k={box.nameSize / UNDER_FRAME.name} />
         </View>
       </View>
@@ -231,7 +234,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
         <Animated.View style={[{ position: "absolute", left: 0, right: 0, top: box.keyY, height: box.keyH }, sunk]}>
           <Slab of="ivory" k={Math.max(1, k)} style={[styles.key, { gap: 5 * k }]}>
             {set.pips && <Pips difficulty={bot.difficulty} k={Math.max(1, k)} />}
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.level, { fontSize: set.level }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[styles.level, { fontSize: set.level }]}>
               {level}
             </Text>
           </Slab>
@@ -275,7 +278,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
             onPersonality(next.id);
           }}
           disabled={leaving}
-          accessibilityLabel={t("lobby.difficultyA11yLabel", { name: player.name, difficulty: level ?? "" })}
+          accessibilityLabel={[t("lobby.difficultyA11yLabel", { name: player.name, difficulty: level ?? "" }), team && t("lobby.team", { team })].filter(Boolean).join(". ")}
           {...a11yState({ role: "button", disabled: leaving })}
           style={[styles.bot, size]}
         >
@@ -283,7 +286,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
           {under}
         </Pressable>
       ) : (
-        <View style={size} {...a11yGroup(called)}>
+        <View style={size} {...a11yGroup([called, team && t("lobby.team", { team })].filter(Boolean).join(". "))}>
           {portrait}
           <View style={StyleSheet.absoluteFill} {...a11yHidden()}>{under}</View>
         </View>

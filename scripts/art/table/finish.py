@@ -14,6 +14,10 @@ MIDDLE = (260, 165, 740, 440)
 LUMA = np.array([0.2126, 0.7152, 0.0722], "f4")
 TABLE = {"px": 4, "x": 60, "y": 20, "w": 880, "h": 600}
 HEAD = {"px": 8, "x": 280, "y": 88, "w": 440, "h": 352}
+#: Begins at the whole picture's top edge, over the table's render: a phone held upright sees that far, the room there one colour.
+TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
+#: How far past the table's foot the light on the cloth still falls, in its pixels: as in the whole picture.
+FALLS_FOR = 57 * 4
 #: Where the render of the head begins; the strip above it is taken from the table's.
 HEAD_FROM = 100
 THREAD = {"long": 1.9, "thick": 0.32, "nap": 0.3, "strength": 0.019}
@@ -101,13 +105,27 @@ def write(a, path, size, quality):
 
 
 def grown(a, to):
-    """The cloth runs on past the render's foot as its last hand's breadth: turned over again and again, so no seam shows."""
+    """The cloth runs on past the render's foot: its last hand's breadth turned over again and again, so no seam shows, in a
+    light that goes on falling as it did there and comes to rest."""
     piece = a[-160:]
-    rows = [a]
-    while sum(len(r) for r in rows) < to:
-        piece = piece[::-1]
-        rows.append(piece)
-    return np.concatenate(rows)[:to]
+    at = np.arange(len(piece))
+    fall, rest = np.polyfit(at, piece.mean(1), 1)
+    light = lambda rows: (rows[:, None] * fall + rest)[:, None]
+    threads_only = piece / light(at)
+    rows = []
+    while sum(len(r) for r in rows) < to - len(a):
+        threads_only = threads_only[::-1]
+        rows.append(threads_only)
+    past = np.arange(1, to - len(a) + 1)
+    return np.concatenate([a, np.concatenate(rows)[: len(past)] * light(at[-1] + FALLS_FOR * (1 - np.exp(-past / FALLS_FOR)))]).astype("f4")
+
+
+def tall(table):
+    """The middle of the table from over its rail to past its foot, for a window that stands upright."""
+    px = TABLE["px"]
+    column = table[:, (TALL["x"] - TABLE["x"]) * px : (TALL["x"] + TALL["w"] - TABLE["x"]) * px]
+    over = column[: (TABLE["y"] - TALL["y"]) * px][::-1]
+    return grown(np.concatenate([over, column]), TALL["h"] * px)
 
 
 if __name__ == "__main__":
@@ -120,8 +138,7 @@ if __name__ == "__main__":
         write(table, f"{out}/table_large_{cloth}.webp", (3520, 2400), 88)
         write(table, f"{out}/table_{cloth}.webp", (2640, 1800), 86)
         px = TABLE["px"]
-        column = table[(80 - 20) * px :, (280 - 60) * px : (720 - 60) * px]
-        write(grown(column, 800 * px), f"{out}/tall_{cloth}.webp", (1760, 3200), 86)
+        write(tall(table), f"{out}/tall_{cloth}.webp", (TALL["w"] * px, TALL["h"] * px), 86)
         above = raw[(HEAD["y"] - 20) * px : (HEAD_FROM - 20) * px, (280 - 60) * px : (720 - 60) * px].repeat(2, 0).repeat(2, 1)
         head = finished(cloth, np.concatenate([above, read(cloth, "head")]), HEAD, seen)
         write(head, f"{out}/head_large_{cloth}.webp", (3520, 2816), 86)

@@ -21,8 +21,12 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Menu, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Menu, Motion, Spacing, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { TeamDot } from "@/components/TeamMark";
+import { useTranslation } from "@/lib/i18n";
+import { onePlane } from "@/lib/onePlane";
 import { clamp01, mix } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 /** The suit of a place kept for somebody, beside what it is where nobody is meant yet. */
 const HELD = 0.7;
@@ -37,7 +41,7 @@ const LINK = { wide: 1.02, tall: 158 / 256 };
 const FROM_BELOW = 0.16;
 const EDGE_ON = 88;
 /** While somebody is looked for, the light goes from one empty place to the next. */
-const SEEK = { keyframes: thereAndBack({ opacity: 0.32, transform: [{ scale: 0.92 }] }, { opacity: 1, transform: [{ scale: 1.12 }] }), duration: Motion.duration.dwell, apart: 260 };
+const SEEK = { keyframes: thereAndBack({ opacity: 0.32, transform: [...evenly(0.92)] }, { opacity: 1, transform: [...evenly(1.12)] }), duration: Motion.duration.dwell, apart: 260 };
 
 export interface PlaceView {
   /** Another key is another player, who comes up anew. */
@@ -76,6 +80,7 @@ function Suit({ seat, w, seeking }: { seat: number; w: number; seeking: boolean 
 }
 
 function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, flight, from }: { view: PlaceView; seat: number; slot: number; count: number; pairs: boolean; layout: RowLayout; seeking: boolean; seated: boolean; flight: Flight | null; from: PlacesFrom | null }) {
+  const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const { w, gap, nameY, nameSize, keyY, keyH } = layout.places;
   const h = w * CARD_TALL;
@@ -118,7 +123,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
         opacity = clamp01(e * 4 - 0.5);
       }
     }
-    return { opacity, transform: [{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }] };
+    return { opacity, transform: onePlane([{ translateX: cx - w / 2 }, { translateY: cy - h / 2 }, { perspective: w * PERSPECTIVE }, { rotateZ: `${rz}deg` }, { rotateY: `${ry}deg` }, { scale: size }]) };
   });
   const gone = useLeft();
   const landing = useDerivedValue(() => (gone ? 1 - gone.get() : 1) * (flight ? clamp01((beatAt(beat, flight.clock.get(), flight.heading.get()) - 0.85) / 0.15) : 1));
@@ -127,12 +132,12 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const opened = useAnimatedStyle(() => ({ opacity: player ? (gone ? 1 - gone.get() : 1) : landing.get() }));
   const portrait = useAnimatedStyle(() => ({
     opacity: here.get() > 0.001 ? 1 : 0,
-    transform: [{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }],
+    transform: onePlane([{ perspective: w * PERSPECTIVE }, { translateY: (1 - here.get()) * h * FROM_BELOW }, { rotateY: `${(1 - here.get()) * EDGE_ON}deg` }]),
   }));
   const room = w + Math.min(gap - NAME_APART, w * 0.36);
   const dot = team ? nameSize * 0.55 : 0;
   const box = { width: w, height: h };
-  const spoken = view.a11yLabel ?? words ?? "";
+  const spoken = [view.a11yLabel ?? words ?? "", team && t("lobby.team", { team })].filter(Boolean).join(". ");
   const stands = (
     <>
       <Animated.View style={[StyleSheet.absoluteFill, opened]} {...a11yHidden()}>
@@ -156,7 +161,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       </View>
       {words ? (
         <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, said]} {...a11yHidden()}>
-          {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
+          {team && <TeamDot team={team} size={dot} />}
           <View style={styles.name}>
             <PortraitName name={words} room={room - dot * 2} k={nameSize / UNDER_FRAME.name} style={!player && !held && styles.waits} />
           </View>
@@ -248,7 +253,7 @@ function Link({ at, x, layout: { places: { y, w, gap } }, there }: { at: number;
   }, [closed, reduceMotion, there]);
   const wide = gap * LINK.wide;
   const gone = useLeft();
-  const closing = useAnimatedStyle(() => ({ opacity: clamp01(closed.get() * 3) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, { scale: 0.4 + 0.6 * closed.get() }] }));
+  const closing = useAnimatedStyle(() => ({ opacity: clamp01(closed.get() * 3) * (gone ? 1 - gone.get() : 1), transform: [{ rotateZ: `${(1 - closed.get()) * 120}deg` }, ...evenly(0.4 + 0.6 * closed.get())] }));
   return (
     <Animated.View pointerEvents="none" style={[styles.link, { left: x - wide / 2, top: y + (w * CARD_TALL - wide * LINK.tall) / 2 }, closing]} {...a11yHidden()}>
       <Picture source={at % 2 ? LINKS.white() : LINKS.pink()} style={{ width: wide, height: wide * LINK.tall }} />

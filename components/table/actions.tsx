@@ -2,7 +2,7 @@
 //
 // Their face and their press are the shared key's; what is the table's is the size, the refusal and the turn round GIOCA.
 import { useEffect, type ReactNode } from "react";
-import { StyleSheet, Pressable, View, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, Pressable, View, type ViewStyle } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withTiming, type AnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { KeyFace, KEY_CORNER, KEY_TRAVEL, type KeyTone } from "@/components/parts/GoldButton";
 import { useSink } from "@/components/parts/press";
@@ -20,8 +20,19 @@ import { Colors, Enamel, Font, Highlight, Layer, motionMs, Radius, Spacing, Tabl
 import type { GiocaFace } from "@/lib/table/stagedPlay";
 import { tableFontSize } from "@/components/cardFaceModel";
 import { KEY_BORDER, KEY_SIDE, KEY_SUB_FS } from "@/components/seatLayout";
+import { evenly } from "@/lib/evenly";
+import { keyLabelSize } from "@/components/nameFit";
 
 const LABEL_FS = 19;
+/** A key's words at the size they fit its width whole: "Vazhdo" shrinks, it does not split. */
+const labelSize = (words: string, width: number, scale: number): number => keyLabelSize(words, width - 2 * KEY_BORDER * scale, tableFontSize(LABEL_FS, scale));
+/**
+ * Native caps a key's words so they shrink to the box rather than split a word
+ * over lines. The web already sizes them to fit (`labelSize`), never breaks a
+ * word of its own accord, and a cap there only re-rasterises them: line-clamp
+ * brought subpixel fringing to Passa/Gioca and moved the frozen look.
+ */
+const keyLines = (lines: number): number | undefined => (Platform.OS === "web" ? undefined : lines);
 /** Smaller than the one-word keys': the retry's words are the longest a key carries. */
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = KEY_SIDE;
@@ -121,7 +132,7 @@ export function GiocaButton({
   refused: object | null;
 }) {
   const ready = face === "ready";
-  const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, { scale: 1 + SWELL * swell.value }] }));
+  const pose = useAnimatedStyle(() => ({ transform: [{ translateX: rejectX.value }, ...evenly(1 + SWELL * swell.value)] }));
   const { shown: ring, opacity: ringFade } = useClockFade(clock, () => "mine");
   const reduceMotion = usePrefersReducedMotion();
   const lit = useOwnedValue(0);
@@ -149,7 +160,7 @@ export function GiocaButton({
       scale={scale}
       over={ring && <KeyClock clock={ring.countdown} timed={ring.timed} fade={ringFade} width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={ready ? TableLook.gold : WAITING} />}
     >
-      <TableText style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{label}</TableText>
+      <TableText numberOfLines={keyLines(1)} style={[styles.label, ready ? styles.goldLabel : styles.offLabel, { fontSize: labelSize(label, width, scale) }]}>{label}</TableText>
       {sub !== null && (
         <Animated.View style={!ready && asking}>
           <TableText testID="btn-gioca-sub" numberOfLines={2} style={[styles.sub, !ready && styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>
@@ -190,9 +201,9 @@ export function OnwardKey({ ready, clock, onTouch, onPress, testID, a11yLabel, s
         over={clock && <KeyClock clock={clock} timed countsOut width={width} height={size + SIDE * scale} corner={KEY_CORNER * scale} scale={scale} colour={spent ? WAITING : TableLook.gold} />}
       >
         {spent ? (
-          <TableText style={[styles.sub, styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>{t("roundOverOverlay.nextRoundWaiting", { count: ready!.votes, total: ready!.total })}</TableText>
+          <TableText numberOfLines={keyLines(2)} style={[styles.sub, styles.asks, { fontSize: tableFontSize(KEY_SUB_FS, scale) }]}>{t("roundOverOverlay.nextRoundWaiting", { count: ready!.votes, total: ready!.total })}</TableText>
         ) : (
-          <TableText style={[styles.label, styles.goldLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("result.nextRound")}</TableText>
+          <TableText numberOfLines={keyLines(1)} style={[styles.label, styles.goldLabel, { fontSize: labelSize(t("result.nextRound"), width, scale) }]}>{t("result.nextRound")}</TableText>
         )}
         {ready && (
           <View style={[styles.marks, { gap: mark / 2 }]}>
@@ -251,7 +262,7 @@ export function PassaButton({
       width={width}
       scale={scale}
     >
-      <TableText style={[styles.label, canPass ? styles.redLabel : styles.shutLabel, { fontSize: tableFontSize(LABEL_FS, scale) }]}>{t("gameTable.passLabel")}</TableText>
+      <TableText numberOfLines={keyLines(1)} style={[styles.label, canPass ? styles.redLabel : styles.shutLabel, { fontSize: labelSize(t("gameTable.passLabel"), width, scale) }]}>{t("gameTable.passLabel")}</TableText>
     </TableKey>
   );
 }

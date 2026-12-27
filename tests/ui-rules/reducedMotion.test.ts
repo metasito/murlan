@@ -47,7 +47,9 @@ test("every screen and component that animates reads the motion preference", () 
   for (const rel of [...sourcesUnder("app"), ...sourcesUnder("components")]) {
     const source = readFileSync(path.join(repoRoot, rel), "utf8");
     if (!ANIMATES.test(source)) continue;
-    if (source.includes("usePrefersReducedMotion")) continue;
+    // useReduceFlashes folds reduced motion in (lib/accessibility.ts): a flash
+    // gated on it is gated on the motion preference too, and more.
+    if (source.includes("usePrefersReducedMotion") || source.includes("useReduceFlashes")) continue;
     offenders.push(rel);
   }
 
@@ -61,8 +63,8 @@ test("every screen and component that animates reads the motion preference", () 
 });
 
 // The looping ones are the ones that matter most: an entrance is over in half a
-// second, a `withRepeat(..., -1)` never is. lib/ too: `useLoop` (lib/motion.ts)
-// is where every loop asks.
+// second, a `withRepeat(..., -1)` never is. lib/ too: `useAmbient`
+// (lib/motion.ts) is where every endless loop asks.
 test("nothing loops forever without checking first", () => {
   const offenders: string[] = [];
   for (const rel of [...sourcesUnder("app"), ...sourcesUnder("components"), ...sourcesUnder("lib")]) {

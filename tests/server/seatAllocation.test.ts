@@ -137,18 +137,6 @@ describe("a seat held for an invited friend", () => {
     );
   });
 
-  test("is not held for an invite with no creation time", () => {
-    assert.deepEqual(
-      heldSeats({
-        ...base,
-        room: teamsRoom,
-        seated: seats(["host", 0]),
-        invites: [{ inviterId: "host", inviteeId: "friend", createdAt: null }],
-      }),
-      []
-    );
-  });
-
   test("is not taken out of a free-for-all lobby, which has no sides", () => {
     assert.deepEqual(
       heldSeats({

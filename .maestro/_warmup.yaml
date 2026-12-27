@@ -14,5 +14,4 @@ appId: "${MAESTRO_APP_ID}"
     point: "50%,80%"
     waitToSettleTimeoutMs: 500
 - setOrientation: LANDSCAPE_LEFT
-- setOrientation: PORTRAIT
 - assertVisible: "Salta il tutorial"

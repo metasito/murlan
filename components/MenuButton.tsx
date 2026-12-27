@@ -3,14 +3,14 @@ import {
   Pressable, Text, StyleSheet, View,
   ViewStyle, ActivityIndicator, GestureResponderEvent,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Gradient } from "@/components/parts/Gradient";
 import Animated from 'react-native-reanimated';
 import { keyStep } from '@/components/nameFit';
 import { KeyFace, SIDE as KEY_SIDE } from '@/components/parts/GoldButton';
 import { IS_KEY } from '@/components/parts/keyInput';
 import { useSink } from '@/components/parts/press';
 import { useFontScale } from '@/lib/device/orientation';
-import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
+import { Enamel, Font, FontSize, IconSize, Opacity, Radius, Spacing, TEXT_FIT_MIN_SCALE, TOUCH_TARGET_MIN, Type } from '@/lib/theme';
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type TapHaptic } from "@/lib/device/feedback";
 
@@ -82,7 +82,7 @@ export function MenuButton({
         <>
           {/* The caller builds the icon, so the hide goes on a wrapper. */}
           {icon ? <View {...a11yHidden()}>{icon}</View> : null}
-          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2}>
+          <Text {...a11yHidden()} style={[styles.label, !dark && styles.main, { fontSize: words * k, lineHeight: Math.ceil(words * k * LEADING), color: ink }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
             {label}
           </Text>
         </>
@@ -107,16 +107,16 @@ export function MenuButton({
       style={[styles.shell, fullWidth && styles.fullWidth, loading && styles.loading, style]}
     >
       {hintProps.node}
-      <View {...a11yHidden()} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View {...a11yHidden()} style={styles.fill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {tone === 'slab' || tone === 'ivory' ? (
-          <View style={[styles.body, { backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
-            <Animated.View style={sunk}>
-              <LinearGradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, styles.lip, { borderTopColor: SHADED[tone][2] }]} />
+          <View style={[styles.fill, { borderRadius: Radius.key * k, backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
+            <Animated.View style={[styles.fill, sunk]}>
+              <Gradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, { borderRadius: Radius.key * k, borderTopWidth: LIP * k, borderTopColor: SHADED[tone][2] }]} />
               {face}
             </Animated.View>
           </View>
         ) : (
-          <KeyFace tone={tone} k={k} sunk={sunk} hugs>{face}</KeyFace>
+          <KeyFace tone={tone} k={k} sunk={sunk} hugs style={styles.fill}>{face}</KeyFace>
         )}
       </View>
     </Pressable>
@@ -132,10 +132,10 @@ export function MenuButton({
 
 const styles = StyleSheet.create({
   shell: { minHeight: TOUCH_TARGET_MIN, justifyContent: 'center' },
+  /** A key stretched by its row (a paired Cancel beside a wrapping label) fills that height, face and all. */
+  fill: { flexGrow: 1 },
   fullWidth: { width: '100%' },
-  body: { borderRadius: Radius.key },
-  face: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
-  lip: { borderRadius: Radius.key, borderTopWidth: LIP },
+  face: { flexGrow: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
   label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.title },

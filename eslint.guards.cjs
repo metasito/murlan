@@ -291,6 +291,19 @@ const GUARDS = [
     ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
+    id: "scale-is-flat",
+    why: "`{ scale }` stretches a view's depth too, which iOS takes for a move in space: inside another scaled view it is drawn at one pixel a point, blurred, and on the web nothing shows. Spread `...evenly(by)` (lib/evenly.ts), or give the whole transform to `onePlane` (lib/onePlane.ts).",
+    selector: ['ArrayExpression', 'ArrayExpression > ConditionalExpression', 'ArrayExpression > LogicalExpression'].map((held) => `${held} > ObjectExpression[properties.length=1] > Property[key.name="scale"]`).join(", "),
+    refine: (node) => {
+      for (let at = node.parent; at; at = at.parent) if (at.type === "CallExpression" && /^(onePlane|flatMatrix)$/.test(at.callee.name ?? "")) return false;
+      return true;
+    },
+    files: ["{app,components,lib}/**/*.{ts,tsx}"],
+    ignores: [{ glob: "components/table/arrivalModel.ts", reason: "its turn is the `Op`s components/table/arrival.tsx hands to `onePlane`" }],
+    plant: { file: "components/Plant.tsx", code: ["const a = { transform: [{ scale: 2 }] };", "const b = [{ translateX: 1 }, { scale }];", "const c = [near ? { scale } : { translateX: 1 }];"].join("\n"), hits: 3 },
+    spare: ["const a = { transform: [{ translateX: 1 }, ...evenly(2)] };", "const b = onePlane([{ rotateY: turn }, { scale }]);", "const c = [{ scale: 2, x: 1 }];"].map((code) => ({ file: "components/Plant.tsx", code })),
+  },
+  {
     id: "icon-size-scale",
     why: "An <Ionicons> outline stroke is 1/16 of its size, so a size picked at the site is a new stroke weight (#2243). Read the size from `IconSize` in lib/tokens.ts (`IconSize.m`, or `tableFontSize(IconSize.m, scale)` on the table); the four illustrations kept off the scale are `IconOversized`. Import the glyph as `Ionicons`.",
     selector: [
@@ -788,16 +801,16 @@ const GUARDS = [
   },
   {
     id: "landscape-only",
-    why: "Only the game table forces an orientation, through useLandscapeLock (lib/device/orientation.tsx): it is the one screen that needs the width.",
+    why: "The app is landscape, and lib/device/orientation.tsx alone holds it there: useLandscapeApp on a phone, useLandscapeLock at the table.",
     selector: "Identifier[name=/^lock\\w*Async$/]",
     files: SCREENS,
-    ignores: [{ glob: "lib/device/orientation.tsx", reason: "useLandscapeLock, which only the game table calls: the one screen that needs the width" }],
+    ignores: [{ glob: "lib/device/orientation.tsx", reason: "the one module that holds the app in landscape" }],
     plant: { file: "components/Plant.tsx", code: ["ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);", 'import { lockPlatformAsync as lockPlatform } from "expo-screen-orientation";'].join("\n"), hits: 2 },
     spare: ["ScreenOrientation.unlockAsync();", "const locked = true;", '// lockAsync\nconst s = "lockAsync";'].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "no-portrait-lock",
-    why: "Nothing may lock the player into portrait: one held in landscape would be yanked round behind their back, and useLandscapeLock (lib/device/orientation.tsx) locks landscape alone.",
+    why: "Nothing may lock the player into portrait: the app is landscape, and lib/device/orientation.tsx locks landscape alone.",
     selector: 'MemberExpression[property.name=/^PORTRAIT/]:matches([object.name="OrientationLock"], [object.property.name="OrientationLock"])',
     files: SCREENS,
     plant: { file: "components/Plant.tsx", code: ["lockAsync(ScreenOrientation.OrientationLock.PORTRAIT);", "lockAsync(OrientationLock.PORTRAIT_UP);"].join("\n"), hits: 2 },
@@ -1132,7 +1145,7 @@ const GUARDS = [
   },
   {
     id: "repeat-through-motion",
-    why: "A repeat is lib/motion.ts's: run an endless one with `useLoop`, which never starts under reduced motion and is cancelled when it stops or its owner unmounts, and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
+    why: "A repeat is lib/motion.ts's: run an endless keyframe one with `useAmbient`, which never starts under reduced motion (extend lib/motion.ts for a value loop), and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
     selector: [
       'CallExpression[callee.name="withRepeat"]',
       'MemberExpression[property.name="withRepeat"]',
@@ -1141,7 +1154,7 @@ const GUARDS = [
       'ExportSpecifier[local.name="withRepeat"]',
     ].join(", "),
     files: SCREENS,
-    ignores: [{ glob: "lib/motion.ts", reason: "useLoop and repeatTimes, the two owners of a repeat" }],
+    ignores: [{ glob: "lib/motion.ts", reason: "repeatTimes, the owner of a repeat" }],
     plant: { file: "components/Plant.tsx", code: [
       'import { withRepeat } from "react-native-reanimated";',
       'import { withRepeat as again } from "react-native-reanimated";',
@@ -1151,7 +1164,7 @@ const GUARDS = [
       'a.value = R["withRepeat"](b, 2);',
     ].join("\n"), hits: 6 },
     spare: [
-      "useLoop(a, () => ({ cycle: b }));",
+      "const style = useAmbient(spec);",
       'a.value = R["withRepeatCount"];',
       "a.value = repeatTimes(b, beats);",
       '// withRepeat(b, -1)\nconst s = "withRepeat(b, -1)";',
@@ -1507,7 +1520,7 @@ const GUARDS = [
   },
   {
     id: "one-animation-owner",
-    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useLoop from there, and a CSS animation only through it. The exemptions are pinned in tests/ui-rules/animationOwner.test.ts and only shrink.",
+    why: "lib/motion.ts owns every per-frame callback and endless loop: use useDuring or useAmbient from there, and a CSS animation only through it. The exemptions are pinned in tests/ui-rules/animationOwner.test.ts and only shrink.",
     selector: 'Identifier[name=/^(useFrameCallback|requestAnimationFrame|withRepeat|animationName)$/], Literal[value="animationName"]',
     files: CLIENT,
     ignores: [
@@ -1519,7 +1532,7 @@ const GUARDS = [
       { file: "components/Plant.tsx", code: ["useFrameCallback(step, true);", "const id = requestAnimationFrame(tick);", "window.requestAnimationFrame(tick);", "value.set(withRepeat(1, -1));", "const style = { animationName: [] };", 'const style = { "animationName": [] };'].join("\n"), hits: 6 },
       { file: "lib/errorReporting.ts", code: "const raf = requestAnimationFrame;", hits: 1 },
     ],
-    spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "useLoop(glow, () => ({ cycle: 1 }));", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
+    spare: ["const wake = useDuring(step);", "cancelAnimationFrame(id);", "const style = useAmbient(spec);", "// useFrameCallback(step)\nconst s = 'requestAnimationFrame';"].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "press-feedback",
@@ -1583,7 +1596,7 @@ const GUARDS = [
         "const gr = CanvasKit.MakeWebGLContext(handle);",
         "const target = CanvasKit.MakeRenderTarget(gr, 10, 10);",
       ].join("\n"), hits: 7 },
-      { file: "lib/canvaskit.ts", code: "const surface = Skia.Surface.MakeOffscreen(10, 10);", hits: 1 },
+      { file: "lib/i18n.ts", code: "const surface = Skia.Surface.MakeOffscreen(10, 10);", hits: 1 },
     ],
     spare: [
       'import { useImage } from "@shopify/react-native-skia";',

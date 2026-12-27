@@ -237,5 +237,5 @@ const styles = StyleSheet.create({
   page: { flex: 1 },
   /** The last thing on it has a side of its own under it. */
   body: { gap: Spacing.md, paddingBottom: Spacing.xs },
-  version: { ...Type.body, lineHeight: VERSION_H, color: Menu.words },
+  version: { ...Type.body, lineHeight: VERSION_H, color: Menu.words, textAlign: "right" },
 });

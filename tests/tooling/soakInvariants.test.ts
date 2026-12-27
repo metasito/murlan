@@ -110,6 +110,14 @@ describe("the soak's oracle", () => {
     assert.match(found[0].detail, /card a/);
   });
 
+  test("catches the same card twice in one hand", () => {
+    const views = agreeingPair();
+    views[0].ownHand = ["a", "a", "c"];
+    const found = checkCards(views, DECK);
+    assert.equal(found[0]?.kind, "card-in-two-hands");
+    assert.match(found[0].detail, /card a/);
+  });
+
   test("catches a client holding cards the table was not told about", () => {
     const views = agreeingPair();
     views[0].ownHand = ["a", "b"];

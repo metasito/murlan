@@ -10,7 +10,8 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, Motion, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, Motion, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
 
@@ -81,7 +82,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
   const down = (fieldH(text) - LABEL_H * text) / 2 - LABEL_TOP;
   const moved = useAnimatedStyle(() => {
     const at = up.get();
-    return { transform: [{ translateY: (1 - at) * down }, { scale: 1 + (1 - at) * (AT_REST - 1) }] };
+    return { transform: [{ translateY: (1 - at) * down }, ...evenly(1 + (1 - at) * (AT_REST - 1))] };
   });
   return (
     <>
@@ -102,7 +103,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
         }}
       />
       <Animated.View testID="field-label" style={[styles.label, moved]} {...a11yHidden()}>
-        <Text style={styles.labelWords} numberOfLines={1}>{label}</Text>
+        <Text style={styles.labelWords} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{label}</Text>
       </Animated.View>
     </>
   );

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { KeyboardAvoidingView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppModal } from "@/components/AppModal";
 import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
 import { PasswordField } from "@/components/AccountPage";
@@ -67,6 +67,7 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
       <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.changePasswordModalTitle")}>
         <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.modalBackdrop} pointerEvents="box-none">
           <DialogCard title={t("profile.changePasswordModalTitle")}>
+            <ScrollView style={styles.fields} contentContainerStyle={styles.fieldsContent} keyboardShouldPersistTaps="handled">
             <PasswordField
               label={t("profile.changePasswordCurrentA11yLabel")}
               error={errors.fields.currentPassword}
@@ -97,13 +98,14 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
             {!errors.fields.newPassword && <Text style={styles.modalHint}>{rule}</Text>}
 
             {errors.form && <FieldError text={errors.form} testID="change-password-error" />}
+            </ScrollView>
 
             <View style={styles.modalActions}>
               <View style={styles.modalAction}>
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
+                <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
               </View>
               <View style={styles.modalAction}>
-                <MenuButton
+                <MenuButton style={styles.fill}
                   label={saving ? t("profile.changePasswordSaving") : t("common.save")}
                   onPress={submit}
                   disabled={saving || !currentPassword || !newPassword}
@@ -117,7 +119,7 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
 }
 
 /**
- * The non-blocking nudge for an account that predates the email requirement
+ * The non-blocking nudge for an account holding no address
  * (#863, `lib/emailNudge.ts`) — never a login wall, never an `Alert`. Submitting
  * mints an `email_verify` token and sends it through the same machinery signup
  * uses; server/http/routes/auth.ts's `POST auth/verify-email` (reached from the emailed
@@ -153,6 +155,7 @@ export function AddEmailDialog({ open, onClose, onAdded }: Asked & { onAdded: ()
       <AppModal visible={open} onRequestClose={close} onBackdropPress={close} accessibilityLabel={t("profile.addEmailModalTitle")}>
         <KeyboardAvoidingView behavior={keyboardBehavior({ contentAdjustsInsets: false })} style={styles.modalBackdrop} pointerEvents="box-none">
           <DialogCard title={t("profile.addEmailModalTitle")}>
+            <ScrollView style={styles.fields} contentContainerStyle={styles.fieldsContent} keyboardShouldPersistTaps="handled">
             <Text style={styles.body}>{t("profile.addEmailBody")}</Text>
             <FormField label={t("auth.emailLabel")} icon="mail-outline" error={errors.fields.email} errorTestID="add-email-error">
               <EmailInput
@@ -170,13 +173,14 @@ export function AddEmailDialog({ open, onClose, onAdded }: Asked & { onAdded: ()
               />
             </FormField>
             {errors.form && <FieldError text={errors.form} testID="add-email-failed" />}
+            </ScrollView>
 
             <View style={styles.modalActions}>
               <View style={styles.modalAction}>
-                <MenuButton label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
+                <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" onPress={close} disabled={saving} />
               </View>
               <View style={styles.modalAction}>
-                <MenuButton
+                <MenuButton style={styles.fill}
                   label={saving ? t("profile.addEmailSaving") : t("common.save")}
                   onPress={submit}
                   disabled={saving || !email.trim()}
@@ -222,10 +226,10 @@ export function VerifyEmailDialog({ open, onClose, email, onCode }: Asked & { em
           )}
           <View style={styles.modalActions}>
             <View style={styles.modalAction}>
-              <MenuButton label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")} variant="ghost" onPress={resend} disabled={resending} />
+              <MenuButton style={styles.fill} label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")} variant="ghost" onPress={resend} disabled={resending} />
             </View>
             <View style={styles.modalAction}>
-              <MenuButton label={t("profile.verifyEmailEnterCode")} onPress={onCode} />
+              <MenuButton style={styles.fill} label={t("profile.verifyEmailEnterCode")} onPress={onCode} />
             </View>
           </View>
         </DialogCard>
@@ -238,7 +242,11 @@ const styles = StyleSheet.create({
   body: { ...Type.body, color: Colors.text, lineHeight: FontSize.sm * 1.4 },
   sent: { ...Type.body, color: Colors.success },
   modalBackdrop: dialogBackdrop,
+  /** The fields give up what the keyboard takes; the actions stay pinned below them. */
+  fields: { flexShrink: 1, minHeight: 0 },
+  fieldsContent: { gap: Spacing.cosy },
   modalHint: Type.body,
-  modalActions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.sm },
+  modalActions: { flexDirection: "row", alignItems: "stretch", gap: Spacing.sm, marginTop: Spacing.sm },
   modalAction: { flex: 1 },
+  fill: { flexGrow: 1 },
 });

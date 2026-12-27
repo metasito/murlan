@@ -24,6 +24,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { SINE_EASE, useAmbient, useOwnedValue } from "@/lib/motion";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 import { FontSize, Motion, motionMs, Radius, Spacing, TableLook } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 const BODY_LEADING = 1.45;
 const PHONE = { w: 184, h: 92, bezel: 5 };
@@ -87,7 +88,7 @@ function TurningTable({ turns, unit }: { turns: boolean; unit: number }) {
   const turning = useAmbient(turns ? { keyframes: TURNING, duration: PERIOD } : null);
   return (
     <View style={{ width: PHONE.w * unit, height: PHONE.w * unit, alignItems: "center", justifyContent: "center" }}>
-      <View style={{ transform: [{ scale: unit }] }}>
+      <View style={{ transform: [...evenly(unit)] }}>
         <Animated.View style={[styles.phone, LYING, turning]}>
           <MiniTable cloth={cloth} style={styles.felt}>
             {FAN.map((held) => (

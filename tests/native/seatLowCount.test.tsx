@@ -57,7 +57,7 @@ describe("the light on a seat that comes down to its last card", () => {
   });
   const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
   const light = () => {
-    const [x, , { scale }] = (getAnimatedStyle(screen.getByTestId('turn-light', { includeHiddenElements: true })) as { transform: [{ translateX: number }, object, { scale: number }] }).transform;
+    const [x, , { scaleX: scale }] = (getAnimatedStyle(screen.getByTestId('turn-light', { includeHiddenElements: true })) as { transform: [{ translateX: number }, object, { scaleX: number }, object] }).transform;
     return { x: x.translateX, scale };
   };
 
@@ -110,8 +110,8 @@ describe('the badge of a seat down to its last card', () => {
   });
 
   const size = () => {
-    const { transform } = getAnimatedStyle(screen.getByTestId('seat-card-count')) as { transform: { scale: number }[] };
-    return transform[0].scale;
+    const { transform } = getAnimatedStyle(screen.getByTestId('seat-card-count')) as { transform: { scaleX: number }[] };
+    return transform[0].scaleX;
   };
   const wait = (ms: number) => act(async () => jest.advanceTimersByTime(ms));
   const seat = (cardCount: number) => <OpponentSeat place="top" player={PLAYER} isActive={false} cardCount={cardCount} />;

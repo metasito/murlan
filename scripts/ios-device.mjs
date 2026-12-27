@@ -26,11 +26,15 @@ import { rewriteZipText } from "./lib/zipEntry.mjs";
 import { killTree, runBin, startBin } from "./lib/proc.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// bitxeno patch build: claration 2.6.5/2.7.3 hardcode an anisette server Apple now 503s
+// ("macOS" identity) and crash on its "Busy" reply; this fork allows switching servers.
 const PLUMESIGN = {
-  version: "2.6.5",
+  version: "v2.7.1-patch.24",
+  repo: "bitxeno/PlumeImpactor",
   asset: "plumesign-windows-x86_64.exe",
-  sha256: "2311ed3090253bcc63ebb96a92ebca5f373f5344e8462ed089cf3bec6a75186b",
+  sha256: "a5647307591050755e53573ae0808ad5b6f7d8d47b9d76f4e6461ceb4bec0d08",
 };
+const ANISETTE_SERVERS = ["https://new.ani.sidestore.io", "https://ani.sidestore.io", "https://ani3.stikstore.app"];
 const RESIGN_AFTER_MS = 6 * 24 * 60 * 60 * 1000;
 const SERVER_PORT = PLAY_PORT;
 const USBMUXD_PORT = 27015;
@@ -160,9 +164,9 @@ async function waitForIphone() {
 
 async function ensurePlumesign(home) {
   const exe = path.join(home, `plumesign-${PLUMESIGN.version}.exe`);
-  if (existsSync(exe)) return exe;
+  if (existsSync(exe) && createHash("sha256").update(readFileSync(exe)).digest("hex") === PLUMESIGN.sha256) return exe;
   console.log(`• Downloading plumesign ${PLUMESIGN.version}…`);
-  const res = await fetch(`https://github.com/claration/Impactor/releases/download/v${PLUMESIGN.version}/${PLUMESIGN.asset}`);
+  const res = await fetch(`https://github.com/${PLUMESIGN.repo}/releases/download/${PLUMESIGN.version}/${PLUMESIGN.asset}`, { signal: AbortSignal.timeout(120000) });
   if (!res.ok) fail(`plumesign download failed: HTTP ${res.status}`);
   const bytes = Buffer.from(await res.arrayBuffer());
   const digest = createHash("sha256").update(bytes).digest("hex");
@@ -259,17 +263,45 @@ async function login(plumesign) {
   const email = await ask("  Apple ID email: ");
   const password = await readHidden(process.stdin, process.stdout, "  Password (hidden): ");
   // The password goes over stdin, never argv, where any process of this user could read it.
+  let log = "";
   const child = spawn(plumesign, ["account", "login", "-u", email], {
-    stdio: ["pipe", "inherit", "inherit"],
-    env: { ...process.env, RUST_LOG: "info" },
+    stdio: ["pipe", "inherit", "pipe"],
+    env: { ...process.env, PLUME_ANISETTE_URL: undefined, RUST_LOG: "info" },
   });
+  child.stderr.on("data", (d) => { log += d; process.stderr.write(d); });
+  child.on("error", () => {});
+  child.stdin.on("error", () => {});
   child.stdin.write(`${password}\n`);
   process.stdin.pipe(child.stdin);
   process.stdin.resume();
-  const code = await new Promise((resolve) => child.on("exit", resolve));
+  const code = await new Promise((resolve) => { child.on("exit", resolve); child.on("error", () => resolve(1)); });
   process.stdin.unpipe(child.stdin);
   process.stdin.pause();
-  if (code !== 0) fail("Apple ID sign-in failed.");
+  return { ok: code === 0, error: errorLine(log) };
+}
+
+export function isAnisetteError(error) {
+  return /anisette|provisioning socket|unknown variant .Busy|Plist error.*html|HTTP.*50[23].*(gsa\.apple|grandslam)/i.test(error ?? "");
+}
+
+/** Switch anisette server + clear cached identity (stale identity is what Apple rejects). */
+function rotateAnisette(plumesign, index) {
+  const server = ANISETTE_SERVERS[index % ANISETTE_SERVERS.length];
+  console.log(`• Signing server trouble; switching anisette to ${server} and clearing cached identity…`);
+  const r = spawnSync(plumesign, ["anisette", "server", "--set", server], { encoding: "utf8", env: { ...process.env, PLUME_ANISETTE_URL: undefined } });
+  if (r.status !== 0) console.log(`  (anisette server set failed: ${r.stderr || r.stdout || r.status})`);
+  const dir = path.join(process.env.APPDATA ?? "", "PlumeImpactor");
+  for (const name of ["anisette", "state.plist"]) rmSync(path.join(dir, name), { recursive: true, force: true });
+}
+
+async function loginWithFallback(plumesign) {
+  for (let attempt = 0; ; attempt++) {
+    const r = await login(plumesign);
+    if (r.ok) return;
+    if (!isAnisetteError(r.error) || attempt >= 1) fail("Apple ID sign-in failed (log above). Wait 10 min between attempts; repeated logins can lock the Apple ID.");
+    rotateAnisette(plumesign, attempt);
+    await new Promise((res) => setTimeout(res, 5000));
+  }
 }
 
 /** The `Error:` line plumesign exits with; its info lines ("Restoring session…") must not be read as failures. */
@@ -278,29 +310,34 @@ export function errorLine(log) {
 }
 
 async function sign(plumesign, ipa) {
-  // plumesign's `--udid` matches usbmuxd's DeviceID, which changes on every reconnect, so it is read at the last moment.
-  const { id } = await waitForIphone();
+  const { udid } = await waitForIphone();
   return new Promise((resolve) => {
     let log = "";
-    const child = spawn(plumesign, ["sign", "--package", ipa, "--apple-id", "--register-and-install", "--udid", id], {
+    const child = spawn(plumesign, ["sign", "--package", ipa, "--apple-id", "--register-and-install", "--udid", udid], {
       stdio: ["inherit", "inherit", "pipe"],
-      env: { ...process.env, RUST_LOG: "info" },
+      env: { ...process.env, PLUME_ANISETTE_URL: undefined, RUST_LOG: "info" },
     });
     child.stderr.on("data", (d) => {
       log += d;
       process.stderr.write(d);
     });
+    child.on("error", (e) => resolve({ ok: false, error: `Error: ${e.message}` }));
     child.on("exit", (code) => resolve({ ok: code === 0, error: errorLine(log) }));
   });
 }
 
 async function install(home, plumesign, build, forceLogin) {
   const accounts = path.join(process.env.APPDATA ?? "", "PlumeImpactor", "accounts.json");
-  if (forceLogin || !existsSync(accounts)) await login(plumesign);
+  if (forceLogin || !existsSync(accounts)) await loginWithFallback(plumesign);
   console.log("• Signing and installing on the iPhone…");
   let result = await sign(plumesign, build.ipa);
+  for (let attempt = 0; !result.ok && isAnisetteError(result.error) && attempt < ANISETTE_SERVERS.length; attempt++) {
+    rotateAnisette(plumesign, attempt);
+    await new Promise((res) => setTimeout(res, 5000));
+    result = await sign(plumesign, build.ipa);
+  }
   if (!result.ok && /login|session|authenticat|token|No account/i.test(result.error)) {
-    await login(plumesign);
+    await loginWithFallback(plumesign);
     result = await sign(plumesign, build.ipa);
   }
   if (!result.ok && /pair|trust|password protected|locked/i.test(result.error)) {
@@ -321,6 +358,7 @@ async function install(home, plumesign, build, forceLogin) {
 function portOpen(port) {
   return new Promise((resolve) => {
     const s = net.connect(port, "127.0.0.1", () => (s.end(), resolve(true)));
+    s.setTimeout(1000, () => (s.destroy(), resolve(false)));
     s.on("error", () => resolve(false));
   });
 }
@@ -365,48 +403,70 @@ async function benchServe(ip, gates, resumeFile, skip) {
   process.exit(pass ? 0 : 1);
 }
 
-async function serve(home, diagnostics) {
+export async function serverReady(fetchFn = fetch) {
+  try {
+    const r = await fetchFn(`http://127.0.0.1:${SERVER_PORT}/health/ready`, { signal: AbortSignal.timeout(1000) });
+    if (!r.ok) return false;
+    const b = await r.json();
+    return b.db === "connected" && b.redis === "connected";
+  } catch { return false; }
+}
+
+const SERVER_DEADLINE_MS = 10 * 60 * 1000;
+
+/** Starts (or adopts a verified) game server; resolves when /health/ready says db+redis connected. */
+async function startServer(home) {
+  if (await portOpen(SERVER_PORT)) {
+    for (let i = 0; i < 120 && !(await serverReady()); i++) await new Promise((r) => setTimeout(r, 500));
+    if (await serverReady()) { console.log(`• Game server already running on :${SERVER_PORT}; using it.`); return; }
+    throw new Error(`Port ${SERVER_PORT} is taken by something that is not a ready Murlan server. Stop it (netstat -ano | findstr :${SERVER_PORT}) and rerun.`);
+  }
+  const logFile = path.join(home, "server.log");
+  console.log(`• Starting game server on :${SERVER_PORT} (Docker Postgres+Valkey, api-only; log: ${logFile})…`);
+  const t0 = Date.now();
+  let lastLine = "";
+  const server = spawn(process.execPath, [path.join(ROOT, "scripts", "e2e-server.mjs"), "--play", "--api-only"], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+  const out = openSync(logFile, "w");
+  for (const stream of [server.stdout, server.stderr]) stream.on("data", (d) => { writeFileSync(out, d); lastLine = String(d).trim().split(/\r?\n/).at(-1) || lastLine; });
+  const exited = new Promise((resolve) => server.on("exit", (code, signal) => resolve(code ?? signal)));
+  process.on("exit", () => stopChild(server));
+  process.on("SIGINT", () => process.exit(130));
+  const tail = () => { try { return readFileSync(logFile, "utf8").trim().split(/\r?\n/).slice(-30).join("\n"); } catch { return ""; } };
+  let beat = 0;
+  while (!(await serverReady())) {
+    const code = await Promise.race([exited, new Promise((r) => setTimeout(() => r(null), 500))]);
+    if (code !== null) throw new Error(`Game server exited (${code}) before it came up. Last log lines:\n${tail()}`);
+    const elapsed = Date.now() - t0;
+    if (elapsed > SERVER_DEADLINE_MS) { stopChild(server); throw new Error(`Game server not ready after ${SERVER_DEADLINE_MS / 60000} min. Last log lines:\n${tail()}`); }
+    if (elapsed - beat >= 10000) { beat = elapsed; console.log(`  …still starting (${Math.round(elapsed / 1000)}s)${lastLine ? `: ${lastLine}` : ""}`); }
+  }
+  exited.then((code) => console.error(`\n✖ The game server stopped (${code}); online play is down. See ${logFile}.`));
+  console.log(`• Game server up in ${((Date.now() - t0) / 1000).toFixed(1)}s.`);
+}
+
+async function serve(home, diagnostics, serverPromise) {
   const ip = lanAddress(os.networkInterfaces());
   if (!ip) fail("No Wi-Fi/LAN address on this PC; the phone must share a network with it.");
-  let server;
-  if (await portOpen(SERVER_PORT)) {
-    console.log(`• Game server already running on :${SERVER_PORT}; using it.`);
-  } else {
-    const logFile = path.join(home, "server.log");
-    console.log(`• Starting the game server on :${SERVER_PORT} (Docker Postgres; log: ${logFile})…`);
-    const out = openSync(logFile, "w");
-    server = spawn(process.execPath, [path.join(ROOT, "scripts", "e2e-server.mjs"), "--play"], {
-      cwd: ROOT,
-      stdio: ["ignore", out, out],
-      env: { ...process.env, E2E_SKIP_BUILD: undefined },
-    });
-    const exited = new Promise((resolve) => server.on("exit", (code, signal) => resolve(code ?? signal)));
-    process.on("exit", () => stopChild(server));
-    process.on("SIGINT", () => process.exit(130));
-    while (!(await portOpen(SERVER_PORT))) {
-      const code = await Promise.race([exited, new Promise((r) => setTimeout(() => r(null), 2000))]);
-      if (code !== null) fail(`The game server exited (${code}) before it came up; see ${logFile}.`);
-    }
-    exited.then((code) => console.error(`\n✖ The game server stopped (${code}); online play is down. See ${logFile}.`));
-    console.log("• Game server up.");
-  }
+  if (await portOpen(8081)) fail("Port 8081 (Metro) is taken; stop the other Metro and rerun.");
   console.log(`• Metro for the dev build at http://${ip}:8081. First time: scan the QR code with the iPhone camera.\n`);
-  // Production JS, as a player runs it: dev-mode JS drops the table well under 60 fps.
   if (diagnostics) {
+    if (await portOpen(COLLECTOR_PORT)) fail(`Port ${COLLECTOR_PORT} is taken (a leftover collector?); stop it and rerun.`);
     const collector = spawn(process.execPath, [path.join(ROOT, "scripts", "diagnostics-collector.mjs")], { cwd: ROOT, stdio: "inherit" });
     process.on("exit", () => stopChild(collector));
+    collector.on("exit", (code) => fail(`The diagnostics collector exited (${code}).`));
     console.log(`• Diagnostics build: once the app loads, open murlan://bench?host=${ip}&scenario=all on the phone.`);
   }
-  const metro = startBin("npx", ["expo", "start", "--dev-client", "--lan", "--no-dev", "--minify"], {
-    cwd: ROOT,
-    stdio: "inherit",
-    env: metroEnv(process.env, ip, diagnostics),
+  const metro = startBin("npx", ["expo", "start", "--dev-client", "--lan", "--no-dev", "--minify", "--port", "8081"], {
+    cwd: ROOT, stdio: "inherit", env: metroEnv(process.env, ip, diagnostics),
   });
   metro.on("exit", (code) => process.exit(code ?? 0));
+  try { await serverPromise; } catch (e) { fail(e.message); } // Metro warms up while Docker/server finish
+  console.log("• Ready: open Murlan on the iPhone (same Wi-Fi).");
 }
 
 async function main() {
   if (process.platform !== "win32") fail("Windows only: the pinned plumesign is the Windows x64 build.");
+  if (!process.env.APPDATA) fail("APPDATA is not set; plumesign cannot find its account store.");
   const args = process.argv.slice(2);
   const refAt = args.indexOf("--ref");
   const ref = refAt === -1 ? "main" : args[refAt + 1];
@@ -432,6 +492,8 @@ async function main() {
   const skip = resumeFile ? doneScenarios(readRows(resumeFile)) : [];
   const ip = lanAddress(os.networkInterfaces());
   if (bench && !ip) fail("No Wi-Fi/LAN address on this PC; the phone must share a network with it.");
+  const serverPromise = bench ? null : startServer(home);
+  serverPromise?.catch(() => {}); // awaited in serve(); avoid unhandled rejection while installing
   const [plumesign, build] = await Promise.all([ensurePlumesign(home), latestBuild(home, ref, bench)]);
   const statePath = path.join(home, "state.json");
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
@@ -443,7 +505,7 @@ async function main() {
     console.log(`• The installed build is current (signed ${((Date.now() - state.installedAt) / 86400000).toFixed(1)} days ago).`);
   }
   if (bench) await benchServe(ip, gates, resumeFile, skip);
-  else await serve(home, args.includes("--diagnostics"));
+  else await serve(home, args.includes("--diagnostics"), serverPromise);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

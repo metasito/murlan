@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, withSequence, withTiming } from "react-native-reanimated";
+import { Platform, StyleSheet, type ViewStyle } from "react-native";
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withSequence, withTiming } from "react-native-reanimated";
+import { scheduleOnUI } from "react-native-worklets";
 import { between, handShift, heldFan, REST, stayed, stoodIn, type HeldFan } from "@/components/fanGeometry";
 import { keyScale, seatDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
@@ -13,6 +14,10 @@ import { beatFor, type HandState } from "./handBeats";
 import { SeatBack } from "./seatBack";
 import { useCardGroupRects, useCardTable } from "./useCardRects";
 import { boxStyle } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
+
+/** iOS draws a view in perspective soft for as long as one it stands in is scaled: there each back takes the hand's scale into its own transform. */
+const EACH_NEARER = Platform.OS === "ios";
 
 /** How far up a hand is held while its seat is on move. */
 const HELD_READY = 1;
@@ -61,9 +66,16 @@ function useClosingUp(fan: HeldFan, dealing: boolean) {
   }
   // Before the paint, which would otherwise show the hand closed for a frame.
   useLayoutEffect(() => {
+    if (left) closed.set(0);
+  }, [left, closed]);
+  // In the queue each back's animated style takes the new hand up through, and behind it: set from here it would be a step ahead of them on web, and the hand would jump.
+  useEffect(() => {
     if (!left) return;
-    closed.set(0);
-    closed.set(withTiming(1, { duration: motionMs("shift", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
+    const duration = motionMs("shift", reduceMotion);
+    scheduleOnUI(() => {
+      "worklet";
+      closed.value = withTiming(1, { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never });
+    });
   }, [left, reduceMotion, closed]);
   return { left, closed, keys };
 }
@@ -93,10 +105,13 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
     const standing = left && now < 1 ? backs.map(({ corners }, i) => ({ corners: corners.map((c, k) => between(left[i].corners[k], c, now) as [number, number]) })) : backs;
     return fanBacks({ x: ring.x + grip.x, y: ring.y + grip.y }, standing, handShift({ lift: lift.value, low: low.value }, u), true);
   });
+  const nearer = useDerivedValue(() => handShift({ lift: lift.value, low: low.value }, u).s);
   const posed = useAnimatedStyle(() => {
     const { s, dy } = handShift({ lift: lift.value, low: low.value }, u);
-    return { transform: [{ translateY: dy }, { scale: s }] };
+    return { transform: EACH_NEARER ? [{ translateY: dy }] : [{ translateY: dy }, ...evenly(s)] };
   });
+  // As much larger as the backs it is cast by, and about the grip as they are.
+  const cast = useAnimatedStyle(() => ({ transform: EACH_NEARER ? [...evenly(nearer.get())] : [] }));
   const middle = seatDisc(scale, side) / 2;
   return (
     <Animated.View
@@ -105,9 +120,9 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
       style={[styles.grip, { left: middle + grip.x, top: middle + grip.y }, posed]}
       {...a11yHidden()}
     >
-      {shadow && <View testID="seat-hand-shadow" style={[styles.shadow, boxStyle(shadow)]} />}
+      {shadow && <Animated.View testID="seat-hand-shadow" style={[styles.shadow, boxStyle(shadow), { transformOrigin: [-shadow.x, -shadow.y, 0] }, cast]} />}
       {backs.map((back, i) => (
-        <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} backId={backId} zIndex={i} down={state.passed} />
+        <SeatBack key={keys[i]} id={`fan:${side}:${i}`} back={back} left={left?.[i]} closed={closed} nearer={EACH_NEARER ? nearer : undefined} backId={backId} zIndex={i} down={state.passed} />
       ))}
     </Animated.View>
   );

@@ -290,6 +290,27 @@ export function roomSeen(index: number, turn: number): number {
   return own > 0 ? own / (own + under) : 0;
 }
 
+/** How far ahead a flick is read, in seconds, and its most, in cards: under a half, so a quick swipe turns one card and not two. */
+const FLICK_S = 0.16;
+const FLICK_MAX = 0.45;
+/** The most one pan turns the hand, in cards. */
+const PAN_MAX = 2;
+
+/**
+ * Where a pan of the hand lands: the card its travel and flick aim at, no further than one pan
+ * turns, stepping past a card that cannot be reached. A pan the system cancels — a notification
+ * shade, a call — lands back at `aim`: it was never let go.
+ */
+export function panLanding({ turn, aim, speed, blocked, canceled }: { turn: number; aim: number; speed: number; blocked: readonly boolean[]; canceled: boolean }): number {
+  "worklet";
+  if (canceled) return aim;
+  const flick = Math.max(-FLICK_MAX, Math.min(FLICK_MAX, speed * FLICK_S));
+  let to = Math.max(aim - PAN_MAX, Math.min(aim + PAN_MAX, Math.round(turn + flick)));
+  const onward = to < aim ? -1 : 1;
+  for (let steps = 0; blocked[frontAt(to)] && steps < blocked.length; steps++) to += onward;
+  return to;
+}
+
 /** How far to turn from `turn` to bring `index` to the front: the nearer way round. */
 export function turnsTo(index: number, turn: number): number {
   "worklet";

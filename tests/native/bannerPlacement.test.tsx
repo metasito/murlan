@@ -90,8 +90,8 @@ describe('the notification banner', () => {
         <NotificationBanner over="name" notification={notification} onDismiss={noop} />
       </SafeAreaProvider>
     );
-    const drawn = () => getAnimatedStyle(screen.getByTestId('name', HIDDEN)) as { opacity?: number; transform?: [{ translateY: number }, { scale: number }] };
-    const seen = () => drawn().opacity ?? drawn().transform![1].scale;
+    const drawn = () => getAnimatedStyle(screen.getByTestId('name', HIDDEN)) as { opacity?: number; transform?: [{ translateY: number }, { scaleX: number }, object] };
+    const seen = () => drawn().opacity ?? drawn().transform![1].scaleX;
     const r = await render(at(null));
     await waitFor(() => expect(seen()).toBe(1));
     const box = StyleSheet.flatten(screen.getByTestId('notification-banner', HIDDEN).props.style) as { left: number; top: number; width: number; minHeight: number };

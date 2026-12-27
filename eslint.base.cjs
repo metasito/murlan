@@ -61,7 +61,7 @@ module.exports = [
       "import-x/extensions": EXTENSIONS,
       "import-x/parsers": { "@typescript-eslint/parser": TS },
       // eslint-plugin-import's resolver read a package's `module`, then `main`, never its
-      // `exports`. Reading `exports` points `pg` and `bcryptjs` at ESM entries and raises 62 new
+      // `exports`. Reading `exports` points `pg` at its ESM entry and raises 62 new
       // no-named-as-default-member warnings on code that has not changed.
       "import-x/resolver": { node: { extensions: EXTENSIONS, exportsFields: [] }, typescript: true },
       react: { version: require("react/package.json").version },

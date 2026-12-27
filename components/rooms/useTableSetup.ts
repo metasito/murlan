@@ -34,6 +34,9 @@ function seated(mode: LocalMode, count: number, me: string, t: TFn, before: read
   return players;
 }
 
+/** A table nobody has set yet. */
+export const firstTable = (mode: LocalMode, me: string, t: TFn): TableDraft => ({ players: seated(mode, FIRST_COUNT[mode], me, t), gameMode: "free_for_all", matchLength: DEFAULT_MATCH_LENGTH });
+
 export interface TableSetup extends TableDraft {
   setTable: (table: Pick<QuickMode, "maxPlayers" | "gameMode">) => void;
   setMatchLength: (length: MatchLength) => void;
@@ -48,7 +51,7 @@ export function useTableSetup(mode: LocalMode, carried?: TableDraft, onSet?: (ta
   const { user } = useAuth();
   const me = user?.username ?? t("lobby.defaultPlayerName1");
   const [draft, setDraft] = useState<TableDraft>(
-    () => carried ?? { players: seated(mode, FIRST_COUNT[mode], me, t), gameMode: "free_for_all", matchLength: DEFAULT_MATCH_LENGTH }
+    () => carried ?? firstTable(mode, me, t)
   );
 
   // Seat one is the account's, and AuthContext resolves the name after first render.

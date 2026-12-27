@@ -20,9 +20,11 @@ import { beatAt } from "@/components/parts/camera";
 import { Room } from "@/components/parts/Room";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
+import { keptDraft } from "@/components/rooms/flightPlan";
 import { lastWay } from "@/components/rooms/way";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
+import { useCovered } from "@/components/rooms/useCovered";
 import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
 import { useAuth } from "@/context/AuthContext";
@@ -50,8 +52,10 @@ import {
   Menu,
   Radius,
   Spacing,
+  TEXT_FIT_MIN_SCALE,
 } from "@/lib/theme";
 import { markTutorialSeen, tutorialSeen } from "@/lib/tutorialSeen";
+import { evenly } from "@/lib/evenly";
 
 const ACCOUNT_DESTINATION = { friends: "/(online)", online: "/(online)/quickmatch" } as const;
 
@@ -104,9 +108,9 @@ function HomeInvite({ from, layout }: { from: string; layout: HomeLayout }) {
     <A11yStatus label={said} />
     <View testID="home-invite" style={{ minHeight: title * TITLE_LEADING }} {...a11yGroup(said)}>
       <View style={[styles.inviteLine, { columnGap: size * INVITE_SPACE }]} {...a11yHidden()}>
-        {!!before && <Text numberOfLines={1} style={[styles.inviteText, line]}>{before}</Text>}
-        <Text numberOfLines={1} style={[styles.inviteText, styles.inviteName, line]}>{from}</Text>
-        {!!after && <Text numberOfLines={1} style={[styles.inviteText, line]}>{after}</Text>}
+        {!!before && <Text numberOfLines={1} style={[styles.inviteText, line]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{before}</Text>}
+        <Text numberOfLines={1} style={[styles.inviteText, styles.inviteName, line]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{from}</Text>
+        {!!after && <Text numberOfLines={1} style={[styles.inviteText, line]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{after}</Text>}
       </View>
     </View>
     </>
@@ -216,7 +220,7 @@ export default function HomeScreen() {
     setHeard(invite?.roomCode ?? null);
     if (invite && !activeRoom) setChosen("friends");
   }
-  const saysInvites = homeFocused && !offline;
+  const saysInvites = homeFocused && !offline && !settingsVisible;
   useEffect(() => {
     shownHere(saysInvites);
     return () => shownHere(false);
@@ -279,7 +283,7 @@ export default function HomeScreen() {
   const { flight, trip, passing, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
-  }, turn);
+  }, turn, useCovered(homeFocused));
   const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
   useStandsUnderPages(menu.front, flight);
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
@@ -291,7 +295,7 @@ export default function HomeScreen() {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
       opacity: stage === "done" ? 1 : 0,
-      transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, { scale: 1 + LOGO_OUT.grow * e }],
+      transform: [{ translateX: -LOGO_OUT.x * width * e }, { translateY: -LOGO_OUT.y * height * e }, { rotate: `${-LOGO_OUT.turn * e}deg` }, ...evenly(1 + LOGO_OUT.grow * e)],
     };
   });
   const linksGone = useAnimatedStyle(() => ({
@@ -357,7 +361,7 @@ export default function HomeScreen() {
 
   const act = menu.actionNeedsAccount ? signInFor(ACCOUNT_DESTINATION[menu.action as "friends" | "online"]) : go[menu.action];
   const plain = menu.action === menu.front && !menu.actionNeedsAccount;
-  const actionText = plain ? t("gameTable.playLabelGioca") : menu.actionNeedsAccount ? t("home.playOnlineSignedOut") : label[menu.action];
+  const actionText = plain ? t("gameTable.playLabel") : menu.actionNeedsAccount ? t("home.playOnlineSignedOut") : label[menu.action];
   const actionLabel = menu.actionNeedsAccount
     ? `${label[menu.action]}. ${actionText}`
     : menu.action === "join" && invite
@@ -419,7 +423,7 @@ export default function HomeScreen() {
         turn={turn}
         deal={deal}
         flight={flight}
-        flies={trip && trip.mode !== "passAndPlay" && (trip.way === "in" || rooms?.bringsObject(trip.draft)) ? trip.mode : null}
+        flies={trip && rooms?.bringsObject(trip.mode, trip.way === "out" ? trip.draft : keptDraft(trip.mode), user?.username ?? t("lobby.defaultPlayerName1"), t) ? trip.mode : null}
         field={layout.cards}
         onChoose={(mode) => whenHome(() => choose(mode))}
         onTake={(mode) => whenHome(() => take(mode))}

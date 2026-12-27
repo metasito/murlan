@@ -474,7 +474,7 @@ test("the turn clock's chips grow with the sheet's own words from a phone to a d
   }
 });
 
-test("scrolled to its end, the settings list shows its last row whole under no fade, in it and sq", async ({ page, baseURL }) => {
+test("scrolled to its end, the settings list shows its last row whole under no foot fade, in it and sq", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   const failures: string[] = [];
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
@@ -496,6 +496,7 @@ test("scrolled to its end, the settings list shows its last row whole under no f
     // Without this, the fade check below could pass on a list that never needed to scroll.
     const overflow = await rows.evaluate((el) => el.scrollHeight - el.clientHeight);
     if (overflow <= 1) failures.push(`${name}: the list does not overflow, so it cannot scroll (${await metrics()})`);
+    await expect(page.getByTestId("settings-rows-fade-top")).toHaveCount(0);
     // The sheet slides in and the list can still grow, so each try aims at where the list is now: a
     // box read mid-slide is left of the sheet, and a wheel there lands on the table.
     await expect(async () => {
@@ -503,6 +504,7 @@ test("scrolled to its end, the settings list shows its last row whole under no f
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(0, 2000);
       await expect(page.getByTestId("settings-rows-fade")).toHaveCount(0, { timeout: 1000 });
+      await expect(page.getByTestId("settings-rows-fade-top")).toHaveCount(1, { timeout: 1000 });
     })
       .toPass({ timeout: 10_000 })
       .catch(async () => failures.push(`${name}: the fade is still drawn at the list's end (${await metrics()})`));

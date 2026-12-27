@@ -4,7 +4,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Slab } from "@/components/parts/Slab";
 import { a11yHidden } from "@/lib/a11y";
 import { useTranslation } from "@/lib/i18n";
-import { Colors, Enamel, enamelEdge, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, withEdge } from "@/lib/theme";
+import { Colors, Enamel, enamelEdge, Font, FontSize, IconSize, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, withEdge, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 const DISC = 26;
 const GLYPH = { done: "checkmark", failed: "alert", wrong: "close" } as const;
@@ -35,7 +35,7 @@ export function Note({ of, children, onDismiss, lines, testID }: { of: "done" | 
     <View accessibilityRole={of === "failed" ? "alert" : undefined} accessibilityLiveRegion="polite" testID={testID}>
       <Slab style={styles.slab}>
         <Mark of={of} />
-        <Text style={styles.text} numberOfLines={lines}>
+        <Text style={styles.text} numberOfLines={lines} adjustsFontSizeToFit={lines != null} minimumFontScale={TEXT_FIT_MIN_SCALE}>
           {children}
         </Text>
         {onDismiss && (

@@ -47,6 +47,7 @@ import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
 import { carriedPose, carriedShadow, homeOf, NO_OFFSET, playLine, type CardPose } from "./handCarry";
 import { useCarries, useHandDrag, type Carry, type HandPlay, type Held } from "./useHandDrag";
 import { clamp01 } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 /**
  * The viewer's hand as the table draws it while a exchanged card is on its way in or out.
@@ -463,7 +464,7 @@ function CardItemBase({
   const aStyle = useAnimatedStyle(() => {
     const posed = poseOf(arrival, { descent: dealing.value, arc: arcTilt.value, tilt: tilt.value, press: press.value, tip: tip.value, shift: shift.value, lift: liftY.value, gone: !!hidden?.value.includes(cardId) }, dealClock ? dealClock.value : 0);
     const p = carriedPose(resized(posed, resizeFrom.value, resizing.value), homeAt.value, { by: by.value, hold: hold.value, lean: lean.value, land: land.value });
-    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, { scale: p.scale }];
+    const transform = [{ translateX: p.tx + nudgeX.value + (rejectX ? rejectX.value * glow.value : 0) }, { translateY: p.ty }, { rotate: `${p.rot}deg` }, ...evenly(p.scale)];
     return { opacity: posed.opacity, transform: turns ? [...transform, { scaleX: handTurn(turns.value, zIndex).width }] : transform };
   });
   const registryPlace = rects?.place;
@@ -691,7 +692,9 @@ type LaidHand = Pick<React.ComponentProps<typeof StraightHand>, "cards" | "store
  */
 function useLaidHand(asked: LaidHand, atOnce: boolean): LaidHand & { gone: readonly string[] } {
   const [laid, setLaid] = useState(asked);
-  const left = asked.cards.length > 0 && asked.cards.every((c) => laid.cards.some((was) => was.id === c.id));
+  const standing = laid.cards.filter((was) => asked.cards.some((c) => c.id === was.id));
+  // Cards the player has put in another order are laid at once: the old one would draw the card back towards the slot it was taken from.
+  const left = asked.cards.length > 0 && standing.length === asked.cards.length && asked.cards.every((c, i) => c.id === standing[i].id);
   const follows = laid !== asked && left && !atOnce;
   if (laid !== asked && !follows) setLaid(asked);
   const latest = useRef(asked);
@@ -992,7 +995,10 @@ export const StraightHand = React.memo(function StraightHand({
   const placeOf = new Map(rest.map((c, i) => [c.id, places[i]]));
   // A card that has gone leaves the stop with whichever now stands in its place.
   const cursorAt = rest.findIndex((c) => c.id === cursor.id);
-  const stopAt = cursorAt === -1 ? Math.min(cursor.index, rest.length - 1) : cursorAt;
+  const standing = (c: Card) => !gone.includes(c.id);
+  const next = rest.findIndex((c, i) => i > cursorAt && standing(c));
+  // Focus is looked for before the row has followed. Only a card that had it is worth drawing its neighbour twice for.
+  const stopAt = cursorAt === -1 ? Math.min(cursor.index, rest.length - 1) : standing(rest[cursorAt]) ? cursorAt : next === -1 ? rest.findLastIndex(standing) : next;
   const liftH = row.lift;
   const tilt = selectTilt(reduceMotion);
   const refused = useMemo(() => rest.map((c) => giveableSet?.has(c.id) === false), [rest, giveableSet]);

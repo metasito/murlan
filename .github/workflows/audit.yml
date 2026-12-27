@@ -1,0 +1,59 @@
+# Dependency audit for the redesign branch. ci.yml already runs the same gate
+# (tools/ci/audit-gate.mjs) in its lint job, but its schedule runs on the
+# default branch — so an advisory published against redesign's lockfile had
+# no scheduled run to catch it, and a PR into redesign was only audited as a
+# side effect of a job named Lint. This workflow is that gate, named, on the
+# branch the work targets. Semantics are the gate's, unchanged: red on a
+# high/critical production advisory with a non-major fix; a major-only fix is
+# the owner's call, for Dependabot to raise as its own PR once Dependabot is
+# active (it is not yet — see below). On a PR only packages the lockfile
+# touches can fail it; the schedule, once it can fire, audits everything.
+#
+# Inert until it lands on the default branch, in part: GitHub runs
+# scheduled (and manually dispatched) workflows only from the default
+# branch, so while this file exists only on redesign/murlan-royale the
+# weekly schedule below never fires — redesign has no scheduled audit yet,
+# whatever this file's presence suggests. The pull_request trigger is live
+# as soon as a PR carries the file, since PRs run the head's version. Once
+# this reaches main (the redesign merge, or a cherry-pick ahead of it), the
+# schedule starts and its checkout names redesign explicitly.
+name: Dependency audit
+
+on:
+  pull_request:
+    branches: [redesign/murlan-royale]
+  schedule:
+    # Weekly, off the hour. The schedule fires from the default branch, so
+    # the checkout below names the redesign branch explicitly.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  audit:
+    name: Audit production dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The PR form reads the base lockfile out of history.
+          fetch-depth: 0
+          # Nothing here pushes; do not leave the token in .git/config for
+          # later steps (or anything they run) to pick up.
+          persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'redesign/murlan-royale' || '' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      # No npm ci: npm audit reads the lockfile, and installing the tree to
+      # audit it would spend minutes proving nothing extra.
+      - name: Audit
+        run: node tools/ci/audit-gate.mjs ${{ github.event_name == 'pull_request' && format('--base {0}', github.event.pull_request.base.sha) || '' }}

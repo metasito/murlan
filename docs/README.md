@@ -15,6 +15,9 @@ row is the condition that should send you to that file, not just its subject.
 | [`DISCONNECT-POLICY.md`](DISCONNECT-POLICY.md) | You're touching reconnect, seat vacancy or timeout behaviour — the owner-decided policy, clause by clause. |
 | [`LOCALE-GLOSSARY.md`](LOCALE-GLOSSARY.md) | You're writing or reviewing copy in Italian or Albanian — the one word per term in each language, its source, and the voice. |
 | [`FEEL-BAR.md`](FEEL-BAR.md) | You're judging whether a moment (a play, a win, a reconnect) feels good enough to ship — the bar it's judged against. |
+| [`CARD-ART.md`](CARD-ART.md) | You're rendering or changing card art — sources, bake, licences. |
+| [`MUSIC.md`](MUSIC.md) | You're changing the music — sources, licences, the native encode. |
+| [`SOUNDS.md`](SOUNDS.md) | You're changing sound effects — sources and licences. |
 
 ## Operating the repo
 
@@ -30,6 +33,7 @@ row is the condition that should send you to that file, not just its subject.
 | [`agents/writing-tickets.md`](agents/writing-tickets.md) | You're writing an issue body, working a wayfinder map, or triaging a pull request. |
 | [`agents/RULES.md`](agents/RULES.md) | You need the numbered rule a citation elsewhere points at, or you're about to break an invariant and want to check first. |
 | [`DEPLOY-RUNBOOK.md`](DEPLOY-RUNBOOK.md) | You're deploying, or a schema change means reading the `db:push` rename-or-drop prompt before accepting it. |
+| [`BACKEND-HARNESS.md`](BACKEND-HARNESS.md) | You're proving a sockets-per-instance number, a restore, or an alert threshold — the repo-side harnesses and what each cannot prove. |
 
 ## Reference
 
@@ -40,12 +44,15 @@ row is the condition that should send you to that file, not just its subject.
 | [`ARCHITECTURE-ONLINE.md`](ARCHITECTURE-ONLINE.md) | You're changing sockets, table ownership, disconnects or what is stored. |
 | [`WEB-PERF.md`](WEB-PERF.md) | You're chasing a frame-rate or jank complaint on the web build, where no first-party profiler exists. |
 | [`research/2026-09-25-ci-speed.md`](research/2026-09-25-ci-speed.md) | CI got slower, or you're changing how the browser suite is split — where the time went, per job, step and spec, and what each fix bought. |
-| [`research/2026-11-02-latest-stable/REPORT.md`](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency, or adopting one of their features: the version table, the per-product feature surveys, and ADR-0015's evidence. Delete it when the tickets it lists have landed. |
+| [`research/2026-11-02-latest-stable/REPORT.md`](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency, or adopting one of their features: ADR-0015's evidence, kept with `postgres-19.md` beside it; the surveys and raw bench data were deleted once the tickets landed. |
 | [`BUNDLE.md`](BUNDLE.md) | You're adding a dependency or asset and want to know what it costs the bundle. |
 | [`BETA-PLAYTEST.md`](BETA-PLAYTEST.md) | You're running the beta playtest script with real devices and real people. |
 | [`PRIVACY.md`](PRIVACY.md) | You're changing what data the app collects or how it's disclosed to a player — it is served as `/privacy`. |
 | [`TERMS.md`](TERMS.md) | You're changing what a player agrees to, or a rule of conduct the service enforces — it is served as `/terms`. |
 | [`STORE-LISTING.md`](STORE-LISTING.md) | You're submitting to App Store Connect or Google Play, or a change alters what the app collects, so a store answer may now be wrong. |
+| [`research/2026-12-27-royale-review/REVIEW.md`](research/2026-12-27-royale-review/REVIEW.md) | You're landing the Murlan Royale redesign or closing its debt — the independent review's findings, where each went, and what only a device, an ear or a source file can close. Delete it when both have landed. |
+| [`research/2026-12-25-picture-resolution/REPORT.md`](research/2026-12-25-picture-resolution/REPORT.md) | You're re-exporting pictures or touching the picture-debt ratchet — the measurement behind the 70 pictures drawn larger than they ship. |
+| [`perf/README.md`](perf/README.md) | You're making a speed claim or recording a perf manifest — how evidence is generated, never typed. |
 | [`research/2026-09-25-test-audit.md`](research/2026-09-25-test-audit.md) | A check stayed green on a real defect, a test passed only on a retry, or you're adding a guard — what each suite missed, and the ratchet now holding it. |
 | [`tests/e2e/57-polish-audit/README.md`](../tests/e2e/57-polish-audit/README.md) | You're changing a menu screen's or the table's layout — the measurements and captures `tests/e2e/onlineTableSurvey.spec.ts` and `tests/ui-rules/tableProportions.test.ts` hold it to. |
 

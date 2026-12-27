@@ -13,9 +13,11 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
-import { Enamel, Font, Motion } from "@/lib/theme";
+import { onePlane } from "@/lib/onePlane";
+import { Enamel, Font, Motion, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
   bot: {
@@ -114,7 +116,7 @@ export function Portrait({
   }, [attention, glance, reduceMotion]);
 
   const looking = useAnimatedStyle(() => ({ transform: [{ translateX: glance.get() * GLANCE * w }, { scaleY: 1 - blink.get() * 0.92 }] }));
-  const turned = useAnimatedStyle(() => ({ transform: [{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get()}deg` }] }));
+  const turned = useAnimatedStyle(() => ({ transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get()}deg` }]) }));
   const { hat, who, medal } = shown.figure;
   const foot = w * (FRAME_TALL - FRAME_WINDOW.inset);
   const reach = w * REACH;
@@ -126,7 +128,7 @@ export function Portrait({
       </Animated.View>
       {/* The window cuts the figure at its foot and nowhere else: a hat may stand out of the frame. */}
       <View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }]}>
-        <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, { scale: FIGURE_AT.scale }] }, figureStyle]}>
+        <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, ...evenly(FIGURE_AT.scale)] }, figureStyle]}>
           <Picture source={PICTURES[who][hat]()} style={absoluteBox(PLATE, w)} />
           <Animated.View style={[styles.eyes, { left: EYES[hat].x * w, top: EYES[hat].y * w }, looking]}>
             <Eyes x={0} y={0} w={w} who={who} gaze={who === "person" ? "person" : (shown.difficulty ?? "medium")} mood={mood} />
@@ -142,7 +144,7 @@ export function Portrait({
 export function PortraitName({ name, room, k = 1, size = UNDER_FRAME.name, style }: { name: string; room: number; k?: number; size?: number; style?: StyleProp<TextStyle> }) {
   const text = useFontScale();
   return (
-    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameSet(name, room / k, size, text) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]}>
+    <Text numberOfLines={1} style={[styles.name, { maxWidth: room, fontSize: nameSet(name, room / k, size, text) * k, lineHeight: size * UNDER_FRAME.leading * k }, style]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
       {name}
     </Text>
   );

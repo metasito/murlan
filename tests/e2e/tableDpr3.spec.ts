@@ -6,13 +6,17 @@
 // Text is hidden from both: glyphs are hinted per DPR and differ by more than any limit here. So do a
 // card's own numeral and pips at the tip of a curve, so a single point is compared without them, and a
 // line across them with them.
-import type { Browser } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { test, expect } from "./fixtures";
 import { heldTurnTable, STAGE } from "./helpers/seededTables";
 import { installVirtualClock, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { PHONES } from "./helpers/phones";
+import { sideBySide } from "./helpers/sideBySide";
 import { PNG } from "pngjs";
+
+// Phones draw glyphs at fractional advances; headless Chromium on Linux rounds each per density, and a box sized to its words moves by a point.
+test.use({ launchOptions: { args: ["--font-render-hinting=none"] } });
 
 const PHONE = PHONES.find((p) => p.name === "iPhone 16 Pro")!;
 const SEED = 1255;
@@ -34,6 +38,32 @@ const POINT_DIFF = 40;
 const RUN_DIFF = 12;
 const RUN_LENGTH = 14;
 
+const drawnSharp = (page: Page) =>
+  page.evaluate(() =>
+    ([["table-picture", "/table/sharp/"], ["seat-back", "/cards/large/"], ["card-box", "/cards/large/"]] as const).every(([of, from]) => {
+      const drawn = [...document.querySelectorAll<HTMLElement>(`[data-testid="${of}"]`)];
+      return drawn.length > 0 && drawn.every((el) => (el.querySelector("img")?.src ?? getComputedStyle(el).backgroundImage).includes(from));
+    })
+  );
+
+/**
+ * Chromium shrinks a picture from whichever smaller copy of it is ready, so backs that share one are drawn a few levels
+ * apart by which of them came first. A picture of its own is always shrunk from itself.
+ */
+const ownPictures = (page: Page) =>
+  page.evaluate(async () => {
+    const backs = [...document.querySelectorAll<HTMLElement>('[data-testid="seat-back"]')];
+    await Promise.all(
+      backs.map(async (back, i) => {
+        const shared = getComputedStyle(back).backgroundImage;
+        const url = shared.match(/url\("([^"]+)"\)/)![1];
+        const own = Object.assign(new Image(), { src: `${url}?${i}` });
+        await own.decode();
+        back.style.backgroundImage = shared.replace(url, own.src);
+      })
+    );
+  });
+
 type Rgba = { width: number; height: number; data: Buffer };
 
 async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: number): Promise<{ whole: Rgba; unmarked: Rgba }> {
@@ -43,7 +73,10 @@ async function tableAt(browser: Browser, baseURL: string, deviceScaleFactor: num
     await installVirtualClock(page, SEED);
     await heldTurnTable(page, baseURL);
     await stepUntil(page, () => page.locator(HAND_CARD_BOXES).first().isVisible(), "the viewer's hand");
+    // Soft copies stand until the sharp ones have come, and one that takes its place breaks off a decode: the sharp table is compared.
+    await stepUntil(page, () => drawnSharp(page), "the sharp table, cards and backs");
     await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
+    await ownPictures(page);
     await stepFrames(page, SETTLE, "0");
     expect(await page.evaluate(() => devicePixelRatio)).toBe(deviceScaleFactor);
     expect(await page.locator('[data-testid="card-marks"]').count(), "the cards' marks are drawn").toBeGreaterThan(0);
@@ -92,7 +125,7 @@ function runs(diff: Float32Array, atLeast: number): Run[] {
 test("a seeded table at DPR 3 draws what it draws at DPR 2, point for point", async ({ browser, baseURL }) => {
   test.setTimeout(3 * 60_000);
   expect({ width: PHONE.width, height: PHONE.height }).toEqual(STAGE);
-  const [three, two] = await Promise.all([3, 2].map((dpr) => tableAt(browser, baseURL!, dpr)));
+  const [three, two] = await sideBySide([3, 2].map((dpr) => () => tableAt(browser, baseURL!, dpr)));
   const between = (shot: "whole" | "unmarked") => {
     const [a, b] = [perPoint(three[shot], 3), perPoint(two[shot], 2)];
     return Float32Array.from({ length: STAGE.width * STAGE.height }, (_, i) => Math.max(...[0, 1, 2].map((c) => Math.abs(a[i * 3 + c] - b[i * 3 + c]))));

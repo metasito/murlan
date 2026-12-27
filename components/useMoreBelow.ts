@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 
+/** A one-off off the scale: how often a scroller reports where it is, once a frame, and not how long anything lasts. */
 const SCROLL_THROTTLE_MS = 16;
 
 /**

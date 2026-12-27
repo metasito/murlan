@@ -12,7 +12,7 @@ export const CLOTH_COPIES = {
   table: { px: 3, x: 60, y: 20, w: 880, h: 600 },
   tableLarge: { px: 4, x: 60, y: 20, w: 880, h: 600 },
   head: { px: 6, x: 280, y: 88, w: 440, h: 352 },
-  tall: { px: 4, x: 280, y: 80, w: 440, h: 800 },
+  tall: { px: 4, x: 280, y: 0, w: 440, h: 880 },
   headLarge: { px: 8, x: 280, y: 88, w: 440, h: 352 },
 } as const;
 export type ClothCopy = keyof typeof CLOTH_COPIES;

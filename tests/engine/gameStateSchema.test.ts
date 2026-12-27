@@ -2,13 +2,11 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { UNSATISFIABLE_EXCHANGE, parseGameState, storedShapeAt, type Same } from "../../shared/gameStateSchema.ts";
+import { UNSATISFIABLE_EXCHANGE, parseGameState, type Same } from "../../shared/gameStateSchema.ts";
 import type { Card, GameState, Player } from "../../lib/game/gameEngine.ts";
 import { reachSteps } from "../../lib/situation.ts";
 import { ALL_CAPTURE_STATES, captureGameState } from "../../lib/captureStates.ts";
 import { card, seat, state } from "../support/game.ts";
-import { GAME_SCHEMA_VERSION, SHAPES_SINCE as GAME_SHAPES_SINCE } from "../../shared/persistedEnvelope.ts";
-import { OFFLINE_SAVE_VERSION, SHAPES_SINCE as OFFLINE_SHAPES_SINCE } from "../../lib/offlineSave.ts";
 
 const reason = (raw: unknown): string => {
   const parsed = parseGameState(raw);
@@ -35,70 +33,19 @@ describe("every state the engine writes parses, unchanged", () => {
   });
 });
 
-describe("a state stored before openingCard, read as openingFlags", () => {
-  const THREE_SPADES = card("3", "spades");
-  const legacy = (flags: Record<string, unknown>) => {
-    const { openingCard: _opening, ...rest } = state({ players: [seat(0, [THREE_SPADES]), seat(1, [card("4", "clubs")])] });
-    return { ...rest, trickWinner: null, ...flags };
-  };
-  const rows: [string, Record<string, unknown>, unknown][] = [
-    ["the opening still owed", { firstPlayMade: false, startCard: THREE_SPADES }, THREE_SPADES],
-    ["the opening played", { firstPlayMade: true, startCard: THREE_SPADES }, null],
-    ["an exchange round, no start card", { firstPlayMade: true }, null],
-  ];
-  for (const [name, flags, openingCard] of rows) {
-    test(name, () => {
-      const parsed = parseGameState(legacy(flags), "openingFlags");
-      assert.ok(parsed.ok, parsed.ok ? "" : parsed.reason);
-      assert.deepEqual(parsed.state.openingCard, openingCard);
-      assert.ok(!("firstPlayMade" in parsed.state) && !("startCard" in parsed.state) && !("trickWinner" in parsed.state));
-    });
-  }
-
-  test("the same state read as current is refused for its missing openingCard", () => {
-    assert.match(reason(legacy({ firstPlayMade: true })), /^game state openingCard: /);
-  });
-});
-
-describe("a state stored before the exchange phase's kind, read as exchangeFlags", () => {
-  const TAKEN = card("A", "spades");
-  const GIVEN = card("4", "clubs");
-  const seats = { winnerIdx: 0, loserIdx: 1 };
-  const stored = (exchangePhase: Record<string, unknown>) =>
-    ({ ...state({ players: [seat(0, [TAKEN, card("5", "hearts")]), seat(1, [GIVEN])] }), exchangePhase });
-  const rows: [string, Record<string, unknown>, unknown][] = [
-    ["both Jokers", { active: false, ...seats, twoJokerException: true }, { kind: "twoJokers", ...seats }],
-    ["an open exchange", { active: true, ...seats, cardFromLoser: TAKEN, twoJokerException: false }, { kind: "open", ...seats, cardFromLoser: TAKEN }],
-    [
-      "a settled exchange, its stamp kept",
-      { active: false, ...seats, cardFromLoser: TAKEN, cardToLoser: GIVEN, twoJokerException: false, settledAt: 7 },
-      { kind: "settled", ...seats, cardFromLoser: TAKEN, cardToLoser: GIVEN, settledAt: 7 },
-    ],
-  ];
-  for (const [name, flags, phase] of rows) {
-    test(name, () => {
-      for (const shape of ["exchangeFlags", "openingFlags"] as const) {
-        const raw = stored(flags);
-        const parsed = parseGameState(shape === "openingFlags" ? { ...raw, firstPlayMade: true } : raw, shape);
-        assert.ok(parsed.ok, parsed.ok ? "" : parsed.reason);
-        assert.deepEqual(parsed.state.exchangePhase, phase, shape);
-      }
-    });
-  }
-
-  test("the same phase read as current is refused", () => {
-    assert.match(reason(stored(rows[1][1])), /^game state exchangePhase/);
+describe("a state in an older stored shape is refused, not converted", () => {
+  test("opening flags in place of openingCard", () => {
+    const { openingCard: _opening, ...rest } = state();
+    assert.match(reason({ ...rest, firstPlayMade: true, trickWinner: null }), /^game state openingCard: /);
   });
 
-  for (const [seam, since, version] of [
-    ["active_games", GAME_SHAPES_SINCE, GAME_SCHEMA_VERSION],
-    ["the offline save", OFFLINE_SHAPES_SINCE, OFFLINE_SAVE_VERSION],
-  ] as const) {
-    test(`each version of ${seam} reads in the shape it was written in`, () => {
-      assert.deepEqual([5, 6, 7, 8].map((v) => storedShapeAt(v, since)), ["openingFlags", "openingFlags", "exchangeFlags", "current"]);
-      assert.equal(storedShapeAt(version, since), "current");
-    });
-  }
+  test("exchange flags in place of the phase's kind", () => {
+    const stored = {
+      ...state({ players: [seat(0, [card("A", "spades"), card("5", "hearts")]), seat(1, [card("4", "clubs")])] }),
+      exchangePhase: { active: true, winnerIdx: 0, loserIdx: 1, cardFromLoser: card("A", "spades"), twoJokerException: false },
+    };
+    assert.match(reason(stored), /^game state exchangePhase/);
+  });
 });
 
 describe("states the engine could not have written", () => {
@@ -132,6 +79,40 @@ describe("states the engine could not have written", () => {
       reason(state({ players: [seat(0, [four]), seat(1)], lastPlayedCombination: { type: "single", cards: [four], strength: 1 } })),
       /4_clubs more than once/
     );
+  });
+
+  test("a card the deck does not hold, under a made-up id or a joker's rank", () => {
+    const ace = card("A", "spades");
+    assert.match(reason(state({ players: [seat(0, [{ ...ace, id: "x1" }]), seat(1, [{ ...ace, id: "x2" }])] })), /a card the deck does not hold/);
+    assert.match(
+      reason(state({ players: [seat(0, [{ id: "joker_bw_hearts", suit: "hearts", rank: "joker_bw", isJoker: false } as never]), seat(1)] })),
+      /a card the deck does not hold/
+    );
+    assert.match(
+      reason(state({ players: [seat(0, [{ id: "joker_bw", suit: "hearts", rank: "joker_bw", isJoker: true } as never]), seat(1)] })),
+      /a card the deck does not hold/
+    );
+  });
+
+  test("a named card no hand holds: phantom opening card, phantom taken card", () => {
+    assert.match(reason(state({ openingCard: card("3", "spades") })), /a named card no hand holds/);
+    // Held, but by a seat other than the one on move: the same soft-lock.
+    assert.match(
+      reason(state({ players: [seat(0), seat(1, [card("3", "spades")])], openingCard: card("3", "spades") })),
+      /a named card no hand holds/
+    );
+    assert.ok(parseGameState(state({ players: [seat(0, [card("3", "spades")]), seat(1)], openingCard: card("3", "spades") })).ok);
+    const open = state({
+      players: [seat(0, [card("5", "hearts"), card("6", "hearts")]), seat(1, [card("4", "clubs")])],
+      exchangePhase: { kind: "open", winnerIdx: 0, loserIdx: 1, cardFromLoser: card("A", "spades") },
+    });
+    assert.match(reason(open), /a named card no hand holds/);
+    // The same card in the winner's hand is the state the engine writes.
+    const held = state({
+      players: [seat(0, [card("A", "spades"), card("5", "hearts")]), seat(1, [card("4", "clubs")])],
+      exchangePhase: { kind: "open", winnerIdx: 0, loserIdx: 1, cardFromLoser: card("A", "spades") },
+    });
+    assert.ok(parseGameState(held).ok);
   });
 
   test("anything that is not an object", () => {

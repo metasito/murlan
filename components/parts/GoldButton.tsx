@@ -5,7 +5,7 @@ import { IS_KEY } from "@/components/parts/keyInput";
 import { useSink } from "@/components/parts/press";
 import { a11yHidden, a11yState, useA11yHint } from "@/lib/a11y";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
-import { Enamel, Font, Radius, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, Radius, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 export const KEY_CORNER = Radius.key;
 export const SIDE = 5;
@@ -41,7 +41,7 @@ export function KeyFace({
   const corner = { borderRadius: KEY_CORNER * k };
   return (
     <View testID={testID} style={[corner, { backgroundColor: side }, style]}>
-      <Animated.View style={[styles.face, hugs ? styles.hugs : styles.fills, corner, hugs ? { marginBottom: SIDE * k } : { bottom: SIDE * k }, { borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
+      <Animated.View style={[styles.face, hugs ? style && styles.whole : styles.fills, corner, hugs ? { marginBottom: SIDE * k } : { bottom: SIDE * k }, { borderTopWidth: LIP * k, paddingHorizontal: SIDE * k, backgroundColor: face, borderTopColor: lip }, sunk]}>
         {children}
       </Animated.View>
     </View>
@@ -119,7 +119,7 @@ export function GoldText({ text, size, lines = 1, color = Enamel.gold.ink }: { t
   return (
     <Text
       numberOfLines={lines}
-      adjustsFontSizeToFit
+      adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}
       style={[styles.text, { fontSize: size, lineHeight: size * LEADING, color }]}
     >
       {text}
@@ -132,7 +132,8 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", flex: 1, alignItems: "center", justifyContent: "center" },
   key: { minWidth: TOUCH_TARGET_MIN, minHeight: TOUCH_TARGET_MIN },
   fills: { position: "absolute", left: 0, right: 0, top: 0, overflow: "hidden" },
-  hugs: { flex: 1 },
+  // Only in a height it is given: in none, a phone's layout makes `flex: 1` no height at all, and `flexGrow` all there is on the page.
+  whole: { flexGrow: 1 },
   face: { alignItems: "center", justifyContent: "center" },
   text: { fontFamily: Font.display, textAlign: "center" },
 });

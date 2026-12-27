@@ -20,12 +20,26 @@ export const UNSATISFIABLE_EXCHANGE = "an open exchange nobody can give back fro
 
 export const seat = z.int().check(z.nonnegative());
 
-const card = z.object({
-  id: z.string(),
-  suit: z.nullable(z.enum(SUITS)),
-  rank: z.enum(RANK_ORDER),
-  isJoker: z.boolean(),
-});
+// A card is one of the deck's 54, spelled the way createDeck spells it: a suited
+// rank under its own id, or a joker under its rank with no suit. Anything else is
+// a second physical copy wearing a made-up id, which the duplicate check below
+// (by id) cannot see.
+const card = z
+  .object({
+    id: z.string(),
+    suit: z.nullable(z.enum(SUITS)),
+    rank: z.enum(RANK_ORDER),
+    isJoker: z.boolean(),
+  })
+  .check(
+    z.refine(
+      (c) =>
+        c.isJoker
+          ? c.suit === null && c.id === c.rank && (c.rank === "joker_bw" || c.rank === "joker_colored")
+          : c.suit !== null && c.id === `${c.rank}_${c.suit}` && c.rank !== "joker_bw" && c.rank !== "joker_colored",
+      "a card the deck does not hold"
+    )
+  );
 
 const player = z.object({
   id: z.string(),
@@ -109,7 +123,20 @@ const gameStateSchema = z
       const id = repeatedCard(state as GameState);
       if (id !== undefined) ctx.addIssue({ code: "custom", message: `card ${id} more than once` });
     }),
-    z.refine((state) => exchangeIsSatisfiable(state as GameState), UNSATISFIABLE_EXCHANGE)
+    z.refine((state) => exchangeIsSatisfiable(state as GameState), UNSATISFIABLE_EXCHANGE),
+    // Alias zones name a card a hand must still hold: the opening card until it is
+    // played (then the field clears), and an open exchange's taken card in the
+    // winner's hand until the giveback settles it. A phantom alias soft-locks the
+    // round — every play and pass is refused against a card nobody holds. Settled
+    // exchange cards and the start reason are history and may already be played.
+    z.refine((state) => {
+      const s = state as GameState;
+      const holds = (seatIdx: number, id: string) => s.players[seatIdx]?.hand.some((c) => c.id === id) ?? false;
+      if (s.openingCard && !holds(s.currentTurnIndex, s.openingCard.id)) return false;
+      const phase = s.exchangePhase;
+      if (phase?.kind === "open" && !holds(phase.winnerIdx, phase.cardFromLoser.id)) return false;
+      return true;
+    }, "a named card no hand holds")
   );
 
 type Filled<T> = T extends (infer U)[] ? Filled<U>[] : T extends object ? { [K in keyof T]-?: Filled<T[K]> } : T;
@@ -123,58 +150,10 @@ void [declaresGameState, declaresGameMode, declaresMatchLength];
 
 export type GameStateParse = { ok: true; state: GameState } | { ok: false; reason: string };
 
-type Raw = Record<string, unknown>;
-
-function fromOpeningFlags(raw: Raw): Raw {
-  const { firstPlayMade, startCard, trickWinner: _trickWinner, ...rest } = raw;
-  return { ...rest, openingCard: firstPlayMade === false && startCard !== undefined ? startCard : null };
-}
-
-function fromExchangeFlags(raw: Raw): Raw {
-  if (typeof raw.exchangePhase !== "object" || raw.exchangePhase === null) return raw;
-  const { active, twoJokerException, ...phase } = raw.exchangePhase as Raw;
-  if (twoJokerException === true) {
-    const { winnerIdx, loserIdx } = phase;
-    return { ...raw, exchangePhase: { kind: "twoJokers", winnerIdx, loserIdx } };
-  }
-  if (active === true) {
-    const { cardToLoser: _unchosen, settledAt: _unsettled, ...open } = phase;
-    return { ...raw, exchangePhase: { kind: "open", ...open } };
-  }
-  return { ...raw, exchangePhase: { kind: "settled", ...phase } };
-}
-
-/**
- * How a stored state was written, oldest first; each shape is read by converting it to the next.
- * `openingFlags` came before `openingCard`, when the opening card was `startCard`, owed only while
- * `firstPlayMade` was false, and a closed trick also named `trickWinner`. `exchangeFlags` came
- * before the exchange phase's `kind`, when it was `active` and `twoJokerException` flags.
- */
-const STORED_SHAPES = [
-  { shape: "openingFlags", toNext: fromOpeningFlags },
-  { shape: "exchangeFlags", toNext: fromExchangeFlags },
-  { shape: "current", toNext: (raw: Raw) => raw },
-] as const;
-
-export type StoredStateShape = (typeof STORED_SHAPES)[number]["shape"];
-
-/** The version each shape after the oldest began at. */
-export type ShapesSince = Record<Exclude<StoredStateShape, (typeof STORED_SHAPES)[0]["shape"]>, number>;
-
-/** The shape a document of `version` was written in: the newest one begun at or before it. */
-export function storedShapeAt(version: number, since: ShapesSince): StoredStateShape {
-  const begun = STORED_SHAPES.slice(1).filter(({ shape }) => version >= since[shape as keyof ShapesSince]);
-  return (begun.at(-1) ?? STORED_SHAPES[0]).shape;
-}
-
-function asCurrent(raw: Raw, shape: StoredStateShape): Raw {
-  return STORED_SHAPES.slice(STORED_SHAPES.findIndex((s) => s.shape === shape)).reduce((doc, s) => s.toNext(doc), raw);
-}
-
-/** A stored state as the engine's, or the first thing wrong with it, its path leading. */
-export function parseGameState(raw: unknown, shape: StoredStateShape = "current"): GameStateParse {
+/** A stored state as the engine's, or the first thing wrong with it, its path leading. Only the current shape is read. */
+export function parseGameState(raw: unknown): GameStateParse {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { ok: false, reason: "no game state" };
-  const parsed = gameStateSchema.safeParse(asCurrent(raw as Raw, shape));
+  const parsed = gameStateSchema.safeParse(raw);
   if (parsed.success) return { ok: true, state: parsed.data };
   const issue = parsed.error.issues[0];
   const at = issue.path.join(".");

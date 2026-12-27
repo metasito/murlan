@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useFontScale } from "@/lib/device/orientation";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { stepDown } from "@/components/nameFit";
@@ -13,7 +13,7 @@ import { a11yHidden, a11yRoving, a11yState } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOwnedValue } from "@/lib/motion";
-import { Enamel, enamelEdge, Font, FontSize, Motion, sunkEdge, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, enamelEdge, Font, FontSize, Motion, sunkEdge, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
 export interface TrackOption<T> {
   value: T;
@@ -83,11 +83,11 @@ function Words({ option, size, w, k, ink, oneLine }: { /** The key was cut to it
   const maxWidth = !oneLine && label.includes(" ") ? Math.max(w - 2 * AIR * k, longestWord(label) * LETTER.word * size.label) : undefined;
   return (
     <>
-      <Text {...a11yHidden()} numberOfLines={oneLine ? 1 : 2} adjustsFontSizeToFit style={[styles.label, { maxWidth, fontSize: size.label, lineHeight: size.label * LEADING, color: ink }]}>
+      <Text {...a11yHidden()} numberOfLines={oneLine ? 1 : 2} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[styles.label, { maxWidth, fontSize: size.label, lineHeight: size.label * LEADING, color: ink }]}>
         {label}
       </Text>
       {option.detail ? (
-        <Text {...a11yHidden()} numberOfLines={size.detailLines} adjustsFontSizeToFit style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k, color: ink }]}>
+        <Text {...a11yHidden()} numberOfLines={size.detailLines} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[styles.detail, { fontSize: size.detail, lineHeight: size.detail * LEADING, marginTop: size.gap * k, color: ink }]}>
           {option.detail}
         </Text>
       ) : null}
@@ -97,7 +97,7 @@ function Words({ option, size, w, k, ink, oneLine }: { /** The key was cut to it
 
 /** The hollow itself, as large as what holds it. */
 export function Sunk({ corner }: { corner: number }) {
-  return <LinearGradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner }, sunkEdge]} />;
+  return <Gradient colors={[Enamel.track.lit, Enamel.track.foot]} style={[StyleSheet.absoluteFill, { borderRadius: corner }, sunkEdge]} />;
 }
 
 /** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */
@@ -239,7 +239,7 @@ export function TrackLabel({ k = 1, style, children }: { k?: number; style?: Sty
   const size = stepDown(FontSize.sm * Math.max(1, k));
   return (
     <View style={style}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.name, { fontSize: size, lineHeight: size * LEADING }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} style={[styles.name, { fontSize: size, lineHeight: size * LEADING }]}>
         {children}
       </Text>
     </View>

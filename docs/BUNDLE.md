@@ -1,12 +1,12 @@
 # Bundle size report
 
-Generated: 2026-12-25
+Generated: 2026-12-27
 
 Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/removing assets or dependencies.
 
 ## Assets (`assets/`)
 
-Total: **9.23 MB** across 247 files.
+Total: **15.00 MB** across 266 files.
 
 | File | Size |
 |---|---|
@@ -15,16 +15,50 @@ Total: **9.23 MB** across 247 files.
 | assets/music/hand.webm | 500.4 KB |
 | assets/images/icon.png | 455.9 KB |
 | assets/music/menu.webm | 428.3 KB |
+| assets/images/table/sharp/head_large_verde.webp | 335.0 KB |
+| assets/images/table/sharp/head_large_bordeaux.webp | 324.0 KB |
+| assets/images/table/sharp/head_large_blu.webp | 313.9 KB |
+| assets/images/table/sharp/head_large_petrolio.webp | 307.2 KB |
+| assets/images/table/sharp/head_large_rosso.webp | 305.0 KB |
+| assets/images/table/sharp/head_large_notte.webp | 277.4 KB |
 | assets/fonts/SpecialGothic.variable.ttf | 257.9 KB |
+| assets/images/table/sharp/table_large_verde.webp | 237.6 KB |
+| assets/images/table/sharp/table_large_rosso.webp | 234.5 KB |
+| assets/images/table/sharp/table_large_blu.webp | 234.2 KB |
+| assets/images/table/sharp/table_large_petrolio.webp | 228.9 KB |
+| assets/images/table/sharp/table_large_bordeaux.webp | 227.5 KB |
+| assets/images/table/sharp/table_large_notte.webp | 185.1 KB |
+| assets/images/table/sharp/head_verde.webp | 175.5 KB |
+| assets/images/table/sharp/head_petrolio.webp | 156.7 KB |
+| assets/images/table/sharp/head_blu.webp | 152.2 KB |
+| assets/images/table/sharp/head_rosso.webp | 150.8 KB |
+| assets/images/table/sharp/tall_verde.webp | 145.2 KB |
+| assets/images/table/sharp/head_bordeaux.webp | 144.9 KB |
+| assets/images/table/sharp/head_notte.webp | 144.2 KB |
+| assets/images/table/outline_clubs.webp | 120.0 KB |
+| assets/images/table/sharp/tall_rosso.webp | 110.7 KB |
+| assets/images/table/sharp/tall_petrolio.webp | 110.2 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
+| assets/images/table/sharp/tall_blu.webp | 106.9 KB |
+| assets/images/table/sharp/table_verde.webp | 106.7 KB |
 | assets/images/table/cloth_verde.webp | 105.2 KB |
 | assets/images/table/cloth_notte.webp | 104.2 KB |
 | assets/images/table/cloth_petrolio.webp | 102.9 KB |
+| assets/images/table/sharp/table_petrolio.webp | 102.0 KB |
+| assets/images/table/sharp/table_rosso.webp | 99.3 KB |
+| assets/images/table/sharp/tall_notte.webp | 97.9 KB |
+| assets/images/table/outline_spades.webp | 97.3 KB |
+| assets/images/table/sharp/table_blu.webp | 96.9 KB |
+| assets/images/table/sharp/table_bordeaux.webp | 96.9 KB |
 | assets/images/home/opening.webp | 96.7 KB |
+| assets/images/table/sharp/tall_bordeaux.webp | 96.4 KB |
+| assets/images/table/outline_hearts.webp | 94.2 KB |
+| assets/images/table/light_groove.webp | 92.6 KB |
 | assets/images/room/passAndPlay_tall.webp | 90.6 KB |
 | assets/images/room/passAndPlay_wide.webp | 90.5 KB |
 | assets/sounds/match_won.mp3 | 84.5 KB |
 | assets/images/table/cloth_bordeaux.webp | 83.7 KB |
+| assets/images/table/sharp/table_notte.webp | 80.5 KB |
 | assets/fonts/SpecialGothic_Small.ttf | 79.0 KB |
 | assets/fonts/SpecialGothic_Name.ttf | 78.9 KB |
 | assets/fonts/SpecialGothic_Title.ttf | 78.9 KB |
@@ -33,35 +67,37 @@ Total: **9.23 MB** across 247 files.
 | assets/images/room/passAndPlay_mid.webp | 75.2 KB |
 | assets/images/android-icon-foreground.png | 65.8 KB |
 | assets/images/table/cloth_blu.webp | 62.3 KB |
+| assets/images/table/outline_diamonds.webp | 57.3 KB |
 | assets/images/room/bots_tall.webp | 46.4 KB |
 | assets/images/room/friends_tall.webp | 46.0 KB |
-| assets/images/table/outline_clubs.webp | 43.5 KB |
 | assets/images/android-icon-background.png | 43.2 KB |
 | assets/images/room/online_wide.webp | 42.4 KB |
 | assets/images/room/friends_mid.webp | 40.5 KB |
+| assets/images/table/light_suit_rosso.webp | 40.3 KB |
+| assets/images/table/light_suit_blu.webp | 40.3 KB |
 | assets/images/room/friends_wide.webp | 40.0 KB |
 | assets/images/room/bots_wide.webp | 39.8 KB |
+| assets/images/table/light_suit_petrolio.webp | 39.7 KB |
+| assets/images/table/light_suit_verde.webp | 39.6 KB |
+| assets/images/table/light_suit_bordeaux.webp | 39.4 KB |
 | assets/images/room/bots_mid.webp | 39.3 KB |
 | assets/images/home/room_bots.webp | 38.9 KB |
+| assets/images/table/light_suit_notte.webp | 38.8 KB |
 | assets/images/home/object_bots.webp | 38.7 KB |
 | assets/images/room/online_tall.webp | 37.9 KB |
-| assets/images/table/outline_spades.webp | 35.9 KB |
 | assets/images/home/room_friends.webp | 35.8 KB |
 | assets/images/home/object_friends.webp | 35.6 KB |
-| assets/images/table/outline_hearts.webp | 34.9 KB |
-| assets/images/table/light_groove.webp | 33.5 KB |
 | assets/images/room/online_mid.webp | 33.0 KB |
 | assets/sounds/clock_running_out.mp3 | 31.8 KB |
+| assets/images/cards/large/back_smeraldo.webp | 28.9 KB |
+| assets/images/cards/large/back_zaffiro.webp | 28.9 KB |
+| assets/images/cards/large/back_oro.webp | 28.7 KB |
+| assets/images/cards/large/back_inchiostro.webp | 28.4 KB |
+| assets/images/cards/large/back_rubino.webp | 27.7 KB |
 | assets/images/home/object_online.webp | 27.4 KB |
 | assets/images/home/room_online.webp | 24.4 KB |
-| assets/images/table/outline_diamonds.webp | 23.7 KB |
-| assets/images/cards/large/back_zaffiro.webp | 23.1 KB |
 | assets/images/table/run_en10.webp | 23.0 KB |
 | assets/images/table/run_en13.webp | 22.7 KB |
-| assets/images/cards/large/back_oro.webp | 22.7 KB |
-| assets/images/cards/large/back_smeraldo.webp | 22.5 KB |
-| assets/images/cards/large/back_inchiostro.webp | 22.4 KB |
-| assets/images/cards/large/back_rubino.webp | 22.0 KB |
 | assets/images/table/royal_sq.webp | 21.8 KB |
 | assets/images/table/run_en12.webp | 21.8 KB |
 | assets/images/table/run_en11.webp | 20.6 KB |
@@ -99,18 +135,26 @@ Total: **9.23 MB** across 247 files.
 | assets/images/cards/faces/jack_of_hearts.webp | 16.0 KB |
 | assets/images/cards/faces/queen_of_clubs_green.webp | 15.8 KB |
 | assets/images/table/run_sq11.webp | 15.7 KB |
+| assets/images/table/sample_verde.webp | 15.5 KB |
 | assets/images/room/person_nightcap.webp | 15.4 KB |
 | assets/images/cards/faces/queen_of_clubs.webp | 15.4 KB |
 | assets/images/room/bot_nightcap.webp | 15.4 KB |
 | assets/sounds/match_lost.mp3 | 15.3 KB |
+| assets/images/table/sample_rosso.webp | 15.3 KB |
 | assets/images/home/object_bots_head.webp | 15.2 KB |
 | assets/images/table/won_it.webp | 15.2 KB |
+| assets/images/table/sample_blu.webp | 15.1 KB |
 | assets/sounds/round_won.mp3 | 15.0 KB |
+| assets/images/table/sample_petrolio.webp | 14.9 KB |
 | assets/images/cards/faces/queen_of_diamonds_blue.webp | 14.9 KB |
+| assets/images/table/sample_bordeaux.webp | 14.7 KB |
+| assets/images/table/royal_hearts.webp | 14.6 KB |
 | assets/images/home/front_bots.webp | 14.6 KB |
 | assets/images/home/front_passAndPlay.webp | 14.6 KB |
 | assets/images/cards/faces/queen_of_spades.webp | 14.5 KB |
+| assets/images/table/royal_diamonds.webp | 14.2 KB |
 | assets/images/home/front_online.webp | 14.2 KB |
+| assets/images/table/royal_clubs.webp | 14.1 KB |
 | assets/images/cards/faces/queen_of_diamonds.webp | 14.1 KB |
 | assets/images/home/front_friends.webp | 14.1 KB |
 | assets/images/room/person_topper.webp | 14.0 KB |
@@ -120,6 +164,7 @@ Total: **9.23 MB** across 247 files.
 | assets/sounds/deal.mp3 | 13.2 KB |
 | assets/images/table/bomb_sq.webp | 13.0 KB |
 | assets/images/room/bot_cone.webp | 12.9 KB |
+| assets/images/table/sample_notte.webp | 12.7 KB |
 | assets/images/home/wait_bots.webp | 12.0 KB |
 | assets/images/table/won_sq.webp | 11.9 KB |
 | assets/images/home/wait_online.webp | 11.6 KB |
@@ -127,6 +172,7 @@ Total: **9.23 MB** across 247 files.
 | assets/images/table/bomb_it.webp | 11.5 KB |
 | assets/images/reactions/crown.webp | 11.5 KB |
 | assets/images/home/wait_passAndPlay.webp | 11.4 KB |
+| assets/images/table/royal_spades.webp | 11.3 KB |
 | assets/images/android-icon-monochrome.png | 11.3 KB |
 | assets/sounds/round_lost.mp3 | 11.0 KB |
 | assets/images/cards/faces/ace_of_clubs_green.webp | 10.9 KB |
@@ -140,41 +186,31 @@ Total: **9.23 MB** across 247 files.
 | assets/images/table/bust_top.webp | 9.8 KB |
 | assets/images/reactions/shock.webp | 9.5 KB |
 | assets/images/cards/faces/ace_of_diamonds_blue.webp | 9.5 KB |
-| assets/images/table/light_suit_rosso.webp | 9.5 KB |
-| assets/images/table/light_suit_blu.webp | 9.5 KB |
-| assets/images/table/sample_verde.webp | 9.3 KB |
-| assets/images/table/light_suit_petrolio.webp | 9.3 KB |
-| assets/images/table/light_suit_verde.webp | 9.2 KB |
 | assets/images/reactions/bomb.webp | 9.2 KB |
 | assets/images/reactions/clown.webp | 9.2 KB |
-| assets/images/table/light_suit_bordeaux.webp | 9.1 KB |
 | assets/images/cards/faces/ace_of_spades.webp | 9.0 KB |
-| assets/images/table/light_suit_notte.webp | 9.0 KB |
 | assets/sounds/turn.mp3 | 8.9 KB |
 | assets/images/table/person_nightcap.webp | 8.8 KB |
 | assets/images/reactions/fire.webp | 8.7 KB |
 | assets/images/reactions/applause.webp | 8.7 KB |
-| assets/images/table/sample_petrolio.webp | 8.7 KB |
 | assets/images/cards/faces/ace_of_diamonds.webp | 8.7 KB |
 | assets/images/medals/bronze.webp | 8.7 KB |
 | assets/images/table/bust_left.webp | 8.6 KB |
 | assets/sounds/reconnected.mp3 | 8.6 KB |
-| assets/images/table/sample_notte.webp | 8.4 KB |
 | assets/images/reactions/laugh.webp | 8.4 KB |
 | assets/images/medals/gold.webp | 8.2 KB |
 | assets/images/reactions/frustrated.webp | 7.8 KB |
+| assets/images/cards/large/stock_held_end.webp | 7.8 KB |
 | assets/images/medals/silver.webp | 7.7 KB |
 | assets/sounds/run.mp3 | 7.7 KB |
 | assets/images/table/person_topper.webp | 7.5 KB |
+| assets/images/cards/large/stock_held_out.webp | 7.4 KB |
 | assets/sounds/trick_start.mp3 | 7.3 KB |
+| assets/images/cards/large/stock_held.webp | 7.2 KB |
 | assets/images/table/bot_topper.webp | 7.2 KB |
 | assets/sounds/exchange.mp3 | 7.0 KB |
-| assets/images/table/royal_hearts.webp | 7.0 KB |
-| assets/images/table/royal_diamonds.webp | 6.7 KB |
-| assets/images/table/royal_clubs.webp | 6.7 KB |
 | assets/images/medals/last3.webp | 6.6 KB |
 | assets/images/table/person_cone.webp | 6.6 KB |
-| assets/images/table/sample_rosso.webp | 6.5 KB |
 | assets/images/cards/back_zaffiro@3x.webp | 6.5 KB |
 | assets/images/medals/last2.webp | 6.5 KB |
 | assets/images/cards/back_smeraldo@3x.webp | 6.4 KB |
@@ -184,32 +220,18 @@ Total: **9.23 MB** across 247 files.
 | assets/images/table/run_8.webp | 6.3 KB |
 | assets/images/cards/back_oro@3x.webp | 6.2 KB |
 | assets/images/cards/back_rubino@3x.webp | 6.2 KB |
-| assets/images/table/sample_bordeaux.webp | 6.2 KB |
-| assets/images/table/sample_blu.webp | 6.1 KB |
-| assets/images/table/light_turn_blu.webp | 6.1 KB |
-| assets/images/table/light_turn_rosso.webp | 6.0 KB |
 | assets/images/room/link_pink.webp | 6.0 KB |
 | assets/images/room/frame.webp | 5.8 KB |
-| assets/images/table/light_turn_petrolio.webp | 5.8 KB |
-| assets/images/table/light_turn_verde.webp | 5.8 KB |
 | assets/images/table/run_9.webp | 5.8 KB |
-| assets/images/table/light_turn_bordeaux.webp | 5.7 KB |
-| assets/images/table/light_turn_notte.webp | 5.6 KB |
 | assets/sounds/trick_win.mp3 | 5.5 KB |
 | assets/images/room/link_white.webp | 5.5 KB |
-| assets/music/README.md | 5.4 KB |
-| assets/images/table/royal_spades.webp | 5.4 KB |
-| assets/sounds/README.md | 5.3 KB |
 | assets/sounds/round_neutral.mp3 | 4.9 KB |
 | assets/images/cards/stock_held_end@3x.webp | 4.8 KB |
-| assets/images/table/light_hand_blu.webp | 4.7 KB |
-| assets/images/table/light_hand_rosso.webp | 4.6 KB |
 | assets/sounds/combo.mp3 | 4.6 KB |
 | assets/images/cards/stock_held@3x.webp | 4.6 KB |
+| assets/images/cards/large/stock.webp | 4.6 KB |
 | assets/images/table/run_7.webp | 4.5 KB |
-| assets/images/table/light_hand_petrolio.webp | 4.4 KB |
 | assets/images/cards/stock_held_out@3x.webp | 4.4 KB |
-| assets/images/table/light_hand_verde.webp | 4.4 KB |
 | assets/images/cards/back_zaffiro@2x.webp | 4.3 KB |
 | assets/fonts/SpecialGothic.OFL.txt | 4.3 KB |
 | assets/images/cards/back_smeraldo@2x.webp | 4.3 KB |
@@ -220,10 +242,8 @@ Total: **9.23 MB** across 247 files.
 | assets/sounds/seat_fill.mp3 | 4.3 KB |
 | assets/images/cards/back_oro@2x.webp | 4.3 KB |
 | assets/images/cards/back_inchiostro@2x.webp | 4.3 KB |
-| assets/images/table/light_hand_bordeaux.webp | 4.2 KB |
 | assets/images/favicon.png | 4.2 KB |
 | assets/images/cards/back_rubino@2x.webp | 4.2 KB |
-| assets/images/table/light_hand_notte.webp | 4.2 KB |
 | assets/images/room/suit_club.webp | 3.9 KB |
 | assets/sounds/reject.mp3 | 3.7 KB |
 | assets/images/room/suit_spade.webp | 3.5 KB |
@@ -250,7 +270,6 @@ Total: **9.23 MB** across 247 files.
 | assets/sounds/select_2.mp3 | 1.8 KB |
 | assets/sounds/select_3.mp3 | 1.8 KB |
 | assets/sounds/select_4.mp3 | 1.8 KB |
-| assets/images/cards/README.md | 1.7 KB |
 | assets/images/splash-icon.png | 1.5 KB |
 | assets/images/cards/stock@2x.webp | 1.4 KB |
 | assets/images/cards/stock_held.webp | 1.3 KB |
@@ -260,27 +279,25 @@ Total: **9.23 MB** across 247 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **137.54 MB** across 56 declared dependencies.
+Total: **127.20 MB** across 50 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 22.35 MB |
-| react-native-worklets | 17.10 MB |
+| react-native | 22.37 MB |
+| react-native-worklets | 17.11 MB |
 | @shopify/react-native-skia | 11.11 MB |
 | drizzle-orm | 10.03 MB |
-| react-native-audio-api | 9.12 MB |
+| react-native-audio-api | 9.14 MB |
 | react-dom | 7.77 MB |
-| @expo-google-fonts/inter | 7.67 MB |
 | zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
-| react-native-reanimated | 4.87 MB |
+| react-native-reanimated | 4.88 MB |
 | expo-router | 4.07 MB |
 | react-native-svg | 3.65 MB |
 | react-native-screens | 3.52 MB |
 | react-native-gesture-handler | 3.06 MB |
 | react-native-web | 2.87 MB |
 | expo-font | 2.84 MB |
-| @expo-google-fonts/rajdhani | 2.05 MB |
 | expo | 1.91 MB |
 | @tanstack/react-query | 1.71 MB |
 | socket.io | 1.60 MB |
@@ -288,14 +305,12 @@ Total: **137.54 MB** across 56 declared dependencies.
 | socket.io-client | 1.34 MB |
 | pino | 689.2 KB |
 | @react-native-community/netinfo | 504.0 KB |
-| pino-pretty | 397.0 KB |
 | @react-native-async-storage/async-storage | 371.9 KB |
 | expo-splash-screen | 296.9 KB |
 | redis | 292.8 KB |
 | expo-clipboard | 262.1 KB |
 | react-native-safe-area-context | 243.5 KB |
 | expo-asset | 217.3 KB |
-| socket.io-adapter | 208.8 KB |
 | expo-screen-orientation | 185.3 KB |
 | source-map | 181.3 KB |
 | @prometheus-io/client | 181.0 KB |
@@ -305,24 +320,23 @@ Total: **137.54 MB** across 56 declared dependencies.
 | expo-linking | 139.4 KB |
 | express-session | 135.5 KB |
 | expo-constants | 117.4 KB |
-| bcryptjs | 109.7 KB |
 | helmet | 103.1 KB |
 | pg | 100.2 KB |
-| expo-linear-gradient | 93.3 KB |
 | expo-system-ui | 86.6 KB |
 | pino-http | 83.7 KB |
 | compression | 76.3 KB |
 | express | 74.8 KB |
 | @socket.io/redis-streams-adapter | 73.5 KB |
 | expo-keep-awake | 66.8 KB |
-| expo-dev-client | 64.5 KB |
 | react-native-turbo-haptics | 59.4 KB |
+| socket.io-adapter | 57.7 KB |
 | rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
 | @socket.io/component-emitter | 8.8 KB |
 
 ## Notes
 
-- `node_modules/` installed size is not the same as what Metro ships to the device, but Metro does not tree-shake assets. A module that is reached at all contributes every asset it requires, so the root module of `@expo/vector-icons` (one `.ttf` per icon family) or of an `@expo-google-fonts/*` package (one `.ttf` per weight and italic) ships the whole package. Both are therefore imported by subpath — `@expo/vector-icons/Ionicons`, `@expo-google-fonts/inter/400Regular` — which `tests/tooling/assetBarrels.test.ts` pins.
+- `node_modules/` installed size is not the same as what Metro ships to the device, but Metro does not tree-shake assets. A module that is reached at all contributes every asset it requires, so the root module of `@expo/vector-icons` (one `.ttf` per icon family) ships the whole package. It is therefore imported by subpath — `@expo/vector-icons/Ionicons` — which `tests/tooling/assetBarrels.test.ts` pins. The app's own faces are not a package at all: the `SpecialGothic_*.ttf` files under `assets/fonts/` are required one by one (`lib/device/fonts.ts`), no `@expo-google-fonts/*` package is imported — one would load a second family — and the same test pins the faces loaded to exactly the faces styles name.
+- `assets/fonts/SpecialGothic.variable.ttf` and its licence are bake inputs, not shipped media: `app.json`'s asset bundle patterns name only the built `SpecialGothic_*.ttf` faces and `*.subset.ttf`, so the source font above does not reach a device. `tests/tooling/repoLayout.test.ts` pins that.
 - `assets/images/icon.png` is the largest image: the App Store marketing icon is pinned at 1024 px. `assets/images/splash-icon.png` is 512 px, because `expo-splash-screen` draws it at a fixed 100 pt; `tests/tooling/splashIconSize.test.ts` holds it there (issue #31).
 - The web first load is the scripts `dist/index.html` names; everything else Metro splits out is fetched on demand. No web file imports `@shopify/react-native-skia`: the table's effects are a 2D canvas there (`components/table/particleLayer.web.tsx`). `npm run bundle:budget` holds the first load and the deferred JS to budgets of their own and fails if CanvasKit reaches the first load.

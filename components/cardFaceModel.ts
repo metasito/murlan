@@ -58,7 +58,7 @@ export const CARD_H = (s: number) => {
   return FACE_H * s;
 };
 /** The scales a card's own pictures are baked at: the table's, in the screen's densities, and one for a card drawn larger than that (scripts/bake-card-art.mjs). */
-export const BAKED = { table: 2, largeStock: 8, largeBack: 22 };
+export const BAKED = { table: 2, largeStock: 11, largeBack: 22 };
 export const CARD_BACK_W = (s: number) => BACK_W * s;
 export const CARD_BACK_H = (s: number) => BACK_H * s;
 
@@ -213,7 +213,7 @@ export const PIP_LAYOUTS: Record<string, PipSpot[]> = {
   ],
 };
 
-/** The ranks whose middle is a picture (assets/images/cards/README.md), beside the jokers. */
+/** The ranks whose middle is a picture (docs/CARD-ART.md), beside the jokers. */
 export const PICTURE_RANKS = new Set(["J", "Q", "K", "A"]);
 
 /** Where a picture stands, as shares of the card: clear of the index, in the proportions scripts/art/cards/crowned.py frames it in. */

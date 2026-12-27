@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { DOCUMENTS, type Document, shapeHashes, shapes, STORED_SHAPES as SHAPES } from "../helpers/storedShapes.ts";
-import { atMain, rewritten } from "../helpers/appendOnly.ts";
+import { atMain, predatesReset, rewritten } from "../helpers/appendOnly.ts";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const read = (file: string) => readFileSync(path.join(root, file), "utf8").replace(/\r\n/g, "\n");
@@ -25,7 +25,11 @@ for (const name of Object.keys(DOCUMENTS) as Document[]) {
       assert.ok(Number(at) <= version, `${name} records version ${at}, above ${bump} (${version})`);
     }
     const base = atBase?.[name];
-    if (atBase) assert.deepEqual(rewritten(base ?? {}, recorded[name] ?? {}), [], `${SHAPES} only grows: \`npm run regen\` restores what origin/main records for ${name}`);
+    // A base recording a version above the current one predates a version reset: the record
+    // restarted with it, so there is no history to grow from until the reset itself is on main.
+    if (atBase && !predatesReset(base ?? {}, version)) {
+      assert.deepEqual(rewritten(base ?? {}, recorded[name] ?? {}), [], `${SHAPES} only grows: \`npm run regen\` restores what origin/main records for ${name}`);
+    }
     current ??= shapeHashes();
     // assert.ok, not equal: equal's report prints the hash, and a hash pasted from a log skips the
     // generator's refusal to replace what origin/main records.

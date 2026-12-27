@@ -3,20 +3,20 @@
 Research for #1911 (child of map #1898), on `main` at `dfd7695`, 2026-11-02. The decisions are
 recorded in [ADR-0015](../../adr/0015-every-runtime-and-service-on-its-latest-usable-stable-release.md),
 whose Postgres 18 and Valkey 8.1 the owner replaced the same day with Postgres 19 and Valkey 9.1
-([ADR-0016](../../adr/0016-postgres-19-and-valkey-9-now.md); `postgres-19.md`, `valkey-9.md`). Where
-this file says 18, 8.1, #1925 or #1926, ADR-0016 governs. This file is the evidence, and the per-product files beside it hold the detail and the sources:
+([ADR-0016](../../adr/0016-postgres-19-and-valkey-9-now.md); `postgres-19.md` beside this file). Where
+this file says 18, 8.1, #1925 or #1926, ADR-0016 governs. This file is the evidence ADR-0015 rests on; of the per-product surveys that held the detail and sources, only `postgres-19.md` is kept — the rest were deleted once their tickets landed:
 
 | File | Covers |
 |---|---|
-| [postgres.md](postgres.md) | Postgres 16 → 18: versions, hosts, breaking changes, the 17/18/19 feature survey, the upgrade runbook |
-| [redis.md](redis.md) | Redis 7 → Valkey 8.1: versions, licensing, hosts, compatibility, feature survey, stream sizing, Upstash cost |
+| postgres.md (survey deleted once its tickets landed) | Postgres 16 → 18: versions, hosts, breaking changes, the 17/18/19 feature survey, the upgrade runbook |
+| redis.md (survey deleted once its tickets landed) | Redis 7 → Valkey 8.1: versions, licensing, hosts, compatibility, feature survey, stream sizing, Upstash cost |
 | [postgres-19.md](postgres-19.md) | Postgres 16 → 19, which ADR-0016 chose over 18: version facts, the 17/18/19 features re-judged against the code, breaking changes |
-| [valkey-9.md](valkey-9.md) | Redis 7 → Valkey 9.1, which ADR-0016 chose over 8.1: version facts, the commands that replace our Lua, presence without scripts, clients |
-| [node.md](node.md) | Node 22/24 → 26: the release schedule, breaking changes, built-ins that replace a dependency |
-| [client.md](client.md) | Expo SDK 57 → 58, React Native 0.86 → 0.88, React 19.3, patches, client feature survey |
-| [server-deps.md](server-deps.md) | Server and tooling packages, the majors, removable dependencies, `npm audit` |
-| [ci.md](ci.md) | Every GitHub Action, container image and runner label: pin → latest SHA or digest |
-| [versions.md](versions.md) | The raw registry data for all 88 direct dependencies |
+| valkey-9.md (survey deleted once its tickets landed) | Redis 7 → Valkey 9.1, which ADR-0016 chose over 8.1: version facts, the commands that replace our Lua, presence without scripts, clients |
+| node.md (survey deleted once its tickets landed) | Node 22/24 → 26: the release schedule, breaking changes, built-ins that replace a dependency |
+| client.md (survey deleted once its tickets landed) | Expo SDK 57 → 58, React Native 0.86 → 0.88, React 19.3, patches, client feature survey |
+| server-deps.md (survey deleted once its tickets landed) | Server and tooling packages, the majors, removable dependencies, `npm audit` |
+| ci.md (survey deleted once its tickets landed) | Every GitHub Action, container image and runner label: pin → latest SHA or digest |
+| versions.md (survey deleted once its tickets landed) | The raw registry data for all 88 direct dependencies |
 
 ## How this was done
 
@@ -53,7 +53,7 @@ the code they report on and the primary sources. Two cheaper agents collected re
 Every pinned action except CodeQL declares the `node20` runtime at its pin (read). GitHub
 deprecated Node 20 for actions on 2025-09-19, forced Node 24 by default from 2026-06-16, and
 announced removal for 2026-09-16 (snippet, both dates second-hand). The pins run today only
-because the runner forces them onto Node 24. Full table with peeled SHAs: [ci.md](ci.md).
+because the runner forces them onto Node 24. Full table with peeled SHAs: ci.md (survey deleted once its tickets landed).
 
 | Action / image | Pinned | Latest | Notable change on the way |
 |---|---|---|---|
@@ -73,7 +73,7 @@ because the runner forces them onto Node 24. Full table with peeled SHAs: [ci.md
 
 Target is what the ticket in the **Ticket** column moves it to. "SDK 58 pin" is the version in
 `expo@58.0.22`'s `bundledNativeModules.json` (read), which `npx expo install --fix` writes.
-Registry data per package, including deprecations and dates: [versions.md](versions.md).
+Registry data per package, including deprecations and dates: versions.md (survey deleted once its tickets landed).
 
 | Package | | Locked | Latest | Target | Ticket | Why |
 |---|---|---|---|---|---|---|
@@ -173,9 +173,9 @@ becomes an explicit devDependency in #1915.
 ## 4. Feature survey, by product
 
 Verdicts and the reasons for the rejected ones are in ADR-0015; the per-feature tables, with the
-file:line each feature would touch, are in the product files.
+file:line each feature would touch, were in the product files (deleted once their tickets landed; `postgres-19.md` remains).
 
-### 4.1 Postgres 18 ([postgres.md](postgres.md) §3)
+### 4.1 Postgres 18 (postgres.md (survey deleted once its tickets landed) §3)
 
 - **Adopt, code:** `transaction_timeout` (17+) on the `app` and `admin` pools. Today
   `statement_timeout` bounds each statement at 5 s, but a multi-statement round-over transaction
@@ -202,7 +202,7 @@ file:line each feature would touch, are in the product files.
 - **Already done on 16:** a per-pool `application_name`, every timeout but the transaction one,
   keepalives, `jsonb`, partial indexes, concurrent boot DDL, ctid-batched retention.
 
-### 4.2 Valkey 8.1 ([redis.md](redis.md) §3)
+### 4.2 Valkey 8.1 (redis.md (survey deleted once its tickets landed) §3)
 
 - **Adopt:**
   - `maxmemory-policy noeviction`, stated in the host contract. An eviction is indistinguishable
@@ -232,7 +232,7 @@ file:line each feature would touch, are in the product files.
   - Upstash pay-as-you-go: about 9M idle commands per instance-month, about $18 per instance
     before a single move (arithmetic from the code's constants).
 
-### 4.3 Node 26 ([node.md](node.md) §3)
+### 4.3 Node 26 (node.md (survey deleted once its tickets landed) §3)
 
 - **Adopt:**
   - Native type stripping instead of `tsx`: `server:dev` becomes `node --watch server/index.ts`
@@ -255,7 +255,7 @@ file:line each feature would touch, are in the product files.
 - **Already used:** `fs.glob`, `structuredClone`, `AbortSignal.timeout`, `monitorEventLoopDelay`,
   `t.mock.timers`, `import.meta.dirname`, global `fetch`.
 
-### 4.4 Expo SDK 58, React Native 0.88, React 19.3 ([client.md](client.md) §3–4)
+### 4.4 Expo SDK 58, React Native 0.88, React 19.3 (client.md (survey deleted once its tickets landed) §3–4)
 
 - **Adopt:**
   - Delete `modules/murlan-rn-patches/ios/MurlanRecycledLayout.mm`. RN 0.88 ships the upstream
@@ -272,7 +272,7 @@ file:line each feature would touch, are in the product files.
   `bundleMode`.
 - **Already on:** the React Compiler, Hermes V1, the precompiled RN core, `expo/fetch`.
 
-### 4.5 Server and tooling packages ([server-deps.md](server-deps.md) §2–5)
+### 4.5 Server and tooling packages (server-deps.md (survey deleted once its tickets landed) §2–5)
 
 - **Adopt:**
   - zod 4 (#1918), which closes the HIGH advisory. Its own benchmarks claim several-fold faster

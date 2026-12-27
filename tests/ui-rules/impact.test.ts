@@ -135,7 +135,7 @@ describe("a landed combination wobbles for 400 ms, the mockup's landWobble", () 
     const src = readFileSync(path.join(repoRoot, "components", "table", "pile.tsx"), "utf8");
     assert.ok(src.includes("landWobble(still ? 0 : Math.min(1, Math.max(0, (elapsed - end) / LAND_WOBBLE_MS)))"));
     assert.ok(src.includes("const w = wobbleAt(clock.elapsed.value, spec.end, still);"));
-    assert.match(src, /transform: \[\{ scale: w\.scale \}, \{ rotate: `\$\{w\.rot\}deg` \}\]/);
+    assert.match(src, /transform: \[\.\.\.evenly\(w\.scale\), \{ rotate: `\$\{w\.rot\}deg` \}\]/);
   });
 });
 

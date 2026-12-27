@@ -13,7 +13,7 @@ import Animated, {
   ReduceMotion,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { Enamel, Font, FontSize, IconSize, Layer, Opacity, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { noticeDuration, type NotificationType, type NotificationData } from "@/context/NotificationContext";
@@ -179,7 +179,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
             </Mark>
           )}
           {narrow ? (
-            <Text style={[styles.words, styles.close]} numberOfLines={notification?.brief && notification.brief !== notification.message ? BRIEF_LINES : LINES_MAX} {...a11yHidden()}>
+            <Text style={[styles.words, styles.close]} numberOfLines={notification?.brief && notification.brief !== notification.message ? BRIEF_LINES : LINES_MAX} {...a11yHidden()} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>
               {!notification?.brief && <Text style={styles.title}>{notification?.title ?? ""}</Text>}
               {!notification?.brief && "  "}
               <Text>{notification?.brief ?? notification?.message ?? ""}</Text>
@@ -187,7 +187,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
           ) : (
             <View style={styles.said} {...a11yHidden()}>
               <Text style={[styles.words, styles.title]}>{notification?.title ?? ""}</Text>
-              <Text style={styles.words} numberOfLines={LINES_MAX}>{notification?.message ?? ""}</Text>
+              <Text style={styles.words} numberOfLines={LINES_MAX} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{notification?.message ?? ""}</Text>
             </View>
           )}
         </Pressable>

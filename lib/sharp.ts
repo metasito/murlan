@@ -1,8 +1,9 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { PixelRatio, Platform } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, PixelRatio, Platform } from "react-native";
 import { Asset } from "expo-asset";
 import { useZoom } from "@/lib/device/orientation";
 import type { PictureSource } from "@/lib/pictures";
+import { HeldPictures } from "@/lib/sharpHeld";
 
 /** One of the sizes a picture is kept in, and its pixels across. */
 export interface Copy {
@@ -10,14 +11,12 @@ export interface Copy {
   picture: () => number;
 }
 
-/** The pictures a browser has decoded, held so that it keeps them. */
-const held = new Map<number, HTMLImageElement>();
-const coming = new Map<number, Promise<void>>();
-const waiting = new Set<() => void>();
-const whenOneComes = (told: () => void) => {
-  waiting.add(told);
-  return () => void waiting.delete(told);
-};
+/** One screen of decoded pixels and the table over it: what a browser is asked to keep, and no more. */
+const heldCapBytes = (): number => 2 * window.innerWidth * window.innerHeight * (window.devicePixelRatio || 1) ** 2 * 4;
+
+/** The pictures a browser has decoded, held so that it keeps them, under that cap. */
+const held = new HeldPictures<PictureSource, HTMLImageElement>(heldCapBytes);
+const coming = new Map<PictureSource, Promise<void>>();
 
 /** The larger copy of a picture that has one, by the small one. */
 const larger = new Map<PictureSource, readonly Copy[]>();
@@ -33,18 +32,21 @@ export function inTwo(px: number, small: () => number, large: (() => number) | n
 }
 
 /** Fetches a picture and decodes it, so that drawing it waits for nothing. A phone's app holds its own. */
-export function bring(picture: number): Promise<void> {
-  if (Platform.OS !== "web" || held.has(picture)) return Promise.resolve();
+export function bring(picture: PictureSource): Promise<void> {
+  if (Platform.OS !== "web") return Promise.resolve();
+  if (held.has(picture)) {
+    held.touch(picture);
+    return Promise.resolve();
+  }
   const asked = coming.get(picture);
   if (asked) return asked;
   const image = new window.Image();
-  image.src = Asset.fromModule(picture).uri;
-  const came = image
-    .decode()
-    .then(() => {
-      held.set(picture, image);
-      waiting.forEach((told) => told());
-    })
+  // Metro's web export makes of a picture the object `{ uri, width, height }`, never the number its types say.
+  const uri = typeof picture === "number" ? Asset.fromModule(picture).uri : picture.uri;
+  image.src = uri;
+  // react-native-web's `Image` draws nothing on its first render for a picture its own loader has not had, decoded or not.
+  const came = Promise.all([image.decode(), Image.prefetch(uri)])
+    .then(() => held.hold(picture, image, (image.naturalWidth || image.width) * (image.naturalHeight || image.height) * 4))
     .finally(() => coming.delete(picture));
   coming.set(picture, came);
   return came;
@@ -61,13 +63,30 @@ export const useDensity = (): number => useZoom() * PixelRatio.get();
 
 /** `sharp` once it can be drawn without a wait, and `until` before. One that does not come leaves `until` standing. */
 export function useBrought<T extends { picture: () => PictureSource }>(sharp: T, until: T): T {
+  const [came, setCame] = useState<PictureSource | null>(null);
   const picture = sharp.picture();
-  const now = () => Platform.OS !== "web" || typeof picture !== "number" || sharp.picture === until.picture || held.has(picture);
-  const here = useSyncExternalStore(whenOneComes, now, now);
+  // The compiler keeps what `held` answered for a picture until something this reads changes: the state has to say which came.
+  const here = Platform.OS !== "web" || sharp.picture === until.picture || came === picture || held.has(picture);
   useEffect(() => {
-    if (!here && typeof picture === "number") bring(picture).catch(() => undefined);
+    if (here) return;
+    let wanted = true;
+    bring(picture).then(() => wanted && setCame(picture), () => {});
+    return () => {
+      wanted = false;
+    };
   }, [here, picture]);
-  return here ? sharp : until;
+  const drawn = here ? sharp : until;
+  const drawnPicture = drawn.picture();
+  const untilPicture = until.picture();
+  // What is drawn is never evicted from under the table, and the copy that
+  // stood until the sharp one came is let go once it stands in its place.
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const undraw = held.draw(drawnPicture);
+    if (here && untilPicture !== picture) held.release(untilPicture);
+    return undraw;
+  }, [drawnPicture, here, picture, untilPicture]);
+  return drawn;
 }
 
 /** The copy of a picture that is sharp drawn `w` points across, its smallest standing until that one has come. */

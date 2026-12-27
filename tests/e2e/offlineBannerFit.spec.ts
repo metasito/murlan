@@ -7,6 +7,7 @@ import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
 import { atRest } from "./helpers/atRest";
 import { setDeviceOffline } from "./helpers/deviceNetwork";
+import { TABLE_FONT_SCALE_MAX } from "../../lib/tokens";
 
 const PILL = '[data-testid="notice-offline"]';
 const TEXT = '[data-testid="offline-banner-text"]';
@@ -15,7 +16,7 @@ const HOME_BANNER_TEXT = '[data-testid="home-offline-banner-body"]';
 // Said in every title row, under the title.
 const LINE = '[data-testid="offline-line"]';
 const LINE_TEXT = `${LINE} > :last-child`;
-const TABLE_FONT_SCALE_MAX = 1.2;
+
 const EPS = 1;
 const LOCALES = ["en-US", "it-IT", "sq-AL"] as const;
 const VIEWPORTS = [

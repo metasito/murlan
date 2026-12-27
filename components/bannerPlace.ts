@@ -7,6 +7,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow, useZoom, windowZoom } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { Motion, SCREEN_HEADER_H, Spacing, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { evenly } from "@/lib/evenly";
 
 /** What a banner floats over: the table's felt, or any other screen, where it stands beside that screen's name or right under it. */
 export type BannerOver = "table" | "name";
@@ -74,7 +75,7 @@ export function useNamePlace(inFront: boolean, { left, width, middle, taken = wi
   const large = Math.max(1, k);
   const small = size === undefined ? 1 : (SMALL_NAME.size * large) / size;
   const up = (top + Spacing.xs) / zoom + (SMALL_NAME.h / 2 - SMALL_NAME.up) * large - middle;
-  return useAnimatedStyle(() => (stays ? { transformOrigin: "left center", transform: [{ translateY: (1 - seen.get()) * up }, { scale: small + seen.get() * (1 - small) }] } : { opacity: seen.get() }));
+  return useAnimatedStyle(() => (stays ? { transformOrigin: "left center", transform: [{ translateY: (1 - seen.get()) * up }, ...evenly(small + seen.get() * (1 - small))] } : { opacity: seen.get() }));
 }
 
 /** While `up`, the names of the screens give way. */

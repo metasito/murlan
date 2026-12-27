@@ -22,6 +22,7 @@ import { openOnlineTable } from "./helpers/onlineTable";
 import { driveGameToCompletion, labelSelector, legalGioca, tapAt, toggle } from "./helpers/bot";
 import { cardLabel, YOUR_TURN_PREFIX } from "./helpers/labels";
 import { HAND_CARDS, TABLE_STATE } from "./helpers/selectors";
+import { PHONE_CPU_RATE } from "./helpers/phones";
 import { PAST_HOLD_MS } from "./helpers/press";
 import type { timeBotMoves } from "./helpers/botMoveTiming";
 import { compositeFailures, traced } from "./helpers/restTrace";
@@ -62,8 +63,6 @@ interface FrameReport {
 test.use({ reducedMotion: "no-preference", deviceScaleFactor: 3 });
 
 const PHONE_VIEWPORT = { width: 874, height: 402 };
-/** Lighthouse's mobile CPU preset. */
-const PHONE_CPU_RATE = 4;
 
 const throttles = new WeakMap<Page, CDPSession>();
 

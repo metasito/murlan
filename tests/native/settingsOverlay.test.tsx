@@ -18,6 +18,7 @@ jest.mock('expo-router', () => ({
 import { SettingsModal } from '@/components/SettingsModal';
 import { useBanner, useNotification } from '@/context/NotificationContext';
 import { useScreenShakeEnabled } from '@/lib/screenShake';
+import { setMotionPreference, setReduceFlashes, useReduceFlashes } from '@/lib/accessibility';
 import { useSuitColors } from '@/components/CardView';
 import { useTableChoices } from '@/context/SettingsContext';
 import { offlineTurnSeconds } from '@/lib/game/turnSchedule';
@@ -41,6 +42,7 @@ function Probe() {
       <Text>{`shake:${useScreenShakeEnabled()}`}</Text>
       <Text>{`clock:${useTableChoices().offlineClock}`}</Text>
       <Text>{`clubs:${useSuitColors().clubs}`}</Text>
+      <Text>{`flashes:${useReduceFlashes()}`}</Text>
     </>
   );
 }
@@ -66,6 +68,19 @@ describe('settings modal', () => {
     await fireEvent.press(screen.getByLabelText(locale['settings.screenShakeA11yLabel']));
     expect(screen.getByText('shake:false')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(locale['settings.screenShakeA11yLabel']));
+    await view.unmount();
+  });
+
+  it('its reduce-flashes switch holds flashes back on its own', async () => {
+    setMotionPreference('off');
+    setReduceFlashes(false);
+    const view = await mount();
+    expect(screen.getByText('flashes:false')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(locale['settings.reduceFlashes']));
+    expect(screen.getByText('flashes:true')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(locale['settings.reduceFlashes']));
+    expect(screen.getByText('flashes:false')).toBeTruthy();
+    setMotionPreference('system');
     await view.unmount();
   });
 

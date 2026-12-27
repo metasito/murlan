@@ -47,8 +47,8 @@ import type { FriendRequestAccepted, FriendRequestIncoming, GameInviteDto } from
  *
  * The invalidation each caller keeps behind this is the reconciler: the pushed
  * row is the fast path, the fetch is the truth. The row is optional at every
- * call site — a server that predates it, or a row created by a path that emits
- * nothing — and without one the fetch does all of the work, as it always did.
+ * call site — the far account may be gone when the announcement is built —
+ * and without one the fetch does all of the work.
  */
 function seatRow<P extends ListRead>(qc: QueryClient, key: ApiKey<P>, row: Row<P> | undefined) {
   if (!row) return;

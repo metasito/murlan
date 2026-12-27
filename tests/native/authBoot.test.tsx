@@ -176,6 +176,24 @@ describe('every path that ends the session empties the account keys', () => {
     await view.unmount();
   });
 
+  it('a 401 asked before sign-in does not sign the player back out', async () => {
+    const { auth, view } = await capture(signedIn);
+    await waitFor(() => expect(auth.current?.user?.id).toBe('u1'));
+    let answer!: (reply: HttpReply) => void;
+    route('GET', '/api/auth/me', () => new Promise<HttpReply>((resolve) => (answer = resolve)));
+    let refreshed!: Promise<void>;
+    await act(async () => void (refreshed = auth.current!.refreshUser()));
+    route('POST', '/api/auth/login', { body: { id: 'u2', username: 'Besa' } });
+    await act(async () => auth.current!.login('Besa', 'pw'));
+    expect(auth.current?.user?.username).toBe('Besa');
+    await act(async () => {
+      answer({ status: 401 });
+      await refreshed;
+    });
+    expect(auth.current?.user?.username).toBe('Besa');
+    await view.unmount();
+  });
+
   it('a 503 on refreshUser keeps everything', async () => {
     const { auth, view } = await capture(signedIn);
     await waitFor(() => expect(auth.current?.user?.id).toBe('u1'));

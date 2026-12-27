@@ -21,6 +21,7 @@ import { Spacing } from "@/lib/theme";
 import { markTutorialSeen } from "@/lib/tutorialSeen";
 import { buildBeats, evaluateExchange, evaluatePlay, exchangeHand, type Beat, type PlayBeat } from "@/lib/tutorial/beats";
 import { clearProgress, loadResumeIndex, saveProgress } from "@/lib/tutorial/progress";
+import { evenly } from "@/lib/evenly";
 
 const DEALT = 18;
 /** How long a right move is looked at before the lesson goes on, and what a letter of what is said of it needs. */
@@ -114,7 +115,7 @@ export function TutorialScreen() {
   const reduceMotion = usePrefersReducedMotion();
   const [leaving, setLeaving] = useState(false);
   const gone = useOwnedValue(0);
-  const left = useAnimatedStyle(() => ({ opacity: 1 - gone.get(), transform: [{ scale: 1 + NEARER * gone.get() }] }));
+  const left = useAnimatedStyle(() => ({ opacity: 1 - gone.get(), transform: [...evenly(1 + NEARER * gone.get())] }));
 
   if (!loaded) return null;
 
@@ -228,7 +229,7 @@ export function TutorialScreen() {
             onPress: (card) => toggleCard(card, false),
           }}
           clockSeconds={beat.timed && !done ? TURN_TIMEOUT_MS / 1000 : undefined}
-          play={{ text: t("gameTable.playLabelGioca"), label: t("tutorial.playCombination"), onPress: () => settle(evaluatePlay(selectedIds, beat, t)), disabled: done || selectedIds.size === 0, silent: true }}
+          play={{ text: t("gameTable.playLabel"), label: t("tutorial.playCombination"), onPress: () => settle(evaluatePlay(selectedIds, beat, t)), disabled: done || selectedIds.size === 0, silent: true }}
           pass={{ text: t("tutorial.pass"), label: beat.passes ? t("tutorial.pass") : t("gameTable.passA11yLabel"), onPress: () => submitPass(beat), disabled: done || opens || !beat.passes }}
           onGoOn={done ? goOn : undefined}
         />
@@ -251,7 +252,7 @@ export function TutorialScreen() {
         hand={{ cards: hand, selected: selectedIds, label: t("tutorial.yourHandAfterReceiving"), receivedId, locked: done, onPress: (card) => toggleCard(card, true) }}
         play={
           done
-            ? { text: t("gameTable.playLabelGioca"), label: t("tutorial.beat.exchange.cta"), onPress: () => void goToMatch(), disabled: leaving }
+            ? { text: t("gameTable.playLabel"), label: t("tutorial.beat.exchange.cta"), onPress: () => void goToMatch(), disabled: leaving }
             : { text: t("exchange.confirm"), label: t("tutorial.giveback"), onPress: () => settle(evaluateExchange(selectedIds, beat, t)), disabled: selectedIds.size === 0, silent: true }
         }
       />

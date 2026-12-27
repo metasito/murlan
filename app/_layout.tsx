@@ -1,7 +1,7 @@
 import { Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { ReducedMotionConfig, ReduceMotion } from "react-native-reanimated";
 import { useBanner } from "@/context/NotificationContext";
 import { AppProviders } from "@/context/AppProviders";
@@ -10,7 +10,7 @@ import { OfflineBanner } from "@/components/OfflineBanner";
 import { Opening } from "@/components/Opening";
 import { beginOpening } from "@/components/openingStage";
 import { isTableRoute } from "@/components/tableFrame";
-import { SCREENS, zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, useLandscapeApp, zoomedScreen } from "@/lib/device/orientation";
 import { followInviteTaps } from "@/lib/device/inviteTaps";
 import { initLocale } from "@/lib/i18n";
 import { useFonts } from "expo-font";
@@ -51,6 +51,7 @@ export function RootLayoutNav() {
   const over = isTableRoute(pathname) ? "table" : "name";
   const reduceMotion = usePrefersReducedMotion();
   const [opens] = useState(() => beginOpening(pathname));
+  useLandscapeApp();
 
   // The reporter is a plain module, so the route reaches it by being pushed
   // rather than read — a crash in a timer has no hook to call.
@@ -139,9 +140,9 @@ export default function RootLayout() {
   // The tree renders before the fonts resolve: on web nothing covers the wait
   // (dist/index.html is an empty #root), so blocking here is a blank page for
   // the whole download. Text paints in the fallback face and swaps when the
-  // TTFs land. Native still waits behind the splash, which the effect above
-  // holds until fonts and locale are both settled.
-  if (!localeReady) return null;
+  // TTFs land. Native draws no text twice for that: what was set before the
+  // fonts keeps the system's face, so it waits, behind the splash.
+  if (!localeReady || (Platform.OS !== "web" && !fontsLoaded && !fontError)) return null;
 
   return (
     <AppProviders>

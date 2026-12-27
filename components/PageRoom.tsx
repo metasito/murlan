@@ -8,6 +8,7 @@ import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
 import { RoomModeProvider } from "@/components/roomMode";
 import { clamp01 } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 const Flights = createContext<{ arrival: Flight; departure: Flight } | null>(null);
 
@@ -23,7 +24,7 @@ function Moved({ arrival, departure, beat, style, children }: { arrival: Flight;
     const here = beatAt(beat, arrival.clock.get(), arrival.heading.get());
     const gone = beatAt("hush", departure.clock.get(), departure.heading.get());
     const seen = arrival.heading.get() > 0 ? clamp01(here / FAINT) : beatAt("seen", arrival.clock.get(), -1);
-    return { opacity: seen * (1 - gone), transform: [{ scale: (DEEP + (1 - DEEP) * here) * (1 + NEARER * gone) }] };
+    return { opacity: seen * (1 - gone), transform: [...evenly((DEEP + (1 - DEEP) * here) * (1 + NEARER * gone))] };
   });
   return (
     <Animated.View pointerEvents="box-none" style={[style, moving]}>

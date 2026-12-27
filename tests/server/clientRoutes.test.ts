@@ -10,7 +10,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { __testables } from "../../server/app.ts";
-import { CLIENT_ROUTES } from "../../server/http/clientRoutes.ts";
+import { CLIENT_ROUTES, isClientRoute } from "../../server/http/clientRoutes.ts";
 import { Menu } from "../../lib/tokens.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
@@ -90,6 +90,14 @@ test("an address with no screen answers 404 and still carries the app", async ()
     const res = await get(at);
     assert.equal(res.status, 404, at);
     assert.ok(isShell(res.body), at);
+  }
+});
+
+test("a malformed %-escape names no screen and is never a 500", async () => {
+  for (const at of ["/%", "/%zz", "/join/%"]) {
+    assert.equal(isClientRoute(at), false, at);
+    const res = await get(at);
+    assert.ok(res.status === 400 || res.status === 404, `${at} answered ${res.status}`);
   }
 });
 

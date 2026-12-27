@@ -12,7 +12,7 @@ import { useTranslation } from "@/lib/i18n";
 import { modeLabel } from "@/lib/modeLabel";
 import { positionLabel } from "@/lib/placement";
 import { relativeTime, relativeTimeLine } from "@/lib/relativeTime";
-import { Colors, Font, FontSize, IconOversized, Spacing, TOUCH_TARGET_MIN, Type } from "@/lib/theme";
+import { Colors, Font, FontSize, IconOversized, Spacing, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import type { RoundHistoryDto } from "@/shared/http";
 
 const FIGURE = 26;
@@ -52,9 +52,9 @@ export function HistoryRow({ hand }: { hand: RoundHistoryDto }) {
         {seats.slice(0, MOST).map(({ name }, i) => <Figure key={i} name={name} look={looks[i]} size={FIGURE} />)}
       </View>}
       <View style={styles.words} {...a11yHidden()}>
-        <Text testID="history-names" numberOfLines={wide ? 1 : 2} style={[styles.names, !wide && styles.namesTight]}>{names || players}</Text>
+        <Text testID="history-names" numberOfLines={wide ? 1 : 2} style={[styles.names, !wide && styles.namesTight]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{names || players}</Text>
         {/* Every man for himself is what a round is unless it says otherwise. */}
-        {(wide || teams) && <Text testID="history-mode" numberOfLines={1} style={styles.when}>{[teams && mode, wide && when].filter(Boolean).join(" · ")}</Text>}
+        {(wide || teams) && <Text testID="history-mode" numberOfLines={1} style={styles.when} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{[teams && mode, wide && when].filter(Boolean).join(" · ")}</Text>}
       </View>
       <View style={styles.brought} {...a11yHidden()}>
         <Text style={[styles.points, points < 0 && styles.lost]}>{t("common.pointsAbbrev", { n: points })}</Text>

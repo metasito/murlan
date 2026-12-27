@@ -10,9 +10,14 @@ import { onlineTable } from "../helpers/onlineTable.ts";
 
 describe("stale-room prune", { skip: hasDatabase() ? false : skipMessage() }, () => {
   let server: TestServer;
+  let hostId: string;
 
   before(async () => {
     server = await startTestServer();
+    const [host] = await server.query<{ id: string }>(
+      `INSERT INTO users (username, password, friend_code) VALUES ('stale_host', 'x', 'STHOST') RETURNING id`
+    );
+    hostId = host!.id;
   });
 
   after(async () => {
@@ -21,10 +26,10 @@ describe("stale-room prune", { skip: hasDatabase() ? false : skipMessage() }, ()
 
   async function seedRoom(code: string, ageMs: number): Promise<string> {
     const rows = await server.query<{ id: string }>(
-      `INSERT INTO rooms (code, status, game_mode, max_players, created_at)
-       VALUES ($1, 'in_progress', 'free_for_all', 4, now() - make_interval(secs => $2))
+      `INSERT INTO rooms (code, host_user_id, status, game_mode, max_players, created_at)
+       VALUES ($1, $3, 'in_progress', 'free_for_all', 4, now() - make_interval(secs => $2))
        RETURNING id`,
-      [code, ageMs / 1000]
+      [code, ageMs / 1000, hostId]
     );
     return rows[0]!.id;
   }
@@ -76,13 +81,36 @@ describe("stale-room prune", { skip: hasDatabase() ? false : skipMessage() }, ()
     await server.query("DELETE FROM rooms WHERE id = $1", [live]);
   });
 
+  test("a full batch of rooms live on this instance does not starve the stale rooms behind it", async () => {
+    const live = await server.query<{ id: string }>(
+      `INSERT INTO rooms (code, host_user_id, status, game_mode, max_players, created_at)
+       SELECT 'L' || lpad(g::text, 5, '0'), $3, 'in_progress', 'free_for_all', 4,
+              now() - make_interval(secs => $1)
+       FROM generate_series(1, $2) AS g RETURNING id`,
+      [(maxAgeMs * 3) / 1000, 501, hostId]
+    );
+    const dead = await seedRoom("BEHIND", maxAgeMs * 2);
+    for (const { id } of live) liveGames.set(id, undefined as never);
+    try {
+      assert.equal(await pruneStaleRooms(), 1, "the one dead room behind 501 live ones");
+      assert.equal(await exists("rooms", "id", dead), false);
+      const left = Number(
+        (await server.query("SELECT count(*) AS n FROM rooms WHERE code LIKE 'L%'"))[0]!.n
+      );
+      assert.equal(left, 501, "a live room was pruned");
+    } finally {
+      for (const { id } of live) liveGames.delete(id);
+      await server.query("DELETE FROM rooms WHERE code LIKE 'L%'");
+    }
+  });
+
   test("a backlog past one call's cap is taken a capped call at a time", async () => {
     const backlog = 10_600;
     await server.query(
-      `INSERT INTO rooms (code, status, game_mode, max_players, created_at)
-       SELECT 'B' || lpad(g::text, 5, '0'), 'finished', 'free_for_all', 4, now() - make_interval(secs => $1)
+      `INSERT INTO rooms (code, host_user_id, status, game_mode, max_players, created_at)
+       SELECT 'B' || lpad(g::text, 5, '0'), $3, 'finished', 'free_for_all', 4, now() - make_interval(secs => $1)
        FROM generate_series(1, $2) AS g`,
-      [(maxAgeMs * 2) / 1000, backlog]
+      [(maxAgeMs * 2) / 1000, backlog, hostId]
     );
     const left = async () => Number((await server.query("SELECT count(*) AS n FROM rooms WHERE code LIKE 'B%'"))[0]!.n);
 

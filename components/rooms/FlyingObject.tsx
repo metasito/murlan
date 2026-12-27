@@ -7,7 +7,9 @@ import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { useOrientedWindow } from "@/lib/device/orientation";
+import { onePlane } from "@/lib/onePlane";
 import { along, mix } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 const PERSPECTIVE = 7;
 /** How large it is when the camera is at its surface, and how much of the way in it is gone by. */
@@ -28,19 +30,19 @@ export function FlyingObject({ mode, home, flight }: { mode: HomeMode; home: Hom
     const start = cardPose({ places, arc }, behind);
     return {
       opacity: nearestFront(behind) ? 1 - along(e, GONE.from, GONE.to) : 0,
-      transform: [
+      transform: onePlane([
         { translateX: mix(start.x, width / 2, e * 0.7) - w / 2 },
         { translateY: mix(start.y, height / 2, e * 0.7) - h / 2 },
         { perspective: w * PERSPECTIVE },
         { rotateY: `${start.ry * (1 - e)}deg` },
         { rotateZ: `${e * 12}deg` },
         { scale: start.scale * mix(1, GROWN, e) },
-      ],
+      ]),
     };
   });
   return (
     <Animated.View pointerEvents="none" style={[styles.object, { width: w, height: h }, coming]}>
-      <Animated.View style={{ width: w, height: h, transform: [{ translateX: -lean }, { scale: size }] }}>
+      <Animated.View style={{ width: w, height: h, transform: [{ translateX: -lean }, ...evenly(size)] }}>
         <Picture source={MODE_OBJECT[mode]()} style={{ position: "absolute", left: box[0] * w, top: box[1] * w, width: box[2] * w, height: box[3] * w }} />
       </Animated.View>
     </Animated.View>

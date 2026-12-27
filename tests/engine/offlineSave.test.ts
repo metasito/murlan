@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   OFFLINE_SAVE_VERSION,
-  OLDEST_OFFLINE_SAVE_VERSION,
   decodeOfflineSave as decode,
   encodeOfflineSave,
   isResumable,
@@ -78,80 +77,32 @@ test("a save with no deal rotation at all is not trusted", () => {
   assert.equal((decode(JSON.stringify(blob)) as { cause?: string }).cause, "invalid");
 });
 
-// A blob older than the oldest version still resumed is discarded rather than
-// migrated, because restoring a hand into a shape the engine no longer
-// expects corrupts a game silently, while losing one abandoned match costs
-// nothing — the same call active_games makes.
-test("a save from another version is discarded, not migrated, and says so", () => {
-  const older = JSON.parse(encodeOfflineSave(save()));
-  older.version = OLDEST_OFFLINE_SAVE_VERSION - 1;
-  assert.equal(kindOf(JSON.stringify(older)), "incompatible");
-  assert.equal((decode(JSON.stringify(older)) as { cause?: string }).cause, "version");
-  older.version = OFFLINE_SAVE_VERSION + 1;
-  assert.equal(kindOf(JSON.stringify(older)), "incompatible");
+// A blob at any version but the current one is not migrated, because
+// restoring a hand into a shape the engine no longer expects corrupts a game
+// silently — the same call active_games makes. The direction matters: an
+// older save is the player's to lose, a newer one is not this build's to
+// delete, so the two are told apart for the caller to keep the newer.
+test("a save from another version is refused, and says which direction", () => {
+  const other = JSON.parse(encodeOfflineSave(save()));
+  for (const [version, cause] of [
+    [OFFLINE_SAVE_VERSION - 1, "older"],
+    [OFFLINE_SAVE_VERSION + 1, "newer"],
+  ] as const) {
+    other.version = version;
+    assert.equal(kindOf(JSON.stringify(other)), "incompatible", `version ${version}`);
+    assert.equal((decode(JSON.stringify(other)) as { cause?: string }).cause, cause, `version ${version}`);
+  }
   assert.equal(kindOf(encodeOfflineSave(save())), "ok");
 });
 
-test("nothing stored, or nothing parseable, is simply nothing", () => {
-  for (const raw of [null, "", "not json", "[]", '"a string"', "null", "42"]) {
+test("nothing stored is nothing; something unparseable is a lost save, not an absent one", () => {
+  for (const raw of [null, ""]) {
     assert.equal(kindOf(raw), "none", JSON.stringify(raw));
   }
-});
-
-const THREE_SPADES = { id: "3_spades", suit: "spades", rank: "3", isJoker: false };
-
-for (const [version, openingCard] of [[5, THREE_SPADES], [6, THREE_SPADES]] as const) {
-  test(`a version-${version} save resumes whole, its opening card carried over, and plays a legal move`, () => {
-    const raw = readFileSync(new URL(`../fixtures/offlineSave.v${version}.json`, import.meta.url), "utf8");
-    const stored = JSON.parse(raw);
-    assert.equal(stored.version, version);
-    assert.ok(OLDEST_OFFLINE_SAVE_VERSION <= version && version < OFFLINE_SAVE_VERSION);
-    const restored = decodeOfflineSave(raw);
-    assert.ok(restored, `the version-${version} save no longer decodes`);
-    const { firstPlayMade: _played, startCard: _start, trickWinner: _closed, ...kept } = stored.gameState;
-    assert.deepEqual(restored.gameState, { ...kept, openingCard });
-    const { gameState } = restored;
-    const start = gameState.players[gameState.currentTurnIndex].hand.find((c) => c.id === gameState.openingCard?.id);
-    assert.ok(start, "the seat on move does not hold the opening card");
-    assert.equal(played(gameState, buildCombination([start])!).openingCard, null);
-    assert.ok(autoMoveForSeat(gameState, actingSeat(gameState), "floor"), "the engine refused every move");
-  });
-}
-
-test("a version-10 save, written before the short match, resumes exactly as stored", () => {
-  const raw = readFileSync(new URL("../fixtures/offlineSave.v10.json", import.meta.url), "utf8");
-  const stored = JSON.parse(raw);
-  assert.equal(stored.version, 10);
-  assert.ok(OLDEST_OFFLINE_SAVE_VERSION <= 10 && 10 < OFFLINE_SAVE_VERSION);
-  assert.deepStrictEqual(decodeOfflineSave(raw), stored);
-});
-
-for (const [name, kind, moveKind] of [["open", "open", "giveback"], ["twoJokers", "twoJokers", "play"]] as const) {
-  test(`a version-7 save written mid-exchange (${name}) resumes as the phase union and plays the legal move`, () => {
-    const raw = readFileSync(new URL(`../fixtures/offlineSave.v7.${name}.json`, import.meta.url), "utf8");
-    const stored = JSON.parse(raw);
-    assert.equal(stored.version, 7);
-    const restored = decodeOfflineSave(raw);
-    assert.ok(restored, `the version-7 ${name} save no longer decodes`);
-    const { active: _active, twoJokerException: _jokers, ...phase } = stored.gameState.exchangePhase;
-    assert.deepEqual(restored.gameState, { ...stored.gameState, exchangePhase: { kind, ...phase } });
-    const seat = actingSeat(restored.gameState);
-    assert.equal(seat, phase.winnerIdx);
-    assert.equal(autoMoveForSeat(restored.gameState, seat, "floor")?.move.kind, moveKind);
-  });
-}
-
-test("a version-7 save written just after a giveback resumes settled and plays the next move", () => {
-  const raw = readFileSync(new URL("../fixtures/offlineSave.v7.settled.json", import.meta.url), "utf8");
-  const stored = JSON.parse(raw);
-  assert.equal(stored.version, 7);
-  const restored = decodeOfflineSave(raw);
-  assert.ok(restored, "the version-7 settled save no longer decodes");
-  const { active: _active, twoJokerException: _jokers, ...phase } = stored.gameState.exchangePhase;
-  assert.deepEqual(restored.gameState, { ...stored.gameState, exchangePhase: { kind: "settled", ...phase } });
-  const seat = actingSeat(restored.gameState);
-  assert.equal(seat, phase.loserIdx);
-  assert.equal(autoMoveForSeat(restored.gameState, seat, "floor")?.move.kind, "play");
+  for (const raw of ["not json", "[]", '"a string"', "null", "42", '{"version":"1"}', "{}"]) {
+    assert.equal(kindOf(raw), "incompatible", JSON.stringify(raw));
+    assert.equal((decode(raw) as { cause?: string }).cause, "invalid", JSON.stringify(raw));
+  }
 });
 
 test("the golden save of this version still decodes and plays a legal move", () => {
@@ -225,7 +176,7 @@ test("an open exchange the winner cannot give back from is refused; one they can
     return JSON.stringify(blob);
   };
   assert.equal(kindOf(withExchange([])), "incompatible");
-  assert.equal(kindOf(withExchange([{ id: "5_clubs", rank: "5", suit: "clubs", isJoker: false }])), "ok");
+  assert.equal(kindOf(withExchange([{ id: "A_spades", rank: "A", suit: "spades", isJoker: false }, { id: "5_clubs", rank: "5", suit: "clubs", isJoker: false }])), "ok");
   assert.equal(kindOf(withExchange([null])), "incompatible");
   assert.equal(kindOf(withExchange([{ id: "5_clubs" }])), "incompatible");
 });

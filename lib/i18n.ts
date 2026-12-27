@@ -32,6 +32,7 @@ import {
 } from "../shared/i18n.ts";
 import type { ServerPayload } from "../shared/protocol.ts";
 import { LOCALE_KEY as STORAGE_KEY } from "./storageKeys.ts";
+import { deviceLanguages } from "./device/deviceLocale.ts";
 
 export {
   DEFAULT_LOCALE,
@@ -63,22 +64,9 @@ function notify() {
 
 /** Best match between the device's preferred languages and our locales. */
 export function detectDeviceLocale(): Locale {
-  try {
-    // Deferred require, not a static import: keeps this module importable
-    // under plain Node (tests/ui-rules/i18n.test.ts, via `node --test`) without
-    // pulling in expo-localization's native binding, which only resolves
-    // inside the Expo/RN runtime — and doubles as the try/catch's coverage
-    // for "expo-localization unavailable" on top of the lookup itself.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred on purpose, see above.
-    const Localization = require("expo-localization") as typeof import("expo-localization");
-    const deviceLocales = Localization.getLocales?.() ?? [];
-    for (const entry of deviceLocales) {
-      const code = entry.languageCode?.toLowerCase();
-      if (isLocale(code)) return code;
-    }
-  } catch {
-    // expo-localization can be unavailable in some test/web environments —
-    // fall through to the default rather than throwing at startup.
+  for (const language of deviceLanguages()) {
+    const code = language.toLowerCase().split("-")[0];
+    if (isLocale(code)) return code;
   }
   return DEFAULT_LOCALE;
 }
@@ -93,11 +81,33 @@ function speak(locale: Locale) {
   notify();
 }
 
+/** The choice still downloading: asking for it again is the same ask, not a second one. */
+let asking: { locale: Locale; promise: Promise<void> } | null = null;
+
 /**
  * Sets the active locale once its words are here, and persists it as an explicit player override.
- * Until then the old one stays on screen; rejects when they cannot be fetched.
+ * Until then the old one stays on screen; rejects when they cannot be fetched, unless a later
+ * choice has already replaced this one — a failure nobody is waiting for says nothing.
  */
-export async function setLocale(locale: Locale): Promise<void> {
+export function setLocale(locale: Locale): Promise<void> {
+  if (asking?.locale === locale) return asking.promise;
+  const promise = chooseLocale(locale).finally(() => {
+    if (asking?.promise === promise) asking = null;
+  });
+  asking = { locale, promise };
+  return promise;
+}
+
+/**
+ * Which choice is the latest. A language chosen again after another is a new
+ * choice, not the old one come back: judging staleness by the language alone
+ * lets the first ask answer for the last, refusing it in silence and falling
+ * back to whatever stood before the first.
+ */
+let choosing = 0;
+
+async function chooseLocale(locale: Locale): Promise<void> {
+  const mine = ++choosing;
   if (locale === currentLocale && locale === wanted) return;
   const before = wanted;
   wanted = locale;
@@ -105,13 +115,12 @@ export async function setLocale(locale: Locale): Promise<void> {
   try {
     if (words) await words;
   } catch (error) {
-    if (wanted === locale) {
-      wanted = before;
-      void speakOnceHere(before);
-    }
+    if (mine !== choosing) return;
+    wanted = before;
+    void speakOnceHere(before);
     throw error;
   }
-  if (wanted !== locale) return;
+  if (mine !== choosing) return;
   speak(locale);
   try {
     await AsyncStorage.setItem(STORAGE_KEY, locale);
@@ -127,7 +136,7 @@ export function fetchCatalogs(): void {
 
 const after = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** How long the first screen waits for its language before it opens in English. */
-const FIRST_WORDS_MS = 4_000;
+const FIRST_WORDS_MS = 800;
 const RETRIES_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 32_000];
 
 async function speakOnceHere(locale: Locale): Promise<void> {
@@ -142,6 +151,22 @@ async function speakOnceHere(locale: Locale): Promise<void> {
   }
 }
 
+/**
+ * The saved language read synchronously on web, where AsyncStorage is localStorage
+ * under the same unprefixed key (`lib/storageKeys.ts`); null anywhere else, and
+ * where the store is blocked. Only `wanted` and the download start from it:
+ * `currentLocale` stays English until the words are here, so the page is never
+ * announced in a language it is not speaking yet.
+ */
+function savedOnWeb(): Locale | null {
+  try {
+    const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
+    return isLocale(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 let initPromise: Promise<Locale> | null = null;
 
 /**
@@ -152,8 +177,11 @@ let initPromise: Promise<Locale> | null = null;
 export function initLocale(): Promise<Locale> {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
-    const locale = isLocale(saved) ? saved : detectDeviceLocale();
+    let locale = savedOnWeb();
+    if (!locale) {
+      const saved = await AsyncStorage.getItem(STORAGE_KEY).catch(() => null);
+      locale = isLocale(saved) ? saved : detectDeviceLocale();
+    }
     wanted = locale;
     if (loadCatalog(locale)) await Promise.race([speakOnceHere(locale), after(FIRST_WORDS_MS)]);
     else currentLocale = locale;
@@ -168,9 +196,13 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** A phone draws a suit in a sentence as its emoji, black on the table's black, unless each is asked for as text. */
+const suitsAsText = typeof document === "undefined" ? (words: string) => words.replace(/[♠♥♦♣](?!\uFE0E)/g, "$&\uFE0E") : (words: string) => words;
+const say = (...asked: Parameters<typeof translate>) => suitsAsText(translate(...asked));
+
 /** Translate in the currently active locale. Prefer `useTranslation()` inside components. */
 export function t(key: TranslationKey, params?: TranslationParams): string {
-  return translate(currentLocale, key, params);
+  return say(currentLocale, key, params);
 }
 
 /** Every key that has a `_one` form; tests/ui-rules/i18n.test.ts holds each to its `_other`. */
@@ -212,7 +244,7 @@ function serverPayloadKey(payload: ServerPayload): TranslationKey | null {
 
 export function translateServerPayload(payload: ServerPayload): string {
   const key = serverPayloadKey(payload);
-  if (key) return translate(currentLocale, key, payload.params);
+  if (key) return say(currentLocale, key, payload.params);
   return payload.message ?? t("common.unknownError");
 }
 
@@ -224,7 +256,7 @@ export function useTranslation() {
   const locale = useSyncExternalStore(subscribe, getLocale, () => DEFAULT_LOCALE);
 
   const tBound = useCallback(
-    (key: TranslationKey, params?: TranslationParams) => translate(locale, key, params),
+    (key: TranslationKey, params?: TranslationParams) => say(locale, key, params),
     [locale]
   );
   const tnBound = useCallback(
@@ -235,7 +267,7 @@ export function useTranslation() {
   const translateServerPayloadBound = useCallback(
     (payload: ServerPayload) => {
       const key = serverPayloadKey(payload);
-      if (key) return translate(locale, key, payload.params);
+      if (key) return say(locale, key, payload.params);
       return payload.message ?? tBound("common.unknownError");
     },
     [locale, tBound]

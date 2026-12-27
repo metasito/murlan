@@ -7,7 +7,7 @@ import { Spacing } from "@/lib/theme";
 /** The widest a page grows on a large window. */
 const ACROSS_MAX = 1060;
 /** The thing beside the slab: as wide as this, or this share of the page, as long as the slab keeps the width its words need. */
-const ASIDE = { w: 204, share: 0.28, least: 140 };
+const ASIDE = { w: 204, share: 0.3, least: 140 };
 const SLAB_NEEDS = 286;
 /** The row of a screen's views under its title, where the window stands upright. */
 export const HEADER_TABS_H = 60;

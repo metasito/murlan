@@ -22,9 +22,10 @@ import {
 } from "@/lib/timeline/roundEnding";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { RowFigures } from "./matchBoard";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import Svg, { Path } from "react-native-svg";
 import { TableText } from "./TableText";
+import { TeamRing } from "@/components/TeamMark";
 import {
   Colors,
   Enamel,
@@ -33,7 +34,6 @@ import {
   motionMs,
   Opacity,
   TableLook,
-  TeamColor,
   TEAM_RING,
   type Team,
   withAlpha,
@@ -65,6 +65,7 @@ import {
 } from "./scorePillModel";
 import { boxStyle } from "@/components/boxStyle";
 import { Slab } from "@/components/parts/Slab";
+import { evenly } from "@/lib/evenly";
 
 // ─── Score pill ───────────────────────────────────────────────────────────────
 //
@@ -235,7 +236,7 @@ export const ScorePill = memo(function ScorePill({
   });
   const headerStyle = useAnimatedStyle(() => ({
     transformOrigin: "top left",
-    transform: [{ translateX: PILL_HEADER.x * fit.value * u }, { translateY: PILL_HEADER.y * fit.value * u }, { scale: fit.value }],
+    transform: [{ translateX: PILL_HEADER.x * fit.value * u }, { translateY: PILL_HEADER.y * fit.value * u }, ...evenly(fit.value)],
   }));
 
   const measured = (word: keyof PillWords) => (e: LayoutChangeEvent) => onWord(word, e.nativeEvent.layout.width);
@@ -267,7 +268,7 @@ export const ScorePill = memo(function ScorePill({
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.rest), pillStyle]} />
       <Animated.View pointerEvents="none" style={[styles.shadow, shadowOf(PILL_SHADOW.lifted), pillStyle, liftStyle]} />
       <Animated.View testID="score-pill-plate" pointerEvents="none" style={[styles.pill, pillStyle, down && { opacity: Opacity.pressed }]}>
-        <LinearGradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
+        <Gradient colors={[Enamel.slab.lit, Enamel.slab.foot]} style={StyleSheet.absoluteFill} />
         <Animated.View
           {...a11yHidden()}
           style={[styles.chip, { width: WORDS_ROOM * k, height: anchor.restH - 2 * PILL_BORDER, paddingLeft: (typeof says !== "string" && says.place !== null ? PILL_FACE.padL : PILL_FACE.padR) * k, gap: PILL_FACE.gap * k }, chipStyle]}
@@ -353,11 +354,11 @@ function StandingRowView({
   const { locale } = useTranslation();
   const placed = useAnimatedStyle(() => {
     const at = scorePillRow(beforePos + (pos - beforePos) * roundRerank(ending.value, ROUND_STEPS), u, fit.value);
-    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, { scale: fit.value }] };
+    return { transformOrigin: "top left", transform: [{ translateX: at.x }, { translateY: at.y }, ...evenly(fit.value)] };
   });
   const popStyle = useAnimatedStyle(() => {
     const pop = roundRowPop(ending.value, order, ROUND_STEPS);
-    return { opacity: Math.min(1, pop), transform: [{ scale: GAIN_FROM_SCALE + (1 - GAIN_FROM_SCALE) * pop }] };
+    return { opacity: Math.min(1, pop), transform: [...evenly(GAIN_FROM_SCALE + (1 - GAIN_FROM_SCALE) * pop)] };
   });
   const face = PX.figure * u;
   const ink = row.mine ? styles.mineInk : styles.ink;
@@ -372,7 +373,7 @@ function StandingRowView({
       <TableText style={[styles.place, ink, { width: PX.place * u, fontSize: tableFontSize(PX.small, u) }]}>{place}</TableText>
       {seated.map((who, i) => (
         <Figure key={i} name={who.name} look={who.look} size={face} style={{ marginTop: (face * FIGURE_OVER_MEDAL) / 2, marginLeft: i > 0 ? -(PX.tuck + PX.between) * u : 0 }}>
-          {team && <View style={[StyleSheet.absoluteFill, { borderRadius: face / 2, borderWidth: TEAM_RING * u, borderColor: TeamColor[team] }]} />}
+          {team && <TeamRing team={team} size={face} stroke={TEAM_RING * u} />}
         </Figure>
       ))}
       <TableText numberOfLines={1} style={[styles.name, ink, { marginLeft: (PX.toName - PX.between) * u, fontSize: tableFontSize(rowNameSize(rowNameNeed(name, locale, PixelRatio.getFontScale()), rowNameRoom(seated.length, gains, openW)), u) }]}>

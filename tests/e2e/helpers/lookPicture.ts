@@ -13,6 +13,13 @@ export const EXACT = { animations: "allow", threshold: 0, maxDiffPixels: 0 } as 
 /** Card edges and dimmed card backs round either way by 1 of 255, run to run: 0.0038 is the smallest threshold that allows it. */
 export const LOOK_THRESHOLD = 0.0038;
 
+/**
+ * For `test.use` at a spec's top level. A tile Chromium repaints in part can differ from the same tile painted whole, by up to
+ * 23 of 255 along a leaning card's edge, and which of the two a run gets is a matter of timing: every tile is painted whole. Skia rounds a
+ * colour by the processor's own instructions, one level apart from one CI machine to another: it takes the common ones.
+ */
+export const DRAWN_ALIKE = { launchOptions: { args: ["--disable-partial-raster", "--disable-skia-runtime-opts"] } };
+
 /** The scene `open` builds, once its cloth is painted and `move` has run for `frames`. */
 export async function drawTable(
   page: Page,

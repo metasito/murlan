@@ -9,7 +9,7 @@ import { hubLayout } from "../../components/rooms/hubLayout.ts";
 import { placeAt, placesLayout, waitingLayout } from "../../components/rooms/placesLayout.ts";
 import { ROOM_TITLE_LEADING } from "../../components/rooms/stageChrome.ts";
 import { tallHome, tallRoom, textRoom } from "../../components/textRoomModel.ts";
-import { TABLE_FONT_SCALE_MAX, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
+import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { blankComments, sourcesUnder } from "../helpers/sourceScan.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -30,8 +30,8 @@ const each = (check: (where: string, window: (typeof WINDOWS)[number], scale: nu
 };
 
 test("a room stands as it is drawn until text outgrows it, and then taller than the text", () => {
-  for (const scale of [0.8, 1, TABLE_FONT_SCALE_MAX]) assert.equal(textRoom(scale), 1);
-  for (const scale of SCALES) assert.ok(textRoom(scale) >= scale / TABLE_FONT_SCALE_MAX);
+  for (const scale of [0.8, 1, 1.2]) assert.equal(textRoom(scale), 1, "drawn for text a fifth larger than usual");
+  for (const scale of SCALES) assert.ok(textRoom(scale) >= scale / 1.2);
   const layout = placesLayout(WINDOWS[2], NONE);
   assert.equal(tallRoom(layout, 1), layout);
 });

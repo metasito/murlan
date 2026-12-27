@@ -83,17 +83,17 @@ describe("abandoned game rows", { skip: hasDatabase() ? false : skipMessage() },
   describe("rooms nobody can still be playing in", () => {
     /** A room and one seat in it, stamped at a chosen age. */
     async function seedRoom(user: string, ageMs: number): Promise<string> {
-      const rows = await server.query(
-        `INSERT INTO rooms (code, status, game_mode, max_players, created_at)
-         VALUES ($1, 'finished', 'free_for_all', 4, now() - make_interval(secs => $2))
-         RETURNING id`,
-        [user, ageMs / 1000]
-      );
-      const roomId = rows[0].id as string;
       const userRows = await server.query(
         `INSERT INTO users (username, password, friend_code) VALUES ($1, 'x', $2) RETURNING id`,
         [`seat_${user}`, user]
       );
+      const rows = await server.query(
+        `INSERT INTO rooms (code, host_user_id, status, game_mode, max_players, created_at)
+         VALUES ($1, $3, 'finished', 'free_for_all', 4, now() - make_interval(secs => $2))
+         RETURNING id`,
+        [user, ageMs / 1000, userRows[0].id]
+      );
+      const roomId = rows[0].id as string;
       await server.query(
         `INSERT INTO room_players (room_id, user_id, seat_index) VALUES ($1, $2, 0)`,
         [roomId, userRows[0].id]

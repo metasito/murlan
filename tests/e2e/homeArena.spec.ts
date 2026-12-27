@@ -185,7 +185,7 @@ test("offline, every screen opened from home says so in its title row", async ({
 test("a discarded-save banner does not cover the hero in landscape", async ({ page, baseURL }) => {
   await page.setViewportSize(LANDSCAPE);
   await page.addInitScript(
-    (key) => window.localStorage.setItem(key, JSON.stringify({ version: 1 })),
+    (key) => window.localStorage.setItem(key, JSON.stringify({ version: 0 })),
     OFFLINE_SAVE_KEY
   );
   await openApp(page, baseURL!);

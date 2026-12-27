@@ -85,7 +85,7 @@ export function AppModal({
       onRequestClose={onRequestClose}
       onDismiss={onDismiss}
       statusBarTranslucent
-      supportedOrientations={["portrait", "landscape"]}
+      supportedOrientations={["landscape"]}
       accessibilityLabel={accessibilityLabel}
     >
       <OrientationProvider testID={ROOT}>

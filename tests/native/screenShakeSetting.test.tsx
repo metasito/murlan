@@ -54,7 +54,7 @@ test("switching it off persists and reaches the live flag", async () => {
   expect(r.getByText("setting:false live:false")).toBeTruthy();
   await waitFor(() => {
     const last = setItem.mock.calls.at(-1);
-    expect(JSON.parse(last![1] as string).screenShake).toBe(false);
+    expect(JSON.parse(last![1] as string).settings.screenShake).toBe(false);
   });
   await r.unmount();
 });

@@ -145,7 +145,7 @@ function main(argv: string[]): number {
       writeFileSync(file, out.next);
       process.stdout.write(`wrote    ${out.file}\n`);
     }
-    if (out.dropped?.length) process.stdout.write(`         dropped ${out.dropped.join(", ")}: only this branch recorded them\n`);
+    if (out.dropped?.length) process.stdout.write(`         dropped ${out.dropped.join(", ")}: not carried into the record\n`);
   }
   return refused ? 1 : 0;
 }

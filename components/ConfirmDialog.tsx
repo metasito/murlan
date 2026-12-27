@@ -52,6 +52,7 @@ export function ConfirmDialog({
   const accept = request && (
     <MenuButton
       testID="confirm-accept"
+      style={styles.fill}
       label={request.confirmLabel}
       variant={request.destructive ? "danger" : request.plain ? "ivory" : "primary"}
       size="sm"
@@ -84,6 +85,7 @@ export function ConfirmDialog({
                 <View style={request.alternative ? styles.asWide : styles.action}>
                   <MenuButton
                     testID="confirm-cancel"
+                    style={styles.fill}
                     label={request.cancelLabel}
                     variant="ghost"
                     size="sm"
@@ -96,6 +98,7 @@ export function ConfirmDialog({
                 {request.alternative ? (
                   <MenuButton
                     testID="confirm-alternative"
+                    style={styles.fill}
                     label={request.alternative.label}
                     variant="ghost"
                     size="sm"
@@ -121,11 +124,12 @@ const styles = StyleSheet.create({
   body: { ...Type.body, fontSize: FontSize.md, lineHeight: BODY_LINE_H },
   actions: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "stretch",
     gap: Spacing.sm,
   },
   apart: { marginTop: Spacing.sm },
   action: { flex: 1 },
+  fill: { flexGrow: 1 },
   wrapping: { flexWrap: "wrap" },
   asWide: { flexGrow: 1, maxWidth: "100%" },
 });

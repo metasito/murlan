@@ -116,7 +116,7 @@ function JokerStar({
 
 // ─── Pictures ─────────────────────────────────────────────────────────────────
 //
-// One flat picture per court, ace and joker (assets/images/cards/README.md). Its
+// One flat picture per court, ace and joker (docs/CARD-ART.md). Its
 // enamel is the suit's, so a four-colour deck has its own clubs and diamonds.
 //
 // Each key is a function so Metro can statically resolve the require() calls,
@@ -188,7 +188,7 @@ export function useWarmCardArt(): void {
 function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
   const source = useDeckPictures()[card.suit ? `${card.rank}_${card.suit}` : card.rank];
   if (!source) return null;
-  return <Image source={source()} style={[styles.picture, pictureRect(w, h)]} resizeMode="contain" {...a11yHidden()} />;
+  return <Image source={source()} style={[styles.picture, pictureRect(w, h)]} resizeMode="contain" fadeDuration={0} {...a11yHidden()} />;
 }
 
 // ─── Card back and stock ──────────────────────────────────────────────────────
@@ -218,8 +218,10 @@ const backCopies = (id: CardBackId): readonly Copy[] => [
 ];
 const BACK_COPIES = Object.fromEntries(CARD_BACK_IDS.map((id) => [id, backCopies(id)])) as Record<CardBackId, readonly Copy[]>;
 
-/** A back's picture, sharp where it is drawn `w` across. */
-export const useBackArt = (id: CardBackId, w: number): number => useSharp(BACK_COPIES[id], w);
+/** Pixels a turned back is given for each it is drawn over: with one only, the turn blurs its gold line. */
+const TURNED = 1.5;
+/** The picture of a back standing in a fan, sharp where it is drawn `w` across. */
+export const useBackArt = (id: CardBackId, w: number): number => useSharp(BACK_COPIES[id], w * TURNED);
 
 const STOCK_ART = () => require("../assets/images/cards/stock.webp") as number;
 /** The stock a hand holds, darker by a step towards the hand's ends. */
@@ -239,6 +241,8 @@ const stockCopies = (small: () => number, large: () => number): readonly Copy[] 
   { px: CARD_W(BAKED.largeStock), picture: large },
 ];
 const STOCK_COPIES = stockCopies(STOCK_ART, LARGE_STOCK_ART);
+/** Brings the stock of a card about to be drawn face up at `scale`, so that the first one thrown is as sharp as the rest. */
+export const useWarmStock = (scale: number): void => void useSharp(STOCK_COPIES, CARD_W(scale));
 const HELD_STOCK_COPIES = HELD_STOCK_ART.map((small, i) => stockCopies(small, LARGE_HELD_STOCK_ART[i]));
 
 /**
@@ -252,7 +256,7 @@ export function HeldCardArt() {
   return (
     <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
       {art.map((load, i) => (
-        <Image key={i} testID="held-art" source={load()} resizeMode="stretch" style={styles.unseen} />
+        <Image key={i} testID="held-art" source={load()} resizeMode="stretch" fadeDuration={0} style={styles.unseen} />
       ))}
     </View>
   );
@@ -389,7 +393,7 @@ function CardViewBase({
           testID="card-box-back"
           style={[styles.card, { width: w, height: h }, styles.cardBack, backStyle]}
         >
-          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
         </View>
       </View>
     );
@@ -440,7 +444,7 @@ function CardViewBase({
           style={[styles.card, styles.stock, heldTurn !== undefined && styles.heldStock, { width: w, height: h + tail }, stockStyle]}
         >
           {selectedHint.node}
-          <Image source={sheet} style={ART_FILL} resizeMode="stretch" {...a11yHidden()} />
+          <Image source={sheet} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
           {(card.isJoker || (!compact && PICTURE_RANKS.has(card.rank))) && <FacePicture card={card} w={w} h={h} />}
           <CardFaceArt card={card} color={color} w={w} h={h} compact={compact} />
         </View>

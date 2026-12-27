@@ -1,6 +1,6 @@
 // Words that keep to one line: set smaller first, and cut only below the least size. The web shrinks no text of its own accord.
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { FontSize } from "../lib/tokens.ts";
+import { FontSize, TEXT_FIT_MIN_SCALE } from "../lib/tokens.ts";
 
 const STEPS = Object.values(FontSize).sort((a, b) => b - a);
 /** What a sum of shares may be off. */
@@ -34,10 +34,26 @@ export const nameSet = (name: string, room: number, size: number, text: number):
 export const KEY_LETTER = 0.6;
 const KEY_WORDS = { letter: KEY_LETTER, full: 0.82 };
 
-/** The size of a key's words in `room`: on one line, or over two where that would set them smaller than what is read. */
+/** The longest word in `words`, in letters: the one a line may never split. */
+export const longestWord = (words: string): number => Math.max(...words.split(/\s+/).filter(Boolean).map((word) => [...word].length), 1);
+
+/**
+ * The size of a key's words in `room`: on one line, or over two where that would set them smaller
+ * than what is read. Below what is read the size keeps giving until the longest word fits whole —
+ * a floor at `sm` would leave sq's "Vazhdo" split over two lines in a narrow key.
+ */
 export function keyStep(words: string, room: number, full: number): number {
+  const wordFits = room / (longestWord(words) * KEY_WORDS.letter);
+  const least = Math.min(FontSize.sm, Math.max(wordFits, FontSize.xs * TEXT_FIT_MIN_SCALE));
   const line = stepDown(fitSize(words.length, room, { letter: KEY_WORDS.letter, least: 0, full }));
-  if (line >= FontSize.md || !words.includes(" ")) return Math.max(FontSize.sm, line);
-  const longest = Math.max(...words.split(" ").map((word) => word.length));
-  return Math.max(FontSize.sm, stepDown(Math.min(FontSize.lg, room / (longest * KEY_WORDS.letter), (2 * KEY_WORDS.full * room) / (words.length * KEY_WORDS.letter))));
+  const stepped =
+    line >= FontSize.md || !words.includes(" ")
+      ? Math.max(least, line)
+      : Math.max(least, stepDown(Math.min(FontSize.lg, wordFits, (2 * KEY_WORDS.full * room) / (words.length * KEY_WORDS.letter))));
+  // `stepDown` rests at `xs`; where even that splits the longest word, the exact fit (to the floor) wins.
+  return Math.min(stepped, Math.max(least, wordFits));
 }
+
+/** The size of a table key's one-line words in `room`: `full` while they fit, smaller rather than split or cut, to the shrink floor. */
+export const keyLabelSize = (words: string, room: number, full: number): number =>
+  fitSize([...words].length, room, { letter: KEY_LETTER, least: full * TEXT_FIT_MIN_SCALE, full });

@@ -43,6 +43,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useBlockedIds } from "@/lib/queries";
 import { useCatchUp } from "@/lib/useOwnLink";
+import { useLiveMatchAwake } from "@/lib/device/keepAwake";
 
 /**
  * The veiled wrapper below opens a stacking context, so the 100 and 300 its
@@ -132,6 +133,7 @@ export default function OnlineGameScreen() {
   // Off only once the table is gone: leaveRoom clears `gameState` before the router leaves,
   // and a guard left on during that `router.dismissTo` would hold the player here.
   useSeatBackGuard(!!gameState, requestLeave);
+  useLiveMatchAwake(!!gameState && !gameState.roundOver && !matchIsOver);
 
   // No state yet: the first `game:state` is either still in flight or was never
   // coming, because the request that would have produced it was refused. The

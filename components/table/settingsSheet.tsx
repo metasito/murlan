@@ -13,7 +13,7 @@ import { useBackToClose } from "@/lib/useBackGuard";
 import { useEscapeToClose } from "./useDismissKeys";
 import { physicalTouchTarget, tableFontSize } from "@/components/cardFaceModel";
 import { TableText } from "./TableText";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import { Colors, Enamel, Font, FontSize, IconSize, Layer, Radius, Scrim, Spacing, Surface, withAlpha } from "@/lib/theme";
 import { SheetIn } from "@/components/sheetMotion";
 import { Named, SwitchKey, Volume } from "@/components/SettingsParts";
@@ -60,7 +60,7 @@ const SIDE_AIR = 6;
 /** A switch of the sheet, at least as tall as a touch. */
 export function SheetSwitch({ scale, icon, ...choice }: Omit<ComponentProps<typeof SwitchKey>, "k"> & { scale: number }) {
   return (
-    <View style={[sheetStyles.switch, { minHeight: physicalTouchTarget(scale) }]}>
+    <View style={{ minHeight: physicalTouchTarget(scale) }}>
       <SwitchKey {...choice} icon={icon} k={scale} />
     </View>
   );
@@ -92,7 +92,7 @@ export function GameSettingsSheet({
   // and GIOCA all stay in the tab order behind it.
   useFocusTrap([SHEET_TESTID, RAIL_TESTID]);
   const { sounds, music, vibration } = useSound();
-  const { hasMore, scroller } = useMoreBelow(ROWS_FADE_H * scale);
+  const { hasMore, hasPast, scroller } = useMoreBelow(ROWS_FADE_H * scale);
   const titleSize = tableFontSize(FontSize.lg, scale);
   const target = physicalTouchTarget(scale);
   const exitSize = tableFontSize(FontSize.md, scale);
@@ -103,14 +103,6 @@ export function GameSettingsSheet({
         <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={scale} />
         <Volume icon="musical-notes-outline" {...music} k={scale} />
         {vibration && <SheetSwitch icon="phone-portrait-outline" {...vibration} scale={scale} />}
-        <SlabKey testID="settings-exit" k={scale} label={t("gameSettingsSheet.exit")} onPress={onExit} style={[sheetStyles.exitKey, { minHeight: target }]}>
-          <View style={[sheetStyles.exit, { gap: Spacing.sm * scale }]}>
-            <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
-            <TableText numberOfLines={2} style={[sheetStyles.exitLabel, { fontSize: exitSize }]}>
-              {t("gameSettingsSheet.exit")}
-            </TableText>
-          </View>
-        </SlabKey>
       </>
       <>
         {clock && (
@@ -159,9 +151,19 @@ export function GameSettingsSheet({
           ]}
         >
           <View style={[sheetStyles.sheet, { borderRadius: Radius.lg * scale, padding: Spacing.wide * scale, gap: Spacing.sm * scale }]}>
-            <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
-              {t("gameSettingsSheet.title")}
-            </TableText>
+            <View style={[sheetStyles.head, { gap: Spacing.lg * scale }]}>
+              <TableText numberOfLines={1} style={[sheetStyles.title, { fontSize: titleSize, lineHeight: titleSize * TITLE_LEADING }]}>
+                {t("gameSettingsSheet.title")}
+              </TableText>
+              <SlabKey testID="settings-exit" k={scale} label={t("gameSettingsSheet.exit")} onPress={onExit} style={{ minHeight: target }}>
+                <View style={[sheetStyles.exit, { gap: Spacing.sm * scale, paddingHorizontal: Spacing.lg * scale }]}>
+                  <Ionicons name="log-out-outline" size={tableFontSize(IconSize.m, scale)} color={Enamel.redOff.ink} {...a11yHidden()} />
+                  <TableText numberOfLines={1} style={[sheetStyles.exitLabel, { fontSize: exitSize }]}>
+                    {t("gameSettingsSheet.exit")}
+                  </TableText>
+                </View>
+              </SlabKey>
+            </View>
 
             {/* Sized to its rows and free to shrink: `top` and `bottom` bound the
                 sheet, so the list is the one part that gives, and scrolls once
@@ -176,8 +178,16 @@ export function GameSettingsSheet({
               >
                 {rows}
               </ScrollView>
+              {hasPast && (
+                <Gradient
+                  testID="settings-rows-fade-top"
+                  pointerEvents="none"
+                  colors={[Enamel.ground, withAlpha(Enamel.ground, 0)]}
+                  style={[sheetStyles.rowsFade, sheetStyles.rowsFadeTop, { height: ROWS_FADE_H * scale }]}
+                />
+              )}
               {hasMore && (
-                <LinearGradient
+                <Gradient
                   testID="settings-rows-fade"
                   pointerEvents="none"
                   colors={[withAlpha(Enamel.ground, 0), Enamel.ground]}
@@ -204,16 +214,16 @@ const sheetStyles = StyleSheet.create({
   sheetClip: { position: "absolute", top: 0, right: 0, bottom: 0, overflow: "hidden", pointerEvents: "box-none" },
   sheetPos: { position: "absolute", left: 0, pointerEvents: "box-none" },
   sheet: { flexShrink: 1, ...Surface.ground },
-  title: { flexShrink: 0, fontFamily: Font.title, color: Colors.text },
+  head: { flexShrink: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { flexShrink: 1, fontFamily: Font.title, color: Colors.text },
   group: {
     flexShrink: 1,
     minHeight: 0,
     overflow: "hidden",
   },
-  switch: { flexGrow: 1 },
-  exitKey: { marginTop: "auto" },
   rows: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   rowsFade: { position: "absolute", left: 0, right: 0, bottom: 0, pointerEvents: "none" },
+  rowsFadeTop: { top: 0, bottom: undefined },
   exit: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   exitLabel: { fontFamily: Font.tableBold, color: Enamel.redOff.ink, flexShrink: 1 },
 });

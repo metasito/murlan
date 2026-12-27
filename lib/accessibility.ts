@@ -38,9 +38,31 @@ export function setMotionPreference(next: MotionPreference): void {
   publishMotionPreference(next);
 }
 
+// Bright flashes are their own choice, apart from motion: a player light can
+// hurt may still want the table to move. Reduced until the stored choice is
+// read, for the same cold-start reason as the motion preference above.
+let reduceFlashes = true;
+let flashesPushed = false;
+const flashListeners = new Set<() => void>();
+
+function publishReduceFlashes(next: boolean): void {
+  if (next === reduceFlashes) return;
+  reduceFlashes = next;
+  flashListeners.forEach((fn) => fn());
+}
+
+export function setReduceFlashes(next: boolean): void {
+  flashesPushed = true;
+  publishReduceFlashes(next);
+}
+
 void readStoredSettings().then((stored) => {
-  if (pushed) return;
-  publishMotionPreference(isMotionPreference(stored?.motion) ? stored.motion : 'system');
+  if (!pushed) {
+    publishMotionPreference(isMotionPreference(stored?.motion) ? stored.motion : 'system');
+  }
+  if (!flashesPushed) {
+    publishReduceFlashes(typeof stored?.reduceFlashes === 'boolean' ? stored.reduceFlashes : false);
+  }
 });
 
 export function getMotionPreference(): MotionPreference {
@@ -182,4 +204,24 @@ export function usePrefersReducedMotion(): boolean {
   if (preference === 'on') return true;
   if (preference === 'off') return false;
   return system;
+}
+
+function subscribeReduceFlashes(fn: () => void): () => void {
+  flashListeners.add(fn);
+  return () => flashListeners.delete(fn);
+}
+
+const getReduceFlashes = (): boolean => reduceFlashes;
+
+/**
+ * True when a bright flash must not fire: the player's own reduce-flashes
+ * choice, reduced motion however it was asked for, or the OS setting on its
+ * own — choosing full animation does not un-ask the OS for a calmer screen
+ * where light itself is the hazard.
+ */
+export function useReduceFlashes(): boolean {
+  const chosen = useSyncExternalStore(subscribeReduceFlashes, getReduceFlashes, getReduceFlashes);
+  const system = useSystemReducedMotion();
+  const motion = usePrefersReducedMotion();
+  return chosen || system || motion;
 }

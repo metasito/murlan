@@ -1,11 +1,11 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
-import { LinearGradient } from "expo-linear-gradient";
+import { Gradient } from "@/components/parts/Gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { clamp, Easing, useAnimatedStyle, ReduceMotion, useDerivedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, cardPose, frontAt, namesSize, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, frontAt, namesSize, panLanding, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { Portrait } from "@/components/parts/Portrait";
@@ -16,9 +16,11 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow, useZoom, useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
+import { onePlane } from "@/lib/onePlane";
 import { Colors, Font, Layer, Menu, Motion, RoomGround, withAlpha } from "@/lib/theme";
 import { inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
+import { evenly } from "@/lib/evenly";
 
 /** A picture of the thing a card stands for, and where it sits: all in card widths, from the card's top left corner. */
 interface HomeObject {
@@ -99,9 +101,6 @@ const HELD = { shrink: 0.03, down: 0.0125 };
 const DRAG_SLOP = 7;
 /** A finger's travel that turns the hand by one card, in card widths. */
 const DRAG_PER_CARD = 0.85;
-/** How far ahead a flick is read, in seconds, and its most, in cards: under a half, so a quick swipe turns one card and not two. */
-const FLICK_S = 0.16;
-const FLICK_MAX = 0.45;
 const DRAG_MAX = 2;
 /** Where a card is dealt from after the opening, in card widths from its place, and how it is turned there. */
 const DEAL_FROM = { x: 3.4, y: 0.5, turn: 24 };
@@ -174,7 +173,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
       }
     }
     return {
-      transform: [
+      transform: onePlane([
         { translateX: x - w / 2 + coming * w * DEAL_FROM.x },
         { translateY: y - (w * CARD_TALL) / 2 + coming * w * DEAL_FROM.y },
         { perspective: w * PERSPECTIVE },
@@ -182,7 +181,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         { rotateY: `${ry}deg` },
         { rotateX: `${rx}deg` },
         { scale },
-      ],
+      ]),
     };
   });
   const waiting = useAnimatedStyle(() => ({ opacity: clamp((pose.get().waiting - PANEL_FROM) * 2.2, 0, 1) }));
@@ -197,7 +196,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
     const size = art.size + ((shown - 0.135) / art.fits - art.size) * back;
     const lean = Math.tan((clamp(ry, -62, 62) * Math.PI) / 180);
     const drop = bust ? (1 - size) * 0.52 * (1 - back) + back * 0.02 : -back * 0.05;
-    return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, { scale: size }] };
+    return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, ...evenly(size)] };
   });
   const whole = useAnimatedStyle(() => {
     const flown = heroFlies && Math.abs(placesBehind(index, turn.get())) < 0.5 && away(flight.clock.get(), flight.heading.get());
@@ -208,7 +207,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   const short = useAnimatedStyle(() => ({ opacity: pose.get().waiting > SHORT_FROM ? 1 : 0 }));
   const dim = useAnimatedStyle(() => ({ opacity: pose.get().dim + (blocked ? UNREACHABLE_DIM * pose.get().waiting : 0) }));
   const named = useAnimatedStyle(() => ({ opacity: pose.get().name }));
-  const level = useAnimatedStyle(() => ({ transform: [{ scale: places[1].scale / Math.min(places[1].scale, pose.get().scale) }] }));
+  const level = useAnimatedStyle(() => ({ transform: [...evenly(places[1].scale / Math.min(places[1].scale, pose.get().scale))] }));
 
   const inner = w * (1 - 2 * WINDOW);
   return (
@@ -219,7 +218,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         <Picture
           testID={`home-card-face-${face.mode}`}
           source={art.front()}
-          instead={<LinearGradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[absoluteBox(FACE, w), { borderRadius: w * CORNER }]} />}
+          instead={<Gradient testID={`home-card-plain-${face.mode}`} colors={RoomGround[face.mode]} style={[absoluteBox(FACE, w), { borderRadius: w * CORNER }]} />}
           style={absoluteBox(FACE, w)}
         />
         <Animated.View style={[absoluteBox(FACE, w), waiting]}>
@@ -240,7 +239,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
                 strip,
               ]}
             >
-              <LinearGradient colors={panel.lit} style={styles.bleed} />
+              <Gradient colors={panel.lit} style={styles.bleed} />
             </Animated.View>}
             <Animated.View style={[styles.bleed, object]}>
               <Animated.View style={[styles.bleed, whole]}>
@@ -261,7 +260,7 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
         )}
         <Animated.View style={[styles.bleed, styles.dim, { borderRadius: w * CORNER }, dim]} />
         <Animated.View style={[styles.bleed, named]}>
-          <LinearGradient
+          <Gradient
             colors={upright ? NAME_SHADE_UPRIGHT : NAME_SHADE}
             style={[styles.nameShade, upright ? { top: 0, bottom: NAME_SHADE_FOOT } : { top: NAME_SHADE_TOP, bottom: 0 }, { borderRadius: w * CORNER }]}
           />
@@ -376,12 +375,11 @@ export function HomeCards({
     onDeactivate: (e) => {
       const speed = clamp(-e.velocityX / perCard, -SPEED_MAX, SPEED_MAX);
       const base = aim.get();
-      let to = clamp(Math.round(turn.get() + clamp(speed * FLICK_S, -FLICK_MAX, FLICK_MAX)), base - DRAG_MAX, base + DRAG_MAX);
-      const onward = to < base ? -1 : 1;
-      while (blocked[frontAt(to)]) to += onward;
+      const to = panLanding({ turn: turn.get(), aim: base, speed, blocked, canceled: e.canceled });
       const changed = frontAt(to) !== frontAt(base);
       aim.set(to);
-      turn.set(reduceMotion ? to : withSpring(to, { ...Motion.spring.turn, velocity: speed }));
+      // A cancelled pan was never let go, so its flick carries no spring either.
+      turn.set(reduceMotion ? to : withSpring(to, { ...Motion.spring.turn, velocity: e.canceled ? 0 : speed }));
       if (changed) scheduleOnRN(chose, frontAt(to));
     },
   });

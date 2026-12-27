@@ -23,7 +23,7 @@ export const VERDICTS: Record<string, unknown> = {
   "game state: a card twice": "card 4_clubs more than once",
   "game state: unknown personality": "game state players.0.personality: an unknown bot personality",
   "game state: stored with its extra field": false,
-  "wire state: valid, extras kept, finishingOrder defaulted": {
+  "wire state: valid, extras kept": {
     "players": [
       {
         "id": "p0",
@@ -58,6 +58,7 @@ export const VERDICTS: Record<string, unknown> = {
     "invalid_type @players: Invalid input: expected array, received undefined",
     "invalid_type @currentTurnIndex: Invalid input: expected number, received undefined",
     "invalid_type @roundOver: Invalid input: expected boolean, received undefined",
+    "invalid_type @finishingOrder: Invalid input: expected array, received undefined",
     "invalid_type @playedRanks: Invalid input: expected array, received undefined",
     "invalid_type @openingCard: Invalid input: expected object, received undefined",
     "invalid_type @turn: Invalid input: expected string, received undefined",
@@ -83,6 +84,9 @@ export const VERDICTS: Record<string, unknown> = {
   ],
   "wire state: finishing order wrong": [
     "invalid_type @finishingOrder.0: Invalid input: expected string, received number"
+  ],
+  "wire state: finishing order absent": [
+    "invalid_type @finishingOrder: Invalid input: expected array, received undefined"
   ],
   "round over: valid, extras kept": {
     "finishingOrder": [

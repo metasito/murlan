@@ -36,6 +36,7 @@ const TABLE: WireGameState = {
   openingCard: null,
   playedRanks: aThreePlayed(),
   lastMove: { seq: 0, kind: 'deal' },
+  roomId: 'R1', epoch: 1, seq: 1,
   turn: '0',
   viewerSeatIndex: 0,
   turnRemainingMs: 30_000,

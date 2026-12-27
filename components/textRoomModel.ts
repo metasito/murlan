@@ -2,14 +2,16 @@
 // get taller and scroll, so that text grows as far as the player has set it.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { TABLE_FONT_SCALE_MAX } from "../lib/tokens.ts";
 import { CARD_TALL, type HomeLayout } from "./homeCardField.ts";
 
 /** Larger text also breaks into more lines. */
 const MORE_LINES = 1.35;
 
+/** The text size the rooms and home are drawn for; past it they stand taller. Not the table's cap: those words are uncapped here. */
+const DRAWN_FOR = 1.2;
+
 /** How many times as tall a room stands for text set `fontScale` large: 1 while everything fits. */
-export const textRoom = (fontScale: number): number => (fontScale > TABLE_FONT_SCALE_MAX ? (fontScale / TABLE_FONT_SCALE_MAX) ** MORE_LINES : 1);
+export const textRoom = (fontScale: number): number => (fontScale > DRAWN_FOR ? (fontScale / DRAWN_FOR) ** MORE_LINES : 1);
 
 const DOWN = new Set(["y", "h", "labelY", "rowH", "keyH"]);
 /** These belong to a portrait's foot, which stays as large as it is. */

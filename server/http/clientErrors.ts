@@ -27,7 +27,7 @@ export interface ClientErrorInput {
 }
 
 export interface ClientErrorGroup {
-  fingerprint: string | null;
+  fingerprint: string;
   message: string;
   count: number;
   lastSeen: string;
@@ -117,28 +117,25 @@ export function recordClientError(input: ClientErrorInput): void {
 
 /**
  * One row per distinct crash instead of one per event, newest activity
- * first. Grouped by fingerprint — except rows with none (written before this
- * column existed), which GROUP BY would otherwise collapse into a single
- * "unknown" bucket since Postgres treats every NULL as equal; `id` stands in
- * as each of those rows' own group instead, so none are hidden.
+ * first, grouped by the fingerprint every row carries.
  */
 export async function recentClientErrorGroups(database: Database, limit = CLIENT_ERROR_PAGE): Promise<ClientErrorGroup[]> {
   const rows = await database.execute<{
-    fingerprint: string | null;
+    fingerprint: string;
     message: string;
     count: number;
     lastSeen: string;
     stack: string | null;
   }>(sql`
     SELECT
-      min(fingerprint) AS fingerprint,
+      fingerprint,
       (array_agg(message ORDER BY occurred_at DESC))[1] AS message,
       count(*)::int AS count,
       max(occurred_at) AS "lastSeen",
       (array_agg(stack ORDER BY occurred_at DESC))[1] AS stack
     FROM client_errors
     WHERE occurred_at >= now() - make_interval(days => ${ERROR_GROUP_WINDOW_DAYS})
-    GROUP BY coalesce(fingerprint, id::text)
+    GROUP BY fingerprint
     ORDER BY "lastSeen" DESC
     LIMIT ${limit}
   `);

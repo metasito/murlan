@@ -17,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { dumpName } from "./backupNaming.mjs";
+import { childEnv } from "./backupOps.mjs";
 
 if (!process.env.DATABASE_URL) {
   console.error(
@@ -55,7 +56,7 @@ const { error, status } = spawnSync(
   "pg_dump",
   // pg_dump's documented order, and the only one its Windows build accepts.
   ["--no-owner", "--no-privileges", "-f", partial, target.url],
-  { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, ...target.env } }
+  { stdio: ["ignore", "inherit", "inherit"], env: childEnv(process.env, target.env) }
 );
 
 if (error?.code === "ENOENT") {

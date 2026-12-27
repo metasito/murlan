@@ -75,6 +75,19 @@ describe("a friend's invitation on home", () => {
     await waitFor(() => expect(screen.queryByTestId('home-invite')).toBeNull());
     await r.unmount();
   });
+
+  it('that comes while the settings stand over home is said by a banner, since home is not what is seen', async () => {
+    keepWay('online');
+    const r = await mount();
+    await waitFor(() => expect(hero()).toBe(t('quickmatch.title')));
+    await act(async () => fireEvent.press(screen.getByTestId('home-account-settings')));
+    route('GET', '/api/friends/invites', { body: [INVITE] });
+    await r.socket().deliver('friend:invite', { from: 'Dita', roomCode: 'ABC123' });
+
+    await waitFor(() => expect(r.result.current.banner?.type).toBe('game_invite'));
+    expect(r.result.current.banner?.brief).toBe(t('home.inviteWaiting', { name: 'Dita' }));
+    await r.unmount();
+  });
 });
 
 describe('a server that does not answer', () => {

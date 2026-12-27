@@ -27,7 +27,7 @@ test("the menus are looked at in every language and window each night, and red w
   for (const locale of LOCALES) assert.deepEqual(windowsOf(locale, step.env), [...LYING, UPRIGHT], locale);
   assert.equal(step.if, "${{ !cancelled() && !inputs.record }}", "it runs after a red pixel run too");
   assert.equal(step["continue-on-error"], undefined);
-  assert.match(step.run!, /^npx playwright test --config tests\/e2e\/playwright\.config\.ts [^|;&]*\bmenuFit menuHeight$/);
+  assert.match(step.run!, /^npx playwright test --config tests\/e2e\/playwright\.config\.ts [^|;&]*\bmenuFit menuHeight menuSweep$/);
 });
 
 test("a pull request takes Albanian through every window, and each other language through one", () => {

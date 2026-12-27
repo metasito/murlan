@@ -62,6 +62,7 @@ export const it: Record<keyof typeof en, string> = {
   "server.INVALID_USERNAME": "Nome utente non valido",
   "server.INVALID_PARAMETER": "Parametro non valido",
   "server.INVALID_PAYLOAD": "Dati non validi",
+  "server.PAYLOAD_TOO_LARGE": "Dati troppo grandi da inviare.",
   "server.CANNOT_ADD_SELF": "Non puoi aggiungere il tuo account",
   "server.ALREADY_FRIENDS": "Siete già amici",
   "server.FRIEND_REQUEST_ALREADY_SENT": "Richiesta di amicizia già inviata",
@@ -223,6 +224,8 @@ export const it: Record<keyof typeof en, string> = {
   "settings.hapticsA11yHint": "Attiva o disattiva il feedback aptico",
   "settings.screenShakeA11yLabel": "Scossa dello schermo",
   "settings.screenShakeA11yHint": "Attiva o disattiva la scossa del tavolo",
+  "settings.reduceFlashes": "Riduci i lampi",
+  "settings.reduceFlashesA11yHint": "Attiva o disattiva la riduzione dei lampi",
   "settings.language": "Lingua",
   "settings.reportBug": "Segnala un problema",
   "settings.reportBugA11yHint": "Dicci che qualcosa non funziona nel gioco",
@@ -455,7 +458,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.passA11yLabel": "Passa il turno",
   "gameTable.passA11yLead": "Passa – non disponibile: apri tu, gioca una carta",
   "gameTable.passLeadHint": "Apri tu – gioca una carta",
-  "gameTable.playLabelGioca": "Gioca",
+  "gameTable.playLabel": "Gioca",
   "gameTable.playA11ySpokenInvalid": "combinazione non valida",
   "gameTable.playA11ySpokenTooLow": "carta troppo bassa",
   "gameTable.playA11ySpokenStartCard": "la prima giocata deve includere {{card}}",
@@ -558,6 +561,7 @@ export const it: Record<keyof typeof en, string> = {
   "offlineGame.saveDiscardedTitle": "Partita salvata non ripristinata",
   "offlineGame.saveDiscardedBody": "Dopo un aggiornamento la partita offline in corso non si può riprendere.",
   "offlineGame.resumeUnavailableBody": "La tua partita offline in sospeso non è più disponibile.",
+  "offlineGame.saveNewerBody": "La partita salvata è stata creata da una versione più recente di Murlan. Aggiorna l’app per riprenderla: nel frattempo è al sicuro.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Riconnessione…",

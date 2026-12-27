@@ -64,9 +64,9 @@ export function useOnlineRouting(): void {
     toTable(() => {
       const { facts, here: at } = now.current;
       if (at !== here) return;
-      const judged = sameFacts(next, facts) ? null : navigationFor(next, facts, here, entrySource);
-      seen.current = { facts, here, left: here };
-      go(facts, judged ?? navigation);
+      const judged = sameFacts(next, facts) ? navigation : navigationFor(prev, facts, here, entrySource);
+      seen.current = { facts, here, left: judged ? here : null };
+      go(facts, judged);
     });
   }, [roomId, hasGame, isSpectator, rejoinFailed, toMenu, here, entrySource, clearRejoinFailed]);
 
@@ -76,9 +76,12 @@ export function useOnlineRouting(): void {
     if (!empty) return;
     let still = true;
     const asked = setTimeout(() => {
-      void readTableHandles().then((kept) => {
-        if (still && !kept.roomId && !kept.waitingCode) goHome();
-      });
+      void readTableHandles().then(
+        (kept) => {
+          if (still && !kept.roomId && !kept.waitingCode) goHome();
+        },
+        () => {}
+      );
     }, LANDING_MS);
     return () => {
       still = false;

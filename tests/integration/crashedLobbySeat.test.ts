@@ -24,7 +24,9 @@ const SWEPT_WITHIN_MS = INSTANCE_TTL_MS + 2 * HEARTBEAT_MS + 5_000;
 const env = {
   MURLAN_LOBBY_GRACE_MS: String(LOBBY_GRACE_MS),
   // Signs the guest's cookie on B so it still opens a socket on A.
-  SESSION_SECRET: "cross-instance-secret",
+  SESSION_COOKIE_SECRET: "cross-instance-cookie-secret",
+  SOCKET_TICKET_SECRET: "cross-instance-ticket-secret",
+  RATE_LIMIT_SECRET: "cross-instance-rate-limit-secret",
 };
 
 describe("a waiting-room seat held on an instance killed outright", { skip: hasDatabase() ? false : skipMessage() }, () => {

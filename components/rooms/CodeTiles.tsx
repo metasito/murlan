@@ -20,6 +20,7 @@ import { clamp01 } from "@/lib/timeline/easing";
 import { boxStyle } from "@/components/boxStyle";
 import { Slab } from "@/components/parts/Slab";
 import { useShake } from "@/components/parts/useShake";
+import { evenly } from "@/lib/evenly";
 
 export const LINKS = {
   white: () => require("../../assets/images/room/link_white.webp") as number,
@@ -45,7 +46,7 @@ function Letter({ text, w, h, k, still = false }: { text: string; w: number; h: 
   useEffect(() => {
     if (!reduceMotion) down.set(withSpring(1, Motion.spring.land));
   }, [down, reduceMotion]);
-  const falling = useAnimatedStyle(() => ({ opacity: Math.min(1, down.get() * 4), transform: [{ translateY: (down.get() - 1) * DROP * k }, { scale: 1.25 - 0.25 * down.get() }] }));
+  const falling = useAnimatedStyle(() => ({ opacity: Math.min(1, down.get() * 4), transform: [{ translateY: (down.get() - 1) * DROP * k }, ...evenly(1.25 - 0.25 * down.get())] }));
   // As large as its key already.
   const size = (Math.min(w, h) * LETTER) / Math.max(1, useFontScale());
   return (

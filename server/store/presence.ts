@@ -31,6 +31,14 @@ const SWEEP_BATCH = 100;
 const GUARD_ATTEMPTS = 5;
 /** How long a departure's own report waits before reading its entry a second time. */
 const REPORT_RETRY_MS = 250;
+/**
+ * How long a social counter outlives its last change: 90 days, far past the 30-day
+ * session, so a version a client still holds is never compared against a restarted
+ * count in practice; short enough that one key per account ever does not accumulate
+ * for ever. Refreshed by every bump, so only an account with no social change for
+ * this long loses its counter, and the epoch half of its version is untouched either way.
+ */
+export const SOCIAL_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 export interface Located {
   instance: string;
@@ -522,7 +530,7 @@ export function openPresenceStore({
     const ids = [...new Set(userIds)];
     if (ids.length === 0) return;
     const batch = client.multi();
-    for (const userId of ids) batch.incr(key.social(userId));
+    for (const userId of ids) batch.incr(key.social(userId)).pExpire(key.social(userId), SOCIAL_TTL_MS);
     try {
       await batch.execAsPipeline();
       for (const userId of ids) unbumped.delete(userId);

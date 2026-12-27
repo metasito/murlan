@@ -49,8 +49,15 @@ export async function turnToLandscape(): Promise<boolean> {
   }
 }
 
+/** The phone app is landscape on every screen. A browser is held only by the table, which is let to by a tap. */
+export function useLandscapeApp(): void {
+  useEffect(() => {
+    if (Platform.OS !== "web") lockLandscape();
+  }, []);
+}
+
 /**
- * Holds the screen in landscape while mounted, and lets go on unmount. Read from the navigator
+ * Keeps the table in landscape while mounted; in a browser it lets go on unmount. Read from the navigator
  * above it, if any; a rejected lock or release is swallowed, since fast game -> menu -> game
  * navigation makes them cancel each other and an unhandled rejection is fatal on device.
  */
@@ -60,8 +67,8 @@ export function useLandscapeLock(): void {
   useOrientationRows(width, height);
   useEffect(
     () => () => {
+      if (Platform.OS !== "web") return;
       ScreenOrientation.unlockAsync().catch(() => {});
-      nativeOrientation?.release().catch(() => {});
       leaveFullscreen();
     },
     []

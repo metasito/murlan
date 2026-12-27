@@ -1,13 +1,14 @@
 /**
- * #863: the non-blocking add-email nudge shown to an account that predates
- * the email requirement — `email IS NULL`
+ * #863: the non-blocking add-email nudge shown to an account with no
+ * address on its row — `email IS NULL`, the state a cleared unverified
+ * claim leaves (shared/schema.ts)
  * (docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 1).
  * A pure predicate so components/screens/ProfileScreen.tsx's card visibility is testable with
  * `node --test`, without rendering React.
  */
 export function shouldShowAddEmailCard(user: { email?: string | null }): boolean {
-  // Absent, not just null: AuthContext hydrates from an AsyncStorage entry that
-  // may predate the field, and an upgraded install is exactly this cohort.
+  // Absent, not just null: AuthContext hydrates from an AsyncStorage entry
+  // that may predate the field, and unknown reads as no address here.
   return !user.email;
 }
 

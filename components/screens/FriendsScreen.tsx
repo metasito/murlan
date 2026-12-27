@@ -27,6 +27,7 @@ import { useInvites, usePresence } from "@/context/SocketContext";
 import { A11yStatus } from "@/lib/a11y";
 import { ApiError, serverErrorMessage } from "@/lib/apiError";
 import { uiFeedback } from "@/lib/device/feedback";
+import { useOrientedWindow } from "@/lib/device/orientation";
 import { registerForPush } from "@/lib/device/pushRegistration";
 import { useTranslation } from "@/lib/i18n";
 import { markStale, queryKey, useApi, type ApiKey, type ListRead, type Row } from "@/lib/queries";
@@ -48,6 +49,8 @@ const TWO = { least: 72, larger: 1.4, apart: Spacing.lg };
 /** Upright, how many are drawn at first and added near the end. */
 const DRAWN = 24;
 const ONLINE_DOT = 8;
+/** Beside a blocked figure in its dialog: the backdrop's and the card's padding, the title row, and the gap under it. */
+const BLOCKED_BESIDE = 4 * Spacing.lg + TOUCH_TARGET_MIN - Spacing.sm + Spacing.cosy;
 /** Under the title row, where something has gone wrong: a line with a key in it. */
 const ERROR_H = TOUCH_TARGET_MIN;
 
@@ -312,6 +315,7 @@ export function FriendsScreen() {
     setStep(first);
   }
   const page = usePage();
+  const blockedW = Math.max(TOUCH_TARGET_MIN, Math.min(W.least, figureWidth(useOrientedWindow().height - BLOCKED_BESIDE, false)));
   const text = useTextRoom();
   const offline = useDeviceOffline();
 
@@ -466,7 +470,7 @@ export function FriendsScreen() {
           <DialogCard title={t("friends.sectionBlocked")} close={{ label: t("common.close"), onPress: () => setShowBlocked(false) }}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
               {blocked.map((b) => (
-                <FriendFigure key={b.id} name={b.username} w={W.least} away>
+                <FriendFigure key={b.id} name={b.username} w={blockedW} away>
                   <FrameKey tone="dark" label={t("friends.unblockA11yLabel", { username: b.username })} words={t("friends.unblock")} onPress={() => unblockMutation.mutate(b.id)} />
                 </FriendFigure>
               ))}

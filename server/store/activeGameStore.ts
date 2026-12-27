@@ -5,7 +5,7 @@ import { now } from "../http/clock.ts";
 import type { roomStore } from "./roomStore.ts";
 import {
   GAME_SCHEMA_VERSION,
-  OLDEST_GAME_SCHEMA_VERSION,
+  packPendingResult,
   type PendingResult,
   type PersistedEnvelope,
 } from "../../shared/persistedEnvelope.ts";
@@ -94,7 +94,7 @@ export const activeGameStore = {
         and(
           // A CASE, because Postgres may evaluate an AND's operands in either order.
           sql`case when jsonb_typeof(${version}) = 'number'
-            then (${version})::numeric between ${OLDEST_GAME_SCHEMA_VERSION} and ${GAME_SCHEMA_VERSION}
+            then (${version})::numeric = ${GAME_SCHEMA_VERSION}
             else false end`,
           sql`(not ${matchOver} or not ${activeGameSettled})`
         )
@@ -114,13 +114,14 @@ export const activeGameStore = {
   async write(roomId: string, gameState: PersistedEnvelope, epoch: number, adding?: PendingResult): Promise<boolean> {
     const updatedAt = new Date(now());
     const kept = sql`coalesce(${pending}, '[]'::jsonb)`;
+    const stored = adding ? packPendingResult(adding) : undefined;
     const pendingAfter = adding
       ? sql`case when ${kept} @> jsonb_build_array(jsonb_build_object('round', ${adding.round}::bigint))
-          then ${kept} else ${kept} || jsonb_build_array(${JSON.stringify(adding)}::jsonb) end`
+          then ${kept} else ${kept} || jsonb_build_array(${JSON.stringify(stored)}::jsonb) end`
       : kept;
     const changed = await db()
       .insert(activeGames)
-      .values({ roomId, gameState: { ...gameState, pendingResults: adding ? [adding] : [] }, updatedAt, ownerEpoch: epoch })
+      .values({ roomId, gameState: { ...gameState, pendingResults: stored ? [stored] : [] }, updatedAt, ownerEpoch: epoch })
       .onConflictDoUpdate({
         target: activeGames.roomId,
         set: { gameState: sql`jsonb_set(excluded.game_state, '{pendingResults}', ${pendingAfter})`, updatedAt },

@@ -55,6 +55,13 @@ describe("the web bundle's size budget", () => {
     assert.match(message, /headroom:\s+0\.2 KB/);
   });
 
+  test("warns when the headroom left is under two percent of the budget", () => {
+    const tight = report(990, 3, 1_000);
+    assert.equal(tight.over, false);
+    assert.match(tight.message, /headroom is under 2%/);
+    assert.doesNotMatch(report(800, 3, 1_000).message, /headroom is under 2%/);
+  });
+
   test("treats a bundle exactly at budget as within it", () => {
     assert.equal(report(1_000, 1, 1_000).over, false);
   });

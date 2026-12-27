@@ -35,7 +35,7 @@ export interface ReplayDto {
   moves: ReplayMove[];
   /**
    * The record the first move followed: the deal, or the giveback after it, which the log does not
-   * hold. Null on a row written before it was stored, which reads as the deal.
+   * hold. Null where no opening was recorded, which reads as the deal.
    */
   opening: LastMove | null;
   /** Engine player ids in finishing order, as the round ended. */

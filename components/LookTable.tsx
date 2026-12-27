@@ -21,8 +21,9 @@ import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
 import { fetchInTurn } from "@/lib/pictures";
 import { useDensity } from "@/lib/sharp";
-import { Font, Menu, Motion, motionMs, Type } from "@/lib/theme";
+import { Font, Menu, Motion, motionMs, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { clamp01, eased, mix } from "@/lib/timeline/easing";
+import { evenly } from "@/lib/evenly";
 
 /** How far the table reaches past the window at either side at the least, in shares of it, and up behind the foot of the title row. */
 const PAST = 0.18;
@@ -72,8 +73,8 @@ function Cloth({ cloth, from, page }: { cloth: TableFeltId; from: number | null;
   const y = page.top + out.y + out.h / 2;
   // As far as the farthest corner of the window.
   const r = Math.hypot(Math.max(x, width - x), Math.max(y, height - y));
-  const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [{ scale: mix(SPOT, 1, come.get()) }] }));
-  const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [{ scale: 1 / mix(SPOT, 1, come.get()) }] }));
+  const spreads = useAnimatedStyle(() => (reduceMotion ? { opacity: come.get() } : { transform: [...evenly(mix(SPOT, 1, come.get()))] }));
+  const still = useAnimatedStyle(() => (reduceMotion ? {} : { transform: [...evenly(1 / mix(SPOT, 1, come.get()))] }));
   const light = { w: chosen.w * LIGHT.w, h: chosen.h * LIGHT.h };
   const table = (
     <TablePicture cloth={cloth} rim={rimBehind(page, { width, height })}>
@@ -146,7 +147,7 @@ function Lying({ back, thrown, at }: { back: CardBackId; thrown: boolean; at: Lo
       transform: [
         { translateX: mix(dx, 0, e) },
         { translateY: mix(dy, 0, e) - air * rise },
-        { scale: mix(small, 1, e) * (1 + air * LIFT) },
+        ...evenly(mix(small, 1, e) * (1 + air * LIFT)),
         { rotate: `${mix(leant, LIES, eased(clamp01(t), "back"))}deg` },
       ],
     };
@@ -168,8 +169,8 @@ export function LookStage({ page }: { page: Page }) {
   return (
     <View style={{ width: page.across, height: at.h }}>
       <View pointerEvents="none" style={[styles.at, styles.named, !page.lying && styles.over, boxStyle(at.name)]} {...a11yHidden()}>
-        <Text testID="look-name" numberOfLines={1} style={[styles.name, { fontSize: fitSize(back.length, at.name.w, NAME) }]}>{back}</Text>
-        <Text numberOfLines={2} style={styles.what}>{t("profile.lookCardBack")}</Text>
+        <Text testID="look-name" numberOfLines={1} style={[styles.name, { fontSize: fitSize(back.length, at.name.w, NAME) }]} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{back}</Text>
+        <Text numberOfLines={2} style={styles.what} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE}>{t("profile.lookCardBack")}</Text>
       </View>
       <View testID="look-table" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
         {layers.map(({ value, id }) => (

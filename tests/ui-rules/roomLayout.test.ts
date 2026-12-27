@@ -6,13 +6,14 @@ import { hubLayout } from "../../components/rooms/hubLayout.ts";
 import { placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
 import { lookPlaces } from "../../components/lookPlaces.ts";
 import { lineCutsOf } from "../../components/parts/trackCuts.ts";
+import { roomCloth } from "../../components/parts/roomCloth.ts";
 import { roomWindow, stageChrome } from "../../components/rooms/stageChrome.ts";
 import type { Box } from "../../components/homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
 const WINDOWS = [
-  ...[[568, 320], [667, 375], [844, 390], [932, 430], [1180, 820], [1152, 720], [440, 360], [500, 480], [320, 568], [375, 667], [390, 844], [430, 932], [820, 1180]].map(
+  ...[[568, 320], [667, 375], [844, 390], [932, 430], [1180, 820], [1920, 1080], [2560, 1080], [1152, 720], [440, 360], [500, 480], [320, 568], [375, 667], [390, 844], [430, 932], [820, 1180]].map(
     ([width, height]) => ({ width, height, insets: NONE })
   ),
   { width: 844, height: 390, insets: { top: 0, bottom: 21, left: 47, right: 47 } },
@@ -50,7 +51,10 @@ test("every room has its choices, its line and its one button in the same places
     const { action, last } = { ...room, last: stageChrome(window, window.insets).last };
     assert.ok(Math.abs(action.y + action.h - last) < 0.01, `${name}: the button ends at ${action.y + action.h}, not at ${last}`);
     assert.deepEqual(waitingLayout(window, window.insets).action, action, `${name}: the waiting room has its button elsewhere`);
-    if (room.landscape) assert.ok(Math.abs(room.places.y - stageChrome(window, window.insets).first) < 0.01, `${name}: the players do not stand on the first line`);
+    if (room.landscape) {
+      assert.ok(room.places.y >= stageChrome(window, window.insets).first - 0.01, `${name}: the players stand over the first line`);
+      assert.ok(room.places.y >= roomCloth(window).y, `${name}: the players stand on the room's steps`);
+    }
   }
 });
 

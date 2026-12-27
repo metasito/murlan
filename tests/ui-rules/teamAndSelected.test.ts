@@ -40,11 +40,19 @@ test("the lit FeltGradient stops are not covered: team B on a felt needs a plate
   }
 });
 
-test("every screen showing a team reads TeamColor, and a seat at the table does not: gold there is the turn's", () => {
-  for (const file of ["components/rooms/Places.tsx", "components/table/roundPodium.tsx", "components/table/scorePill.tsx"]) {
-    assert.match(read(file), /TeamColor\[team\]/, file);
+test("every screen showing a team draws the shared mark, and a seat at the table does not: gold there is the turn's", () => {
+  for (const file of ["components/rooms/Places.tsx", "components/rooms/Seats.tsx", "components/table/roundPodium.tsx", "components/table/matchBoard.tsx", "components/table/scorePill.tsx"]) {
+    assert.match(read(file), /<Team(?:Dot|Ring) team=\{team\}/, file);
+    assert.doesNotMatch(read(file), /TeamColor\[team\]/, `${file} paints its own team colour, shape and all`);
   }
   assert.doesNotMatch(read("components/table/seats.tsx"), /TeamColor|Colors\.mark/);
+});
+
+test("the teams differ in shape, not colour alone: a disc against a diamond, each named", () => {
+  const mark = read("components/TeamMark.tsx");
+  assert.match(mark, /TeamColor\[team\]/, "the one place a team's colour is read");
+  assert.match(mark, /team === "B" \? \[\{ rotate: "45deg" \}\]/, "team B is struck as a diamond");
+  assert.match(mark, /t\("lobby\.team", \{ team \}\)/, "and either mark says which team it is, in the one keyed team name");
 });
 
 test("info blue is a notice's alone, and no screen keeps its own team or accent colour", () => {

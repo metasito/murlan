@@ -29,7 +29,7 @@ const LENSES = [
 - Handshake: only a ticket or a live session is accepted.
 - Every socket and HTTP handler validates payload shape, membership, seat and turn on the server.
 - Sanitized state never leaks another player's hand, the deck, or exchange cards.
-- Sessions: cookie flags, SESSION_SECRET, fixation. CSRF on cookie-authenticated mutations. CORS, helmet/CSP, x-powered-by.
+- Sessions: cookie flags, per-purpose secrets, fixation. CSRF on cookie-authenticated mutations. CORS, helmet/CSP, x-powered-by.
 - Rate limits on auth, recovery, verify-email, invites and bug reports.
 - Password hashing: its cost, and whether it blocks the event loop.
 - Recovery and verification tokens: entropy, expiry, single use.
@@ -76,7 +76,7 @@ Invariants to confirm:
 - Multi-row writes run in a transaction. Races on unique constraints.
 - Pool sizing: no host is chosen yet (ADR-0006, #1105), so state the Postgres connections one instance opens (pool, adapter, ownership) for the host choice to check against max_connections.
 - Unbounded tables have retention.
-- DDL is additive and idempotent (DEDUPE_ON_BOOT).
+- DDL is additive and idempotent (single baseline, no ledger).
 - The session table is handled correctly.
 - Account deletion reaches every table.
 - PRIVACY.md matches what is actually stored and logged (PII, emails, IPs).

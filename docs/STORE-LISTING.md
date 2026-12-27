@@ -20,7 +20,7 @@ Facts the listing may rely on:
   purchases or real-money play (`docs/BRIEF.md` §5, no payment or ad SDK in `package.json`).
   Card backs and table felts are free local preferences (`lib/cosmetics.ts`).
 - Languages: English, Italian, Albanian (`locales/`).
-- iPhone only (`ios.supportsTablet: false`), dark UI, bundle id / package `com.murlan.cardgame`.
+- iPhone only (`ios.supportsTablet: false`), dark UI, bundle id / package `com.metasito.murlan`.
 
 ---
 

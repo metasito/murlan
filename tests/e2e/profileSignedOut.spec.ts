@@ -44,7 +44,8 @@ async function storedFelt(page: Page): Promise<string | null> {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     try {
-      return (JSON.parse(raw) as { cloth?: string | null }).cloth ?? null;
+      const parsed = JSON.parse(raw) as { cloth?: string | null; settings?: { cloth?: string | null } };
+      return parsed.settings?.cloth ?? parsed.cloth ?? null;
     } catch {
       return null;
     }

@@ -272,20 +272,20 @@ describe("the plan prices each spec by its latest green run", () => {
   });
 
   test("specs main has measured are not held against a pull request the committed file is stale for", () => {
-    const fresh = Array.from({ length: 11 }, (_, i) => `new${i}.spec.ts`);
+    const fresh = Array.from({ length: Math.floor(SUITE.length / 9) + 1 }, (_, i) => `new${i}.spec.ts`);
     const suite = [...SUITE, ...fresh];
     const { timings } = planned({ committed: at(10), main: [at(10, suite)] });
 
-    assert.match(guessProblems(suite, at(10)).join(), /11 of 79 specs were priced at the/);
+    assert.match(guessProblems(suite, at(10)).join(), new RegExp(`${fresh.length} of ${suite.length} specs were priced at the`));
     assert.deepEqual(guessProblems(suite, timings), []);
   });
 
   test("a pull request bringing more unmeasured specs than the split absorbs is named, spec by spec", () => {
-    const mine = Array.from({ length: 8 }, (_, i) => `mine${i}.spec.ts`);
+    const mine = Array.from({ length: Math.floor(SUITE.length / 9) + 1 }, (_, i) => `mine${i}.spec.ts`);
     const { timings } = planned({ committed: at(10), main: [at(10)] });
     const [problem] = guessProblems([...SUITE, ...mine], timings);
 
-    assert.match(problem ?? "", new RegExp(`8 of 76 specs .*: ${mine.join(", ").replaceAll(".", "\\.")}\\.`));
+    assert.match(problem ?? "", new RegExp(`${mine.length} of ${SUITE.length + mine.length} specs .*: ${mine.join(", ").replaceAll(".", "\\.")}\\.`));
     assert.deepEqual(guessProblems([...SUITE, ...mine.slice(1)], timings), []);
   });
 
@@ -314,9 +314,26 @@ describe("the plan prices each spec by its latest green run", () => {
 
     const pushB = planned({ committed: at(10), main: [at(10)], branch: measuredA });
     const judged = judgedPrices(pushB.stable, { ...at(11), "s0.spec.ts": 200 }, ["s0.spec.ts"]);
-    assert.equal(judged["s0.spec.ts"], 200);
+    // The run ran a tenth slower than main's prices throughout, so a tenth of the 200 s is the run's.
+    assert.equal(Math.round(judged["s0.spec.ts"]!), 182);
     assert.equal(judged["s1.spec.ts"], 10);
-    assert.match(fitProblems(SUITE, judged).join("\n"), /split them: s0\.spec\.ts 200s/);
+    assert.match(fitProblems(SUITE, judged).join("\n"), /split them: s0\.spec\.ts 181\.8s/);
+  });
+
+  test("a run slower than main throughout does not charge that distance to the specs a pull request touched", () => {
+    // Every spec measured twice main's price: a base main has not measured, or a slow runner. The
+    // changed spec is no heavier than the run around it, so it is judged at main's price for it.
+    const judged = judgedPrices(at(10), at(20), ["s0.spec.ts"]);
+    assert.equal(judged["s0.spec.ts"], 10);
+    assert.deepEqual(fitProblems(SUITE, judged, at(10)), []);
+
+    // Twice as heavy again as the run around it is the change's own, and still reds.
+    const heavier = judgedPrices(at(10), { ...at(20), "s0.spec.ts": 400 }, ["s0.spec.ts"]);
+    assert.equal(heavier["s0.spec.ts"], 200);
+    assert.match(fitProblems(SUITE, heavier, at(10)).join("\n"), /split them: s0\.spec\.ts 200s/);
+
+    // A run faster than main's prices discounts nothing.
+    assert.equal(judgedPrices(at(10), { ...at(5), "s0.spec.ts": 30 }, ["s0.spec.ts"])["s0.spec.ts"], 30);
   });
 
   test("a run's own prices for specs the pull request left alone are never what it is judged on", () => {
@@ -341,16 +358,16 @@ describe("the plan prices each spec by its latest green run", () => {
   test("a pull request that makes a main already over the target worse reds; one that leaves it so does not", () => {
     const needing = (n: number) => at(Array.from({ length: 2000 }, (_, s) => s).find((s) => shardsNeeded(SUITE, at(s)) === n) ?? NaN);
 
-    assert.match(fitProblems(SUITE, needing(22), needing(18)).join("\n"), /^22 shards to meet/m);
-    assert.deepEqual(fitProblems(SUITE, needing(18), needing(18)), []);
+    assert.match(fitProblems(SUITE, needing(MAX_SHARDS + 5), needing(MAX_SHARDS + 1)).join("\n"), new RegExp(`^${MAX_SHARDS + 5} shards to meet`, "m"));
+    assert.deepEqual(fitProblems(SUITE, needing(MAX_SHARDS + 1), needing(MAX_SHARDS + 1)), []);
     assert.match(fitProblems(SUITE, { ...at(10), "s0.spec.ts": 90 }, { ...at(10), "s0.spec.ts": 60 }).join("\n"), /shards range \d+s to \d+s/);
   });
 
   test("a fork's guessed split is not told to re-run, which reads no more of its timings", () => {
-    const mine = Array.from({ length: 8 }, (_, i) => `mine${i}.spec.ts`);
+    const mine = Array.from({ length: Math.floor(SUITE.length / 9) + 1 }, (_, i) => `mine${i}.spec.ts`);
     const fork = guessProblems([...SUITE, ...mine], at(10), true).join("\n");
 
-    assert.match(fork, /8 of 76 specs/);
+    assert.match(fork, new RegExp(`${mine.length} of ${SUITE.length + mine.length} specs`));
     assert.doesNotMatch(fork, /[Rr]e-run|push again/);
     assert.match(guessProblems([...SUITE, ...mine], at(10)).join("\n"), /Re-run all jobs/);
   });

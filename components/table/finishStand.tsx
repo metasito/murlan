@@ -13,6 +13,7 @@ import { Font, Hold, motionMs, TableLook } from "@/lib/theme";
 import { ClothWord } from "./clothWord";
 import { SEAT_MEDAL, SeatMedal } from "./medal";
 import { TableText } from "./TableText";
+import { evenly } from "@/lib/evenly";
 
 const FIGURE = 64;
 /** How large it stands while its medal is new. */
@@ -70,7 +71,7 @@ export function FinishStand({ place, seats, name, look, height, room, foot, scal
     const to = (k: number, easing: EasingFunction) => withTiming(k, { duration: moves, easing, reduceMotion: ReduceMotion.Never });
     proud.set(withDelay(wait, withSequence(ReduceMotion.Never, to(1, Easing.out(Easing.back(1.4))), withDelay(Hold.word, to(0, Easing.inOut(Easing.cubic)), ReduceMotion.Never)), ReduceMotion.Never));
   }, [moves, wait, proud]);
-  const figured = useAnimatedStyle(() => ({ transform: [{ translateY: (-proud.value * grows) / 2 }, { scale: 1 + (proud.value * grows) / size }] }));
+  const figured = useAnimatedStyle(() => ({ transform: [{ translateY: (-proud.value * grows) / 2 }, ...evenly(1 + (proud.value * grows) / size)] }));
   const aside = useAnimatedStyle(() => ({ transform: [{ translateX: (proud.value * grows) / 2 }, { translateY: (-proud.value * grows) / 2 }] }));
   const standing = useAnimatedStyle(() => ({ opacity: at.value, transform: [{ translateY: (1 - at.value) * RISE * u }] }));
   const medalOut = (-SEAT_MEDAL * u) / 3;

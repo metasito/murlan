@@ -28,6 +28,7 @@ import { useNotification } from "@/context/NotificationContext";
 import { holdsLiveTable } from "@/lib/tableHandles";
 import { TABLE_AGAIN } from "@/context/onlineRouting";
 import { awaySummaryNotice } from "@/context/awaySummary";
+import { useLiveMatchAwake } from "@/lib/device/keepAwake";
 
 export const ErrorBoundary = routeErrorBoundary("offline");
 
@@ -41,6 +42,7 @@ export default function GameScreen() {
   const { exchangeAnnouncing, exchangeAnnounceData, chooseExchangeCard, acknowledgeExchange } = useLocalExchange();
   const { match, startNewMatch } = useLocalMatch();
   const driver = useOfflineDriver(confirming !== null);
+  useLiveMatchAwake(!!gameState && !gameState.roundOver && !match.over);
   const rooms = useRooms();
   const dialogScale = useDialogScale();
 

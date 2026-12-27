@@ -1,15 +1,19 @@
 /**
- * Deletes dumps `scripts/backup-db.mjs` wrote once they are older than a
- * retention window — `backup-db.mjs` itself never prunes, so nothing else
- * does either. See `docs/DEPLOY-RUNBOOK.md` § Backups.
+ * Deletes dumps older than a retention window — the backup scripts
+ * themselves never prune, so nothing else does either. Both kinds:
+ * the plain pre-deploy dumps `scripts/backup-db.mjs` writes and the
+ * encrypted scheduled dumps `scripts/backup-encrypted.mjs` writes, the
+ * latter with their .sha256/.json sidecars (orphan sidecars included).
+ * See `docs/DEPLOY-RUNBOOK.md` § Backups.
  *
- * Never deletes the most recent dump, however old it is: a paused schedule
- * or a retention window shorter than the gap since the last successful
- * backup must not leave zero dumps behind.
+ * Never deletes the most recent dump of either kind, however old it is:
+ * a paused schedule or a retention window shorter than the gap since the
+ * last successful backup must not leave zero dumps behind.
  *
  * Age is read from the filename's own timestamp, not the file's mtime — a
  * dump copied onto persistent storage after the fact would otherwise look
- * freshly made.
+ * freshly made. The plan itself is backupNaming.mjs `prunePlan()`, where
+ * the naming it parses lives.
  *
  * Usage:  node scripts/prune-backups.mjs [dir]
  *         npm run db:backup:prune
@@ -17,7 +21,7 @@
  */
 import { readdirSync, unlinkSync } from "node:fs";
 import path from "node:path";
-import { DUMP_NAME } from "./backupNaming.mjs";
+import { DUMP_NAME, ENCRYPTED_DUMP_NAME, prunePlan } from "./backupNaming.mjs";
 
 const dir = path.resolve(process.argv[2] ?? "backups");
 
@@ -31,15 +35,6 @@ if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
   process.exit(1);
 }
 
-// This naming sorts chronologically as plain text, so listing "the most
-// recent dump" below needs no parsing.
-function dumpTimestamp(name) {
-  const m = DUMP_NAME.exec(name);
-  if (!m) return null;
-  const [, y, mo, d, h, mi, s] = m;
-  return Date.UTC(+y, +mo - 1, +d, +h, +mi, +s);
-}
-
 let entries;
 try {
   entries = readdirSync(dir);
@@ -51,26 +46,25 @@ try {
   throw err;
 }
 
-const dumps = entries.filter((name) => DUMP_NAME.test(name)).sort();
-
-if (dumps.length === 0) {
-  console.log(`No dumps in ${dir} — nothing to prune.`);
-  process.exit(0);
-}
-
-const mostRecent = dumps[dumps.length - 1];
-const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
-
-let deleted = 0;
-for (const name of dumps.slice(0, -1)) {
-  if (dumpTimestamp(name) < cutoff) {
-    unlinkSync(path.join(dir, name));
-    deleted++;
-    console.log(`Deleted ${name} (past the ${retentionDays}-day retention window).`);
+const plain = entries.filter((name) => DUMP_NAME.test(name)).sort();
+const encrypted = entries.filter((name) => ENCRYPTED_DUMP_NAME.test(name)).sort();
+if (plain.length === 0 && encrypted.length === 0) {
+  // Orphan sidecars may still be prunable; fall through to the plan.
+  if (!entries.some((name) => name.endsWith(".dump.enc.sha256") || name.endsWith(".dump.enc.json"))) {
+    console.log(`No dumps in ${dir} — nothing to prune.`);
+    process.exit(0);
   }
 }
 
-console.log(
-  `Kept ${dumps.length - deleted} of ${dumps.length} dump(s) in ${dir}. ` +
-    `${mostRecent} kept unconditionally, as the most recent.`
-);
+const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+const doomed = prunePlan(entries, cutoff);
+for (const name of doomed) {
+  unlinkSync(path.join(dir, name));
+  console.log(`Deleted ${name} (past the ${retentionDays}-day retention window).`);
+}
+
+const kept = (dumps) =>
+  dumps.length === 0
+    ? "none"
+    : `${dumps.filter((name) => !doomed.includes(name)).length} of ${dumps.length}, newest ${dumps.at(-1)} kept unconditionally`;
+console.log(`Kept plain dumps in ${dir}: ${kept(plain)}. Encrypted: ${kept(encrypted)}.`);

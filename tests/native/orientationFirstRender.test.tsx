@@ -4,7 +4,7 @@
 // corrects underneath it (#819).
 import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 // iOS's own dimension bridge, cold: this is the shape #819 reported — a
@@ -27,14 +27,14 @@ jest.mock('expo-screen-orientation', () => ({
   lockAsync: jest.fn(async () => {}),
   unlockAsync: jest.fn(async () => {}),
 }));
-const mockNative = { holdLandscape: jest.fn(async () => {}), release: jest.fn(async () => {}) };
+const mockNative = { holdLandscape: jest.fn(async () => {}) };
 jest.mock('@/modules/murlan-orientation', () => ({
   __esModule: true,
-  default: { holdLandscape: () => mockNative.holdLandscape(), release: () => mockNative.release() },
+  default: { holdLandscape: () => mockNative.holdLandscape() },
 }));
 
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { OrientationProvider, useIsLandscape, useLandscapeLock } from '@/lib/device/orientation';
+import { OrientationProvider, useIsLandscape, useLandscapeApp, useLandscapeLock } from '@/lib/device/orientation';
 import { AppModal } from '@/components/AppModal';
 
 function Probe() {
@@ -43,6 +43,11 @@ function Probe() {
 
 function Locked() {
   useLandscapeLock();
+  return null;
+}
+
+function Held() {
+  useLandscapeApp();
   return null;
 }
 
@@ -100,7 +105,7 @@ describe('useIsLandscape on the very first render', () => {
 });
 
 describe('useLandscapeLock', () => {
-  it('locks on the first render, keeps asking while the measured window is upright (#1378), and lets go on unmount', async () => {
+  it('locks on the first render, keeps asking while the measured window is upright (#1378), and lets go on unmount only in a browser', async () => {
     jest.useFakeTimers();
     const locks = jest.mocked(ScreenOrientation.lockAsync);
     locks.mockClear();
@@ -123,10 +128,17 @@ describe('useLandscapeLock', () => {
     await act(() => jest.advanceTimersByTime(3000));
     expect(locks.mock.calls.length).toBe(upright + 3);
 
-    expect(mockNative.release).not.toHaveBeenCalled();
     await view.unmount();
-    expect(ScreenOrientation.unlockAsync).toHaveBeenCalledTimes(1);
-    expect(mockNative.release).toHaveBeenCalledTimes(1);
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalledTimes(Platform.OS === 'web' ? 1 : 0);
     jest.useRealTimers();
+  });
+
+  it('holds the whole app in landscape from its first screen', async () => {
+    const locks = jest.mocked(ScreenOrientation.lockAsync);
+    locks.mockClear();
+    const view = await render(<Held />);
+    expect(locks).toHaveBeenCalledWith(ScreenOrientation.OrientationLock.LANDSCAPE);
+    await view.unmount();
+    expect(ScreenOrientation.unlockAsync).not.toHaveBeenCalled();
   });
 });
