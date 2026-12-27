@@ -4,10 +4,11 @@ import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
 import { cancelAnimation, Easing, ReduceMotion, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { CAMERA_MS } from "@/components/parts/camera";
-import { cameUp, standTable } from "@/components/rooms/flightPlan";
+import { cameUp, standTable } from "@/components/table/leftTable";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { event } from "@/lib/device/feedback";
 import { e2e } from "@/lib/e2eConfig";
+import { useOwnedValue } from "@/lib/motion";
 import { MATCH_BACK } from "@/lib/timeline/matchEnding";
 import { Motion } from "@/lib/theme";
 
@@ -17,6 +18,7 @@ export function useLookUp(ending: SharedValue<number>, inRoom: boolean): boolean
   const [left, setLeft] = useState<{ leave: () => void } | null>(null);
   useEffect(() => (still ? undefined : standTable((leave) => setLeft((now) => now ?? { leave }))), [still]);
 
+  const fades = useOwnedValue(0);
   const standsInRoom = useEffectEvent(() => inRoom);
   useLayoutEffect(() => {
     if (!left) return;
@@ -40,12 +42,20 @@ export function useLookUp(ending: SharedValue<number>, inRoom: boolean): boolean
       );
     };
     // The room is drawn once out of sight before anything moves; the board only has to fade.
-    const soon = standsInRoom() ? setTimeout(go, Motion.duration.tap) : setTimeout(up, CAMERA_MS.drawn);
+    const soon = standsInRoom() ? undefined : setTimeout(up, CAMERA_MS.drawn);
+    if (soon === undefined) {
+      fades.set(
+        withTiming(1, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }, (finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(go);
+        })
+      );
+    }
     return () => {
       clearTimeout(soon);
       // A table that goes by itself on the way is still left by the player.
       go();
     };
-  }, [ending, left]);
+  }, [ending, fades, left]);
   return left !== null;
 }

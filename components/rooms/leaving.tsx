@@ -5,12 +5,12 @@ import { absoluteBox } from "@/components/boxStyle";
 import type { Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { PAGE_MS } from "@/components/parts/camera";
-import { risenInto, standRoom, thingsBefore, type SeatPlaces } from "@/components/rooms/flightPlan";
+import { standRoom, thingsBefore, type SeatPlaces } from "@/components/rooms/flightPlan";
+import { cameUpInto, whenCameUp } from "@/components/table/leftTable";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { e2e } from "@/lib/e2eConfig";
 import { useOwnedValue } from "@/lib/motion";
-import { useInFront } from "@/lib/useInFront";
 import { Motion } from "@/lib/theme";
 import { along, eased, mix } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
@@ -49,7 +49,7 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
   const left = useDerivedValue(() => Math.max(gone.get(), 1 - along(clock.get(), TAKES.written, TAKES.over)));
   const [things] = useState(() => new Map<string, Box>());
   const inFront = useInFront();
-  const [empty] = useState(() => stands && !reduceMotion && risenInto());
+  const [empty] = useState(() => stands && !reduceMotion && cameUpInto());
   const shown = useOwnedValue(empty ? 0 : 1);
   useEffect(() => {
     if (inFront && shown.get() < 1) shown.set(withTiming(1, { duration: Motion.duration.shift, reduceMotion: ReduceMotion.Never }));
@@ -57,7 +57,6 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
   const front = useRef(inFront);
   useEffect(() => void (front.current = inFront), [inFront]);
   const [going, setGoing] = useState(false);
-  const inFront = useInFront();
   const [was, setWas] = useState(inFront);
   // A table laid over the room uncovers this same room when it is left.
   if (was !== inFront) {
@@ -68,6 +67,7 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
     if (inFront) gone.set(0);
   }, [gone, inFront]);
   const brings = stands && lying && !reduceMotion;
+  useEffect(() => (brings ? whenCameUp(() => shown.set(0)) : undefined), [brings, shown]);
   useEffect(() => {
     if (!brings) return;
     return standRoom({
@@ -75,7 +75,6 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
       seats: () => seats.current,
       things: () => things,
       inFront: () => front.current,
-      hide: () => shown.set(0),
       leave(then) {
         setGoing(true);
         gone.set(withTiming(1, { duration: Motion.duration.tap }));
@@ -83,7 +82,7 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
         then();
       },
     });
-  }, [brings, gone, mode, shown, things]);
+  }, [brings, gone, mode, things]);
   const value = useMemo(() => ({ gone, left, moved, before, shown, things, stand: (now: SeatPlaces) => void (seats.current = now) }), [before, gone, left, moved, shown, things]);
   return (
     <LeavingContext.Provider value={value}>

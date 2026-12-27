@@ -76,7 +76,7 @@ import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
 import { useLookUp } from "@/components/table/lookUp";
-import { LeavingRoom, useArrival, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
+import { LeavingRoom, useArrival, useStanding, useTableLit, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
@@ -656,24 +656,28 @@ export function GameTable({
   const pillAnchor = pillNeed ? pillOpen({ ...scoreAtRest, rows: pillRows, fit: liveFit }, layout.standings.right, pillNeed) : scoreAtRest;
 
   const arrival = useArrival();
-  const rise = useTableRise(arrival, H);
-  const carried = useTableRise(arrival, H);
+  const lit = useTableLit(arrival);
   const standing = useStanding(arrival);
   const comings = useMemo(() => {
     if (!arrival) return null;
     const { clock, seats: places } = arrival;
     return players.map((_, seat) => {
       const from = places[seat];
-      return from && seat !== viewerSeat ? { clock, order: seat, from } : undefined;
+      const sits = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);
+      return from && sits ? { clock, sits, from } : undefined;
     });
-  }, [arrival, players, viewerSeat]);
-  /** Nobody who sits here was seen in the room the table comes out of, so all that is on it comes up with it. */
+  }, [arrival, opponents, players]);
+  /** Nobody who sits here was seen in the room that lies down into the table, so all that is on it comes with its light. */
   const bare = comings !== null && !comings.some(Boolean);
+  // The room stays until it lies down into the next match's table.
+  const [roomUp, setRoomUp] = useState(false);
+  if (matchOnTable && !roomUp) setRoomUp(true);
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
     layout,
     seating,
     fresh: dealFresh,
+    arrives: roomUp,
     reduceMotion,
   });
   // What the table shows, and what Gioca follows; `canPass` and the clock keep the true turn.
@@ -883,9 +887,6 @@ export function GameTable({
   useEffect(() => {
     if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H }, boardUnit, density);
   }, [nearlyOver, mode, locale, W, H, boardUnit, density]);
-  // The room stays until the camera is back down on the next match's table.
-  const [roomUp, setRoomUp] = useState(false);
-  if (matchOnTable && !roomUp) setRoomUp(true);
   useAnimatedReaction(
     () => matchEnding.clock.value === ROUND_IDLE,
     (down, was) => {
@@ -893,9 +894,6 @@ export function GameTable({
     }
   );
   const leaving = useLookUp(matchEnding.clock, matchOnTable);
-  const sinks = roomUp || leaving;
-  const clothSinking = useTableSinking(matchEnding.clock, H);
-  const tableSinking = useTableSinking(matchEnding.clock, H);
   const effects = useRef<ParticleEmitter>(null);
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
@@ -1175,7 +1173,7 @@ export function GameTable({
         if (!from || (seat !== viewerSeat && !place)) return [];
         const at = place && layout.seats[place];
         const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : { x: W / 2, y: H + from.w, w: from.w };
-        return [{ name: p.name, look: looks[seat], from, to, order: comings?.[seat]?.order ?? 0 }];
+        return [{ name: p.name, look: looks[seat], from, to, sits: place ?? "bottom" }];
       });
 
   // A key or a card that held focus is withdrawn by the move it made; the next thing to act on takes it.
@@ -1189,7 +1187,7 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} rise={arrival && !sinks ? rise : clothSinking}>
+          <TablePicture rim={layout.rim}>
             <TurnLight places={layout.turnLight} on={lightOn} lasts={lasts} />
           </TablePicture>
           <ClothDark dark={clothDark} />
@@ -1202,7 +1200,7 @@ export function GameTable({
         </Animated.View>
       </Animated.View>
 
-      {arrival && <LeavingRoom arrival={arrival} height={H} portraits={leavers} over={bare} />}
+      {arrival && <LeavingRoom arrival={arrival} rim={layout.rim} portraits={leavers} />}
 
       <Animated.View testID="game-layer" style={[styles.game, { bottom: dockH, right: side }, clipOverflow, TABLE_Z]}>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
@@ -1258,7 +1256,7 @@ export function GameTable({
               away={matchOnTable}
             />
             )}
-            {roomUp && <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />}
+            {roomUp && <MatchRoom mode={mode} rim={layout.rim} ending={matchEnding.clock} />}
           </Animated.View>
         )}
 
@@ -1414,8 +1412,7 @@ export function GameTable({
             TABLE_Z,
             layout.tableBox,
             greyStyle,
-            { transformOrigin: `${W / 2 - layout.tableBox.left}px ${H / 2 - layout.tableBox.top}px` },
-            bare && !sinks ? carried : tableSinking,
+            bare && lit,
           ]}
         >
           <A11yVeil veil={behindVeil}>
@@ -1492,6 +1489,7 @@ export function GameTable({
                     scale={scale}
                     clock={deal.clock}
                     startMs={deal.startMs}
+                    after={arrival?.clock}
                     endMs={deal.endMs}
                     onStarted={dealCue}
                     onLanded={deal.onLanded}
@@ -1636,7 +1634,7 @@ export function GameTable({
 
         {leaving && !matchOnTable && (
           <View {...a11yHidden()} style={styles.lookingUp}>
-            <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />
+            <MatchRoom mode={mode} rim={layout.rim} ending={matchEnding.clock} />
           </View>
         )}
 

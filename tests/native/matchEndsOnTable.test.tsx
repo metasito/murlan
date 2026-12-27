@@ -125,13 +125,8 @@ const pressable = (testID: string) => {
   const button = screen.queryByTestId(testID, HIDDEN);
   return button !== null && button.props.accessibilityState?.disabled !== true;
 };
-/** How far down over the table the match's room has come, as a share of the window: 0 once it stands. */
-const roomAbove = () => {
-  const { transform } = getAnimatedStyle(screen.getByTestId('match-room', HIDDEN)) as { transform: { translateY?: number }[] };
-  return -transform[0].translateY! / METRICS.frame.height;
-};
-/** Grown from anywhere but its foot, the room above the window leaves a strip of itself along the top of the table. */
-const growsFromItsFoot = () => expect(StyleSheet.flatten(screen.getByTestId('match-room', HIDDEN).props.style)).toMatchObject({ transformOrigin: '50% 100%' });
+/** How much of the table is hidden by its room's wall: none before that begins to stand up, all once it is a room. */
+const wallSeen = () => (getAnimatedStyle(screen.getByTestId('wall', HIDDEN)) as { opacity: number }).opacity;
 const tap = () => touch(screen.getByTestId('pile-area', HIDDEN));
 
 beforeEach(() => {
@@ -151,8 +146,7 @@ describe.each<[Screen, string]>([
   it('stays on the table and settles on the board with the winner and both actions', async () => {
     const view = await mount(where);
     await advance(closing - 100);
-    expect(roomAbove()).toBeGreaterThan(1);
-    growsFromItsFoot();
+    expect(wallSeen()).toBe(0);
     expect(pressable(againID)).toBe(false);
 
     await advance(settled);
@@ -162,7 +156,7 @@ describe.each<[Screen, string]>([
     expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent('2nd place');
     const totals = screen.getAllByTestId('match-row', HIDDEN).map((row) => Number(within(row).getAllByText(/^\d+$/, HIDDEN).at(-1)!.props.children));
     expect(totals).toEqual(where === 'online' ? [22, 12, 6, 3] : [23, 12, 8, 3]);
-    expect(roomAbove()).toBeCloseTo(0);
+    expect(wallSeen()).toBe(1);
     expect(screen.getByTestId('score-pill', HIDDEN).props.accessibilityState.disabled).toBe(true);
     expect(pressable('btn-home')).toBe(true);
     expect(pressable(againID)).toBe(true);
@@ -176,7 +170,7 @@ describe.each<[Screen, string]>([
     await tap();
     await advance(16);
     expect(pressable(againID)).toBe(true);
-    expect(roomAbove()).toBeCloseTo(0);
+    expect(wallSeen()).toBe(1);
     await view.unmount();
   });
 
@@ -222,16 +216,14 @@ describe('New match on the board', () => {
     await view.unmount();
   });
 
-  it('brings the table back up from under the board, on a style that never leaves it', async () => {
+  it('lies the room down into the next match\'s table, and deals onto it only then', async () => {
     const view = await mount('offline');
-    const table = () => getAnimatedStyle(screen.getByTestId('game-table', HIDDEN)).transform as unknown as Record<string, unknown>[];
-    expect(table()).toEqual([{ translateY: 0 }]);
     await advance(settled + 100);
-    expect(table()).not.toEqual([{ translateY: 0 }]);
+    expect(wallSeen()).toBe(1);
     await fireEvent.press(screen.getByTestId('btn-new-match', HIDDEN));
-    expect(table()).not.toEqual([{ translateY: 0 }]);
-    await advance(MATCH_BACK.ms + 100);
-    expect(table()).toEqual([{ translateY: 0 }]);
+    await advance(64);
+    expect(wallSeen()).toBe(1);
+    await advance(MATCH_BACK.ms);
     expect(screen.queryByTestId('match-room', HIDDEN)).toBeNull();
     await view.unmount();
   });

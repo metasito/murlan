@@ -51,7 +51,7 @@ export function dealFlight(leg: DealLeg, clockMs: number) {
 }
 
 /** The pack the round is dealt from, in ms before the first card leaves it, how much nearer it falls from, and how high it stands, in its own heights. */
-const PACK = { falls: 180, near: 0.22, seen: 70, tall: 0.13 };
+const PACK = { falls: 140, near: 0.5, seen: 60, tall: 0.13 };
 
 /** The pack at `clockMs`: it falls on the cloth before `startMs`, or while the first cards leave a table that never waited, and goes with the last. */
 export function packPose(clockMs: number, startMs: number, lastLeavesMs: number): { opacity: number; scale: number; tall: number } {

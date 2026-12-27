@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import { act, render } from "@testing-library/react-native";
 import { useEffect } from "react";
 import { useSharedValue, type SharedValue } from "react-native-reanimated";
-import { fromTable } from "@/components/rooms/flightPlan";
+import { fromTable } from "@/components/table/leftTable";
 import { useLookUp } from "@/components/table/lookUp";
 import { MATCH_BACK, matchRoom } from "@/lib/timeline/matchEnding";
 

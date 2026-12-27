@@ -34,7 +34,8 @@ import {
   ReactionPanel,
   ReactionTrigger,
 } from "@/components/ReactionLayer";
-import { fromTable, riseInto } from "@/components/rooms/flightPlan";
+import { riseInto } from "@/components/rooms/flightPlan";
+import { fromTable } from "@/components/table/leftTable";
 import { MenuButton } from "@/components/MenuButton";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { RoomModeProvider } from "@/components/roomMode";
