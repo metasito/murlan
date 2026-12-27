@@ -43,7 +43,7 @@ almost never run the suite (§3.1).
 ## 2. Ranked causes (FLAKE and INFRA), with root cause and durable fix
 
 ### 2.1 Secret scan scans every branch in the repo, not the change. INFRA, 10 jobs (6 PR runs, 1 main schedule, 1 hidden rerun, ...)
-- Findings: `generic-api-key` on `docs/research/2026-11-02-latest-stable/postgres.md:195` (prose containing "OAuth",
+- Findings: `generic-api-key` on the since-deleted postgres survey (prose containing "OAuth",
   commit 085fcb5b) and on `tests/helpers/instance.ts:86` (`password: "password123"` in a test helper, commit 2a6cd65a).
   Both are false positives.
 - **Root cause (verified):** `.github/workflows/ci.yml:162-164` checks out with `fetch-depth: 0`. For a PR, actions/checkout
@@ -168,7 +168,7 @@ almost never run the suite (§3.1).
 
    These are REAL by the rules, but each costs a CI round trip that a local pre-push generator would avoid.
 4. **Meta-tests over prose and research directories.** `docs/research/**/*.ts` is typechecked and scanned
-   (#1949 TS2345 in `docs/research/2026-11-02-latest-stable/valkey/entry-sizes.ts`, and #1899's "every top-level
+   (#1949 TS2345 in the since-deleted valkey entry-sizes script, and #1899's "every top-level
    directory with TypeScript is scanned"). Research reproductions pay app-grade gates.
 5. **17 browser shards, each with its own `docker pull` plus dev-stack boot,** multiply per-job infra exposure 17x
    (§2.3). Shared services (job `services:`) or fewer, longer shards cut it.

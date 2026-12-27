@@ -15,6 +15,9 @@ row is the condition that should send you to that file, not just its subject.
 | [`DISCONNECT-POLICY.md`](DISCONNECT-POLICY.md) | You're touching reconnect, seat vacancy or timeout behaviour — the owner-decided policy, clause by clause. |
 | [`LOCALE-GLOSSARY.md`](LOCALE-GLOSSARY.md) | You're writing or reviewing copy in Italian or Albanian — the one word per term in each language, its source, and the voice. |
 | [`FEEL-BAR.md`](FEEL-BAR.md) | You're judging whether a moment (a play, a win, a reconnect) feels good enough to ship — the bar it's judged against. |
+| [`CARD-ART.md`](CARD-ART.md) | You're rendering or changing card art — sources, bake, licences. |
+| [`MUSIC.md`](MUSIC.md) | You're changing the music — sources, licences, the native encode. |
+| [`SOUNDS.md`](SOUNDS.md) | You're changing sound effects — sources and licences. |
 
 ## Operating the repo
 
@@ -40,7 +43,7 @@ row is the condition that should send you to that file, not just its subject.
 | [`ARCHITECTURE-ONLINE.md`](ARCHITECTURE-ONLINE.md) | You're changing sockets, table ownership, disconnects or what is stored. |
 | [`WEB-PERF.md`](WEB-PERF.md) | You're chasing a frame-rate or jank complaint on the web build, where no first-party profiler exists. |
 | [`research/2026-09-25-ci-speed.md`](research/2026-09-25-ci-speed.md) | CI got slower, or you're changing how the browser suite is split — where the time went, per job, step and spec, and what each fix bought. |
-| [`research/2026-11-02-latest-stable/REPORT.md`](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency, or adopting one of their features: the version table, the per-product feature surveys, and ADR-0015's evidence. Delete it when the tickets it lists have landed. |
+| [`research/2026-11-02-latest-stable/REPORT.md`](research/2026-11-02-latest-stable/REPORT.md) | You're bumping a runtime, a service or a dependency, or adopting one of their features: ADR-0015's evidence, kept with `postgres-19.md` beside it; the surveys and raw bench data were deleted once the tickets landed. |
 | [`BUNDLE.md`](BUNDLE.md) | You're adding a dependency or asset and want to know what it costs the bundle. |
 | [`BETA-PLAYTEST.md`](BETA-PLAYTEST.md) | You're running the beta playtest script with real devices and real people. |
 | [`PRIVACY.md`](PRIVACY.md) | You're changing what data the app collects or how it's disclosed to a player — it is served as `/privacy`. |

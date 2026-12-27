@@ -5,6 +5,7 @@
     "owner": "rotonmeta",
     "version": "1.0.0",
     "orientation": "landscape",
+    "assetBundlePatterns": ["assets/images/**", "assets/sounds/**", "assets/music/**", "assets/fonts/SpecialGothic_*.ttf", "assets/fonts/*.subset.ttf"],
     "icon": "./assets/images/icon.png",
     "scheme": "murlan",
     "userInterfaceStyle": "dark",

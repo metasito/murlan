@@ -213,7 +213,7 @@ export const PIP_LAYOUTS: Record<string, PipSpot[]> = {
   ],
 };
 
-/** The ranks whose middle is a picture (assets/images/cards/README.md), beside the jokers. */
+/** The ranks whose middle is a picture (docs/CARD-ART.md), beside the jokers. */
 export const PICTURE_RANKS = new Set(["J", "Q", "K", "A"]);
 
 /** Where a picture stands, as shares of the card: clear of the index, in the proportions scripts/art/cards/crowned.py frames it in. */

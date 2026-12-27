@@ -177,6 +177,12 @@ function renderMarkdown({ assets, deps }) {
       "which `tests/tooling/assetBarrels.test.ts` pins."
   );
   lines.push(
+    "- `assets/fonts/SpecialGothic.variable.ttf` and its licence are bake inputs, " +
+      "not shipped media: `app.json`'s asset bundle patterns name only the built " +
+      "`SpecialGothic_*.ttf` faces and `*.subset.ttf`, so the source font above " +
+      "does not reach a device. `tests/tooling/repoLayout.test.ts` pins that."
+  );
+  lines.push(
     "- `assets/images/icon.png` is the largest image: the App Store marketing icon " +
       "is pinned at 1024 px. `assets/images/splash-icon.png` is 512 px, because " +
       "`expo-splash-screen` draws it at a fixed 100 pt; " +

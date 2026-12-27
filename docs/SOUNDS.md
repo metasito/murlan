@@ -9,7 +9,7 @@ from synthesis of our own; nothing here comes from a generator service.
 ## Licence and sources
 
 **CC0 1.0 (public domain dedication), every source in this table.** The plucked strings, muted trumpet, tuba and bass of `combo`, `climb`, the
-`run`s and `royal`, and the whole of `match_won`, are the band of the music: its sources and licences are in `assets/music/README.md`. No attribution is required; it is given because the work
+`run`s and `royal`, and the whole of `match_won`, are the band of the music: its sources and licences are in `docs/MUSIC.md`. No attribution is required; it is given because the work
 deserves it.
 
 | Source | Used for | Where |

@@ -11,6 +11,25 @@ other two are translations of it. The game itself is Albanian in origin. The sta
 - **Before changing or arguing about a game rule** — `docs/GAME-RULES.md`: the specification
   the engine implements.
 
+## Repository layout
+
+Runtime, tooling, tests, docs and agent files are kept apart, and only runtime ships
+(the Docker and EAS builds are allowlists; `tests/tooling/repoLayout.test.ts` holds
+the separation):
+
+| Folder | Holds |
+|---|---|
+| `app/`, `components/`, `context/`, `lib/`, `locales/` | The client runtime |
+| `shared/` | What client and server both parse: protocol, schemas, database tables |
+| `server/` | The Express + Socket.io server runtime |
+| `assets/`, `public/` | Shipped media only — no docs; the one named exception is the variable source font and its licence in `assets/fonts/`, bake inputs the bundle patterns exclude |
+| `modules/`, `plugins/`, `patches/` | Native module, Expo plugins, patch-package patches (build inputs) |
+| `tools/`, `scripts/` | Tooling and harness: CI, loop, audit, bake/build/dev/ops scripts. Never in the runtime bundle; only the named build inputs (postinstall, Metro helpers, server assembly) enter a build context |
+| `tests/` | Every suite. Never shipped |
+| `docs/` | Canonical docs: product, game, architecture, ADR, legal. Index: `docs/README.md` |
+| `.claude/`, `CLAUDE.md`, `AGENTS.md` | Agent entry points and harness config. Never shipped |
+| `deploy/` | The host contract the server reads at runtime |
+
 ## Running it locally
 
 ```sh
@@ -23,7 +42,7 @@ EXPO_PUBLIC_DOMAIN=<host:port> npm run expo:dev   # Expo dev server, over a tunn
 plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still
 lacks. The rules and review agents come with the clone. A Claude Code session names anything missing
 when it starts. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
-needs what `assets/images/cards/README.md` lists.
+needs what `docs/CARD-ART.md` lists.
 
 Needs `DATABASE_URL`, `REDIS_URL` and `SESSION_SECRET` in the environment — the server fails fast on boot
 without them. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
