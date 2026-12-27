@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { AppState, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
-import { DialogCard, dialogBackdrop } from "@/components/DialogCard";
+import { DialogCard, DialogRow, dialogBackdrop } from "@/components/DialogCard";
 import { PagedRow } from "@/components/PagedRow";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { FIGURE_APART, FigurePlace, figureTall, figureWidth, lineOf, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
@@ -468,13 +468,13 @@ export function FriendsScreen() {
       <AppModal visible={showBlocked && blocked.length > 0} onRequestClose={() => setShowBlocked(false)} onBackdropPress={() => setShowBlocked(false)} accessibilityLabel={t("friends.sectionBlocked")}>
         <View style={dialogBackdrop} pointerEvents="box-none">
           <DialogCard title={t("friends.sectionBlocked")} close={{ label: t("common.close"), onPress: () => setShowBlocked(false) }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.places}>
+            <DialogRow contentStyle={styles.places}>
               {blocked.map((b) => (
                 <FriendFigure key={b.id} name={b.username} w={blockedW} away>
                   <FrameKey tone="dark" label={t("friends.unblockA11yLabel", { username: b.username })} words={t("friends.unblock")} onPress={() => unblockMutation.mutate(b.id)} />
                 </FriendFigure>
               ))}
-            </ScrollView>
+            </DialogRow>
           </DialogCard>
         </View>
         <ModalBanner />

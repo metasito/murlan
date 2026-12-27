@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useState, type ReactNode } from "rea
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { InsideFades, SLAB_FADE_H } from "@/components/BackdropFade";
 import { CARD_H, CARD_W, FIELD_SCALE } from "@/components/cardFaceModel";
 import { CardView, HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { figuresAt } from "@/components/parts/figureModel";
@@ -19,6 +20,7 @@ import type { TakenBy } from "@/components/table/trick";
 import { TablePicture, TurnLight } from "@/components/table/tablePicture";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
+import { useMoreBelow } from "@/components/useMoreBelow";
 import { TutorialCard } from "@/components/TutorialCard";
 import { LEFT, LessonPile, type Felt } from "@/components/tutorial/LessonPile";
 import { stageLayout, type Held, type StageLayout } from "@/components/tutorial/stageLayout";
@@ -118,15 +120,19 @@ function Words({ said, landing, layout: { words, k } }: { said: Said; landing: S
   useLayoutEffect(() => asked.set(landing.get().seq), [asked, landing]);
   const shown = useAnimatedStyle(() => ({ opacity: !waits || (asked.get() >= 0 && landing.get().seq > asked.get()) ? 1 : 0 }));
   const answer = said.tone !== "asks";
+  const { hasPast, hasMore, scroller } = useMoreBelow(SLAB_FADE_H);
   const size = WORDS * Math.max(1, k);
   return (
     <Animated.View pointerEvents="box-none" style={[styles.at, styles.words, { left: words.x, width: words.w, bottom: words.bottom }, shown]}>
       <Slab k={k} style={[styles.plate, { gap: Spacing.sm * k, paddingHorizontal: Spacing.md * k, paddingVertical: Spacing.xs * k }]}>
         {said.tone === "right" && <Mark of="done" />}
         {said.tone === "wrong" && <Mark of="failed" />}
-        <ScrollView testID={answer ? "tutorial-answer" : "tutorial-asks"} style={[styles.lines, { maxHeight: words.most }]} {...a11yHidden()}>
-          <Text textBreakStrategy="balanced" style={[styles.said, evenLines, { fontSize: size, lineHeight: size * LEADING }]}>{said.text}</Text>
-        </ScrollView>
+        <View style={[styles.lines, { maxHeight: words.most }]} {...a11yHidden()}>
+          <ScrollView testID={answer ? "tutorial-answer" : "tutorial-asks"} {...scroller}>
+            <Text textBreakStrategy="balanced" style={[styles.said, evenLines, { fontSize: size, lineHeight: size * LEADING }]}>{said.text}</Text>
+          </ScrollView>
+          <InsideFades hasPast={hasPast} hasMore={hasMore} />
+        </View>
       </Slab>
     </Animated.View>
   );

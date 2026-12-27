@@ -90,6 +90,19 @@ export function DialogBody({ children }: { children: ReactNode }) {
   );
 }
 
+/** People in a dialog, side by side: they scroll where there are more than its width takes. */
+export function DialogRow({ style, contentStyle, children }: { style?: StyleProp<ViewStyle>; contentStyle: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { hasMore, hasPast, scroller } = useMoreBelow(SLAB_FADE_H, { sideways: true });
+  return (
+    <View style={style}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={contentStyle} {...scroller}>
+        {children}
+      </ScrollView>
+      <InsideFades hasPast={hasPast} hasMore={hasMore} sideways />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: {
     width: "100%",

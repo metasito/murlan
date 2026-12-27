@@ -3,7 +3,7 @@
 import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { Linking, Platform } from 'react-native';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within, type screen } from '@testing-library/react-native';
 import { en as locale } from '@/locales/en';
 
 const mockConfig: { android?: { package?: string } } = {};
@@ -12,6 +12,7 @@ jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
 jest.mock('expo', () => ({ ...jest.requireActual<object>('expo'), reloadAppAsync: jest.fn(async () => {}) }));
 const reloadAppAsync = (require('expo') as { reloadAppAsync: jest.Mock }).reloadAppAsync;
 
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ErrorFallback } from '@/components/ErrorFallback';
 import { SessionReplacedNotice } from '@/components/SessionReplacedNotice';
 import { UpdateRequired } from '@/components/UpdateRequired';
@@ -122,11 +123,48 @@ describe('UpdateRequired', () => {
 
   it('on web reloads', async () => {
     setPlatform('web');
+    // Its figure is fetched by the browser's own means, which the runner has none of.
+    Object.assign(window, { Image: class { decode = async () => {}; } });
     const view = await render(<UpdateRequired />);
     await act(async () => {
       fireEvent.press(view.getByRole('button', { name: text('updateRequired.reload') }));
     });
     expect(reloadAppAsync).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+});
+
+/** Tells the scroller round `words` how high it is and how much is in it, and gives it back. */
+async function lays(words: ReturnType<typeof screen.getByText>, viewport: number, content: number) {
+  let scroller = words;
+  while (!scroller.props.onContentSizeChange) scroller = scroller.parent!;
+  await fireEvent(scroller, 'layout', { nativeEvent: { layout: { width: 300, height: viewport } } });
+  await fireEvent(scroller, 'contentSizeChange', 300, content);
+  return scroller;
+}
+
+describe('what does not fit says that it goes on', () => {
+  const MORE = { includeHiddenElements: true };
+
+  it('on a screen the player cannot continue past', async () => {
+    setPlatform('android', PKG);
+    await act(async () => {
+      requireUpdate();
+    });
+    const view = await render(<UpdateRequired />);
+    const body = view.getByText(text('updateRequired.bodyStore'));
+    await lays(body, 300, 300);
+    expect(view.queryByTestId('more-below', MORE)).toBeNull();
+    await lays(body, 300, 420);
+    expect(view.getByTestId('more-below', MORE)).toBeTruthy();
+    await view.unmount();
+  });
+
+  it('in a dialog, whose keys stay outside what scrolls', async () => {
+    const view = await render(<ConfirmDialog request={{ title: 'T', body: 'Long words', confirmLabel: 'Yes', cancelLabel: 'No', onConfirm: () => {} }} onClose={() => {}} />);
+    const scroller = await lays(view.getByText('Long words'), 100, 180);
+    expect(within(scroller).queryByRole('button', MORE)).toBeNull();
+    expect(view.getByTestId('more-below', MORE)).toBeTruthy();
     await view.unmount();
   });
 });
