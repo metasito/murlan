@@ -2,7 +2,7 @@ import React, { useEffect, useState, type ComponentProps, type ReactNode } from 
 import { StyleSheet, View } from "react-native";
 import { CardForm } from "@/components/CardForm";
 import { CardHeading, saidTall, Says, type Said } from "@/components/CardTold";
-import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, type CardPlace } from "@/components/cardPlace";
+import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, formFits, type CardPlace } from "@/components/cardPlace";
 import { OneCard } from "@/components/OneCard";
 import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
 import type { Mood } from "@/components/parts/Eyes";
@@ -40,14 +40,18 @@ export function AskCard({ place, title, tabs, name = "", mood, said, form }: { p
   const settled = useSettled(name);
   const onLeaf = place.leaf !== null && place.leaf.w >= SAYS_ON_LEAF && !place.strip;
   const over = !onLeaf && !place.strip && said;
+  const saidH = over ? saidTall(said.text, place.column.w) : 0;
+  // On the lowest phones the title gives its place to what is said rather than push the key out of sight.
+  const both = FORM.head + Spacing.sm + saidH;
+  const instead = over && !tabs && !formFits(form.rows ?? 3, place.column.h, both);
   const heading = tabs ? <><A11yHeading>{title}</A11yHeading>{tabs}</> : <CardHeading>{title}</CardHeading>;
   return (
     <OneCard place={place} name={settled} mood={mood} says={onLeaf && said ? <Says {...said} /> : undefined}>
       <CardForm
         {...form}
         place={place}
-        headH={over ? FORM.head + Spacing.sm + saidTall(said.text, place.column.w) : undefined}
-        head={over ? <View style={styles.headed}>{heading}<Says {...said} bare /></View> : heading}
+        headH={instead ? Math.max(FORM.head, saidH) : over ? both : undefined}
+        head={over ? <View style={styles.headed}>{instead ? <A11yHeading>{title}</A11yHeading> : heading}<Says {...said} bare /></View> : heading}
         title={said?.of ? <Says {...said} bare /> : <CardHeading small>{title}</CardHeading>}
       />
     </OneCard>

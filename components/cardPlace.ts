@@ -103,3 +103,6 @@ export function formRows(rows: number, h: number, head: number, foot: number): {
   const row = Math.min(ROW.most, Math.max(ROW.least, (h - head - foot - (rows + 1) * GAP.least) / rows));
   return { row, gap: Math.min(GAP.most, Math.max(GAP.least, (h - head - foot - rows * row) / (rows + 1))) };
 }
+
+/** Whether `rows` of a form and its key are whole in `h` under a head so tall. */
+export const formFits = (rows: number, h: number, head: number): boolean => head + FORM.foot + rows * ROW.least + (rows + 1) * GAP.least <= h;
