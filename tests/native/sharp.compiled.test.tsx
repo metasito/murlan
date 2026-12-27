@@ -15,25 +15,27 @@ function Drawn({ sharp }: { sharp: typeof SMALL }) {
   return <Text testID="drawn">{useBrought(sharp, SMALL).name}</Text>;
 }
 
+const NONE = window.Image;
 let decoded: Record<string, { come: () => void; fail: () => void }>;
 beforeEach(() => {
   decoded = {};
   jest.replaceProperty(Platform, "OS", "web");
   jest.spyOn(Asset, "fromModule").mockImplementation((picture) => ({ uri: String(picture) }) as Asset);
   Object.assign(window, {
-    innerWidth: 100,
-    innerHeight: 100,
+    innerWidth: 800,
+    innerHeight: 400,
     Image: class {
       src = "";
-      width = 1;
-      height = 1;
+      naturalWidth = 1;
+      naturalHeight = 1;
       decode = () => new Promise<void>((come, fail) => (decoded[this.src] = { come, fail }));
     },
   });
 });
 afterEach(() => {
   jest.restoreAllMocks();
-  for (const name of ["Image", "innerWidth", "innerHeight"]) Reflect.deleteProperty(window, name);
+  window.Image = NONE;
+  for (const own of ["innerWidth", "innerHeight"]) Reflect.deleteProperty(window, own);
 });
 
 test("the sharp copy is drawn once it has come, and at once from then on", async () => {

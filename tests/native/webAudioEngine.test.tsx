@@ -134,7 +134,11 @@ describe('the web audio engine', () => {
     engine.music('hand');
     await settle(3000);
     expect(started().every((n) => n.outputs[0] === playing)).toBe(true);
-    expect(gainAt(playing, ctx!.currentTime)).toBeCloseTo(1, 2);
+    // The menu deck's own trim, then the bus trim, then the -3 dB master.
+    expect(gainAt(playing, ctx!.currentTime)).toBeCloseTo(0.7, 2);
+    const master = playing.outputs[0].outputs[0].outputs[0];
+    expect(master.gain.value).toBeCloseTo(0.708, 3);
+    expect(master.outputs[0].kind).toBe('destination');
     arrive();
     await settle(100);
     expect(started().some((n) => n.outputs[0] !== playing)).toBe(true);

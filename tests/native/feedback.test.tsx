@@ -58,13 +58,28 @@ describe('feedback', () => {
     expect(gainAt(musicBus(), ctxAt(at) + STING_S + 0.4)).toBeCloseTo(1, 1);
   });
 
-  it("the music's trim keeps the slider's range under a fixed headroom", async () => {
+  it('both trims are the slider squared, each loop carries its own trim, and the buses sum through a -3 dB master', async () => {
     await freshMusic();
-    const trim = () => gainAt(musicBus().outputs[0], ctxTime(performance.now()) + 2);
+    const at = () => ctxTime(performance.now()) + 2;
+    const trim = () => gainAt(musicBus().outputs[0], at());
     setMusicVolume(1);
-    expect(trim()).toBeCloseTo(0.7, 2);
+    expect(trim()).toBeCloseTo(1, 2);
     setMusicVolume(0.5);
-    expect(trim()).toBeCloseTo(0.35, 2);
+    expect(trim()).toBeCloseTo(0.25, 2);
+    // The loops are mastered 4.5 LU apart; the deck trims differ by that much,
+    // so entering the table changes the arrangement, not the level.
+    expect(gainAt(loops().at(-1)!.outputs[0], at())).toBeCloseTo(0.7, 2);
+    backgroundMusic('hand');
+    await settle(1000);
+    expect(gainAt(loops().at(-1)!.outputs[0], at())).toBeCloseTo(1.175, 2);
+    const master = musicBus().outputs[0].outputs[0];
+    expect(master.gain.value).toBeCloseTo(0.708, 3);
+    expect(master.outputs[0].kind).toBe('destination');
+    setSoundVolume(0.5);
+    event([{ kind: 'select' }]);
+    await settle();
+    const voice = effects().at(-1)!;
+    expect(gainAt(voice.outputs[0].outputs[0].outputs[0], at())).toBeCloseTo(0.25, 2);
   });
 
   it('leaving the table mid-sting fades the sting out over 600 ms, and the menu and its sounds wait for nothing', async () => {
