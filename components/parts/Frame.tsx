@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { Gradient } from "@/components/parts/Gradient";
-import { drawnFrom, inTwo } from "@/lib/sharp";
+import { drawnFrom, inTwo, useDensity } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** Everything here in frame widths, from the frame's top left corner. */
@@ -64,39 +64,62 @@ const UNDER = 0.5;
 type Edge = "left" | "right" | "top" | "bottom";
 const WHOLE = [0, 1] as const;
 
-/** One stretch of the rim along one axis: where it lies, and which of the picture's pixels it shows. */
-const stretches = (long: number, px: number, k: number, first: boolean, last: boolean, [starts, ends]: readonly [number, number] = WHOLE) => {
+/** The widest frame the metal has a pixel for each of the screen's on. */
+export const frameMost = (density: number): number => METAL_PX.w / (METAL.w * density);
+
+/** Where along one axis a piece of the rim lies, and where the picture it is cut from does, at how many points a pixel. */
+interface Cut {
+  at: number;
+  long: number;
+  from: number;
+  k: number;
+  back?: boolean;
+}
+
+/**
+ * One side of the rim: its corners as they are, and its straight in as many lengths of the picture's own as leave each of
+ * its pixels no more than one of the screen's, every other one turned about so that the light runs on over the joint.
+ */
+function cuts(long: number, px: number, k: number, density: number, first: boolean, last: boolean, [starts, ends]: readonly [number, number] = WHOLE) {
   const corner = METAL_PX.corner * k;
   const [from, to] = [first ? corner : 0, last ? long - corner : long];
   const side = px - 2 * METAL_PX.corner;
-  return {
-    ends: [...(first ? [{ at: 0, long: corner, px: 0, of: METAL_PX.corner }] : []), ...(last ? [{ at: long - corner, long: corner, px: px - METAL_PX.corner, of: METAL_PX.corner }] : [])],
-    middle: { at: from - UNDER, long: to - from + 2 * UNDER, px: METAL_PX.corner + starts * side, of: (ends - starts) * side },
-  };
-};
+  const whole = (to - from) / (ends - starts);
+  const pairs = Math.max(0, Math.ceil((whole * density / side - 1) / 2 - 1e-6));
+  const each = whole / (2 * pairs + 1);
+  const corners: Cut[] = [...(first ? [{ at: 0, long: corner, from: 0, k }] : []), ...(last ? [{ at: long - corner, long: corner, from: long - px * k, k }] : [])];
+  const straight = Array.from({ length: 2 * pairs + 1 }, (_, i): Cut => {
+    const begins = from - starts * whole + i * each;
+    const [a, b] = [Math.max(from, begins), Math.min(to, begins + each)];
+    return { at: a - UNDER, long: b - a + 2 * UNDER, from: begins - (METAL_PX.corner * each) / side, k: each / side, back: i % 2 === 1 };
+  }).filter((cut) => cut.long > 2 * UNDER);
+  return { corners, straight };
+}
 
-/** The same metal round a box of any shape, as thick as on a frame `of` wide: its corners as they are, its sides drawn out. `open` is the side it has none on, and `part` which stretch of the sides that run into it this one draws, so that the light on two halves goes on from one to the other. */
+/** The same metal round a box of any shape, as thick as on a frame `of` wide. `open` is the side it has none on, and `part` which stretch of the sides that run into it this one draws, so that the light on two halves goes on from one to the other. */
 export function Rim({ w, h, of, open, part }: { w: number; h: number; of: number; open?: Edge; part?: readonly [number, number] }) {
+  const density = useDensity();
   const k = (METAL.w * of) / METAL_PX.w;
   const lies = open === "left" || open === "right";
   const out = (edge: Edge) => (open === edge ? 0 : -METAL.x * of);
-  const across = stretches(w + out("left") + out("right"), METAL_PX.w, k, open !== "left", open !== "right", lies ? part : undefined);
-  const down = stretches(h + out("top") + out("bottom"), METAL_PX.h, k, open !== "top", open !== "bottom", lies ? undefined : part);
+  const across = cuts(w + out("left") + out("right"), METAL_PX.w, k, density, open !== "left", open !== "right", lies ? part : undefined);
+  const down = cuts(h + out("top") + out("bottom"), METAL_PX.h, k, density, open !== "top", open !== "bottom", lies ? undefined : part);
   const pieces = [
-    ...across.ends.map((x) => [x, down.middle] as const),
-    ...down.ends.map((y) => [across.middle, y] as const),
-    ...across.ends.flatMap((x) => down.ends.map((y) => [x, y] as const)),
+    ...across.corners.flatMap((x) => down.straight.map((y) => [x, y] as const)),
+    ...down.corners.flatMap((y) => across.straight.map((x) => [x, y] as const)),
+    ...across.corners.flatMap((x) => down.corners.map((y) => [x, y] as const)),
   ];
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: -out("left"), top: -out("top") }}>
-      {pieces.map(([x, y]) => {
-        const [kx, ky] = [x.long / x.of, y.long / y.of];
-        return (
-          <View key={`${x.px}-${y.px}`} style={[styles.piece, { left: x.at, top: y.at, width: x.long, height: y.long }]}>
-            <Picture source={METAL_PICTURE()} w={METAL.w * of} style={{ position: "absolute", left: -x.px * kx, top: -y.px * ky, width: METAL_PX.w * kx, height: METAL_PX.h * ky }} />
-          </View>
-        );
-      })}
+      {pieces.map(([x, y], i) => (
+        <View key={i} style={[styles.piece, { left: x.at, top: y.at, width: x.long, height: y.long }]}>
+          <Picture
+            source={METAL_PICTURE()}
+            w={METAL.w * of}
+            style={{ position: "absolute", left: x.from - x.at, top: y.from - y.at, width: METAL_PX.w * x.k, height: METAL_PX.h * y.k, transform: [{ scaleX: x.back ? -1 : 1 }, { scaleY: y.back ? -1 : 1 }] }}
+          />
+        </View>
+      ))}
     </View>
   );
 }
@@ -107,18 +130,39 @@ export function alongRim(at: number, long: number, of: number): number {
   return (at - METAL.x * of - corner) / (long - 2 * METAL.x * of - 2 * corner);
 }
 
-/** What a frame's openings are drawn over their colour with, for a box of any shape. */
+/** The openings of the picture a frame has, in its widths: how far each lies in from the last, its corner, and how dark it is round it. */
+const OPENINGS = [
+  { inset: 0.057, corner: 0.1, dark: 0.51 },
+  { inset: 0.082, corner: 0.09, dark: 0.68 },
+  { inset: 0.085, corner: 0.083, dark: 0.7 },
+] as const;
+const OPENING_LINE = { w: 0.006, ink: "rgba(255,255,255,0.09)" };
+
+/** The same openings in a box of any shape and size, drawn and not a picture of them. */
 export function Depth({ w, h }: { w: number; h: number }) {
-  return <Picture source={DEPTH_PICTURE()} style={[styles.depth, { width: w, height: h }]} />;
+  return (
+    <View style={[styles.openings, { width: w, height: h }]}>
+      {OPENINGS.reduceRight<ReactNode>(
+        (within, { inset, corner, dark }) => (
+          <View style={{ position: "absolute", left: inset * w, right: inset * w, top: inset * w, bottom: inset * w, borderRadius: corner * w, overflow: "hidden", boxShadow: `0px 0px 0px ${OPENING_LINE.w * w}px ${OPENING_LINE.ink}, 0px 0px 0px ${w}px rgba(0,0,0,${dark})` }}>{within}</View>
+        ),
+        null
+      )}
+    </View>
+  );
 }
 
-/** The shadow under a box of any shape, as far out as under a frame `of` wide. */
-export function Shade({ w, h, of }: { w: number; h: number; of: number }) {
-  const [x, y] = [-SHADE.x * of, -SHADE.y * of];
-  return <Picture source={SHADE_PICTURE()} style={[styles.shade, { position: "absolute", left: -x, top: -y, width: w + (SHADE.w - 1) * of, height: h + (SHADE.h - FRAME_TALL) * of }]} />;
+/** The shadow in that picture, in frame widths: how much narrower than its box, how far off, and how soft. */
+const CAST = { in: 0.044, x: 0.03, y: 0.069, blur: 0.206 };
+
+/** The same shadow under a box of any shape. */
+export function Shade({ of }: { of: number }) {
+  return <View style={[styles.cast, { left: CAST.in * of, right: CAST.in * of, borderRadius: CORNER * of, boxShadow: `${CAST.x * of}px ${CAST.y * of}px ${CAST.blur * of}px rgba(0,0,0,${SHADE_OPACITY})` }]} />;
 }
 
 const styles = StyleSheet.create({
+  openings: { position: "absolute", left: 0, top: 0, opacity: DEPTH_OPACITY, overflow: "hidden" },
+  cast: { position: "absolute", top: 0, bottom: 0 },
   piece: { position: "absolute", overflow: "hidden" },
   shade: { opacity: SHADE_OPACITY },
   depth: { position: "absolute", left: 0, top: 0, opacity: DEPTH_OPACITY },

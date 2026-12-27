@@ -109,7 +109,6 @@ export const shutCard = ({ x, y, leaf }: CardPlace) => (leaf ? { x, y, ...leaf, 
 /** How far the leaf's window reaches before the metal that goes with the other half. */
 export const leafWindow = (leaf: { w: number; h: number }, along: "x" | "y") => (along === "x" ? leaf.w - METAL * leaf.w : leaf.h - METAL * Math.min(leaf.w, leaf.h / LEAF_TALL));
 
-
 /** How tall, in whole points, `rows` of a form are and what is between them, where `head` and `foot` stand over and under them. */
 export function formRows(rows: number, h: number, head: number, foot: number): { row: number; gap: number } {
   const row = Math.min(ROW.most, Math.max(ROW.least, Math.floor((h - head - foot - (rows + 1) * GAP.least) / rows)));

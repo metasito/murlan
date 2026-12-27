@@ -69,7 +69,6 @@ export function MenuFrame({ children, header, aside: thing, open = false, card, 
   const beside = lying && !!aside;
   const offline = useOfflineBanner();
 
-
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
   const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
     <ScrollView

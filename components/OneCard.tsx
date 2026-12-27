@@ -1,5 +1,5 @@
 import React, { type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { useNamePlace } from "@/components/bannerPlace";
 import { leafWindow, type CardPlace } from "@/components/cardPlace";
@@ -7,12 +7,13 @@ import { OfflineLine, useDeviceOffline } from "@/components/OfflineBanner";
 import { useOpening } from "@/components/PageRoom";
 import type { Mood } from "@/components/parts/Eyes";
 import type { Figure } from "@/components/parts/figureModel";
-import { alongRim, Depth, FRAME_TALL, FRAME_WINDOW, Rim, Shade } from "@/components/parts/Frame";
+import { alongRim, Depth, FRAME_TALL, frameMost, FRAME_WINDOW, Rim, Shade } from "@/components/parts/Frame";
 import { Gradient } from "@/components/parts/Gradient";
 import { Portrait } from "@/components/parts/Portrait";
 import { useRoomMode } from "@/components/roomMode";
 import { along } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
+import { useDensity } from "@/lib/sharp";
 import { useInFront } from "@/lib/useInFront";
 import { CardInside, Colors, FigureMedals, Radius, Spacing } from "@/lib/theme";
 
@@ -33,13 +34,21 @@ const PAST = 160;
 /** How far open the card is when its words begin to show, and how far they come. */
 const WORDS = { from: 0.45, by: 18 };
 
-/** What is written on the card: it comes as its half has come out. */
-function Written({ open, children }: { open: SharedValue<number>; children: ReactNode }) {
+/** What is written on the card: it comes as its half has come out, and never past that half's edge: `room` slides with it, and what is in there against it. */
+function Written({ open, toGo, sideways, room, within, children }: { open: SharedValue<number>; toGo: SharedValue<number>; sideways: boolean; room: ViewStyle; within: ViewStyle; children: ReactNode }) {
   const shown = useAnimatedStyle(() => {
     const seen = along(open.get(), WORDS.from, 1);
     return { opacity: seen, transform: [{ translateX: (seen - 1) * WORDS.by }] };
   });
-  return <Animated.View style={[styles.fill, shown]}>{children}</Animated.View>;
+  const edge = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: -toGo.get() }] : [{ translateY: -toGo.get() }] }));
+  const stays = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: toGo.get() }] : [{ translateY: toGo.get() }] }));
+  return (
+    <Animated.View pointerEvents="box-none" style={[styles.clip, room, edge]}>
+      <Animated.View pointerEvents="box-none" style={[styles.written, within, stays]}>
+        <Animated.View style={[styles.fill, shown]}>{children}</Animated.View>
+      </Animated.View>
+    </Animated.View>
+  );
 }
 
 /**
@@ -51,7 +60,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
   const open = useOpening();
   const offline = useDeviceOffline();
   // Beside the card there is no title row to say it in.
-  const says = told ?? (place.beside && offline ? <View style={styles.offline}><OfflineLine /></View> : undefined);
+  const cut = place.beside && offline && <View style={styles.offline}><OfflineLine /></View>;
   const mode = useRoomMode();
   const inFront = useInFront();
   const givesWay = useNamePlace(inFront && place.notice !== null, place.notice ?? NOWHERE);
@@ -60,7 +69,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
   const wide = sideways ? h : w;
   const shut = leaf ? (sideways ? leaf.w : leaf.h) : long;
   const seam = leaf ? leafWindow(leaf, place.along) : 0;
-  const of = leaf ? Math.min(leaf.w, leaf.h / FRAME_TALL) : Math.min(w, h / FRAME_TALL);
+  const of = Math.min(leaf?.w ?? w, (leaf?.h ?? h) / FRAME_TALL, frameMost(useDensity()));
   const tuck = leaf ? TUCK : 0;
   const toGo = useDerivedValue(() => (1 - open.get()) * (long - shut));
   const slides = useAnimatedStyle(() => ({ transform: sideways ? [{ translateX: -toGo.get() }] : [{ translateY: -toGo.get() }] }));
@@ -73,7 +82,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
   return (
     <View testID="one-card" pointerEvents="box-none" style={{ width: w, height: h }}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.fromCorner, shaded]}>
-        <Shade w={w} h={h} of={of} />
+        <Shade of={of} />
       </Animated.View>
       <View pointerEvents="none" style={[styles.clip, outside]}>
         <Animated.View style={[styles.half, inside, sideways ? { width: long - seam + tuck, height: wide } : { width: wide, height: long - seam + tuck }, slides]}>
@@ -102,14 +111,14 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
                 )}
               />
             </Animated.View>
-            {says && <View style={[styles.spoken, { left: of * FRAME_WINDOW.inset + Spacing.slim, right: (sideways ? 0 : of * FRAME_WINDOW.inset) + Spacing.slim, bottom: (sideways ? of * FRAME_WINDOW.inset : 0) + Spacing.slim }]}>{says}</View>}
+            {(told || cut) && <View style={[styles.spoken, { left: of * FRAME_WINDOW.inset + Spacing.slim, right: (sideways ? 0 : of * FRAME_WINDOW.inset) + Spacing.slim, bottom: (sideways ? of * FRAME_WINDOW.inset : 0) + Spacing.slim }]}>{cut}{told}</View>}
           </View>
           <Rim w={sideways ? seam : wide} h={sideways ? wide : seam} of={of} open={sideways ? "right" : "bottom"} part={[0, alongRim(seam, long, of)]} />
         </View>
       )}
-      <View pointerEvents="box-none" style={{ position: "absolute", left: column.x, top: column.y, width: column.w, height: column.h }}>
-        <Written open={open}>{children}</Written>
-      </View>
+      <Written open={open} toGo={toGo} sideways={sideways} room={across(seam, long - seam)} within={{ left: column.x - (sideways ? seam : 0), top: column.y - (sideways ? 0 : seam), width: column.w, height: column.h }}>
+        {children}
+      </Written>
     </View>
   );
 }
@@ -119,6 +128,7 @@ const styles = StyleSheet.create({
   fromCorner: { transformOrigin: "left top" },
   clip: { position: "absolute", overflow: "hidden" },
   half: { position: "absolute" },
+  written: { position: "absolute" },
   fall: { position: "absolute" },
   leaf: { position: "absolute" },
   leafInside: { ...StyleSheet.absoluteFill, overflow: "hidden" },

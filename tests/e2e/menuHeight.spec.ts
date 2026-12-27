@@ -181,7 +181,8 @@ test("/leaderboard sizes its board to its content on a tall portrait window", as
   await page.goto("/leaderboard");
   await page.getByText("Classifica", { exact: true }).first().waitFor();
   await settled(page, SETTLE_CEILING_MS);
-  const board = (await page.getByTestId("ladder-board").boundingBox())!;
+  // With nobody ranked yet the page is one card, which is as bound to its content.
+  const board = (await page.getByTestId("ladder-board").or(page.getByTestId("one-card")).boundingBox())!;
   expect(board.y + board.height).toBeLessThan(1100);
 });
 
