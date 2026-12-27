@@ -1,6 +1,6 @@
 # 0009. Audio is react-native-audio-api and haptics are react-native-turbo-haptics
 
-**Status:** Accepted
+**Status:** Accepted — decision 7 superseded by ADR-0029
 **Date:** 2026-09-28
 
 ## Context
