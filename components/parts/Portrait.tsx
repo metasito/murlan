@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 import { nameSet } from "@/components/nameFit";
 import { Picture } from "@/components/parts/Picture";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
@@ -63,6 +63,7 @@ export function Portrait({
   figureStyle,
   frameStyle,
   double,
+  stand,
 }: {
   name: string;
   /** Who they are at a table with others, where `figuresAt` spreads the hats. */
@@ -78,6 +79,8 @@ export function Portrait({
   frameStyle?: object;
   /** What stood in the figure's place on another screen, in the same card's measures: laid over the figure, it goes without either ever being seen through. */
   double?: { picture: ReactNode };
+  /** What it stands in instead of a frame of its own, by its medal: that stays, and only the figure turns. */
+  stand?: (medal: Figure["medal"]) => ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
   const figure = look ?? figureOf(name);
@@ -122,12 +125,12 @@ export function Portrait({
   const reach = w * REACH;
   return (
     // A hat reaches over whatever stands above the frame, a key of its own included.
-    <Animated.View testID="portrait" pointerEvents="none" style={[{ width: w, height: w * FRAME_TALL }, turned]} {...a11yHidden()}>
+    <Animated.View testID="portrait" pointerEvents="none" style={[{ width: w, height: w * FRAME_TALL }, !stand && turned]} {...a11yHidden()}>
       <Animated.View style={[StyleSheet.absoluteFill, frameStyle]}>
-        <Frame w={w} lit={medal} />
+        {stand ? stand(medal) : <Frame w={w} lit={medal} />}
       </Animated.View>
       {/* The window cuts the figure at its foot and nowhere else: a hat may stand out of the frame. */}
-      <View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }]}>
+      <Animated.View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }, stand && turned]}>
         <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, ...evenly(FIGURE_AT.scale)] }, figureStyle]}>
           <Picture source={PICTURES[who][hat]()} style={absoluteBox(PLATE, w)} />
           <Animated.View style={[styles.eyes, { left: EYES[hat].x * w, top: EYES[hat].y * w }, looking]}>
@@ -135,7 +138,7 @@ export function Portrait({
           </Animated.View>
           {double?.picture}
         </Animated.View>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

@@ -42,6 +42,7 @@ const IN = {
   head: [170, 420, "out"],
   thing: [190, 500, "out"],
   board: [250, 600, "back"],
+  card: [170, 440, "out"],
   seen: [0, 1, "linear"],
 } as const satisfies Record<string, Span>;
 
@@ -70,6 +71,7 @@ const OUT: Record<Beat, Span> = {
   head: [0, 380, "inOutSoft"],
   thing: [0, 380, "inOutSoft"],
   board: [0, 380, "inOutSoft"],
+  card: [190, 500, "inOutSoft"],
   seen: [170, 310, "linear"],
 };
 

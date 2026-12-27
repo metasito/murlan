@@ -1,0 +1,59 @@
+import React, { useEffect, useState, type ComponentProps, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+import { CardForm } from "@/components/CardForm";
+import { CardHeading, saidTall, Says, type Said } from "@/components/CardTold";
+import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, type CardPlace } from "@/components/cardPlace";
+import { OneCard } from "@/components/OneCard";
+import { HEADER_TABS_H, usePage } from "@/components/pageFrame";
+import type { Mood } from "@/components/parts/Eyes";
+import { useTextRoom } from "@/components/textRoom";
+import { A11yHeading } from "@/lib/a11y";
+import { useKeyboardLeaves } from "@/lib/device/keyboard";
+import { Hold, Spacing } from "@/lib/theme";
+
+/** Narrower than this a leaf cuts a long word of what its figure says. */
+const SAYS_ON_LEAF = 150;
+
+/** Where a page's one card lies: `rows` for one that is typed in, which moves over the keyboard; `headed` where the page keeps its title row, `tabbed` with a track of views in it. */
+export function useCardPlace({ rows = 0, headed = false, tabbed = false }: { rows?: number; headed?: boolean; tabbed?: boolean } = {}): CardPlace {
+  const page = usePage();
+  const text = useTextRoom();
+  const left = useKeyboardLeaves();
+  const under = tabbed && !page.lying ? HEADER_TABS_H : 0;
+  return cardPlace({ ...page, top: page.top + under, h: page.h - under }, { needs: rows ? FORM_NEEDS : EMPTY_NEEDS, rows, headed, text, left: rows ? left : null });
+}
+
+/** A name once it is no longer being typed: whose it is then turns up on the card. */
+function useSettled(name: string): string {
+  const [settled, setSettled] = useState(name);
+  useEffect(() => {
+    const soon = setTimeout(() => setSettled(name), Hold.glance);
+    return () => clearTimeout(soon);
+  }, [name]);
+  return settled;
+}
+
+export type Asked = Omit<ComponentProps<typeof CardForm>, "place" | "head" | "headH" | "title">;
+
+/** The card with something to fill in: who it is about on the one half, the fields and their key on the other. */
+export function AskCard({ place, title, tabs, name = "", mood, said, form }: { place: CardPlace; title: string; /** The form's views, which say the title themselves. */ tabs?: ReactNode; name?: string; mood?: Mood; said?: Said | null; form: Asked }) {
+  const settled = useSettled(name);
+  const onLeaf = place.leaf !== null && place.leaf.w >= SAYS_ON_LEAF && !place.strip;
+  const over = !onLeaf && !place.strip && said;
+  const heading = tabs ? <><A11yHeading>{title}</A11yHeading>{tabs}</> : <CardHeading>{title}</CardHeading>;
+  return (
+    <OneCard place={place} name={settled} mood={mood} says={onLeaf && said ? <Says {...said} /> : undefined}>
+      <CardForm
+        {...form}
+        place={place}
+        headH={over ? FORM.head + Spacing.sm + saidTall(said.text, place.column.w) : undefined}
+        head={over ? <View style={styles.headed}>{heading}<Says {...said} bare /></View> : heading}
+        title={said?.of ? <Says {...said} bare /> : <CardHeading small>{title}</CardHeading>}
+      />
+    </OneCard>
+  );
+}
+
+const styles = StyleSheet.create({
+  headed: { gap: Spacing.sm },
+});

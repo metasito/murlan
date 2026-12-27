@@ -2,7 +2,7 @@ import React, { createContext, type ReactNode, type Ref, use, useEffect, useStat
 import { View, Text, StyleSheet, Platform, Pressable, TextInput, type TextInputInstance, type TextInputProps } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
-import { fitSize } from "@/components/nameFit";
+import { fitSize, nameWidth } from "@/components/nameFit";
 import { useShake } from "@/components/parts/useShake";
 import { useOnSlab } from "@/components/Panel";
 import { a11yHidden, a11yState } from "@/lib/a11y";
@@ -10,7 +10,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import { uiFeedback } from "@/lib/device/feedback";
-import { Colors, EnamelEdge, Font, FontSize, IconSize, Menu, Motion, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { Colors, Enamel, EnamelEdge, Font, FontSize, IconSize, Menu, Motion, pressDim, Radius, Spacing, Surface, TOUCH_TARGET_MIN, Type, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
 type IconName = React.ComponentProps<typeof Ionicons>["name"];
@@ -18,6 +18,23 @@ type IconName = React.ComponentProps<typeof Ionicons>["name"];
 const LABEL_H = 18;
 /** What the field under it is called, for the input to say in its own middle while it is empty. */
 const Label = createContext<string | undefined>(undefined);
+
+/** How the fields of one form are laid: so tall, `inside` with what is to be said about each in its own far half, so that nothing moves as it comes. */
+export interface FieldLay {
+  tall?: number;
+  inside?: boolean;
+  /** Another field stands in front of it: what is said about it is said there. */
+  away?: boolean;
+  onTyping?: () => void;
+}
+const Lay = createContext<FieldLay>({});
+export const FieldsLaid = Lay.Provider;
+
+/** A field's rule, and whether what is typed keeps it already. */
+export interface Rule {
+  text: string;
+  kept?: boolean;
+}
 
 /**
  * The labelled input row every account screen is built out of. `children` is
@@ -35,6 +52,8 @@ export function FormField({
   error,
   refused: marked,
   errorTestID,
+  rule,
+  end,
   children,
 }: {
   /** Omitted where the heading over the field already says it. */
@@ -47,22 +66,29 @@ export function FormField({
   /** The same, where the page itself says why. */
   refused?: string;
   errorTestID?: string;
+  /** Shown until a refusal takes its place; the input says it to a reader itself. */
+  rule?: Rule;
+  /** A control at the row's far end. */
+  end?: ReactNode;
   children: ReactNode;
 }) {
   const [focused, setFocused] = useState(false);
+  const { tall, inside = false, away = false } = use(Lay);
   const refused = marked ?? error;
   const text = useFontScale();
   const no = useShake(refused);
   return (
     <View style={styles.field}>
-      <Animated.View testID="field-row" style={[styles.row, { minHeight: label ? fieldH(text) : FIELD_H }, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
+      <Animated.View testID="field-row" style={[styles.row, { minHeight: label ? fieldH(text, tall) : FIELD_H }, focused && styles.rowFocused, no]} {...focusWithin(setFocused)}>
         <Label value={label}>{children}</Label>
+        {inside && !away && (error ? <FieldError inside text={error} testID={errorTestID} /> : rule && <RuleLine inside {...rule} />)}
+        {end}
         <View style={styles.glyph} pointerEvents="none">
           <Ionicons name={icon} size={IconSize.m} color={Colors.textMuted} {...a11yHidden()} />
         </View>
         {refused !== undefined ? <View testID="field-refused" pointerEvents="none" style={[StyleSheet.absoluteFill, styles.refused]} /> : null}
       </Animated.View>
-      {error ? <FieldError text={error} testID={errorTestID} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {inside ? null : error ? <FieldError text={error} testID={errorTestID} /> : rule ? <RuleLine {...rule} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -70,6 +96,7 @@ export function FormField({
 /** The input of a labelled field: its label stands where the words will, and goes over them once there are any or it is typed in. */
 export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ...input }: Omit<TextInputProps, "value"> & { value: string; ref?: Ref<TextInputInstance> }) {
   const label = use(Label);
+  const { tall, inside, onTyping } = use(Lay);
   const reduceMotion = usePrefersReducedMotion();
   const text = useFontScale();
   const [typing, setTyping] = useState(false);
@@ -79,7 +106,7 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
     const to = over ? 1 : 0;
     if (up.get() !== to) up.set(reduceMotion ? to : withTiming(to, { duration: Motion.duration.tap, reduceMotion: ReduceMotion.Never }));
   }, [over, reduceMotion, up]);
-  const down = (fieldH(text) - LABEL_H * text) / 2 - LABEL_TOP;
+  const down = (fieldH(text, tall) - LABEL_H * text) / 2 - LABEL_TOP;
   const moved = useAnimatedStyle(() => {
     const at = up.get();
     return { transform: [{ translateY: (1 - at) * down }, ...evenly(1 + (1 - at) * (AT_REST - 1))] };
@@ -92,9 +119,10 @@ export function FieldInput({ value, placeholder, style, ref, onFocus, onBlur, ..
         ref={ref}
         value={value}
         placeholder={typing ? placeholder : undefined}
-        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, style]}
+        style={[fieldStyles.input, { paddingTop: wordsTop(text) }, inside && label !== undefined && { minWidth: TEXT_INSET + nameWidth(label, FontSize.sm) * (over ? 1 : AT_REST) * text + Spacing.sm }, style]}
         onFocus={(e) => {
           setTyping(true);
+          onTyping?.();
           onFocus?.(e);
         }}
         onBlur={(e) => {
@@ -155,13 +183,33 @@ export function FormRow({ across = false, children }: { across?: boolean; childr
   );
 }
 
-/** Why the server refused the field above it. */
-export function FieldError({ text, testID = "field-error" }: { text: string; testID?: string }) {
+/** Why the server refused the field above it, or the one it stands `inside`. */
+export function FieldError({ text, testID = "field-error", inside = false }: { text: string; testID?: string; inside?: boolean }) {
   const onSlab = useOnSlab();
+  if (inside) {
+    return (
+      <View style={styles.told}>
+        <Ionicons name="alert-circle-outline" size={IconSize.m} color={Enamel.redOff.ink} {...a11yHidden()} />
+        <Text style={[styles.toldWords, styles.toldRefused]} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
+          {text}
+        </Text>
+      </View>
+    );
+  }
   return (
     <Text style={[styles.error, !onSlab && styles.onWall]} accessibilityRole="alert" accessibilityLiveRegion="polite" testID={testID}>
       {text}
     </Text>
+  );
+}
+
+/** What the field asks for, which turns green as soon as it has it. */
+function RuleLine({ text, kept = false, inside = false }: Rule & { inside?: boolean }) {
+  return (
+    <View style={inside ? styles.told : styles.ruled} testID={kept ? "rule-kept" : "rule"}>
+      {kept && <Ionicons name="checkmark-outline" size={IconSize.m} color={Colors.onlineDot} {...a11yHidden()} />}
+      <Text style={[styles.toldWords, !inside && styles.onWall, kept && styles.toldKept]} {...a11yHidden()}>{text}</Text>
+    </View>
   );
 }
 
@@ -206,11 +254,15 @@ const FIELD_H = 52;
 const TYPED_LEADING = 1.3;
 const LABEL_TOP = 5;
 /** As high as the label over a line of what is typed, both as large as the player's text. */
-const fieldH = (text: number) => FIELD_H + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
+const fieldH = (text: number, tall = FIELD_H) => tall + Math.max(0, text - 1) * (LABEL_H + FontSize.md * TYPED_LEADING);
 const wordsTop = (text: number) => LABEL_TOP + LABEL_H * text - Spacing.xs;
 /** How much larger the label is in the empty field, as large as what is typed there. */
 const AT_REST = FontSize.md / FontSize.sm;
 const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
+
+/** What is said in a field: most of it, for three lines of what refuses it are as tall as it is. */
+const TOLD_MOST = "56%";
+const TOLD_LINE = 16;
 
 /** Of the field, so that the label larger still ends in it. */
 const LABEL_MOST = "68%";
@@ -255,6 +307,11 @@ const styles = StyleSheet.create({
   hint: { ...Type.body, color: Menu.line, paddingHorizontal: Spacing.xxs },
   error: { ...Type.body, color: Colors.dangerDim, paddingHorizontal: Spacing.xxs },
   onWall: { color: Menu.words },
+  told: { flexShrink: 1, maxWidth: TOLD_MOST, flexDirection: "row", alignItems: "center", gap: Spacing.xs, marginLeft: -Spacing.sm, paddingRight: Spacing.cosy },
+  toldWords: { flexShrink: 1, fontFamily: Font.text, fontSize: FontSize.sm, lineHeight: TOLD_LINE, textAlign: "right", color: Enamel.track.ink },
+  toldRefused: { color: Enamel.redOff.ink, textAlign: "left" },
+  toldKept: { color: Colors.onlineDot },
+  ruled: { flexDirection: "row", alignItems: "center", gap: Spacing.xs, paddingHorizontal: Spacing.xxs },
   glyph: { position: "absolute", left: Spacing.wide, top: 0, bottom: 0, justifyContent: "center" },
   link: { minHeight: TOUCH_TARGET_MIN, minWidth: TOUCH_TARGET_MIN, alignSelf: "center", justifyContent: "center", paddingHorizontal: Spacing.sm },
   linkWords: { fontFamily: Font.title, fontSize: FontSize.md, textAlign: "center", textDecorationLine: "underline", color: Menu.words },

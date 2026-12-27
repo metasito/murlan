@@ -33,6 +33,7 @@ export function ScreenHeader({
   backLabel,
   subtitle: under,
   object,
+  bare = false,
 }: {
   /** Omitted where the body below already names the screen. */
   title?: string;
@@ -47,6 +48,8 @@ export function ScreenHeader({
   backLabel?: string;
   /** The way to play this screen belongs to, shown by its thing beside the title. */
   object?: HomeMode;
+  /** The way back and nothing else: what it leads out of stands beside it. */
+  bare?: boolean;
 }) {
   const { t } = useTranslation();
   const page = usePage();
@@ -55,14 +58,14 @@ export function ScreenHeader({
   // What lasts is said in the row itself: a slab hung over the page would cover it for as long.
   useConnectionClaim(inFront);
   const offline = useDeviceOffline();
-  const subtitle = offline ? <OfflineLine /> : under;
+  const subtitle = bare ? undefined : offline ? <OfflineLine /> : under;
   const end = lying && tabs ? <View style={{ width: Math.min(TABS.w, across * TABS.share) }}>{tabs}</View> : right;
   const [room, setRoom] = useState(0);
   const [titled, setTitled] = useState(0);
   const full = subtitle ? stepDown(head.title * OVER_LINE) : head.title;
   const fit = room && title ? fitSize(title.length, room, { letter: LETTER, least: FontSize.md, full }) : full;
   const size = fit < full ? stepDown(fit) : full;
-  const named = useNamePlace(inFront && room > 0, {
+  const named = useNamePlace(inFront && !bare && room > 0, {
     left: page.left + head.back + (object ? head.gap + OBJECT : 0) + head.gap,
     width: room,
     taken: subtitle ? undefined : Math.min(room, titled),
@@ -72,19 +75,21 @@ export function ScreenHeader({
   });
   const tall = useFontScale() > 1;
   const bar = (
-    <View style={[styles.bar, { minHeight: head.back, marginBottom: page.top - head.y - head.back }]} testID="screen-header">
+    <View style={[styles.bar, { minHeight: head.back, marginBottom: bare ? 0 : page.top - head.y - head.back }]} testID="screen-header">
       <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} k={head.k} style={{ width: head.back, height: head.back }}>
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
       </SlabKey>
       {object && <View style={{ marginLeft: head.gap }}><ModeObject mode={object} size={OBJECT} /></View>}
-      <Animated.View style={[styles.titleBlock, { marginLeft: head.gap }, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
-        {title ? (
-          <Text onLayout={(e) => setTitled(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} accessibilityRole="header">
-            {title}
-          </Text>
-        ) : null}
-        {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
-      </Animated.View>
+      {!bare && (
+        <Animated.View style={[styles.titleBlock, { marginLeft: head.gap }, named]} onLayout={(e) => setRoom(e.nativeEvent.layout.width)}>
+          {title ? (
+            <Text onLayout={(e) => setTitled(e.nativeEvent.layout.width)} style={[styles.title, { fontSize: size }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TEXT_FIT_MIN_SCALE} accessibilityRole="header">
+              {title}
+            </Text>
+          ) : null}
+          {typeof subtitle === "string" ? <Text style={styles.subtitle}>{subtitle}</Text> : subtitle}
+        </Animated.View>
+      )}
       {end ? <View style={[styles.rightSlot, { marginLeft: head.gap }, tall && styles.rightTall]}>{end}</View> : null}
     </View>
   );

@@ -517,6 +517,14 @@ export const RoomGround = {
   passAndPlay: ['#0E8872', '#05483D'],
 } as const;
 
+/** The half of a page's one card that is written on, from its light to its foot. */
+export const CardInside = {
+  online:      ['#17329F', '#081249'],
+  friends:     ['#8A0F40', '#3A0219'],
+  offline:     ['#8A1D05', '#360500'],
+  passAndPlay: ['#0A5F50', '#032B25'],
+} as const;
+
 /**
  * Which band a view paints in.
  *
