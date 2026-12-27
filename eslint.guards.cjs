@@ -1145,7 +1145,7 @@ const GUARDS = [
   },
   {
     id: "repeat-through-motion",
-    why: "A repeat is lib/motion.ts's: run an endless one with `useAmbient`, which never starts under reduced motion, and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
+    why: "A repeat is lib/motion.ts's: run an endless keyframe one with `useAmbient`, which never starts under reduced motion (extend lib/motion.ts for a value loop), and a counted one with `repeatTimes`, which never reads a count of 0 as forever.",
     selector: [
       'CallExpression[callee.name="withRepeat"]',
       'MemberExpression[property.name="withRepeat"]',
