@@ -178,6 +178,7 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
                 setBugText("");
               }}
               onBack={() => setBugOpen(false)}
+              onBeside={onClose}
             />
           ) : (
             <SettingsPage
@@ -213,6 +214,7 @@ function SettingsPage({ view, onView, account, help, onClose }: { view: Settings
   return (
     <MenuFrame
       open
+      onBeside={onClose}
       scrollTestID="settings-scroll"
       header={
         <ScreenHeader
@@ -225,7 +227,7 @@ function SettingsPage({ view, onView, account, help, onClose }: { view: Settings
       style={styles.body}
     >
       {view === "game" ? (
-        <SettingsControls lying={lying && !large} k={k} />
+        <SettingsControls lying={lying && !large} h={h - Spacing.xs} k={k} />
       ) : (
         (view === "account" ? account : help)(lying ? page : { ...page, h: page.h - HEADER_TABS_H })
       )}

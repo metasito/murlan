@@ -20,6 +20,8 @@ export interface TrackOption<T> {
   label: string;
   /** A quieter line under the label. */
   detail?: string;
+  /** Said instead where the label does not go on one line: then it never goes over two. */
+  short?: string;
   /** Spoken instead of the label, where the label alone says too little. */
   a11yLabel?: string;
   testID?: string;
@@ -57,6 +59,11 @@ const AIR = 6;
 /** Shorter than this is a number, set larger. */
 const DIGITS = 3;
 
+/** How large a label can be on one line of a key `w` wide, with `ends` of it free. */
+const lineIn = (label: string, w: number, ends: number) => (w - ends) / (label.length * LETTER.line);
+/** Whether it can be read there. */
+const goesOnOne = (label: string, w: number, k: number, text: number) => lineIn(label, w, ENDS.least * k) >= SIZE.lineFloor * Math.max(1, k) * text;
+
 /** Label and detail as large as all the options can have them, for text set `text` times as large; either goes over two lines only where it would be too small on one. */
 function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly number[], inside: number, k: number, text: number) {
   const large = Math.max(1, k) * text;
@@ -65,8 +72,7 @@ function sizesOf(options: readonly TrackOption<unknown>[], widths: readonly numb
   const detailed = options.some((option) => option.detail);
   const label = options.map(({ label, detail }, i) => {
     if (label.length < DIGITS) return SIZE.digit * large;
-    const lineIn = (ends: number) => (widths[i] - ends * k) / (label.length * LETTER.line);
-    const line = Math.max(lineIn(ENDS.roomy), Math.min(FontSize.sm * text, lineIn(ENDS.least)));
+    const line = Math.max(lineIn(label, widths[i], ENDS.roomy * k), Math.min(FontSize.sm * text, lineIn(label, widths[i], ENDS.least * k)));
     // Over a second line of its own the first has what that leaves of the key.
     const over = detail ? (DETAILED_TALL * inside - DETAIL_GAP * k) / LEADING - SIZE.detail * text : Infinity;
     if (line >= (detailed ? SIZE.overDetail : SIZE.lineFloor) * large) return Math.max(SIZE.lineFloor * text, Math.min(SIZE.word * large, line, over));
@@ -102,7 +108,7 @@ export function Sunk({ corner }: { corner: number }) {
 
 /** A choice of a few: a sunk black track, and the ivory key that slides to the one chosen. */
 export function Track<T extends string | number>({
-  options,
+  options: asked,
   value,
   onChange,
   width: given,
@@ -134,10 +140,11 @@ export function Track<T extends string | number>({
   const [measured, setMeasured] = useState(UNMEASURED);
   const width = given ?? measured;
   const text = Math.max(1, useFontScale());
-  const rowH = givenH ?? (views ? Math.min(VIEWS_TALL, text) : text) * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
-  const across = columns ?? options.length;
-  const height = rowH * Math.ceil(options.length / across);
+  const across = columns ?? asked.length;
   const pad = PAD * k;
+  const options = asked.map((option) => (option.short === undefined ? option : { ...option, label: goesOnOne(option.label, width / across - 2 * pad, k, text) ? option.label.replaceAll(" ", "\u00a0") : option.short }));
+  const rowH = givenH ?? (views ? Math.min(VIEWS_TALL, text) : text) * (options.some(({ detail }) => detail) ? DETAILED_H : TRACK_H) * k;
+  const height = rowH * Math.ceil(options.length / across);
   const keyH = rowH - 2 * pad - KEY_SIDE * k;
   const sizesAt = (cuts: readonly number[]) => sizesOf(options, options.map((_, i) => (cuts[(i % across) + 1] - cuts[i % across]) * width - 2 * pad), keyH, k, text);
   const even = Array.from({ length: across + 1 }, (_, i) => i / across);

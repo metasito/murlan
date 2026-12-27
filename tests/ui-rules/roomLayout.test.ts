@@ -6,6 +6,7 @@ import { hubLayout } from "../../components/rooms/hubLayout.ts";
 import { placeAt, placesLayout, SEATS, waitingLayout } from "../../components/rooms/placesLayout.ts";
 import { lookPlaces } from "../../components/lookPlaces.ts";
 import { lineCutsOf } from "../../components/parts/trackCuts.ts";
+import { switchRow } from "../../components/switchRows.ts";
 import { roomCloth } from "../../components/parts/roomCloth.ts";
 import { roomWindow, stageChrome } from "../../components/rooms/stageChrome.ts";
 import type { Box } from "../../components/homeCardField.ts";
@@ -58,6 +59,17 @@ test("every room has its choices, its line and its one button in the same places
   }
 });
 
+test("on a wide window what a page or a room holds begins on its cloth, under the steps of the rim", () => {
+  for (const { name, window } of named.filter(({ window }) => window.width > window.height && window.height >= 600)) {
+    const { first, back } = stageChrome(window, window.insets);
+    const cloth = roomCloth(window).y;
+    assert.ok(first >= cloth + 4, `${name}: begins at ${first.toFixed(1)}, the cloth at ${cloth.toFixed(1)}`);
+    assert.ok(first >= back.y + back.h, `${name}: under the title row`);
+    const { create, join } = hubLayout(window, window.insets);
+    for (const { panel } of [create, join]) assert.ok(panel.y >= cloth + 4, `${name}: a panel climbs over the rim`);
+  }
+});
+
 test("two teams stand in pairs, whoever is chosen", () => {
   for (const { name, room } of named.filter(({ room }) => room.landscape)) {
     const at = Array.from({ length: SEATS }, (_, slot) => placeAt(room, slot, SEATS, true).x);
@@ -93,6 +105,14 @@ test("the online room's places, lines and keys stand clear of each other and ins
       standClear(`${name} for ${count} with nobody there yet`, window, { back, format, line, code, share, status: room.status, ...seats }, ["back", "code", "share"]);
     }
   }
+});
+
+test("the settings' switches are rows while a finger has room on each, and two abreast on less", () => {
+  assert.equal(switchRow(3 * 60, 3, 50), 50, "no taller than the row across from them");
+  assert.equal(switchRow(3 * 54, 3, 56), 48);
+  assert.equal(switchRow(3 * 50, 3, 56), TOUCH_TARGET_MIN);
+  assert.equal(switchRow(3 * 49, 3, 56), null);
+  assert.equal(switchRow(3 * 54, 4, 56), null, "a fourth takes its room from the three");
 });
 
 test("a track set in one line gives every name the same size and the same air", () => {

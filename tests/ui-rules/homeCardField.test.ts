@@ -10,9 +10,11 @@ import {
   linkTall,
   nameLines,
   nameSize,
+  objectRoom,
   panLanding,
   placesBehind,
   roomSeen,
+  SIDE_LEAST,
   TITLE_LEADING,
   turnsTo,
   type Box,
@@ -20,7 +22,7 @@ import {
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const NONE = { top: 0, bottom: 0, left: 0, right: 0 };
-const LYING = [[568, 320], [667, 375], [844, 390], [874, 402], [932, 430], [1180, 820], [1152, 720]] as const;
+const LYING = [[568, 320], [667, 375], [844, 390], [874, 402], [932, 430], [1180, 820], [1152, 720], [1600, 500], [2560, 1080]] as const;
 const UPRIGHT = [[320, 568], [375, 667], [390, 844], [430, 932], [820, 1180]] as const;
 const WINDOWS = [
   ...[...LYING, ...UPRIGHT].map(([width, height]) => ({ width, height, insets: NONE })),
@@ -66,6 +68,18 @@ test("lying down, the waiting cards step evenly to the same margin the words kee
     assert.ok(Math.abs(last.x + last.w - (window.width - layout.words.x)) < 0.01, `${name}: the last card's edge`);
     assert.ok(Math.abs(strips[0].x - (front.x + front.w)) < 0.01, `${name}: the first waiting card starts at the front one's edge`);
     assert.equal(new Set(strips.map((strip) => strip.w.toFixed(3))).size, 1, `${name}: the steps differ`);
+  }
+});
+
+test("lying down, a waiting card's object stands whole in the strip that shows", () => {
+  for (const { name, layout } of named.filter((n) => n.layout.landscape)) {
+    const { places, arc, strips, w } = layout.cards;
+    places.slice(1).forEach(({ side, scale }, i) => {
+      const from = 0.5 - strips[i].w / (w * scale);
+      assert.ok(side >= SIDE_LEAST, `${name}: card ${i + 1}'s object is ${side.toFixed(3)} over`);
+      assert.ok(side - objectRoom(side) / 2 >= from, `${name}: card ${i + 1} stands before its object`);
+      assert.equal(cardPose({ places, arc }, i + 1).waiting, 1, `${name}: card ${i + 1} is drawn as the front one`);
+    });
   }
 });
 

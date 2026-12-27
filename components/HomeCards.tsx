@@ -5,7 +5,7 @@ import { Gradient } from "@/components/parts/Gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, { clamp, Easing, useAnimatedStyle, ReduceMotion, useDerivedValue, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CARD_TALL, cardPose, frontAt, namesSize, panLanding, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
+import { CARD_TALL, cardPose, faceShown, frontAt, namesSize, objectRoom, panLanding, placesBehind, turnsTo, undealt, type CardField } from "@/components/homeCardField";
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { Portrait } from "@/components/parts/Portrait";
@@ -186,14 +186,13 @@ function HomeCardView({ face, size, index, inFront, turn, deal, held, field, fli
   });
   const waiting = useAnimatedStyle(() => ({ opacity: clamp((pose.get().waiting - PANEL_FROM) * 2.2, 0, 1) }));
   const strip = useAnimatedStyle(() => {
-    const shown = 0.92 - 2 * Math.max(0.19, pose.get().side);
+    const shown = faceShown(pose.get().side);
     const width = shown - 0.12;
     return { transform: [{ translateX: (WINDOW + 1 - shown + 0.004 + width / 2 - PANEL.w / 2) * w }, { scaleX: width / PANEL.w }] };
   });
   const object = useAnimatedStyle(() => {
     const { ry, side, waiting: back } = pose.get();
-    const shown = 0.92 - 2 * Math.max(0.19, side);
-    const size = art.size + ((shown - 0.135) / art.fits - art.size) * back;
+    const size = art.size + (objectRoom(side) / art.fits - art.size) * back;
     const lean = Math.tan((clamp(ry, -62, 62) * Math.PI) / 180);
     const drop = bust ? (1 - size) * 0.52 * (1 - back) + back * 0.02 : -back * 0.05;
     return { transform: [{ translateX: (side - lean * 0.06 - back * 0.006) * w }, { translateY: drop * w }, ...evenly(size)] };

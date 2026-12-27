@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
+  View, ScrollView, StyleSheet, StyleProp, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
 import { Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
@@ -11,10 +11,13 @@ import { useOfflineBanner } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { Comes, PageRoom } from '@/components/PageRoom';
+import { PressBeside } from '@/components/PressBeside';
 import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
 const MORE_BELOW_H = 24;
+/** A scroller cuts off what rises out of its frame or falls beside it: in a room it reaches this far up, and to the left as far as a portrait's shadow. */
+const OVER = { up: Spacing.sm, left: 48 };
 const PILL_LINE_H = 44;
 /** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
 const ROOMY = 400;
@@ -39,6 +42,8 @@ interface MenuFrameProps {
    * brings its own avoidance, and this one would move the screen behind it.
    */
   avoidsKeyboard?: boolean;
+  /** In a modal, with `open`: a press on what the scroller covers beside the page. */
+  onBeside?: () => void;
   /** The end is near, for a page that has more to draw. */
   onNear?: () => void;
   scrollRef?: React.Ref<ScrollViewInstance>;
@@ -54,7 +59,7 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, open = false, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, open = false, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onBeside, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
   const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
@@ -65,10 +70,11 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
   const tall = useTextRoom() > 1 && onSlab;
   const beside = lying && !!aside;
   const offline = useOfflineBanner();
+  const over = Math.min(OVER.left, page.left);
 
 
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
-  const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
+  const scrolls = (style: StyleProp<ViewStyle>, content: StyleProp<ViewStyle>, of: React.ReactNode) => (
     <ScrollView
       ref={scrollRef}
       testID={scrollTestID}
@@ -84,11 +90,12 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
         if (contentSize.height - contentOffset.y < 2 * layoutMeasurement.height) onNear?.();
       }}
     >
+      {onBeside && !onSlab && <PressBeside onPress={onBeside} />}
       {of}
     </ScrollView>
   );
   const content = <View testID="menu-content" style={inner}>{children}</View>;
-  const scrolling = scrollable && !tall ? scrolls(onSlab ? styles.within : styles.fill, onSlab ? undefined : styles.scroll, content) : content;
+  const scrolling = scrollable && !tall ? onSlab ? scrolls(styles.within, undefined, content) : scrolls([styles.fill, { marginTop: -OVER.up, marginLeft: -over }], [styles.scroll, { paddingTop: OVER.up, paddingLeft: over }], content) : content;
   // A list taller than its slab otherwise ends flush at the edge and reads as
   // finished (#587). The platforms' own indicators do not answer it: they
   // appear once you already scroll, which is the thing being decided against.

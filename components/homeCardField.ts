@@ -21,13 +21,13 @@ export interface CardPlace {
   rx: number;
   ry: number;
   rz: number;
+  /** How far the object has moved over into the strip that still shows, in card widths. */
+  side: number;
 }
 
 export interface CardPose extends CardPlace {
   /** How dark the card is, 0 to 1. */
   dim: number;
-  /** How far the object has moved over into the strip that still shows, in card widths. */
-  side: number;
   /** 0 for the front card's face, 1 for a waiting card's. */
   waiting: number;
   /** How much of its name a waiting card shows. */
@@ -72,9 +72,22 @@ const LYING = { w: 844, h: 390 };
 const UPRIGHT = { w: 390, h: 844 };
 
 const DIM = [0, 0.08, 0.18, 0.28] as const;
+/** Upright, where that strip is above the card in front. */
 const SIDE = [0, 0.255, 0.23, 0.205] as const;
 const BEHIND = DIM.length - 1;
-const SIDE_LAST = SIDE[BEHIND];
+/** On a strip wider than an object needs it moves over no further back than this, which its own panel is as wide as. */
+export const SIDE_LEAST = 0.19;
+/** What a card with its object `side` over shows of its face, in card widths, and what of that the object can fill. */
+export const faceShown = (side: number) => {
+  "worklet";
+  return 0.92 - 2 * Math.max(SIDE_LEAST, side);
+};
+export const objectRoom = (side: number) => {
+  "worklet";
+  return faceShown(side) - 0.135;
+};
+/** What of a card's width its strip and twice that way over come to: its object stands in the middle of the strip. */
+const STRIP_AND_SIDES = 0.93;
 /** No name's line is wider than this, in its own font size: so much a letter, and some over for a short word of wide ones. */
 const LETTER_W = 0.42;
 const WORD_W = 0.4;
@@ -141,6 +154,7 @@ function landscapeLayout(vw: number, vh: number, insets: Insets): HomeLayout {
         rx: 0,
         ry: turns[i],
         rz: 0,
+        side: i === 0 ? 0 : Math.max(SIDE_LEAST, (STRIP_AND_SIDES - step / (w * scale)) / 2),
       })),
       arc: { x: -w * 0.62, y: w * 0.1, ry: 58 },
       front: { x: cx - w / 2, y: cy - (w * CARD_TALL) / 2, w, h: w * CARD_TALL },
@@ -193,6 +207,7 @@ function portraitLayout(vw: number, vh: number, insets: Insets): HomeLayout {
         rx: 0,
         ry: i === 0 ? -9 : 0,
         rz: 0,
+        side: SIDE[i],
       })),
       arc: { x: -w * 0.75, y: w * 0.2, ry: 50 },
       front: { x: cx - w / 2, y: frontY, w, h: w * CARD_TALL },
@@ -330,7 +345,7 @@ export function cardPose({ places, arc }: Pick<CardField, "places" | "arc">, u: 
     const a = places[i];
     const b = places[i + 1];
     const e = i === 0 ? smooth(f) * 0.55 + f * 0.45 : f;
-    const side = mix(SIDE[i], SIDE[i + 1], smooth(f));
+    const side = mix(a.side, b.side, smooth(f));
     return {
       x: mix(a.x, b.x, e),
       y: mix(a.y, b.y, e),
@@ -340,7 +355,7 @@ export function cardPose({ places, arc }: Pick<CardField, "places" | "arc">, u: 
       rz: mix(a.rz, b.rz, e),
       dim: mix(DIM[i], DIM[i + 1], f),
       side,
-      waiting: clamp01(side / SIDE_LAST),
+      waiting: clamp01(side / places[BEHIND].side),
       name: clamp01(u * 2.6 - 1.3),
       depth: -u,
     };
@@ -358,7 +373,7 @@ export function cardPose({ places, arc }: Pick<CardField, "places" | "arc">, u: 
     ry: mix(a.ry, b.ry, e) + arc.ry * swing,
     rz: mix(a.rz, b.rz, e) - 7 * swing,
     dim: DIM[BEHIND] * smooth(t * 1.25),
-    side: SIDE_LAST * e,
+    side: b.side * e,
     waiting: e,
     name: clamp01(t * 4 - 3),
     depth: -3.4 * smooth(t * 1.7),
