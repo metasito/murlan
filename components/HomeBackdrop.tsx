@@ -55,6 +55,7 @@ function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
       testID={`home-room-${mode}`}
       source={source}
       resizeMode="cover"
+      fadeDuration={0}
       style={[styles.room, shown]}
       onError={onError}
       onLoad={() => {
