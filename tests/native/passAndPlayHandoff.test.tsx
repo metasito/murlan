@@ -16,7 +16,10 @@ jest.mock('expo-router', () => ({
   router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
 }));
 
-const card = (id: string, rank: Card['rank']): Card => ({ id, rank, suit: 'spades', isJoker: false });
+const card = (id: string, rank: Card['rank']): Card => {
+  const suit = (['spades', 'hearts', 'clubs'] as const)[Number(id[1])]!;
+  return { id: `${rank}_${suit}`, rank, suit, isJoker: false };
+};
 const SEAT0_LEAD = card('s0-7', '7');
 const SEAT0_REST = card('s0-4', '4');
 const SEAT1_CARD = card('s1-9', '9');

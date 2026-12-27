@@ -81,6 +81,40 @@ describe("states the engine could not have written", () => {
     );
   });
 
+  test("a card the deck does not hold, under a made-up id or a joker's rank", () => {
+    const ace = card("A", "spades");
+    assert.match(reason(state({ players: [seat(0, [{ ...ace, id: "x1" }]), seat(1, [{ ...ace, id: "x2" }])] })), /a card the deck does not hold/);
+    assert.match(
+      reason(state({ players: [seat(0, [{ id: "joker_bw_hearts", suit: "hearts", rank: "joker_bw", isJoker: false } as never]), seat(1)] })),
+      /a card the deck does not hold/
+    );
+    assert.match(
+      reason(state({ players: [seat(0, [{ id: "joker_bw", suit: "hearts", rank: "joker_bw", isJoker: true } as never]), seat(1)] })),
+      /a card the deck does not hold/
+    );
+  });
+
+  test("a named card no hand holds: phantom opening card, phantom taken card", () => {
+    assert.match(reason(state({ openingCard: card("3", "spades") })), /a named card no hand holds/);
+    // Held, but by a seat other than the one on move: the same soft-lock.
+    assert.match(
+      reason(state({ players: [seat(0), seat(1, [card("3", "spades")])], openingCard: card("3", "spades") })),
+      /a named card no hand holds/
+    );
+    assert.ok(parseGameState(state({ players: [seat(0, [card("3", "spades")]), seat(1)], openingCard: card("3", "spades") })).ok);
+    const open = state({
+      players: [seat(0, [card("5", "hearts"), card("6", "hearts")]), seat(1, [card("4", "clubs")])],
+      exchangePhase: { kind: "open", winnerIdx: 0, loserIdx: 1, cardFromLoser: card("A", "spades") },
+    });
+    assert.match(reason(open), /a named card no hand holds/);
+    // The same card in the winner's hand is the state the engine writes.
+    const held = state({
+      players: [seat(0, [card("A", "spades"), card("5", "hearts")]), seat(1, [card("4", "clubs")])],
+      exchangePhase: { kind: "open", winnerIdx: 0, loserIdx: 1, cardFromLoser: card("A", "spades") },
+    });
+    assert.ok(parseGameState(held).ok);
+  });
+
   test("anything that is not an object", () => {
     for (const raw of [null, undefined, [], "state", 4]) assert.equal(reason(raw), "no game state");
   });

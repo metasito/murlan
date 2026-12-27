@@ -168,7 +168,7 @@ test("an open exchange the winner cannot give back from is refused; one they can
     return JSON.stringify(blob);
   };
   assert.equal(kindOf(withExchange([])), "incompatible");
-  assert.equal(kindOf(withExchange([{ id: "5_clubs", rank: "5", suit: "clubs", isJoker: false }])), "ok");
+  assert.equal(kindOf(withExchange([{ id: "A_spades", rank: "A", suit: "spades", isJoker: false }, { id: "5_clubs", rank: "5", suit: "clubs", isJoker: false }])), "ok");
   assert.equal(kindOf(withExchange([null])), "incompatible");
   assert.equal(kindOf(withExchange([{ id: "5_clubs" }])), "incompatible");
 });

@@ -222,12 +222,13 @@ describe("a table's round trip through active_games", () => {
   test("an open exchange the winner cannot give back from is refused; one they can is kept", () => {
     const withExchange = (winnerHand?: GameState["players"][number]["hand"]) => {
       const game = midMatch();
+      const taken = game.gameState.players[0].hand[0]!;
       if (winnerHand) game.gameState.players[0].hand = winnerHand;
       game.gameState.exchangePhase = {
         kind: "open",
         winnerIdx: 0,
         loserIdx: 1,
-        cardFromLoser: { id: "A_spades", rank: "A", suit: "spades", isJoker: false },
+        cardFromLoser: taken,
       };
       return fromEnvelope(persisted(game));
     };
