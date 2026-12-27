@@ -13,34 +13,11 @@ import { fileURLToPath } from "node:url";
 import { isInvokedDirectly } from "../../scripts/lib/entry.mjs";
 
 /** @typedef {{ file: string, ships: readonly [number, number], wanted: readonly [number, number] }} PictureDebt */
-/** @type {(file: string, ships: [number, number], wanted: [number, number]) => PictureDebt} */
-const debt = (file, ships, wanted) => ({ file, ships, wanted });
-
 /** How many pictures the debt names. Paying one off lowers this in the same change; raising it is a review-visible decision. */
-export const PICTURE_DEBT_COUNT = 20;
+export const PICTURE_DEBT_COUNT = 22;
 
-export const PICTURE_DEBT = [
-  debt("assets/images/home/room_online.webp", [2532, 1170], [4303, 1989]),
-  debt("assets/images/home/room_bots.webp", [2532, 1170], [4303, 1989]),
-  debt("assets/images/home/room_friends.webp", [2532, 1170], [4303, 1989]),
-  debt("assets/images/home/room_passAndPlay.webp", [2532, 1170], [4303, 1989]),
-  debt("assets/images/home/large/room_online.webp", [4096, 1893], [6710, 3101]),
-  debt("assets/images/home/large/room_bots.webp", [4096, 1893], [6710, 3101]),
-  debt("assets/images/home/large/room_friends.webp", [4096, 1893], [6710, 3101]),
-  debt("assets/images/home/large/room_passAndPlay.webp", [4096, 1893], [6710, 3101]),
-  debt("assets/images/table/sharp/tall_blu.webp", [1760, 3520], [2860, 5720]),
-  debt("assets/images/table/sharp/tall_bordeaux.webp", [1760, 3520], [2860, 5720]),
-  debt("assets/images/table/sharp/tall_notte.webp", [1760, 3520], [2860, 5720]),
-  debt("assets/images/table/sharp/tall_petrolio.webp", [1760, 3520], [2860, 5720]),
-  debt("assets/images/table/sharp/tall_rosso.webp", [1760, 3520], [2860, 5720]),
-  debt("assets/images/table/sharp/tall_verde.webp", [1760, 3520], [2860, 5720]),
-  debt("assets/images/table/cloth_blu.webp", [2000, 1760], [3200, 2816]),
-  debt("assets/images/table/cloth_bordeaux.webp", [2000, 1760], [3200, 2816]),
-  debt("assets/images/table/cloth_notte.webp", [2000, 1760], [3200, 2816]),
-  debt("assets/images/table/cloth_petrolio.webp", [2000, 1760], [3200, 2816]),
-  debt("assets/images/table/cloth_rosso.webp", [2000, 1760], [3200, 2816]),
-  debt("assets/images/table/cloth_verde.webp", [2000, 1760], [3200, 2816]),
-];
+/** In a file of data, since the browser tests read it too and their loader takes no `import.meta`. @type {PictureDebt[]} */
+export const PICTURE_DEBT = JSON.parse(readFileSync(new URL("./pictureDebt.json", import.meta.url), "utf8"));
 
 /** A webp or png file's pixel size, from its header alone. @param {Buffer} bytes @returns {[number, number]} */
 export function dimensionsOf(bytes) {

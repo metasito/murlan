@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { PICTURE_DEBT } from "../../../tools/ci/pictureDebt.mjs";
+import PICTURE_DEBT from "../../../tools/ci/pictureDebt.json";
 
 interface Drawn {
   file: string;
