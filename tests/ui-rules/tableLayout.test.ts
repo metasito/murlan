@@ -18,7 +18,9 @@ import {
   handVisibleH,
   KEY_ASPECT,
   keyScale,
+  SEAT_LINE,
   SEAT_RING,
+  SLAB_SIDE,
   topRowTouch,
   type FlyDirection,
   type OpponentSide,
@@ -57,7 +59,8 @@ describe("the design's table, on its own window", () => {
     near(a.top.y, 43, "top seat y");
     near(a.left.x, 93, "left seat x");
     near(a.right.x, 751, "right seat x");
-    near(a.left.y, 126, "side seats y");
+    const [hatTop, wordsFoot] = [a.left.y - figureReach(l.scale, "left").over, a.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * keyScale(l.scale)];
+    near(hatTop - l.topRow.y - l.topRow.h - SLAB_SIDE, l.buttons.passa.y - KEY_RING_REACH - wordsFoot, "as far under the corner key as over PASSA");
     assert.deepEqual(SIDES.map((dir) => l.seats[dir].w), [46, 66, 66]);
   });
 
@@ -77,6 +80,17 @@ describe("the design's table, on its own window", () => {
     near(passa.x - KEY_RING_REACH, 48, "Passa");
     near(gioca.x + gioca.w + KEY_RING_REACH, 844 - 48, "Gioca");
     near(390 - passa.y - passa.h, 15, "foot");
+  });
+
+  test("a side seat keeps its hat under the corner key and its pass mark 12 clear of PASSA or GIOCA, on every window", () => {
+    for (const { width, height } of [...WINDOWS, ...TABLETS])
+      for (const [inset, insets] of Object.entries(INSETS)) {
+        const at = tableLayout({ width, height, insets });
+        const { y } = at.anchors.left;
+        const over = y - figureReach(at.scale, "left").over - at.topRow.y - at.topRow.h;
+        const under = at.buttons.passa.y - y - (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * keyScale(at.scale);
+        assert.ok(over >= CLEAR.apart && under >= 12, `${width}x${height}, ${inset}: ${over.toFixed(1)} over it and ${under.toFixed(1)} under it`);
+      }
   });
 
   test("a 44 pt notch moves nothing", () => {

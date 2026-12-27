@@ -9,6 +9,7 @@ import { CARD_H, FIELD_SCALE, HAND_SCALE, HAND_SCALE_ON_TURN, handCardSize, tabl
 import type { CardFrom } from "./flightPose.ts";
 import { CHIP_H, CLEAR, actionBtnSize, figureReach, handRaise as raiseOver, handVisibleH, HAND_ZONE_H, KEY_RING_REACH, keyFoot, keyScale, OVER_INSET, SEAT_LINE, SEAT_SECONDS, seatDisc, SIDE_SEAT_IN, SLAB_SIDE, topRowH, topRowTouch, type FlyDirection, type OpponentArrangement, type OpponentSide, type SeatLine } from "./seatLayout.ts";
 import { drawnFanBounds } from "./fanGeometry.ts";
+import { ownWordsH } from "./phraseSet.ts";
 import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
 import { roomCloth } from "./parts/roomCloth.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
@@ -34,8 +35,6 @@ export function pileScale(n: number): number {
 }
 /** The air between the float and the highest card of the hand, at scale 1. */
 const FLOAT_OVER_HAND = 3;
-/** How far under the table's top line a side seat's middle stands, in points of the furniture. */
-const SIDE_SEAT_AT = 112;
 /** The turn's light, in points of the furniture: its size, and how far its middle stands off the seat's, or over the foot of the hand. */
 const SEAT_LIGHT = { w: 460, h: 360, toCloth: 42, toHand: 36, up: 6 };
 const HAND_LIGHT = { w: 680, h: 236, up: 54 };
@@ -218,11 +217,12 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const touch = topRowTouch(u);
   const topRow = { x: frame.tableLeft, y: Math.max(frame.topPad + frame.surplus + CLEAR.edge, frame.tableTop + TOP_ROW_FOOT * u - row), w: tableW, h: row };
   const rowFoot = topRow.y + row;
-  // Under the corner key by its hat, over PASSA or GIOCA and the count on it by its words.
+  // Halfway between the corner key and PASSA or GIOCA, but high enough for what stands between its words and the key: the count, and what the viewer says. Where that is too little, the key above keeps its air.
   const figure = figureReach(scale, "left");
-  const underKey = rowFoot + SLAB_SIDE * u + CLEAR.apart + figure.over;
-  const overKey = btnY - (KEY_RING_REACH + SEAT_SECONDS.h / 2) * u - CLEAR.apart - seatFoot;
-  const sideY = Math.min(Math.max(underKey, frame.tableTop + SIDE_SEAT_AT * u), Math.max(underKey, overKey));
+  const [free, end] = [rowFoot + SLAB_SIDE * u, btnY - KEY_RING_REACH * u];
+  const between = (free + figure.over + end - seatFoot) / 2;
+  const overKey = Math.min(end - (SEAT_SECONDS.h / 2) * u - CLEAR.apart, btnY - ownWordsH(scale)) - seatFoot;
+  const sideY = Math.max(free + CLEAR.apart + figure.over, Math.min(between, overKey));
   const sideColumn = sideColumnW(scale);
   const pileBand = { x: frame.tableLeft + sideColumn, y: midTop, w: tableW - 2 * sideColumn, h: 2 * (pileY - midTop) };
   const tableBox = { left: frame.tableLeft, top: frame.tableTop, right: frame.tableRight, bottom: frame.surplus };
