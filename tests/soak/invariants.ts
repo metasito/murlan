@@ -93,7 +93,7 @@ export function checkCards(views: SeatView[], deckSize: number): Violation[] {
       if (held !== undefined) {
         found.push({
           kind: "card-in-two-hands",
-          detail: `card ${id} is held by seat ${held} and seat ${view.seat}`,
+          detail: held === view.seat ? `card ${id} is held twice by seat ${held}` : `card ${id} is held by seat ${held} and seat ${view.seat}`,
         });
       }
       owner.set(id, view.seat);

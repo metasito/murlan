@@ -109,7 +109,7 @@ export interface SimulateOptions {
    */
   botRng?: (seed: number) => () => number;
   /** The acting seat's move; null is a stall. Absent, every seat plays as the bot. */
-  move?: (state: GameState, seat: number, botRng: (() => number) | undefined) => AutoMove | null;
+  move?: (state: GameState, seat: number, botRng: () => number) => AutoMove | null;
   /** Every move, before it commits; a throw ends the match there. */
   onMove?: (ctx: MoveContext) => void;
   /** Each round's dealt state, before its first move. */
