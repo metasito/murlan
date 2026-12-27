@@ -6,6 +6,7 @@ import { standRoom, type SeatPlaces } from "@/components/rooms/flightPlan";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useIsLandscape } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
+import { useInFront } from "@/lib/useInFront";
 import { Motion } from "@/lib/theme";
 
 interface Leaving {
@@ -22,6 +23,16 @@ export function LeavingProvider({ mode, stands, children }: { mode: HomeMode; st
   const reduceMotion = usePrefersReducedMotion();
   const lying = useIsLandscape();
   const [going, setGoing] = useState(false);
+  const inFront = useInFront();
+  const [was, setWas] = useState(inFront);
+  // A table laid over the room uncovers this same room when it is left.
+  if (was !== inFront) {
+    setWas(inFront);
+    if (inFront) setGoing(false);
+  }
+  useEffect(() => {
+    if (inFront) gone.set(0);
+  }, [gone, inFront]);
   const brings = stands && lying && !reduceMotion;
   useEffect(() => {
     if (!brings) return;

@@ -9,6 +9,7 @@ import { setWindow } from './harness/env';
 import { bannerLog } from './harness/bannerLog';
 import { room } from './harness/wire';
 import { httpRequests, route, unreachable, type HttpReply } from './mocks/http';
+import { browserPictures } from './helpers/browserPictures';
 
 import { en as locale } from '@/locales/en';
 import { it as itLocale } from '@/locales/it';
@@ -201,6 +202,7 @@ describe('share', () => {
 
   it('copies the invite on a web browser with no share sheet', async () => {
     const os = jest.replaceProperty(Platform, 'OS', 'web');
+    browserPictures();
     const spy = jest.spyOn(Share, 'share');
     const view = await renderRoom();
     await fireEvent.press(view.getByLabelText(locale['room.share']));

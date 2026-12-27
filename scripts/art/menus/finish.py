@@ -315,7 +315,7 @@ def opening():
     sheet = Image.new("RGBA", (2 * w, 2 * h))
     for im, (x, y, cw, ch) in zip(pieces, cuts):
         sheet.paste(im.resize((2 * cw, 2 * ch), Image.LANCZOS), (2 * x, 2 * y))
-    keep(sheet, "home/opening", 80, alpha_quality=85)
+    keep(sheet, "home/opening", 50, alpha_quality=20)  # the opening waits for it: at most 110 KB
 
 
 if __name__ == "__main__":

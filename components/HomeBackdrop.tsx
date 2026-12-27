@@ -14,7 +14,7 @@ import { drawnFrom, inTwo, useSharpest } from "@/lib/sharp";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
-/** A phone draws its walls from the small ones: four of the large are over a hundred megabytes decoded, for a wall. */
+/** A phone draws its walls from the small ones: its app packs no others, its browser asks for none. */
 const WEB = Platform.OS === "web";
 const ROOMS: Record<HomeMode, () => number> = {
   online: inTwo(2532, () => require("../assets/images/home/room_online.webp") as number, WEB ? () => require("../assets/images/home/large/room_online.webp") as number : null),
@@ -27,7 +27,9 @@ const ROOMS: Record<HomeMode, () => number> = {
 const ROOM_WIDE = 2532 / 1170;
 /** How large that picture is drawn, in windows. */
 const DRAWN = 1.5;
-const drawnWide = ({ width, height }: { width: number; height: number }) => DRAWN * Math.max(width, height * ROOM_WIDE);
+/** The most of a phone's height on its side. Four of the large walls are over a hundred megabytes decoded there, for a wall. */
+const PHONE_TALL = 500;
+const drawnWide = ({ width, height }: { width: number; height: number }) => (height < PHONE_TALL ? 0 : DRAWN * Math.max(width, height * ROOM_WIDE));
 
 /** What the room behind home is drawn from in this window, to fetch before it is shown. */
 export const backdropPictures = (mode: HomeMode, window: { width: number; height: number }, density: number): number[] => drawnFrom(ROOMS[mode](), drawnWide(window), density);
