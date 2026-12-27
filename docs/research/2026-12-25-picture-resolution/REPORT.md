@@ -81,7 +81,7 @@ splash-icon.png (512) is drawn 100 points wide, 400 pixels at most.
 - **Selection**: `lib/sharp.ts` kept the soft copy for good where the sharp one came late.
 
 The columns of a picture made again are the first measurement divided by how much it grew, not a new measurement.
-`tests/e2e/menuFit.spec.ts` measures a 1920x1080 window at 1x, an iPhone 17 Pro and an iPad 13" on every run.
+`tests/e2e/sharpArrives.spec.ts` measures a 1920x1080 window at 1x, an iPhone 17 Pro and an iPad 13" on every run.
 
 ## What is still short, and why
 

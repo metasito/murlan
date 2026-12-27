@@ -108,6 +108,8 @@ def players():
         a = np.asarray(bust).copy()
         a[..., 3] = np.minimum(a[..., 3], np.asarray(disc.resize(bust.size, Image.LANCZOS)))
         keep(Image.fromarray(a), f"table/large/{seat.get(name, name)}", 80, alpha_quality=85)
+        # From the same cut, not one of its own: the seat must not change as its large copy takes over.
+        keep(Image.fromarray(a).resize((300, 348), Image.LANCZOS), f"table/{seat.get(name, name)}", 76, alpha_quality=85)
 
 
 def panes():
