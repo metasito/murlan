@@ -219,10 +219,11 @@ def reactions():
 
 
 def insides():
+    # The app stretches each to the window, so its sides are the widest and the tallest window of its shape.
     shapes = {
         "wide": ((3204, 1529), (0.5, 0.45), (0.8, 1.0)),
-        "mid": ((2996, 2065), (0.5, 0.45), (0.9, 0.95)),
-        "tall": ((2064, 4458), (0.5, 0.45), (1.0, 0.8)),
+        "mid": ((2880, 2065), (0.5, 0.45), (0.9, 0.95)),
+        "tall": ((2064, 2880), (0.5, 0.45), (1.0, 0.8)),
     }
     for shape, (size, eye, reach) in shapes.items():
         lit, film = light(raw(shape, "RGB"), size, eye, reach, 0.35), grain(*size)
@@ -241,7 +242,7 @@ def spread(channel, w, h):
 
 
 def walls():
-    w, h = 4320, 1996
+    w, h = 4096, 1893
     film = grain(w, h)
     for mode, name in MODES.items():
         a = np.asarray(raw("wall_" + mode, "RGB"), np.float32)

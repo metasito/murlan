@@ -155,6 +155,9 @@ if __name__ == "__main__":
     kind, _, which = name.partition("_")
     if kind in MODES:
         thing, wall, deep, glow, rim = MODES[kind]
+        if name == "bots_inside":
+            # In a plain light: finish.py takes the shade of every portrait's back from it as well, and its tones are matched to this one.
+            wall, deep, glow, rim = "#9A9CA6", "#D4D7E0", "#E6E9F2", "#FFFFFF"
         camera(s, PW, PH, px or 1560, D)
         room = portals(wall, deep, glow)
         studio(rim)

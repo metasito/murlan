@@ -26,8 +26,8 @@ Small first: `things.py bots /tmp/renders 200 6` takes seconds and shows whether
 | | `bots_inside` | | `room/large/depth` 600x840 | `depth` |
 | none | | | `home/large/shadow` 1080x1410 | `shadow` |
 | `things.py` | `suit_<suit>`, `link_<white\|pink>` | 440, 640 wide | `room/suit_*` 400x400, `room/link_*` 600x372 | `suits` |
-| `rooms.py` | `wide`, `mid`, `tall` | 3240, 3000, 2064 wide | `room/large/*_wide` 3204x1529, `*_mid` 2996x2065, `*_tall` 2064x4458 | `insides` |
-| `rooms.py` | `wall_<mode>` | 4320 wide | `home/large/room_*` 4320x1996 | `walls` |
+| `rooms.py` | `wide`, `mid`, `tall` | 3240, 3000, 2064 wide | `room/large/*_wide` 3204x1529, `*_mid` 2880x2065, `*_tall` 2064x2880 | `insides` |
+| `rooms.py` | `wall_<mode>` | 4320 wide | `home/large/room_*` 4096x1893 | `walls` |
 | `words.py` | `bomb_*`, `royal_*`, `won_*`, `run_*` | 900 to 2621 wide | `table/<name>` 312 high, `won_*` 320 | `words` |
 | `medals.py` | `gold`, `silver`, `bronze`, `last2` to `last4` | 480 | `medals/<name>` 320x320 | `medals` |
 | `reactions.py` | `laugh`, `angry`, `shock`, `joker`, `fire`, `clap`, `bomb`, `crown` | 512 | `reactions/*` 224x224 | `reactions` |

@@ -1,8 +1,8 @@
 """What a seat answers with: laugh, angry, shock, joker, fire, clap, bomb, crown."""
 
-import bmesh
 import scene
 from scene import *
+import bmesh  # only there once bpy is loaded
 from players import THREE, jester
 
 s, kind, px = start(["laugh", "angry", "shock", "joker", "fire", "clap", "bomb", "crown"], 512, 64)

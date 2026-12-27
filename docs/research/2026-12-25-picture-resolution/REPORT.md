@@ -18,7 +18,7 @@ Screens: iPhone 17 Pro 874x402 and Pro Max 956x440 at 3x, Android 915x412 at 3.5
 | Picture (`assets/images/`) | Ships | Pro | Max | Max up | Android | iPad | iPad up | 1440 | 2560 | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | home/shadow | 1080x1410 | 1.01 | 1.11 | 1.04 | 1.21 | 1.31 | 1.07 | 1.32 | 2.23 | A blur; size does not show |
-| home/room_* (4) | 4320x1996 on the web, 2532x1170 in the app | 0.91 | 1.00 | 2.16 | 1.11 | 1.55 | 2.07 | 1.35 | 2.16 | A plain wall: only the carved suit's edge shows it. Read the columns times 1.71 for the app |
+| home/room_* (4) | 4096x1893 on the web, 2532x1170 in the app | 0.96 | 1.05 | 2.28 | 1.17 | 1.63 | 2.18 | 1.42 | 2.28 | A plain wall: only the carved suit's edge shows it. Read the columns times 1.62 for the app |
 | table/sharp/table_large_* | 3520x2400 | 0.88 | 0.97 | - | 1.09 | 1.01 | - | 1.00 | 1.90 | Short at 2560 only |
 | table/light_groove, outline_*, royal suits (derived) | 900x956 | 0.88 | 0.97 | - | 1.09 | 1.01 | - | 1.00 | 1.90 | As the table |
 | room/*_wide (4) | 3204x1529 | 0.82 | 0.89 | - | 1.00 | - | - | - | 1.88 | A plain wall; short at 2560 |
@@ -40,8 +40,8 @@ Screens: iPhone 17 Pro 874x402 and Pro Max 956x440 at 3x, Android 915x412 at 3.5
 | room/bot_crown, bot_nightcap, bot_cone | 800x1080 | 0.36 | 0.39 | 0.44 | 0.43 | 0.71 | 0.43 | 0.67 | 1.07 | Short at 2560 only |
 | table/bot_cone | 600x696 | 0.68 | 0.74 | - | 0.81 | 0.78 | - | 0.77 | 1.07 | Short at 2560 only |
 | table/bomb_*, royal_*, run_* words (derived) | 312 high | 0.66 | 0.71 | - | 0.78 | 0.75 | - | 0.74 | 1.03 | Short at 2560 only, for about a second. A run's bare count is 0.62 of these |
-| room/*_tall (4) | 2064x4458 | - | - | 0.64 | - | - | 1.00 | - | - | Enough |
-| room/*_mid (4) | 2996x2065 | - | - | - | - | 1.00 | - | 0.96 | - | Enough |
+| room/*_tall (4) | 2064x2880, stretched as it is drawn | - | - | 0.64 | - | - | 1.00 | - | - | Enough |
+| room/*_mid (4) | 2880x2065 | - | - | - | - | 1.00 | - | 0.96 | - | Enough |
 | medals/gold | 320x320 | 0.62 | 0.68 | - | 0.75 | 0.71 | - | 0.70 | 0.99 | Enough |
 | cards/large/back_* | 770x1078 | 0.51 | 0.57 | 0.73 | 0.60 | 0.80 | 0.44 | 0.79 | 0.98 | Enough |
 | table/sample_* | 630x420 | 0.51 | 0.51 | 0.56 | 0.59 | 0.53 | 0.96 | 0.50 | 0.68 | **Fixed** (480 wide, 1.26 on an iPad upright) |
@@ -89,7 +89,7 @@ Named in `tools/ci/pictureDebt.mjs`, which that check reads: no picture may be d
 
 | Picture | Ships | Wanted on phones, tablets, 1440 | Why not |
 | --- | --- | --- | --- |
-| home/large/room_*, on the web | 4320x1996 | 6710x3101 | The iPad asks for it, and it decodes to 83 MB for a wall with no detail but one carved suit. 4320 is enough for a 1920x1080 window and for a Pro Max held flat; a 1440 at 2x wants 5849. Held upright, only the plain middle of the wall shows |
+| home/large/room_*, on the web | 4096x1893 | 6710x3101 | The iPad asks for it, and it decodes to 83 MB for a wall with no detail but one carved suit. 4096 is the most every GPU takes in one piece, and enough for a 1920x1080 window and a Pro held flat; a 1440 at 2x wants 5849. Held upright, only the plain middle of the wall shows |
 | home/room_*, in the app | 2532x1170 | 4303x1989 | The app keeps the smaller one: the same wall, and four of them to fetch |
 | table/sharp/tall_*, on an iPad | 1760x3520 | 2860x5720 | 65 MB decoded, to stand behind a page. `scripts/art/table/cloth.py`, its `PIECES`, then `finish.py`; 6 renders |
 | table/cloth_*, behind the tutorial on an iPad | 2000x1760 | 3200x2816 | No sharper copy reaches the window's edges. The same render |
