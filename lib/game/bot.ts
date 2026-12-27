@@ -380,16 +380,19 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     isExchangeCardStillOut(card, playedRanks, hand)
   );
 
+  const wholeBombs = diff === "hard" ? keepingBombs(plays, hand, spare, isNewTrick) : plays;
   // Every tier's floor (#907): never lead into a known, still-live loss when
   // a plain lead without that problem is legal; a 2, a Joker or a bomb spent to
-  // dodge one costs more than the trick. Only bears on a lead: a response is
-  // not "leading into" anything.
+  // dodge one costs more than the trick, but for a set or a straight that
+  // leaves one play. Not a lone 2 or Joker: held, it answers the next single
+  // and goes out. Only bears on a lead: a response is not "leading into" anything.
   const safeLeads =
     knownCards.length > 0 && isNewTrick
-      ? plays.filter((p) => !knownCards.some((card) => losesLeadToExchangeCard(p, card)))
+      ? wholeBombs.filter((p) => !knownCards.some((card) => losesLeadToExchangeCard(p, card)))
       : [];
-  const safePlays = safeLeads.some((p) => !isPremiumPlay(p)) ? safeLeads : plays;
-  const leadPlays = diff === "hard" ? keepingBombs(safePlays, hand, spare, isNewTrick) : safePlays;
+  const lastButOne = safeLeads.filter((p) => p.cards.length > 1 && turnsLeft(without(hand, p)) === 1);
+  const worthLeading = safeLeads.some((p) => !isPremiumPlay(p)) ? safeLeads : lastButOne;
+  const leadPlays = worthLeading.length > 0 ? worthLeading : wholeBombs;
 
   /**
    * Whether leading this card takes the trick on everything a tally can see:

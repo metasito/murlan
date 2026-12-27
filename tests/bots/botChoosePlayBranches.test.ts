@@ -265,6 +265,15 @@ describe("hard tier: leading", () => {
     assert.equal(ids(choice), "3_clubs");
   });
 
+  test("a held bomb is not broken for a set clear of a known card", () => {
+    const hand = [
+      c("3", "clubs"), c("5", "diamonds"), c("7", "hearts"), c("J", "clubs"), c("A", "diamonds"),
+      c("9", "hearts"), c("9", "diamonds"), c("9", "clubs"), c("9", "spades"),
+    ];
+    const choice = botChoosePlay(view("gent", hand, { knownOpponentCards: [c("2", "spades")] }), KEEP);
+    assert.equal(ids(choice), "3_clubs");
+  });
+
   test("with only a royal straight clear of a known card it leads low and keeps the royal", () => {
     const hand = [
       c("3", "hearts"), c("4", "hearts"), c("5", "hearts"), c("6", "hearts"), c("7", "hearts"),
