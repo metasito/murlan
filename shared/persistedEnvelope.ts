@@ -141,7 +141,7 @@ function readPersistedSeats(stored: unknown): PersistedSeats {
  * for the revision that wrote it instead of deleting it.
  * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
  */
-export const GAME_SCHEMA_VERSION = 1;
+export const GAME_SCHEMA_VERSION = 18;
 
 /** A row that does not say, or says it unreadably, counts for nothing. */
 const ladderTerms = z

@@ -12,7 +12,7 @@ the best features. no workaround. where they can do things better, remove our co
 functions."
 
 The facts this record acts on, from `docs/research/2026-11-02-latest-stable/postgres-19.md` and
-`valkey-9.md`:
+`REPORT.md` beside it:
 
 - **Postgres 19** is at RC1 (2026-10-15). GA is planned for 2026-11-19, and no `19-alpine` tag
   exists yet. No managed host offers 19. Ubuntu packages no `postgresql-client-19`; PGDG does.

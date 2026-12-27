@@ -21,7 +21,7 @@ import { matchLengthSchema, parseGameState, type Same } from "../shared/gameStat
  * — a downgrade must not delete a match it cannot read. Held to the stored
  * shape by tests/server/storedShapeVersions.test.ts.
  */
-export const OFFLINE_SAVE_VERSION = 1;
+export const OFFLINE_SAVE_VERSION = 12;
 
 export { OFFLINE_SAVE_KEY } from "./storageKeys.ts";
 

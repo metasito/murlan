@@ -74,8 +74,8 @@ enums, sequences, tables, columns, indexes — under an advisory lock, additive 
 idempotent. A complete database runs no DDL. A schema change is one commit to
 `shared/schema.ts`; the next boot (or migrator step) applies the additive part.
 
-Boot never drops, deletes, retypes or renames anything, and it cannot tell a same-named object
-with a different definition from the baseline's. Destructive change — a rename, a drop, a
+Boot never drops, deletes, retypes or renames anything, and it refuses a present column whose
+type, nullability or default is not the baseline's. Destructive change — a rename, a drop, a
 retype — is `npm run db:push` under § Before a destructive schema change, after a backup.
 Before the first change that cannot be expressed additively against live data, versioned
 migration files replace this scheme (ADR-0028 decision 4); that change does not land on boot

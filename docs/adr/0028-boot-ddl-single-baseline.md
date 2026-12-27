@@ -46,9 +46,9 @@ deploy unbounded, and the day-to-day app role cannot change the schema it serves
 
 - A schema change is one commit — `shared/schema.ts` — and the next boot or migrator run
   applies the additive part. There is no bump or regeneration step to forget.
-- Boot cannot tell a same-named object with a different definition from the baseline's; that
-  drift is invisible until a query or a push notices. Accepted while there is no production
-  database to drift, and the reason decision 4's trigger exists.
+- Boot refuses a present column whose type, nullability or default differs from the baseline's
+  (`assertNoDrift`), and changes nothing: a database an older revision made, a developer's
+  local one included, is made anew or brought over by decision 4's procedure.
 - Rolling back code does not roll back schema. Additive baseline objects left behind are
   harmless to older code; destructive change waits for the runbook procedure either way.
 - The five-minute budget will one day refuse a legitimate index build. That refusal is the
