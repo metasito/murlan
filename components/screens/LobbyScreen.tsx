@@ -23,6 +23,7 @@ export function LobbyScreen() {
   // The match it deals is a saved one from that moment, while this room still stands and can be pressed.
   const opening = useRef(false);
   const startGame = () => {
+    if (opening.current) return;
     opening.current = true;
     toTable(() => {
       setupGame(setup.players, setup.gameMode, setup.matchLength);

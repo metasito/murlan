@@ -7,11 +7,10 @@ import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
-import { framePictures } from "@/components/parts/Frame";
 import { KeyFace, KEY_TRAVEL } from "@/components/parts/GoldButton";
 import { FIGURE_AT, Portrait, portraitPictures } from "@/components/parts/Portrait";
 import { useSink } from "@/components/parts/press";
-import { Room, warmInsides } from "@/components/parts/Room";
+import { insidePictures, Room } from "@/components/parts/Room";
 import { roomPose } from "@/components/table/arrivalModel";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
@@ -115,10 +114,9 @@ const WON: Record<Locale, { art: () => number; aspect: number }> = {
   sq: { art: () => require("../../assets/images/table/won_sq.webp") as number, aspect: 408 / 160 },
 };
 
-/** What the end of a match is drawn from, fetched while the last cards are still being played. */
-export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: number; height: number }): void {
-  warmInsides([mode], window);
-  fetchPictures([...framePictures(), ...portraitPictures(), WON[locale].art(), medalPicture(1, SEATS_MAX)]);
+/** What the end of a match is drawn from, fetched while the last cards are still being played: by the widest frame of a board whose points are `unit`. */
+export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: number; height: number }, unit: number, density: number): void {
+  fetchPictures([...insidePictures(mode, window, density), ...portraitPictures(BOARD.frame[0] * unit, density), WON[locale].art(), medalPicture(1, SEATS_MAX)]);
 }
 
 /** The room of the way being played, coming down over the table as the camera looks up from it. */

@@ -17,6 +17,7 @@ import { ErrorFallback } from '@/components/ErrorFallback';
 import { SessionReplacedNotice } from '@/components/SessionReplacedNotice';
 import { UpdateRequired } from '@/components/UpdateRequired';
 import { requireUpdate } from '@/lib/updateRequired';
+import { browserPictures } from './helpers/browserPictures';
 
 const text = (key: keyof typeof locale) => locale[key];
 
@@ -66,6 +67,7 @@ describe('SessionReplacedNotice', () => {
 });
 
 const setPlatform = (os: string, pkg?: string) => {
+  if (os === 'web') browserPictures();
   Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
   mockConfig.android = pkg ? { package: pkg } : undefined;
 };

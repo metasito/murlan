@@ -193,6 +193,13 @@ export const zoomed = (zoom: number): ViewStyle | undefined => (zoom === 1 ? und
 /** How many of the window's points one point here is drawn over: what a drag measured in the window's is divided by. */
 export const useZoom = (): number => useContext(ZoomContext);
 
+/** The window as a screen that is not drawn larger with it sees it, a table's: in a menu `useOrientedWindow` is the smaller one the menu is laid out in. */
+export function useWholeWindow(): WindowSize {
+  const { width, height } = useOrientedWindow();
+  const zoom = useZoom();
+  return { width: width * zoom, height: height * zoom };
+}
+
 /** Draws what it holds larger in a window past `MENU_WINDOW`, or `PAGE_WINDOW` for a `page`, and tells it the window is that much smaller. */
 export function WindowZoom({ page = false, children }: { page?: boolean; children: ReactNode }) {
   const window = useOrientedWindow();

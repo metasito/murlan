@@ -28,7 +28,7 @@ test("a picture that shrank below its measured size, or vanished, is named", () 
 });
 
 test("dimensions are read from the file, for webp and png alike", () => {
-  assert.deepEqual(dimensionsOf(readFileSync(path.join(root, "assets/images/medals/gold.webp"))), [168, 168]);
+  assert.deepEqual(dimensionsOf(readFileSync(path.join(root, "assets/images/medals/gold.webp"))), [320, 320]);
   assert.deepEqual(dimensionsOf(readFileSync(path.join(root, "assets/images/icon.png"))), [1024, 1024]);
   assert.throws(() => dimensionsOf(Buffer.from("not a picture")), /dimensions/);
 });

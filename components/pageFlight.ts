@@ -129,6 +129,7 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
     const under = front();
     const past = calm.current ? null : (under?.flight ?? null);
     let arriving = false;
+    let leaving = false;
     let wanted: (() => void) | null = null;
     let soon: ReturnType<typeof setTimeout> | undefined;
     const see = (shown: boolean) => {
@@ -147,6 +148,8 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
         wanted = then;
         return;
       }
+      if (leaving) return;
+      leaving = true;
       past.to.set("page");
       const back = [arrival, past];
       for (const flight of back) {
@@ -156,6 +159,7 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
       }
       see(true);
       const home = () => {
+        leaving = false;
         rest(past, 0);
         if (over) then();
       };

@@ -101,12 +101,12 @@ describe("per-screen asset budgets", () => {
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
-  test("every budget is a positive ratchet, table the largest texture", () => {
+  test("every budget is a positive ratchet, and no texture is wider than every GPU takes in one piece", () => {
     for (const [screen, budget] of Object.entries(SCREEN_BUDGETS)) {
       assert.ok(budget.bytes > 0 && budget.maxTexturePx > 0, screen);
     }
     const widest = Math.max(...Object.values(SCREEN_BUDGETS).map((b) => b.maxTexturePx));
-    assert.equal(SCREEN_BUDGETS.table.maxTexturePx, widest);
+    assert.ok(widest <= 4096, `${widest}px`);
   });
 });
 

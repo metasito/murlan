@@ -44,6 +44,18 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   const asked = useRef<Omit<Landing, "draft"> & Partial<Pick<Landing, "draft">>>({ start: false, back: false });
   const waiting = useRef<(() => void) | null>(null);
 
+  // A push is not dropped for being the second: two quick presses would lay two screens over home.
+  const gone = useRef(false);
+  useLayoutEffect(() => {
+    if (focused) gone.current = false;
+  }, [focused]);
+  /** Leaves home for another screen, once. */
+  const open = useCallback((push: () => void) => {
+    if (gone.current) return;
+    gone.current = true;
+    push();
+  }, []);
+
   const fly = useCallback(
     (to: 1 | -1, arrived: () => void, ms?: number) => {
       const length = to > 0 ? CAMERA_MS.in : CAMERA_MS.out;
@@ -79,11 +91,11 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
         }
         const { draft } = asked.current;
         if (draft) land(Object.assign(asked.current, { draft }));
-        router.push(ROOM_AT[last.current]);
+        open(() => router.push(ROOM_AT[last.current]));
       }, FLOWN_MS.in), CAMERA_MS.drawn
     );
     return () => clearTimeout(drawn);
-  }, [fly, home, way]);
+  }, [fly, home, open, way]);
 
   const left = trip?.way === "out" ? trip.left : undefined;
   useLayoutEffect(() => {
@@ -124,16 +136,16 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   );
 
   /** Through the card of `mode` to a table that is there already. */
-  const dive = (mode: HomeMode, open: () => void) => {
+  const dive = (mode: HomeMode, push: () => void) => {
     keepWay(mode);
     if (reduceMotion) {
-      open();
+      open(push);
       return;
     }
     if (passing) return;
     to.set("table");
     setPassing(mode);
-    fly(1, () => diveToTable(mode, open), FLOWN_MS.table);
+    fly(1, () => diveToTable(mode, () => open(push)), FLOWN_MS.table);
   };
   const latest = useRef(onRise);
   const pass = useRef(setPassing);
@@ -165,7 +177,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     last.current = mode;
     keepWay(mode);
     if (reduceMotion || !ready) {
-      router.push(ROOM_AT[mode]);
+      open(() => router.push(ROOM_AT[mode]));
       return;
     }
     asked.current = { draft: keptDraft(mode), start: false, back: false };
@@ -189,5 +201,5 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
   }, []);
   // On its way in the room has no screen of its own yet, so a way back would leave the game.
   useSystemBack(way === "in", onBack);
-  return { flight, trip, passing, enter, dive, whenHome, pressed: { onDraft, onStart, onBack } };
+  return { flight, trip, passing, open, enter, dive, whenHome, pressed: { onDraft, onStart, onBack } };
 }

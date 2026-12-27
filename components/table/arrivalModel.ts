@@ -22,15 +22,19 @@ export interface TableArrival {
 
 /** A table that opens later than this after its room let go was not opened by it. */
 const FRESH_FOR = 1500;
-let coming: { arrival: TableArrival; at: number } | null = null;
+let coming: { arrival: TableArrival; until: number } | null = null;
 
 /** The room's side: called right before the table's route opens. */
 export function bringToTable(arrival: TableArrival): void {
-  coming = { arrival, at: performance.now() };
+  coming = { arrival, until: performance.now() + FRESH_FOR };
 }
 
-/** The table's side: the room it comes out of, or null for one opened by its address, a resume or a rejoin. Only read, for a first render may be thrown away and done again; `takeArrival` clears it. */
-export const awaitedArrival = (): TableArrival | null => (coming !== null && performance.now() - coming.at < FRESH_FOR ? coming.arrival : null);
+/** The table's side: the room it comes out of, or null for one opened by its address, a resume or a rejoin. Only read, for a first render may be thrown away and done again, each within that time of the last; `takeArrival` clears it. */
+export function awaitedArrival(): TableArrival | null {
+  if (coming === null || performance.now() >= coming.until) return null;
+  coming.until = performance.now() + FRESH_FOR;
+  return coming.arrival;
+}
 
 /** The same, once. */
 export function takeArrival(): TableArrival | null {

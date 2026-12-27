@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Image, PixelRatio, Platform } from "react-native";
 import { Asset } from "expo-asset";
 import { useZoom } from "@/lib/device/orientation";
-import type { PictureSource } from "@/lib/pictures";
+import { AGAIN_AFTER_MS, type PictureSource } from "@/lib/pictures";
 import { HeldPictures } from "@/lib/sharpHeld";
 
 /** One of the sizes a picture is kept in, and its pixels across. */
@@ -21,11 +21,11 @@ const coming = new Map<PictureSource, Promise<void>>();
 /** The larger copy of a picture that has one, by the small one. */
 const larger = new Map<PictureSource, readonly Copy[]>();
 
-/** A picture kept `px` across and larger besides: it goes by its small copy everywhere, and what draws it finds the other here. */
-export function inTwo(px: number, small: () => number, large: () => number): () => number {
+/** A picture kept `px` across and larger besides, where this device has any use for that: it goes by its small copy everywhere, and what draws it finds the other here. */
+export function inTwo(px: number, small: () => number, large: (() => number) | null): () => number {
   return () => {
     const picture = small();
-    if (!larger.has(picture)) larger.set(picture, [{ px, picture: small }, { px: Infinity, picture: large }]);
+    if (large && !larger.has(picture)) larger.set(picture, [{ px, picture: small }, { px: Infinity, picture: large }]);
     return picture;
   };
 }
@@ -60,7 +60,7 @@ export const inDensities = (px: number): number => px * (Platform.OS === "web" ?
 /** How many of the screen's pixels one point of the page is drawn over. */
 export const useDensity = (): number => useZoom() * PixelRatio.get();
 
-/** `sharp` once it can be drawn without a wait, and `until` before. One that does not come leaves `until` standing. */
+/** `sharp` once it can be drawn without a wait, and `until` before. One that does not come is asked for again as any picture is (`usePicture`), and leaves `until` standing. */
 export function useBrought<T extends { picture: () => PictureSource }>(sharp: T, until: T): T {
   const [came, setCame] = useState<PictureSource | null>(null);
   const picture = sharp.picture();
@@ -69,9 +69,19 @@ export function useBrought<T extends { picture: () => PictureSource }>(sharp: T,
   useEffect(() => {
     if (here) return;
     let wanted = true;
-    bring(picture).then(() => wanted && setCame(picture), () => {});
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const ask = (failures: number) => {
+      bring(picture).then(
+        () => wanted && setCame(picture),
+        () => {
+          if (wanted && failures < AGAIN_AFTER_MS.length) again = setTimeout(() => ask(failures + 1), AGAIN_AFTER_MS[failures]);
+        }
+      );
+    };
+    ask(0);
     return () => {
       wanted = false;
+      clearTimeout(again);
     };
   }, [here, picture]);
   const drawn = here ? sharp : until;
@@ -93,9 +103,17 @@ export function useSharp(copies: readonly Copy[], w: number): number {
   return useBrought(copyFor(copies, w * useDensity()), copies[0]).picture();
 }
 
+const copiesOf = <T extends PictureSource>(source: T): readonly { px: number; picture: () => PictureSource }[] => larger.get(source) ?? [{ px: 0, picture: () => source }];
+
+/** What drawing a picture `w` points across asks for (`useSharpest`), to fetch before it is drawn: its small copy stands until the larger has come. */
+export function drawnFrom(source: number, w: number, density: number): number[] {
+  const { picture } = copyFor(copiesOf(source), w * density);
+  return picture() === source ? [source] : [source, picture() as number];
+}
+
 /** Any picture, or its larger copy where it is drawn `w` points across and the small one falls short. */
 export function useSharpest<T extends PictureSource>(source: T, w: number): T {
   const density = useDensity();
-  const copies: readonly { px: number; picture: () => PictureSource }[] = larger.get(source) ?? [{ px: 0, picture: () => source }];
+  const copies = copiesOf(source);
   return useBrought(copyFor(copies, w * density), copies[0]).picture() as T;
 }

@@ -4,7 +4,7 @@ import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actionSet, HomeActionButton } from "@/components/HomeAction";
-import { HomeBackdrop, backdropPicture } from "@/components/HomeBackdrop";
+import { HomeBackdrop, backdropPictures } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
@@ -37,7 +37,8 @@ import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { clamp01 } from "@/lib/timeline/easing";
-import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
+import { useFontScale, useOrientedWindow, useWholeWindow } from "@/lib/device/orientation";
+import { useDensity } from "@/lib/sharp";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
@@ -246,6 +247,8 @@ export default function HomeScreen() {
   const rooms = useRooms();
   const settled = stage === "done";
   const cloth = useChosenCloth();
+  const density = useDensity();
+  const { width: wholeW, height: wholeH } = useWholeWindow();
   const inHand = useRef(menu.front);
   useEffect(() => {
     inHand.current = menu.front;
@@ -257,20 +260,20 @@ export default function HomeScreen() {
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
-      const of = (way: HomeMode) => [backdropPicture(way), rooms.insidePicture(way, { width, height })];
+      const of = (way: HomeMode) => [...backdropPictures(way, { width, height }, density), ...rooms.insidePictures(way, { width, height }, density)];
       const first = inHand.current;
       const rest = WAYS_TO_PLAY.filter((way) => way !== first);
-      void fetchInTurn([of(first), rooms.roomPictures()], () => wanted).then(() => {
+      void fetchInTurn([of(first), rooms.roomPictures({ width, height }, density)], () => wanted).then(() => {
         if (!wanted) return;
         setOthers(true);
-        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale, { width, height })], () => wanted);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale, { width: wholeW, height: wholeH })], () => wanted);
       });
     }, WARM_AFTER_MS);
     return () => {
       wanted = false;
       clearTimeout(later);
     };
-  }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
+  }, [cloth, density, height, homeFocused, locale, offline, rooms, settled, wholeH, wholeW, width]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };
@@ -280,7 +283,7 @@ export default function HomeScreen() {
     setRisen(null);
     setChosen(mode);
   };
-  const { flight, trip, passing, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+  const { flight, trip, passing, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
@@ -289,7 +292,7 @@ export default function HomeScreen() {
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
       settings.leave(to);
-      router.push(to);
+      open(() => router.push(to));
     });
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
@@ -323,7 +326,7 @@ export default function HomeScreen() {
   }, [homeFocused, settingsVisible]);
 
   // Resuming restores the context first; the table renders from what it finds.
-  const signInFor = (next: string) => () => router.push({ pathname: "/auth", params: { next } });
+  const signInFor = (next: string) => () => open(() => router.push({ pathname: "/auth", params: { next } }));
   const go: Record<HomeAction, () => void> = {
     returnToTable: () => dive("online", () => router.push("/(online)")),
     resume: () => {
@@ -453,11 +456,11 @@ export default function HomeScreen() {
               onTall={setLinksTall}
               friendRequests={friendRequests}
               offReason={offline ? lost : undefined}
-              onProfile={() => router.push("/profile")}
-              onSignIn={() => router.push("/auth")}
-              onFriends={() => router.push("/(online)/friends")}
-              onRanking={() => router.push("/(online)/leaderboard")}
-              onRules={() => router.push("/rules")}
+              onProfile={() => open(() => router.push("/profile"))}
+              onSignIn={() => open(() => router.push("/auth"))}
+              onFriends={() => open(() => router.push("/(online)/friends"))}
+              onRanking={() => open(() => router.push("/(online)/leaderboard"))}
+              onRules={() => open(() => router.push("/rules"))}
               onSettings={settings.open}
             />
           </Animated.View>

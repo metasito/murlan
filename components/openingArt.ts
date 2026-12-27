@@ -1,5 +1,5 @@
 // The opening's pictures, all in one file (assets/images/home/opening.webp), and where each stands in
-// the logo. `cut` is in the file's pixels; every other number is in the logo's own units, 2000 to the
+// the logo. `cut` is in the sheet's own units, two of the file's pixels to each; every other number is in the logo's own units, 2000 to the
 // width of its dark plate, from the plate's top left corner.
 
 export type Quad = readonly [x: number, y: number, w: number, h: number];

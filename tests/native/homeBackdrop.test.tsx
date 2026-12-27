@@ -1,7 +1,8 @@
 // tests/native/homeBackdrop.test.tsx — the home menu's room: only the pictures that have been in
 // front are asked for, and the old room stays until the new one has covered it, with its own colour where it has no picture.
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import React from 'react';
+import { PixelRatio } from 'react-native';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { HomeBackdrop } from '@/components/HomeBackdrop';
@@ -39,6 +40,25 @@ describe('the home backdrop', () => {
     expect(mounted()).toEqual(['online', 'friends']);
     await act(async () => turn.set(1));
     await waitFor(() => expect(seen('friends')).toBe(1));
+  });
+
+  it('shows its picture in every copy of a room that stood there before any had one', async () => {
+    await render(<><HomeBackdrop mode="passAndPlay" /><HomeBackdrop mode="passAndPlay" /></>);
+    const pictures = () => screen.getAllByTestId('home-room-passAndPlay', HIDDEN);
+    await fireEvent(pictures()[0]!, 'load');
+    await fireEvent(pictures()[1]!, 'load');
+    for (const at of [0, 1]) await waitFor(() => expect(Number(getAnimatedStyle(pictures()[at]!).opacity)).toBe(1));
+  });
+
+  it("draws a phone's wall from the small picture however many pixels it is drawn over", async () => {
+    await render(<HomeBackdrop mode="online" />);
+    const source = () => screen.getByTestId('home-room-online', HIDDEN).props.source;
+    const small = source();
+    await screen.unmount();
+    jest.spyOn(PixelRatio, 'get').mockReturnValue(4);
+    await render(<HomeBackdrop mode="online" />);
+    expect(source()).toEqual(small);
+    jest.restoreAllMocks();
   });
 
   it('is nothing to a screen reader', async () => {

@@ -1,7 +1,6 @@
 /** What home needs to fly into a room. On web it comes with the inner screens, after the first load: until then a room simply opens. */
 import { PixelRatio } from "react-native";
 import type { HomeMode } from "@/components/homeMenuModel";
-import { framePictures } from "@/components/parts/Frame";
 import { portraitPictures } from "@/components/parts/Portrait";
 import { CLOTH_OF_MODE } from "@/components/table/cloth";
 import { TABLE_COPIES, tablePictures } from "@/components/table/tableArt";
@@ -12,10 +11,11 @@ import type { Locale, TFn } from "@/lib/i18n";
 import { linkPictures } from "./CodeTiles";
 import type { RoomDraft } from "./flightPlan";
 import { hasJester } from "./Seats";
+import { placesLayout } from "./placesLayout";
 import { suitPictures } from "./suits";
 import { firstTable } from "./useTableSetup";
 
-export { insidePicture } from "@/components/parts/Room";
+export { insidePictures } from "@/components/parts/Room";
 export { HandOffCard } from "./HandOffCard";
 export { FlyingRoom } from "./FlyingRoom";
 
@@ -23,13 +23,16 @@ export { FlyingRoom } from "./FlyingRoom";
 export const bringsObject = (mode: HomeMode, draft: RoomDraft | undefined, me: string, t: TFn): boolean =>
   mode === "online" || mode === "friends" || (mode === "offline" && hasJester(draft && "table" in draft ? draft.table : firstTable(mode, me, t)));
 
-/** Every picture a room's things are drawn from. */
-export const roomPictures = (): number[] => [...framePictures(), ...portraitPictures(), ...suitPictures(), ...linkPictures()];
+/** Of a browser's window, which has none. */
+const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
-/** Every picture a table out of any of the rooms opens with in this window, a browser's: its cloth sharp last. */
+/** Every picture a room's things are drawn from in this window, a browser's. */
+export const roomPictures = (window: { width: number; height: number }, density: number): number[] => [...portraitPictures(placesLayout(window, NO_INSETS).places.w, density), ...suitPictures(), ...linkPictures()];
+
+/** Every picture a table out of any of the rooms opens with in this window, a browser's and the whole of it (`useWholeWindow`): its cloth sharp last. */
 export function tableOfRooms(chosen: TableFeltId | null, locale: Locale, window: { width: number; height: number }): number[] {
   const cloths = chosen ? [chosen] : Object.values(CLOTH_OF_MODE);
-  const { rim } = tableLayout({ ...window, insets: { top: 0, right: 0, bottom: 0, left: 0 } });
+  const { rim } = tableLayout({ ...window, insets: NO_INSETS });
   const copy = clothCopyFor(rim, window, PixelRatio.get());
   return [...tablePictures(cloths, locale), ...cloths.map((id) => TABLE_COPIES[id][copy]())];
 }

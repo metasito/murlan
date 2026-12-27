@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { Picture } from "@/components/parts/Picture";
 import { Gradient } from "@/components/parts/Gradient";
-import { inTwo } from "@/lib/sharp";
+import { drawnFrom, inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 
 /** Everything here in frame widths, from the frame's top left corner. */
@@ -27,8 +27,8 @@ const METAL_PICTURE = inTwo(420, () => require("../../assets/images/room/frame.w
 const DEPTH_PICTURE = inTwo(150, () => require("../../assets/images/room/depth.webp") as number, () => require("../../assets/images/room/large/depth.webp") as number);
 const SHADE_PICTURE = inTwo(360, () => require("../../assets/images/home/shadow.webp") as number, () => require("../../assets/images/home/large/shadow.webp") as number);
 
-/** What a frame is drawn from, to fetch before one is shown. */
-export const framePictures = (): number[] => [METAL_PICTURE(), DEPTH_PICTURE(), SHADE_PICTURE()];
+/** What a frame `w` wide is drawn from, to fetch before one is shown. */
+export const framePictures = (w: number, density: number): number[] => [...drawnFrom(METAL_PICTURE(), METAL.w * w, density), ...drawnFrom(DEPTH_PICTURE(), w, density), ...drawnFrom(SHADE_PICTURE(), SHADE.w * w, density)];
 
 /**
  * The enamel frame of the menu's cards, `w` wide, round openings that go away from the eye in `lit`'s
