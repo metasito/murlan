@@ -22,6 +22,7 @@ import { isInvokedDirectly } from "./lib/entry.mjs";
 import { SUPPORTED_LOCALES, catalogs, templateParts } from "../shared/i18n.ts";
 import { NOTICES, NOTICE_FACES, noticeBox, noticeRun } from "../components/table/noticeModel.ts";
 import { RECONNECT_CODES } from "../components/table/connectionNote.ts";
+import { Font } from "../lib/tokens.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const OUT = path.join(ROOT, "components", "table", "textMetrics.generated.ts");
@@ -88,7 +89,7 @@ export async function textMetrics({
   const chars = [...subsetCharacters(root)];
   const loaded = {};
   const faces = {};
-  for (const [name, { fontFamily }] of Object.entries(NOTICE_FACES)) {
+  for (const [name, { fontFamily }] of Object.entries({ ...NOTICE_FACES, title: { fontFamily: Font.display } })) {
     if (!APP_FACES.some((f) => f.family === fontFamily)) throw new Error(`${fontFamily} is not one of scripts/fontSubsetChars.mjs's APP_FACES`);
     const { face, font } = await loadFont(readFileSync(fontFile(fontFamily)));
     loaded[name] = font;

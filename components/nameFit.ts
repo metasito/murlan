@@ -60,7 +60,3 @@ export function keyStep(words: string, room: number, full: number): number {
   // `stepDown` rests at `xs`; where even that splits the longest word, the exact fit (to the floor) wins.
   return Math.min(stepped, Math.max(least, wordFits));
 }
-
-/** The size of a table key's one-line words in `room`: `full` while they fit, smaller rather than split or cut, to the shrink floor. */
-export const keyLabelSize = (words: string, room: number, full: number): number =>
-  fitSize([...words].length, room, { letter: KEY_LETTER, least: full * TEXT_FIT_MIN_SCALE, full });
