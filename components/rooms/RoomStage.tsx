@@ -16,7 +16,7 @@ import { Room } from "@/components/parts/Room";
 import { SlabKey } from "@/components/parts/Slab";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
-import { LeavingProvider, useLeft } from "@/components/rooms/leaving";
+import { LeavingProvider, RoomThings, useLeft } from "@/components/rooms/leaving";
 import { ROOM_TITLE_LEADING, roomWindow } from "@/components/rooms/stageChrome";
 import { TallRoom, useTextRoom } from "@/components/textRoom";
 import { a11yHidden } from "@/lib/a11y";
@@ -73,7 +73,7 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
   const [titled, setTitled] = useState(0);
   const named = useNamePlace(inFront, { left: title.x, width: title.w, middle: back.y + back.h / 2, taken: titled && !offline ? aside + titled : undefined, k, size });
   const words = homeLayout(useOrientedWindow(), useSafeAreaInsets()).words;
-  const gone = useLeft();
+  const gone = useLeft(true);
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
   // Each stands where it is read, and neither crosses what flies between the two.
   const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.6, 0.85) : 1 }));
@@ -209,7 +209,7 @@ export function RoomStage({
         <LeavingProvider mode={mode} stands={!flight && tall === 1}>
         <View style={styles.wholeRoom}>
           <Inside mode={mode} flight={flight} />
-          <View testID="room-things" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+          <RoomThings>
           <TallRoom by={tall} height={height}>
           <Arriving beat="back" x={back.x} y={back.y} door style={{ width: back.w, height: back.h }}>
             <SlabKey k={k} label={backLabel ?? t("common.back")} onPress={onBack} style={styles.fill}>
@@ -220,7 +220,7 @@ export function RoomStage({
           <Title mode={mode} text={title} was={titleWas} flight={flight} room={layout} />
           {action && <Action action={action} was={was} flight={flight} room={layout} crossed={crossed} />}
           </TallRoom>
-          </View>
+          </RoomThings>
         </View>
         </LeavingProvider>
       </FlightProvider>

@@ -1,6 +1,7 @@
 // What the camera carries between home and the room it flies into: each is its own route, so what was
 // set in the one is handed to the other through here, once.
 import { bringToTable, type PortraitPlace } from "@/components/table/arrivalModel";
+import type { Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
 import type { QuickModeId } from "@/components/rooms/quickModes";
 import type { LocalMode, TableDraft } from "@/components/rooms/useTableSetup";
@@ -40,11 +41,13 @@ export function backHome(): void {
   dived = false;
 }
 
+const NEVER = -Infinity;
 let risen: HomeMode | null = null;
 
 /** Called as a table is left for home: it opens on the way to play that table was of, and the camera comes up out of its card. */
 export function riseInto(mode: HomeMode): void {
   risen = mode;
+  up = NEVER;
 }
 
 /** Whether home opens under a camera that comes up, and so is not to be seen at rest before it does. */
@@ -84,6 +87,11 @@ export type SeatPlaces = readonly (PortraitPlace | null)[];
 export interface Standing {
   mode: HomeMode;
   seats: () => SeatPlaces;
+  /** What of it another room of the same way has as well, by name, and whether it is still what is looked at. */
+  things: () => ReadonlyMap<string, Box>;
+  inFront: () => boolean;
+  /** Its things go out of sight, to come once it is looked at again. */
+  hide: () => void;
   /** Everything but the players goes, and `then` opens the table that takes its place. */
   leave: (then: () => void) => void;
 }
@@ -96,6 +104,12 @@ export function standRoom(room: Standing): () => void {
   return () => {
     rooms.splice(rooms.indexOf(room), 1);
   };
+}
+
+/** Where the room of `mode` on the screen has what the one that takes its place has too, for a first render of that one. */
+export function thingsBefore(mode: HomeMode): ReadonlyMap<string, Box> | null {
+  const room = rooms[rooms.length - 1];
+  return room?.mode === mode && room.inFront() ? room.things() : null;
 }
 
 /** Whether a table opened now comes out of a room, so the navigator must not move its screen as well. */
@@ -112,6 +126,33 @@ export function toTable(open: () => void): void {
     bringToTable({ mode: room.mode, seats: room.seats() });
     open();
   });
+}
+
+let up = NEVER;
+/** A screen that opens later than this after the camera came up from a table was not come up into. */
+const FRESH_FOR = 1500;
+
+/** The camera has come up from a table into its room, which stands empty: whichever is opened now brings its things. */
+export function cameUp(): void {
+  up = performance.now();
+  for (const room of rooms) room.hide();
+}
+export const risenInto = (): boolean => performance.now() - up < FRESH_FOR;
+
+let table: ((leave: () => void) => void) | null = null;
+
+/** The table on the screen: `up` takes the camera up from it into its room, and calls `leave` there. */
+export function standTable(up: (leave: () => void) => void): () => void {
+  table = up;
+  return () => {
+    if (table === up) table = null;
+  };
+}
+
+/** Leaves the table on the screen with `leave`. */
+export function fromTable(leave: () => void): void {
+  if (table) table(leave);
+  else leave();
 }
 
 /** Whether the camera itself brings a room in and out, so the navigator must not move its screen as well. */

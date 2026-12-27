@@ -15,6 +15,7 @@ import { Arriving } from "@/components/rooms/Arriving";
 import { CodeTiles } from "@/components/rooms/CodeTiles";
 import { FlyingObject } from "@/components/rooms/FlyingObject";
 import { hubLayout, type HubPanel } from "@/components/rooms/hubLayout";
+import { Taken } from "@/components/rooms/leaving";
 import { Places, type PlaceView } from "@/components/rooms/Places";
 import { QUICK_MODES, type QuickModeId } from "@/components/rooms/quickModes";
 import { SEATS } from "@/components/rooms/placesLayout";
@@ -122,6 +123,7 @@ export function HubRoom({
       <Arriving beat="row0" x={create.row.x} y={create.row.y}>
         <TableTrack value={table} onChange={onTable} width={create.row.w} height={create.row.h} k={k} />
       </Arriving>
+      <Taken name="code" at={join.thing} />
       <CodeTiles box={join.thing} k={k} value={code} onChange={onCode} field={field} wrong={wrong} open={!flight} label={t("onlineLobby.roomCodeA11yLabel")} hint={typing} />
       <Arriving beat="words" x={join.row.x} y={join.row.y} style={[styles.said, { width: join.row.w, height: join.row.h }]}>
         {wrong ? (

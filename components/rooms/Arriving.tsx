@@ -42,8 +42,9 @@ function Flown({ flight, beat, x, y, door, style, children }: ArrivingProps & { 
   return <Animated.View style={[styles.corner, { left: x, top: y }, style, moving]}>{children}</Animated.View>;
 }
 
-function Standing({ x, y, style, children }: ArrivingProps) {
-  const gone = useLeft();
+function Standing({ x, y, door, style, children }: ArrivingProps) {
+  // The one door of a room is its way back, which every room has in the same place.
+  const gone = useLeft(door);
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
   return <Animated.View style={[styles.corner, { left: x, top: y }, style, leaving]}>{children}</Animated.View>;
 }

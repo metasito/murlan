@@ -39,7 +39,7 @@ describe('a table whose room clears before it opens', () => {
   beforeEach(() => {
     for (const spy of [mockReplace, mockPush]) spy.mockClear();
     mockDismissTo.mockReset();
-    stand = standRoom({ mode: 'friends', seats: () => [], leave: (then) => void (opened = then) });
+    stand = standRoom({ mode: 'friends', seats: () => [], things: () => new Map(), inFront: () => true, hide: () => {}, leave: (then) => void (opened = then) });
   });
   afterEach(() => stand());
 
