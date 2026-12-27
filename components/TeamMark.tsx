@@ -1,6 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { a11yGroup } from "@/lib/a11y";
-import { useTranslation } from "@/lib/i18n";
+import { a11yHidden } from "@/lib/a11y";
 import { TableLook, TeamColor, type Team } from "@/lib/theme";
 
 /**
@@ -9,12 +8,11 @@ import { TableLook, TeamColor, type Team } from "@/lib/theme";
  * views only — nothing here moves or costs a frame.
  */
 export function TeamDot({ team, size }: { team: Team; size: number }) {
-  const { t } = useTranslation();
   const side = team === "B" ? size * DIAMOND : size;
   return (
     <View
       testID={`team-mark-${team}`}
-      {...a11yGroup(t("lobby.team", { team }))}
+      {...a11yHidden()}
       style={{
         width: side,
         height: side,
@@ -28,11 +26,10 @@ export function TeamDot({ team, size }: { team: Team; size: number }) {
 
 /** A figure ringed in its team's colour, with the team's shape struck at the ring's head. */
 export function TeamRing({ team, size, stroke }: { team: Team; size: number; stroke: number }) {
-  const { t } = useTranslation();
   const pip = stroke * PIP;
   const side = team === "B" ? pip * DIAMOND : pip;
   return (
-    <View testID={`team-mark-${team}`} {...a11yGroup(t("lobby.team", { team }))} style={StyleSheet.absoluteFill}>
+    <View testID={`team-mark-${team}`} {...a11yHidden()} style={StyleSheet.absoluteFill}>
       <View
         style={[
           StyleSheet.absoluteFill,
