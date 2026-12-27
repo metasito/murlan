@@ -103,8 +103,8 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
 
   test("retention is off the write path, and the scheduled sweep still removes an aged report", async () => {
     await server.query(
-      `INSERT INTO "${server.schema}".client_errors (message, occurred_at)
-       VALUES ($1, now() - make_interval(days => $2))`,
+      `INSERT INTO "${server.schema}".client_errors (message, fingerprint, occurred_at)
+       VALUES ($1, md5($1), now() - make_interval(days => $2))`,
       ["ancient crash", retentionDays + 1]
     );
 
@@ -186,19 +186,6 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
     assert.match(body, new RegExp(`<td>${message}</td><td>2</td>`));
   });
 
-  // The floor under grouping: a real crash from before this column existed
-  // must not vanish into some other row just because both have no fingerprint.
-  test("rows with no fingerprint are never merged into each other", async () => {
-    const message = "a legacy crash with no fingerprint";
-    await server.query(
-      `INSERT INTO "${server.schema}".client_errors (message, occurred_at) VALUES ($1, now()), ($1, now())`,
-      [message]
-    );
-
-    const body = await (await get(ownerCookie)).text();
-    assert.equal(body.split(message).length - 1, 2, "two legacy rows collapsed into one group");
-  });
-
   // #167: a crash's top frame renders next to it, resolved against a build
   // map when server/http/sourceMaps.ts has one — and this test process has none,
   // so this is exactly the fallback path: raw and unresolved, not blank and
@@ -247,7 +234,7 @@ describe("the admin dashboard", { skip: hasDatabase() ? false : skipMessage() },
   test("text a player wrote reaches the page escaped, never as markup", async () => {
     const hostile = `<img src=x onerror=1> "'&`;
     await server.query(
-      `INSERT INTO "${server.schema}".client_errors (message, occurred_at) VALUES ($1, now())`,
+      `INSERT INTO "${server.schema}".client_errors (message, fingerprint, occurred_at) VALUES ($1, md5($1), now())`,
       [`crash ${hostile}`]
     );
     await server.query(

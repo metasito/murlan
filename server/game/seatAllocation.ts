@@ -19,7 +19,7 @@ export interface SeatedPlayer {
 export interface SeatInvite {
   inviterId: string;
   inviteeId: string;
-  createdAt: Date | null;
+  createdAt: Date;
 }
 
 export interface SeatingRoom {
@@ -88,11 +88,7 @@ function bestFreeSeat(
 
 function liveInvites(input: SeatingInput): { invite: SeatInvite; expiresAt: number }[] {
   return input.invites
-    .flatMap((invite) => {
-      const createdAt = invite.createdAt?.getTime();
-      if (createdAt === undefined) return [];
-      return [{ invite, expiresAt: createdAt + input.holdMs }];
-    })
+    .map((invite) => ({ invite, expiresAt: invite.createdAt.getTime() + input.holdMs }))
     .filter(({ expiresAt }) => expiresAt > input.now)
     .sort((a, b) => a.expiresAt - b.expiresAt);
 }

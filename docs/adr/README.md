@@ -33,6 +33,12 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0024](0024-the-table-surface.md) | The table is a still picture | Accepted | Effects idle at rest. |
 | [0025](0025-the-old-tables-targets-retire.md) | The old table's targets retire | Accepted | Rest, cost, light and contrast hold on any table. |
 | [0026](0026-royale-identity-landscape-and-pacing.md) | Royale identity, landscape, tablet and bot pacing | Accepted | `com.metasito.murlan` from first submission; landscape, iPhone only; offline bots quicker, think held only after a play. |
+| [0028](0028-boot-ddl-single-baseline.md) | Boot DDL applies one baseline, with no schema history | Accepted | `shared/schema.ts` is the whole schema; boot applies only what the catalog shows missing, a complete database runs no DDL, and versioned migrations land before the first non-additive change against live data. |
+
+Number 0027 is reserved by work not yet in this tree (Skia), which is why the index jumps
+from 0026 to 0028. That number is not free to reuse, and nothing here should cite 0027
+until its record lands; a new record takes the next number after the highest reserved or
+landed one.
 
 ## Writing one
 

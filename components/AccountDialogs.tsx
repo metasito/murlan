@@ -119,7 +119,7 @@ export function ChangePasswordDialog({ open, onClose }: Asked) {
 }
 
 /**
- * The non-blocking nudge for an account that predates the email requirement
+ * The non-blocking nudge for an account holding no address
  * (#863, `lib/emailNudge.ts`) — never a login wall, never an `Alert`. Submitting
  * mints an `email_verify` token and sends it through the same machinery signup
  * uses; server/http/routes/auth.ts's `POST auth/verify-email` (reached from the emailed

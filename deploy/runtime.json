@@ -6,5 +6,5 @@
   "sigtermGraceMs": 12000,
   "proxyHops": 1,
   "pgConnectionsPerInstance": 15,
-  "maxClusterMessagesPerSecond": 1000
+  "maxClusterMessagesPerSecond": 200
 }

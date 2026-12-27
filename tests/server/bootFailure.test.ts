@@ -19,7 +19,9 @@ import { createApp } from "../../server/app.ts";
  */
 
 process.env.DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:1/murlan_unreachable";
-process.env.SESSION_SECRET = "boot-failure-test";
+process.env.SESSION_COOKIE_SECRET = "boot-failure-cookie-secret";
+process.env.SOCKET_TICKET_SECRET = "boot-failure-ticket-secret";
+process.env.RATE_LIMIT_SECRET = "boot-failure-rate-limit-secret";
 const bootOutcome: unknown = await createApp().then(
   () => "resolved",
   (err: unknown) => err

@@ -1,8 +1,23 @@
 import type { Request, Response, NextFunction } from "express";
 import { logger } from "../shared/logger.ts";
 import { payload } from "../shared/payload.ts";
+import { markPasswordHashShed, PasswordHashQueueFullError } from "./passwordHash.ts";
 
 export const errorHandler = (err: unknown, req: Request, res: Response, next: NextFunction): void => {
+  // Shed at the hashing queue bound after the route gate let it through:
+  // the same 429 the gate answers, never a 500 for overload.
+  if (err instanceof PasswordHashQueueFullError) {
+    if (res.writableEnded) return;
+    if (res.headersSent) return next(err);
+    (req.log ?? logger).warn({ status: 429 }, "Request shed at the password hashing queue");
+    // Marked so the limiters this request already counted against refund it.
+    markPasswordHashShed(res);
+    res
+      .status(429)
+      .set("Retry-After", String(err.retryAfterSeconds))
+      .json(payload("RATE_LIMITED"));
+    return;
+  }
   const error = err as {
     status?: number;
     statusCode?: number;
@@ -22,5 +37,15 @@ export const errorHandler = (err: unknown, req: Request, res: Response, next: Ne
   // The thrown message never reaches the body: a 5xx's is whatever internal
   // thing threw, and has leaked Postgres errors naming tables and columns
   // straight into the UI.
-  res.status(status).json(payload(status >= 500 ? "INTERNAL_SERVER_ERROR" : "INVALID_PAYLOAD"));
+  res
+    .status(status)
+    .json(
+      payload(
+        status >= 500
+          ? "INTERNAL_SERVER_ERROR"
+          : error.type === "entity.too.large"
+            ? "PAYLOAD_TOO_LARGE"
+            : "INVALID_PAYLOAD"
+      )
+    );
 };

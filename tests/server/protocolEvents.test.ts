@@ -133,13 +133,14 @@ const ACCEPTED = [
   `client.emit("friend:get_online_list");`,
   `client.timeout(1).emit("socket:probe", {}, (err: Error | null) => {});`,
   `void send(client, "game:play", { cardIds: ["a"], turn: "t" });`,
-  `void send(client, "game:rematch_vote");`,
+  `void send(client, "game:rematch_vote", { wants: true });`,
   `void send(client, "room:start", undefined, { retry: false });`,
   `emitToUser("u", "friend:status", { userId: "u", online: true });`,
   `onEvent(socket, "game:play", GamePlaySchema, () => OK);`,
 ];
 
 const REFUSED = [
+  `void send(client, "game:rematch_vote");`,
   `client.emit("room:unlisted");`,
   `client.timeout(1).emit("socket:probe", {}, (err: Error | null, reply: string) => {});`,
   `client.on("game:unlisted", () => {});`,

@@ -118,7 +118,7 @@ describe("an action for a table no instance holds, from a player who sat at it",
 
   test("is told the game is no longer valid when its row is of an old shape, and the claim goes back", async (t) => {
     const lock = scriptLock(t);
-    const { rt, rows } = useInstance(t, [[ROOM, row({ schemaVersion: 1 })]]);
+    const { rt, rows } = useInstance(t, [[ROOM, row({ schemaVersion: 0 })]]);
     assert.deepEqual(await applyOrForward(rt, resume()), { ok: false, code: "GAME_NO_LONGER_VALID" });
     assert.equal(ownsRoom(ROOM), false);
     assert.deepEqual(lock.unlocked, [keyOf]);

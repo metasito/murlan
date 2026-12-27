@@ -88,10 +88,10 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
 User actions call context methods that call the engine directly and set new state. The
 whole match — engine state, scoreboard, and the seat setup the next
 round is dealt from — is written to AsyncStorage on every change (`lib/offlineSave.ts`),
-so a kill mid-round is resumable from the home screen. A save from an older app version is
-resumed if its stored version is at least `OLDEST_OFFLINE_SAVE_VERSION`, read by the shape that
-version was written in; an older or newer one is discarded and the player is told. `active_games`
-rows are read on the same policy (`OLDEST_GAME_SCHEMA_VERSION`, `shared/persistedEnvelope.ts`).
+so a kill mid-round is resumable from the home screen. A save is resumed only at the current
+stored version (`OFFLINE_SAVE_VERSION`); one at any other version is discarded and the player is
+told. `active_games` rows are read on the same policy (`GAME_SCHEMA_VERSION`,
+`shared/persistedEnvelope.ts`), except that a newer row is kept for the revision that wrote it.
 
 **Online:** `OnlineGameContext` holds a `GameState` it only ever receives from the server
 via socket events (`game:state`, `game:round_over`, …). User actions call context methods

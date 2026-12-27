@@ -7,7 +7,7 @@ import { userStore, UsernameTakenError } from "../../server/store/userStore.ts";
 import { db } from "../../server/store/db.ts";
 import { replaceEmailVerifyCode, redeemAuthCode } from "../../server/http/authTokens.ts";
 import { authTokens, users } from "../../shared/schema.ts";
-import bcrypt from "bcryptjs";
+import { argon2, randomBytes } from "node:crypto";
 import { eq, and } from "drizzle-orm";
 
 // One server for the whole file, shared by both describe blocks below. Guarded
@@ -332,9 +332,14 @@ describe("login rate limiting", { skip: hasDatabase() ? false : skipMessage() },
     }
   });
 
-  test("an account hashed with bcrypt logs in, and its hash is upgraded to the current one", async () => {
+  test("an account hashed at an outdated cost logs in, and its hash is upgraded to the current one", async () => {
     const { user } = await register(server, "legacy_hash");
-    const legacy = await bcrypt.hash("murlan-test-pw", 4);
+    const nonce = randomBytes(16);
+    const tag = await new Promise<Buffer>((resolve, reject) =>
+      argon2("argon2id", { message: "murlan-test-pw", nonce, memory: 256, passes: 2, parallelism: 1, tagLength: 32 },
+        (err, derived) => (err ? reject(err) : resolve(derived))));
+    const unpadded = (bytes: Buffer) => bytes.toString("base64").replace(/=+$/, "");
+    const legacy = `$argon2id$v=19$m=256,t=2,p=1$${unpadded(nonce)}$${unpadded(tag)}`;
     await db().update(users).set({ password: legacy }).where(eq(users.id, user.id));
 
     assert.equal((await login("legacy_hash", "definitely-wrong")).status, 401);
@@ -344,7 +349,7 @@ describe("login rate limiting", { skip: hasDatabase() ? false : skipMessage() },
     assert.equal(res.status, 200, await res.text());
     const upgraded = await eventually(async () => {
       const stored = (await userStore.getUser(user.id))?.password;
-      return stored?.startsWith("$argon2id$") ? stored : null;
+      return stored && stored !== legacy ? stored : null;
     }, "the upgraded hash");
     assert.equal((await login("legacy_hash", "murlan-test-pw")).status, 200);
     assert.equal((await login("legacy_hash", "definitely-wrong")).status, 401);

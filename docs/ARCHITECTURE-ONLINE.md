@@ -241,7 +241,7 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
   a `match` object holding `playerMap`
   (keyed by seat, not compacted by array position — a compacted array previously
   reassigned a rejoining player to the wrong seat and the wrong hand), `scores`,
-  `gameMode`, `matchTarget`, `matchLength`, `maxPlayers` and `isPublic`. One
+  `gameMode`, `matchTarget`, `matchLength` and `maxPlayers`. One
   version stamp therefore governs the whole row; it previously covered `gameState` alone,
   so a bump refused a stale hand while happily rehydrating the stale scoreboard beside it.
   `persistGameState()` runs after every state-mutating move and does a full

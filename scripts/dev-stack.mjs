@@ -223,7 +223,9 @@ try {
     }
     console.log(`DATABASE_URL=${urlFor(port)}`);
     console.log(`REDIS_URL=${redisUrlFor(redisPort)}`);
-    console.log("SESSION_SECRET=local-dev-secret");
+    console.log("SESSION_COOKIE_SECRET=dev-cookie-secret-not-for-production");
+    console.log("SOCKET_TICKET_SECRET=dev-ticket-secret-not-for-production");
+    console.log("RATE_LIMIT_SECRET=dev-rate-limit-secret-not-for-production");
     process.exit(0);
   }
 

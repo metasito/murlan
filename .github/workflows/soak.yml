@@ -96,7 +96,9 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/murlan_soak
       REDIS_URL: redis://localhost:6379/0
-      SESSION_SECRET: ci-soak-secret-not-used-in-production
+      SESSION_COOKIE_SECRET: ci-soak-cookie-secret-not-used-in-production
+      SOCKET_TICKET_SECRET: ci-soak-ticket-secret-not-used-in-production
+      RATE_LIMIT_SECRET: ci-soak-rate-limit-secret-not-used-in-production
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

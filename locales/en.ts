@@ -69,6 +69,7 @@ export const en = {
   "server.INVALID_USERNAME": "Invalid username",
   "server.INVALID_PARAMETER": "Invalid parameter",
   "server.INVALID_PAYLOAD": "Invalid data",
+  "server.PAYLOAD_TOO_LARGE": "That was too large to send.",
   "server.CANNOT_ADD_SELF": "You can't add yourself",
   "server.ALREADY_FRIENDS": "You're already friends",
   "server.FRIEND_REQUEST_ALREADY_SENT": "Friend request already sent",

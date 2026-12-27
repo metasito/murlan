@@ -1,9 +1,9 @@
 // What this revision writes and sends, captured, must read back as it did when it was captured:
-// a stored row and an offline save outlive a deploy, and a client's payload outlives the bundle.
+// a stored row and an offline save outlive a restart, and a client's payload outlives the bundle.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GAME_SCHEMA_VERSION, unpackPersistedState } from "../../shared/persistedEnvelope.ts";
+import { GAME_SCHEMA_VERSION, packPersistedState, unpackPersistedState } from "../../shared/persistedEnvelope.ts";
 import { decodeOfflineSave } from "../../lib/offlineSave.ts";
 import {
   GameVoteSchema,
@@ -27,6 +27,9 @@ function restored(doc: unknown) {
   return result;
 }
 
+/** The capture restored whole: what a degraded copy of it is held against. */
+const baseline = restored(row);
+
 function reason(doc: unknown): string {
   const result = unpackPersistedState(doc);
   assert.equal(result.ok, false, "restored a row that should be refused");
@@ -41,17 +44,33 @@ describe("a row this revision writes", () => {
       "the capture exercises every block"
     );
     assert.equal(row.gameState.roundOver, true, "a next-round vote stands only between rounds, so the capture is taken there");
-    assert.deepStrictEqual(restored(row), {
-      ok: true,
-      ...without(row, "schemaVersion"),
-      unreadablePendingResults: 0,
-    });
+    assert.ok(
+      row.gameState.players.every((player: { hand: unknown[] }) => player.hand.every((card) => typeof card === "string")) &&
+        row.moveLog.every((move: unknown) => Array.isArray(move)),
+      "the capture is in the compact form: cards as ids, replay moves as tuples"
+    );
+    // Restoring and packing again reproduces the capture exactly: nothing
+    // the row held was lost, defaulted or re-derived differently on the way.
+    assert.deepStrictEqual(
+      packPersistedState(
+        baseline.gameState,
+        baseline.roundFlags,
+        baseline.dealFirstSeat,
+        baseline.joinCode,
+        baseline.match,
+        baseline.seats,
+        { moveLog: baseline.moveLog, replayOpening: baseline.replayOpening },
+        baseline.pendingResults,
+        baseline.seq,
+      ),
+      row,
+    );
   });
 
   test("drops what a finished round's outcome does not declare, and counts an entry it cannot read", () => {
     const [entry] = row.pendingResults;
     const back = restored({ ...row, pendingResults: [{ ...entry, outcome: { ...entry.outcome, newer: 1 } }, { round: "x" }] });
-    assert.deepStrictEqual(back.pendingResults, [entry]);
+    assert.deepStrictEqual(back.pendingResults, baseline.pendingResults);
     assert.equal(back.unreadablePendingResults, 1);
   });
 
@@ -82,8 +101,7 @@ describe("a row this revision writes", () => {
   for (const [name, doc] of Object.entries(rows)) {
     test(`with its defaulted and filtered fields ${name}, restores them as their fallbacks`, () => {
       assert.deepStrictEqual(restored(doc), {
-        ok: true,
-        ...without(row, "schemaVersion"),
+        ...baseline,
         ...fallbacks,
         match: { ...row.match, ...matchFallbacks },
         unreadablePendingResults: 0,
@@ -148,7 +166,7 @@ describe("a row this revision writes", () => {
     );
     assert.equal(
       reason(gameState({ players: players(1, { hand: [...row.gameState.players[1].hand, held] }) })),
-      `card ${held.id} more than once`,
+      `card ${held} more than once`,
     );
     assert.match(reason(gameState({ players: [{ id: "player_0" }] })), /^game state players\.0\.name: /);
     assert.match(reason(gameState({ playedRanks: undefined })), /^game state playedRanks: /);
@@ -187,12 +205,12 @@ describe("a payload this revision's bundle sends or reads", () => {
       [{}, {}, {}, { fillWithBots: true, botPersonality: "gent", matchLength: "single" }],
     );
     assert.deepStrictEqual(
-      [undefined, null, {}, { wants: false }, { wants: "no" }].map((v) => parsed(GameVoteSchema, v)),
-      [{ wants: true }, { wants: true }, { wants: true }, { wants: false }, "refused"],
+      [undefined, null, {}, { wants: true }, { wants: false }, { wants: "no" }].map((v) => parsed(GameVoteSchema, v)),
+      ["refused", "refused", "refused", { wants: true }, { wants: false }, "refused"],
     );
   });
 
-  test("game:state keeps every field it does not check, and defaults a missing finish order", () => {
+  test("game:state keeps every field it does not check, and refuses a missing finish order", () => {
     const sent = {
       players: [{ id: "player_0", name: "Ana", hand: [{ id: "3_spades", rank: "3" }], handCount: 1, vacated: false }],
       currentTurnIndex: 0,
@@ -203,7 +221,7 @@ describe("a payload this revision's bundle sends or reads", () => {
       seq: 4,
       turnRemainingMs: 30_000,
     };
-    assert.deepStrictEqual(parsed(gameStateSchema, sent), { ...sent, finishingOrder: [] });
+    assert.equal(parsed(gameStateSchema, sent), "refused");
     assert.deepStrictEqual(parsed(gameStateSchema, { ...sent, finishingOrder: ["player_0"] }), {
       ...sent,
       finishingOrder: ["player_0"],

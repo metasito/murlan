@@ -76,6 +76,10 @@
       "n": 1,
       "why": "a slow status write is the stimulus the shutdown has to outwait"
     },
+    "tests/server/passwordQueue.test.ts": {
+      "n": 1,
+      "why": "the limiter refund lands on the server response's finish, after the client has the body: no client event names it"
+    },
     "tests/server/publishOrder.test.ts": {
       "n": 1,
       "why": "a row write still in flight is the stimulus the last leaver's delete has to queue behind"

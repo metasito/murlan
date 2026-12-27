@@ -6,8 +6,9 @@ import { roomStore } from "../../server/store/roomStore.ts";
 import { renumbering, settleRelease, startRefusal } from "../../server/game/seatAllocation.ts";
 import {
   GAME_SCHEMA_VERSION,
-  OLDEST_GAME_SCHEMA_VERSION,
+  packPendingResult,
   readPersistedPlayerMap,
+  type PendingResult,
 } from "../../shared/persistedEnvelope.ts";
 import type { Room } from "../../shared/schema.ts";
 
@@ -56,7 +57,7 @@ export function useMemoryTableStores(t: TestContext, seed: MemoryTableSeed = {})
         pendingResults?: unknown[];
       };
       const version = row?.schemaVersion;
-      const supported = typeof version === "number" && version >= OLDEST_GAME_SCHEMA_VERSION && version <= GAME_SCHEMA_VERSION;
+      const supported = version === GAME_SCHEMA_VERSION;
       const matchOver = row?.match?.matchOver === true;
       const pending = (row?.pendingResults?.length ?? 0) > 0;
       return supported && (!matchOver || pending)
@@ -64,15 +65,16 @@ export function useMemoryTableStores(t: TestContext, seed: MemoryTableSeed = {})
         : [];
     })
   );
-  t.mock.method(activeGameStore, "write", async (roomId: string, gameState: object, epoch: number, adding?: { round: number }) => {
+  t.mock.method(activeGameStore, "write", async (roomId: string, gameState: object, epoch: number, adding?: PendingResult) => {
     if (rows.has(roomId) && !at(roomId, epoch)) return false;
+    const stored = adding ? packPendingResult(adding) : undefined;
     if (rows.has(roomId)) {
       // As the store does: the row keeps its own pending rounds, and `adding` appends one.
       const kept = ((rows.get(roomId) as { pendingResults?: { round: number }[] }).pendingResults ?? []).slice();
-      if (adding && !kept.some((e) => e.round === adding.round)) kept.push(adding);
+      if (stored && !kept.some((e) => e.round === stored.round)) kept.push(stored);
       gameState = { ...gameState, pendingResults: kept };
     } else {
-      gameState = { ...gameState, pendingResults: adding ? [adding] : [] };
+      gameState = { ...gameState, pendingResults: stored ? [stored] : [] };
     }
     rows.set(roomId, gameState);
     epochs.set(roomId, epoch);

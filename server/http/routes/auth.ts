@@ -15,7 +15,15 @@ import { on, onSignedIn } from "../mount.ts";
 import { validate } from "../validate.ts";
 import { loadUser } from "../access.ts";
 import { sessionUser, signIn, SignInError } from "../accountSession.ts";
-import { hashPassword, spendVerifyCost, verifyPassword } from "../passwordHash.ts";
+import {
+  argon2QueueFull,
+  hashPassword,
+  markPasswordHashShed,
+  PasswordHashQueueFullError,
+  shedPasswordHash,
+  spendVerifyCost,
+  verifyPassword,
+} from "../passwordHash.ts";
 import { mailLocale, sendPasswordResetEmail, sendVerificationEmail } from "../accountMail.ts";
 import { deleteUser } from "../deleteAccount.ts";
 import { logger } from "../../shared/logger.ts";
@@ -66,8 +74,29 @@ export const authLimiter = routeLimiter({
  * measurement.
  */
 const refuseLikeWrongPassword = async (_req: Request, res: Response) => {
-  await spendVerifyCost();
+  // A full queue sheds the decoy too; the body stays the wrong-password one,
+  // since answering 429 here would name the limiter this handler exists to hide.
+  await spendVerifyCost().catch((err: unknown) => {
+    if (!(err instanceof PasswordHashQueueFullError)) throw err;
+  });
   res.status(401).json({ ...payload("INVALID_CREDENTIALS") });
+};
+
+/**
+ * First on every route that derives a password — ahead of its limiters, its
+ * validation and its account lookup: a saturated hashing queue sheds with
+ * 429 before any count is spent, any database read or any derivation, on
+ * the queue's state alone, so the answer cannot tell a caller whether the
+ * account it named exists and the shed burns no lockout or mail budget. A
+ * derivation shed after this gate (the queue filled meanwhile) answers the
+ * same 429 via `errorHandler`, and the limiters refund that one by its
+ * mark (`markPasswordHashShed`).
+ */
+export const shedWhenHashQueueFull: RequestHandler = (_req, res, next) => {
+  if (!argon2QueueFull()) return next();
+  const shed = shedPasswordHash();
+  markPasswordHashShed(res);
+  res.status(429).set("Retry-After", String(shed.retryAfterSeconds)).json({ ...payload("RATE_LIMITED") });
 };
 
 /**
@@ -290,7 +319,7 @@ export function mountAuth(app: Express): void {
   // old unconditional index has not run yet — that must fail loudly (a 500)
   // rather than degrade into a second, session-less registration outcome
   // that a client cannot tell apart from success.
-  on(app, "POST /api/auth/register", authLimiter, validate(RegisterSchema), refuseTakenUsername, verificationMailLimiter, async (req, res) => {
+  on(app, "POST /api/auth/register", shedWhenHashQueueFull, authLimiter, validate(RegisterSchema), refuseTakenUsername, verificationMailLimiter, async (req, res) => {
     const { username, password, email, locale } = req.body;
 
     const passwordHash = await hashPassword(password);
@@ -329,7 +358,7 @@ export function mountAuth(app: Express): void {
     );
   });
 
-  on(app, "POST /api/auth/login", authLimiter, validate(LoginSchema), loginUsernameLimiter, loginCeilingLimiter, async (req, res) => {
+  on(app, "POST /api/auth/login", shedWhenHashQueueFull, authLimiter, validate(LoginSchema), loginUsernameLimiter, loginCeilingLimiter, async (req, res) => {
     const { username, password } = req.body;
 
     const user = await userStore.getUserByUsername(username);
@@ -389,7 +418,7 @@ export function mountAuth(app: Express): void {
 
   // A live session alone is not proof of intent to change a credential. Whoever asks is already
   // signed in, so naming the wrong field gives away nothing login keeps quiet about.
-  onSignedIn(app, "POST /api/auth/change-password", changePasswordLimiter, validate(ChangePasswordSchema), async (req, res, userId) => {
+  onSignedIn(app, "POST /api/auth/change-password", shedWhenHashQueueFull, changePasswordLimiter, validate(ChangePasswordSchema), async (req, res, userId) => {
     const { currentPassword, newPassword } = req.body;
 
     const user = await loadUser(res, userId);
@@ -412,7 +441,7 @@ export function mountAuth(app: Express): void {
     res.json({ ok: true });
   });
 
-  // #863: the existing-beta-cohort nudge
+  // #863: the no-address-on-the-row nudge
   // (docs/adr/0007-account-recovery-email-verification-and-password-reset.md,
   // Box 1). Reuses the signup flow's own
   // machinery — mint an email_verify token, send it through sendVerificationEmail
@@ -534,6 +563,7 @@ export function mountAuth(app: Express): void {
   on(
     app,
     "POST /api/auth/reset-password",
+    shedWhenHashQueueFull,
     resetPasswordLimiter,
     validate(ResetPasswordSchema),
     async (req, res) => {
@@ -544,14 +574,17 @@ export function mountAuth(app: Express): void {
         res.status(400).json({ ...fieldPayloads({ newPassword: payload("PASSWORD_MATCHES_USERNAME") }) });
         return;
       }
+      // Hashed before the token is redeemed: a derivation shed at the queue
+      // bound must leave the token alive for the retry it asks for. An
+      // unknown token never reaches the hash, so this spends nothing on one.
+      const passwordHash = owner ? await hashPassword(newPassword) : undefined;
       const userId = await redeemAuthToken(token, "password_reset");
       const user = userId ? await userStore.getUser(userId) : undefined;
-      if (!user?.emailVerifiedAt) {
+      if (!user?.emailVerifiedAt || !passwordHash) {
         res.status(400).json({ ...payload("INVALID_RESET_TOKEN") });
         return;
       }
 
-      const passwordHash = await hashPassword(newPassword);
       await userStore.resetPassword(user.id, passwordHash);
       await revokeAccountSockets(user.id);
       // The token this request redeemed is already used_at-stamped; this

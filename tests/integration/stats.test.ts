@@ -341,8 +341,8 @@ describe("stats persistence (Task 8)", { skip: hasDatabase() ? false : skipMessa
       await playRoundOut([stayer.socket, leaver.socket], () => {});
 
       const nextDeal = waitForDeal(stayer.socket);
-      stayer.socket.emit("game:rematch_vote");
-      leaver.socket.emit("game:rematch_vote");
+      stayer.socket.emit("game:rematch_vote", { wants: true });
+      leaver.socket.emit("game:rematch_vote", { wants: true });
       await nextDeal;
 
       // One human left at the table: the round is conceded to them there and

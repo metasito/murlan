@@ -106,6 +106,7 @@ const gameState: Omit<WireGameState, 'viewerSeatIndex' | 'turnRemainingMs'> = {
   openingCard: null,
   playedRanks: aThreePlayed(),
   lastMove: { seq: 0, kind: 'deal' },
+  roomId: 'R1', epoch: 1, seq: 1,
   turn: '0',
 };
 
@@ -117,6 +118,8 @@ const roomState: RoomState = {
   gameMode: 'free_for_all',
   visibility: 'private',
   maxPlayers: 2,
+  autoStart: false,
+  seatHolds: [],
   players: [{ seatIndex: 0, userId: 'u1', username: 'Ana' }],
 };
 
@@ -170,8 +173,8 @@ const CASES: (Broadcast & {
     // that moved nothing about it, and a fixture that varied the numbers could
     // not tell that from a handler that only wrote on a change.
     payloads: [
-      { ...gameState, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnRemainingMs: 30_000 },
-      { ...gameState, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnRemainingMs: 30_000 },
+      { ...gameState, seq: 2, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnRemainingMs: 30_000 },
+      { ...gameState, seq: 3, viewerSeatIndex: 0, turnDeadlineMs: 1000, turnRemainingMs: 30_000 },
     ],
     expected: { connection: 0, room: 0, table: 2, turnClock: 2, match: 0, exchange: 0, router: 0, wide: 2, socket: 0, presence: 0, invites: 0 },
   },
@@ -195,7 +198,7 @@ describe('a field change wakes its own slice', () => {
     it(`leaves the slices ${what} says nothing about unrendered`, async () => {
       const view = await mount();
       await queriesSettled();
-      if (primed) await deliver(event, payloads[0]);
+      if (primed) await deliver(event, { ...payloads[0], seq: 1 } as typeof payloads[0]);
       // Mount settles first: what is measured is the delta a field change
       // costs, not the mount that had to happen either way.
       for (const key of Object.keys(renders)) renders[key] = 0;

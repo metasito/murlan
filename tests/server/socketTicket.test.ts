@@ -6,11 +6,11 @@ const SECRET = "socket-ticket-test-secret";
 let savedSecret: string | undefined;
 
 beforeEach(() => {
-  savedSecret = process.env.SESSION_SECRET;
-  process.env.SESSION_SECRET = SECRET;
+  savedSecret = process.env.SOCKET_TICKET_SECRET;
+  process.env.SOCKET_TICKET_SECRET = SECRET;
 });
 afterEach(() => {
-  process.env.SESSION_SECRET = savedSecret;
+  process.env.SOCKET_TICKET_SECRET = savedSecret;
   mock.restoreAll();
 });
 
@@ -36,13 +36,13 @@ test("a ticket with one signature character changed is refused", () => {
   assert.equal(verifySocketTicket(withSegment(ticket, 4, flipped)), null);
 });
 
-test("a ticket signed under a different SESSION_SECRET is refused", () => {
-  process.env.SESSION_SECRET = "some-other-secret";
+test("a ticket signed under a different secret is refused", () => {
+  process.env.SOCKET_TICKET_SECRET = "some-other-secret";
   let ticket: string;
   try {
     ({ ticket } = mintSocketTicket("user-1", "sid-1"));
   } finally {
-    process.env.SESSION_SECRET = SECRET;
+    process.env.SOCKET_TICKET_SECRET = SECRET;
   }
   assert.equal(verifySocketTicket(ticket), null);
 });

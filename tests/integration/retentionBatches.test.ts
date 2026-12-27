@@ -45,6 +45,21 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     assert.equal(await count("retention.fresh"), 1);
   });
 
+  test("expired sessions are pruned by the sweep and live ones stay", async () => {
+    await server.query(
+      `INSERT INTO session (sid, sess, expire) VALUES
+         ('retention-expired', '{}', now() - interval '1 day'),
+         ('retention-live', '{}', now() + interval '1 day')
+       ON CONFLICT (sid) DO UPDATE SET expire = EXCLUDED.expire`
+    );
+    await sweepRetention();
+    const rows = await server.query<{ sid: string }>(
+      "SELECT sid FROM session WHERE sid IN ('retention-expired', 'retention-live')"
+    );
+    assert.deepEqual(rows.map((r) => r.sid), ["retention-live"]);
+    await server.query("DELETE FROM session WHERE sid = 'retention-live'");
+  });
+
   test("one call deletes at most batch × maxBatches rows, and the next call takes the rest", async () => {
     await server.query(
       `INSERT INTO events (name) SELECT 'retention.capped' FROM generate_series(1, 350)`
@@ -63,7 +78,7 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
     );
     const aged = (days: number) => `now() - make_interval(days => ${days + 1})`;
     await server.query(
-      `INSERT INTO client_errors (message, occurred_at) VALUES ('retention-aged', ${aged(CLIENT_ERROR_RETENTION_DAYS)}), ('retention-fresh', now())`
+      `INSERT INTO client_errors (message, fingerprint, occurred_at) VALUES ('retention-aged', md5('retention-aged'), ${aged(CLIENT_ERROR_RETENTION_DAYS)}), ('retention-fresh', md5('retention-fresh'), now())`
     );
     await server.query(
       `INSERT INTO server_errors (level, message, occurred_at) VALUES (50, 'retention-aged', ${aged(SERVER_ERROR_RETENTION_DAYS)}), (50, 'retention-fresh', now())`
@@ -99,7 +114,7 @@ describe("retention sweep batches", { skip: hasDatabase() ? false : skipMessage(
       error.mock.calls.map((c) => (c.arguments[0] as unknown as { table: string }).table).sort(),
       [
         "active_games", "auth_tokens", "bug_reports", "client_errors", "events",
-        "player_reports", "rooms", "round_replays", "server_errors", "socket_ticket_nonces",
+        "player_reports", "rooms", "round_replays", "server_errors", "session", "socket_ticket_nonces",
       ]
     );
   });

@@ -546,8 +546,8 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
         )
       );
       const dealt = waitForDeal(alice.socket);
-      alice.socket.emit("game:rematch_vote");
-      bob.socket.emit("game:rematch_vote");
+      alice.socket.emit("game:rematch_vote", { wants: true });
+      bob.socket.emit("game:rematch_vote", { wants: true });
       const round = await dealt;
 
       const snapshot = matchSnapshot(room.roomId);
@@ -725,8 +725,8 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
       assert.ok(hand1Over.scores.length > 0, "round 1 must have banked real scores");
 
       const dealt = waitForDeal(alice.socket);
-      alice.socket.emit("game:rematch_vote");
-      bob.socket.emit("game:rematch_vote");
+      alice.socket.emit("game:rematch_vote", { wants: true });
+      bob.socket.emit("game:rematch_vote", { wants: true });
       await dealt;
 
       const noStaleOver = nothingArrives(bob.socket, "game:round_over");
@@ -770,8 +770,8 @@ describe("reconnect", { skip: hasDatabase() ? false : skipMessage() }, () => {
       assert.ok(hand1Over.scores.length > 0, "round 1 must have banked real scores");
 
       const dealt = waitForDeal(alice.socket);
-      alice.socket.emit("game:rematch_vote");
-      bob.socket.emit("game:rematch_vote");
+      alice.socket.emit("game:rematch_vote", { wants: true });
+      bob.socket.emit("game:rematch_vote", { wants: true });
       await dealt;
 
       let gateReached = false;

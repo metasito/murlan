@@ -45,7 +45,7 @@ export const RoomRejoinSchema = RoomJoinSchema;
 
 /**
  * `roomId` names a seat to give up at a table this socket is not at, which `SEATED_ELSEWHERE` told
- * the client of. A client before protocol 31 names none and leaves the room it is in.
+ * the client of. Naming none leaves the room the socket is in.
  */
 export const RoomLeaveSchema = z
   .union([z.undefined(), z.null(), z.looseObject({ roomId: rowId().optional() })])
@@ -60,8 +60,8 @@ export const RoomQuickmatchSchema = z.object({
   gameMode: gameModeSchema,
 });
 
-// Not a strict enum of BOT_PERSONALITIES: a client on an older bundle can
-// still send an id this build has since removed, and getBotPersonality (#904)
+// Not a strict enum of BOT_PERSONALITIES: a client can send an id this
+// build has since removed, and getBotPersonality (#904)
 // is what resolves that to the default — rejecting the payload here instead
 // would refuse the whole room:start message before it ever reaches that
 // fallback. IdSchema's bound is enough to keep this a bot-personality-shaped
@@ -69,8 +69,8 @@ export const RoomQuickmatchSchema = z.object({
 const BotPersonalitySchema = IdSchema;
 
 /**
- * `room:start` is emitted with no payload from most call sites (rematch,
- * legacy clients), so this must tolerate `undefined`/`null` the same way
+ * `room:start` is emitted with no payload from most call sites (rematch
+ * included), so this must tolerate `undefined`/`null` the same way
  * NoPayloadSchema does — but still validate the two optional bot-fill fields
  * when the host's room does send them.
  */
@@ -86,16 +86,8 @@ export const RoomStartSchema = z
   ])
   .transform((v) => v ?? {});
 
-/**
- * Both table votes — the rematch and the end of a match a seat has been
- * vacated from — as a toggle rather than a second event. `wants` defaults to
- * `true` when the field is absent — an old native client, built before
- * withdrawal existed, emits no payload at all and must keep voting yes; it
- * simply cannot withdraw until it updates.
- */
-export const GameVoteSchema = z
-  .union([z.undefined(), z.null(), z.looseObject({ wants: z.boolean().optional() })])
-  .transform((v) => ({ wants: v?.wants ?? true }));
+/** Both table votes — the rematch and the end of a match a seat has been vacated from — as a toggle rather than a second event. */
+export const GameVoteSchema = z.object({ wants: z.boolean() });
 
 /** The `turn` of the wire state a move was made against, echoed untouched; the server drops one made against any other. */
 const MoveTurnSchema = IdSchema;

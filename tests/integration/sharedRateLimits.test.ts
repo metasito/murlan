@@ -114,7 +114,9 @@ describe("a limit while Redis fails", { skip: hasDatabase() ? false : skipMessag
     proxy = await startProxy(targetOf(realRedis!, 6379));
     process.env.REDIS_URL = viaProxy(realRedis!, proxy);
     process.env.DATABASE_URL = scoped;
-    process.env.SESSION_SECRET ??= "shared-rate-limits-test-secret";
+    process.env.SESSION_COOKIE_SECRET ??= "shared-rate-limits-cookie-secret";
+    process.env.SOCKET_TICKET_SECRET ??= "shared-rate-limits-ticket-secret";
+    process.env.RATE_LIMIT_SECRET ??= "shared-rate-limits-test-secret";
     connectRateLimits();
     assert.ok(await redisReady(), "the limiters' Redis connection never came up");
   });

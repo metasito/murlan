@@ -34,7 +34,8 @@ export type SeatClaim =
   | SeatedLive
   | { ok: false; reason: "no_room" | "not_waiting" | "full" | "held" | "not_public" | "empty" | "blocked" };
 
-type SeatedUser = RoomPlayer & { user: User };
+/** A seat and the only user fields a roster shows: never the hash or the email. */
+type SeatedUser = RoomPlayer & { user: Pick<User, "id" | "username"> };
 
 export type StartClose =
   | { ok: true; room: Room; roster: SeatedUser[] }
@@ -58,14 +59,22 @@ async function upsertSeatRow(tx: Tx, roomId: string, userId: string, seatIndex: 
     });
 }
 
-async function seatedUsers(tx: Tx | Database, roomId: string): Promise<SeatedUser[]> {
-  const rows = await tx
-    .select()
+/** The roster read, with its columns named so no credential rides along (`tests/server/rosterColumns.test.ts`). */
+export function seatedUsersQuery(tx: Tx | Database, roomId: string) {
+  return tx
+    .select({
+      room_players: roomPlayers,
+      user: { id: users.id, username: users.username },
+    })
     .from(roomPlayers)
     .innerJoin(users, eq(roomPlayers.userId, users.id))
     .where(eq(roomPlayers.roomId, roomId))
     .orderBy(asc(roomPlayers.seatIndex));
-  return rows.map((r) => ({ ...r.room_players, user: r.users }));
+}
+
+async function seatedUsers(tx: Tx | Database, roomId: string): Promise<SeatedUser[]> {
+  const rows = await seatedUsersQuery(tx, roomId);
+  return rows.map((r) => ({ ...r.room_players, user: r.user }));
 }
 
 async function releaseSeatIn(tx: Tx, room: Room, userId: string): Promise<ReleasedSeat> {
@@ -448,7 +457,7 @@ export const roomStore = {
       .select({ one: sql`1` })
       .from(roomPlayers)
       .where(and(eq(roomPlayers.roomId, rooms.id), eq(roomPlayers.userId, want.userId)));
-    const age = sql`coalesce(${rooms.createdAt}, 'infinity'::timestamp)`;
+    const age = sql`${rooms.createdAt}`;
     const tier = sql<number>`case when ${rooms.autoStart} and not ${rooms.joinedByCode} then 0 when ${rooms.autoStart} then 1 else 2 end`;
     let after: { tier: number; age: string; id: string } | undefined;
     for (;;) {

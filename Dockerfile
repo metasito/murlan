@@ -5,6 +5,8 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 COPY patches patches
 COPY scripts/postinstall.mjs scripts/
+# --no-audit: the audit gate is CI's (tools/ci/audit-gate.mjs, audit.yml);
+# auditing again here would fail image builds on advisories a PR already judged.
 RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run expo:web:build

@@ -182,7 +182,9 @@ export async function startTestServer(
     const scopedUrl = scopedDatabaseUrl(baseUrl, schema);
     process.env.DATABASE_URL = scopedUrl;
     process.env.PORT = "0";
-    process.env.SESSION_SECRET ??= "test-secret-not-for-production";
+    process.env.SESSION_COOKIE_SECRET ??= "test-cookie-secret-not-for-production";
+    process.env.SOCKET_TICKET_SECRET ??= "test-ticket-secret-not-for-production";
+    process.env.RATE_LIMIT_SECRET ??= "test-rate-limit-secret-not-for-production";
 
     if (opts.failAfterSchemaCreate) {
       throw new Error("forced failure after CREATE SCHEMA");

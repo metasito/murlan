@@ -17,6 +17,8 @@ import { Counter } from "@prometheus-io/client";
 import type { Request, RequestHandler, Response } from "express";
 import { defineScript, openRedis, redisKey, type CommandParser, type RedisClient } from "../store/redis.ts";
 import { testOnlyEnv } from "./testOnlyEnv.ts";
+import { rateLimitSecret } from "./bootEnv.ts";
+import { passwordHashShed } from "./passwordHash.ts";
 
 /**
  * What a limiter counts against. `ip` is express-rate-limit's own key, which
@@ -55,6 +57,10 @@ type LimiterSpec = {
   /** Read per request, so a test can set it after the routes are imported. */
   envVar?: string;
   keyBy?: LimiterKey;
+  /**
+   * A response under 400 refunds its count. A request shed at the hashing
+   * queue refunds on every limiter, this or not — see `routeLimiter`.
+   */
   skipSuccessfulRequests?: boolean;
   /** Requests this limiter neither counts nor refuses. */
   skip?: (req: Request, res: Response) => boolean;
@@ -147,14 +153,12 @@ function withinDeadline<T>(work: () => Promise<T>): Promise<T> {
 
 /**
  * Names a caller in Redis by a keyed hash, never by the IP, email, username or account id itself.
- * The key is derived from the session secret rather than the secret itself, which signs socket
- * tickets: a key name must never be a ticket signature over a string the caller chose. The secret
- * is read per call: two servers in one process each boot with their own env.
+ * The key is derived from the rate-limit secret rather than the secret itself: a key name must
+ * never be a signature over a string the caller chose under any purpose's secret. The secret is
+ * read per call: two servers in one process each boot with their own env.
  */
 function sharedKey(limiter: string, key: string): string {
-  const secret = process.env.SESSION_SECRET;
-  if (!secret) throw new Error("SESSION_SECRET is not set");
-  const hashKey = createHmac("sha256", secret).update("murlan:rate-limit").digest();
+  const hashKey = createHmac("sha256", rateLimitSecret()).update("murlan:rate-limit").digest();
   return redisKey(`limit:${limiter}:${createHmac("sha256", hashKey).update(key).digest("base64url")}`);
 }
 
@@ -309,7 +313,16 @@ export function routeLimiter({
     standardHeaders: true,
     legacyHeaders: false,
     ...(keyBy === "ip" ? {} : { keyGenerator: KEY_GENERATORS[keyBy] }),
-    ...(skipSuccessfulRequests === undefined ? {} : { skipSuccessfulRequests }),
+    // The library refunds on "successful", so success is spelled out here:
+    // under 400 where the limiter asked for that, and a shed at the hashing
+    // queue on every limiter. The gate ahead of the limiters turns most
+    // sheds away before any count; this refunds the race — the queue
+    // filling between the gate and the derivation — so a shed 429 never
+    // spends a lockout or mail budget. A limiter's own 429 carries no
+    // shed mark and keeps its count.
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (_req, res) =>
+      passwordHashShed(res) || (skipSuccessfulRequests === true && res.statusCode < 400),
     ...(skip ? { skip } : {}),
     ...(handler ? { handler } : { message }),
   });

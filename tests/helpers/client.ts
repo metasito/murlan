@@ -12,6 +12,7 @@ import {
   type ServerToClientEvents,
 } from "../../shared/protocol.ts";
 import type { Move } from "../../lib/game/gameEngine.ts";
+import { moveIntent } from "./moveIntent.ts";
 import { db } from "../../server/store/db.ts";
 import { authTokens } from "../../shared/schema.ts";
 import { eq, and } from "drizzle-orm";
@@ -262,7 +263,7 @@ export async function leaveRooms(sockets: (TestSocket | null | undefined)[]): Pr
 }
 
 /**
- * The one test-side map from a `Move` to its socket intent. Never rejects: a driver fires it from a
+ * Sends a `Move` as its socket intent (moveIntent.ts names it). Never rejects: a driver fires it from a
  * listener, and a socket closed under it is the scenario, not a failure. A move the socket cannot
  * carry, or that is lost when it closes, resolves `{ ok: false, code: "SOCKET_CLOSED" }`. The move
  * names the turn of the latest state the socket saw, unless `opts.turn` names another; a socket that
@@ -277,7 +278,7 @@ export function sendMove(
   if (!socket.connected) return Promise.resolve(closed);
   const turn = opts.turn ?? latestTurn.get(socket);
   assert.ok(turn !== undefined, "sendMove: this socket has been sent no game:state to name a turn from");
-  const id = opts.intentId === undefined ? {} : { intentId: opts.intentId };
+  const { event, payload } = moveIntent(move, turn, opts.intentId);
   return new Promise((resolve) => {
     const gone = () => resolve(closed);
     socket.once("disconnect", gone);
@@ -285,9 +286,7 @@ export function sendMove(
       socket.off("disconnect", gone);
       resolve(reply);
     };
-    if (move.kind === "play") socket.emit("game:play", { cardIds: move.cardIds, turn, ...id }, ack);
-    else if (move.kind === "pass") socket.emit("game:pass", { turn, ...id }, ack);
-    else socket.emit("game:exchange_give_card", { cardId: move.cardId, turn, ...id }, ack);
+    (socket.emit as (e: string, p: Record<string, unknown>, a: typeof ack) => void)(event, payload, ack);
   });
 }
 

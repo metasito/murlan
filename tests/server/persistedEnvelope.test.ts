@@ -2,14 +2,12 @@
 // row, and reading it back is a trust boundary.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { useMemoryTableStores } from "../helpers/memoryTableStores.ts";
 import { rehydrateClaimed } from "../helpers/heldRoom.ts";
 import { NO_SEATS } from "../helpers/duelRow.ts";
 import { recordingRuntime } from "../helpers/recordingRuntime.ts";
 import {
   GAME_SCHEMA_VERSION,
-  OLDEST_GAME_SCHEMA_VERSION,
   packPersistedState,
   persistedEnvelopeSchema,
   persistedMatchSchema,
@@ -19,10 +17,9 @@ import {
   type PersistedSeats,
 } from "../../shared/persistedEnvelope.ts";
 import { parseGameState } from "../../shared/gameStateSchema.ts";
-import { actingSeat, applyMove } from "../../lib/game/gameEngine.ts";
+import { actingSeat, buildCombination } from "../../lib/game/gameEngine.ts";
 import { chooseMove } from "../../lib/game/autoMove.ts";
-import { visibleExchangePhase } from "../../server/game/onlineGameLogic.ts";
-import { card, seat, state } from "../support/game.ts";
+import { card, joker, seat, state } from "../support/game.ts";
 
 const gameState = state({ currentTurnIndex: 2, gameMode: "teams" });
 const flags: RoundFlags = { 0: { bomb: true, joker: false }, 3: { bomb: false, joker: true } };
@@ -85,12 +82,9 @@ describe("persisted game_state envelope", () => {
     assert.deepEqual(restore(JSON.parse(JSON.stringify(pack()))).seats, seats);
   });
 
-  test("a row written before the seat block existed restores as empty", () => {
-    // The same GAME_SCHEMA_VERSION on purpose: a bump would dispose every live
-    // table at the deploy that ships the fix.
-    const { seats: _dropped, ...older } = pack();
-    const restored = restore({ ...older, schemaVersion: GAME_SCHEMA_VERSION });
-    assert.deepEqual(restored.seats, NO_SEATS);
+  test("a row without the seat block restores as empty", () => {
+    const { seats: _dropped, ...withoutSeats } = pack();
+    assert.deepEqual(restore(withoutSeats).seats, NO_SEATS);
   });
 
   test("the votes cast before the restore survive a round trip", () => {
@@ -104,6 +98,110 @@ describe("persisted game_state envelope", () => {
     // engine output — a stray schemaVersion or roundFlags on it is a real bug.
     const restored = restore(pack());
     assert.deepEqual(restored.gameState, gameState);
+  });
+
+  test("cards are stored as ids and replay moves as tuples, and come back whole from every place a card sits", () => {
+    const pair = buildCombination([card("9", "hearts"), card("9", "spades")])!;
+    const settled = state({
+      players: [
+        seat(0, [card("K", "clubs"), joker("colored")]),
+        seat(1, [card("4", "clubs")]),
+        seat(2, []),
+        seat(3, []),
+      ],
+      lastPlayedCombination: pair,
+      openingCard: card("3", "spades"),
+      startReason: { type: "start_card", card: card("3", "spades"), playerIdx: 1 },
+      exchangePhase: {
+        kind: "settled",
+        winnerIdx: 0,
+        loserIdx: 1,
+        cardFromLoser: card("A", "spades"),
+        cardToLoser: card("5", "diamonds"),
+        settledAt: 7,
+      },
+    });
+    const pending = {
+      round: 1_790_000_000_000,
+      finishedAt: 1_790_000_000_000,
+      gameMode: "free_for_all" as const,
+      ladder: null,
+      results: [],
+      outcome: {
+        finishingOrder: ["player_0"],
+        scores: [],
+        matchTarget: 21,
+        matchLength: "match" as const,
+        roundsPlayed: 1,
+        matchOver: false,
+        matchWinnerIds: [],
+        matchContinues: true,
+        isDraw: false,
+        recorded: true,
+        voided: false,
+      },
+      seats: [],
+      opening: null,
+      moveLog: [
+        { seat: 0, combo: pair, handCounts: [2, 1, 0, 0] },
+        { seat: 1, combo: null, handCounts: [2, 1, 0, 0] },
+      ],
+    };
+    const packed = packPersistedState(settled, flags, 0, JOIN_CODE, match, seats, { moveLog: pending.moveLog, replayOpening: null }, [pending]);
+    assert.deepEqual(packed.gameState.players[0]?.hand, ["K_clubs", "joker_colored"]);
+    assert.deepEqual(packed.gameState.lastPlayedCombination, { type: "pair", cards: ["9_hearts", "9_spades"], strength: pair.strength });
+    assert.equal(packed.gameState.openingCard, "3_spades");
+    assert.equal(packed.gameState.startReason?.card, "3_spades");
+    assert.deepEqual(packed.gameState.exchangePhase, {
+      kind: "settled", winnerIdx: 0, loserIdx: 1, cardFromLoser: "A_spades", cardToLoser: "5_diamonds", settledAt: 7,
+    });
+    assert.deepEqual(packed.moveLog, [
+      [0, ["9_hearts", "9_spades"], [2, 1, 0, 0]],
+      [1, null, [2, 1, 0, 0]],
+    ]);
+    const back = restore(JSON.parse(JSON.stringify(packed)));
+    assert.deepEqual(back.gameState, settled);
+    assert.deepEqual(back.moveLog, pending.moveLog);
+    assert.deepEqual(back.pendingResults, [pending]);
+  });
+
+  test("a card packs as its id alone, and a card stored whole is refused, in a hand or wherever else it sits", () => {
+    const odd = { id: "custom", suit: "hearts" as const, rank: "3" as const, isJoker: false };
+    const held = state({ players: [seat(0, [odd]), seat(1, []), seat(2, []), seat(3, [])] });
+    const packed = packPersistedState(held, flags, 0, JOIN_CODE, match, seats);
+    assert.deepEqual(packed.gameState.players[0]?.hand, ["custom"], "packing keeps the id and nothing else");
+    assert.equal(unpackPersistedState(JSON.parse(JSON.stringify(packed))).ok, false, "an id no deck card has is refused");
+
+    const whole = JSON.parse(JSON.stringify(pack()));
+    whole.gameState.players[0].hand = [card("4", "clubs")];
+    const refusedHand = unpackPersistedState(whole);
+    assert.equal(refusedHand.ok, false);
+    assert.match(refusedHand.ok ? "" : refusedHand.reason, /game state players\.0\.hand/);
+
+    const wholeOpening = JSON.parse(JSON.stringify(pack()));
+    wholeOpening.gameState.openingCard = card("3", "spades");
+    const refusedOpening = unpackPersistedState(wholeOpening);
+    assert.equal(refusedOpening.ok, false, "a whole opening card is not read as one, nor as none");
+    assert.match(refusedOpening.ok ? "" : refusedOpening.reason, /game state openingCard/);
+  });
+
+  test("a replay move stored as a combination object costs only the replay", () => {
+    const logged = JSON.parse(JSON.stringify(pack()));
+    logged.moveLog = [[0, { type: "single", cards: ["7_clubs"], strength: 999 }, [1, 1, 1, 1]]];
+    assert.equal(restore(logged).moveLog, null);
+  });
+
+  test("a compact row naming a card that does not exist is refused, and a replay move that does not rebuild costs only the replay", () => {
+    const packed = JSON.parse(JSON.stringify(pack()));
+    packed.gameState.players[0].hand = ["3_nowhere"];
+    const refused = unpackPersistedState(packed);
+    assert.equal(refused.ok, false);
+    assert.match(refused.ok ? "" : refused.reason, /game state players\.0\.hand/);
+
+    const logged = JSON.parse(JSON.stringify(pack()));
+    logged.moveLog = [[0, ["3_nowhere"], [1, 1, 1, 1]], [1, ["4_clubs", "5_diamonds"], [1, 1, 1, 1]]];
+    const back = restore(logged);
+    assert.equal(back.moveLog, null, "a pair that is not a combination is no replay, never a refused table");
   });
 
   test("a one-way exchange, with nothing handed back, restores as it was and the loser takes the next move", () => {
@@ -150,119 +248,22 @@ describe("persisted game_state envelope", () => {
   });
 });
 
-describe("a row an older revision wrote, through the same gate", () => {
-  const THREE_SPADES = { id: "3_spades", suit: "spades", rank: "3", isJoker: false };
-  for (const [version, openingCard] of [[5, null], [6, THREE_SPADES]] as const) {
-    test(`a version-${version} row restores whole, its opening card carried over, and takes a legal move`, () => {
-      const raw = JSON.parse(readFileSync(new URL(`../fixtures/activeGames.v${version}.json`, import.meta.url), "utf8"));
-      assert.equal(raw.schemaVersion, version);
-      assert.ok(OLDEST_GAME_SCHEMA_VERSION <= version && version < GAME_SCHEMA_VERSION);
-      const back = restore(raw);
-      const { firstPlayMade: _played, startCard: _start, trickWinner: _closed, ...kept } = raw.gameState;
-      assert.deepEqual(back.gameState, { ...kept, openingCard });
-      assert.deepEqual(back.match.playerMap, raw.match.playerMap);
-      assert.equal(back.dealFirstSeat, raw.dealFirstSeat);
-      const seat = actingSeat(back.gameState);
-      const move = chooseMove(back.gameState, seat, "floor");
-      assert.ok(move, "no move for the seat on move");
-      assert.ok(applyMove(back.gameState, seat, move).ok, "the engine refused the move");
-    });
-  }
-
-  for (const [name, kind, moveKind] of [["open", "open", "giveback"], ["twoJokers", "twoJokers", "play"]] as const) {
-    test(`a version-7 row packed mid-exchange (${name}) restores as the phase union and takes the legal move`, () => {
-      const raw = JSON.parse(readFileSync(new URL(`../fixtures/activeGames.v7.${name}.json`, import.meta.url), "utf8"));
-      assert.equal(raw.schemaVersion, 7);
-      const back = restore(raw);
-      const { active: _active, twoJokerException: _jokers, ...phase } = raw.gameState.exchangePhase;
-      assert.deepEqual(back.gameState, { ...raw.gameState, exchangePhase: { kind, ...phase } });
-      const seat = actingSeat(back.gameState);
-      assert.equal(seat, phase.winnerIdx);
-      const move = chooseMove(back.gameState, seat, "floor");
-      assert.equal(move?.kind, moveKind);
-      assert.ok(applyMove(back.gameState, seat, move!).ok, "the engine refused the move");
-    });
-  }
-
-  test("a version-7 row packed just after a giveback restores settled, inside its ceremony, and takes the next move", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v7.settled.json", import.meta.url), "utf8"));
-    assert.equal(raw.schemaVersion, 7);
-    const back = restore(raw);
-    const { active: _active, twoJokerException: _jokers, ...phase } = raw.gameState.exchangePhase;
-    assert.deepEqual(back.gameState, { ...raw.gameState, exchangePhase: { kind: "settled", ...phase } });
-    const watcher = [0, 1, 2, 3].find((s) => s !== phase.winnerIdx && s !== phase.loserIdx)!;
-    const view = visibleExchangePhase(back.gameState.exchangePhase, watcher, phase.settledAt + 1);
-    assert.deepEqual(view, { kind: "settled", winnerIdx: phase.winnerIdx, loserIdx: phase.loserIdx, cardToLoser: phase.cardToLoser });
-    const seat = actingSeat(back.gameState);
-    assert.equal(seat, phase.loserIdx);
-    const move = chooseMove(back.gameState, seat, "floor");
-    assert.equal(move?.kind, "play");
-    assert.ok(applyMove(back.gameState, seat, move!).ok, "the engine refused the move");
-  });
-
-  /** A row stored before version 16 keeps its vacancies, unmarked. */
-  const unmarked = (seats: { vacatedSeats: [number, object][] }) => {
-    assert.ok(seats.vacatedSeats.length > 0, "the capture holds a vacancy written before the mark");
-    return { ...seats, vacatedSeats: seats.vacatedSeats.map(([seat, vacated]) => [seat, { ...vacated, away: null }]) };
-  };
-
-  test("a version-13 row, written before votes were stored, restores whole with none cast", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v13.json", import.meta.url), "utf8"));
-    assert.equal(raw.schemaVersion, 13);
-    assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 13 && 13 < GAME_SCHEMA_VERSION);
-    const back = restore(raw);
-    assert.deepEqual(back.match, { ...raw.match, rematchVotes: [], ladder: null });
-    assert.deepEqual(back.seats, { ...unmarked(raw.seats), endMatchVotes: [] });
-  });
-
-  test("a version-14 row, written before the short match, restores whole", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v14.json", import.meta.url), "utf8"));
-    assert.equal(raw.schemaVersion, 14);
-    assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 14 && 14 < GAME_SCHEMA_VERSION);
-    const back = restore(raw);
-    assert.deepEqual(back.match, { ...raw.match, ladder: null });
-    assert.deepEqual(back.seats, unmarked(raw.seats));
-  });
-
-  test("a version-15 row, written before the away mark, restores whole with its vacancies unmarked", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v15.json", import.meta.url), "utf8"));
-    assert.equal(raw.schemaVersion, 15);
-    assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 15 && 15 < GAME_SCHEMA_VERSION);
-    const back = restore(raw);
-    assert.deepEqual(back.match, { ...raw.match, ladder: null });
-    assert.deepEqual(back.seats, unmarked(raw.seats));
-  });
-
-  test("a version-16 row, written before a match said what it counts for, restores whole and unranked", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v16.json", import.meta.url), "utf8"));
-    assert.equal(raw.schemaVersion, 16);
-    assert.ok(OLDEST_GAME_SCHEMA_VERSION <= 16 && 16 < GAME_SCHEMA_VERSION);
-    const back = restore(raw);
-    assert.deepEqual(back.match, { ...raw.match, ladder: null });
-    assert.ok(raw.pendingResults.length > 0);
-    assert.deepEqual(back.pendingResults, raw.pendingResults.map((entry: object) => ({ ...entry, ladder: null })));
-  });
-
-  test("a row of this version in the older shape is refused, not read as one", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v6.json", import.meta.url), "utf8"));
-    const result = unpackPersistedState({ ...raw, schemaVersion: GAME_SCHEMA_VERSION });
+describe("a row in an older stored shape, at this version", () => {
+  test("opening flags in place of openingCard are refused, not read as one", () => {
+    const raw = JSON.parse(JSON.stringify(pack()));
+    delete raw.gameState.openingCard;
+    Object.assign(raw.gameState, { firstPlayMade: true, trickWinner: null });
+    const result = unpackPersistedState(raw);
     assert.equal(result.ok, false);
     assert.match(result.ok ? "" : result.reason, /game state openingCard/);
   });
 
-  test("a row of this version holding the older exchange flags is refused, not read as one", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v7.open.json", import.meta.url), "utf8"));
-    const result = unpackPersistedState({ ...raw, schemaVersion: GAME_SCHEMA_VERSION });
-    assert.equal(result.ok, false);
-    assert.match(result.ok ? "" : result.reason, /game state exchangePhase/);
-  });
-
-  test("a version-5 row is still held to parseGameState", () => {
-    const raw = JSON.parse(readFileSync(new URL("../fixtures/activeGames.v5.json", import.meta.url), "utf8"));
-    delete raw.gameState.playedRanks;
+  test("exchange flags in place of the phase's kind are refused, not read as one", () => {
+    const raw = JSON.parse(JSON.stringify(pack()));
+    raw.gameState.exchangePhase = { active: true, winnerIdx: 0, loserIdx: 1, cardFromLoser: "A_spades", twoJokerException: false };
     const result = unpackPersistedState(raw);
     assert.equal(result.ok, false);
-    assert.match(result.ok ? "" : result.reason, /game state playedRanks/);
+    assert.match(result.ok ? "" : result.reason, /game state exchangePhase/);
   });
 });
 
@@ -274,19 +275,17 @@ describe("rows the restore path refuses", () => {
     return result.ok ? "" : result.reason;
   }
 
-  test("a row at the previous version", () => {
-    // Every field moved into the envelope by this bump is absent from a
-    // version-1 row, so half of it would restore as undefined.
-    assert.match(refusal({ ...pack(), schemaVersion: 1 }), /schema version 1/);
+  test("a row below this version", () => {
+    assert.match(refusal({ ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }), /schema version 0/);
   });
 
   test("a row a newer revision wrote is refused and kept; an older one is deleted", async (t) => {
     const newer = `version-${GAME_SCHEMA_VERSION + 1}`;
-    const older = `version-${OLDEST_GAME_SCHEMA_VERSION - 1}`;
+    const older = `version-${GAME_SCHEMA_VERSION - 1}`;
     const { rows } = useMemoryTableStores(t, {
       rows: [
         [newer, { ...pack(), schemaVersion: GAME_SCHEMA_VERSION + 1 }],
-        [older, { ...pack(), schemaVersion: OLDEST_GAME_SCHEMA_VERSION - 1 }],
+        [older, { ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }],
       ],
     });
 

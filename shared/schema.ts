@@ -16,16 +16,16 @@ export const users = pgTable(
     username: text("username").notNull().unique(),
     password: text("password").notNull(),
     friendCode: varchar("friend_code", { length: 6 }).notNull().unique(),
-    createdAt: timestamp("created_at").defaultNow(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
     lastSeen: timestamp("last_seen"),
     tutorialSeenAt: timestamp("tutorial_seen_at"),
     // One boolean, not a roles table. If a second admin ever exists, that is
     // when a role earns a column.
     isAdmin: boolean("is_admin").notNull().default(false),
-    // Nullable so every pre-existing row satisfies it on the day it lands —
-    // #34 requires an email at signup going forward, but this column carries
-    // no login-time check against the accounts that predate that decision
-    // (docs/adr/0007-account-recovery-email-verification-and-password-reset.md, Box 1).
+    // Required at signup (#34). Nullable for one live state only: an
+    // unverified claim cleared when another account verified the same
+    // address first (userStore.markEmailVerified), until add-email sets a
+    // new one (docs/adr/0007-account-recovery-email-verification-and-password-reset.md).
     email: text("email"),
     emailVerifiedAt: timestamp("email_verified_at"),
   },
@@ -63,7 +63,7 @@ export const rooms = pgTable(
   {
     id: uuid("id").primaryKey().default(sql`gen_random_uuid()`),
     code: varchar("code", { length: ROOM_CODE_LENGTH }).notNull().unique(),
-    hostUserId: uuid("host_user_id").references(() => users.id),
+    hostUserId: uuid("host_user_id").references(() => users.id).notNull(),
     status: roomStatusEnum("status").default("waiting").notNull(),
     gameMode: gameModeEnum("game_mode").default("free_for_all").notNull(),
     maxPlayers: integer("max_players").default(4).notNull(),
@@ -75,7 +75,7 @@ export const rooms = pgTable(
     // Somebody took a seat by its code, a link or an invite. Never set back: no match dealt here
     // counts for the ladder from then on, whoever is still seated.
     joinedByCode: boolean("joined_by_code").default(false).notNull(),
-    createdAt: timestamp("created_at").defaultNow(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [
     index("rooms_host_user_id_idx").on(t.hostUserId),
@@ -90,7 +90,6 @@ export const roomPlayers = pgTable(
     roomId: uuid("room_id").references(() => rooms.id).notNull(),
     userId: uuid("user_id").references(() => users.id).notNull(),
     seatIndex: integer("seat_index").notNull(),
-    team: varchar("team", { length: 1 }),
   },
   (t) => [
     index("room_players_room_id_idx").on(t.roomId),
@@ -111,7 +110,7 @@ export const friends = pgTable(
     userId: uuid("user_id").references(() => users.id).notNull(),
     friendUserId: uuid("friend_user_id").references(() => users.id).notNull(),
     status: friendStatusEnum("status").default("pending").notNull(),
-    createdAt: timestamp("created_at").defaultNow(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (t) => [
     index("friends_user_id_idx").on(t.userId),
@@ -207,8 +206,8 @@ export const roundHistory = pgTable("round_history", {
   opponents: jsonb("opponents").notNull().default([]),
   /**
    * How this match moved the seat's ladder rating, or null where it moved
-   * nothing: an offline match, a teams match, a table that earned no rating,
-   * and every row written before this column existed. Null rather than 0 on
+   * nothing: an offline match, a teams match, a table that earned no rating.
+   * Null rather than 0 on
    * purpose — 0 is a rated match that happened to move nobody, and a reader
    * cannot tell the two apart if they share a value.
    *
@@ -222,8 +221,7 @@ export const roundHistory = pgTable("round_history", {
    * This row is the seat the player walked out on, scored as an abandonment
    * (`GameResult.abandoned`, lib/achievements.ts) rather than played to its
    * placement — docs/GAME-RULES.md § Decisions "Abandoning a round". Defaulted rather than
-   * nullable: every row written before this column existed was not one, and
-   * `false` says that outright instead of leaving it to a reader's `?? false`.
+   * nullable: `false` says not-abandoned outright instead of leaving it to a reader's `?? false`.
    * The matchmaking cooldown (docs/DISCONNECT-POLICY.md §6.12) counts
    * these directly rather than needing a table of its own.
    */
@@ -254,10 +252,9 @@ export const clientErrors = pgTable("client_errors", {
   message: text("message").notNull(),
   stack: text("stack"),
   context: jsonb("context").notNull().default({}),
-  // Computed server-side in recordClientError, never accepted from the
-  // client. Null on rows written before this column existed — never
-  // backfilled, so they age out on their own via CLIENT_ERROR_RETENTION_DAYS.
-  fingerprint: text("fingerprint"),
+  // Computed server-side in recordClientError on every row, never accepted
+  // from the client.
+  fingerprint: text("fingerprint").notNull(),
 }, (t) => [
   index("client_errors_occurred_idx").on(t.occurredAt),
   index("client_errors_fingerprint_idx").on(t.fingerprint),
@@ -418,7 +415,7 @@ export const pushTokens = pgTable("push_tokens", {
    * client in the loop, so it is the only chance the recipient's language has
    * to be consulted.
    */
-  locale: text("locale").notNull().default("en"),
+  locale: text("locale").notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (t) => [
   index("push_tokens_user_id_idx").on(t.userId),

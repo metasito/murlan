@@ -11,20 +11,16 @@
 import { z } from "../shared/zod.ts";
 import type { GameState } from "./game/gameEngine.ts";
 import type { MatchState } from "./game/matchState.ts";
-import { matchLengthSchema, parseGameState, storedShapeAt, type Same, type ShapesSince } from "../shared/gameStateSchema.ts";
+import { matchLengthSchema, parseGameState, type Same } from "../shared/gameStateSchema.ts";
 
 /**
- * Bumped whenever the stored shape changes, or how strictly it is read. A blob
- * older than `OLDEST_OFFLINE_SAVE_VERSION` is discarded rather than migrated.
- * Held to the stored shape by tests/server/storedShapeVersions.test.ts.
+ * Bumped whenever the stored shape changes, or how strictly it is read. Only
+ * this version is resumed, on `GAME_SCHEMA_VERSION`'s policy
+ * (shared/persistedEnvelope.ts): a blob at any other version is discarded
+ * rather than migrated. Held to the stored shape by
+ * tests/server/storedShapeVersions.test.ts.
  */
-export const OFFLINE_SAVE_VERSION = 11;
-
-/** The oldest save still resumed, on `OLDEST_GAME_SCHEMA_VERSION`'s policy (shared/persistedEnvelope.ts). */
-export const OLDEST_OFFLINE_SAVE_VERSION = 5;
-
-/** The version each later stored shape began at (`storedShapeAt`). */
-export const SHAPES_SINCE: ShapesSince = { exchangeFlags: 7, current: 8 };
+export const OFFLINE_SAVE_VERSION = 1;
 
 export { OFFLINE_SAVE_KEY } from "./storageKeys.ts";
 
@@ -81,11 +77,9 @@ export function decodeOfflineSave(raw: string | null): OfflineDecode {
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return NONE;
   const { version, gameState, match, dealFirstSeat } = parsed as Record<string, unknown>;
-  if (typeof version !== "number" || version < OLDEST_OFFLINE_SAVE_VERSION || version > OFFLINE_SAVE_VERSION) {
-    return OUT_OF_VERSION;
-  }
+  if (version !== OFFLINE_SAVE_VERSION) return OUT_OF_VERSION;
 
-  const state = parseGameState(gameState, storedShapeAt(version, SHAPES_SINCE));
+  const state = parseGameState(gameState);
   const verdict = matchSchema.safeParse(match);
   if (!state.ok || !verdict.success) return INVALID;
   if (typeof dealFirstSeat !== "number" || !Number.isInteger(dealFirstSeat)) return INVALID;

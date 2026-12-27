@@ -22,6 +22,6 @@ export function mountAdmin(app: Express): void {
   });
 
   app.get("/api/admin/version", requireAdmin, (_req, res) => {
-    res.json({ env: process.env.NODE_ENV, commit: runningCommitSha });
+    res.json({ env: process.env.NODE_ENV, commit: runningCommitSha() });
   });
 }

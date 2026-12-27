@@ -69,8 +69,9 @@ describe("the online turn clock's window", () => {
 
   it('keeps its window when a re-sync of the same deadline lands inside the same whole second', async () => {
     const view = await mountScreen();
-    await view.socket().deliver('game:state', wire(state(), 0, { turnDeadlineMs: 1000, turnRemainingMs: 2_900 }), () => {});
-    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1000, turnRemainingMs: 2_100, ...ORDER, seq: 0 });
+    const dealt = wire(state(), 0, { turnDeadlineMs: 1000, turnRemainingMs: 2_900 });
+    await view.socket().deliver('game:state', dealt, () => {});
+    await view.socket().deliver('game:turn_deadline', { turnDeadlineMs: 1000, turnRemainingMs: 2_100, ...ORDER, seq: dealt.seq });
     expect(mockTableProps.mock.calls.at(-1)![0].turnTimer).toMatchObject({ seconds: 2.1, resetKey: '1000' });
     await view.unmount();
   });
