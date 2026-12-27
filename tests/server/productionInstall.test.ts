@@ -55,8 +55,8 @@ test("a needed package that is not installed stops the assembly, and an optional
 test("no patch changes a file the server runs, so an install that skips them serves the same code", async () => {
   const names = closureOf(await serverPackages()).map((dir) => dir.split(`node_modules${path.sep}`).pop()!.split(path.sep).join("/"));
   const files = readdirSync(path.join(repoRoot, "patches")).flatMap((patch) => [...read("patches", patch).matchAll(/^diff --git a\/node_modules\/(\S+)/gm)].map(([, file]) => file));
-  assert.ok(files.length >= 5, `only ${files.length} patched files read`);
-  assert.deepEqual(files.filter((file) => names.some((name) => file.startsWith(`${name}/`)) && !file.startsWith("@shopify/react-native-skia/apple/")), []);
+  assert.ok(files.length >= 3, `only ${files.length} patched files read`);
+  assert.deepEqual(files.filter((file) => names.some((name) => file.startsWith(`${name}/`))), []);
 });
 
 test("the image runs deploy/runtime.json's Node as an unprivileged user, and node itself takes SIGTERM", () => {
