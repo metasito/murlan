@@ -11,6 +11,11 @@ made by `scripts/sounds/music.py`: one tune in D minor turning to F, 96 to the m
 
 The match's own flourish, `assets/sounds/match_won.mp3`, is the same motif for the whole band, and comes from the same script.
 
+The files stay as mastered; playback levels them. Each deck fades to its own trim (`TRACK_GAIN` in
+`lib/device/audioShared.ts`: menu 0.7, hand 1.175), so both loops land at about -21.1 LUFS before the
+music slider and the -3 dB master, with peaks at -7.4 and -6.6 dBTP at full slider — a change of
+screen changes the arrangement, not the level, and neither loop needs the other's headroom (ADR-0029).
+
 ## Licence and sources
 
 The notes are this repository's. The instruments are recordings, each under a licence that lets them be used in music without

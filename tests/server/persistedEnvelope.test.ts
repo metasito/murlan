@@ -276,7 +276,7 @@ describe("rows the restore path refuses", () => {
   }
 
   test("a row below this version", () => {
-    assert.match(refusal({ ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }), /schema version 0/);
+    assert.match(refusal({ ...pack(), schemaVersion: GAME_SCHEMA_VERSION - 1 }), /schema version 17/);
   });
 
   test("a row a newer revision wrote is refused and kept; an older one is deleted", async (t) => {

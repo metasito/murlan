@@ -193,6 +193,14 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
     return () => {
       clearTimeout(soon);
       go();
+      if (!past || !arriving) return;
+      // A page that takes the place of its waiting stands here in this same commit and flies on. The tutorial's table
+      // never does, and nobody else would bring what it went past back.
+      setTimeout(() => {
+        if (front() !== under) return;
+        rest(past, 0);
+        if (!modal) showUnder(navigation, false);
+      });
     };
   }, [arrival, departure, modal, mode, navigation, over]);
 

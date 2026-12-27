@@ -160,4 +160,7 @@ process.env.RATE_LIMIT_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-te
 process.env.PORT = PORT;
 process.env.MURLAN_WEB_DIST = API_ONLY ? "dist-none-api-only" : DIST; // never serve a stale bundle api-only
 
-await run(process.execPath, [path.join(ROOT, "server", "index.ts"), ...(PLAY ? [] : [ownerArg(process.pid)])], PLAY ? {} : { drop: routineRequest });
+await run(process.execPath, [path.join(ROOT, "server", "index.ts"), ...(PLAY ? [] : [ownerArg(process.pid)])], PLAY ? {} : { drop: routineRequest }).catch((error) => {
+  console.error('[server] stopped. If it says "Database schema does not match", the local test database is an older version\'s: `node scripts/dev-stack.mjs down` removes it with its accounts and matches, and the next start makes a new one.');
+  throw error;
+});

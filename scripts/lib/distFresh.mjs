@@ -36,6 +36,11 @@ export const BUNDLE_INPUTS = [
   "package.json",
   "package-lock.json",
   "tsconfig.json",
+  // Expo reads these itself, so what they inline is not in this process's env.
+  ".env",
+  ".env.local",
+  ".env.production",
+  ".env.production.local",
   // Written by npm on install; a dependency change that leaves the lockfile
   // alone still moves this.
   "node_modules/.package-lock.json",
