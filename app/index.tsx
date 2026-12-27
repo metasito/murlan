@@ -280,7 +280,7 @@ export default function HomeScreen() {
     setRisen(null);
     setChosen(mode);
   };
-  const { flight, trip, passing, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+  const { flight, trip, passing, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
@@ -289,7 +289,7 @@ export default function HomeScreen() {
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
       settings.leave(to);
-      router.push(to);
+      open(() => router.push(to));
     });
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
@@ -323,7 +323,7 @@ export default function HomeScreen() {
   }, [homeFocused, settingsVisible]);
 
   // Resuming restores the context first; the table renders from what it finds.
-  const signInFor = (next: string) => () => router.push({ pathname: "/auth", params: { next } });
+  const signInFor = (next: string) => () => open(() => router.push({ pathname: "/auth", params: { next } }));
   const go: Record<HomeAction, () => void> = {
     returnToTable: () => dive("online", () => router.push("/(online)")),
     resume: () => {
@@ -453,11 +453,11 @@ export default function HomeScreen() {
               onTall={setLinksTall}
               friendRequests={friendRequests}
               offReason={offline ? lost : undefined}
-              onProfile={() => router.push("/profile")}
-              onSignIn={() => router.push("/auth")}
-              onFriends={() => router.push("/(online)/friends")}
-              onRanking={() => router.push("/(online)/leaderboard")}
-              onRules={() => router.push("/rules")}
+              onProfile={() => open(() => router.push("/profile"))}
+              onSignIn={() => open(() => router.push("/auth"))}
+              onFriends={() => open(() => router.push("/(online)/friends"))}
+              onRanking={() => open(() => router.push("/(online)/leaderboard"))}
+              onRules={() => open(() => router.push("/rules"))}
               onSettings={settings.open}
             />
           </Animated.View>
