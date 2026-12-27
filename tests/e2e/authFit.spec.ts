@@ -85,7 +85,7 @@ for (const locale of ["en", "it", "sq"] as const satisfies readonly Locale[]) {
 
       const topOf = async (el: Locator) => Math.round((await el.boundingBox())!.y);
       const rowsOf = async (submit: string) => {
-        await page.getByTestId("card-form").last().evaluate((el) => el.scrollTo(0, 0));
+        await page.getByTestId("card-form").last().evaluate((el) => void (el.scrollTop = 0));
         return [await topOf(page.getByLabel(t("auth.usernameLabel"), { exact: true })), await topOf(page.getByRole("button", { name: submit, exact: true }).last())];
       };
       const rows: number[][] = [];

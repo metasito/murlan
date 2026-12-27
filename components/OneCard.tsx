@@ -1,6 +1,7 @@
 import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
+import { useNamePlace } from "@/components/bannerPlace";
 import { leafWindow, type CardPlace } from "@/components/cardPlace";
 import { OfflineLine, useDeviceOffline } from "@/components/OfflineBanner";
 import { useOpening } from "@/components/PageRoom";
@@ -12,6 +13,7 @@ import { Portrait } from "@/components/parts/Portrait";
 import { useRoomMode } from "@/components/roomMode";
 import { along } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
+import { useInFront } from "@/lib/useInFront";
 import { CardInside, Colors, FigureMedals, Radius, Spacing } from "@/lib/theme";
 
 /** Whoever has no name yet: a person all the same, for the page is about one. */
@@ -25,6 +27,7 @@ const FALL = { w: 20, ink: "rgba(0,0,0,0.42)" };
 const SHINE = ["rgba(255,255,255,0)", "rgba(255,255,255,0)", "rgba(255,255,255,0.05)", "rgba(255,255,255,0.05)", "rgba(255,255,255,0)"] as const;
 const SHINE_AT = [0, 0.42, 0.43, 0.6, 0.61] as const;
 const CORNER = 0.09;
+const NOWHERE = { left: 0, width: 0, middle: 0 };
 /** Further than the shadow and the metal reach past the card. */
 const PAST = 160;
 /** How far open the card is when its words begin to show, and how far they come. */
@@ -50,6 +53,8 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
   // Beside the card there is no title row to say it in.
   const says = told ?? (place.beside && offline ? <View style={styles.offline}><OfflineLine /></View> : undefined);
   const mode = useRoomMode();
+  const inFront = useInFront();
+  const givesWay = useNamePlace(inFront && place.notice !== null, place.notice ?? NOWHERE);
   const sideways = place.along === "x";
   const long = sideways ? w : h;
   const wide = sideways ? h : w;
@@ -81,7 +86,8 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
       {leaf && (
         <View pointerEvents="none" style={[styles.leaf, across(0, seam)]}>
           <View style={[styles.leafInside, round, sideways ? styles.leftEnd : styles.topEnd]}>
-            <View style={{ position: "absolute", left: (leaf.w - figureW) / 2, top: leaf.h - figureW * FRAME_TALL }}>
+            <Gradient colors={CardInside[mode]} angle={140} style={styles.behind} />
+            <Animated.View style={[{ position: "absolute", left: (leaf.w - figureW) / 2, top: leaf.h - figureW * FRAME_TALL }, givesWay]}>
               <Portrait
                 name={name}
                 look={name ? undefined : NOBODY}
@@ -95,7 +101,7 @@ export function OneCard({ place, name = "", mood, says: told, children }: { plac
                   </View>
                 )}
               />
-            </View>
+            </Animated.View>
             {says && <View style={[styles.spoken, { left: of * FRAME_WINDOW.inset + Spacing.slim, right: (sideways ? 0 : of * FRAME_WINDOW.inset) + Spacing.slim, bottom: (sideways ? of * FRAME_WINDOW.inset : 0) + Spacing.slim }]}>{says}</View>}
           </View>
           <Rim w={sideways ? seam : wide} h={sideways ? wide : seam} of={of} open={sideways ? "right" : "bottom"} part={[0, alongRim(seam, long, of)]} />
@@ -116,6 +122,7 @@ const styles = StyleSheet.create({
   fall: { position: "absolute" },
   leaf: { position: "absolute" },
   leafInside: { ...StyleSheet.absoluteFill, overflow: "hidden" },
+  behind: { position: "absolute", left: 0, right: 0, top: 0, bottom: 0 },
   leftEnd: { borderTopRightRadius: 0, borderBottomRightRadius: 0 },
   topEnd: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   offline: { padding: Spacing.sm, backgroundColor: Colors.overlayStrong },

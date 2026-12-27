@@ -25,6 +25,8 @@ export interface CardPlace {
   leaf: { w: number; h: number } | null;
   /** Which way it opens. */
   along: "x" | "y";
+  /** Where a notice stands while there is no title row for it: in the leaf, or where that is narrow from under the way back into it. The figure gives way to it. */
+  notice: { left: number; width: number; middle: number } | null;
   /** Only a strip is left: one field at a time, and its key beside it. */
   strip: boolean;
   /** The words' column, from the card's own corner. */
@@ -68,7 +70,7 @@ export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 
   const most = Math.max(0, to - top);
   const aside = beside ? head.back + head.gap : 0;
   const room = across - aside;
-  const at = (w: number, h: number) => ({ beside, head: from + head.y, ground: { x: page.left + aside, top, foot: window - to }, x: page.left + aside + (room - w) / 2, y: top + (most - h) / 2, w, h });
+  const at = (w: number, h: number) => ({ beside, head: from + head.y, ground: { x: page.left + aside, top, foot: window - to }, x: page.left + aside + (room - w) / 2, y: Math.round(top + (most - h) / 2), w, h, notice: null });
 
   if (!lying) {
     const said = needs * text;
@@ -88,7 +90,17 @@ export function cardPlace(page: Page, { needs, headed = false, rows = 0, text = 
   const leaf = leafW > 0 ? { w: leafW, h } : null;
   const x = leafW > 0 ? leafW + PAD.beside : PAD.end;
   const y = strip ? PAD.strip : h < LOW ? PAD.low : PAD.y;
-  return { ...at(w, h), leaf, along: "x", strip, column: { x, y, w: w - x - PAD.end, h: h - 2 * y } };
+  const placed = at(w, h);
+  return { ...placed, notice: beside && leaf ? noticeIn(page, placed, leaf) : null, leaf, along: "x", strip, column: { x, y, w: w - x - PAD.end, h: h - 2 * y } };
+}
+
+/** What a notice needs across, and half of what three lines of it stand in. */
+const NOTICE = { w: 150, half: 32 };
+
+function noticeIn({ left, head }: Page, card: { head: number; x: number; y: number }, leaf: { w: number }) {
+  const metal = METAL * leaf.w;
+  const [from, to] = [card.x + metal + Spacing.xs, card.x + leaf.w - metal - Spacing.xs];
+  return to - from >= NOTICE.w ? { left: from, width: to - from, middle: card.y + metal + Spacing.xs + NOTICE.half } : { left, width: to - left, middle: card.head + head.back + Spacing.xs + NOTICE.half };
 }
 
 /** The shut card, which is a menu card's own size where the window has the height: what a card flown to this page has to become. */
@@ -98,10 +110,10 @@ export const shutCard = ({ x, y, leaf }: CardPlace) => (leaf ? { x, y, ...leaf, 
 export const leafWindow = (leaf: { w: number; h: number }, along: "x" | "y") => (along === "x" ? leaf.w - METAL * leaf.w : leaf.h - METAL * Math.min(leaf.w, leaf.h / LEAF_TALL));
 
 
-/** How tall `rows` of a form are and what is between them, where `head` and `foot` stand over and under them. */
+/** How tall, in whole points, `rows` of a form are and what is between them, where `head` and `foot` stand over and under them. */
 export function formRows(rows: number, h: number, head: number, foot: number): { row: number; gap: number } {
-  const row = Math.min(ROW.most, Math.max(ROW.least, (h - head - foot - (rows + 1) * GAP.least) / rows));
-  return { row, gap: Math.min(GAP.most, Math.max(GAP.least, (h - head - foot - rows * row) / (rows + 1))) };
+  const row = Math.min(ROW.most, Math.max(ROW.least, Math.floor((h - head - foot - (rows + 1) * GAP.least) / rows)));
+  return { row, gap: Math.min(GAP.most, Math.max(GAP.least, Math.floor((h - head - foot - rows * row) / (rows + 1)))) };
 }
 
 /** Whether `rows` of a form and its key are whole in `h` under a head so tall. */

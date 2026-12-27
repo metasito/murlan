@@ -262,7 +262,7 @@ const TEXT_INSET = Spacing.wide + IconSize.m + Spacing.snug;
 
 /** What is said in a field: most of it, for three lines of what refuses it are as tall as it is. */
 const TOLD_MOST = "56%";
-const TOLD_LINE = 17;
+const TOLD_LINE = 18;
 
 /** Of the field, so that the label larger still ends in it. */
 const LABEL_MOST = "68%";
