@@ -7,8 +7,8 @@ import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
 
 /** The way in and the way out, as their beats below are written, how long the front card first draws back, and long enough for what has just been put up to be drawn. */
 export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17 } as const;
-/** How long the way in is really flown, whichever card is taken: one that waits comes to the front in the first part of it. Longer than this and a room is felt as something to wait for. `table` is the way to a table there already, whose own picture comes over the end of it. */
-export const FLOWN_MS = { in: 430, front: 240, table: 240 } as const;
+/** How long the way in is really flown, whichever card is taken: one that waits comes to the front in the first part of it. Longer than this and a room is felt as something to wait for. `table` is the way to a table there already, whose own picture comes over the end of it; `down` is the room lying down into its table. */
+export const FLOWN_MS = { in: 430, front: 240, table: 240, down: 700 } as const;
 /** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
 export const PAGE_MS = { in: 360, out: 280 } as const;
 
@@ -23,19 +23,19 @@ const IN = {
   dolly: [60, 520, "inOutSoft"],
   home: [0, 280, "in"],
   others: [40, 400, "in"],
-  room: [300, 480, "linear"],
+  room: [215, 430, "inOutSoft"],
   title: [40, 500, "inOut"],
   action: [240, 580, "inOut"],
-  seat0: [90, 560, "inOut"],
+  seat0: [190, 600, "inOut"],
   seat1: [110, 540, "inOutSoft"],
   seat2: [150, 600, "inOutSoft"],
   seat3: [180, 640, "inOutSoft"],
   frames: [170, 400, "inOutSoft"],
-  words: [380, 560, "out"],
-  row0: [300, 580, "back"],
-  row1: [335, 610, "back"],
-  row2: [370, 640, "back"],
-  back: [320, 580, "back"],
+  words: [430, 600, "out"],
+  row0: [390, 610, "back"],
+  row1: [405, 625, "back"],
+  row2: [420, 640, "back"],
+  back: [390, 600, "back"],
   floor: [60, 400, "linear"],
   aside: [0, 330, "in"],
   hush: [0, 170, "linear"],
@@ -51,7 +51,7 @@ const OUT: Record<Beat, Span> = {
   dolly: [40, 380, "out"],
   home: [190, 480, "outLong"],
   others: [150, 470, "outLong"],
-  room: [30, 170, "linear"],
+  room: [40, 220, "inOutSoft"],
   title: [0, 360, "inOut"],
   action: [0, 240, "inOut"],
   seat0: [0, 400, "inOut"],
@@ -60,10 +60,10 @@ const OUT: Record<Beat, Span> = {
   seat3: [0, 270, "out"],
   frames: [20, 200, "inOutSoft"],
   words: [0, 90, "linear"],
-  row0: [40, 200, "inOutSoft"],
-  row1: [20, 180, "inOutSoft"],
-  row2: [0, 160, "inOutSoft"],
-  back: [0, 170, "inOutSoft"],
+  row0: [20, 130, "inOutSoft"],
+  row1: [10, 120, "inOutSoft"],
+  row2: [0, 110, "inOutSoft"],
+  back: [0, 110, "inOutSoft"],
   floor: [30, 330, "linear"],
   aside: [290, 505, "outLong"],
   hush: [330, 505, "out"],

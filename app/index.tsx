@@ -17,7 +17,7 @@ import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner
 import { setOpeningRoom, useOpening } from "@/components/openingStage";
 import { flownOut, flyPast, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
-import { Room } from "@/components/parts/Room";
+import { Opening } from "@/components/rooms/Opening";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useSettingsDoor } from "@/components/useSettingsDoor";
 import { keptDraft } from "@/components/rooms/flightPlan";
@@ -289,7 +289,6 @@ export default function HomeScreen() {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
-  const inside = useAnimatedStyle(() => ({ opacity: beatAt("room", flight.clock.get(), flight.heading.get()) }));
   useStandsUnderPages(menu.front, flight);
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
@@ -490,9 +489,9 @@ export default function HomeScreen() {
         />
       ) : null}
       {passing ? (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.inside, inside]}>
-          <Room mode={passing} />
-        </Animated.View>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.inside]}>
+          <Opening mode={passing} flight={flight} />
+        </View>
       ) : null}
       <SettingsSlot
         visible={settingsVisible}

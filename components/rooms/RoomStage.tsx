@@ -16,6 +16,7 @@ import { Room } from "@/components/parts/Room";
 import { SlabKey } from "@/components/parts/Slab";
 import { RoomModeProvider } from "@/components/roomMode";
 import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
+import { Opening } from "@/components/rooms/Opening";
 import { LeavingProvider, RoomThings, useLeft } from "@/components/rooms/leaving";
 import { ROOM_TITLE_LEADING, roomWindow } from "@/components/rooms/stageChrome";
 import { TallRoom, useTextRoom } from "@/components/textRoom";
@@ -26,7 +27,6 @@ import { useTranslation } from "@/lib/i18n";
 import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, FontSize, IconSize, Menu, Spacing, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { along, mix } from "@/lib/timeline/easing";
-import { evenly } from "@/lib/evenly";
 
 /** Where a room has what every room has. */
 export interface StageLayout {
@@ -57,8 +57,6 @@ const ENDS = 20;
 const OBJECT = { size: 36, least: 30, gap: Spacing.sm };
 /** A letter's share of its size, in the title's wide face. */
 const LETTER = 0.62;
-/** How deep the inside stands before the camera is there. */
-const INSIDE_FROM = 0.16;
 
 function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string; was: string; flight: Flight | null; room: StageLayout }) {
   const { title, back, k } = room;
@@ -76,7 +74,7 @@ function Title({ mode, text, was, flight, room }: { mode: HomeMode; text: string
   const gone = useLeft(true);
   const leaving = useAnimatedStyle(() => ({ opacity: gone ? 1 - gone.get() : 1 }));
   // Each stands where it is read, and neither crosses what flies between the two.
-  const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.6, 0.85) : 1 }));
+  const now = useAnimatedStyle(() => ({ opacity: flight ? along(beatAt("title", flight.clock.get(), flight.heading.get()), 0.88, 1) : 1 }));
   const way = WAYS_TO_PLAY.indexOf(mode);
   const before = useAnimatedStyle(() => {
     if (!flight) return { opacity: 0, transform: [{ translateX: 0 }] };
@@ -131,7 +129,7 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
     const beat = flight ? beatAt("action", flight.clock.get(), flight.heading.get()) : 1;
     const e = crossed ? Math.round(beat) : beat;
     return {
-      opacity: (gone ? 1 - gone.get() : 1) * (crossed ? Math.max(1 - along(beat, 0, 0.2), along(beat, 0.75, 1)) : 1),
+      opacity: (gone ? 1 - gone.get() : 1) * (crossed ? Math.max(1 - along(beat, 0, 0.1), along(beat, 0.75, 1)) : 1),
       width: mix(from.w, to.w, e),
       height: mix(from.h, to.h, e),
       transform: [{ translateX: mix(from.x, to.x, e) }, { translateY: mix(from.y, to.y, e) + Math.sin(Math.PI * e) * arc }],
@@ -151,20 +149,6 @@ function Action({ action, was, flight, room, crossed }: { action: StageAction; w
           </Animated.View>
         ) : null}
       </GoldButton>
-    </Animated.View>
-  );
-}
-
-function Inside({ mode, flight }: { mode: HomeMode; flight: Flight | null }) {
-  const deep = useAnimatedStyle(() => {
-    if (!flight) return { opacity: 1, transform: [...evenly(1)] };
-    const clock = flight.clock.get();
-    const heading = flight.heading.get();
-    return { opacity: beatAt("room", clock, heading), transform: [...evenly(1 - (1 - beatAt("dolly", clock, heading)) * INSIDE_FROM)] };
-  });
-  return (
-    <Animated.View style={[StyleSheet.absoluteFill, deep]} pointerEvents="none">
-      <Room mode={mode} />
     </Animated.View>
   );
 }
@@ -208,7 +192,7 @@ export function RoomStage({
       <FlightProvider value={flight}>
         <LeavingProvider mode={mode} stands={!flight && tall === 1}>
         <View style={styles.wholeRoom}>
-          <Inside mode={mode} flight={flight} />
+          {flight ? <Opening mode={mode} flight={flight} /> : <Room mode={mode} />}
           <RoomThings>
           <TallRoom by={tall} height={height}>
           <Arriving beat="back" x={back.x} y={back.y} door style={{ width: back.w, height: back.h }}>
