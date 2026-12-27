@@ -279,7 +279,7 @@ Total: **15.00 MB** across 266 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.65 MB** across 53 declared dependencies.
+Total: **127.20 MB** across 51 declared dependencies.
 
 | Package | Installed size |
 |---|---|
@@ -305,7 +305,6 @@ Total: **127.65 MB** across 53 declared dependencies.
 | socket.io-client | 1.34 MB |
 | pino | 689.2 KB |
 | @react-native-community/netinfo | 504.0 KB |
-| pino-pretty | 397.0 KB |
 | @react-native-async-storage/async-storage | 371.9 KB |
 | expo-splash-screen | 296.9 KB |
 | redis | 292.8 KB |
@@ -330,7 +329,6 @@ Total: **127.65 MB** across 53 declared dependencies.
 | express | 74.8 KB |
 | @socket.io/redis-streams-adapter | 73.5 KB |
 | expo-keep-awake | 66.8 KB |
-| expo-dev-client | 64.5 KB |
 | react-native-turbo-haptics | 59.4 KB |
 | socket.io-adapter | 57.7 KB |
 | rate-limit-redis | 47.5 KB |

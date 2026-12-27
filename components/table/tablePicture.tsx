@@ -52,6 +52,7 @@ export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect;
         source={picture}
         onError={onError}
         resizeMode="stretch"
+        fadeDuration={0}
         style={[styles.at, { left: rim.x + (piece.x - ART.rimX) * unit, top: rim.y + (piece.y - ART.rimY) * unit, width: piece.w * unit, height: piece.h * unit }]}
         {...a11yHidden()}
       />
@@ -155,9 +156,9 @@ function Groove({ picture, box, of, landed: { elapsed, tier, grade }, testID }: 
   return (
     <>
       <Animated.View testID={testID} style={[styles.at, styles.clip, box, window]} {...a11yHidden()}>
-        <Animated.Image source={picture} resizeMode="stretch" style={[size, still]} />
+        <Animated.Image source={picture} resizeMode="stretch" fadeDuration={0} style={[size, still]} />
       </Animated.View>
-      <Animated.Image testID={`${testID}-wave`} source={picture} resizeMode="stretch" style={[styles.at, box, wave]} {...a11yHidden()} />
+      <Animated.Image testID={`${testID}-wave`} source={picture} resizeMode="stretch" fadeDuration={0} style={[styles.at, box, wave]} {...a11yHidden()} />
     </>
   );
 }
@@ -172,7 +173,7 @@ function RoyalSuit({ suit, box, landed }: { suit: Suit; box: { left: number; top
   });
   return (
     <>
-      <Animated.Image testID="royal-suit" source={inlay()} resizeMode="stretch" style={[styles.at, box, pressed]} {...a11yHidden()} />
+      <Animated.Image testID="royal-suit" source={inlay()} resizeMode="stretch" fadeDuration={0} style={[styles.at, box, pressed]} {...a11yHidden()} />
       <Groove testID="royal-groove" picture={outline()} box={box} of={suit} landed={landed} />
     </>
   );
@@ -214,7 +215,7 @@ export function ClothLight({ rim, landing, armed, deal, royal }: { rim: Rect; la
       testID="suit-light-cloth"
       style={[styles.at, styles.clip, { ...boxStyle(cloth), borderTopLeftRadius: cloth.corner, borderTopRightRadius: cloth.corner }]}
     >
-      <Animated.Image testID="suit-light" source={suitLight} resizeMode="stretch" style={[styles.at, box, style]} {...a11yHidden()} />
+      <Animated.Image testID="suit-light" source={suitLight} resizeMode="stretch" fadeDuration={0} style={[styles.at, box, style]} {...a11yHidden()} />
       <Groove testID="suit-groove" picture={GROOVE_ART()} box={box} of={null} landed={landed} />
       {pressed && <RoyalSuit suit={pressed} box={box} landed={landed} />}
     </View>

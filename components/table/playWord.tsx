@@ -76,7 +76,7 @@ function Stamp({ word, at, landing, elapsed }: { word: Stamped; at: WordPlace; l
           </ClothWord>
         </Animated.View>
       )}
-      <Animated.Image key={`${word}${asked}`} onError={onError} onLoad={onLoad} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : "run-word"} source={art()} resizeMode="stretch" style={[{ width: w, height: h }, style]} />
+      <Animated.Image key={`${word}${asked}`} onError={onError} onLoad={onLoad} testID={word === "bomb" ? "bomb-word" : word === "royal_straight" ? "royal-word" : "run-word"} source={art()} resizeMode="stretch" fadeDuration={0} style={[{ width: w, height: h }, style]} />
     </View>
   );
 }

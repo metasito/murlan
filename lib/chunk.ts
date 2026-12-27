@@ -7,19 +7,53 @@ export interface Chunk<T extends object> {
   load: () => Promise<T>;
 }
 
-/** Asked for as the app starts, once its first load has run, so what a player opens is usually waiting. */
+/** How long a preload may wait for the page to go idle before it is fetched anyway. */
+const PRELOAD_BY_MS = 2_000;
+
+type IdleHost = {
+  requestIdleCallback?: (run: () => void, options: { timeout: number }) => number;
+  cancelIdleCallback?: (id: number) => void;
+};
+
+/** Runs `run` at idle time, by the deadline at the latest; the answer calls it off. */
+function whenIdle(run: () => void): () => void {
+  const host = globalThis as IdleHost;
+  if (host.requestIdleCallback) {
+    const id = host.requestIdleCallback(run, { timeout: PRELOAD_BY_MS });
+    return () => host.cancelIdleCallback?.(id);
+  }
+  const id = setTimeout(run, PRELOAD_BY_MS);
+  return () => clearTimeout(id);
+}
+
+/**
+ * Nothing is downloaded as the chunk is made, so it stays out of the first
+ * load: it is fetched at idle time, so what a player opens is usually
+ * waiting, and asking for it outright fetches it at once.
+ */
 export function chunk<T extends object>(download: () => Promise<T>): Chunk<T> {
   let loaded: T | null = null;
   let coming: Promise<T> | null = null;
-  const load = () =>
-    (coming ??= download().then(
-      (got) => (loaded = got),
-      (error: unknown) => {
-        coming = null;
-        throw error;
-      }
-    ));
-  load().catch(() => {});
+  let callOff: (() => void) | null = null;
+  const load = (): Promise<T> => {
+    callOff?.();
+    callOff = null;
+    try {
+      return (coming ??= download().then(
+        (got) => (loaded = got),
+        (error: unknown) => {
+          coming = null;
+          throw error;
+        }
+      ));
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  };
+  callOff = whenIdle(() => {
+    callOff = null;
+    load().catch(() => {});
+  });
   return { current: () => loaded, load };
 }
 

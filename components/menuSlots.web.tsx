@@ -1,4 +1,4 @@
-// The rules, the tutorial and the settings stay out of the web first load (docs/BUNDLE.md): each is its own chunk, and so are the screens behind home together.
+// The rules, the tutorial and the settings stay out of the web first load (docs/BUNDLE.md): each is its own chunk, fetched at idle time or when opened, and so are the screens behind home together.
 import { createElement, useEffect, useState, type ComponentProps, type ComponentType } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { AppModal } from "@/components/AppModal";

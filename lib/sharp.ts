@@ -3,6 +3,7 @@ import { Image, PixelRatio, Platform } from "react-native";
 import { Asset } from "expo-asset";
 import { useZoom } from "@/lib/device/orientation";
 import type { PictureSource } from "@/lib/pictures";
+import { HeldPictures } from "@/lib/sharpHeld";
 
 /** One of the sizes a picture is kept in, and its pixels across. */
 export interface Copy {
@@ -10,8 +11,11 @@ export interface Copy {
   picture: () => number;
 }
 
-/** The pictures a browser has decoded, held so that it keeps them. */
-const held = new Map<PictureSource, HTMLImageElement>();
+/** One screen of decoded pixels and the table over it: what a browser is asked to keep, and no more. */
+const heldCapBytes = (): number => 2 * window.innerWidth * window.innerHeight * (window.devicePixelRatio || 1) ** 2 * 4;
+
+/** The pictures a browser has decoded, held so that it keeps them, under that cap. */
+const held = new HeldPictures<PictureSource, HTMLImageElement>(heldCapBytes);
 const coming = new Map<PictureSource, Promise<void>>();
 
 /** The larger copy of a picture that has one, by the small one. */
@@ -28,7 +32,11 @@ export function inTwo(px: number, small: () => number, large: () => number): () 
 
 /** Fetches a picture and decodes it, so that drawing it waits for nothing. A phone's app holds its own. */
 export function bring(picture: PictureSource): Promise<void> {
-  if (Platform.OS !== "web" || held.has(picture)) return Promise.resolve();
+  if (Platform.OS !== "web") return Promise.resolve();
+  if (held.has(picture)) {
+    held.touch(picture);
+    return Promise.resolve();
+  }
   const asked = coming.get(picture);
   if (asked) return asked;
   const image = new window.Image();
@@ -37,7 +45,7 @@ export function bring(picture: PictureSource): Promise<void> {
   image.src = uri;
   // react-native-web's `Image` draws nothing on its first render for a picture its own loader has not had, decoded or not.
   const came = Promise.all([image.decode(), Image.prefetch(uri)])
-    .then(() => void held.set(picture, image))
+    .then(() => held.hold(picture, image, (image.naturalWidth || image.width) * (image.naturalHeight || image.height) * 4))
     .finally(() => coming.delete(picture));
   coming.set(picture, came);
   return came;
@@ -66,7 +74,18 @@ export function useBrought<T extends { picture: () => PictureSource }>(sharp: T,
       wanted = false;
     };
   }, [here, picture]);
-  return here ? sharp : until;
+  const drawn = here ? sharp : until;
+  const drawnPicture = drawn.picture();
+  const untilPicture = until.picture();
+  // What is drawn is never evicted from under the table, and the copy that
+  // stood until the sharp one came is let go once it stands in its place.
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const undraw = held.draw(drawnPicture);
+    if (here && untilPicture !== picture) held.release(untilPicture);
+    return undraw;
+  }, [drawnPicture, here, picture, untilPicture]);
+  return drawn;
 }
 
 /** The copy of a picture that is sharp drawn `w` points across, its smallest standing until that one has come. */
