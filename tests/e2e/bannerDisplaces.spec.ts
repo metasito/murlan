@@ -16,6 +16,7 @@ import { test, expect } from "./fixtures";
 import { openApp, registerNewAccount, uniqueUsername } from "./helpers/navigation";
 import { tapPoint } from "./helpers/press";
 import { settled } from "./helpers/settle";
+import { sideBySide } from "./helpers/sideBySide";
 import { it as copy } from "../../locales/it";
 import { Reading } from "../../lib/tokens";
 
@@ -182,7 +183,14 @@ const ELSEWHERE: Way[][] = [
 /** What a banner covers or moves on each of `places`, in every window. */
 async function displacedIn(browser: Browser, baseURL: string, places: Way[]): Promise<string[]> {
   const context = await browser.newContext({ locale: "it-IT" });
-  const page = await context.newPage();
+  try {
+    return await displacedOn(await context.newPage(), baseURL, places);
+  } finally {
+    await context.close();
+  }
+}
+
+async function displacedOn(page: Page, baseURL: string, places: Way[]): Promise<string[]> {
   // The server's own frame, from the server's side of the socket: a real request per window would run into its limits.
   const sockets: { live?: WebSocketRoute } = {};
   await page.routeWebSocket(/socket\.io/, (ws) => {
@@ -212,10 +220,14 @@ async function displacedIn(browser: Browser, baseURL: string, places: Way[]): Pr
     }
     for (const [i, viewport] of VIEWPORTS.entries()) {
       await page.setViewportSize(viewport);
-      let covered: string[];
-      let after: string[];
+      let covered: string[] = [];
+      let after: string[] = [];
       // One banner is looked at in every window it lasts for; what was read as it went is read anew under the next.
+      // Bounded: a runner too slow to read inside one banner's life fails here, naming the window,
+      // instead of re-injecting until the test timeout.
+      let readings = 0;
       do {
+        if (++readings > 3) throw new Error(`${name}, ${viewport.name}: the banner went before it could be read, three times`);
         if (!(await up())) {
           const from = `Teuta${sent++}`;
           sockets.live!.send(`42${JSON.stringify(["friend:request_incoming", { from }])}`);
@@ -231,13 +243,12 @@ async function displacedIn(browser: Browser, baseURL: string, places: Way[]): Pr
     // The next page is read without one.
     await expect(bannerOn(page)).toHaveCSS("opacity", "0", { timeout: 2 * Reading.notice });
   }
-  await context.close();
   return failures;
 }
 
 test("a banner that comes to home, a room or a page covers no control and moves none", async ({ browser, baseURL }) => {
   test.setTimeout(6 * 60_000);
-  const told = await Promise.all(ELSEWHERE.map((places) => displacedIn(browser, baseURL!, places)));
+  const told = await sideBySide(ELSEWHERE.map((places) => () => displacedIn(browser, baseURL!, places)));
   expect(told.flat()).toEqual([]);
 });
 

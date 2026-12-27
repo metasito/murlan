@@ -98,13 +98,15 @@ export function report(total, files, budget = BUDGET_BYTES, label = "Web bundle"
         `with a reason — it is committed so that raising it is reviewable.`,
     };
   }
+  const tight = -delta < budget * 0.02;
   return {
     over: false,
     message:
       `${label} is within budget.\n` +
       `  measured: ${kb(total)} gzipped, across ${files} JS file(s)\n` +
       `  budget:   ${kb(budget)}\n` +
-      `  headroom: ${kb(-delta)}`,
+      `  headroom: ${kb(-delta)}` +
+      (tight ? `\n  headroom is under 2% of the budget: the next honest commit fails here, so make room or raise the budget with a reason in the same change.` : ""),
   };
 }
 

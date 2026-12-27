@@ -50,8 +50,6 @@
     "soak": "node tests/soak/soak.ts"
   },
   "dependencies": {
-    "@expo-google-fonts/inter": "^0.4.2",
-    "@expo-google-fonts/rajdhani": "^0.4.1",
     "@expo/vector-icons": "^15.0.3",
     "@prometheus-io/client": "^0.16.1",
     "@react-native-async-storage/async-storage": "2.2.0",

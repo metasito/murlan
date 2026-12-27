@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { forgetWay } from "@/components/rooms/way";
 import { setReportingAccount } from "@/lib/errorReporting";
@@ -91,10 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [remembering, setRemembering] = useState(true);
   const [unanswered, setUnanswered] = useState(false);
+  // Bumped whenever the session changes hands here, so an answer to a question
+  // asked before the change cannot undo it when it lands after.
+  const generation = useRef(0);
 
   // The one way a session ends here: whatever proved it gone, the account's
   // table handles go with the user, or the next account rejoins its table.
   const forgetSession = useCallback(async () => {
+    generation.current++;
     forgetPushRegistration();
     setUser(null);
     await AsyncStorage.multiRemove(ACCOUNT_KEYS).catch(() => {});
@@ -114,8 +118,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     /** Resolves true once the server has given a definitive answer. */
     const confirm = async (): Promise<boolean> => {
+      const asked = generation.current;
       const result = await fetchMe();
-      if (cancelled) return true;
+      if (cancelled || asked !== generation.current) return true;
       if (result === undefined) return false;
       if (result === null) {
         await forgetSession();
@@ -146,12 +151,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // the server can be asked again. Only an explicit false means offline —
       // null does not. A server that was down comes back without the device noticing anything.
       setUnanswered(true);
-      const ask = () =>
-        void confirm().then((done) => {
+      let asking: Promise<boolean> | null = null;
+      const ask = () => {
+        if (!asking) asking = confirm().finally(() => (asking = null));
+        void asking.then((done) => {
           if (!done || cancelled) return;
           setUnanswered(false);
           stopAsking();
         });
+      };
       unsubscribe = NetInfo.addEventListener((state) => {
         if (state.isConnected !== false) ask();
       });
@@ -172,6 +180,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (username: string, password: string) => {
     const data = await api("POST auth/login", { body: { username, password } });
+    generation.current++;
+    setUnanswered(false);
     setUser(data);
     await cacheUser(data);
   }, []);
@@ -186,12 +196,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // after a successful POST must not read as a sign-out.
   const register = useCallback(async (username: string, password: string, email: string) => {
     await api("POST auth/register", { body: { username, password, email, locale: getLocale() } });
+    const asked = generation.current;
     const data = await fetchMe();
-    if (data === undefined) return undefined;
+    if (data === undefined || asked !== generation.current) return undefined;
     if (data === null) {
       await forgetSession();
       return null;
     }
+    generation.current++;
+    setUnanswered(false);
     setUser(data);
     await cacheUser(data);
     return data;
@@ -227,8 +240,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // field of the signed-in user (emailVerified) with no other side effect,
   // so re-asking is the whole of what it needs.
   const refreshUser = useCallback(async () => {
+    const asked = generation.current;
     const data = await fetchMe();
-    if (data === undefined) return;
+    if (data === undefined || asked !== generation.current) return;
     if (data === null) return forgetSession();
     setUser(data);
     await cacheUser(data);
@@ -236,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api("POST auth/logout");
+    setUnanswered(false);
     await forgetSession();
   }, [forgetSession]);
 

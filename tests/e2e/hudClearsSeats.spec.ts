@@ -9,6 +9,7 @@ import { HAND_CARD_BOXES } from "./helpers/selectors";
 import { seenRects } from "./helpers/drawnRects";
 import { setSafeArea } from "./helpers/safeArea";
 import { atRest } from "./helpers/settle";
+import { sideBySide } from "./helpers/sideBySide";
 import { installVirtualClock, STEP_MS, stepFrames, stepUntil } from "./helpers/virtualClock";
 import { ROUND_STEPS, roundResultDealMs } from "../../lib/timeline/roundEnding";
 import { OVER_INSET } from "../../components/seatLayout";
@@ -119,7 +120,7 @@ test("with full hands, long names and a play on it, everything drawn is clear of
       await context.close();
     }
   };
-  const told = await Promise.all(([[4, false], [4, true], [3, false], [2, true]] as const).map(crowdedAt));
+  const told = await sideBySide(([[4, false], [4, true], [3, false], [2, true]] as const).map((table) => () => crowdedAt(table)));
   expect(told.flat()).toEqual([]);
 });
 

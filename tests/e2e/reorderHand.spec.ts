@@ -13,6 +13,7 @@ import { HAND_CARDS, HAND_ZONE, TABLE } from "./helpers/selectors";
 import { PHONE_CPU_RATE } from "./helpers/phones";
 import { PAST_HOLD_MS, tapPoint } from "./helpers/press";
 import { atRest } from "./helpers/settle";
+import { sideBySide } from "./helpers/sideBySide";
 import { SETTINGS_KEY } from "../../lib/storageKeys";
 
 const VIEWPORT = { width: 844, height: 390 };
@@ -342,12 +343,12 @@ test.describe("arranging your own hand", () => {
         await context.close();
       }
     };
-    await Promise.all(
+    await sideBySide(
       [
         { name: "568x320", viewport: { width: 568, height: 320 }, playOnLeft: false },
         { name: "844x390, left-handed", viewport: VIEWPORT, playOnLeft: true },
         { name: "1180x820", viewport: { width: 1180, height: 820 }, playOnLeft: false },
-      ].map(lifted)
+      ].map((size) => () => lifted(size))
     );
   });
 });

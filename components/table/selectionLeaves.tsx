@@ -134,7 +134,7 @@ export const GiocaControl = memo(function GiocaControl({
   return (
     <GiocaButton
       face={face}
-      label={giving ? t("exchange.confirm") : t("gameTable.playLabelGioca")}
+      label={giving ? t("exchange.confirm") : t("gameTable.playLabel")}
       sub={words && keySub(words, scale, locale, width)}
       refused={refused && answered.chosen === chosen ? refused : null}
       rejectX={rejectX}

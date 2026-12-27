@@ -49,6 +49,7 @@ row is the condition that should send you to that file, not just its subject.
 | [`PRIVACY.md`](PRIVACY.md) | You're changing what data the app collects or how it's disclosed to a player — it is served as `/privacy`. |
 | [`TERMS.md`](TERMS.md) | You're changing what a player agrees to, or a rule of conduct the service enforces — it is served as `/terms`. |
 | [`STORE-LISTING.md`](STORE-LISTING.md) | You're submitting to App Store Connect or Google Play, or a change alters what the app collects, so a store answer may now be wrong. |
+| [`research/2026-12-27-royale-review/REVIEW.md`](research/2026-12-27-royale-review/REVIEW.md) | You're landing the Murlan Royale redesign or closing its debt — the independent review's findings, where each went, and what only a device, an ear or a source file can close. Delete it when both have landed. |
 | [`research/2026-09-25-test-audit.md`](research/2026-09-25-test-audit.md) | A check stayed green on a real defect, a test passed only on a retry, or you're adding a guard — what each suite missed, and the ratchet now holding it. |
 | [`tests/e2e/57-polish-audit/README.md`](../tests/e2e/57-polish-audit/README.md) | You're changing a menu screen's or the table's layout — the measurements and captures `tests/e2e/onlineTableSurvey.spec.ts` and `tests/ui-rules/tableProportions.test.ts` hold it to. |
 

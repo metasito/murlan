@@ -219,7 +219,7 @@ export default function HomeScreen() {
     setHeard(invite?.roomCode ?? null);
     if (invite && !activeRoom) setChosen("friends");
   }
-  const saysInvites = homeFocused && !offline;
+  const saysInvites = homeFocused && !offline && !settingsVisible;
   useEffect(() => {
     shownHere(saysInvites);
     return () => shownHere(false);
@@ -360,7 +360,7 @@ export default function HomeScreen() {
 
   const act = menu.actionNeedsAccount ? signInFor(ACCOUNT_DESTINATION[menu.action as "friends" | "online"]) : go[menu.action];
   const plain = menu.action === menu.front && !menu.actionNeedsAccount;
-  const actionText = plain ? t("gameTable.playLabelGioca") : menu.actionNeedsAccount ? t("home.playOnlineSignedOut") : label[menu.action];
+  const actionText = plain ? t("gameTable.playLabel") : menu.actionNeedsAccount ? t("home.playOnlineSignedOut") : label[menu.action];
   const actionLabel = menu.actionNeedsAccount
     ? `${label[menu.action]}. ${actionText}`
     : menu.action === "join" && invite

@@ -93,11 +93,33 @@ function speak(locale: Locale) {
   notify();
 }
 
+/** The choice still downloading: asking for it again is the same ask, not a second one. */
+let asking: { locale: Locale; promise: Promise<void> } | null = null;
+
 /**
  * Sets the active locale once its words are here, and persists it as an explicit player override.
- * Until then the old one stays on screen; rejects when they cannot be fetched.
+ * Until then the old one stays on screen; rejects when they cannot be fetched, unless a later
+ * choice has already replaced this one — a failure nobody is waiting for says nothing.
  */
-export async function setLocale(locale: Locale): Promise<void> {
+export function setLocale(locale: Locale): Promise<void> {
+  if (asking?.locale === locale) return asking.promise;
+  const promise = chooseLocale(locale).finally(() => {
+    if (asking?.promise === promise) asking = null;
+  });
+  asking = { locale, promise };
+  return promise;
+}
+
+/**
+ * Which choice is the latest. A language chosen again after another is a new
+ * choice, not the old one come back: judging staleness by the language alone
+ * lets the first ask answer for the last, refusing it in silence and falling
+ * back to whatever stood before the first.
+ */
+let choosing = 0;
+
+async function chooseLocale(locale: Locale): Promise<void> {
+  const mine = ++choosing;
   if (locale === currentLocale && locale === wanted) return;
   const before = wanted;
   wanted = locale;
@@ -105,13 +127,12 @@ export async function setLocale(locale: Locale): Promise<void> {
   try {
     if (words) await words;
   } catch (error) {
-    if (wanted === locale) {
-      wanted = before;
-      void speakOnceHere(before);
-    }
+    if (mine !== choosing) return;
+    wanted = before;
+    void speakOnceHere(before);
     throw error;
   }
-  if (wanted !== locale) return;
+  if (mine !== choosing) return;
   speak(locale);
   try {
     await AsyncStorage.setItem(STORAGE_KEY, locale);

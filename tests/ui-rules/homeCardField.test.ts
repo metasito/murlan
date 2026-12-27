@@ -10,6 +10,7 @@ import {
   linkTall,
   nameLines,
   nameSize,
+  panLanding,
   placesBehind,
   roomSeen,
   TITLE_LEADING,
@@ -106,6 +107,15 @@ test("the hand turns without end either way, by the nearer way round", () => {
       assert.equal(frontAt(turn + by), index);
     }
   }
+});
+
+test("a pan lands where its flick aims, past no unreachable card, and a cancelled pan lands where it started", () => {
+  const open = [false, false, false, false];
+  assert.equal(panLanding({ turn: 0.4, aim: 0, speed: 0, blocked: open, canceled: false }), 0);
+  assert.equal(panLanding({ turn: 0.4, aim: 0, speed: 3, blocked: open, canceled: false }), 1);
+  assert.equal(panLanding({ turn: 0.4, aim: 0, speed: 3, blocked: [false, true, false, false], canceled: false }), 2);
+  assert.equal(panLanding({ turn: 0.9, aim: 0, speed: 9, blocked: open, canceled: true }), 0);
+  assert.equal(panLanding({ turn: -0.9, aim: 4, speed: -9, blocked: open, canceled: true }), 4);
 });
 
 test("a room comes in as its card does: two neighbours cross, wherever they stand in the order, and nothing shows between them", () => {

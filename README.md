@@ -51,7 +51,7 @@ only in production, `PORT`'s default).
 **The web loads no CanvasKit.** The table's effects are drawn by Skia on iOS and Android
 (`components/table/particleLayer.tsx`) and by a plain 2D canvas on the web
 (`components/table/particleLayer.web.tsx`), so Metro's dev server (`:8081`) shows the same table as
-Express does. Express still serves CanvasKit's wasm (`server/http/canvasKit.ts`); no page asks for it now.
+Express does. Nothing serves CanvasKit's wasm; no page asks for it.
 
 The diagnostics bench posts only to a dotted IPv4 address (the PC's LAN address, or
 `EXPO_PUBLIC_DOMAIN`'s host when it is one); a tunnel hostname is refused, with a notice on screen.

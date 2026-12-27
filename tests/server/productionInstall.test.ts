@@ -25,14 +25,15 @@ function inScratch<T>(body: (dir: string) => T): T {
 test("every package the server imports or resolves is a declared production dependency", async () => {
   const packages = await serverPackages();
   assert.ok(packages.length >= 15, `the bundle names only ${packages.join(", ")}`);
-  assert.ok(packages.includes("@shopify/react-native-skia"), "canvasKit.ts resolves skia by name, and the scan no longer sees it");
+  assert.equal(packages.includes("@shopify/react-native-skia"), false, "the server draws nothing, and skia is back in its packages");
   assert.deepEqual(packages.filter((name) => !(name in pkg.dependencies)), [], "resolved only by hoisting, or a dev dependency");
   assert.deepEqual(packages.filter((name) => lock.packages[""].dependencies?.[name] !== pkg.dependencies[name]), [], "the lockfile's root disagrees, so npm ci refuses");
 });
 
 test("the server's packages come with what they need, and without skia's native libraries", async () => {
   const names = closureOf(await serverPackages()).map((dir) => dir.split(`node_modules${path.sep}`).pop()!.split(path.sep).join("/"));
-  for (const name of ["express", "canvaskit-wasm", "pg-protocol", "socket.io-parser"]) assert.ok(names.includes(name), `${name} is missing`);
+  for (const name of ["express", "pg-protocol", "socket.io-parser"]) assert.ok(names.includes(name), `${name} is missing`);
+  assert.equal(names.includes("canvaskit-wasm"), false, "CanvasKit ships with the server again");
   assert.deepEqual(names.filter((name) => name.startsWith("react-native-") || name === "expo"), []);
 });
 

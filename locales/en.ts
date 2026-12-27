@@ -462,7 +462,7 @@ export const en = {
   "gameTable.passA11yLabel": "Pass the turn",
   "gameTable.passA11yLead": "Pass – unavailable: you lead, play a card",
   "gameTable.passLeadHint": "You lead – play a card",
-  "gameTable.playLabelGioca": "Play",
+  "gameTable.playLabel": "Play",
   "gameTable.playA11ySpokenInvalid": "invalid combination",
   "gameTable.playA11ySpokenTooLow": "card too low",
   "gameTable.playA11ySpokenStartCard": "the first play must include the {{card}}",

@@ -27,6 +27,7 @@ import { driveGameToCompletion } from "./helpers/bot";
 import { oneCardFromFinishing, resumeSaved } from "./helpers/offlineSeed";
 import { card } from "../support/game.ts";
 import { settled } from "./helpers/settle";
+import { sideBySide } from "./helpers/sideBySide";
 import { TABLE, TABLE_DEALING } from "./helpers/selectors";
 import { sweepSizes } from "./helpers/tapTargets";
 import { Reading } from "../../lib/tokens";
@@ -177,8 +178,8 @@ function atEverySize(
 ) {
   test(title, async ({ browser, baseURL }) => {
     test.setTimeout(timeout);
-    await Promise.all(
-      sizes.map(async (size) => {
+    await sideBySide(
+      sizes.map((size) => async () => {
         const context = await browser.newContext({ locale: "it-IT", reducedMotion: "reduce", viewport: { width: size.width, height: size.height } });
         try {
           await body({ page: await context.newPage(), browser, baseURL, size });

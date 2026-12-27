@@ -314,9 +314,26 @@ describe("the plan prices each spec by its latest green run", () => {
 
     const pushB = planned({ committed: at(10), main: [at(10)], branch: measuredA });
     const judged = judgedPrices(pushB.stable, { ...at(11), "s0.spec.ts": 200 }, ["s0.spec.ts"]);
-    assert.equal(judged["s0.spec.ts"], 200);
+    // The run ran a tenth slower than main's prices throughout, so a tenth of the 200 s is the run's.
+    assert.equal(Math.round(judged["s0.spec.ts"]!), 182);
     assert.equal(judged["s1.spec.ts"], 10);
-    assert.match(fitProblems(SUITE, judged).join("\n"), /split them: s0\.spec\.ts 200s/);
+    assert.match(fitProblems(SUITE, judged).join("\n"), /split them: s0\.spec\.ts 181\.8s/);
+  });
+
+  test("a run slower than main throughout does not charge that distance to the specs a pull request touched", () => {
+    // Every spec measured twice main's price: a base main has not measured, or a slow runner. The
+    // changed spec is no heavier than the run around it, so it is judged at main's price for it.
+    const judged = judgedPrices(at(10), at(20), ["s0.spec.ts"]);
+    assert.equal(judged["s0.spec.ts"], 10);
+    assert.deepEqual(fitProblems(SUITE, judged, at(10)), []);
+
+    // Twice as heavy again as the run around it is the change's own, and still reds.
+    const heavier = judgedPrices(at(10), { ...at(20), "s0.spec.ts": 400 }, ["s0.spec.ts"]);
+    assert.equal(heavier["s0.spec.ts"], 200);
+    assert.match(fitProblems(SUITE, heavier, at(10)).join("\n"), /split them: s0\.spec\.ts 200s/);
+
+    // A run faster than main's prices discounts nothing.
+    assert.equal(judgedPrices(at(10), { ...at(5), "s0.spec.ts": 30 }, ["s0.spec.ts"])["s0.spec.ts"], 30);
   });
 
   test("a run's own prices for specs the pull request left alone are never what it is judged on", () => {

@@ -6,7 +6,9 @@
 // must still be followed: skipped outright, it leaves the player on a game
 // screen's spinner with nothing left to wait for.
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
-import { act } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, waitFor } from '@testing-library/react-native';
+import { ACTIVE_ROOM_KEY, WAITING_ROOM_KEY } from '@/lib/storageKeys';
 import { standRoom } from '@/components/rooms/flightPlan';
 import { useOnlineConnection, useOnlineRoom } from '@/context/onlineGameHooks';
 import { useOnlineRouting } from '@/context/useOnlineRouting';
@@ -80,6 +82,21 @@ describe('a table whose room clears before it opens', () => {
     await view.unmount();
   });
 
+  it('opens nothing from the lobby when the table is gone by then', async () => {
+    const userId = `u${++accounts}`;
+    mockSegments.now = ['(online)'];
+    const view = await renderAppHook(useRouted, { user: { id: userId, username: 'Ana' }, online: true, connected: true });
+    await view.socket().deliver('game:state', wire(state(), 0), () => {});
+    expect(mockPush).not.toHaveBeenCalled();
+    await act(async () => view.result.current.room.leaveRoom());
+    await act(async () => opened!());
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+    await view.socket().deliver('room:state', room({ roomId: 'r2', hostUserId: userId }));
+    expect(mockPush).toHaveBeenCalledWith('/(online)/room');
+    await view.unmount();
+  });
+
   it('opens nothing for a player who has left', async () => {
     const view = await starting();
     mockSegments.now = ['(online)', 'friends'];
@@ -145,5 +162,45 @@ describe('a table lost while the room is being replaced by the game', () => {
     expect(view.result.current.connection.rejoinFailed).toBe(false);
 
     await view.unmount();
+  });
+});
+
+describe('back on a game screen with no table held', () => {
+  beforeEach(() => {
+    mockDismissTo.mockClear();
+    mockSegments.now = ['(online)', 'game'];
+  });
+
+  const mountEmpty = () =>
+    renderAppHook(useRouted, { user: { id: `u${++accounts}`, username: 'Ana' }, online: true, connected: true });
+
+  it('goes home once nothing kept can bring a table back', async () => {
+    await AsyncStorage.multiRemove([ACTIVE_ROOM_KEY, WAITING_ROOM_KEY]);
+    const view = await mountEmpty();
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/'), { timeout: 3_000 });
+    await view.unmount();
+  });
+
+  it('stays, and says nothing unhandled, when storage cannot be read', async () => {
+    // Booted in the lobby first: the account's own boot reads the same keys,
+    // and it is the guard's read alone that is refused here.
+    mockSegments.now = ['(online)'];
+    const view = await mountEmpty();
+    const read = AsyncStorage.getItem.bind(AsyncStorage);
+    // A storage that throws where it is asked, not one that merely refuses:
+    // the guard's read must land in its refusal either way.
+    const spy = jest.spyOn(AsyncStorage, 'getItem').mockImplementation((key: string) => {
+      if (key === ACTIVE_ROOM_KEY || key === WAITING_ROOM_KEY) throw new Error('no disk');
+      return read(key);
+    });
+    try {
+      mockSegments.now = ['(online)', 'game'];
+      await view.rerender();
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 1_200)));
+      expect(mockDismissTo).not.toHaveBeenCalled();
+      await view.unmount();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

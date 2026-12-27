@@ -455,7 +455,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.passA11yLabel": "Passa il turno",
   "gameTable.passA11yLead": "Passa – non disponibile: apri tu, gioca una carta",
   "gameTable.passLeadHint": "Apri tu – gioca una carta",
-  "gameTable.playLabelGioca": "Gioca",
+  "gameTable.playLabel": "Gioca",
   "gameTable.playA11ySpokenInvalid": "combinazione non valida",
   "gameTable.playA11ySpokenTooLow": "carta troppo bassa",
   "gameTable.playA11ySpokenStartCard": "la prima giocata deve includere {{card}}",

@@ -229,7 +229,7 @@ export function TutorialScreen() {
             onPress: (card) => toggleCard(card, false),
           }}
           clockSeconds={beat.timed && !done ? TURN_TIMEOUT_MS / 1000 : undefined}
-          play={{ text: t("gameTable.playLabelGioca"), label: t("tutorial.playCombination"), onPress: () => settle(evaluatePlay(selectedIds, beat, t)), disabled: done || selectedIds.size === 0, silent: true }}
+          play={{ text: t("gameTable.playLabel"), label: t("tutorial.playCombination"), onPress: () => settle(evaluatePlay(selectedIds, beat, t)), disabled: done || selectedIds.size === 0, silent: true }}
           pass={{ text: t("tutorial.pass"), label: beat.passes ? t("tutorial.pass") : t("gameTable.passA11yLabel"), onPress: () => submitPass(beat), disabled: done || opens || !beat.passes }}
           onGoOn={done ? goOn : undefined}
         />
@@ -252,7 +252,7 @@ export function TutorialScreen() {
         hand={{ cards: hand, selected: selectedIds, label: t("tutorial.yourHandAfterReceiving"), receivedId, locked: done, onPress: (card) => toggleCard(card, true) }}
         play={
           done
-            ? { text: t("gameTable.playLabelGioca"), label: t("tutorial.beat.exchange.cta"), onPress: () => void goToMatch(), disabled: leaving }
+            ? { text: t("gameTable.playLabel"), label: t("tutorial.beat.exchange.cta"), onPress: () => void goToMatch(), disabled: leaving }
             : { text: t("exchange.confirm"), label: t("tutorial.giveback"), onPress: () => settle(evaluateExchange(selectedIds, beat, t)), disabled: selectedIds.size === 0, silent: true }
         }
       />
