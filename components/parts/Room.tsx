@@ -13,22 +13,22 @@ const INSIDE: Record<HomeMode, Record<RoomShape, () => number>> = {
   online: {
     wide: inTwo(2532, () => require("../../assets/images/room/online_wide.webp") as number, () => require("../../assets/images/room/large/online_wide.webp") as number),
     mid: inTwo(1950, () => require("../../assets/images/room/online_mid.webp") as number, () => require("../../assets/images/room/large/online_mid.webp") as number),
-    tall: () => require("../../assets/images/room/online_tall.webp") as number,
+    tall: inTwo(1170, () => require("../../assets/images/room/online_tall.webp") as number, () => require("../../assets/images/room/large/online_tall.webp") as number),
   },
   friends: {
     wide: inTwo(2532, () => require("../../assets/images/room/friends_wide.webp") as number, () => require("../../assets/images/room/large/friends_wide.webp") as number),
     mid: inTwo(1950, () => require("../../assets/images/room/friends_mid.webp") as number, () => require("../../assets/images/room/large/friends_mid.webp") as number),
-    tall: () => require("../../assets/images/room/friends_tall.webp") as number,
+    tall: inTwo(1170, () => require("../../assets/images/room/friends_tall.webp") as number, () => require("../../assets/images/room/large/friends_tall.webp") as number),
   },
   offline: {
     wide: inTwo(2532, () => require("../../assets/images/room/bots_wide.webp") as number, () => require("../../assets/images/room/large/bots_wide.webp") as number),
     mid: inTwo(1950, () => require("../../assets/images/room/bots_mid.webp") as number, () => require("../../assets/images/room/large/bots_mid.webp") as number),
-    tall: () => require("../../assets/images/room/bots_tall.webp") as number,
+    tall: inTwo(1170, () => require("../../assets/images/room/bots_tall.webp") as number, () => require("../../assets/images/room/large/bots_tall.webp") as number),
   },
   passAndPlay: {
     wide: inTwo(2532, () => require("../../assets/images/room/passAndPlay_wide.webp") as number, () => require("../../assets/images/room/large/passAndPlay_wide.webp") as number),
     mid: inTwo(1950, () => require("../../assets/images/room/passAndPlay_mid.webp") as number, () => require("../../assets/images/room/large/passAndPlay_mid.webp") as number),
-    tall: () => require("../../assets/images/room/passAndPlay_tall.webp") as number,
+    tall: inTwo(1170, () => require("../../assets/images/room/passAndPlay_tall.webp") as number, () => require("../../assets/images/room/large/passAndPlay_tall.webp") as number),
   },
 };
 
