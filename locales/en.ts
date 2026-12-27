@@ -502,6 +502,8 @@ export const en = {
   "gameTable.roundFinished": "You finished {{position}}",
   "gameTable.roundPointsA11yLabel_one": "{{count}} point this round, {{total}} in all",
   "gameTable.roundPointsA11yLabel_other": "{{count}} points this round, {{total}} in all",
+  "gameTable.medalsWon_one": "New medal",
+  "gameTable.medalsWon_other": "{{count}} new medals",
   "gameTable.a11yMatchOver": "The match is over.",
   "gameTable.a11yEmptyTable": "No cards on the table.",
   "gameTable.a11yYouPlayed": "You played {{label}}.",

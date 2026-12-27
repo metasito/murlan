@@ -502,6 +502,8 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.roundFinished": "Përfundove në vendin {{position}}",
   "gameTable.roundPointsA11yLabel_one": "{{count}} pikë në këtë raund, {{total}} gjithsej",
   "gameTable.roundPointsA11yLabel_other": "{{count}} pikë në këtë raund, {{total}} gjithsej",
+  "gameTable.medalsWon_one": "Medalje e re",
+  "gameTable.medalsWon_other": "{{count}} medalje të reja",
   "gameTable.a11yMatchOver": "Ndeshja mbaroi.",
   "gameTable.a11yEmptyTable": "Asnjë letër në tavolinë.",
   "gameTable.a11yYouPlayed": "Ke luajtur {{label}}.",

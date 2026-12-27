@@ -495,6 +495,8 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.roundFinished": "Hai chiuso {{position}}",
   "gameTable.roundPointsA11yLabel_one": "{{count}} punto in questa smazzata, {{total}} in totale",
   "gameTable.roundPointsA11yLabel_other": "{{count}} punti in questa smazzata, {{total}} in totale",
+  "gameTable.medalsWon_one": "Nuova medaglia",
+  "gameTable.medalsWon_other": "{{count}} nuove medaglie",
   "gameTable.a11yMatchOver": "Partita finita.",
   "gameTable.a11yEmptyTable": "Nessuna carta sul tavolo.",
   "gameTable.a11yYouPlayed": "Hai giocato {{label}}.",
