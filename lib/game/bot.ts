@@ -381,14 +381,14 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
   );
 
   // Every tier's floor (#907): never lead into a known, still-live loss when
-  // a lead without that problem is legal. Only bears on a lead: a response
-  // is not "leading into" anything.
+  // a plain lead without that problem is legal; a 2, a Joker or a bomb spent to
+  // dodge one costs more than the trick. Only bears on a lead: a response is
+  // not "leading into" anything.
   const safeLeads =
     knownCards.length > 0 && isNewTrick
       ? plays.filter((p) => !knownCards.some((card) => losesLeadToExchangeCard(p, card)))
       : [];
-  const safePlays = isNewTrick && safeLeads.length > 0 ? safeLeads : plays;
-  // After the safe leads: taken first, a hand whose only safe leads are the bomb's own cards would open with the bomb.
+  const safePlays = safeLeads.some((p) => !isPremiumPlay(p)) ? safeLeads : plays;
   const leadPlays = diff === "hard" ? keepingBombs(safePlays, hand, spare, isNewTrick) : safePlays;
 
   /**
