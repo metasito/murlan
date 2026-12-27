@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  View, ScrollView, StyleSheet, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
+  View, ScrollView, StyleSheet, StyleProp, ViewStyle, KeyboardAvoidingView, type ScrollViewInstance,
 } from 'react-native';
 import { Spacing } from '@/lib/theme';
 import { keyboardBehavior } from '@/lib/device/keyboard';
@@ -15,6 +15,8 @@ import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
 const MORE_BELOW_H = 24;
+/** A scroller cuts off what rises out of its frame or falls beside it: in a room it reaches this far up, no further than the title row, and to both edges of the window. */
+const OVER = Spacing.sm;
 const PILL_LINE_H = 44;
 /** A page this tall lying down holds more than a phone's: what is on its slab no longer hangs from the title row. */
 const ROOMY = 400;
@@ -68,7 +70,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
 
 
   const inner = [centered && styles.centered, onSlab ? styles.onSlab : styles.bounded, style];
-  const scrolls = (style: ViewStyle, content: ViewStyle | undefined, of: React.ReactNode) => (
+  const scrolls = (style: StyleProp<ViewStyle>, content: StyleProp<ViewStyle>, of: React.ReactNode) => (
     <ScrollView
       ref={scrollRef}
       testID={scrollTestID}
@@ -88,7 +90,7 @@ export function MenuFrame({ children, header, aside: thing, open = false, fades 
     </ScrollView>
   );
   const content = <View testID="menu-content" style={inner}>{children}</View>;
-  const scrolling = scrollable && !tall ? scrolls(onSlab ? styles.within : styles.fill, onSlab ? undefined : styles.scroll, content) : content;
+  const scrolling = scrollable && !tall ? onSlab ? scrolls(styles.within, undefined, content) : scrolls([styles.fill, { marginTop: -OVER, marginLeft: -page.left, marginRight: -page.right }], [styles.scroll, { paddingTop: OVER, paddingLeft: page.left, paddingRight: page.right }], content) : content;
   // A list taller than its slab otherwise ends flush at the edge and reads as
   // finished (#587). The platforms' own indicators do not answer it: they
   // appear once you already scroll, which is the thing being decided against.

@@ -72,7 +72,7 @@ export function ScreenHeader({
   });
   const tall = useFontScale() > 1;
   const bar = (
-    <View style={[styles.bar, { minHeight: head.back, marginBottom: page.top - head.y - head.back }]} testID="screen-header">
+    <View style={[styles.bar, lying && !tall ? { height: head.back } : { minHeight: head.back }, { marginBottom: page.top - head.y - head.back }]} testID="screen-header">
       <SlabKey label={backLabel ?? t("common.back")} onPress={onBack ?? leaveScreen} k={head.k} style={{ width: head.back, height: head.back }}>
         <Ionicons name="chevron-back-outline" size={IconSize.l} color={Enamel.slab.ink} {...a11yHidden()} />
       </SlabKey>
