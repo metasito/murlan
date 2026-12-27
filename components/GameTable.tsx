@@ -155,6 +155,7 @@ import { useRoundOutcome } from "@/components/table/useRoundOutcome";
 import { traceOnset } from "@/lib/e2eTrace";
 import { event, uiFeedback } from "@/lib/device/feedback";
 import { useLandscapeLock, useOrientedWindow, usePortraitInterface } from "@/lib/device/orientation";
+import { useDensity } from "@/lib/sharp";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import {
   Colors,
@@ -866,15 +867,17 @@ export function GameTable({
     pileEmpty: trick.plays.length === 0,
     points: pointsWon,
   });
+  const density = useDensity();
+  const boardUnit = layout.matchBoard.unit;
   // The match may end with the round under way once somebody has gone out.
   const nearlyOver = matchActions !== undefined && gameState.finishingOrder.length > 0;
   const nearlyOut = players.some((p) => handCountOf(p) <= NEARLY_OUT);
   useEffect(() => {
-    if (nearlyOut) warmPodium(players.length);
-  }, [nearlyOut, players.length]);
+    if (nearlyOut) warmPodium(players.length, furniture, density);
+  }, [nearlyOut, players.length, furniture, density]);
   useEffect(() => {
-    if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H });
-  }, [nearlyOver, mode, locale, W, H]);
+    if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H }, boardUnit, density);
+  }, [nearlyOver, mode, locale, W, H, boardUnit, density]);
   // The room stays until the camera is back down on the next match's table.
   const [roomUp, setRoomUp] = useState(false);
   if (matchOnTable && !roomUp) setRoomUp(true);

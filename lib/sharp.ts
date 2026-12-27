@@ -103,9 +103,17 @@ export function useSharp(copies: readonly Copy[], w: number): number {
   return useBrought(copyFor(copies, w * useDensity()), copies[0]).picture();
 }
 
+const copiesOf = <T extends PictureSource>(source: T): readonly { px: number; picture: () => PictureSource }[] => larger.get(source) ?? [{ px: 0, picture: () => source }];
+
+/** What drawing a picture `w` points across asks for (`useSharpest`), to fetch before it is drawn: its small copy stands until the larger has come. */
+export function drawnFrom(source: number, w: number, density: number): number[] {
+  const { picture } = copyFor(copiesOf(source), w * density);
+  return picture() === source ? [source] : [source, picture() as number];
+}
+
 /** Any picture, or its larger copy where it is drawn `w` points across and the small one falls short. */
 export function useSharpest<T extends PictureSource>(source: T, w: number): T {
   const density = useDensity();
-  const copies: readonly { px: number; picture: () => PictureSource }[] = larger.get(source) ?? [{ px: 0, picture: () => source }];
+  const copies = copiesOf(source);
   return useBrought(copyFor(copies, w * density), copies[0]).picture() as T;
 }

@@ -5,7 +5,7 @@ import { Picture } from "@/components/parts/Picture";
 import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
-import { Frame, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/Frame";
+import { Frame, FRAME_TALL, FRAME_WINDOW, framePictures } from "@/components/parts/Frame";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -15,7 +15,7 @@ import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { onePlane } from "@/lib/onePlane";
 import { Enamel, Font, Motion, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
-import { inTwo } from "@/lib/sharp";
+import { drawnFrom, inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 import { evenly } from "@/lib/evenly";
 
@@ -36,8 +36,8 @@ const PICTURES: Record<Figure["who"], Record<Hat, () => number>> = {
   },
 };
 
-/** Every figure there is, to fetch before one is shown. */
-export const portraitPictures = (): number[] => Object.values(PICTURES).flatMap((hats) => Object.values(hats).map((picture) => picture()));
+/** What every figure there is is drawn from in a frame `w` wide, that frame with it, to fetch before one is shown. */
+export const portraitPictures = (w: number, density: number): number[] => [...framePictures(w, density), ...Object.values(PICTURES).flatMap((hats) => Object.values(hats).flatMap((picture) => drawnFrom(picture(), PLATE.w * w, density)))];
 
 /** The picture's place on the card it was drawn for, in card widths, and each hat's eyes in it. */
 const PLATE = { x: -0.1, y: -0.11, w: 1.2, h: 1.62 };

@@ -4,7 +4,7 @@ import { router, useIsFocused } from "expo-router";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { actionSet, HomeActionButton } from "@/components/HomeAction";
-import { HomeBackdrop, backdropPicture } from "@/components/HomeBackdrop";
+import { HomeBackdrop, backdropPictures } from "@/components/HomeBackdrop";
 import { HomeCards } from "@/components/HomeCards";
 import { HomeLinks } from "@/components/HomeLinks";
 import { HomeWords } from "@/components/HomeWords";
@@ -37,7 +37,8 @@ import { A11yStatus, a11yGroup, a11yHidden } from "@/lib/a11y";
 import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { clamp01 } from "@/lib/timeline/easing";
-import { useOrientedWindow, useFontScale } from "@/lib/device/orientation";
+import { useFontScale, useOrientedWindow, useWholeWindow } from "@/lib/device/orientation";
+import { useDensity } from "@/lib/sharp";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
 import { useTranslation } from "@/lib/i18n";
 import { useOwnedValue } from "@/lib/motion";
@@ -246,6 +247,8 @@ export default function HomeScreen() {
   const rooms = useRooms();
   const settled = stage === "done";
   const cloth = useChosenCloth();
+  const density = useDensity();
+  const { width: wholeW, height: wholeH } = useWholeWindow();
   const inHand = useRef(menu.front);
   useEffect(() => {
     inHand.current = menu.front;
@@ -257,20 +260,20 @@ export default function HomeScreen() {
     const later = setTimeout(() => {
       setWarm(true);
       if (offline) return;
-      const of = (way: HomeMode) => [backdropPicture(way), rooms.insidePicture(way, { width, height })];
+      const of = (way: HomeMode) => [...backdropPictures(way, { width, height }, density), ...rooms.insidePictures(way, { width, height }, density)];
       const first = inHand.current;
       const rest = WAYS_TO_PLAY.filter((way) => way !== first);
-      void fetchInTurn([of(first), rooms.roomPictures()], () => wanted).then(() => {
+      void fetchInTurn([of(first), rooms.roomPictures({ width, height }, density)], () => wanted).then(() => {
         if (!wanted) return;
         setOthers(true);
-        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale)], () => wanted);
+        return fetchInTurn([...rest.map(of), rooms.tableOfRooms(cloth, locale, { width: wholeW, height: wholeH })], () => wanted);
       });
     }, WARM_AFTER_MS);
     return () => {
       wanted = false;
       clearTimeout(later);
     };
-  }, [cloth, height, homeFocused, locale, offline, rooms, settled, width]);
+  }, [cloth, density, height, homeFocused, locale, offline, rooms, settled, wholeH, wholeW, width]);
   const arriving = useAnimatedStyle(() => {
     const here = clamp01((deal.get() - ARRIVE_AFTER) / (1 - ARRIVE_AFTER));
     return { opacity: here, transform: [{ translateY: (1 - here) * ARRIVE_FROM }] };

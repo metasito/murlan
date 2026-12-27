@@ -6,8 +6,7 @@ import { Gradient } from "@/components/parts/Gradient";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { a11yHidden } from "@/lib/a11y";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { fetchPictures } from "@/lib/pictures";
-import { inTwo } from "@/lib/sharp";
+import { drawnFrom, inTwo } from "@/lib/sharp";
 import { Menu, RoomGround, withAlpha } from "@/lib/theme";
 
 const INSIDE: Record<HomeMode, Record<RoomShape, () => number>> = {
@@ -33,12 +32,8 @@ const INSIDE: Record<HomeMode, Record<RoomShape, () => number>> = {
   },
 };
 
-export const insidePicture = (mode: HomeMode, window: { width: number; height: number }) => INSIDE[mode][roomShape(window)]();
-
-/** Fetches the inside of these cards for this window, so the camera finds it drawn. */
-export function warmInsides(modes: readonly HomeMode[], window: { width: number; height: number }): void {
-  fetchPictures(modes.map((mode) => insidePicture(mode, window)));
-}
+/** What the inside of this card is drawn from in this window, to fetch before it is shown. */
+export const insidePictures = (mode: HomeMode, window: { width: number; height: number }, density: number): number[] => drawnFrom(INSIDE[mode][roomShape(window)](), window.width, density);
 
 /** The inside of a way to play's card, as large as the window: what every screen behind the menu stands in. */
 export function Room({ mode }: { mode: HomeMode }) {

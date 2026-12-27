@@ -10,7 +10,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
 import { usePicture } from "@/lib/pictures";
 import { useOrientedWindow } from "@/lib/device/orientation";
-import { inTwo, useSharpest } from "@/lib/sharp";
+import { drawnFrom, inTwo, useSharpest } from "@/lib/sharp";
 import { Menu, motionMs, withAlpha } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
@@ -23,12 +23,14 @@ const ROOMS: Record<HomeMode, () => number> = {
   passAndPlay: inTwo(2532, () => require("../assets/images/home/room_passAndPlay.webp") as number, WEB ? () => require("../assets/images/home/large/room_passAndPlay.webp") as number : null),
 };
 
-export const backdropPicture = (mode: HomeMode) => ROOMS[mode]();
-
 /** How wide a room's picture is to its height: it covers the window. */
 const ROOM_WIDE = 2532 / 1170;
 /** How large that picture is drawn, in windows. */
 const DRAWN = 1.5;
+const drawnWide = ({ width, height }: { width: number; height: number }) => DRAWN * Math.max(width, height * ROOM_WIDE);
+
+/** What the room behind home is drawn from in this window, to fetch before it is shown. */
+export const backdropPictures = (mode: HomeMode, window: { width: number; height: number }, density: number): number[] => drawnFrom(ROOMS[mode](), drawnWide(window), density);
 
 /** The rooms already drawn once: a screen opened in one of them shows its picture at once, so the room seems never to have left. */
 const seen = new Set<HomeMode>();
@@ -48,8 +50,7 @@ function RoomPicture({ mode, front }: { mode: HomeMode; front: boolean }) {
   const reduceMotion = usePrefersReducedMotion();
   const picture = useOwnedValue(seen.has(mode) ? 1 : 0);
   const shown = useAnimatedStyle(() => ({ opacity: picture.get() }));
-  const { width, height } = useOrientedWindow();
-  const source = useSharpest(ROOMS[mode](), DRAWN * Math.max(width, height * ROOM_WIDE));
+  const source = useSharpest(ROOMS[mode](), drawnWide(useOrientedWindow()));
   const { asked, onError, onLoad } = usePicture(source);
   return (
     <Animated.Image
