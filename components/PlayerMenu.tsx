@@ -165,7 +165,7 @@ export function PlayerSheet({
                 <IconButton name="ellipsis-horizontal-outline" label={t("playerMenu.openA11yLabel", { username })} onPress={() => onStep("menu")} testID="player-menu" />
                 {onInvite && (
                   <View style={styles.action}>
-                    <MenuButton
+                    <MenuButton style={styles.fill}
                       size="sm"
                       label={t("room.invite")}
                       accessibilityLabel={t("room.inviteA11yLabel", { username })}
@@ -186,10 +186,10 @@ export function PlayerSheet({
               <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
               <View style={styles.paired}>
                 <View style={styles.action}>
-                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
+                  <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
                 <View style={styles.action}>
-                  <MenuButton
+                  <MenuButton style={styles.fill}
                     size="sm"
                     label={t("friends.removeConfirmConfirm")}
                     accessibilityLabel={t("friends.removeA11yLabel", { username })}
@@ -209,10 +209,10 @@ export function PlayerSheet({
               <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
               <View style={styles.paired}>
                 <View style={styles.action}>
-                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
+                  <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
                 <View style={styles.action}>
-                  <MenuButton
+                  <MenuButton style={styles.fill}
                     size="sm"
                     label={t("playerMenu.block")}
                     accessibilityLabel={t("playerMenu.blockConfirmA11yLabel", { username })}
@@ -248,10 +248,10 @@ export function PlayerSheet({
               />
               <View style={styles.paired}>
                 <View style={styles.action}>
-                  <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
+                  <MenuButton style={styles.fill} label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
                 <View style={styles.action}>
-                  <MenuButton
+                  <MenuButton style={styles.fill}
                     size="sm"
                     label={t("playerMenu.reportSend")}
                     accessibilityLabel={t("playerMenu.reportSendA11yLabel", { username })}
@@ -337,4 +337,5 @@ const styles = StyleSheet.create({
   /** Cancel and its action stand the same height, even where the action's label wraps to two lines. */
   paired: { flexDirection: "row", alignItems: "stretch", gap: Spacing.sm, marginTop: Spacing.xs },
   action: { flex: 1 },
+  fill: { flexGrow: 1 },
 });
