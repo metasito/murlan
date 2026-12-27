@@ -25,6 +25,7 @@ row is the condition that should send you to that file, not just its subject.
 |---|---|
 | [`agents/checks.md`](agents/checks.md) | You need to know which check catches a given class of bug, what it costs, or where the trap that passes every check is written up. |
 | [`agents/suites.md`](agents/suites.md) | You're running a suite, or a row of the checks table sends you to its recipe (the look, reconnect, shadows, differential, mutation). |
+| [`agents/play-check.md`](agents/play-check.md) | Your change moves, opens, closes, waits or takes a press — what to do to it, and the driver that films it. |
 | [`agents/traps.md`](agents/traps.md) | A green run is about to be believed, a red one has no explanation, or a shared style may not render on web. |
 | [`agents/device-runs.md`](agents/device-runs.md) | You need a simulator, emulator, phone capture, the diagnostics bench, or the release checklist. |
 | [`agents/target-freeze.md`](agents/target-freeze.md) | You're changing a target or the guard that freezes them (rule 52). |
