@@ -32,6 +32,7 @@ An ADR is history and is never rewritten. A decision that no longer holds gets
 | [0023](0023-the-server-tells-a-rejoin-run-its-grace.md) | The server tells a rejoin run its grace, not its deadline | Accepted | `game:rejoin_failed` carries `graceMs`, a duration the client counts from its first ask. |
 | [0024](0024-the-table-surface.md) | The table is a still picture | Accepted | Effects idle at rest. |
 | [0025](0025-the-old-tables-targets-retire.md) | The old table's targets retire | Accepted | Rest, cost, light and contrast hold on any table. |
+| [0027](0027-skia-stays-for-the-particles.md) | Skia stays for the particles; the opaque patch goes | Accepted | One Atlas draw call, at most 70 sprites, zero idle work: replacements spend the enamel look or per-frame efficiency to save unmeasured binary megabytes. |
 
 ## Writing one
 
