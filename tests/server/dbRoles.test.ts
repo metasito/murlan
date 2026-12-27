@@ -4,8 +4,10 @@
 // the runtime role's privileges are enumerated and capped, because the whole
 // point of the split is what a compromised app process cannot do. The denial
 // itself is proved against a real server in
-// tests/integration/dbRolesPg.test.ts, which .github/workflows/db-roles.yml
-// runs against a Postgres service; docs/DEPLOY-RUNBOOK.md § "Database roles"
+// tests/integration/dbRolesPg.test.ts, which verify runs in `npm test`
+// against a disposable database it creates and
+// .github/workflows/db-roles.yml runs against a Postgres service;
+// docs/DEPLOY-RUNBOOK.md § "Database roles"
 // gives the non-mutating checks to run on a deployed one.
 import { test } from "node:test";
 import assert from "node:assert/strict";

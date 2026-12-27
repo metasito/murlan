@@ -3,17 +3,27 @@
 // tests/server/dbRoles.test.ts judges the script as written; this runs it.
 // The script reassigns ownership of everything in public and revokes
 // PUBLIC's access, so it only ever runs here against a disposable database
-// whose name says so, named explicitly through MURLAN_DB_ROLES_PG_URL
-// (.github/workflows/db-roles.yml provides one). Without that variable the
-// suite skips: the ordinary integration database is shared with every other
-// suite and must not have its ownership reassigned under it.
+// whose name says so. MURLAN_DB_ROLES_PG_URL names one explicitly
+// (.github/workflows/db-roles.yml provides one); otherwise the suite
+// creates one on the cluster DATABASE_URL names and drops it after, so
+// `npm test` in verify runs this suite instead of skipping it — a skip
+// nothing else in the run passes is red (RULES.md 53). It never runs
+// against DATABASE_URL's own database, which every other integration suite
+// shares and must not have its ownership reassigned under it, and it
+// refuses a cluster whose DATABASE_URL database does not say test rather
+// than create and drop databases on a cluster nobody called disposable.
+// Without either variable the suite skips, like every integration suite
+// with no Postgres to run against.
 //
-// The roles are cluster-wide and fixed-named, so a run that leaves them
-// behind breaks the next one: the guard test would find roles a refused run
-// never created, and provisioning would start from somebody else's grants.
-// Cleanup therefore runs before the probes are created (a previous run that
-// died before its own cleanup) and again in `after`, which node:test runs
-// even when a test fails — and only ever after the disposable-database
+// The roles are cluster-wide and fixed-named, so the suite is exclusive to
+// its cluster: an advisory lock serialises runs that share one, and the
+// created database's name is fixed so a run that died before its cleanup
+// leaves leftovers the next run drops instead of colliding with. A run
+// that leaves the roles behind breaks the next one either way: the guard
+// test would find roles a refused run never created, and provisioning
+// would start from somebody else's grants. Cleanup therefore runs before
+// the probes are created and again in `after`, which node:test runs even
+// when a test fails — and only ever after the disposable-database
 // assertion has passed, so a mispointed URL is refused, never cleaned.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -22,13 +32,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "pg";
 
-const url = process.env.MURLAN_DB_ROLES_PG_URL ?? "";
+const explicitUrl = process.env.MURLAN_DB_ROLES_PG_URL ?? "";
+const url = explicitUrl || (process.env.DATABASE_URL ?? "");
+const skip = url ? false : "DATABASE_URL not set — skipping integration tests (unit tests still run)";
+const DISPOSABLE = "murlan_roles_test";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = readFileSync(path.join(root, "deploy", "db-roles.sql"), "utf8");
 
 let client: Client;
+let maintenance: Client | undefined;
 let database: string;
 let disposable = false;
+let created = false;
 
 /**
  * Drop everything this suite creates: the two roles, what they own, the
@@ -70,8 +85,36 @@ async function cleanup(): Promise<void> {
 
 before(async () => {
   if (!url) return;
-  client = new Client({ connectionString: url });
-  await client.connect();
+  if (explicitUrl) {
+    client = new Client({ connectionString: explicitUrl });
+    await client.connect();
+    await client.query("SELECT pg_advisory_lock(hashtext('murlan_db_roles_pg'))");
+  } else {
+    maintenance = new Client({ connectionString: url });
+    await maintenance.connect();
+    const { rows: named } = await maintenance.query<{ db: string }>("SELECT current_database() AS db");
+    assert.match(
+      named[0].db,
+      /test/,
+      `refusing to create a disposable database on the cluster DATABASE_URL names (${named[0].db}): ` +
+        "that database does not say test, so name a disposable one through MURLAN_DB_ROLES_PG_URL instead"
+    );
+    await maintenance.query("SELECT pg_advisory_lock(hashtext('murlan_db_roles_pg'))");
+    if (named[0].db === DISPOSABLE) {
+      // DATABASE_URL already names the disposable database; creating and
+      // dropping it around the run would drop the connection naming it.
+      client = maintenance;
+      maintenance = undefined;
+    } else {
+      await maintenance.query(`DROP DATABASE IF EXISTS ${DISPOSABLE} WITH (FORCE)`);
+      await maintenance.query(`CREATE DATABASE ${DISPOSABLE}`);
+      created = true;
+      const derived = new URL(url);
+      derived.pathname = `/${DISPOSABLE}`;
+      client = new Client({ connectionString: derived.toString() });
+      await client.connect();
+    }
+  }
   const { rows } = await client.query<{ db: string }>("SELECT current_database() AS db");
   database = rows[0].db;
   assert.match(
@@ -103,6 +146,14 @@ after(async () => {
     await cleanup();
   } finally {
     await client?.end().catch(() => {});
+    if (maintenance) {
+      try {
+        if (created) await maintenance.query(`DROP DATABASE IF EXISTS ${DISPOSABLE} WITH (FORCE)`);
+      } finally {
+        // Ending the session releases the advisory lock.
+        await maintenance.end().catch(() => {});
+      }
+    }
   }
 });
 
@@ -123,7 +174,7 @@ async function runScript(expected: string | undefined): Promise<void> {
   }
 }
 
-test("the wrong-database guard refuses before anything changes", { skip: !url }, async () => {
+test("the wrong-database guard refuses before anything changes", { skip }, async () => {
   await assert.rejects(runScript(undefined), /expected_database is not set/);
   await assert.rejects(runScript("some_other_database"), /Refusing to reassign ownership/);
   const { rows } = await client.query(
@@ -132,7 +183,7 @@ test("the wrong-database guard refuses before anything changes", { skip: !url },
   assert.deepEqual(rows, [], "a refused run still created the roles");
 });
 
-test("provisioning creates NOLOGIN roles and migrator-owned objects, twice over", { skip: !url }, async () => {
+test("provisioning creates NOLOGIN roles and migrator-owned objects, twice over", { skip }, async () => {
   await runScript(database);
   // Excess grants made by hand between runs, of every kind the normalisation
   // claims to take back. The second run is the re-provisioning a live
@@ -182,7 +233,7 @@ test("provisioning creates NOLOGIN roles and migrator-owned objects, twice over"
   assert.deepEqual(fnOwners, [{ owner: "murlan_migrator" }], "a prior function keeps its old owner");
 });
 
-test("the runtime role holds DML and nothing that changes schema", { skip: !url }, async () => {
+test("the runtime role holds DML and nothing that changes schema", { skip }, async () => {
   const { rows } = await client.query<Record<string, boolean>>(
     `SELECT has_schema_privilege('murlan_runtime', 'public', 'CREATE') AS can_create,
             has_schema_privilege('murlan_runtime', 'public', 'USAGE') AS schema_usage,
@@ -242,7 +293,7 @@ test("the runtime role holds DML and nothing that changes schema", { skip: !url 
   }
 });
 
-test("objects the migrator creates next are runtime-usable and never PUBLIC-usable", { skip: !url }, async () => {
+test("objects the migrator creates next are runtime-usable and never PUBLIC-usable", { skip }, async () => {
   // Default privileges, proved on every kind: a future table, view, sequence
   // and function. Created inside a transaction that rolls back, so the
   // proof leaves nothing for cleanup to find.
