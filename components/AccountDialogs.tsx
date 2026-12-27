@@ -7,7 +7,7 @@ import { EmailInput, FieldError, FormField } from "@/components/FormField";
 import { MenuButton } from "@/components/MenuButton";
 import { useAuth } from "@/context/AuthContext";
 import { useNotification } from "@/context/NotificationContext";
-import { a11yInvalid } from "@/lib/a11y";
+import { A11yArriving, a11yHidden, a11yInvalid } from "@/lib/a11y";
 import { keyboardBehavior } from "@/lib/device/keyboard";
 import { serverErrorMessage } from "@/lib/apiError";
 import { getLocale, useTranslation } from "@/lib/i18n";
@@ -221,11 +221,12 @@ export function VerifyEmailDialog({ open, onClose, email, onCode }: Asked & { em
             <Text style={styles.body}>{t("profile.verifyEmailBody", { email })}</Text>
             {error && <FieldError text={error} testID="verify-email-resend-error" />}
             {resent && !error && (
-              <Text style={styles.sent} accessibilityLiveRegion="polite">
+              <Text style={styles.sent} {...a11yHidden()}>
                 {t("profile.verifyEmailResendSuccess")}
               </Text>
             )}
           </DialogBody>
+          {resent && !error && <A11yArriving label={t("profile.verifyEmailResendSuccess")} />}
           <View style={styles.modalActions}>
             <View style={styles.modalAction}>
               <MenuButton style={styles.fill} label={resending ? t("profile.verifyEmailResendSaving") : t("profile.verifyEmailResend")} variant="ghost" onPress={resend} disabled={resending} />
