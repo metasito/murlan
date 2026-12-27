@@ -3,18 +3,19 @@
 
 from moulded import *
 
+# As locales/ has them, and moulded in capitals.
 SAYS = {
     "bomb_it": "BOMBA",
     "bomb_en": "BOMB",
     "bomb_sq": "KATËRSHE",
     "royal_it": "SCALA REALE",
     "royal_en": "ROYAL STRAIGHT",
-    "royal_sq": "SHKALLË MBRETËRORE",
+    "royal_sq": "Shkallë mbretërore",
     "won_it": "HAI VINTO!",
     "won_en": "YOU WON!",
     "won_sq": "FITOVE!",
     **{f"run_{n}": str(n) for n in (7, 8, 9)},
-    **{f"run_{l}{n}": f"{w} {n}" for l, w in (("it", "SCALA"), ("en", "STRAIGHT"), ("sq", "SHKALLË")) for n in range(10, 14)},
+    **{f"run_{l}{n}": f"{w} {n}" for l, w in (("it", "SCALA"), ("en", "STRAIGHT"), ("sq", "Shkallë")) for n in range(10, 14)},
 }
 RUN_TALL = 1.4
 
@@ -31,7 +32,7 @@ def arched(letters, w, cap, tall, drop):
 
 
 def say(m, name, px):
-    kind, text = name.split("_")[0], SAYS[name]
+    kind, text = name.split("_")[0], SAYS[name].upper()
     if kind == "run":
         letters, _ = word(text, RUN_TALL * width(text) / CAP)
     else:
