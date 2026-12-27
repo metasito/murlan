@@ -21,7 +21,7 @@ import { Motion, Radius, Spacing } from "@/lib/theme";
 
 /** Of the one whose options have a second line. */
 const CLOCK_H = 56;
-const SWITCH = { least: 46, most: 64 };
+const SWITCH = { least: 46, most: 64, row: 44 };
 /** The most between two of a side's controls: past that they stand together in the middle of the room. */
 const APART = 56;
 /** Between the two sides of the console. */
@@ -94,7 +94,7 @@ async function handleLocale(setLocale: (next: Locale) => Promise<void>, next: Lo
 }
 
 /** Everything a player sets, at once: what is one of three on the left, what is more or less and on or off on the right. */
-export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
+export function SettingsControls({ lying, h, k }: { lying: boolean; /** The room there is, lying down. */ h: number; k: number }) {
   const { t, locale, setLocale, locales, localeLabels } = useTranslation();
   const { notifyError } = useNotification();
   const { motion, setMotion, fourColourSuits, setFourColourSuits, reduceFlashes, setReduceFlashes } = useSettings();
@@ -103,23 +103,26 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
   const track = TRACK_H * k * text;
   const clock = CLOCK_H * k * text;
   const box = [styles.box, { minHeight: SWITCH.least * text, maxHeight: SWITCH.most * k * text }];
-  /** Lying down, the switches stand two abreast under the volumes: four of them in one column outgrow a short page. */
-  const cell = [styles.cell, { minHeight: SWITCH.least * text }];
   const nameH = Math.max(NAME.least, NAME.least * k) * NAME.leading * text + Spacing.xs;
   const together = 3 * nameH + 2 * track + clock + 2 * APART;
+  const count = vibration ? 4 : 3;
+  const rowH = Math.min(clock, (Math.min(h, together) - nameH - track) / count - Spacing.slim);
+  /** Lying down, a switch is a row as wide as its side of the console; two stand abreast, their words over them, only where a short page has no room for that. */
+  const stacked = lying && rowH < SWITCH.row;
+  const cell = !lying ? box : stacked ? [styles.cell, { minHeight: SWITCH.least * text }] : { height: rowH };
   const switches = (
     <>
       {vibration && (
-        <View style={lying ? cell : box}>
-          <SwitchKey icon="phone-portrait-outline" {...vibration} k={k} stacked={lying} />
+        <View style={cell}>
+          <SwitchKey icon="phone-portrait-outline" {...vibration} k={k} stacked={stacked} />
         </View>
       )}
-      <ShakeKey k={k} style={lying ? cell : box} stacked={lying} />
-      <View style={lying ? cell : box}>
-        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k) * (lying ? STACKED_SWITCH : 1)} />} stacked={lying} />
+      <ShakeKey k={k} style={cell} stacked={stacked} />
+      <View style={cell}>
+        <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k) * (stacked ? STACKED_SWITCH : 1)} />} stacked={stacked} />
       </View>
-      <View style={lying ? cell : box}>
-        <SwitchKey icon="eye-off-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} k={k} stacked={lying} />
+      <View style={cell}>
+        <SwitchKey icon="eye-off-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} k={k} stacked={stacked} />
       </View>
     </>
   );
@@ -141,7 +144,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
           <Volume icon={sounds.value === 0 ? "volume-mute-outline" : "volume-high-outline"} {...sounds} k={k} />
           <Volume icon="musical-notes-outline" {...music} k={k} />
         </View>
-        {lying ? <View style={styles.grid}>{switches}</View> : <View style={styles.switches}>{switches}</View>}
+        {!lying ? <View style={styles.switches}>{switches}</View> : stacked ? <View style={styles.grid}>{switches}</View> : switches}
       </View>
     </View>
   );
@@ -151,7 +154,7 @@ const styles = StyleSheet.create({
   console: { gap: Spacing.md },
   lying: { flexGrow: 1, flexDirection: "row", gap: COLUMNS_GAP, marginVertical: "auto" },
   column: { gap: Spacing.md },
-  side: { flex: 1, gap: Spacing.sm, justifyContent: "space-between" },
+  side: { flex: 1, gap: Spacing.slim, justifyContent: "space-between" },
   volumes: { flexDirection: "row", gap: Spacing.cosy },
   switches: { flexGrow: 1, gap: Spacing.cosy, justifyContent: "flex-end" },
   grid: { flexGrow: 1, flexDirection: "row", flexWrap: "wrap", gap: Spacing.cosy, alignContent: "stretch" },

@@ -225,7 +225,7 @@ function SettingsPage({ view, onView, account, help, onClose }: { view: Settings
       style={styles.body}
     >
       {view === "game" ? (
-        <SettingsControls lying={lying && !large} k={k} />
+        <SettingsControls lying={lying && !large} h={h - Spacing.xs} k={k} />
       ) : (
         (view === "account" ? account : help)(lying ? page : { ...page, h: page.h - HEADER_TABS_H })
       )}
