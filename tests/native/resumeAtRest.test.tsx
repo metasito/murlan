@@ -32,7 +32,7 @@ const saved = (): GameState => ({
     id: `player_${i}`,
     name,
     type: i === 0 ? 'human' : 'bot',
-    hand: [card('3', 'spades'), card('4', 'spades'), card('5', 'spades')].map((c) => ({ ...c, id: `${c.id}_${i}` })),
+    hand: [card('3', (['spades', 'hearts', 'clubs', 'diamonds'] as const)[i]!), card('4', (['spades', 'hearts', 'clubs', 'diamonds'] as const)[i]!), card('5', (['spades', 'hearts', 'clubs', 'diamonds'] as const)[i]!)],
   })),
   currentTurnIndex: 0,
   lastPlayedCombination: PAIR,

@@ -103,7 +103,7 @@ const exchange = (winner: "human" | "bot", winnerHand: Card[]): GameState => ({
   ...trick(),
   players: [
     { id: "player_0", name: "Ana", type: "human", hand: [card("4", "clubs")] },
-    { id: "player_1", name: "Luan", type: winner, hand: winnerHand },
+    { id: "player_1", name: "Luan", type: winner, hand: [...winnerHand, card("2", "clubs")] },
   ],
   currentTurnIndex: 1,
   lastPlayedCombination: null,
