@@ -6,8 +6,8 @@ import { localFiles } from "./assetFiles";
 import { SOUNDS, SOUND_FILES, type SoundFile, type SoundId } from "./soundAssets";
 import { TRACKS, type TrackId } from "./musicTracks";
 import {
-  BUSES, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, msFromHit, rampTo, takeOf, voiced,
-  type AudioState, type Bus, type Effect, type EngineStats, type PlayOptions,
+  BUSES, EffectCache, MASTER_GAIN, SentVoices, LATE_MS, MUSIC_CROSSFADE_MS, TRACK_GAIN, TRIM_TAU_S, cueStart, effectOf, fadeOut, fadeIn, msFromHit, rampTo, takeOf, voiced,
+  type AudioState, type Bus, type EngineStats, type PlayOptions,
 } from "./audioShared";
 
 const SAMPLE_RATE = 48000;
@@ -49,7 +49,9 @@ let releasing: ReturnType<typeof setTimeout> | undefined;
 let voices: Voice[] = [];
 let lead = { ms: 0, lateMs: LATE_MS, at: -Infinity };
 const trims: Record<Bus, number> = { sfx: 1, sting: 1, music: 1 };
-const effects = new Map<SoundFile, Effect<AudioBuffer>>();
+const effects = new EffectCache<AudioBuffer>();
+const effectUris = new Map<SoundFile, string>();
+const reloading = new Set<SoundFile>();
 const trackUris = new Map<TrackId, string>();
 const tracks = new Map<TrackId, AudioBuffer>();
 const decoding = new Map<TrackId, Promise<void>>();
@@ -66,9 +68,12 @@ function build(): Graph {
     const gain = ctx.createGain();
     trim.gain.value = trims[bus];
     gain.connect(trim);
-    trim.connect(ctx.destination);
     buses[bus] = { trim, gain };
   }
+  const master = ctx.createGain();
+  master.gain.value = MASTER_GAIN;
+  master.connect(ctx.destination);
+  for (const bus of BUSES) buses[bus].trim.connect(master);
   return { ctx, buses };
 }
 
@@ -130,7 +135,10 @@ async function start(): Promise<void> {
     // A module id reaches the decoder as base64 over the bridge in an Android release; a file:// path decodes natively.
     const uris = await localFiles([...FILES.map((f) => SOUND_FILES[f]()), ...TRACK_IDS.map((t) => TRACKS[t]())]);
     const decoded = await Promise.all(uris.slice(0, FILES.length).map((uri) => decodeAudioData(uri, SAMPLE_RATE)));
-    FILES.forEach((f, i) => effects.set(f, effectOf(decoded[i])));
+    FILES.forEach((f, i) => {
+      effectUris.set(f, uris[i]);
+      effects.set(f, effectOf(decoded[i]));
+    });
     TRACK_IDS.forEach((t, i) => trackUris.set(t, uris[FILES.length + i]));
     ready = true;
     failed = false;
@@ -255,6 +263,17 @@ function when(ctx: AudioContext, at: number | undefined): number {
 
 const isLate = (at: number | undefined) => at !== undefined && at < performance.now() - outputLead().lateMs;
 
+/** An evicted effect decodes again for its next play; the play that found it gone is the one that misses. */
+function reloadEffect(file: SoundFile): void {
+  const uri = effectUris.get(file);
+  if (!uri || reloading.has(file)) return;
+  reloading.add(file);
+  void decodeAudioData(uri, SAMPLE_RATE)
+    .then((buffer) => effects.set(file, effectOf(buffer)))
+    .catch(() => {})
+    .finally(() => reloading.delete(file));
+}
+
 export function play(id: SoundId, o: PlayOptions = {}): void {
   const g = graph;
   const spec = SOUNDS[id];
@@ -266,6 +285,7 @@ export function play(id: SoundId, o: PlayOptions = {}): void {
   }
   if (dropped) {
     stats.dropped++;
+    if (!effect && ready) reloadEffect(spec.file);
     if (!running(g)) nudge();
     return;
   }
@@ -315,7 +335,7 @@ export function music(track: TrackId | null, o: { crossfadeMs?: number } = {}): 
   deck = null;
   if (track === null) return release();
   const gain = g.ctx.createGain();
-  fadeIn(gain.gain, now, fade);
+  fadeIn(gain.gain, now, fade, TRACK_GAIN[track]);
   gain.connect(g.buses.music.gain);
   const source = g.ctx.createBufferSource();
   source.buffer = tracks.get(track)!;
@@ -350,5 +370,5 @@ export function audioState(): AudioState {
 }
 
 export function engineStats(): EngineStats {
-  return { audioMs: graph ? graph.ctx.currentTime * 1000 : 0, ...stats, resident: tracks.size };
+  return { audioMs: graph ? graph.ctx.currentTime * 1000 : 0, ...stats, resident: tracks.size, effectBytes: effects.bytes };
 }

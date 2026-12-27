@@ -68,6 +68,18 @@ ffmpeg has to be on the path. Neither is needed to build the app: the output is 
 `lib/device/audioShared.ts` hands them out in turn for both engines, so none is heard twice running. Those sounds also vary a little in
 pitch and gain; the stings never do, which is what keeps each recognisable.
 
+## What they hold decoded
+
+Measured from the files (`tests/tooling/decodedAudioBudget.test.ts`): the 32 effects are
+26.83 frame-seconds of mono, encoder padding included — 5.15 MiB as float32 at the native
+engine's 48 kHz, 10.30 MiB if a decoder upmixes to stereo. Both engines hold them in a
+byte-capped LRU cache (`EffectCache` in `lib/device/audioShared.ts`, cap 12 MiB, the
+repeating takes plus `deal` and `turn` pinned), so today's inventory never evicts and no
+play waits on a re-decode, and growth past the cap evicts the least recently played idle
+effect instead of taking the memory silently. The music loops are the large resident —
+14.65 MiB (`menu`) and 21.97 MiB (`hand`) decoded stereo — and the engines hold only the
+playing one, plus a fading one through a crossfade; they are never in the effects cache.
+
 ## What the test holds
 
 `tests/tooling/soundAssets.test.ts` decodes every file through `mpg123-decoder`: that each is real mono 44.1 kHz

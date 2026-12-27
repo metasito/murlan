@@ -34,6 +34,40 @@ names the workflow, it does not restate the schema (rule 47).
 4. Commit the manifest pair under `docs/perf/` in a directory named for the
    date and head SHA, and paste the rendered tables into the PR body.
 
+## From a device run, in one command
+
+The bench already records UI-thread frame intervals (`lib/diagnostics/FrameProbe.tsx`,
+only while a scenario window is open; with diagnostics off the probe is not in the
+bundle). `scripts/perf-from-bench.mjs` turns one run's collector file into a manifest
+— raw frame samples per scenario, percentiles computed by the generator, and a
+summary of dropped frames and the worst frame — or refuses, naming the reason, when
+the run has lost or dropped batches, is a dev build labelled release, or never ran
+a named scenario. It invents no numbers: without a device run there is no manifest.
+
+For a row of `docs/perf/DEVICE-MATRIX.md` (`android-mid`, `iphone-60`, …):
+
+1. Install the Release diagnostics build on the row's device: iPhone via
+   `npm run ios:device -- --ref <branch> --bench` (`docs/agents/device-runs.md`);
+   Android as a release APK built with `EXPO_PUBLIC_DIAGNOSTICS=1` (the build
+   `.github/workflows/audio-soak.yml` makes), installed with `adb install -r`.
+2. Start the collector on the PC, on the same Wi-Fi as the phone:
+   `node scripts/diagnostics-collector.mjs diagnostics/<row>-<date>.ndjson`
+3. Open the frame scenarios on the phone, motion on, and leave it face up:
+   `murlan://bench?host=<pc-lan-ip>&scenario=sustained,dealBurst,throwStalls&capture=0`
+   (`sustained` runs 8 minutes of bot play by default; `&minutes=2` shortens it,
+   and the manifest says nothing about duration, so note a shortened run in the PR).
+4. Convert, once per side (base and head, same rig, same session where possible):
+
+   ```sh
+   node scripts/perf-from-bench.mjs diagnostics/<row>-<date>.ndjson \
+     --row android-mid --rig "<device, OS>" --base <baseSha> --head <headSha> \
+     > docs/perf/<date>-<headSha>/android-mid.json
+   node scripts/perf-manifest.mjs docs/perf/<date>-<headSha>/android-mid.json
+   ```
+
+   The first command prints the per-scenario summary (n, p50/p95/p99, dropped
+   frames) to stderr and the manifest to stdout.
+
 ## What a claim needs
 
 - **Both sides.** A head-only number proves nothing about the change; the
@@ -49,4 +83,8 @@ names the workflow, it does not restate the schema (rule 47).
 
 Budgets the manifests are judged against live as code, not prose:
 `scripts/asset-budget.mjs` (per-screen image bytes and texture size) and
-`scripts/bundle-budget.mjs` (web first load and deferred JS).
+`scripts/bundle-budget.mjs` (web first load and deferred JS). The counted
+table budgets are also held to a modelled 60 Hz frame in CI
+(`scripts/lib/frameBudget.mjs`, `tests/tooling/frameBudget.test.ts`): an
+allocation that fails when the counted ceilings outgrow the frame, not a
+device measurement and no substitute for one (ADR-0018).

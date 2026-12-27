@@ -45,6 +45,9 @@ describe('the audio engine', () => {
     expect(lastContext().sampleRate).toBe(48000);
     expect(new Set(mine.map((b) => b.sampleRate))).toEqual(new Set([48000]));
     expect(engine.engineStats().resident).toBe(0);
+    // Every effect decoded and held under the cache cap: the mock's buffers are
+    // one mono second each, so the held bytes are the count of them in float32.
+    expect(engine.engineStats().effectBytes).toBe(effectCount * 48000 * 4);
   }));
 
   it('drops a play before start; after it, one source starts now, through its own gain, with no onEnded', isolated(async (engine) => {
@@ -290,13 +293,14 @@ describe('the audio engine', () => {
     await settle(0);
     const [menu, hand] = loops();
     const heard = (ms: number) => [menu, hand].map((n) => gainAt(n.outputs[0], t + ms / 1000));
-    expect(heard(0)).toEqual([expect.closeTo(1, 2), 0]);
+    // Each deck fades to its own trim: the loops are mastered 4.5 LU apart.
+    expect(heard(0)).toEqual([expect.closeTo(0.7, 2), 0]);
     const [falling, rising] = heard(100);
     for (const g of [falling, rising]) {
       expect(g).toBeGreaterThan(0.05);
       expect(g).toBeLessThan(0.95);
     }
-    expect(heard(599)).toEqual([expect.closeTo(0, 1), expect.closeTo(1, 1)]);
+    expect(heard(599)).toEqual([expect.closeTo(0, 1), expect.closeTo(1.175, 1)]);
     expect(menu.stoppedAt).toBeCloseTo(t + 0.6, 3);
   }));
 
@@ -311,7 +315,7 @@ describe('the audio engine', () => {
     const [menu, hand] = loops();
     const reached = gainAt(hand.outputs[0], t2);
     expect(reached).toBeGreaterThan(0.5);
-    expect(reached).toBeLessThan(0.95);
+    expect(reached).toBeLessThan(1.175);
     expect(gainAt(hand.outputs[0], t2 + 0.01)).toBeLessThan(reached);
     expect(gainAt(hand.outputs[0], t2 + 0.01)).toBeGreaterThan(reached * 0.8);
     expect(gainAt(hand.outputs[0], t2 + 0.59)).toBeLessThan(0.05);
@@ -401,12 +405,15 @@ describe('the audio engine', () => {
     expect(engine.audioState()).toBe('failed');
   }));
 
-  it('a trim set before start is the bus level once the context runs', isolated(async (engine) => {
+  it('a trim set before start is the bus level once the context runs, summed through the -3 dB master', isolated(async (engine) => {
     engine.setBusTrim('music', 0.5);
     await engine.startAudio();
     engine.music('menu');
     await settle(0);
     const bus = loops()[0].outputs[0].outputs[0];
     expect(bus.outputs[0].gain.value).toBe(0.5);
+    const master = bus.outputs[0].outputs[0];
+    expect(master.gain.value).toBeCloseTo(0.708, 3);
+    expect(master.outputs[0].kind).toBe('destination');
   }));
 });
