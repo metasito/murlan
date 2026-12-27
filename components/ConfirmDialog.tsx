@@ -79,7 +79,7 @@ export function ConfirmDialog({
           <DialogCard title={request.title} face={request.face} k={k}>
             <Text style={[styles.body, k !== 1 && { fontSize: FontSize.md * k, lineHeight: BODY_LINE_H * k }]}>{request.body}</Text>
             {request.alternative && <View style={styles.apart}>{accept}</View>}
-            <View style={[styles.actions, request.alternative ? styles.wrapping : styles.apart]}>
+            <View style={[styles.actions, request.alternative ? styles.wrapping : [styles.apart, styles.paired]]}>
               {request.cancelLabel !== undefined && (
                 <View style={request.alternative ? styles.asWide : styles.action}>
                   <MenuButton
@@ -125,6 +125,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   apart: { marginTop: Spacing.sm },
+  /** Cancel and its action stand the same height, even where a label wraps to two lines. */
+  paired: { alignItems: "stretch" },
   action: { flex: 1 },
   wrapping: { flexWrap: "wrap" },
   asWide: { flexGrow: 1, maxWidth: "100%" },

@@ -184,7 +184,7 @@ export function PlayerSheet({
           {step === "remove" && onRemoveFriend && (
             <>
               <Text style={styles.body}>{t("friends.removeConfirmBody", { username })}</Text>
-              <View style={styles.actions}>
+              <View style={styles.paired}>
                 <View style={styles.action}>
                   <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
@@ -207,7 +207,7 @@ export function PlayerSheet({
           {step === "block" && (
             <>
               <Text style={styles.body}>{t("playerMenu.blockConfirmBody", { username })}</Text>
-              <View style={styles.actions}>
+              <View style={styles.paired}>
                 <View style={styles.action}>
                   <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
@@ -246,7 +246,7 @@ export function PlayerSheet({
                 maxLength={PLAYER_REPORT_DETAILS_MAX}
                 accessibilityLabel={t("playerMenu.reportDetailsA11yLabel")}
               />
-              <View style={styles.actions}>
+              <View style={styles.paired}>
                 <View style={styles.action}>
                   <MenuButton label={t("common.cancel")} variant="ghost" size="sm" onPress={close} />
                 </View>
@@ -334,5 +334,7 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   actions: { flexDirection: "row", alignItems: "center", gap: Spacing.sm, marginTop: Spacing.xs },
+  /** Cancel and its action stand the same height, even where the action's label wraps to two lines. */
+  paired: { flexDirection: "row", alignItems: "stretch", gap: Spacing.sm, marginTop: Spacing.xs },
   action: { flex: 1 },
 });

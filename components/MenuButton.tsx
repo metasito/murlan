@@ -107,16 +107,16 @@ export function MenuButton({
       style={[styles.shell, fullWidth && styles.fullWidth, loading && styles.loading, style]}
     >
       {hintProps.node}
-      <View {...a11yHidden()} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+      <View {...a11yHidden()} style={styles.fill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {tone === 'slab' || tone === 'ivory' ? (
-          <View style={[{ borderRadius: Radius.key * k, backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
-            <Animated.View style={sunk}>
+          <View style={[styles.fill, { borderRadius: Radius.key * k, backgroundColor: Enamel[tone].side, paddingBottom: side }]}>
+            <Animated.View style={[styles.fill, sunk]}>
               <Gradient colors={[SHADED[tone][0], SHADED[tone][1]]} style={[StyleSheet.absoluteFill, { borderRadius: Radius.key * k, borderTopWidth: LIP * k, borderTopColor: SHADED[tone][2] }]} />
               {face}
             </Animated.View>
           </View>
         ) : (
-          <KeyFace tone={tone} k={k} sunk={sunk} hugs>{face}</KeyFace>
+          <KeyFace tone={tone} k={k} sunk={sunk} hugs style={styles.fill}>{face}</KeyFace>
         )}
       </View>
     </Pressable>
@@ -132,8 +132,10 @@ export function MenuButton({
 
 const styles = StyleSheet.create({
   shell: { minHeight: TOUCH_TARGET_MIN, justifyContent: 'center' },
+  /** A key stretched by its row (a paired Cancel beside a wrapping label) fills that height, face and all. */
+  fill: { flexGrow: 1 },
   fullWidth: { width: '100%' },
-  face: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
+  face: { flexGrow: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm },
   // Two lines and a shrink, because the longest label is not English's: sq's
   // "Shkruaj kodin e dhomës" clips against an icon at iPhone SE landscape.
   label: { flexShrink: 1, textAlign: 'center', fontFamily: Font.title },
