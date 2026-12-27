@@ -1,0 +1,56 @@
+// tests/native/pageFlightGivenUp.test.tsx — a page's waiting that goes before the camera has reached it. What takes its
+// place either flies on from there or, as the tutorial's table, is no page at all: then the screen under it must be
+// found at rest, or home is empty once the player is back on it.
+import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
+import { useEffect, useState } from "react";
+import { act, render } from "@testing-library/react-native";
+import { useSharedValue } from "react-native-reanimated";
+import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
+import { usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
+
+let home: Flight;
+function Home() {
+  const clock = useSharedValue(0);
+  const heading = useSharedValue<1 | -1>(1);
+  const to = useSharedValue<Bound>("room");
+  const [flight] = useState<Flight>(() => ({ clock, heading, to }));
+  useEffect(() => void (home = flight), [flight]);
+  useStandsUnderPages("offline", flight);
+  return null;
+}
+function Page() {
+  usePageFlight(undefined, false);
+  return null;
+}
+const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+/** Home, with the camera on its way to a page's waiting. Each wait on its own: an animation set in one begins in the next. */
+const underWay = async () => {
+  const at = await render(<><Home /></>);
+  await at.rerender(<><Home /><Page key="waiting" /></>);
+  await pass(CAMERA_MS.drawn);
+  await pass(PAGE_MS.in / 4);
+  await pass(PAGE_MS.in / 4);
+  expect(home.clock.get()).toBeGreaterThan(0);
+  return at;
+};
+
+beforeEach(() => void jest.useFakeTimers());
+afterEach(() => void jest.useRealTimers());
+
+it("puts home back at rest when no page takes over", async () => {
+  const at = await underWay();
+  await at.rerender(<><Home /></>);
+  await pass(CAMERA_MS.in * 2);
+  expect(home.clock.get()).toBe(0);
+});
+
+it("lets the page itself fly on from where its waiting was", async () => {
+  const at = await underWay();
+  await at.rerender(<><Home /><Page key="page" /></>);
+  const passed = home.clock.get();
+  await pass(CAMERA_MS.drawn);
+  await pass(CAMERA_MS.drawn);
+  expect(home.clock.get()).toBeGreaterThan(passed);
+  await pass(CAMERA_MS.in * 2);
+  expect(home.clock.get()).toBe(0);
+});
