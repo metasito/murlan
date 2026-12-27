@@ -8,6 +8,7 @@ import { Slab } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
 import { large, Named, SIGN_W, STACKED_SWITCH, SwitchKey, TRACK_H, Volume } from "@/components/SettingsParts";
 import { useSound } from "@/components/SettingsRows";
+import { switchRow } from "@/components/switchRows";
 import { TurnClockTrack } from "@/components/TurnClockRow";
 import { useNotification } from "@/context/NotificationContext";
 import { useSettings } from "@/context/SettingsContext";
@@ -21,7 +22,7 @@ import { Motion, Radius, Spacing } from "@/lib/theme";
 
 /** Of the one whose options have a second line. */
 const CLOCK_H = 56;
-const SWITCH = { least: 46, most: 64, row: 44 };
+const SWITCH = { least: 46, most: 64 };
 /** The most between two of a side's controls: past that they stand together in the middle of the room. */
 const APART = 56;
 /** Between the two sides of the console. */
@@ -105,11 +106,10 @@ export function SettingsControls({ lying, h, k }: { lying: boolean; /** The room
   const box = [styles.box, { minHeight: SWITCH.least * text, maxHeight: SWITCH.most * k * text }];
   const nameH = Math.max(NAME.least, NAME.least * k) * NAME.leading * text + Spacing.xs;
   const together = 3 * nameH + 2 * track + clock + 2 * APART;
-  const count = vibration ? 4 : 3;
-  const rowH = Math.min(clock, (Math.min(h, together) - nameH - track) / count - Spacing.slim);
+  const rowH = switchRow(Math.min(h, together) - nameH - track, vibration ? 4 : 3, clock);
   /** Lying down, a switch is a row as wide as its side of the console; two stand abreast, their words over them, only where a short page has no room for that. */
-  const stacked = lying && rowH < SWITCH.row;
-  const cell = !lying ? box : stacked ? [styles.cell, { minHeight: SWITCH.least * text }] : { height: rowH };
+  const stacked = lying && rowH === null;
+  const cell = !lying ? box : stacked ? [styles.cell, { minHeight: SWITCH.least * text }] : { height: rowH ?? undefined };
   const switches = (
     <>
       {vibration && (
