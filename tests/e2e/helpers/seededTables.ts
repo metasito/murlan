@@ -7,7 +7,6 @@ import type { TraceFrame } from "../../../lib/e2eTrace";
 import type { OfflineSave } from "../../../lib/offlineSave";
 import { HAND_CARD_BOXES, TABLE_STATE } from "./selectors.ts";
 import { E2E_MATCH_RATING_KEY } from "../../../lib/storageKeys.ts";
-import { skiaOnSoftware } from "./tableTrace";
 import { installVirtualClock, stepUntil } from "./virtualClock";
 
 /** The phone every seeded table is measured at. */
@@ -113,7 +112,6 @@ const pileTable = async (page: Page, baseURL: string, save: OfflineSave, pile: s
 };
 
 const seatTable = async (page: Page, baseURL: string, save: OfflineSave) => {
-  await skiaOnSoftware(page);
   await resumeOnVirtualClock(page, baseURL, save, () =>
     page.evaluate(() => (window as unknown as { murlanTrace: { start(): void } }).murlanTrace.start())
   );

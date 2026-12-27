@@ -19,6 +19,10 @@ const SETTLE = 120;
 const AFTER_MOVE = 300;
 const PLAY_CONTROL = SETTLE * 2;
 const AFTER_CONTROL = AFTER_MOVE - PLAY_CONTROL;
+/** A chunk of stepped frames that must come back wholly quiet before a window is read as rest. */
+const QUIET_CHUNK = 60;
+/** Chunks of grace for work the real browser delivers late; past them the table is not settling, it is looping. */
+const QUIET_CHUNKS = 20;
 
 const run = async (page: Page, n: number) => void (await stepFrames(page, n));
 const take = (page: Page) => page.evaluate<RenderCounts>(TAKE_RENDER_COUNTS);
@@ -32,7 +36,41 @@ const castersPerPileCard = (page: Page) =>
     )
   );
 
+/**
+ * Settled is observed, not assumed from a fixed count of stepped frames: a media change, a resize
+ * and a transition's end reach the page on the browser's real clock, so their bookkeeping can land
+ * after any fixed settle has been stepped past, inside the window read as rest. Real frames and
+ * tasks are drained, then stepped chunks run until one is wholly quiet — no draws, no style
+ * writes, no frame callbacks, no `requestAnimationFrame` caller. A table that never goes quiet
+ * fails here, naming its callers, rather than passing by being waited out.
+ */
+async function quiesce(page: Page, state: string): Promise<void> {
+  let last: RenderCounts | undefined;
+  for (let chunk = 0; chunk < QUIET_CHUNKS; chunk++) {
+    await page.evaluate(async () => {
+      await window.murlanRealFrame();
+      await window.murlanRealFrame();
+      for (let k = 0; k < 3; k++) await window.murlanTask();
+    });
+    await take(page);
+    await run(page, QUIET_CHUNK);
+    last = await take(page);
+    const quiet =
+      sum(last.draws) === 0 &&
+      last.readPixels === 0 &&
+      sum(last.styles) === 0 &&
+      last.maxFrameCallbacks === 0 &&
+      Object.keys(last.loops).length === 0;
+    if (quiet) return;
+  }
+  expect(
+    last && { draws: last.draws, styles: last.styles, loops: last.loops, frameCallbacks: last.maxFrameCallbacks },
+    `${state}: the table never went quiet in ${QUIET_CHUNKS * QUIET_CHUNK} stepped frames`
+  ).toEqual({ draws: {}, styles: {}, loops: {}, frameCallbacks: 0 });
+}
+
 async function expectAtRest(page: Page, info: TestInfo, state: string, length: number): Promise<void> {
+  await quiesce(page, state);
   await take(page);
   await run(page, length);
   const counts = await take(page);
@@ -42,6 +80,7 @@ async function expectAtRest(page: Page, info: TestInfo, state: string, length: n
     readPixels: counts.readPixels,
     styles: sum(counts.styles),
     loopCallers: Object.keys(counts.loops).length,
+    loops: counts.loops,
     frameCallbacks: counts.maxFrameCallbacks,
     frameCallbacksAtEnd: counts.frameCallbacks,
   };

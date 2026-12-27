@@ -7,7 +7,7 @@ import { test, expect } from "./fixtures";
 import { openCaptureState } from "./helpers/offlineSeed";
 import { PHONES } from "./helpers/phones";
 import { atRest } from "./helpers/settle";
-import { clothPainted, feltIsCanvas, skiaOnSoftware, startTrace, UNLIT_AIR } from "./helpers/tableTrace";
+import { clothPainted, feltIsCanvas, startTrace, UNLIT_AIR } from "./helpers/tableTrace";
 import { installVirtualClock, jump, JUMP_MS, jumpingUnder, STEP_MS, waitOnHeldClock } from "./helpers/virtualClock";
 import { CAPTURE_STATES, type CaptureState } from "../../lib/captureStates";
 import { contrastRatio, type Rgb } from "../../lib/contrast";
@@ -146,7 +146,7 @@ const clothDraws = (page: Page, canvas: boolean) =>
     return draws;
   }, canvas);
 
-/** The felt bakes its cloth once the window has held still 200 ms (`SIZE_SETTLES_MS`, `components/table/feltCanvas.tsx`), then draws it: over within this many still jumps. */
+/** The cloth's pictures settle once the window holds still: over within this many still jumps. */
 const STILL_JUMPS = 3;
 
 /** The size the cloth is laid out at, its canvases with it. */
@@ -174,7 +174,6 @@ type Judged = { phone: string; lit: boolean; haloed: boolean; pixels: number; ra
 async function measure(page: Page, baseURL: string, state: CaptureState): Promise<Judged[]> {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: PHONES[0].width, height: PHONES[0].height });
-  await skiaOnSoftware(page);
   await countDraws(page);
   await installVirtualClock(page, 1259);
   waitOnHeldClock(page);
