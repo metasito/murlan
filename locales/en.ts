@@ -202,6 +202,8 @@ export const en = {
   "settings.guest": "Guest",
   "settings.noAccount": "No account",
   "settings.signInWhy": "With an account you play online, find your friends and keep your medals.",
+  "settings.saveFailedTitle": "Settings not saved",
+  "settings.saveFailedBody": "This device's storage may be full.",
   "settings.signIn": "Sign in or register",
   "settings.signedIn": "Signed in",
   "settings.closeA11yLabel": "Close settings",
@@ -571,6 +573,8 @@ export const en = {
   "offlineGame.saveDiscardedBody": "After an update, your unfinished offline match can't be picked up.",
   "offlineGame.resumeUnavailableBody": "Your unfinished offline match is no longer available.",
   "offlineGame.saveNewerBody": "Your saved match was made by a newer version of Murlan. Update the app to pick it up – it is kept safe meanwhile.",
+  "offlineGame.saveFailedTitle": "Match not saved",
+  "offlineGame.saveFailedBody": "Storage may be full. Don't close Murlan.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Reconnecting…",

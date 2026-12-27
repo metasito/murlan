@@ -211,6 +211,8 @@ export const sq: Record<keyof typeof en, string> = {
   "settings.guest": "Mysafir",
   "settings.noAccount": "Pa llogari",
   "settings.signInWhy": "Me një llogari luan online, gjen miqtë dhe ruan medaljet e tua.",
+  "settings.saveFailedTitle": "Cilësimet nuk u ruajtën",
+  "settings.saveFailedBody": "Ndoshta memoria e pajisjes është plot.",
   "settings.signIn": "Hyr ose regjistrohu",
   "settings.signedIn": "Brenda llogarisë",
   "settings.closeA11yLabel": "Mbyll cilësimet",
@@ -571,6 +573,8 @@ export const sq: Record<keyof typeof en, string> = {
   "offlineGame.saveDiscardedBody": "Pas një përditësimi, ndeshja offline e papërfunduar nuk mund të vazhdohet.",
   "offlineGame.resumeUnavailableBody": "Ndeshja jote offline e papërfunduar nuk është më e disponueshme.",
   "offlineGame.saveNewerBody": "Ndeshja e ruajtur është krijuar nga një version më i ri i Murlanit. Përditëso aplikacionin për ta vazhduar – ndërkohë ruhet e sigurt.",
+  "offlineGame.saveFailedTitle": "Ndeshja nuk u ruajt",
+  "offlineGame.saveFailedBody": "Ndoshta memoria është plot. Mos e mbyll Murlanin.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Po rilidhet…",
