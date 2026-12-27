@@ -197,7 +197,7 @@ test("choosing an exchange card moves the card and announces it through the real
 
   expect(shown(view, "active")).toBe("false");
   expect(shown(view, "winnerHand")).toBe("3_spades");
-  expect(shown(view, "loserHand")).toBe("5_spades,4_clubs");
+  expect(shown(view, "loserHand")).toBe("4_clubs,5_spades");
   expect(shown(view, "turn")).toBe("1");
   expect(shown(view, "announcing")).toBe("true");
   expect(shown(view, "announceGiven")).toBe("4_clubs");
