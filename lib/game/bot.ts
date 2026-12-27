@@ -253,23 +253,40 @@ export function opponentsOf(
   };
 }
 
+/** The Jokers the both-jokers exception shows the whole table (docs/GAME-RULES.md §10). */
+const SHOWN_JOKERS: Card[] = [
+  { id: "joker_bw", suit: null, rank: "joker_bw", isJoker: true },
+  { id: "joker_colored", suit: null, rank: "joker_colored", isJoker: true },
+];
+
 /**
- * The one card the exchange reveals to the loser: its own former best,
- * which the winner now holds. Winner-side knowledge (what it gave back) is
- * deliberately not surfaced — a bot's own giveback is always its weakest
- * eligible card (`pickGivebackCard`), so the winner can never hold anything
- * weaker than it; a floor built on that fact would never fire. Nobody
- * outside the exchange is party to this, and the both-jokers exception
- * moves no card at all (docs/GAME-RULES.md §10), so the loser learns nothing
- * then either.
+ * The exchange cards every human at the table is shown, that an opponent of
+ * `seat` now holds: the loser's former best, which the winner holds and the
+ * open phase sends to the whole table; the card the winner gave back, which
+ * the loser holds and the settled ceremony shows every seat; and, under the
+ * both-jokers exception, both Jokers, which the loser shows and keeps. A
+ * one-way exchange gives nothing back, so only the first of these exists.
+ * Cards `seat` or its partner holds are left out — its own hand it already
+ * reads, and leading under a partner's known card loses to nobody. Nothing
+ * here reads a hand: the phase alone names every card returned.
  */
-export function knownOpponentExchangeCard(
+export function knownOpponentExchangeCards(
   exchangePhase: ExchangePhase | undefined,
-  seat: number
-): Card | undefined {
-  if (!exchangePhase || exchangePhase.kind === "twoJokers") return undefined;
-  if (seat !== exchangePhase.loserIdx) return undefined;
-  return exchangePhase.cardFromLoser;
+  seat: number,
+  partner: number | undefined
+): Card[] {
+  if (!exchangePhase) return [];
+  const { winnerIdx, loserIdx } = exchangePhase;
+  const heldByOpponent = (holder: number) => holder !== seat && holder !== partner;
+  if (exchangePhase.kind === "twoJokers") {
+    return heldByOpponent(loserIdx) ? [...SHOWN_JOKERS] : [];
+  }
+  const known: Card[] = [];
+  if (heldByOpponent(winnerIdx)) known.push(exchangePhase.cardFromLoser);
+  if (exchangePhase.kind === "settled" && exchangePhase.cardToLoser && heldByOpponent(loserIdx)) {
+    known.push(exchangePhase.cardToLoser);
+  }
+  return known;
 }
 
 /** Whether leading `play`'s single card loses outright to `known`. */
@@ -301,7 +318,8 @@ export interface BotView {
   dealtHandSize: number;
   partnerHoldsTop: boolean;
   playedRanks: number[];
-  knownOpponentCard?: Card;
+  /** Cards the exchange showed the whole table, now held by opponents (`knownOpponentExchangeCards`). */
+  knownOpponentCards?: Card[];
 }
 
 export function botView(state: GameState, seat: number): BotView {
@@ -318,7 +336,7 @@ export function botView(state: GameState, seat: number): BotView {
     dealtHandSize: dealtHandSize(state.players.length),
     partnerHoldsTop: opponents.partnerHoldsTop,
     playedRanks: state.playedRanks,
-    knownOpponentCard: knownOpponentExchangeCard(state.exchangePhase, seat),
+    knownOpponentCards: knownOpponentExchangeCards(state.exchangePhase, seat, partnerSeat(state, seat)),
   };
 }
 
@@ -333,7 +351,7 @@ export function pickGivebackCard(hand: Card[], excludeCardId?: string): Card | u
  * tests inject a fixed sequence and stay deterministic.
  */
 export function botChoosePlay(view: BotView, rng: () => number = Math.random): Combination | null {
-  const { hand, toBeat: lastPlayed, mustInclude: requireCard, partnerHoldsTop, playedRanks, knownOpponentCard } = view;
+  const { hand, toBeat: lastPlayed, mustInclude: requireCard, partnerHoldsTop, playedRanks, knownOpponentCards } = view;
   const isNewTrick = lastPlayed === null;
   const demand: TableDemand = { toBeat: lastPlayed, mustInclude: requireCard ?? null };
   const legalPlays = getAllValidPlays(hand, demand);
@@ -358,15 +376,17 @@ export function botChoosePlay(view: BotView, rng: () => number = Math.random): C
     return null;
   }
 
-  const knownCard =
-    knownOpponentCard && isExchangeCardStillOut(knownOpponentCard, playedRanks, hand)
-      ? knownOpponentCard
-      : undefined;
+  const knownCards = (knownOpponentCards ?? []).filter((card) =>
+    isExchangeCardStillOut(card, playedRanks, hand)
+  );
 
   // Every tier's floor (#907): never lead into a known, still-live loss when
   // a lead without that problem is legal. Only bears on a lead: a response
   // is not "leading into" anything.
-  const safeLeads = knownCard && isNewTrick ? plays.filter((p) => !losesLeadToExchangeCard(p, knownCard)) : [];
+  const safeLeads =
+    knownCards.length > 0 && isNewTrick
+      ? plays.filter((p) => !knownCards.some((card) => losesLeadToExchangeCard(p, card)))
+      : [];
   const safePlays = isNewTrick && safeLeads.length > 0 ? safeLeads : plays;
   // After the safe leads: taken first, a hand whose only safe leads are the bomb's own cards would open with the bomb.
   const leadPlays = diff === "hard" ? keepingBombs(safePlays, hand, spare, isNewTrick) : safePlays;

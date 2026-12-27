@@ -17,7 +17,8 @@ import { useTranslation } from "@/lib/i18n";
 import { positionLabel } from "@/lib/placement";
 import { webDeps } from "@/lib/platform";
 import { ROUND_STEPS, roundRowPop, roundRowTotal } from "@/lib/timeline/roundEnding";
-import { Colors, Enamel, Font, Layer, TableLook, TeamColor, withAlpha, type Team } from "@/lib/theme";
+import { Colors, Enamel, Font, Layer, TableLook, withAlpha, type Team } from "@/lib/theme";
+import { TeamDot } from "@/components/TeamMark";
 import { vacatedOf } from "@/shared/protocol";
 import { MedalFace, medalPictures } from "./medal";
 import { SeatAwaySpoken } from "./notices/seatMarks";
@@ -240,7 +241,7 @@ function Plate({ group, target, unit: u, clock }: { group: Together; target: num
   const { t, tn } = useTranslation();
   const { plate: at, order, orders, mine, team, names, row, away } = group;
   const places = orders.map((o) => positionLabel(o + 1, t)).join(" · ");
-  const spoken = [names, t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
+  const spoken = [names, team && t("team.label", { team }), t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
   const shown = useAnimatedStyle(() => ({ opacity: podiumWords(clock.value, order, still) }));
   const { plate } = PODIUM;
   return (
@@ -249,7 +250,7 @@ function Plate({ group, target, unit: u, clock }: { group: Together; target: num
       <View {...a11yGroup(spoken)}>
         <View {...a11yHidden()}>
           <View style={[styles.names, { height: plate.name * u, gap: GAP * u }]}>
-            {team && <View style={{ width: DOT * u, height: DOT * u, borderRadius: (DOT * u) / 2, backgroundColor: TeamColor[team] }} />}
+            {team && <TeamDot team={team} size={DOT * u} />}
             <TableText numberOfLines={1} style={[styles.name, mine ? styles.mineInk : styles.ink, { fontSize: tableFontSize(PODIUM.name, u) }]}>
               {names}
             </TableText>

@@ -49,9 +49,10 @@ one that doesn't needs a device capture (`docs/agents/device-runs.md`).
   exchange round after round the way a player's build does. Play real
   hands (`tests/e2e/helpers/bot.ts`) and sample *through* a turn handover — one frame is not a
   state.
-- **Metro caches the transform that inlines `process.env.EXPO_PUBLIC_*`** — flipping the env var
-  and rebuilding gives you the *previous* value; `expo export --clear` rebuilds it (*Remaining
-  traps*, below). **`EXPO_PUBLIC_E2E_REDUCE_MOTION=1`** (set only by `maestro.yml`'s build step)
+- **Metro caches the transform that inlines `process.env.EXPO_PUBLIC_*`** — the cache key in
+  `metro.config.js` names the checkout and those values, so flipping one rebuilds only what it
+  changes; `--clear` is never needed for that and wipes every other checkout's cache too
+  (*Remaining traps*, below). **`EXPO_PUBLIC_E2E_REDUCE_MOTION=1`** (set only by `maestro.yml`'s build step)
   makes `usePrefersReducedMotion` always return `true`, so the table's looping animation never
   plays under that build (#837) — it answers "does the emulator reach idle", not "what does it
   look like."

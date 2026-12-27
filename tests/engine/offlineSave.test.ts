@@ -77,23 +77,31 @@ test("a save with no deal rotation at all is not trusted", () => {
   assert.equal((decode(JSON.stringify(blob)) as { cause?: string }).cause, "invalid");
 });
 
-// A blob at any version but the current one is discarded rather than
-// migrated, because restoring a hand into a shape the engine no longer
-// expects corrupts a game silently, while losing one abandoned match costs
-// nothing — the same call active_games makes.
-test("a save from another version is discarded, not migrated, and says so", () => {
+// A blob at any version but the current one is not migrated, because
+// restoring a hand into a shape the engine no longer expects corrupts a game
+// silently — the same call active_games makes. The direction matters: an
+// older save is the player's to lose, a newer one is not this build's to
+// delete, so the two are told apart for the caller to keep the newer.
+test("a save from another version is refused, and says which direction", () => {
   const other = JSON.parse(encodeOfflineSave(save()));
-  for (const version of [OFFLINE_SAVE_VERSION - 1, OFFLINE_SAVE_VERSION + 1]) {
+  for (const [version, cause] of [
+    [OFFLINE_SAVE_VERSION - 1, "older"],
+    [OFFLINE_SAVE_VERSION + 1, "newer"],
+  ] as const) {
     other.version = version;
     assert.equal(kindOf(JSON.stringify(other)), "incompatible", `version ${version}`);
-    assert.equal((decode(JSON.stringify(other)) as { cause?: string }).cause, "version", `version ${version}`);
+    assert.equal((decode(JSON.stringify(other)) as { cause?: string }).cause, cause, `version ${version}`);
   }
   assert.equal(kindOf(encodeOfflineSave(save())), "ok");
 });
 
-test("nothing stored, or nothing parseable, is simply nothing", () => {
-  for (const raw of [null, "", "not json", "[]", '"a string"', "null", "42"]) {
+test("nothing stored is nothing; something unparseable is a lost save, not an absent one", () => {
+  for (const raw of [null, ""]) {
     assert.equal(kindOf(raw), "none", JSON.stringify(raw));
+  }
+  for (const raw of ["not json", "[]", '"a string"', "null", "42", '{"version":"1"}', "{}"]) {
+    assert.equal(kindOf(raw), "incompatible", JSON.stringify(raw));
+    assert.equal((decode(raw) as { cause?: string }).cause, "invalid", JSON.stringify(raw));
   }
 });
 

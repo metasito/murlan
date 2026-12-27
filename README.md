@@ -36,7 +36,13 @@ the separation):
 npm run setup        # once per clone, and after a pull that changes tools; safe to run again
 npm run server:dev   # Express + Socket.io (Node's type stripping, no build step)
 EXPO_PUBLIC_DOMAIN=<host:port> npm run expo:dev   # Expo dev server, over a tunnel
+npm run play         # the whole stack locally: Docker Postgres+Valkey, web build, server on :5000
 ```
+
+`play` reuses the last web build while the tree is unchanged (`-- --fresh` re-exports).
+For a native dev client on the same Wi-Fi (Android or iOS), `npm run dev:api` serves only
+the API and sockets — no web export — and `npm run expo:dev:lan` serves its JS over the LAN,
+without the tunnel's startup cost.
 
 `setup` installs the packages, the test browser, the Claude Code skills `skills-lock.json` pins and the
 plugins `.claude/settings.json` turns on, skips those you already have, then says what the machine still

@@ -21,7 +21,9 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback, type UiFeedbackKind } from "@/lib/device/feedback";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
 import { thereAndBack, useAmbient, useOwnedValue } from "@/lib/motion";
-import { Enamel, Font, Menu, Motion, Spacing, TeamColor, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { Enamel, Font, Menu, Motion, Spacing, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
+import { TeamDot } from "@/components/TeamMark";
+import { useTranslation } from "@/lib/i18n";
 import { onePlane } from "@/lib/onePlane";
 import { clamp01, mix } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
@@ -78,6 +80,7 @@ function Suit({ seat, w, seeking }: { seat: number; w: number; seeking: boolean 
 }
 
 function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, flight, from }: { view: PlaceView; seat: number; slot: number; count: number; pairs: boolean; layout: RowLayout; seeking: boolean; seated: boolean; flight: Flight | null; from: PlacesFrom | null }) {
+  const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const { w, gap, nameY, nameSize, keyY, keyH } = layout.places;
   const h = w * CARD_TALL;
@@ -134,7 +137,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const room = w + Math.min(gap - NAME_APART, w * 0.36);
   const dot = team ? nameSize * 0.55 : 0;
   const box = { width: w, height: h };
-  const spoken = view.a11yLabel ?? words ?? "";
+  const spoken = [view.a11yLabel ?? words ?? "", team && t("team.label", { team })].filter(Boolean).join(". ");
   const stands = (
     <>
       <Animated.View style={[StyleSheet.absoluteFill, opened]} {...a11yHidden()}>
@@ -158,7 +161,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
       </View>
       {words ? (
         <Animated.View style={[styles.words, { top: nameY, left: (w - room) / 2, width: room, gap: dot * 0.6 }, said]} {...a11yHidden()}>
-          {team && <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: TeamColor[team] }} />}
+          {team && <TeamDot team={team} size={dot} />}
           <View style={styles.name}>
             <PortraitName name={words} room={room - dot * 2} k={nameSize / UNDER_FRAME.name} style={!player && !held && styles.waits} />
           </View>

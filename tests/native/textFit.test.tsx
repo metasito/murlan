@@ -1,13 +1,15 @@
-import { describe, it, expect } from "@jest/globals";
+import { describe, it, expect, jest, afterEach } from "@jest/globals";
 import React from "react";
 import { render } from "@testing-library/react-native";
+import { PixelRatio, StyleSheet } from "react-native";
 
 import { TableText } from "@/components/table/TableText";
 import { GoldText } from "@/components/parts/GoldButton";
-import { TEXT_FIT_MIN_SCALE } from "@/lib/theme";
+import { TABLE_FONT_SCALE_MAX, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { sq } from "@/locales/sq";
 
 describe("capped words shrink rather than split", () => {
+  afterEach(() => { jest.restoreAllMocks(); });
   it("a capped table label shrinks to its box", async () => {
     const view = await render(<TableText numberOfLines={1}>{sq["result.nextRound"]}</TableText>);
     const text = view.getByText(sq["result.nextRound"]);
@@ -19,6 +21,23 @@ describe("capped words shrink rather than split", () => {
   it("an uncapped table sentence keeps its size and wraps between words", async () => {
     const view = await render(<TableText>{sq["result.nextRound"]}</TableText>);
     expect(view.getByText(sq["result.nextRound"]).props.adjustsFontSizeToFit).toBe(false);
+    await view.unmount();
+  });
+
+  it("table words grow half again, and their line box grows with them", async () => {
+    jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(3.1);
+    const view = await render(<TableText style={{ fontSize: 16, lineHeight: 20 }}>{"Vazhdo"}</TableText>);
+    const text = view.getByText("Vazhdo");
+    expect(TABLE_FONT_SCALE_MAX).toBe(1.5);
+    expect(text.props.maxFontSizeMultiplier).toBe(1.5);
+    expect(StyleSheet.flatten(text.props.style).lineHeight).toBe(30);
+    await view.unmount();
+  });
+
+  it("at the usual text size the line box is left exactly as drawn", async () => {
+    jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(1);
+    const view = await render(<TableText style={{ fontSize: 16, lineHeight: 20 }}>{"Vazhdo"}</TableText>);
+    expect(StyleSheet.flatten(view.getByText("Vazhdo").props.style).lineHeight).toBe(20);
     await view.unmount();
   });
 
