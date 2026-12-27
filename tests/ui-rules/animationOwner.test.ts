@@ -50,7 +50,7 @@ test("each exemption still names the banned call as often as it is pinned to", (
 test("no source outside the owner and the exemptions names the banned calls", () => {
   const sources = sourcesUnder(root, ["app", "components", "context", "lib", "shared", "modules", "locales"], /\.tsx?$/);
   const stray = sources.filter(([rel, source]) => rel !== OWNER && !(rel in EXEMPT) && hitsIn(source) > 0).map(([rel]) => rel);
-  assert.deepEqual(stray, [], "a per-frame callback or endless loop outside lib/motion.ts: use useDuring or useLoop");
+  assert.deepEqual(stray, [], "a per-frame callback or endless loop outside lib/motion.ts: use useDuring or useAmbient");
 });
 
 test("the scan sees a planted stray", () => {

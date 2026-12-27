@@ -5,8 +5,7 @@
 
 ## Context
 
-S5 of `docs/research/2026-11-07-stabilization/REPORT.md` asks for the speed of the renderer
-players get to block a pull request: the Skia felt, motion on, 4x CPU throttle, with budgets that
+The speed of the renderer players get should block a pull request: the Skia felt, motion on, 4x CPU throttle, with budgets that
 cannot loosen with the code they judge (rule 52). `tests/e2e/skiaPerf.spec.ts` measures two
 240-frame windows on the virtual clock: the settled table (**rest**), and the viewer's throw with
 three bot moves (**turn**).

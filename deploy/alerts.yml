@@ -179,9 +179,8 @@ groups:
           summary: "Fleet connection budget overdrawn; the next instance cannot connect"
           runbook: "docs/BACKEND-HARNESS.md#slos"
       # 60s, no for:: the gauge is itself the age of the oldest unlanded
-      # result, so a for: would only add its length to the 60s (D17 in
-      # docs/research/2026-11-01-system-audit/TICKETS.md, via
-      # docs/DEPLOY-RUNBOOK.md § Health and metrics). A finished round
+      # result, so a for: would only add its length to the 60s
+      # (docs/DEPLOY-RUNBOOK.md § Health and metrics). A finished round
       # whose result has not committed in a minute is stuck, not slow —
       # ratings and replays wait on it — hence page on first sight.
       - alert: MurlanPendingResultsStale

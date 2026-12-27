@@ -1,7 +1,6 @@
 // server/shared/telemetryBatch.ts — diagnostic rows (`events`, `client_errors`) written in batches.
 // Nothing waits on them, so a row costs a slot in a bounded queue rather than its own commit, and
-// a batch that fails costs its rows and a log line, nothing else (ADR 0014; D19 in
-// docs/research/2026-11-01-system-audit/TICKETS.md).
+// a batch that fails costs its rows and a log line, nothing else (ADR 0014).
 import { pool } from "../store/db.ts";
 import { logger } from "./logger.ts";
 
