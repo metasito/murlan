@@ -12,6 +12,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { TUTORIAL_SEEN_KEY } from "../lib/storageKeys.ts";
 
 const TYPES = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm",
@@ -47,7 +48,7 @@ export async function open({ url = "http://127.0.0.1:4600", w = 874, h = 402, dp
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.addInitScript(() => localStorage.setItem("@murlan_tutorial_seen", "1"));
+  await page.addInitScript((key) => localStorage.setItem(key, "1"), TUTORIAL_SEEN_KEY);
   if (cpu > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: cpu });
   await page.goto(url);
   await page.getByTestId("home-hero").waitFor();
