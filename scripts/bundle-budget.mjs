@@ -27,11 +27,11 @@ const ROOT = path.resolve(__dirname, "..");
  * One committed number on purpose — raising it is a reviewable diff that shows
  * up in `git log`, not an environment variable someone can set in passing.
  */
-// Raised 930 -> 940 KiB with the audio gain-staging change: the first load
-// measured 929.7 KB gzipped locally on the merged tree and over 930 on CI's
-// build, so the old ceiling had no headroom left for an honest commit. Still
-// under #95's ~1 MB promise, with about 10 KB of room again.
-export const BUDGET_BYTES = 940 * 1024;
+// 930 -> 945 (2026-12-27): the accessibility/saves/fair-bots group measured
+// 932.0 KB gzipped on the merge tree — the two-slot save store, the settings
+// envelope, team shape marks and the reduce-flashes choice are first-load
+// code by nature. 945 keeps ~13 KB of headroom under #95's ~1 MB promise.
+export const BUDGET_BYTES = 945 * 1024;
 
 /** What loads after the first paint measured 158 KB with Skia's felt in it (#1257). */
 export const DEFERRED_BUDGET_BYTES = 250_000;
