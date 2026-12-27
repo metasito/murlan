@@ -13,10 +13,12 @@ import { checkArgon2Env } from "./passwordHash.ts";
  * no previous: its keys are lookups, not verifications, and rotating it
  * resets the counts to a fresh window rather than invalidating anything.
  *
- * In production every named secret — current, previous and the metrics pair
- * included — must differ from every other purpose's: a previous accepted for
- * one purpose that is another purpose's live secret is a shared secret again,
- * one deploy later.
+ * In production every named secret that can be set — current, previous and
+ * the metrics pair included — must differ from every other purpose's: a
+ * previous accepted for one purpose that is another purpose's live secret is
+ * a shared secret again, one deploy later. `RATE_LIMIT_SECRET_PREVIOUS` is
+ * not among them: setting it is refused outright below, so it never reaches
+ * the strength or distinctness checks.
  */
 type Env = Record<string, string | undefined>;
 
@@ -35,7 +37,6 @@ const SECRET_OWNERS: Record<string, string> = {
   SOCKET_TICKET_SECRET: "socketTicket",
   SOCKET_TICKET_SECRET_PREVIOUS: "socketTicket",
   RATE_LIMIT_SECRET: "rateLimit",
-  RATE_LIMIT_SECRET_PREVIOUS: "rateLimit",
   METRICS_TOKEN: "metrics",
   METRICS_TOKEN_PREVIOUS: "metrics",
 };
@@ -122,7 +123,7 @@ export function checkBootEnv(
   for (const key of ["DATABASE_URL", "REDIS_URL"]) {
     if (!env[key]) throw new Error(`Missing required secret: ${key}`);
   }
-  if (env.RATE_LIMIT_SECRET_PREVIOUS) {
+  if (present(env, "RATE_LIMIT_SECRET_PREVIOUS")) {
     throw new Error(
       "RATE_LIMIT_SECRET_PREVIOUS has no effect: rate-limit keys are lookups, not verifications, " +
         "so rotating RATE_LIMIT_SECRET resets the counts instead of accepting a previous secret"

@@ -81,7 +81,10 @@ export function registerLegalPages(app: express.Application, docs: URL): void {
     );
     app.get(LEGAL_PAGES[page], (req: Request, res: Response) => {
       const asked = SUPPORTED_LOCALES.find((locale) => locale === req.query.lang);
-      const locale = asked ?? ((req.acceptsLanguages([...SUPPORTED_LOCALES]) || DEFAULT_LOCALE) as Locale);
+      // The default is offered first: a missing or `*` Accept-Language accepts
+      // everything, so list order is the tie-breaker and must name the default.
+      const offered = [DEFAULT_LOCALE, ...SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE)];
+      const locale = asked ?? ((req.acceptsLanguages(offered) || DEFAULT_LOCALE) as Locale);
       res.set({ "Cache-Control": "no-cache", Vary: "Accept-Language" }).type("html").send(byLocale.get(locale));
     });
   }

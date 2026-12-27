@@ -81,6 +81,29 @@ describe("stale-room prune", { skip: hasDatabase() ? false : skipMessage() }, ()
     await server.query("DELETE FROM rooms WHERE id = $1", [live]);
   });
 
+  test("a full batch of rooms live on this instance does not starve the stale rooms behind it", async () => {
+    const live = await server.query<{ id: string }>(
+      `INSERT INTO rooms (code, host_user_id, status, game_mode, max_players, created_at)
+       SELECT 'L' || lpad(g::text, 5, '0'), $3, 'in_progress', 'free_for_all', 4,
+              now() - make_interval(secs => $1)
+       FROM generate_series(1, $2) AS g RETURNING id`,
+      [(maxAgeMs * 3) / 1000, 501, hostId]
+    );
+    const dead = await seedRoom("BEHIND", maxAgeMs * 2);
+    for (const { id } of live) liveGames.set(id, undefined as never);
+    try {
+      assert.equal(await pruneStaleRooms(), 1, "the one dead room behind 501 live ones");
+      assert.equal(await exists("rooms", "id", dead), false);
+      const left = Number(
+        (await server.query("SELECT count(*) AS n FROM rooms WHERE code LIKE 'L%'"))[0]!.n
+      );
+      assert.equal(left, 501, "a live room was pruned");
+    } finally {
+      for (const { id } of live) liveGames.delete(id);
+      await server.query("DELETE FROM rooms WHERE code LIKE 'L%'");
+    }
+  });
+
   test("a backlog past one call's cap is taken a capped call at a time", async () => {
     const backlog = 10_600;
     await server.query(

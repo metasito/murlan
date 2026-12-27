@@ -312,13 +312,12 @@ export function mountAuth(app: Express): void {
   // free one (users_email_verified_lower_uq only constrains a *verified*
   // email), so both cases regenerate the same session, mint the same
   // verification token and answer with the same body. `EmailTakenError` is
-  // deliberately not caught here: on a fully migrated database `createUser`
-  // never raises it (the only unique index left on email is the partial,
+  // deliberately not caught here: `createUser` never raises it on the
+  // baseline schema (the only unique index on email is the partial,
   // verified-only one, and a new account's own row is always unverified), so
-  // seeing it means the deploy step in docs/DEPLOY-RUNBOOK.md that drops the
-  // old unconditional index has not run yet — that must fail loudly (a 500)
-  // rather than degrade into a second, session-less registration outcome
-  // that a client cannot tell apart from success.
+  // seeing it means the database does not hold the baseline — that must fail
+  // loudly (a 500) rather than degrade into a second, session-less
+  // registration outcome that a client cannot tell apart from success.
   on(app, "POST /api/auth/register", shedWhenHashQueueFull, authLimiter, validate(RegisterSchema), refuseTakenUsername, verificationMailLimiter, async (req, res) => {
     const { username, password, email, locale } = req.body;
 

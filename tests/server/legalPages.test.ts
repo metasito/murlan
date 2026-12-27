@@ -114,6 +114,15 @@ test("the head is in the game's language, or else the browser's, round a text th
   assert.equal(words(asked), words(text));
 });
 
+test("no Accept-Language, or only a wildcard or an unsupported language, reads in the default", async () => {
+  for (const headers of [{}, { "Accept-Language": "*" }, { "Accept-Language": "fr" }] as const) {
+    const res = await get(ports.web, LEGAL_PAGES.privacy, headers);
+    assert.match(res.body, /<html lang="en">/, JSON.stringify(headers));
+  }
+  const albanian = await get(ports.web, LEGAL_PAGES.privacy, { "Accept-Language": "sq" });
+  assert.match(albanian.body, /<html lang="sq">/);
+});
+
 test("app.ts sits at the bundle's depth, so its path to docs/ holds in server_dist/ too", () => {
   const build = JSON.parse(readFileSync(path.join(repoRoot, "package.json"), "utf8")).scripts["server:build"] as string;
   const outdir = /--outdir=(\S+)/.exec(build)?.[1];

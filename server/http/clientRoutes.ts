@@ -34,6 +34,12 @@ const PATTERNS = CLIENT_ROUTES.map((route) => {
 
 /** Whether the app has a screen at `pathname`; anything else it answers with its not-found screen. */
 export function isClientRoute(pathname: string): boolean {
-  const decoded = decodeURIComponent(pathname);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    // A malformed %-escape names no screen; it is a 404, not a 500.
+    return false;
+  }
   return PATTERNS.some((pattern) => pattern.test(decoded));
 }

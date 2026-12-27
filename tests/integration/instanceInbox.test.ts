@@ -220,6 +220,26 @@ describe("an instance's inbox", { skip: hasDatabase() ? false : skipMessage() },
     }
   });
 
+  test("a message that is not an object is dropped and the cursor moves past it", async () => {
+    const target = randomUUID();
+    const inbox = openInbox({ id: target });
+    const seen: number[] = [];
+    inbox.on("probe", (m: InstanceMessage) => {
+      seen.push(m.n as number);
+    });
+    try {
+      await opened(target);
+      for (const m of ["null", "42", '"words"', "[1]", "not json"]) {
+        await redis.xAdd(inboxOf(target), "*", { m });
+      }
+      await sender.send(target, { kind: "probe", n: 7 });
+      await eventually(() => seen.length === 1, "the valid message behind the malformed ones");
+      assert.deepEqual(seen, [7]);
+    } finally {
+      await inbox.close();
+    }
+  });
+
   test("a message to an unreachable Redis is refused at once, not queued", async () => {
     const offline = openInbox({ id: randomUUID(), url: viaProxy(redisUrl, proxy) });
     try {

@@ -93,3 +93,48 @@ describe('renaming the signed-in account', () => {
     await unmount();
   });
 });
+
+describe('a profile change that lands after sign-out', () => {
+  it('does not resurrect the signed-out account by rename', async () => {
+    let releaseRename!: (reply: { body: typeof RENAMED }) => void;
+    route('PATCH', '/api/users/me', () => new Promise((resolve) => (releaseRename = resolve)));
+    const { result, unmount } = await signedIn();
+
+    let renaming!: Promise<void>;
+    await act(async () => {
+      renaming = result.current.rename('AnaBesi');
+    });
+    await act(async () => {
+      await result.current.forgetSession();
+    });
+    await act(async () => {
+      releaseRename({ body: RENAMED });
+      await renaming;
+    });
+    expect(result.current.user).toBeNull();
+    expect(await AsyncStorage.getItem(STORAGE_KEY)).toBeNull();
+    await unmount();
+  });
+
+  it('does not resurrect it by add-email either', async () => {
+    const withEmail = { ...SIGNED_IN, email: 'ana@example.test' };
+    let releaseAdd!: (reply: { body: typeof withEmail }) => void;
+    route('POST', '/api/auth/add-email', () => new Promise((resolve) => (releaseAdd = resolve)));
+    const { result, unmount } = await signedIn();
+
+    let adding!: Promise<void>;
+    await act(async () => {
+      adding = result.current.addEmail('ana@example.test');
+    });
+    await act(async () => {
+      await result.current.forgetSession();
+    });
+    await act(async () => {
+      releaseAdd({ body: withEmail });
+      await adding;
+    });
+    expect(result.current.user).toBeNull();
+    expect(await AsyncStorage.getItem(STORAGE_KEY)).toBeNull();
+    await unmount();
+  });
+});
