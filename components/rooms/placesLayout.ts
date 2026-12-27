@@ -4,7 +4,6 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Box } from "../homeCardField.ts";
 import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
-import { roomCloth } from "../parts/roomCloth.ts";
 import { underFrame } from "../parts/underFrame.ts";
 import { roomWindow, stageChrome, type Chrome, type Insets, type Title } from "./stageChrome.ts";
 
@@ -49,8 +48,6 @@ const CARD_TALL = 1.4;
 const ROW = { table: 208, format: 312, formatLeast: 190, action: 200, gap: Spacing.md };
 /** What says no, what asks somebody in and what sets a bot are keys of one height. */
 const KEY_H = 36;
-/** Under the steps of the room, on a wide window where those come lower than the head does. */
-const ON_CLOTH = 12;
 
 function rowOf(x: number, span: number, y: number, h: number, k: number): Pick<PlacesLayout, "table" | "format" | "choices" | "action"> {
   const gap = ROW.gap * k;
@@ -82,7 +79,7 @@ function lying({ landscape, k, kv, at, x, span, back, title, first, last }: Chro
   };
 }
 
-function board({ landscape, k, kv: u, at, x, span, back, title, first, last }: Chrome, cloth: number): PlacesLayout {
+function board({ landscape, k, kv: u, at, x, span, back, title, first, last }: Chrome): PlacesLayout {
   const w = 236 * u;
   const h = 78 * u;
   const under = underFrame(w, CARD_TALL, k);
@@ -93,7 +90,7 @@ function board({ landscape, k, kv: u, at, x, span, back, title, first, last }: C
     k,
     back,
     title,
-    places: { x, y: Math.max(first, Math.min(cloth + ON_CLOTH * u, line - under.keyY - keyH - Spacing.sm)), rowH: 0, span, w, gap: Math.min(52 * u, (span - SEATS * w) / (SEATS - 1)), ...under, keyH },
+    places: { x, y: first, rowH: 0, span, w, gap: Math.min(52 * u, (span - SEATS * w) / (SEATS - 1)), ...under, keyH },
     line: { x, y: line, w: span, h: 40 * u },
     lineK: 1.4 * u,
     ...rowOf(x, span, last - h, h, k),
@@ -126,7 +123,7 @@ const STAGES = { lying, board, upright };
 export function placesLayout(window: { width: number; height: number }, insets: Insets): PlacesLayout {
   const room = roomWindow(window);
   const chrome = stageChrome(room, insets);
-  return STAGES[chrome.stage](chrome, roomCloth(room).y);
+  return STAGES[chrome.stage](chrome);
 }
 
 /** The middle and the upper edge of place `slot` of `count`: in one row, or upright in rows of two; `pairs` parts the first two from the last two. */

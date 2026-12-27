@@ -4,6 +4,7 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { Box } from "../homeCardField.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
+import { roomCloth } from "../parts/roomCloth.ts";
 
 export interface Insets {
   top: number;
@@ -50,6 +51,9 @@ const TITLE_LEAST = 22;
 
 /** What the way back keeps clear of on the lowest windows. */
 const UNDER_HEAD = 8;
+
+/** Under the steps of the room, on a wide window where those come lower than the head does. */
+const ON_CLOTH = 12;
 
 /** The narrowest window that holds a room lying down, and the least height of one standing upright. */
 const NARROWEST = 568;
@@ -98,5 +102,7 @@ export function stageChrome({ width: vw, height: vh }: { width: number; height: 
   }
   const u = Math.min(vw / BOARD.w, vh / BOARD.h);
   const x = Math.max(insets.left, insets.right, 64 * u, (vw - 1052 * u) / 2);
-  return chrome("board", 1.4 * u, u, (vh - BOARD.h * u) / 2, x, { y: 30, back: 62 * u, gap: 20 * u, size: 39 * u, first: 106, last: 764 });
+  const from = (vh - BOARD.h * u) / 2;
+  const cloth = roomCloth({ width: vw, height: vh }).y + ON_CLOTH * u;
+  return chrome("board", 1.4 * u, u, from, x, { y: 30, back: 62 * u, gap: 20 * u, size: 39 * u, first: Math.max(106, (cloth - from) / u), last: 764 });
 }

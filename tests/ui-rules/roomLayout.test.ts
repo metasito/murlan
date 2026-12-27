@@ -58,6 +58,17 @@ test("every room has its choices, its line and its one button in the same places
   }
 });
 
+test("on a wide window what a page or a room holds begins on its cloth, under the steps of the rim", () => {
+  for (const { name, window } of named.filter(({ window }) => window.width > window.height && window.height >= 600)) {
+    const { first, back } = stageChrome(window, window.insets);
+    const cloth = roomCloth(window).y;
+    assert.ok(first >= cloth + 4, `${name}: begins at ${first.toFixed(1)}, the cloth at ${cloth.toFixed(1)}`);
+    assert.ok(first >= back.y + back.h, `${name}: under the title row`);
+    const { create, join } = hubLayout(window, window.insets);
+    for (const { panel } of [create, join]) assert.ok(panel.y >= cloth + 4, `${name}: a panel climbs over the rim`);
+  }
+});
+
 test("two teams stand in pairs, whoever is chosen", () => {
   for (const { name, room } of named.filter(({ room }) => room.landscape)) {
     const at = Array.from({ length: SEATS }, (_, slot) => placeAt(room, slot, SEATS, true).x);
