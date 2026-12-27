@@ -218,6 +218,15 @@ test("a menu and its dialog are drawn larger on a desktop, and a drag still foll
 
   await tapPoint(page, 8, HD.height / 2);
   await expect(slider, "a press beside the dialog did not close it").toBeHidden();
+
+  // On a phone what scrolls covers the margin beside the page.
+  await page.setViewportSize({ width: 852, height: 393 });
+  await settled(page, SETTLE_CEILING_MS);
+  await page.getByRole("button", { name: "Impostazioni" }).click();
+  await expect(slider).toBeVisible();
+  await settled(page, SETTLE_CEILING_MS);
+  await tapPoint(page, 30, 393 / 2);
+  await expect(slider, "a press beside the page did not close it").toBeHidden();
 });
 
 sweep("the rules, the lesson, the settings and the rooms", [GUIDE_PLACES, [...ROOM_PLACES, ...SIGNED_OUT_PLACES]]);

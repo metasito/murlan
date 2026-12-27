@@ -18,7 +18,7 @@ const INPUT = { least: 84, most: 260 };
 const SEND_W = 150;
 
 /** A page in the settings' own place rather than a Modal of its own: the settings are already a Modal, and a second one over it is unreliable on iOS. */
-export function BugForm({ text, onText, onSent, onBack }: { text: string; onText: (text: string) => void; onSent: () => void; onBack: () => void }) {
+export function BugForm({ text, onText, onSent, onBack, onBeside }: { text: string; onText: (text: string) => void; onSent: () => void; onBack: () => void; onBeside: () => void }) {
   const { t, locale } = useTranslation();
   const { showNotification, notifyError } = useNotification();
   const [sending, setSending] = useState(false);
@@ -52,7 +52,7 @@ export function BugForm({ text, onText, onSent, onBack }: { text: string; onText
   }
 
   return (
-    <MenuFrame open fades={false} header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
+    <MenuFrame open fades={false} onBeside={onBeside} header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
       <TextInput
         value={text}
         onChangeText={onText}

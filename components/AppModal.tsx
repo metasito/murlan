@@ -4,10 +4,11 @@
 // iOS, so one opened in landscape rotates the whole app and leaves the screen
 // underneath laid out for the old size — every tap then lands on nothing.
 import React, { useEffect, useState } from "react";
-import { Modal, StyleSheet, View } from "react-native";
+import { Modal, StyleSheet } from "react-native";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { InPageModal } from "@/components/pageLayer";
+import { PressBeside } from "@/components/PressBeside";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { a11yHidden } from "@/lib/a11y";
 import { OrientationProvider, WindowZoom } from "@/lib/device/orientation";
@@ -44,7 +45,7 @@ export function AppModal({
   onDismiss?: () => void;
   /**
    * A press outside the dialog's card. Every full-size view between this and the card is
-   * `pointerEvents="box-none"`, or it takes the press. Omitted: only the card's own controls close it.
+   * `pointerEvents="box-none"`, or it takes the press; a page passes it on as its frame's `onBeside`. Omitted: only the card's own controls close it.
    */
   onBackdropPress?: () => void;
   accessibilityLabel: string;
@@ -92,19 +93,7 @@ export function AppModal({
         <TakesFocus open={visible} />
         {!page && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ground, fades && dark]} {...a11yHidden()} />}
         <Animated.View pointerEvents={leaving ? "none" : "box-none"} style={[styles.fill, fades && held]} {...a11yHidden(leaving)}>
-        {/* A responder rather than a Pressable: react-native-web gives a Pressable a tab index, and
-            its modal focuses the first element that takes focus, which would be this hidden one. */}
-        {onBackdropPress && (
-          <View
-            testID="modal-backdrop"
-            style={StyleSheet.absoluteFill}
-            onStartShouldSetResponder={() => true}
-            // react-native-web offers the press up to any scroll of the page under it, a layout shift's included.
-            onResponderTerminationRequest={() => false}
-            onResponderRelease={onBackdropPress}
-            {...a11yHidden()}
-          />
-        )}
+        {onBackdropPress && <PressBeside testID="modal-backdrop" onPress={onBackdropPress} />}
         <InPageModal.Provider value={page}>
           <WindowZoom page>{children}</WindowZoom>
         </InPageModal.Provider>
