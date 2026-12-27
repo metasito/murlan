@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,6 +23,9 @@ import { teamForSeat } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
 import { Motion } from "@/lib/theme";
 import { boxStyle } from "@/components/boxStyle";
+
+/** The second of two quick taps on the key that starts lands on the one that has taken its place: for this long it calls nothing off. */
+const DOUBLE_TAP_MS = 350;
 
 /**
  * Looking for a match, inside the globe: its suits have come apart and each is a place at the table. While players are
@@ -69,6 +72,13 @@ export function QuickRoom({
   const appears = reduceMotion ? undefined : FadeIn.duration(Motion.duration.shift);
   const goes = reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap);
   const { choices, line, lineK, k } = layout;
+  const began = useRef(-Infinity);
+  useEffect(() => {
+    if (searching) began.current = performance.now();
+  }, [searching]);
+  const cancel = () => {
+    if (performance.now() - began.current >= DOUBLE_TAP_MS) (onCancel ?? onBack)();
+  };
   return (
     <RoomStage
       mode="online"
@@ -79,7 +89,7 @@ export function QuickRoom({
       was={was}
       action={
         searching
-          ? { text: t("common.cancel"), tone: "red", onPress: onCancel ?? onBack }
+          ? { text: t("common.cancel"), tone: "red", onPress: cancel }
           : { text: t(refused || link?.silent ? "common.retry" : "quickmatch.start"), label: refused || link?.silent ? undefined : `${t("quickmatch.start")}. ${t("quickmatch.modeCardA11yLabel", { mode: t(label), description: t(desc) })}`, feedback: "medium", onPress: onSearch }
       }
       onBack={onBack}
