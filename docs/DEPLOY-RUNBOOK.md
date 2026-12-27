@@ -1,11 +1,7 @@
 # Deploy runbook
 
-> **Host status:** Replit is no longer the host, and the next one is undecided
-> (`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107). This file keeps only what holds on
-> any host — the database procedure, the env contract, the app-store build numbers and what a
-> native build needs. Every step that depended on Replit specifically (the shell, the Deploy
-> button, the Scheduled Deployment, redeploying a previous build) is cut to a stub below, to be
-> rewritten once #1107 lands.
+> **Host status:** undecided (`docs/adr/0006-the-host-is-no-longer-replit.md`, #1107).
+> This file keeps only what holds on any host; host-specific steps are a stub below.
 
 ## Before a destructive schema change
 
@@ -20,16 +16,12 @@ choice you did not intend:
 npm run db:backup
 ```
 
-`scripts/backup-db.mjs` shells out to `pg_dump` and refuses non-zero if it is missing, if the
-dump fails, or if it exits 0 having written an empty file — the last being the one a runbook
-step would otherwise trust. It writes a timestamped file under `backups/`, which is gitignored
-because a dump holds every account; pass a path to put it elsewhere.
+`scripts/backup-db.mjs` refuses non-zero if `pg_dump` is missing, the dump fails, or it
+exits 0 having written an empty file. Timestamped file under `backups/` (gitignored — a
+dump holds every account); pass a path to put it elsewhere.
 
-2 — Check for case-colliding usernames. `shared/schema.ts` declares
-`users_username_lower_uq`, a unique index on `lower(username)`, and it is not in
-`schemaDdl.ts`'s `DEDUPE_ON_BOOT` set — so unlike a handful of other indexes, boot does *not*
-delete the colliding rows for you, and `CREATE UNIQUE INDEX` throws, refusing to start, if two
-existing rows collide under it:
+2 — Check for case-colliding usernames (`users_username_lower_uq` on `lower(username)`).
+Boot deletes nothing to make a unique index fit, so a collision refuses to start:
 
 ```bash
 psql "$DATABASE_URL" -c \
@@ -38,20 +30,18 @@ psql "$DATABASE_URL" -c \
 
 Expected: `(0 rows)`. If not, delete the offending duplicate before continuing.
 
-3 — Run the push, and **read what it proposes before answering**. `drizzle-kit push` has no
-migration files — `shared/schema.ts` is the source of truth, and for every column or index it
-can't match up it asks whether the new name is a **rename** of the old one or a brand-new one.
-Answer from what the change actually is:
+3 — Run the push, and **read what it proposes before answering**. No migration files —
+`shared/schema.ts` is the source of truth, and for every column or index it can't match
+it asks whether the new name is a **rename** or brand-new. Answer from what the change is:
 
 ```bash
 npm run db:push
 ```
 
-Answering "create" where the intent was a rename discards the old column's data and leaves a
-dead column behind; answering "rename" where the intent was a genuinely new object carries
-old data onto it. If a push conflicts with existing rows (for example a new unique index over
-data that already contains duplicates), the intended recovery is the reset command in the README's Database section (`ALLOW_DESTRUCTIVE=1 node scripts/reset-db.mjs --yes && npm run db:push`), not a
-hand-written migration.
+Answering "create" for a rename discards the old column's data; "rename" for a new object
+carries old data onto it. If a push conflicts with existing rows, the recovery is the
+README's reset (`ALLOW_DESTRUCTIVE=1 node scripts/reset-db.mjs --yes && npm run db:push`),
+not a hand-written migration.
 
 4 — Verify the change landed and that a second push is a no-op:
 
@@ -59,12 +49,10 @@ hand-written migration.
 npm run db:push
 ```
 
-Expected: `db:push` reports no changes detected — that is the idempotence proof, not just a
-formality.
+Expected: no changes detected — the idempotence proof.
 
-5 — Prove the built server boots against the migrated database before it serves traffic.
-**Poll, do not sleep** — a fixed sleep races `ensureSchema()` applying its own statements on
-top of the push, and a `curl` that runs too early reads as a false failure:
+5 — Prove the built server boots against the migrated database. **Poll, do not sleep** —
+a fixed sleep races `ensureSchema()` and reads as a false failure:
 
 ```bash
 npm run expo:web:build && npm run server:build
@@ -74,21 +62,150 @@ cat /tmp/boot.log
 kill %1
 ```
 
-Expected: `{"status":"ok","db":"connected","redis":"connected", ...}` from `/health`
-(`server/http/health.ts`), and the boot log shows no thrown error. `/health` answers 200 once the
-server has booted whether or not Postgres answers it, so read `db` in the body, not the status.
+Expected: `{"status":"ok","db":"connected","redis":"connected", ...}` and no thrown error
+in the boot log. `/health` answers 200 once booted whether or not Postgres answers, so
+read `db` in the body, not the status.
+
+## Schema baseline
+
+One baseline, no schema history (ADR-0028): `shared/schema.ts` as it stands is the schema,
+and `server/store/schemaDdl.ts` applies at boot whatever the catalog shows missing —
+enums, sequences, tables, columns, indexes — under an advisory lock, additive and
+idempotent. A complete database runs no DDL. A schema change is one commit to
+`shared/schema.ts`; the next boot (or migrator step) applies the additive part.
+
+Boot never drops, deletes, retypes or renames anything, and it cannot tell a same-named object
+with a different definition from the baseline's. Destructive change — a rename, a drop, a
+retype — is `npm run db:push` under § Before a destructive schema change, after a backup.
+Before the first change that cannot be expressed additively against live data, versioned
+migration files replace this scheme (ADR-0028 decision 4); that change does not land on boot
+DDL.
+
+## Changing schema or protocol once players exist
+
+Pre-launch there is nothing to be compatible with: reshape freely, one baseline, no
+compat columns, fields or version windows. From the first real player, every change is
+expand–contract, in separate deploys, so old and new code both work at each step:
+
+1. **Expand** — add the new column/field/table, nullable or defaulted, additive only
+   (boot DDL can apply it). Readers tolerate its absence; writers dual-write if the old
+   shape is still read. Never rename, retype or drop in this step.
+2. **Migrate** — backfill in batches, switch reads to the new shape, prove it
+   (counts/checksums, the old shape unread in logs/metrics).
+3. **Contract** — only after no running code or supported client touches the old
+   shape: drop it via § Before a destructive schema change. A column kept "just in
+   case" past this point is debt with a date, not safety.
+
+The same shape on the wire and in stored documents:
+
+- **Additive first.** New protocol/HTTP fields are optional to senders and ignored by
+  old readers (the loose-object readers in `shared/protocol.ts`); a field becomes
+  required only once every supported client sends it. Removing or remeaning a field
+  is a breaking change, never a quiet edit.
+- **Version fields gate, they do not translate.** `PROTOCOL_VERSION` bumps on any wire
+  change; `MIN_PROTOCOL_VERSION` rises only to turn away bundles a change actually
+  breaks, and the handshake refuses them with `CLIENT_OUTDATED` so the player updates
+  instead of desyncing. Stored documents carry their own stamp
+  (`GAME_SCHEMA_VERSION`): a row at another version is refused whole, a newer one
+  kept for the revision that wrote it — no reader ever guesses an old shape into the
+  new one.
+- **Negotiate at the edge, once.** The handshake's protocol version (and a client's
+  app version on HTTP) is where capability is settled; handlers then speak one shape,
+  not per-client branches scattered through game logic.
+- **Impactless clients.** A server deploy must not strand a supported bundle: ship
+  server tolerance before the client that needs it, keep `MIN_PROTOCOL_VERSION`
+  behind until store rollout proves the old bundle is gone, and prefer a refused,
+  update-prompting handshake over a half-working table.
+
+## Pre-create a big index
+
+Boot DDL runs inside one budget (`MURLAN_SCHEMA_DDL_TIMEOUT_MS`, five minutes default);
+an index build over a table that has outgrown it fails the deploy — by design. Before
+deploying a release adding an index on a large table, create it by hand under exactly
+the name and definition `shared/schema.ts` declares, as the migrator (§ Database roles):
+
+```bash
+psql "$MIGRATOR_DATABASE_URL" -v ON_ERROR_STOP=1 -c \
+  'CREATE INDEX CONCURRENTLY IF NOT EXISTS "<index_name>" ON "<table>" ("<column>");'
+psql "$MIGRATOR_DATABASE_URL" -c \
+  "SELECT indexrelid::regclass, indisvalid FROM pg_index WHERE indexrelid = '<index_name>'::regclass;"
+```
+
+Expected: `indisvalid` is `t`; boot then builds nothing. An interrupted build leaving it
+false makes the next boot refuse by name: drop it as the migrator
+(`DROP INDEX CONCURRENTLY IF EXISTS "<index_name>"`) and boot recreates it. Raising
+`MURLAN_SCHEMA_DDL_TIMEOUT_MS` for one deploy is the alternative — a deploy-time setting,
+not a new default.
+
+## Database roles
+
+Two roles, least privilege (ADR-0028): `murlan_migrator` owns the schema and alone runs
+DDL; `murlan_runtime` holds DML, sequence usage and function execute in `public`.
+Nothing in `public` is PUBLIC-usable, and re-running the script normalises privileges
+back to that set. Advisory locks need no grant (`pg_catalog`, PUBLIC-executable; table
+ownership depends on it); predecessor termination works because every runtime session
+is the same role.
+
+Provision in this order; the order is part of the guarantee, not a preference:
+
+1 — Run the script as the database owner, naming the database you mean to change. It is one
+transaction and idempotent, and refuses a database nobody named (or a maintenance database):
+
+```bash
+psql "$OWNER_DATABASE_URL" -v ON_ERROR_STOP=1 \
+  -c "SELECT set_config('murlan.expected_database', '<database name>', false)" \
+  -f deploy/db-roles.sql
+```
+
+2 — Set each role's password from the secret store, then grant LOGIN. The script creates
+them `NOLOGIN` with no passwords: a LOGIN role with no password can still authenticate
+wherever pg_hba trusts the connection, so LOGIN comes after the password, one per role:
+
+```bash
+psql "$OWNER_DATABASE_URL" -c '\password murlan_migrator' -c 'ALTER ROLE murlan_migrator LOGIN;'
+psql "$OWNER_DATABASE_URL" -c '\password murlan_runtime' -c 'ALTER ROLE murlan_runtime LOGIN;'
+```
+
+3 — Apply the schema as the migrator, before the new code serves (below), and only then
+point the server's `DATABASE_URL` at the runtime role.
+
+Re-run the script after any manual DDL done as another role, so its objects get the same
+ownership and grants. A re-run never touches an existing role's LOGIN or password.
+
+Deploying a release whose baseline the database does not yet hold is a migrator step,
+before the new code serves:
+
+```bash
+MIGRATOR_DATABASE_URL=... node scripts/migrateSchema.ts
+```
+
+It refuses without that credential rather than falling back to `DATABASE_URL`, which is
+then the runtime role's: a boot on a complete baseline runs no DDL, and a release
+deployed without the migrator step fails at boot naming the missing privilege. Until a
+host's pipeline has that step, `DATABASE_URL` must remain a credential that can apply DDL.
+
+Prove the split with probes that change nothing. Expected `f|f|t`, then a lock taken
+and released:
+
+```bash
+psql "$OWNER_DATABASE_URL" -Atc "
+  SELECT has_schema_privilege('murlan_runtime', 'public', 'CREATE'),
+         has_table_privilege('murlan_runtime', 'public.users', 'TRUNCATE'),
+         has_table_privilege('murlan_runtime', 'public.users', 'INSERT');"
+psql "$RUNTIME_DATABASE_URL" -Atc \
+  "SELECT pg_try_advisory_lock(1, 1), pg_advisory_unlock(1, 1), count(*) FROM public.users;"
+```
 
 ## Moving Postgres to a new major
 
-The major is `deploy/runtime.json`'s `postgres`; every image pin, CI's client and this machine's
-`pg_dump` follow it. A dump loads into the same major or a newer one, never an older one, and
-`pg_dump` refuses a server newer than itself, so the client moves first.
+The major is `deploy/runtime.json`'s `postgres`; every pin and client follows it. A dump
+loads into the same or a newer major, never older, and `pg_dump` refuses a server newer
+than itself, so the client moves first.
 
-1 — Move the pins in one pull request: `postgres` and `postgresImage` in `deploy/runtime.json`,
-`IMAGE` in `scripts/dev-stack.mjs`, and the service image in `soak.yml` and `mutation.yml`. `ci.yml`
-reads its image and its client from the manifest. `postgresImage.test.ts` fails until all of them
-agree, and CI runs the integration suites on the new major. Read the new release's incompatibilities
-first.
+1 — Move the pins in one PR: `postgres`/`postgresImage` in `deploy/runtime.json`, `IMAGE`
+in `scripts/dev-stack.mjs`, the service image in `soak.yml`/`mutation.yml` (`ci.yml`
+reads the manifest). `postgresImage.test.ts` fails until they agree. Read the new
+release's incompatibilities first.
 
 2 — Rehearse, days before, against a copy:
 
@@ -98,12 +215,12 @@ DATABASE_URL="$OLD_DATABASE_URL" npm run db:backup
 psql --single-transaction -v ON_ERROR_STOP=1 -f backups/murlan-<timestamp>.sql "$NEW_DATABASE_URL"
 ```
 
-Then boot the built server against the copy as § Before a destructive schema change step 5 does,
-with `DATABASE_URL="$NEW_DATABASE_URL"`: `ensureSchema()` must find nothing to change and `/health`
-must say `"db":"connected"`. Time the dump and the restore: together they are the maintenance window.
+Then boot the built server against the copy (step 5 above, `DATABASE_URL="$NEW_DATABASE_URL"`):
+`ensureSchema()` must find nothing to change, `/health` must say `"db":"connected"`. Time
+dump + restore: together they are the maintenance window.
 
-3 — Check that `session` came across. The dump is the whole database, so it carries the table; it is
-absent from `shared/schema.ts`, so a dump built from a list of tables would not:
+3 — Check `session` came across (absent from `shared/schema.ts`, so a table-list dump
+would miss it):
 
 ```bash
 psql "$NEW_DATABASE_URL" -c "SELECT count(*) FROM session;"
@@ -120,52 +237,23 @@ Take the final dump, restore it into a **new, empty** database of the new major,
 `SELECT version()`, a login with an account that existed before, one replay, and
 `pg_connection_headroom` at 0 or above on `/metrics`. Then start the rest.
 
-6 — Keep the old database running, untouched, until the new one has served a full day. Rolling back is
-stopping every instance and pointing `DATABASE_URL` back at it: whatever was written since the move
-is lost, and no dump of the new major will load into it. A server whose code needs the new major
-(below) goes back to its previous build in the same step.
+6 — Keep the old database untouched until the new one has served a full day. Rolling
+back is pointing `DATABASE_URL` back at it: writes since the move are lost, and no
+new-major dump loads into it. Code needing the new major reverts in the same step.
 
-**In place, with `pg_upgrade`** — a host's own upgrade button, or a server we run. Postgres 18 and
-later create clusters with data checksums on, and `pg_upgrade` refuses two clusters that disagree:
-when `SHOW data_checksums` on the old one says `off`, create the new one with
-`initdb --no-data-checksums`, or turn them on first with `pg_checksums --enable` while the old one is
-stopped. There is no old database left to go back to, so take and rehearse the dump all the same.
+**In place, with `pg_upgrade`** — Postgres 18+ clusters default to data checksums on,
+and `pg_upgrade` refuses clusters that disagree: if `SHOW data_checksums` says `off`,
+create the new one with `initdb --no-data-checksums`, or enable first with
+`pg_checksums --enable` while stopped. No old database remains: rehearse the dump anyway.
 
 **What needs 19:** the app and admin pools connect with `transaction_timeout`
 (`server/store/pool.ts`), which Postgres 16 and older refuse at connect. The server does not boot
 against them.
 
-## A database from before uuid ids
-
-Every id is a native `uuid`. A database created while ids were `varchar`, and any dump of one, holds
-the old column types, and `ensureSchema()` refuses to start on it: it names the first such column.
-In development nothing is worth keeping: `node scripts/dev-stack.mjs down`, then `up`.
-
-To keep the rows, move the data and not the schema. The ids are already uuids in text, so they load
-as they are. Stop every instance first.
-
-1. Create an empty database and start one instance of the new build against it, so `ensureSchema()`
-   makes the tables. Stop it once `/health` says `"db":"connected"`.
-2. Copy the rows:
-
-```bash
-pg_dump --data-only --no-owner --file=data.sql "$OLD_DATABASE_URL"
-psql --single-transaction -v ON_ERROR_STOP=1 -f data.sql "$NEW_DATABASE_URL"
-psql "$NEW_DATABASE_URL" -c "ANALYZE;"
-```
-
-3. Compare `SELECT count(*) FROM users;` on both, then point `DATABASE_URL` at the new one.
-
-Keep the old database untouched until the new one has proved itself: going back means the old build and
-the old `DATABASE_URL` together, and loses what was played since.
-
-`data.sql` holds every account: delete it afterwards. A backup taken before the change is restored the
-same way: into a scratch database first, then these steps from there.
-
 ## Bloat
 
-Every move rewrites its table's `active_games` row, so dead rows are normal and autovacuum clears
-them. Look when the table is large for the few live rows it holds:
+Every move rewrites its `active_games` row; dead rows are normal and autovacuum clears
+them. Look when the table is large for its live rows:
 
 ```bash
 psql "$DATABASE_URL" -c "SELECT relname, n_live_tup, n_dead_tup, last_autovacuum,
@@ -186,10 +274,8 @@ replication slot (`max_repack_replication_slots`) and `wal_level` at `replica` o
 
 ## Rolling back
 
-**The database** — a change applied by `npm run db:push` is *not* undone by reverting the
-code. A reverted server expects the old shape and will not find it, because the code that
-wrote the new one has been rolled back but the schema it left behind has not. Restore the
-pre-change dump instead:
+**The database** — `db:push` is *not* undone by reverting code; a reverted server
+expects the old shape. Restore the pre-change dump:
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction \
@@ -198,27 +284,52 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction \
 
 One transaction, so a dump that fails partway exits non-zero and leaves the database as it was.
 
-Restoring the dump undoes every write since it was taken, not just the schema change — any
-game played, account created, or match finished in that window is gone with it. That is the
-trade the dump exists to make available, not one to reach for by default.
+Restoring undoes every write since the dump, not just the schema change — the trade it
+exists to make available, not one to reach for by default.
 
 **The code** — host-specific; § Host-specific steps. A build older than the argon2id password hash
 rejects every password a login has already upgraded, so a rollback past it locks those accounts out
 until they reset.
 
+**Rolling back past an envelope version bump: drain first.** Only the current
+`GAME_SCHEMA_VERSION` (`shared/persistedEnvelope.ts`) is restored. An older build refuses
+newer rows and leaves them untouched: not lost, but frozen — unreachable, pending results
+unsettled. So drain first: stop new tables on the newer build, let its live tables finish
+under it (a row stays at its version until the table ends), and confirm none remain above
+the rollback build's version, substituting it for `<version>`:
+
+```bash
+psql "$DATABASE_URL" -Atc "SELECT count(*) FROM active_games WHERE CASE
+  WHEN game_state->>'schemaVersion' ~ '^[0-9]+$'
+  THEN (game_state->>'schemaVersion')::int > <version> ELSE false END;"
+```
+
+Expected: `0`. Rows remaining stay frozen until a build reading their version serves
+again — but a settled row untouched over 24 hours is swept
+(`ABANDONED_GAME_MAX_AGE_MS`), while one holding pending results is kept.
+
 ## Secrets
 
 The server refuses to boot without these (`server/http/bootEnv.ts`):
 
-- `DATABASE_URL` — in production it must carry an `sslmode` (`?sslmode=require`;
-  `sslmode=disable` is an explicit opt-out). The major is `deploy/runtime.json`'s `postgres`
-- `REDIS_URL` — Valkey 9.1 or newer with `maxmemory-policy noeviction` (`deploy/runtime.json`'s
-  `keyValue`); `rediss://` for TLS. A host-supplied ACL user must be allowed `DELIFEQ`, `SET … IFEQ`,
-  `XADD`, `INFO` and `EVALSHA`. After provisioning, record the store's `INFO server` and check
-  its `maxmemory_policy` (`INFO memory`) reads `noeviction`: an evicting store drops table owners
-  and inboxes without a sound. The server checks both at every connect and logs an error and
-  counts `store_misconfigured_total` on a mismatch, but still starts
-- `SESSION_SECRET` — also used to sign socket auth tickets
+- `DATABASE_URL` — production: exactly one `sslmode`, at `verify-full`. A lesser mode
+  (incl. `disable`) boots only with `DATABASE_ALLOW_PLAINTEXT_PRIVATE_NETWORK=1` on a
+  private network, logged at boot; a host URL with no `sslmode` needs `?sslmode=disable`
+  added before the flag means anything. Major: `deploy/runtime.json`'s `postgres`
+- `REDIS_URL` — Valkey 9.1+ with `maxmemory-policy noeviction` (`deploy/runtime.json`);
+  production `rediss://`, or `redis://` only with
+  `REDIS_ALLOW_PLAINTEXT_PRIVATE_NETWORK=1` on a private network (logged). An ACL user
+  needs `DELIFEQ`, `SET … IFEQ`, `XADD`, `INFO`, `EVALSHA`. After provisioning check
+  `INFO memory` reads `noeviction` — an evicting store drops owners/inboxes silently.
+  The server checks at every connect, logs and counts `store_misconfigured_total` on a
+  mismatch, but still starts
+- `SESSION_COOKIE_SECRET`, `SOCKET_TICKET_SECRET`, `RATE_LIMIT_SECRET` — one per purpose,
+  ≥32 bytes in production, every named secret distinct from every other purpose's
+  (previous and metrics pair included). Set-but-empty refuses in every environment.
+  Rotate by deploying the new value with the old as `<name>_PREVIOUS` (verification
+  only), waiting out the longest credential it signed (30 days session, 60 s ticket),
+  then dropping it. `RATE_LIMIT_SECRET` has no previous — rotating resets counts.
+  `METRICS_TOKEN_PREVIOUS` is the same window for `/metrics`.
 - `PUBLIC_HOST` — production only: the bare hostname the app is served from. Browsers on
   `https://$PUBLIC_HOST` and on each origin in the optional comma-separated `ALLOWED_ORIGINS`
   may call the API
@@ -227,44 +338,47 @@ The server refuses to boot without these (`server/http/bootEnv.ts`):
 
 `PORT` is read when the host assigns one and defaults to 5000; never hardcode it.
 
-Missing either of these does not stop the server from booting — `server/http/mail.ts` logs a
-warning and skips the send, so signup and email verification still complete without them:
+`MURLAN_MAX_CLUSTER_MESSAGES_PER_SECOND` moves the cluster peak within 10–1,000 (boot
+refuses outside). Resize the store before raising it (§ Key-value store memory).
+
+`MURLAN_ARGON2_MAX_WAITING` moves how many password derivations may wait (two run at
+once; default 16, range 0–1,024, boot refuses else). Past the bound, auth sheds at once
+with 429 + `Retry-After`, spending no rate-limit budget. Raising it is the rollback if
+real logins shed (`argon2_shed_total`); each waiter holds its request open.
+
+Missing either only logs a warning and skips the send (`server/http/mail.ts`):
 
 - `RESEND_API_KEY` — Resend API key for `server/http/mail.ts`
 - `MAIL_FROM_ADDRESS` — the verified "from" address Resend sends as
 
-These prove the app owns the host's `/join/<CODE>` links (`server/http/appLinks.ts`, #1089).
-Neither is needed to boot; while one is unset its file answers 404 and that platform's links open
-the web app instead:
+These prove the app owns `/join/<CODE>` links (`server/http/appLinks.ts`). Unset, its
+file answers 404 and that platform's links open the web app:
 
 - `APPLE_TEAM_ID` — the Apple developer team id; with it,
   `/.well-known/apple-app-site-association` names `<APPLE_TEAM_ID>.<app.json ios.bundleIdentifier>`
 - `ANDROID_CERT_SHA256` — the SHA-256 fingerprint of the Android signing certificate, colon-separated
   hex; with it, `/.well-known/assetlinks.json` names it for `app.json`'s `android.package`
 
-The runtime shape any host must provide is `deploy/runtime.json`: the Node and Postgres
-majors, the image CI and dev run that Postgres from, the number of proxy hops in front of the app (`trustProxySetting()` in
-`server/http/cors.ts`), the SIGTERM grace period, and the Postgres connection budget per
-instance. `tests/server/deployRuntime.test.ts` pins the code against this file.
+The runtime shape any host must provide is `deploy/runtime.json` (Node/Postgres majors,
+image, proxy hops, SIGTERM grace, connections per instance);
+`tests/server/deployRuntime.test.ts` pins the code against it.
 
 ## What holds on any host
 
-- **The `session` table.** `connect-pg-simple` runs with `createTableIfMissing: false`, so
-  `server/store/schemaDdl.ts` creates it at boot instead — nothing else can, because
-  `drizzle.config.ts` excludes it from `db:push`. Without that exclusion, a push that adds
-  any new table asks whether the new one is a *rename* of `session`, and answering yes
-  renames it and logs out every account. Clearing its rows is fine (`scripts/reset-db.mjs`
-  does exactly that); dropping it under a running server breaks every login until restart.
-- **`app.set("trust proxy", …)`** in `server/app.ts`, sized by `deploy/runtime.json`'s
-  `proxyHops`. Any host that terminates TLS in front of the app needs this — without it
-  Express never considers the connection secure, `Set-Cookie` is silently dropped in
-  production, and `express-rate-limit` collapses every client into one bucket.
+- **The `session` table.** `createTableIfMissing: false`; `schemaDdl.ts` creates it at
+  boot, and `drizzle.config.ts` excludes it from `db:push` — otherwise a push adding a
+  table asks if it is a *rename* of `session`, and yes logs out every account. Clearing
+  rows is fine; dropping it under a running server breaks logins until restart. The
+  retention sweep prunes expired rows (batched, leader-locked, `sessions_pruned_total`);
+  the store's own prune timer stays off.
+- **`app.set("trust proxy", …)`**, sized by `proxyHops`. Without it behind a TLS
+  terminator, Express never sees the connection as secure: `Set-Cookie` is dropped and
+  rate limiting collapses every client into one bucket.
 - **Build steps needing native compilation.** Native binaries are built in EAS Cloud
   (`eas.json`) regardless of where the backend runs — the two are independent.
 
-Express serves the API and, when `dist/` exists, the exported Expo web build as an SPA.
-With no web build present `/` answers a plain-text 503 saying the web build is missing. Both
-paths are in `configureWebBuild()`.
+Express serves the API and, when `dist/` exists, the web build as an SPA; without one
+`/` answers 503 (`configureWebBuild()`).
 
 `ALLOW_RESET=1 node scripts/reset-password.mjs <username>` sets a new random password on one
 account and prints it once. Run it from a checkout, not from the bundle: it loads
@@ -282,20 +396,17 @@ the bundle, or the server refuses to start.
 
 ## The container
 
-`Dockerfile` is the whole deploy for a host that runs containers, and names none: `docker build -t
-murlan .` builds the web app and the server on `deploy/runtime.json`'s Node, and the image holds only
-what `scripts/assemble-server.mjs` puts together: both builds, the legal pages, the assets and the
-server's own packages at the lockfile's versions. It runs as the unprivileged `node` user with the
-§ Secrets environment, and listens on `PORT`. Two things stay the host's to set:
+`Dockerfile` is the whole container deploy, naming no host: `docker build -t murlan .`
+builds web + server on the manifest's Node; the image holds only what
+`scripts/assemble-server.mjs` assembles, runs as `node`, listens on `PORT`. The host sets:
 
 - **The SIGTERM grace**, `deploy/runtime.json`'s `sigtermGraceMs`: Docker's own default is 10 s, too
   short for the table hand-off (`docker run --stop-timeout 12`).
 - **The probes** (§ Health and metrics): the image's `HEALTHCHECK` asks `/health/live` only.
 
-`scripts/assemble-server.mjs <dir>` makes the same directory for a host that takes files instead of
-an image. Neither holds a git checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the
-image with the commit. A host that installs for itself can run `npm ci --omit=dev`, which brings the
-Expo app's packages too, about 1.6 GB.
+`scripts/assemble-server.mjs <dir>` makes the same directory for a file host. Neither
+holds a checkout, so `/api/admin/version`'s `commit` reads `unknown`: tag the image with
+the commit. `npm ci --omit=dev` also brings the Expo packages, about 1.6 GB.
 
 ## Store listings
 
@@ -307,38 +418,41 @@ Expo app's packages too, about 1.6 GB.
 
 ## Key-value store memory
 
-Size the plan's `maxmemory` to the streams at their cap, with `maxmemory-policy noeviction`: a
-full store then refuses writes (degraded mode) instead of dropping an owner or an inbox unseen.
+Size `maxmemory` to the streams at their cap, `noeviction`: a full store refuses writes
+instead of dropping an owner or inbox unseen. Every stream trims to `streamMaxLen()` =
+peak × `CLUSTER_GAP_SECONDS`, by count never age, so the cap is what the plan pays for.
+Measured (Valkey 9.1.3, two-instance soak): a 120,000-entry stream holds **208.4 MiB**,
+about 1,821 B an entry.
 
-Every stream is trimmed to `streamMaxLen()` = `maxClusterMessagesPerSecond` × `CLUSTER_GAP_SECONDS`
-= 1,000 × 120 = 120,000 entries (`server/store/redis.ts`), and keeps that many for as long as it
-lives, however slowly they came. Measured on Valkey 9.1.3 with real inbox entries from a
-two-instance soak (`docs/research/2026-11-02-latest-stable/valkey/RESULTS.md`): one stream at its
-cap holds **208.4 MiB** (`used_memory`), about 1,820 B an entry.
+**Launch sizing (owner, 2026-12-27):** peak defaults to `deploy/runtime.json`'s
+**200/s** — a stream's cap is 24,000 entries, about 42 MiB.
+`MURLAN_MAX_CLUSTER_MESSAGES_PER_SECOND` moves it within 10–1,000.
 
 ```
-maxmemory >= (instances + 2) x 210 MiB + 64 MiB
+maxmemory >= (instances + 2) x peak x 120 x 1,821 B + 64 MiB
 ```
 
 - `instances`: one inbox per running instance.
 - `+ 1`: the adapter's room stream. The soak wrote nothing to it (delivery is addressed), but any
   broadcast through the adapter lands there; it is sized as full.
 - `+ 1`: a rolling deploy. A retired instance's inbox outlives it by up to `CLUSTER_GAP_SECONDS`
-  while its replacement's fills; at the design peak that window carries at most one cap's worth.
+  while its replacement's fills; at the peak that window carries at most one cap's worth.
 - `64 MiB`: presence, table owners and limit counters (small keys, each with a TTL), and client
   output buffers (a 100-entry `XREAD` of state deliveries is about 330 KB a reader).
 
-At the design peak with two instances that is 4 × 210 + 64 = 904 MiB: set `maxmemory` to
-**1 GiB**. The plan's RAM must sit above `maxmemory` by the allocator's fragmentation
-(`mem_fragmentation_ratio` in `INFO memory`); take a plan of at least 1.25 GiB. Add 210 MiB of
-`maxmemory` per further instance.
+Launch shape (two instances, 200/s): about **231 MiB** — a 1 GB tier is ample. Set
+`maxmemory` to usable memory, plan RAM above it by fragmentation
+(`mem_fragmentation_ratio`). `tests/server/clusterPeak.test.ts` pins the budget.
+
+**Raising the peak: resize first, then raise.** At 1,000/s, two instances need ~897 MiB
+`maxmemory`, plan ≥1.25 GiB. Order: (1) move to a plan clearing the formula, (2) confirm
+`used_memory`/`maxmemory` and zero evictions, (3) then raise the peak and roll. Add one
+stream's worth (peak × 120 × 1,821 B) per further instance; alert on usage and evictions.
 
 ## Health and metrics
 
-`server/http/health.ts` answers four paths. None reads the session or uses the app's Postgres
-pool, none writes a request-log line, and none waits on Postgres or Redis: `/health` and
-`/health/ready` answer at once from the last background probe, each probe bounded by
-`PROBE_DEADLINE_MS` in that file.
+`server/http/health.ts` answers four paths — none reads the session, uses the app pool,
+logs, or waits on Postgres/Redis: readiness answers from the last bounded background probe.
 
 | Path | 200 when | For |
 | --- | --- | --- |
@@ -347,39 +461,42 @@ pool, none writes a request-log line, and none waits on Postgres or Redis: `/hea
 | `GET /health` | the same as `/health/ready`, with the same body | `.github/workflows/health.yml`, CI's boot step and § Before a destructive schema change, until the host probe is switched |
 | `GET /metrics` | the request carries `Authorization: Bearer $METRICS_TOKEN`; 401 with no body otherwise | a Prometheus scraper |
 
-The ready body is `{status, db, redis, probedMsAgo, uptime}`, plus a `reason` (`booting`, `draining` or
-`event_loop_lag`) on a 503. `db` (a `SELECT 1` on the health pool) and `redis` (a `PING` on a
-connection of its own) are each `connected` or `down` as of the probe `probedMsAgo` milliseconds
-ago, and **never change the status code**: both are shared by every instance, so a blip failing them would take the whole
-fleet out of rotation at once.
+Ready body: `{status, db, redis, probedMsAgo, uptime}`, plus `reason` on a 503. `db` and
+`redis` are `connected`/`down` as of the last probe and **never change the status code**:
+both are fleet-shared, so failing on them empties rotation at once.
 
-**The host-probe switch.** When #1107 picks the host, point its liveness probe at
-`/health/live` and its readiness probe at `/health/ready`, and change `scripts/probe-health.mjs`
-to `/health/ready`. Only then may `/health` go, with every reader in the table above moved first.
-Give the readiness probe a failure threshold of several consecutive failures rather than one, and
-use a load balancer that keeps routing to every instance when all of them are unready at once
-(fail open), so a cause every instance shares cannot empty the pool. The event-loop gate already
-waits out a short burst before going unready, and a short recovery before coming back
-(`lagGate` in `server/http/health.ts`). `scripts/probe-health.mjs` passes only a 200 whose body
-says `status` ok and both links `connected`.
+**Host-probe switch.** When #1107 picks the host: liveness → `/health/live`, readiness →
+`/health/ready`, `scripts/probe-health.mjs` → `/health/ready`; only then may `/health`
+go, every reader moved first. Readiness threshold: several consecutive failures; load
+balancer fails open when all are unready. `probe-health.mjs` passes only a 200 with
+`status` ok and both links `connected`.
 
-**Alerts** attach to `/metrics`, on the host's scraper, once #1107 picks one:
+**Alerts** attach to `/metrics` once #1107 picks a scraper; rules and rationale in
+`deploy/alerts.yml`, SLOs in `docs/BACKEND-HARNESS.md`. Likeliest to meet:
 
 - `round_results_pending_age_seconds` above 60 (D17 in
   `docs/research/2026-11-01-system-audit/TICKETS.md`): a finished round's result has not landed.
-- `store_misconfigured_total` above 0, or `store_evicted_keys` above 0: the key-value store is not
-  the one `deploy/runtime.json` names, or it lost state.
-- `presence_sweeps_failed_total` climbing every beat: one dead instance's keys fail its sweep each
-  time. The others are still swept; the logged `member` names the instance whose keys to inspect.
-- `event_loop_lag_p99_seconds`, `pg_pool_waiting`, `pg_connection_headroom` below 0, and
-  `redis_reconnects_total`, `redis_stream_lag_seconds` and `redis_stream_read_age_seconds` climbing, read beside the instances'
-  readiness.
+  The age is already a duration, so the rule carries no extra `for:`.
+- Any increase in `store_misconfigured_total` (10 m window) or in `store_evicted_keys`
+  (15 m window): the key-value store is not the one `deploy/runtime.json` names, or it lost
+  state. Both are increases, not `> 0` — the eviction gauge is cumulative since the store
+  started, so `> 0` would page forever over history.
+- `presence_sweeps_failed_total` increasing by more than 2 in 15 m: one dead instance's keys
+  fail its sweep on every 3 s beat, which trips that in seconds, while a single transient
+  failure does not. The others are still swept; the logged `member` names the instance whose
+  keys to inspect.
+- Sustained saturation, each held long enough that a transient does not page:
+  `event_loop_lag_p99_seconds` above 0.05 for 5 m, `pg_pool_waiting` above 0 for 5 m,
+  `pg_connection_headroom` below 0 for 5 m, stream lag above 1 s within 10 m (the window
+  is the memory; that rule has no `for:`), and the adapter stream unread for over 30 s
+  for 1 m despite its 3 s heartbeats — read beside the instances'
+  readiness. `redis_reconnects_total` climbing has no rule of its own; it is the diagnostic
+  to read beside those, not an alert.
 
-The game's own families carry no alert until launch gives them a baseline: `tables_live`,
-`sockets_connected`, `socket_closes_total` (by reason, #870), `rejoins_total`, `graces_expired_total`,
-`seat_bot_takeovers_total`, `afk_moves_total`, `table_takeovers_total` and `table_action_seconds`.
-
-Each feature registers its own metric on `@prometheus-io/client`'s default registry, which `/metrics` serves.
+Game families carry no alert until launch gives a baseline (`tables_live`,
+`sockets_connected`, `socket_closes_total`, `rejoins_total`, `graces_expired_total`,
+`seat_bot_takeovers_total`, `afk_moves_total`, `table_takeovers_total`), except
+`table_action_seconds` p95, the latency SLO alert.
 
 ## Backups
 
@@ -402,16 +519,11 @@ Where the schedule itself runs is host-specific; § Host-specific steps.
 
 ## Store build numbers
 
-`app.json` carries `version` and no `ios.buildNumber` or `android.versionCode`, and that is
-deliberate. `eas.json` sets `appVersionSource: "remote"`, which moves both to EAS's servers:
-[Expo's reference](https://docs.expo.dev/build-reference/app-versions/) is explicit that
-under it "the build version values stored in app config are ignored and not updated when the
-version is incremented remotely". Putting them back would leave a number in the tree that
-reads as authoritative, is never consulted, and drifts from the counter the stores enforce.
-
-Nothing to bump per submission. The `production` profile sets `autoIncrement: true`, so each
-`eas build --profile production` raises both by one. Because there is no local value to seed
-from, the first such build initialises the remote counter at `1`.
+`app.json` carries `version` and no `ios.buildNumber`/`android.versionCode`, deliberately:
+`eas.json`'s `appVersionSource: "remote"` moves both to EAS, where local values are
+ignored ([Expo](https://docs.expo.dev/build-reference/app-versions/)). Putting them back
+leaves a number that reads as authoritative and drifts from the store counter. Nothing to
+bump: `production` sets `autoIncrement: true`; the first build initialises the counter at `1`.
 
 Reading or correcting them — a submission made outside EAS is the case that needs it:
 
@@ -420,11 +532,8 @@ eas build:version:set     # overwrite the remote counter
 eas build:version:sync    # copy the remote values down into app.json
 ```
 
-`sync` is for looking, not a step: it writes the two fields into `app.json`, which is the
-state this section exists to avoid. Revert it once you have read the numbers.
-
-`version` is unrelated and stays local. It is what the product calls itself, and it moves
-when the product does — not when a build does.
+`sync` is for looking, not a step: it writes the fields into `app.json`; revert after
+reading. `version` stays local and moves when the product does.
 
 ## Native builds
 
@@ -442,7 +551,6 @@ when the product does — not when a build does.
 
 ## Host-specific steps: pending #1107 (ADR-0006)
 
-Everything that depended on a specific host — where to run `psql`/`pg_dump` from, what
-triggers a build and deploy, how to verify a live deployment, where a previous build is kept
-for fast rollback, and where the daily backup schedule executes — is undecided until #1107
-picks the next host. Rewrite this section once it does. What it runs is settled: § The container.
+Where `psql`/`pg_dump` run, what triggers deploy, live verification, previous-build
+rollback and the backup schedule are undecided until #1107. Rewrite then. What it runs
+is settled: § The container.

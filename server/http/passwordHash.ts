@@ -1,9 +1,8 @@
 // The only module that hashes or checks a password. A stored hash is a PHC string naming its own
-// algorithm and cost; a bcrypt one ($2…) still verifies, and reads as outdated.
+// algorithm and cost; anything else is no hash this server wrote and refuses.
 //
 // Relative and extensioned imports only: scripts/reset-password.mjs loads this file under plain node.
 import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
-import bcrypt from "bcryptjs";
 
 type Cost = { memory: number; passes: number; parallelism: number };
 
@@ -19,10 +18,96 @@ const TAG_BYTES = 32;
 const MAX_RUNNING = 2;
 let running = 0;
 const waiting: (() => void)[] = [];
+let shed = 0;
+
+/**
+ * How many derivations may wait for a thread. The queue was unbounded: every
+ * waiting login held its password and its request open for as long as a flood
+ * lasted, so the bound is what turns overload into a fast refusal. At two
+ * derivations of ~0.1 s, the default queue drains in under a second; a caller
+ * past it is told to retry instead of waiting behind a flood. Production
+ * tuning, like `MURLAN_PG_POOL_MAX`, so it is read directly rather than
+ * through `testOnlyEnv` — raising it is the rollback if it sheds real logins.
+ */
+const DEFAULT_MAX_WAITING = 16;
+const MAX_MAX_WAITING = 1024;
+
+export function argon2MaxWaiting(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === "") return DEFAULT_MAX_WAITING;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > MAX_MAX_WAITING) {
+    throw new Error(
+      `MURLAN_ARGON2_MAX_WAITING must be an integer from 0 to ${MAX_MAX_WAITING}, got ${JSON.stringify(raw)}`
+    );
+  }
+  return parsed;
+}
+
+const maxWaiting = () => argon2MaxWaiting(process.env.MURLAN_ARGON2_MAX_WAITING);
+
+/**
+ * Boot's check of the knob, called from `checkBootEnv`: an invalid value
+ * stops the server at boot instead of surfacing as a 500 on the first
+ * login that asks the queue how deep it may go.
+ */
+export function checkArgon2Env(env: Record<string, string | undefined> = process.env): number {
+  return argon2MaxWaiting(env.MURLAN_ARGON2_MAX_WAITING);
+}
+
+/** Derivations waiting for a thread, for the queue-depth gauge. */
+export function argon2QueueDepth(): number {
+  return waiting.length;
+}
+
+/** Derivations refused at the bound since boot, for the shed counter. */
+export function argon2ShedTotal(): number {
+  return shed;
+}
+
+/** Whether the next derivation would be shed: the route gate asks before any account lookup. */
+export function argon2QueueFull(): boolean {
+  return running >= MAX_RUNNING && waiting.length >= maxWaiting();
+}
+
+/** A derivation refused at the queue bound. It derived nothing; retry after the queue drains. */
+export class PasswordHashQueueFullError extends Error {
+  readonly retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
+    super("password hashing queue is full");
+    this.name = "PasswordHashQueueFullError";
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+/**
+ * Marks a response as shed at this queue, in `res.locals`. The rate
+ * limiters read the mark when the response finishes and refund their
+ * count: a shed request derived nothing and guessed nothing, so it must
+ * not spend a lockout or mail budget — the 429 counts as successful for
+ * that accounting, and only a shed 429 does, never a limiter's own.
+ */
+const SHED_LOCAL = "passwordHashShed";
+
+export function markPasswordHashShed(res: { locals?: Record<string, unknown> }): void {
+  (res.locals ??= {})[SHED_LOCAL] = true;
+}
+
+export function passwordHashShed(res: { locals?: Record<string, unknown> }): boolean {
+  return res.locals?.[SHED_LOCAL] === true;
+}
+
+/** Counts one shed derivation and says when to retry: the route gate sheds through here too. */
+export function shedPasswordHash(): PasswordHashQueueFullError {
+  shed += 1;
+  const drainSeconds = Math.ceil(((running + waiting.length) / MAX_RUNNING) * 0.1);
+  return new PasswordHashQueueFullError(Math.max(1, drainSeconds));
+}
 
 async function derive(plain: string, nonce: Buffer, cost: Cost, tagLength: number): Promise<Buffer> {
-  if (running >= MAX_RUNNING) await new Promise<void>((resolve) => waiting.push(resolve));
-  else running += 1;
+  if (running >= MAX_RUNNING) {
+    if (waiting.length >= maxWaiting()) throw shedPasswordHash();
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  } else running += 1;
   try {
     return await new Promise<Buffer>((resolve, reject) => {
       argon2("argon2id", { message: plain, nonce, ...cost, tagLength }, (err, tag) => (err ? reject(err) : resolve(tag)));
@@ -49,7 +134,7 @@ export async function hashPassword(plain: string): Promise<string> {
 export async function verifyPassword(plain: string, stored: string): Promise<{ ok: boolean; outdated: boolean }> {
   const outdated = !stored.startsWith(header(COST));
   const [, memory, passes, parallelism, nonce, tag] = ARGON2ID.exec(stored) ?? [];
-  if (!nonce || !tag) return { ok: await bcrypt.compare(plain, stored), outdated };
+  if (!nonce || !tag) return { ok: false, outdated };
   const expected = Buffer.from(tag, "base64");
   const cost = { memory: Number(memory), passes: Number(passes), parallelism: Number(parallelism) };
   const actual = await derive(plain, Buffer.from(nonce, "base64"), cost, expected.length);

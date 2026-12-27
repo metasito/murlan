@@ -1,43 +1,37 @@
 # Server
 
-Loaded when you read anything under `server/`. When a rule number is cited and you cannot see
-the rule, it lives in `docs/agents/RULES.md`; invariants here are pinned by the test named on
-each line.
+Under `server/`. Rule numbers live in `docs/agents/RULES.md`; invariants
+are pinned by the test named on each line.
 
 ## Production — breaking any of these takes it down
 
-The host is being chosen (#1107; ADR-0006 retired Replit). `deploy/runtime.json` is the contract
-any host must meet — Node and Postgres majors, the key-value store's engine (Valkey), major and
-eviction policy, SIGTERM grace, proxy hops, connections per instance, the cluster's design peak —
-and the server and tests read it.
+Host undecided (#1107). `deploy/runtime.json` is the contract any host must meet —
+Node/Postgres majors, Valkey + eviction policy, SIGTERM grace, proxy hops, connections
+per instance, cluster peak — read by server and tests.
 
-- **Boot fails fast without its env** (`server/http/bootEnv.ts`): `SESSION_SECRET`,
-  `DATABASE_URL` and `REDIS_URL` always; in production also `PUBLIC_HOST`, `METRICS_TOKEN`, and a
-  `DATABASE_URL` carrying an `sslmode`. `PORT` defaults to 5000.
+- **Boot fails fast without its env** (`bootEnv.ts`): `DATABASE_URL`, `REDIS_URL`, a
+  secret per purpose (`SESSION_COOKIE_SECRET`, `SOCKET_TICKET_SECRET`,
+  `RATE_LIMIT_SECRET`; set-but-empty refuses) always; production also `PUBLIC_HOST`,
+  `METRICS_TOKEN`, secrets ≥32 bytes and distinct (previous included), one `sslmode` at
+  `verify-full`, `rediss://` — lesser transports only under
+  `*_ALLOW_PLAINTEXT_PRIVATE_NETWORK=1`, warned. `PORT` defaults to 5000.
 - **Readiness never follows a shared dependency** (`server/http/health.ts`): Postgres and Redis
   are reported in `/health/ready`'s body and never fail it, or one blip pulls every instance out
   of rotation at once (`tests/integration/health.test.ts`).
-- **One Node, `deploy/runtime.json`'s, runs dev, CI and production** (`.node-version` matches it).
-  `server:build`'s `--target` lowers *syntax* only, so a builtin newer than that Node compiles at
-  exit 0 and throws in production. CI's `build` job boots the bundle on it and is the one that
-  catches it.
-- **`server/store/schemaDdl.ts` is the only thing that creates tables**, at boot, from
-  `shared/schema.ts`. Keep every statement additive and idempotent. The one exception: a unique
-  index named in `DEDUPE_ON_BOOT` is preceded by a delete of the rows it would reject, or
-  `CREATE UNIQUE INDEX` fails and the server does not start; `tests/server/schemaDdl.test.ts`
-  allows that delete only for a listed index and only on its own key. A second creator is how
-  `session` came to exist on one database and nowhere else.
+- **One Node runs dev, CI and production** (`.node-version` = manifest). `--target`
+  lowers *syntax* only: a newer builtin compiles, then throws in production. CI's
+  `build` job boots the bundle on it and catches that.
+- **`schemaDdl.ts` alone creates tables**, at boot from `shared/schema.ts`: one baseline,
+  no history, additive/idempotent/catalog-filtered — a complete database runs no DDL, so
+  the DML-only runtime role boots; nothing dropped/retyped/renamed; an INVALID baseline
+  index refuses boot by name (ADR-0028, `schemaDdl.test.ts`).
 - **`session` table**: `createTableIfMissing: false`, absent from `shared/schema.ts`, excluded from
-  drizzle-kit by `tablesFilter`. Clear its rows; never drop it while the server runs.
-- **Before a schema change** — `pg_dump` first, and read `db:push`'s rename-or-drop prompt
-  (`docs/DEPLOY-RUNBOOK.md`) rather than accepting it. Until there are real accounts, a reshape
-  loses nothing — reject a design for losing data only once there is data; the habit is built
-  ahead of it. Order a change by design, not deploy cost: derive from existing rows
-  → ride an existing jsonb column → new table → new column.
+  drizzle-kit by `tablesFilter`. Clear rows; never drop it live.
+- **Before a schema change** — `pg_dump` first; read `db:push`'s rename-or-drop prompt
+  (`docs/DEPLOY-RUNBOOK.md`). Pre-launch a reshape loses nothing; build the habit anyway.
+  Order by design: derive from rows → existing jsonb → new table → new column.
 
 ## Server invariants — each is a bug that shipped
-
-Verify against source before changing any.
 
 - **Server authority.** The server validates every move and broadcasts sanitized state; never
   trust client state for an outcome.
@@ -49,15 +43,14 @@ Verify against source before changing any.
 - **One socket per userId**, via `lib/socket.ts`; `SocketContext` owns the lifecycle.
 - **A winner is an engine player id (`player_N`)** — the only identity every client can map at
   every moment `game:round_over` can arrive, and the only one surviving a vacated seat.
-- **Every Postgres connection is opened by `server/store/pool.ts`.** `pg-pool` listens on a client
-  only while it is idle, so a backend terminated under a checked-out one (a transaction between
-  statements) was an unhandled `error` that exited the process
-  (`tests/server/pgConnections.test.ts`, `tests/integration/postgresRestart.test.ts`).
-- **Every Redis connection is opened by `server/store/redis.ts`** (`tests/server/pgConnections.test.ts`),
-  the socket adapter's `duplicate()`s included: it gives each one its error listener and the
-  watch that replaces a half-open link (`tests/integration/redisBlackhole.test.ts`). Losing Redis
-  stops cross-instance traffic only; a table on one instance plays on
-  (`tests/integration/redisDegraded.test.ts`).
+- **Every Postgres connection opens in `server/store/pool.ts`** — `pg-pool` listens only
+  on idle clients, so a backend dying under a checked-out one was an unhandled `error`
+  exiting the process (`pgConnections.test.ts`, `postgresRestart.test.ts`). Profiles pin
+  `timezone=UTC`; the naive-timestamp parser reads UTC back (`pool.test.ts`).
+- **Every Redis connection opens in `server/store/redis.ts`** (`pgConnections.test.ts`),
+  adapter `duplicate()`s included: error listener + half-open watch
+  (`redisBlackhole.test.ts`). Losing Redis stops cross-instance traffic only
+  (`redisDegraded.test.ts`).
 - **Lua reaches the store from `server/http/rateLimit.ts` only** (`tests/server/storeScriptsScan.test.ts`):
   everything else is one of Valkey's own commands (`DELIFEQ`, `SET … IFEQ`, `XADD … NOMKSTREAM`).
 - **Every transaction goes through `transaction()` (`server/store/db.ts`), never drizzle's own.**

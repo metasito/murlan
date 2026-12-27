@@ -50,7 +50,7 @@ describe('a table whose room clears before it opens', () => {
     await view.socket().deliver('room:state', room({ roomId: 'r1', hostUserId: userId }));
     mockSegments.now = ['(online)', 'room'];
     await view.rerender();
-    await view.socket().deliver('game:state', wire(state(), 0), () => {});
+    await view.socket().deliver('game:state', wire(state(), 0, { roomId: 'r1' }), () => {});
     expect(mockReplace).not.toHaveBeenCalled();
     return view;
   };
@@ -126,7 +126,7 @@ describe('a table lost while the room is being replaced by the game', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/(online)/room');
     mockSegments.now = ['(online)', 'room'];
     await view.rerender();
-    await view.socket().deliver('game:state', wire(state(), 0), () => {});
+    await view.socket().deliver('game:state', wire(state(), 0, { roomId: 'r1' }), () => {});
     expect(mockReplace).toHaveBeenLastCalledWith('/(online)/game');
 
     await lose(view);

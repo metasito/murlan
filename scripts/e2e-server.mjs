@@ -114,8 +114,10 @@ assertMark(PLAY ? "--absent" : "--present", [path.join(ROOT, DIST)]);
 if (EXPORT_ONLY) process.exit(0);
 
 Object.assign(process.env, stackUrls());
-// --play listens on the LAN, where a secret published in this repo would let anyone forge a session.
-process.env.SESSION_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-test-secret";
+// --play listens on the LAN, where secrets published in this repo would let anyone forge a session.
+process.env.SESSION_COOKIE_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-test-secret";
+process.env.SOCKET_TICKET_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-test-secret";
+process.env.RATE_LIMIT_SECRET = PLAY ? randomBytes(32).toString("hex") : "e2e-test-secret";
 process.env.PORT = PORT;
 process.env.MURLAN_WEB_DIST = DIST;
 

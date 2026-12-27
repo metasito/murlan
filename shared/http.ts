@@ -65,7 +65,7 @@ export interface FriendRequestInfo {
   /** The account at the far end, which a block or report names. */
   userId: string;
   username: string;
-  createdAt: string | null;
+  createdAt: string;
 }
 
 /**
@@ -73,8 +73,8 @@ export interface FriendRequestInfo {
  *
  * A client that receives one can seat it in the cache on the frame the banner
  * goes up, instead of waiting out the round trip an invalidation only starts.
- * Both rows are optional: the banner has to keep working against a server that
- * predates them, and against any path that creates a row without emitting.
+ * Both rows are optional: the account at the far end may be gone by the time
+ * the announcement is built, and the banner still has to work without one.
  */
 export interface FriendRequestIncoming {
   from: string;

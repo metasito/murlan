@@ -26,10 +26,22 @@ export function rewritten(main: Record<string, string>, now: Record<string, stri
 }
 
 /**
+ * Whether main's record predates a reset of the version: it records a version above the current
+ * one, which only a deliberate restart at a lower version (the app never shipped, so its stored
+ * documents start again at 1) produces. The record then starts over too, and the append-only
+ * checks below resume from the reset record once it is what main holds.
+ */
+export function predatesReset(main: Record<string, string>, version: number): boolean {
+  return Object.keys(main).some((recorded) => Number(recorded) > version);
+}
+
+/**
  * What the record should hold at `version`: main's history and this version's hash, and nothing
  * else. An entry only `branch` wrote never shipped, so it is not history: it comes back in
  * `dropped`. A hash main already records for `version` is never replaced: the shape changed under
- * a shipped version, and only a bump says so.
+ * a shipped version, and only a bump says so. A record that predates a version reset
+ * (`predatesReset`) is not history either: the record restarts at `version`, and what the branch
+ * still carried of the old record comes back in `dropped`.
  */
 export function withEntry(
   main: Record<string, string>,
@@ -38,6 +50,9 @@ export function withEntry(
   hash: string
 ): { record: Record<string, string>; dropped: string[] } | { refused: string } {
   const at = String(version);
+  if (predatesReset(main, version)) {
+    return { record: { [at]: hash }, dropped: Object.keys(branch).filter((v) => v !== at) };
+  }
   if (main[at] !== undefined && main[at] !== hash) return { refused: `origin/main already records ${main[at]} for version ${at}` };
   const dropped = Object.keys(branch).filter((v) => v !== at && main[v] === undefined);
   return { record: { ...main, [at]: hash }, dropped };

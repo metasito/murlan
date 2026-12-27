@@ -321,7 +321,6 @@ Total: **127.65 MB** across 53 declared dependencies.
 | expo-linking | 139.4 KB |
 | express-session | 135.5 KB |
 | expo-constants | 117.4 KB |
-| bcryptjs | 109.7 KB |
 | helmet | 103.1 KB |
 | pg | 100.2 KB |
 | expo-system-ui | 86.6 KB |

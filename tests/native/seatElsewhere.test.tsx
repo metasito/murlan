@@ -84,7 +84,7 @@ describe('a seat refused for one held in a running match', () => {
   ])('already held, shows %s', async (_what, dealt, path) => {
     await refused();
     await live.deliver('room:state', room({ roomId: 'LIVE', code: 'LIVE01', status: 'in_progress' }));
-    if (dealt) await live.deliver('game:state', wire(state({ players: [seat(0), seat(1)] }), 0), () => {});
+    if (dealt) await live.deliver('game:state', wire(state({ players: [seat(0), seat(1)] }), 0, { roomId: 'LIVE' }), () => {});
     await press('confirm-accept');
     expect(mockNavigate).toHaveBeenCalledWith(path);
   });

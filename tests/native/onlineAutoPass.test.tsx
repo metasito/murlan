@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from '@jest/globals';
 import React from 'react';
 import { bannerLog } from './harness/bannerLog';
 import { renderAppHook } from './harness/renderApp';
+import { nextSeq } from './harness/wire';
 
 import { t } from '@/lib/i18n';
 import type { GameState } from '@/lib/game/gameEngine';
@@ -27,6 +28,7 @@ const DEALT: WireGameState = {
   openingCard: null,
   playedRanks: aThreePlayed(),
   lastMove: { seq: 0, kind: 'deal' },
+  roomId: 'R1', epoch: 1, seq: 1,
   turn: '0',
   viewerSeatIndex: 0,
   turnRemainingMs: 30_000,
@@ -56,7 +58,7 @@ describe('the server auto-passing', () => {
         </>
       ),
     });
-    await view.socket().deliver('game:state', DEALT, () => {});
+    await view.socket().deliver('game:state', { ...DEALT, seq: nextSeq() }, () => {});
     return view;
   };
 
@@ -83,7 +85,7 @@ describe('the server auto-passing', () => {
     const view = await mount();
     const said = async (lastMove: GameState['lastMove'], code?: string) => {
       shown.length = 0;
-      await view.socket().deliver('game:state', { ...DEALT, lastMove }, () => {});
+      await view.socket().deliver('game:state', { ...DEALT, lastMove, seq: nextSeq() }, () => {});
       await view.socket().deliver('game:notification', afk('Besi', code));
       return shown.map(({ title, message }) => [title, message]);
     };

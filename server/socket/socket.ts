@@ -59,6 +59,19 @@ const HANDSHAKES_PER_MINUTE = 60;
 
 const HANDSHAKE_WINDOW_MS = 60_000;
 
+/**
+ * The wire bounds, named so a test holds them: no per-message deflate
+ * (docs/BACKEND-HARNESS.md § perMessageDeflate — measured candidate only,
+ * never a default), and a 16 KiB inbound cap. The largest legitimate
+ * intent is a play of 14 card ids (shared/socketSchemas.ts), two orders
+ * under the cap; Socket.IO's 100 KB default only sizes what a hostile
+ * socket may make each queued intent hold (socketSafety.ts).
+ */
+export const SOCKET_WIRE_OPTIONS = {
+  perMessageDeflate: false,
+  maxHttpBufferSize: 16_384,
+} as const;
+
 
 
 
@@ -116,7 +129,7 @@ export function setupSocket(httpServer: HttpServer, sessionMiddleware: RequestHa
     // polling enabled would trade silently dropped broadcasts for HTTP 400s
     // under exactly the load that creates a second instance.
     transports: ["websocket"],
-    maxHttpBufferSize: 1e5,
+    ...SOCKET_WIRE_OPTIONS,
   });
   // Before the adapter, which counts its peers by their presence liveness.
   openPresence();

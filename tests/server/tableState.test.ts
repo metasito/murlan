@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { MEMORY_ONLY, PERSISTED, fromEnvelope, newTable, toEnvelope } from "../../server/game/tableState.ts";
-import { GAME_SCHEMA_VERSION, OLDEST_GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
+import { GAME_SCHEMA_VERSION } from "../../shared/persistedEnvelope.ts";
 import { DEFAULT_MATCH_LENGTH, firstTargetFor, startRound } from "../../lib/game/gameEngine.ts";
 import type { GameMode, GameState } from "../../lib/game/gameEngine.ts";
 import type { OnlineGameState } from "../../server/game/gameRoom.ts";
@@ -151,8 +151,8 @@ describe("a table's round trip through active_games", () => {
   });
 
   test("a row with no log, or a log that does not parse, restores as a round with no replay rather than refused", () => {
-    const { moveLog: _log, replayOpening: _opening, ...older } = persisted(midMatch()).gameState;
-    for (const gameState of [older, { ...older, moveLog: [{ seat: "x" }], replayOpening: { kind: "nope" } }]) {
+    const { moveLog: _log, replayOpening: _opening, ...withoutLog } = persisted(midMatch()).gameState;
+    for (const gameState of [withoutLog, { ...withoutLog, moveLog: [{ seat: "x" }], replayOpening: { kind: "nope" } }]) {
       const back = fromEnvelope({ roomId: ROOM, gameState });
       assert.ok(back.ok, back.ok ? "" : back.reason);
       assert.equal(back.game.moveLog, null);
@@ -164,7 +164,13 @@ describe("a table's round trip through active_games", () => {
     const game = midMatch();
     assert.deepEqual(toEnvelope(game), {
       schemaVersion: GAME_SCHEMA_VERSION,
-      gameState: game.gameState,
+      // Cards ride as their ids alone, in hands and wherever else the state names one.
+      gameState: {
+        ...game.gameState,
+        players: game.gameState.players.map((player) => ({ ...player, hand: player.hand.map((card) => card.id) })),
+        openingCard: "3_spades",
+        startReason: { ...game.gameState.startReason, card: "3_spades" },
+      },
       roundFlags: game.roundFlags,
       dealFirstSeat: 2,
       joinCode: "QW3RTY",
@@ -188,9 +194,9 @@ describe("a table's round trip through active_games", () => {
         abandonedSeats: [[1, "bob"]],
         endMatchVotes: ["carl"],
       },
-      moveLog: game.moveLog,
+      moveLog: [[1, null, [13, 13, 13, 13]]],
       replayOpening: game.replayOpening,
-      pendingResults: [PENDING],
+      pendingResults: [{ ...PENDING, moveLog: [[0, null, [1, 2]]] }],
       seq: 41,
     });
   });
@@ -234,7 +240,7 @@ describe("a table's round trip through active_games", () => {
     const newer = fromEnvelope({ roomId: ROOM, gameState: { ...envelope, schemaVersion: GAME_SCHEMA_VERSION + 1 } });
     assert.equal(newer.ok, false);
     assert.equal(!newer.ok && newer.newer, true);
-    const older = fromEnvelope({ roomId: ROOM, gameState: { ...envelope, schemaVersion: OLDEST_GAME_SCHEMA_VERSION - 1 } });
+    const older = fromEnvelope({ roomId: ROOM, gameState: { ...envelope, schemaVersion: GAME_SCHEMA_VERSION - 1 } });
     assert.equal(older.ok, false);
     assert.equal(!older.ok && older.newer, undefined);
   });

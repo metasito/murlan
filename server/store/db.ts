@@ -15,16 +15,19 @@ export { QUERY_TIMEOUT_MS } from "./pool.ts";
  * `files in flight x this number` against Postgres' `max_connections`, and the deployed size
  * overruns a stock 100 well before the suite finishes starting.
  *
- * Refuses anything that is not a positive integer rather than handing `pg` the
- * `NaN` a typo produces: a pool with no usable ceiling fails later, somewhere
- * else, as a connection error.
+ * Refuses anything that is not an integer of at least two rather than handing
+ * `pg` the `NaN` a typo produces: a pool with no usable ceiling fails later,
+ * somewhere else, as a connection error. Two is the floor because the
+ * retention sweep holds one app-pool client for its leader lock while its
+ * deletes query this same pool (`withRetentionLock`); a pool of one starves
+ * every rule into its connection timeout and the sweep never runs.
  */
 export function resolvePoolMax(raw: string | undefined): number {
   if (raw === undefined || raw.trim() === "") return profileMax("app");
   const parsed = Number(raw);
-  if (!Number.isInteger(parsed) || parsed < 1) {
+  if (!Number.isInteger(parsed) || parsed < 2) {
     throw new Error(
-      `MURLAN_PG_POOL_MAX must be a positive integer, got ${JSON.stringify(raw)}`
+      `MURLAN_PG_POOL_MAX must be an integer of at least 2, got ${JSON.stringify(raw)}`
     );
   }
   return parsed;
@@ -77,7 +80,7 @@ let budgetCheck: ReturnType<typeof setInterval> | null = null;
 /** Checks the connection budget now and then each minute, until `closeDatabase`. */
 export async function watchConnectionBudget(ownershipConnected: () => boolean): Promise<void> {
   const check = () =>
-    checkConnectionBudget(pool(), ownershipConnected()).catch((err: unknown) =>
+    checkConnectionBudget(pool(), ownershipConnected(), resolvePoolMax(process.env.MURLAN_PG_POOL_MAX)).catch((err: unknown) =>
       logger.warn({ err }, "Could not check the Postgres connection budget")
     );
   if (budgetCheck) clearInterval(budgetCheck);

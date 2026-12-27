@@ -53,12 +53,21 @@ test("the opening scan sees a pool or a client named by its profile, and not a c
   assert.deepEqual(profilesOpened(planted), ['a.ts: createPool("app"', 'b.ts: createClient(\n  "ownership"']);
 });
 
-test("the cluster streams hold two minutes of the manifest's design peak", () => {
-  assert.equal(manifest.maxClusterMessagesPerSecond, 1000);
+test("the cluster streams hold two minutes of the manifest's launch peak", () => {
+  assert.equal(manifest.maxClusterMessagesPerSecond, 200);
   assert.equal(CLUSTER_GAP_SECONDS, 120);
-  assert.equal(streamMaxLen(), 120_000);
   assert.equal(streamMaxLen(7), 840);
-  assert.equal(adapterOptions().maxLen, 120_000, "the adapter's stream, which defaults to 10,000 without it");
-  assert.equal(inboxTrim().threshold, 120_000, "each inbox");
-  assert.equal(inboxTrim().strategy, "MAXLEN");
+  // The defaults are judged at the pinned launch peak (200), not at whatever
+  // override the environment running this suite happens to carry.
+  const before = process.env.MURLAN_MAX_CLUSTER_MESSAGES_PER_SECOND;
+  try {
+    delete process.env.MURLAN_MAX_CLUSTER_MESSAGES_PER_SECOND;
+    assert.equal(streamMaxLen(), 24_000);
+    assert.equal(adapterOptions().maxLen, 24_000, "the adapter's stream, which defaults to 10,000 without it");
+    assert.equal(inboxTrim().threshold, 24_000, "each inbox");
+    assert.equal(inboxTrim().strategy, "MAXLEN");
+  } finally {
+    if (before === undefined) delete process.env.MURLAN_MAX_CLUSTER_MESSAGES_PER_SECOND;
+    else process.env.MURLAN_MAX_CLUSTER_MESSAGES_PER_SECOND = before;
+  }
 });

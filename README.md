@@ -44,8 +44,9 @@ lacks. The rules and review agents come with the clone. A Claude Code session na
 when it starts. Node is `.node-version`'s; browser and server tests need Docker; rendering card art
 needs what `docs/CARD-ART.md` lists.
 
-Needs `DATABASE_URL`, `REDIS_URL` and `SESSION_SECRET` in the environment — the server fails fast on boot
-without them. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
+Needs `DATABASE_URL`, `REDIS_URL` and the three per-purpose secrets (`SESSION_COOKIE_SECRET`,
+`SOCKET_TICKET_SECRET`, `RATE_LIMIT_SECRET`) in the environment — the server fails fast on boot
+without them. `node scripts/dev-stack.mjs env` prints a working local set. `server/CLAUDE.md`'s Production section has the full env contract (what's needed
 only in production, `PORT`'s default).
 
 **The web loads no CanvasKit.** The table's effects are drawn by Skia on iOS and Android

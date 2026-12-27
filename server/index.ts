@@ -4,12 +4,14 @@ import { createApp } from "./app.ts";
 import { shutdown } from "./http/shutdown.ts";
 import { installProcessGuards } from "./socket/socketSafety.ts";
 import { checkBootEnv } from "./http/bootEnv.ts";
+import { checkClusterPeakEnv } from "./store/clusterPeak.ts";
 import { adapterUp } from "./socket/socketAdapter.ts";
 
 // Below the imports because that is where it runs: ESM evaluates every import
 // above before any statement here, so hoisting this to the top of the file
 // would buy nothing and only read as a guarantee it cannot give.
 checkBootEnv();
+checkClusterPeakEnv();
 
 // This file's sole job is binding the real PORT and installing process
 // shutdown handlers for the production run path. Everything else — middleware,

@@ -850,7 +850,7 @@ export async function runSoak(
         // next deal, where the same ids may be held and the play legal.
         pending = null;
         lastPlay = null;
-        for (const seat of seats) seatSocket(seat).emit("game:rematch_vote");
+        for (const seat of seats) seatSocket(seat).emit("game:rematch_vote", { wants: true });
         // A fresh deal refills every hand, so the ceiling the oracle measures
         // against belongs to the round that is starting, not the one that
         // just emptied.
@@ -1030,7 +1030,7 @@ async function playTable(
   let unanswered = 0;
   while (Date.now() < until) {
     if (seats.every((s) => s.state?.roundOver)) {
-      for (const seat of seats) seatSocket(seat).emit("game:rematch_vote");
+      for (const seat of seats) seatSocket(seat).emit("game:rematch_vote", { wants: true });
       await sleep(700);
       continue;
     }

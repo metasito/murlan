@@ -15,7 +15,6 @@ import {
 } from "../helpers/testServer.ts";
 import { register } from "../helpers/client.ts";
 import { db, pool } from "../../server/store/db.ts";
-import { ensureSchema } from "../../server/store/schemaDdl.ts";
 import { friends } from "../../shared/schema.ts";
 
 interface Account {
@@ -184,72 +183,5 @@ describe("simultaneous friend requests", {
         .sort(),
       ["accepted", "accepted"]
     );
-  });
-
-  // Last in the file: it drops the indexes the tests above rely on, and puts
-  // them back through the boot path itself.
-  test("boot clears duplicates already in the table rather than refusing to start", async () => {
-    const alice = await register(server, "dedupe_alice");
-    const bob = await register(server, "dedupe_bob");
-    const carol = await register(server, "dedupe_carol");
-    const dave = await register(server, "dedupe_dave");
-
-    // The state a database upgraded into these indexes is already in: nothing
-    // forbade any of it until now. Every shape each index forbids is seeded —
-    // a duplicate accepted row per direction, a repeated request and a crossed
-    // pair — because a dedupe that never meets a row it must delete is a
-    // CREATE UNIQUE INDEX that fails in production and nowhere else.
-    await pool().query(`DROP INDEX "friends_accepted_uq", "friends_pending_pair_uq"`);
-    const values = [
-      [alice.user.id, bob.user.id, "accepted"],
-      [bob.user.id, alice.user.id, "accepted"],
-      [alice.user.id, bob.user.id, "accepted"],
-      [bob.user.id, alice.user.id, "accepted"],
-      [carol.user.id, dave.user.id, "pending"],
-      [carol.user.id, dave.user.id, "pending"],
-      [dave.user.id, carol.user.id, "pending"],
-    ];
-    // Written in descending age, so the oldest pending row is the last one in
-    // the table rather than the first: an order that only agrees with the heap
-    // is one a dedupe keeping an arbitrary row would also satisfy.
-    for (const [i, [userId, friendUserId, status]] of values.entries()) {
-      await pool().query(
-        `INSERT INTO "friends" ("user_id", "friend_user_id", "status", "created_at")
-         VALUES ($1, $2, $3, now() - ($4 || ' seconds')::interval)`,
-        [userId, friendUserId, status, String(i)]
-      );
-    }
-
-    const rowsFor = async (ids: string[]) =>
-      (await friendRows())
-        .filter((r) => ids.includes(r.userId))
-        .map((r) => `${r.userId}->${r.friendUserId}`)
-        .sort();
-    const accepted = () => rowsFor([alice.user.id, bob.user.id]);
-    const pending = () => rowsFor([carol.user.id, dave.user.id]);
-    const bothWays = [
-      `${alice.user.id}->${bob.user.id}`,
-      `${bob.user.id}->${alice.user.id}`,
-    ].sort();
-
-    await ensureSchema();
-    assert.deepEqual(
-      await accepted(),
-      bothWays,
-      "both directions must survive and neither twice: an accepted friendship is " +
-        "one row each way, and a side missing its row cannot see the friend at all"
-    );
-    assert.deepEqual(
-      await pending(),
-      [`${dave.user.id}->${carol.user.id}`],
-      "a request is one row whoever asked, and the one that survives is the " +
-        "oldest — which is the direction the pair actually asked in first"
-    );
-
-    // The second boot is the one that proves nothing here is a migration.
-    const survivors = await pending();
-    await ensureSchema();
-    assert.deepEqual(await accepted(), bothWays);
-    assert.deepEqual(await pending(), survivors);
   });
 });

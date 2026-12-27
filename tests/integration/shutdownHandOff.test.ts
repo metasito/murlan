@@ -110,7 +110,7 @@ describe("a graceful shutdown hands its tables to a live peer", { skip: NO_SIGTE
   const owners: Instance[] = [];
   const sockets: TestSocket[] = [];
   // The owner signs with this secret, so a player whose session began there reconnects to the peer.
-  const env = { MURLAN_BOT_MOVE_DELAY_MS: String(BOT_DELAY_MS), MURLAN_AFK_TIMEOUT_MS: String(AFK_MS), SESSION_SECRET: "cross-instance-secret" };
+  const env = { MURLAN_BOT_MOVE_DELAY_MS: String(BOT_DELAY_MS), MURLAN_AFK_TIMEOUT_MS: String(AFK_MS), SESSION_COOKIE_SECRET: "cross-instance-cookie-secret", SOCKET_TICKET_SECRET: "cross-instance-ticket-secret", RATE_LIMIT_SECRET: "cross-instance-rate-limit-secret" };
 
   before(async () => {
     Object.assign(process.env, env);

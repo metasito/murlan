@@ -10,6 +10,7 @@ import { onEventLoopSlice, stopWatchingEventLoop, watchEventLoop } from "../shar
 import { within } from "../shared/within.ts";
 import { noteStoreInfo } from "../shared/metrics.ts";
 import { checkStore, parseInfo, STORE_INFO_COMMAND } from "../store/storeInfo.ts";
+import { metricsTokens } from "./bootEnv.ts";
 
 const LIVE_PATH = "/health/live";
 const READY_PATHS = ["/health", "/health/ready"];
@@ -127,9 +128,10 @@ function ready(_req: Request, res: Response): void {
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
 function bearerMatches(header: string | undefined): boolean {
-  const token = process.env.METRICS_TOKEN;
-  if (!token || !header?.startsWith("Bearer ")) return false;
-  return timingSafeEqual(digest(header.slice("Bearer ".length)), digest(token));
+  if (!header?.startsWith("Bearer ")) return false;
+  const given = digest(header.slice("Bearer ".length));
+  // Current token first, then the accept-only previous during a rotation.
+  return metricsTokens().some((token) => timingSafeEqual(given, digest(token)));
 }
 
 async function metrics(req: Request, res: Response): Promise<void> {

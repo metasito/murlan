@@ -28,6 +28,6 @@ export function friendRequestRow(
     id: request.id,
     userId: other.id,
     username: other.username,
-    createdAt: request.createdAt ? request.createdAt.toISOString() : null,
+    createdAt: request.createdAt.toISOString(),
   };
 }

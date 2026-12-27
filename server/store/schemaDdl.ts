@@ -1,15 +1,22 @@
 /**
- * Derives the database's DDL from `shared/schema.ts` and applies it at boot.
+ * Derives the database's single baseline DDL from `shared/schema.ts` and
+ * applies whatever of it is missing at boot. There is no schema history: no
+ * version, ledger, checksum or snapshot — `shared/schema.ts` as it stands is
+ * the baseline, and a fresh database gets all of it on first boot.
  *
- * Every statement is idempotent, so `ensureSchema()` runs on every start: a
- * fresh database gets the whole schema, an existing one gets only what it is
- * missing, and nothing is ever dropped, retyped or renamed. That is the whole
- * contract — a change that removes a column, narrows a type or renames
- * anything is still `drizzle-kit push`'s job, and this module will not do it.
+ * Every statement is additive and idempotent (`CREATE ... IF NOT EXISTS`,
+ * `ADD COLUMN IF NOT EXISTS` for a column a present table lacks), and the
+ * catalog read filters out what already exists, so a complete database runs
+ * no DDL at all — which is what lets the DML-only runtime role boot on it
+ * (deploy/db-roles.sql). Nothing is ever dropped, deleted, retyped or
+ * renamed: a change that removes a column, narrows a type or renames
+ * anything is `drizzle-kit push`'s job, and this module will not do it. An
+ * INVALID index a failed concurrent build left behind is refused by name
+ * rather than dropped and rebuilt here.
  *
- * The `session` table is included here because nothing else can create it:
- * `drizzle.config.ts` excludes it from push, and `server/http/session.ts` runs
- * connect-pg-simple with `createTableIfMissing: false`.
+ * The `session` table is included because nothing else can create it:
+ * `drizzle.config.ts` excludes it from push, and `server/http/session.ts`
+ * runs connect-pg-simple with `createTableIfMissing: false`.
  */
 import type { Client, Pool } from "pg";
 import { Column, is, SQL, StringChunk } from "drizzle-orm";
@@ -264,61 +271,17 @@ const SESSION_INDEXES = [
   { name: "session_user_id_idx", on: `"session" ((sess->>'userId'))` },
 ];
 
-/**
- * The unique indexes whose duplicates boot may clear for itself.
- *
- * Named one at a time and never derived from `unique: true`, because the
- * alternative to deleting is a `CREATE UNIQUE INDEX` that fails and a server
- * that does not start — loud, and the operator's call to make with
- * `docs/DEPLOY-RUNBOOK.md` open. Only a table whose duplicates are meaningless
- * on their own belongs here; `users` never does.
- */
-const DEDUPE_ON_BOOT = new Set(["friends_accepted_uq", "friends_pending_pair_uq"]);
-
-/**
- * Tables boot drops because what they hold must not outlive the code that wrote them. The one
- * exception to "additive only", and named here one at a time: `socket_io_attachments` was the
- * Postgres socket adapter's spill table, and its rows carry live session cookies and tickets.
- */
-export const RETIRED_TABLES = ["socket_io_attachments"] as const;
-
-/**
- * Deletes what its index is about to reject, all but one row of each group.
- *
- * The key and the filter are that index's own, rendered once and used by both,
- * so the two cannot drift apart; a key holding NULL is left alone, because a
- * unique index does not forbid it. The order decides which row that is, so it
- * is stated rather than left to the heap: oldest first where the table dates
- * its rows, and its key after that.
- */
-function dedupeForIndex(
-  cfg: TableConfig,
-  cols: string[],
-  predicate: string | undefined
-): string {
-  const table = quoteIdent(cfg.name);
-  const filter = [
-    ...cols.map((c) => `${c} IS NOT NULL`),
-    ...(predicate ? [`(${predicate})`] : []),
-  ].join(" AND ");
-  const order = [
-    ...cfg.columns.filter((c) => c.name === "created_at"),
-    ...cfg.columns.filter((c) => c.primary),
-  ].map((c) => quoteIdent(c.name));
-  return (
-    `DELETE FROM ${table} WHERE "ctid" IN (SELECT "ctid" FROM ` +
-    `(SELECT "ctid", row_number() OVER (PARTITION BY ${cols.join(", ")} ` +
-    `ORDER BY ${[...order, `"ctid"`].join(", ")}) AS "dup" ` +
-    `FROM ${table} WHERE ${filter}) AS "d" WHERE "d"."dup" > 1);`
-  );
-}
-
 /** What the database already holds, as `ensureSchema` reads it from the catalog. */
 export type SchemaCatalog = {
   /** `table.column` */
   columns: ReadonlySet<string>;
   /** Valid indexes only. */
   indexes: ReadonlySet<string>;
+  tables?: ReadonlySet<string>;
+  sequences?: ReadonlySet<string>;
+  enumTypes?: ReadonlySet<string>;
+  /** `type.value` */
+  enumValues?: ReadonlySet<string>;
   /** Indexes a failed `CREATE INDEX CONCURRENTLY` left behind (`pg_index.indisvalid` false). */
   invalidIndexes?: ReadonlySet<string>;
 };
@@ -330,15 +293,11 @@ function createIndex(unique: boolean, name: string, on: string): string {
 }
 
 /**
- * Every statement needed to bring an empty or partially-populated database up
- * to `shared/schema.ts`, in application order: enum types and sequences, then tables, then
- * columns added to tables that already existed, then indexes (which may target
- * one of those new columns).
- *
- * `existing` drops the `ADD COLUMN`s and `CREATE INDEX`es (with an index's
- * dedupe) the database already has: each `ADD COLUMN IF NOT EXISTS` takes
- * ACCESS EXCLUSIVE on its table even when it adds nothing. An index it lists as
- * invalid is dropped first, since `IF NOT EXISTS` would keep it as it is.
+ * The baseline statements the catalog shows are missing, in application
+ * order: enum types and sequences, then tables, then columns added to tables
+ * that already existed, then indexes (which may target one of those new
+ * columns). An empty catalog yields the whole baseline; a complete one
+ * yields nothing.
  *
  * Deliberately narrow: it understands only the schema features
  * `shared/schema.ts` uses today, and throws a descriptive error naming itself
@@ -351,19 +310,25 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
 
   const enumStatements: string[] = [];
   const enums = collectEnums(configs);
+  const existingEnumValues = existing.enumValues ?? new Set<string>();
   for (const name of [...enums.keys()].sort()) {
     const values = enums.get(name)!;
-    // Postgres has no CREATE TYPE IF NOT EXISTS.
-    enumStatements.push(
-      `DO $$ BEGIN\n` +
-        `  CREATE TYPE ${quoteIdent(name)} AS ENUM (${values.map(sqlStringLiteral).join(", ")});\n` +
-        `EXCEPTION WHEN duplicate_object THEN NULL;\n` +
-        `END $$;`
-    );
-    for (const value of values) {
+    if (!existing.enumTypes?.has(name)) {
+      // Postgres has no CREATE TYPE IF NOT EXISTS.
       enumStatements.push(
-        `ALTER TYPE ${quoteIdent(name)} ADD VALUE IF NOT EXISTS ${sqlStringLiteral(value)};`
+        `DO $$ BEGIN\n` +
+          `  CREATE TYPE ${quoteIdent(name)} AS ENUM (${values.map(sqlStringLiteral).join(", ")});\n` +
+          `EXCEPTION WHEN duplicate_object THEN NULL;\n` +
+          `END $$;`
       );
+    } else {
+      for (const value of values) {
+        if (!existingEnumValues.has(`${name}.${value}`)) {
+          enumStatements.push(
+            `ALTER TYPE ${quoteIdent(name)} ADD VALUE IF NOT EXISTS ${sqlStringLiteral(value)};`
+          );
+        }
+      }
     }
   }
 
@@ -375,20 +340,16 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
           `supported — update schemaStatements() in server/store/schemaDdl.ts.`
       );
     }
-    sequenceStatements.push(`CREATE SEQUENCE IF NOT EXISTS ${quoteIdent(seq.seqName)} AS bigint;`);
+    if (!existing.sequences?.has(seq.seqName)) {
+      sequenceStatements.push(`CREATE SEQUENCE IF NOT EXISTS ${quoteIdent(seq.seqName)} AS bigint;`);
+    }
   }
 
   const tableStatements: string[] = [];
   const addColumnStatements: string[] = [];
   const indexStatements: string[] = [];
-  const declaredDedupes = new Set<string>();
-  const ensureIndex = (name: string, create: string, dedupe?: string) => {
-    if (existing.indexes.has(name)) return;
-    if (existing.invalidIndexes?.has(name)) {
-      indexStatements.push(`DROP INDEX CONCURRENTLY IF EXISTS ${quoteIdent(name)};`);
-    }
-    if (dedupe) indexStatements.push(dedupe);
-    indexStatements.push(create);
+  const ensureIndex = (name: string, create: string) => {
+    if (!existing.indexes.has(name)) indexStatements.push(create);
   };
 
   for (const { cfg } of inDependencyOrder(configs)) {
@@ -400,10 +361,13 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
       (pk) => `  PRIMARY KEY (${pk.columns.map((c) => quoteIdent(c.name)).join(", ")})`
     );
     const body = [...columnLines, ...pkLines].join(",\n");
-    tableStatements.push(`CREATE TABLE IF NOT EXISTS ${quoteIdent(cfg.name)} (\n${body}\n);`);
+    const tableExists = existing.tables?.has(cfg.name) ?? false;
+    if (!tableExists) {
+      tableStatements.push(`CREATE TABLE IF NOT EXISTS ${quoteIdent(cfg.name)} (\n${body}\n);`);
+    }
 
     for (const col of cfg.columns) {
-      if (existing.columns.has(`${cfg.name}.${col.name}`)) continue;
+      if (!tableExists || existing.columns.has(`${cfg.name}.${col.name}`)) continue;
       addColumnStatements.push(
         `ALTER TABLE ${quoteIdent(cfg.name)} ADD COLUMN IF NOT EXISTS ` +
           `${columnDefinition(col, cfg, fkByColumn, false)};`
@@ -437,42 +401,32 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
       const predicate = idx.config.where
         ? renderSqlExpression(idx.config.where, `index "${indexName}"'s WHERE clause`, cfg.name)
         : undefined;
-      const dedupe = DEDUPE_ON_BOOT.has(indexName);
-      if (dedupe) declaredDedupes.add(indexName);
       ensureIndex(
         indexName,
         createIndex(
           Boolean(idx.config.unique),
           indexName,
           `${quoteIdent(cfg.name)}${using} (${cols.join(", ")})${predicate ? ` WHERE ${predicate}` : ""}`
-        ),
-        dedupe ? dedupeForIndex(cfg, cols, predicate) : undefined
+        )
       );
     }
   }
-  tableStatements.push(SESSION_TABLE);
+  if (!existing.tables?.has("session")) {
+    tableStatements.push(SESSION_TABLE);
+  } else {
+    for (const [column, definition] of [
+      ["sid", "varchar NOT NULL COLLATE \"default\""],
+      ["sess", "json NOT NULL"],
+      ["expire", "timestamp(6) NOT NULL"],
+    ] as const) {
+      if (!existing.columns.has(`session.${column}`)) {
+        addColumnStatements.push(
+          `ALTER TABLE "session" ADD COLUMN IF NOT EXISTS ${quoteIdent(column)} ${definition};`
+        );
+      }
+    }
+  }
   for (const { name, on } of SESSION_INDEXES) ensureIndex(name, createIndex(false, name, on));
-
-  // A name nobody declares emits nothing at all, and the index it was written
-  // for is the one that fails at boot.
-  for (const indexName of DEDUPE_ON_BOOT) {
-    if (!declaredDedupes.has(indexName)) {
-      throw new Error(
-        `schemaStatements: DEDUPE_ON_BOOT names "${indexName}", which no table ` +
-          `in shared/schema.ts declares — update server/store/schemaDdl.ts.`
-      );
-    }
-  }
-
-  const declared = new Set(configs.map(({ cfg }) => cfg.name));
-  for (const table of RETIRED_TABLES) {
-    if (declared.has(table)) {
-      throw new Error(
-        `schemaStatements: RETIRED_TABLES names "${table}", which shared/schema.ts still ` +
-          `declares — update server/store/schemaDdl.ts.`
-      );
-    }
-  }
 
   return [
     ...enumStatements,
@@ -480,97 +434,60 @@ export function schemaStatements(existing: SchemaCatalog = EMPTY_CATALOG): strin
     ...tableStatements,
     ...addColumnStatements,
     ...indexStatements,
-    ...RETIRED_TABLES.map((table) => `DROP TABLE IF EXISTS ${quoteIdent(table)};`),
   ];
 }
 
-/**
- * Columns `shared/schema.ts` renamed. Only `drizzle-kit push` can carry a
- * rename out; until it has, the old column is still there.
- */
-const RENAMED_COLUMNS = [
-  { table: "active_games", from: "room_code", to: "room_id" },
-  { table: "round_replays", from: "room_code", to: "room_id" },
-  { table: "user_stats", from: "games_played", to: "rounds_played" },
-  { table: "user_stats", from: "games_won", to: "rounds_won" },
-  { table: "user_ratings", from: "games", to: "rounds" },
-] as const;
-
-/** Tables `shared/schema.ts` renamed, under the same constraint as `RENAMED_COLUMNS`. */
-const RENAMED_TABLES = [
-  { from: "match_history", to: "round_history" },
-  { from: "match_replays", to: "round_replays" },
-] as const;
-
-/** Refuses a database still holding a table or column the code no longer writes. */
-export async function assertRenamesApplied(pool: Pick<Pool, "query">): Promise<void> {
-  for (const { table, from, to } of RENAMED_COLUMNS) {
-    const { rows } = await pool.query(
-      `SELECT 1 FROM information_schema.columns
-        WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2`,
-      [table, from]
-    );
-    if (rows.length > 0) {
-      throw new Error(
-        `Database out of date: "${table}"."${from}" is now "${to}", and ` +
-          `ensureSchema() is additive — it cannot rename it. Run ` +
-          `\`npm run db:push\` against this database, then start the server again.`
-      );
-    }
-  }
-  for (const { from, to } of RENAMED_TABLES) {
-    const { rows } = await pool.query(
-      `SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = $1`,
-      [from]
-    );
-    if (rows.length > 0) {
-      throw new Error(
-        `Database out of date: table "${from}" is now "${to}", and ensureSchema() is additive — ` +
-          `it cannot rename it. Run \`npm run db:push\` against this database, then start the server again.`
-      );
-    }
-  }
-}
-
-/**
- * Refuses a database whose ids predate `uuid`. Nothing here can retype them, and a table left as it
- * is boots, then fails the first query comparing its ids with a uuid.
- */
-async function assertIdsAreUuid(db: Pick<Pool, "query">): Promise<void> {
-  const declared = Object.values(schema)
-    .filter((v) => is(v, PgTable))
-    .map((table) => getTableConfig(table as PgTable<any>))
-    .flatMap((cfg) => cfg.columns.filter((c) => c.getSQLType() === "uuid").map((c) => `${cfg.name}.${c.name}`));
-  const { rows } = await db.query<{ table: string; column: string }>(
-    `SELECT table_name AS "table", column_name AS "column" FROM information_schema.columns
-      WHERE table_schema = current_schema() AND data_type <> 'uuid' AND table_name || '.' || column_name = ANY($1)
-      LIMIT 1`,
-    [declared]
-  );
-  const [old] = rows;
-  if (!old) return;
-  throw new Error(
-    `Database out of date: "${old.table}"."${old.column}" is not uuid, and ensureSchema() is additive — it cannot ` +
-      `retype it. Recreate the database: \`node scripts/dev-stack.mjs down\` then \`up\` in development, or ` +
-      `docs/DEPLOY-RUNBOOK.md § "A database from before uuid ids" to keep its rows.`
-  );
-}
-
 async function readCatalog(db: Pick<Pool, "query">): Promise<SchemaCatalog> {
-  const { rows } = await db.query<{ kind: "column" | "index" | "invalid_index"; name: string }>(
+  const { rows } = await db.query<{ kind: string; name: string }>(
     `SELECT 'column' AS kind, table_name || '.' || column_name AS name
        FROM information_schema.columns WHERE table_schema = current_schema()
      UNION ALL
+     SELECT CASE c.relkind WHEN 'S' THEN 'sequence' ELSE 'table' END, c.relname
+       FROM pg_class c
+      WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind IN ('r', 'p', 'S')
+     UNION ALL
      SELECT CASE WHEN i.indisvalid THEN 'index' ELSE 'invalid_index' END, c.relname
        FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
-      WHERE c.relnamespace = current_schema()::regnamespace`
+      WHERE c.relnamespace = current_schema()::regnamespace
+     UNION ALL
+     SELECT 'enum_type', t.typname
+       FROM pg_type t
+      WHERE t.typnamespace = current_schema()::regnamespace AND t.typtype = 'e'
+     UNION ALL
+     SELECT 'enum_value', t.typname || '.' || e.enumlabel
+       FROM pg_type t JOIN pg_enum e ON e.enumtypid = t.oid
+      WHERE t.typnamespace = current_schema()::regnamespace`
   );
-  const columns = new Set<string>();
-  const indexes = new Set<string>();
-  const invalidIndexes = new Set<string>();
-  const into = { column: columns, index: indexes, invalid_index: invalidIndexes };
-  for (const row of rows) into[row.kind].add(row.name);
-  return { columns, indexes, invalidIndexes };
+  const sets: Record<string, Set<string>> = {
+    column: new Set(),
+    index: new Set(),
+    invalid_index: new Set(),
+    table: new Set(),
+    sequence: new Set(),
+    enum_value: new Set(),
+    enum_type: new Set(),
+  };
+  for (const row of rows) sets[row.kind]?.add(row.name);
+  return {
+    columns: sets.column!,
+    indexes: sets.index!,
+    invalidIndexes: sets.invalid_index!,
+    tables: sets.table!,
+    sequences: sets.sequence!,
+    enumValues: sets.enum_value!,
+    enumTypes: sets.enum_type!,
+  };
+}
+
+/** Every index name the baseline declares, session indexes included. */
+function baselineIndexNames(): Set<string> {
+  const names = new Set(SESSION_INDEXES.map((index) => index.name));
+  for (const table of Object.values(schema).filter((v) => is(v, PgTable)) as PgTable[]) {
+    for (const idx of getTableConfig(table as PgTable<any>).indexes) {
+      if (idx.config.name) names.add(idx.config.name);
+    }
+  }
+  return names;
 }
 
 /** The two-key form, which keeps it out of the one-key space room ownership locks in. */
@@ -578,12 +495,57 @@ const SCHEMA_LOCK_CLASS = 0x6d75726c;
 const SCHEMA_LOCK_POLL_MS = 100;
 const SCHEMA_LOCK_LOG_EVERY_MS = 30_000;
 
+/** Five minutes: long enough for an index build on a launch-sized table, short enough to fail a deploy. */
+const DEFAULT_SCHEMA_DDL_TIMEOUT_MS = 300_000;
+/**
+ * The floor under a configured budget. Even a complete-baseline boot reads
+ * the catalog, and a fresh database runs every statement;
+ * a budget under this cannot finish either and would fail every deploy with a
+ * timeout that reads like a big index build. Refused where it is read, like
+ * any other malformed value, rather than silently raised.
+ */
+const MIN_SCHEMA_DDL_TIMEOUT_MS = 5_000;
+/** `statement_timeout` is a signed 32-bit count of milliseconds; past it Postgres refuses the SET. */
+const MAX_SCHEMA_DDL_TIMEOUT_MS = 2_147_483_647;
+
+/** `MURLAN_SCHEMA_DDL_TIMEOUT_MS`, or the deployed default when it is unset. */
+export function resolveSchemaDdlTimeoutMs(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === "") return DEFAULT_SCHEMA_DDL_TIMEOUT_MS;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < MIN_SCHEMA_DDL_TIMEOUT_MS || value > MAX_SCHEMA_DDL_TIMEOUT_MS) {
+    throw new Error(
+      `MURLAN_SCHEMA_DDL_TIMEOUT_MS must be an integer between ${MIN_SCHEMA_DDL_TIMEOUT_MS} and ` +
+        `${MAX_SCHEMA_DDL_TIMEOUT_MS}, got ${JSON.stringify(raw)}`
+    );
+  }
+  return value;
+}
+
+function schemaDdlTimeoutError(timeoutMs: number, cause?: unknown): Error {
+  return new Error(
+    `Boot DDL timed out after ${timeoutMs} ms (MURLAN_SCHEMA_DDL_TIMEOUT_MS). The usual cause is a ` +
+      `CREATE INDEX CONCURRENTLY over a table that has outgrown the budget, or another instance ` +
+      `holding the schema lock: pre-create the index by hand before deploying ` +
+      `(docs/DEPLOY-RUNBOOK.md § "Pre-create a big index"), or raise MURLAN_SCHEMA_DDL_TIMEOUT_MS ` +
+      `for this deploy. A cancelled concurrent build leaves an INVALID index, which the next boot ` +
+      `refuses by name until it is dropped as the migrator.`,
+    cause === undefined ? undefined : { cause }
+  );
+}
+
+/** Milliseconds of the boot budget left; throws the timeout error once none is. */
+function remainingMs(deadline: number, timeoutMs: number): number {
+  const remaining = deadline - now();
+  if (remaining <= 0) throw schemaDdlTimeoutError(timeoutMs);
+  return remaining;
+}
+
 /**
  * Polled with `pg_try_advisory_lock` rather than waited on with `pg_advisory_lock`: a backend
  * blocked inside a statement holds a snapshot, and `CREATE INDEX CONCURRENTLY` in the holder
  * waits for every older snapshot, so the waiter and the holder would deadlock.
  */
-async function lockSchema(db: Pick<Pool, "query">): Promise<void> {
+async function lockSchema(db: Pick<Pool, "query">, deadline: number, timeoutMs: number): Promise<void> {
   const started = now();
   let loggedAt = -Infinity;
   for (;;) {
@@ -597,7 +559,9 @@ async function lockSchema(db: Pick<Pool, "query">): Promise<void> {
       logger.info({ waitedMs }, "Waiting for another instance to finish ensuring the schema");
       loggedAt = waitedMs;
     }
-    await new Promise((resolve) => setTimeout(resolve, SCHEMA_LOCK_POLL_MS));
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(SCHEMA_LOCK_POLL_MS, remainingMs(deadline, timeoutMs)))
+    );
   }
 }
 
@@ -609,22 +573,12 @@ async function lockSchema(db: Pick<Pool, "query">): Promise<void> {
  */
 const CONCURRENT_INDEX = /^(?:CREATE (?:UNIQUE )?|DROP )INDEX CONCURRENTLY /;
 
-/**
- * Brings the connected database up to `shared/schema.ts`, holding the schema lock for the
- * whole run. Every statement it emits is idempotent and additive, but running it is not
- * unconditionally safe: it throws against a database that still holds a column
- * `shared/schema.ts` has renamed, which only `npm run db:push` can carry out.
- *
- * Not wrapped in a transaction: Postgres restricts `ALTER TYPE ... ADD VALUE` inside one,
- * `CREATE INDEX CONCURRENTLY` cannot run in one, and a half-applied additive schema is
- * recoverable next boot. A failure is rethrown so the server refuses to start on a schema it
- * knows is wrong.
- */
-export async function applySchema(db: Pick<Pool, "query">): Promise<void> {
-  await lockSchema(db);
-  await assertRenamesApplied(db);
-  await assertIdsAreUuid(db);
-  const statements = schemaStatements(await readCatalog(db));
+async function runStatements(
+  db: Pick<Pool, "query">,
+  statements: readonly string[],
+  deadline: number,
+  timeoutMs: number
+): Promise<void> {
   let waitingOutSnapshots = false;
   for (const statement of statements) {
     const concurrent = CONCURRENT_INDEX.test(statement);
@@ -632,18 +586,73 @@ export async function applySchema(db: Pick<Pool, "query">): Promise<void> {
       await db.query(concurrent ? "SET lock_timeout = 0" : "RESET lock_timeout");
       waitingOutSnapshots = concurrent;
     }
-    await db.query(statement);
+    // The overall budget, enforced per statement server-side: a statement that
+    // outlives it is cancelled there, not merely abandoned here.
+    await db.query(`SET statement_timeout = ${Math.floor(remainingMs(deadline, timeoutMs))}`);
+    try {
+      await db.query(statement);
+    } catch (err) {
+      if ((err as { code?: string }).code === "57014") throw schemaDdlTimeoutError(timeoutMs, err);
+      throw err;
+    }
   }
-  logger.info({ statements: statements.length }, "Database schema ensured");
 }
 
-/** A connected `murlan-ddl` client: no statement or client-side query timeout, a 3 s lock timeout. */
+/**
+ * Brings the connected database up to the baseline, holding the schema lock
+ * for the whole run, inside one overall budget
+ * (`MURLAN_SCHEMA_DDL_TIMEOUT_MS`). A complete baseline runs no DDL, so the
+ * DML-only runtime role boots on it; anything missing is created, which
+ * needs the migrator role. An INVALID baseline index refuses the boot by
+ * name: `IF NOT EXISTS` would keep it, silently unenforced, and dropping it
+ * is an operator's act, not boot's.
+ *
+ * Not wrapped in a transaction: Postgres restricts `ALTER TYPE ... ADD VALUE`
+ * inside one, `CREATE INDEX CONCURRENTLY` cannot run in one, and a
+ * half-applied additive baseline is completed by the next boot. A failure is
+ * rethrown so the server refuses to start on a schema it knows is wrong.
+ */
+export async function applySchema(
+  db: Pick<Pool, "query">,
+  opts: { timeoutMs?: number } = {}
+): Promise<void> {
+  const timeoutMs = opts.timeoutMs ?? resolveSchemaDdlTimeoutMs(process.env.MURLAN_SCHEMA_DDL_TIMEOUT_MS);
+  const deadline = now() + timeoutMs;
+  try {
+    await lockSchema(db, deadline, timeoutMs);
+    const catalog = await readCatalog(db);
+    const invalid = [...(catalog.invalidIndexes ?? [])].filter((name) => baselineIndexNames().has(name));
+    if (invalid.length > 0) {
+      throw new Error(
+        `Database has INVALID index ${invalid.map((name) => `"${name}"`).join(", ")}: a failed ` +
+          `concurrent build left it behind and boot will not drop it. Drop it as the migrator ` +
+          `(DROP INDEX CONCURRENTLY IF EXISTS "<name>"), then start the server again and boot ` +
+          `recreates it (docs/DEPLOY-RUNBOOK.md § "Pre-create a big index").`
+      );
+    }
+    const statements = schemaStatements(catalog);
+    await runStatements(db, statements, deadline, timeoutMs);
+    logger.info({ statements: statements.length }, "Database schema ensured");
+  } catch (err) {
+    if ((err as { code?: string }).code === "42501") {
+      throw new Error(
+        `Boot DDL was denied for this database role. Applying the baseline needs the migrator ` +
+          `role; the runtime role can only boot on a database that already holds the whole ` +
+          `baseline (docs/DEPLOY-RUNBOOK.md § "Database roles").`,
+        { cause: err }
+      );
+    }
+    throw err;
+  }
+}
+
+/** A connected `murlan-ddl` client: no client-side query timeout, a 3 s lock timeout. */
 export async function openDdlClient(): Promise<Client> {
   const client = createClient("ddl", (err) => logger.error({ err }, "Schema connection failed"));
   try {
     await client.connect();
     // pg leaves a zero timeout out of the startup packet, so a role's or database's own
-    // statement_timeout would otherwise apply to an index build.
+    // statement_timeout would otherwise apply until applySchema sets its budget per statement.
     await client.query("SET statement_timeout = 0");
   } catch (err) {
     await client.end().catch(() => {});

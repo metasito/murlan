@@ -47,7 +47,11 @@
     "bake:card-art": "node scripts/bake-card-art.mjs",
     "loop:cost": "node tools/loop/loop-cost.mjs",
     "verify": "npm run typecheck && npm run typecheck:strict && npm run test && npm run test:native && npm run lint",
-    "soak": "node tests/soak/soak.ts"
+    "soak": "node tests/soak/soak.ts",
+    "load:sockets": "node tests/soak/load-sockets.ts",
+    "db:backup:encrypted": "node scripts/backup-encrypted.mjs",
+    "db:restore:verify": "node scripts/restore-verify.mjs",
+    "bench:deflate": "node scripts/bench-deflate.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -58,7 +62,6 @@
     "@socket.io/component-emitter": "^3.1.2",
     "@socket.io/redis-streams-adapter": "^0.3.1",
     "@tanstack/react-query": "^5.105.1",
-    "bcryptjs": "^3.0.3",
     "compression": "^1.8.1",
     "connect-pg-simple": "^10.0.0",
     "drizzle-orm": "^0.45.4",

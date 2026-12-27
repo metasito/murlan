@@ -25,7 +25,7 @@ const SERVER_DIR = path.join(REPO_ROOT, "server");
 const realDatabaseUrl = process.env.DATABASE_URL;
 const scoped = scopedDatabaseUrl(realDatabaseUrl ?? "postgres://unused/murlan", `rlf_${Date.now()}_${Math.floor(Math.random() * 1e6)}`);
 process.env.DATABASE_URL = scoped;
-process.env.SESSION_SECRET ??= "rate-limiter-factory-test-secret";
+process.env.RATE_LIMIT_SECRET ??= "rate-limiter-factory-test-secret";
 after(async () => {
   closeRedis();
   await dropKeyspace(scoped);
@@ -159,7 +159,7 @@ describe("every route limiter counts in Redis, under a key that names nobody", {
         // Signed with the session secret itself, a key would be a ticket signature over a string
         // the caller chose (server/socket/ticket.ts).
         const values = [`${variable}@example.test`.toLowerCase(), `user-${variable}`.toLowerCase(), `uid-${variable}`];
-        const signatures = values.map((v) => createHmac("sha256", process.env.SESSION_SECRET!).update(v).digest("base64url"));
+        const signatures = values.map((v) => createHmac("sha256", process.env.RATE_LIMIT_SECRET!).update(v).digest("base64url"));
         assert.ok(!keys.some((k) => signatures.some((sig) => k.endsWith(sig))), `${variable} names its caller by a session-secret signature`);
       } finally {
         await close();

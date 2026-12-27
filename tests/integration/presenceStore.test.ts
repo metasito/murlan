@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "redis";
 import { eventually } from "../helpers/client.ts";
 import { hasDatabase, skipMessage } from "../helpers/testServer.ts";
-import { HEAL_CHUNK, LEAVING_MS, openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
+import { HEAL_CHUNK, LEAVING_MS, SOCIAL_TTL_MS, openPresenceStore, type PresenceStore } from "../../server/store/presence.ts";
 import { DRAINING_SPREAD_MS } from "../../lib/reconnectDelay.ts";
 import { closeRedis, redisReady } from "../../server/store/redis.ts";
 import { startProxy, targetOf, viaProxy, type Proxy } from "../helpers/tcpProxy.ts";
@@ -605,6 +605,28 @@ describe("the presence store", { skip: hasDatabase() ? false : skipMessage() }, 
       return now !== first ? now : null;
     }, "the version to move");
     assert.notEqual(await x.social("gil"), first);
+    // A counter per account ever would outlive every account: each bumped key carries a TTL.
+    for (const userId of ["fay", "gil"]) {
+      const ttl = await probe.pTTL(c.key(`social:${userId}`));
+      assert.ok(ttl > 0 && ttl <= SOCIAL_TTL_MS, `social:${userId} has no expiry (pTTL ${ttl})`);
+    }
+    // A bump refreshes the expiry, not just sets it once: a counter a minute
+    // from expiring is pushed back out to the full TTL by its next change, so
+    // an active account's version never restarts under a held comparison.
+    await probe.pExpire(c.key("social:gil"), 60_000);
+    assert.ok((await probe.pTTL(c.key("social:gil"))) <= 60_000);
+    x.bumpSocial(["gil"]);
+    await eventually(
+      async () => (await probe.pTTL(c.key("social:gil"))) > SOCIAL_TTL_MS - 60_000,
+      "the bump to refresh the social counter's expiry"
+    );
+    // Expiry restarts the count under the same epoch, and the next change still moves the version.
+    await probe.pExpire(c.key("social:fay"), 1);
+    await eventually(async () => (await probe.exists(c.key("social:fay"))) === 0, "the counter to expire");
+    const expired = await x.social("fay");
+    assert.ok(expired && expired !== second, "an expired counter read as the version before it");
+    x.bumpSocial(["fay"]);
+    await eventually(async () => (await x.social("fay")) !== expired, "the version to move after expiry");
     await probe.del(c.key("social-epoch"));
     assert.equal(await x.social("fay"), null, "a version read with no lifetime cannot be compared");
     await x.beat();

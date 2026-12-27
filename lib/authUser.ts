@@ -3,7 +3,7 @@ export interface AuthUser {
   username: string;
   /** When this account first opened the tutorial, on any device; null if never. */
   tutorialSeenAt?: string | null;
-  /** Null for an account that predates the email requirement (#861) — see lib/emailNudge.ts. */
+  /** Null while the account holds no address (#861) — see lib/emailNudge.ts. */
   email?: string | null;
   emailVerified?: boolean;
 }
