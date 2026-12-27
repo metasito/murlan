@@ -247,16 +247,17 @@ const HELD_STOCK_COPIES = HELD_STOCK_ART.map((small, i) => stockCopies(small, LA
 
 /**
  * Android decodes a picture off the main thread the first time it is drawn, so an opponent's king would leave
- * its fan without one. It draws at once a picture another view holds: this one holds every face's.
+ * its fan without one. It draws at once a picture another view holds: this one holds every face's, and the stock of a card drawn at `scale`.
  */
-export function HeldCardArt() {
+export function HeldCardArt({ scale }: { scale: number }) {
   const pictures = useDeckPictures();
+  const stock = useSharp(STOCK_COPIES, CARD_W(scale));
   if (Platform.OS !== "android") return null;
-  const art = [...Object.values(pictures), STOCK_ART];
+  const art = [...Object.values(pictures).map((load) => load()), stock];
   return (
     <View pointerEvents="none" style={styles.unseen} {...a11yHidden()}>
-      {art.map((load, i) => (
-        <Image key={i} testID="held-art" source={load()} resizeMode="stretch" fadeDuration={0} style={styles.unseen} />
+      {art.map((source, i) => (
+        <Image key={i} testID="held-art" source={source} resizeMode="stretch" fadeDuration={0} style={styles.unseen} />
       ))}
     </View>
   );

@@ -69,11 +69,19 @@ describe("HeldCardArt", () => {
 
   it("holds every face's picture on Android, each at a size, and nothing elsewhere", async () => {
     Platform.OS = "android";
-    const held = await render(<HeldCardArt />);
+    const held = await render(<HeldCardArt scale={1} />);
     const pictures = held.getAllByTestId("held-art", { includeHiddenElements: true });
     expect(new Set(pictures.map(({ props }) => JSON.stringify(props.source))).size).toBe(FACES + 1);
     for (const { props } of pictures) expect(props.style).toMatchObject({ width: 1, height: 1 });
     Platform.OS = "ios";
-    expect((await render(<HeldCardArt />)).toJSON()).toBeNull();
+    expect((await render(<HeldCardArt scale={1} />)).toJSON()).toBeNull();
+  });
+
+  it("holds the large stock where the table draws its cards from that", async () => {
+    Platform.OS = "android";
+    const stock = async (scale: number) => (await render(<HeldCardArt scale={scale} />)).getAllByTestId("held-art", { includeHiddenElements: true }).at(-1)!.props.source;
+    const large = await stock(8);
+    expect(large).not.toEqual(await stock(1));
+    expect(JSON.stringify(large)).toMatch(/large/);
   });
 });
