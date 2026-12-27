@@ -39,7 +39,7 @@ const show = async (saved = false) => {
 const start = () => fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
 describe('Start in the lobby', () => {
-  beforeEach(() => jest.mocked(router.replace).mockClear());
+  beforeEach(() => void jest.mocked(router.replace).mockClear());
   it('deals straight away when nothing is saved', async () => {
     const view = await show();
     await start();

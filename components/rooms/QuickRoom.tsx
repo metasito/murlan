@@ -24,7 +24,7 @@ import { useTranslation } from "@/lib/i18n";
 import { Motion } from "@/lib/theme";
 import { boxStyle } from "@/components/boxStyle";
 
-/** The second of two quick taps on the key that starts lands on the one that has taken its place: for this long it calls nothing off. */
+/** The second of two quick taps on the key that starts lands on the one that has taken its place: for this long it calls nothing off. A finger's own time, not a movement's. */
 const DOUBLE_TAP_MS = 350;
 
 /**
