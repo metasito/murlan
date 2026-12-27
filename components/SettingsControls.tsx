@@ -119,7 +119,7 @@ export function SettingsControls({ lying, k }: { lying: boolean; k: number }) {
         <SwitchKey icon="color-palette-outline" label={t("settings.fourColourSuits")} a11yHint={t("settings.fourColourSuitsA11yHint")} on={fourColourSuits} onChange={setFourColourSuits} k={k} sign={<SuitMarks k={large(k)} />} stacked={lying} />
       </View>
       <View style={lying ? cell : box}>
-        <SwitchKey icon="flash-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} k={k} stacked={lying} />
+        <SwitchKey icon="eye-off-outline" label={t("settings.reduceFlashes")} a11yHint={t("settings.reduceFlashesA11yHint")} on={reduceFlashes} onChange={setReduceFlashes} k={k} stacked={lying} />
       </View>
     </>
   );

@@ -35,8 +35,8 @@ const FIXED_GEOMETRY = [
 ].filter((rel) => rel !== CAP);
 
 test("capping degrades rather than refuses", () => {
-  assert.ok(TABLE_FONT_SCALE_MAX >= 1.5, "the table's words grow half again before they stop; less short-changes large-text players");
-  assert.ok(TABLE_FONT_SCALE_MAX <= 1.5, "a cap this high puts the rank glyph back outside the card");
+  assert.ok(TABLE_FONT_SCALE_MAX >= 1.3, "the table's words grow by a third before they stop; less short-changes large-text players");
+  assert.ok(TABLE_FONT_SCALE_MAX <= 1.3, "a cap this high puts words outside their fixed boxes (the e2e clipped-glyph check at 1.5)");
 });
 
 test("the cap is written in one component, not copied onto each Text", () => {

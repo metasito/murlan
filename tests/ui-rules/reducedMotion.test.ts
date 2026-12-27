@@ -47,7 +47,9 @@ test("every screen and component that animates reads the motion preference", () 
   for (const rel of [...sourcesUnder("app"), ...sourcesUnder("components")]) {
     const source = readFileSync(path.join(repoRoot, rel), "utf8");
     if (!ANIMATES.test(source)) continue;
-    if (source.includes("usePrefersReducedMotion")) continue;
+    // useReduceFlashes folds reduced motion in (lib/accessibility.ts): a flash
+    // gated on it is gated on the motion preference too, and more.
+    if (source.includes("usePrefersReducedMotion") || source.includes("useReduceFlashes")) continue;
     offenders.push(rel);
   }
 

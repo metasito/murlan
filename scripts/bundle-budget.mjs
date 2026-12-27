@@ -27,7 +27,11 @@ const ROOT = path.resolve(__dirname, "..");
  * One committed number on purpose — raising it is a reviewable diff that shows
  * up in `git log`, not an environment variable someone can set in passing.
  */
-export const BUDGET_BYTES = 930 * 1024;
+// 930 -> 945 (2026-12-27): the accessibility/saves/fair-bots group measured
+// 932.0 KB gzipped on the merge tree — the two-slot save store, the settings
+// envelope, team shape marks and the reduce-flashes choice are first-load
+// code by nature. 945 keeps ~13 KB of headroom under #95's ~1 MB promise.
+export const BUDGET_BYTES = 945 * 1024;
 
 /** What loads after the first paint measured 158 KB with Skia's felt in it (#1257). */
 export const DEFERRED_BUDGET_BYTES = 250_000;

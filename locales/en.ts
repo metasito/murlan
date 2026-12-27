@@ -534,7 +534,6 @@ export const en = {
   "scorePill.a11yLabel_one": "Your score: {{count}} point of {{target}}, {{position}} place.",
   "seat.offline": "Offline",
   "seat.partnerA11yLabel": "{{name}} plays with you",
-  "team.label": "Team {{team}}",
   "seat.finishedA11yLabel": "Finished {{position}}",
   "scorePill.a11yLabel_other": "Your score: {{count}} points of {{target}}, {{position}} place.",
   "scorePill.a11yRow_one": "{{position}}: {{name}}, {{count}} point.",
@@ -569,7 +568,7 @@ export const en = {
   "offlineGame.saveDiscardedTitle": "Saved match not restored",
   "offlineGame.saveDiscardedBody": "After an update, your unfinished offline match can't be picked up.",
   "offlineGame.resumeUnavailableBody": "Your unfinished offline match is no longer available.",
-  "offlineGame.saveNewerBody": "Your saved match was made by a newer version of Murlan. Update the app to pick it up — it is kept safe meanwhile.",
+  "offlineGame.saveNewerBody": "Your saved match was made by a newer version of Murlan. Update the app to pick it up – it is kept safe meanwhile.",
 
   // -------------------------------------------------------------- onlineGame.*
   "onlineGame.reconnecting": "Reconnecting…",

@@ -137,7 +137,7 @@ function PlaceBody({ view, seat, slot, count, pairs, layout, seeking, seated, fl
   const room = w + Math.min(gap - NAME_APART, w * 0.36);
   const dot = team ? nameSize * 0.55 : 0;
   const box = { width: w, height: h };
-  const spoken = [view.a11yLabel ?? words ?? "", team && t("team.label", { team })].filter(Boolean).join(". ");
+  const spoken = [view.a11yLabel ?? words ?? "", team && t("lobby.team", { team })].filter(Boolean).join(". ");
   const stands = (
     <>
       <Animated.View style={[StyleSheet.absoluteFill, opened]} {...a11yHidden()}>

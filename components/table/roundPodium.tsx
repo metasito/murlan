@@ -241,7 +241,7 @@ function Plate({ group, target, unit: u, clock }: { group: Together; target: num
   const { t, tn } = useTranslation();
   const { plate: at, order, orders, mine, team, names, row, away } = group;
   const places = orders.map((o) => positionLabel(o + 1, t)).join(" · ");
-  const spoken = [names, team && t("team.label", { team }), t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
+  const spoken = [names, team && t("lobby.team", { team }), t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
   const shown = useAnimatedStyle(() => ({ opacity: podiumWords(clock.value, order, still) }));
   const { plate } = PODIUM;
   return (

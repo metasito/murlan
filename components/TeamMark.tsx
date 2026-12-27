@@ -14,7 +14,7 @@ export function TeamDot({ team, size }: { team: Team; size: number }) {
   return (
     <View
       testID={`team-mark-${team}`}
-      {...a11yGroup(t("team.label", { team }))}
+      {...a11yGroup(t("lobby.team", { team }))}
       style={{
         width: side,
         height: side,
@@ -32,7 +32,7 @@ export function TeamRing({ team, size, stroke }: { team: Team; size: number; str
   const pip = stroke * PIP;
   const side = team === "B" ? pip * DIAMOND : pip;
   return (
-    <View testID={`team-mark-${team}`} {...a11yGroup(t("team.label", { team }))} style={StyleSheet.absoluteFill}>
+    <View testID={`team-mark-${team}`} {...a11yGroup(t("lobby.team", { team }))} style={StyleSheet.absoluteFill}>
       <View
         style={[
           StyleSheet.absoluteFill,

@@ -26,8 +26,8 @@ describe("a team's mark", () => {
     const bStyle = StyleSheet.flatten(b.props.style);
     expect(bStyle.backgroundColor).toBe(TeamColor.B);
     expect(bStyle.transform).toEqual([{ rotate: "45deg" }]);
-    expect(a.props.accessibilityLabel).toBe(en["team.label"].replace("{{team}}", "A"));
-    expect(b.props.accessibilityLabel).toBe(en["team.label"].replace("{{team}}", "B"));
+    expect(a.props.accessibilityLabel).toBe(en["lobby.team"].replace("{{team}}", "A"));
+    expect(b.props.accessibilityLabel).toBe(en["lobby.team"].replace("{{team}}", "B"));
     await view.unmount();
   });
 

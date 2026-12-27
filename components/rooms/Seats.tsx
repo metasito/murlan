@@ -278,7 +278,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
             onPersonality(next.id);
           }}
           disabled={leaving}
-          accessibilityLabel={[t("lobby.difficultyA11yLabel", { name: player.name, difficulty: level ?? "" }), team && t("team.label", { team })].filter(Boolean).join(". ")}
+          accessibilityLabel={[t("lobby.difficultyA11yLabel", { name: player.name, difficulty: level ?? "" }), team && t("lobby.team", { team })].filter(Boolean).join(". ")}
           {...a11yState({ role: "button", disabled: leaving })}
           style={[styles.bot, size]}
         >
@@ -286,7 +286,7 @@ function SeatBody({ seat, called, player, look, hero, box, k, at, slot, team, fr
           {under}
         </Pressable>
       ) : (
-        <View style={size} {...a11yGroup([called, team && t("team.label", { team })].filter(Boolean).join(". "))}>
+        <View style={size} {...a11yGroup([called, team && t("lobby.team", { team })].filter(Boolean).join(". "))}>
           {portrait}
           <View style={StyleSheet.absoluteFill} {...a11yHidden()}>{under}</View>
         </View>

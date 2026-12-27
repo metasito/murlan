@@ -527,7 +527,6 @@ export const it: Record<keyof typeof en, string> = {
   "scorePill.a11yLabel_one": "Hai {{count}} punto su {{target}}, {{position}} posto.",
   "seat.offline": "Offline",
   "seat.partnerA11yLabel": "{{name}} gioca con te",
-  "team.label": "Squadra {{team}}",
   "seat.finishedA11yLabel": "Ha finito al {{position}} posto",
   "scorePill.a11yLabel_other": "Hai {{count}} punti su {{target}}, {{position}} posto.",
   "scorePill.a11yRow_one": "{{position}} {{name}}, {{count}} punto.",

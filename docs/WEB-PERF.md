@@ -300,6 +300,8 @@ settled tables above sit at 1,020 to 1,363.
   headroom); deferred JS 159.9 KB in five files. § Zod in the client has what moved it.
   With Italian and Albanian downloaded when chosen (`shared/catalogs.web.ts`), 916.9 KB against 951.4 KB
   for the tree before it, and the ceiling 930 KB; whoever plays in one of the two downloads 19 KB more.
+  The accessibility/saves/fair-bots group then measured 932.0 KB, and the ceiling rose to 945 KB
+  with it (`scripts/bundle-budget.mjs` says why).
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,

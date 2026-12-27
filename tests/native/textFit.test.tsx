@@ -24,13 +24,13 @@ describe("capped words shrink rather than split", () => {
     await view.unmount();
   });
 
-  it("table words grow half again, and their line box grows with them", async () => {
+  it("table words grow by a third, and their line box grows with them", async () => {
     jest.spyOn(PixelRatio, "getFontScale").mockReturnValue(3.1);
     const view = await render(<TableText style={{ fontSize: 16, lineHeight: 20 }}>{"Vazhdo"}</TableText>);
     const text = view.getByText("Vazhdo");
-    expect(TABLE_FONT_SCALE_MAX).toBe(1.5);
-    expect(text.props.maxFontSizeMultiplier).toBe(1.5);
-    expect(StyleSheet.flatten(text.props.style).lineHeight).toBe(30);
+    expect(TABLE_FONT_SCALE_MAX).toBe(1.3);
+    expect(text.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(StyleSheet.flatten(text.props.style).lineHeight).toBe(26);
     await view.unmount();
   });
 
