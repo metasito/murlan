@@ -29,7 +29,7 @@ export function trackedRootFiles(repoRoot: string): string[] {
 }
 
 /**
- * Doc scans leave out a dated plan under `docs/plans/`: a record of the tree it was written against,
+ * Doc scans leave out a dated plan in the plans folder: a record of the tree it was written against,
  * so a later move leaves its paths and commands stale by design.
  */
 export function isRecordedExclusion(file: string): boolean {

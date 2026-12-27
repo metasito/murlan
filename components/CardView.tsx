@@ -116,7 +116,7 @@ function JokerStar({
 
 // ─── Pictures ─────────────────────────────────────────────────────────────────
 //
-// One flat picture per court, ace and joker (assets/images/cards/README.md). Its
+// One flat picture per court, ace and joker (docs/CARD-ART.md). Its
 // enamel is the suit's, so a four-colour deck has its own clubs and diamonds.
 //
 // Each key is a function so Metro can statically resolve the require() calls,
