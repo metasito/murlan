@@ -16,8 +16,6 @@ export const BOARD = {
   /** The name under a winner's frame where the viewer is not the winner. */
   name: { over: 8, h: 20, text: 16 },
   framesApart: 14,
-  /** The frame's own height over its width. */
-  frameTall: 1.4,
   column: 204,
   plate: { below: 10, padY: 5, padX: 8, radius: 10 },
   note: { text: 14, lead: 1.25 },

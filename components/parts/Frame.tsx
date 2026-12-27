@@ -1,12 +1,12 @@
 import React, { type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { FRAME_CORNER, FRAME_TALL, FRAME_WINDOW } from "@/components/parts/frameModel";
 import { Picture } from "@/components/parts/Picture";
 import { Gradient } from "@/components/parts/Gradient";
 import { drawnFrom, inTwo } from "@/lib/sharp";
 import { absoluteBox } from "@/components/boxStyle";
 
-/** Everything here in frame widths, from the frame's top left corner. */
-export const FRAME_TALL = 1.4;
+export { FRAME_TALL, FRAME_WINDOW };
 /** What a frame as high as its page leaves under itself: its shadow falls further than the name does. */
 export const SHADE_H = 68;
 /** How far that shadow falls, in frame widths. */
@@ -14,11 +14,9 @@ export const SHADE_FALL = 0.367;
 const LARGE = 184;
 /** How wide a large frame is where there is this room, and `under` it something this tall. */
 export const frameWidth = ({ w, h }: { w: number; h: number }, under = 0) => Math.min(LARGE, w, (h - under) / FRAME_TALL);
+/** The pictures' boxes in frame widths, from the frame's top left corner. */
 const METAL = { x: -0.04, y: -0.04, w: 1.08, h: 1.48 };
 const SHADE = { x: -0.212, y: -0.2268, w: 1.484, h: 1.9936 };
-const CORNER = 0.092;
-/** The metal's thickness, and the corner of the window it leaves. */
-export const FRAME_WINDOW = { inset: 0.045, corner: 0.052 };
 const SHADE_OPACITY = 0.8;
 /** Of the openings behind one another, so that the colour they are drawn over stays a colour. */
 const DEPTH_OPACITY = 0.72;
@@ -50,7 +48,7 @@ export function Frame({ w, lit, children }: { w: number; lit: readonly [string, 
           borderRadius: w * FRAME_WINDOW.corner,
         }}
       />
-      <Picture source={DEPTH_PICTURE()} style={[styles.depth, { borderRadius: w * CORNER, width: w, height: w * FRAME_TALL }]} />
+      <Picture source={DEPTH_PICTURE()} style={[styles.depth, { borderRadius: w * FRAME_CORNER, width: w, height: w * FRAME_TALL }]} />
       <Picture source={METAL_PICTURE()} style={absoluteBox(METAL, w)} />
       {children}
     </View>

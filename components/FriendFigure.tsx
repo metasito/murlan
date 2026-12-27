@@ -2,7 +2,7 @@ import React, { type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { figureOf } from "@/components/parts/figureModel";
-import { FRAME_TALL } from "@/components/parts/Frame";
+import { FRAME_CORNER, FRAME_TALL } from "@/components/parts/frameModel";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { Portrait, PortraitName } from "@/components/parts/Portrait";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
@@ -10,9 +10,8 @@ import { a11yHidden } from "@/lib/a11y";
 import { wholeOnFocus } from "@/lib/platform";
 import { Enamel, Font, FontSize, IconSize, Menu, pressDim, Spacing, TOUCH_TARGET_MIN, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 
-/** How far a hat stands out over its frame, and a frame's corner, both of the frame's width. */
+/** How far a hat stands out over its frame, of the frame's width. */
 export const HAT = 0.2;
-const CORNER = 0.092;
 /** The name under the frame, the line under that, and what there is to press at the foot. */
 const NAME_H = UNDER_FRAME.name * UNDER_FRAME.leading;
 const WORDS_H = NAME_H + UNDER_FRAME.line * UNDER_FRAME.leading;
@@ -98,7 +97,7 @@ export function FriendFigure({
 }) {
   const figure = (
     <>
-      {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * CORNER, top: w * HAT }]} />}
+      {away && <View testID="frame-dark" style={[styles.dark, { width: w, height: w * FRAME_TALL, borderRadius: w * FRAME_CORNER, top: w * HAT }]} />}
       <Portrait name={name} look={figureOf(name)} w={w} frameStyle={away ? styles.away : undefined} />
       <View style={[styles.words, { width: under(w), minHeight: words === undefined ? NAME_H : WORDS_H }]}>
         <View {...(open && a11yHidden())}><PortraitName name={name} room={under(w)} /></View>

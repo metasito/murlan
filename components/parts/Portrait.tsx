@@ -6,6 +6,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, with
 import { scheduleOnRN } from "react-native-worklets";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { Frame, FRAME_TALL, FRAME_WINDOW, framePictures } from "@/components/parts/Frame";
+import { FRAME_PERSPECTIVE } from "@/components/parts/frameModel";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
@@ -45,7 +46,6 @@ const EYES: Record<Hat, { x: number; y: number }> = { crown: { x: 0.425, y: 0.88
 /** How the figure stands in its own portrait: a little smaller than the card it was drawn for, and up out of the frame. */
 export const FIGURE_AT = { scale: 0.86, y: -0.04 };
 
-const PERSPECTIVE = 7;
 /** How far eyes go to look at something beside them, in card widths. */
 const GLANCE = 0.03;
 
@@ -116,7 +116,7 @@ export function Portrait({
   }, [attention, glance, reduceMotion]);
 
   const looking = useAnimatedStyle(() => ({ transform: [{ translateX: glance.get() * GLANCE * w }, { scaleY: 1 - blink.get() * 0.92 }] }));
-  const turned = useAnimatedStyle(() => ({ transform: onePlane([{ perspective: w * PERSPECTIVE }, { rotateY: `${turn.get()}deg` }]) }));
+  const turned = useAnimatedStyle(() => ({ transform: onePlane([{ perspective: w * FRAME_PERSPECTIVE }, { rotateY: `${turn.get()}deg` }]) }));
   const { hat, who, medal } = shown.figure;
   const foot = w * (FRAME_TALL - FRAME_WINDOW.inset);
   const reach = w * REACH;
