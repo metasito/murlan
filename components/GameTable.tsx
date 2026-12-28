@@ -41,7 +41,7 @@ import {
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
-import { seatLines, tableLayout, watchedSeat, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
+import { seatLines, sentencePlace, tableLayout, watchedSeat, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
 import { useTableExchange } from "@/components/table/useTableExchange";
 import { FloatSlot } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
@@ -65,7 +65,6 @@ import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
 import { exchangeSays } from "@/components/table/exchangeModel";
 import { ExchangeSlab } from "@/components/table/ExchangeSlab";
 import { LineSlab } from "@/components/table/ClothSlab";
-import { lineHolds } from "@/components/table/clothSlabModel";
 import { keysShown, passKeyOf, turnPresentation, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
@@ -1177,8 +1176,8 @@ export function GameTable({
   });
   const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
-  const watchingSaid = spectating && !link && !gameState.roundOver && lineHolds(t("gameTable.watching"), layout.sentence.w, furniture);
-  const heard = voteCalls || watchingSaid || (link !== null && !linkIsDown(link));
+  const watching = spectating && !link && !gameState.roundOver ? sentencePlace(layout, t("gameTable.watching")) : null;
+  const heard = voteCalls ? layout.voteCall : (watching ?? (link !== null && !linkIsDown(link) ? layout.sentence : null));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const lamps = useLamps(lightOn, lasts);
@@ -1369,8 +1368,8 @@ export function GameTable({
         {(endMatchVote || spectating) && (
           <View {...behindVeil} pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: BANNER_BAND_Z }]}>
             <A11yVeil veil={behindVeil}>
-              {endMatchVote && <EndMatchCall {...endMatchVote} at={layout.sentence} scale={furniture} stands={voteCalls && !settingsOpen} />}
-              {watchingSaid && !settingsOpen && <LineSlab testID="watching" at={layout.sentence} scale={furniture} icon="eye-outline" text={t("gameTable.watching")} />}
+              {endMatchVote && <EndMatchCall {...endMatchVote} at={layout.voteCall} scale={furniture} stands={voteCalls && !settingsOpen} />}
+              {watching && !settingsOpen && <LineSlab testID="watching" at={watching} scale={furniture} icon="eye-outline" text={t("gameTable.watching")} />}
             </A11yVeil>
           </View>
         )}

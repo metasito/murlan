@@ -70,15 +70,27 @@ export function flattened(matrix: readonly number[]): M4 {
   return flat;
 }
 
+/** Where a back's box lies before its matrix, `x` its left side from the hand's grip. */
+export interface BackBox { x: number; w: number; h: number }
+
+/** A page's box for a back: whole points, and as wide as it is drawn across its middle to within half of one. A browser moves a box's sides to whole pixels before its matrix, and further on a coarser screen. */
+export function pageBox({ h, corners: [a, b, c, d] }: Pick<HeldBack, "h" | "corners">): BackBox {
+  const w = Math.round(Math.hypot(b[0] - a[0] + c[0] - d[0], b[1] - a[1] + c[1] - d[1]) / 2);
+  return { x: -Math.floor(w / 2), w, h: 2 * Math.round(h / 2) };
+}
+
 /**
  * The flat transform nearest a back's own, as CSS `matrix(…)` takes it. A browser keeps each view in perspective as a picture of its
- * own and splits the table under and over it into full-screen ones; a card this small leaves its corners by a third of a point.
+ * own and splits the table under and over it into full-screen ones; a card this small leaves its corners by a third of a point. An
+ * upright back keeps its box's width and whole points: a side that stands straight between two of them is moved to a pixel too.
  */
-export function onPage({ w, h, corners: [a, b, c, d] }: Pick<HeldBack, "w" | "h" | "corners">): number[] {
+export function onPage({ x, w, h }: BackBox, [a, b, c, d]: HeldBack["corners"]): number[] {
   const along = (k: 0 | 1) => (b[k] - a[k] + c[k] - d[k]) / (2 * w);
   const down = (k: 0 | 1) => (d[k] - a[k] + c[k] - b[k]) / (2 * h);
   const middle = (k: 0 | 1) => (a[k] + b[k] + c[k] + d[k]) / 4;
-  return [along(0), along(1), down(0), down(1), middle(0), middle(1)];
+  const moved = middle(0) - x - w / 2;
+  const upright = Math.abs(along(1)) < 1e-6;
+  return [upright ? 1 : along(0), along(1), down(0), down(1), upright ? Math.round(moved) : moved, middle(1)];
 }
 
 // ─── The hand ─────────────────────────────────────────────────────────────────

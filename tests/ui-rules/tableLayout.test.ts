@@ -31,10 +31,12 @@ import { topBandHeight } from "../../components/tableFrame.ts";
 import { noticeBox, tableNoteKind } from "../../components/table/noticeModel.ts";
 import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
 import { scorePillHitBox } from "../../components/table/scorePillModel.ts";
+import { lineHolds } from "../../components/table/clothSlabModel.ts";
+import { seatNameRow } from "../../components/table/seatWords.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { transportSize } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
-import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
+import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, sentencePlace, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { intersects } from "../../components/tableRects.ts";
 import { phoneTable } from "../helpers/phoneTable.ts";
@@ -219,10 +221,26 @@ test("the table's sentence stands in the head row, beside the reactions key, cle
       const what = `${width}×${height} at ${name}`;
       const right = l.sentence;
       assert.equal(intersects(right, l.corners.reactions!), false, `${what}: the sentence meets the reactions key`);
-      const said = seatLines(l, "top", true).name;
+      const said = seatLines(l, "top", right).name;
       assert.ok(said.right <= right.x - CLEAR.apart && said.right - said.left >= 60, `${what}: the top seat's name has ${said.right - said.left} beside the sentence`);
       assert.ok(right.y >= CLEAR.edge && right.y + right.h <= l.anchors.right.y - figureReach(l.scale, "right").over - CLEAR.apart, `${what}: the sentence ends at ${right.y + right.h}`);
     }
+});
+
+test("while something is said beside it the top seat's name stays whole, and what is said too: only a vote's call, or a line that needs it, comes nearer", () => {
+  for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430]] as const) {
+    const l = tableLayout({ width, height, insets: NO_INSETS, reactions: true });
+    const named = (name: string, said: typeof l.sentence | null, locale: "it" | "en" | "sq") => seatNameRow(seatLines(l, "top", said).name, name, 13, l.scale, locale);
+    assert.ok(l.voteCall.x < l.sentence.x && Math.abs(l.voteCall.x + l.voteCall.w - l.sentence.x - l.sentence.w) < 1e-9, `${width}: the call reaches no nearer`);
+    for (const locale of SUPPORTED_LOCALES) {
+      const text = translate(locale, "gameTable.watching");
+      const at = sentencePlace(l, text);
+      assert.ok(at && lineHolds(text, at.w, l.furniture), `${width}, ${locale}: a watcher is not told`);
+      assert.equal(at === l.voteCall, !lineHolds(text, l.sentence.w, l.furniture), `${width}, ${locale}: it comes nearer than it needs`);
+      assert.deepEqual(named("Alessia", l.sentence, locale), named("Alessia", null, locale), `${width}, ${locale}: Alessia gives way`);
+      if (width >= 667) assert.deepEqual(named("Giovanni", at, locale), named("Giovanni", null, locale), `${width}, ${locale}: Giovanni gives way to the watcher's line`);
+    }
+  }
 });
 
 test("the pile stands halfway between the top hand's foot and the viewer's own, or a little higher for a lifted card, and never against the top one", () => {

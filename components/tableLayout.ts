@@ -14,7 +14,7 @@ import { chosenLift, layoutHandRow, type HandRow } from "./handLayout.ts";
 import { roomCloth } from "./parts/roomCloth.ts";
 import { matchBoardPlace, type MatchBoardPlace } from "./table/matchBoardModel.ts";
 import { pillAnchorFor, type PillAnchor } from "./table/scorePillModel.ts";
-import { CLOTH_SLAB, EXCHANGE_SLAB } from "./table/clothSlabModel.ts";
+import { CLOTH_SLAB, EXCHANGE_SLAB, lineHolds } from "./table/clothSlabModel.ts";
 import { noticeBox, tableNoteRowH } from "./table/noticeModel.ts";
 import { computeTableFrame, rimOf, sideColumnW, topBandHeight, topSeatEdge, topSeatY, type EdgeInsets, type TableFrame } from "./tableFrame.ts";
 
@@ -24,7 +24,9 @@ export const PILE_MIN_H = 80;
 /** The least air between the pile's foot and a lifted hand card, at scale 1. */
 export const PILE_HAND_GAP = 6;
 /** What the table's sentence leaves the top seat of the head row: its name and count, and what became of it too where the row ends at the margin. */
-const NAME_KEEPS = { beside: 91, marked: 156 };
+const NAME_KEEPS = { beside: 100, marked: 165 };
+/** What of that a call to vote takes, whose words are longer: with less they are cut. */
+const VOTE_TAKES = 9;
 
 /** The most cards of a play that lie as large as in the hand. */
 const NEAR = 5;
@@ -133,6 +135,8 @@ export interface TableLayout {
   topRow: Rect;
   /** Where the table's sentences stand, against its right edge: the right end of the head row, beside the reactions key. The top seat's words keep clear of it while one does (`seatLines`). */
   sentence: Rect;
+  /** The same place for the call to end a match, and for a line that needs it: it reaches further towards the top seat's name. */
+  voteCall: Rect;
   /** The menu key's box at the top left, and the reactions key's at the top right where the table has one: drawn as tall as the row in the middle of a full touch target. */
   corners: { menu: Rect; reactions: Rect | null };
   /** The band across the table's head, the drawn cap's height: the top seat hangs centred from its top edge. */
@@ -274,6 +278,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   const sentenceX = headLeft + (reactions ? NAME_KEEPS.beside : NAME_KEEPS.marked) * u;
   const sentenceH = noticeBox("turn", u, headRight - sentenceX).height ?? 0;
   const sentence = { x: sentenceX, y: topRow.y + (row - sentenceH) / 2, w: headRight - sentenceX, h: sentenceH };
+  const voteCall = { ...sentence, x: sentenceX - VOTE_TAKES * u, w: sentence.w + VOTE_TAKES * u };
   const fansApart = Math.min(anchors.pile.x - frame.tableLeft - sideColumn, width - frame.tableRight - sideColumn - anchors.pile.x) - frame.pad;
   const slabW = Math.min(CLOTH_SLAB.w * u, 2 * fansApart);
   const slab = { x: anchors.pile.x - slabW / 2, y: pileBand.y, w: slabW, h: pileBand.h };
@@ -333,6 +338,7 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
     turnWord: { open: { centreX: x, y: pileY - wordH / 2, h: wordH }, under: underWord },
     topRow,
     sentence,
+    voteCall,
     corners: {
       menu: menuKey,
       reactions: reactions ? { x: width - frame.tableRight - (touch + row) / 2, y: cornerY, w: touch, h: touch } : null,
@@ -365,15 +371,18 @@ export function tableLayout(i: { width: number; height: number; insets: EdgeInse
   };
 }
 
+/** Where a line in the table's place for sentences stands: no nearer the top seat's name than holds its words whole; null where nothing does. */
+export const sentencePlace = ({ sentence, voteCall, furniture }: TableLayout, text: string): Rect | null => [sentence, voteCall].find(({ w }) => lineHolds(text, w, furniture)) ?? null;
+
 /**
  * Where a seat's words stand: its name with its count, and what became of it, on the line under a side seat's name and beside the top seat's. A side seat's run from
- * the safe edge to its own hand; the top seat's from its medal to the reactions key, to the margin where there is none, or to the table's sentence while one is `heard`.
+ * the safe edge to its own hand; the top seat's from its medal to the reactions key, to the margin where there is none, or to what is said in the table's place for sentences.
  */
-export function seatLines(layout: TableLayout, dir: OpponentSide, heard = false): { name: SeatLine; mark: SeatLine } {
+export function seatLines(layout: TableLayout, dir: OpponentSide, said: Rect | null = null): { name: SeatLine; mark: SeatLine } {
   const { anchors, corners, frame, furniture: u, stands, topRow, window } = layout;
   const at = anchors[dir];
   if (dir === "top") {
-    const room = { left: at.x + SEAT_LINE.top.x * keyScale(stands.top), right: heard ? layout.sentence.x - CLEAR.apart : corners.reactions ? corners.reactions.x - SEAT_LINE.top.toKey * u : window.width - frame.tableRight, centre: null, y: topRow.y + topRow.h / 2 };
+    const room = { left: at.x + SEAT_LINE.top.x * keyScale(stands.top), right: said ? said.x - CLEAR.apart : corners.reactions ? corners.reactions.x - SEAT_LINE.top.toKey * u : window.width - frame.tableRight, centre: null, y: topRow.y + topRow.h / 2 };
     return { name: room, mark: room };
   }
   const { rim } = layout;
