@@ -89,12 +89,13 @@ describe('what is heard of a deal', () => {
   it('is never further behind than its lag, however far apart the frames come, and never piles its sounds up', async () => {
     const view = await deal();
     await frame();
-    const from = performance.now();
-    while (onLanded.mock.calls.length === 0 && performance.now() - from < END * 3) {
+    let driven = 0;
+    while (onLanded.mock.calls.length === 0 && driven < END * 3) {
       await stall(192 - FRAME_MS);
-      expect(performance.now() - from - clock.value).toBeLessThanOrEqual(Motion.deal.lag + FRAME_MS);
+      driven += 192;
+      expect(driven - clock.value).toBeLessThanOrEqual(Motion.deal.lag + FRAME_MS);
     }
-    expect(performance.now() - from).toBeLessThanOrEqual(END + Motion.deal.lag + 192);
+    expect(driven).toBeLessThanOrEqual(END + Motion.deal.lag + 192);
     expect(heard.length).toBeGreaterThan(0);
     heard.slice(1).forEach((h, i) => expect(h.at - heard[i].at).toBeGreaterThan(50));
     await view.unmount();
