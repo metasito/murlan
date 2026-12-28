@@ -29,28 +29,33 @@ function Shade({ side, suit, lamps }: { side: FlyDirection; suit: Suit; lamps: L
 }
 
 /** The same piece of the same table, in the same light, with the suit carved into it that the straight is of. */
-function Sign({ suit, rim, lamps, landing, show, stands }: { suit: Suit; /** While its straight is the one on top. */ stands: boolean; rim: Rect; lamps: Lamps; landing: SharedValue<LandingSignal>; show: Pick<Shown, "ms" | "play"> }) {
+function Sign({ suit, rim, lamps, landing, show, stands, lies }: { suit: Suit; /** While its straight is the one on top. */ stands: boolean; /** Its straight lay there before anything was seen to land. */ lies: boolean; rim: Rect; lamps: Lamps; landing: SharedValue<LandingSignal>; show: Pick<Shown, "ms" | "play"> }) {
   const reduceMotion = usePrefersReducedMotion();
   const calm = useReduceFlashes() || reduceMotion;
   const { id, unit, source, at } = useTablePicture(rim);
   const box = { x: rim.x + (SIGN_BOX.x - TABLE_ART.rimX) * unit, y: rim.y + (SIGN_BOX.y - TABLE_ART.rimY) * unit, w: SIGN_BOX.w * unit, h: SIGN_BOX.h * unit };
   const { ground } = SIGN_ART[suit];
   const cloth = SIGN_CLOTH_ART[id];
-  const turned = useOwnedValue(0);
+  const turned = useOwnedValue(lies ? 1 : 0);
   const away = useOwnedValue(0);
   useLandingReaction(landing, (l) => {
     "worklet";
-    if (l.catchUp || l.tier !== "royal_straight") return;
+    if (!stands || l.tier !== "royal_straight") return;
     away.set(0);
-    turned.set(calm ? withTiming(1, { duration: SIGN.calm, reduceMotion: ReduceMotion.Never }) : 1);
+    turned.set(calm || l.catchUp ? withTiming(1, { duration: SIGN.calm, reduceMotion: ReduceMotion.Never }) : 1);
   });
   useEffect(() => {
-    away.set(stands ? 0 : withTiming(SIGN_BACK_MS, { duration: SIGN_BACK_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-  }, [stands, away]);
+    if (stands) away.set(0);
+    // Once it is back it is turned no more: the next straight of its suit has to land first.
+    else away.set(withTiming(SIGN_BACK_MS, { duration: SIGN_BACK_MS, easing: Easing.linear, reduceMotion: ReduceMotion.Never }, (back) => {
+      "worklet";
+      if (back) turned.set(0);
+    }));
+  }, [stands, away, turned]);
   const { ms, play } = show;
   const shown = useAnimatedStyle(() => {
     const falls = ms.get();
-    return faded(inSteps(Math.max(turned.get() * signLeft(away.get()), falls < 0 && play.get().tier === "royal_straight" ? signTurns(falls) : 0), 60));
+    return faded(inSteps(Math.max(turned.get() * signLeft(away.get()), stands && falls < 0 && play.get().tier === "royal_straight" ? signTurns(falls) : 0), 60));
   });
   const rests = useAnimatedStyle(() => faded(restOf(levelsOf(lamps))));
   useDecoded(ground());
@@ -68,9 +73,10 @@ function Sign({ suit, rim, lamps, landing, show, stands }: { suit: Suit; /** Whi
 
 /** The table's carved sign turned into a royal straight's own suit from its landing until a little after it has left the pile, when it turns back on the bare cloth. */
 export function RoyalSign({ royal, ...of }: { /** The suit of the royal straight on the pile. */ royal: Suit | null; rim: Rect; lamps: Lamps; landing: SharedValue<LandingSignal>; show: Pick<Shown, "ms" | "play"> }) {
-  const [suit, setSuit] = useState(royal);
-  if (royal !== null && royal !== suit) setSuit(royal);
-  return suit && <Sign key={suit} suit={suit} stands={royal === suit} {...of} />;
+  // The sign before stays under the one that beats it, which covers it as it lands.
+  const [signs, setSigns] = useState<{ suit: Suit; lies: boolean }[]>(royal ? [{ suit: royal, lies: true }] : []);
+  if (royal !== null && royal !== signs.at(-1)?.suit) setSigns([...signs.filter(({ suit }) => suit !== royal).slice(-1), signs.find(({ suit }) => suit === royal) ?? { suit: royal, lies: false }]);
+  return signs.map(({ suit, lies }) => <Sign key={suit} suit={suit} lies={lies} stands={royal === suit} {...of} />);
 }
 
 const styles = StyleSheet.create({ at: { position: "absolute" }, whole: { position: "absolute", left: 0, top: 0, width: "100%", height: "100%" }, clip: { overflow: "hidden" }, over: { transform: [{ scaleX: -1 }] }, dark: { backgroundColor: Scrim.solid } });

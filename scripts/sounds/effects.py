@@ -271,7 +271,7 @@ def run_long():
 
 
 def royal():
-    """The bow (music.py) in little, its leap on the heavy pulse of `LANDING_PULSES.bomb` and its B on the light one."""
+    """The bow (music.py) in little, its leap on the heavy pulse of `LANDING_PULSES.royal` and its B on the light one."""
     m = fan_down(Mix(2.2), ((1, 0.7), (0, 0.45), (3, 0.4), (2, 0.35), (4, 0.3)), 0.02)
     tune = (("D4", 0, 0.1), ("D4", 0.097, 0.1), ("A4", 0.194, 0.16), ("B4", 0.354, 0.09), ("C5", 0.45, 0.13), ("E4", 0.6, 0.11), ("D5", 0.74, 0.6))
     for note, t, sec in tune:
