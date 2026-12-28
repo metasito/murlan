@@ -111,7 +111,7 @@ export function heldAt(side: FlyDirection): { x: number; y: number }[] {
     return { x, y };
   });
 }
-const HELD_LOW = 150;
+const HELD_LOW = 48;
 
 /** The glint `t` of its way, 0 to 1: it lifts off one light and sinks into the next. */
 export function glintLight(t: number): number {

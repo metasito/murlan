@@ -145,6 +145,10 @@ function strikesOf(tier: ImpactTier): readonly { at: number; share: number }[] {
   return isBombTier(tier) ? BOMB_STRIKES : ONE_STRIKE;
 }
 
+/** How much of its sideways sway a table in a window so wide keeps: a small phone's names stand close to its edges. */
+export const swayShare = (windowW: number): number => (windowW < SMALL_W ? 0.4 : 1);
+const SMALL_W = 700;
+
 /** How long a tier's table takes to rest; none where the player asked for less motion or no shake. */
 export function shakeMs(tier: ImpactTier, reduceMotion: boolean, shakeOff: boolean, height: PlayHeight = 0): number {
   "worklet";

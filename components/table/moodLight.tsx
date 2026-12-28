@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Defs, Path, RadialGradient, Stop } from "react-native-svg";
+import { PAST_WINDOW, pastWindow } from "@/components/boxStyle";
 import type { FlyDirection } from "@/components/seatLayout";
 import type { Point, Rect, TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
@@ -27,10 +28,8 @@ function useHeld(on: boolean, lamps: Lamps) {
 
 const RIM_FADE = [[0, 1], [0.3, 0.86], [0.65, 0.34], [1, 0]] as const;
 
-type Look = typeof MoodLook.last | typeof MoodLook.match;
-
 /** A length of the rim that stays lit beside a seat. */
-function HeldRim({ at, of: { colour, rim: reach }, rim }: { at: Point; of: Look; rim: Rect }) {
+function HeldRim({ at, of: { colour, rim: reach }, rim }: { at: Point; of: typeof MoodLook.last | typeof MoodLook.match; rim: Rect }) {
   const id = useId();
   const unit = rim.w / RIM_ART.rimW;
   const side = 2 * reach;
@@ -48,20 +47,17 @@ function HeldRim({ at, of: { colour, rim: reach }, rim }: { at: Point; of: Look;
   );
 }
 
-/** The light of a seat's own: a pool of it about the seat, and the rim beside it. */
-function SeatGlow({ side, at, of, rim }: { side: FlyDirection; at: Rect; of: Look; rim: Rect }) {
-  const r = of.reach * at.w;
+/** The amber on the cloth about a seat with one card that has to move. */
+function LastPool({ at }: { at: Rect }) {
+  const { reach, stops, colour } = MoodLook.last;
+  const r = reach * at.w;
   const { x, y } = middle(at);
-  return (
-    <>
-      {side !== "bottom" && <View style={[styles.at, { left: x - r, top: y - r, width: 2 * r, height: 2 * r }, pool({ x: r, y: r }, r, r, of.stops, of.colour)]} />}
-      {heldAt(side).map((p) => <HeldRim key={p.x} at={p} of={of} rim={rim} />)}
-    </>
-  );
+  return <View style={[styles.at, { left: x - r, top: y - r, width: 2 * r, height: 2 * r }, pool({ x: r, y: r }, r, r, stops, colour)]} />;
 }
 
-function Held({ side, rim, at, lamps, last, match }: { side: FlyDirection; rim: Rect; at: Rect; lamps: Lamps; last: boolean; match: boolean }) {
+function Held({ side, rim, at, lamps, last, match, moves }: { side: FlyDirection; rim: Rect; at: Rect; lamps: Lamps; last: boolean; match: boolean; moves: boolean }) {
   const amber = useHeld(last, lamps);
+  const about = useHeld(last && moves, lamps);
   const gold = useHeld(match, lamps);
   // Built when it is first called for, and kept from then on for its own way out.
   const [built, setBuilt] = useState({ last, match });
@@ -69,13 +65,18 @@ function Held({ side, rim, at, lamps, last, match }: { side: FlyDirection; rim: 
   return (
     <>
       {built.last && (
-        <Animated.View testID={`last-card-${side}`} style={[styles.from, amber]}>
-          <SeatGlow side={side} at={at} of={MoodLook.last} rim={rim} />
-        </Animated.View>
+        <>
+          <Animated.View testID={`last-pool-${side}`} style={[styles.from, about]}>
+            <LastPool at={at} />
+          </Animated.View>
+          <Animated.View testID={`last-card-${side}`} style={[styles.from, amber]}>
+            {heldAt(side).map((p) => <HeldRim key={p.x} at={p} of={MoodLook.last} rim={rim} />)}
+          </Animated.View>
+        </>
       )}
       {built.match && (
         <Animated.View testID={`match-point-${side}`} style={[styles.from, gold]}>
-          <SeatGlow side={side} at={at} of={MoodLook.match} rim={rim} />
+          {heldAt(side).map((p) => <HeldRim key={p.x} at={p} of={MoodLook.match} rim={rim} />)}
         </Animated.View>
       )}
     </>
@@ -87,17 +88,18 @@ function LastLight({ at, wide, late, lamps }: { at: Rect; wide: boolean; late: S
   const style = useAnimatedStyle(() => ({ opacity: late.get() * (1 - lamps.dip.get()) * (1 - lamps.swell.get()) }));
   const { seat, hand, stops, colour } = MoodLook.late;
   const [rx, ry] = wide ? hand : seat;
-  return <Animated.View testID="last-light" style={[StyleSheet.absoluteFill, pool(middle(at), rx * at.w, ry * at.h, stops, colour), style]} />;
+  const { x, y } = middle(at);
+  return <Animated.View testID="last-light" style={[pastWindow, pool({ x: x + PAST_WINDOW, y: y + PAST_WINDOW }, rx * at.w, ry * at.h, stops, colour), style]} />;
 }
 
-/** The light that is held for as long as something is so: amber at a seat with one card, gold on the rim of who can win the match, and the last seconds' dark round who has to move. */
+/** The light that is held for as long as something is so: amber on the rim of a seat with one card, and on the cloth about it too once it has to move, gold on the rim of who can win the match, and the last seconds' dark round who has to move. */
 export function MoodLight({ rim, places, lamps, lasts, match, on, late }: { rim: Rect; places: TableLayout["turnLight"]; lamps: Lamps; lasts: readonly FlyDirection[]; match: readonly FlyDirection[]; /** Who has to move. */ on: FlyDirection | null; late: SharedValue<number> }) {
   const [mover, setMover] = useState<FlyDirection>(on ?? "bottom");
   if (on !== null && on !== mover) setMover(on);
   return (
     <View testID="mood-light" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
       <LastLight at={places[mover]} wide={mover === "bottom"} late={late} lamps={lamps} />
-      {LAMP_SIDES.map((side) => <Held key={side} side={side} rim={rim} at={places[side]} lamps={lamps} last={lasts.includes(side)} match={match.includes(side)} />)}
+      {LAMP_SIDES.map((side) => <Held key={side} side={side} rim={rim} at={places[side]} lamps={lamps} last={lasts.includes(side)} match={match.includes(side)} moves={side === on} />)}
     </View>
   );
 }

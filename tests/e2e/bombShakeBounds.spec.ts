@@ -128,9 +128,10 @@ test.beforeEach(({ page }) => paintedFrames(page));
  */
 async function watchLanding(page: Page): Promise<void> {
   await page.evaluate((windowMs) => {
-    const felt = document.querySelector('[data-testid="table-felt"]');
+    // The cloth, and what lies over all of it to darken it.
+    const felt = ["table-felt", "lamps-rest", "cloth-dark", "last-light"].map((id) => document.querySelector(`[data-testid="${id}"]`)!);
     const table = document.querySelector('[data-testid="table-content"]');
-    if (!felt || !table) throw new Error("the felt or the table never rendered");
+    if (felt.includes(null!) || !table) throw new Error("the felt or the table never rendered");
     const rest = table.getBoundingClientRect();
     const state = {
       frames: 0,
@@ -146,13 +147,13 @@ async function watchLanding(page: Page): Promise<void> {
     const step = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const r = felt.getBoundingClientRect();
+      const boxes = felt.map((el) => el.getBoundingClientRect());
       // Positive is overhang past the window's own edge; negative is a strip
       // of window the felt has stopped covering.
-      state.cover.left = Math.min(state.cover.left, 0 - r.left);
-      state.cover.top = Math.min(state.cover.top, 0 - r.top);
-      state.cover.right = Math.min(state.cover.right, r.right - w);
-      state.cover.bottom = Math.min(state.cover.bottom, r.bottom - h);
+      state.cover.left = Math.min(state.cover.left, ...boxes.map((r) => 0 - r.left));
+      state.cover.top = Math.min(state.cover.top, ...boxes.map((r) => 0 - r.top));
+      state.cover.right = Math.min(state.cover.right, ...boxes.map((r) => r.right - w));
+      state.cover.bottom = Math.min(state.cover.bottom, ...boxes.map((r) => r.bottom - h));
       const t = table.getBoundingClientRect();
       state.peakDx = Math.max(state.peakDx, Math.abs(t.left - rest.left));
       state.peakDy = Math.max(state.peakDy, Math.abs(t.top - rest.top));

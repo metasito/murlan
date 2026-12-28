@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { boxStyle } from "@/components/boxStyle";
+import { boxStyle, pastWindow } from "@/components/boxStyle";
 import type { FlyDirection } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
@@ -74,7 +74,7 @@ export const TableLamps = memo(function TableLamps({ rim, places, lamps, on }: {
   const rests = useAnimatedStyle(() => ({ opacity: restOf(levelsOf(lamps)) }));
   return (
     <>
-      <Animated.View style={[StyleSheet.absoluteFill, styles.dark, rests]} />
+      <Animated.View testID="lamps-rest" style={[pastWindow, styles.dark, rests]} />
       {LAMP_SIDES.map((side) => (
         <Lamp key={side} side={side} rim={rim} at={places[side]} lamps={lamps} testID={side === "bottom" ? "hand-light" : side === lit ? "turn-light" : undefined} />
       ))}

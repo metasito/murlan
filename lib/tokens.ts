@@ -282,10 +282,10 @@ const ROYAL_SUITS = {
 /** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
 export const RoyalFx = { least: 8, perCard: 1.4, sizes: [10, 16], larger: 0.05, lifeSec: [0.9, 1.4], suits: ROYAL_SUITS } as const;
 
-/** The light that is held (components/table/moodLight.tsx). `last`: a seat's amber with one card left; `match`: the gold of who can win the match. `reach` is a share of the lamp's place, `rim` how far along the rim it runs either way, in the picture's units. `late`: the dark round a seat, or round the viewer's hand, and how far it stands open there. */
+/** The light that is held (components/table/moodLight.tsx). `last`: a seat's amber with one card left, `reach` a share of the lamp's place; `match`: the gold of who can win the match. `rim`: how far along the rim it runs either way, in the picture's units. `late`: the dark round a seat, or round the viewer's hand, and how far it stands open there. */
 export const MoodLook = {
   last: { colour: '#FF9A24', reach: 0.42, rim: 165, stops: [[0, 0.72], [0.28, 0.56], [0.62, 0.2], [1, 0]] },
-  match: { colour: '#FFC84A', reach: 0.3, rim: 250, stops: [[0, 0.34], [0.4, 0.2], [0.75, 0.05], [1, 0]] },
+  match: { colour: '#FFC84A', rim: 62 },
   late: { colour: '#050102', seat: [0.7, 0.8], hand: [0.72, 1.1], stops: [[0, 0], [0.4, 0], [0.72, 0.42], [1, 0.7]] },
 } as const;
 
