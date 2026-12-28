@@ -90,6 +90,7 @@ describe('the server auto-passing', () => {
     await view.socket().deliver('game:notification', afk('Ana', 'PLAYER_AFK_AUTO_EXCHANGE'));
     expect(view.result.current.autoPassed).toBe(before);
     expect(shown).toHaveLength(2);
+    expect(shown.map(({ message }) => message)).toEqual([t('server.PLAYER_AFK_AUTO_PASS', { username: 'Besi' }), t('game.autoExchangedYou')]);
     await view.unmount();
   });
 

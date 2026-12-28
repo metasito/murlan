@@ -140,7 +140,7 @@ export function FloatSlot({
     <>
       <A11yStatus testID="float-status" label={float?.live ? spoken : ""} veiled={veiled} nonce={float?.id} />
       {float && refusal && refuses(float) && <Refusal key={float.id} text={float.text} scale={scale} place={refusal} choice={choice} onGone={onSaid} />}
-      {float && float.kind !== "reject" && (
+      {float && float.kind !== "reject" && !float.over && (
         <View pointerEvents="none" {...a11yHidden()} style={place}>
           {float.kind === "toast" ? (
             <ErrorToast key={float.id} text={float.text} scale={scale} />

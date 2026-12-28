@@ -753,13 +753,14 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
         setAutoPassed((n) => n + 1);
       } else if (payload.type === "afk") {
         const username = String(payload.params?.username);
+        const mine = me !== undefined && username === me;
         const move = dealt?.lastMove;
         // One code says that a seat's time ran out, whichever move was made for it; the state it follows says which.
         const played = payload.code === "PLAYER_AFK_AUTO_PASS" && move?.kind === "play" && dealt?.players[move.seat]?.name === username;
         showNotification({
           type: "afk",
           title: t(payload.code === "PLAYER_AFK_AUTO_EXCHANGE" ? "exchange.chipTitle" : played ? "game.autoPlayTitle" : "game.autoPassTitle"),
-          message: played ? t("game.autoPlayed", { username }) : text,
+          message: played ? t("game.autoPlayed", { username }) : mine ? t("game.autoExchangedYou") : text,
           duration: Reading.notice,
         });
       } else {

@@ -444,6 +444,7 @@ export const sq: Record<keyof typeof en, string> = {
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Lëvizja jote nuk arriti në tavolinë. Kontrollo lidhjen dhe provo sërish.",
   "game.autoPassTitle": "Koha mbaroi: kalon",
+  "game.autoExchangedYou": "Koha mbaroi: letra u zgjodh për ty",
   "game.autoPlayTitle": "Lojë automatike",
   "game.autoPlayed": "{{username}} nuk përgjigjet: lojë automatike",
   "game.seatLeft": "{{username}} s'është, një bot luan në vend",

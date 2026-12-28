@@ -444,6 +444,7 @@ export const en = {
   // -------------------------------------------------------------- game.*
   "game.moveNotDelivered": "Your move did not reach the table. Check your connection and try again.",
   "game.autoPassTitle": "Time is up: you pass",
+  "game.autoExchangedYou": "Time is up: a card was picked for you",
   "game.autoPlayTitle": "Auto-play",
   "game.autoPlayed": "{{username}} is not answering: auto-play",
   "game.seatLeft": "{{username}} is away, a bot plays for them",

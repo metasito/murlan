@@ -57,6 +57,8 @@ export function useTableFloat(i: {
   }
   const noteGone = useCallback(() => {
     if (shownNotice) takeNotice(shownNotice);
+    // Still drawn, it would play its life again whenever its room asks for another plate.
+    setFloat((standing) => (standing?.kind === "note" ? { ...standing, over: true } : standing));
   }, [shownNotice, takeNotice]);
   // A note the player has had time to read is not said again by the banner once something covers the table.
   useEffect(() => {
@@ -68,8 +70,8 @@ export function useTableFloat(i: {
   }, [shownNotice, takeNotice]);
   // A later float that replaces the note ends it as surely as its fade does.
   useEffect(() => {
-    if (float?.kind !== "note") noteGone();
-  }, [float, noteGone]);
+    if (float?.kind !== "note" && shownNotice) takeNotice(shownNotice);
+  }, [float, shownNotice, takeNotice]);
   const counted = useRef(autoPassed);
   useEffect(() => {
     if (autoPassed > counted.current) uiFeedback("warn");
