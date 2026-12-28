@@ -6,7 +6,7 @@ import path from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import { doneScenarios, gateTable, untilRunEnd, waitForRunEnd } from "../../scripts/bench-gates.mjs";
 import { GATES } from "../../scripts/diagnostics-verdict.mjs";
-import { benchUrl, figuresTable, patchBenchHost, withBenchHost } from "../../scripts/ios-device.mjs";
+import { benchUrl, figuresTable, patchBenchHost, printable, tableRefusal, withBenchHost } from "../../scripts/ios-device.mjs";
 import { benchLaunchHref, benchTargetHost } from "../../lib/diagnostics/benchLaunch.ts";
 
 const RELEASE = { k: "build", t: 0, dev: false, scriptURL: "file:///var/x/murlan.app/main.jsbundle" };
@@ -241,4 +241,20 @@ test("doneScenarios names what finished cleanly on a Release bundle: not an erro
     { session: "b", ...release }, ...run("b", "sustained"), ...run("b", "idle", "Error: later failure"),
   ];
   assert.deepEqual(doneScenarios(rows).sort(), ["sustained"]);
+});
+
+test("what came in over the Wi-Fi cannot drive the terminal, nor flood it", () => {
+  assert.equal(printable("a\u001b[2Jb\r\u0007\u009bc\u202ed ≤ é\nnext", 100), "a[2Jbcd ≤ é\nnext");
+  assert.equal(printable({ toString: () => "x".repeat(50) }, 10), "x".repeat(10));
+  const table = figuresTable([{ k: "figures", text: `\u001b]0;own\u0007on|3 %\n${"y".repeat(1e6)}` }])!;
+  assert.ok(!/[\u0000-\u0009\u000b-\u001f]/.test(table));
+  assert.ok(table.length <= 4000, `${table.length} characters printed`);
+});
+
+test("--table plays only in a build of the branch's head that holds the test, or in an older one asked for by name", () => {
+  const [old, head] = ["a".repeat(40), "b".repeat(40)];
+  assert.equal(tableRefusal({ built: head, head, hasTest: true, older: false }), null);
+  assert.match(tableRefusal({ built: old, head, hasTest: true, older: false })!, /not of the branch's latest commit \(bbbbbbbbb\).*--older-build/);
+  assert.equal(tableRefusal({ built: old, head, hasTest: true, older: true }), null);
+  assert.match(tableRefusal({ built: old, head, hasTest: false, older: true })!, /before this test existed/);
 });

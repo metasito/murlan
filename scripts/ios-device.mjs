@@ -8,7 +8,7 @@
  * Flags: `--ref <branch>` builds from another branch, `--reinstall` forces a fresh install,
  * `--login` signs in to the Apple ID again, `--diagnostics` serves the diagnostics build and its collector (verdicts unrun), `--bench` installs the Release bench build that gates read,
  * `--gates` (implies `--bench`) waits for the run a plain icon tap starts and writes its verdict table to diagnostics/.
- * `--table` (implies `--bench`) has the icon play only the table with its effects on and off, six minutes, and show the figures on the phone and here.
+ * `--table` (implies `--bench`) has the icon play only the table with its effects on and off, six minutes, and show the figures on the phone and here. It refuses a build that is not of the branch's latest commit; `--older-build` plays that one.
  * `--resume <diagnostics/….ndjson>` continues an earlier run: the scenarios that file shows finished cleanly on a Release bundle are skipped, and its rows keep going into the same file, so one verdict covers both days.
  */
 import { spawn, spawnSync } from "node:child_process";
@@ -179,7 +179,7 @@ async function ensurePlumesign(home) {
 
 function runsOf(ref, workflow) {
   return JSON.parse(
-    gh(["run", "list", "--workflow", workflow, "--branch", ref, "-L", "10", "--json", "databaseId,status,conclusion"]),
+    gh(["run", "list", "--workflow", workflow, "--branch", ref, "-L", "10", "--json", "databaseId,status,conclusion,headSha"]),
   );
 }
 
@@ -218,9 +218,33 @@ export function benchUrl(ip, skip = [], only = []) {
   return `murlan://bench?host=${ip}&scenario=${only.length ? only.join(",") : "all"}${skip.length ? `&skip=${skip.join(",")}` : ""}`;
 }
 
-async function latestBuild(home, ref, bench) {
+const TABLE_TEST = "lib/diagnostics/scenarios/effectsOnOff.ts";
+
+/** Why `--table` will not play in the build made of `built`, in one sentence; null when it will. */
+export function tableRefusal({ built, head, hasTest, older }) {
+  if (!hasTest) return `The newest usable build (${built.slice(0, 9)}) is from before this test existed: start ios-bench.yml on the branch, and run this again once it is green.`;
+  if (built !== head && !older) return `The newest usable build (${built.slice(0, 9)}) is not of the branch's latest commit (${head.slice(0, 9)}): start ios-bench.yml on the branch and run this again once it is green, or add --older-build to play that one.`;
+  return null;
+}
+
+/** GitHub's answer to `api`, or null where it knows no such thing. */
+function ghOrNull(api, jq) {
+  const r = spawnSync("gh", ["api", api, "--jq", jq], { cwd: ROOT, encoding: "utf8" });
+  if (r.status === 0) return r.stdout.trim();
+  return /HTTP 404/.test(r.stderr ?? "") ? null : fail(`gh api ${api} failed:\n${r.stderr ?? ""}`);
+}
+
+function refuseUnlessTable(built, ref, older) {
+  const head = ghOrNull(`repos/{owner}/{repo}/commits/${encodeURIComponent(ref)}`, ".sha");
+  if (!head) fail(`GitHub knows no branch ${ref}.`);
+  const hasTest = ghOrNull(`repos/{owner}/{repo}/contents/${TABLE_TEST}?ref=${built}`, ".sha") !== null;
+  const refusal = tableRefusal({ built, head, hasTest, older });
+  if (refusal) fail(refusal);
+}
+
+async function latestBuild(home, ref, bench, table, older) {
   const { workflow, name, ipa } = artifactFor(bench);
-  const runs = runsOf(ref, workflow);
+  let runs = runsOf(ref, workflow);
   let pick = pickRun(runs);
   if (pick?.newerFailed) {
     console.log(
@@ -234,11 +258,13 @@ async function latestBuild(home, ref, bench) {
     gh(["workflow", "run", workflow, "--ref", ref]);
     for (let i = 0; i < 30 && !pick?.wait; i++) {
       await new Promise((r) => setTimeout(r, 3000));
-      const fresh = runsOf(ref, workflow).find((r) => !before.has(r.databaseId));
+      runs = runsOf(ref, workflow);
+      const fresh = runs.find((r) => !before.has(r.databaseId));
       if (fresh) pick = { wait: fresh.databaseId };
     }
     if (!pick) fail("The dispatched build never showed up in gh run list.");
   }
+  if (table) refuseUnlessTable(runs.find((r) => r.databaseId === (pick.use ?? pick.wait)).headSha, ref, older);
   const id = pick.use ?? (await watch(pick.wait));
   const buildsDir = path.join(home, "builds");
   const dir = path.join(buildsDir, String(id));
@@ -381,9 +407,15 @@ export function metroEnv(env, ip, diagnostics) {
 
 const RUN_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** What came in over the Wi-Fi, from anyone on it: no control or direction characters reach the terminal, and no more than `most` of it. */
+export const printable = (text, most) => String(text).slice(0, most).replace(/[^\P{C}\n]/gu, "");
+
+const FIGURES_MAX = 4000;
+const GATES_MAX = 100_000;
+
 /** The figures a phone sent as it finished `effectsOnOff`, in columns. */
 export function figuresTable(rows) {
-  const text = rows.findLast((r) => r.k === "figures")?.text;
+  const text = printable(rows.findLast((r) => r.k === "figures")?.text ?? "", FIGURES_MAX);
   if (!text) return null;
   const lines = text.split("\n").map((line) => line.split("|"));
   const wide = lines.filter((cells) => cells.length > 1).reduce((w, cells) => cells.map((cell, i) => Math.max(w[i] ?? 0, cell.length)), []);
@@ -409,7 +441,8 @@ async function benchServe(ip, gates, resumeFile, skip, only) {
   if (!gates) return;
   console.log("• Waiting for the run to finish (pauses and interruptions are fine; Ctrl-C and rerun with --resume any time)…");
   const { names, timedOut } = await waitForRunEnd(() => readRows(file).slice(earlier), { timeoutMs: RUN_TIMEOUT_MS });
-  const { pass, markdown } = gateTable(untilRunEnd(readRows(file), earlier), names, timedOut);
+  const { pass, markdown: told } = gateTable(untilRunEnd(readRows(file), earlier), names, timedOut);
+  const markdown = printable(told, GATES_MAX);
   const head = !timedOut
     ? ""
     : names.length === 0
@@ -515,7 +548,7 @@ async function main() {
   if (bench && !ip) fail("No Wi-Fi/LAN address on this PC; the phone must share a network with it.");
   const serverPromise = bench ? null : startServer(home);
   serverPromise?.catch(() => {}); // awaited in serve(); avoid unhandled rejection while installing
-  const [plumesign, build] = await Promise.all([ensurePlumesign(home), latestBuild(home, ref, bench)]);
+  const [plumesign, build] = await Promise.all([ensurePlumesign(home), latestBuild(home, ref, bench, table, args.includes("--older-build"))]);
   const statePath = path.join(home, "state.json");
   const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : null;
   const made = build.fingerprint.replace(/^bench-/, "");

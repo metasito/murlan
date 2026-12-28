@@ -263,7 +263,8 @@ export function BenchScreen() {
     void run(params.scenario === "all" ? undefined : params.scenario.split(","));
   }, [params.scenario, run]);
 
-  const figures = results[TABLE_TEST]?.includes("|") ? results[TABLE_TEST] : null;
+  // Beside other results it would stand over them.
+  const figures = Object.keys(results).length === 1 && results[TABLE_TEST]?.includes("|") ? results[TABLE_TEST] : null;
   const playTable = () => void run([TABLE_TEST], true);
   return (
     <>
