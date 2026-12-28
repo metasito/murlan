@@ -159,8 +159,6 @@ const NOT_A_RUN: Record<string, string> = {
   "exchange.chipOneWay": SLAB_WORDS,
   "exchange.pillNothing": SLAB_WORDS,
   "exchangeAnnouncement.noExchangeText": SLAB_WORDS,
-  "exchange.firstAnswers": SLAB_WORDS,
-  "exchange.lastGives": SLAB_WORDS,
   "exchange.pileYouGive": SLAB_WORDS,
   "exchange.pileGivesYou": SLAB_WORDS,
   "exchange.pileGives": SLAB_WORDS,

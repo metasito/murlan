@@ -45,9 +45,17 @@ for (const { name, leg } of LEGS) {
     assert.equal(s.findLast((p) => p.visible)!.t, LEG.end - 1, "hidden from its landing on");
   });
 
-  test(`${name}: rests still, face up, at a played card's size on the pile centre for Hold.reveal`, () => {
-    const still = sample(leg).filter((p) => p.visible && p.face && p.flip === 1 && p.x === PILE.x && p.y === PILE.y && p.scale === 1);
-    assert.ok(still.length >= Hold.reveal, `rests for ${still.length} ms`);
+  test(`${name}: is read face up, at a played card's size, within a few points of the pile's centre for Hold.reveal`, () => {
+    const read = sample(leg).filter((p) => p.t >= LEG.rest && p.t < LEG.tuck);
+    assert.equal(read.length, Hold.reveal);
+    assert.ok(read.every((p) => p.face && p.flip === 1 && p.scale === 1 && Math.hypot(p.x - PILE.x, p.y - PILE.y) <= 4));
+  });
+
+  test(`${name}: never stands still over the pile, nor starts or stops there with a jerk`, () => {
+    const s = sample(leg).filter((p) => p.visible);
+    const step = (i: number) => Math.hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y);
+    for (let i = LEG.rest + 1; i < LEG.tuck; i++) assert.ok(step(i) > 0, `it stands at ${i} ms`);
+    for (const at of [LEG.rest, LEG.tuck]) for (let i = at - 5; i <= at + 5; i++) assert.ok(step(i) < 0.05, `${step(i)} pt a ms at ${i} ms`);
   });
 
   test(`${name}: turns face up at the lift's midpoint and to its back at the tuck's midpoint`, () => {
@@ -67,10 +75,10 @@ for (const { name, leg } of LEGS) {
   });
 }
 
-test("a card from the viewer's own hand is on its way from its first frame, and one turning over at a fan waits for its turn", () => {
+test("a card from the viewer's own hand is on its way from its first frame, and one turning over at a fan is hardly out of it", () => {
   const gone = (leg: LegPoints) => Math.hypot(legPose(100, leg).x - leg.from.x, legPose(100, leg).y - leg.from.y);
   assert.ok(gone({ ...LEGS[1].leg, from: { ...SLOT, x: 200 } }) > 20);
-  assert.equal(gone(LEGS[0].leg), 0);
+  assert.ok(gone(LEGS[0].leg) < 10);
 });
 
 test("a choice made while it is open sends its card off at once", () => {

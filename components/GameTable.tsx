@@ -62,8 +62,8 @@ import {
 } from "@/components/table/notices/netNotes";
 import { FinishStand, FinishStatus } from "@/components/table/finishStand";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { exchangeSays } from "@/components/table/exchangeModel";
-import { ExchangeSlab } from "@/components/table/ExchangeSlab";
+import { exchangeLamp, exchangeWord } from "@/components/table/exchangeModel";
+import { ExchangeWords } from "@/components/table/ExchangeWords";
 import { LineSlab } from "@/components/table/ClothSlab";
 import { clockIsActive, keysShown, passKeyOf, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
@@ -1116,7 +1116,8 @@ export function GameTable({
     turnToken: turnOf(gameState),
     t,
   };
-  const turnHeld = shownExchange !== null || shown !== null;
+  const held = shownExchange ? { lamp: exchangeLamp(shownExchange, stages) } : shown !== null ? { lamp: null } : null;
+  const firstLamp = held ? held.lamp : gameState.currentTurnIndex;
   const clockActive = clockIsActive(turnFacts);
   const linkDown = linkIsDown(connectionNote) ? connectionNote : null;
   /** A note stands between the pile and the hand, where the cloth's own words are. */
@@ -1161,16 +1162,9 @@ export function GameTable({
     exchangeShift,
   };
   const inPile = (r: Rect): Rect => ({ ...r, x: r.x - layout.pile.x, y: r.y - layout.pile.y });
-  const exchangePlaces = { pass: inPile(layout.exchangeSlab.pass), ask: inPile(layout.exchangeSlab.ask) };
-  const says = exchangeSays({
-    shown: shownExchange,
-    stages,
-    notes: { chip: exchangeChip, pillNote, prompt: exchangePrompt },
-    seats: players.length,
-    across: (seat) => anchors[seatDirection(seat, viewerSeat, players.length)].x,
-    hand: viewerSeat,
-    t,
-  });
+  const exchangePlaces = { pass: inPile(layout.exchangeWords.pass), ask: inPile(layout.exchangeWords.ask) };
+  const underAsk = { ...layout.turnWord.open, y: anchors.pile.y };
+  const word = exchangeWord(shownExchange, stages, { chip: exchangeChip, pillNote, prompt: exchangePrompt });
   const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
   // Between two rounds they wait as somebody who went out does: the players say when it goes on.
@@ -1181,7 +1175,7 @@ export function GameTable({
   const heard = voteCalls ? votePlace : (watching ?? (link !== null && !linkIsDown(link) ? layout.sentence : null));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
-  const lamps = useLampLevels(turnHeld ? null : seatDirection(gameState.currentTurnIndex, viewerSeat, players.length));
+  const lamps = useLampLevels(firstLamp === null ? null : seatDirection(firstLamp, viewerSeat, players.length));
   // The most one round is worth to a side, and who would win the match with it.
   const most = pointsFor(0, players.length) + (isTeamMode ? pointsFor(1, players.length) : 0);
   const callsMatch = matchScore && !matchScore.single && !gameState.roundOver
@@ -1264,7 +1258,7 @@ export function GameTable({
 
   return (
     <CardTableProvider value={cardTable}>
-    <TableTurnProvider shown={shownTurn} holds={turnHeld} facts={turnFacts} names={seatNames} viewerSeat={viewerSeat} concealed={concealed} currentTurnIndex={gameState.currentTurnIndex} lamps={lamps} lasts={lasts}>
+    <TableTurnProvider shown={shownTurn} held={held} facts={turnFacts} names={seatNames} viewerSeat={viewerSeat} concealed={concealed} currentTurnIndex={gameState.currentTurnIndex} lamps={lamps} lasts={lasts}>
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
@@ -1289,7 +1283,7 @@ export function GameTable({
               {({ mine, countdown }) => (
                 <>
             <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={mine ? turnCalled : null} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? top.key : null} landing={landingSignal} clock={countdown} timed={clockActive} touched={touchedTurn} />
-            {keys.gioca && clockActive && (mine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
+            {keys.gioca && clockActive && (mine || exchange.open) && <LastSeconds clock={countdown} at={exchange.open ? underAsk : layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
                 </>
               )}
             </WithTurn>
@@ -1564,22 +1558,12 @@ export function GameTable({
                   falling={show.falling}
                 />
 
+                <ExchangeWords word={settingsOpen ? null : word} places={exchangePlaces} scale={furniture} pulse={refusedGives} veiled={tableWithdrawn} />
+
                 {/* Beside the pile, not beside the table: the flight has to
                     settle exactly where the pile then draws the same cards,
                     and the rail makes the table box asymmetric — centred on the
                     screen instead, the combination lands and then jumps. */}
-                {says && !settingsOpen && (
-                  <ExchangeSlab
-                    key={`${says.kind}${says.sentence}`}
-                    says={says}
-                    figures={seatFigures}
-                    places={exchangePlaces}
-                    ask={exchangeIsMine}
-                    scale={furniture}
-                    pulse={refusedGives}
-                    veiled={tableWithdrawn}
-                  />
-                )}
                 {shownExchange && (
                   <ExchangeLegs
                     key={stages.key}

@@ -375,8 +375,6 @@ export const sq: Record<keyof typeof en, string> = {
   "exchange.chipGive": "Zgjidh 3 deri 10 për {{name}}",
   "exchange.watching": "{{winner}} zgjedh për {{loser}}",
   "exchange.waitingForYou": "{{winner}} zgjedh për ty",
-  "exchange.lastGives": "I fundit jep letrën më të lartë",
-  "exchange.firstAnswers": "I pari kthen një, nga 3 në 10",
   "exchange.confirm": "Jep",
   "exchange.confirmA11yReady": "Jepi {{card}} {{name}}",
   "exchange.confirmA11yWaiting": "Jepi një letër {{name}}. Zgjidh më parë një nga letrat e theksuara.",

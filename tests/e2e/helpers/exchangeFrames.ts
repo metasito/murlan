@@ -64,7 +64,7 @@ function readFrame({ fliers, hand, seatLit }: { fliers: string[]; hand: string; 
   const out: Record<string, { x: number; y: number; face: boolean }> = {};
   for (const id of fliers) {
     const el = document.querySelector(`[data-testid="${id}"]`);
-    if (el && seen(el) > 0) out[id] = { ...centre(el), face: seen(el.firstElementChild) > 0.5 };
+    if (el && seen(el) > 0) out[id] = { ...centre(el), face: seen(el.querySelector('[data-testid="exchange-face"]')) > 0.5 };
   }
   const pile = document.querySelector('[data-testid="pile-area"]');
   const label = document.querySelector('[data-testid="exchange-pill-note"]');

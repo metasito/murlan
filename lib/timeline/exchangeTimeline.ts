@@ -2,11 +2,12 @@
 // docs/agents/checks.md, "Node's TypeScript loader".
 import { Hold, Motion } from "../tokens.ts";
 import { DEAL_GATE_OFFSET_MS, dealEndMs } from "./dealTimeline.ts";
-import { clamp01, eased, mix } from "./easing.ts";
+import { clamp01, mix, smooth } from "./easing.ts";
 
 interface Point { x: number; y: number; rot: number }
 interface From extends Point { scale: number }
-export interface ExchangePose extends From { visible: boolean; face: boolean; flip: number }
+/** `up`: how far off the cloth it is, 1 at the top of its way. */
+export interface ExchangePose extends From { visible: boolean; face: boolean; flip: number; up: number }
 export interface LegPoints { from: From; fromFace: boolean; rest: From; to: From; toFace: boolean }
 /** Where a leg is, from its first visible frame (`flying`) to its landing. */
 export type LegStage = "waiting" | "flying" | "rest" | "tuck" | "landed";
@@ -14,9 +15,12 @@ export type LegStage = "waiting" | "flying" | "rest" | "tuck" | "landed";
 export interface LegTimes { rest: number; tuck: number; end: number }
 
 const X = Motion.exchange;
-/** A card goes aside first and up or down after, so that it passes under what stands at either side of its place: the shares of the way each takes. */
-const ASIDE = 0.55;
-const UP_FROM = 0.3;
+/** How far a card's way bows to its left, as a share of its length: what comes back goes round the other side. A bow that would dip towards the viewer is the lower one. */
+const BOW = { up: 0.14, down: 0.08 };
+/** The bow is over early, so that a card comes to the pile, and leaves it, clear of the hand held above it. */
+const EARLY = 0.75;
+/** How far a card drifts over the pile while it is read, how it leans and how much larger it is at the top of its way, how high it hovers, and how fast one leaves the viewer's own hand, where it stood lifted. */
+const AIR = { drift: 3, lean: 7, swell: 0.1, hover: 0.45, leaves: 1.5 };
 const turn = (k: number) => {
   "worklet";
   return Math.max(0.02, Math.abs(Math.cos(Math.PI * clamp01(k))));
@@ -49,42 +53,66 @@ export function legStage(t: number, times: LegTimes): LegStage {
   return "landed";
 }
 
-/** The card `t` ms after its leg's first visible frame (tests/e2e/fixtures/exchange-legs, `legRun`). */
+/** From 0 to 1, starting `slope` times as fast as the way is long and coming to rest. */
+const goes = (k: number, slope = 0) => {
+  "worklet";
+  return smooth(k) + slope * k * (1 - k) ** 2;
+};
+
+/** Between two places `along` the way (0 to 1), bowed the most where `turned` is half. */
+function bowed(a: From, b: From, along: number, turned: number) {
+  "worklet";
+  const [dx, dy] = [b.x - a.x, b.y - a.y];
+  const swing = Math.sin(Math.PI * turned) ** 2;
+  const by = swing * (dx >= 0 ? BOW.up : BOW.down);
+  return {
+    x: mix(a.x, b.x, along) + dy * by,
+    y: mix(a.y, b.y, along) - dx * by,
+    rot: mix(a.rot, b.rot, along) + swing * AIR.lean * Math.sign(dx),
+    swell: 1 + AIR.swell * swing,
+  };
+}
+
+/** The card `t` ms after its leg's first visible frame: out of one hand turning face up, round over the pile where it is read, and round into the other. */
 export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose {
   "worklet";
   const times = legTimes(reduced);
-  if (t < 0) return { ...p.from, visible: false, face: p.fromFace, flip: 1 };
-  if (t >= times.end) return { ...p.to, visible: false, face: p.toFace, flip: 1 };
+  if (t < 0) return { ...p.from, visible: false, face: p.fromFace, flip: 1, up: 0 };
+  if (t >= times.end) return { ...p.to, visible: false, face: p.toFace, flip: 1, up: 0 };
   const { from, rest, to } = p;
-  // One out of the viewer's own hand is lifted and face up already: standing there to grow, it would read as one that stays.
-  const still = p.fromFace ? 0 : X.lift;
-  if (t >= times.rest && t < times.tuck) return { ...rest, visible: true, face: true, flip: 1 };
-  const lifted = clamp01(t / X.lift);
-  if (t < still) return { ...from, scale: mix(from.scale, rest.scale, eased(lifted, "out")), visible: true, face: lifted >= 0.5, flip: turn(lifted) };
+  const held = { ...rest, visible: true, face: true, flip: 1, up: AIR.hover };
+  if (reduced) return held;
+  const way = Math.hypot(to.x - from.x, to.y - from.y);
+  const drift = way > 0 ? AIR.drift / way : 0;
+  const [dx, dy] = [(to.x - from.x) * drift, (to.y - from.y) * drift];
+  const reads = { ...rest, x: rest.x - dx, y: rest.y - dy };
+  const leaves = { ...rest, x: rest.x + dx, y: rest.y + dy };
   if (t < times.rest) {
-    const k = (t - still) / (times.rest - still);
-    const e = eased(clamp01(k / ASIDE), "out");
+    const k = t / times.rest;
+    const { swell, ...at } = bowed(from, reads, goes(k, p.fromFace ? AIR.leaves : 0), k ** EARLY);
+    const lifted = clamp01(t / X.lift);
     return {
-      x: mix(from.x, rest.x, e),
-      y: mix(from.y, rest.y, eased(clamp01((k - UP_FROM) / (1 - UP_FROM)), "inOut")),
-      rot: mix(from.rot, rest.rot, e),
-      scale: mix(from.scale, rest.scale, eased(lifted, "out")),
+      ...at,
+      scale: mix(from.scale, rest.scale, smooth(k / 0.6)) * swell,
       visible: true,
-      face: true,
-      flip: 1,
+      face: p.fromFace || lifted >= 0.5,
+      flip: p.fromFace ? 1 : turn(lifted),
+      up: mix(smooth(k * 3), AIR.hover, smooth((k - 0.5) * 2)),
     };
   }
+  if (t < times.tuck) {
+    const k = (t - times.rest) / (times.tuck - times.rest);
+    return { ...held, x: mix(reads.x, leaves.x, k), y: mix(reads.y, leaves.y, k) };
+  }
   const k = (t - times.tuck) / X.tuck;
-  const e = eased(clamp01(k / ASIDE), "out");
-  const down = eased(k, "inOut");
+  const { swell, ...at } = bowed(leaves, to, goes(k), 1 - (1 - k) ** EARLY);
   return {
-    x: mix(rest.x, to.x, e),
-    y: mix(rest.y, to.y, down),
-    rot: mix(rest.rot, to.rot, e),
-    scale: mix(rest.scale, to.scale, down),
+    ...at,
+    scale: mix(rest.scale, to.scale, smooth(k)) * swell,
     visible: true,
     face: p.toFace || k < 0.5,
     flip: p.toFace ? 1 : turn(k),
+    up: AIR.hover * swell * (1 - smooth(k)),
   };
 }
 

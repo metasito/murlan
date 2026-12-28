@@ -44,6 +44,7 @@ import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRec
 import { useCardRect, useCardTable, type HandPoses } from "./useCardRects";
 import { pileGroupZ } from "./pileOrder";
 import { evenly } from "@/lib/evenly";
+import { castBox, castPose, castStyles } from "./castShadow";
 
 /** A play's place on the felt of a table at `scale`, and what its cards are drawn at. Mid-throw and the frame after it lands are one call, so a play cannot shift as it arrives. */
 function placeOf(n: number, dir: FlyDirection, scale: number, roomW: number) {
@@ -147,11 +148,6 @@ function pressAt(sinceMs: number): number {
   "worklet";
   return sinceMs <= 0 || sinceMs >= PRESS.ms ? 0 : PRESS.by * Math.sin((Math.PI * sinceMs) / PRESS.ms);
 }
-
-/** The shadow a card throws while it is off the cloth, in shares of its height at the top of a plain throw. */
-const CAST = { x: 0.05, y: 0.16, grow: 0.06, opacity: 0.28 };
-const CAST_BLUR = 16;
-const CAST_COLOR = "rgba(0,0,0,0.8)";
 
 // ─── PlayGroup ────────────────────────────────────────────────────────────────
 
@@ -378,10 +374,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
   const { width: w, height: h } = box;
   const cast = useAnimatedStyle(() => {
     const { arc } = flightAir(still ? AT_REST : elapsed.value, i, spec.catchUp, spec.native, spec.height);
-    return {
-      opacity: CAST.opacity * Math.min(1, arc),
-      transform: [{ translateX: CAST.x * w * arc }, { translateY: CAST.y * h * arc }, ...evenly(1 + CAST.grow * arc)],
-    };
+    return castPose(arc, w, h);
   });
   const shade = useAnimatedStyle(() => ({ opacity: lightInSteps(group.under.value) }));
   const radius = cardRadius(CARD_W(cardScale));
@@ -391,7 +384,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
   const glow = useAnimatedStyle(() => ({ opacity: catching?.value ?? 0 }));
   return (
     <Animated.View testID={flying ? "flying-card" : undefined} nativeID={`card-pile:${card.id}`} style={[box, { zIndex: i }, style]}>
-      {flying && <Animated.View testID="flight-shadow" pointerEvents="none" style={[pileStyles.cast, { borderRadius: radius, boxShadow: `0px 0px ${CAST_BLUR * cardScale}px ${CAST_COLOR}` }, cast]} />}
+      {flying && <Animated.View testID="flight-shadow" pointerEvents="none" style={[castStyles.cast, castBox(radius, cardScale), cast]} />}
       <Animated.View style={lift}>
         {catching && <Animated.View pointerEvents="none" style={[pileStyles.catchGlow, { borderRadius: radius }, glow]} />}
         {lit && <View testID="pile-card-lit" pointerEvents="none" style={[pileStyles.litRing, { borderRadius: radius + RoundMoment.litRingPt }]} />}
@@ -925,7 +918,6 @@ const pileStyles = StyleSheet.create({
   },
   caughtCard: { zIndex: Layer.table },
   shade: { ...StyleSheet.absoluteFill, zIndex: Layer.table + 1, backgroundColor: BEATEN_SHADE },
-  cast: { ...StyleSheet.absoluteFill, zIndex: Layer.felt, backgroundColor: CAST_COLOR },
   pileStack: {
     alignItems: "center",
     justifyContent: "center",

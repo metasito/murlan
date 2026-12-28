@@ -11,9 +11,6 @@ export const CLOTH_SLAB = { w: 300, corner: 14, side: 14, over: 9, apart: 9, tex
 /** A slab in a single row, and the key at its end: together no higher than `TableLayout.underPile`. */
 export const LOW_SLAB = { over: 4, key: 28, keySide: 14, keyCorner: 10, keyText: 15 } as const;
 
-/** The exchange's slab: how far its top lies under the top of the card on it, and what stands under that card. */
-export const EXCHANGE_SLAB = { under: 8, foot: 4 + CLOTH_SLAB.line + CLOTH_SLAB.noteLine + CLOTH_SLAB.over, figure: 50, name: 14, medal: 22 } as const;
-
 /** A single line in the place of the table's sentence. */
 export const LINE_SLAB = { side: 10, apart: 6, text: 14, line: 16, corner: 12 } as const;
 

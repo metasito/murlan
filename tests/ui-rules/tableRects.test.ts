@@ -205,9 +205,9 @@ describe("the rules see what they are for", () => {
   test("a clean table is clean, and every rule names rects that exist", () => {
     const t = solved();
     const badged = tableRects({ ...tablet, state: { ...state, seats: badgedSeats(BADGES[0]), chips: { turn: LINK_SCENES[0].turn } } });
-    const slabbed = tableRects({ ...tablet, state: { ...state, exchange: "pass" } });
+    const told = tableRects({ ...tablet, state: { ...state, exchange: "pass" } });
     assert.deepEqual(brokenRules(t), []);
-    for (const name of new Set([...TABLE_RULES.inside, ...TABLE_RULES.apart.flat()])) assert.ok(t.rects[name] ?? badged.rects[name] ?? slabbed.rects[name], name);
+    for (const name of new Set([...TABLE_RULES.inside, ...TABLE_RULES.apart.flat()])) assert.ok(t.rects[name] ?? badged.rects[name] ?? told.rects[name], name);
   });
 
   test("play on the left swaps PASSA's and GIOCA's rects, and the table still keeps its rules", () => {
@@ -247,14 +247,14 @@ describe("the rules see what they are for", () => {
     assert.equal(intersects(a, { x: 9.9, y: 0, w: 10, h: 10 }), true);
   });
 
-  test("a sentence keeps to its room whatever it holds, and a slab that meets it is an overlap", () => {
+  test("a sentence keeps to its room whatever it holds, and an exchange's words that meet it are an overlap", () => {
     const long: NoticeContent = [{ runs: [{ run: "text:onlineGame.backOnline" }] }, { runs: [{ run: "text:onlineGame.backOnline" }] }, { runs: [{ run: "text:onlineGame.backOnline" }] }];
     const t = tableRects({ ...tablet, state: { ...state, pile: 0, exchange: "ask", chips: { turn: long } } });
     assert.deepEqual(brokenRules(t), []);
     assert.deepEqual(t.rects.hudTurn, t.layout.sentence, "a long sentence leaves the room");
     assert.equal(solved().rects.hudTurn, null, "a table with nothing to say draws a plate");
-    t.rects.slab = { ...t.rects.hudTurn!, x: t.rects.hudTurn!.x + t.rects.hudTurn!.w - 1 };
-    assert.ok(brokenRules(t).some((m) => m.includes("hudTurn overlaps slab")), brokenRules(t).join("; "));
+    t.rects.exchange = { ...t.rects.hudTurn!, x: t.rects.hudTurn!.x + t.rects.hudTurn!.w - 1 };
+    assert.ok(brokenRules(t).some((m) => m.includes("hudTurn overlaps exchange")), brokenRules(t).join("; "));
   });
 });
 
