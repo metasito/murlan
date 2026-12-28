@@ -1,5 +1,6 @@
 import React, {
   createContext,
+  startTransition,
   useContext,
   useEffect,
   useState,
@@ -143,12 +144,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     [dropBoot, write]
   );
 
+  /** In a transition: a new deal draws the whole table, and at one go that holds a slow phone's screen still for several frames. */
   const dealNext = useCallback(
     (deal: (table: OfflineTable) => OfflineTable) => {
       const live = stateRef.current;
       if (!live) return;
       const next = deal(live);
-      if (next !== live) commit(next);
+      if (next !== live) startTransition(() => commit(next));
     },
     [commit]
   );
