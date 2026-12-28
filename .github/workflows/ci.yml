@@ -520,7 +520,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/jest-cache
           key: native-jest-${{ matrix.shard }}-${{ hashFiles('package-lock.json', 'patches/**', 'babel.config.js', 'jest.config.js') }}
-      - run: npm run test:native -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --cacheDirectory="$RUNNER_TEMP/jest-cache"
+      - run: npm run test:native -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --maxWorkers=100% --cacheDirectory="$RUNNER_TEMP/jest-cache"
         env:
           MURLAN_TEST_RESULTS: ${{ runner.temp }}/test-results
       - name: Upload test-results-native-${{ matrix.shard }}-${{ github.run_attempt }}
