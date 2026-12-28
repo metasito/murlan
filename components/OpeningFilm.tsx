@@ -168,7 +168,7 @@ export function OpeningFilm({
   /** The first launch's full length. */
   whole: boolean;
   standing: boolean;
-  /** Home is under the opening: otherwise the logo stays where it is, in its room, until it is faded out. */
+  /** It ends on home: otherwise the logo stays where it is, in its room, until it is faded out. Not to change once it is on its way. */
   flies: boolean;
   /** The logo's own opacity. */
   mark: SharedValue<number>;

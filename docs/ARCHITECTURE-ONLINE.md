@@ -288,6 +288,9 @@ along as a reset key only. The next-round vote is told the same way (`voteDeadli
 - **A finished round's results** — stats, ratings, history, achievements and the replay —
   commit in one transaction (`server/game/roundResults.ts`), which also takes the round out of
   its row's `pendingResults`. A round whose commit failed stays in that list, and its row is
-  not deleted until it lands (ADR-0014, decision 1).
+  not deleted until it lands (ADR-0014, decision 1). What it unlocked is dated at the round's own
+  end and goes to each player alone (`game:achievements_unlocked`) once the commit lands, on a retry
+  too; a commit whose answer was lost is read back by that date, and a rejoin before the next deal
+  hears it again. A process killed between the commit and the message leaves it to the profile.
 - **`rooms` / `room_players` / `friends` / `users`**: relational state for lobby, matchmaking
   and the friends system, unrelated to in-hand game state.

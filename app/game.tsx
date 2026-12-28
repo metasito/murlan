@@ -16,7 +16,7 @@ import { useOfflineDriver } from "@/context/offlineDriver";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
 import { useDialogScale } from "@/components/DialogCard";
 import { GameTable } from "@/components/GameTable";
-import { returnFocusToHand } from "@/components/table/useTableKeys";
+import { returnFocusToHand, returnFocusToMenu } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { riseInto } from "@/components/rooms/flightPlan";
 import { RoomModeProvider } from "@/components/roomMode";
@@ -52,7 +52,7 @@ export default function GameScreen() {
     if (gameState || going.current) return;
     going.current = true;
     // Both tables have this address, and one loaded again starts here: the online one is asked for before home is.
-    holdsLiveTable().then((live) => router.replace(live ? TABLE_AGAIN : "/"), () => router.replace("/"));
+    holdsLiveTable().then((live) => (live ? router.replace(TABLE_AGAIN) : router.dismissTo("/")), () => router.dismissTo("/"));
   }, [gameState]);
 
   const { showNotification } = useNotification();
@@ -69,6 +69,7 @@ export default function GameScreen() {
     body: t("offlineGame.handOffBody", next),
     confirmLabel: t("offlineGame.handOffReveal"),
     onConfirm: driver.handOff.onReveal,
+    onDismiss: returnFocusToHand,
     face: rooms && <rooms.HandOffCard names={players.map(({ name }) => name)} to={driver.handOff.to} w={HAND_OFF_W * dialogScale} />,
   };
   const rounds = match.rounds ?? [];
@@ -79,7 +80,7 @@ export default function GameScreen() {
     going.current = true;
     resetGame();
     riseInto(mode);
-    router.replace("/");
+    router.dismissTo("/");
   };
 
   return (
@@ -125,11 +126,13 @@ export default function GameScreen() {
           confirmLabel: t("offlineGame.quitConfirmConfirm"),
           destructive: true,
           onConfirm: goHome,
+          onDismiss: returnFocusToMenu,
         })
       }
       turnTimer={driver.turnTimer}
       ownClock
       autoPassed={driver.autoPassed}
+      passHeld={driver.held}
       exchangeAnnouncement={{
         visible: exchangeAnnouncing,
         data: exchangeAnnounceData,
@@ -138,7 +141,7 @@ export default function GameScreen() {
       }}
       overlays={() => (
         // One dialog for both: iOS can refuse a modal presented while another is on its way out.
-        <ConfirmDialog request={confirming ?? handOff} onClose={() => setConfirming(null)} onDismiss={returnFocusToHand} />
+        <ConfirmDialog request={confirming ?? handOff} onClose={() => setConfirming(null)} />
       )}
     />
     </RoomModeProvider>

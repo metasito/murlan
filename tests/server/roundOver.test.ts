@@ -21,6 +21,7 @@ import {
 } from "../../server/game/roundOver.ts";
 import { arm, pending, clearRoomTimers, seatKey } from "../../server/game/gameTimers.ts";
 import { activeGames } from "../../server/game/gameRoom.ts";
+import { announceRejoin } from "../../server/socket/socketTable.ts";
 import { castEndMatchVote, reclaim } from "../../server/game/seatLedger.ts";
 import { createDeck, firstTargetFor } from "../../lib/game/gameEngine.ts";
 import { logger } from "../../server/shared/logger.ts";
@@ -60,6 +61,10 @@ function stubServer(
     get emitted(): Emitted[] {
       return sent.map((e) => ({ room: "room" in e.to ? e.to.room : "", event: e.event, payload: e.args[0] }));
     },
+    /** What each player alone was sent. */
+    get told(): [user: string, event: string, payload: unknown][] {
+      return sent.flatMap((e) => ("user" in e.to ? [[e.to.user, e.event, e.args[0]]] : []));
+    },
     names: () => calls().map((c) => c.name),
     of: (name: keyof RoundOverWriters) => calls().filter((c) => c.name === name),
   };
@@ -67,9 +72,12 @@ function stubServer(
 
 /** A commit that writes these ratings for every pending round, as the production writer reports it. */
 const committing =
-  (ratings: Pick<AppliedResults["applied"][number], "ratings">["ratings"] = { ratingDeltas: {}, ratingsAfter: {} }) =>
+  (
+    ratings: AppliedResults["applied"][number]["ratings"] = { ratingDeltas: {}, ratingsAfter: {} },
+    unlocked?: AppliedResults["applied"][number]["unlocked"]
+  ) =>
   async (_roomId: string, game: OnlineGameState): Promise<AppliedResults> => ({
-    applied: game.pendingResults.splice(0).map((entry) => ({ entry, ratings })),
+    applied: game.pendingResults.splice(0).map((entry) => ({ entry, ratings, unlocked })),
     held: true,
   });
 
@@ -382,6 +390,33 @@ describe("handleRoundOver — a commit that fails", () => {
     await settled();
     assert.equal(attempts.length, 10, "the next outage is retried from 0.5 s again");
     assert.deepEqual(game.pendingResults, []);
+  });
+
+  test("what a round unlocked is told once, to its own player alone, when the commit lands: on a retry too", async (t) => {
+    t.mock.method(logger, "warn", () => undefined);
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    let failures = 1;
+    const commit = committing(undefined, { u_alice: ["first_win", "purist"], u_bob: ["runner_up"] });
+    const s = stubServer({}, {
+      applyPendingResults: async (roomId, game) => (failures-- > 0 ? failingWith(transient())() : commit(roomId, game)),
+    });
+    const game = liveGame();
+    await handleRoundOver(s.rt, ROOM, game);
+    assert.equal(s.told.length, 0, "nothing has landed yet");
+    t.mock.timers.tick(500);
+    await settled();
+    t.mock.timers.tick(5_000);
+    await settled();
+    assert.deepEqual(s.told, [
+      ["u_alice", "game:achievements_unlocked", { achievementIds: ["first_win", "purist"] }],
+      ["u_bob", "game:achievements_unlocked", { achievementIds: ["runner_up"] }],
+    ]);
+    assert.deepEqual(s.emitted.filter((e) => e.room === ROOM).map((e) => e.event), ["game:round_over", "game:vote_state"]);
+    assert.doesNotMatch(JSON.stringify(s.emitted.filter((e) => e.room === ROOM)), /purist/, "the table heard whose medals they are");
+    await announceRejoin(s.rt, "u_bob", ROOM, game);
+    assert.deepEqual(s.told.filter(([, event]) => event === "game:achievements_unlocked").slice(2), [
+      ["u_bob", "game:achievements_unlocked", { achievementIds: ["runner_up"] }],
+    ], "a rejoin at the results hears its own again");
   });
 
   test("two rounds waiting on one outage share one retry", async (t) => {

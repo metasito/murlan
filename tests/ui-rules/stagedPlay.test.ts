@@ -15,12 +15,11 @@ import {
   type Suit,
 } from "../../lib/game/gameEngine.ts";
 import { COMBO_NAME_KEYS, comboName } from "../../lib/comboName.ts";
-import { catalogs, SUPPORTED_LOCALES } from "../../shared/i18n.ts";
+import { catalogs, SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import type { TFn, TranslationKey } from "../../lib/i18n.ts";
-import { tableFontSize } from "../../components/cardFaceModel.ts";
-import { actionBtnSize, KEY_ASPECT, KEY_BORDER, KEY_SUB_FS } from "../../components/seatLayout.ts";
+import { actionBtnSize, KEY_ASPECT, KEY_BORDER } from "../../components/seatLayout.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
-import { faceWordsWidth, keySub } from "../../components/table/noticeWidth.ts";
+import { faceWordsWidth, keySub, keySubSize } from "../../components/table/noticeWidth.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 
 const THREE_SPADES = card("3", "spades");
@@ -278,7 +277,7 @@ describe("GIOCA's sub-label", () => {
     for (const { name, width, height } of [...PHONES, { name: "iPhone SE (2nd gen)", width: 667, height: 375 }]) {
       const { scale } = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
       const room = actionBtnSize(scale) * KEY_ASPECT - 2 * KEY_BORDER;
-      const set = { size: tableFontSize(KEY_SUB_FS, scale), tracking: 0, upper: false };
+      const set = { size: keySubSize(scale), tracking: 0, upper: false };
       for (const locale of SUPPORTED_LOCALES) {
         const tr = ((key: TranslationKey) => catalogs[locale][key]) as TFn;
         for (const type of Object.keys(COMBO_NAME_KEYS) as CombinationType[]) {
@@ -292,5 +291,15 @@ describe("GIOCA's sub-label", () => {
         }
       }
     }
+  });
+
+  test("says why a move was refused, and that a pass stands, at 12 px or more on the smallest phone, whole, in every language", () => {
+    const { scale } = tableLayout({ width: 568, height: 320, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+    assert.ok(keySubSize(scale) >= 12);
+    for (const locale of SUPPORTED_LOCALES)
+      for (const key of Object.keys(catalogs[locale]).filter((k) => k.startsWith("gameTable.need.") || k === "gameTable.passStands") as TranslationKey[]) {
+        const words = translate(locale, key, { card: "10♦", n: 12 });
+        assert.equal(keySub(words, scale, locale), words, `${locale}: "${words}" is dropped`);
+      }
   });
 });

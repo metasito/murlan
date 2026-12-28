@@ -33,9 +33,9 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { botBlurbKey, DEFAULT_BOT_PERSONALITY, type BotPersonalityId } from "@/lib/game/botPersonalities";
 import { isContestedTable } from "@/lib/game/contestedTable";
-import { DEFAULT_MATCH_LENGTH, MATCH_LENGTHS, modeFits, type MatchLength } from "@/lib/game/gameEngine";
+import { DEFAULT_MATCH_LENGTH, modeFits, type MatchLength } from "@/lib/game/gameEngine";
 import { useTranslation } from "@/lib/i18n";
-import { MATCH_LENGTH_TITLE, matchLengthDetail } from "@/lib/matchLengthLabel";
+import { MATCH_LENGTH_START, matchLengthOptions } from "@/lib/matchLengthLabel";
 import { modeLabel } from "@/lib/modeLabel";
 import { queryKey, useApi } from "@/lib/queries";
 import { getApiUrl } from "@/lib/query-client";
@@ -259,8 +259,7 @@ export function WaitingRoomScreen() {
   const starts = isHost && setting && !counting && (canStart || !dealsItself);
   const action: StageAction | null = starts
     ? {
-        text: short ? missing : t(dealsItself ? "room.startNow" : "room.startGame"),
-        short: canStart && !dealsItself ? t("lobby.startShort") : undefined,
+        text: short ? missing : t(dealsItself ? "room.startNow" : MATCH_LENGTH_START[matchLength]),
         hint: teamsNeedFour ? t("room.teamsNeedFour") : notEnoughPlayers ? t("room.startNeedsPlayers") : (link.words ?? undefined),
         feedback: "medium",
         disabled: !canStart && !begun,
@@ -280,7 +279,7 @@ export function WaitingRoomScreen() {
   const botsGap = (narrow ? BOTS_GAP.over : BOTS_GAP.beside) * k;
 
   return (
-    <RoomScreen>
+    <RoomScreen mode={mode}>
       <RoomStage mode={mode} layout={layout} title={t(dealsItself ? "quickmatch.title" : "onlineLobby.title")} backLabel={t("room.leaveA11yLabel")} action={action} onBack={handleLeave}>
         <View testID="room-body" pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <RoomSeatList
@@ -301,10 +300,8 @@ export function WaitingRoomScreen() {
           {isHost && setting && !dealsItself ? (
             <View style={absoluteBox(format)}>
               <Track
-                options={MATCH_LENGTHS.map((length) => {
-                  const label = t(MATCH_LENGTH_TITLE[length]);
-                  return { value: length, label, a11yLabel: t("lobby.formatA11yLabel", { format: label, detail: matchLengthDetail(length, maxSeats, t) }) };
-                })}
+                byLabel
+                options={matchLengthOptions(maxSeats, t)}
                 value={matchLength}
                 onChange={setMatchLength}
                 width={format.w}

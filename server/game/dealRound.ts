@@ -31,6 +31,7 @@ export async function dealRound(rt: TableRuntime, game: OnlineGameState, nextSta
   // Cleared here anyway so the table does not hold a finished round's payload
   // in memory for the whole of the next one.
   game.lastRoundOverPayload = undefined;
+  game.unlocked = undefined;
   game.roundOverDue = undefined;
   rollMatchForward(game);
 

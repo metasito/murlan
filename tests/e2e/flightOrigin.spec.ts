@@ -4,7 +4,7 @@ import { installVirtualClock, step, stepFrames, takeOver } from "./helpers/virtu
 import { belowCapsTable, botMove, pairsTable } from "./helpers/seededTables";
 import { legalGioca } from "./helpers/bot.ts";
 import { HAND_CARD_BOXES } from "./helpers/selectors.ts";
-import { countDrawnCards } from "./helpers/drawnCards";
+import { cardPaper, countDrawnCards } from "./helpers/drawnCards";
 
 /** A hand card's stock runs on under the screen's edge, so its box is held to by its head: the flying card has no such foot. */
 const head = (b: { x: number; y: number; width: number }) => ({ x: b.x + b.width / 2, y: b.y });
@@ -94,7 +94,9 @@ for (const { thrown, open, play } of [
 ]) {
   test(`${thrown}: no card is missing or without its picture between the hand and the pile`, async ({ page, baseURL }) => {
     await installVirtualClock(page, 1259);
+    const paper = cardPaper(page);
     await open(page, baseURL!);
+    await paper();
     await takeOver(page);
     const drawn = await countDrawnCards(page);
     await play(page);

@@ -169,7 +169,7 @@ describe('selecting a card out of turn', () => {
 
 describe('passing', () => {
   it('drops the staged selection', async () => {
-    const onPass = jest.fn();
+    const onPass = jest.fn<() => void>();
     const facing = state(0, {
       lastPlayedCombination: { type: 'single', cards: [BOT_HAND[0]], strength: 2 },
       lastPlayedBy: 1,

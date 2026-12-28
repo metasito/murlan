@@ -54,7 +54,7 @@ describe('the room host', () => {
     );
 
     await fireEvent.press(screen.getByRole('radio', { name: SHORT }));
-    await fireEvent.press(screen.getByRole('button', { name: locale['room.startGame'] }));
+    await fireEvent.press(screen.getByRole('button', { name: locale['lobby.start'] }));
 
     expect(view.socket().sentAs('room:start')).toEqual([expect.objectContaining({ matchLength: 'short' })]);
     await view.unmount();
@@ -107,6 +107,15 @@ describe('the offline lobby', () => {
     await fireEvent.press(screen.getAllByLabelText(locale['lobby.start'])[0]);
 
     expect(screen.getByTestId('match').props.children).toBe(`short:${firstTargetFor(2, 'short')}`);
+    await view.unmount();
+  });
+
+  it('says on its key what it begins: a round where one round is picked', async () => {
+    const view = await renderApp(<LobbyScreen />);
+    const begins = (words: string) => screen.queryAllByRole('button', { name: words }).length;
+    expect([begins(locale['lobby.start']), begins(locale['lobby.startRound'])]).toEqual([1, 0]);
+    await fireEvent.press(screen.getByRole('radio', { name: new RegExp(`^${locale['lobby.formatSingle']}`) }));
+    expect([begins(locale['lobby.start']), begins(locale['lobby.startRound'])]).toEqual([0, 1]);
     await view.unmount();
   });
 

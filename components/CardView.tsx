@@ -169,12 +169,13 @@ const WARM_AT_ONCE = 6;
 export function warmCardArt(fourColour: boolean): void {
   if (warmed.has(fourColour)) return;
   warmed.add(fourColour);
-  const art = [...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART].map((load) => load());
+  // The stock first: every card thrown is drawn on it, whatever its face.
+  const art = [STOCK_ART, ...HELD_STOCK_ART, ...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART)].map((load) => load());
   if (Platform.OS !== "web") {
     Asset.loadAsync(art).catch(() => undefined);
     return;
   }
-  // The web's `Image` draws nothing on its first render for a picture its own loader has not had. A few at a time: all of them at once hold up a frame.
+  // A picture the browser has not fetched yet is a hole in its first frame. A few at a time: all of them at once hold up a frame.
   const few = Array.from({ length: Math.ceil(art.length / WARM_AT_ONCE) }, (_, i) => art.slice(i * WARM_AT_ONCE, (i + 1) * WARM_AT_ONCE));
   void fetchInTurn(few, () => true);
 }

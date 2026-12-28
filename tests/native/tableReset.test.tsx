@@ -54,6 +54,7 @@ async function playARound() {
       ratingsAfter: { [userId]: { rating: 1014, rounds: 3 } },
     })
   );
+  await live.deliver('game:achievements_unlocked', { achievementIds: ['first_win'] });
 }
 
 describe('a table torn down', () => {
@@ -90,6 +91,7 @@ describe('a table torn down', () => {
         'ratingDeltas',
         'roundRecorded',
         'ratingsAfter',
+        'unlocked',
         'matchState',
         'turnRemainingMs',
         'turnDeadlineMs',

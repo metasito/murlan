@@ -48,7 +48,7 @@ it('opens the room when nobody asks to go back', async () => {
   const camera = await renderHook(() => useCamera(true, true, () => {}));
   await act(async () => camera.result.current.enter('online'));
   await pass(CAMERA_MS.in + 200);
-  expect(mockPush).toHaveBeenCalledWith('/(online)/quickmatch');
+  expect(mockPush).toHaveBeenCalledWith('/(online)/quickmatch', { inTransition: true });
 });
 
 it('opens one screen however often it is asked while home is in front, and another once home is back', async () => {

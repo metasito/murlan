@@ -46,6 +46,7 @@ it("a way to play stands on its own colour while its card's picture is away", as
       field={cards}
       taken={false}
       onTake={() => {}}
+      onRefuse={() => {}}
       onChoose={() => {}}
       onPlay={() => {}}
     />

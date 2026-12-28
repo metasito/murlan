@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, jest } from '@jest/globals';
 import React from 'react';
 import { StyleSheet } from 'react-native';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAnimatedStyle } from './harness/animatedStyle';
 import type { Card, GameState, Player } from '@/lib/game/gameEngine';
@@ -105,9 +105,10 @@ async function lift(c: Card, by: number, holdMs = 0) {
 }
 
 const onPlay = jest.fn((_: string[]) => {});
+const onPass = jest.fn<() => void>();
 const table = (s: GameState) => (
   <SafeAreaProvider initialMetrics={METRICS}>
-    <GameTable gameState={s} viewerSeat={0} spectating={false} onPlay={onPlay} onPass={noop} onQuit={noop} onExchangeGive={noop} />
+    <GameTable gameState={s} viewerSeat={0} spectating={false} onPlay={onPlay} onPass={onPass} onQuit={noop} onExchangeGive={noop} />
   </SafeAreaProvider>
 );
 async function mount(s = state()) {
@@ -128,6 +129,7 @@ describe('a card dragged up out of the hand', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     onPlay.mockClear();
+    onPass.mockClear();
   });
   afterEach(() => {
     jest.useRealTimers();
@@ -221,6 +223,30 @@ describe('a card dragged up out of the hand', () => {
     expect(screen.queryAllByText(NOT_YOUR_TURN).length).toBeGreaterThan(0);
     await step(2500);
     expectWholeHand();
+  });
+
+  it.each<[string, string, { before: () => Promise<void>; after: () => Promise<void> }, number]>([
+    ['lifts', 'held as the turn arrives', { before: () => lift(NINE, LOW), after: async () => {} }, 0],
+    [
+      'lifts',
+      'picked up in the turn by a finger that was down before it',
+      { before: () => send('onTouchesDown', touch(strip(NINE))), after: () => goTo({ x: strip(NINE).x, y: strip(NINE).y - 20 }) },
+      0,
+    ],
+    ['leaves', 'put back before the turn', { before: () => lift(NINE, LOW).then(() => letGo()).then(() => step(2500)), after: async () => {} }, 1],
+  ])('%s a standing pass when %s', async (_, _when, { before, after }, passes) => {
+    const trick: Partial<GameState> = {
+      players: [seat('player_0', HAND), seat('player_1', [card('K', 'spades')]), seat('player_2', [card('K', 'clubs')])],
+      lastPlayedBy: 2,
+      lastPlayedCombination: { type: 'single', cards: [card('8', 'spades')], rank: 8 } as never,
+    };
+    const view = await mount(state({ ...trick, currentTurnIndex: 1 }));
+    await act(async () => void fireEvent.press(screen.getByTestId('btn-passa', { includeHiddenElements: true })));
+    await before();
+    await view.rerender(table(state({ ...trick, lastMove: { seq: 1, kind: 'pass', seat: 1, closedTrick: false } })));
+    await after();
+    await step(3000);
+    expect(onPass).toHaveBeenCalledTimes(passes);
   });
 
   it('is refused when it does not beat the table', async () => {

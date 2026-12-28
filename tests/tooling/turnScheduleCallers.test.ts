@@ -16,6 +16,7 @@ const READERS: Record<string, string[]> = {
   ROUND_RESULT_HOLD_MS: [at("lib", "timeline", "roundEnding.ts")],
   TURN_POLICY: [at("components", "turnTimerUi.ts")],
   BOT_THINK_MS: [at("server", "game", "gameTimers.ts")],
+  standingPassMs: [at("components", "table", "useStandingPass.ts")],
   offlineTurnSeconds: [at("components", "TurnClockRow.tsx"), at("context", "offlineDriver.ts")],
   OFFLINE_CLOCKS: [at("components", "TurnClockRow.tsx")],
   playingOut: [at("context", "offlineDriver.ts")],

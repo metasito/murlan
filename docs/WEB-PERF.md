@@ -302,6 +302,9 @@ settled tables above sit at 1,020 to 1,363.
   for the tree before it, and the ceiling 930 KB; whoever plays in one of the two downloads 19 KB more.
   The accessibility/saves/fair-bots group then measured 932.0 KB, and the ceiling rose to 945 KB
   with it (`scripts/bundle-budget.mjs` says why).
+  On `05ef2fff`, 946.6 KB. Then 917.0 KB, a step at a time: zod's functions named one by one 945.5, the icon
+  names the app draws 937.5, react-native-web's lists out 921.6, the router's `<Head>` out 917.0. What the web
+  leaves out is in `metro.config.js`, and `tests/tooling/webBundleStubs.test.ts` holds that nothing uses it.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
@@ -317,6 +320,26 @@ settled tables above sit at 1,020 to 1,363.
   server's projection, not bytes read off a socket; `game-state-bytes` reads the socket only on the
   settled online table. The one frame #2198 saw on a settled two-seat table,
   1,697 bytes, falls inside that range.
+- **What a press waits for** (`0e5d0d80` and after, 4x CPU, 874x402 at DPR 2, a real touch, fresh pages
+  alternated old and new, 8 to 12 a side, medians; no GPU, so builds are ranked and no phone is claimed):
+  - The bots room's own screen, laid over home's copy of it once the camera is in, was one task of 163 ms;
+    pushed in a transition it is made in slices and the longest is 67 ms, the screen there 49 ms later under
+    a picture that does not change.
+  - The table's one commit fell from 172 ms to 149 (162 to 139 and 159 to 135 in two series alone) once react-native-web's `Image` no
+    longer drew each picture three times (`patches/`), while the room still stands.
+  - Not kept, though Start's own press fell from 65 ms to 22: setting the match up in a transition. React may commit
+    the later push of `/game` first, and a table that finds no match goes home.
+  - Not kept, inside the spread: laying the table out while the room stands (137 to 135), fetching the wake lock at
+    idle time (139 to 138), starting the music a second later (131 to 134). Baking the particle sheet a second later
+    read 131 to 116 and is not done here.
+  - The table's Play press is about 120 ms with no single hog: two renders of the table (44 and 27 ms) and
+    their commits (18 and 15). About a fifth would go by working the throw out during the render (`usePileFlight`); not tried.
+  - A particle canvas a quarter of the table's size takes 25% off main-thread paint (732 to 547 ms over a
+    thrown card, 887 to 671 over a bomb) and nothing off the longest task or the late frames: left whole.
+- **Ten bot matches started and left, forced GC:** each left another home mounted, so elements in the page went
+  479 to 2,580, listeners 434 to 2,003 and the heap 14.7 to 38.9 MB. With the way out going back to the home
+  that is there, and one element kept a prefetched picture, they stand still from the first match on (480, 527),
+  and what the heap gains after it (21.0 to 25.3 MB, slowing) is compiled code.
 
 The table before this re-recording (`12aae41c`, 2026-11-03, a Linux container at load average 8 to
 12) read: deal 53.9fps, idle 49.8, drag 60.0, online-idle 47.0, idle-4x 50.9, round-4x 27.2fps

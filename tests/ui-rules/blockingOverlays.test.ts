@@ -44,6 +44,7 @@ const BLOCKING_OVERLAYS: [string, string][] = [
 const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/TeamMark.tsx", 1, "a figure's team ring, absolute within that figure's own box: it takes no touch, and the figure is what a tap reaches"],
   ["components/GameTable.tsx", 9, "the box-none layers of the table's one line and of the slab over its cloth, each no wider or higher than what it holds to press; the table's picture and its lights, which a landing dips, at the back of the felt's own layer; the game itself at Layer.table, over the felt it is dealt on — the whole table rather than a layer across it; the score pill's box-none layer, which takes no touch and holds only the pill and, under a match's end, the room that covers it; the match board's box-none layer over that room; the rail's box-none layer, which takes no touch and holds only the rail, greyed with the table; and, within the hand's own row, the box-none layers in which Passa and Gioca fade in as the table arrives, each holding only its key"],
+  ["components/ModalBanner.tsx", 1, "the box-none layer a Modal's banner stands in, for Android's gestures: it takes no touch itself, and holds only the banner"],
   ["components/table/ExchangeSlab.tsx", 3, "what beats at a refused card, and what a pass lands in and closes in, all within a layer that takes no touch"],
   ["components/table/MatchStopped.tsx", 1, "a page of its own: the table it was played on is gone"],
   ["components/table/scorePill.tsx", 2, "the pill's press target and its open panel, each absolute within its own box, never the table"],
@@ -59,6 +60,7 @@ const NOT_A_BLOCKER: [string, number, string][] = [
   ["components/LookPicker.tsx", 4, "the room the choices are placed in, which takes no touch of its own; and a band of a cloth's sample, absolute within that sample's own box"],
   ["components/parts/OwnCard.tsx", 4, "a card's two sides and what is on its back, each absolute within that card's own box"],
   ["components/parts/Figure.tsx", 1, "the first letter of a name where its picture did not come, absolute within that figure's own box"],
+  ["components/table/menuGlyph.tsx", 2, "the menu key's cross and the bars it turns through, over its own icon inside the key, which takes no touch"],
   ["components/table/playWord.tsx", 1, "the bomb's word in letters where its picture did not come, absolute within the word's own box, which takes no touch"],
   ["components/parts/Portrait.tsx", 1, "a portrait's frame, absolute within that portrait's own box"],
   ["components/rooms/FlyingRoom.tsx", 1, "the room home draws while the camera flies into it: hidden and out of reach before and after, and for those 640 ms the screen itself, home's own parts having flown out of sight"],
@@ -100,7 +102,7 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
       "under it back from the launch it is meant to cover",
     [
       ["is unreachable rather than landed on", /testID="opening"[\s\S]{0,240}\{\.\.\.a11yHidden\(\)\}/],
-      ["is ended by a tap", /onResponderRelease=\{leave\}/],
+      ["is ended by a tap", /onResponderRelease=\{\(\) => leave\(true\)\}/],
       ["is ended by any key", /addEventListener\("keydown", skip\)/],
       ["gives up on a film that has not arrived", /setTimeout\(giveUp, LOAD_MS\)/],
       ["takes no touch once home is handed over", /pointerEvents=\{covered \? "auto" : "none"\}/],

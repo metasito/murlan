@@ -11,6 +11,7 @@ import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useZoom } from "@/lib/device/orientation";
 import { a11yHidden, a11yState, a11yValue } from "@/lib/a11y";
 import { Enamel, Motion, Radius, Surface, TOUCH_TARGET_MIN } from "@/lib/theme";
+import { uiFeedback } from "@/lib/device/feedback";
 import { clamp01 } from "@/lib/timeline/easing";
 
 const TRACK_H = 8;
@@ -73,6 +74,11 @@ export function Slider({
     travel.value = Math.max(0, e.nativeEvent.layout.width - thumb);
   }
 
+  const dragged = (next: number) => {
+    onValueChange(next);
+    if (next === 0 || next === 1) uiFeedback("light");
+  };
+
   const step = useCallback(
     (delta: number) => {
       if (disabled) return;
@@ -82,6 +88,7 @@ export function Slider({
   );
 
   const pan = usePanGesture({
+    testID: a11yLabel,
     enabled: !disabled,
     // Horizontal only: the settings sheet scrolls vertically under this row, and
     // a pan that claims every direction is a row you cannot scroll the sheet by.
@@ -102,7 +109,7 @@ export function Slider({
       const stepped = Math.round(next * EMIT_STEPS) / EMIT_STEPS;
       if (stepped !== emitted.value) {
         emitted.value = stepped;
-        scheduleOnRN(onValueChange, stepped);
+        scheduleOnRN(dragged, stepped);
       }
     },
     onDeactivate: () => {
@@ -115,7 +122,9 @@ export function Slider({
     return withTiming(value, { duration: reduceMotion ? 0 : Motion.duration.tap });
   });
 
+  // Until the row is measured there is no right place for either.
   const thumbStyle = useAnimatedStyle(() => ({
+    opacity: travel.value <= 0 ? 0 : 1,
     transform: [{ translateX: displayProgress.value * travel.value }],
   }));
   // The fill ends under the thumb's centre, and the thumb's travel is the
@@ -123,7 +132,7 @@ export function Slider({
   const fillStyle = useAnimatedStyle(() => {
     const width = travel.value + thumb;
     const filled = displayProgress.value * travel.value + thumb / 2;
-    return { transform: [{ scaleX: Math.max(filled / width, 0.001) }] };
+    return { opacity: travel.value <= 0 ? 0 : 1, transform: [{ scaleX: Math.max(filled / width, 0.001) }] };
   });
 
   // react-native-web forwards this straight to the DOM; native reaches

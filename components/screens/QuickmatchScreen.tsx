@@ -44,7 +44,7 @@ export function QuickmatchScreen() {
   useRoomLeaving(back, landing !== null, pressed.back);
 
   return (
-    <RoomScreen>
+    <RoomScreen mode="online">
       <QuickRoom mode={mode} onMode={setMode} searching={searching && !error} refused={error?.text} link={link} onBack={back} onSearch={start} onCancel={cancel} />
     </RoomScreen>
   );

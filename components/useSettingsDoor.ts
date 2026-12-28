@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useIsFocused, useNavigation } from "expo-router";
+import { rememberFocus } from "@/lib/focus";
 
 type Page = "/rules" | "/tutorial" | "/auth";
 
@@ -23,6 +24,11 @@ export function useSettingsDoor() {
       if (!navigation.isFocused() && `/${name}` !== door) setDoor("shut");
     });
   }, [door, left, navigation]);
+  // Not the modal's own return of focus: opened anew over the screen come back to, it found focus on nothing.
+  const openedFrom = useRef<ReturnType<typeof rememberFocus>>(undefined);
+  useEffect(() => {
+    if (door === "shut") return openedFrom.current?.();
+  }, [door]);
   return {
     /** Whether they are to be there at all, seen or not: once opened they stay, for what is said or done after they shut. */
     asked: times > 0,
@@ -30,6 +36,7 @@ export function useSettingsDoor() {
     times,
     visible: door === "open",
     open: () => {
+      openedFrom.current = rememberFocus();
       setTimes((n) => n + 1);
       setDoor("open");
     },

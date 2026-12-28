@@ -1,5 +1,7 @@
 // Metro resolves a `.web.tsx` twin on web, but tsc only ever sees the native file: each twin must
 // satisfy its native module's type, or a caller compiles against an export web does not have.
+import type * as medalsSlot from "./medalsSlot";
+import * as medalsSlotWeb from "./medalsSlot.web";
 import type * as particleLayer from "./particleLayer";
 import * as particleLayerWeb from "./particleLayer.web";
 import type * as settingsSheetSlot from "./settingsSheetSlot";
@@ -13,4 +15,4 @@ import * as menuSlotsWeb from "../menuSlots.web";
 import type * as roomsSlot from "../rooms/roomsSlot";
 import * as roomsSlotWeb from "../rooms/roomsSlot.web";
 
-export const twins: [typeof CaptureSlot, typeof menuSlots, typeof particleLayer, typeof ReplaySlot, typeof roomsSlot, typeof settingsSheetSlot] = [CaptureSlotWeb, menuSlotsWeb, particleLayerWeb, ReplaySlotWeb, roomsSlotWeb, settingsSheetSlotWeb];
+export const twins: [typeof CaptureSlot, typeof medalsSlot, typeof menuSlots, typeof particleLayer, typeof ReplaySlot, typeof roomsSlot, typeof settingsSheetSlot] = [CaptureSlotWeb, medalsSlotWeb, menuSlotsWeb, particleLayerWeb, ReplaySlotWeb, roomsSlotWeb, settingsSheetSlotWeb];

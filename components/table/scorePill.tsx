@@ -182,7 +182,7 @@ export const ScorePill = memo(function ScorePill({
   const gains = pillGains(standings);
 
   const counts = standings.rows.map(({ key, before, total, order, beforePlace, place }) => ({ key, before, total, order, beforePlace, place }));
-  const [countedJson, setCountedJson] = useState('{"ranks":false,"rows":[]}');
+  const [countedJson, setCountedJson] = useState(() => JSON.stringify({ ranks: counts.some((r) => r.before > 0), rows: [] }));
   useAnimatedReaction(
     () => {
       const e = clock.value;
@@ -243,9 +243,11 @@ export const ScorePill = memo(function ScorePill({
 
   const nameOf = (row: PillRow) => standingName(row, standings, t);
   const mine = standings.mine;
-  const label = mine
-    ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })
-    : t("scorePill.standings");
+  const label = !mine
+    ? t("scorePill.standings")
+    : ranks
+      ? tn("scorePill.a11yLabel", mine.total, { target, position: positionLabel(mine.place, t) })
+      : tn("scorePill.a11yLabelUnplaced", mine.total, { target });
   const spokenStandings = standingsSpoken(standings, t, tn);
 
   const small = tableFontSize(PX.small, u);
