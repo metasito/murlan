@@ -138,7 +138,10 @@ export function Depth({ w, h }: { w: number; h: number }) {
     <View style={[styles.openings, { width: w, height: h }]}>
       {OPENINGS.reduceRight<ReactNode>(
         (within, { inset, corner, dark }) => (
-          <View style={{ position: "absolute", left: inset * w, right: inset * w, top: inset * w, bottom: inset * w, borderRadius: corner * w, overflow: "hidden", boxShadow: `0px 0px 0px ${OPENING_LINE.w * w}px ${OPENING_LINE.ink}, 0px 0px 0px ${w}px rgba(0,0,0,${dark})` }}>{within}</View>
+          // Two boxes: React Native on iOS recycles a view that both clips and has a shadow or an outline with its children's box still in it, and crashes on the next (react-native#60140).
+          <View style={{ position: "absolute", left: inset * w, right: inset * w, top: inset * w, bottom: inset * w, borderRadius: corner * w, boxShadow: `0px 0px 0px ${OPENING_LINE.w * w}px ${OPENING_LINE.ink}, 0px 0px 0px ${w}px rgba(0,0,0,${dark})` }}>
+            {within && <View style={[StyleSheet.absoluteFill, { borderRadius: corner * w, overflow: "hidden" }]}>{within}</View>}
+          </View>
         ),
         null
       )}

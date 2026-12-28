@@ -56,7 +56,7 @@ describe('Slider', () => {
     await render(<Probe initial={0.5} />);
     const moving = () => {
       const [track, thumb] = screen.getByLabelText('Sound effect volume').children as ReturnType<typeof screen.getByLabelText>[];
-      return [thumb, track.children[0] as typeof track].map((part) => getAnimatedStyle(part as never) as { opacity: number; transform: object[] });
+      return [thumb, (track.children[0] as typeof track).children[0] as typeof track].map((part) => getAnimatedStyle(part as never) as { opacity: number; transform: object[] });
     };
     expect(moving().map(({ opacity }) => opacity)).toEqual([0, 0]);
     await act(async () => void laidOut());

@@ -1,5 +1,5 @@
 import React from "react";
-import { ScrollView, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { ScrollView, type StyleProp, type ViewStyle } from "react-native";
 import { SLAB_FADE_H, SlabFade } from "@/components/BackdropFade";
 import { OnSlab, Panel } from "@/components/Panel";
 import { useMoreBelow } from "@/components/useMoreBelow";
@@ -11,7 +11,7 @@ export function ScrollPanel({ style, within, rowH, testID, children }: { style?:
   const fadeH = rowH ? ROWS_FADE_H : SLAB_FADE_H;
   const { hasMore, hasPast, scroller } = useMoreBelow(fadeH);
   return (
-    <Panel style={[styles.panel, style]}>
+    <Panel clips style={style}>
       <ScrollView testID={testID} contentContainerStyle={within} showsVerticalScrollIndicator={false} snapToInterval={rowH} decelerationRate={rowH ? "fast" : undefined} {...scroller}>
         <OnSlab.Provider value>{children}</OnSlab.Provider>
       </ScrollView>
@@ -20,7 +20,3 @@ export function ScrollPanel({ style, within, rowH, testID, children }: { style?:
     </Panel>
   );
 }
-
-const styles = StyleSheet.create({
-  panel: { overflow: "hidden" },
-});

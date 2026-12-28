@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type KeyDownEvent } from "react-native";
+import { View, StyleSheet, Pressable, Image, Platform, type AccessibilityActionEvent, type ImageStyle, type KeyDownEvent } from "react-native";
 import { Asset } from "expo-asset";
 import Svg, { Path } from "react-native-svg";
 import { Card, Suit } from "@/lib/game/gameEngine";
@@ -201,7 +201,7 @@ export function useWarmCardArt(): void {
   useEffect(() => warmCardArt(fourColourSuits), [fourColourSuits]);
 }
 
-function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
+function FacePicture({ card, w, h, corner }: { card: Card; w: number; h: number; corner: ImageStyle }) {
   const picture = useDeckPictures()[card.suit ? `${card.rank}_${card.suit}` : card.rank]();
   const { asked, onError, onLoad } = usePicture(picture);
   const [came, setCame] = useState<number | null>(null);
@@ -217,7 +217,7 @@ function FacePicture({ card, w, h }: { card: Card; w: number; h: number }) {
   return (
     <>
       {!here && <FlatMarks card={card} w={w} h={h} />}
-      <Image key={asked} source={picture} style={[styles.picture, { width: w, height: h }]} resizeMode="stretch" fadeDuration={0} onLoad={here ? undefined : land} onError={onError} {...a11yHidden()} />
+      <Image key={asked} source={picture} style={[styles.picture, corner, { width: w, height: h }]} resizeMode="stretch" fadeDuration={0} onLoad={here ? undefined : land} onError={onError} {...a11yHidden()} />
     </>
   );
 }
@@ -386,7 +386,10 @@ function CardViewBase({
   const w = faceDown ? CARD_BACK_W(scale) : CARD_W(scale);
   const h = faceDown ? CARD_BACK_H(scale) : CARD_H(scale);
   const back = useSharp(BACK_COPIES[backKey], CARD_BACK_W(scale));
-  const stock = [styles.card, { width: w, height: h + tail, borderRadius: cardRadius(w) }, cardShadow(faceDown ? "back" : selected ? "lifted" : "face")];
+  const radius = cardRadius(w);
+  /** The art is cut to the card's corners by itself: the card has a shadow, so it may not clip (components/parts/Frame.tsx). */
+  const corner = { ...(tail > 0 ? { borderTopLeftRadius: radius, borderTopRightRadius: radius } : { borderRadius: radius }), ...edgeAntialiased };
+  const stock = [styles.card, { width: w, height: h + tail, borderRadius: radius }, cardShadow(faceDown ? "back" : selected ? "lifted" : "face")];
 
   if (faceDown) {
     return (
@@ -395,7 +398,7 @@ function CardViewBase({
           testID="card-box-back"
           style={stock}
         >
-          <Image source={back} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
+          <Image source={back} style={[ART_FILL, corner]} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />
         </View>
       </View>
     );
@@ -440,7 +443,7 @@ function CardViewBase({
           style={stock}
         >
           {selectedHint.node}
-          <FacePicture card={card} w={w} h={h} />
+          <FacePicture card={card} w={w} h={h} corner={corner} />
         </View>
     </>
   );
@@ -480,8 +483,8 @@ function CardViewBase({
         {...webKeys}
         {...a11yTabStop(tabStop)}
         // The pressable is the tap strip; the view inside it is the card. Two
-        // boxes rather than one because `styles.card` clips to its own rounded
-        // corners, and a strip narrower than the card would clip the art with it.
+        // boxes rather than one because a strip narrower than the card would
+        // squeeze the art with it.
         style={boxStyle}
       >
         {drawn}
@@ -510,7 +513,6 @@ const styles = StyleSheet.create({
   card: {
     // The paper's own foot, which a card's tail goes on from.
     backgroundColor: Colors.cardPaperEdge,
-    overflow: "hidden",
     zIndex: Layer.table,
     ...edgeAntialiased,
   },
