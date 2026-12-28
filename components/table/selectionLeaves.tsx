@@ -13,7 +13,7 @@ import { giocaFace, type TableFacts } from "@/lib/table/stagedPlay";
 import { cardSpokenName, cardText } from "@/lib/cardNames";
 import { keySub } from "./noticeWidth";
 import { comboName } from "@/lib/comboName";
-import { usePlaySubmit } from "./usePlaySubmit";
+import { usePlayRead, usePlaySubmit, type PlayActions } from "./usePlaySubmit";
 import { NO_SELECTION, settle, type Selection, type SelectionMode, type SelectionStore } from "./selection";
 
 /** The selection as it applies to one hand and mode, which is what every leaf subscribes to. */
@@ -64,6 +64,25 @@ export function HandStatus({
 /** One refusal: the next is another object, whatever it says. */
 export interface Refused { need: string }
 
+/** A press on GIOCA, or on what the exchange has borrowed it for: by the table it is called with, not by the key as last drawn. */
+export function useGiocaPress({ store, facts, giveTo, onGive, ...actions }: PlayActions & {
+  store: SettledSelection;
+  facts: TableFacts;
+  giveTo: string | null;
+  onGive: (cardId: string) => void;
+}): () => void {
+  const { t } = useTranslation();
+  const { refuse, submit } = usePlaySubmit({ facts, ...actions });
+  return () => {
+    const { ids } = store.get();
+    if (giveTo === null) return void submit(ids);
+    // GIOCA is the exchange's confirm: a second button would be the dialog this replaced (#532).
+    if (ids.length === 0) return refuse(t("exchange.confirmA11yWaiting", { name: giveTo }), t("exchange.needCard"));
+    event([{ kind: "give" }]);
+    onGive(ids[0]);
+  };
+}
+
 /** GIOCA with what it stages: the play and why it is refused, or the exchange's pick. */
 export const GiocaControl = memo(function GiocaControl({
   store,
@@ -71,11 +90,8 @@ export const GiocaControl = memo(function GiocaControl({
   giveTo,
   lit,
   rejectX,
-  rejectPlay,
   refused,
-  onRefuse,
-  onPlay,
-  onGive,
+  onPress,
   clock,
   size,
   width,
@@ -87,12 +103,10 @@ export const GiocaControl = memo(function GiocaControl({
   giveTo: string | null;
   lit: boolean;
   rejectX: SharedValue<number>;
-  rejectPlay: () => void;
   /** What the last refused press asked for, while it stands and the same cards are chosen. */
   refused: Refused | null;
-  onRefuse: (reason: string, need: string) => void;
-  onPlay: (cardIds: string[]) => void;
-  onGive: (cardId: string) => void;
+  /** `useGiocaPress`, by way of the table: this key is drawn a little behind it. */
+  onPress: () => void;
   clock: ComponentProps<typeof GiocaButton>["clock"];
   size: number;
   width: number;
@@ -103,20 +117,13 @@ export const GiocaControl = memo(function GiocaControl({
   const giving = giveTo !== null;
   const selectedIds = giving ? NO_IDS : ids;
   const { hand, isMyTurn, isFinished } = facts;
-  const { read, reasonOf, needOf, refuse, submit } = usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay });
+  const { read, reasonOf, needOf } = usePlayRead(facts);
   const staged = useMemo(() => read(selectedIds), [read, selectedIds]);
   const reason = reasonOf(staged);
   const pick = giving ? (ids[0] ?? null) : null;
   const picked = pick === null ? null : (hand.find((c) => c.id === pick) ?? null);
   const face = giocaFace({ lit, staged, giving: giving ? { picked: picked !== null } : null });
   const { flashStyle, swell } = useGiocaCues(selectedIds.length, isMyTurn && !isFinished, face === "ready");
-
-  // GIOCA is the exchange's confirm: a second button would be the dialog this replaced (#532).
-  const give = () => {
-    if (pick === null) return refuse(t("exchange.confirmA11yWaiting", { name: giveTo ?? "" }), t("exchange.needCard"));
-    event([{ kind: "give" }]);
-    onGive(pick);
-  };
 
   const chosen = ids.join();
   const [answered, setAnswered] = useState({ refused, chosen });
@@ -140,7 +147,7 @@ export const GiocaControl = memo(function GiocaControl({
       rejectX={rejectX}
       flashStyle={flashStyle}
       swell={swell}
-      onPress={giving ? give : () => submit(selectedIds)}
+      onPress={onPress}
       // The combination is left out of the name: a button renamed on every tap is
       // re-announced on every tap. `tests/e2e/helpers/bot.ts` reads this exact
       // sentence as the signal that the play is legal.
