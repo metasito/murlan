@@ -7,9 +7,13 @@ import { PageShell } from "@/components/PageShell";
 import { LoadingBlock } from "@/components/PageState";
 import { tableChunk } from "@/components/tableChunk";
 import { chunk, useChunk } from "@/lib/chunk";
+import { goHome } from "@/lib/goHome";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
 
 const table = chunk(tableChunk);
+
+/** Asked for as a room opens: the room lies down into its table. */
+export const fetchTable = (): void => void table.load().catch(() => {});
 
 const TITLES: Record<HomeMode, TranslationKey> = { online: "quickmatch.title", friends: "onlineLobby.title", offline: "lobby.titleVsBot", passAndPlay: "lobby.titlePassPlay" };
 
@@ -27,7 +31,8 @@ export function atTable(Screen: ComponentType, useRoom: () => HomeMode): Compone
     const { loaded, failed } = useChunk(table);
     if (loaded) return <Screen />;
     return (
-      <PageShell title={t(TITLES[room])} room={room}>
+      // Home, not the lobby under it: only home offers the way back to a seat still held.
+      <PageShell title={t(TITLES[room])} room={room} onBack={goHome}>
         {failed ? <PageFailed /> : <LoadingBlock label={t("common.loading")} />}
       </PageShell>
     );

@@ -5,3 +5,5 @@ export { GameTable } from "@/components/GameTable";
 
 /** A game screen, once the table it draws is at hand: a phone's app holds its own. */
 export const atTable = (Screen: ComponentType, _useRoom: () => HomeMode): ComponentType => Screen;
+
+export const fetchTable = (): void => {};
