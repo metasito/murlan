@@ -44,11 +44,11 @@ describe('the landed cards grow into the turn size', () => {
       return (rest ? shiftOf(StyleSheet.flatten(rest.props.style)) : 0) + (pan ? shiftOf(getAnimatedStyle(pan)) : 0);
     };
     let [before, last]: CardRects[] = [{}, {}];
-    for (let ms = 0; dealing() && ms < 3000; ms += 160) {
+    for (let ms = 0; dealing() && ms < 5000; ms += 16) {
       [before, last] = [last, registry()];
-      await advance(160);
+      await advance(16);
     }
-    const id = Object.keys(last).find((k) => k.startsWith('hand:') && Math.abs(last[k].x - before[k]?.x) < 0.01)!;
+    const id = Object.keys(last).find((k) => k.startsWith('hand:') && Math.abs(last[k].x - before[k]?.x) < 0.2)!;
     expect(rowPan() < -1).toBe(scrolls);
     const landed = registry()[id];
     expect(head(landed).x).toBeCloseTo(head(last[id]).x, 0);

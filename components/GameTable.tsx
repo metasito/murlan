@@ -159,10 +159,10 @@ import { refuses } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
 import { botDifficultyOf, figureOf, figuresAt, type AtTable } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
-import { DealFlights, useDeal } from "@/components/table/deal";
+import { DealFlights, useDeal, type DealSound } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
 import { traceOnset } from "@/lib/e2eTrace";
-import { event, uiFeedback } from "@/lib/device/feedback";
+import { dealHeard, event, uiFeedback } from "@/lib/device/feedback";
 import { useLandscapeLock, useOrientedWindow, usePortraitInterface } from "@/lib/device/orientation";
 import { useDensity } from "@/lib/sharp";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
@@ -965,6 +965,7 @@ export function GameTable({
     touchedTurn.current = turnCalled;
     touchSpent.current = roundEnding.skip() || scoreOpen;
     matchEnding.skip();
+    if (deal.dealing) deal.hurry();
     if (scoreOpen) {
       const hit = scorePillHitBox(1, { ...pillAnchor, fit: panelFit.get() }, topRowTouch(furniture));
       const { pageX: x, pageY: y } = e.nativeEvent;
@@ -1002,9 +1003,9 @@ export function GameTable({
   useWarmCardArt();
   useEffect(installInputStyles, []);
   useLandscapeLock();
-  const dealMs = deal.endMs - deal.startMs;
-  const { feltMs } = deal;
-  const dealCue = useCallback((at: number) => event([{ kind: "deal", endsAt: at + dealMs, ...(!spectating && { feltMs }) }], Math.max(performance.now(), at)), [dealMs, feltMs, spectating]);
+  const firstDownMs = (deal.heard[0]?.at ?? deal.startMs) - deal.startMs;
+  const dealCue = useCallback((at: number) => event([{ kind: "deal", endsAt: at + firstDownMs }], Math.max(performance.now(), at)), [firstDownMs]);
+  const onDealHeard = useCallback((sound: DealSound, at: number) => dealHeard({ ...sound, felt: sound.felt && !spectating }, at), [spectating]);
   // Under reduced motion no deal flies to start the cue, and sound is not motion.
   useEffect(() => {
     if (dealFresh && reduceMotion) dealCue(performance.now());
@@ -1595,7 +1596,10 @@ export function GameTable({
                     startMs={deal.startMs}
                     after={arrival?.clock}
                     endMs={deal.endMs}
+                    pace={deal.pace}
+                    heard={deal.heard}
                     onStarted={dealCue}
+                    onHeard={onDealHeard}
                     onLanded={deal.onLanded}
                   />
                 )}

@@ -1,9 +1,8 @@
-// The lantern mockup's `dealRun` and `flyBack` (tests/e2e/fixtures/lantern-table/index.html).
-//
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { DealLeg } from "./dealSlots.ts";
 import { clamp01 } from "../../lib/timeline/easing.ts";
 import { evenly } from "../../lib/evenly.ts";
+import { Motion } from "../../lib/tokens.ts";
 
 const DEAL_LIFT = 18;
 const DEAL_FROM_DEG = -20;
@@ -12,6 +11,20 @@ const HAND_FROM_SCALE = 0.8;
 export function dealEase(k: number): number {
   "worklet";
   return 1 - Math.pow(1 - k, 3);
+}
+
+/** A dealt card's way over the cloth: it leaves the pack softly, runs, and glides to a stop. */
+export function dealGlide(k: number): number {
+  "worklet";
+  return dealEase(Math.pow(k, 1.3));
+}
+
+/** How much closer the viewer's dealt cards lie to the middle of their hand until it fans open, and how open it is `sinceMs` it began. */
+const GATHERED = 0.3;
+export function handGathered(sinceMs: number): number {
+  "worklet";
+  const k = clamp01(sinceMs / Motion.deal.open);
+  return GATHERED * (1 - k * k * (3 - 2 * k));
 }
 
 /** The viewer's card at eased progress `e`, turning into its resting `restRot`. */
@@ -45,7 +58,7 @@ export function handTurn(clockMs: number, order: number): { width: number; back:
 export function dealFlight(leg: DealLeg, clockMs: number) {
   "worklet";
   const k = clamp01((clockMs - leg.leaveMs) / leg.flightMs);
-  const e = dealEase(k);
+  const e = dealGlide(k);
   const arc = backDealArc(e, leg.to.rot, leg.to.scale);
   return { inAir: k > 0 && k < 1, dx: leg.to.dx * e, dy: leg.to.dy * e, rot: arc.rot, scale: arc.scale };
 }
@@ -53,14 +66,25 @@ export function dealFlight(leg: DealLeg, clockMs: number) {
 /** The pack the round is dealt from, in ms before the first card leaves it, how much nearer it falls from, and how high it stands, in its own heights. */
 const PACK = { falls: 140, near: 0.5, seen: 60, tall: 0.13 };
 
-/** The pack at `clockMs`: it falls on the cloth before `startMs`, or while the first cards leave a table that never waited, and goes with the last. */
-export function packPose(clockMs: number, startMs: number, lastLeavesMs: number): { opacity: number; scale: number; tall: number } {
+/** The shuffle: the pack's halves part by this share of its width, and lie together again, squared, this far into it. */
+const SHUFFLE = { apart: 0.8, turn: 7, parted: 0.4, together: 0.86 };
+
+/**
+ * The pack at `clockMs`: it falls on the cloth before `startMs`, or as the shuffle begins on a table that never waited, is
+ * shuffled before the first card leaves it, and goes with the last. `half` is how far each of its halves lies out, and `turn` how it is turned.
+ */
+export function packPose(clockMs: number, startMs: number, lastLeavesMs: number): { opacity: number; scale: number; tall: number; half: number; turn: number } {
   "worklet";
   const from = Math.max(0, startMs - PACK.falls);
-  if (clockMs < from || clockMs >= lastLeavesMs) return { opacity: 0, scale: 1, tall: 0 };
+  if (clockMs < from || clockMs >= lastLeavesMs) return { opacity: 0, scale: 1, tall: 0, half: 0, turn: 0 };
   const down = dealEase(clamp01((clockMs - from) / PACK.falls));
-  const left = 1 - clamp01((clockMs - startMs) / (lastLeavesMs - startMs));
-  return { opacity: clamp01((clockMs - from) / PACK.seen), scale: 1 + PACK.near * (1 - down), tall: PACK.tall * left };
+  const dealt = startMs + Motion.deal.shuffle;
+  const left = 1 - clamp01((clockMs - dealt) / (lastLeavesMs - dealt));
+  const s = clamp01((clockMs - startMs) / Motion.deal.shuffle);
+  const part = clamp01(s / SHUFFLE.parted);
+  const join = clamp01((s - SHUFFLE.parted) / (SHUFFLE.together - SHUFFLE.parted));
+  const open = part * part * (3 - 2 * part) * (1 - join * join * (3 - 2 * join));
+  return { opacity: clamp01((clockMs - from) / PACK.seen), scale: 1 + PACK.near * (1 - down), tall: PACK.tall * left, half: (SHUFFLE.apart / 2) * open, turn: SHUFFLE.turn * open };
 }
 
 /** A leg's pose at `clockMs` on the deal's clock, drawn only while it is in the air. */

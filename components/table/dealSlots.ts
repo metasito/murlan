@@ -23,13 +23,14 @@ export function dealSlotOf(seat: number, viewerSeat: number, players: number): n
 
 /** Every opponent card's leg, round-robin: `counts` by seat index. */
 export function dealLegs(layout: TableLayout, seating: Seating, deal: { key: number; offsetMs: number; counts: readonly number[] }): DealLeg[] {
+  const rounds = Math.max(...deal.counts);
   return SLOTS.flatMap((side, slot) => {
     const o = seating.opponents[side];
     if (!o) return [];
     const held = heldCardH(side, layout.stands[side]) / CARD_BACK_H(layout.scale * BACK_SCALE);
     return fanSlots(layout.seatPoint(side), side, deal.counts[o.seat], layout.stands[side]).map(({ x, y, rot }, round) => ({
       key: `${deal.key}-${o.seat}-${round}`,
-      leaveMs: deal.offsetMs + dealLeaveMs(round, slot),
+      leaveMs: deal.offsetMs + dealLeaveMs(round, slot, rounds),
       flightMs: DEAL_FLIGHT_MS,
       to: { dx: x, dy: y, rot, scale: held },
     }));

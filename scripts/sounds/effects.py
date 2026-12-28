@@ -25,13 +25,13 @@ rng = np.random.default_rng(11)
 # Integrated loudness before the lift below, and how loud the loudest 50 ms is through a phone's small speaker.
 LEVELS = {
     "select": (-29, -27.35), "play": (-26.5, -23.25), "combo": (-23.2, -19.6), "pass": (-26, -26.05), "bomb": (-19.2, -21.0),
-    "deal": (-26, -21.60), "exchange": (-26, -20.15), "turn": (-21.5, -14.95), "clock_running_out": (-25, -16.75),
+    "deal": (-28.5, -25.5), "dealt": (-29.5, -27.5), "fanned": (-28, -25.5), "exchange": (-26, -20.15), "turn": (-21.5, -14.95), "clock_running_out": (-25, -16.75),
     "round_won": (-20.5, -14.45), "round_lost": (-22, -20.05), "round_neutral": (-25.8, -26.45), "match_won": (-17.6, -40),
     "match_lost": (-19.8, -16.35), "trick_start": (-25, -22.15), "trick_win": (-22.8, -20.85), "reject": (-20.5, -17.25),
     "climb": (-22.5, -21), "run": (-21.6, -18.6), "run_long": (-20.7, -17.6), "royal": (-18.4, -15.4),
     "seat_fill": (-23, -19.95), "room_full": (-20.5, -16.65), "reconnected": (-22.5, -17.65),
 }  # fmt: skip
-TAKES = {"select": 4, "play": 4, "combo": 2, "pass": 2}
+TAKES = {"select": 4, "play": 4, "combo": 2, "pass": 2, "dealt": 4}
 
 
 class Mix:
@@ -325,19 +325,32 @@ def bomb():
 
 
 def deal():
-    """A card leaves every 42 ms and lands 260 ms later; the engine fades it where the deal ends."""
-    m = Mix(1.30).add(swish(0.30, 0.35, 5, 1500, 6500), 0, 0.05)
-    for r in range(18):
-        t = 0.040 + r * 0.042
-        leaves = (0.20 + 0.05 * (r % 3 == 0)) * min(1, 0.55 + r * 0.1)
-        m.add(through(flick(r), shelf(4000, -5), pass_filter("hp", 350)), t + rng.normal(0, 0.0025), leaves * rng.uniform(0.85, 1.1))
-        y, hit = card([1, 0, 3, 2, 4][r % 5], 0.008, 0.09, 0.018)
-        lands = (0.34 + 0.10 * (r % 4 == 0)) * (1 if r < 14 else 0.8)
-        m.add(through(y, pass_filter("hp", 200), shelf(5000, -2)), t + 0.26 - hit + rng.normal(0, 0.003), lands * rng.uniform(0.82, 1.1))
-    fade = np.ones(len(m.x))
-    a = int(1.10 * SR)
-    fade[a:] = np.linspace(1, 0, len(fade) - a) ** 2
-    return m.x * fade
+    """The pack parted, its halves let run into each other by two thumbs, and squared: the shuffle of `packPose` (components/table/dealPose.ts)."""
+    m = Mix(0.62).add(swish(0.20, 0.45, 5, 900, 4200), 0, 0.035)
+    for r in range(17):
+        k = r / 16
+        t = 0.165 + 0.225 * (k + 0.10 * np.sin(2 * np.pi * k)) + rng.normal(0, 0.0015)
+        m.add(through(flick(r), pass_filter("hp", 260), pass_filter("lp", 6500, 1), shelf(3500, -6)), t, (0.16 + 0.16 * np.sin(np.pi * k)) * rng.uniform(0.8, 1.15))
+    y, hit = card(3, 0.03, 0.10, 0.022)
+    m.add(through(y, pass_filter("lp", 5200, 1), shelf(3200, -5)), 0.415 - hit, 0.20).add(felt(0, 0.032, 0.14), 0.415, 0.34)
+    return fades(m.x, 0.004, 0.08)
+
+
+def dealt(i):
+    """One card gliding to a stop on the cloth: more slide than slap."""
+    y, hit = card([1, 4, 2, 0][i], 0.034, 0.10, 0.020)
+    y = through(y, pass_filter("hp", 180), pass_filter("lp", [5600, 5000, 6000, 4800][i], 1), shelf(3000, -5))
+    y[: int((hit - 0.004) * SR)] *= 0.27
+    m = Mix(0.22).add(swish(0.062, 0.8, 90 + i, 1000, 4600), 0, 0.05).add(y, 0.055 - hit, 0.4)
+    return m.add(felt(i, 0.026, 0.11), 0.054, 0.30).x
+
+
+def fanned():
+    """The hand spread open and held."""
+    x = recording("cardFan1", 0.165, 0.56)
+    t = np.arange(len(x)) / SR / (len(x) / SR)
+    m = Mix(0.56).add(through(x, pass_filter("hp", 220), pass_filter("lp", 5600, 1), shelf(3400, -5)) * np.sin(np.pi * t) ** 2.4, 0, 0.42)
+    return fades(m.add(swish(0.42, 0.55, 23, 800, 4200), 0, 0.10).add(felt(1, 0.04, 0.16), 0.33, 0.26).x, 0.004, 0.08)
 
 
 def exchange():

@@ -53,7 +53,7 @@ describe("the viewer's turn waits for the deal to land", () => {
     expect(haptics()).not.toContain('impactLight');
     const dealtW = handCardW();
 
-    for (let ms = 0; dealing() && ms < 3000; ms += 160) await advance(160);
+    for (let ms = 0; dealing() && ms < 5000; ms += 160) await advance(160);
     expect(dealing()).toBe(false);
     expect(chipSays('gameTable.a11yYourTurn')).toBe(true);
     expect(tableSays('gameTable.a11yYourTurn')).toBe(true);
@@ -75,7 +75,7 @@ describe("the viewer's turn waits for the deal to land", () => {
     await setMotion('on');
     const state = { ...freshDeal(), currentTurnIndex: 1 };
     const view = await render(table(state));
-    for (let ms = 0; dealing() && ms < 3000; ms += 160) await advance(160);
+    for (let ms = 0; dealing() && ms < 5000; ms += 160) await advance(160);
     const waitingW = handCardW();
     await view.rerender(table({ ...state, currentTurnIndex: 0 }));
     expect(handCardW() / waitingW).toBeCloseTo(HAND_SCALE_ON_TURN / HAND_SCALE, 2);

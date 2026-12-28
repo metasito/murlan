@@ -55,7 +55,7 @@ describe('the card the opening play must include', () => {
     expect(within(screen.getByTestId('hand-card-c-4d', { includeHiddenElements: true })).queryByTestId('hand-opens', { includeHiddenElements: true })).toBeTruthy();
     await r.unmount();
 
-    for (const over of [{ chosen: ['c-4d'] }, { deal: { offsetMs: 0, clock: makeMutable(0), pile: { dx: 0, dy: 0 }, onDealt: () => {} } }]) {
+    for (const over of [{ chosen: ['c-4d'] }, { deal: { offsetMs: 0, rounds: 13, clock: makeMutable(0), pile: { dx: 0, dy: 0 }, onDealt: () => {} } }]) {
       const other = await renderHand('c-4d', over);
       expect(marks()).toHaveLength(0);
       await other.unmount();
