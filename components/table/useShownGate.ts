@@ -14,10 +14,10 @@ const NOBODY = () => {};
  * Tells `hear` which move, by its `seq`, the table has shown to its end: landed, the turn passed on, its light sunk and its word
  * gone. The `show` gate (lib/game/turnSchedule.ts). Call it after the effect that lights a pass.
  */
-export function useShownGate(hear: ((seq: number) => void) | undefined, { seq, turnPassed, timeline: { inFlight, pending }, landing, show }: {
+export function useShownGate(hear: ((seq: number) => void) | undefined, { seq, turnPassed, timeline: { air, subscribe }, landing, show }: {
   seq: number;
   turnPassed: boolean;
-  timeline: Pick<TableTimeline, "inFlight" | "pending">;
+  timeline: Pick<TableTimeline, "air" | "subscribe">;
   landing: SharedValue<LandingSignal>;
   show: Pick<Shown, "ms" | "play">;
 }): void {
@@ -31,14 +31,21 @@ export function useShownGate(hear: ((seq: number) => void) | undefined, { seq, t
   }, [hear]);
   const due = hear !== undefined && told !== seq;
   useEffect(() => {
-    if (!due || !turnPassed || inFlight || pending()) return;
-    // Asked on the UI thread, behind the light and the word this commit set going.
-    scheduleOnUI(() => {
-      "worklet";
-      if (showRuns({ ms, play }) || wordStands(elapsed)) waits.set(seq);
-      else scheduleOnRN(tell, seq);
-    });
-  }, [due, turnPassed, inFlight, pending, seq, waits, tell, ms, play, elapsed]);
+    if (!due || !turnPassed) return;
+    let asked = false;
+    const ask = () => {
+      if (asked || air().inFlight) return;
+      asked = true;
+      // Asked on the UI thread, behind the light and the word this commit set going.
+      scheduleOnUI(() => {
+        "worklet";
+        if (showRuns({ ms, play }) || wordStands(elapsed)) waits.set(seq);
+        else scheduleOnRN(tell, seq);
+      });
+    };
+    ask();
+    return subscribe(ask);
+  }, [due, turnPassed, air, subscribe, seq, waits, tell, ms, play, elapsed]);
   useAnimatedReaction(
     () => [ms.value, elapsed.value] as const,
     () => {

@@ -39,7 +39,7 @@ import { OVER, showMs, SHOWS } from "./playShow";
 import { fallsOn, stopsFalling, type Falling } from "./showClock";
 import { NO_LANDING, AT_REST, flightSpec, inBackground, useFlightClock, type FlightClock, type FlightSpec, type LandingPayload, type LandingSignal } from "./useFlightClock";
 import { useLandingReaction } from "./useLandingReaction";
-import type { TableTimeline } from "./tableTimeline";
+import { useAir, type TableTimeline } from "./tableTimeline";
 import { designRect, pileCard, type GroupPose, type WobblePose } from "./cardRects";
 import { useCardRect, useCardTable, type HandPoses } from "./useCardRects";
 import { pileGroupZ } from "./pileOrder";
@@ -597,7 +597,7 @@ export interface PileFlightInput {
   /** The seat first out, -1 before anyone is. */
   winner: number;
   /** The table's one timeline: a throw's landing sound waits there for the flight's reported contact. */
-  timeline: Pick<TableTimeline, "awaitFlight" | "pending" | "moment" | "holdTurn" | "flightStarted" | "drop" | "inFlight" | "landsAt">;
+  timeline: Pick<TableTimeline, "awaitFlight" | "pending" | "moment" | "holdTurn" | "flightStarted" | "drop" | "air" | "subscribe">;
   playTrickStart: () => void;
   /** The viewer's hand cards as last drawn (`StraightHand`'s `onOrigins`), from the hand zone's centre. */
   handOrigins: { readonly current: ReadonlyMap<string, CardFrom> };
@@ -641,7 +641,7 @@ export function usePileFlight({
   restored,
 }: PileFlightInput) {
   const reduceMotion = usePrefersReducedMotion();
-  const { awaitFlight, pending, moment, holdTurn, flightStarted, drop, inFlight, landsAt } = timeline;
+  const { awaitFlight, pending, moment, holdTurn, flightStarted, drop } = timeline;
   useTraceSource("flight", readFlightFromDom);
 
   // A closing pass leaves `lastPlayedBy` naming the trick's winner. The won cards go to them unless a
@@ -710,7 +710,7 @@ export function usePileFlight({
     if (endedSeen.current === roundOver) return;
     endedSeen.current = roundOver;
     const tell = () => setEndedAt(roundOver ? performance.now() : null);
-    // A round closed over a throw the table has not been drawn with yet: told with it, or the ending would start over a card in the air.
+    // Over a throw it may be drawn in slices: the ending waits for the landing anyway.
     if (pending()) startTransition(tell);
     else tell();
   }, [roundOver, pending]);
@@ -791,8 +791,9 @@ export function usePileFlight({
 
     // The owner's ruling: throws queued while nothing was drawn land at once and in silence, all but the newest.
     const unseen = new Set(pile.get().flights.filter((f) => f.hidden && !started.current.has(f.key)).map((f) => f.key));
-    unseen.forEach(drop);
-    awaitFlight(key, roundOver || catchUp || playingOut);
+    // Taken before the unseen are dropped: with nothing awaited between, the turn would pass there.
+    awaitFlight(key);
+    unseen.forEach((k) => k !== key && drop(k));
     const landed = {
       cards: thrown.cards.length,
       bomb: thrown.heavy,
@@ -876,7 +877,7 @@ export function usePileFlight({
     setTrick(sweepEnded);
     taken.set(takenAs.current);
   }, [taken, setTrick]);
-  const landedAt = endedAt === null || inFlight ? null : Math.max(landsAt ?? 0, endedAt);
+  const landedAt = useAir(timeline, ({ inFlight, landsAt }) => (endedAt === null || inFlight ? null : Math.max(landsAt ?? 0, endedAt)));
   const ending = useMemo(() => (landedAt === null ? null : { landedAt }), [landedAt]);
 
   return {

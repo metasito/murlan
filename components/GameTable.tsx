@@ -118,7 +118,7 @@ import { useLinkHold } from "@/components/table/useLinkHold";
 import { linkHeld, type OwnLink } from "@/lib/ownLink";
 import { CardTableProvider, useCardTableValue, type HandPoses } from "@/components/table/useCardRects";
 import { designScale } from "@/components/table/designScale";
-import { useTableTimeline } from "@/components/table/tableTimeline";
+import { useAir, useTableTimeline } from "@/components/table/tableTimeline";
 import { usePlayOutGate } from "@/components/table/usePlayOutGate";
 import { useShownGate } from "@/components/table/useShownGate";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
@@ -795,7 +795,7 @@ export function GameTable({
 
   const landingSignal = useSharedValue<LandingSignal>(NO_LANDING);
   const timeline = useTableTimeline();
-  usePlayOutGate(onPlayOutThrow, timeline.inFlight);
+  usePlayOutGate(onPlayOutThrow, timeline);
   const isTeamMode = gameState.gameMode === "teams";
   const outcome = roundOutcomeFor(players, gameState.finishingOrder, placementPoints, headlined, isTeamMode);
   const matchOutcome = matchOutcomeFor(players, matchOver ? matchWinners : undefined, shared ? matchWinners?.[0] : sideId, isTeamMode);
@@ -950,8 +950,7 @@ export function GameTable({
   );
   const wayBack = leftTableLive || !gameState.roundOver ? leftTable : null;
   // The ordinary hand-off would reach a seat only as its bot moves on, so a quick turn passes with the landing.
-  const handsOffAt = onPlayOutThrow ? timeline.landsAt : timeline.handsOffAt;
-  const shownTurnIndex = useShownTurn(gameState.currentTurnIndex, { handsOffAt, pending: timeline.pending, turnHeldUntil: timeline.turnHeldUntil });
+  const shownTurnIndex = useShownTurn(gameState.currentTurnIndex, timeline, onPlayOutThrow !== undefined);
   const shownTurnIsMine = viewerOwnsSeat(shownTurnIndex, viewerSeat, concealed);
 
   const { anchors } = layout;
@@ -995,7 +994,8 @@ export function GameTable({
     tableMotion,
     handPoses
   );
-  const { greyStyle, edgeGreyStyle, darkenStyle, greyed: linkGreyed, frozen: clockHeld } = useLinkHold(ownLink, catchUp && timeline.inFlight);
+  const missedInFlight = useAir(timeline, ({ inFlight }) => catchUp && inFlight);
+  const { greyStyle, edgeGreyStyle, darkenStyle, greyed: linkGreyed, frozen: clockHeld } = useLinkHold(ownLink, missedInFlight);
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 

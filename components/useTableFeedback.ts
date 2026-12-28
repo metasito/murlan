@@ -58,24 +58,35 @@ interface TableFeedbackState {
 }
 
 /**
- * `currentTurnIndex`, held back until `handsOffAt` of the card that handed the turn over — the
+ * `currentTurnIndex`, held back until `handsOffAt` of the card that handed the turn over, or with `withLanding` until it lands — the
  * light and the seat rings follow this — and until a taken trick has reached its winner. Call it after `usePileFlight`, whose effect awaits the throw.
  */
-export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "handsOffAt" | "pending" | "turnHeldUntil">): number {
-  const { handsOffAt, pending, turnHeldUntil } = timeline;
+export function useShownTurn(currentTurnIndex: number, timeline: Pick<TableTimeline, "air" | "subscribe" | "pending" | "turnHeldUntil">, withLanding = false): number {
+  const { air, subscribe, pending, turnHeldUntil } = timeline;
   const [turn, setTurn] = useState({ seat: currentTurnIndex, shown: currentTurnIndex });
   if (turn.seat !== currentTurnIndex) setTurn({ seat: currentTurnIndex, shown: turn.shown });
   useEffect(() => {
-    if (turn.shown === turn.seat || pending()) return;
+    if (turn.shown === turn.seat) return;
+    let due: ReturnType<typeof setTimeout> | undefined;
     const reveal = () => {
       traceOnset("moment", "handoff");
       setTurn((t) => ({ ...t, shown: t.seat }));
     };
-    const wait = Math.max(handsOffAt ?? 0, turnHeldUntil()) - performance.now();
-    if (wait <= 0) return reveal();
-    const id = setTimeout(reveal, wait);
-    return () => clearTimeout(id);
-  }, [turn, handsOffAt, pending, turnHeldUntil]);
+    const plan = () => {
+      clearTimeout(due);
+      if (pending()) return;
+      const { landsAt, handsOffAt } = air();
+      const wait = Math.max((withLanding ? landsAt : handsOffAt) ?? 0, turnHeldUntil()) - performance.now();
+      if (wait <= 0) reveal();
+      else due = setTimeout(reveal, wait);
+    };
+    plan();
+    const leave = subscribe(plan);
+    return () => {
+      leave();
+      clearTimeout(due);
+    };
+  }, [turn, withLanding, air, subscribe, pending, turnHeldUntil]);
   return turn.shown;
 }
 

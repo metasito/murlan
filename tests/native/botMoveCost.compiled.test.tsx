@@ -25,6 +25,11 @@ function mockProfiled(path: string, names: string[]) {
 jest.mock('@/components/table/seats', () => mockProfiled('@/components/table/seats', ['OpponentSeat']));
 jest.mock('@/components/table/pile', () => mockProfiled('@/components/table/pile', ['LivePile']));
 jest.mock('@/components/table/hand', () => mockProfiled('@/components/table/hand', ['StraightHand']));
+// A hook of the table's own body, so its effect runs with every commit that drew the table.
+jest.mock('@/components/table/useShownGate', () => {
+  const { useEffect } = jest.requireActual('react') as typeof React;
+  return { useShownGate: () => useEffect(() => mockCount('GameTable', {})) };
+});
 const mockStandings = new Set<object>();
 const mockPresses = new Set<object>();
 jest.mock('@/components/table/scorePill', () => {
@@ -67,6 +72,7 @@ const table = (s: GameState) => (
 
 type Cost = {
   commits: number;
+  table: number;
   topSeat: number;
   sideSeats: number;
   LivePile: number;
@@ -106,7 +112,7 @@ async function costPerMove(): Promise<Cost[]> {
     const art = 2 * thrown + (resized ? Math.max(prev.players[0].hand.length, s.players[0].hand.length) : 0);
     // The hand draws a change as it comes and again as its row follows (`useLaidHand`): the move, and with cards of its own gone the selection.
     const hand = prev.players[0].hand.length === s.players[0].hand.length ? 2 : 4;
-    costs.push({ commits, topSeat, sideSeats, LivePile, StraightHand, hand, Svg, art });
+    costs.push({ commits, table: mockRenders.GameTable ?? 0, topSeat, sideSeats, LivePile, StraightHand, hand, Svg, art });
     prev = s;
   }
   await view.unmount();
@@ -143,6 +149,8 @@ describe('one bot move', () => {
     expect(costs.filter((c) => c.Svg > c.art)).toEqual([]);
     expect(costs).toHaveLength(MOVES);
     expect(most(costs, 'commits')).toBeGreaterThanOrEqual(3);
+    // The move, what the words say of it, and the turn passing on: neither a flight's start nor its landing.
+    expect(most(costs, 'table')).toBe(3);
     expect(most(costs, 'LivePile')).toBeGreaterThanOrEqual(2);
     expect(costs.filter((c) => c.StraightHand > c.hand)).toEqual([]);
     expect(total(costs, 'LivePile')).toBeLessThan(commits);
