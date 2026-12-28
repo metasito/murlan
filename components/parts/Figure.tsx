@@ -30,21 +30,39 @@ const BUST: Record<FigureOf["who"], Record<Hat, () => number>> = {
   },
 };
 
-/** The same figure under the lamp of a seat on the move, in the same cut. */
-const LIT: typeof BUST = {
-  bot: {
-    crown: inTwo(300, () => require("../../assets/images/table/lit_bot_crown.webp") as number, () => require("../../assets/images/table/large/lit_bot_crown.webp") as number),
-    horns: inTwo(300, () => require("../../assets/images/table/lit_bot_horns.webp") as number, () => require("../../assets/images/table/large/lit_bot_horns.webp") as number),
-    nightcap: inTwo(300, () => require("../../assets/images/table/lit_bot_nightcap.webp") as number, () => require("../../assets/images/table/large/lit_bot_nightcap.webp") as number),
-    cone: inTwo(300, () => require("../../assets/images/table/lit_bot_cone.webp") as number, () => require("../../assets/images/table/large/lit_bot_cone.webp") as number),
-    topper: inTwo(300, () => require("../../assets/images/table/lit_bot_topper.webp") as number, () => require("../../assets/images/table/large/lit_bot_topper.webp") as number),
+/** The same figure in the light of the lamp of a seat on the move, by the side the table is on, in the same cut. */
+const LIT: Record<"left" | "right", typeof BUST> = {
+  left: {
+    bot: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_bot_crown_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_crown_left.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_bot_horns_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_horns_left.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_bot_nightcap_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_nightcap_left.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_bot_cone_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_cone_left.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_bot_topper_left.webp") as number, () => require("../../assets/images/table/large/lit_bot_topper_left.webp") as number),
+    },
+    person: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_person_crown_left.webp") as number, () => require("../../assets/images/table/large/lit_person_crown_left.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_person_horns_left.webp") as number, () => require("../../assets/images/table/large/lit_person_horns_left.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_person_nightcap_left.webp") as number, () => require("../../assets/images/table/large/lit_person_nightcap_left.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_person_cone_left.webp") as number, () => require("../../assets/images/table/large/lit_person_cone_left.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_person_topper_left.webp") as number, () => require("../../assets/images/table/large/lit_person_topper_left.webp") as number),
+    },
   },
-  person: {
-    crown: inTwo(300, () => require("../../assets/images/table/lit_person_crown.webp") as number, () => require("../../assets/images/table/large/lit_person_crown.webp") as number),
-    horns: inTwo(300, () => require("../../assets/images/table/lit_person_horns.webp") as number, () => require("../../assets/images/table/large/lit_person_horns.webp") as number),
-    nightcap: inTwo(300, () => require("../../assets/images/table/lit_person_nightcap.webp") as number, () => require("../../assets/images/table/large/lit_person_nightcap.webp") as number),
-    cone: inTwo(300, () => require("../../assets/images/table/lit_person_cone.webp") as number, () => require("../../assets/images/table/large/lit_person_cone.webp") as number),
-    topper: inTwo(300, () => require("../../assets/images/table/lit_person_topper.webp") as number, () => require("../../assets/images/table/large/lit_person_topper.webp") as number),
+  right: {
+    bot: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_bot_crown_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_crown_right.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_bot_horns_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_horns_right.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_bot_nightcap_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_nightcap_right.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_bot_cone_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_cone_right.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_bot_topper_right.webp") as number, () => require("../../assets/images/table/large/lit_bot_topper_right.webp") as number),
+    },
+    person: {
+      crown: inTwo(300, () => require("../../assets/images/table/lit_person_crown_right.webp") as number, () => require("../../assets/images/table/large/lit_person_crown_right.webp") as number),
+      horns: inTwo(300, () => require("../../assets/images/table/lit_person_horns_right.webp") as number, () => require("../../assets/images/table/large/lit_person_horns_right.webp") as number),
+      nightcap: inTwo(300, () => require("../../assets/images/table/lit_person_nightcap_right.webp") as number, () => require("../../assets/images/table/large/lit_person_nightcap_right.webp") as number),
+      cone: inTwo(300, () => require("../../assets/images/table/lit_person_cone_right.webp") as number, () => require("../../assets/images/table/large/lit_person_cone_right.webp") as number),
+      topper: inTwo(300, () => require("../../assets/images/table/lit_person_topper_right.webp") as number, () => require("../../assets/images/table/large/lit_person_topper_right.webp") as number),
+    },
   },
 };
 const MEDAL_LIT = () => require("../../assets/images/table/lit_medal.webp") as number;
@@ -93,6 +111,7 @@ export function Figure({
   out = false,
   waits,
   lit,
+  litFrom = "left",
   testID,
   style,
   children,
@@ -114,6 +133,8 @@ export function Figure({
   waits?: boolean;
   /** How strongly the lamp over it burns, 0 to 1. Left out off the table, where no lamp is. */
   lit?: SharedValue<number>;
+  /** The side its lamp shines from, which is the table's. */
+  litFrom?: "left" | "right";
   testID?: string;
   style?: StyleProp<ViewStyle>;
   /** Rings on the medal, which the figure stands in front of. */
@@ -144,7 +165,7 @@ export function Figure({
         colors={medal}
         style={{ width: size, height: size, borderRadius: size / 2 }}
       />
-      {lit && <Light testID="medal-lit" on={lit} out={out} source={MEDAL_LIT()} style={medalLit} />}
+      {lit && <Light testID="medal-lit" on={lit} out={out} source={MEDAL_LIT()} style={litFrom === "right" ? { ...medalLit, ...styles.over } : medalLit} />}
       {children}
       {out && <View testID="figure-out" style={[styles.veil, disc]} />}
       {missing && (
@@ -156,7 +177,7 @@ export function Figure({
       )}
       <Image key={asked} testID="figure-bust" source={picture} onError={onError} onLoad={onLoad} resizeMode="stretch" fadeDuration={0} style={[styles.bust, bust, shaded]} />
       {!out && tint}
-      {lit && !missing && <Bust testID="figure-lit" on={lit} out={out} of={LIT[who][hat]()} w={bust.width} style={bust} />}
+      {lit && !missing && <Bust testID="figure-lit" on={lit} out={out} of={LIT[litFrom][who][hat]()} w={bust.width} style={bust} />}
       {!missing && <Eyes x={bust.left + tall * eyes.x} y={bust.top + tall * eyes.y} w={tall * EYES_FOR} who={who} gaze={who === "person" ? "person" : (botDifficultyOf(name) ?? "medium")} mood={mood} style={out || !lit ? shaded : undefined} />}
       {out && tint}
     </View>
@@ -192,6 +213,7 @@ const styles = StyleSheet.create({
   instead: { alignItems: "center", justifyContent: "center" },
   initial: { fontFamily: Font.display, color: TableLook.onIvory },
   bust: { position: "absolute", pointerEvents: "none" },
+  over: { transform: [{ scaleX: -1 }] },
   rim: { position: "absolute", backgroundColor: TableLook.medal.rim, borderColor: TableLook.medal.edge },
   veil: { position: "absolute", backgroundColor: TableLook.out.tint, opacity: TableLook.out.of },
 });

@@ -10,11 +10,12 @@ import sys
 import numpy as np
 from PIL import Image
 
-#: The cloth and the floor of each table where the light is full.
+#: The cloth and the floor of each table where the light is full, which is as bright as a table is ever painted: past `ROLLS` of it more light adds ever less.
 FULL = {
-    "rosso": ("#E42C18", "#98200C"), "blu": ("#2951E8", "#2A39AE"), "bordeaux": ("#BE2150", "#832945"),
-    "verde": ("#2B905E", "#267355"), "petrolio": ("#148F76", "#266457"), "notte": ("#546A8B", "#313C5C"),
+    "rosso": ("#C72A17", "#98200C"), "blu": ("#264AE6", "#2A39AE"), "bordeaux": ("#C42350", "#832945"),
+    "verde": ("#2A7E55", "#267355"), "petrolio": ("#178A6F", "#266457"), "notte": ("#495C76", "#313C5C"),
 }
+ROLLS = .88
 #: How much of the soft light's fall is kept, on the cloth and on the floor.
 FALLS = {"cloth": .5, "floor": .62}
 STEEL = np.array([1.12, 1.09, 1.13], "f4")
@@ -24,8 +25,8 @@ TALL = {"x": 280, "y": 0, "w": 440, "h": 880}
 #: How far past the table's foot the light on the cloth still falls, in its pixels: as in the whole picture.
 FALLS_FOR = 57 * 4
 THREAD = {"long": 1.9, "thick": 0.32, "nap": 0.3, "strength": 0.019}
-#: The shade where no lamp reaches (`REST_SHADE` in components/table/lampLight.ts), the light at which a lamp has lifted all of it, and how much deeper its own shadows go.
-REST, REACH, DEEPER = .36, .40, .16
+#: The shade where no lamp reaches (`REST_SHADE` in components/table/lampLight.ts), how much light of a lamp lifts most of it and how fast that falls off, and how much deeper its own shadows go.
+REST, REACH, LOCAL, DEEPER = .46, .6, 1.45, .13
 WHITE = np.array([255, 243, 222], "f4") / 255
 #: Pixels to a unit of a lamp's shade.
 SHADE_PX = .75
@@ -63,12 +64,17 @@ def steel(ground):
     return srgb(ground.mean(-1))[..., None] * STEEL
 
 
+def rolled(light):
+    left = 1 - ROLLS
+    return np.where(light < ROLLS, light, ROLLS + left * (1 - np.exp((ROLLS - light) / left)))
+
+
 def painter(piece, px):
     """The table's `piece` in the colours of any cloth."""
     ground, mask = read(piece, "ground"), read(piece, "mask")
     of = {name: mask[..., i : i + 1] for i, name in enumerate(("cloth", "floor", "metal"))}
     y = ground.mean(-1, keepdims=True)
-    light = {name: (y / MIDDLE[name]) ** FALLS[name] for name in FALLS}
+    light = {name: rolled((y / MIDDLE[name]) ** FALLS[name]) for name in FALLS}
     woven = 1 + THREAD["strength"] * threads(*y.shape[:2], px)[..., None]
     rim = steel(ground) * of["metal"]
     return lambda cloth: (sum(rgb(c) * light[n] * of[n] for n, c in zip(FALLS, FULL[cloth])) * woven + rim).astype("f4")
@@ -109,7 +115,7 @@ def tall(table):
 def shade(lamp):
     """How dark each place is with this lamp alone lit: 0 where its light is full, `REST` where none comes, more in the shadows it casts inside its own light."""
     y = read("light", lamp).mean(-1)
-    lit = 1 - np.exp(-2.3 * y / REACH)
+    lit = (1 - np.exp(-2.3 * y / REACH)) ** LOCAL
     lit = lit / lit.max()
     # A shadow is where far less comes than comes round about.
     about = blurred(y, 24, 24)

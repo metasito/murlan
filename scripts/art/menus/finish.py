@@ -119,25 +119,24 @@ def players():
 
 
 def medal(px=288):
-    """The lamp on a medal: down its dish from the upper left, along the near arc of its rim, and thinly on the far one. In
+    """The lamp on a medal: down its dish from the upper left and along the near arc of its rim, its other half left as it was. In
     `Figure`'s MEDAL: a face of 64 across, its rim 2.5 wide and a line round it out to 4."""
     k = 72 / px
     x, y = np.meshgrid((np.arange(px) + 0.5) * k - 36, (np.arange(px) + 0.5) * k - 36)
     r = np.hypot(x, y)
-    toward = -(x * 0.6 + y * 0.8) / np.maximum(r, 1e-6)
+    toward = -(x * 0.8 + y * 0.6) / np.maximum(r, 1e-6)
     inside = np.clip((32 - r) / 0.6, 0, 1)
-    dish = 0.5 * np.exp(-(np.hypot(x + 9, y + 14) / 17) ** 2) * inside
+    dish = 0.42 * np.exp(-(np.hypot(x + 19, y + 14) / 15) ** 2) * inside
     arc = lambda at, wide, strength: strength * np.exp(-(((r - at) / wide) ** 2))
     near = np.clip((toward - 0.05) / 0.95, 0, 1) ** 1.5
-    far = np.clip((-toward - 0.55) / 0.45, 0, 1) ** 1.5
-    a = np.clip(dish + near * (arc(33.4, 0.9, 1) + arc(35.4, 0.5, 0.7)) + far * arc(33.0, 0.6, 0.45), 0, 1)
+    a = np.clip(dish + near * (arc(33.4, 0.9, 1) + arc(35.4, 0.5, 0.7)), 0, 1)
     return np.dstack([np.broadcast_to(np.array([255, 240, 214], np.float32), (px, px, 3)), a * 255])
 
 
 def lit():
     keep(picture(medal()), "table/lit_medal", 80, alpha_quality=90)
-    for name in (f"{who}_{hat}" for who in ("bot", "person") for hat in HATS):
-        bust(raw(f"{name}_lit"), f"lit_{name}")
+    for name in (f"{who}_{hat}_{side}" for who in ("bot", "person") for hat in HATS for side in ("left", "right")):
+        bust(raw(name), f"lit_{name}")
 
 
 def panes():
