@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import { Picture } from "@/components/parts/Picture";
 import { Gradient } from "@/components/parts/Gradient";
 import { GestureDetector, usePanGesture, useTapGesture } from "react-native-gesture-handler";

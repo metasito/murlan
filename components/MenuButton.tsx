@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import {
-  Pressable, Text, StyleSheet, View,
+  Text, StyleSheet, View,
   ViewStyle, ActivityIndicator, GestureResponderEvent,
 } from 'react-native';
+import { Pressable } from "@/components/parts/Pressable";
 import { Gradient } from "@/components/parts/Gradient";
 import Animated from 'react-native-reanimated';
 import { keyStep, picturedStep } from '@/components/nameFit';

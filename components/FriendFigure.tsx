@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { figureOf } from "@/components/parts/figureModel";
 import { FRAME_CORNER, FRAME_TALL } from "@/components/parts/frameModel";
