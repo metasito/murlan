@@ -3,7 +3,7 @@ import { Easing, ReduceMotion, withTiming, type SharedValue } from "react-native
 import { scheduleOnRN } from "react-native-worklets";
 import { Platform } from "react-native";
 import { router, type Href } from "expo-router";
-import { CAMERA_MS, FLOWN_MS, HAND_OVER_MS, turnMs, TURNS, type Bound, type Flight } from "@/components/parts/camera";
+import { CAMERA_MS, FLOWN_MS, turnMs, TURNS, type Bound, type Flight } from "@/components/parts/camera";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { awaitReturn, backHome, diveToTable, keepDraft, keptDraft, land, rises, takeRise, type Landing, type RoomDraft } from "@/components/rooms/flightPlan";
 import { keepWay } from "@/components/rooms/way";
@@ -126,7 +126,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     if (way !== "out" || !focused) return;
     if (Platform.OS !== "ios") return fly(-1, home);
     // The room's own screen still lies over home, going: what set off under it would be seen twice.
-    const alone = setTimeout(() => fly(-1, home), HAND_OVER_MS);
+    const alone = setTimeout(() => fly(-1, home), CAMERA_MS.handOver);
     return () => clearTimeout(alone);
   }, [fly, focused, home, way]);
 

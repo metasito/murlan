@@ -7,7 +7,7 @@ import { BackHandler, Platform } from 'react-native';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ router: { push: (...to: unknown[]) => mockPush(...to) } }));
 
-import { beatAt, CAMERA_MS, FLOWN_MS, HAND_OVER_MS, type Beat } from '@/components/parts/camera';
+import { beatAt, CAMERA_MS, FLOWN_MS, type Beat } from '@/components/parts/camera';
 import { flyBack } from '@/components/rooms/flightPlan';
 import { useCamera } from '@/components/rooms/useCamera';
 
@@ -105,7 +105,7 @@ it('opens one screen however often it is asked while home is in front, and anoth
 
 it('stands still on an iPhone until the screen of the room has gone from over it, and flies at once elsewhere', async () => {
   const draft = { mode: 'online', quick: 'quick4' } as unknown as Parameters<typeof flyBack>[0];
-  for (const [platform, waits] of [['ios', HAND_OVER_MS], ['android', 0]] as const) {
+  for (const [platform, waits] of [['ios', CAMERA_MS.handOver], ['android', 0]] as const) {
     Platform.OS = platform;
     const camera = await renderHook(({ focused }: { focused: boolean }) => useCamera(focused, true, () => {}), { initialProps: { focused: false } });
     const { clock } = camera.result.current.flight;
