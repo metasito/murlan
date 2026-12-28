@@ -419,19 +419,20 @@ function CardItemBase({
   useLayoutEffect(() => {
     arcTilt.set(arcRot);
   }, [arcTilt, arcRot]);
-  const resizeFrom = useSharedValue({ dx: 0, dy: 0, s: 1 });
-  const resizing = useOwnedValue(0);
-  const { by, hold, lean, land } = carry;
+  const { by, hold, lean, land, refan } = carry;
+  const { from: resizeFrom, k: resizing } = refan;
   // A card the hand has held before mounts in its place, not where the last drag left it.
   // Reanimated keeps driving a value past unmount, and one that arrived would still commit its drop.
   useLayoutEffect(() => {
     by.set(0);
     land.set(NO_OFFSET);
+    resizing.set(0);
     return () => {
       cancelAnimation(by);
       cancelAnimation(lean);
+      cancelAnimation(resizing);
     };
-  }, [by, lean, land]);
+  }, [by, lean, land, resizing]);
   const isHeld = held !== null;
   const restRef = useRef({ x: restX, y: restY, w: cardW });
   useLayoutEffect(() => {

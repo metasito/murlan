@@ -367,6 +367,26 @@ export function entryOffset(row: HandRow, place: CardPlace, from: { dx: number; 
   };
 }
 
+/** How far a card still stands from its place, and how much bigger: `k` runs from 1, where the row took it from, to 0. */
+export interface Refan {
+  from: { dx: number; dy: number; s: number };
+  k: number;
+}
+
+/** `strips` where the cards are drawn while a hand closes or opens around a change: a card on its way is pressed where it is seen. */
+export function movingStrips(strips: HandStrips, refans: readonly Refan[], card: { w: number; h: number }): HandStrips {
+  "worklet";
+  if (refans.every((r) => r.k === 0)) return strips;
+  const less = refans.map(({ from, k }) => (1 - from.s) * k);
+  const lefts = strips.lefts.map((left, i) => left + refans[i].from.dx * refans[i].k + (less[i] * card.w) / 2);
+  const tops = strips.tops.map((top, i) => top + refans[i].from.dy * refans[i].k + (less[i] * card.h) / 2);
+  const widths = lefts.map((left, i) => {
+    const whole = card.w * (1 - less[i]);
+    return i === lefts.length - 1 ? whole : Math.min(whole, Math.max(0, lefts[i + 1] - left));
+  });
+  return { ...strips, lefts, tops, widths };
+}
+
 /**
  * The index of the drawn card a finger at (`x`, `y`) in the row's own coordinates is on, or null.
  * The strip decides along the row; then the card is turned about its centre as it is drawn — a
