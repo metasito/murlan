@@ -1,4 +1,4 @@
-// metro.config.js leaves expo-router's bottom tabs and react-native-web's lists and CommonJS copy,
+// metro.config.js leaves expo-router's bottom tabs and head, and react-native-web's lists and CommonJS copy,
 // out of the web bundle. That holds only while the app draws none of them and the files it answers with say the same.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,6 +18,7 @@ const RNW = path.join(path.dirname(require.resolve("react-native-web/package.jso
 const TABS = path.join(ROUTER, "layouts", "Tabs.js");
 const TABS_INDEX = path.join(ROUTER, "react-navigation", "bottom-tabs", "index.js");
 
+const HEAD = path.join(ROUTER, "head", "index.js");
 const LISTS = ["FlatList", "SectionList", "VirtualizedList"].map((name) => path.join(RNW, "exports", name, "index.js"));
 
 const filesUnder = (dir: string) =>
@@ -52,9 +53,9 @@ test("on web the tabs are empty, and their index is the one context the rest of 
   assert.deepEqual([...read].filter((name) => !offered.includes(`exports, "${name}"`)), []);
 });
 
-test("the app draws no list", () => {
-  const LEFT_OUT = /\b(?:FlatList|SectionList|VirtualizedList)\b/g;
-  assert.equal(scanSources(LEFT_OUT, [["x.tsx", '<Animated.FlatList />;']]).length, 1);
+test("the app draws no list and no head", () => {
+  const LEFT_OUT = /\b(?:FlatList|SectionList|VirtualizedList)\b|from "expo-router\/head"/g;
+  assert.equal(scanSources(LEFT_OUT, [["x.tsx", '<Animated.FlatList />; import Head from "expo-router/head";']]).length, 2);
   assert.deepEqual(scanSources(LEFT_OUT, sourcesUnder(repoRoot, ["app", "components", "context", "lib"])), []);
 });
 
@@ -66,6 +67,19 @@ test("on web a list is a component that says why it cannot be drawn", () => {
     // The gesture handler asks this of every view it is handed.
     assert.equal({} instanceof NoList, false);
   }
+});
+
+test("on web the router's head is the provider around the app, which is all the router reads of it", () => {
+  assert.ok(existsSync(HEAD), "expo-router moved the file metro.config.js names");
+  const read = filesUnder(ROUTER)
+    .filter((file) => !file.startsWith(path.dirname(HEAD) + path.sep))
+    .map((file) => readFileSync(file, "utf8"))
+    .filter((source) => /require\("[^"]*\/head(?:\/[^"]*)?"\)/.test(source))
+    .flatMap((source) => [...source.matchAll(/\b_head\.([\w.]+)/g)].map(([, name]) => name));
+  assert.deepEqual([...new Set(read)], ["Head.Provider"]);
+  const { Head } = require(at(HEAD).filePath);
+  assert.equal(Head.Provider({ children: "app" }), "app");
+  assert.throws(() => Head(), /metro\.config\.js/);
 });
 
 test("on web every react-native-web CommonJS file is its ES module twin, with the same names", () => {
@@ -87,7 +101,7 @@ test("on web every react-native-web CommonJS file is its ES module twin, with th
 });
 
 test("native keeps the packages as they ship", () => {
-  for (const file of [TABS, TABS_INDEX, ...LISTS, path.join(RNW, "cjs", "index.js")]) {
+  for (const file of [TABS, TABS_INDEX, HEAD, ...LISTS, path.join(RNW, "cjs", "index.js")]) {
     for (const platform of ["ios", "android"]) assert.equal(at(file, platform).filePath, file);
   }
 });

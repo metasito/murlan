@@ -55,10 +55,12 @@ const RNW_DIST = path.join(path.dirname(require.resolve("react-native-web/packag
 const RNW_COMMONJS = RNW_DIST + "cjs" + path.sep;
 
 // Reanimated, the gesture handler and react-native-web's own `Animated` each name a list as they load, and
-// the lists bring their virtualisation with them. The app
-// draws none (tests/tooling/webBundleStubs.test.ts).
+// the lists bring their virtualisation with them; the router wraps the app in a provider for `<Head>`. The app
+// draws neither (tests/tooling/webBundleStubs.test.ts).
 const LISTS = ["FlatList", "SectionList", "VirtualizedList"].map((name) => path.join(RNW_DIST, "exports", name, "index.js"));
 const NO_LIST = path.resolve(__dirname, "scripts", "metro", "noList.js");
+const ROUTER_HEAD = path.join(ROUTER_BUILD, "head", "index.js");
+const ROUTER_HEAD_PROVIDER = path.resolve(__dirname, "scripts", "metro", "routerHead.js");
 
 // Every language ships in the app and on the server; a web page downloads the one its player chose. Named here
 // because Node needs the import's `.ts`, and Metro looks for no `.web.ts` behind one.
@@ -84,6 +86,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (platform === "web" && resolved.filePath === ROUTER_TABS) return { type: "empty" };
   if (platform === "web" && resolved.filePath === BOTTOM_TABS) return { type: "sourceFile", filePath: TAB_BAR_HEIGHT };
   if (platform === "web" && LISTS.includes(resolved.filePath)) return { type: "sourceFile", filePath: NO_LIST };
+  if (platform === "web" && resolved.filePath === ROUTER_HEAD) return { type: "sourceFile", filePath: ROUTER_HEAD_PROVIDER };
   if (resolved.filePath.endsWith(path.sep + IONICONS_MAP)) return { type: "sourceFile", filePath: IONICONS_MAP_SUBSET };
   if (platform === "web" && resolved.filePath.startsWith(RNW_COMMONJS)) {
     return { type: "sourceFile", filePath: RNW_DIST + resolved.filePath.slice(RNW_COMMONJS.length) };
