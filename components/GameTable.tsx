@@ -149,6 +149,7 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { useLamps } from "@/components/table/lamps";
+import { HandGleam } from "@/components/table/handGleam";
 import { useShowClock } from "@/components/table/showClock";
 import { standingOf, type Cue } from "@/components/table/playShow";
 import { TableLamps } from "@/components/table/tableLamps";
@@ -1610,6 +1611,7 @@ export function GameTable({
                 />
               )}
               </A11yVeil>
+              <HandGleam on={turnShown && !wentOut} w={layout.handWindow.w} h={handVisibleH(handCardH)} />
               </Animated.View>
 
               {watched && viewer && (

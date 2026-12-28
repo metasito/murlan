@@ -70,11 +70,16 @@ export function ClothDark({ dark }: { dark: SharedValue<number> }) {
   return <Animated.View testID="cloth-dark" style={[StyleSheet.absoluteFill, styles.dark, style]} />;
 }
 
-/** The suit lit by a deal's first card, and what is left of it `ms` after. */
+/** The light the deal comes out of: up on the cloth as the first card leaves, and gone before the last is down. */
+const DEAL = { up: 180, stays: 460, out: 620, cloth: 0.55 };
 const DEAL_BREATH = 0.55;
-const dealLight = (ms: number): number => {
+const dealLight = (ms: number, clock: number): number => {
   "worklet";
-  return ms <= 0 ? 0 : DEAL_BREATH * Math.pow(1 - Math.min(1, ms / Motion.landing.breath), 1.6);
+  if (clock < 0) return 0;
+  if (ms <= -DEAL.up || ms >= DEAL.stays + DEAL.out) return 0;
+  const up = Math.min(1, (ms + DEAL.up) / DEAL.up);
+  const left = Math.min(1, (DEAL.stays + DEAL.out - ms) / DEAL.out);
+  return up * (2 - up) * left * left;
 };
 /** The carved suit's light while letting go of the held cards would play them. */
 const READY_LIGHT = 0.6;
@@ -113,8 +118,8 @@ export function ClothLight({ rim, pile, landing, show, armed, deal, royal }: { r
     webDeps([armed, ready, answer])
   );
   const { clock: dealt, startMs } = deal;
-  const under = useAnimatedStyle(() => ({ opacity: Math.max(reduceMotion ? 0 : show.pile.value, dealLight(dealt.value - startMs), ready.value) }));
-  const round = useAnimatedStyle(() => ({ opacity: reduceMotion ? 0 : show.cloth.value }));
+  const under = useAnimatedStyle(() => ({ opacity: Math.max(reduceMotion ? 0 : show.pile.value, DEAL_BREATH * dealLight(dealt.value - startMs, dealt.value), ready.value) }));
+  const round = useAnimatedStyle(() => ({ opacity: Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)) }));
   // The suit outlasts its play, whose answer may land over it.
   const [pressed, setPressed] = useState(royal);
   if (royal !== null && royal !== pressed) setPressed(royal);
