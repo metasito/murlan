@@ -515,7 +515,6 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
 
 // ─── usePileFlight ────────────────────────────────────────────────────────────
 
-/** The `nth` trick to have reached its winner, and their seat. */
 export interface PileFlightInput {
   layout: TableLayout;
   seating: Seating;
@@ -553,7 +552,6 @@ export interface PileFlightInput {
 /**
  * The flying card, the pile under it and the trick on its way to its winner, derived
  * straight from the game state so a card can never be shown twice or dropped.
- * CLAUDE.md marks this load-bearing.
  *
  * `ending.landedAt` is the landing of the play that ended the round, or when `roundOver` was first
  * seen if nothing flew for it; `ending` is null while the round runs or that play flies.

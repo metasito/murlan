@@ -28,7 +28,7 @@ export interface NotificationData {
   /** All that is said where there is no room for both. */
   brief?: string;
   onPress?: () => void;
-  /** How long it stays readable. Defaults to `Reading.notice`. */
+  /** How long it stays readable. Defaults to the time its words take, and never under `Reading.slab`. */
   duration?: number;
   /** Stays until pressed or withdrawn, whatever `duration` says. */
   sticky?: boolean;
@@ -47,12 +47,6 @@ export interface NotificationCommands {
 interface BannerValue {
   notification: NotificationData | null;
   dismissNotification: () => void;
-  /**
-   * The window y a visible banner reaches down to, and 0 when none is up.
-   *
-   * Measured rather than derived: the height is the message's, and a title
-   * with two lines under it is not the same banner as one line.
-   */
 }
 
 export const NOTIFICATION_QUEUE_MAX = 3;
