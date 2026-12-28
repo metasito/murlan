@@ -139,7 +139,6 @@ import { topPlay } from "@/components/table/trick";
 import { Later, MountsLater } from "@/components/Later";
 import { HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { PlayWord, playWordOf } from "@/components/table/playWord";
-import { isGrandTier } from "@/components/impact";
 import { playGrade } from "@/lib/playGrade";
 import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
 import { Hurry, LastSeconds } from "@/components/table/keyClock";
@@ -1281,7 +1280,7 @@ export function GameTable({
             <WithTurn>
               {({ mine, countdown }) => (
                 <>
-            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={mine ? turnCalled : null} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? top.key : null} landing={landingSignal} clock={countdown} timed={clockActive} touched={touchedTurn} />
+            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={mine ? turnCalled : null} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && playWordOf(top.combo.type, playGrade(top.combo)) !== null ? top.key : null} landing={landingSignal} clock={countdown} timed={clockActive} touched={touchedTurn} />
             {keys.gioca && clockActive && (mine || exchange.open) && <LastSeconds clock={countdown} at={exchange.open ? underAsk : layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
                 </>
               )}
