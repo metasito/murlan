@@ -3,7 +3,6 @@ import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, useDerivedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { usePageFlight } from "@/components/pageFlight";
-import { InPageModal } from "@/components/pageLayer";
 import { beatAt, type Beat, type Flight } from "@/components/parts/camera";
 import { liftPose, type Spot } from "@/components/cardLift";
 import { RoomBackdrop } from "@/components/RoomBackdrop";
@@ -102,7 +101,7 @@ export function useOpening(): SharedValue<number> {
 
 /** The room a page stands in, and the camera's way into it: past the screen it was opened from, and back. */
 export function PageRoom({ mode: named, ground, children }: { /** Without one, the room of the screen it was opened from. */ mode?: HomeMode; /** What it stands on instead of the room's own floor, from edge to edge. */ ground?: ReactNode; children: ReactNode }) {
-  const { arrival, departure, through, mode, from } = usePageFlight(named, useContext(InPageModal));
+  const { arrival, departure, through, mode, from } = usePageFlight(named);
   const room = useAnimatedStyle(() => ({ opacity: through ? beatAt("floor", arrival.clock.get(), arrival.heading.get()) : 1 }));
   return (
     <RoomModeProvider mode={mode}>

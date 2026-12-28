@@ -200,7 +200,7 @@ module.exports = defineConfig([
     // value to a module-scope `let` so the test body can drive it. A test that
     // only reads that value wants `renderHook` instead; in these two the
     // rendered consumer *is* the subject — the
-    // settings sheet's rows, the banner `<SettingsModal>` draws — and the Probe
+    // settings sheet's rows, what the settings change in the game — and the Probe
     // is only how the hook gets driven. `tests/ui-rules/hooksLint` asks the rule which
     // files still report, so this list cannot outlive what it is for.
     files: [

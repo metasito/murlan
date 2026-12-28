@@ -16,7 +16,7 @@ const SETTLE_CEILING_MS = 2_000;
 const BOOLEAN = /^(true|false)$/;
 
 test.describe("the aria twins reach the DOM", () => {
-  test("the settings modal carries every twin its controls declare", async ({ page, baseURL }) => {
+  test("the settings carry every twin its controls declare", async ({ page, baseURL }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 900, height: 800 });
     await openApp(page, baseURL!);

@@ -79,6 +79,7 @@ export function RootLayoutNav() {
         <Stack.Screen name="tutorial" />
         <Stack.Screen name="auth" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="settings" />
         <Stack.Screen name="(online)" options={() => (hasFlown() ? { animation: "none" } : {})} />
         <Stack.Screen name="join/[code]" />
         <Stack.Screen name="game" options={() => (comesFromRoom() ? { animation: "none" } : {})} />

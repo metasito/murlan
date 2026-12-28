@@ -1,22 +1,18 @@
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text } from "react-native";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { useRouter } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 import Constants from "expo-constants";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useNotification } from "@/context/NotificationContext";
 import { useAuth } from "@/context/AuthContext";
-import { AppModal } from "@/components/AppModal";
 import { AddEmailDialog, ChangePasswordDialog, VerifyEmailDialog } from "@/components/AccountDialogs";
 import { BugForm } from "@/components/BugForm";
-import { ModalBanner } from "@/components/ModalBanner";
 import { ConfirmDialog, type ConfirmRequest } from "@/components/ConfirmDialog";
-import type { HomeMode } from "@/components/homeMenuModel";
 import { MenuFrame } from "@/components/MenuLayout";
 import { PageRoom } from "@/components/PageRoom";
+import { useOpenPage } from "@/components/pageFlight";
 import { HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Track } from "@/components/parts/Track";
-import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsControls } from "@/components/SettingsControls";
 import { AccountKeys, HelpKeys, VERSION_H, type SettingsAction } from "@/components/SettingsKeys";
@@ -24,49 +20,44 @@ import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { api } from "@/lib/query-client";
-import { useTranslation } from "@/lib/i18n";
+import { fetchCatalogs, useTranslation } from "@/lib/i18n";
+import { clipOverflow } from "@/lib/platform";
 import { saveAccountExport } from "@/lib/saveAccountExport";
 import { a11yHidden } from "@/lib/a11y";
 import { Colors, Enamel, IconSize, Menu, Spacing, Type } from "@/lib/theme";
 
-type SettingsView = "game" | "account" | "help";
-
-interface Props {
-  visible: boolean;
-  onClose: () => void;
-  /** To another page, once the settings are out of the way. */
-  onLeave: (to: "/rules" | "/tutorial" | "/auth") => void;
-  /** Whose room it opens in. */
-  room?: HomeMode;
-  /** What it opens on: what a player sets, unless they come for their account. */
-  first?: SettingsView;
-}
+const VIEWS = ["game", "account", "help"] as const;
+type SettingsView = (typeof VIEWS)[number];
 
 /** The controls stand in `h` as they are drawn; a lower page draws them smaller, and one from `roomy` on larger, up to `most`. */
 const CONSOLE = { h: 236, least: 0.9, roomy: 400, most: 1.35 };
 
-export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, first = "game" }: Props) {
+export function SettingsModal() {
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
   const { showNotification, notifyError } = useNotification();
   const openLegalPage = useOpenLegalPage();
   const [confirming, setConfirming] = useState<ConfirmRequest | null>(null);
-  const router = useRouter();
+  /** What it opens on: what a player sets, unless they come for their account. */
+  const { view: first } = useLocalSearchParams<{ view?: string }>();
+  const openPage = useOpenPage();
   const [deleting, setDeleting] = useState(false);
   const accountDeleted = useRef(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const { t } = useTranslation();
-  const [view, setView] = useState(first);
+  const [view, setView] = useState<SettingsView>(() => VIEWS.find((of) => of === first) ?? "game");
   const [bugOpen, setBugOpen] = useState(false);
   const [asked, setAsked] = useState<"password" | "addEmail" | "verifyEmail" | null>(null);
   const [bugText, setBugText] = useState("");
+
+  useEffect(fetchCatalogs, []);
 
   async function handleLogout() {
     setLoggingOut(true);
     try {
       await logout();
-      onClose();
-      router.replace("/auth");
+      setLoggingOut(false);
+      openPage("/auth");
     } catch {
       // Cleared in both branches rather than in a `finally`: the React
       // Compiler cannot lower a try statement with one, and bails the whole
@@ -87,9 +78,9 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
       notifyError(t("settings.deleteFailedBody"), { title: t("settings.deleteFailedTitle") });
       return;
     }
-    onClose();
     accountDeleted.current = true;
     await forgetSession();
+    setDeleting(false);
   }
 
   // Once the account is gone from the app, not once the request answers: NotificationProvider empties
@@ -98,8 +89,8 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
     if (user || !accountDeleted.current) return;
     accountDeleted.current = false;
     showNotification({ type: "done", title: t("settings.deletedTitle"), brief: t("settings.deletedTitle"), message: t("settings.deletedBody") });
-    router.replace("/auth");
-  }, [user, showNotification, router, t]);
+    openPage("/auth");
+  }, [user, showNotification, openPage, t]);
 
   async function handleExport() {
     setExporting(true);
@@ -114,7 +105,6 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
 
   function toCode() {
     setAsked(null);
-    onClose();
     router.push("/verify-email");
   }
 
@@ -156,7 +146,7 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
     : [];
   const final: SettingsAction = { icon: <Ionicons name="trash-outline" size={IconSize.m} color={Colors.dangerDim} {...a11yHidden()} />, word: deleting ? t("settings.deleting") : t("settings.deleteAccount"), label: t("settings.deleteAccount"), hint: t("settings.deleteAccountA11yHint"), busy: deleting, onPress: confirmDelete };
   const helps: SettingsAction[][] = [
-    [{ icon: <Ionicons name="book-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("home.howToPlay"), onPress: () => onLeave("/rules"), testID: "home-how-to-play" }],
+    [{ icon: <Ionicons name="book-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("home.howToPlay"), onPress: () => openPage("/rules"), testID: "home-how-to-play" }],
     [{ icon: <Ionicons name="chatbubble-ellipses-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("settings.reportBug"), hint: t("settings.reportBugA11yHint"), onPress: () => setBugOpen(true) }],
     [
       { icon: <Ionicons name="shield-outline" size={IconSize.m} color={Enamel.slab.ink} {...a11yHidden()} />, word: t("legal.privacyShort"), label: t("legal.privacyPolicy"), hint: t("legal.opensInBrowserA11yHint"), onPress: () => void openLegalPage("privacy") },
@@ -165,48 +155,41 @@ export function SettingsModal({ visible, onClose, onLeave, room = NEUTRAL_ROOM, 
   ];
 
   return (
-    <AppModal visible={visible} onRequestClose={onClose} onBackdropPress={onClose} animation="none" page accessibilityLabel={t("settings.title")}>
-      {/* A Modal renders in its own native window, outside the root view the
-          gesture handler attaches to, so the volume sliders need their own. */}
-      <GestureHandlerRootView style={styles.page} pointerEvents="box-none">
-        <PageRoom mode={room}>
-          {bugOpen ? (
-            <BugForm
-              text={bugText}
-              onText={setBugText}
-              onSent={() => {
-                setBugOpen(false);
-                setBugText("");
-              }}
-              onBack={() => setBugOpen(false)}
-              onBeside={onClose}
-            />
-          ) : (
-            <SettingsPage
-              view={view}
-              onView={setView}
-              account={(page) => <AccountKeys page={page} user={user} rows={lookedAfter} last={final} onSignIn={() => onLeave("/auth")} />}
-              help={(page) => <HelpKeys page={page} rows={helps} foot={version} onTutorial={() => onLeave("/tutorial")} />}
-              onClose={onClose}
-            />
-          )}
-        </PageRoom>
-        <ModalBanner />
-        {user && (
-          <>
-            <ChangePasswordDialog open={asked === "password"} onClose={() => setAsked(null)} />
-            <AddEmailDialog open={asked === "addEmail"} onClose={() => setAsked(null)} onAdded={toCode} />
-            {user.email && <VerifyEmailDialog open={asked === "verifyEmail"} onClose={() => setAsked(null)} email={user.email} onCode={toCode} />}
-          </>
+    <View style={[styles.page, clipOverflow]} role="main">
+      <PageRoom>
+        {bugOpen ? (
+          <BugForm
+            text={bugText}
+            onText={setBugText}
+            onSent={() => {
+              setBugOpen(false);
+              setBugText("");
+            }}
+            onBack={() => setBugOpen(false)}
+          />
+        ) : (
+          <SettingsPage
+            view={view}
+            onView={setView}
+            account={(page) => <AccountKeys page={page} user={user} rows={lookedAfter} last={final} onSignIn={() => openPage("/auth")} />}
+            help={(page) => <HelpKeys page={page} rows={helps} foot={version} onTutorial={() => openPage("/tutorial")} />}
+          />
         )}
-        <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
-      </GestureHandlerRootView>
-    </AppModal>
+      </PageRoom>
+      {user && (
+        <>
+          <ChangePasswordDialog open={asked === "password"} onClose={() => setAsked(null)} />
+          <AddEmailDialog open={asked === "addEmail"} onClose={() => setAsked(null)} onAdded={toCode} />
+          {user.email && <VerifyEmailDialog open={asked === "verifyEmail"} onClose={() => setAsked(null)} email={user.email} onCode={toCode} />}
+        </>
+      )}
+      <ConfirmDialog request={confirming} onClose={() => setConfirming(null)} />
+    </View>
   );
 }
 
 /** What a player sets, their account, and where to look for help: no view scrolls on any phone lying down. */
-function SettingsPage({ view, onView, account, help, onClose }: { view: SettingsView; onView: (view: SettingsView) => void; account: (page: Page) => React.ReactNode; help: (page: Page) => React.ReactNode; onClose: () => void }) {
+function SettingsPage({ view, onView, account, help }: { view: SettingsView; onView: (view: SettingsView) => void; account: (page: Page) => React.ReactNode; help: (page: Page) => React.ReactNode }) {
   const { t } = useTranslation();
   const page = usePage();
   const { lying, h } = page;
@@ -215,12 +198,10 @@ function SettingsPage({ view, onView, account, help, onClose }: { view: Settings
   return (
     <MenuFrame
       open
-      onBeside={onClose}
       scrollTestID="settings-scroll"
       header={
         <ScreenHeader
           title={t("settings.title")}
-          onBack={onClose}
           backLabel={t("settings.closeA11yLabel")}
           tabs={<Track views options={[{ value: "game", label: t("settings.viewGame") }, { value: "account", label: t("settings.viewAccount") }, { value: "help", label: t("settings.viewHelp") }]} value={view} onChange={onView} a11yLabel={t("settings.title")} />}
         />
@@ -237,7 +218,7 @@ function SettingsPage({ view, onView, account, help, onClose }: { view: Settings
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1 },
+  page: { flex: 1, overflow: "hidden" },
   /** The last thing on it has a side of its own under it. */
   body: { gap: Spacing.md, paddingBottom: Spacing.xs },
   version: { ...Type.body, lineHeight: VERSION_H, color: Menu.words, textAlign: "right" },

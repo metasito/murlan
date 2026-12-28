@@ -17,8 +17,8 @@ import { Colors, FontSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
 const INPUT = { least: 84, most: 260 };
 const SEND_W = 150;
 
-/** A page in the settings' own place rather than a Modal of its own: the settings are already a Modal, and a second one over it is unreliable on iOS. */
-export function BugForm({ text, onText, onSent, onBack, onBeside }: { text: string; onText: (text: string) => void; onSent: () => void; onBack: () => void; onBeside: () => void }) {
+/** In the settings' own place, which keep what is written while the player looks elsewhere in them. */
+export function BugForm({ text, onText, onSent, onBack }: { text: string; onText: (text: string) => void; onSent: () => void; onBack: () => void }) {
   const { t, locale } = useTranslation();
   const { showNotification, notifyError } = useNotification();
   const [sending, setSending] = useState(false);
@@ -52,7 +52,7 @@ export function BugForm({ text, onText, onSent, onBack, onBeside }: { text: stri
   }
 
   return (
-    <MenuFrame open fades={false} onBeside={onBeside} header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
+    <MenuFrame open fades={false} header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
       <TextInput
         value={text}
         onChangeText={onText}

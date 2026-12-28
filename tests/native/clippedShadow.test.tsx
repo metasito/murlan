@@ -189,7 +189,7 @@ describe('no view of these both clips and has a shadow or an outline', () => {
   });
 
   it.each([
-    ['the settings', () => <SettingsModal visible onClose={noop} onLeave={noop} />, () => screen.getByLabelText(en['settings.viewHelp'])],
+    ['the settings', () => <SettingsModal />, () => screen.getByLabelText(en['settings.viewHelp'])],
     ["the table's settings", () => <GameSettingsSheet rail={40} topPad={0} bottomPad={0} room={500} scale={1} onClose={noop} onExit={noop} />, () => screen.getAllByRole('adjustable')[0]],
     ['a question', () => <ConfirmDialog request={{ title: 'Leave?', body: 'The match is lost.', confirmLabel: 'Leave', cancelLabel: 'Stay', destructive: true, onConfirm: noop }} onClose={noop} />, () => screen.getByText('Leave?')],
     ['the notes', () => <>{(['done', 'failed', 'waiting'] as const).map((of) => <Note key={of} of={of} onDismiss={noop}>{of}</Note>)}</>, () => screen.getByText('failed')],

@@ -15,18 +15,16 @@ import { homeMenu, WAYS_TO_PLAY, type HomeAction, type HomeMode } from "@/compon
 import { HOME_MODES } from "@/components/homeModes";
 import { useConnectionClaim, useDeviceOffline } from "@/components/OfflineBanner";
 import { setOpeningRoom, setOpeningStage, useOpening } from "@/components/openingStage";
-import { flownOut, flyPast, useStandsUnderPages } from "@/components/pageFlight";
+import { useOpenPage, useStandsUnderPages } from "@/components/pageFlight";
 import { beatAt } from "@/components/parts/camera";
 import { Opening } from "@/components/rooms/Opening";
 import { SlabKey, SlabText } from "@/components/parts/Slab";
 import { useRefusal } from "@/components/parts/useRefusal";
-import { useSettingsDoor } from "@/components/useSettingsDoor";
 import { keptDraft } from "@/components/rooms/flightPlan";
 import { lastWay } from "@/components/rooms/way";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { useCamera } from "@/components/rooms/useCamera";
 import { useCovered } from "@/components/rooms/useCovered";
-import { SettingsSlot } from "@/components/menuSlots";
 import { Wordmark } from "@/components/Wordmark";
 import { useAuth } from "@/context/AuthContext";
 import { useLocalSession } from "@/context/gameHooks";
@@ -39,7 +37,6 @@ import { useChosenCloth } from "@/lib/cosmetics";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { clamp01 } from "@/lib/timeline/easing";
 import { event } from "@/lib/device/feedback";
-import { e2e } from "@/lib/e2eConfig";
 import { useFontScale, useOrientedWindow, useWholeWindow } from "@/lib/device/orientation";
 import { useDensity } from "@/lib/sharp";
 import { resumeOrDiscard } from "@/lib/game/resumeOrDiscard";
@@ -143,7 +140,8 @@ export default function HomeScreen() {
   // Until the server has answered for a session this device has no copy of, home is laid out signed
   // out and says neither.
   const unknown = (authLoading || unanswered) && !user;
-  const tutorialDecided = useRef(false);
+  /** Whom the tutorial was decided for: null for nobody signed in. */
+  const tutorialDecided = useRef<string | null>(undefined);
   const { hasSavedGame: savedNow, resumeGame, resetGame } = useLocalSession();
   const { showNotification } = useNotification();
   const { invites: gameInvites, accept: acceptInvite, dismiss: dismissInvite, shownHere } = useInvites();
@@ -157,8 +155,6 @@ export default function HomeScreen() {
   const layout = tallHome(homeLayout({ width, height }, insets), tall);
   const [linksTall, setLinksTall] = useState(0);
   const friendRequests = useFriendRequestCount();
-  const settings = useSettingsDoor();
-  const settingsVisible = settings.visible;
   const [activeRoom, setActiveRoom] = useState(false);
   const [chosen, setChosen] = useState<HomeMode | null>(lastWay);
   // Another player's choice says nothing about this one's: home opens anew when the account changes.
@@ -193,21 +189,23 @@ export default function HomeScreen() {
   }, [homeFocused, user]);
 
   // First-launch onboarding: offer the interactive tutorial automatically, once
-  // ever. This runs on every mount of the title screen, and every
-  // `router.replace("/")` in the app remounts it, so "once" has to come from
+  // ever. This runs on every mount of the title screen, so "once" has to come from
   // the stored answer alone: components/TutorialScreen.tsx writes it when the screen opens,
   // not when it is completed. Never gates play — the player can leave by any
   // route.
   //
   // Nothing is asked until AuthProvider has answered once — the account half of
   // the answer arrives late and this screen renders before it. An unreachable
-  // server answers `null`, and the device is then the whole answer. The ref
-  // holds the decision to one per mount, not one per identity settled on.
+  // server answers `null`, and the device is then the whole answer. It is offered
+  // once per mount; an account signed in to later is only told what the device knows.
   useEffect(() => {
-    if (authLoading || tutorialDecided.current) return;
-    tutorialDecided.current = true;
+    const who = user?.id ?? null;
+    const before = tutorialDecided.current;
+    if (authLoading || before === who) return;
+    tutorialDecided.current = who;
     tutorialSeen(user).then((seen) => {
       if (!seen) {
+        if (before !== undefined) return;
         // What was learnt there, or skipped, is best tried against the bots.
         setChosen("offline");
         router.push("/tutorial", { inTransition: true });
@@ -229,7 +227,7 @@ export default function HomeScreen() {
     setHeard(invite?.roomCode ?? null);
     if (invite && !activeRoom) setChosen("friends");
   }
-  const saysInvites = homeFocused && !offline && !settingsVisible;
+  const saysInvites = homeFocused && !offline;
   useEffect(() => {
     shownHere(saysInvites);
     return () => shownHere(false);
@@ -243,7 +241,6 @@ export default function HomeScreen() {
   if (unknown && !remembering && stage === "done" && chosen === null) setChosen(menu.front);
   const turn = useOwnedValue(front);
   const reduceMotion = usePrefersReducedMotion();
-  const calm = reduceMotion || e2e.noFlight;
   useEffect(() => setOpeningRoom(menu.front), [menu.front]);
   const deal = useOwnedValue(stage === "done" ? 1 : 0);
   useEffect(() => {
@@ -300,15 +297,11 @@ export default function HomeScreen() {
     setRisen(null);
     setChosen(mode);
   };
-  const { flight, trip, passing, homeward, open, enter, dive, whenHome: onHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
+  const { flight, trip, passing, homeward, open, enter, dive, whenHome, pressed } = useCamera(homeFocused, rooms !== null && tall === 1, (mode) => {
     setRisen(mode);
     setChosen(mode);
   }, turn, useCovered(homeFocused));
-  const whenHome = (press: () => void) =>
-    onHome(() => {
-      if (!settings.isTaken()) press();
-    });
-  const left = !!trip || !!passing || settingsVisible || !homeFocused;
+  const left = !!trip || !!passing || !homeFocused;
   /** 0 where home was left with the opening's logo still on its way: there is one logo, which goes, until the camera comes back. */
   const ownLogo = useOwnedValue(1);
   const leaveOpening = useCallback(() => {
@@ -331,11 +324,6 @@ export default function HomeScreen() {
     webDeps([flight, ownLogo])
   );
   useStandsUnderPages(menu.front, flight);
-  const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
-    flownOut(() => {
-      settings.leave(to);
-      open(() => router.push(to, { inTransition: true }));
-    });
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
     return {
@@ -358,24 +346,22 @@ export default function HomeScreen() {
     arrows.current = (by) => whenHome(() => step(by));
   });
   useEffect(() => {
-    if (Platform.OS !== "web" || !homeFocused || settingsVisible) return;
+    if (Platform.OS !== "web" || !homeFocused) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") arrows.current(1);
       else if (e.key === "ArrowLeft") arrows.current(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [homeFocused, settingsVisible]);
+  }, [homeFocused]);
 
   // Resuming restores the context first; the table renders from what it finds.
+  const fly = useOpenPage();
   const openPage = (to: Href) =>
     whenHome(() =>
       open(() => {
         leaveOpening();
-        // As a transition a page is made in slices, and what the camera goes past moves on meanwhile.
-        const push = () => router.push(to, { inTransition: true });
-        if (calm) push();
-        else flyPast(push);
+        fly(to);
       })
     );
   const signInFor = (next: string) => () => openPage({ pathname: "/auth", params: { next } });
@@ -519,7 +505,7 @@ export default function HomeScreen() {
               onFriends={() => openPage("/(online)/friends")}
               onRanking={() => openPage("/(online)/leaderboard")}
               onRules={() => openPage("/rules")}
-              onSettings={() => whenHome(settings.open)}
+              onSettings={() => openPage("/settings")}
             />
           </Animated.View>
         </Animated.View>
@@ -543,12 +529,6 @@ export default function HomeScreen() {
           <Opening mode={passing} flight={flight} />
         </View>
       ) : null}
-      <SettingsSlot
-        visible={settingsVisible}
-        room={menu.front}
-        onClose={() => flownOut(settings.shut)}
-        onLeave={leaveSettings}
-      />
     </View>
   );
 }

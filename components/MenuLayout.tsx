@@ -12,7 +12,6 @@ import { useOfflineBanner } from '@/components/OfflineBanner';
 import { OnSlab, Panel } from '@/components/Panel';
 import type { HomeMode } from '@/components/homeMenuModel';
 import { Comes, PageRoom } from '@/components/PageRoom';
-import { PressBeside } from '@/components/PressBeside';
 import { useTextRoom } from '@/components/textRoom';
 import { useMoreBelow } from '@/components/useMoreBelow';
 
@@ -45,8 +44,6 @@ interface MenuFrameProps {
    * brings its own avoidance, and this one would move the screen behind it.
    */
   avoidsKeyboard?: boolean;
-  /** In a modal, with `open`: a press on what the scroller covers beside the page. */
-  onBeside?: () => void;
   /** The end is near, for a page that has more to draw. */
   onNear?: () => void;
   scrollRef?: React.Ref<ScrollViewInstance>;
@@ -62,7 +59,7 @@ interface MenuLayoutProps extends MenuFrameProps {
 }
 
 /** The inside of every screen that is not a game: a title row that stays, one large thing, and one slab whose inside scrolls. */
-export function MenuFrame({ children, header, aside: thing, open = false, card, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onBeside, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
+export function MenuFrame({ children, header, aside: thing, open = false, card, fades = true, head, scrollable = true, centered = !header, style, avoidsKeyboard = true, onNear, scrollRef, scrollTestID }: MenuFrameProps) {
   const page = usePage();
   const { lying } = page;
   const aside = thing?.(page);
@@ -92,7 +89,6 @@ export function MenuFrame({ children, header, aside: thing, open = false, card, 
         if (contentSize.height - contentOffset.y < 2 * layoutMeasurement.height) onNear?.();
       }}
     >
-      {onBeside && !onSlab && <PressBeside onPress={onBeside} />}
       {of}
     </ScrollView>
   );
