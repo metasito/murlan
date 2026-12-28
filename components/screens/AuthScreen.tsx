@@ -1,5 +1,5 @@
 import React, { useState, useRef, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type TextInputInstance } from "react-native";
+import { Pressable, StyleSheet, Text, View, type TextInputInstance, type TextStyle } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { AccountPage, PasswordField } from "@/components/AccountPage";
 import { CardTold, type Said } from "@/components/CardTold";
@@ -30,6 +30,7 @@ function useConsent(): (w: number) => { h: number; node: ReactNode } {
     const oneLine = consentWide(pages[0][1] + between + pages[1][1] + after) <= w;
     // What each name lacks of a finger's height, taken back from the line over it.
     const reach = (TOUCH_TARGET_MIN - (oneLine ? 1 : 2) * CONSENT.line) / 2;
+    const lastLine: TextStyle | false = !oneLine && { alignSelf: "flex-end", marginBottom: reach };
     const link = ([page, name]: (typeof pages)[number]) => (
       <Pressable onPress={() => void openLegalPage(page)} accessibilityRole="link" accessibilityLabel={name} style={pressDim(styles.link)}>
         <Text style={[styles.consentWords, styles.linkWords]} {...a11yHidden()}>{oneLine ? name : halved(name)}</Text>
@@ -42,9 +43,9 @@ function useConsent(): (w: number) => { h: number; node: ReactNode } {
           <Text style={styles.consentWords}>{before}</Text>
           <View style={[styles.pages, { marginTop: -reach }]}>
             {link(pages[0])}
-            <Text style={styles.consentWords}>{between}</Text>
+            <Text style={[styles.consentWords, lastLine]}>{between}</Text>
             {link(pages[1])}
-            <Text style={[styles.consentWords, !oneLine && { alignSelf: "flex-end", marginBottom: reach }]}>{after}</Text>
+            {(oneLine || after !== ".") && <Text style={[styles.consentWords, lastLine]}>{after}</Text>}
           </View>
         </View>
       ),
@@ -238,6 +239,7 @@ export function AuthScreen() {
       name={username.trim()}
       mood={unseen ? "shut" : errors.any ? "sour" : undefined}
       said={said}
+      foot={registers ? "here" : "elsewhere"}
       form={{
         fields: [
           { name: "username", ref: usernameRef, node: usernameField, error: errors.fields.username },

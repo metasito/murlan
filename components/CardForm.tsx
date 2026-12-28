@@ -71,7 +71,7 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   refused?: string;
   submit: { label: string; onPress: () => void; loading?: boolean; a11yLabel?: string };
   link?: ReactNode;
-  /** Beside the key, for the room there: how tall it is, and it. */
+  /** Beside the key, or under it on a card that stands upright, for the room there: how tall it is, and it. */
   foot?: (w: number) => { h: number; node: ReactNode };
 }) {
   const { t } = useTranslation();
@@ -85,11 +85,13 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   const inside = text <= 1 && column.w >= SAYS_INSIDE;
   const slots = inside || strip;
   const why = fields.find(({ error }) => error)?.error;
-  const small = strip || column.h < headH + KEY.md + rows * KEY.sm + (rows + 1) * Spacing.sm;
+  const upright = place.along === "y";
+  const keyW = upright ? column.w : Math.max(KEY_LEAST, KEY_SHARE * (column.w - Spacing.cosy));
+  const footed = foot?.(upright ? keyW : column.w - Spacing.cosy - keyW);
+  const underKey = upright && footed ? Spacing.sm + footed.h : 0;
+  const small = strip || column.h < headH + KEY.md + underKey + rows * KEY.sm + (rows + 1) * Spacing.sm;
   const keyH = small ? KEY.sm : KEY.md;
-  const keyW = Math.max(KEY_LEAST, KEY_SHARE * (column.w - Spacing.cosy));
-  const beside = foot?.(column.w - Spacing.cosy - keyW);
-  const footH = Math.max(keyH, beside?.h ?? 0);
+  const footH = upright ? keyH + underKey : Math.max(keyH, footed?.h ?? 0);
   const { row, gap } = formRows(rows, column.h, headH, footH);
   const step = strip ? 0 : row + gap;
 
@@ -102,7 +104,7 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
   }, [refused, strip]);
 
   const key = (
-    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: column.w * STRIP_KEY } : beside ? { width: keyW } : styles.whole}>
+    <View {...(strip ? KEEPS_FOCUS : null)} style={strip ? { width: column.w * STRIP_KEY } : footed ? { width: keyW } : styles.whole}>
       <MenuButton
         label={strip && !last ? t("result.nextRound") : submit.label}
         accessibilityLabel={strip && !last ? undefined : submit.a11yLabel}
@@ -130,9 +132,9 @@ export function CardForm({ place, head, headH = FORM.head, title, fields, rows =
           ))}
           {link && !strip && <Slot key="link" at={fields.length} step={step} h={h}><View style={styles.link}>{link}</View></Slot>}
         </View>
-        <View style={strip ? undefined : [styles.foot, { minHeight: slots ? footH : undefined }]}>
+        <View style={strip ? undefined : [styles.foot, upright && styles.footUpright, { minHeight: slots ? footH : undefined }]}>
           {key}
-          {beside && !strip && <View style={styles.share}>{beside.node}</View>}
+          {footed && !strip && <View style={!upright && styles.share}>{footed.node}</View>}
         </View>
       </View>
     </ScrollView>
@@ -148,6 +150,7 @@ const styles = StyleSheet.create({
   whole: { flexGrow: 1 },
   share: { flex: 1 },
   foot: { flexDirection: "row", alignItems: "center", gap: Spacing.cosy },
+  footUpright: { flexDirection: "column", alignItems: "stretch", gap: Spacing.sm },
   stripHead: { flexDirection: "row", alignItems: "center", gap: Spacing.sm },
   stripRow: { flexDirection: "row", alignItems: "flex-start", gap: Spacing.cosy },
   count: { marginLeft: "auto", fontFamily: Font.text, fontSize: FontSize.sm, color: Menu.words, fontVariant: ["tabular-nums"] },
