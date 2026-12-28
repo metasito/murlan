@@ -6,12 +6,12 @@ import { CARD_TALL, cardPose, nearestFront, placesBehind, type HomeLayout } from
 import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { MODE_OBJECT, OBJECT_ON_CARD } from "@/components/ModeObject";
 import { beatAt, type Flight } from "@/components/parts/camera";
+import { FRAME_PERSPECTIVE } from "@/components/parts/frameModel";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { onePlane } from "@/lib/onePlane";
 import { along, mix } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
 
-const PERSPECTIVE = 7;
 /** How large it is when the camera is at its surface, and how much of the way in it is gone by. */
 const GROWN = 2.5;
 const GONE = { from: 0.3, to: 0.72 };
@@ -33,7 +33,7 @@ export function FlyingObject({ mode, home, flight }: { mode: HomeMode; home: Hom
       transform: onePlane([
         { translateX: mix(start.x, width / 2, e * 0.7) - w / 2 },
         { translateY: mix(start.y, height / 2, e * 0.7) - h / 2 },
-        { perspective: w * PERSPECTIVE },
+        { perspective: w * FRAME_PERSPECTIVE },
         { rotateY: `${start.ry * (1 - e)}deg` },
         { rotateZ: `${e * 12}deg` },
         { scale: start.scale * mix(1, GROWN, e) },

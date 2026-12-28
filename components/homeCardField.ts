@@ -311,7 +311,7 @@ export function roomSeen(index: number, turn: number): number {
 const FLICK_S = 0.16;
 const FLICK_MAX = 0.45;
 /** The most one pan turns the hand, in cards. */
-const PAN_MAX = 2;
+export const PAN_MAX = 2;
 
 /**
  * Where a pan of the hand lands: the card its travel and flick aim at, no further than one pan
