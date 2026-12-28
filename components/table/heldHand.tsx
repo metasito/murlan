@@ -7,7 +7,7 @@ import { keyScale, seatDisc, type OpponentSide } from "@/components/seatLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useCardBackId } from "@/lib/cosmetics";
-import { inPixels, useOwnedValue } from "@/lib/motion";
+import { inPixels, ownLayer, useOwnedValue } from "@/lib/motion";
 import { Layer, motionMs } from "@/lib/theme";
 import { fanBacks } from "./cardRects";
 import { beatFor, type HandState } from "./handBeats";
@@ -133,7 +133,8 @@ export function HeldHand({ count, side, scale, ...state }: HandState & { count: 
 }
 
 const styles = StyleSheet.create({
-  grip: { position: "absolute", width: 0, height: 0, zIndex: Layer.seatHand },
+  // A browser's layer of its own, always: thirteen turned backs, or what lands beside them draws them anew at every frame.
+  grip: { position: "absolute", width: 0, height: 0, zIndex: Layer.seatHand, ...ownLayer(true) },
   /** What a hand held over the cloth casts on it. */
   shadow: { position: "absolute", backgroundImage: "radial-gradient(closest-side, rgba(0,0,0,.42) 25%, transparent)" } as ViewStyle,
 });

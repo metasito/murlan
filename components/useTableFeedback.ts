@@ -21,7 +21,7 @@ import { cancelLandingPulses, runLandingPulses } from "@/lib/device/feedback";
 import type { RoundOutcome } from "@/lib/game/matchState";
 import { Hold, Motion } from "@/lib/theme";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
-import { useOwnedValue } from "@/lib/motion";
+import { inSteps, useOwnedValue } from "@/lib/motion";
 import { viewerOwnsSeat } from "@/components/seatLayout";
 import { useLandingReaction } from "@/components/table/useLandingReaction";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
@@ -134,7 +134,8 @@ function useImpactFeedback(landing: SharedValue<LandingSignal>, reduceMotion: bo
 
   const tableMotion = useDerivedValue<TableMotion>(() => {
     const s = tableShake(struck.value, by.value.tier, by.value.grade.height);
-    return { ...TABLE_AT_REST, kx: s.x * scale, ky: s.y * scale, ks: s.scale, shr: s.rot };
+    // By steps of a pixel at the window's edge: the whole table is drawn anew at each.
+    return { ...TABLE_AT_REST, kx: inSteps(s.x * scale, 3), ky: inSteps(s.y * scale, 3), ks: inSteps(s.scale, 1000), shr: inSteps(s.rot, 20) };
   });
   const shakeStyle = useAnimatedStyle(() => {
     const { kx, ky, ks, shr } = tableMotion.value;
