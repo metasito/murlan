@@ -14,6 +14,7 @@ import { en } from "../../locales/en.ts";
 import { it } from "../../locales/it.ts";
 import { sq } from "../../locales/sq.ts";
 import { LOCALE_KEY } from "../../lib/storageKeys.ts";
+import { CARD_BACK_IDS, TABLE_FELT_IDS, cardBackNameKey, tableFeltNameKey } from "../../lib/cosmetics.ts";
 import { lineCutsOf } from "../../components/parts/trackCuts.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { MATCH_LENGTHS } from "../../lib/game/gameEngine.ts";
@@ -426,4 +427,27 @@ test("the keyboard reaches every online friend in the room, each row whole, at e
     }
   }
   expect(found).toEqual([]);
+});
+
+test("every card back and felt shows its whole name on a phone, in en, it and sq", async ({ page, baseURL }) => {
+  for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
+    await page.setViewportSize(SMALL_WINDOW);
+    await openIn(page, baseURL!, name);
+    await page.locator('[data-testid="home-account-profile"] >> visible=true').first().click();
+    const backs = CARD_BACK_IDS.map((id) => L[cardBackNameKey(id)]);
+    await expect(async () => {
+      for (const word of [...backs, ...TABLE_FELT_IDS.map((id) => L[tableFeltNameKey(id)])]) {
+        const choice = page.getByRole("radio", { name: word, exact: true });
+        // A felt's name stands under it; a back's in large beside the card it is drawn on, once it is chosen.
+        if (backs.includes(word)) await choice.click();
+        // To the fraction of a pixel: `scrollWidth` rounds, and a word half a pixel too wide is already drawn cut.
+        const spare = await (backs.includes(word) ? page.getByTestId("look-name").and(page.getByText(word, { exact: true })) : choice.getByText(word, { exact: true })).evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el);
+          return el.getBoundingClientRect().width - words.getBoundingClientRect().width;
+        });
+        expect(spare, `${name}: "${word}" is cut short`).toBeGreaterThanOrEqual(0);
+      }
+    }).toPass({ timeout: 10_000 });
+  }
 });
