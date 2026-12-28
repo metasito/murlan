@@ -68,9 +68,9 @@ describe('the deal flies on a pool of backs', () => {
   });
 
   it.each([
-    [2, 14, 5],
-    [3, 36, 12],
-    [4, 40, 15],
+    [2, 14, 6],
+    [3, 36, 14],
+    [4, 40, 18],
   ])('draws %i players’ %i legs with as many backs as are ever in the air at once, %i on the 844 × 390 table', async (seats, legCount, pool) => {
     const view = await render(table(freshDeal(seats)));
     const legs = slotted().calls.at(-1)![0];

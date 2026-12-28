@@ -2,8 +2,8 @@
 // decoded, measured from the files, held to a budget.
 //
 // The estimate this replaces put decoded audio at 20–43 MB with nothing
-// measuring it. Measured: the 37 effects are 27.64 frame-seconds of mono
-// (5.06 MiB as float32 at the native engine's 48 kHz, 10.12 MiB if a decoder
+// measuring it. Measured: the 37 effects are 27.53 frame-seconds of mono
+// (5.04 MiB as float32 at the native engine's 48 kHz, 10.08 MiB if a decoder
 // upmixes), and the music loops are the large resident — 14.65 and 21.97 MiB
 // stereo — of which the engines hold one, plus a fading one through a
 // crossfade. This file inventories the real files so the numbers cannot

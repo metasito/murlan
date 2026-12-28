@@ -333,7 +333,8 @@ def deal():
         m.add(through(flick(r), pass_filter("hp", 260), pass_filter("lp", 6500, 1), shelf(3500, -6)), t, (0.16 + 0.16 * np.sin(np.pi * k)) * rng.uniform(0.8, 1.15))
     y, hit = card(3, 0.03, 0.10, 0.022)
     m.add(through(y, pass_filter("lp", 5200, 1), shelf(3200, -5)), 0.415 - hit, 0.20).add(felt(0, 0.032, 0.14), 0.415, 0.34)
-    return fades(m.x, 0.004, 0.08)
+    # Laid out in 480 ms and played in 360.
+    return fades(signal.resample_poly(m.x, 10, 13), 0.003, 0.06)
 
 
 def dealt(i):
