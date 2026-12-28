@@ -41,7 +41,7 @@ const ENDED: GameState = state({
 const SCORES = { player_0: 12, player_1: 22, player_2: 6, player_3: 3 };
 const ROUND = { player_0: 1, player_1: 3, player_2: 0, player_3: 0 };
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { replace: jest.fn(), dismissTo: jest.fn(), push: jest.fn(), back: jest.fn() } }));
 
 /** Luan and Erion are out, Luan first; Ana's last card ends the round, and Luan's 20 points end the match. */
 const LAST_CARD = { id: '3_spades', rank: '3', suit: 'spades', isJoker: false } as const;
@@ -162,7 +162,7 @@ describe.each<[Screen, string]>([
     expect(pressable(againID)).toBe(false);
 
     await advance(settled);
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
     expect(screen.getByTestId('match-winner-name', HIDDEN)).toHaveTextContent('Luan');
     expect(screen.getByTestId('match-frame-name', HIDDEN)).toHaveTextContent('Luan');
     expect(screen.getByTestId('match-title', HIDDEN)).toHaveTextContent('2nd place');
@@ -191,7 +191,7 @@ describe.each<[Screen, string]>([
       // The board fades before its table is left.
       await advance(BOARD_FADES);
       expect(view.result.current.gameState).toBeNull();
-      expect(router.replace).toHaveBeenCalledWith('/');
+      expect(router.dismissTo).toHaveBeenCalledWith('/');
     }
     await view.unmount();
   });
@@ -220,7 +220,7 @@ describe('New match on the board', () => {
     await fireEvent.press(screen.getByTestId('btn-new-match', HIDDEN));
     expect(view.result.current.match).toMatchObject({ over: false, rounds: [] });
     expect(view.result.current.gameState?.roundOver).toBe(false);
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(router.dismissTo).not.toHaveBeenCalled();
     await advance(64);
     expect(wallSeen()).toBe(1);
     const dealt = () => screen.queryAllByTestId('dealt-back', HIDDEN).some((back) => getAnimatedStyle(back as never).opacity !== 0);

@@ -27,8 +27,8 @@ import { renderApp } from './harness/renderApp';
 import { httpRequests, route } from './mocks/http';
 import type { FakeSocket } from './mocks/socketIo';
 
-jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
-const replace = (require('expo-router') as { router: { replace: jest.Mock } }).router.replace;
+jest.mock('expo-router', () => ({ router: { dismissTo: jest.fn() } }));
+const dismissTo = (require('expo-router') as { router: { dismissTo: jest.Mock } }).router.dismissTo;
 
 jest.mock('expo', () => ({ ...jest.requireActual<object>('expo'), reloadAppAsync: jest.fn() }));
 const reloadAppAsync = (require('expo') as { reloadAppAsync: jest.Mock }).reloadAppAsync;
@@ -184,7 +184,7 @@ const crashedRoute = (scope: CrashScope) => {
 // boundary above them unmounts all three, and their remount rejoins the table.
 describe('a table route has its own boundary', () => {
   beforeEach(() => {
-    replace.mockReset();
+    dismissTo.mockReset();
     reloadAppAsync.mockReset();
     return AsyncStorage.clear();
   });
@@ -227,7 +227,7 @@ describe('a table route has its own boundary', () => {
 
     await waitFor(async () => expect(await handles()).toEqual(FORGOTTEN));
     expect(emitted()).toEqual(expect.arrayContaining(['room:leave', 'room:unspectate']));
-    expect(replace).toHaveBeenCalledWith('/');
+    expect(dismissTo).toHaveBeenCalledWith('/');
     await view.unmount();
   });
 
@@ -254,7 +254,7 @@ describe('a table route has its own boundary', () => {
 
     await fireEvent.press(view.getByRole('button', { name: t('errorFallback.restart') }));
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(dismissTo).toHaveBeenCalledWith('/'));
     await view.unmount();
   });
 
@@ -264,7 +264,7 @@ describe('a table route has its own boundary', () => {
 
     await fireEvent.press(view.getByRole('button', { name: t('common.backToMenu') }));
 
-    expect(replace).toHaveBeenCalledWith('/');
+    expect(dismissTo).toHaveBeenCalledWith('/');
     expect(emitted()).toEqual([]);
     expect(await handles()).toEqual(KEPT);
     await view.unmount();
@@ -273,7 +273,7 @@ describe('a table route has its own boundary', () => {
 
 it('Continue leaves the crashed route before clearing the error', async () => {
   const calls: string[] = [];
-  replace.mockImplementation(() => calls.push('replace'));
+  dismissTo.mockImplementation(() => calls.push('home'));
   const view = await render(
     <ErrorFallback
       error={new Error('boom')}
@@ -284,7 +284,7 @@ it('Continue leaves the crashed route before clearing the error', async () => {
 
   await fireEvent.press(view.getByRole('button', { name: t('common.backToMenu') }));
 
-  expect(replace).toHaveBeenCalledWith('/');
-  expect(calls).toEqual(['replace', 'reset']);
+  expect(dismissTo).toHaveBeenCalledWith('/');
+  expect(calls).toEqual(['home', 'reset']);
   await view.unmount();
 });

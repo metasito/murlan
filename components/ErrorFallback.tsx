@@ -1,6 +1,5 @@
 import React, { useContext, useState } from "react";
 import { reloadAppAsync } from "expo";
-import { router } from "expo-router";
 import {
   StyleSheet,
   View,
@@ -14,6 +13,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, IconSize, Spacing, Radius, FontSize, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { TerminalNotice } from "@/components/TerminalNotice";
 import { WindowZoom } from "@/lib/device/orientation";
+import { goHome } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 import { a11yHidden } from "@/lib/a11y";
 import { AppModal } from "./AppModal";
@@ -36,7 +36,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const leaveToHome = () => {
-    router.replace("/");
+    goHome();
     resetError();
   };
   const handleRestart = async () => {
