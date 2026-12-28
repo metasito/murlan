@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { uiFeedback } from "@/lib/device/feedback";
 import type { LastMove } from "@/lib/game/gameEngine";
 import { turnOf } from "@/lib/game/moves";
-import { STANDING_PASS_MS } from "@/lib/game/turnSchedule";
+import { standingPassMs } from "@/lib/game/turnSchedule";
 import { mayStand, standAt, standingAfter, type StandingPass } from "@/lib/table/standingPass";
 import type { ViewedGameState } from "@/shared/protocol";
 import { useCountdown } from "./countdown";
@@ -36,7 +36,7 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
   }, [armed, selection]);
 
   useCountdown({
-    seconds: STANDING_PASS_MS / 1000,
+    seconds: standingPassMs(table) / 1000,
     resetKey: turnOf(table),
     running: armed && onMove,
     held,
