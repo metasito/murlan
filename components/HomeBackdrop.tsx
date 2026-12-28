@@ -7,7 +7,7 @@ import { WAYS_TO_PLAY, type HomeMode } from "@/components/homeMenuModel";
 import { beatAt, type Flight } from "@/components/parts/camera";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { ownLayer, useOwnedValue } from "@/lib/motion";
+import { ownLayer, underway, useOwnedValue } from "@/lib/motion";
 import { usePicture } from "@/lib/pictures";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { drawnFrom, inTwo, useSharpest } from "@/lib/sharp";
@@ -41,7 +41,7 @@ const seen = new Set<HomeMode>();
 function Room({ mode, index, turn, front, near, pictured }: { mode: HomeMode; index: number; turn: SharedValue<number>; front: boolean; near: boolean; pictured: boolean }) {
   const covers = useAnimatedStyle(() => {
     const seen = roomSeen(index, turn.get());
-    return { opacity: seen, ...ownLayer(seen > 0 && seen < 1) };
+    return { opacity: seen, ...ownLayer(underway(seen)) };
   });
   return (
     <Animated.View testID={`home-wall-${mode}`} style={[StyleSheet.absoluteFill, covers]}>

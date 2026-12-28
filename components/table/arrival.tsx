@@ -11,7 +11,7 @@ import { tableLit } from "@/components/table/wallModel";
 import type { Rect } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { useDuring, useOwnedValue } from "@/lib/motion";
+import { ownLayer, underway, useDuring, useOwnedValue } from "@/lib/motion";
 import { onePlane } from "@/lib/onePlane";
 import { webDeps } from "@/lib/platform";
 import { Layer } from "@/lib/theme";
@@ -94,7 +94,7 @@ export function useSeatComing(coming: SeatComing | undefined, at: Rect) {
   const to = { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w };
   return useAnimatedStyle(() => {
     if (!clock || !from) return {};
-    return flat(turnStyle(seatPose(clock.value, sits, from, to), "medal", to, to));
+    return { ...flat(turnStyle(seatPose(clock.value, sits, from, to), "medal", to, to)), ...ownLayer(underway(clock.value / ARRIVAL_FOR)) };
   });
 }
 
@@ -109,7 +109,7 @@ export interface Leaving {
 
 function LeavingPortrait({ name, look, from, to, sits, clock }: Leaving & { clock: SharedValue<number> }) {
   const start = centre(from);
-  const style = useAnimatedStyle(() => flat(turnStyle(seatPose(clock.value, sits, start, to), "portrait", to, start)));
+  const style = useAnimatedStyle(() => ({ ...flat(turnStyle(seatPose(clock.value, sits, start, to), "portrait", to, start)), ...ownLayer(underway(clock.value / ARRIVAL_FOR)) }));
   return (
     <Animated.View style={[styles.portrait, { left: from.x, top: from.y, width: from.w, height: from.w * FRAME_TALL }, style]}>
       <Portrait name={name} look={look} difficulty={botDifficultyOf(name)} w={from.w} />
