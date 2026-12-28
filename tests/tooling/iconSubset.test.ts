@@ -5,9 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { cmapCodepoints } from "../helpers/cmap.ts";
-import { analyzeIcons, analyzeSnippet, iconCharacters, vectorIconsVendorDir } from "../../scripts/iconSubsetChars.mjs";
+import { analyzeIcons, analyzeSnippet, iconCharacters, iconGlyphs, vectorIconsVendorDir } from "../../scripts/iconSubsetChars.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const glyphmapDir = vectorIconsVendorDir("glyphmaps");
@@ -134,6 +135,20 @@ test("the shipped subsets carry a glyph for every name the app renders", async (
       [],
       `${family}.subset.ttf carries no glyph for U+${missing.join(", U+")} — ` +
         `run node scripts/build-icon-fonts.mjs`
+    );
+  }
+});
+
+test("the glyph map that ships holds the names the app renders, and no more", () => {
+  const { resolver } = createRequire(import.meta.url)(path.join(repoRoot, "metro.config.js"));
+  const full = path.join(glyphmapDir, "Ionicons.json");
+  for (const platform of ["web", "ios"]) {
+    const { filePath } = resolver.resolveRequest({ resolveRequest: () => ({ type: "sourceFile", filePath: full }) }, "x", platform);
+    assert.notEqual(filePath, full);
+    assert.deepEqual(
+      JSON.parse(readFileSync(filePath, "utf8")),
+      iconGlyphs(repoRoot).Ionicons,
+      "run node scripts/build-icon-fonts.mjs && python3 scripts/embolden-icons.py"
     );
   }
 });
