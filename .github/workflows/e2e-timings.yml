@@ -59,7 +59,7 @@ jobs:
             echo "::error::The measured timings split badly or fail tests/tooling/e2eShardSplit.test.ts; committed, they would red every pull request."
             exit 1
           fi
-          echo "::notice::To bring main's timings up to date, in any pull request: gh run download $GITHUB_RUN_ID --name main-timings --dir tests/e2e"
+          echo "::notice::To bring main's timings up to date, in any pull request: rm tests/e2e/timings.json && gh run download $GITHUB_RUN_ID --name main-timings --dir tests/e2e"
 
       - name: Offer them
         if: steps.report.outputs.count != '0'

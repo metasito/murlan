@@ -88,6 +88,17 @@ it('runs a screen with no match at once, offers the way back and another try whe
   await act(async () => void mockOnline.forEach((again) => again()));
   expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.loading'))).toBeTruthy();
   expect(mockSettle).not.toBe(tried);
+
+  // The line drops and is back while this one is on its way: its failure is asked again, once.
+  const second = mockSettle;
+  await act(async () => void mockOnline.forEach((again) => again()));
+  await act(async () => second.fails());
+  expect(mockSettle).not.toBe(second);
+  const third = mockSettle;
+  await act(async () => third.fails());
+  expect(mockSettle).toBe(third);
+  expect(failed.getByLabelText(translate(DEFAULT_LOCALE, 'common.retry'))).toBeTruthy();
+  await act(async () => void mockOnline.forEach((again) => again()));
   await act(async () => mockSettle.arrives());
   expect(failed.getByText('the game')).toBeTruthy();
 });

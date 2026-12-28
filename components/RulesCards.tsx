@@ -95,6 +95,8 @@ const GRID = { across: 3, share: { tight: 0.57, wide: 0.52 }, side: { tight: Spa
 const WORD = { letter: 0.56, least: 12, full: FontSize.sm };
 /** What stands under the cards shown large: at least this much, and with it a leaning card's corner over the middle one. */
 const SHOWN = { words: { tight: 142, wide: 116 }, corner: 3, name: { letter: 0.64, least: 18, full: 32 } };
+/** The least of its room the fan keeps where a phone's own large text needs more: the words run on below then. */
+const FAN_LEAST = 0.25;
 /** Of the page, upright, what the keys have. */
 const KEYS_H = 0.46;
 
@@ -131,7 +133,7 @@ export function CombosView({ page: { across, h, lying } }: { page: Page }) {
         ))}
       </View>
       <View testID="rules-combo" style={[styles.shown, { width: largeW }]}>
-        <CardFan key={shown} cards={cards} w={largeW} h={largeH - Math.max(SHOWN.words[set], wordsH + Spacing.xs + SHOWN.corner)} />
+        <CardFan key={shown} cards={cards} w={largeW} h={Math.max(FAN_LEAST * largeH, largeH - Math.max(SHOWN.words[set], wordsH + Spacing.xs + SHOWN.corner))} />
         <View style={styles.words} onLayout={(e) => setWordsH(e.nativeEvent.layout.height)}>
           <Text style={[styles.name, { fontSize: fitSize(name.length, largeW, SHOWN.name) }]}>{name}</Text>
           <Text style={styles.says}>{t(says)}</Text>

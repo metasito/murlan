@@ -78,12 +78,24 @@ export function useChunk<T extends object>(wanted: Chunk<T>): { loaded: T | null
   useEffect(() => {
     if (settled) return;
     let live = true;
-    wanted.load().then(
-      (loaded) => live && setState({ loaded, failed: false }),
-      () => live && setState({ loaded: null, failed: true })
-    );
+    // A line that came back while this was asked for came back too soon to help it: one more try.
+    let back = false;
+    const heard = () => void (back = true);
+    const ask = (): void =>
+      void wanted.load().then(
+        (loaded) => live && setState({ loaded, failed: false }),
+        () => {
+          if (!live) return;
+          if (!back) return setState({ loaded: null, failed: true });
+          back = false;
+          ask();
+        }
+      );
+    globalThis.addEventListener?.("online", heard);
+    ask();
     return () => {
       live = false;
+      globalThis.removeEventListener?.("online", heard);
     };
   }, [settled, wanted]);
   useEffect(() => {
