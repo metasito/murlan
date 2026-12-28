@@ -112,7 +112,7 @@ import {
   type SelectionMode,
 } from "@/components/table/selection";
 import { useSelection } from "@/components/table/useSelection";
-import { GiocaControl, settledSelection, type Refused } from "@/components/table/selectionLeaves";
+import { GiocaControl, settledSelection, useGiocaPress, type Refused } from "@/components/table/selectionLeaves";
 import { passRefusalLabel } from "@/lib/table/playRefusal";
 import { PassaButton } from "@/components/table/actions";
 import { useLinkHold } from "@/components/table/useLinkHold";
@@ -1066,12 +1066,16 @@ export function GameTable({
     onPass();
   }, [pressStanding, isMyTurn, isFinished, isNewTrick, exchange.open, onPass, selection, heldIds, selectionMode, showRefusal, rejectPass, t]);
 
-  // The key is drawn a little behind the table: a second tap must meet the turn as it is, or it would pass for the next player.
-  const passNow = useRef(handlePass);
+  const giveTo = exchangeIsMine ? exchangeLoserName : null;
+  const handleGioca = useGiocaPress({ store: shownSelection, facts: giocaFacts, giveTo, onPlay, onRefuse: showRefusal, rejectPlay, onGive: onExchangeGive });
+
+  // The keys are drawn a little behind the table: a press must meet the turn as it is, or a second tap would pass for the next player and one just as the turn comes be refused.
+  const pressNow = useRef({ passa: handlePass, gioca: handleGioca });
   useLayoutEffect(() => {
-    passNow.current = handlePass;
+    pressNow.current = { passa: handlePass, gioca: handleGioca };
   });
-  const pressPassa = useCallback(() => passNow.current(), []);
+  const pressPassa = useCallback(() => pressNow.current.passa(), []);
+  const pressGioca = useCallback(() => pressNow.current.gioca(), []);
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -1704,14 +1708,11 @@ export function GameTable({
                     <GiocaControl
                       store={shownSelection}
                       facts={giocaFacts}
-                      giveTo={exchangeIsMine ? exchangeLoserName : null}
+                      giveTo={giveTo}
                       lit={handUp}
                       rejectX={giocaRejectX}
-                      rejectPlay={rejectPlay}
                       refused={refuses(float) ? refused : null}
-                      onRefuse={showRefusal}
-                      onPlay={onPlay}
-                      onGive={onExchangeGive}
+                      onPress={pressGioca}
                       clock={keys.gioca && (shownTurnIsMine || exchange.open) ? { countdown, timed: turn.clock.active } : null}
                       size={actionBtn}
                       width={buttons.gioca.w}

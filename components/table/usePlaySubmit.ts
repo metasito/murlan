@@ -12,8 +12,8 @@ export interface PlayActions {
   rejectPlay: () => void;
 }
 
-/** The one way cards are played or refused, by GIOCA and by a drag onto the table. */
-export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActions & { facts: TableFacts }) {
+/** What chosen cards come to on the table as `facts` has it, and why they may not be played. */
+export function usePlayRead(facts: TableFacts) {
   const { t } = useTranslation();
   const read = useCallback((cardIds: readonly string[]) => readStagedPlay({ ...facts, selectedIds: [...cardIds] }), [facts]);
   const reasonOf = useCallback(
@@ -21,6 +21,14 @@ export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActio
       playRefusalLabel({ refusal, isMyTurn: facts.isMyTurn, isFinished: facts.isFinished, openingCard: facts.demand.mustInclude }, t),
     [facts, t]
   );
+  const needOf = useCallback(({ refusal }: StagedPlay) => playNeedLabel(refusal, facts.demand, t), [facts, t]);
+  return { read, reasonOf, needOf };
+}
+
+/** The one way cards are played or refused, by GIOCA and by a drag onto the table. */
+export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActions & { facts: TableFacts }) {
+  const { t } = useTranslation();
+  const { read, reasonOf, needOf } = usePlayRead(facts);
   // The button stays pressable while it is unavailable so a refusal has a
   // channel: a rigid haptic, a shake, and the reason in words.
   const refuse = useCallback(
@@ -31,7 +39,6 @@ export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActio
     },
     [onRefuse, rejectPlay]
   );
-  const needOf = useCallback(({ refusal }: StagedPlay) => playNeedLabel(refusal, facts.demand, t), [facts, t]);
   /** Whether the cards were played. */
   const submit = useCallback(
     (cardIds: readonly string[]): boolean => {
@@ -49,5 +56,5 @@ export function usePlaySubmit({ facts, onPlay, onRefuse, rejectPlay }: PlayActio
     },
     [read, reasonOf, needOf, refuse, onPlay, t]
   );
-  return { read, reasonOf, needOf, refuse, submit };
+  return { read, refuse, submit };
 }
