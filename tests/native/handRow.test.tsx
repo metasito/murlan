@@ -16,7 +16,7 @@ import type { ExchangeStages } from '@/components/table/exchangeModel';
 import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
 import type { Card, Rank } from '@/lib/game/gameEngine';
 import { StyleSheet } from 'react-native';
-import { Colors } from '@/lib/theme';
+import { Colors, Motion } from '@/lib/theme';
 import { stillSelection, storeOf } from './tapHelpers';
 
 const card = (rank: Rank): Card => ({ id: `${rank}_spades`, suit: 'spades', rank, isJoker: false });
@@ -46,15 +46,15 @@ const stages = (receive: ExchangeStages['receive'], give: ExchangeStages['give']
   ready: false,
 });
 
-function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }) {
+function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }, { hand = HAND, onTurn = false } = {}) {
   return (
     <HandRow
-      facts={facts}
-      turnShown={false} handOnTurn={false} lit
+      facts={{ ...facts, hand }}
+      turnShown={false} handOnTurn={onTurn} lit
       moves={moves}
       rejectX={makeMutable(0)}
       viewerSeat={0}
-      arrangement={{ arranged: HAND, moveTo, order: HAND.map((c) => c.id) }}
+      arrangement={{ arranged: hand, moveTo, order: hand.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
       deal={{ key: 1, hand: undefined }}
       geometry={{ availW: 600, roomW: 456, raise: 0, ceiling: Infinity, scale: 1, onOrigins: () => {} }}
@@ -129,6 +129,29 @@ describe('the card an exchange handed over', () => {
     const mark = screen.getByTestId('hand-received-highlight', { includeHiddenElements: true });
     expect((getAnimatedStyle(mark) as { opacity: number }).opacity).toBe(1);
     await r.unmount();
+    jest.useRealTimers();
+  });
+});
+
+describe('a hand growing into its turn', () => {
+  it('takes its own time, whatever gap the last play left', async () => {
+    jest.useFakeTimers();
+    const none = { shown: null, stages: stages('waiting') };
+    const shown = (hand: Card[], onTurn: boolean) => view(none, undefined, undefined, { hand, onTurn });
+    const cards = [card('3'), card('4'), card('5'), card('6'), card('7')];
+    const scaleOf = () => (getAnimatedStyle(screen.getByTestId('hand-card-7_spades')).transform as Record<string, number>[]).find((t) => 'scaleX' in t || 'scale' in t);
+    const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+    const { rerender, unmount } = await render(shown(cards, true));
+    await pass(1000);
+    await rerender(shown(cards.slice(1), false));
+    await pass(1000);
+    const still = scaleOf();
+    await rerender(shown(cards.slice(1), true));
+    await pass(16);
+    expect(scaleOf()).not.toEqual(still);
+    await pass(Motion.handResize + 16);
+    expect(scaleOf()).toEqual(still);
+    await unmount();
     jest.useRealTimers();
   });
 });

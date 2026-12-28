@@ -29,21 +29,26 @@ function layers({ light: { head, foot, dark } }: HeldBack, down: boolean): strin
 }
 
 /** Where a back stands: its middle on the hand's grip, turned there by its whole baked chain. */
-function placed(back: HeldBack): ViewStyle {
+function placed(back: HeldBack, { w, h }: Box): ViewStyle {
   return {
     position: "absolute",
-    left: -back.w / 2,
-    top: -back.h / 2,
-    width: back.w,
-    height: back.h,
+    left: -w / 2,
+    top: -h / 2,
+    width: w,
+    height: h,
     backgroundColor: Colors.cardPaperEdge,
     borderRadius: cardRadius(back.w),
     ...cardEdge(back.casts.map(({ x, y, blur, alpha }) => `${x}px ${y}px ${blur}px rgba(0,0,0,${alpha})`).join(", ")),
   } as ViewStyle;
 }
 
+type Box = Pick<HeldBack, "w" | "h">;
+
+/** A page's box stands on whole points and its matrix does the rest: a browser moves a box's sides to whole pixels before it turns it, and further on a coarser screen. */
+const boxOf = ({ w, h }: HeldBack): Box => (WEB ? { w: 2 * Math.round(w / 2), h: 2 * Math.round(h / 2) } : { w, h });
+
 /** The numbers its `matrix` is written with: a page's six, or a view's sixteen. */
-const drawnBy = ({ matrix, corners }: Pick<HeldBack, "matrix" | "corners">, { w, h }: HeldBack) => (WEB ? onPage({ w, h, corners }) : ANDROID ? matrix : flattened(matrix));
+const drawnBy = ({ matrix, corners }: Pick<HeldBack, "matrix" | "corners">, { w, h }: Box) => (WEB ? onPage({ w, h, corners }) : ANDROID ? matrix : flattened(matrix));
 
 /** One back in a seat's hand; `zIndex` is its place in the hand's own paint order. Web stacks its art and its light in one element's backgrounds; React Native's gradients take no image layer, so there the art lies under one overlay carrying the light. */
 export const SeatBack = memo(function SeatBack({ id, back, left, closed, nearer, backId, zIndex, down }: {
@@ -62,8 +67,9 @@ export const SeatBack = memo(function SeatBack({ id, back, left, closed, nearer,
   const art = useBackArt(backId, back.w);
   const light = layers(back, down);
   const painted = WEB && { backgroundImage: `${light}, url("${Asset.fromModule(art).uri}")`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" };
-  const to = useMemo(() => drawnBy(back, back), [back]);
-  const from = useMemo(() => (left ? drawnBy(left, back) : null), [left, back]);
+  const box = useMemo(() => boxOf(back), [back]);
+  const to = useMemo(() => drawnBy(back, box), [back, box]);
+  const from = useMemo(() => (left ? drawnBy(left, box) : null), [left, box]);
   const reach = useMemo(() => (left ? reachOf(left.corners, back.corners) : 0), [left, back]);
   const standing = useAnimatedStyle(() => {
     const stands = from ? between(from, to, inPixels(closed.value, reach)) : to;
@@ -72,7 +78,7 @@ export const SeatBack = memo(function SeatBack({ id, back, left, closed, nearer,
     return { transform: [{ matrix: s === 1 ? stands : stands.map((v, i) => (i % 4 < 2 ? v * s : v)) }] };
   });
   return (
-    <Animated.View testID="seat-back" nativeID={`card-${id}`} style={[placed(back), { zIndex }, painted as ViewStyle, standing]}>
+    <Animated.View testID="seat-back" nativeID={`card-${id}`} style={[placed(back, box), { zIndex }, painted as ViewStyle, standing]}>
       {!WEB && <Image source={art} style={ART_FILL} resizeMode="stretch" fadeDuration={0} {...a11yHidden()} />}
       {!WEB && <View style={[StyleSheet.absoluteFill, { borderRadius: cardRadius(back.w), backgroundImage: light } as ViewStyle]} />}
     </Animated.View>
