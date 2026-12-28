@@ -10,8 +10,9 @@ import { usableSettings } from "@/lib/settingsEnvelope";
  */
 export async function readStoredSettings(): Promise<Record<string, unknown> | null> {
   try {
-    const [primary, backup] = await Promise.all([AsyncStorage.getItem(SETTINGS_KEY), AsyncStorage.getItem(SETTINGS_BACKUP_KEY)]);
-    return usableSettings(primary, backup);
+    const primary = await AsyncStorage.getItem(SETTINGS_KEY);
+    // The backup is read only where it could speak: motion and sound are held back until this answers.
+    return usableSettings(primary, null) ?? usableSettings(primary, await AsyncStorage.getItem(SETTINGS_BACKUP_KEY));
   } catch {
     return null;
   }
