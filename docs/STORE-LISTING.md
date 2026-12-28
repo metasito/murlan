@@ -29,7 +29,7 @@ Facts the listing may rely on:
 Albanian and Italian reuse the app's own terms (the glossary is `docs/LOCALE-GLOSSARY.md`):
 sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight spelled out ("letra të
 njëpasnjëshme", because `tests/tooling/glossaryWords.test.ts` holds its Albanian name to the
-catalogues), "raund", "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
+catalogues), "dorë" (a round), "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
 (lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "smazzata", "partita",
 "a squadre", "Obiettivi", "Impostazioni", "Classifica". Every block addresses the reader
 informally ("tu", "ti") and with no gendered adjective.
@@ -183,58 +183,58 @@ Murlan Royale
 Loja shqiptare e letrave
 ```
 
-**Google Play short description** (74 / 80)
+**Google Play short description** (75 / 80)
 
 ```
-Loja shqiptare e letrave. Luaj offline kundër bot-ëve ose online me miqtë.
+Loja shqiptare e letrave. Luaj offline kundër bot-ëve ose online me shokët.
 ```
 
-**Keywords** (98 / 100)
+**Keywords** (100 / 100)
 
 ```
-letra,shqip,shqiptare,lojë tradicionale,big two,tien len,shumë lojtarë,miq,bot,offline,xholi,mësim
+letra,shqip,shqiptare,lojë tradicionale,big two,tien len,shumë lojtarë,shokë,bot,offline,xholi,mësim
 ```
 
-**Promotional text** (141 / 170)
+**Promotional text** (142 / 170)
 
 ```
-Mëso Murlanin për një minutë, pastaj luaje si të të pëlqejë: offline kundër bot-ëve me karakter të ndryshëm, ose online në tavolinë me miqtë.
+Mëso Murlanin për një minutë, pastaj luaje si të të pëlqejë: offline kundër bot-ëve me karakter të ndryshëm, ose online në tavolinë me shokët.
 ```
 
-**What's new, 1.0.0** (123 / 4000)
+**What's new, 1.0.0** (124 / 4000)
 
 ```
-Mirë se erdhe në Murlan Royale. Mëso lojën me udhëzuesin, luaj offline kundër bot-ëve ose fto miqtë në një tavolinë online.
+Mirë se erdhe në Murlan Royale. Mëso lojën me udhëzuesin, luaj offline kundër bot-ëve ose fto shokët në një tavolinë online.
 ```
 
-**Full description** (1562 / 4000)
+**Full description** (1565 / 4000)
 
 ```
-Murlani është loja klasike shqiptare e letrave, për dy deri në katër lojtarë. Fiton ai që mbetet i pari pa letra: hidh letër teke, dyshe, treshe, letra të njëpasnjëshme dhe katërshe, mposht atë që ka tavolina ose kalo, dhe ruaj Xholat dhe dyshet për çastin e duhur.
+Murlani është loja klasike shqiptare e letrave, për dy deri në katër lojtarë. Fiton ai që mbetet i pari pa letra: hidh letër teke, dyshe, treshe, letra të njëpasnjëshme dhe katërshe, mposht atë që ka tavolina ose bëj pas, dhe ruaj Xholat dhe dyshet për çastin e duhur.
 
 Nuk e njeh Murlanin?
 Një udhëzues i shkurtër interaktiv e mëson lojën për rreth një minutë, dhe rregullat me pyetjet e shpeshta janë gjithmonë një prekje larg në aplikacion.
 
 Luaj si të pëlqen
-- Offline, pa llogari: ndeshu me bot-ë me tri karaktere dhe tri nivele vështirësie, ose luaj me miqtë në të njëjtin telefon.
-- Online me miq: hap një dhomë, ndaje kodin dhe luaj me ta. Nëse mungon dikush, plotëso vendet bosh me bot-ë.
+- Offline, pa llogari: ndeshu me bot-ë me tri karaktere dhe tri nivele vështirësie, ose luaj me shokët në të njëjtin telefon.
+- Online me shokë: hap një dhomë, ndaje kodin dhe luaj me ta. Nëse mungon dikush, plotëso vendet bosh me bot-ë.
 - Lojë e shpejtë: ulu në një tavolinë online me lojtarë të tjerë.
 - Katër formate: 1 kundër 1, tre lojtarë, katër lojtarë secili për vete, ose 2 kundër 2 në çifte.
 
 Arsye për t'u kthyer
-- Renditje e lojtarëve dhe tabelë klasifikimi, edhe vetëm mes miqve.
-- Historiku i ndeshjeve, me përsëritje të raundeve të fundit.
+- Renditje e lojtarëve dhe tabelë klasifikimi, edhe vetëm mes shokëve.
+- Historiku i ndeshjeve, me përsëritje të duarve të fundit.
 - Arritje dhe seri ditore.
-- Miq, me ftesë që të vjen edhe kur aplikacioni është mbyllur.
-- Tetë reagime me emoji dhe tetë fraza të gatshme në tavolinë, si dhe kurriz letrash e pëlhurë tavoline falas.
+- Shokë, me ftesë që të vjen edhe kur aplikacioni është mbyllur.
+- Tetë reagime me emoji dhe tetë fraza të gatshme në tavolinë, si dhe kurriz letrash e cohë tavoline falas.
 - Në anglisht, italisht dhe shqip.
 
-Luhet me gjithë pakon prej 54 letrash, Xholat përfshirë, dhe pas çdo raundi humbësi i jep fituesit letrën e tij më të mirë. Është loja e traditës, me rregullat të shkruara qartë.
+Luhet me gjithë pakon prej 54 letrash, Xholat përfshirë, dhe pas çdo dore humbësi i jep fituesit letrën e tij më të mirë. Është loja e traditës, me rregullat të shkruara qartë.
 
 Pa para të vërteta, pa reklama dhe pa blerje. Llogaria nevojitet vetëm për lojën online dhe mund ta fshish kur të duash te Cilësimet.
 ```
 
-Notes for a native reviewer: "bot-ë", "raund" and "Xholat" follow the app's own usage
+Notes for a native reviewer: "bot-ë", "dorë" and "Xholat" follow the app's own usage
 (`locales/sq.ts`), which addresses the player as "ti" throughout, as this listing does. Have a
 native speaker read all three Albanian blocks before submission.
 

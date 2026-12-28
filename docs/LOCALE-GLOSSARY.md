@@ -6,12 +6,14 @@ English column is the term itself.
 
 | Term | it | sq | Why |
 |---|---|---|---|
-| Round | "smazzata" | "raund" | Italian card rules split a "partita" into "smazzate" (Sisal and FITAB burraco rules); the French loan used before was also read as a trick. Albanian "dorë" is the cards held, so a round is a "raund". |
+| Round | "smazzata" | "dorë", "duar" | Italian card rules split a "partita" into "smazzate" (Sisal and FITAB burraco rules); the French loan used before was also read as a trick. Albanian "dorë": owner, 2026-12-28. |
 | Trick | "giro" | "xhiro" | visixplay.com's Italian Murlan rules say "giro"; Albanian "xhiro" is the same loan from Italian (FGJSSH 1980, via Wiktionary). |
 | Turn | "turno" | "radhë" | visixplay.com (it); "Radha jote" was already the app's. |
-| Hand | "mano" | "dorë" | The cards a seat holds, as visixplay.com uses both. |
+| Hand | "mano" | "letrat e tua", "në dorë" | "Dora" alone is the round, so the cards held are "letrat e tua"; "në dorë" is only for holding ("ka 3 letra në dorë"). |
+| Pass | "Passa" | "Pas", "bëj pas" | Owner, 2026-12-28. "Pas" on the key and the seat; the verb is "bëj pas", done is "bëri pas". "Kaloj" is only for handing over the device ("Kalo dhe luaj"). |
+| Friends | "amici" | "shokë" | Owner, 2026-12-28. A named player is added "te shokët", never called "shok"; a request is "kërkesë" alone, since "shoqëri" is also a company. |
 | Match | "partita" | "ndeshje" | The unit that is won; "gioco" and "lojë" stay for the game itself. |
-| Play | "giocata" | "hedhje" | One throw of cards; "lojë" meant the game too. |
+| Play | "giocata" | "hedhje" | One throw of cards; "lojë" meant the game too. The verb is "luaj" (owner, 2026-12-28). |
 | Bot | "bot" | "bot", "bot-ë", "bot-ët", "bot-ëve" | Owner, 2026-12-01: the Bot entry's _Avoid_ words stay out of every language. The Albanian plural is hyphenated as "email-in" is; "botë" is the world. |
 | Team | "squadra" | "çift" | "coppia" is the pair combination in Italian. |
 | Sign in, sign out | "Accedi", "Esci" | "Hyr", "Dil" | Entering a room is "Entra" and "Bashkohu", never the sign-in verb. |
