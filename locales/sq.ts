@@ -709,7 +709,7 @@ export const sq: Record<keyof typeof en, string> = {
   "ladder.emptyBody": "Duhen {{n}} raunde të klasifikuara te {{playOnline}} për të dalë këtu.",
   "ladder.rowA11yLabel": "{{rank}}: {{name}}, vlerësimi {{rating}}",
   "ladder.rowSelfA11yLabel": "{{rank}}: {{name}} (ti), vlerësimi {{rating}}",
-  "ladder.rankedOnlyNote": "Vlejnë raundet te {{playOnline}}, përveç {{mode2v2}}. Dhomat me kod ose ftesë nuk vlejnë. Miqtë në të njëjtën tavolinë nuk i marrin pikë njëri-tjetrit.",
+  "ladder.rankedOnlyNote": "Vlejnë raundet te {{playOnline}}, përveç {{mode2v2}}. Një dhomë e hapur nga një lojtar nuk vlen, edhe nëse të del aty, as një tavolinë ku hyhet me kod ose ftesë. Miqtë në të njëjtën tavolinë nuk i marrin pikë njëri-tjetrit.",
   "ladder.whatCountsTitle": "Çfarë vlen",
   "ladder.whatCountsA11yLabel": "Si formohet vlerësimi",
   "ladder.scopeGlobal": "Global",

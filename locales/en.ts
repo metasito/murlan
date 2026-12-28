@@ -709,7 +709,7 @@ export const en = {
   "ladder.emptyBody": "It takes {{n}} ranked rounds from {{playOnline}} to appear here.",
   "ladder.rowA11yLabel": "{{rank}}: {{name}}, rating {{rating}}",
   "ladder.rowSelfA11yLabel": "{{rank}}: {{name}} (you), rating {{rating}}",
-  "ladder.rankedOnlyNote": "Rounds from {{playOnline}} count, except {{mode2v2}}. Rooms with a code or an invite don't. Friends at the same table take no points from each other.",
+  "ladder.rankedOnlyNote": "Rounds from {{playOnline}} count, except {{mode2v2}}. A room opened by a player doesn't count, even if you meet it there, nor does a table joined by code or invite. Friends at the same table take no points from each other.",
   "ladder.whatCountsTitle": "What counts",
   "ladder.whatCountsA11yLabel": "How the rating is made",
   "ladder.scopeGlobal": "Global",
