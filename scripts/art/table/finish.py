@@ -235,6 +235,7 @@ if __name__ == "__main__":
         whole, table, head = (paint(cloth) for paint in copies)
         write(whole, f"{out}/cloth_{cloth}.webp", (2000, 1760), 80)
         write(table, f"{out}/sharp/table_large_{cloth}.webp", (3520, 2400), 86)
+        write(table, f"{out}/sharp/table_mid_{cloth}.webp", (3080, 2100), 88)
         write(table, f"{out}/sharp/table_{cloth}.webp", (2640, 1800), 84)
         px = TABLE["px"]
         write(tall(table), f"{out}/sharp/tall_{cloth}.webp", (TALL["w"] * px, TALL["h"] * px), 82)

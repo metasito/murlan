@@ -8,9 +8,11 @@ const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 const WINDOWS = [
   { width: 568, height: 320, density: 2, copy: "whole" },
   { width: 844, height: 390, density: 3, copy: "table" },
+  { width: 932, height: 430, density: 3, copy: "tableMid" },
+  { width: 1376, height: 1032, density: 2, copy: "tableMid" },
   { width: 1920, height: 1080, density: 1, copy: "table" },
-  { width: 2560, height: 1440, density: 1, copy: "tableLarge" },
-  { width: 1440, height: 900, density: 2, copy: "tableLarge" },
+  { width: 2560, height: 1440, density: 1, copy: "tableMid" },
+  { width: 1512, height: 982, density: 2, copy: "tableLarge" },
 ] as const;
 
 for (const { width, height, density, copy } of WINDOWS) {

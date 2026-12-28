@@ -225,10 +225,11 @@ const faces = [
 ];
 
 const save = (name, bytes) => writeFileSync(path.join(outDir, `${name}.webp`), bytes);
-for (const folder of ["faces", "large"]) mkdirSync(path.join(outDir, folder), { recursive: true });
+for (const folder of ["faces", "mid", "large"]) mkdirSync(path.join(outDir, folder), { recursive: true });
 for (const { name, marks, ink, figure } of faces) save(`faces/${name}`, drawFace(marks, ink, figure ? drawing("cards", "figures", `${name}.webp`) : null));
 for (const [id, spec] of Object.entries(CardBacks)) {
   for (const [suffix, density] of DENSITIES) save(`back_${id}${suffix}`, render(CARD_BACK_W(BASE_SCALE * density), CARD_BACK_H(BASE_SCALE * density), drawBack(spec)));
+  save(`mid/back_${id}`, render(CARD_BACK_W(BAKED.midBack), CARD_BACK_H(BAKED.midBack), drawBack(spec)));
   /** The same for a back drawn past the table's own size, in a single density. */
   save(`large/back_${id}`, render(CARD_BACK_W(BAKED.largeBack), CARD_BACK_H(BAKED.largeBack), drawBack(spec, LARGE_HAT)));
 }

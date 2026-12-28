@@ -57,8 +57,8 @@ export const CARD_H = (s: number) => {
   "worklet";
   return FACE_H * s;
 };
-/** What scripts/bake-card-art.mjs bakes: a face's pixels across, one picture for every size it is drawn at, and the scales of a back, the table's in the screen's densities and one for a back drawn larger than that. */
-export const BAKED = { face: 416, table: 2, largeBack: 22 };
+/** What scripts/bake-card-art.mjs bakes: a face's pixels across, one picture for every size it is drawn at, and the scales of a back, the table's in the screen's densities, one for a browser, which has only the first of those, and one for a back drawn larger than that. */
+export const BAKED = { face: 416, table: 2, midBack: 6, largeBack: 22 };
 export const CARD_BACK_W = (s: number) => BACK_W * s;
 export const CARD_BACK_H = (s: number) => BACK_H * s;
 
