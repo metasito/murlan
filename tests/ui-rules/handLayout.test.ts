@@ -7,10 +7,11 @@ import { CARD_H, CARD_W, handCardSize, INDEX_W, tableScale } from "../../compone
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
+import { Motion, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import {
   MAX_STEP_RATIO,
   MIN_STRIP_PT,
+  movingStrips,
   minReadableStep,
   SELECT_TILT,
   selectTilt,
@@ -35,7 +36,7 @@ const CW = CARD_W(1);
 const CH = CARD_H(1);
 const CARD = { w: CW, h: CH };
 const FLOOR = minReadableStep(CW);
-const AT_REST = { raised: [], gone: [], lift: 16, tilt: 0 };
+const AT_REST = { raised: [], gone: [], lift: 16, tilt: 0, edge: 0 };
 
 /** A level row of `n` cards stepping `step`, every card at rest. */
 function flatRow(n: number, step: number): HandStrips {
@@ -341,6 +342,79 @@ describe("which card a tap belongs to", () => {
     assert.equal(cardUnder(row, x, -AT_REST.lift / 2, CARD, raised), 3);
   });
 
+  /** A hand laid out for the turn, and how each card stands before it has come nearer. */
+  const coming = (n: number) => {
+    const phone = { width: 844, height: 390 };
+    const scale = tableScale(phone);
+    const frame = computeTableFrame({ ...phone, insets: { top: 0, bottom: 0, left: 0, right: 0 }, scale });
+    const ids = Array.from({ length: n }, (_, i) => `c${i}`);
+    const [far, near] = [false, true].map((onTurn) =>
+      layoutHandRow({ ids, size: handCardSize(scale, onTurn, false), roomW: frame.handRoomW, availW: frame.handAvailW, ceiling: Infinity })
+    );
+    const from = near.cards.map((c, i) => ({ dx: far.cards[i].restX - c.restX, dy: far.cards[i].restY - c.restY, s: far.size.w / near.size.w }));
+    return { near, at: (k: number) => movingStrips(near.strips, from.map((f) => ({ from: f, k })), near.size) };
+  };
+  /** The middle of what is seen of card `i`, `up` over its own middle: from its left edge to the next one's. */
+  const seen = (s: HandStrips, i: number, size: { w: number; h: number }, up: number) => {
+    const edge = (j: number, side: -1 | 1) => {
+      const by = s.scales?.[j] ?? 1;
+      const rad = (s.rots[j] * Math.PI) / 180;
+      return s.lefts[j] + (size.w * by) / 2 + (side * (size.w * by)) / 2 / Math.cos(rad) + up * Math.tan(rad);
+    };
+    const middle = s.tops[i] + (size.h * (s.scales?.[i] ?? 1)) / 2;
+    return { x: (edge(i, -1) + (i === s.ids.length - 1 ? edge(i, 1) : edge(i + 1, -1))) / 2, y: middle - up };
+  };
+
+  test("while the hand comes nearer a press lands on the card seen under it", () => {
+    for (const n of [10, 14, 18]) for (const ms of [0, 60, 120, 200]) {
+      const { near, at } = coming(n);
+      const strips = at(1 - Math.min(1, ms / Motion.handResize));
+      for (let i = 0; i < strips.ids.length; i++) {
+        for (const up of [30, 0, -30]) {
+          const { x, y } = seen(strips, i, near.size, up);
+          assert.equal(cardUnder(strips, x, y, near.size, { ...AT_REST, lift: near.lift }), i, `card ${i} of ${n}, ${up} up, at ${ms} ms`);
+        }
+      }
+    }
+  });
+
+  test("beside a leaning card's edge a press is on the card seen there, chosen or not", () => {
+    const { near } = coming(12);
+    const { lefts, tops, rots } = near.strips;
+    const i = 8;
+    const rad = (rots[i + 1] * Math.PI) / 180;
+    for (const up of [-25, 20]) {
+      const edge = lefts[i + 1] + (near.size.w / 2) * (1 - 1 / Math.cos(rad)) + up * Math.tan(rad);
+      const y = tops[i + 1] + near.size.h / 2 - up;
+      for (const raised of [[], [`c${i}`]]) {
+        const pose = { ...AT_REST, raised, lift: near.lift, tilt: SELECT_TILT };
+        assert.equal(cardUnder(near.strips, edge - 0.5, y, near.size, pose), i, `${up} up, left of the edge`);
+        assert.equal(cardUnder(near.strips, edge + 0.5, y, near.size, pose), i + 1, `${up} up, right of the edge`);
+      }
+    }
+  });
+
+  test("a chosen card keeps the place it rose from, which its tipping bares", () => {
+    const { near } = coming(12);
+    for (let i = 0; i < 12; i++) {
+      for (const up of [-30, 0, 30]) {
+        const { x, y } = seen(near.strips, i, near.size, up);
+        for (const at of [x, near.strips.lefts[i] + (near.size.w / 2) * (1 - 1 / Math.cos((near.strips.rots[i] * Math.PI) / 180)) + up * Math.tan((near.strips.rots[i] * Math.PI) / 180) + 1]) {
+          const pose = { ...AT_REST, raised: [`c${i}`], lift: near.lift, tilt: SELECT_TILT };
+          assert.equal(cardUnder(near.strips, at, y, near.size, pose), i, `card ${i}, ${up} up, at ${at.toFixed(1)}`);
+        }
+      }
+    }
+  });
+
+  test("the edge a chosen card wears is the card's", () => {
+    const row = flatRow(N, step);
+    const chosen = { ...AT_REST, raised: ["c0"], edge: 3 };
+    assert.equal(cardUnder(row, -2, 0, CARD, chosen), 0);
+    assert.equal(cardUnder(row, -4, 0, CARD, chosen), null);
+    assert.equal(cardUnder(row, -2, 0, CARD, AT_REST), null, "none is worn at rest");
+  });
+
   test("a card drawn elsewhere takes no tap", () => {
     assert.equal(cardUnder(flatRow(N, step), step / 2, CH / 2, CARD, { ...AT_REST, gone: ["c0"] }), null);
   });
@@ -381,7 +455,7 @@ describe("risen", () => {
 
   test("a finger finds a risen card where it is drawn", () => {
     const row: HandStrips = { ids: ["end"], lefts: [0], widths: [CARD.w], tops: [0], rots: [7] };
-    const pose = { raised: ["end"], gone: [], lift: 60, tilt: 0 };
+    const pose = { raised: ["end"], gone: [], lift: 60, tilt: 0, edge: 0 };
     const up = risen(pose.lift, 7);
     const rad = (7 * Math.PI) / 180;
     const under = (above: number) => {

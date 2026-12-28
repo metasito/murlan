@@ -2,7 +2,6 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { HAND_NEAR_RATIO, INDEX_W, type HandCardSize } from "./cardFaceModel.ts";
-import { stripAt } from "./handOrder.ts";
 import { HAND_CROP, HAND_ZONE_H, exchangeArrivalRise } from "./seatLayout.ts";
 import { HAND_ARC, solveArc } from "./tableArc.ts";
 import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
@@ -162,6 +161,9 @@ export function risen(up: number, rot: number): { dx: number; dy: number } {
   return { dx: up * Math.sin(rad), dy: -up * Math.cos(rad) };
 }
 
+/** The gold edge round a chosen card, in points at the card's scale. */
+export const CHOSEN_EDGE = 2.5;
+
 /** How much bigger a card held out of the fan is drawn. */
 export const HELD_SCALE = 1.06;
 
@@ -184,13 +186,15 @@ export function slotPlace(row: HandRow, i: number): CardPlace {
   return { left: x, bottom: -y, rot, shift: 0, hitW: w, restX: x + row.left + w / 2, restY: row.base + y - h / 2 };
 }
 
-/** What a finger is resolved against: each drawn card's strip where it is drawn, and its top edge at rest. */
+/** What a finger is resolved against: where each card is drawn, and the strip of it left of the next. */
 export interface HandStrips {
   ids: string[];
   lefts: number[];
   widths: number[];
   tops: number[];
   rots: number[];
+  /** How large each is drawn, where that is not its own size. */
+  scales?: number[];
 }
 
 export interface HandRow {
@@ -384,33 +388,39 @@ export function movingStrips(strips: HandStrips, refans: readonly Refan[], card:
     const whole = card.w * (1 - less[i]);
     return i === lefts.length - 1 ? whole : Math.min(whole, Math.max(0, lefts[i + 1] - left));
   });
-  return { ...strips, lefts, tops, widths };
+  return { ...strips, lefts, tops, widths, scales: less.map((l) => 1 - l) };
 }
 
 /**
- * The index of the drawn card a finger at (`x`, `y`) in the row's own coordinates is on, or null.
- * The strip decides along the row; then the card is turned about its centre as it is drawn — a
- * `raised` card lifted by `lift` and tipped by `tilt` — so a raised corner is still the card, and
- * the felt above a card's top edge is not. A card in `gone` is drawn elsewhere and takes no tap.
+ * The index of the card seen under a finger at (`x`, `y`) in the row's own coordinates, or null for
+ * the felt: the uppermost whose face is there, each lying as it is drawn, turned and scaled about its
+ * centre. Below its foot a card goes on, as the screen's edge hides it. A `raised` one stands `lift`
+ * higher along its own length, tipped by `tilt`, with `edge` round it, and keeps the place it rose from: tipping bares a
+ * sliver of the card beneath, where the tap that chose it may have landed. A card in `gone` is
+ * drawn elsewhere, and its place takes no tap.
  */
 export function cardUnder(
   strips: HandStrips,
   x: number,
   y: number,
   card: { w: number; h: number },
-  pose: { raised: readonly string[]; gone: readonly string[]; lift: number; tilt: number }
+  pose: { raised: readonly string[]; gone: readonly string[]; lift: number; tilt: number; edge: number }
 ): number | null {
   "worklet";
-  const i = stripAt(strips.lefts, strips.widths, x);
-  if (i === null) return null;
-  const id = strips.ids[i];
-  if (pose.gone.includes(id)) return null;
-  const on = pose.raised.includes(id);
-  const up = risen(on ? pose.lift : 0, strips.rots[i]);
-  const rad = ((strips.rots[i] + (on ? pose.tilt : 0)) * Math.PI) / 180;
-  const dx = x - strips.lefts[i] - up.dx - card.w / 2;
-  const dy = y - strips.tops[i] - up.dy - card.h / 2;
-  return dy * Math.cos(rad) - dx * Math.sin(rad) < -card.h / 2 ? null : i;
+  const covers = (i: number, lift: number, tilt: number, edge: number) => {
+    const half = (strips.scales?.[i] ?? 1) / 2;
+    const up = risen(lift, strips.rots[i]);
+    const rad = ((strips.rots[i] + tilt) * Math.PI) / 180;
+    const dx = x - strips.lefts[i] - up.dx - card.w * half;
+    const dy = y - strips.tops[i] - up.dy - card.h * half;
+    const along = dx * Math.cos(rad) + dy * Math.sin(rad);
+    return along >= -card.w * half - edge && along < card.w * half + edge && dy * Math.cos(rad) - dx * Math.sin(rad) >= -card.h * half - edge;
+  };
+  for (let i = strips.ids.length - 1; i >= 0; i--) {
+    const id = strips.ids[i];
+    if (covers(i, 0, 0, 0) || (pose.raised.includes(id) && covers(i, pose.lift, pose.tilt, pose.edge))) return pose.gone.includes(id) ? null : i;
+  }
+  return null;
 }
 
 /** Where a row of cards has a gap closing, or one opened: how many of its cards stand before each that went or came. None where both happened, or only the order changed. */

@@ -17,7 +17,7 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
-import { cardUnder, movingStrips, risen, selectTilt, slotPlace, type HandRow, type Refan } from "@/components/handLayout";
+import { cardUnder, CHOSEN_EDGE, movingStrips, risen, selectTilt, slotPlace, type HandRow, type Refan } from "@/components/handLayout";
 import { dropIndex } from "@/components/handOrder";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -213,7 +213,7 @@ export function useHandDrag(i: {
   };
   const fingerOn = (x: number, y: number, at = drawnStrips()): number | null => {
     "worklet";
-    return cardUnder(at, x, y, size, { raised: shownIds.value, gone: lifted?.value ?? [], lift: liftH, tilt });
+    return cardUnder(at, x, y, size, { raised: shownIds.value, gone: lifted?.value ?? [], lift: liftH, tilt, edge: CHOSEN_EDGE * size.scale });
   };
   const grabAt = (x: number, y: number) => {
     "worklet";

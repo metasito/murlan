@@ -18,13 +18,13 @@ import Animated, {
   withDelay,
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
-import { Colors, FeltGradients, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
+import { Colors, FeltGradients, Layer, Hold, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { inPixels, useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
 import type { Card } from "@/lib/game/gameEngine";
-import { gapsBetween, risen, rippleMs, selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
+import { CHOSEN_EDGE, gapsBetween, risen, rippleMs, selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
 import { lendBack } from "@/components/handOrder";
 import { byId, propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { HandSelection } from "./useSelection";
@@ -141,8 +141,6 @@ const VEIL_Z = Layer.table + 1;
 const GIVEABLE_HALO_Z = Layer.felt;
 /** How far past the card's own edge the halo's rim shows. */
 const GIVEABLE_HALO_PAD = 2;
-/** The gold edge round a chosen card, in points at the card's scale. */
-const CHOSEN_EDGE = 2.5;
 
 /**
  * Past every card's own `zIndex`, which is its index in a hand of at most 18.
@@ -453,12 +451,13 @@ function CardItemBase({
     const was = { x: placed.x + put.dx, y: placed.y + put.dy, w: placed.w };
     if (was.w === cardW && Math.abs(was.x - restX) < SAME_PLACE && Math.abs(was.y - restY) < SAME_PLACE) return;
     const [from, k] = [resizeFrom.get(), resizing.get()];
-    resizeFrom.set({ dx: was.x + from.dx * k - restX, dy: was.y + from.dy * k - restY, s: ((1 + (from.s - 1) * k) * was.w) / cardW });
+    const drawnSize = ((1 + (from.s - 1) * k) * was.w) / cardW;
+    resizeFrom.set({ dx: was.x + from.dx * k - restX, dy: was.y + from.dy * k - restY, s: drawnSize });
     resizing.set(1);
     // The hand shrinks as its turn goes with the card: that closes the gap, and is no resizing by itself.
     const resized = was.w !== cardW && wait === null;
     const [step, easing] = !resized ? (["refan", REFAN_EASING] as const) : cardW > was.w ? (["handRise", RISE_EASING] as const) : (["handResize", RESIZE_EASING] as const);
-    if (step === "handRise" && holds && !reduceMotion) return;
+    if (step === "handRise" && holds && !reduceMotion && drawnSize < 1) return;
     const moves = withTiming(0, { duration: motionMs(step, reduceMotion), easing, reduceMotion: ReduceMotion.Never });
     resizing.set(reduceMotion || !wait ? moves : withDelay(wait, moves, ReduceMotion.Never));
   }, [restX, restY, cardW, isHeld, land, reduceMotion, waitMs, gapNth, holds, resizeFrom, resizing]);
@@ -690,10 +689,16 @@ function liveFrom(drawn: () => CardPose & { x: number; y: number }, scale: numbe
   };
 }
 
-/** Sends every card still drawn smaller than it is laid out on its way to its own size. */
-function comeNearer(refans: readonly Carry["refan"][], duration: number, easing: typeof RISE_EASING) {
+/** Sends every card still drawn smaller than it is laid out on its way to its own size, once it has stood still for `standMs`. */
+function comeNearer(refans: readonly Carry["refan"][], duration: number, easing: typeof RISE_EASING, standMs = 0) {
   "worklet";
-  for (const { from, k } of refans) if (from.get().s < 1 && k.get() > 0) k.set(withTiming(0, { duration, easing, reduceMotion: ReduceMotion.Never }));
+  for (const { from, k } of refans) {
+    if (from.get().s >= 1 || k.get() === 0) continue;
+    const comes = withTiming(0, { duration, easing, reduceMotion: ReduceMotion.Never });
+    // Stopped first: a delay lets the move it follows run on.
+    if (standMs > 0) k.set(k.get());
+    k.set(standMs > 0 ? withDelay(standMs, comes, ReduceMotion.Never) : comes);
+  }
 }
 
 const AT_HOME = { from: { dx: 0, dy: 0, s: 1 }, k: 0 };
@@ -996,16 +1001,16 @@ export const StraightHand = React.memo(function StraightHand({
   const follows = askedLarge === true && !large;
   /** Whether a touch came while the row had yet to follow the turn; null once it has. */
   const early = useRef<boolean | null>(null);
-  const hasten = useCallback(() => {
+  const hasten = useCallback((standMs: number) => {
     holds.set(false);
-    scheduleOnUI(comeNearer, refans, motionMs("handResize", reduceMotion), RESIZE_EASING);
+    scheduleOnUI(comeNearer, refans, motionMs("handResize", reduceMotion), RESIZE_EASING, standMs);
   }, [refans, holds, reduceMotion]);
   // After the cards' own effects, which take the new size and hold it back.
   useLayoutEffect(() => {
     holds.set(cardW > 0 && rise !== undefined);
   }, [cardW, rise, holds]);
   useLayoutEffect(() => {
-    if (large && early.current) hasten();
+    if (large && early.current) hasten(Hold.secondTap);
   }, [large, hasten]);
   useLayoutEffect(() => {
     early.current = follows ? false : null;
@@ -1021,13 +1026,17 @@ export const StraightHand = React.memo(function StraightHand({
     webDeps([rise, holds, refans, riseMs])
   );
   const lightOut = useRef<(() => void) | null>(null);
-  // The light is the hand's coming nearer: a touch ends the two together, and the wait for them.
-  const cutShort = useCallback(() => {
+  // The light is the hand's coming nearer: a touch ends the two together, and the wait for them. The hand stands
+  // still first: grown at once, it would carry another card under a second tap on the same spot.
+  const cutShort = useCallback((standMs: number) => {
     lightOut.current?.();
     if (early.current !== null) early.current = true;
-    hasten();
-    return false;
+    hasten(standMs);
   }, [hasten]);
+  const touched = useCallback(() => {
+    cutShort(Hold.secondTap);
+    return false;
+  }, [cutShort]);
   const moveByAction = useCallback(
     (id: string, action: string) => {
       const from = cards.findIndex((card) => card.id === id);
@@ -1036,7 +1045,7 @@ export const StraightHand = React.memo(function StraightHand({
       // card's own index is where it already is and one either side is a step.
       const to = action === MOVE_LEFT ? from - 1 : from + 1;
       if (to < 0 || to > cards.length - 1) return;
-      cutShort();
+      cutShort(0);
       onReorder?.(id, to);
     },
     [cards, onReorder, cutShort]
@@ -1235,7 +1244,7 @@ export const StraightHand = React.memo(function StraightHand({
   );
 
   return (
-    <View onStartShouldSetResponderCapture={cutShort} style={[handStyles.handFrame, { height: visibleH + arcRise }]}>
+    <View onStartShouldSetResponderCapture={touched} style={[handStyles.handFrame, { height: visibleH + arcRise }]}>
       {/*
         The hand compresses inside its room, so the window clips only when
         even the index floor cannot fit the row in availW — eighteen cards on
