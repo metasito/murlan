@@ -19,7 +19,7 @@ import { installKeyStyles } from "@/components/parts/keyInput";
 import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporting";
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
 import type { TrackId } from "@/lib/device/musicTracks";
-import { comesFromRoom, hasFlown } from "@/components/rooms/flightPlan";
+import { comesFromRoom, flownScreen } from "@/components/rooms/flightPlan";
 import { UpdateRequired } from "@/components/UpdateRequired";
 import { DIAGNOSTICS } from "@/lib/diagnostics";
 import { captureEnabled } from "@/lib/captureRoute";
@@ -74,12 +74,12 @@ export function RootLayoutNav() {
       <ReducedMotionConfig mode={reduceMotion ? ReduceMotion.Always : ReduceMotion.Never} />
       <Stack screenOptions={reduceMotion ? STILL_SCREENS : SCREENS} screenLayout={zoomedScreen}>
         <Stack.Screen name="index" />
-        <Stack.Screen name="lobby" options={() => (hasFlown() ? { animation: "none" } : {})} />
+        <Stack.Screen name="lobby" options={flownScreen} />
         <Stack.Screen name="rules" />
         <Stack.Screen name="tutorial" />
         <Stack.Screen name="auth" />
         <Stack.Screen name="profile" />
-        <Stack.Screen name="(online)" options={() => (hasFlown() ? { animation: "none" } : {})} />
+        <Stack.Screen name="(online)" options={flownScreen} />
         <Stack.Screen name="join/[code]" />
         <Stack.Screen name="game" options={() => (comesFromRoom() ? { animation: "none" } : {})} />
         {/* The iOS capture harness (app/capture.tsx). Registered only in a

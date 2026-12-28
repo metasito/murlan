@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import type { HomeMode } from "@/components/homeMenuModel";
 import type { Flight } from "@/components/parts/camera";
 import { keptDraft, type RoomDraft } from "@/components/rooms/flightPlan";
@@ -64,5 +64,6 @@ export function FlyingRoom({
 
 const styles = StyleSheet.create({
   flyingRoom: { ...StyleSheet.absoluteFill, zIndex: Layer.overlay + 1 },
-  unseen: { display: "none" },
+  // An app lays nothing out and asks for no picture under `display: "none"`: the room would be made in the frame it is first seen in.
+  unseen: Platform.OS === "web" ? { display: "none" } : { opacity: 0 },
 });

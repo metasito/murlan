@@ -9,6 +9,8 @@ import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
 export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17, turn: 160 } as const;
 /** How long the way in is really flown, whichever card is taken: one that waits comes to the front in the first part of it. Longer than this and a room is felt as something to wait for. `table` is the way to a table there already, whose own picture comes over the end of it; `down` is the room lying down into its table. */
 export const FLOWN_MS = { in: 430, front: 240, table: 240, down: 700 } as const;
+/** On an iPhone the room's own screen and home's copy of it stand one over the other for this long, whichever is on its way: they are the same picture, and a new view there is given its pictures only once it is on the screen. */
+export const HAND_OVER_MS = 90;
 /** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
 export const PAGE_MS = { in: 360, out: 280 } as const;
 
