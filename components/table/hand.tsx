@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform, View, StyleSheet } from "react-native";
 import { GestureDetector } from "react-native-gesture-handler";
-import { scheduleOnRN } from "react-native-worklets";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { EmptyHandLine } from "./notices/tableLines";
 import Animated, {
   useAnimatedReaction,
@@ -696,6 +696,8 @@ function comeNearer(refans: readonly Carry["refan"][], duration: number, easing:
   for (const { from, k } of refans) if (from.get().s < 1 && k.get() > 0) k.set(withTiming(0, { duration, easing, reduceMotion: ReduceMotion.Never }));
 }
 
+const AT_HOME = { from: { dx: 0, dy: 0, s: 1 }, k: 0 };
+
 /** The longest the row waits for a gap between frames. */
 const LAID_BY_MS = 100;
 
@@ -991,10 +993,23 @@ export const StraightHand = React.memo(function StraightHand({
   const carries = useCarries(ids);
   const refans = useMemo(() => ids.flatMap((id) => carries[id]?.refan ?? []), [ids, carries]);
   const holds = useOwnedValue(false);
+  const follows = askedLarge === true && !large;
+  /** Whether a touch came while the row had yet to follow the turn; null once it has. */
+  const early = useRef<boolean | null>(null);
+  const hasten = useCallback(() => {
+    holds.set(false);
+    scheduleOnUI(comeNearer, refans, motionMs("handResize", reduceMotion), RESIZE_EASING);
+  }, [refans, holds, reduceMotion]);
   // After the cards' own effects, which take the new size and hold it back.
   useLayoutEffect(() => {
     holds.set(cardW > 0 && rise !== undefined);
   }, [cardW, rise, holds]);
+  useLayoutEffect(() => {
+    if (large && early.current) hasten();
+  }, [large, hasten]);
+  useLayoutEffect(() => {
+    early.current = follows ? false : null;
+  }, [follows]);
   const riseMs = motionMs("handRise", reduceMotion);
   useAnimatedReaction(
     () => rise !== undefined && holds.get() && (rise.free.get() || rise.lamp.get() > 0),
@@ -1009,10 +1024,10 @@ export const StraightHand = React.memo(function StraightHand({
   // The light is the hand's coming nearer: a touch ends the two together, and the wait for them.
   const cutShort = useCallback(() => {
     lightOut.current?.();
-    holds.set(false);
-    comeNearer(refans, motionMs("handResize", reduceMotion), RESIZE_EASING);
+    if (early.current !== null) early.current = true;
+    hasten();
     return false;
-  }, [refans, holds, reduceMotion]);
+  }, [hasten]);
   const moveByAction = useCallback(
     (id: string, action: string) => {
       const from = cards.findIndex((card) => card.id === id);
@@ -1084,7 +1099,8 @@ export const StraightHand = React.memo(function StraightHand({
           : { shift: () => place.shift, lift: () => (selected() ? -liftH : 0), tilt: () => (selected() ? tilt : 0) }
       );
       const now = () => {
-        const at = { tx: drawn.x - place.restX, ty: drawn.y - place.restY, rot: drawn.rot, scale: 1 };
+        const { from, k } = d ? { from: d.carry.refan.from.get(), k: d.carry.refan.k.get() } : AT_HOME;
+        const at = { tx: drawn.x - place.restX + from.dx * k, ty: drawn.y - place.restY + from.dy * k, rot: drawn.rot, scale: 1 + (from.s - 1) * k };
         const pose = d
           ? carriedPose(at, d.homeAt.get(), { by: d.carry.by.get(), hold: d.carry.hold.get(), lean: d.carry.lean.get(), land: d.carry.land.get() })
           : at;

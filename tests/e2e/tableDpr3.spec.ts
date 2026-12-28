@@ -42,7 +42,7 @@ const RUN_LENGTH = 14;
 
 const drawnSharp = (page: Page) =>
   page.evaluate(() =>
-    ([["table-picture", "/table/sharp/"], ["seat-back", "/cards/large/"], ["card-box", "/cards/faces/"]] as const).every(([of, from]) => {
+    ([["table-picture", "/table/sharp/"], ["seat-back", "/cards/mid/"], ["card-box", "/cards/faces/"]] as const).every(([of, from]) => {
       const drawn = [...document.querySelectorAll<HTMLElement>(`[data-testid="${of}"]`)];
       return drawn.length > 0 && drawn.every((el) => (el.querySelector("img")?.src ?? getComputedStyle(el).backgroundImage).includes(from));
     })

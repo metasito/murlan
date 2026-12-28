@@ -35,7 +35,7 @@ const PLUMESIGN = {
   asset: "plumesign-windows-x86_64.exe",
   sha256: "a5647307591050755e53573ae0808ad5b6f7d8d47b9d76f4e6461ceb4bec0d08",
 };
-const ANISETTE_SERVERS = ["https://new.ani.sidestore.io", "https://ani.sidestore.io", "https://ani3.stikstore.app"];
+const ANISETTE_SERVERS = ["https://ani.iloader.app", "https://new.ani.sidestore.io", "https://ani.sidestore.io", "https://ani3.stikstore.app"];
 const RESIGN_AFTER_MS = 6 * 24 * 60 * 60 * 1000;
 const SERVER_PORT = PLAY_PORT;
 const USBMUXD_PORT = 27015;
@@ -310,25 +310,46 @@ async function login(plumesign) {
 }
 
 export function isAnisetteError(error) {
-  return /anisette|provisioning socket|unknown variant .Busy|Plist error.*html|HTTP.*50[23].*(gsa\.apple|grandslam)/i.test(error ?? "");
+  return /anisette|provisioning socket|unknown variant .Busy|Plist error.*html|HTTP.*50[23].*(gsa\.apple|grandslam)|environment mismatch/i.test(error ?? "");
 }
 
-/** Switch anisette server + clear cached identity (stale identity is what Apple rejects). */
-function rotateAnisette(plumesign, index) {
-  const server = ANISETTE_SERVERS[index % ANISETTE_SERVERS.length];
-  console.log(`• Signing server trouble; switching anisette to ${server} and clearing cached identity…`);
+/** The signing server is slow or down, which says nothing against the saved identity: clearing it here costs a new sign-in. */
+export function isServerDown(error) {
+  return isAnisetteError(error) && /timed out|deadline|tcp connect|error sending request|HTTP.*50\d/i.test(error ?? "");
+}
+
+/** The first server in `servers` that answers, those in `tried` left out; null when none does. */
+export async function answeringServer(servers, tried, fetchFn = fetch) {
+  const left = servers.filter((server) => !tried.includes(server));
+  const up = await Promise.all(left.map((server) =>
+    fetchFn(`${server}/v3/client_info`, { signal: AbortSignal.timeout(20_000) }).then((r) => r.ok, () => false)));
+  return left[up.indexOf(true)] ?? null;
+}
+
+/** Moves to a server not in `tried` and clears the identity the last one made, which Apple rejects from another. */
+async function rotateAnisette(plumesign, tried) {
+  const server = await answeringServer(ANISETTE_SERVERS, tried);
+  if (!server) fail("No signing server answers right now. They are public and free, and often back within the hour: run the same command again later. Nothing on the iPhone changed.");
+  tried.push(server);
+  console.log(`• Signing through ${server}, with a fresh identity…`);
   const r = spawnSync(plumesign, ["anisette", "server", "--set", server], { encoding: "utf8", env: { ...process.env, PLUME_ANISETTE_URL: undefined } });
   if (r.status !== 0) console.log(`  (anisette server set failed: ${r.stderr || r.stdout || r.status})`);
   const dir = path.join(process.env.APPDATA ?? "", "PlumeImpactor");
   for (const name of ["anisette", "state.plist"]) rmSync(path.join(dir, name), { recursive: true, force: true });
 }
 
+const SIGN_INS_MAX = 2;
+let signIns = 0;
+
 async function loginWithFallback(plumesign) {
-  for (let attempt = 0; ; attempt++) {
+  const failed = () => fail("Apple ID sign-in failed (log above). Wait 10 min between attempts; repeated logins can lock the Apple ID.");
+  const tried = [];
+  for (;;) {
+    if (signIns++ >= SIGN_INS_MAX) failed();
+    await rotateAnisette(plumesign, tried);
     const r = await login(plumesign);
     if (r.ok) return;
-    if (!isAnisetteError(r.error) || attempt >= 1) fail("Apple ID sign-in failed (log above). Wait 10 min between attempts; repeated logins can lock the Apple ID.");
-    rotateAnisette(plumesign, attempt);
+    if (!isAnisetteError(r.error)) failed();
     await new Promise((res) => setTimeout(res, 5000));
   }
 }
@@ -360,8 +381,15 @@ async function install(home, plumesign, build, forceLogin) {
   if (forceLogin || !existsSync(accounts)) await loginWithFallback(plumesign);
   console.log("• Signing and installing on the iPhone…");
   let result = await sign(plumesign, build.ipa);
-  for (let attempt = 0; !result.ok && isAnisetteError(result.error) && attempt < ANISETTE_SERVERS.length; attempt++) {
-    rotateAnisette(plumesign, attempt);
+  for (let wait = 0; !result.ok && isServerDown(result.error) && wait < 3; wait++) {
+    console.log("• The signing server is slow; your sign-in is kept. Trying again in 30 seconds…");
+    await new Promise((res) => setTimeout(res, 30_000));
+    result = await sign(plumesign, build.ipa);
+  }
+  if (!result.ok && isServerDown(result.error)) fail("The signing server is still slow. Your sign-in is kept: run the same command later, or add --login to sign in again through another server.");
+  const tried = [];
+  while (!result.ok && isAnisetteError(result.error) && tried.length < ANISETTE_SERVERS.length) {
+    await rotateAnisette(plumesign, tried);
     await new Promise((res) => setTimeout(res, 5000));
     result = await sign(plumesign, build.ipa);
   }
