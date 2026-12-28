@@ -144,6 +144,20 @@ describe('the end of a round, offline', () => {
     await view.unmount();
   });
 
+  it('a landing reported after its onset, by an app that was suspended, deals at once, and not under the menu', async () => {
+    const view = await mount();
+    const landedAt = performance.now();
+    await act(async () => void jest.advanceTimersByTime(HELD_UNTIL + LONG_AFTER));
+    await act(async () => mockTable.props.onMenuOpen?.(true));
+    await act(async () => mockTable.props.onRoundLanded?.(landedAt));
+    await act(async () => void jest.advanceTimersByTime(LONG_AFTER));
+    expect(deals()).toBe(0);
+    await act(async () => mockTable.props.onMenuOpen?.(false));
+    await act(async () => void jest.advanceTimersByTime(1));
+    expect(deals()).toBe(1);
+    await view.unmount();
+  });
+
   it.each([
     ['the menu', () => mockTable.props.onMenuOpen?.(true)],
     ['the question whether to leave', () => mockTable.props.onQuit?.()],

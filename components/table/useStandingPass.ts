@@ -8,7 +8,7 @@ import type { ViewedGameState } from "@/shared/protocol";
 import { useCountdown } from "./countdown";
 import type { SelectionStore } from "./selection";
 
-/** A second tap this soon after a pass belongs to the pass: it must not make it stand. */
+/** A second tap this soon after a pass belongs to the pass: it must not make it stand. A one-off off the scale: how fast a finger taps twice, which nothing drawn, read or held lasts. */
 const SAME_PRESS_MS = 400;
 
 /** The viewer's pass for the rest of the trick: `press` arms and lifts it, and each turn it meets is passed once, a beat after it came. */
@@ -19,8 +19,8 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
   /** The table that keeps the clock is holding it, and the pass waits with it. */
   held: boolean;
   selection: SelectionStore;
-  onPass: (turn?: LastMove) => void;
-}): { armed: boolean; offered: boolean; press: () => boolean; onHandTouch: () => false } {
+  onPass: (turn?: LastMove) => void | boolean | Promise<boolean>;
+}): { armed: boolean; offered: boolean; press: () => boolean; onHandTouch: () => false; onCardHeld: (() => void) | undefined } {
   const [stood, setStanding] = useState<StandingPass | null>(null);
   const standing = standingAfter(stood, table, seat);
   if (standing !== stood) setStanding(standing);
@@ -40,7 +40,13 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
     resetKey: turnOf(table),
     running: armed && onMove,
     held,
-    onExpire: () => onPass(table.lastMove),
+    // The window ends once a turn, so a pass that was not taken gives the turn back rather than leave it uncalled.
+    onExpire: () => {
+      const { seq } = table.lastMove;
+      void Promise.resolve(onPass(table.lastMove)).then((taken) => {
+        if (taken === false) setStanding((now) => (now?.seq === seq ? null : now));
+      });
+    },
   });
 
   const pressedAt = useRef(-Infinity);
@@ -63,6 +69,9 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
     if (armed && onMove) setStanding(null);
     return false as const;
   };
+  const lift = useCallback(() => setStanding(null), []);
+  /** The same for a touch that came before the turn: there only while a card out of the hand would lift the pass. */
+  const onCardHeld = armed && onMove ? lift : undefined;
 
-  return { armed, offered, press, onHandTouch };
+  return { armed, offered, press, onHandTouch, onCardHeld };
 }

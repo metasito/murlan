@@ -277,8 +277,8 @@ export interface GameTableProps {
 
   /** Only ever called with a selection that is a legal play. */
   onPlay: (cardIds: string[]) => void;
-  /** `turn` is the move the pass answers, where it was not pressed for on the spot: one the table has gone past passes nobody. */
-  onPass: (turn?: LastMove) => void;
+  /** `turn` is the move the pass answers, where it was not pressed for on the spot: one the table has gone past passes nobody. False is a pass that was not taken. */
+  onPass: (turn?: LastMove) => void | boolean | Promise<boolean>;
   onQuit: () => void;
   onExchangeGive: (cardId: string) => void;
   /** The exchange's choice opens: the received card has landed and been read. The offline bot winner gives on it. */
@@ -740,6 +740,7 @@ export function GameTable({
     const mover = players[moverSeat];
     return {
       isMyTurn: turnShown,
+      turnAnswered: turnShown && !turnCalls,
       currentTurnName: players[gameState.currentTurnIndex]?.name ?? "",
       myCardCount: sortedHand.length,
       lastPlay,
@@ -763,6 +764,7 @@ export function GameTable({
     viewerSeat,
     sortedHand.length,
     turnShown,
+    turnCalls,
     deal.dealing,
     spectating,
     exchange,
@@ -1592,6 +1594,7 @@ export function GameTable({
                     onRefused: refuseGive,
                   }}
                   drop={linkLost ? undefined : { facts: giocaFacts, onPlay, onRefuse: showRefusal, rejectPlay, armed: dropArmed }}
+                  onCardHeld={passStands.onCardHeld}
                 />
               )}
               </A11yVeil>

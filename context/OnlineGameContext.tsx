@@ -212,8 +212,8 @@ interface OnlineGameContextValue {
    */
   voteToEndMatch: (wants: boolean) => void;
   playCards: (cardIds: string[]) => void;
-  /** `expected` is the move it answers: a table gone past it since is sent nothing. */
-  pass: (expected?: LastMove) => void;
+  /** Whether the server took it. `expected` is the move it answers: a table gone past it since is sent nothing. */
+  pass: (expected?: LastMove) => Promise<boolean>;
   giveExchangeCard: (cardId: string) => void;
   acknowledgeExchange: () => void;
   sendReaction: (emoji: Reaction) => void;
@@ -1194,9 +1194,12 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
     if (state) void deliver("game:play", { cardIds, turn: state.turn }).then(catchUpIfStale);
   }, [deliver, catchUpIfStale]);
 
-  const pass = useCallback((expected?: LastMove) => {
+  const pass = useCallback(async (expected?: LastMove) => {
     const state = gameStateRef.current;
-    if (state && !(expected && moveSince(expected, state.lastMove))) void deliver("game:pass", { turn: state.turn }).then(catchUpIfStale);
+    if (!state || (expected && moveSince(expected, state.lastMove))) return false;
+    const outcome = await deliver("game:pass", { turn: state.turn });
+    catchUpIfStale(outcome);
+    return outcome.ok;
   }, [deliver, catchUpIfStale]);
 
   const giveExchangeCard = useCallback((cardId: string) => {

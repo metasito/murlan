@@ -233,7 +233,7 @@ a bomb can spend — this is the numeric floor for that finding, not a case stud
   this document by having no channel active except position.
 - A pass that stands until the trick ends keeps the key down and red with one line under its
   word. Nothing on it moves while it stands, and the turns it answers are not called: no sound, no
-  words on the cloth, no hand coming up.
+  words on the cloth or to a screen reader, no hand coming up.
 
 ## Turn hand-off
 
