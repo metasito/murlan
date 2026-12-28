@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
@@ -74,16 +74,6 @@ export function ExchangeSlab({ says, figures, places, ask, scale: u, pulse, veil
   return <PassSlab says={says} figures={figures} at={places.pass} scale={u} />;
 }
 
-/** Words that come on a slab already there: seen from their first frame, which is the card's at rest. */
-function Coming({ children }: { children: ReactNode }) {
-  const reduceMotion = usePrefersReducedMotion();
-  const seen = useOwnedValue(reduceMotion ? 1 : 0.3);
-  useEffect(() => {
-    seen.set(withTiming(1, { duration: Motion.duration.notice }));
-  }, [seen]);
-  return <Animated.View style={useAnimatedStyle(() => ({ opacity: seen.value }))}>{children}</Animated.View>;
-}
-
 /** A card on its way between the two at the slab's ends. */
 function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays, { kind: "pass" }>; figures: readonly Seated[]; at: Rect; scale: number }) {
   const reduceMotion = usePrefersReducedMotion();
@@ -112,11 +102,7 @@ function PassSlab({ says, figures, at, scale: u }: { says: Extract<ExchangeSays,
               ))}
             </View>
             <View style={[styles.foot, { height: (px.line + px.noteLine) * u }]}>
-              {says.said && (
-                <Coming>
-                  <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />
-                </Coming>
-              )}
+              {!closes && <SlabWords scale={u} sentence={says.sentence} sentenceID={says.sentenceID} note={says.note?.text ?? " "} noteID={says.note?.testID} />}
             </View>
           </Slab>
         </Animated.View>

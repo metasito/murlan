@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   arrivingCard,
   exchangeNotes,
+  exchangeSays,
   INACTIVE_EXCHANGE,
   JOKERS,
   NO_STAGES,
@@ -530,5 +531,24 @@ describe("a one-way exchange: the winner holds nothing to give back", () => {
 
   test("a two-way exchange never says it", () => {
     assert.equal(notes(WINNER, { stages: stages({ receive: "landed", ready: true }) }).pillNote, null);
+  });
+});
+
+describe("the slab a card is passed on", () => {
+  const says = (shown: typeof given, at: Partial<ExchangeStages>, hand: number | null) =>
+    exchangeSays({ shown, stages: stages(at), notes: { chip: null, pillNote: null, prompt: null }, seats: 3, across: (seat) => seat, hand, t });
+
+  test("has its sentence from the card's first frame, whoever gives and whoever looks on", () => {
+    for (const hand of [WINNER, LOSER, WATCHER, null]) {
+      const taken = says(receiving, { receive: "flying" }, hand);
+      const back = says(given, { receive: "landed", ready: true, give: "flying" }, hand);
+      assert.deepEqual([taken?.sentence, back?.sentence], ["exchange.lastGives", "exchange.firstAnswers"]);
+      assert.deepEqual([taken, back].map((s) => s?.kind === "pass" && s.closes), [false, false]);
+    }
+  });
+
+  test("stands from the choice itself, before the card has left, but not from one made while the first is still read", () => {
+    assert.equal(says(given, { receive: "landed", ready: true }, WINNER)?.kind, "pass");
+    assert.equal(says(given, { receive: "landed" }, WINNER), null);
   });
 });
