@@ -32,8 +32,8 @@ Total: **17.33 MB** across 451 files.
 | assets/images/table/sharp/table_mid_notte.webp | 136.7 KB |
 | assets/images/table/sharp/head_large_rosso.webp | 133.4 KB |
 | assets/images/table/sharp/wide_mid_rosso.webp | 129.2 KB |
-| assets/images/table/pieces.webp | 128.7 KB |
 | assets/images/table/sharp/wide_mid_blu.webp | 128.3 KB |
+| assets/images/table/pieces.webp | 127.3 KB |
 | assets/images/table/sharp/wide_mid_bordeaux.webp | 124.1 KB |
 | assets/images/table/sharp/head_large_blu.webp | 123.8 KB |
 | assets/images/table/sharp/head_large_bordeaux.webp | 121.4 KB |
@@ -387,7 +387,6 @@ Total: **17.33 MB** across 451 files.
 | assets/images/table/signs/diamonds_hand.webp | 5.0 KB |
 | assets/sounds/round_neutral.mp3 | 4.9 KB |
 | assets/images/cards/faces/7_of_diamonds_blue.webp | 4.9 KB |
-| assets/images/table/dust.webp | 4.8 KB |
 | assets/images/cards/faces/4_of_clubs_green.webp | 4.8 KB |
 | assets/images/cards/faces/4_of_clubs.webp | 4.7 KB |
 | assets/sounds/combo.mp3 | 4.6 KB |
@@ -404,6 +403,7 @@ Total: **17.33 MB** across 451 files.
 | assets/images/cards/faces/3_of_clubs.webp | 4.5 KB |
 | assets/images/cards/faces/4_of_hearts.webp | 4.4 KB |
 | assets/images/table/rim_into.webp | 4.4 KB |
+| assets/images/table/dust.webp | 4.4 KB |
 | assets/images/cards/back_oro@3x.webp | 4.4 KB |
 | assets/images/cards/mid/back_oro.webp | 4.4 KB |
 | assets/images/cards/back_rubino@3x.webp | 4.3 KB |
