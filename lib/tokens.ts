@@ -720,8 +720,8 @@ export const Motion = {
   mark: { enter: 100, exit: 100 },
   /** The beaten play knocked aside by the one that beats it, and the one before it gone from under them; at once under reduced motion. */
   beaten: 220,
-  /** What a landing sets off (components/impact.ts): the carved suit's light at a deal, a royal straight's suit, and a grand play's word from its lead to its end. */
-  landing: { royal: 1000, word: { lead: 60, in: 60, stamp: 200, out: 170, end: 1130 } },
+  /** What a landing sets off (components/impact.ts): the carved suit's light at a deal, a royal straight's suit, and a grand play's word. */
+  landing: { royal: 1000, word: { in: 60, stamp: 200, out: 170, end: 1070 } },
   /** The turn's light on its way to the next seat, with the ring and the bar; at once under reduced motion. */
   turnLight: 280,
   /** The seat's light spreading as its player comes down to one card, once. */

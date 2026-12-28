@@ -322,7 +322,7 @@ function PlayCard({ card, i, spec, still, elapsed, box, flying, catching, cardSc
 }) {
   const from = spec.from[i];
   const to = spec.to[i];
-  const landsAt = cardLandsMs(spec.contact, i, spec.n, spec.catchUp, spec.native);
+  const landsAt = cardLandsMs(spec.contact, i, spec.n, spec.catchUp, spec.native, spec.height);
   const table = useCardTable();
   const slotX = box.left + box.width / 2 - to.x;
   const slotY = box.top + box.height / 2 - to.y;

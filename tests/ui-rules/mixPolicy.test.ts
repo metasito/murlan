@@ -81,15 +81,21 @@ describe("every moment maps", () => {
     }
   });
 
-  test("a bomb from any seat is a sting, rigid on impact, heavy at 194 ms, light at 354 ms", () => {
+  test("a bomb from any seat is a sting, heavy on impact, then medium at 194 ms and light at 354 ms", () => {
     for (const mine of [true, false]) {
       assert.deepEqual(cueFor(land(4, true, mine)), { sound: "bomb", bus: "sting", haptics: [] });
       assert.deepEqual(landingPulsesFor({ cards: 4, bomb: true, mine }), [
-        { strength: "rigid", offsetMs: 0 },
-        { strength: "heavy", offsetMs: 194 },
+        { strength: "heavy", offsetMs: 0 },
+        { strength: "medium", offsetMs: 194 },
         { strength: "light", offsetMs: 354 },
       ]);
     }
+  });
+
+  test("a royal straight is felt as its own tune goes, not as a bomb", () => {
+    const royal = { ...land(5, true, false), grade: { height: 1, run: 1, cards: 5, suit: "hearts" } } as Extract<Moment, { kind: "landing" }>;
+    assert.equal(cueFor(royal).sound, "royal");
+    assert.deepEqual(landingPulsesFor(royal), LANDING_PULSES.royal);
   });
 
   test("a hand emptied mid-round has its own sound from any seat, and its own two pulses in the viewer's", () => {

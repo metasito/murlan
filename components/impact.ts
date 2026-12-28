@@ -133,11 +133,11 @@ export function litBy<Side>(l: { tier: ImpactTier; from: Side; crowned: Side | n
 interface TableShake { x: number; y: number; rot: number; scale: number }
 
 /**
- * When the table is struck, and how hard: once at contact, and by a bomb with each of its pulses, the boom's the hardest,
+ * When the table is struck, and how hard: once at contact, and by a bomb with each of its pulses, the first, its boom's, the hardest,
  * so what is seen, heard and felt is one blow.
  */
 const ONE_STRIKE = [{ at: 0, share: 1 }];
-const STRIKE_SHARE = { rigid: 0.5, heavy: 1, light: 0.4, medium: 1 };
+const STRIKE_SHARE = { rigid: 1, heavy: 1, medium: 0.5, light: 0.4 };
 const BOMB_STRIKES = LANDING_PULSES.bomb.map((p) => ({ at: p.offsetMs, share: STRIKE_SHARE[p.strength] }));
 
 function strikesOf(tier: ImpactTier): readonly { at: number; share: number }[] {
@@ -213,9 +213,9 @@ const LEAN = { rest: -2.2, falls: -5, springs: 3, grows: 0.09 };
 /** A grand play's word `elapsedMs` after its landing: stamped down onto the cloth, where it springs a moment and lies a little aslant, held, and gone. `still` leaves only the fades. */
 export function playWordPose(elapsedMs: number, still: boolean): { opacity: number; scale: number; turn: number } {
   "worklet";
-  const t = elapsedMs - WORD.lead;
-  if (t <= 0 || elapsedMs >= WORD.end) return { opacity: 0, scale: 1, turn: LEAN.rest };
-  const opacity = Math.min(1, t / WORD.in, (WORD.end - elapsedMs) / WORD.out);
+  const t = elapsedMs;
+  if (t <= 0 || t >= WORD.end) return { opacity: 0, scale: 1, turn: LEAN.rest };
+  const opacity = Math.min(1, t / WORD.in, (WORD.end - t) / WORD.out);
   if (still) return { opacity, scale: 1, turn: LEAN.rest };
   if (t < WORD.stamp) return { opacity, scale: 1.4 - 0.4 * Math.pow(t / WORD.stamp, 2), turn: LEAN.rest + LEAN.falls * (1 - t / WORD.stamp) };
   const rung = (t - WORD.stamp) / 1000;

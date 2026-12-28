@@ -212,7 +212,7 @@ function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn
   return out;
 }
 
-/** A bomb's suit pieces, thrown up and out from under it; half as many again off a bomb on a bomb. */
+/** A bomb's suit pieces, thrown up and out from its edge, where the first frame already shows them; half as many again off a bomb on a bomb. */
 function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
   const R = (a: number, b: number) => a + rng() * (b - a);
@@ -224,7 +224,7 @@ function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
     const near = i % BombFx.nearEvery === 0;
     const size = near ? BombFx.nearSizes : BombFx.pieceSizes;
     const v = R(300, 560) * k;
-    out.push({ x: l.x + Math.cos(a) * l.w * 0.45, y: l.y + Math.sin(a) * l.h * 0.45, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 90 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 10), life: R(...BombFx.pieceLifeSec), size: R(size[0], size[1]) * k, gold: i % 3 === 2, shape: SUITS[i % SUITS.length] });
+    out.push({ x: l.x + Math.cos(a) * l.w * 0.52, y: l.y + Math.sin(a) * l.h * 0.52, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 90 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 10), life: R(...BombFx.pieceLifeSec), size: R(size[0], size[1]) * k, gold: i % 3 === 2, shape: SUITS[i % SUITS.length] });
   }
   return out;
 }

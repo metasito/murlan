@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **14.79 MB** across 394 files.
+Total: **14.78 MB** across 394 files.
 
 | File | Size |
 |---|---|
@@ -168,7 +168,6 @@ Total: **14.79 MB** across 394 files.
 | assets/images/table/large/person_nightcap.webp | 17.8 KB |
 | assets/images/table/large/person_topper.webp | 17.5 KB |
 | assets/images/table/large/lit_bot_horns_left.webp | 17.5 KB |
-| assets/sounds/bomb.mp3 | 17.4 KB |
 | assets/images/table/large/bust_left.webp | 17.4 KB |
 | assets/images/room/bot_crown.webp | 17.4 KB |
 | assets/images/cards/large/back_rubino.webp | 17.3 KB |
@@ -191,6 +190,7 @@ Total: **14.79 MB** across 394 files.
 | assets/images/room/person_nightcap.webp | 15.4 KB |
 | assets/images/table/large/lit_bot_topper_left.webp | 15.4 KB |
 | assets/images/room/bot_nightcap.webp | 15.4 KB |
+| assets/sounds/bomb.mp3 | 15.3 KB |
 | assets/sounds/match_lost.mp3 | 15.3 KB |
 | assets/images/home/object_bots_head.webp | 15.2 KB |
 | assets/images/table/large/lit_person_cone_right.webp | 15.1 KB |

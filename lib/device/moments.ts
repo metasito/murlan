@@ -24,7 +24,7 @@ export type Moment =
   | { kind: "count"; ms: number; points: number }
   | { [K in Plain]: { kind: K } }[Plain];
 export type MomentKind = Moment["kind"];
-export type LandingKind = "play" | "combo" | "goingOut" | "bomb";
+export type LandingKind = "play" | "combo" | "goingOut" | "bomb" | "royal";
 
 export interface Landing {
   cards: number;
@@ -103,6 +103,11 @@ export const LANDING_PULSES: Record<LandingKind, readonly PulseStep[]> = {
     { strength: "light", offsetMs: 120 },
   ],
   bomb: [
+    { strength: "heavy", offsetMs: 0 },
+    { strength: "medium", offsetMs: 194 },
+    { strength: "light", offsetMs: 354 },
+  ],
+  royal: [
     { strength: "rigid", offsetMs: 0 },
     { strength: "heavy", offsetMs: 194 },
     { strength: "light", offsetMs: 354 },
@@ -132,7 +137,7 @@ const sweepRate = (ms: number): number => Math.min(SWEEP.rates[1], Math.max(SWEE
 export const isCombo = (cards: number): boolean => cards > 1;
 
 function landingKind(m: Landing): LandingKind {
-  return m.bomb ? "bomb" : m.goingOut && !m.closesRound ? "goingOut" : isCombo(m.cards) ? "combo" : "play";
+  return m.bomb ? (m.grade?.suit ? "royal" : "bomb") : m.goingOut && !m.closesRound ? "goingOut" : isCombo(m.cards) ? "combo" : "play";
 }
 
 const comboGain = (cards: number): number =>
@@ -161,7 +166,7 @@ export function landingPulsesFor(m: Landing & { closesMatch?: boolean }): readon
   if (m.closesMatch || !(m.bomb || m.mine)) return [];
   const kind = landingKind(m);
   const pulses = LANDING_PULSES[kind];
-  return kind === "bomb" || (m.grade?.height ?? 0) < FELT_FROM ? pulses : pulses.map((p, i) => (i === 0 ? { ...p, strength: HARDER[p.strength] } : p));
+  return m.bomb || (m.grade?.height ?? 0) < FELT_FROM ? pulses : pulses.map((p, i) => (i === 0 ? { ...p, strength: HARDER[p.strength] } : p));
 }
 
 const tap = (t: TapHaptic): Haptic[] => [{ tap: t, atMs: 0 }];
@@ -193,7 +198,7 @@ export const MOMENTS = {
     priority: 70,
     cue: (m) => {
       const kind = landingKind(m);
-      if (kind === "bomb") return { sound: m.grade?.suit ? "royal" : "bomb", bus: "sting", haptics: [] };
+      if (kind === "bomb" || kind === "royal") return { sound: kind, bus: "sting", haptics: [] };
       const hit = { ...sfx(kind), ...climb(m) };
       if (kind === "goingOut") return { ...hit, under: "goingOutCard" };
       if (m.grade?.run) return { ...hit, ...runCue(m.cards) };

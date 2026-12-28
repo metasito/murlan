@@ -168,7 +168,7 @@ function integratedLoudness(pcm: Float32Array, fs: number): number {
  * carries its own level: the engine plays most of them at unity.
  */
 const EXPECTED: Record<string, { seconds: number; lufs: number }> = {
-  "bomb.mp3": { seconds: 1.432, lufs: -19.6 },
+  "bomb.mp3": { seconds: 1.240, lufs: -19.6 },
   "clock_running_out.mp3": { seconds: 2.640, lufs: -24.9 },
   "climb.mp3": { seconds: 0.300, lufs: -22.9 },
   "run.mp3": { seconds: 0.579, lufs: -22.0 },
@@ -241,7 +241,7 @@ function lowEnd(pcm: Float32Array, sampleRate: number): number[] {
   return rms;
 }
 
-/** Where the low end comes in to stay: the slam's four cards have none that lasts 50 ms. */
+/** Where the low end comes in to stay: cards alone have none that lasts 50 ms. */
 function boomStart(pcm: Float32Array, sampleRate: number): number {
   const rms = lowEnd(pcm, sampleRate);
   const floor = Math.max(...rms) / 5;
@@ -316,12 +316,11 @@ describe("sound assets", () => {
     }
   });
 
-  test("the bomb's heavy pulse falls on its boom, as heard after the slam", async () => {
-    const { pcm, hit, sampleRate } = await readMp3("bomb.mp3");
-    const boom = boomStart(pcm, sampleRate);
-    const heavy = LANDING_PULSES.bomb.find((p) => p.strength === "heavy")!.offsetMs;
-    assert.ok(boom > 0.15, `no boom found after the slam: ${boom}`);
-    assert.ok(Math.abs(heavy - (boom - hit) * 1000) <= 15, `heavy at ${heavy} ms, the boom at ${((boom - hit) * 1000).toFixed(0)} ms after the slam`);
+  test("the bomb's boom is in the slam itself, on its heavy pulse", async () => {
+    const { pcm, sampleRate } = await readMp3("bomb.mp3");
+    const boom = boomStart(pcm, sampleRate) * 1000;
+    assert.equal(LANDING_PULSES.bomb.find((p) => p.strength === "heavy")!.offsetMs, 0);
+    assert.ok(boom >= 0 && boom <= 10, `the boom comes in at ${boom.toFixed(0)} ms`);
   });
 
   test("every effect is heard at once: none opens on silence", async () => {

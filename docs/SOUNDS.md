@@ -31,9 +31,9 @@ deserves it.
 | `climb` | One card of a straight on its way up | a plucked A4; the engine moves it along D minor pentatonic |
 | `run` | A straight of five to eleven lands | three slaps and the plucked D minor chord the climb arrives on |
 | `run_long` | A straight of twelve or more | the same, wider, with the muted trumpet up to D5 |
-| `royal` | A royal straight | the music's motif in little, its leap on the bomb's heavy pulse |
+| `royal` | A royal straight | the music's motif in little, its leap on its own heavy pulse |
 | `pass`, `_2` | Pass | two knuckles: cajon and a small drum |
-| `bomb` | Bomb | four slaps, then a mallet drum, a bass drum and a falling thump, bells out of it |
+| `bomb` | Bomb | four cards in one slap, a mallet drum, a bass drum and a falling thump in it, a softer second blow, bells out of it |
 | `deal` | The deal | eighteen cards leaving 42 ms apart and landing 260 ms later |
 | `exchange` | Card exchange | two cards over the cloth |
 | `turn` | Your turn | A4 to C5, marimba and vibraphone |
