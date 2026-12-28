@@ -1,7 +1,9 @@
-"""cloth.py <piece> <light> <out>: the table seen from above, once for all cloths, for finish.py: every cloth and floor in one
-grey, whose light finish.py gives each cloth's own colour. <light>: `ground` the soft light it always stands in; `left`, `top`
-and `hand` one lamp alone, at that seat (the right one is the left's mirrored); `mask` cloth, floor and metal in red, green and
-blue. <out>/<piece>_<light>.npy is linear light. Measures are the picture's own units, 1000 by 880.
+"""cloth.py <piece> <light> <out> [suit] [sunk]: the table seen from above, once for all cloths, for finish.py: every cloth and
+floor in one grey, whose light finish.py gives each cloth's own colour. <light>: `ground` the soft light it always stands in;
+`left`, `top` and `hand` one lamp alone, at that seat (the right one is the left's mirrored); `mask` cloth, floor and metal in
+red, green and blue. <out>/<piece>_<light>.npy is linear light. [suit] is carved into the cloth, a spade if not said, and `none`
+leaves it plain; [sunk] is how deep, in the scene's own units (`SUNK`), 50 of the picture's to one. Every other measure is in
+the picture's, 1000 by 880.
 
     for p in table head; do for l in ground mask; do python cloth.py $p $l /tmp/tables; done; done
     for l in mask ground left top hand; do python cloth.py light $l /tmp/tables; done
@@ -11,11 +13,13 @@ import math
 import os
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "cards"))
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from shapely import affinity
 from shapely.geometry import Polygon
+from studio import SUITS
 
 GREY = "#BCBCBC"
 # Pixels to a unit, the piece of the picture, and the samples its ground light takes; a lamp's shade is softer and takes four times as many.
@@ -32,6 +36,9 @@ W, H = 1000, 880
 TOP = -60
 UNIT = 50
 HEAD, FOOT = -2.54, 22
+#: How high the cloth's face lies, the way to the camera being down, and how far under it the carved suit's.
+FACE, SUNK = -.05, .215
+SUIT_TALL = 3.9
 SPADE = [(-.6, -3.6, -4.6, -.6, -4.6, 1.6), (-4.6, 3.2, -3.4, 4, -2.4, 4), (-1.4, 4, -.7, 3.5, -.3, 2.8), (-.5, 3.9, -1.3, 4.6, -2.2, 5), (2.2, 5),
          (1.3, 4.6, .5, 3.9, .3, 2.8), (.7, 3.5, 1.4, 4, 2.4, 4), (3.4, 4, 4.6, 3.2, 4.6, 1.6), (4.6, -.6, .6, -3.6, 0, -4.9)]
 
@@ -129,6 +136,24 @@ def solid(poly, depth, bevel, m, y, step, res):
     link(o)
 
 
+def signed(suit):
+    """The table's sign in its place on the cloth."""
+    if suit == "none":
+        return Polygon()
+    p = outline((0, -4.9), SPADE) if suit == "spade" else SUITS[suit]
+    a, b, c, d = p.bounds
+    k = SUIT_TALL / (d - b)
+    p = affinity.scale(p, k, k, origin=((a + c) / 2, (b + d) / 2))
+    return affinity.translate(rounded(affinity.translate(p, -(a + c) / 2, -(b + d) / 2), .05), 0, (204 - 195) / UNIT)
+
+
+def carved(suit, sunk, top):
+    """The cloth, with `suit` let into it."""
+    solid(table(-.20).difference(suit), .5, .045, top, FACE + .25, .04, 8)
+    if not suit.is_empty:
+        solid(suit.buffer(.05), .3, .0, top, FACE + sunk + .15, .04, 2)
+
+
 def lamp(at, to, size, power, colour="#FFFFFF", deep=None):
     light = bpy.data.lights.new("l", "AREA")
     light.energy, light.color, light.shape, light.size, light.size_y = power, linear(colour)[:3], "RECTANGLE", size, deep or size
@@ -139,7 +164,7 @@ def lamp(at, to, size, power, colour="#FFFFFF", deep=None):
     bpy.context.scene.collection.objects.link(o)
 
 
-def render(piece, light, out):
+def render(piece, light, out, suit="spade", sunk=SUNK):
     px, (x0, y0, x1, y1), samples = PIECES[piece]
     mask, lit = light == "mask", light in LAMPS
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -171,16 +196,9 @@ def render(piece, light, out):
         steel, lip = material("rim", "#46464B", .22, 1, .4), material("lip", "#A9A9AF", .18, 1)
     bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 2.2, 0), rotation=(math.pi / 2, 0, 0))
     bpy.context.object.data.materials.append(floor)
-    suit = outline((0, -4.9), SPADE)
-    a, b, c, d = suit.bounds
-    k = 3.9 / (d - b)
-    suit = affinity.scale(suit, k, k, origin=((a + c) / 2, (b + d) / 2))
-    suit = affinity.translate(rounded(affinity.translate(suit, -(a + c) / 2, -(b + d) / 2), .05), 0, (204 - 195) / UNIT)
     solid(table(0).difference(table(-.27)), 1.1, .11, steel, -.10, .05, 8)
     solid(table(-.25).difference(table(-.30)), .4, .015, lip, -.02, .05, 4)
-    solid(table(-.20).difference(suit), .5, .045, top, .20, .04, 8)
-    solid(suit.buffer(.05), .3, .0, top, .315, .04, 2)
-    solid(suit.difference(suit.buffer(-.045)), .1, .012, top, .262, .03, 3)
+    carved(signed(suit), float(sunk), top)
     if light == "ground":
         lamp((-1.5, -14, 6), (0, 0, 0), 12, 620)
         lamp((0, -9, 3), (0, 0, .3), 3.2, 90)
@@ -200,4 +218,4 @@ def render(piece, light, out):
 
 
 if __name__ == "__main__":
-    render(*sys.argv[1:4])
+    render(*sys.argv[1:6])
