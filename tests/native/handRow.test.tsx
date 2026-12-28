@@ -218,12 +218,21 @@ describe('a hand growing into its turn', () => {
     return { lamp, passes, small, end, goes: () => rerender(shown(false)) };
   };
 
+  const picture = () => {
+    let at = light()!;
+    while (at.children.length) at = at.children[0] as typeof at;
+    return getAnimatedStyle(at) as { opacity: number; transform: { translateX?: number }[] };
+  };
   /** How far off the hand's middle the light is, to the right. */
-  const aside = () => {
-    let picture = light()!;
-    while (picture.children.length) picture = picture.children[0] as typeof picture;
-    const { transform } = getAnimatedStyle(picture) as { transform: { translateX?: number }[] };
-    return transform.find((t) => t.translateX !== undefined)!.translateX!;
+  const aside = () => picture().transform.find((t) => t.translateX !== undefined)!.translateX!;
+  /** Put out, it goes within the hand's own short time, and not at once. */
+  const fadesOut = async () => {
+    const { opacity } = picture();
+    await pass(Motion.handResize / 2);
+    expect(picture().opacity).toBeGreaterThan(0);
+    expect(picture().opacity).toBeLessThan(opacity);
+    await pass(Motion.handResize / 2 + 32);
+    expect(light()).toBeNull();
   };
 
   it.each([
@@ -247,7 +256,7 @@ describe('a hand growing into its turn', () => {
     await pass(Motion.handRise);
     expect(aside()).toBeCloseTo(0, 5);
     await touch(screen.getByTestId('hand-row'));
-    expect(light()).toBeNull();
+    await fadesOut();
     await end();
   });
 
@@ -260,7 +269,7 @@ describe('a hand growing into its turn', () => {
     await pass(100);
     expect(light()).not.toBeNull();
     await touch(screen.getByTestId('hand-row'));
-    expect(light()).toBeNull();
+    await fadesOut();
     await act(async () => lamp.set(1));
     await pass(32);
     await pass(Motion.handResize + 32);
@@ -279,7 +288,7 @@ describe('a hand growing into its turn', () => {
     const { end } = await turnComes('off', false, store);
     expect(light()).not.toBeNull();
     await act(async () => store.set({ ...store.get(), ids: ['4_spades'] }));
-    expect(light()).toBeNull();
+    await fadesOut();
     await end();
   });
 
@@ -301,7 +310,7 @@ describe('a hand growing into its turn', () => {
     await pass(200);
     expect(light()).not.toBeNull();
     await fireEvent(movable()[0], 'accessibilityAction', { nativeEvent: { actionName: 'moveCardRight' } });
-    expect(light()).toBeNull();
+    await fadesOut();
     await pass(Motion.handResize + 32);
     expect(grown()).toBe(true);
     await end();
