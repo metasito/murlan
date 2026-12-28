@@ -38,7 +38,7 @@ const state = (over: Partial<GameState>): GameState => ({
   ...over,
 });
 
-const tableOf = (gameState: GameState, onPass: (turn?: LastMove) => void, over: { passHeld?: boolean; ownLink?: OwnLink } = {}) => (
+const tableOf = (gameState: GameState, onPass: React.ComponentProps<typeof GameTable>['onPass'], over: { passHeld?: boolean; ownLink?: OwnLink } = {}) => (
     <SafeAreaProvider initialMetrics={METRICS}>
       <GameTable
         gameState={gameState}
@@ -66,7 +66,7 @@ describe('tapping PASSA when the viewer must lead', () => {
   });
 
   it('refuses with the reject haptic, sound and the lead hint, without passing', async () => {
-    const onPass = jest.fn();
+    const onPass = jest.fn<() => void>();
     const r = await mount(state({}), onPass);
 
     await act(async () => {
@@ -94,7 +94,7 @@ describe('tapping PASSA when the viewer must lead', () => {
   });
 
   it('stays inert off the viewer’s turn', async () => {
-    const onPass = jest.fn();
+    const onPass = jest.fn<() => void>();
     const r = await mount(state({ currentTurnIndex: 1 }), onPass);
 
     await act(async () => {
@@ -110,7 +110,7 @@ describe('tapping PASSA when the viewer must lead', () => {
   });
 
   it('still passes when passing is allowed', async () => {
-    const onPass = jest.fn();
+    const onPass = jest.fn<() => void>();
     const r = await mount(state({ lastPlayedCombination: single(card('K', 'hearts')), lastPlayedBy: 1 }), onPass);
 
     await act(async () => {
@@ -176,7 +176,7 @@ describe('a pass that stands until the trick ends', () => {
     ['a hand on the cards in its turn', () => act(async () => void fireEvent(screen.getByTestId('hand-slot', hidden), 'startShouldSetResponderCapture')), {}],
     ['the connection dropping', async () => {}, { ownLink: 'dropped' }],
   ])('is lifted by %s, and the turn is the viewer\u2019s own again', async (_, lift, over) => {
-    const onPass = jest.fn();
+    const onPass = jest.fn<() => void>();
     const r = await render(tableOf(THEIRS, onPass));
     await pressPassa();
     await r.rerender(tableOf(MINE, onPass));
@@ -195,7 +195,7 @@ describe('a pass that stands until the trick ends', () => {
   });
 
   it('waits while the table is held, with what was left of its beat', async () => {
-    const onPass = jest.fn();
+    const onPass = jest.fn<() => void>();
     const r = await render(tableOf(THEIRS, onPass));
     await pressPassa();
     await r.rerender(tableOf(MINE, onPass));
@@ -211,8 +211,20 @@ describe('a pass that stands until the trick ends', () => {
     await r.unmount();
   });
 
+  it('is lifted by the pass it made being refused, and the turn is called', async () => {
+    const r = await render(tableOf(THEIRS, async () => false));
+    await pressPassa();
+    await r.rerender(tableOf(MINE, async () => false));
+    await wait(STANDING_PASS_MS - 1);
+    expect(pressed()).toBe(true);
+    await wait(1);
+    expect(pressed()).toBeFalsy();
+    expect(screen.getByTestId('table-status', hidden).props.accessibilityLabel).toContain(t('gameTable.a11yYourTurn'));
+    await r.unmount();
+  });
+
   it('is not armed by the second tap of a pass made on the turn', async () => {
-    const onPass = jest.fn();
+    const onPass = jest.fn<() => void>();
     const r = await render(tableOf(MINE, onPass));
     await pressPassa();
     await r.rerender(tableOf(trick(2, { seq: 7, kind: 'pass', seat: 0, closedTrick: false }), onPass));

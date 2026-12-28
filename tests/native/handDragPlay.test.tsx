@@ -105,7 +105,7 @@ async function lift(c: Card, by: number, holdMs = 0) {
 }
 
 const onPlay = jest.fn((_: string[]) => {});
-const onPass = jest.fn();
+const onPass = jest.fn<() => void>();
 const table = (s: GameState) => (
   <SafeAreaProvider initialMetrics={METRICS}>
     <GameTable gameState={s} viewerSeat={0} spectating={false} onPlay={onPlay} onPass={onPass} onQuit={noop} onExchangeGive={noop} />

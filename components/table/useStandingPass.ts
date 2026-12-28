@@ -19,7 +19,7 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
   /** The table that keeps the clock is holding it, and the pass waits with it. */
   held: boolean;
   selection: SelectionStore;
-  onPass: (turn?: LastMove) => void;
+  onPass: (turn?: LastMove) => void | boolean | Promise<boolean>;
 }): { armed: boolean; offered: boolean; press: () => boolean; onHandTouch: () => false; onCardHeld: (() => void) | undefined } {
   const [stood, setStanding] = useState<StandingPass | null>(null);
   const standing = standingAfter(stood, table, seat);
@@ -40,7 +40,13 @@ export function useStandingPass({ table, seat, held, selection, onPass }: {
     resetKey: turnOf(table),
     running: armed && onMove,
     held,
-    onExpire: () => onPass(table.lastMove),
+    // The window ends once a turn, so a pass that was not taken gives the turn back rather than leave it uncalled.
+    onExpire: () => {
+      const { seq } = table.lastMove;
+      void Promise.resolve(onPass(table.lastMove)).then((taken) => {
+        if (taken === false) setStanding((now) => (now?.seq === seq ? null : now));
+      });
+    },
   });
 
   const pressedAt = useRef(-Infinity);

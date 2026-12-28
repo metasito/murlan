@@ -277,8 +277,8 @@ export interface GameTableProps {
 
   /** Only ever called with a selection that is a legal play. */
   onPlay: (cardIds: string[]) => void;
-  /** `turn` is the move the pass answers, where it was not pressed for on the spot: one the table has gone past passes nobody. */
-  onPass: (turn?: LastMove) => void;
+  /** `turn` is the move the pass answers, where it was not pressed for on the spot: one the table has gone past passes nobody. False is a pass that was not taken. */
+  onPass: (turn?: LastMove) => void | boolean | Promise<boolean>;
   onQuit: () => void;
   onExchangeGive: (cardId: string) => void;
   /** The exchange's choice opens: the received card has landed and been read. The offline bot winner gives on it. */
