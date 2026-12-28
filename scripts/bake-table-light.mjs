@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FeltGradients, over, RoyalFx } from "../lib/tokens.ts";
+import { FeltGradients, over, RoyalFx, TableLook } from "../lib/tokens.ts";
 import { suitMarksPath } from "../components/cardFaceModel.ts";
 import { CLOTH_COPIES, GROOVE_PIXELS, SUIT_GLOW, TABLE_ART } from "../components/table/clothRect.ts";
 import { LOW_LAMP } from "../components/table/lampLight.ts";
@@ -17,7 +17,7 @@ const skiaRequire = createRequire(createRequire(import.meta.url).resolve("@shopi
 const CK = await skiaRequire("canvaskit-wasm/bin/full/canvaskit.js")({ locateFile: (f) => skiaRequire.resolve(`canvaskit-wasm/bin/full/${f}`) });
 
 /** The suit as a swell of light in the cloth, at its own size with `SUIT_GLOW` round it for the light to run out in. */
-const SUIT = { w: 185, h: 199, pixels: 3, tint: 0.5, strength: 0.7, soft: 6.5 };
+const SUIT = { w: 185, h: 199, pixels: 3, tint: 0.32, strength: 0.8, soft: 6.5 };
 
 /** A royal straight's suit laid into the cloth: lit along its foot, and under the shade of the cloth's edge at its head. */
 const INLAY = { lit: 0.16, deep: 0.45, edge: { wide: 9, soft: 3.5, strength: 0.55, down: 2.5 } };
@@ -61,7 +61,7 @@ const bakeSuit = (lit) =>
     const { tint, strength, soft } = SUIT;
     const light = new CK.Paint();
     light.setAntiAlias(true);
-    light.setColor(rgba(over(lit, "#FFFFFF", tint), strength));
+    light.setColor(rgba(over(lit, TableLook.lamp, tint), strength));
     light.setMaskFilter(CK.MaskFilter.MakeBlur(CK.BlurStyle.Normal, soft, true));
     canvas.drawPath(suit, light);
   });

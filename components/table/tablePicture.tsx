@@ -75,7 +75,7 @@ const dealLight = (ms: number): number => {
 const READY_LIGHT = 0.6;
 
 /** A play's light over the whole cloth: from under its cards to nothing at `reach`, a share of the cloth's width. */
-const POOL = { reach: 0.62, warm: 0.45, stops: [[0, 0.78], [0.22, 0.5], [0.5, 0.2], [0.78, 0.05], [1, 0]] } as const;
+const POOL = { reach: 0.62, warm: 0.32, stops: [[0, 0.78], [0.22, 0.5], [0.5, 0.2], [0.78, 0.05], [1, 0]] } as const;
 const poolOf = (lit: string, at: Point, w: number) =>
   ({ backgroundImage: `radial-gradient(circle ${POOL.reach * w}px at ${at.x}px ${at.y}px, ${POOL.stops.map(([to, a]) => `${withAlpha(over(lit, TableLook.lamp, POOL.warm), a)} ${100 * to}%`).join(", ")})` }) as ViewStyle;
 
