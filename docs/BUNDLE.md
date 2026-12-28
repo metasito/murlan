@@ -159,7 +159,7 @@ Total: **15.02 MB** across 400 files.
 | assets/images/table/large/lit_bot_crown_right.webp | 19.8 KB |
 | assets/images/table/large/lit_bot_crown_left.webp | 19.6 KB |
 | assets/images/table/large/bust_top.webp | 19.6 KB |
-| assets/fonts/Ionicons.subset.ttf | 19.4 KB |
+| assets/fonts/Ionicons.subset.ttf | 19.2 KB |
 | assets/images/table/bomb_en.webp | 18.9 KB |
 | assets/images/table/large/lit_person_horns_right.webp | 18.6 KB |
 | assets/images/cards/large/back_smeraldo.webp | 18.4 KB |
