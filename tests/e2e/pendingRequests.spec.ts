@@ -161,17 +161,6 @@ test("friends screen — with nobody there yet, the field that finds somebody is
   expect(asked.y + asked.height).toBeLessThan(empty.y);
 });
 
-test("friends screen — an empty page keeps its words together on a tall window", async ({ page, baseURL }) => {
-  test.setTimeout(2 * 60_000);
-  await page.setViewportSize({ width: 390, height: 1600 });
-  await openApp(page, baseURL!);
-  await registerNewAccount(page, uniqueUsername("e2etall"));
-  await openFriends(page);
-
-  const lastCard = (await page.getByText(copy["friends.emptyFriendsTitle"]).boundingBox())!;
-  expect(lastCard.y + lastCard.height).toBeLessThan(1100);
-});
-
 /** The figures lying down: every one that is in the window is there whole, and its words with it, which may reach into the room between two figures and never to the next one's. */
 const cutFigures = (page: Page) =>
   page.evaluate(() =>

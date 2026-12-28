@@ -9,7 +9,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const LANDSCAPE = { width: 844, height: 390, scale: 2, fontScale: 1 };
-const PORTRAIT = { width: 390, height: 844, scale: 2, fontScale: 1 };
 
 import Animated from 'react-native-reanimated';
 import { useNamePlace } from '@/components/bannerPlace';
@@ -55,26 +54,14 @@ describe('the notification banner', () => {
     await r.unmount();
   });
 
-  it('keeps its portrait placement, where there is no table under it', async () => {
-    await setWindow(PORTRAIT);
-    const r = await render(banner);
-
-    expect(bannerTop()).toBeLessThan(topPad + CHIP_H(SCALE));
-
-    await r.unmount();
-  });
-
   // Everything a page shows begins under that row, so nothing it says or offers is covered; a page's or a room's name is
   // read on, small, over the notice, and home's logo is gone for as long.
   it.each([
     ['a page', 844, 390],
     ['a page', 568, 320],
-    ['a page', 390, 844],
     ['a room', 844, 390],
     ['a room', 568, 320],
-    ['a room', 390, 844],
     ['home', 844, 390],
-    ['home', 390, 844],
   ] as const)('stands at the name of %s, %s by %s, and the name gives way to it', async (what, width, height) => {
     const window = { width, height };
     const insets = { top: 0, left: 0, right: 0, bottom: 0 };

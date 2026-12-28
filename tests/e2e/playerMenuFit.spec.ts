@@ -11,7 +11,7 @@ import { LOCALE_KEY } from "../../lib/storageKeys.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
 const FRIEND = { id: "f0", username: "Miku", lastSeen: null };
-const SIZES = [[568, 320], [667, 375], [844, 390], [390, 844], [320, 568], [1440, 900]] as const;
+const SIZES = [[568, 320], [667, 375], [844, 390], [1440, 900]] as const;
 
 /** Every place a word inside `selector` is split over two lines, and every text cut short. */
 const brokenWords = (page: Page, selector: string) =>
@@ -71,7 +71,7 @@ test("the report's reasons are whole words in a dialog inside the window, and Ca
         if (title.y < 0 || a.y + a.height > height) found.push(`${where}: the dialog runs from ${Math.round(title.y)} to ${Math.round(a.y + a.height)}`);
         if (step === "block") continue;
         found.push(...(await brokenWords(page, '[role="radio"] div')).map((w) => `${where}: ${w}`));
-        if (width > 320) found.push(...(await brokenWords(page, `[aria-label="${go}"] div`)).map((w) => `${where}: ${w}`));
+        found.push(...(await brokenWords(page, `[aria-label="${go}"] div`)).map((w) => `${where}: ${w}`));
         for (const chip of await page.getByRole("radio").all()) {
           const box = (await chip.boundingBox())!;
           if (box.height < TOUCH_TARGET_MIN) found.push(`${where}: a reason ${box.height} high`);

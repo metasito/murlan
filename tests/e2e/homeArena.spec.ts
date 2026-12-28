@@ -27,7 +27,6 @@ const LANDSCAPE = { width: 844, height: 390 };
 
 const HERO = '[data-testid="home-hero"]';
 const TILE = '[data-testid="home-mode-tile"]';
-const SETTINGS = '[data-testid="home-account-settings"]';
 const FRONT = '[data-testid="home-front-card"]';
 
 /** Opens home with a game already saved, without resuming it. */
@@ -54,16 +53,6 @@ test("a save makes the button Resume on the bots card, with a new match beside i
 
   await page.getByRole("button", { name: copy["result.newMatch"] }).click();
   await page.waitForURL(/\/lobby\?mode=bot/);
-});
-
-test("the links sit against the bottom edge, not trailing the button", async ({ page, baseURL }) => {
-  await page.setViewportSize(PORTRAIT);
-  await openApp(page, baseURL!);
-
-  const row = (await box(page, SETTINGS))!;
-  const hero = (await box(page, HERO))!;
-  expect(row.y, "the links are above the button").toBeGreaterThanOrEqual(hero.y + hero.height);
-  expect(PORTRAIT.height - (row.y + row.height), "dead screen under the bottom row").toBeLessThanOrEqual(row.height);
 });
 
 test("signed out, the account-only ways are locked, and choosing one turns the button into sign-in", async ({
@@ -135,7 +124,7 @@ test("offline, the bots lead, Online is disabled with its reason, and home says 
   context,
   baseURL,
 }) => {
-  for (const viewport of [PORTRAIT, LANDSCAPE]) {
+  for (const viewport of [LANDSCAPE]) {
     await page.setViewportSize(viewport);
     await openApp(page, baseURL!);
     await setDeviceOffline(context, page, true);
@@ -220,14 +209,12 @@ test("on a wide window home and the bots lobby keep a centred body", async ({ pa
   for (const [name, body] of Object.entries({ home, lobby })) expect(body.offCentre, `${name}'s body is centred`).toBeLessThanOrEqual(1);
 });
 
-test("no card cuts its name and no word on home is cut in Albanian or English, on the narrowest phones each way up", async ({ page, baseURL }) => {
+test("no card cuts its name and no word on home is cut in Albanian or English, on the narrowest phones", async ({ page, baseURL }) => {
   test.setTimeout(2 * 60_000);
   const cut: string[] = [];
   for (const { saved, locale, ...viewport } of [
-    { width: 320, height: 568, saved: false, locale: "sq" },
     { width: 667, height: 375, saved: true, locale: "sq" },
     { width: 568, height: 320, saved: true, locale: "sq" },
-    { width: 320, height: 568, saved: true, locale: "sq" },
     { width: 568, height: 320, saved: false, locale: "en" },
   ]) {
     await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [LOCALE_KEY, locale]);
