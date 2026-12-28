@@ -121,7 +121,7 @@ describe("bombPossible answers the half rank can still decide", () => {
     assert.equal(bombPossible(new Array<number>(RANK_SLOTS).fill(0), []), true);
   });
 
-  test("no rank missing all four means no bomb", () => {
+  test("no rank missing all four means no bomb, whichever Jokers are still out", () => {
     const played = new Array<number>(RANK_SLOTS).fill(0);
     for (const rank of NORMAL_RANKS) played[getRankStrength(rank)] = 1;
     assert.equal(bombPossible(played, []), false);
@@ -133,12 +133,6 @@ describe("bombPossible answers the half rank can still decide", () => {
     played[getRankStrength("7")] = 0;
     assert.equal(bombPossible(played, []), true);
     assert.equal(bombPossible(played, [c("7", "hearts")]), false);
-  });
-
-  test("jokers are never a bomb — only one of each exists", () => {
-    const played = new Array<number>(RANK_SLOTS).fill(0);
-    for (const rank of NORMAL_RANKS) played[getRankStrength(rank)] = 1;
-    assert.equal(bombPossible(played, []), false);
   });
 });
 

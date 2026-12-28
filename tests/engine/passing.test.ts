@@ -6,9 +6,9 @@
 // defect in lib/game/gameEngine.ts — flip the branch, run, restore — per
 // docs/agents/RULES.md rule 6; no planted defect is part of this commit.
 //
-// §9.1, §9.3, §9.4, §9.5 and both §9.6 tests overlap tests/engine/flow.test.ts's
-// coverage of the same code paths (its "leader may not pass", "round end
-// threshold" and turn-rotation describes); §7.3/§7.4 overlap
+// §9.1, §9.3, §9.4 and both §9.6 tests overlap tests/engine/flow.test.ts's
+// coverage of the same code paths (its "round end threshold" and
+// turn-rotation describes); §7.3/§7.4 overlap
 // tests/engine/combinations.test.ts's beat-hierarchy coverage. Kept anyway: this file's
 // only value over those is that a failure names the clause it violates, which
 // is what #773 asked for. §9.2 was rewritten (not just kept) because its
