@@ -13,8 +13,15 @@ import { aThreePlayed, state } from '../support/game';
 import { offlineSave, renderAppHook } from './harness/renderApp';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() },
   useLocalSearchParams: () => ({ mode: 'bot' }),
+}));
+
+/** Set, a room stands for its table: what would open it waits here. */
+let mockStanding: (() => void)[] | null = null;
+jest.mock('@/components/rooms/flightPlan', () => ({
+  ...jest.requireActual<object>('@/components/rooms/flightPlan'),
+  toTable: (open: () => void) => (mockStanding ? mockStanding.push(open) : open()),
 }));
 
 import { router } from 'expo-router';
@@ -73,6 +80,19 @@ describe('Start in the lobby', () => {
     expect(jest.mocked(router.replace)).toHaveBeenCalledTimes(1);
     expect(view.result.current).not.toBeNull();
     expect(view.result.current).not.toEqual(SAVED);
+    await view.unmount();
+  });
+
+  it('deals nothing once Back was pressed while the room stood for its table', async () => {
+    mockStanding = [];
+    const view = await show();
+    await start();
+    await fireEvent.press(screen.getAllByLabelText(locale['common.back'])[0]);
+    await act(async () => mockStanding!.forEach((open) => open()));
+    expect(mockStanding).toHaveLength(1);
+    expect(view.result.current).toBeNull();
+    expect(router.replace).not.toHaveBeenCalled();
+    mockStanding = null;
     await view.unmount();
   });
 });

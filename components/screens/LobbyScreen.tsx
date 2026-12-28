@@ -52,7 +52,12 @@ export function LobbyScreen() {
 
   useKeptStart(pressed.start, bootSettled, start);
   const { players, gameMode, matchLength } = setup;
-  const back = useRoomBack({ mode, table: { players, gameMode, matchLength } }, landing !== null, leaveScreen);
+  const away = useRoomBack({ mode, table: { players, gameMode, matchLength } }, landing !== null, leaveScreen);
+  // At once: the camera flies home before this room is taken away, and the table must not open meanwhile.
+  const back = () => {
+    opening.current = false;
+    away();
+  };
   useRoomLeaving(back, landing !== null, pressed.back);
 
   return (

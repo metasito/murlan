@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import React from 'react';
 import { BackHandler, Platform } from 'react-native';
 import { fireEvent, act, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { setWindow } from './harness/env';
 import { state } from '../support/game';
 import { renderApp } from './harness/renderApp';
@@ -24,7 +25,7 @@ const mockGuard: { prevent: boolean | null; onPrevented: ((e: Prevented) => void
 const POP: Prevented = { data: { action: { type: 'POP' } } };
 
 jest.mock('expo-router', () => ({
-  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn() },
+  router: { replace: jest.fn(), push: jest.fn(), back: jest.fn(), dismissTo: jest.fn() },
 }));
 
 jest.mock('expo-router/react-navigation', () => ({
@@ -35,11 +36,23 @@ jest.mock('expo-router/react-navigation', () => ({
   },
 }));
 
-const mockBrowserBack: { active: boolean | null; onBack: (() => void) | null } = { active: null, onBack: null };
+const mockBrowserBack: { guards: (() => void)[]; active: boolean; onBack: (() => void) | undefined } = {
+  guards: [],
+  get active() {
+    return this.guards.length > 0;
+  },
+  get onBack() {
+    return this.guards[this.guards.length - 1];
+  },
+};
 jest.mock('@/lib/browserBack', () => ({
   useBrowserBackGuard: (active: boolean, onBack: () => void) => {
-    mockBrowserBack.active = active;
-    mockBrowserBack.onBack = onBack;
+    const { useEffect } = jest.requireActual<typeof React>('react');
+    useEffect(() => {
+      if (!active) return;
+      mockBrowserBack.guards.push(onBack);
+      return () => void mockBrowserBack.guards.splice(mockBrowserBack.guards.indexOf(onBack), 1);
+    }, [active, onBack]);
   },
 }));
 
@@ -82,8 +95,7 @@ const goneAway = async (view: View) => {
 beforeEach(() => {
   mockGuard.prevent = null;
   mockGuard.onPrevented = null;
-  mockBrowserBack.active = null;
-  mockBrowserBack.onBack = null;
+  mockBrowserBack.guards.length = 0;
 });
 
 describe('the waiting room without a connection', () => {
@@ -143,7 +155,10 @@ describe('back on the waiting room', () => {
     const dealt = await mount();
     await dealt.socket().deliver('game:state', wire(state(), 0), () => {});
     expect(mockGuard.prevent).toBe(false);
-    expect(mockBrowserBack.active).toBe(false);
+    // The room may still stand for its table: the browser's own back leads home, which offers the seat again.
+    mockBrowserBack.onBack!();
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(left(dealt)).toBe(0);
     await dealt.unmount();
 
     const gone = await mount();
