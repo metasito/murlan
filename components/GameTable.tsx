@@ -21,6 +21,7 @@ import {
   type StartReason,
   placementPoints as pointsFor,
 } from "@/lib/game/gameEngine";
+import type { Laid } from "@/lib/game/replay";
 import { isOneWay, type ExchangeAnnounceData, type ExchangeHold } from "@/lib/game/sharedGameFlow";
 import {
   handRaised,
@@ -120,6 +121,7 @@ import { CardTableProvider, useCardTableValue, type HandPoses } from "@/componen
 import { designScale } from "@/components/table/designScale";
 import { useTableTimeline } from "@/components/table/tableTimeline";
 import { usePlayOutGate } from "@/components/table/usePlayOutGate";
+import { useShownGate } from "@/components/table/useShownGate";
 import { useRoundEnding } from "@/components/table/useRoundEnding";
 import { ROUND_IDLE, roundVoteShown } from "@/lib/timeline/roundEnding";
 import { roundOutcomeFor, matchOutcomeFor, onViewersSide, scoredOutcome } from "@/lib/game/matchState";
@@ -301,6 +303,8 @@ export interface GameTableProps {
    * catch-up's timing and hands the turn on as it lands, and this hears each throw leave (true) and land (false).
    */
   onPlayOutThrow?: (inAir: boolean) => void;
+  /** Hears the `seq` of each move once the table has shown it to its end. */
+  onShown?: (seq: number) => void;
   /** Present where the viewer moves the table on from a round's result: it holds the pill open, and a tap no control takes, settling nothing, continues. `clock` is the time the table leaves them before it moves on by itself. */
   roundResult?: { onContinue: () => void; clock?: CountdownClock };
 
@@ -343,6 +347,8 @@ export interface GameTableProps {
   restored?: boolean;
   /** A replay reached this state by a rewind or a jump, not a move: no pass or trick-won sound, and the felt holds nothing. */
   scrubbed?: boolean;
+  /** With `scrubbed`: the trick that lies there, its newest play last. */
+  laid?: readonly Laid[];
   /** The viewer's own link; anything but `up` holds the table (#1268). */
   ownLink?: OwnLink;
   /**
@@ -387,6 +393,7 @@ export function GameTable({
   onMenuOpen,
   onRoundLanded,
   onPlayOutThrow,
+  onShown,
   roundResult,
   turnTimer,
   exchangeAnnouncement,
@@ -406,6 +413,7 @@ export function GameTable({
   catchUp = false,
   restored = false,
   scrubbed = false,
+  laid,
   ownLink = "up",
   overlays,
   tableCovered = false,
@@ -508,6 +516,8 @@ export function GameTable({
   const isFinished = viewer?.finishPosition !== undefined;
   // The round's end places the last player too, still holding cards: they keep their hand, untold.
   const wentOut = viewer?.finishPosition !== undefined && handCountOf(viewer) === 0;
+  // Whoever only watches is told nothing of a place: the player keeps their seat, its medal on it, as the others do.
+  const ownPlace = wentOut && !spectating ? viewer.finishPosition! : null;
   const [resumedOut, setResumedOut] = useState(wentOut);
   if (resumedOut && !wentOut) setResumedOut(false);
   const isNewTrick = gameState.lastPlayedCombination === null;
@@ -837,6 +847,7 @@ export function GameTable({
     lastPlayedBy: gameState.lastPlayedBy,
     lastMove: gameState.lastMove,
     scrubbed,
+    laid,
     roundOver: gameState.roundOver,
     matchOver,
     viewerWon: (matchOver ? matchOutcome : outcome) === "won",
@@ -1151,7 +1162,7 @@ export function GameTable({
     hand: viewerSeat,
     t,
   });
-  const watched = spectating && !wentOut ? watchedSeat(layout) : null;
+  const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
   const watchingSaid = spectating && !link && !gameState.roundOver && lineHolds(t("gameTable.watching"), layout.sentence.w, furniture);
   const heard = voteCalls || watchingSaid || (link !== null && !linkIsDown(link));
@@ -1182,6 +1193,7 @@ export function GameTable({
     moved.current = gameState.lastMove;
     if (move?.kind === "pass" && !scrubbed) lights("pass", seatDirection(move.seat, viewerSeat, players.length));
   });
+  useShownGate(onShown, { seq: gameState.lastMove.seq, turnPassed: shownTurnIndex === gameState.currentTurnIndex, timeline, landing: landingSignal, show });
   const clockAt = (seat: number) => (turn.clockSeat === seat ? countdown : undefined);
   const opponentSeat = (place: OpponentSide) => {
     const opponent = opponents[place];
@@ -1347,7 +1359,7 @@ export function GameTable({
         {(linkDown || wayBack) && (
           <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: Layer.slab }]}>
             {linkDown ? (
-              <LinkDown key={linkDown.state} note={linkDown} at={layout.slab} scale={furniture} veil={behindVeil} />
+              <LinkDown key={linkDown.state} note={linkDown} at={layout.noteRoom.play} scale={furniture} veil={behindVeil} />
             ) : (
               wayBack && <LeftTable {...wayBack} at={layout.slab} scale={furniture} veil={behindVeil} />
             )}
@@ -1603,10 +1615,10 @@ export function GameTable({
                 style={[styles.handSlot, layout.placed.handWindow, handFade.style, handAway]}
               >
               <A11yVeil veil={handVeil}>
-              <FinishStatus place={wentOut && !gameState.roundOver ? viewer.finishPosition! : null} />
-              {wentOut ? (
+              <FinishStatus place={gameState.roundOver ? null : ownPlace} />
+              {ownPlace !== null ? (
                 <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
-                  <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} room={layout.handCeiling} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
+                  <FinishStand place={ownPlace} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} room={layout.handCeiling} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
                 </View>
               ) : (
                 <HandRow
@@ -1662,6 +1674,7 @@ export function GameTable({
                     seats={players.length}
                     flash={ringFlash}
                     landing={landingSignal}
+                    out={seatOutOf(podium, null, roundEnding.clock)}
                   />
                 </Animated.View>
               )}

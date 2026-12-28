@@ -286,8 +286,8 @@ export function standsOf(podium: Podium): Stands {
   return Object.fromEntries(podium.standing.map((who) => [who.side ?? "bottom", who.frame]));
 }
 
-/** The podium's own frame of a seat, for the seat to turn over into. */
-export function seatOutOf(podium: Podium | null, side: OpponentSide, clock: SharedValue<number>): SeatOut | undefined {
+/** The podium's own frame of a seat, for the seat to turn over into; no side is the viewer's own. */
+export function seatOutOf(podium: Podium | null, side: OpponentSide | null, clock: SharedValue<number>): SeatOut | undefined {
   const who = podium?.standing.find((s) => s.side === side);
   return who && { clock, order: who.order, stand: who.frame };
 }

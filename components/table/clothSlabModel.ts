@@ -6,7 +6,7 @@ import { IconSize } from "../../lib/tokens.ts";
 import { tableFontSize } from "../cardFaceModel.ts";
 import { KEY_LETTER, longestWord } from "../nameFit.ts";
 
-export const CLOTH_SLAB = { w: 300, corner: 14, side: 14, over: 9, apart: 9, text: 16, line: 20, note: 12, noteLine: 15 } as const;
+export const CLOTH_SLAB = { w: 300, corner: 14, side: 14, over: 9, apart: 9, text: 16, line: 20, note: 12, noteLine: 15, lowOver: 4, lowKey: 0.8 } as const;
 
 /** The exchange's slab: how far its top lies under the top of the card on it, and what stands under that card. */
 export const EXCHANGE_SLAB = { under: 8, foot: 4 + CLOTH_SLAB.line + CLOTH_SLAB.noteLine + CLOTH_SLAB.over, figure: 50, name: 14, medal: 22 } as const;

@@ -22,6 +22,7 @@ import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
 import { readFlightFromDom } from "./flightTrace";
 import type { Card, Combination, LastMove } from "@/lib/game/gameEngine";
+import type { Laid } from "@/lib/game/replay";
 import { CARD_W, CARD_H, cardRadius } from "@/components/cardFaceModel";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { isHighPlay, playGrade } from "@/lib/playGrade";
@@ -30,7 +31,7 @@ import { comboKey } from "@/components/passes";
 import { moveSince } from "@/lib/game/moves";
 import { fanCard, readThrownPlay } from "@/components/table/throws";
 import { PILE_MIN_H, pileScale, type Seating, type TableLayout } from "@/components/tableLayout";
-import { clearTrick, NO_TRICK, playOnto, roleOf, SWEEP_MS, sweepEnded, sweepPose, sweepTrick, topPlay, TRICK_BEAT_MS, type PlayRole, type Trick, type TrickPlay, type TakenBy } from "./trick";
+import { clearTrick, layTrick, NO_TRICK, playOnto, roleOf, SWEEP_MS, sweepEnded, sweepPose, sweepTrick, topPlay, TRICK_BEAT_MS, type PlayRole, type Trick, type TrickPlay, type TakenBy } from "./trick";
 import { beatenPose, cardLandsMs, flightAir, fieldSlots, flightPose, reachesPast, throwStaggerMs, type CardFrom } from "@/components/flightPose";
 import { a11yHidden } from "@/lib/a11y";
 import { landingPulsesFor } from "@/lib/device/moments";
@@ -535,8 +536,9 @@ export interface PileFlightInput {
   lastPlayedCombination: Combination | null;
   lastPlayedBy: number;
   lastMove: LastMove;
-  /** GameTable's `scrubbed`. */
+  /** GameTable's `scrubbed` and `laid`. */
   scrubbed?: boolean;
+  laid?: readonly Laid[];
   roundOver: boolean;
   /**
    * Online, `matchOver` arrives on its own socket packet after `roundOver` — a
@@ -577,6 +579,7 @@ export function usePileFlight({
   lastPlayedBy,
   lastMove,
   scrubbed = false,
+  laid,
   roundOver,
   matchOver,
   viewerWon,
@@ -715,11 +718,18 @@ export function usePileFlight({
     prevComboKeyRef.current = key;
 
     const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current, handPoses);
-    const beats = beatsRef.current;
+    // Under a jump the tape says what the play lies on, not what was looked at last.
+    const under = laid?.slice(0, -1);
+    const beats = under ? (under.at(-1) ?? null) : beatsRef.current;
     const force = playForce(combo.type, beats?.combo.type === "bomb");
     beatsRef.current = { combo, by: lastPlayedBy };
     const grade = playGrade(combo);
     const { slots, at, reach } = placeOf(thrown.cards.length, thrown.dir, layout.scale, roomW);
+    const lies = ({ combo, by }: Laid): TrickPlay => {
+      const { dir, from, cards } = readThrownPlay({ combo, playedBy: by }, layout, seating);
+      const key = comboKey(combo, by);
+      return { key, combo, playedBy: by, dir, spec: flightSpec(key, from, placeOf(cards.length, dir, layout.scale, roomW).slots, false, reduceMotion) };
+    };
     const spec = flightSpec(key, thrown.from, slots, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web", throwHeight(force, grade.height));
     const play: TrickPlay = { key, combo, playedBy: lastPlayedBy, dir: thrown.dir, spec };
     if (atRest) {
@@ -759,7 +769,7 @@ export function usePileFlight({
       catchUp,
       pulses: landingPulsesFor({ ...landed, closesMatch: roundOver && closureRef.current.matchOver }),
     };
-    setTrick((t) => playOnto(t, play));
+    setTrick((t) => (under ? layTrick(t, [...under.map(lies), play]) : playOnto(t, play)));
     unseen.forEach((k) => clocks.current.delete(k));
     touched.current.delete(key);
     started.current.delete(key);
@@ -768,6 +778,7 @@ export function usePileFlight({
     lastPlayedCombination,
     lastPlayedBy,
     trickClosedBy,
+    laid,
     roundOver,
     reduceMotion,
     playTrickStart,

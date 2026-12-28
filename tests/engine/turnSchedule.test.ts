@@ -73,17 +73,17 @@ interface Row {
   think: boolean;
 }
 
-const row = (name: string, state: () => GameState, action: TurnAction, bot: Gate[], human: Gate[], offlineTimed: boolean, thinks = true): Row[] =>
+const row = (name: string, state: () => GameState, action: TurnAction, bot: Gate[], human: Gate[], offlineTimed: boolean, passedByHand: Gate[] = ["handoff"], thinks = true): Row[] =>
   (["online", "offline"] as const).flatMap((table) => [
     { name, state, table, bot: true, action, gates: bot, timed: false, think: thinks },
-    { name, state, table, bot: false, action, gates: table === "offline" ? ["handoff", ...human] : human, timed: table === "online" || offlineTimed, think: false },
+    { name, state, table, bot: false, action, gates: table === "offline" ? [...passedByHand, ...human] : human, timed: table === "online" || offlineTimed, think: false },
   ]);
 
 const ROWS: Row[] = [
   ...row("deal, the opening card leads", dealt, "lead", ["deal"], ["opening"], false),
-  ...row("play", played, "follow", [], [], true),
-  ...row("pass closing the trick", passedClosingTrick, "lead", [], [], false),
-  ...row("pass inside the trick", passedInTrick, "follow", [], [], true),
+  ...row("play", played, "follow", [], [], true, ["show", "handoff"]),
+  ...row("pass closing the trick", passedClosingTrick, "lead", [], [], false, ["show", "handoff"]),
+  ...row("pass inside the trick", passedInTrick, "follow", [], [], true, ["show", "handoff"]),
   ...row("giveback, the opener leads", gaveBack, "lead", ["ceremony"], ["opening"], false),
   ...row("deal into an open exchange, the winner gives", () => exchangeDealt(false), "give", ["deal", "receive"], [], false),
   ...row("deal holding both Jokers", () => exchangeDealt(true), "lead", ["deal", "ceremony"], ["opening"], false),
@@ -108,7 +108,7 @@ test("a device is handed over only between humans who share it", () => {
   const human = (...seats: number[]) => turnSchedule(table, "offline", (seat) => !seats.includes(seat), "standard");
   const onMove = table.currentTurnIndex;
   assert.deepEqual(human(onMove)?.gates, []);
-  assert.deepEqual(human(onMove, (onMove + 1) % SEATS.length)?.gates, ["handoff"]);
+  assert.deepEqual(human(onMove, (onMove + 1) % SEATS.length)?.gates, ["show", "handoff"]);
   assert.equal(human((onMove + 1) % SEATS.length, (onMove + 2) % SEATS.length)?.gates.includes("handoff"), false);
 });
 

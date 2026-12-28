@@ -4,7 +4,7 @@ import { isOneWay } from "./sharedGameFlow.ts";
 export type TableKind = "online" | "offline";
 
 /** What the table shows before the seat on move may act, in the order it shows them. */
-export const GATES = ["landing", "handoff", "deal", "receive", "ceremony", "oneWay", "opening"] as const;
+export const GATES = ["landing", "show", "handoff", "deal", "receive", "ceremony", "oneWay", "opening"] as const;
 export type Gate = (typeof GATES)[number];
 
 export type TurnAction = "give" | "lead" | "follow";
@@ -114,7 +114,9 @@ export const standingPassMs = (state: Moved): number => botThinkMs(state, false)
 
 function humanGates(state: GameState, table: TableKind, isBot: (seat: number) => boolean): readonly Gate[] {
   const opening: readonly Gate[] = openingIsPending(state) ? ["opening"] : NO_GATES;
-  return table === "offline" && deviceIsShared(state, isBot) ? ["handoff", ...opening] : opening;
+  if (table === "online" || !deviceIsShared(state, isBot)) return opening;
+  const { kind } = state.lastMove;
+  return [...(kind === "play" || kind === "pass" ? (["show"] as const) : NO_GATES), "handoff", ...opening];
 }
 
 function tableGates(state: GameState, quick: boolean): readonly Gate[] {
@@ -141,7 +143,7 @@ export function turnAction(facts: { exchangeOpen: boolean; leading: boolean }): 
 /**
  * Who acts next, after which gates, and whether against a deadline; null once the round is over.
  * A human's gates are the opening notice, which its own client holds out of the server's sight, and,
- * where several humans share one device, that device reaching the seat; every other gate runs inside
+ * where several humans share one device, the last move shown to its end and that device reaching the seat; every other gate runs inside
  * the human's own window. `offlineClock` is the offline
  * player's setting, which an offline caller must name.
  */

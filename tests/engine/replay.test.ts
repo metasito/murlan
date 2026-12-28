@@ -301,3 +301,8 @@ test("one bad move among good ones makes the replay unreadable", () => {
     false
   );
 });
+
+test("a state holds every play of the trick on the table, and none of the one before", () => {
+  const lies = (index: number) => replayStateAt(REPLAY, index).trick.map(({ combo, by }) => [by, combo.cards[0].id]);
+  assert.deepEqual([-1, 0, 1, 2].map(lies), [[], [[0, "3_spades"]], [[0, "3_spades"], [1, "5_hearts"]], []]);
+});

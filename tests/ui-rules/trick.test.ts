@@ -3,7 +3,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { createDeck, type Combination } from "../../lib/game/gameEngine.ts";
 import { comboKey } from "../../components/passes.ts";
-import { clearTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type Trick, type TrickPlay } from "../../components/table/trick.ts";
+import { clearTrick, layTrick, NO_TRICK, playOnto, roleOf, sweepEnded, sweepTrick, topPlay, type Trick, type TrickPlay } from "../../components/table/trick.ts";
 import { mulberry32 } from "../support/game.ts";
 
 const combo = (ids: string[]): Combination => ({ type: "single", strength: 1, cards: ids.map((id) => ({ id })) }) as unknown as Combination;
@@ -50,6 +50,20 @@ describe("playOnto", () => {
     const sweeping = sweepTrick(trickOf(a, b), { dx: 1, dy: 1 });
     assert.equal(playOnto(sweeping, thrown(["3_hearts"], 3)).swept, null);
     assert.equal(playOnto(sweeping, c).swept, sweeping.swept);
+  });
+});
+
+describe("layTrick", () => {
+  test("a jump lays the tape's trick, whatever was looked at last, and a play already there stays as it lies", () => {
+    const laid = layTrick(trickOf(b, thrown(["9_hearts"], 3)), [a, { ...b }, c]);
+    assert.deepEqual(keys(laid.plays), [a.key, b.key, c.key]);
+    assert.equal(laid.plays[1], b);
+  });
+
+  test("no card is on the felt twice: a sweep still holding one of them ends", () => {
+    const sweeping = sweepTrick(trickOf(a, b), { dx: 1, dy: 1 });
+    assert.deepEqual(onFelt(layTrick(sweeping, [a, b])), onFelt(trickOf(a, b)));
+    assert.equal(layTrick(sweeping, [c]).swept, sweeping.swept);
   });
 });
 

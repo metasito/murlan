@@ -13,6 +13,7 @@ export function gateMs(gates: readonly Gate[], counts: readonly number[], twoJok
     // Only an offline round played out waits for it.
     landing: 0,
     // One device passed by hand, which no online table does.
+    show: 0,
     handoff: 0,
     deal: dealt,
     receive: exchangeGiveDelayMs(counts) - dealt,

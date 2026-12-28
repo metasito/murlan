@@ -40,7 +40,7 @@ const NOOP = () => {};
 const STEP_MS = 1200;
 
 /** The table's seats with the place of each that is out by now, which is its medal. */
-function placed(replay: ReplayDto, state: GameState): GameState {
+function placed<S extends GameState>(replay: ReplayDto, state: S): S {
   return {
     ...state,
     players: state.players.map((player, seat) => {
@@ -186,6 +186,7 @@ export function ReplayView() {
       viewerSeat={viewerSeat}
       spectating
       scrubbed={scrubbed}
+      laid={scrubbed ? state.trick : undefined}
       onPlay={NOOP}
       onPass={NOOP}
       onQuit={leaveScreen}

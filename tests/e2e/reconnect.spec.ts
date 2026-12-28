@@ -68,7 +68,7 @@ const KEY_SIZES = [
 /** The least air each side of the retry key's word, border included. */
 const KEY_AIR = 4;
 
-/** The retry key holds its words in every language, set in turn on the one key the lost link draws. */
+/** The retry key holds its words in every language, set in turn on the one key the lost link draws, and its slab leaves the play over it to be read. */
 async function expectRetryFits(page: Page) {
   const was = page.viewportSize()!;
   const failures: string[] = [];
@@ -76,7 +76,7 @@ async function expectRetryFits(page: Page) {
     await page.setViewportSize(size);
     await settled(page, 2_000);
     for (const words of [en, it, sq].map((l) => l["common.retry"])) {
-      const { key, lines, broken } = await page.getByTestId("btn-retry").evaluate((el, words) => {
+      const { key, lines, broken, past } = await page.getByTestId("btn-retry").evaluate((el, words) => {
         const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
         const own = text.nodeValue;
         text.nodeValue = words;
@@ -94,10 +94,14 @@ async function expectRetryFits(page: Page) {
           }
         }
         const { left, right, top, bottom } = el.getBoundingClientRect();
+        const slab = document.querySelector('[data-testid="link-down"] > div')!.getBoundingClientRect();
+        const pile = document.querySelector('[data-testid="pile-area"]')!.getBoundingClientRect();
+        const past = Math.max(-slab.left, slab.right - innerWidth, (pile.top + pile.bottom) / 2 - slab.top);
         text.nodeValue = own;
-        return { key: { left, right, top, bottom }, lines: Object.values(lines), broken };
+        return { key: { left, right, top, bottom }, lines: Object.values(lines), broken, past };
       }, words);
       const at = `"${words}" at ${size.width}x${size.height}`;
+      if (past > 0) failures.push(`${at}: the slab is ${past.toFixed(1)} px over the upper half of the pile, or off the screen`);
       if (broken.length > 0) failures.push(`${at}: breaks inside ${broken.join(", ")}`);
       for (const line of lines) {
         const [left, right] = [line.left - key.left, key.right - line.right];

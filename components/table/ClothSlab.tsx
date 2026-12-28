@@ -15,8 +15,8 @@ import { TableText } from "./TableText";
 
 type Glyph = ComponentProps<typeof Ionicons>["name"];
 
-/** What the table says over its cloth: a slab in the middle of `at`, who or what it is about at its left, one sentence with a side note, and the ways on from there. */
-export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, note, noteID, alert = false, children }: {
+/** What the table says over its cloth: a slab in the middle of `at`, or `low` on its foot in a single row, who or what it is about at its left, one sentence with a side note, and the ways on from there. */
+export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, note, noteID, alert = false, low = false, children }: {
   at: Rect;
   /** The furniture's. */
   scale: number;
@@ -29,6 +29,8 @@ export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, not
   noteID?: string;
   /** Read out as it comes. Without, whoever draws it says it. */
   alert?: boolean;
+  /** All in one row, on the foot of `at`: too high for it, it rises out of its top. */
+  low?: boolean;
   /** Its keys. */
   children?: ReactNode;
 }) {
@@ -41,13 +43,13 @@ export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, not
       pointerEvents="box-none"
       {...veil}
       exiting={reduceMotion ? undefined : Leaves}
-      style={[styles.place, boxStyle(at)]}
+      style={[styles.place, low && styles.low, boxStyle(at)]}
     >
       <A11yVeil veil={veil}>
         <Animated.View pointerEvents="box-none" style={lands}>
           {alert && <A11yStatus label={[sentence, note].filter(Boolean).join(". ")} role="alert" live="assertive" />}
-          <Slab k={u} corner={px.corner} style={{ maxWidth: at.w, paddingHorizontal: px.side * u, paddingVertical: px.over * u, gap: px.apart * u }}>
-            <View {...a11yHidden()} style={[styles.said, { gap: px.apart * u }]}>
+          <Slab k={u} corner={px.corner} style={{ maxWidth: at.w, paddingHorizontal: px.side * u, paddingVertical: (low && children !== undefined ? px.lowOver : px.over) * u, gap: px.apart * u, ...(low && styles.row) }}>
+            <View {...a11yHidden()} style={[styles.said, low && styles.words, { gap: px.apart * u }]}>
               {lead}
               <SlabWords scale={u} sentence={sentence} note={note} noteID={noteID} start={lead !== undefined} />
             </View>
@@ -77,7 +79,7 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
   const lands = useLanding();
   const px = LINE_SLAB;
   const words = (
-    <View style={[styles.line, { height: at.h, paddingHorizontal: px.side * u, gap: px.apart * u }]}>
+    <View style={[styles.line, { maxWidth: at.w, height: at.h, paddingHorizontal: px.side * u, gap: px.apart * u }]}>
       <Ionicons name={icon} size={tableFontSize(IconSize.s, u)} color={onPress ? TableLook.gold : TableLook.ivory} {...a11yHidden()} />
       <TableText numberOfLines={2} {...a11yHidden(onPress !== undefined)} style={[styles.lineText, { fontSize: tableFontSize(px.text, u), lineHeight: Math.max(px.line * u, tableFontSize(px.text, u) + 1) }]}>{text}</TableText>
     </View>
@@ -103,6 +105,8 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
 const styles = StyleSheet.create({
   place: { position: "absolute", alignItems: "center", justifyContent: "center" },
   said: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  low: { justifyContent: "flex-end" },
+  row: { flexDirection: "row", alignItems: "center" },
   keys: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   words: { flexShrink: 1 },
   sentence: { fontFamily: Font.title, color: Enamel.slab.ink },

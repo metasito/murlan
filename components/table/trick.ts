@@ -38,6 +38,12 @@ export function playOnto(trick: Trick, play: TrickPlay): Trick {
   return { plays: [...trick.plays, play], swept };
 }
 
+/** The felt a jump leaves: the whole trick as the tape has it, the plays already there among it as they lie. */
+export function layTrick(trick: Trick, plays: readonly TrickPlay[]): Trick {
+  const swept = trick.swept && plays.some((p) => shares(trick.swept!.plays, p)) ? null : trick.swept;
+  return { plays: plays.map((p) => trick.plays.find((held) => held.key === p.key) ?? p), swept };
+}
+
 export function sweepTrick(trick: Trick, to: { dx: number; dy: number }): Trick {
   return { plays: [], swept: { plays: trick.plays, to } };
 }
