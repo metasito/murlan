@@ -19,7 +19,8 @@ export interface Lamps extends Readonly<{ [level in Exclude<keyof LampLevels, "o
 }
 export interface Pass { from: FlyDirection; to: FlyDirection }
 
-const GLIDE = Easing.inOut(Easing.quad);
+/** A lamp comes up fast and settles, and goes down the same way: together the two always give one lamp's light. */
+const GLOWS = Easing.out(Easing.cubic);
 /** How far the table lightens once as a seat comes down to its last card. */
 const LAST_SWELL = 0.35;
 
@@ -49,10 +50,10 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
     const called = lastOn !== null && lasts.includes(lastOn) && !had.current.includes(lastOn);
     had.current = lasts;
     if (!called || reduceMotion) return;
-    const half = { duration: Motion.lastCard / 2, easing: GLIDE, reduceMotion: ReduceMotion.Never };
+    const over = (share: number) => ({ duration: Motion.lastCard * share, easing: GLOWS, reduceMotion: ReduceMotion.Never });
     stays.set(1);
     stays.set(withTiming(0, { duration: Motion.lastCard, reduceMotion: ReduceMotion.Never }));
-    swell.set(withSequence(withTiming(LAST_SWELL, half), withTiming(0, half)));
+    swell.set(withSequence(withTiming(LAST_SWELL, over(0.3)), withTiming(0, over(0.7))));
   }, [lasts, lastOn, reduceMotion, stays, swell]);
   useEffect(() => next.set({ on, ms: motionMs("turnLight", reduceMotion) }), [on, reduceMotion, next]);
   useAnimatedReaction(
@@ -61,7 +62,7 @@ export function useLamps(on: FlyDirection | null, /** The seats that hold one ca
       if (goes === null) return;
       const from = LAMP_SIDES.find((side) => lamps[side].get() > 0.5);
       if (goes.on !== from) pass.set(from && goes.on && goes.ms > 0 ? { from, to: goes.on } : null);
-      for (const side of LAMP_SIDES) lamps[side].set(withTiming(side === goes.on ? 1 : 0, { duration: goes.ms, easing: GLIDE, reduceMotion: ReduceMotion.Never }));
+      for (const side of LAMP_SIDES) lamps[side].set(withTiming(side === goes.on ? 1 : 0, { duration: goes.ms, easing: GLOWS, reduceMotion: ReduceMotion.Never }));
     },
     webDeps([stays, next, lamps, pass])
   );

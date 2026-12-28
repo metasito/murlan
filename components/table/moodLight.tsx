@@ -22,7 +22,7 @@ const pool = (at: Point, rx: number, ry: number, stops: readonly (readonly [numb
 function useHeld(on: boolean, lamps: Lamps) {
   const held = useOwnedValue(on ? 1 : 0);
   const duration = motionMs("reveal", usePrefersReducedMotion());
-  useEffect(() => held.set(withTiming(on ? 1 : 0, { duration, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never })), [on, held, duration]);
+  useEffect(() => held.set(withTiming(on ? 1 : 0, { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never })), [on, held, duration]);
   return useAnimatedStyle(() => ({ opacity: held.get() * (1 - lamps.dip.get()) }));
 }
 
