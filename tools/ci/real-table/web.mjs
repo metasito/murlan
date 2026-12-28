@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// web.mjs <out dir> <before dist> <now dist> [cell or browser,…]: plays the `realTable` bench in headed browsers on this Mac.
+// web.mjs <out dir> <dir of exports> [cell or browser,…] [export,…]: plays the `realTable` bench in headed browsers on this Mac.
+// Without a list of exports it plays `before` against `now`; with one, only what lands, once in each and in the first again at the end.
 import { spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -9,18 +10,20 @@ import { chromium, webkit } from "@playwright/test";
 import { COLLECTOR_PORT, createCollector } from "../../../scripts/diagnostics-collector.mjs";
 import { readTrace } from "./trace.mjs";
 
-const [OUT, BEFORE, NOW, ONLY = "chrome,webkit"] = process.argv.slice(2);
+const [OUT, DISTS, ONLY = "chrome,webkit", LIST = ""] = process.argv.slice(2);
+const ARMS = LIST.split(",").filter(Boolean);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DISTS = { before: BEFORE, now: NOW };
 const PHONE = { viewport: { width: 852, height: 393 }, deviceScaleFactor: 3 };
 const RUN_MS = 300_000;
 const TABLE = "scenario=realTable&rounds=2";
 const TABLE_TRACED = "scenario=realTable&rounds=1&play=0";
+const LANDINGS = "scenario=realTable&rounds=6";
+const LANDINGS_TRACED = "scenario=realTable&rounds=2";
 const PROOF = "scenario=surfaceProof";
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".avif": "image/avif", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ttf": "font/ttf", ".wasm": "application/wasm" };
 const TRACED = ["toplevel", "blink.user_timing", "devtools.timeline", "devtools.timeline.frame", "disabled-by-default-devtools.timeline", "cc", "viz", "gpu", "disabled-by-default-gpu.device", "disabled-by-default-gpu.service"];
 
-const serving = { dist: NOW, collector: null };
+const serving = { dist: "", collector: null };
 const server = http.createServer((req, res) => {
   if (req.method === "POST" && req.url === "/log") return serving.collector.emit("request", req, res);
   const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
@@ -32,7 +35,7 @@ const server = http.createServer((req, res) => {
 });
 
 const steady = ["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"];
-const CELLS = [
+const ALL = [
   { name: "chrome", browser: "chrome", repeat: 2 },
   { name: "chrome-free", browser: "chrome", args: ["--disable-frame-rate-limit", "--disable-gpu-vsync"], repeat: 1 },
   { name: "chrome-cpu4", browser: "chrome", slow: 4, repeat: 1 },
@@ -42,7 +45,14 @@ const CELLS = [
   { name: "chrome-proof", browser: "chrome", query: PROOF, points: ["now"], repeat: 1 },
   { name: "chrome-proof-traced", browser: "chrome", query: PROOF, points: ["now"], traced: true, repeat: 1 },
   { name: "webkit-proof", browser: "webkit", query: PROOF, points: ["now"], repeat: 1 },
-].filter((cell) => ONLY.split(",").includes(cell.browser) || ONLY.split(",").includes(cell.name));
+];
+const LANDED = [
+  { name: "chrome", browser: "chrome" },
+  { name: "webkit", browser: "webkit" },
+  { name: "chrome-ganesh", browser: "chrome", args: ["--disable-features=SkiaGraphite"], points: ARMS.slice(0, 1) },
+  { name: "chrome-traced", browser: "chrome", traced: true, query: LANDINGS_TRACED, points: ARMS },
+].map((cell) => ({ query: LANDINGS, points: [...ARMS, ARMS[0]], repeat: 1, ...cell }));
+const CELLS = (ARMS.length ? LANDED : ALL).filter((cell) => ONLY.split(",").includes(cell.browser) || ONLY.split(",").includes(cell.name));
 
 const launch = (cell) =>
   cell.browser === "webkit" ? webkit.launch({ headless: false }) : chromium.launch({ channel: "chrome", headless: false, args: [...steady, ...(cell.args ?? [])] });
@@ -75,7 +85,7 @@ async function proveGpu(cell, browser) {
 async function play(cell, point, rep) {
   const label = `${cell.name}.${point}.${rep}`;
   const record = path.join(OUT, `${label}.ndjson`);
-  Object.assign(serving, { dist: DISTS[point], collector: createCollector(record) });
+  Object.assign(serving, { dist: path.join(DISTS, point), collector: createCollector(record) });
   const browser = await launch(cell);
   const sampler = spawn("python3", [path.join(HERE, "threads.py"), path.join(OUT, `${label}.threads.ndjson`), cell.browser === "webkit" ? "WebKit|Playwright" : "Google Chrome"], { stdio: "inherit" });
   try {
@@ -114,8 +124,9 @@ await new Promise((resolve) => server.listen(COLLECTOR_PORT, "127.0.0.1", resolv
 let failed = 0;
 for (const cell of CELLS) {
   for (let rep = 0; rep < cell.repeat; rep++) {
-    for (const point of rep % 2 ? ["now", "before"] : (cell.points ?? ["before", "now"])) {
-      const played = await play(cell, point, rep).catch((e) => console.log(`${cell.name}.${point}: ${e}`));
+    const points = rep % 2 ? ["now", "before"] : (cell.points ?? ["before", "now"]);
+    for (const [i, point] of points.entries()) {
+      const played = await play(cell, point, points.indexOf(point) < i ? rep + 1 : rep).catch((e) => console.log(`${cell.name}.${point}: ${e}`));
       if (!played) failed++;
     }
   }

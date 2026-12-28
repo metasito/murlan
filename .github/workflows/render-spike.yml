@@ -23,6 +23,9 @@ on:
       cells:
         description: real-web only, the browsers or cells to run (tools/ci/real-table/web.mjs)
         default: chrome,webkit
+      arms:
+        description: real-web and real-ios only, this branch with one part of the table off in each, instead of `before` (tools/ci/real-table/arms.mjs)
+        default: ""
 
 concurrency:
   group: render-spike-${{ github.ref }}-${{ inputs.platform }}
@@ -128,22 +131,32 @@ jobs:
     env:
       BEFORE: ${{ inputs.before }}
       CELLS: ${{ inputs.cells }}
+      ARMS: ${{ inputs.arms }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/install
-      - name: Export both builds with the bench in them, this commit's bench in each
+      - name: Export each arm
+        if: inputs.arms != ''
         run: |
-          npx expo export --platform web --output-dir "$RUNNER_TEMP/now"
+          for arm in ${ARMS//,/ }; do
+            node tools/ci/real-table/arms.mjs "$arm"
+            npx expo export --platform web --output-dir "$RUNNER_TEMP/exports/$arm"
+            git checkout --quiet -- components lib
+          done
+      - name: Export both builds with the bench in them, this commit's bench in each
+        if: inputs.arms == ''
+        run: |
+          npx expo export --platform web --output-dir "$RUNNER_TEMP/exports/now"
           git checkout --quiet --detach "$BEFORE"
           git checkout --quiet "$GITHUB_SHA" -- lib/diagnostics components/BenchScreen.tsx
-          npx expo export --platform web --output-dir "$RUNNER_TEMP/before"
+          npx expo export --platform web --output-dir "$RUNNER_TEMP/exports/before"
           git checkout --quiet --force --detach "$GITHUB_SHA"
       - name: Install WebKit
         run: npx playwright install webkit
       - name: Play the table in each browser
-        run: node tools/ci/real-table/web.mjs "$RUNNER_TEMP/real" "$RUNNER_TEMP/before" "$RUNNER_TEMP/now" "$CELLS"
+        run: node tools/ci/real-table/web.mjs "$RUNNER_TEMP/real" "$RUNNER_TEMP/exports" "$CELLS" "$ARMS"
       - name: Report
         if: always()
         run: |
@@ -164,6 +177,7 @@ jobs:
     timeout-minutes: 90
     env:
       BEFORE: ${{ inputs.before }}
+      ARMS: ${{ inputs.arms }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -177,16 +191,24 @@ jobs:
         env:
           APP: ${{ steps.native.outputs.app }}
         run: |
-          mkdir -p "$RUNNER_TEMP/apps/now" "$RUNNER_TEMP/apps/before"
-          cp -R "$APP" "$RUNNER_TEMP/apps/now/"
-          cp -R "$APP" "$RUNNER_TEMP/apps/before/"
+          builds=${ARMS:-now,before}
+          for build in ${builds//,/ }; do
+            mkdir -p "$RUNNER_TEMP/apps/$build"
+            cp -cR "$APP" "$RUNNER_TEMP/apps/$build/"
+          done
           name=$(basename "$APP")
-          git checkout --quiet --force --detach "$BEFORE"
-          git checkout --quiet "$GITHUB_SHA" -- lib/diagnostics components/BenchScreen.tsx tools/ci
-          tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/before/$name"
-          git checkout --quiet --force --detach "$GITHUB_SHA"
-          echo "BEFORE_APP=$RUNNER_TEMP/apps/before/$name" >> "$GITHUB_ENV"
-          echo "NOW_APP=$RUNNER_TEMP/apps/now/$name" >> "$GITHUB_ENV"
+          if [ -n "$ARMS" ]; then
+            for arm in ${ARMS//,/ }; do
+              node tools/ci/real-table/arms.mjs "$arm"
+              tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/$arm/$name"
+              git checkout --quiet -- components lib
+            done
+          else
+            git checkout --quiet --force --detach "$BEFORE"
+            git checkout --quiet "$GITHUB_SHA" -- lib/diagnostics components/BenchScreen.tsx tools/ci
+            tools/ci/rebundle-ios-app.sh "$RUNNER_TEMP/apps/before/$name"
+            git checkout --quiet --force --detach "$GITHUB_SHA"
+          fi
           echo "APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" >> "$GITHUB_ENV"
           echo "APP_EXE=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")" >> "$GITHUB_ENV"
       - name: Boot an iPhone simulator
@@ -195,7 +217,7 @@ jobs:
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
       - name: Play the table in each build
-        run: bash tools/ci/real-table/ios.sh "$RUNNER_TEMP/real" "$BEFORE_APP" "$NOW_APP"
+        run: bash tools/ci/real-table/ios.sh "$RUNNER_TEMP/real" "$RUNNER_TEMP/apps" "$ARMS"
       - name: Report
         if: always()
         run: |

@@ -175,7 +175,8 @@ Found by actually running these, not by writing the YAML:
 `realTable` bench, each moment of a round and half a minute of bots at a player's pace, in this branch and in `before`
 on one Mac: headed Chrome and WebKit, or a Release build in the simulator. `tools/ci/real-table/report.mjs` prints
 frames late, CPU by thread, wake-ups and memory; the web run also prints what drew the page. `surfaceProof` draws one
-deal and one bomb as views and on one GPU surface. A Mac's display runs at 60 Hz and its cores outrun a phone's: compare
+deal and one bomb as views and on one GPU surface. `-f arms=now,effects,lamps` plays only what lands instead, in builds
+with one part of the table off in each (`tools/ci/real-table/arms.mjs`): which part a slow moment is waiting for. A Mac's display runs at 60 Hz and its cores outrun a phone's: compare
 builds with it, never promise a phone's frame rate from it.
 
 ## What no automated layer here covers

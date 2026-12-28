@@ -10,6 +10,7 @@ const FLUSH_MS = 250;
 const GAP_MS = 700;
 const SELECT_MS = 500;
 const PLAY_MS = 30000;
+const LANDINGS_ONLY = false;
 const STEP_MS = 1800;
 const SEED = 2093;
 
@@ -42,8 +43,9 @@ const mark = (label: string) => (globalThis.performance as { mark?: (name: strin
 registerBenchScenario("realTable", async (ctx) => {
   diag({ k: "screen", t: performance.now(), density: PixelRatio.get() });
   const rounds = Number(ctx.params.rounds ?? ROUNDS);
+  const landingsOnly = LANDINGS_ONLY || ctx.params.landings === "1";
   try {
-    for (let round = 0; round < rounds; round++) await playRound(ctx, round);
+    for (let round = 0; round < rounds; round++) await playRound(ctx, round, landingsOnly);
     await playOn(ctx);
   } finally {
     ctx.frames(false);
@@ -78,7 +80,7 @@ async function playOn(ctx: BenchContext): Promise<void> {
   }
 }
 
-async function playRound(ctx: BenchContext, round: number): Promise<void> {
+async function playRound(ctx: BenchContext, round: number, landingsOnly: boolean): Promise<void> {
   const moment = async (name: string, framed: boolean, body: () => Promise<void>) => {
     if (framed) ctx.frames(true);
     row(name, round, "start");
@@ -99,7 +101,7 @@ async function playRound(ctx: BenchContext, round: number): Promise<void> {
   await ctx.armFrames(true);
   await moment("deal", true, async () => void (await show(s, 5000)));
   void ctx.armFrames(false);
-  await moment("rest", false, () => ctx.sleep(3000));
+  if (!landingsOnly) await moment("rest", false, () => ctx.sleep(3000));
   await ctx.armFrames(true);
 
   await moment("own card", true, async () => {
@@ -113,6 +115,7 @@ async function playRound(ctx: BenchContext, round: number): Promise<void> {
     s = await show(play(s, 1, "7_hearts"), 1600);
   });
   await moment("bomb", true, async () => void (s = await show(play(s, 0, "K_spades K_hearts K_clubs K_diamonds"), 2500)));
+  if (landingsOnly) return;
   for (const seat of [3, 2, 1]) s = await show(play(s, seat, null), 700);
   s = await show(play(s, 0, "9_hearts"), 1600);
   await moment("joker", true, async () => void (s = await show(play(s, 3, "joker_bw"), 2500)));
