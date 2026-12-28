@@ -8,7 +8,9 @@ import {
   landWobble,
   LAND_WOBBLE_MS,
   playWordPose,
-  royalPress,
+  SIGN_BACK_MS,
+  signLeft,
+  signTurns,
   dustOf,
   knockOf,
   landingTier,
@@ -246,11 +248,11 @@ describe("what a landing earns", () => {
     }
   });
 
-  test("the table is struck hardest at contact, or by a bomb on its boom, swings back through rest and is over when it says", () => {
+  test("the table is struck hardest at contact, a bomb's boom with it, swings back through rest and is over when it says", () => {
     for (const tier of ALL_TIERS) {
       const over = shakeMs(tier, false, false);
       const down = Array.from({ length: over }, (_, ms) => tableShake(ms, tier).y);
-      assert.equal(Math.max(...down), down[tier.startsWith("bomb") ? LANDING_PULSES.bomb[1].offsetMs : 0], `${tier} is deepest at another moment`);
+      assert.equal(Math.max(...down), down[0], `${tier} is deepest at another moment`);
       assert.ok(Math.min(...down) < 0, `${tier} never comes back up`);
       const last = tableShake(over - 1, tier);
       assert.ok(Math.hypot(last.x, last.y) < 0.02, `${tier} stops short of rest`);
@@ -295,24 +297,24 @@ describe("what a landing earns", () => {
   });
 });
 
-describe("a royal straight's suit in the cloth", () => {
-test("a royal straight presses its suit in as large as it is long, stands past the middle of its time, and is over with its word", () => {
-  assert.ok(royalPress(200, 8).scale > royalPress(200, 5).scale);
-  assert.ok(royalPress(0.62 * Motion.landing.royal, 5).opacity > 0);
-  assert.equal(royalPress(Motion.landing.royal, 13).opacity, 0);
-  assert.ok(Motion.landing.royal <= Motion.landing.word.end);
-});
+test("the table's sign turns into a royal straight's suit before it lands, all of it by its contact, and back a while after the straight has gone", () => {
+  assert.deepEqual([-400, -200, -100, 0].map(signTurns), [0, 0, 0.5, 1]);
+  assert.deepEqual([0, Motion.landing.sign.stays, SIGN_BACK_MS].map(signLeft), [1, 1, 0]);
 });
 
 describe("a grand play's word", () => {
   test("it is stamped down, held at its size and gone, and is not there before or after", () => {
     assert.equal(playWordPose(0, false).opacity, 0);
     assert.equal(playWordPose(Motion.landing.word.end, false).opacity, 0);
-    assert.ok(playWordPose(Motion.landing.word.lead + 10, false).scale > 1.25);
+    assert.ok(playWordPose(10, false).scale > 1.25);
     const held = playWordPose(800, false);
     assert.equal(held.opacity, 1);
     assert.ok(Math.abs(held.scale - 1) < 0.001);
     assert.ok(held.turn < -1.5 && held.turn > -3, `it lies ${held.turn} degrees aslant`);
+  });
+
+  test("it shows from the first frame after its cards touch, in both of its forms", () => {
+    for (const still of [false, true]) assert.ok(playWordPose(17, still).opacity > 0.25);
   });
 
   test("less motion keeps the word and drops the stamp", () => {

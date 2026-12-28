@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **14.81 MB** across 394 files.
+Total: **15.00 MB** across 414 files.
 
 | File | Size |
 |---|---|
@@ -142,7 +142,13 @@ Total: **14.81 MB** across 394 files.
 | assets/images/home/object_online.webp | 27.4 KB |
 | assets/images/table/run_it11.webp | 27.4 KB |
 | assets/images/table/bomb_sq.webp | 26.1 KB |
+| assets/images/table/signs/cloth_blu.webp | 24.6 KB |
+| assets/images/table/signs/cloth_notte.webp | 24.5 KB |
 | assets/images/home/room_online.webp | 24.4 KB |
+| assets/images/table/signs/cloth_petrolio.webp | 24.2 KB |
+| assets/images/table/signs/cloth_bordeaux.webp | 24.1 KB |
+| assets/images/table/signs/cloth_verde.webp | 24.0 KB |
+| assets/images/table/signs/cloth_rosso.webp | 23.7 KB |
 | assets/images/table/bomb_it.webp | 23.2 KB |
 | assets/images/table/won_sq.webp | 21.5 KB |
 | assets/images/table/large/lit_person_crown_right.webp | 20.7 KB |
@@ -167,8 +173,8 @@ Total: **14.81 MB** across 394 files.
 | assets/sounds/royal.mp3 | 18.1 KB |
 | assets/images/cards/large/back_oro.webp | 18.0 KB |
 | assets/images/table/large/person_nightcap.webp | 17.8 KB |
+| assets/images/cards/glint_corners.webp | 17.7 KB |
 | assets/images/table/large/person_topper.webp | 17.5 KB |
-| assets/sounds/bomb.mp3 | 17.4 KB |
 | assets/images/table/large/bust_left.webp | 17.4 KB |
 | assets/images/room/bot_crown.webp | 17.4 KB |
 | assets/images/cards/large/back_rubino.webp | 17.3 KB |
@@ -194,6 +200,7 @@ Total: **14.81 MB** across 394 files.
 | assets/images/room/person_nightcap.webp | 15.4 KB |
 | assets/images/table/large/lit_person_cone_right.webp | 15.4 KB |
 | assets/images/room/bot_nightcap.webp | 15.4 KB |
+| assets/sounds/bomb.mp3 | 15.3 KB |
 | assets/sounds/match_lost.mp3 | 15.3 KB |
 | assets/images/table/large/lit_person_cone_left.webp | 15.2 KB |
 | assets/images/home/object_bots_head.webp | 15.2 KB |
@@ -201,13 +208,10 @@ Total: **14.81 MB** across 394 files.
 | assets/images/table/large/lit_bot_cone_left.webp | 14.9 KB |
 | assets/images/table/large/lit_bot_cone_right.webp | 14.9 KB |
 | assets/images/medals/silver.webp | 14.7 KB |
-| assets/images/table/royal_hearts.webp | 14.6 KB |
 | assets/images/home/front_bots.webp | 14.6 KB |
 | assets/images/home/front_passAndPlay.webp | 14.6 KB |
 | assets/images/room/link_white.webp | 14.3 KB |
-| assets/images/table/royal_diamonds.webp | 14.2 KB |
 | assets/images/home/front_online.webp | 14.2 KB |
-| assets/images/table/royal_clubs.webp | 14.1 KB |
 | assets/images/home/front_friends.webp | 14.1 KB |
 | assets/images/room/person_topper.webp | 14.0 KB |
 | assets/images/room/large/frame.webp | 13.9 KB |
@@ -222,7 +226,6 @@ Total: **14.81 MB** across 394 files.
 | assets/images/home/wait_friends.webp | 11.5 KB |
 | assets/images/reactions/crown.webp | 11.5 KB |
 | assets/images/home/wait_passAndPlay.webp | 11.4 KB |
-| assets/images/table/royal_spades.webp | 11.3 KB |
 | assets/images/android-icon-monochrome.png | 11.3 KB |
 | assets/images/medals/last4.webp | 11.2 KB |
 | assets/sounds/round_lost.mp3 | 11.0 KB |
@@ -324,26 +327,40 @@ Total: **14.81 MB** across 394 files.
 | assets/images/cards/faces/ace_of_clubs.webp | 6.4 KB |
 | assets/images/cards/faces/ace_of_clubs_green.webp | 6.4 KB |
 | assets/images/table/bot_cone.webp | 6.3 KB |
+| assets/images/table/signs/clubs_left.webp | 6.2 KB |
 | assets/images/cards/faces/8_of_diamonds.webp | 6.2 KB |
 | assets/images/cards/faces/7_of_hearts.webp | 6.1 KB |
 | assets/images/cards/faces/8_of_diamonds_blue.webp | 6.1 KB |
+| assets/images/table/signs/spades_left.webp | 6.1 KB |
 | assets/images/cards/faces/6_of_hearts.webp | 6.1 KB |
 | assets/images/cards/faces/8_of_spades.webp | 6.0 KB |
+| assets/images/table/signs/hearts_left.webp | 6.0 KB |
+| assets/images/table/signs/clubs_top.webp | 6.0 KB |
+| assets/images/table/signs/spades_top.webp | 6.0 KB |
 | assets/images/cards/faces/ace_of_hearts.webp | 5.9 KB |
 | assets/images/cards/faces/ace_of_diamonds_blue.webp | 5.9 KB |
 | assets/images/room/frame.webp | 5.8 KB |
+| assets/images/table/signs/diamonds_top.webp | 5.8 KB |
 | assets/images/cards/faces/5_of_clubs_green.webp | 5.7 KB |
+| assets/images/table/signs/diamonds_left.webp | 5.5 KB |
 | assets/sounds/trick_win.mp3 | 5.5 KB |
 | assets/images/cards/faces/5_of_clubs.webp | 5.5 KB |
 | assets/images/cards/faces/ace_of_spades.webp | 5.4 KB |
 | assets/images/cards/faces/5_of_hearts.webp | 5.3 KB |
+| assets/images/table/signs/clubs_hand.webp | 5.3 KB |
 | assets/images/cards/faces/6_of_diamonds.webp | 5.3 KB |
 | assets/images/cards/faces/ace_of_diamonds.webp | 5.3 KB |
+| assets/images/table/signs/hearts_top.webp | 5.3 KB |
+| assets/images/table/signs/hearts_hand.webp | 5.3 KB |
 | assets/images/cards/faces/6_of_diamonds_blue.webp | 5.2 KB |
+| assets/images/table/signs/clubs_ground.webp | 5.2 KB |
 | assets/images/cards/faces/7_of_diamonds.webp | 5.2 KB |
 | assets/images/cards/faces/7_of_spades.webp | 5.2 KB |
 | assets/images/cards/faces/6_of_spades.webp | 5.2 KB |
 | assets/images/cards/faces/7_of_diamonds_blue.webp | 5.2 KB |
+| assets/images/table/signs/spades_hand.webp | 5.1 KB |
+| assets/images/table/signs/spades_ground.webp | 5.1 KB |
+| assets/images/table/signs/diamonds_hand.webp | 5.0 KB |
 | assets/sounds/round_neutral.mp3 | 4.9 KB |
 | assets/images/cards/faces/4_of_clubs_green.webp | 4.9 KB |
 | assets/images/cards/faces/5_of_diamonds.webp | 4.7 KB |
@@ -359,6 +376,7 @@ Total: **14.81 MB** across 394 files.
 | assets/images/cards/back_inchiostro@3x.webp | 4.4 KB |
 | assets/images/cards/faces/3_of_clubs.webp | 4.4 KB |
 | assets/images/cards/back_oro@3x.webp | 4.4 KB |
+| assets/images/table/signs/hearts_ground.webp | 4.3 KB |
 | assets/fonts/SpecialGothic.OFL.txt | 4.3 KB |
 | assets/images/cards/back_rubino@3x.webp | 4.3 KB |
 | assets/images/home/shadow.webp | 4.3 KB |
@@ -367,6 +385,7 @@ Total: **14.81 MB** across 394 files.
 | assets/sounds/room_full.mp3 | 4.3 KB |
 | assets/sounds/seat_fill.mp3 | 4.3 KB |
 | assets/images/favicon.png | 4.2 KB |
+| assets/images/cards/glint_edge.webp | 4.1 KB |
 | assets/images/cards/faces/4_of_diamonds.webp | 4.0 KB |
 | assets/images/cards/faces/3_of_diamonds.webp | 4.0 KB |
 | assets/images/cards/faces/4_of_diamonds_blue.webp | 4.0 KB |
@@ -376,6 +395,7 @@ Total: **14.81 MB** across 394 files.
 | assets/images/cards/faces/3_of_spades.webp | 3.8 KB |
 | assets/images/cards/faces/2_of_hearts.webp | 3.8 KB |
 | assets/images/cards/faces/2_of_clubs.webp | 3.7 KB |
+| assets/images/table/signs/diamonds_ground.webp | 3.7 KB |
 | assets/sounds/reject.mp3 | 3.7 KB |
 | assets/images/cards/faces/2_of_diamonds.webp | 3.5 KB |
 | assets/images/cards/faces/2_of_diamonds_blue.webp | 3.4 KB |

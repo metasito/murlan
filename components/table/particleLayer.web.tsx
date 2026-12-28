@@ -111,8 +111,8 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
   const drawnAt = useRef(1);
   const lies = useRef(rim);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
-  const [frame] = useState(() => (info: FrameInfo): boolean => {
-    stepBurst(scene, info.timeSincePreviousFrame ?? 0);
+  const [paintAfter] = useState(() => (ms: number): boolean => {
+    stepBurst(scene, ms);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
     const over = burstIdle(scene);
@@ -126,6 +126,7 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
   useEffect(() => {
     lies.current = rim;
   }, [rim]);
+  const [frame] = useState(() => (info: FrameInfo): boolean => paintAfter(info.timeSincePreviousFrame ?? 0));
   const wake = useDuring(frame, false);
   // Its sheet is made once the opening table leaves a moment for it, or by a burst before that. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
@@ -154,6 +155,8 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     "worklet";
     if (reduced || l.catchUp) return;
     landInto(scene, landedOf(l, scale, gentle ? null : rim), dust, scale, rng);
+    // A frame callback registered now first runs a frame after the contact.
+    paintAfter(0);
     wake();
     if (isBombTier(l.tier)) traceOnset("moment", "bombFx");
   });

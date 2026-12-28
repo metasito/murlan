@@ -133,11 +133,11 @@ export function litBy<Side>(l: { tier: ImpactTier; from: Side; crowned: Side | n
 interface TableShake { x: number; y: number; rot: number; scale: number }
 
 /**
- * When the table is struck, and how hard: once at contact, and by a bomb with each of its pulses, the boom's the hardest,
+ * When the table is struck, and how hard: once at contact, and by a bomb with each of its pulses, the first, its boom's, the hardest,
  * so what is seen, heard and felt is one blow.
  */
 const ONE_STRIKE = [{ at: 0, share: 1 }];
-const STRIKE_SHARE = { rigid: 0.5, heavy: 1, light: 0.4, medium: 1 };
+const STRIKE_SHARE = { rigid: 1, heavy: 1, medium: 0.5, light: 0.4 };
 const BOMB_STRIKES = LANDING_PULSES.bomb.map((p) => ({ at: p.offsetMs, share: STRIKE_SHARE[p.strength] }));
 
 function strikesOf(tier: ImpactTier): readonly { at: number; share: number }[] {
@@ -174,16 +174,23 @@ export function tableShake(elapsedMs: number, tier: ImpactTier, height: PlayHeig
   return { x, y, rot, scale: 1 + near };
 }
 
-const { royal: ROYAL_FOR, word: WORD } = Motion.landing;
+const { sign: SIGN, word: WORD } = Motion.landing;
 
-/** The played suit pressed into the cloth by a royal straight, a longer one's larger, `elapsedMs` after it lands. */
-const ROYAL = { size: 1.3, more: 0.05, held: 0.45, from: 0.25, ms: 120 };
-export function royalPress(elapsedMs: number, cards: number): { opacity: number; scale: number } {
+const soft = (share: number): number => {
   "worklet";
-  const at = Math.min(1, elapsedMs / ROYAL_FOR);
-  if (at === 1) return { opacity: 0, scale: 1 };
-  const over = ROYAL.from * Math.pow(1 - Math.min(1, elapsedMs / ROYAL.ms), 2);
-  return { opacity: Math.min(1, (1 - at) / (1 - ROYAL.held)), scale: (ROYAL.size + ROYAL.more * Math.max(0, cards - 5)) * (1 + over) };
+  const k = Math.min(1, Math.max(0, share));
+  return k * k * (3 - 2 * k);
+};
+/** How far the table's carved sign has turned into a royal straight's own suit `ms` before its contact, under 0: all the way, while the lamps are down. */
+export function signTurns(ms: number): number {
+  "worklet";
+  return soft(1 + ms / SIGN.before);
+}
+/** How long the sign's way back is, and how much of the suit is left `ms` after its straight has left the pile. */
+export const SIGN_BACK_MS = SIGN.stays + SIGN.back;
+export function signLeft(ms: number): number {
+  "worklet";
+  return soft((SIGN_BACK_MS - ms) / SIGN.back);
 }
 
 /** How strongly a landing raises the cloth's dust, 1 the most. */
@@ -213,9 +220,9 @@ const LEAN = { rest: -2.2, falls: -5, springs: 3, grows: 0.09 };
 /** A grand play's word `elapsedMs` after its landing: stamped down onto the cloth, where it springs a moment and lies a little aslant, held, and gone. `still` leaves only the fades. */
 export function playWordPose(elapsedMs: number, still: boolean): { opacity: number; scale: number; turn: number } {
   "worklet";
-  const t = elapsedMs - WORD.lead;
-  if (t <= 0 || elapsedMs >= WORD.end) return { opacity: 0, scale: 1, turn: LEAN.rest };
-  const opacity = Math.min(1, t / WORD.in, (WORD.end - elapsedMs) / WORD.out);
+  const t = elapsedMs;
+  if (t <= 0 || t >= WORD.end) return { opacity: 0, scale: 1, turn: LEAN.rest };
+  const opacity = Math.min(1, t / WORD.in, (WORD.end - t) / WORD.out);
   if (still) return { opacity, scale: 1, turn: LEAN.rest };
   if (t < WORD.stamp) return { opacity, scale: 1.4 - 0.4 * Math.pow(t / WORD.stamp, 2), turn: LEAN.rest + LEAN.falls * (1 - t / WORD.stamp) };
   const rung = (t - WORD.stamp) / 1000;

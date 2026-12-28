@@ -27,7 +27,7 @@ export function flightSpec(key: string, from: CardFrom[], to: CardSlot[], catchU
   return {
     key, n, from, to, catchUp, reduced, native, height,
     contact: reduced ? 0 : contactMs(n, from, to, catchUp, native, height),
-    end: reduced ? 0 : flightEndMs(n, catchUp, native),
+    end: reduced ? 0 : flightEndMs(n, catchUp, native, height),
   };
 }
 

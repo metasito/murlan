@@ -1,13 +1,15 @@
 import { useEffect, useId, useState } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
 import Svg, { Defs, Path, RadialGradient, Stop } from "react-native-svg";
+import { scheduleOnRN } from "react-native-worklets";
 import { PAST_WINDOW, pastWindow } from "@/components/boxStyle";
 import type { FlyDirection } from "@/components/seatLayout";
 import type { Point, Rect, TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
+import { webDeps } from "@/lib/platform";
 import { MoodLook, motionMs, withAlpha } from "@/lib/theme";
 import { RIM_ART } from "./clothRect";
 import { heldAt, LAMP_SIDES } from "./lampLight";
@@ -22,7 +24,7 @@ const pool = (at: Point, rx: number, ry: number, stops: readonly (readonly [numb
 function useHeld(on: boolean, lamps: Lamps) {
   const held = useOwnedValue(on ? 1 : 0);
   const duration = motionMs("reveal", usePrefersReducedMotion());
-  useEffect(() => held.set(withTiming(on ? 1 : 0, { duration, easing: Easing.inOut(Easing.quad), reduceMotion: ReduceMotion.Never })), [on, held, duration]);
+  useEffect(() => held.set(withTiming(on ? 1 : 0, { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never })), [on, held, duration]);
   return useAnimatedStyle(() => ({ opacity: held.get() * (1 - lamps.dip.get()) }));
 }
 
@@ -95,7 +97,14 @@ function LastLight({ at, wide, late, lamps }: { at: Rect; wide: boolean; late: S
 /** The light that is held for as long as something is so: amber on the rim of a seat with one card, and on the cloth about it too once it has to move, gold on the rim of who can win the match, and the last seconds' dark round who has to move. */
 export function MoodLight({ rim, places, lamps, lasts, match, on, late }: { rim: Rect; places: TableLayout["turnLight"]; lamps: Lamps; lasts: readonly FlyDirection[]; match: readonly FlyDirection[]; /** Who has to move. */ on: FlyDirection | null; late: SharedValue<number> }) {
   const [mover, setMover] = useState<FlyDirection>(on ?? "bottom");
-  if (on !== null && on !== mover) setMover(on);
+  // Whose time ran out keeps the dark round them until it has gone: moved at once, it would jump across the table.
+  useAnimatedReaction(
+    () => late.get() <= 0,
+    (gone) => {
+      if (gone && on !== null && on !== mover) scheduleOnRN(setMover, on);
+    },
+    webDeps([late, on, mover])
+  );
   return (
     <View testID="mood-light" pointerEvents="none" style={StyleSheet.absoluteFill} {...a11yHidden()}>
       <LastLight at={places[mover]} wide={mover === "bottom"} late={late} lamps={lamps} />
