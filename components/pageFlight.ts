@@ -104,6 +104,7 @@ function turnRound(flights: readonly Flight[], gone: number, done: () => void): 
 
 /** Longer than a page takes to be made: one that has not come by then was never opened. */
 const NEVER_CAME = 3000;
+let unanswered: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Opens a page with `push`, the camera on its way already: making a page takes longer than a frame, and what is pressed
@@ -117,8 +118,10 @@ export function flyPast(push: () => void): void {
     flight.to.set("page");
     event([{ kind: "camera", ms: PAGE_MS.in }]);
     run([flight], 1, () => {});
-    setTimeout(() => {
-      if (front() === place && place.inFront()) rest(flight, 0);
+    clearTimeout(unanswered);
+    unanswered = setTimeout(() => {
+      // By then home may be on a way of its own, on the same clock: into a room or to a table.
+      if (front() === place && place.inFront() && flight.to.get() === "page") rest(flight, 0);
     }, NEVER_CAME);
   }
   push();
@@ -220,6 +223,7 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
 
     if (!under || calm.current) rest(arrival, CAMERA_MS.in);
     else {
+      clearTimeout(unanswered);
       arriving = true;
       setFlown(past !== null);
       see(true);

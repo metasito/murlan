@@ -4,10 +4,12 @@
 import { afterEach, beforeEach, expect, it, jest } from "@jest/globals";
 import { useEffect, useState } from "react";
 import { act, render } from "@testing-library/react-native";
-import { useSharedValue } from "react-native-reanimated";
+import { useSharedValue, withTiming } from "react-native-reanimated";
 import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
-import { flownOut, usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
+import { flownOut, flyPast, usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
 
+/** Longer than home waits for a page. */
+const NEVER = 3200;
 let home: Flight;
 function Home() {
   const clock = useSharedValue(0);
@@ -93,4 +95,47 @@ it("turns round on the way in from the frame it has got to, and leaves once howe
   expect(gone).toHaveBeenCalledTimes(1);
   expect(home.clock.get()).toBe(0);
   await at.unmount();
+});
+
+it("brings home back where the page pressed for never comes", async () => {
+  await render(<><Home /></>);
+  await act(async () => flyPast(() => {}));
+  await pass(PAGE_MS.in);
+  expect(home.clock.get()).toBeGreaterThan(0);
+  await pass(NEVER);
+  await pass(CAMERA_MS.drawn);
+  expect(home.clock.get()).toBe(0);
+});
+
+it("leaves alone the way into a room that home flies on once the page it was pressed for has come and gone", async () => {
+  const at = await render(<><Home /></>);
+  await act(async () => flyPast(() => {}));
+  await at.rerender(<><Home /><Page /></>);
+  await pass(CAMERA_MS.drawn);
+  await pass(CAMERA_MS.in * 2);
+  await act(async () => flownOut(() => {}));
+  await at.rerender(<><Home /></>);
+  await pass(CAMERA_MS.drawn);
+  const arrived = jest.fn();
+  await act(async () => {
+    home.to.set("room");
+    home.clock.set(withTiming(CAMERA_MS.in, { duration: NEVER * 2 }, (finished) => arrived(finished)));
+  });
+  await pass(NEVER);
+  expect(arrived).not.toHaveBeenCalled();
+  await pass(NEVER * 2);
+  expect(arrived).toHaveBeenCalledWith(true);
+});
+
+it("leaves alone the page opened just after one that never came", async () => {
+  await render(<><Home /></>);
+  await act(async () => flyPast(() => {}));
+  await pass(NEVER - 250);
+  await act(async () => flyPast(() => {}));
+  await pass(20);
+  await pass(20);
+  const got = home.clock.get();
+  expect(got).toBeGreaterThan(0);
+  await pass(50);
+  expect(home.clock.get()).toBeGreaterThan(got);
 });

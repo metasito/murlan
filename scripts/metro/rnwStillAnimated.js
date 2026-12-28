@@ -14,4 +14,12 @@ class Value {
   }
 }
 
-export default { Image, ScrollView, Text, View, Value, createAnimatedComponent: (Component) => Component };
+const timing = (value, { toValue }) => ({
+  start(done) {
+    value.setValue(toValue);
+    done?.({ finished: true });
+  },
+  stop() {},
+});
+
+export default { Image, ScrollView, Text, View, Value, timing, createAnimatedComponent: (Component) => Component };

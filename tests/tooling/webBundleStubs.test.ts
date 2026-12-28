@@ -124,6 +124,7 @@ test("the stand-in for Animated has every piece the libraries on the page read f
     path.join(ROUTER, "react-navigation/native-stack/views/NativeStackView.js"),
     path.join(ROUTER, "react-navigation/elements/Background.js"),
     path.join(ROUTER, "react-navigation/elements/PlatformPressable.js"),
+    path.join(ROUTER, "views/Toast.js"),
     require.resolve("react-native-screens/lib/module/components/Screen.web.js"),
     require.resolve("react-native-gesture-handler/lib/module/v3/detectors/common.js"),
   ]) {
@@ -131,9 +132,6 @@ test("the stand-in for Animated has every piece the libraries on the page read f
     assert.ok(names.length > 0, `${file} no longer reads Animated: take it off this list`);
     for (const name of names) read.add(name);
   }
-  // A header's press fades its button; no screen here has a header.
-  read.delete("timing");
-  assert.match(readFileSync(path.join(repoRoot, "lib/device/orientation.tsx"), "utf8"), /SCREENS = \{ headerShown: false/);
   assert.deepEqual([...read].filter((name) => !new RegExp(`\\b${name}\\b`).test(offered.split("export default")[1] ?? "")), []);
 });
 

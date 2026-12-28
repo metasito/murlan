@@ -3,8 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { forgetPress, lastPress, liftPose, notePress } from "../../components/cardLift.ts";
-import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, formRows, LEAF_TALL, shutCard, type Left } from "../../components/cardPlace.ts";
+import { cardPlace, EMPTY_NEEDS, FORM, FORM_NEEDS, formRows, type Left } from "../../components/cardPlace.ts";
 import type { Page } from "../../components/pageFrame.ts";
+import { FRAME_TALL } from "../../components/parts/frameModel.ts";
 import { stageChrome } from "../../components/rooms/stageChrome.ts";
 import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 
@@ -55,19 +56,19 @@ test("rows are a finger tall where they stand over each other, and a strip holds
   }
 });
 
-test("shut, the card on a phone lying down is a menu card's shape at the card's own corner", () => {
+test("shut, the card on a phone lying down is a menu card's shape, as tall as the card", () => {
   const place = cardPlace(pageOf(852, 343, IPHONE), { needs: FORM_NEEDS, rows: FORM_ROWS });
-  const shut = shutCard(place)!;
-  assert.ok(Math.abs(shut.h / shut.w - LEAF_TALL) < 0.01, `${shut.w}x${shut.h}`);
-  assert.deepEqual([shut.x, shut.y, shut.h], [place.x, place.y, place.h]);
+  const leaf = place.leaf!;
+  assert.ok(Math.abs(leaf.h / leaf.w - FRAME_TALL) < 0.01, `${leaf.w}x${leaf.h}`);
+  assert.equal(leaf.h, place.h);
 });
 
 test("a card comes up from the pressed place, small and nearly on its edge, only ever grows on its way, and lands flat in its own", () => {
   const spot = { x: 228, y: 360 };
   for (const { where, page } of cases) {
-    const shut = shutCard(cardPlace(page, { needs: FORM_NEEDS, rows: FORM_ROWS }));
-    if (!shut) continue;
-    const card = { middle: { x: shut.x + shut.w / 2, y: shut.y + shut.h / 2 }, w: shut.w };
+    const { x, y, leaf } = cardPlace(page, { needs: FORM_NEEDS, rows: FORM_ROWS });
+    if (!leaf) continue;
+    const card = { middle: { x: x + leaf.w / 2, y: y + leaf.h / 2 }, w: leaf.w };
     const ways = Array.from({ length: 21 }, (_, i) => liftPose(i / 20, spot, card));
     const [first, last] = [ways[0], ways[20]];
     assert.ok(first && last);

@@ -6,6 +6,9 @@ import { useOwnedValue } from "@/lib/motion";
 import { Motion } from "@/lib/theme";
 import { evenly } from "@/lib/evenly";
 
+/** Says where a key is pressed, as `useSink`'s keys do by themselves. */
+export const notePlace = (e?: GestureResponderEvent): void => notePress({ pageX: e?.nativeEvent?.pageX, pageY: e?.nativeEvent?.pageY });
+
 /** Under the finger: down at once, back up with a spring. `travel` is how far down, in points. */
 export function useSink(travel: number, shrink = 0, down = false) {
   const reduceMotion = usePrefersReducedMotion();
@@ -17,8 +20,8 @@ export function useSink(travel: number, shrink = 0, down = false) {
   return {
     sunk,
     sink: {
-      onPressIn: ({ nativeEvent: { pageX, pageY } }: GestureResponderEvent) => {
-        notePress({ pageX, pageY });
+      onPressIn: (e?: GestureResponderEvent) => {
+        notePlace(e);
         press.set(reduceMotion ? 1 : withTiming(1, { duration: SINK_MS, reduceMotion: ReduceMotion.Never }));
       },
       onPressOut: () => press.set(reduceMotion ? 0 : withSpring(0, Motion.spring.release)),
