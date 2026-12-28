@@ -20,12 +20,16 @@ import { Arriving, FlightProvider } from "@/components/rooms/Arriving";
 import { Opening } from "@/components/rooms/Opening";
 import { LeavingProvider, RoomThings, useLeft } from "@/components/rooms/leaving";
 import { ROOM_TITLE_LEADING, roomWindow } from "@/components/rooms/stageChrome";
+import { CLOTH_OF_MODE } from "@/components/table/cloth";
+import { TABLE_COPIES } from "@/components/table/tableArt";
 import { TallRoom, useTextRoom } from "@/components/textRoom";
 import { a11yHidden } from "@/lib/a11y";
+import { useChosenCloth } from "@/lib/cosmetics";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import type { UiFeedbackKind } from "@/lib/device/feedback";
 import { useTranslation } from "@/lib/i18n";
 import { useScreenKeys } from "@/components/useScreenKeys";
+import { fetchPictures } from "@/lib/pictures";
 import { clipOverflow } from "@/lib/platform";
 import { useInFront } from "@/lib/useInFront";
 import { Enamel, Font, FontSize, IconSize, Menu, Spacing, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
@@ -186,7 +190,12 @@ export function RoomStage({
   const window = useOrientedWindow();
   const height = roomWindow(window).height * useTextRoom();
   const tall = height / window.height;
-  useEffect(fetchTable, []);
+  const cloth = useChosenCloth() ?? CLOTH_OF_MODE[mode];
+  // Ahead of its code: the room lies down into this picture.
+  useEffect(() => {
+    fetchPictures([TABLE_COPIES[cloth].whole()]);
+    fetchTable();
+  }, [cloth]);
   useStandsUnderPages(flight ? null : mode, null);
   useScreenKeys(onBack, useInFront() && !flight);
   return (

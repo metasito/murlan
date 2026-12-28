@@ -863,6 +863,8 @@ export const Hold = {
   lamp: 400,
   /** The most the finished logo stands for home's pictures, before it hands home over without them. */
   logo: 1200,
+  /** The most a room stands for the table that takes its place, before that table's own page waits instead. */
+  room: 1200,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;

@@ -9,6 +9,7 @@ import { tableChunk } from "@/components/tableChunk";
 import { chunk, useChunk } from "@/lib/chunk";
 import { goHome } from "@/lib/goHome";
 import { useTranslation, type TranslationKey } from "@/lib/i18n";
+import { Hold } from "@/lib/theme";
 import { useSystemBack } from "@/lib/useBackGuard";
 import { useInFront } from "@/lib/useInFront";
 
@@ -16,6 +17,12 @@ const table = chunk(tableChunk);
 
 /** Asked for as a room opens: the room lies down into its table. */
 export const fetchTable = (): void => void table.load().catch(() => {});
+
+/** Opens a table out of a room, which stands for it meanwhile: its own page would take the room away and have to put it back. */
+export function onceTableIn(open: () => void): void {
+  if (table.current()) open();
+  else void Promise.race([table.load().catch(() => {}), new Promise((late) => setTimeout(late, Hold.room))]).then(open);
+}
 
 const TITLES: Record<HomeMode, TranslationKey> = { online: "quickmatch.title", friends: "onlineLobby.title", offline: "lobby.titleVsBot", passAndPlay: "lobby.titlePassPlay" };
 

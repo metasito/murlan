@@ -7,3 +7,5 @@ export { GameTable } from "@/components/GameTable";
 export const atTable = (Screen: ComponentType, _useRoom: () => HomeMode | null): ComponentType => Screen;
 
 export const fetchTable = (): void => {};
+
+export const onceTableIn = (open: () => void): void => open();

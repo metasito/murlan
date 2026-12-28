@@ -3,6 +3,7 @@ import { expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Text } from 'react-native';
 import { act } from '@testing-library/react-native';
+import { Hold } from '@/lib/theme';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
 import { renderApp } from './harness/renderApp';
 
@@ -24,7 +25,7 @@ jest.mock('@/lib/browserBack', () => ({
 }));
 
 import { router } from 'expo-router';
-import { atTable } from '@/components/gameTableSlot.web';
+import { atTable, onceTableIn } from '@/components/gameTableSlot.web';
 
 const ran = jest.fn();
 let mockRoom: 'offline' | 'online' | 'friends' | null = 'offline';
@@ -34,6 +35,18 @@ const Game = atTable(() => {
 }, () => mockRoom);
 
 // These two first: once the file is in, it stays.
+it('opens a table out of its room once the file is in, and after a moment without it', async () => {
+  jest.useFakeTimers();
+  const open = jest.fn();
+  onceTableIn(open);
+  await act(async () => void jest.advanceTimersByTime(Hold.room - 1));
+  expect(open).not.toHaveBeenCalled();
+  await act(async () => void jest.advanceTimersByTime(1));
+  expect(open).toHaveBeenCalledTimes(1);
+  jest.useRealTimers();
+  await act(async () => mockSettle.fails());
+});
+
 it('waits in the room of its own table, known only once the page is loaded again, and the browser leads home from there as the key does', async () => {
   mockRoom = 'online';
   const view = await renderApp(<Game />);
