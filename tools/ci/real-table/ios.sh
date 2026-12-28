@@ -8,6 +8,17 @@ root="$(cd "$here/../../.." && pwd)"
 mkdir -p "$out"
 failed=0
 
+# limit <seconds> <command…>: macOS has no `timeout`.
+limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+
+# stop <signal> <pid>: ten seconds to go by itself.
+stop() {
+  kill "-$1" "$2" 2>/dev/null
+  for _ in {1..20}; do kill -0 "$2" 2>/dev/null || break; sleep 0.5; done
+  kill -9 "$2" 2>/dev/null
+  wait "$2" 2>/dev/null
+}
+
 aim() {
   node -e '
     const fs = require("fs"), file = process.argv[1] + "/EXConstants.bundle/app.config";
@@ -19,25 +30,25 @@ aim() {
 app_of() { echo "$builds/$1/$APP_EXE.app"; }
 
 start() {
-  xcrun simctl terminate "$SIMULATOR_UDID" "$APP_ID" 2>/dev/null
-  xcrun simctl uninstall "$SIMULATOR_UDID" "$APP_ID"
-  xcrun simctl install "$SIMULATOR_UDID" "$1"
+  limit 20 xcrun simctl terminate "$SIMULATOR_UDID" "$APP_ID" 2>/dev/null
+  limit 60 xcrun simctl uninstall "$SIMULATOR_UDID" "$APP_ID"
+  limit 120 xcrun simctl install "$SIMULATOR_UDID" "$1"
   node "$root/scripts/diagnostics-collector.mjs" "$2" > "$out/collector.log" 2>&1 &
   collector=$!
-  until curl -sf http://127.0.0.1:5099/ > /dev/null; do sleep 0.5; done
-  xcrun simctl launch "$SIMULATOR_UDID" "$APP_ID"
+  for _ in {1..40}; do curl -sf -m 2 http://127.0.0.1:5099/ > /dev/null && break; sleep 0.5; done
+  limit 60 xcrun simctl launch "$SIMULATOR_UDID" "$APP_ID"
 }
 
 ended() { grep -q '"k":"run".*"phase":"end"' "$1" 2>/dev/null; }
 
 play() {
-  local record="$out/ios.$1.$2.ndjson" film=
+  local record="$out/ios.$1.$2.ndjson" film= most=420
+  [ -z "$arms" ] || most=200
   start "$(app_of "$1")" "$record"
   python3 "$here/threads.py" "$out/ios.$1.$2.threads.ndjson" "$APP_EXE\.app/|backboardd|SimRenderServer|SimMetalHost" &
-  local sampler=$! i=0
+  local sampler=$! until=$((SECONDS + most))
   until ended "$record"; do
-    i=$((i + 1))
-    [ -e "$out/ios.$1.$2.png" ] || ! grep -q '"name":"bomb"' "$record" 2>/dev/null || xcrun simctl io "$SIMULATOR_UDID" screenshot "$out/ios.$1.$2.png" > /dev/null 2>&1
+    [ -e "$out/ios.$1.$2.png" ] || ! grep -q '"name":"bomb"' "$record" 2>/dev/null || limit 15 xcrun simctl io "$SIMULATOR_UDID" screenshot "$out/ios.$1.$2.png" > /dev/null 2>&1
     if [ -n "$arms" ] && [ -z "$film" ] && grep -q '"round":4' "$record" 2>/dev/null; then
       # A script's background jobs ignore the interrupt that ends a film, unless job control is on.
       set -m
@@ -45,12 +56,12 @@ play() {
       film=$!
       set +m
     fi
-    [ $i -lt 420 ] || { echo "::error::ios.$1.$2 never ended."; failed=1; break; }
+    [ $SECONDS -lt $until ] || { echo "::error::ios.$1.$2 never ended."; failed=1; break; }
     sleep 1
   done
-  [ -z "$film" ] || { kill -INT "$film"; wait "$film"; }
-  kill "$sampler" "$collector"
-  wait "$sampler" "$collector" 2>/dev/null
+  [ -z "$film" ] || stop INT "$film"
+  stop TERM "$sampler"
+  stop TERM "$collector"
   echo "ios.$1.$2 done"
 }
 
@@ -71,14 +82,13 @@ for template in "Animation Hitches" "Metal System Trace"; do
   start "$(app_of now)" "$out/profile.log"
   sleep 14
   pid=$(pgrep -x "$APP_EXE" | head -1)
-  [ -e "$out/sample-app.txt" ] || sample "$pid" 10 1 -mayDie -file "$out/sample-app.txt" > /dev/null 2>&1
-  xcrun xctrace record --template "$template" --device "$SIMULATOR_UDID" --attach "$APP_EXE" --time-limit 12s --output "$out/$name.trace" > "$out/$name.txt" 2>&1
-  xcrun xctrace export --input "$out/$name.trace" --toc > "$out/$name.toc.xml" 2>> "$out/$name.txt"
+  [ -e "$out/sample-app.txt" ] || limit 60 sample "$pid" 10 1 -mayDie -file "$out/sample-app.txt" > /dev/null 2>&1
+  limit 90 xcrun xctrace record --template "$template" --device "$SIMULATOR_UDID" --attach "$APP_EXE" --time-limit 12s --output "$out/$name.trace" > "$out/$name.txt" 2>&1
+  limit 60 xcrun xctrace export --input "$out/$name.trace" --toc > "$out/$name.toc.xml" 2>> "$out/$name.txt"
   for schema in $(grep -oE 'schema="[a-z-]*(hitch|gpu|display|frame)[a-z-]*"' "$out/$name.toc.xml" | cut -d'"' -f2 | sort -u | head -12); do
-    xcrun xctrace export --input "$out/$name.trace" --xpath "/trace-toc/run/data/table[@schema=\"$schema\"]" > "$out/$name.$schema.xml" 2>> "$out/$name.txt"
+    limit 60 xcrun xctrace export --input "$out/$name.trace" --xpath "/trace-toc/run/data/table[@schema=\"$schema\"]" > "$out/$name.$schema.xml" 2>> "$out/$name.txt"
   done
   rm -rf "$out/$name.trace"
-  kill "$collector"
-  wait "$collector" 2>/dev/null
+  stop TERM "$collector"
 done
 exit $failed

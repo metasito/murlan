@@ -156,6 +156,7 @@ jobs:
       - name: Install WebKit
         run: npx playwright install webkit
       - name: Play the table in each browser
+        timeout-minutes: 60
         run: node tools/ci/real-table/web.mjs "$RUNNER_TEMP/real" "$RUNNER_TEMP/exports" "$CELLS" "$ARMS"
       - name: Report
         if: always()
@@ -217,6 +218,7 @@ jobs:
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$udid" -b
       - name: Play the table in each build
+        timeout-minutes: 50
         run: bash tools/ci/real-table/ios.sh "$RUNNER_TEMP/real" "$RUNNER_TEMP/apps" "$ARMS"
       - name: Report
         if: always()
