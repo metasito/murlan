@@ -100,7 +100,7 @@ const NON_MODAL_OVERLAYS: [string, number, string, string, [string, RegExp][]][]
       "under it back from the launch it is meant to cover",
     [
       ["is unreachable rather than landed on", /testID="opening"[\s\S]{0,240}\{\.\.\.a11yHidden\(\)\}/],
-      ["is ended by a tap", /onResponderRelease=\{leave\}/],
+      ["is ended by a tap", /onResponderRelease=\{\(\) => leave\(true\)\}/],
       ["is ended by any key", /addEventListener\("keydown", skip\)/],
       ["gives up on a film that has not arrived", /setTimeout\(giveUp, LOAD_MS\)/],
       ["takes no touch once home is handed over", /pointerEvents=\{covered \? "auto" : "none"\}/],
