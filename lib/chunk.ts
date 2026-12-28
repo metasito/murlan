@@ -10,6 +10,15 @@ export interface Chunk<T extends object> {
 /** How long a preload may wait for the page to go idle before it is fetched anyway. */
 const PRELOAD_BY_MS = 2_000;
 
+let clear: Promise<unknown> | null = null;
+/** Keeps every preload not begun yet off the line until this settles: what is on screen first needs it more. Asking for a chunk outright does not wait. */
+export function preloadAfter(settles: Promise<unknown>): void {
+  clear = settles.catch(() => {});
+}
+
+/** Settles once preloads may begin. */
+export const lineClear = async (): Promise<void> => void (await clear);
+
 type IdleHost = {
   requestIdleCallback?: (run: () => void, options: { timeout: number }) => number;
   cancelIdleCallback?: (id: number) => void;
@@ -50,9 +59,14 @@ export function chunk<T extends object>(download: () => Promise<T>): Chunk<T> {
       return Promise.reject(error);
     }
   };
+  const preload = () => void load().catch(() => {});
   callOff = whenIdle(() => {
     callOff = null;
-    load().catch(() => {});
+    // Read as it fires: chunks are made as the app is read, before anything can have asked them to wait.
+    if (!clear) return preload();
+    void clear.then(() => {
+      if (!coming) callOff = whenIdle(preload);
+    });
   });
   return { current: () => loaded, load };
 }

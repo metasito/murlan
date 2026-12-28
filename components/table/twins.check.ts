@@ -12,7 +12,9 @@ import type * as ReplaySlot from "../ReplaySlot";
 import * as ReplaySlotWeb from "../ReplaySlot.web";
 import type * as menuSlots from "../menuSlots";
 import * as menuSlotsWeb from "../menuSlots.web";
+import type * as gameTableSlot from "../gameTableSlot";
+import * as gameTableSlotWeb from "../gameTableSlot.web";
 import type * as roomsSlot from "../rooms/roomsSlot";
 import * as roomsSlotWeb from "../rooms/roomsSlot.web";
 
-export const twins: [typeof CaptureSlot, typeof medalsSlot, typeof menuSlots, typeof particleLayer, typeof ReplaySlot, typeof roomsSlot, typeof settingsSheetSlot] = [CaptureSlotWeb, medalsSlotWeb, menuSlotsWeb, particleLayerWeb, ReplaySlotWeb, roomsSlotWeb, settingsSheetSlotWeb];
+export const twins: [typeof CaptureSlot, typeof gameTableSlot, typeof medalsSlot, typeof menuSlots, typeof particleLayer, typeof ReplaySlot, typeof roomsSlot, typeof settingsSheetSlot] = [CaptureSlotWeb, gameTableSlotWeb, medalsSlotWeb, menuSlotsWeb, particleLayerWeb, ReplaySlotWeb, roomsSlotWeb, settingsSheetSlotWeb];

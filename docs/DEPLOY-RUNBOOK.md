@@ -374,6 +374,15 @@ image, proxy hops, SIGTERM grace, connections per instance);
 - **`app.set("trust proxy", …)`**, sized by `proxyHops`. Without it behind a TLS
   terminator, Express never sees the connection as secure: `Set-Cookie` is dropped and
   rate limiting collapses every client into one bucket.
+- **HTTP/2 at the least to the player, HTTP/3 where the host has it.** The host's TLS terminator speaks
+  it, not the app: Express does not run on `node:http2`. One that answers a browser with HTTP/1.1 is not
+  chosen. Check the live address after each change of host; it prints `2`, and the second line names `h3`
+  where it is offered:
+
+  ```bash
+  curl -sS -o /dev/null -w '%{http_version}\n' https://<host>/
+  curl -sSI https://<host>/ | grep -i alt-svc
+  ```
 - **Build steps needing native compilation.** Native binaries are built in EAS Cloud
   (`eas.json`) regardless of where the backend runs — the two are independent.
 

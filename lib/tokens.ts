@@ -861,6 +861,8 @@ export const Hold = {
   word: 900,
   /** The longest the viewer's hand keeps its size for its lamp once the turn is theirs: the light may stay on the seat before them. */
   lamp: 400,
+  /** The most the finished logo stands for home's pictures, before it hands home over without them. */
+  logo: 1200,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;

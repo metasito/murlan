@@ -485,7 +485,7 @@ times against the zod-slimmed baseline:
 
 With `asyncRoutes` off, granular finds nothing to split (it cuts at async boundaries) and only moves
 Metro's 10 KB runtime out of the entry. With it on, the first load falls to 289 KB and the deferred JS
-rises to 886.6 KB in 94 files, 642 KB over `DEFERRED_BUDGET_BYTES`; `web.output: "single"` writes no
+rises to 886.6 KB in 94 files, 642 KB over the 250,000 bytes `DEFERRED_BUDGET_BYTES` then allowed; `web.output: "single"` writes no
 route manifest, so `index.html` preloads none of the chunks home needs. Runs ranged 1.4 to 3.3 s in
 every arm, FCP and LCP did not move (LCP is 2.98 to 3.02 s in all three), and the medians differ by less
 than a run's own spread. The audit's TBT 2.1-2.7 s to 1.14 s was not reproduced. Reverted; revisit only
@@ -503,6 +503,45 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 | Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 7 to 9 us, p95 12 to 18 us a `game:state` frame at full speed | no change |
 | Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 2.6 KB, p95 3.3 KB, largest 3.8 KB over 3,048 moves of three matches, and a round's writes together a mean of 201 KB (276 KB at the longest, 99 moves): every move rewrites the envelope, so the cumulative bytes are the write cost. With cards stored whole and replay moves as objects the same probe read p50 7.3 KB, largest 11.0 KB, a mean of 572 KB a round | compacted; the budget is asserted in the probe |
 | Orientation relock | `npx jest tests/native/orientationFirstRender.test.tsx` | no relock in landscape: 3 s of fake time, one lock | no change |
+
+## What a load with nothing cached waits for
+
+`9a43fe81`, then with the sound effects fetched one at a time (`lib/device/audioEngine.web.ts`), then with
+each sharp picture also waiting for the small ones (`lib/sharp.ts`). Signed out, Italian, the tutorial
+seen, 874 × 402 at DPR 3, 4x CPU, 1.6 Mbps, 150 ms latency, from a local server on a 4-core Linux VM;
+medians of three alternated loads. Seconds from navigation:
+
+| | `9a43fe81` | Effects in turn | Sharp pictures last |
+| --- | --- | --- | --- |
+| Home stands, HTTP/2 | 6.46, in English | 5.86, in Italian | 5.86, in Italian |
+| Home is in Italian, HTTP/2 | 7.84 | 5.86 | 5.86 |
+| Home's small pictures are in, HTTP/2 | 11.55 | 10.57 | 7.94 |
+| Its sharp ones are in, HTTP/2 | 12.81 | 11.84 | 12.40 |
+| The effects are in, HTTP/2 | 12.56 | 15.34 | 14.71 |
+| Home is in Italian, HTTP/1.1 | 9.12 | 5.85 | 5.89 |
+| Home's small pictures are in, HTTP/1.1 | 8.73 | 7.45 | 7.51 |
+
+All at once, the 32 effects held the catalog past the 800 ms `lib/i18n.ts` gives it. Largest contentful
+paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides nothing here. The page's load
+event, which waits for the entry bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies
+(over HTTP/1.1, the only one tried), and a near-lossless logo 60 KB smaller.
+
+### The opening over the same line
+
+The film plays on every start and home's pictures load behind it (`components/OpeningFilm.tsx`). The
+finished logo stands until they are in, for `Hold.logo` at the most. The table is its own chunk
+(`components/tableChunk.ts`), and what nobody has opened yet is fetched once the opening is over
+(`lib/chunk.ts`). HTTP/2, the conditions above, three alternated loads, medians in seconds:
+
+| | Before the film always played | With it | And the table in its own chunk |
+| --- | --- | --- | --- |
+| The film starts | skipped | 6.47 | 5.72 |
+| Home is handed over | 6.98, its main card empty | 8.40 | 8.11 |
+
+On a fast line home is handed over at 2.2 s. The sharp cloth of a table is fetched for the room in front
+alone: what follows home's arrival went from 3,067 to 2,376 KB.
+
+The first load is 750 KB gzipped, from 917; the deferred scripts are 393 KB, from 226.
 
 ## The gate: `skiaPerf.spec.ts`
 
