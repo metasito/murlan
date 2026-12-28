@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Text, StyleSheet, Pressable, View } from "react-native";
 import { IconButton } from "@/components/IconButton";
 import { Mark } from "@/components/parts/Note";
 import { Slab } from "@/components/parts/Slab";
 import { useBannerPlace, useTakesNamePlace, type BannerOver } from "@/components/bannerPlace";
 import { zoomed } from "@/lib/device/orientation";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -57,6 +58,13 @@ const AWAY = 160;
 const LINES_MAX = 6;
 /** And of the short one a narrow place shows: the end of a long name is cut, not dropped to a third line over the page. */
 const BRIEF_LINES = 2;
+/** How far up a finger goes before it is a swipe and no longer a press. */
+const DRAG_SLOP = 8;
+/** And how far any other way before it is no press either: a browser clicks what a drag began on, wherever it ends. */
+const STRAYED = TOUCH_TARGET_MIN / 2;
+/** What puts it away: let go this far up, or on its way up at this many points a second. */
+const CARRIED = 16;
+const FLICK = 400;
 const SLAB_EDGE = 1;
 /** In less room than this the words have all of it, and run on in one piece. */
 const NARROW = 230;
@@ -65,6 +73,9 @@ const LINE_H = 19;
 /** Where the words have a narrow place to themselves, three lines of them end above what stands under the name. */
 const NARROW_LINE_H = 17;
 const SLAB_H = 48;
+
+/** A finger that rested on it to read has not pressed it: `Pressable` calls no `onPress` once it has called this. */
+const rested = () => {};
 
 export default function NotificationBanner({ notification, onDismiss, over }: Props) {
   const { t } = useTranslation();
@@ -89,59 +100,109 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
   // visibly slides.
   const slideDur = reduceMotion ? 0 : SLIDE_DURATION;
 
-  // Must precede the effect that reads them — the React Compiler skips any component that mutates a value an effect captured.
-  function close() {
-    away.value = withTiming(1, { duration: slideDur });
-    opacity.value = withTiming(0, { duration: slideDur * 0.75 }, (finished) => {
-      if (finished) scheduleOnRN(onDismiss);
-    });
-  }
+  /** The notice being put away by hand, until `onDismiss` has taken it. */
+  const [leaving, setLeaving] = useState<NotificationData | null>(null);
+  if (leaving && leaving !== notification) setLeaving(null);
+  const [fingerOn, setFingerOn] = useState(false);
+  if (fingerOn && !notification) setFingerOn(false);
+  const held = fingerOn && !leaving;
+  /** What a notice has left of its slide in, and then of its reading. */
+  const time = useRef<{ of: NotificationData; slide: number; hold: number } | null>(null);
+
+  // A swipe away is no answer to the notice, and a browser ends it in a click.
+  const swiped = useRef(false);
+  const setSwiped = (value: boolean) => {
+    swiped.current = value;
+  };
+  const close = () => setLeaving(notification);
 
   function handlePress() {
+    if (swiped.current) return;
     close();
     notification?.onPress?.();
   }
 
+  /** How far a finger has it up, of its own: the slides are the effect's alone. */
+  const lift = useSharedValue(0);
+  const swipe = usePanGesture({
+    testID: "notification-swipe",
+    enabled: notification !== null,
+    activeOffsetX: [-STRAYED, STRAYED],
+    activeOffsetY: [-DRAG_SLOP, STRAYED],
+    onBegin: () => scheduleOnRN(setFingerOn, true),
+    onActivate: () => scheduleOnRN(setSwiped, true),
+    onUpdate: (e) => {
+      if (!reduceMotion) lift.value = Math.min(0, e.translationY);
+    },
+    onDeactivate: (e) => {
+      const flicked = e.velocityY < -FLICK;
+      const carried = e.translationY < -CARRIED && e.velocityY <= 0;
+      if (!e.canceled && (flicked || carried)) scheduleOnRN(close);
+    },
+    onFinalize: () => {
+      lift.value = withTiming(0, { duration: slideDur });
+      scheduleOnRN(setFingerOn, false);
+    },
+  });
+
   useEffect(() => {
-    if (notification) {
-      const visibleDuration = noticeDuration(notification);
-      const sticky = notification.sticky === true;
-      // The hold is reading time, not motion: under the system's reduced motion
-      // Reanimated skips a delay not marked `Never`, and the banner flashes.
-      away.value = withTiming(0, { duration: slideDur }, (finished) => {
-        if (!finished || sticky) return;
-        away.value = withDelay(
-          visibleDuration,
-          withTiming(1, { duration: slideDur }, (finished) => {
-            if (finished) scheduleOnRN(onDismiss);
-          }),
-          ReduceMotion.Never
-        );
-      });
-      opacity.value = withTiming(1, { duration: slideDur }, (finished) => {
-        if (!finished || sticky) return;
-        opacity.value = withDelay(
-          visibleDuration + slideDur * 0.5,
-          withTiming(0, { duration: slideDur }),
-          ReduceMotion.Never
-        );
-      });
-      // The floor under that chain. Every leg hands on through a `finished`
-      // callback, and `finished` is false for any interruption — so a chain
-      // broken anywhere leaves the banner standing over the table for the rest
-      // of the session. Late enough that it never cuts a healthy one short.
-      if (sticky) return;
-      const floor = setTimeout(onDismiss, visibleDuration + slideDur * 4 + FLOOR_GRACE_MS);
-      return () => clearTimeout(floor);
-    } else {
+    if (!notification) {
       // Instantly reset when dismissed programmatically
       away.value = withTiming(1, { duration: slideDur });
       opacity.value = withTiming(0, { duration: slideDur });
+      return;
     }
-  }, [notification, opacity, slideDur, onDismiss, away]);
+    if (leaving) {
+      away.value = withTiming(1, { duration: slideDur });
+      opacity.value = withTiming(0, { duration: slideDur * 0.75 }, (finished) => {
+        if (finished) scheduleOnRN(onDismiss);
+      });
+      const floor = setTimeout(onDismiss, slideDur + FLOOR_GRACE_MS);
+      return () => clearTimeout(floor);
+    }
+    if (time.current?.of !== notification) time.current = { of: notification, slide: slideDur, hold: noticeDuration(notification) };
+    const left = time.current;
+    const { slide, hold } = left;
+    const stays = held || notification.sticky === true;
+    // A finger may have caught it on its way out.
+    const arrives = held ? slideDur : slide;
+    // The hold is reading time, not motion: under the system's reduced motion
+    // Reanimated skips a delay not marked `Never`, and the banner flashes.
+    away.value = withTiming(0, { duration: arrives }, (finished) => {
+      if (!finished || stays) return;
+      away.value = withDelay(
+        hold,
+        withTiming(1, { duration: slideDur }, (finished) => {
+          if (finished) scheduleOnRN(onDismiss);
+        }),
+        ReduceMotion.Never
+      );
+    });
+    opacity.value = withTiming(1, { duration: arrives }, (finished) => {
+      if (!finished || stays) return;
+      opacity.value = withDelay(
+        hold + slideDur * 0.5,
+        withTiming(0, { duration: slideDur }),
+        ReduceMotion.Never
+      );
+    });
+    if (stays) return;
+    // The floor under that chain. Every leg hands on through a `finished`
+    // callback, and `finished` is false for any interruption — so a chain
+    // broken anywhere leaves the banner standing over the table for the rest
+    // of the session. Late enough that it never cuts a healthy one short.
+    const floor = setTimeout(onDismiss, hold + slideDur * 4 + FLOOR_GRACE_MS);
+    const from = Date.now();
+    return () => {
+      clearTimeout(floor);
+      const spent = Date.now() - from;
+      left.slide = Math.max(0, slide - spent);
+      left.hold = Math.max(0, hold - Math.max(0, spent - slide));
+    };
+  }, [notification, leaving, held, opacity, slideDur, onDismiss, away]);
 
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: -away.value * (AWAY + top) }],
+    transform: [{ translateY: lift.value - away.value * (AWAY + top) }],
     opacity: opacity.value,
   }));
 
@@ -150,6 +211,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
     : undefined;
 
   return (
+    <GestureDetector gesture={swipe}>
     <Animated.View
       testID="notification-banner"
       pointerEvents={notification ? "box-none" : "none"}
@@ -165,7 +227,11 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
         <A11yStatus label={a11yLabel ?? ""} veiled={!notification} role="alert" />
         <Pressable
           onPress={handlePress}
-          onPressIn={() => setPressed(true)}
+          onLongPress={rested}
+          onPressIn={() => {
+            setSwiped(false);
+            setPressed(true);
+          }}
           onPressOut={() => setPressed(false)}
           style={[styles.body, narrow && styles.low]}
           accessibilityRole="button"
@@ -203,6 +269,7 @@ export default function NotificationBanner({ notification, onDismiss, over }: Pr
         )}
       </Slab>
     </Animated.View>
+    </GestureDetector>
   );
 }
 
