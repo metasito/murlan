@@ -142,13 +142,12 @@ export function handleRoundOver(rt: TableRuntime, roomId: string, game: OnlineGa
 const retries = new Map<string, { delayMs: number; timer: ReturnType<typeof setTimeout> | null }>();
 const RETRY_FIRST_MS = 500;
 const RETRY_MAX_MS = 5_000;
-let failedCommits = 0;
 
 /**
  * Commits the table's pending rounds and announces the one the table is waiting on: with the
  * committed ratings, or, when its commit failed, without them so the table moves on. A transient
- * failure is retried on a backoff while this process holds the table; any other is logged and
- * counted, and waits for the next round's commit, a restore or the sweep. Never rejects.
+ * failure is retried on a backoff while this process holds the table; any other is logged
+ * and waits for the next round's commit, a restore or the sweep. Never rejects.
  */
 export async function settleRoundResults(rt: TableRuntime, game: OnlineGameState): Promise<void> {
   const { roomId } = game;
@@ -170,7 +169,6 @@ export async function settleRoundResults(rt: TableRuntime, game: OnlineGameState
     logger.warn({ err: failure, roomId, round: head?.round }, "A finished round's results did not commit — retrying");
     scheduleRetry(rt, roomId);
   } else {
-    failedCommits += 1;
     logger.error({ err: failure, roomId, entry: head }, "A finished round's results failed to commit — left pending");
   }
   const due = game.pendingResults.find((e) => e.round === game.roundOverDue);
@@ -198,22 +196,10 @@ function scheduleRetry(rt: TableRuntime, roomId: string): void {
   (retry.timer as unknown as { unref?: () => void }).unref?.();
 }
 
-/** How long the oldest round this process holds has waited for its results commit; 0 with none. */
-export function roundResultsPendingAgeSeconds(): number {
-  let oldest = Infinity;
-  for (const game of activeGames.values()) oldest = Math.min(oldest, game.pendingResults[0]?.finishedAt ?? Infinity);
-  return Math.max(0, (now() - oldest) / 1000);
-}
-
 /** Rounds a restore found in a row and could not read, so cannot commit; the row keeps them. */
 export function noteUnreadableResults(roomId: string, count: number): void {
   if (count === 0) return;
   logger.error({ roomId, count }, "A table's row holds pending results that do not parse — they cannot be committed");
-}
-
-/** Commits that failed for a reason a retry cannot fix, since the process started. */
-export function roundResultsFailureCount(): number {
-  return failedCommits;
 }
 
 function announce(rt: TableRuntime, game: OnlineGameState, outcome: RoundOutcome, ratings: CommittedRatings | null): void {

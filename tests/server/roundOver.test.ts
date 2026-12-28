@@ -13,8 +13,6 @@ import {
   voidAbandonedMatch,
   endMatchByAgreement,
   rollMatchForward,
-  roundResultsFailureCount,
-  roundResultsPendingAgeSeconds,
   settleRoundResults,
   type AppliedResults,
   type RoundOverWriters,
@@ -310,15 +308,13 @@ async function settled() {
 }
 
 describe("handleRoundOver — a commit that fails", () => {
-  test("one no retry can fix is logged with its entry, counted, and the table is still told", async (t) => {
+  test("one no retry can fix is logged with its entry, and the table is still told", async (t) => {
     const error = t.mock.method(logger, "error", () => undefined);
     const s = stubServer({}, { applyPendingResults: failingWith(permanent()) });
     const game = makeGame();
-    const before = roundResultsFailureCount();
 
     await handleRoundOver(s.rt, ROOM, game);
 
-    assert.equal(roundResultsFailureCount(), before + 1);
     const logged = error.mock.calls.find((c) => String(c.arguments[1]).includes("failed to commit"));
     assert.ok(logged, "the failure is logged");
     assert.equal((logged!.arguments[0] as { entry: PendingResult }).entry, game.pendingResults[0], "with its payload");
@@ -337,13 +333,11 @@ describe("handleRoundOver — a commit that fails", () => {
     assert.equal(s.emitted.length, 2, "a later attempt that fails too tells the table nothing again");
   });
 
-  test("a round that commits counts no failure", async (t) => {
+  test("a round that commits logs no failure", async (t) => {
     const error = t.mock.method(logger, "error", () => undefined);
-    const before = roundResultsFailureCount();
 
     await handleRoundOver(stubServer().rt, ROOM, makeGame());
 
-    assert.equal(roundResultsFailureCount(), before);
     assert.equal(error.mock.callCount(), 0);
   });
 
@@ -453,19 +447,6 @@ describe("handleRoundOver — a commit that fails", () => {
     assert.equal(order.length, 3);
     assert.deepEqual([...order].sort((a, b) => a - b), order, "applied in the order the rounds ended");
     assert.equal(order[0], first);
-  });
-
-  test("the oldest round this process holds reports its age", () => {
-    const finishedAt = now() - 30_000;
-    liveGame().pendingResults.push({ ...({} as PendingResult), round: finishedAt, finishedAt });
-    activeGames.set("nothing-pending", makeGame());
-    try {
-      assert.ok(Math.abs(roundResultsPendingAgeSeconds() - 30) < 1);
-    } finally {
-      activeGames.delete(ROOM);
-      activeGames.delete("nothing-pending");
-    }
-    assert.equal(roundResultsPendingAgeSeconds(), 0);
   });
 });
 

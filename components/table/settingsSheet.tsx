@@ -203,8 +203,6 @@ export function GameSettingsSheet({
 }
 
 const sheetStyles = StyleSheet.create({
-  // Both horizontal edges are set per render: the veil starts at the rail's
-  // outer edge and runs to the far one, whichever side the rail is on.
   veil: {
     position: "absolute",
     top: 0,

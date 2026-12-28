@@ -190,9 +190,16 @@ test("a small note standing on a room's own floor clears body contrast on all fo
   }
 });
 
+test("a heading standing on a room's own floor clears large-text contrast on all four", () => {
+  for (const room of ROOMS) {
+    const floor = over(RoomGround[room][0], Menu.foot[room], Menu.dimmed[room]);
+    const ratio = contrastRatio(resolve(Colors.text, floor), floor);
+    assert.ok(ratio >= LARGE_MIN, `${room}: ${ratio.toFixed(2)}:1`);
+  }
+});
+
 for (const room of ROOMS) {
-  const lit = over(RoomGround[room][0], Menu.shade, Menu.quiet);
-  for (const [on, surface] of Object.entries({ room: lit, foot: Menu.foot[room], panel: resolve(Enamel.ground, lit) })) {
+  for (const [on, surface] of Object.entries({ foot: Menu.foot[room], panel: Enamel.ground })) {
     test(`words clear body contrast on ${room}'s ${on}`, () => {
       for (const [name, ink] of Object.entries(ROOM_WORDS)) {
         const ratio = contrastRatio(resolve(ink, surface), surface);

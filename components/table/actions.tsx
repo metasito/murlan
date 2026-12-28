@@ -1,4 +1,4 @@
-// The table's keys: GIOCA, PASSA, and Riprova while the link is lost.
+// The table's keys: GIOCA and PASSA.
 //
 // Their face and their press are the shared key's; what is the table's is the size, the refusal and the turn round GIOCA.
 import { useEffect, type ReactNode } from "react";
@@ -33,7 +33,6 @@ const labelSize = (words: string, width: number, scale: number): number => keyLa
  * brought subpixel fringing to Passa/Gioca and moved the frozen look.
  */
 const keyLines = (lines: number): number | undefined => (Platform.OS === "web" ? undefined : lines);
-/** Smaller than the one-word keys': the retry's words are the longest a key carries. */
 /** How much of its side a key shows under its box, `KeyFace`'s own. */
 const SIDE = KEY_SIDE;
 /** How much larger GIOCA stands for a moment as it comes alive. */
