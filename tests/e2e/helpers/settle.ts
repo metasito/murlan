@@ -16,7 +16,7 @@ const STILL_SAMPLES = 3;
  * need all of it behaves exactly as it did before — this can only return
  * earlier, never later.
  *
- * Three readings is 300ms of stillness, against a 42ms gap between staggered
+ * Three readings is 300ms of stillness, against the far shorter gap between staggered
  * items (`Motion.stagger.deal`), so the pause between two items cannot pass
  * for the end of the run. An empty reading never counts as still, which is
  * what stops a screen that has not rendered at all from settling instantly.
