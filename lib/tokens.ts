@@ -200,7 +200,7 @@ export const TableLook = {
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
   /** What lies over a figure that is out of the trick, and how much of it. */
-  out: { tint: '#24262C', of: 0.34, waits: 0.22 },
+  out: { tint: '#24262C', of: 0.38, waits: 0.26 },
   /** Over the hand while there is nothing to do with it. */
   unlit: 'rgba(0,0,0,0.08)',
   /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
