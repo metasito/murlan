@@ -890,6 +890,7 @@ export function GameTable({
           rows: pillStandings?.rows,
           target: matchScore?.target,
           layout,
+          keyed: !spectating,
           cloth,
           noteFrom: scoreBox.x + scoreBox.w,
           you: t("gameShared.you"),
@@ -1176,7 +1177,9 @@ export function GameTable({
   });
   const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
-  const watching = spectating && !link && !gameState.roundOver ? sentencePlace(layout, t("gameTable.watching")) : null;
+  // Between two rounds they wait as somebody who went out does: the players say when it goes on.
+  const watchingText = t(gameState.roundOver ? "gameTable.waitingOthers" : "gameTable.watching");
+  const watching = spectating && !link && !matchOver ? sentencePlace(layout, watchingText) : null;
   const heard = voteCalls ? layout.voteCall : (watching ?? (link !== null && !linkIsDown(link) ? layout.sentence : null));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
@@ -1279,7 +1282,7 @@ export function GameTable({
           <ClothLight rim={layout.rim} pile={anchors.pile} show={show} armed={dropArmed} deal={deal} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arrival && standing]}>
-            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} stuck={onlyPass} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? top.key : null} landing={landingSignal} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
             {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
           </Animated.View>
         </Animated.View>
@@ -1369,7 +1372,7 @@ export function GameTable({
           <View {...behindVeil} pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: BANNER_BAND_Z }]}>
             <A11yVeil veil={behindVeil}>
               {endMatchVote && <EndMatchCall {...endMatchVote} at={layout.voteCall} scale={furniture} stands={voteCalls && !settingsOpen} />}
-              {watching && !settingsOpen && <LineSlab testID="watching" at={watching} scale={furniture} icon="eye-outline" text={t("gameTable.watching")} />}
+              {watching && !settingsOpen && <LineSlab testID="watching" at={watching} scale={furniture} icon="eye-outline" text={watchingText} />}
             </A11yVeil>
           </View>
         )}

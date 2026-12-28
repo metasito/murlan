@@ -444,6 +444,20 @@ describe("the table's refusals and lines", () => {
     await r.unmount();
   });
 
+  it('whoever only watches is told between two rounds that the players are waited for, and nothing once the match is over', async () => {
+    const watching = (over: Partial<GameState>, matchOver = false) => {
+      const table = at({ ...STATE, ...over });
+      return React.cloneElement(table, {}, React.cloneElement(table.props.children, { spectating: true, matchOver }));
+    };
+    const r = await render(watching({}));
+    expect(within(screen.getByTestId('watching', hidden)).getByText(t('gameTable.watching'), hidden)).toBeTruthy();
+    await r.rerender(watching({ roundOver: true }));
+    expect(within(screen.getByTestId('watching', hidden)).getByText(t('gameTable.waitingOthers'), hidden)).toBeTruthy();
+    await r.rerender(watching({ roundOver: true }, true));
+    expect(screen.queryByTestId('watching', hidden)).toBeNull();
+    await r.unmount();
+  });
+
   it('a seat the round placed last keeps its hand and is not told it finished', async () => {
     const r = await render(at(withAna({ finishPosition: 4 })));
     expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();

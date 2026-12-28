@@ -9,6 +9,7 @@ import { drawnFanBounds } from "./fanGeometry.ts";
 import type { Align } from "./flexAlign.ts";
 import { lapsKey, OWN_WORDS_OFF, ownWordsH, phraseSet, REACTION_LEAST } from "./phraseSet.ts";
 import { figureReach, keyScale, pastPhone, SEAT_LINE, type FlyDirection } from "./seatLayout.ts";
+import { faceWordsWidth, type NoticeLocale } from "./table/noticeWidth.ts";
 import { BOARD_OVER } from "./table/matchBoardModel.ts";
 import { PODIUM } from "./table/roundPodiumModel.ts";
 import { clothOf } from "./table/clothRect.ts";
@@ -107,6 +108,24 @@ export function phrasePlace(layout: TableLayout, dir: FlyDirection, stage: Table
   const room = ownRoom(layout, watching);
   const air = Math.max(0, Math.min(padY, (room.h - 2 * lineHeight) / 2));
   return { room, across: handSide(layout) === "right" ? "flex-end" : "flex-start", down: !watching && room.y + room.h > layout.buttons.passa.y ? "flex-start" : "center", named: watching ? "over" : null, tail: null, padX: Spacing.xs, padY: air, grows: 1 };
+}
+
+/** `words` in lines no wider than `w`, broken between words only, and how wide each is. */
+function linesIn(words: string, w: number, width: (words: string) => number): number[] {
+  const lines: string[] = [];
+  for (const word of words.split(" ")) {
+    const longer = lines.length > 0 ? `${lines.at(-1)} ${word}` : null;
+    if (longer !== null && width(longer) <= w) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  return lines.map(width);
+}
+
+/** The padding `words` stand in across their bubble: every bubble's own, but where a tight corner would break them once more for it. */
+export function phrasePadX({ room, padX }: PhrasePlace, fontSize: number, locale: NoticeLocale, words: string): number {
+  const width = (said: string) => faceWordsWidth("regular", { size: fontSize, tracking: 0, upper: false }, locale, said, "snapped");
+  const [tight, airy] = [padX, Spacing.sm].map((pad) => linesIn(words, room.w - 2 * pad, width));
+  return airy.length === tight.length && Math.max(...airy) <= room.w - 2 * Spacing.sm ? Spacing.sm : padX;
 }
 
 export interface ReactionPlace {

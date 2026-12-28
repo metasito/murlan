@@ -443,7 +443,7 @@ export const it: Record<keyof typeof en, string> = {
   "gameTable.watching": "Stai guardando",
   "game.endMatchVoteButton": "Vota per terminare la partita",
   "game.endMatchVoteShort": "Vota per terminare",
-  "game.endMatchVoted": "Hai votato per terminare",
+  "game.endMatchVoted": "Votato",
   "game.endMatchWithdrawButton": "Ritira il voto per terminare la partita",
   "game.endMatchConfirmTitle": "Terminare la partita?",
   "game.endMatchConfirmAction": "Termina partita",

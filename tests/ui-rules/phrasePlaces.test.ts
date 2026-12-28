@@ -3,20 +3,22 @@
 // `phrasePlace`; that the browser draws it there is tests/e2e/phrases.spec.ts.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { phrasePlace, reactionPlace } from "../../components/phrasePlaces.ts";
+import { phrasePadX, phrasePlace, reactionPlace } from "../../components/phrasePlaces.ts";
 import { chosenRect, heldRect, passaWord, phraseBubble, phraseRect, trayRect } from "../helpers/shownRects.ts";
 import { CARD_W, INDEX_W } from "../../components/cardFaceModel.ts";
 import { chosenLift } from "../../components/handLayout.ts";
 import type { FlyDirection } from "../../components/seatLayout.ts";
 import { TRAY, trayPlace } from "../../components/trayPlace.ts";
-import { TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
+import { phraseSet } from "../../components/phraseSet.ts";
+import { faceWordsWidth } from "../../components/table/noticeWidth.ts";
+import { Spacing, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import { clothOf } from "../../components/table/clothRect.ts";
 import type { EdgeInsets } from "../../components/tableFrame.ts";
 import { scorePillBox } from "../../components/table/scorePillModel.ts";
 import { podiumPlace } from "../../components/table/roundPodiumModel.ts";
 import { intersects, tableRects, type Rect, type RectName, type TableState } from "../../components/tableRects.ts";
 import { pileScale, tableLayout, type TableStage } from "../../components/tableLayout.ts";
-import { SUPPORTED_LOCALES, type Locale } from "../../shared/i18n.ts";
+import { SUPPORTED_LOCALES, translate, type Locale } from "../../shared/i18n.ts";
 import { PHRASES } from "../../shared/reactions.ts";
 import { USERNAME_MAX } from "../../shared/username.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
@@ -158,6 +160,25 @@ describe("a phrase on the table", () => {
     assert.deepEqual([...new Set(broken)].slice(0, SHOWN), [], `${broken.length} broken`);
   });
 
+  test("the viewer's words stand as far off their bubble's sides as anybody's, but where that would break them once more", () => {
+    const padded = { [Spacing.xs]: 0, [Spacing.sm]: 0 };
+    const broken: string[] = [];
+    for (const c of cases()) {
+      const layout = tableLayout(c);
+      const place = phrasePlace(layout, "bottom", "play", false);
+      const { fontSize } = phraseSet(layout.scale);
+      for (const p of PHRASES) {
+        const words = translate(c.locale, `reactionLayer.phrase.${p}`);
+        const pad = phrasePadX(place, fontSize, c.locale, words);
+        padded[pad]++;
+        const whole = faceWordsWidth("regular", { size: fontSize, tracking: 0, upper: false }, c.locale, words, "snapped");
+        if (whole <= place.room.w - 2 * Spacing.sm && pad !== Spacing.sm) broken.push(`${c.label}: ${words}`);
+      }
+    }
+    assert.deepEqual(broken.slice(0, SHOWN), []);
+    assert.ok(padded[Spacing.sm] > 3 * padded[Spacing.xs], JSON.stringify(padded));
+  });
+
   test("no phrase breaks inside a word, at the largest text the table allows either", () => {
     const broken: string[] = [];
     for (const c of cases())
@@ -260,4 +281,19 @@ describe("a phrase on the table", () => {
     assert.deepEqual(named(false), []);
     assert.deepEqual(named(true), ["bottom"]);
   });
+});
+
+test("without the key that takes the table on, a round's podium stands in the middle of its cloth, and no smaller", () => {
+  const at = (layout: ReturnType<typeof tableLayout>, keyed: boolean) => podiumPlace(layout, clothOf(layout.rim), [1, 1, 1, 1], noteFrom(layout), keyed);
+  for (const { width, height } of VIEWPORTS) {
+    const layout = tableLayout({ width, height, insets: { top: 0, bottom: 0, left: 0, right: 0 } });
+    const [alone, keyed] = [at(layout, false), at(layout, true)];
+    assert.ok(alone.unit >= keyed.unit, `${width}x${height}: ${alone.unit} under ${keyed.unit}`);
+    const cloth = clothOf(layout.rim);
+    const floor = Math.min(cloth.y + cloth.h, height - layout.frame.surplus - layout.frame.bottomPad);
+    const plates = alone.plates.map((p) => p.y + p.h);
+    const top = Math.min(...alone.stands.flat().map(({ frame }) => frame.y));
+    const under = floor - Math.max(...plates);
+    assert.ok(under < (top - cloth.y) * 1.5 + 1, `${width}x${height}: ${under.toFixed(0)} free under it, ${(top - cloth.y).toFixed(0)} over it`);
+  }
 });

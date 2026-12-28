@@ -26,7 +26,7 @@ import { Slab } from "@/components/parts/Slab";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { PHRASE_TAIL, phrasePlace, reactionPlace } from "@/components/phrasePlaces";
+import { PHRASE_TAIL, phrasePadX, phrasePlace, reactionPlace } from "@/components/phrasePlaces";
 import { phraseSet } from "@/components/phraseSet";
 import { inRows, inTwo, PHRASE_ROWS, TRAY, trayPlace } from "@/components/trayPlace";
 import type { Rect, TableLayout, TableStage } from "@/components/tableLayout";
@@ -180,7 +180,7 @@ interface PhraseTable {
 }
 
 function FloatingPhrase({ said, direction, layout, stage, watching }: { said: TablePhrase; direction: FlyDirection } & PhraseTable) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const y = useSharedValue(reduceMotion ? 0 : PHRASE_RISE);
   const opacity = useSharedValue(0);
@@ -203,8 +203,10 @@ function FloatingPhrase({ said, direction, layout, stage, watching }: { said: Ta
     opacity: opacity.value,
   }));
 
-  const { room, across, down, named, tail, padX, padY, grows } = phrasePlace(layout, direction, stage, watching);
+  const place = phrasePlace(layout, direction, stage, watching);
+  const { room, across, down, named, tail, padY, grows } = place;
   const { fontSize, lineHeight, name } = phraseSet(layout.scale);
+  const padX = grows === 1 ? phrasePadX(place, fontSize, locale, words) : place.padX;
   return (
     <>
       <A11yArriving testID="phrase-status" label={t("reactionLayer.phraseSpoken", { name: said.username, phrase: words })} />

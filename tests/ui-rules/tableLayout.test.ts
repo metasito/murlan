@@ -36,7 +36,7 @@ import { seatNameRow } from "../../components/table/seatWords.ts";
 import { SUPPORTED_LOCALES, translate } from "../../shared/i18n.ts";
 import { transportSize } from "../../components/replayDock.ts";
 import { pileSlots } from "../../components/flightPose.ts";
-import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, sentencePlace, tableLayout, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
+import { ownSlotFrom, PILE_HAND_GAP, PILE_MIN_H, pileScale, seatLines, sentencePlace, tableLayout, watchedSeat, WIDEST_DEAL, type Delta, type TableLayout } from "../../components/tableLayout.ts";
 import { dealCards, type Card, type Combination, type Player } from "../../lib/game/gameEngine.ts";
 import { intersects } from "../../components/tableRects.ts";
 import { phoneTable } from "../helpers/phoneTable.ts";
@@ -152,6 +152,18 @@ test("seats and the side hands stand outside the rim, and the top hand over its 
           }
       }
     }
+});
+
+test("the words of a seat only watched end short of the table's rim, on either side", () => {
+  for (const { width, height } of WINDOWS)
+    for (const insets of Object.values(INSETS))
+      for (const playOnLeft of [false, true]) {
+        const layout = tableLayout({ width, height, insets, playOnLeft });
+        const { left, right } = watchedSeat(layout).line;
+        const { rim } = layout;
+        const off = right < width / 2 ? rim.x - right : left - rim.x - rim.w;
+        assert.ok(off >= 0 && right > left, `${width}x${height}: ${off.toFixed(1)} off the rim, ${(right - left).toFixed(0)} wide`);
+      }
 });
 
 test("a seat's two lines keep to the window, and the top seat's run to the reactions key or the margin", () => {

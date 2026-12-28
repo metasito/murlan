@@ -49,8 +49,8 @@ export interface PodiumPlace {
   note: Rect;
 }
 
-/** On `cloth`, inside the table's rim. `groups` are how many stand together, in the order the round was finished; the first of the first is its winner. */
-export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners" | "buttons">, cloth: Rect, groups: readonly number[], noteFrom: number): PodiumPlace {
+/** On `cloth`, inside the table's rim. `groups` are how many stand together, in the order the round was finished; the first of the first is its winner. Without the key that takes the table on, not `keyed`, all of the cloth is theirs. */
+export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners" | "buttons">, cloth: Rect, groups: readonly number[], noteFrom: number, keyed = true): PodiumPlace {
   const { window, frame, furniture, corners, buttons } = layout;
   const P = PODIUM;
   const widthOf = (group: number, at: number) => P.frame * (group === 0 && at === 0 ? P.lead : 1);
@@ -68,7 +68,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const mid = from.x + room.w / 2;
   const key = buttons.gioca;
   const beside = (key.x > mid ? key.x - mid : mid - key.x - key.w) - P.key * furniture;
-  const over = key.y - P.key * furniture - from.y;
+  const over = keyed ? key.y - P.key * furniture - from.y : room.h;
   const high = (h: number) => Math.min(furniture, h / tall);
   const above = Math.min(room.w / wide, high(Math.min(room.h, over)));
   const unit = Math.max(above, Math.min(room.w / wide, (2 * beside) / (wide + P.plate.wide), high(room.h)));

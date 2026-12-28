@@ -450,7 +450,7 @@ export const en = {
   "gameTable.watching": "You are watching",
   "game.endMatchVoteButton": "Vote to end match",
   "game.endMatchVoteShort": "Vote to end",
-  "game.endMatchVoted": "You voted to end",
+  "game.endMatchVoted": "Voted",
   "game.endMatchWithdrawButton": "Withdraw vote to end match",
   "game.endMatchConfirmTitle": "End the match?",
   "game.endMatchConfirmAction": "End match",

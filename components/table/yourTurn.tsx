@@ -1,16 +1,17 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withTiming, type DerivedValue } from "react-native-reanimated";
+import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useDerivedValue, withTiming, type DerivedValue, type SharedValue } from "react-native-reanimated";
 import type { WordPlace } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useTranslation } from "@/lib/i18n";
 import { inPixels, lightInSteps, useOwnedValue } from "@/lib/motion";
-import { motionMs } from "@/lib/theme";
+import { Motion, motionMs } from "@/lib/theme";
 import { ClothWord } from "./clothWord";
 import type { CountdownClock } from "./countdown";
 import { noticeTiming } from "./noticeModel";
 import { reminderMs, TURN_WORD_MS, turnWordPose } from "./turnWord";
+import type { LandingSignal } from "./useFlightClock";
 
 const RISE = 12;
 /** The words' own time from `wait` before they begin, on one clock. */
@@ -20,7 +21,7 @@ const SAID = (wait = 0) => withTiming(TURN_WORD_MS, { duration: wait + TURN_WORD
  * "Your turn" on the cloth between the pile and the hand as the turn comes, gone after a second, and
  * once more where half the clock passes untouched. It lies under every card, and is gone while a chosen one would cover it.
  */
-export function YourTurn({ at, scale, turn, stuck, taken, afterMs, clock, timed, touched, chosen, refused }: {
+export function YourTurn({ at, scale, turn, stuck, taken, after, landing, clock, timed, touched, chosen, refused }: {
   at: WordPlace;
   scale: number;
   /** Names the viewer's turn, null while it is not theirs to play. */
@@ -29,8 +30,9 @@ export function YourTurn({ at, scale, turn, stuck, taken, afterMs, clock, timed,
   stuck: boolean;
   /** A label stands in the place now: the words wait until it has faded out. */
   taken: boolean;
-  /** What else has the place first. */
-  afterMs: number;
+  /** The play whose word has the place first, for as long as that is still said. */
+  after: string | null;
+  landing: SharedValue<LandingSignal>;
   clock: CountdownClock;
   timed: boolean;
   /** The last turn the viewer touched the table in. */
@@ -43,10 +45,10 @@ export function YourTurn({ at, scale, turn, stuck, taken, afterMs, clock, timed,
   const { t } = useTranslation();
   const reduceMotion = usePrefersReducedMotion();
   const elapsed = useOwnedValue(0);
-  const first = useRef(afterMs);
+  const first = useRef(after);
   useEffect(() => {
-    first.current = afterMs;
-  }, [afterMs]);
+    first.current = after;
+  }, [after]);
   const calls = taken ? null : turn;
   const leaves = noticeTiming("chip", reduceMotion).exit;
   const freeAt = useRef(0);
@@ -58,14 +60,17 @@ export function YourTurn({ at, scale, turn, stuck, taken, afterMs, clock, timed,
   }, [taken, leaves]);
   useEffect(() => {
     if (calls === null) return;
-    const wait = Math.max(first.current, freeAt.current - performance.now());
+    const now = performance.now();
+    const { key, at: landedAt } = landing.get();
+    const word = first.current === null ? 0 : Motion.landing.word.end - (key === first.current ? now - landedAt : 0);
+    const wait = Math.max(0, word, freeAt.current - now);
     elapsed.set(-wait);
     elapsed.set(SAID(wait));
     return () => {
       cancelAnimation(elapsed);
       elapsed.set(0);
     };
-  }, [calls, elapsed]);
+  }, [calls, elapsed, landing]);
   const { seconds, counting, elapsedMs } = clock;
   useEffect(() => {
     if (calls === null || !timed || !counting) return;
