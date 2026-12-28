@@ -707,9 +707,9 @@ export const Motion = {
   /**
    * A deal: the pack shuffled before its first card leaves, a card's glide, the gap between two seats as a share of the round's,
    * the longest its rounds may take in all, how much slower than their mean they start and end, and the dealt hand fanning open. A sound of it is sent `ahead`, so that
-   * it is scheduled and never late, and a frame that comes late moves the cards by `step` at most.
+   * it is scheduled and never late, and a frame that comes late moves the cards by `step` at most, until the deal is `lag` behind the true time its gates run on.
    */
-  deal: { shuffle: 360, glide: 380, seat: 0.2, most: 1250, slow: 0.3, open: 300, ahead: 130, step: 40 },
+  deal: { shuffle: 360, glide: 380, seat: 0.2, most: 1250, slow: 0.3, open: 300, ahead: 130, step: 40, lag: 300 },
   /** The lantern mockup's `play()` (ADR-0008): per card, and between cards; catch-up is its reconnect replay. */
   throw: { card: 380, stagger: 45, catchUpCard: 200, catchUpStagger: 20 },
   /**
