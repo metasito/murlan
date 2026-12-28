@@ -76,6 +76,22 @@ export function repeatTimes(cycle: number, times: number, reverse = false): numb
 
 const WEB = Platform.OS === "web";
 
+const LIFTED = { willChange: "transform, opacity" } as ViewStyle;
+const LAID_DOWN = { willChange: "auto" } as ViewStyle;
+const AS_IT_IS: ViewStyle = {};
+
+/**
+ * Spread into the animated style that moves a view: while `moving`, a browser keeps it as a picture of its own and only places that
+ * anew, where it would redraw the page around it at every frame. It has to come false once the view has settled: the picture holds
+ * its whole box at the screen's density, and what is painted over it is lifted into another. For a move of ten frames or more. An app's
+ * views are pictures already. `web` is a parameter for the tests.
+ */
+export function ownLayer(moving: boolean, web?: boolean): ViewStyle {
+  "worklet";
+  if (!(web ?? WEB)) return AS_IT_IS;
+  return moving ? LIFTED : LAID_DOWN;
+}
+
 /**
  * A frame callback that runs only while it has something to move: `step` returns whether it does, and the callback is
  * released the frame it says no. The returned `wake` registers it again and may be called from either thread, after
