@@ -32,3 +32,6 @@ export function playGrade({ type, cards }: Pick<Combination, "type" | "cards">):
   const height = run || type === "bomb" ? run : (Math.max(0, ...cards.map(rankHeight)) as PlayHeight);
   return { height, run, cards: cards.length, suit: royal ? (cards[0]?.suit ?? null) : null };
 }
+
+/** Whether its owner had reason to think it would stand: an ace, a two or a Joker, or a run as rare. */
+export const isHighPlay = (combo: Pick<Combination, "type" | "cards">): boolean => playGrade(combo).height >= 2;

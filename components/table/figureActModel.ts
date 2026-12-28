@@ -5,8 +5,8 @@
 import { isGrandTier, type ImpactTier } from "../impact.ts";
 import type { Mood } from "../parts/Eyes.tsx";
 
-/** `gloat`: it threw a bomb or a royal straight. `recoil`: somebody else did. `hop`: a trick came to it, or its last card went. `puts`: a play of its own landed. The rest are what a player says with a reaction. */
-export type Act = "nod" | "puts" | "gloat" | "recoil" | "hop" | "laugh" | "rage" | "awe";
+/** `gloat`: it threw a bomb or a royal straight. `recoil`: somebody else did. `flinch`: its own high play was beaten. `hop`: a trick came to it, or its last card went. `puts`: a play of its own landed. The rest are what a player says with a reaction. */
+export type Act = "nod" | "puts" | "gloat" | "recoil" | "flinch" | "hop" | "laugh" | "rage" | "awe";
 
 interface Acting {
   mood: Mood;
@@ -23,24 +23,25 @@ export const ACTS: Readonly<Record<Act, Acting>> = {
   puts: { mood: "calm", feels: PUT, moves: PUT },
   gloat: { mood: "glad", feels: STRUCK, moves: STRUCK },
   recoil: { mood: "sour", feels: STRUCK, moves: STRUCK },
+  flinch: { mood: "calm", feels: 380, moves: 380 },
   hop: { mood: "glad", feels: 1100, moves: 320 },
   laugh: { mood: "glad", feels: SAID, moves: SAID },
   rage: { mood: "cross", feels: SAID, moves: SAID },
   awe: { mood: "startled", feels: SAID, moves: SAID },
 };
 
-const REACH = { nod: 6, puts: 7, recoil: 10, hop: 10 };
+const REACH = { nod: 6, puts: 7, recoil: 10, flinch: 6, hop: 10 };
 const HOP_GROWS = 0.08;
-const RECOIL_TILTS = 7;
+const TILTS = { recoil: 7, flinch: 5 };
 /** How much larger a figure stands while it says something, how long it takes to grow, and what it does meanwhile. */
 const SAYS = { grows: 0.15, in: 160, shakes: 3, bounces: 3, turns: 5 };
 
 /** What the figure of `seat` does as a play lands, or null: `holdsOne` where it has a single card left. */
-export function actAtLanding({ by, tier, goingOut, catchUp }: { by: number; tier: ImpactTier; goingOut: boolean; catchUp: boolean }, seat: number, holdsOne: boolean): Act | null {
+export function actAtLanding({ by, struck, tier, goingOut, catchUp }: { by: number; struck: number; tier: ImpactTier; goingOut: boolean; catchUp: boolean }, seat: number, holdsOne: boolean): Act | null {
   "worklet";
   if (catchUp) return null;
   if (isGrandTier(tier)) return by === seat ? "gloat" : "recoil";
-  if (by !== seat) return null;
+  if (by !== seat) return struck === seat ? "flinch" : null;
   return goingOut ? "hop" : holdsOne ? "gloat" : "puts";
 }
 
@@ -56,7 +57,7 @@ export function actPose(act: Act, ms: number, away: { x: number; y: number }): A
   if (act === "nod") return { x: 0, y: REACH.nod * up, scale: 1, rot: 0 };
   // Thrown back at once, and slower home.
   const struck = Math.sin(Math.PI * Math.pow(k, 0.4));
-  if (act === "recoil") return { x: away.x * REACH.recoil * struck, y: away.y * REACH.recoil * struck, scale: 1, rot: (away.x < 0 ? -1 : 1) * RECOIL_TILTS * struck };
+  if (act === "recoil" || act === "flinch") return { x: away.x * REACH[act] * struck, y: away.y * REACH[act] * struck, scale: 1, rot: (away.x < 0 ? -1 : 1) * TILTS[act] * struck };
   if (act === "puts") return { x: -away.x * REACH.puts * struck, y: -away.y * REACH.puts * struck, scale: 1, rot: 0 };
   if (act === "gloat") return { x: 0, y: 0, scale: 1 + HOP_GROWS * struck, rot: 0 };
   if (act === "hop") return { x: 0, y: -REACH.hop * up, scale: 1 + HOP_GROWS * up, rot: 0 };

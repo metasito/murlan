@@ -24,7 +24,7 @@ import { readFlightFromDom } from "./flightTrace";
 import type { Card, Combination, LastMove } from "@/lib/game/gameEngine";
 import { CARD_W, CARD_H, cardRadius } from "@/components/cardFaceModel";
 import { seatDirection, type FlyDirection } from "@/components/seatLayout";
-import { playGrade } from "@/lib/playGrade";
+import { isHighPlay, playGrade } from "@/lib/playGrade";
 import { knockOf, landingTier, LAND_WOBBLE_MS, landWobble, playForce, throwHeight, type PlayForce } from "@/components/impact";
 import { comboKey } from "@/components/passes";
 import { moveSince } from "@/lib/game/moves";
@@ -77,6 +77,8 @@ interface SweepMotion {
 
 /** How much of a hard landing's knock a beaten play keeps once it has come to rest. */
 const KNOCK_REST = 0.5;
+/** How far a high card is knocked by whatever beats it. */
+const HIGH_KNOCK = 0.55;
 const KNOCK_EASING = Easing.out(Easing.cubic);
 const BEATEN_SHADE = "rgba(0,0,0,0.24)";
 
@@ -246,7 +248,7 @@ function PlayGroup({ play, flight, role, leaving, beyond, sweep, sweepTop, hidde
     if (buried) gone.set(withTiming(1, timing));
     if (!beaten) return;
     under.set(withTiming(1, timing));
-    const far = beatenMs > 0 ? knockOf(l.tier, l.grade.height) : 0;
+    const far = beatenMs > 0 ? Math.max(knockOf(l.tier, l.grade.height), l.struck >= 0 ? HIGH_KNOCK : 0) : 0;
     if (far > 0) knock.set(withSequence(withTiming(far, timing), withTiming(far * KNOCK_REST, timing)));
   });
   // A rewind takes plays off the top with no landing: what they had covered lies as it did.
@@ -616,7 +618,7 @@ export function usePileFlight({
     null
   );
   const prevComboKeyRef = useRef<string>("");
-  const beatsRef = useRef<Combination | null>(null);
+  const beatsRef = useRef<{ combo: Combination; by: number } | null>(null);
   const atRestRef = useRef(restored);
   const closureRef = useRef({ matchOver, viewerWon });
   const clocks = useRef(new Map<string, FlightClock>());
@@ -711,8 +713,9 @@ export function usePileFlight({
     prevComboKeyRef.current = key;
 
     const thrown = readThrownPlay({ combo, playedBy: lastPlayedBy }, layout, seating, handOrigins.current, handPoses);
-    const force = playForce(combo.type, beatsRef.current?.type === "bomb");
-    beatsRef.current = combo;
+    const beats = beatsRef.current;
+    const force = playForce(combo.type, beats?.combo.type === "bomb");
+    beatsRef.current = { combo, by: lastPlayedBy };
     const grade = playGrade(combo);
     const { slots, at, reach } = placeOf(thrown.cards.length, thrown.dir, layout.scale, roomW);
     const spec = flightSpec(key, thrown.from, slots, catchUp || (playingOut && thrown.dir !== "bottom"), reduceMotion, Platform.OS !== "web", throwHeight(force, grade.height));
@@ -739,6 +742,7 @@ export function usePileFlight({
 
     const landing: LandingPayload = {
       by: lastPlayedBy,
+      struck: beats && isHighPlay(beats.combo) ? beats.by : -1,
       from: thrown.dir,
       tier: landingTier({ force, roundOver: roundOver, ...closureRef.current }),
       grade,
