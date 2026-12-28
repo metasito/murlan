@@ -4,8 +4,9 @@ import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reani
 import { Asset } from "expo-asset";
 import { useBackArt } from "@/components/CardView";
 import { ART_FILL, cardRadius } from "@/components/cardFaceModel";
-import { between, flattened, onPage, type HeldBack } from "@/components/fanGeometry";
+import { between, flattened, onPage, reachOf, type HeldBack } from "@/components/fanGeometry";
 import { a11yHidden } from "@/lib/a11y";
+import { inPixels } from "@/lib/motion";
 import { cardEdge, Colors } from "@/lib/theme";
 import type { CardBackId } from "@/lib/cosmetics";
 
@@ -63,8 +64,9 @@ export const SeatBack = memo(function SeatBack({ id, back, left, closed, nearer,
   const painted = WEB && { backgroundImage: `${light}, url("${Asset.fromModule(art).uri}")`, backgroundSize: "100% 100%", backgroundRepeat: "no-repeat" };
   const to = useMemo(() => drawnBy(back, back), [back]);
   const from = useMemo(() => (left ? drawnBy(left, back) : null), [left, back]);
+  const reach = useMemo(() => (left ? reachOf(left.corners, back.corners) : 0), [left, back]);
   const standing = useAnimatedStyle(() => {
-    const stands = from ? between(from, to, closed.value) : to;
+    const stands = from ? between(from, to, inPixels(closed.value, reach)) : to;
     const s = nearer ? nearer.value : 1;
     // Rows x and y: its middle is on the grip, so this is the hand's own scale. Never on the web, whose hand's own view is scaled.
     return { transform: [{ matrix: s === 1 ? stands : stands.map((v, i) => (i % 4 < 2 ? v * s : v)) }] };

@@ -195,6 +195,11 @@ export function between(a: readonly number[], b: readonly number[], share: numbe
   return b.map((v, i) => a[i] + (v - a[i]) * share);
 }
 
+/** The furthest any of four corners goes from `a` to `b`. */
+export function reachOf(a: readonly (readonly [number, number])[], b: readonly (readonly [number, number])[]): number {
+  return Math.max(...b.map(([x, y], i) => Math.hypot(x - a[i][0], y - a[i][1])));
+}
+
 /** `lift`: 1 the hand held up toward its player's eyes, below 0 drawn back. `low`: 1 the hand let down, out of the trick. */
 export interface HandPose { lift: number; low: number }
 export const REST: HandPose = { lift: 0, low: 0 };

@@ -79,6 +79,37 @@ const WEB = Platform.OS === "web";
 const LIFTED = { willChange: "transform, opacity" } as ViewStyle;
 const LAID_DOWN = { willChange: "auto" } as ViewStyle;
 const AS_IT_IS: ViewStyle = {};
+const UNPAINTED = { opacity: 0, visibility: "hidden" };
+
+/** `share` in so many even steps, exactly 0 and 1 at its ends: a slow end of a move writes its view at every frame for what nobody sees. */
+export function inSteps(share: number, steps: number): number {
+  "worklet";
+  return Math.round(share * steps) / steps;
+}
+
+/** How a light comes and goes: no nearer than a sixteenth of it, which is less than its own quick middle takes at a frame. */
+export function lightInSteps(level: number): number {
+  "worklet";
+  return inSteps(level, 16);
+}
+
+/** `share` of a move of `reach` points, by thirds of a point: a pixel of the densest phones. */
+export function inPixels(share: number, reach: number): number {
+  "worklet";
+  return inSteps(share, Math.max(1, Math.ceil(reach * 3)));
+}
+
+/** The same for a view drawn `scale` times as large, whose furthest point lies `half` points from what it grows about. */
+export function scaleInPixels(scale: number, half: number): number {
+  "worklet";
+  return 1 + inSteps(scale - 1, half * 3);
+}
+
+/** A share of the way that is neither end of it. */
+export function underway(share: number): boolean {
+  "worklet";
+  return share > 0 && share < 1;
+}
 
 /**
  * Spread into the animated style that moves a view: while `moving`, a browser keeps it as a picture of its own and only places that
@@ -90,6 +121,17 @@ export function ownLayer(moving: boolean, web?: boolean): ViewStyle {
   "worklet";
   if (!(web ?? WEB)) return AS_IT_IS;
   return moving ? LIFTED : LAID_DOWN;
+}
+
+/**
+ * How a light or a shade that is always there is written while it is faded: at 0 a browser would still paint it whole, under every card
+ * that moves over it, which an app does not. `web` is a parameter for the tests.
+ */
+export function faded(opacity: number, web?: boolean): { opacity: number } {
+  "worklet";
+  if (!(web ?? WEB)) return { opacity };
+  const shown = { opacity, visibility: "inherit" };
+  return opacity > 0 ? shown : UNPAINTED;
 }
 
 /**
@@ -147,7 +189,6 @@ export const inBackground = () => AppState.currentState === "background";
 /** When a change happened, on the clock `startOf` reads, taken on the JS thread; `Infinity` while no frames are drawn, so the first frame back starts the motion rather than finding it half over. */
 export const stampChange = () => (inBackground() ? Infinity : performance.now());
 
-const ON_WEB = Platform.OS === "web";
 
 /**
  * When a motion that began at `at` (`stampChange`) starts, given its first frame's timestamp. Web hands a woken frame
@@ -156,5 +197,5 @@ const ON_WEB = Platform.OS === "web";
  */
 export function startOf(frameTimestamp: number, at: number, web?: boolean): number {
   "worklet";
-  return (web ?? ON_WEB) ? Math.min(frameTimestamp, at) : frameTimestamp;
+  return (web ?? WEB) ? Math.min(frameTimestamp, at) : frameTimestamp;
 }

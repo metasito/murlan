@@ -7,7 +7,7 @@ import { grooveLight, landingLight, royalPress, waveLight, type ImpactTier } fro
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import type { TableFeltId } from "@/lib/cosmetics";
-import { useOwnedValue } from "@/lib/motion";
+import { lightInSteps, scaleInPixels, useOwnedValue } from "@/lib/motion";
 import type { Suit } from "@/lib/game/gameEngine";
 import { useOrientedWindow } from "@/lib/device/orientation";
 import { usePicture } from "@/lib/pictures";
@@ -90,12 +90,12 @@ function Groove({ picture, box, of, landed: { elapsed, tier, grade }, testID }: 
     return suit === null ? light : { ...royalPress(elapsed.value, cards), lit: 1 };
   });
   // The groove burns from the left: its box comes in from there, and the picture in it stands still.
-  const window = useAnimatedStyle(() => ({ opacity: lit.value.opacity, transform: [...evenly(lit.value.scale), { translateX: (lit.value.lit - 1) * w }] }));
+  const window = useAnimatedStyle(() => ({ opacity: lightInSteps(lit.value.opacity), transform: [...evenly(scaleInPixels(lit.value.scale, w / 2)), { translateX: (lit.value.lit - 1) * w }] }));
   const still = useAnimatedStyle(() => ({ transform: [{ translateX: (1 - lit.value.lit) * w }] }));
   const wave = useAnimatedStyle(() => {
     const { suit, run } = grade.value;
     const { opacity, scale } = waveLight(elapsed.value, tier.value, run);
-    return { opacity: suit === of ? opacity : 0, transform: [...evenly(scale)] };
+    return { opacity: suit === of ? lightInSteps(opacity) : 0, transform: [...evenly(scaleInPixels(scale, w / 2))] };
   });
   const size = { width: box.width, height: box.height };
   return (
@@ -127,6 +127,9 @@ function RoyalSuit({ suit, box, landed }: { suit: Suit; box: { left: number; top
 /** Light on the cloth as a play lands or stands ready to: out of the carved suit, a breath for most and for a deal, and for a grand play the whole suit pressed large. A landing lights the suit's groove round it too, and a royal straight presses its own suit in instead. None of it leaves the cloth. */
 export function ClothLight({ rim, landing, armed, deal, royal }: { rim: Rect; landing: SharedValue<LandingSignal>; armed: SharedValue<boolean>; /** The deal's clock, and when on it the first card leaves. */ deal: { clock: SharedValue<number>; startMs: number }; /** The suit of the royal straight on the pile. */ royal: Suit | null }) {
   const reduceMotion = usePrefersReducedMotion();
+  const unit = rim.w / ART.rimW;
+  const cloth = clothOf(rim);
+  const box = { left: cloth.w / 2 - (ART.suitW / 2 + ART.suitGlow) * unit, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2 - ART.suitGlow) * unit, width: (ART.suitW + 2 * ART.suitGlow) * unit, height: (ART.suitH + 2 * ART.suitGlow) * unit };
   const answer = motionMs("tap", reduceMotion);
   const suitLight = SUIT_LIGHT_ART[useCloth()]();
   const ready = useOwnedValue(0);
@@ -147,14 +150,11 @@ export function ClothLight({ rim, landing, armed, deal, royal }: { rim: Rect; la
     const { suit, run } = grade.value;
     const { opacity, scale } = landingLight(elapsed.value, tier.value, run);
     const breath = dealt.value > startMs ? landingLight(dealt.value - startMs, DEAL_BREATH).opacity : 0;
-    return { opacity: Math.max(suit === null ? opacity : 0, breath, ready.value), transform: [...evenly(suit === null ? scale : 1)] };
+    return { opacity: lightInSteps(Math.max(suit === null ? opacity : 0, breath, ready.value)), transform: [...evenly(suit === null ? scaleInPixels(scale, box.width / 2) : 1)] };
   });
   // The suit outlasts its play, whose answer may land over it.
   const [pressed, setPressed] = useState(royal);
   if (royal !== null && royal !== pressed) setPressed(royal);
-  const unit = rim.w / ART.rimW;
-  const cloth = clothOf(rim);
-  const box = { left: cloth.w / 2 - (ART.suitW / 2 + ART.suitGlow) * unit, top: rim.y - cloth.y + (ART.suitY - ART.suitH / 2 - ART.suitGlow) * unit, width: (ART.suitW + 2 * ART.suitGlow) * unit, height: (ART.suitH + 2 * ART.suitGlow) * unit };
   return (
     <View
       testID="suit-light-cloth"

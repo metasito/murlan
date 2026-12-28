@@ -5,6 +5,7 @@ import { boxStyle } from "@/components/boxStyle";
 import type { FlyDirection } from "@/components/seatLayout";
 import type { Rect, TableLayout } from "@/components/tableLayout";
 import { a11yHidden } from "@/lib/a11y";
+import { faded, lightInSteps } from "@/lib/motion";
 import { useDecoded } from "@/lib/sharp";
 import { mix } from "@/lib/timeline/easing";
 import { Scrim } from "@/lib/theme";
@@ -33,8 +34,8 @@ export function LampShade({ side, rim }: { side: FlyDirection; rim: Rect }) {
 /** One seat's lamp: the shade it leaves over the rest of the table, and its light along the rim. */
 function Lamp({ side, rim, at, lamps, testID }: { side: FlyDirection; rim: Rect; at: Rect; lamps: Lamps; testID?: string }) {
   const { shade, edges } = LAMP_ART[side];
-  const falls = useAnimatedStyle(() => ({ opacity: shadeOf(side, levelsOf(lamps)) }));
-  const burns = useAnimatedStyle(() => ({ opacity: burnOf(side, levelsOf(lamps)) }));
+  const falls = useAnimatedStyle(() => faded(lightInSteps(shadeOf(side, levelsOf(lamps)))));
+  const burns = useAnimatedStyle(() => faded(lightInSteps(burnOf(side, levelsOf(lamps)))));
   useDecoded(shade.art());
   useDecoded(edges[0].art());
   return (
@@ -57,11 +58,11 @@ function Glint({ rim, lamps }: { rim: Rect; lamps: Lamps }) {
   useDecoded(GLINT_ART.art());
   const runs = useAnimatedStyle(() => {
     const pass = lamps.pass.get();
-    if (pass === null) return { opacity: 0 };
+    if (pass === null) return faded(0);
     const t = lamps[pass.to].get();
     const run = glintRun(pass.from, pass.to);
     const { x, y, turn } = rimAt(mix(run.from, run.to, t));
-    return { opacity: glintLight(t), transform: [{ translateX: x * unit }, { translateY: y * unit }, { rotate: `${turn}deg` }] };
+    return { ...faded(lightInSteps(glintLight(t))), transform: [{ translateX: x * unit }, { translateY: y * unit }, { rotate: `${turn}deg` }] };
   });
   return <Animated.Image testID="rim-glint" source={GLINT_ART.art()} resizeMode="stretch" fadeDuration={0} style={[styles.at, boxStyle({ x: rim.x - (w * unit) / 2, y: rim.y - (h * unit) / 2, w: w * unit, h: h * unit }), runs]} {...a11yHidden()} />;
 }
@@ -71,7 +72,7 @@ export const TableLamps = memo(function TableLamps({ rim, places, lamps, on }: {
   const [seat, setSeat] = useState<FlyDirection>(on ?? "top");
   if (on !== null && on !== "bottom" && on !== seat) setSeat(on);
   const lit = seat === "bottom" ? "top" : seat;
-  const rests = useAnimatedStyle(() => ({ opacity: restOf(levelsOf(lamps)) }));
+  const rests = useAnimatedStyle(() => faded(restOf(levelsOf(lamps))));
   return (
     <>
       <Animated.View style={[StyleSheet.absoluteFill, styles.dark, rests]} />
