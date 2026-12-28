@@ -66,8 +66,8 @@ export function fitSpread(
 }
 
 /**
- * Lays `n` cards along the arc. The returned box is what the cards span, which
- * is not what the container has to be — see `arcBounds`.
+ * Lays `n` cards along the arc. The returned box is what the cards span unturned: turned, they reach
+ * out of it.
  */
 export function arcCards(n: number, spec: ArcSpec): { cards: ArcCard[]; box: ArcBox } {
   const { radius, spread, cardW, cardH, flip = false } = spec;
@@ -90,51 +90,6 @@ export function arcCards(n: number, spec: ArcSpec): { cards: ArcCard[]; box: Arc
     cards,
     box: { w: Math.max(...xs) - Math.min(...xs) + cardW, h: cardH + maxY },
   };
-}
-
-export interface ArcBounds {
-  /** The cards' real extent, both axes. */
-  w: number;
-  h: number;
-  /** Its centre, in the arc box's own coordinates. */
-  cx: number;
-  cy: number;
-}
-
-/**
- * What the cards actually occupy, derived from the arc rather than measured.
- * A fan is rotated about this and not about its box, because the arc overflows
- * its own container — and reading it back with a layout measurement is a bug:
- * the measurement returns the rotation the current pass is about to replace,
- * so the fan creeps a little on every relayout.
- *
- * `cards[i].x` is relative to the box's midpoint, matching `arcCards`.
- */
-export function arcBounds(
-  cards: readonly ArcCard[],
-  box: ArcBox,
-  cardW: number,
-  cardH: number
-): ArcBounds {
-  let x0 = Infinity;
-  let x1 = -Infinity;
-  let y0 = Infinity;
-  let y1 = -Infinity;
-  for (const card of cards) {
-    const rad = (card.rot * Math.PI) / 180;
-    const co = Math.abs(Math.cos(rad));
-    const si = Math.abs(Math.sin(rad));
-    // Half-extents of the card's own rotated bounding box.
-    const hx = (cardW * co + cardH * si) / 2;
-    const hy = (cardW * si + cardH * co) / 2;
-    const px = box.w / 2 + card.x + cardW / 2;
-    const py = card.y + cardH / 2;
-    x0 = Math.min(x0, px - hx);
-    x1 = Math.max(x1, px + hx);
-    y0 = Math.min(y0, py - hy);
-    y1 = Math.max(y1, py + hy);
-  }
-  return { w: x1 - x0, h: y1 - y0, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
 }
 
 // ─── Budgets ──────────────────────────────────────────────────────────────────

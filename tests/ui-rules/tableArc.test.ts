@@ -5,7 +5,7 @@
 // boxes agree with it.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { arcBounds, arcCards, fitSpread } from "../../components/tableArc.ts";
+import { arcCards, fitSpread } from "../../components/tableArc.ts";
 
 const CARD_W = 27;
 const CARD_H = 48;
@@ -108,53 +108,4 @@ describe("arcCards", () => {
     assert.deepEqual(cards, []);
     assert.deepEqual(box, { w: 0, h: 0 });
   });
-});
-
-describe("arcBounds", () => {
-  const spec = { radius: 150, spread: 42, cardW: CARD_W, cardH: CARD_H, flip: true };
-
-  test("the bounds hold every card's own rotated corners", () => {
-    const { cards, box } = arcCards(7, spec);
-    const bounds = arcBounds(cards, box, CARD_W, CARD_H);
-    for (const card of cards) {
-      const rad = (card.rot * Math.PI) / 180;
-      const hx = (CARD_W * Math.abs(Math.cos(rad)) + CARD_H * Math.abs(Math.sin(rad))) / 2;
-      const hy = (CARD_W * Math.abs(Math.sin(rad)) + CARD_H * Math.abs(Math.cos(rad))) / 2;
-      const px = box.w / 2 + card.x + CARD_W / 2;
-      const py = card.y + CARD_H / 2;
-      assert.ok(px - hx >= bounds.cx - bounds.w / 2 - 1e-9);
-      assert.ok(px + hx <= bounds.cx + bounds.w / 2 + 1e-9);
-      assert.ok(py - hy >= bounds.cy - bounds.h / 2 - 1e-9);
-      assert.ok(py + hy <= bounds.cy + bounds.h / 2 + 1e-9);
-    }
-  });
-
-  test("the arc really does overflow its own box, which is why this exists", () => {
-    // The floor: if the cards fitted their box, rotating about the box would
-    // be the same thing and nothing here would be worth computing.
-    const { cards, box } = arcCards(9, spec);
-    const bounds = arcBounds(cards, box, CARD_W, CARD_H);
-    assert.ok(
-      bounds.w > box.w || bounds.h > box.h,
-      `bounds ${bounds.w}x${bounds.h} fit inside the box ${box.w}x${box.h}`
-    );
-  });
-
-  test("a symmetric arc is centred on its own box, horizontally", () => {
-    const { cards, box } = arcCards(7, spec);
-    const bounds = arcBounds(cards, box, CARD_W, CARD_H);
-    assert.ok(Math.abs(bounds.cx - box.w / 2) < 1e-9);
-  });
-
-  test("the same input gives the same bounds however often it is asked", () => {
-    // Derived from the arc, never measured: a measurement reads back the
-    // rotation the current pass is about to replace, so the fan creeps.
-    const first = arcBounds(...boundsArgs());
-    for (let i = 0; i < 5; i++) assert.deepEqual(arcBounds(...boundsArgs()), first);
-  });
-
-  function boundsArgs() {
-    const { cards, box } = arcCards(11, spec);
-    return [cards, box, CARD_W, CARD_H] as const;
-  }
 });

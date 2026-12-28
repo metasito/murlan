@@ -297,7 +297,6 @@ const styles = StyleSheet.create({
   at: { position: "absolute", justifyContent: "center" },
   names: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   name: { flexShrink: 1, fontFamily: Font.tableBold, textAlign: "center" },
-  away: { position: "absolute", left: 0, right: 0, alignItems: "center", justifyContent: "center" },
   dim: { opacity: SEAT_AWAY },
   points: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   sum: { flexDirection: "row" },

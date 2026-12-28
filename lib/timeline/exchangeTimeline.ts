@@ -17,10 +17,6 @@ const X = Motion.exchange;
 /** A card goes aside first and up or down after, so that it passes under what stands at either side of its place: the shares of the way each takes. */
 const ASIDE = 0.55;
 const UP_FROM = 0.3;
-const ease = (k: number) => {
-  "worklet";
-  return 1 - Math.pow(1 - clamp01(k), 3);
-};
 const turn = (k: number) => {
   "worklet";
   return Math.max(0.02, Math.abs(Math.cos(Math.PI * clamp01(k))));
@@ -65,7 +61,7 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
     const k = t / X.lift;
     return {
       ...from,
-      scale: mix(from.scale, rest.scale, ease(k)),
+      scale: mix(from.scale, rest.scale, eased(clamp01(k), "out")),
       visible: true,
       face: p.fromFace || k >= 0.5,
       flip: p.fromFace ? 1 : turn(k),
@@ -73,7 +69,7 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
   }
   if (t < times.rest) {
     const k = (t - X.lift) / X.fly;
-    const e = ease(k / ASIDE);
+    const e = eased(clamp01(k / ASIDE), "out");
     return {
       x: mix(from.x, rest.x, e),
       y: mix(from.y, rest.y, eased(clamp01((k - UP_FROM) / (1 - UP_FROM)), "inOut")),
@@ -85,7 +81,7 @@ export function legPose(t: number, p: LegPoints, reduced = false): ExchangePose 
     };
   }
   const k = (t - times.tuck) / X.tuck;
-  const e = ease(k / ASIDE);
+  const e = eased(clamp01(k / ASIDE), "out");
   const down = eased(k, "inOut");
   return {
     x: mix(rest.x, to.x, e),
