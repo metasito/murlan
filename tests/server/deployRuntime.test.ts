@@ -23,6 +23,13 @@ test(".node-version is the manifest's Node major, so CI and dev run production's
   assert.equal(Number(read(".node-version").trim()), manifest.node);
 });
 
+test("every EAS profile installs the manifest's Node major: the build image's own is older", () => {
+  const { build } = JSON.parse(read("eas.json"));
+  const node = (name: string): string | undefined => build[name].node ?? (build[name].extends && node(build[name].extends));
+  assert.ok(build.production, "eas.json has no production profile");
+  for (const name of Object.keys(build)) assert.equal(Number(node(name)?.split(".")[0]), manifest.node, name);
+});
+
 test("the shutdown budget is sized to the manifest's SIGTERM grace", () => {
   assert.equal(PLATFORM_GRACE_MS, manifest.sigtermGraceMs);
 });

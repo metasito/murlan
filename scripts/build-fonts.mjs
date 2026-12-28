@@ -22,7 +22,8 @@ mkdirSync(OUT_DIR, { recursive: true });
 
 /**
  * The source under `name`, which harfbuzz copies into every instance. iOS registers one file per
- * PostScript name, so instances left sharing the source's would all draw as the first one loaded.
+ * PostScript name, so instances left sharing the source's would all draw as the first one loaded, and
+ * finds a face embedded in the app by that name alone, so a TTF's is its `fontFamily`.
  */
 function named(source, name) {
   let entry = 12;
@@ -44,10 +45,9 @@ function named(source, name) {
 const variable = readFileSync(path.join(ROOT, FONT_SOURCE));
 const LICENCE_NAME_IDS = [13, 14];
 for (const { family, axes } of APP_FACES) {
-  const source = named(variable, family.replace("_", "-"));
   const options = { variationAxes: axes, preserveNameIds: LICENCE_NAME_IDS };
-  const woff2 = await subsetFont(source, chars, { ...options, targetFormat: "woff2" });
-  const ttf = await subsetFont(source, undefined, { ...options, keepAllGlyphs: true, targetFormat: "truetype" });
+  const woff2 = await subsetFont(named(variable, family.replace("_", "-")), chars, { ...options, targetFormat: "woff2" });
+  const ttf = await subsetFont(named(variable, family), undefined, { ...options, keepAllGlyphs: true, targetFormat: "truetype" });
   writeFileSync(path.join(OUT_DIR, `${family}.woff2`), woff2);
   writeFileSync(path.join(ROOT, "assets", "fonts", `${family}.ttf`), ttf);
   console.log(`${family}: ${woff2.length} B WOFF2, ${ttf.length} B TTF`);
