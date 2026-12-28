@@ -115,8 +115,13 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     stepBurst(scene, info.timeSincePreviousFrame ?? 0);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    if (cv && c && sheetOf(paint.current)) paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
-    return !burstIdle(scene);
+    const over = burstIdle(scene);
+    if (cv && c && sheetOf(paint.current)) {
+      paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
+      // Shown empty, the browser still keeps a screen's worth of memory for it and as much again for what lies over it.
+      cv.style.visibility = over ? "hidden" : "visible";
+    }
+    return !over;
   });
   useEffect(() => {
     lies.current = rim;
@@ -179,7 +184,7 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
       ref={canvas}
       data-testid="particles"
       aria-hidden
-      style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none" }}
+      style={{ position: "absolute", left: 0, top: 0, width: "100%", height: "100%", pointerEvents: "none", visibility: "hidden" }}
     />
   );
 }
