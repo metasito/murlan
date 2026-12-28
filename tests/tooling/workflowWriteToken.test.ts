@@ -32,8 +32,8 @@ test("no job a pull request can start holds a token that writes the repository",
   assert.ok(files.length >= 6, `found ${files.length} workflows`);
   const all = files.map((file) => ({ file, workflow: loadWorkflow(file) }));
   assert.ok(all.filter(({ workflow }) => triggers(workflow.on).includes("pull_request")).length >= 1, "no workflow runs on a pull request");
-  // The timings commit pushes to main: a scan that finds no writer at all is not reading permissions.
-  assert.ok(all.some(({ workflow }) => writers(workflow).length > 0), "found no job with contents: write");
+  // main takes no direct push, so no workflow has a use for one; the shapes below prove the scan reads permissions.
+  assert.deepEqual(all.flatMap(({ file, workflow }) => writers(workflow).map((id) => `${file}:${id}`)), []);
   assert.deepEqual(all.flatMap(({ file, workflow }) => exposed(workflow).map((id) => `${file}:${id}`)), []);
 });
 
