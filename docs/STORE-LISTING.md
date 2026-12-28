@@ -29,7 +29,7 @@ Facts the listing may rely on:
 Albanian and Italian reuse the app's own terms (the glossary is `docs/LOCALE-GLOSSARY.md`):
 sq "Xholi" (Joker), "letër teke / dyshe / treshe / katërshe", a straight spelled out ("letra të
 njëpasnjëshme", because `tests/tooling/glossaryWords.test.ts` holds its Albanian name to the
-catalogues), "raund", "ndeshje", "bot-ë", "Kurrizi i letrave", "Pëlhura e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
+catalogues), "raund", "ndeshje", "bot-ë", "Kurrizi i letrave", "Coha e tavolinës", "Arritjet", "Cilësimet"; it "Jolly"
 (lower-case in running text), "Singola / Coppia / Tris / Scala / Bomba", "smazzata", "partita",
 "a squadre", "Obiettivi", "Impostazioni", "Classifica". Every block addresses the reader
 informally ("tu", "ti") and with no gendered adjective.

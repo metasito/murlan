@@ -98,7 +98,7 @@ describe("a key's words fit whole at every width", () => {
   });
 
   test("the longest words the catalogues carry fit a menu key whole, or rest at the floor", () => {
-    const words = ["paparashikueshëm", "Pakëso shkëlqimet", "padisponueshëm", "automaticamente", "definitivamente", "consecutively", "Shkruaj kodin e dhomës"];
+    const words = ["paparashikueshëm", "Pakëso dritat pulsuese", "padisponueshëm", "automaticamente", "definitivamente", "consecutively", "Shkruaj kodin e dhomës"];
     for (const label of words) {
       for (const room of [64, 90, 130, 200]) {
         for (const size of [keyStep(label, room, FontSize.xl), twoLineStep(label, room, FontSize.md)]) {

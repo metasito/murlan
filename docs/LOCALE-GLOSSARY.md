@@ -16,9 +16,17 @@ English column is the term itself.
 | Team | "squadra" | "çift" | "coppia" is the pair combination in Italian. |
 | Sign in, sign out | "Accedi", "Esci" | "Hyr", "Dil" | Entering a room is "Entra" and "Bashkohu", never the sign-in verb. |
 | Rating | "punteggio" | "vlerësim" | Never read as points ("punti", "pikë"). |
+| Ranked | "classificata" | "me renditje", "pa renditje" | "I klasifikuar" is read as "secret" or "sorted"; lichess words its own the same way ("me vlerësim"). |
+| Deal | "distribuire" | "nda" | "Ndan letrat" is the dictionary's own example (fjale.al, FGJSSH). The whole deck is "të gjitha letrat". |
+| Host | "host" | "hosti" | "Pritës" is the one who receives a serve or a guest. |
+| Length of a name or password | "caratteri" | "karaktere" | Signal and Albanian public sites; "shenja" is a mark, and a suit's sign. |
+| Report | "segnalazione" | "raportim" | "Raport" is a written report. |
 
 Address is informal and gender-neutral: Italian "tu", Albanian "ti", and no adjective that agrees
 with the reader or a named player: the ready-made phrases (`reactionLayer.phrase.*`) praise the play or
-the game, so Italian says no "bravo". The iPhone's Home Screen is "schermata Home" and "ekrani bazë"; iOS has
+the game, so Italian says no "bravo". An Albanian name is never declined: it stands after "te",
+"nga", "për" or "me", or is the subject ("Radhën e ka {{name}}", not "Radha e {{name}}"). Work under way
+is "Po …" ("Po ngarkohet…"), not "Duke …"; a thing that failed to load is "X nuk u ngarkua", Italian
+"X non si è caricato". The iPhone's Home Screen is "schermata Home" and "ekrani bazë"; iOS has
 no Albanian, so Albanian describes the sharing and quotes no label. Every locale sets a dash as a spaced en dash. A combination's name carries no glyph: the icon beside it is drawn by the
 component (`lib/comboName.ts` `comboMark`). Not yet checked by a native speaker.
