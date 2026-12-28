@@ -317,7 +317,7 @@ describe('a card dragged up out of the hand', () => {
     expect(order()).toEqual([second, ...left.slice(2), first].map((c) => c.id));
   });
 
-  it.each([['at rest', 600], ['while the hand grows', 16]])('hangs from the point of it that was pressed, %s', async (_, after) => {
+  it.each([['at rest', 600], ['while the hand grows', 64]])('hangs from the point of it that was pressed, %s', async (_, after) => {
     const view = await mount(state({ currentTurnIndex: 1 }));
     /** Its middle as drawn, and how large. */
     const drawn = () => {

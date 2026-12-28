@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **15.00 MB** across 414 files.
+Total: **14.98 MB** across 412 files.
 
 | File | Size |
 |---|---|
@@ -173,7 +173,6 @@ Total: **15.00 MB** across 414 files.
 | assets/sounds/royal.mp3 | 18.1 KB |
 | assets/images/cards/large/back_oro.webp | 18.0 KB |
 | assets/images/table/large/person_nightcap.webp | 17.8 KB |
-| assets/images/cards/glint_corners.webp | 17.7 KB |
 | assets/images/table/large/person_topper.webp | 17.5 KB |
 | assets/images/table/large/bust_left.webp | 17.4 KB |
 | assets/images/room/bot_crown.webp | 17.4 KB |
@@ -385,7 +384,6 @@ Total: **15.00 MB** across 414 files.
 | assets/sounds/room_full.mp3 | 4.3 KB |
 | assets/sounds/seat_fill.mp3 | 4.3 KB |
 | assets/images/favicon.png | 4.2 KB |
-| assets/images/cards/glint_edge.webp | 4.1 KB |
 | assets/images/cards/faces/4_of_spades.webp | 4.0 KB |
 | assets/images/cards/faces/4_of_diamonds.webp | 3.9 KB |
 | assets/images/cards/faces/3_of_diamonds.webp | 3.9 KB |
@@ -427,19 +425,19 @@ Total: **15.00 MB** across 414 files.
 
 ## Production dependencies (installed size in `node_modules/`)
 
-Total: **127.17 MB** across 50 declared dependencies.
+Total: **127.10 MB** across 50 declared dependencies.
 
 | Package | Installed size |
 |---|---|
-| react-native | 22.35 MB |
-| react-native-worklets | 17.10 MB |
+| react-native | 22.37 MB |
+| react-native-worklets | 17.12 MB |
 | @shopify/react-native-skia | 11.11 MB |
 | drizzle-orm | 10.03 MB |
-| react-native-audio-api | 9.12 MB |
+| react-native-audio-api | 9.14 MB |
 | react-dom | 7.77 MB |
 | zod | 5.86 MB |
 | @expo/vector-icons | 5.74 MB |
-| react-native-reanimated | 4.87 MB |
+| react-native-reanimated | 4.88 MB |
 | expo-router | 4.07 MB |
 | react-native-svg | 3.65 MB |
 | react-native-screens | 3.52 MB |
@@ -459,7 +457,6 @@ Total: **127.17 MB** across 50 declared dependencies.
 | expo-clipboard | 262.1 KB |
 | react-native-safe-area-context | 243.5 KB |
 | expo-asset | 217.3 KB |
-| socket.io-adapter | 208.8 KB |
 | expo-screen-orientation | 185.3 KB |
 | source-map | 181.3 KB |
 | @prometheus-io/client | 181.0 KB |
@@ -478,6 +475,7 @@ Total: **127.17 MB** across 50 declared dependencies.
 | @socket.io/redis-streams-adapter | 73.5 KB |
 | expo-keep-awake | 66.8 KB |
 | react-native-turbo-haptics | 59.4 KB |
+| socket.io-adapter | 57.7 KB |
 | rate-limit-redis | 47.5 KB |
 | connect-pg-simple | 23.8 KB |
 | @socket.io/component-emitter | 8.8 KB |

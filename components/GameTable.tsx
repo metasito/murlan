@@ -148,7 +148,6 @@ import { YourTurn } from "@/components/table/yourTurn";
 import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
-import { useHandGlint } from "@/components/table/handGlint";
 import { useLamps } from "@/components/table/lamps";
 import { RoyalSign } from "@/components/table/royalSign";
 import { useShowClock } from "@/components/table/showClock";
@@ -1184,7 +1183,6 @@ export function GameTable({
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
   const lamps = useLamps(lightOn, lasts);
-  const handGlint = useHandGlint(turnCalls && !wentOut, viewer ? handCountOf(viewer) : 0, lamps);
   // The most one round is worth to a side, and who would win the match with it.
   const most = pointsFor(0, players.length) + (isTeamMode ? pointsFor(1, players.length) : 0);
   const callsMatch = matchScore && !matchScore.single && !gameState.roundOver
@@ -1633,10 +1631,7 @@ export function GameTable({
 
               <Animated.View
                 testID="hand-slot"
-                onStartShouldSetResponderCapture={() => {
-                  handGlint.out();
-                  return passStands.onHandTouch();
-                }}
+                onStartShouldSetResponderCapture={passStands.onHandTouch}
                 pointerEvents={podiumUp ? "none" : handFade.pointerEvents}
                 {...handVeil}
                 style={[styles.handSlot, layout.placed.handWindow, handFade.style, handAway]}
@@ -1649,7 +1644,7 @@ export function GameTable({
                 </View>
               ) : (
                 <HandRow
-                  glint={handGlint}
+                  lamp={{ at: lamps.bottom, burns: lightOn !== null }}
                   facts={facts}
                   turnShown={turnShown}
                   handOnTurn={handOnTurn}
