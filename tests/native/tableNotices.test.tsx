@@ -426,6 +426,24 @@ describe("the table's refusals and lines", () => {
     await r.unmount();
   });
 
+  it('whoever only watches is told nothing of a place: the player who went out keeps their name, with the medal on it', async () => {
+    const watching = (state: GameState) => {
+      const table = at(state);
+      return React.cloneElement(table, {}, React.cloneElement(table.props.children, { spectating: true }));
+    };
+    const r = await render(watching(STATE));
+    await r.rerender(watching(withAna({ hand: [], finishPosition: 1 })));
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 20));
+    });
+    expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();
+    expect(screen.getByTestId('finish-status', hidden).props.accessibilityLabel).toBe('');
+    const seat = within(screen.getByTestId('watched-seat', hidden));
+    expect(seat.getAllByText(STATE.players[0].name, hidden).length).toBeGreaterThan(0);
+    expect(seat.getByTestId('seat-finish-trophy', hidden)).toBeTruthy();
+    await r.unmount();
+  });
+
   it('a seat the round placed last keeps its hand and is not told it finished', async () => {
     const r = await render(at(withAna({ finishPosition: 4 })));
     expect(screen.queryByTestId('finish-stand', hidden)).toBeNull();

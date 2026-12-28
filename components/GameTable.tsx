@@ -516,6 +516,8 @@ export function GameTable({
   const isFinished = viewer?.finishPosition !== undefined;
   // The round's end places the last player too, still holding cards: they keep their hand, untold.
   const wentOut = viewer?.finishPosition !== undefined && handCountOf(viewer) === 0;
+  // Whoever only watches is told nothing of a place: the player keeps their seat, its medal on it, as the others do.
+  const ownPlace = wentOut && !spectating ? viewer.finishPosition! : null;
   const [resumedOut, setResumedOut] = useState(wentOut);
   if (resumedOut && !wentOut) setResumedOut(false);
   const isNewTrick = gameState.lastPlayedCombination === null;
@@ -1160,7 +1162,7 @@ export function GameTable({
     hand: viewerSeat,
     t,
   });
-  const watched = spectating && !wentOut ? watchedSeat(layout) : null;
+  const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
   const watchingSaid = spectating && !link && !gameState.roundOver && lineHolds(t("gameTable.watching"), layout.sentence.w, furniture);
   const heard = voteCalls || watchingSaid || (link !== null && !linkIsDown(link));
@@ -1613,10 +1615,10 @@ export function GameTable({
                 style={[styles.handSlot, layout.placed.handWindow, handFade.style, handAway]}
               >
               <A11yVeil veil={handVeil}>
-              <FinishStatus place={wentOut && !gameState.roundOver ? viewer.finishPosition! : null} />
-              {wentOut ? (
+              <FinishStatus place={gameState.roundOver ? null : ownPlace} />
+              {ownPlace !== null ? (
                 <View style={[styles.finishedRow, { height: handVisibleH(handCardH) }]}>
-                  <FinishStand place={viewer.finishPosition!} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} room={layout.handCeiling} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
+                  <FinishStand place={ownPlace} seats={players.length} name={viewer.name} look={looks[viewerSeat]} height={handVisibleH(handCardH)} room={layout.handCeiling} foot={keyFoot(frame.bottomPad, scale) - layout.handRaise} scale={scale} arrives={!resumedOut} over={gameState.roundOver} />
                 </View>
               ) : (
                 <HandRow
@@ -1672,6 +1674,7 @@ export function GameTable({
                     seats={players.length}
                     flash={ringFlash}
                     landing={landingSignal}
+                    out={seatOutOf(podium, null, roundEnding.clock)}
                   />
                 </Animated.View>
               )}
