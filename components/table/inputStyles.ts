@@ -8,6 +8,7 @@ const HALO_W = 5;
 const CONTROL_RING_W = 2;
 
 const CSS = `
+${/* A drag that starts beside a card is no selection of the names round it. */ ""}${byTestId("game-root")} { -webkit-user-select: none; user-select: none; }
 ${byTestId("game-root")} [role="button"]:focus-visible { outline: ${CONTROL_RING_W}px solid ${Colors.goldLit}; outline-offset: ${CONTROL_RING_W}px; }
 ${HAND_CARD}:has(:focus-visible) { z-index: ${Layer.held} !important; }
 ${HAND_CARD} [role="button"]:focus-visible { outline: none; }
