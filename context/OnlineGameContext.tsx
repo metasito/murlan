@@ -721,7 +721,8 @@ export function OnlineGameProvider({ userId, children }: { userId: string; child
       setGameState(state);
       if (!sameResults) setRematchVoteState(null);
       if (!state.roundOver) setPlacementPointsCurrent(false);
-      if (!state.roundOver && prev?.roundOver) setUnlocked([]);
+      // A connection lost at one result can come back at the next, with no live state between.
+      if (prev?.roundOver && (!state.roundOver || state.dealtAt !== prev.dealtAt)) setUnlocked([]);
 
       // Held between rounds too: only `game:round_over` says the match ended, and it follows this
       // state, so results re-sent must not take back what it said.

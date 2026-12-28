@@ -1313,6 +1313,7 @@ export function GameTable({
 
         {unlocked && unlocked.length > 0 && (podiumNow || matchOnTable) && (
           <MedalsWon
+            key={unlocked[0]}
             ids={unlocked}
             podium={podiumNow?.note}
             layout={layout}

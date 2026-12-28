@@ -153,6 +153,27 @@ describe('a round ending online', () => {
     await view.unmount();
   });
 
+  it("drops a round's medals at a later round's result, though no live state came between", async () => {
+    const view = await mount(screenNow(), { ended: { ...ENDED, dealtAt: 1 } });
+    await view.socket().deliver('game:achievements_unlocked', { achievementIds: ['first_win', 'purist'] });
+    await advance(close + settled);
+    await advance(1);
+    await advance(Hold.reveal);
+    expect(screen.queryAllByTestId('medal-won', HIDDEN)).toHaveLength(2);
+
+    // One batch, as a rejoin's answers can land.
+    await act(async () => {
+      await sends(view, { ...ENDED, dealtAt: 2 });
+      await scores(view, ENDED, POINTS);
+      await view.socket().deliver('game:achievements_unlocked', { achievementIds: ['bombardier'] });
+    });
+    await advance(close + settled);
+    await advance(1);
+    expect(screen.getByTestId('medals-won-status', HIDDEN).props.accessibilityLabel).toBe(`${t('gameTable.medalsWon_one')}: ${t('achievements.bombardier.name')}`);
+    expect(screen.queryAllByTestId('medal-won', HIDDEN)).toHaveLength(1);
+    await view.unmount();
+  });
+
   it('strikes a medal beside the board of a match it ended', async () => {
     const view = await mount(screenNow(), { points: null });
     await view.socket().deliver('game:round_over', roundOver(ENDED, POINTS, { totals: TOTALS, matchOver: true, matchWinnerIds: ['player_0'] }));
