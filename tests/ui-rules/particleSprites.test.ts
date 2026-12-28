@@ -12,18 +12,18 @@ function drawOf(p: Parameters<typeof spawn>[1]) {
     x: out[D.scos] * u - out[D.ssin] * v + out[D.tx],
     y: out[D.ssin] * u + out[D.scos] * v + out[D.ty],
   });
-  const cell = CELLS.find((c) => c.x === out[D.x] && (out[D.y] - c.y) % c.h === 0)!;
+  const cell = CELLS.find((c) => c.y === out[D.y] && out[D.x] >= c.x && out[D.x] < c.x + c.w * c.across)!;
   return { out, at, cell };
 }
 
 const close = (a: number, b: number, msg: string) => assert.ok(Math.abs(a - b) < 1e-3, `${msg}: ${a} against ${b}`);
 
 test("the cells tile the sheet without overlapping", () => {
-  const tall = (c: (typeof CELLS)[number]) => c.h * (c.path ? FACES : 1);
+  const wide = (c: (typeof CELLS)[number]) => c.w * c.across;
   for (const [i, a] of CELLS.entries()) {
-    assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= SHEET.width && a.y + tall(a) <= SHEET.height, `cell ${i} off the sheet`);
+    assert.ok(a.x >= 0 && a.y >= 0 && a.x + wide(a) <= SHEET.width && a.y + a.h <= SHEET.height, `cell ${i} off the sheet`);
     for (const b of CELLS.slice(i + 1)) {
-      const apart = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + tall(a) <= b.y || b.y + tall(b) <= a.y;
+      const apart = a.x + wide(a) <= b.x || b.x + wide(b) <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
       assert.ok(apart, `${a.shape} overlaps ${b.shape}`);
     }
   }
@@ -56,6 +56,7 @@ test("a suit piece turns about its middle, and shrinks away at the end of its li
   const out = new Float32Array(DRAW_STRIDE);
   layout(s, out);
   assert.ok(out[D.scos] < (10 / cell.r) * 0.4);
+  assert.equal(out[D.a], 1, "it is solid to the last");
 });
 
 test("a suit piece tumbles through all its faces in half a turn", () => {
@@ -65,9 +66,15 @@ test("a suit piece tumbles through all its faces in half a turn", () => {
   const seen = new Set<number>();
   for (let i = 0; i < 4 * FACES; i++) {
     layout(s, out);
-    seen.add(out[D.y]);
-    assert.ok(out[D.y] + out[D.h] <= SHEET.height);
+    seen.add(out[D.x]);
     step(s, 1 / (4 * FACES));
   }
   assert.equal(seen.size, FACES);
+});
+
+test("a gold piece turns through its own faces", () => {
+  const facesOf = (gold: boolean) => new Set(Array.from({ length: FACES }, (_, f) => drawOf({ x: 0, y: 0, size: 10, turn: ((f + 0.5) * Math.PI) / FACES, shape: "spades", gold }).out[D.x]));
+  const [enamel, gold] = [facesOf(false), facesOf(true)];
+  assert.equal(gold.size, FACES);
+  assert.ok([...gold].every((x) => !enamel.has(x) && x < SHEET.width));
 });

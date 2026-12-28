@@ -19,9 +19,10 @@ function seeded(seed: number): () => number {
 }
 
 export const SUITS = ["spades", "hearts", "clubs", "diamonds"] as const;
-/** `soft`: a puff. */
-export type ParticleShape = "soft" | (typeof SUITS)[number];
-export const SHAPES: readonly ParticleShape[] = ["soft", ...SUITS];
+/** `soft`: a puff. `glint`: a length of the rim with light on it. A suit is a solid piece. */
+export type ParticleShape = "soft" | "glint" | (typeof SUITS)[number];
+export const SHAPES: readonly ParticleShape[] = ["soft", "glint", ...SUITS];
+export const FIRST_SUIT = SHAPES.indexOf(SUITS[0]);
 
 export interface ParticleSpawn {
   x: number;
@@ -43,8 +44,10 @@ export interface ParticleSpawn {
   spin?: number;
   /** A suit piece's turn on its upright axis, in radians a second. */
   tumble?: number;
-  /** `#rrggbb`. */
+  /** `#rrggbb`, of what is not a suit piece: those have their own. */
   col?: string;
+  /** A suit piece of gold, not of its suit's enamel. */
+  gold?: boolean;
   alpha?: number;
   shape?: ParticleShape;
 }
@@ -52,8 +55,8 @@ export interface ParticleSpawn {
 export const PARTICLE_BUDGET = 200;
 
 /** Offsets into one particle's `STRIDE` floats of `Particles.f`; `shape` indexes `SHAPES`, `r`…`a` are 0–1, and `life` stands above `max` until its delay is over. */
-export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16, tumble: 17 } as const;
-export const STRIDE = 18;
+export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16, tumble: 17, gold: 18 } as const;
+export const STRIDE = 19;
 
 /** The live particles are `f`'s first `live × STRIDE` floats, in no particular order. */
 export interface Particles {
@@ -117,6 +120,7 @@ export function spawn(s: Particles, p: ParticleSpawn): boolean {
   f[o + P.b] = b;
   f[o + P.a] = p.alpha ?? 1;
   f[o + P.tumble] = p.tumble ?? 0;
+  f[o + P.gold] = p.gold ? 1 : 0;
   s.live++;
   return true;
 }
@@ -144,12 +148,12 @@ export function step(s: Particles, dt: number): void {
   }
 }
 
-/** The particle at float offset `o`: unseen until its delay is over, then its fade over its last two thirds, times its own alpha. */
+/** The particle at float offset `o`: unseen until its delay is over, then its fade over its last two thirds, times its own alpha. A suit piece never fades: it is solid, and goes by getting smaller (`layout`). */
 export function alpha(f: Float32Array, o: number): number {
   "worklet";
   const left = f[o + P.life] / f[o + P.max];
   if (left > 1) return 0;
-  return Math.min(1, left * 1.5) * f[o + P.a];
+  return (f[o + P.shape] >= FIRST_SUIT ? 1 : Math.min(1, left * 1.5)) * f[o + P.a];
 }
 
 /** Frames this late, this many of them in one burst, and the cap comes down to this share of itself, never under `least`; none stands for more than `longest`, so a page that stalled picks its burst up where it was. */
@@ -210,8 +214,9 @@ function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   for (let i = 0; i < pieces; i++) {
     const a = ((i + 0.2 + 0.6 * rng()) / pieces) * TAU;
     const near = i % BombFx.nearEvery === 0;
+    const size = near ? BombFx.nearSizes : BombFx.pieceSizes;
     const v = R(300, 560) * k;
-    out.push({ x: l.x + Math.cos(a) * l.w * 0.45, y: l.y + Math.sin(a) * l.h * 0.45, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 90 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 10), life: R(...BombFx.pieceLifeSec), size: R(...BombFx.pieceSizes) * k, grow: near ? BombFx.nearGrow * k : 0, col: SuitPieces.colours[i % 3], shape: SUITS[i % SUITS.length] });
+    out.push({ x: l.x + Math.cos(a) * l.w * 0.45, y: l.y + Math.sin(a) * l.h * 0.45, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 90 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 10), life: R(...BombFx.pieceLifeSec), size: R(size[0], size[1]) * k, gold: i % 3 === 2, shape: SUITS[i % SUITS.length] });
   }
   return out;
 }
@@ -220,14 +225,13 @@ function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
 function royalSpawns(l: Landed, suit: (typeof SUITS)[number], k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
   const R = (a: number, b: number) => a + rng() * (b - a);
-  const { least, perCard, sizes, larger, lifeSec, suits, gold } = RoyalFx;
-  const own = suits[suit].piece;
+  const { least, perCard, sizes, larger, lifeSec } = RoyalFx;
   const pieces = least + perCard * l.cards;
   const size = 1 + larger * Math.max(0, l.cards - 5);
   const out: ParticleSpawn[] = [];
   for (let i = 0; i < pieces; i++) {
     const across = (i + rng()) / pieces - 0.5;
-    out.push({ x: l.x + across * l.w * 0.9, y: l.y - l.h * R(0.1, 0.5), vx: across * R(420, 760) * k, vy: -R(260, 520) * k, g: 420 * k, drag: 0.965, turn: R(-0.5, 0.5), spin: R(-2, 2), tumble: R(5, 10), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * size * k, col: i % 3 === 2 ? gold : own, shape: suit });
+    out.push({ x: l.x + across * l.w * 0.9, y: l.y - l.h * R(0.1, 0.5), vx: across * R(420, 760) * k, vy: -R(260, 520) * k, g: 420 * k, drag: 0.965, turn: R(-0.5, 0.5), spin: R(-2, 2), tumble: R(5, 10), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * size * k, gold: i % 3 === 2, shape: suit });
   }
   return out;
 }
@@ -241,8 +245,8 @@ export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): Par
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */
 export function matchPieces(at: { x: number; y: number }, w: number, k: number, rng: Rng): ParticleSpawn[] {
   const R = (a: number, b: number) => a + rng() * (b - a);
-  const { thrown, falling, overSec, size, colours } = SuitPieces;
-  const piece = (i: number) => ({ shape: SUITS[i % SUITS.length], col: colours[i % colours.length], turn: R(-0.6, 0.6), tumble: R(4, 9), size: R(size[0], size[1]) * k });
+  const { thrown, falling, overSec, size } = SuitPieces;
+  const piece = (i: number) => ({ shape: SUITS[i % SUITS.length], gold: i % 3 === 0, turn: R(-0.6, 0.6), tumble: R(4, 9), size: R(size[0], size[1]) * k });
   return [
     ...Array.from({ length: thrown }, (_, i) => {
       const a = ((i + R(0, 0.8)) / thrown) * TAU;

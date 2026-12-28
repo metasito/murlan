@@ -285,11 +285,11 @@ export const BombFx = {
   flashMs: 280,
   /** The least between two flashes, for a player light can hurt. */
   flashGapMs: 1000,
-  pieceCount: 16,
-  /** Their radii; one in every `nearEvery` comes up toward the eye, growing by `nearGrow` a second. */
-  pieceSizes: [8, 13],
-  nearEvery: 4,
-  nearGrow: 16,
+  pieceCount: 14,
+  /** Their radii: one in every `nearEvery` is near the eye. */
+  pieceSizes: [9, 11],
+  nearSizes: [16, 19],
+  nearEvery: 3,
   pieceLifeSec: [0.8, 1.25],
 } as const;
 
@@ -303,13 +303,12 @@ const ROYAL_SUITS = {
 /** A royal straight's pieces, of its own suit: `least` of them and `perCard` more, each `larger` by this share for every card over five. */
 export const RoyalFx = { least: 8, perCard: 2, sizes: [8, 13], larger: 0.05, lifeSec: [0.9, 1.4], gold: '#FFC31F', suits: ROYAL_SUITS } as const;
 
-/** A won match's pieces, in the opening's own three colours: thrown from the winner's frame, then falling over the whole table. */
+/** A won match's pieces: thrown from the winner's frame, then falling over the whole table. */
 export const SuitPieces = {
   thrown: 26,
   falling: 44,
   overSec: 1.1,
-  size: [8, 15],
-  colours: ['#FFC31F', '#FFFFFF', '#FF4B32'],
+  size: [9, 16],
 } as const;
 
 // A seat down to its last card: the lantern mockup's `.badge.last` (#1259 D4 #4).

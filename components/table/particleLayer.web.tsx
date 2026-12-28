@@ -1,69 +1,49 @@
 // The web's effects layer: a plain 2D canvas that stays mounted and draws only while something flies; no CanvasKit.
 import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { PixelRatio } from "react-native";
+import { Asset } from "expo-asset";
 import type { FrameInfo } from "react-native-reanimated";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useDuring } from "@/lib/motion";
+import type { PictureSource } from "@/lib/pictures";
 import { isBombTier } from "@/components/impact";
 import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, type EffectsProps } from "./effects";
 import { tableRng } from "./particles";
-import { CELLS, D, DRAW_STRIDE, ENAMEL, pieceFaces, SHEET } from "./particleSprites";
+import { D, DRAW_STRIDE, SHEET, TINTED } from "./particleSprites";
+import { PIECES_ART } from "./tableArt";
 import { useLandingReaction } from "./useLandingReaction";
 
 /** A denser canvas than this costs more to clear than its small shapes gain. */
 const MAX_DENSITY = 1.5;
 
-function bakeSheet(): HTMLCanvasElement {
-  const sheet = document.createElement("canvas");
-  sheet.width = SHEET.width;
-  sheet.height = SHEET.height;
-  const c = sheet.getContext("2d")!;
-  for (const cell of CELLS) {
-    const x = cell.x + cell.cx;
-    const y = cell.y + cell.cy;
-        if (cell.path) {
-      const g = c.createLinearGradient(0, -cell.r, 0, cell.r);
-      ENAMEL.forEach(([at, grey]) => g.addColorStop(at, grey));
-      const outline = new Path2D(cell.path);
-      pieceFaces(cell.r).forEach(({ across, layers }, f) => {
-        for (const { dx, dy, grey } of layers) {
-          c.setTransform(across, 0, 0, 1, x + dx, y + f * cell.h + dy);
-          c.fillStyle = grey ?? g;
-          c.fill(outline);
-        }
-      });
-      c.setTransform(1, 0, 0, 1, 0, 0);
-    } else {
-      const g = c.createRadialGradient(x, y, 0, x, y, cell.r);
-      g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.5, "rgba(255,255,255,0.45)");
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.arc(x, y, cell.r, 0, Math.PI * 2);
-      c.fill();
-    }
-  }
+const offscreen = (width: number, height: number): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width, height });
+
+/** The picture decoded onto a canvas of its own: the first burst then waits for no decode. */
+async function brought(): Promise<HTMLCanvasElement> {
+  const picture = PIECES_ART() as PictureSource;
+  const image = document.createElement("img");
+  image.src = typeof picture === "number" ? Asset.fromModule(picture).uri : picture.uri;
+  await image.decode();
+  const sheet = offscreen(SHEET.width, SHEET.height);
+  sheet.getContext("2d")!.drawImage(image, 0, 0);
   return sheet;
 }
 
-function tinted(white: HTMLCanvasElement, rgb: string): HTMLCanvasElement {
-  const out = document.createElement("canvas");
-  out.width = white.width;
-  out.height = white.height;
+/** The sheet's one row that takes a colour, in that colour. */
+function tinted(sheet: HTMLCanvasElement, rgb: string): HTMLCanvasElement {
+  const { x, y, w, h } = TINTED;
+  const out = offscreen(w, h);
   const c = out.getContext("2d")!;
-  c.drawImage(white, 0, 0);
-  c.globalCompositeOperation = "multiply";
+  c.drawImage(sheet, x, y, w, h, 0, 0, w, h);
+  c.globalCompositeOperation = "source-in";
   c.fillStyle = `rgb(${rgb})`;
-  c.fillRect(0, 0, out.width, out.height);
-  c.globalCompositeOperation = "destination-in";
-  c.drawImage(white, 0, 0);
+  c.fillRect(0, 0, w, h);
   return out;
 }
 
-interface Paint { white: HTMLCanvasElement | null; sheets: Map<string, HTMLCanvasElement> }
+interface Paint { sheet: HTMLCanvasElement | null; rows: Map<string, HTMLCanvasElement> }
 
 function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: BurstScene, paint: Paint, density: number) {
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -73,12 +53,18 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   for (let i = 0; i < scene.s.live; i++) {
     const d = i * DRAW_STRIDE;
     if (!draws[d + D.a]) continue;
-    const rgb = `${Math.round(draws[d + D.r] * 255)},${Math.round(draws[d + D.g] * 255)},${Math.round(draws[d + D.b] * 255)}`;
-    let sheet = paint.sheets.get(rgb);
-    if (!sheet) paint.sheets.set(rgb, (sheet = tinted(paint.white!, rgb)));
+    let from = paint.sheet!;
+    let y = draws[d + D.y];
+    if (y >= TINTED.y) {
+      const rgb = `${Math.round(draws[d + D.r] * 255)},${Math.round(draws[d + D.g] * 255)},${Math.round(draws[d + D.b] * 255)}`;
+      const row = paint.rows.get(rgb) ?? tinted(from, rgb);
+      paint.rows.set(rgb, row);
+      from = row;
+      y -= TINTED.y;
+    }
     c.setTransform(density * draws[d + D.scos], density * draws[d + D.ssin], -density * draws[d + D.ssin], density * draws[d + D.scos], density * draws[d + D.tx], density * draws[d + D.ty]);
     c.globalAlpha = draws[d + D.a];
-    c.drawImage(sheet, draws[d + D.x], draws[d + D.y], draws[d + D.w], draws[d + D.h], 0, 0, draws[d + D.w], draws[d + D.h]);
+    c.drawImage(from, draws[d + D.x], y, draws[d + D.w], draws[d + D.h], 0, 0, draws[d + D.w], draws[d + D.h]);
   }
   c.globalAlpha = 1;
 }
@@ -86,7 +72,7 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
 export function ParticleLayer({ ref, room, scale, dust, landing, layer }: EffectsProps) {
   const [scene] = useState(createBurstScene);
   const [rng] = useState(tableRng);
-  const paint = useRef<Paint>({ white: null, sheets: new Map() });
+  const paint = useRef<Paint>({ sheet: null, rows: new Map() });
   const reduced = usePrefersReducedMotion();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
@@ -94,13 +80,18 @@ export function ParticleLayer({ ref, room, scale, dust, landing, layer }: Effect
     stepBurst(scene, info.timeSincePreviousFrame ?? 0);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    if (cv && c) paintScene(c, cv, scene, paint.current, cv.width / cv.clientWidth);
+    if (cv && c && paint.current.sheet) paintScene(c, cv, scene, paint.current, cv.width / cv.clientWidth);
     return !burstIdle(scene);
   });
   const wake = useDuring(frame, false);
-  // Baked at mount, outside any burst: the offscreen draws it takes are not a turn's.
+  // Brought at mount, outside any burst. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
-    if (!paint.current.white) paint.current.white = bakeSheet();
+    brought().then(
+      (sheet) => {
+        paint.current.sheet = sheet;
+      },
+      () => {}
+    );
   }, []);
   useEffect(() => {
     const cv = canvas.current;

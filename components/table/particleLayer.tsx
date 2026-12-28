@@ -5,12 +5,10 @@ import { StyleSheet } from "react-native";
 import {
   Atlas,
   Canvas,
-  Skia,
-  TileMode,
   useColorBuffer,
+  useImage,
   useRectBuffer,
   useRSXformBuffer,
-  type SkImage,
 } from "@shopify/react-native-skia";
 import { useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -21,43 +19,9 @@ import { isBombTier } from "@/components/impact";
 import { burstIdle, createBurstScene, landInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
 import { landedOf, type EffectsProps } from "./effects";
 import { PARTICLE_BUDGET } from "./particles";
-import { CELLS, D, DRAW_STRIDE, ENAMEL, pieceFaces, SHEET } from "./particleSprites";
+import { D, DRAW_STRIDE } from "./particleSprites";
+import { PIECES_ART } from "./tableArt";
 import { useLandingReaction } from "./useLandingReaction";
-
-function bakeSheet(): SkImage | null {
-  const surface = Skia.Surface.Make(SHEET.width, SHEET.height);
-  if (!surface) return null;
-  const canvas = surface.getCanvas();
-  const white = Skia.Color("white");
-  const clear = Skia.Color("rgba(255,255,255,0)");
-  for (const cell of CELLS) {
-    const x = cell.x + cell.cx;
-    const y = cell.y + cell.cy;
-    const paint = Skia.Paint();
-    paint.setAntiAlias(true);
-    paint.setColor(white);
-    const path = cell.path && Skia.Path.MakeFromSVGString(cell.path);
-    if (path) {
-      const side = Skia.Paint();
-      side.setAntiAlias(true);
-      paint.setShader(Skia.Shader.MakeLinearGradient({ x: 0, y: -cell.r }, { x: 0, y: cell.r }, ENAMEL.map(([, grey]) => Skia.Color(grey)), ENAMEL.map(([at]) => at), TileMode.Clamp));
-      pieceFaces(cell.r).forEach(({ across, layers }, f) => {
-        for (const { dx, dy, grey } of layers) {
-          canvas.save();
-          canvas.translate(x + dx, y + f * cell.h + dy);
-          canvas.scale(across, 1);
-          if (grey) side.setColor(Skia.Color(grey));
-          canvas.drawPath(path, grey ? side : paint);
-          canvas.restore();
-        }
-      });
-    } else {
-      paint.setShader(Skia.Shader.MakeRadialGradient({ x, y }, cell.r, [white, Skia.Color("rgba(255,255,255,0.45)"), clear], [0, 0.5, 1], TileMode.Clamp));
-      canvas.drawCircle(x, y, cell.r, paint);
-    }
-  }
-  return surface.makeImageSnapshot();
-}
 
 function stepper(scene: SharedValue<BurstScene>) {
   return (frame: FrameInfo): boolean => {
@@ -70,7 +34,7 @@ function stepper(scene: SharedValue<BurstScene>) {
 }
 
 export function ParticleLayer({ ref, scale, dust, landing, layer }: EffectsProps) {
-  const [sheet] = useState(bakeSheet);
+  const sheet = useImage(PIECES_ART());
   const [initial] = useState(createBurstScene);
   const scene = useSharedValue(initial);
   const reduced = usePrefersReducedMotion();

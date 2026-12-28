@@ -43,7 +43,7 @@ const canvases = (view: Awaited<ReturnType<typeof render>>) => count(view.toJSON
 describe('the web particle layer', () => {
   beforeEach(() => {
     const ctx: object = new Proxy(function () {}, { get: () => ctx, apply: () => ctx });
-    g.document = { createElement: () => ({ getContext: () => ctx }) };
+    g.document = { createElement: () => ({ getContext: () => ctx, decode: async () => {} }) };
     g.Path2D = class {};
     mockControllers.length = 0;
     jest.useFakeTimers();

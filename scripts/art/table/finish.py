@@ -128,7 +128,30 @@ def tall(table):
     return grown(np.concatenate([over, column]), TALL["h"] * px)
 
 
+def pieces(src, out):
+    """The thrown suits (pieces.py), and under them in white what is coloured as it is drawn: a puff, and a length of the
+    rim's steel with light on both its edges, soft at its ends so that the next one runs on out of it."""
+    cell = 96
+    suits = Image.open(f"{src}/pieces.png").convert("RGBA")
+    sheet = Image.new("RGBA", (suits.width, suits.height + cell))
+    sheet.paste(suits, (0, 0))
+    y, x = np.mgrid[0:cell, 0:cell] - (cell - 1) / 2
+    away = np.hypot(x, y) / 46
+    puff = np.interp(away, [0, 0.5, 1], [1, 0.45, 0])
+    y, x = np.mgrid[0:cell, 0 : 2 * cell] - np.array([(cell - 1) / 2, cell - 0.5])[:, None, None]
+    line = lambda at, thick: np.exp(-(((y - at) / thick) ** 2))
+    glint = np.clip(0.95 * line(-9, 3.2) + 0.7 * line(8, 2.6) + 0.3 * line(0, 13), 0, 1) * np.cos(np.clip(np.abs(x) / cell, 0, 1) * np.pi / 2) ** 2
+    row = np.concatenate([puff, glint], 1)
+    white = np.full((*row.shape, 4), 255, "u1")
+    white[..., 3] = np.round(row * 255)
+    sheet.paste(Image.fromarray(white, "RGBA"), (0, suits.height))
+    sheet.save(f"{out}/pieces.webp", quality=88, alpha_quality=90, method=6)
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "pieces":
+        pieces(*sys.argv[2:4])
+        sys.exit()
     src, out = sys.argv[1:3]
     read = lambda c, of: np.asarray(Image.open(f"{src}/cloth_{RAW[c]}_{of}.png").convert("RGB"), "f4") / 255
     for cloth in sys.argv[3:] or RAW:

@@ -55,6 +55,9 @@ export const TABLE_COPIES: Record<TableFeltId, Record<ClothCopy, () => number>> 
   },
 };
 
+/** What the effects throw and lay: every sprite of theirs, on one sheet (particleSprites.ts). */
+export const PIECES_ART = () => require("../../assets/images/table/pieces.webp") as number;
+
 /** The light of the carved suit, in each cloth's own. */
 export const SUIT_LIGHT_ART: Record<TableFeltId, () => number> = {
   verde: () => require("../../assets/images/table/light_suit_verde.webp") as number,

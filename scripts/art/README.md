@@ -48,6 +48,7 @@ can change. The icon's own layers were set by hand from `mark`, `hat.webp` and a
 | Script | Makes | Command |
 | --- | --- | --- |
 | `table/cloth.py`, `table/finish.py` | `table/sharp/*`, `table/sample_*` | in the head of `table/cloth.py` |
+| `table/pieces.py`, `table/finish.py pieces` | `table/pieces` | in the head of `table/pieces.py` |
 | `cards/crowned.py`, `cards/finish.py` | `cards/faces/*`, `cards/large/stock*` | in the head of `cards/crowned.py` |
 | `back_hat*.webp` | the hat on the cards' backs | inputs, drawn by hand |
 

@@ -142,7 +142,7 @@ test("a royal straight throws pieces of its own suit and gold, more and larger o
   assert.ok(short.length >= 12 && long.length > short.length);
   const mean = (of: typeof short) => of.reduce((sum, p) => sum + (p.size ?? 0), 0) / of.length;
   assert.ok(mean(long) > mean(short));
-  assert.equal(new Set(short.map((p) => p.col)).size, 2);
+  assert.equal(new Set(short.map((p) => p.gold)).size, 2);
   assert.equal(off(12, null).length, 0);
   assert.ok(landingSpawns({ ...landed("royal_straight", 13), grade: { height: 3, run: 3, cards: 13, suit: "hearts" } }, DUST, 1, mulberry32(2)).length <= PARTICLE_BUDGET);
 });
