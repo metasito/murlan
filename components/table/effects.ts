@@ -3,7 +3,8 @@ import type { Ref } from "react";
 import { useAnimatedReaction, type SharedValue } from "react-native-reanimated";
 import { CARD_H } from "@/components/cardFaceModel";
 import { pileScale, type Rect } from "@/components/tableLayout";
-import type { Landed, Lights, ParticleEmitter } from "./particles";
+import type { Landed, ParticleEmitter } from "./particles";
+import type { Lights } from "./rimBand";
 import type { Falling } from "./showClock";
 import type { LandingPayload, LandingSignal } from "./useFlightClock";
 

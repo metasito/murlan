@@ -2,11 +2,16 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { ImpactTier } from "../../components/impact.ts";
-import { glintRun, LAMP_SIDES, rimAt } from "../../components/table/lampLight.ts";
+import { glintRun, LAMP_SIDES, rimAt, RIM_RUN } from "../../components/table/lampLight.ts";
 import { SWEEP_MS } from "../../components/table/trick.ts";
-import { at, calmShow, lampsAt, lampsEased, NO_LIGHT, soonAfter, rimSteps, SHOWS, showMs, type Cue, type Show } from "../../components/table/playShow.ts";
+import { at, bandEnds, bandLight, calmShow, drawnIn, lampsAt, lampsEased, legsOf, NO_LIGHT, soonAfter, SHOWS, showMs, type Cue, type RimRun, type Show } from "../../components/table/playShow.ts";
 
 const ALL = (Object.entries(SHOWS) as [ImpactTier | Cue, readonly Show[]][]).flatMap(([tier, rows]) => rows.map((show, height) => ({ name: `${tier} ${height}`, show })));
+const AlongRim = Array.from({ length: 221 }, (_, i) => (i * RIM_RUN) / 220);
+const lightOf = (run: RimRun, by: (typeof LAMP_SIDES)[number], ms: number) => { const legs = legsOf(run.way, by); return AlongRim.map((s) => bandLight(run, legs, s, ms)); };
+const over = (run: RimRun, by: (typeof LAMP_SIDES)[number]) => bandEnds(run, legsOf(run.way, by));
+const every = (run: RimRun, by: (typeof LAMP_SIDES)[number]) => Array.from({ length: Math.ceil((over(run, by) - run.fromMs) / 16) }, (_, i) => run.fromMs + 16 * i);
+const brightest = (lights: readonly number[]) => { const most = AlongRim.filter((_, i) => lights[i] > 0.99 * Math.max(...lights)); return most.reduce((a, b) => a + b, 0) / most.length; };
 const MOVING = ["dip", "swell", "own", "pile", "cloth"] as const;
 
 describe("a play's show", () => {
@@ -23,27 +28,33 @@ describe("a play's show", () => {
   });
 
   test("the higher the play, the farther its light goes along the rim", () => {
-    const lit = (tier: ImpactTier, height: number) => SHOWS[tier][height].rim.reduce((sum, run) => sum + rimSteps(run, "left").reduce((s, step) => s + step.light, 0), 0);
+    const lit = (tier: ImpactTier, height: number) => SHOWS[tier][height].rim.reduce((sum, run) => sum + AlongRim.reduce((all, s) => all + Math.max(...every(run, "left").map((ms) => bandLight(run, legsOf(run.way, "left"), s, ms))), 0), 0);
     const ladder = [lit("single", 0), lit("triple", 0), lit("single", 2), lit("straight", 1), lit("straight", 2), lit("straight", 3), lit("royal_straight", 1)];
     ladder.forEach((v, i) => assert.ok(i === 0 || v > ladder[i - 1], `${ladder.map((x) => x.toFixed(1))}`));
     assert.ok(lit("single", 3) > lit("single", 2) && lit("bomb_on_bomb", 0) > lit("bomb", 0));
   });
 
-  test("a run stays on the rim, sets out where it should and never turns back", () => {
+  test("a run is one smooth band with a soft head and tail, lit only while it is on its way", () => {
     for (const by of LAMP_SIDES) {
       for (const { name, show } of ALL) for (const run of show.rim) {
-        const steps = rimSteps(run, by);
-        assert.ok(steps.length > 0 && steps.length <= 40, `${name} from ${by}: ${steps.length} steps`);
-        for (const step of steps) {
-          const { x, y } = rimAt(step.s);
-          assert.ok(x >= 0 && x <= 576 && y >= 0 && y <= 330, `${name} from ${by} leaves the rim at ${step.s}`);
-          assert.ok(step.atMs >= run.fromMs && step.atMs <= run.fromMs + run.runMs + 1);
+        assert.ok([run.fromMs, over(run, by)].every((ms) => lightOf(run, by, ms).every((v) => v < 1e-6)), `${name} from ${by} is lit before or after its way`);
+        for (const ms of every(run, by)) {
+          const lights = lightOf(run, by, ms);
+          const tops = lights.filter((v, i) => v > 0.02 && v > (lights[i - 1] ?? 0) + 1e-6 && v >= (lights[i + 1] ?? 0)).length;
+          assert.ok(tops <= legsOf(run.way, by).length, `${name} from ${by} at ${ms} ms: ${tops} beads`);
+          lights.forEach((v, i) => assert.ok(Math.abs(v - (lights[i - 1] ?? 0)) <= 0.2, `${name} from ${by} at ${ms} ms: a hard edge at ${AlongRim[i]}`));
         }
-        assert.ok(rimSteps(run, by, true).length <= steps.length / 2 + 1);
       }
     }
-    const [top] = [...rimSteps(SHOWS.bomb[0].rim[0], "left")].sort((a, b) => a.atMs - b.atMs);
-    assert.ok(Math.abs(rimAt(top.s).x - 288) < 20 && rimAt(top.s).y < 20, "a bomb's hit lights the rim over the pile first");
+    const [hit] = SHOWS.bomb[0].rim;
+    const top = rimAt(brightest(lightOf(hit, "left", hit.fromMs + 32)));
+    assert.ok(Math.abs(top.x - 288) < 20 && top.y < 20, "a bomb's hit lights the rim over the pile first");
+  });
+
+  test("a turn's last five seconds draw the light in one step a second, and no turn else", () => {
+    assert.deepEqual([drawnIn(0), drawnIn(6)], [0, 0]);
+    const steps = [5, 4, 3, 2, 1].map(drawnIn);
+    steps.forEach((v, i) => assert.ok(v > (steps[i - 1] ?? 0) + 0.1 && v <= 1.0001, `${steps}`));
   });
 
   test("the dark of a bomb is full before it lands and holds, however short its throw", () => {
@@ -68,11 +79,13 @@ describe("a play's show", () => {
   test("a taken trick's light reaches its winner as the cards do, and lights them then", () => {
     const [show] = SHOWS.taken;
     for (const by of LAMP_SIDES) {
-      const steps = rimSteps(show.rim[0], by);
-      const last = steps.reduce((a, b) => (b.atMs > a.atMs ? b : a));
-      assert.ok(last.atMs > SWEEP_MS - 40 && last.atMs <= SWEEP_MS, `${by}: ${last.atMs}`);
+      const [run] = show.rim;
       const { from } = glintRun(by, "top");
-      if (by !== "bottom") assert.ok(Math.abs(last.s - from) < 25, `${by}: it stops ${last.s - from} short`);
+      const seat = by === "bottom" ? 40 : from;
+      const arrives = every(run, by).find((ms) => bandLight(run, legsOf(run.way, by), seat, ms) > 0.1)!;
+      assert.ok(arrives > SWEEP_MS - 60 && arrives <= SWEEP_MS + 16, `${by}: ${arrives}`);
+      const beyond = AlongRim.filter((at) => by !== "bottom" && by !== "top" && (by === "right" ? at > from + 60 : at < from - 60));
+      assert.ok(beyond.every((at) => every(run, by).every((ms) => bandLight(run, legsOf(run.way, by), at, ms) === 0)), `${by}: it runs past them`);
       assert.equal(lampsAt(show, SWEEP_MS - 40, by, null).own[by], 0);
       assert.ok(lampsAt(show, SWEEP_MS + 60, by, null).own[by] > 0.4);
     }

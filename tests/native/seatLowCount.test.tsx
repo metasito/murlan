@@ -103,6 +103,30 @@ describe("the light on a seat that comes down to its last card", () => {
     await r.unmount();
   });
 
+  it('names and lights the seat an exchange marks, while no lamp burns', async () => {
+    const flash = makeMutable({ seat: -1, seq: 0 });
+    function Table({ marked }: { marked: boolean }) {
+      const lamps = useLamps(null);
+      return <OpponentSeat place="left" player={PLAYER} isActive={false} cardCount={5} lamps={lamps} seat={1} marked={marked} flash={flash} />;
+    }
+    await setMotion('off');
+    const r = await render(<Table marked={false} />);
+    const seen = () => {
+      const of = (id: string) => getAnimatedStyle(screen.getByTestId(id, { includeHiddenElements: true }));
+      const [{ translateY }] = of('seat-figure').transform as unknown as [{ translateY: number }];
+      return { ring: of('seat-turn-ring').opacity, lit: of('figure-lit').opacity, risen: translateY < -1 };
+    };
+    await pass(400);
+    expect(seen()).toEqual({ ring: 0, lit: 0, risen: false });
+    await r.rerender(<Table marked />);
+    await pass(Motion.turnLight + 100);
+    expect(seen()).toEqual({ ring: 1, lit: 1, risen: true });
+    await r.rerender(<Table marked={false} />);
+    await pass(Motion.turnLight + 100);
+    expect(seen()).toEqual({ ring: 0, lit: 0, risen: false });
+    await r.unmount();
+  });
+
   it('is one lamp at a time, and lights the table and its figures more where all swell', async () => {
     const r = await renderHook(({ on }: { on: FlyDirection | null }) => useLamps(on), { initialProps: { on: 'top' as FlyDirection | null } });
     const lamps = r.result.current;

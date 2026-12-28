@@ -5,14 +5,18 @@ import { StyleSheet } from "react-native";
 import {
   Atlas,
   Canvas,
+  Group,
+  Path,
+  SweepGradient,
   useColorBuffer,
   useImage,
   useRectBuffer,
   useRSXformBuffer,
 } from "@shopify/react-native-skia";
-import { useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
+import { useDerivedValue, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
+import { evenly } from "@/lib/evenly";
 import { useDuring } from "@/lib/motion";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { isBombTier } from "@/components/impact";
@@ -20,8 +24,12 @@ import { burstIdle, createBurstScene, landInto, lightInto, stepBurst, throwInto,
 import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
 import { PARTICLE_BUDGET } from "./particles";
 import { D, DRAW_STRIDE } from "./particleSprites";
+import { KNOT_TURNS, KNOTS, RIM_MIDDLE, RIM_PATH, RIM_STROKES } from "./rimBand";
+import { RIM_ART } from "./clothRect";
 import { PIECES_ART } from "./tableArt";
 import { useLandingReaction } from "./useLandingReaction";
+
+const DARK: readonly number[][] = Array.from({ length: KNOTS }, () => [1, 1, 1, 0]);
 
 function stepper(scene: SharedValue<BurstScene>) {
   return (frame: FrameInfo): boolean => {
@@ -114,9 +122,22 @@ export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: Effec
     c[3] = i < s.live ? d[o + D.a] : 0;
   });
 
+  const along = useDerivedValue(() => {
+    const { bands, rim: light } = scene.value;
+    return bands.length === 0 ? [...DARK] : DARK.map((_, i) => [light[4 * i], light[4 * i + 1], light[4 * i + 2], light[4 * i + 3]]);
+  });
+  const unit = rim.w / RIM_ART.rimW;
+
   if (!sheet) return null;
   return (
     <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particles">
+      <Group transform={[{ translateX: rim.x }, { translateY: rim.y }, ...evenly(unit)]}>
+        {RIM_STROKES.map(({ wide, light }) => (
+          <Path key={wide} path={RIM_PATH} style="stroke" strokeWidth={wide} opacity={light}>
+            <SweepGradient c={RIM_MIDDLE} start={180} end={540} colors={along} positions={KNOT_TURNS} />
+          </Path>
+        ))}
+      </Group>
       <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
     </Canvas>
   );

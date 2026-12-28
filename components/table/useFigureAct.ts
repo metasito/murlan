@@ -5,7 +5,8 @@ import type { Mood } from "@/components/parts/Eyes";
 import type { OpponentSide } from "@/components/seatLayout";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
-import { actPose, ACTS, glance, type Act, type Watched } from "./figureActModel";
+import { Motion } from "@/lib/theme";
+import { actPose, ACTS, glance, headPose, type Act, type Watched } from "./figureActModel";
 import { LAMP_SIDES } from "./lampLight";
 import type { Lamps } from "./lamps";
 import type { LandingSignal } from "./useFlightClock";
@@ -18,11 +19,12 @@ const AWAY: Record<OpponentSide, { x: number; y: number }> = { top: { x: 0, y: -
 
 const TURNS = { landing: 120, light: 180 };
 
-/** A figure's eyes: on the play as it lands, then with the lamp to whoever is on move. */
+/** Where a figure looks, its eyes first and its head after them: at the play as it lands, then with the lamp to whoever is on move. */
 export function useGlance(side: OpponentSide, unit: number, landing: SharedValue<LandingSignal>, lamps?: Lamps) {
   const reduceMotion = usePrefersReducedMotion();
   const x = useOwnedValue(0);
   const y = useOwnedValue(0);
+  const head = useOwnedValue(0);
   const look = (at: Watched, duration: number) => {
     "worklet";
     if (reduceMotion) return;
@@ -30,6 +32,7 @@ export function useGlance(side: OpponentSide, unit: number, landing: SharedValue
     const timing = { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never };
     x.set(withTiming(to.x, timing));
     y.set(withTiming(to.y, timing));
+    head.set(withTiming(to.head, { ...timing, duration: duration + Motion.duration.notice }));
   };
   useLandingReaction(landing, (l) => {
     "worklet";
@@ -40,9 +43,14 @@ export function useGlance(side: OpponentSide, unit: number, landing: SharedValue
     (on, was) => {
       if (on !== null && on !== was) look(on, TURNS.light);
     },
-    webDeps([lamps, side, reduceMotion, x, y])
+    webDeps([lamps, side, reduceMotion, x, y, head])
   );
-  return useAnimatedStyle(() => ({ transform: [{ translateX: x.value * unit }, { translateY: y.value * unit }] }));
+  const eyes = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * unit }, { translateY: y.value * unit }] }));
+  const turned = useAnimatedStyle(() => {
+    const pose = headPose(head.value);
+    return { transform: [{ translateX: pose.x * unit }, { rotate: `${pose.rot}deg` }] };
+  });
+  return { eyes, head: turned };
 }
 
 /** A seat's figure answering what happens: `play` runs on either thread, moves it and lends it a face; then it stands as it did, and nothing runs. */

@@ -8,10 +8,13 @@ import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { useDuring } from "@/lib/motion";
 import type { PictureSource } from "@/lib/pictures";
 import { isBombTier } from "@/components/impact";
+import type { Rect } from "@/components/tableLayout";
 import { burstIdle, createBurstScene, landInto, lightInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { RIM_ART } from "./clothRect";
 import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
 import { tableRng } from "./particles";
 import { D, DRAW_STRIDE, SHEET, TINTED } from "./particleSprites";
+import { KNOT_TURNS, RIM_MIDDLE, RIM_PATH, RIM_STROKES } from "./rimBand";
 import { PIECES_ART } from "./tableArt";
 import { useLandingReaction } from "./useLandingReaction";
 
@@ -45,10 +48,31 @@ function tinted(sheet: HTMLCanvasElement, rgb: string): HTMLCanvasElement {
 
 interface Paint { sheet: HTMLCanvasElement | null; rows: Map<string, HTMLCanvasElement> }
 
-function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: BurstScene, paint: Paint, density: number) {
+let rimLine: Path2D | null = null;
+
+/** The rim's light, as one line in one gradient that turns with it. A browser without that gradient leaves it out. */
+function paintRim(c: CanvasRenderingContext2D, light: Float32Array, rim: Rect, density: number) {
+  if (!c.createConicGradient) return;
+  rimLine = rimLine ?? new Path2D(RIM_PATH);
+  const k = (density * rim.w) / RIM_ART.rimW;
+  c.setTransform(k, 0, 0, k, density * rim.x, density * rim.y);
+  const along = c.createConicGradient(Math.PI, RIM_MIDDLE.x, RIM_MIDDLE.y);
+  KNOT_TURNS.forEach((turn, i) => {
+    const o = 4 * i;
+    along.addColorStop(turn, `rgba(${Math.round(255 * light[o])},${Math.round(255 * light[o + 1])},${Math.round(255 * light[o + 2])},${light[o + 3].toFixed(3)})`);
+  });
+  c.strokeStyle = along;
+  for (const stroke of RIM_STROKES) {
+    c.globalAlpha = stroke.light;
+    c.lineWidth = stroke.wide;
+    c.stroke(rimLine);
+  }
+}
+
+function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: BurstScene, paint: Paint, rim: Rect, density: number) {
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.clearRect(0, 0, cv.width, cv.height);
-  c.setTransform(density, 0, 0, density, 0, 0);
+  if (scene.bands.length > 0) paintRim(c, scene.rim, rim, density);
   const draws = scene.d;
   for (let i = 0; i < scene.s.live; i++) {
     const d = i * DRAW_STRIDE;
@@ -78,14 +102,18 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
   const canvas = useRef<HTMLCanvasElement | null>(null);
   /** The canvas's pixels a point: kept from where it is sized, since asking the page for its width lays it out in the middle of a frame. */
   const drawnAt = useRef(1);
+  const lies = useRef(rim);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
   const [frame] = useState(() => (info: FrameInfo): boolean => {
     stepBurst(scene, info.timeSincePreviousFrame ?? 0);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    if (cv && c && paint.current.sheet) paintScene(c, cv, scene, paint.current, drawnAt.current);
+    if (cv && c && paint.current.sheet) paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
     return !burstIdle(scene);
   });
+  useEffect(() => {
+    lies.current = rim;
+  }, [rim]);
   const wake = useDuring(frame, false);
   // Brought at mount, outside any burst. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
