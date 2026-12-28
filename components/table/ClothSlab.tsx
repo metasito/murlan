@@ -10,12 +10,12 @@ import type { Rect } from "@/components/tableLayout";
 import { A11yStatus, A11yVeil, a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { Enamel, Font, IconSize, TableLook } from "@/lib/theme";
-import { CLOTH_SLAB, LINE_SLAB } from "./clothSlabModel";
+import { CLOTH_SLAB, LINE_SLAB, LOW_SLAB } from "./clothSlabModel";
 import { TableText } from "./TableText";
 
 type Glyph = ComponentProps<typeof Ionicons>["name"];
 
-/** What the table says over its cloth: a slab in the middle of `at`, or `low` from its top in a single row, who or what it is about at its left, one sentence with a side note, and the ways on from there. */
+/** What the table says over its cloth: a slab in the middle of `at`, or `low` on its foot in a single row, who or what it is about at its left, one sentence with a side note, and the ways on from there. */
 export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, note, noteID, alert = false, low = false, children }: {
   at: Rect;
   /** The furniture's. */
@@ -29,7 +29,7 @@ export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, not
   noteID?: string;
   /** Read out as it comes. Without, whoever draws it says it. */
   alert?: boolean;
-  /** All in one row, from the top of `at`: too high for it, it laps what lies under it. */
+  /** All in one row on the foot of `at`, a room as low as `TableLayout.underPile`: only the most cards a hand holds reach up to it, so its air goes to the pile. */
   low?: boolean;
   /** Its keys. */
   children?: ReactNode;
@@ -48,7 +48,7 @@ export function ClothSlab({ at, scale: u, testID, veil = {}, lead, sentence, not
       <A11yVeil veil={veil}>
         <Animated.View pointerEvents="box-none" style={lands}>
           {alert && <A11yStatus label={[sentence, note].filter(Boolean).join(". ")} role="alert" live="assertive" />}
-          <Slab k={u} corner={px.corner} style={{ maxWidth: at.w, paddingHorizontal: px.side * u, paddingVertical: (low && children !== undefined ? px.lowOver : px.over) * u, gap: px.apart * u, ...(low && styles.row) }}>
+          <Slab k={u} corner={px.corner} style={{ maxWidth: at.w, paddingHorizontal: px.side * u, paddingVertical: (low ? LOW_SLAB.over : px.over) * u, gap: px.apart * u, ...(low && { ...styles.row, minHeight: (LOW_SLAB.key + 2 * LOW_SLAB.over) * u }) }}>
             <View {...a11yHidden()} style={[styles.said, low && styles.words, { gap: px.apart * u }]}>
               {lead}
               <SlabWords scale={u} sentence={sentence} note={note} noteID={noteID} start={lead !== undefined} />
@@ -105,7 +105,7 @@ export function LineSlab({ at, scale: u, testID, icon, text, label, onPress }: {
 const styles = StyleSheet.create({
   place: { position: "absolute", alignItems: "center", justifyContent: "center" },
   said: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  low: { justifyContent: "flex-start" },
+  low: { justifyContent: "flex-end" },
   row: { flexDirection: "row", alignItems: "center" },
   keys: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
   words: { flexShrink: 1 },
