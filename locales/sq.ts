@@ -450,7 +450,7 @@ export const sq: Record<keyof typeof en, string> = {
   "game.seatLeft": "{{username}} s'është, një bot luan në vend",
   "gameTable.watching": "Po shikon",
   "game.endMatchVoteButton": "Voto për të përfunduar ndeshjen",
-  "game.endMatchVoteShort": "Voto për përfundimin",
+  "game.endMatchVoteShort": "Voto mbylljen",
   "game.endMatchVoted": "Votuar",
   "game.endMatchWithdrawButton": "Tërhiq votën për të përfunduar ndeshjen",
   "game.endMatchConfirmTitle": "Të përfundojë ndeshja?",
