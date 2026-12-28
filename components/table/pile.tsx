@@ -16,7 +16,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { CardView } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { inPixels, lightInSteps, useOwnedValue } from "@/lib/motion";
+import { inPixels, inSteps, lightInSteps, useOwnedValue } from "@/lib/motion";
 import { webDeps } from "@/lib/platform";
 import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
 import { DIAGNOSTICS, diag } from "@/lib/diagnostics";
@@ -121,7 +121,8 @@ function closedOf(g: GroupMotion): number {
 function wobbleAt(elapsed: number, end: number, still: boolean): WobblePose {
   "worklet";
   const { scale, rotate } = landWobble(still ? 0 : Math.min(1, Math.max(0, (elapsed - end) / LAND_WOBBLE_MS)));
-  return { scale, rot: rotate };
+  // Each a fifth of a point at the play's edge: its end dies away for longer than it is seen to.
+  return { scale: 1 + inSteps(scale - 1, 500), rot: inSteps(rotate, 10) };
 }
 
 // Going out's "catch": a hand-emptying play's own cards bloom gold and lift,

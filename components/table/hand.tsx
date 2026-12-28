@@ -19,7 +19,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { CardView, PRESS_RISE, PRESS_TILT } from "@/components/CardView";
 import { Colors, FeltGradients, Layer, Motion, motionMs, Shadow, Spacing, TableLook, withAlpha } from "@/lib/theme";
-import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { uiFeedback } from "@/lib/device/feedback";
 import { inPixels, useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
@@ -48,7 +48,7 @@ import { designRect, handCard, panShown, type Felt, type HandPlace, type TableMo
 import { useCardRect, useCardTable, type CardTable } from "./useCardRects";
 import { carriedPose, carriedShadow, homeOf, NO_OFFSET, playLine, type CardPose } from "./handCarry";
 import { useCarries, useHandDrag, type Carry, type HandPlay, type Held } from "./useHandDrag";
-import { HandLight } from "./handLight";
+import { HandLight, type HandRise } from "./handLight";
 import { litFan } from "./handLightModel";
 import { clamp01 } from "@/lib/timeline/easing";
 import { evenly } from "@/lib/evenly";
@@ -224,6 +224,8 @@ interface CardItemProps {
   waitMs: number | null;
   /** Which gap that is, by count: a card waits for each only once, and later changes of its place or size are none of it. */
   gapNth: number;
+  /** The row says when it grows, and not its new size. */
+  holds: boolean;
   /** Whether Tab lands here: one card of the row holds the stop. */
   tabStop: boolean | undefined;
   /** The clock of a hand turning over from its backs, while it does. */
@@ -298,6 +300,7 @@ function CardItemBase({
   turns,
   waitMs,
   gapNth,
+  holds,
 }: CardItemProps) {
   const { left, bottom, rot: arcRot, shift: shiftX, hitW, restX, restY } = place;
   const { w: cardW, h: cardH } = size;
@@ -455,9 +458,10 @@ function CardItemBase({
     // The hand shrinks as its turn goes with the card: that closes the gap, and is no resizing by itself.
     const resized = was.w !== cardW && wait === null;
     const [step, easing] = !resized ? (["refan", REFAN_EASING] as const) : cardW > was.w ? (["handRise", RISE_EASING] as const) : (["handResize", RESIZE_EASING] as const);
+    if (step === "handRise" && holds && !reduceMotion) return;
     const moves = withTiming(0, { duration: motionMs(step, reduceMotion), easing, reduceMotion: ReduceMotion.Never });
     resizing.set(reduceMotion || !wait ? moves : withDelay(wait, moves, ReduceMotion.Never));
-  }, [restX, restY, cardW, isHeld, land, reduceMotion, waitMs, gapNth, resizeFrom, resizing]);
+  }, [restX, restY, cardW, isHeld, land, reduceMotion, waitMs, gapNth, holds, resizeFrom, resizing]);
   // Handed the values rather than reading them: a worklet follows only the shared values it reads itself, never those a helper it calls reads.
   const poseOf = (e: typeof arrival, s: PoseInputs, now: number) => {
     "worklet";
@@ -686,11 +690,17 @@ function liveFrom(drawn: () => CardPose & { x: number; y: number }, scale: numbe
   };
 }
 
+/** Sends every card still drawn smaller than it is laid out on its way to its own size. */
+function comeNearer(refans: readonly Carry["refan"][], duration: number, easing: typeof RISE_EASING) {
+  "worklet";
+  for (const { from, k } of refans) if (from.get().s < 1 && k.get() > 0) k.set(withTiming(0, { duration, easing, reduceMotion: ReduceMotion.Never }));
+}
+
 /** The longest the row waits for a gap between frames. */
 const LAID_BY_MS = 100;
 
 /** What a move changes of the row, and all of its cards with it. */
-type LaidHand = Pick<React.ComponentProps<typeof StraightHand>, "cards" | "store" | "onActivate" | "isMyTurn" | "large" | "nears" | "lit" | "onReorder" | "play">;
+type LaidHand = Pick<React.ComponentProps<typeof StraightHand>, "cards" | "store" | "onActivate" | "isMyTurn" | "large" | "lit" | "onReorder" | "play">;
 
 /**
  * The row as it is laid out. After a move the hand closes up and turns to the size it waits at, which draws
@@ -730,7 +740,7 @@ export const StraightHand = React.memo(function StraightHand({
   roomW,
   isMyTurn: askedTurn,
   large: askedLarge,
-  nears: askedNears = false,
+  rise,
   lit: askedLit = true,
   faceDown = false,
   scale = 1,
@@ -770,8 +780,8 @@ export const StraightHand = React.memo(function StraightHand({
   isMyTurn?: boolean;
   /** As large as on the turn, where that is not when the turn is played. */
   large?: boolean;
-  /** It is to grow for the turn, as soon as its lamp comes. */
-  nears?: boolean;
+  /** What it waits for once it is to be that large; absent where it is so at once. */
+  rise?: HandRise;
   lit?: boolean;
   /** Draw backs instead of faces — the hand belongs to someone else. */
   faceDown?: boolean;
@@ -843,10 +853,10 @@ export const StraightHand = React.memo(function StraightHand({
   // above that section.
   const [held, setHeld] = useState<Held | null>(null);
   const asked = useMemo(
-    () => ({ cards: askedCards, store: askedStore, onActivate: askedActivate, isMyTurn: askedTurn, large: askedLarge, nears: askedNears, lit: askedLit, onReorder: askedReorder, play: askedPlay }),
-    [askedCards, askedStore, askedActivate, askedTurn, askedLarge, askedNears, askedLit, askedReorder, askedPlay]
+    () => ({ cards: askedCards, store: askedStore, onActivate: askedActivate, isMyTurn: askedTurn, large: askedLarge, lit: askedLit, onReorder: askedReorder, play: askedPlay }),
+    [askedCards, askedStore, askedActivate, askedTurn, askedLarge, askedLit, askedReorder, askedPlay]
   );
-  const { cards, store, onActivate, isMyTurn, large: asLarge, nears, lit, onReorder, play, gone } = useLaidHand(
+  const { cards, store, onActivate, isMyTurn, large: asLarge, lit, onReorder, play, gone } = useLaidHand(
     asked,
     held !== null || disabled || faceDown || deal !== undefined || giveableIds !== undefined || arrivingIndex !== undefined || descendingId !== undefined
   );
@@ -978,6 +988,31 @@ export const StraightHand = React.memo(function StraightHand({
     ],
     [t]
   );
+  const carries = useCarries(ids);
+  const refans = useMemo(() => ids.flatMap((id) => carries[id]?.refan ?? []), [ids, carries]);
+  const holds = useOwnedValue(false);
+  // After the cards' own effects, which take the new size and hold it back.
+  useLayoutEffect(() => {
+    holds.set(cardW > 0 && rise !== undefined);
+  }, [cardW, rise, holds]);
+  const riseMs = motionMs("handRise", reduceMotion);
+  useAnimatedReaction(
+    () => rise !== undefined && holds.get() && (rise.free.get() || rise.lamp.get() > 0),
+    (comes) => {
+      if (!comes) return;
+      holds.set(false);
+      comeNearer(refans, riseMs, RISE_EASING);
+    },
+    webDeps([rise, holds, refans, riseMs])
+  );
+  const lightOut = useRef<(() => void) | null>(null);
+  // The light is the hand's coming nearer: a touch ends the two together, and the wait for them.
+  const cutShort = useCallback(() => {
+    lightOut.current?.();
+    holds.set(false);
+    comeNearer(refans, motionMs("handResize", reduceMotion), RESIZE_EASING);
+    return false;
+  }, [refans, holds, reduceMotion]);
   const moveByAction = useCallback(
     (id: string, action: string) => {
       const from = cards.findIndex((card) => card.id === id);
@@ -986,9 +1021,10 @@ export const StraightHand = React.memo(function StraightHand({
       // card's own index is where it already is and one either side is a step.
       const to = action === MOVE_LEFT ? from - 1 : from + 1;
       if (to < 0 || to > cards.length - 1) return;
+      cutShort();
       onReorder?.(id, to);
     },
-    [cards, onReorder]
+    [cards, onReorder, cutShort]
   );
 
   const arrangeAt = useCallback(
@@ -1060,7 +1096,6 @@ export const StraightHand = React.memo(function StraightHand({
   });
 
   const hand = ids.join(" ");
-  const carries = useCarries(ids);
   const grab = GRAB_WIDE ? { x: cardW, y: availW } : NO_GRAB;
   const { gestures, pressed, pressAt } = useHandDrag({
     row,
@@ -1084,16 +1119,7 @@ export const StraightHand = React.memo(function StraightHand({
     onRefused: refuse,
   });
 
-  const still = useReduceFlashes() || reduceMotion;
-  const lightOut = useRef<(() => void) | null>(null);
   const fan = useMemo(() => litFan(row, raise), [row, raise]);
-  // The light is the hand's coming nearer: a touch ends the two together.
-  const cutShort = () => {
-    if (lightOut.current === null) return false;
-    lightOut.current();
-    for (const id of ids) carries[id].refan.k.set(withTiming(0, { duration: motionMs("handResize", reduceMotion), easing: RESIZE_EASING, reduceMotion: ReduceMotion.Never }));
-    return false;
-  };
 
   if (n === 0) {
     return (
@@ -1163,6 +1189,7 @@ export const StraightHand = React.memo(function StraightHand({
           turns={turning > 0 ? turnClock : undefined}
           waitMs={rippleMs(i, ripple.gaps)}
           gapNth={ripple.nth}
+          holds={rise !== undefined}
           tabStop={disabled ? undefined : i !== -1 && i === stopAt}
           // An ungiveable card during an exchange is a button that reports
           // itself unavailable, rather than one that silently does nothing.
@@ -1176,7 +1203,7 @@ export const StraightHand = React.memo(function StraightHand({
         />
         );
       })}
-      <HandLight fan={fan} left={carries[ids[n >> 1]]?.refan.k} waits={nears === true && !still && !faceDown} near={large} outRef={lightOut} />
+      <HandLight fan={fan} left={carries[ids[n >> 1]]?.refan.k} asked={askedLarge === true} near={large} allowed={rise !== undefined && askedLit && !faceDown} store={store} lit={lit === true} outRef={lightOut} />
     </View>
   );
   const rowView = (

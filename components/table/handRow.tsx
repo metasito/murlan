@@ -120,7 +120,8 @@ export const HandRow = memo(function HandRow({
     [arranged, shownHand, handOnTable.length, t]
   );
 
-  const { near, waits } = useHandRise(handOnTurn && !facts.isFinished, lit, lamp);
+  const near = handOnTurn && !facts.isFinished;
+  const rise = useHandRise(near, lit, lamp);
   const { read, submit } = usePlaySubmit({ facts: drop?.facts ?? facts, ...(drop ?? NO_DROP) });
   const armed = drop?.armed;
   const settled = deal.hand === undefined && !holding && exchange.giveableIds === undefined;
@@ -148,7 +149,7 @@ export const HandRow = memo(function HandRow({
         roomW={geometry.roomW}
         isMyTurn={turnShown && !facts.isFinished}
         large={near}
-        nears={waits}
+        rise={rise}
         lit={lit}
         scale={geometry.scale}
         // Off whenever a card is held back or lent: the fan is drawn
