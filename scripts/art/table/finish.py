@@ -12,8 +12,8 @@ from PIL import Image
 
 #: The cloth and the floor of each table where the light is full.
 FULL = {
-    "rosso": ("#E42C18", "#98200C"), "blu": ("#2951E8", "#2A39AE"), "bordeaux": ("#D62657", "#832945"),
-    "verde": ("#2B905E", "#267355"), "petrolio": ("#169E82", "#266457"), "notte": ("#546A8B", "#313C5C"),
+    "rosso": ("#E42C18", "#98200C"), "blu": ("#2951E8", "#2A39AE"), "bordeaux": ("#BE2150", "#832945"),
+    "verde": ("#2B905E", "#267355"), "petrolio": ("#148F76", "#266457"), "notte": ("#546A8B", "#313C5C"),
 }
 #: How much of the soft light's fall is kept, on the cloth and on the floor.
 FALLS = {"cloth": .5, "floor": .62}

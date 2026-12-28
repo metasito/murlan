@@ -6,7 +6,7 @@ Regenerate with `node scripts/bundle-report.mjs > docs/BUNDLE.md` after adding/r
 
 ## Assets (`assets/`)
 
-Total: **16.85 MB** across 346 files.
+Total: **16.74 MB** across 346 files.
 
 | File | Size |
 |---|---|
@@ -15,41 +15,41 @@ Total: **16.85 MB** across 346 files.
 | assets/music/hand.webm | 500.4 KB |
 | assets/images/icon.png | 455.9 KB |
 | assets/music/menu.webm | 428.3 KB |
-| assets/images/table/sharp/head_large_petrolio.webp | 281.1 KB |
-| assets/images/table/sharp/table_large_petrolio.webp | 264.7 KB |
 | assets/fonts/SpecialGothic.variable.ttf | 257.9 KB |
 | assets/images/table/sharp/table_large_verde.webp | 249.2 KB |
 | assets/images/table/sharp/head_large_verde.webp | 247.9 KB |
+| assets/images/table/sharp/head_large_petrolio.webp | 247.3 KB |
+| assets/images/table/sharp/table_large_petrolio.webp | 239.5 KB |
 | assets/images/table/sharp/head_large_notte.webp | 225.8 KB |
-| assets/images/table/sharp/table_large_bordeaux.webp | 213.7 KB |
+| assets/images/table/sharp/table_large_bordeaux.webp | 209.1 KB |
 | assets/images/table/sharp/table_large_notte.webp | 204.2 KB |
-| assets/images/table/sharp/head_large_bordeaux.webp | 198.2 KB |
 | assets/images/table/sharp/table_large_rosso.webp | 196.0 KB |
+| assets/images/table/sharp/head_large_bordeaux.webp | 195.0 KB |
 | assets/images/table/sharp/table_large_blu.webp | 191.2 KB |
-| assets/images/table/sharp/tall_petrolio.webp | 153.9 KB |
-| assets/images/table/sharp/head_petrolio.webp | 153.5 KB |
 | assets/images/table/sharp/head_large_blu.webp | 146.0 KB |
 | assets/images/table/sharp/head_verde.webp | 144.2 KB |
 | assets/images/table/sharp/tall_verde.webp | 139.8 KB |
 | assets/images/table/sharp/head_large_rosso.webp | 134.7 KB |
+| assets/images/table/sharp/tall_petrolio.webp | 134.4 KB |
+| assets/images/table/sharp/head_petrolio.webp | 133.6 KB |
 | assets/images/table/sharp/head_notte.webp | 128.6 KB |
 | assets/images/table/sharp/tall_notte.webp | 124.4 KB |
 | assets/images/table/sharp/table_verde.webp | 124.1 KB |
 | assets/images/table/outline_clubs.webp | 120.0 KB |
-| assets/images/table/sharp/table_petrolio.webp | 118.8 KB |
-| assets/images/table/sharp/tall_bordeaux.webp | 116.3 KB |
+| assets/images/table/sharp/table_petrolio.webp | 117.0 KB |
 | assets/images/table/sharp/tall_rosso.webp | 112.0 KB |
+| assets/images/table/sharp/head_bordeaux.webp | 112.0 KB |
+| assets/images/table/sharp/tall_bordeaux.webp | 108.4 KB |
 | assets/images/home/opening.webp | 107.4 KB |
 | assets/images/home/room_passAndPlay.webp | 107.0 KB |
-| assets/images/table/sharp/head_bordeaux.webp | 103.0 KB |
 | assets/images/table/sharp/table_notte.webp | 101.3 KB |
 | assets/images/table/sharp/tall_blu.webp | 100.1 KB |
 | assets/images/table/outline_spades.webp | 97.3 KB |
 | assets/images/table/outline_hearts.webp | 94.2 KB |
 | assets/images/table/light_groove.webp | 92.6 KB |
-| assets/images/table/sharp/table_bordeaux.webp | 90.8 KB |
 | assets/images/room/passAndPlay_tall.webp | 90.6 KB |
 | assets/images/room/passAndPlay_wide.webp | 90.5 KB |
+| assets/images/table/sharp/table_bordeaux.webp | 88.9 KB |
 | assets/images/table/sharp/table_rosso.webp | 85.3 KB |
 | assets/sounds/match_won.mp3 | 84.5 KB |
 | assets/images/home/large/object_bots.webp | 83.6 KB |
@@ -77,7 +77,6 @@ Total: **16.85 MB** across 346 files.
 | assets/images/room/large/bot_horns.webp | 50.4 KB |
 | assets/images/room/large/person_topper.webp | 49.8 KB |
 | assets/images/home/large/room_bots.webp | 49.6 KB |
-| assets/images/table/cloth_petrolio.webp | 48.4 KB |
 | assets/images/home/large/room_friends.webp | 48.3 KB |
 | assets/images/room/large/bot_topper.webp | 48.3 KB |
 | assets/images/home/large/object_online.webp | 47.9 KB |
@@ -90,6 +89,7 @@ Total: **16.85 MB** across 346 files.
 | assets/images/room/friends_tall.webp | 46.0 KB |
 | assets/images/table/royal_sq.webp | 45.3 KB |
 | assets/images/home/large/front_passAndPlay.webp | 43.9 KB |
+| assets/images/table/cloth_petrolio.webp | 43.3 KB |
 | assets/images/android-icon-background.png | 43.2 KB |
 | assets/images/table/royal_en.webp | 42.9 KB |
 | assets/images/room/online_wide.webp | 42.4 KB |
@@ -118,12 +118,12 @@ Total: **16.85 MB** across 346 files.
 | assets/images/room/online_tall.webp | 37.9 KB |
 | assets/images/room/large/bots_wide.webp | 37.5 KB |
 | assets/images/table/run_en13.webp | 37.5 KB |
-| assets/images/table/cloth_bordeaux.webp | 37.4 KB |
 | assets/images/room/large/friends_wide.webp | 37.4 KB |
 | assets/images/table/cloth_rosso.webp | 37.4 KB |
 | assets/images/room/large/online_mid.webp | 37.4 KB |
 | assets/images/room/large/online_tall.webp | 37.1 KB |
 | assets/images/home/large/object_passAndPlay.webp | 36.9 KB |
+| assets/images/table/cloth_bordeaux.webp | 36.3 KB |
 | assets/images/table/run_en12.webp | 36.3 KB |
 | assets/images/home/room_friends.webp | 35.8 KB |
 | assets/images/room/large/online_wide.webp | 35.6 KB |
@@ -203,7 +203,6 @@ Total: **16.85 MB** across 346 files.
 | assets/images/cards/faces/jack_of_hearts.webp | 16.0 KB |
 | assets/images/medals/gold.webp | 15.9 KB |
 | assets/images/table/large/person_cone.webp | 15.9 KB |
-| assets/images/table/sample_petrolio.webp | 15.9 KB |
 | assets/images/cards/faces/queen_of_clubs_green.webp | 15.8 KB |
 | assets/images/room/link_pink.webp | 15.6 KB |
 | assets/images/table/large/lit_person_cone.webp | 15.6 KB |
@@ -231,6 +230,7 @@ Total: **16.85 MB** across 346 files.
 | assets/images/table/lamp_rim_hand.webp | 14.0 KB |
 | assets/images/room/person_topper.webp | 14.0 KB |
 | assets/images/room/large/frame.webp | 13.9 KB |
+| assets/images/table/sample_petrolio.webp | 13.8 KB |
 | assets/images/room/bot_topper.webp | 13.5 KB |
 | assets/images/table/sample_verde.webp | 13.3 KB |
 | assets/images/cards/faces/queen_of_hearts.webp | 13.3 KB |
@@ -245,6 +245,7 @@ Total: **16.85 MB** across 346 files.
 | assets/images/home/wait_friends.webp | 11.5 KB |
 | assets/images/reactions/crown.webp | 11.5 KB |
 | assets/images/home/wait_passAndPlay.webp | 11.4 KB |
+| assets/images/table/sample_bordeaux.webp | 11.4 KB |
 | assets/images/table/royal_spades.webp | 11.3 KB |
 | assets/images/android-icon-monochrome.png | 11.3 KB |
 | assets/images/medals/last4.webp | 11.2 KB |
@@ -261,7 +262,6 @@ Total: **16.85 MB** across 346 files.
 | assets/images/table/bust_top.webp | 9.5 KB |
 | assets/images/table/run_8.webp | 9.5 KB |
 | assets/images/cards/faces/ace_of_diamonds_blue.webp | 9.5 KB |
-| assets/images/table/sample_bordeaux.webp | 9.4 KB |
 | assets/images/room/suit_club.webp | 9.4 KB |
 | assets/images/table/lit_person_crown.webp | 9.3 KB |
 | assets/images/reactions/bomb.webp | 9.2 KB |
