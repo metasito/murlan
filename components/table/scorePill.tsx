@@ -81,7 +81,6 @@ const GAIN_FROM_SCALE = 0.5;
 const MOVED = -1;
 /** The closed pill's words are laid out in this much, past the pill's own edge: in its width, which follows them, new words would wrap until it had grown. */
 const WORDS_ROOM = 400;
-/** The solid side a slab shows under it. */
 
 // The open panel's own px, multiplied by `anchor.unit`.
 const PX = { ...PILL_ROW_SET, chevH: 5, rowRadius: 7 };
