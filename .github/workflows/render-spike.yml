@@ -296,8 +296,13 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "300000"
         run: |
           xcrun simctl install "$SIMULATOR_UDID" "$RUNNER_TEMP/apps/now/$APP_EXE.app"
+          mkdir -p "$RUNNER_TEMP/debug/warmup"
+          xcrun simctl spawn "$SIMULATOR_UDID" log stream --style compact --predicate "process == \"$APP_EXE\"" > "$RUNNER_TEMP/debug/warmup/app.log" 2>&1 &
           for attempt in 1 2 3; do
             maestro --device "$SIMULATOR_UDID" test -e MAESTRO_APP_ID="$APP_ID" .maestro/_warmup.yaml && break
+            xcrun simctl io "$SIMULATOR_UDID" screenshot "$RUNNER_TEMP/debug/warmup/$attempt.png" || :
+            cp "$HOME"/Library/Logs/DiagnosticReports/"$APP_EXE"*.ips "$RUNNER_TEMP/debug/warmup/" 2>/dev/null || :
+            cp -R "$HOME/.maestro/tests" "$RUNNER_TEMP/debug/warmup/maestro" 2>/dev/null || :
             [ "$attempt" = 3 ] && { echo "::error::The warm-up failed three times."; exit 1; }
             pkill -f "xcodebuild.*maestro-driver" || :
             xcrun simctl shutdown "$SIMULATOR_UDID" || :
