@@ -5,6 +5,10 @@ name: iOS native build cache
 on:
   push:
     branches: [main]
+  # Two hours before each of ios.yml's: GitHub drops the build within a day when the repository's 10 GB is full,
+  # so the last push's may be gone. A build still there is one lookup.
+  schedule:
+    - cron: "17 2 * * 1,4"
   workflow_dispatch:
 
 concurrency:

@@ -187,8 +187,9 @@ runs:
       shell: bash
       run: pod install --project-directory=ios
 
+    # Only main saves, as for ccache below: 444 MB a branch, which pushed out main's app and device ccache in a day.
     - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      if: steps.cached.outputs.cache-hit != 'true' && steps.pods.outputs.cache-hit != 'true'
+      if: github.ref == 'refs/heads/main' && steps.cached.outputs.cache-hit != 'true' && steps.pods.outputs.cache-hit != 'true'
       with:
         path: ios/Pods
         key: ios-pods-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'patches/**') }}

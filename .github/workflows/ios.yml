@@ -2,8 +2,8 @@ name: iOS UI (Maestro)
 
 # A ticket whose work needs a device run dispatches it on its own branch (the gate job below);
 # branches restore the native build `ios-app-cache.yml` saves on main, and twice a week main runs
-# this, which reads that cache before GitHub evicts it at 7 days unread. Never on `push` or
-# `pull_request` (owner, 2026-09-24).
+# this, two hours after that workflow has put the build back if GitHub had dropped it. Never on
+# `push` or `pull_request` (owner, 2026-09-24).
 #
 # `macos-latest` is free on this repo's standard runners (the repo went
 # public in #277), ships Xcode and iOS simulators preinstalled, and an iOS

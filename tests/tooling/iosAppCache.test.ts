@@ -35,8 +35,12 @@ test("ios.yml restores and ios-app-cache.yml fills through that one action", () 
   for (const f of ["ios-app-cache.yml", "ios.yml"]) assert.deepEqual(calls(f).map((s) => s.with?.flavour), ["e2e"], f);
 });
 
-test("ios-app-cache.yml runs on every push to main, and when dispatched", () => {
-  assert.deepEqual(loadWorkflow("ios-app-cache.yml").on, { push: { branches: ["main"] }, workflow_dispatch: null });
+test("ios-app-cache.yml runs on every push to main, when dispatched, and two hours before each scheduled ios.yml", () => {
+  const { schedule, ...on } = loadWorkflow("ios-app-cache.yml").on as Record<string, { cron: string }[]>;
+  assert.deepEqual(on, { push: { branches: ["main"] }, workflow_dispatch: null });
+  const parts = (cron: string) => cron.split(" ");
+  const [minute, hour, ...days] = parts((loadWorkflow("ios.yml").on as Record<string, { cron: string }[]>).schedule![0]!.cron);
+  assert.deepEqual(schedule!.map((s) => parts(s.cron)), [[minute, String(Number(hour) - 2), ...days]]);
 });
 
 test("a fill run is green only on a real hit, or once the build it saved is in the cache; a restore never builds", () => {

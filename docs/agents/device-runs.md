@@ -21,7 +21,8 @@ ios-app-cache.yml --ref <branch>` builds one (~21 min) before `ios.yml` is dispa
 can read only its own cache and main's, so a branch's first run restores main's native build
 instead of compiling it cold, and a cache unread for 7 days is evicted. `ios-app-cache.yml` saves
 that build on every push to main whose native fingerprint has none yet, and looks it up in about a
-minute when it has; it drives no device (`tests/tooling/iosAppCache.test.ts`).
+minute when it has; it also runs two hours before each scheduled `ios.yml`, because a full 10 GB cache drops the
+build within a day. It drives no device (`tests/tooling/iosAppCache.test.ts`).
 
 **By the owner's decision, verified intended:** the device jobs run on dispatch and on that
 twice-weekly schedule, which keeps the native-build cache from eviction, and never gate a PR —
