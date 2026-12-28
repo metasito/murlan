@@ -526,6 +526,12 @@ paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides noth
 event, which waits for the entry bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies
 (over HTTP/1.1, the only one tried), and a near-lossless logo 60 KB smaller.
 
+`fetchpriority="high"` on the opening's word in `public/index.html` gained nothing and is not there (2026-12-28,
+seven alternated loads of each, the conditions above, medians). The word is painted at 1.28 s with it and
+1.33 without over HTTP/2, single loads running from 1.21 to 1.36, and at 1.28 and 1.26 over HTTP/1.1, from 1.12 to 1.37. The entry
+bundle is in at 3.82 s either way. The local server does not order its answers by priority; a host that does
+may differ.
+
 ### The opening over the same line
 
 The film plays on every start and home's pictures load behind it (`components/OpeningFilm.tsx`). The
@@ -554,6 +560,17 @@ Joined with the redesign's table and rooms, five alternated loads of each on one
 
 The first load is 715 KB there and the deferred scripts are 408 KB: one naming order in every module
 (`scripts/metro/minify.js`) took 27 KB off the one and 19 KB off the other.
+
+### What a repeat visit waits for
+
+The service worker (ADR-0030) against the same build without one: 874 × 402 at DPR 3, 4x CPU, 150 ms added to
+each request that reaches the server and no limit on its bytes, seven alternated visits each, medians in
+seconds, two runs on a machine other work was sharing: read the gap, not the times. Both make the same 5 requests, 2.3 KB.
+
+| | Without | With |
+| --- | --- | --- |
+| The page's load event | 1.93, 1.83 | 1.44, 1.65 |
+| The film starts | 5.53, 7.12 | 4.12, 4.83 |
 
 ## The gate: `skiaPerf.spec.ts`
 
