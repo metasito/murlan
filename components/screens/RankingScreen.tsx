@@ -88,16 +88,17 @@ function saidH(words: string, w: number, text: number, least: number): number {
   return Math.max(least, Math.ceil(nameWidth(words, FontSize.sm * text) / room) * FontSize.sm * SAID_LEADING * text + 2 * Spacing.sm);
 }
 
-/** How wide a frame the podium has room for, and how high it is with that. */
-function podiumSize(w: number, h: number, text: number): { column: number; face: number; tall: number } {
+/** How wide a frame the podium has room for, and how high it is with that; where it `fills` its room the steps are as much higher as is left over. */
+function podiumSize(w: number, h: number, text: number, fills: boolean): { column: number; face: number; tall: number; steps: number } {
   const column = (w - (STAND.length - 1) * Spacing.sm) / STAND.length;
   const under = (STEPS[0].h + NAME_H) * text;
   const face = Math.max(FACE.least, Math.min(FACE.most, column * FACE.share, (h - under) / (FRAME_TALL + HAT)));
-  return { column, face, tall: face * (FRAME_TALL + HAT) + under };
+  const tall = face * (FRAME_TALL + HAT) + under;
+  return { column, face, tall, steps: text + (fills ? Math.max(0, h - tall) / STEPS[0].h : 0) };
 }
 
 /** The first three, each on their step with their medal and their rating; a place nobody has yet shows its suit. */
-function Podium({ entries, selfId, size: { column, face } }: { entries: readonly Entry[]; selfId?: string; size: ReturnType<typeof podiumSize> }) {
+function Podium({ entries, selfId, size: { column, face, steps } }: { entries: readonly Entry[]; selfId?: string; size: ReturnType<typeof podiumSize> }) {
   const { t } = useTranslation();
   const text = useTextRoom();
   const nameW = column + 2 * NAME_OUT;
@@ -120,7 +121,7 @@ function Podium({ entries, selfId, size: { column, face } }: { entries: readonly
             ) : (
               <View style={{ paddingBottom: NAME_H * text }}><FreePlace w={face} seat={place} /></View>
             )}
-            <Slab of={self ? "ivory" : "slab"} style={[styles.step, { width: column, height: step.h * text }]}>
+            <Slab of={self ? "ivory" : "slab"} style={[styles.step, { width: column, height: step.h * steps }]}>
               <View style={styles.framed} {...(entry ? a11yGroup(spoken(entry, self, t)) : a11yHidden())}>
                 <PlaceMedal metal={podiumMetal(place + 1)!} size={step.medal}>{String(place + 1)}</PlaceMedal>
                 {entry && <Text style={[styles.rating, styles.podiumRating, self && styles.ink]} {...a11yHidden()}>{entry.rating}</Text>}
@@ -238,7 +239,7 @@ export function RankingScreen() {
   const named = stripNames([...rest.map((entry) => entry.username), ...(user && !onPodium ? [user.username] : [])], w, scale);
   const mine = me && user && !onPodium ? <Mine me={me} rank={board[place]?.rank} name={user.username} w={w} named={named} /> : null;
   const underH = me && onPodium ? saidH(ratingWords(me, t, tn).rounds, w, text, stripH) + Spacing.sm : 0;
-  const podium = podiumSize(podiumW, lying ? h : h - underH - Spacing.md - LIST_LEAST * (stripH + Spacing.sm), text);
+  const podium = podiumSize(podiumW, lying ? h : h - underH - Spacing.md - LIST_LEAST * (stripH + Spacing.sm), text, lying);
   const own = place - STAND.length;
   const [drawn, setDrawn] = useState(DRAWN);
   const close = w < NARROW;
@@ -322,7 +323,7 @@ export function RankingScreen() {
           </OneCard>
         </View>
       ) : (
-        <View testID={`ladder-rows-${scope}`} style={lying && [styles.middle, { height: h }]}>
+        <View testID={`ladder-rows-${scope}`} style={lying && [styles.toFoot, { height: h }]}>
           <View style={lying ? styles.beside : styles.under}>
             <Podium entries={board.slice(0, STAND.length)} selfId={user?.id} size={podium} />
             <View testID="ladder-board" style={[styles.board, { width: w }, !lying && styles.fills]}>
@@ -341,6 +342,7 @@ export function RankingScreen() {
 const styles = StyleSheet.create({
   beside: { flexDirection: "row", alignItems: "flex-end", gap: ASIDE_GAP },
   middle: { justifyContent: "center" },
+  toFoot: { justifyContent: "flex-end" },
   under: { gap: Spacing.md },
   board: { gap: Spacing.sm },
   fills: { flexShrink: 1 },
