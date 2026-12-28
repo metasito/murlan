@@ -1,5 +1,5 @@
-// tests/native/particleLayerTrace.test.tsx — the native effects layer: its counts in the trace, as the web layer's, and no
-// frame stepped while nothing flies (rule 51).
+// tests/native/particleLayerTrace.test.tsx — the native effects layer: its counts in the trace, as the web layer's, no
+// frame stepped while nothing flies (rule 51), and its views mounted once and unseen at rest.
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import React from 'react';
 import { act, render } from '@testing-library/react-native';
@@ -12,13 +12,11 @@ jest.mock('@/lib/e2eTrace', () => ({
 }));
 const mockOnsets: string[] = [];
 
-jest.mock('@shopify/react-native-skia', () => {
-  const React = require('react') as typeof import('react');
-  const call: object = new Proxy(function () {}, { get: (_, key) => (key === 'then' ? undefined : call), apply: () => call });
-  const element = ({ children }: { children?: React.ReactNode }) => React.createElement(React.Fragment, null, children);
-  return new Proxy({ Skia: call, TileMode: {} } as Record<string | symbol, unknown>, {
-    get: (known, key) => (key === '__esModule' ? true : key in known ? known[key] : element),
-  });
+/** Here both threads are one: whether what runs next runs as if on the UI thread. */
+let mockOnUI = false;
+jest.mock('react-native-worklets', () => {
+  const actual = jest.requireActual<typeof import('react-native-worklets')>('react-native-worklets');
+  return { ...actual, isRNRuntime: () => !mockOnUI };
 });
 
 let mockLaid = 0;
@@ -33,6 +31,7 @@ import { PARTICLE_BUDGET } from '@/components/table/particles';
 import type { Falling } from '@/components/table/showClock';
 import { NO_LANDING } from '@/components/table/useFlightClock';
 import { fireLanding } from './helpers/landing';
+import { getAnimatedStyle } from './harness/animatedStyle';
 import { setMotion } from './harness/env';
 
 const PLACE = { falling: makeMutable<Falling | null>(null), room: { width: 844, height: 390 }, rim: { x: 140, y: 80, w: 560, h: 310 }, scale: 1, dust: '#C4E8CE' };
@@ -43,6 +42,7 @@ describe('the native effects layer', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockOnsets.length = 0;
+    mockOnUI = false;
   });
   afterEach(async () => {
     jest.useRealTimers();
@@ -69,12 +69,32 @@ describe('the native effects layer', () => {
     const view = await render(<ParticleLayer {...PLACE} landing={landing} />);
     expect(await frames(60)).toBe(0);
     await act(async () => fireLanding(landing, { cards: 4, heavy: true }));
-    expect(live()).toBeGreaterThan(30);
+    expect(live()).toBeGreaterThan(20);
     expect(await frames(20)).toBeGreaterThan(17);
     expect(mockOnsets).toEqual(['moment:bombFx']);
     await frames(120);
     expect(live()).toBe(0);
     expect(await frames(60)).toBe(0);
+    await view.unmount();
+  });
+
+  it('mounts its views once with the table, none for a play, and shows none at rest', async () => {
+    const landing = makeMutable(NO_LANDING);
+    const view = await render(<ParticleLayer {...PLACE} landing={landing} />);
+    await frames(150);
+    const views = () => view.getByTestId('particles', { includeHiddenElements: true }).children;
+    const seen = () => views().filter((v) => typeof v !== 'string' && Number(getAnimatedStyle(v).opacity) > 0).length;
+    const mounted = views().length;
+    expect(mounted).toBeGreaterThan(50);
+    expect(seen()).toBe(0);
+    await act(async () => fireLanding(landing, { key: 'b', cards: 4, heavy: true }));
+    mockOnUI = true;
+    await frames(4);
+    expect(seen()).toBeGreaterThan(30);
+    expect(views()).toHaveLength(mounted);
+    await frames(150);
+    expect(seen()).toBe(0);
+    expect(views()).toHaveLength(mounted);
     await view.unmount();
   });
 

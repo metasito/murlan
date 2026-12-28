@@ -51,19 +51,19 @@ const breath = (light: number, ms: number): readonly Key[] => [[0, 0], [30, ligh
 const run = (way: RimRun["way"], reach: number, runMs: number, light: number, more: Partial<RimRun> = {}): RimRun => ({ way, metal: "steel", reach, fromMs: 10, runMs, staysMs: 320, light, ...more });
 const show = (s: Partial<Show>): Show => ({ leadMs: 0, rolls: false, endMs: 480, dip: NEVER, swell: NEVER, own: NEVER, pile: NEVER, cloth: NEVER, rim: [], back: null, ...s });
 
-const low = show({ endMs: 280, pile: breath(0.35, 280) });
-const court = show({ endMs: 340, pile: breath(0.6, 340), cloth: breath(0.12, 340) });
-const high = show({ own: [[0, 0], [90, 0.35, "out"], [480, 0, "cools"]], pile: breath(0.75, 420), cloth: breath(0.2, 420), rim: [run("both", 0.3, 130, 0.75)] });
-const joker = show({ endMs: 620, own: [[0, 0], [80, 0.45, "out"], [560, 0, "cools"]], swell: [[0, 0], [90, 0.15, "out"], [420, 0, "cools"]], pile: breath(0.8, 460), cloth: breath(0.26, 460), rim: [run("both", 1, 240, 0.95)] });
+const low = show({ endMs: 260, pile: breath(0.3, 260) });
+const court = show({ endMs: 360, pile: breath(0.58, 360), cloth: breath(0.14, 360) });
+const high = show({ endMs: 520, own: [[0, 0], [90, 0.4, "out"], [520, 0, "cools"]], pile: breath(0.8, 480), cloth: breath(0.3, 480), rim: [run("both", 0.5, 180, 0.9)] });
+const joker = show({ endMs: 760, own: [[0, 0], [80, 0.5, "out"], [700, 0, "cools"]], swell: [[0, 0], [90, 0.22, "out"], [560, 0, "cools"]], pile: breath(0.9, 640), cloth: breath(0.42, 640), rim: [run("both", 1, 280, 1, { metal: "gold", staysMs: 420 })] });
 
-const pair = show({ endMs: 320, pile: breath(0.6, 320), cloth: breath(0.14, 320) });
+const pair = show({ endMs: 380, pile: breath(0.7, 380), cloth: breath(0.22, 380), rim: [run("both", 0.3, 130, 0.7)] });
 /** Three aces or three twos. */
-const threeHigh = show({ ...high, pile: breath(0.88, 420), cloth: breath(0.32, 420) });
-const three = show({ endMs: 380, pile: breath(0.8, 380), cloth: breath(0.28, 380), rim: [run("both", 0.16, 90, 0.5)] });
+const threeHigh = show({ ...high, endMs: 700, swell: [[0, 0], [90, 0.26, "out"], [560, 0, "cools"]], pile: breath(0.98, 640), cloth: breath(0.54, 640), rim: [run("both", 1, 270, 1, { metal: "gold", staysMs: 420 })] });
+const three = show({ endMs: 640, swell: [[0, 0], [90, 0.2, "out"], [460, 0, "cools"]], own: [[0, 0], [90, 0.3, "out"], [520, 0, "cools"]], pile: breath(0.92, 500), cloth: breath(0.44, 500), rim: [run("both", 0.65, 220, 0.95)] });
 
 const ROLL = 260;
 /** A straight's light grows under its cards as they are put down, and runs on along the rim after the last. */
-const straight = (reach: number, light: number, cloth: number, more: Partial<Show> = {}) => show({ ...more, leadMs: ROLL, rolls: true, endMs: 640, pile: [[-ROLL, 0], [0, 0.8], [420, 0, "cools"]], cloth: [[-ROLL, 0], [0, cloth], [420, 0, "cools"]], rim: [run("on", reach, 210, light)] });
+const straight = (reach: number, light: number, cloth: number, metal: RimRun["metal"], more: Partial<Show> = {}) => show({ ...more, leadMs: ROLL, rolls: true, endMs: 680, pile: [[-ROLL, 0], [0, 0.92], [540, 0, "cools"]], cloth: [[-ROLL, 0], [0, cloth], [540, 0, "cools"]], rim: [run("on", reach, 210, light, { metal, staysMs: 420 })] });
 /** Under the longest runs the lamps sink a little too. */
 const LONGEST: Partial<Show> = { dip: [[-ROLL, 0], [-60, 0.42, "in"], [0, 0.42], [90, 0, "out"]] };
 
@@ -71,7 +71,7 @@ const royal = show({
   leadMs: 260, endMs: 1150,
   dip: [[-260, 0], [-60, 0.55, "in"], [0, 0.55], [60, 0, "out"]],
   swell: [[0, 0], [120, 0.3, "out"], [900, 0, "cools"]],
-  pile: breath(1, 700), cloth: breath(0.6, 800),
+  pile: breath(1, 760), cloth: breath(0.72, 860),
   rim: [
     run("hit", 1, 260, 1, { metal: "suit", fromMs: 0, staysMs: 620 }), run("hit", 1, 420, 0.9, { metal: "gold", fromMs: 120, staysMs: 560 }),
   ],
@@ -124,7 +124,7 @@ export const SHOWS: Readonly<Record<ImpactTier | Cue, readonly [Show, Show, Show
   single: [low, court, high, joker],
   pair: [pair, pair, high, joker],
   triple: [three, three, threeHigh, threeHigh],
-  straight: [straight(0.6, 0.8, 0.3), straight(0.6, 0.8, 0.3), straight(0.8, 0.9, 0.4), straight(1, 1, 0.5, LONGEST)],
+  straight: [straight(0.9, 1, 0.46, "steel"), straight(0.9, 1, 0.46, "steel"), straight(0.95, 1, 0.52, "gold"), straight(1, 1, 0.58, "gold", LONGEST)],
   royal_straight: [royal, royal, royal, royal],
   bomb: [bomb, bomb, bomb, bomb],
   bomb_on_bomb: [bombOnBomb, bombOnBomb, bombOnBomb, bombOnBomb],

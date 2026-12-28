@@ -73,6 +73,8 @@ const UP = FOOT - corner;
 const WHOLE = 2 * (UP + ARC) + ACROSS;
 /** How long the whole run along the rim is, from its left foot to its right one. */
 export const RIM_RUN = WHOLE;
+/** Where the run turns into its first corner, and where it is round it; the other is the same from its end. */
+export const RIM_TURNS = { from: UP, to: UP + ARC };
 const AT = { left: FOOT - SIDE, top: WHOLE / 2, right: WHOLE - FOOT + SIDE };
 
 /** The way along the rim from one seat to the next, from its left foot up and round to its right one: in the order of play, and down the near side to the hand of a player beside it. */

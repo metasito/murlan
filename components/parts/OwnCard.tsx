@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import { CardView } from "@/components/CardView";
 import { CARD_BACK_H, CARD_BACK_W } from "@/components/cardFaceModel";

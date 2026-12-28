@@ -29,7 +29,7 @@ describe("a play's show", () => {
 
   test("the higher the play, the farther its light goes along the rim", () => {
     const lit = (tier: ImpactTier, height: number) => SHOWS[tier][height].rim.reduce((sum, run) => sum + AlongRim.reduce((all, s) => all + Math.max(...every(run, "left").map((ms) => bandLight(run, legsOf(run.way, "left"), s, ms))), 0), 0);
-    const ladder = [lit("single", 0), lit("triple", 0), lit("single", 2), lit("straight", 1), lit("straight", 2), lit("straight", 3), lit("royal_straight", 1)];
+    const ladder = [lit("single", 0), lit("pair", 0), lit("single", 2), lit("triple", 0), lit("straight", 1), lit("straight", 2), lit("straight", 3), lit("royal_straight", 1)];
     ladder.forEach((v, i) => assert.ok(i === 0 || v > ladder[i - 1], `${ladder.map((x) => x.toFixed(1))}`));
     assert.ok(lit("single", 3) > lit("single", 2) && lit("bomb_on_bomb", 0) > lit("bomb", 0));
   });

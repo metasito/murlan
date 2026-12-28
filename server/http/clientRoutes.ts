@@ -24,7 +24,7 @@ export const CLIENT_ROUTES = [
 ] as const;
 
 /** A group's own segment may be left out of the URL, as expo-router reads it. */
-const PATTERNS = CLIENT_ROUTES.map((route) => {
+export const SCREEN_PATTERNS = CLIENT_ROUTES.map((route) => {
   const body = route
     .split("/")
     .filter(Boolean)
@@ -42,5 +42,5 @@ export function isClientRoute(pathname: string): boolean {
     // A malformed %-escape names no screen; it is a 404, not a 500.
     return false;
   }
-  return PATTERNS.some((pattern) => pattern.test(decoded));
+  return SCREEN_PATTERNS.some((pattern) => pattern.test(decoded));
 }

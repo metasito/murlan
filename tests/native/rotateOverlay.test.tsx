@@ -68,6 +68,7 @@ describe('the cover once the window has turned', () => {
 describe('what a browser player is told', () => {
   const os = Platform.OS;
   const real = { window: globalThis.window, document: globalThis.document };
+  const navigatorOf = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const requestFullscreen = jest.fn<() => Promise<void>>();
   const browser = ({ touch, canLock }: { touch: boolean; canLock: boolean }) => {
     Platform.OS = 'web';
@@ -85,6 +86,7 @@ describe('what a browser player is told', () => {
   afterEach(() => {
     Platform.OS = os;
     Object.assign(globalThis, real);
+    if (navigatorOf) Object.defineProperty(globalThis, 'navigator', navigatorOf);
     jest.restoreAllMocks();
   });
 
@@ -111,6 +113,21 @@ describe('what a browser player is told', () => {
     const view = await render(<RotateOverlay up />);
     expect(view.queryByTestId('turn-screen')).toBeNull();
     expect(says(view, 'gameTable.rotateUnlockBody')).toBe(true);
+  });
+
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+  it.each([
+    ['Safari in a tab', `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`, false, true],
+    ['the page already on the Home Screen', `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`, true, false],
+    ['Chrome on an iPhone', `${IPHONE} CriOS/138.0.7204.53 Mobile/15E148 Safari/604.1`, false, false],
+    ['Edge on an iPhone', `${IPHONE} Version/18.0 EdgiOS/138.0.3351.65 Mobile/15E148 Safari/604.1`, false, false],
+    ['a page inside another app', `${IPHONE} Mobile/15E148`, false, false],
+  ])('speaks of the Home Screen to %s only where it helps', async (_who, userAgent, standalone, told) => {
+    browser({ touch: true, canLock: false });
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent, standalone } });
+    const view = await render(<RotateOverlay up />);
+    expect(says(view, 'gameTable.addToHomeScreen')).toBe(told);
+    expect(view.queryAllByLabelText(locale['gameTable.addToHomeScreen'], { exact: false, includeHiddenElements: false })).toHaveLength(told ? 1 : 0);
   });
 
   it('asks a mouse for a wider window', async () => {

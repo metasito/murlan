@@ -11,7 +11,7 @@ const NAME_SEL = ':is([data-testid="seat-name"], [data-testid="seat-card-count"]
 export const DRAWN: Partial<Record<RectName, { sel: string; fit: Fit }>> = {
   menu: { sel: '[data-testid="control-rail"] > div:first-child [role="button"]', fit: "same" },
   hudTurn: { sel: '[data-testid="notice-turn"]', fit: "words" },
-  slab: { sel: '[data-testid="exchange-slab"]', fit: "same" },
+  exchange: { sel: '[data-testid="exchange-words"]', fit: "same" },
   scorePill: { sel: '[data-testid="score-pill-plate"]', fit: "same" },
   seatTop: { sel: '[data-testid="top-seat"] [data-testid="seat-ring"]', fit: "same" },
   seatLeft: { sel: '[data-testid="side-seat-left"] [data-testid="seat-ring"]', fit: "same" },

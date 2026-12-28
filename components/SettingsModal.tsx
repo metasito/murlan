@@ -36,6 +36,9 @@ type SettingsView = (typeof VIEWS)[number];
 /** The controls stand in `h` as they are drawn; a lower page draws them smaller, and one from `roomy` on larger, up to `most`. */
 const CONSOLE = { h: 236, least: 0.9, roomy: 400, most: 1.35 };
 
+/** Outlives the page, which a swipe from an iPhone's edge takes away mid-sentence; `by` keeps it from the next account. */
+let draft = { by: "", text: "" };
+
 export function SettingsModal() {
   const { logout, forgetSession, user } = useAuth();
   const [exporting, setExporting] = useState(false);
@@ -52,7 +55,12 @@ export function SettingsModal() {
   const [view, setView] = useState<SettingsView>(() => VIEWS.find((of) => of === first) ?? "game");
   const [bugOpen, setBugOpen] = useState(false);
   const [asked, setAsked] = useState<"password" | "addEmail" | "verifyEmail" | null>(null);
-  const [bugText, setBugText] = useState("");
+  const [bug, setBug] = useState(() => draft);
+  const bugText = bug.by === (user?.id ?? "") ? bug.text : "";
+  function writeBug(text: string) {
+    draft = { by: user?.id ?? "", text };
+    setBug(draft);
+  }
   const closeBug = useCallback(() => setBugOpen(false), []);
   // Here and not in the form: what this screen asks to be told of Back stands over what the page under it asks.
   useSystemBack(useInFront() && bugOpen, closeBug);
@@ -168,10 +176,10 @@ export function SettingsModal() {
         {bugOpen ? (
           <BugForm
             text={bugText}
-            onText={setBugText}
+            onText={writeBug}
             onSent={() => {
               setBugOpen(false);
-              setBugText("");
+              writeBug("");
             }}
             onBack={closeBug}
           />

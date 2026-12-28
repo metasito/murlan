@@ -56,7 +56,7 @@ async function withPicturesIn(page: Page, baseURL: string) {
   await page.waitForLoadState("networkidle");
 }
 
-for (const viewport of [PORTRAIT, { width: 844, height: 390 }, { width: 1440, height: 900 }]) {
+for (const viewport of [{ width: 844, height: 390 }, { width: 1440, height: 900 }]) {
   test(`the opening picks the name up where the page drew it, without a gap, at ${viewport.width}x${viewport.height}`, async ({ page, baseURL }) => {
     await page.setViewportSize(viewport);
     await page.addInitScript((key) => {

@@ -1,7 +1,7 @@
 // What the camera carries between home and the room it flies into: each is its own route, so what was
 // set in the one is handed to the other through here, once.
 import { Platform } from "react-native";
-import { HAND_OVER_MS } from "@/components/parts/camera";
+import { CAMERA_MS } from "@/components/parts/camera";
 import { bringToTable, type PortraitPlace } from "@/components/table/arrivalModel";
 import type { Box } from "@/components/homeCardField";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -128,7 +128,7 @@ export function toTable(open: () => void): void {
   });
 }
 
-const HANDED_OVER = Platform.OS === "ios" ? ({ animation: "fade", animationDuration: HAND_OVER_MS } as const) : ({ animation: "none" } as const);
+const HANDED_OVER = Platform.OS === "ios" ? ({ animation: "fade", animationDuration: CAMERA_MS.handOver } as const) : ({ animation: "none" } as const);
 
 /** What the navigator does with a room's screen: nothing of its own where the camera itself brings it in and out. */
 export const flownScreen = () => (flown ? HANDED_OVER : {});

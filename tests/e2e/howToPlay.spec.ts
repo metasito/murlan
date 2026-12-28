@@ -1,7 +1,7 @@
 // The tutorial offer and what beats what are the first things on How to play,
 // both on screen without a tap or a scroll. react-test-renderer never runs
 // flexbox, so only a browser can say whether the offer and the first rules
-// section are both actually on screen — in either orientation.
+// section are both actually on screen.
 //
 // What the browser cannot say is whether the offer is one accessible node.
 // react-native-web renders it as `div[role=button][aria-label]`, and an
@@ -13,7 +13,6 @@ import { test, expect } from "./fixtures";
 import { openApp } from "./helpers/navigation";
 
 const VIEWPORTS = [
-  { name: "portrait", width: 390, height: 844 },
   { name: "landscape", width: 844, height: 390 },
 ];
 

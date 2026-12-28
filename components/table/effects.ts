@@ -16,6 +16,8 @@ export interface EffectsProps {
   rim: Rect;
   /** The cloth's own colour, light: its dust. */
   dust: string;
+  /** A won match's pieces are about to come. */
+  rains?: boolean;
   landing: SharedValue<LandingSignal>;
   /** The play whose light has set out before its last card is down. */
   falling: SharedValue<Falling | null>;

@@ -13,13 +13,13 @@ const LANDINGS = [
 ];
 const OFF = {
   effects: [
-    [NATIVE, "if (!sheet) return null;", "return null;"],
+    [NATIVE, "return ready ? <Views", "return ready === null ? <Views"],
     [WEB, 'visibility: "hidden" }}', 'visibility: "hidden", display: "none" }}'],
   ],
-  rim: [["components/table/rimBand.ts", "export const RIM_STROKES = [{ wide: 22, light: 0.14 }, { wide: 11, light: 0.3 }, { wide: 4.5, light: 0.95 }] as const;", "export const RIM_STROKES: { wide: number; light: number }[] = [];"]],
-  lamps: [[TABLE, "<TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />", "{null}"]],
+  rim: [["components/table/rimBand.ts", "export const RIM_STROKES = [{ wide: 22, light: 0.14 }, { wide: 11, light: 0.3 }, { wide: 4.5, light: 0.95 }] as const;", "export const RIM_STROKES: { wide: number; light: number }[] = [];"], ["components/table/rimLights.ts", "if (light === 0) return DARK;", "if (light >= 0) return DARK;"]],
+  lamps: [[TABLE, "<TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={on} />", "{null}"]],
   glows: [
-    [TABLE, "<MoodLight rim={layout.rim} places={layout.turnLight} lamps={lamps} lasts={oneLeft} match={callsMatch} on={lightOn} late={show.late} />", "{null}"],
+    [TABLE, "<MoodLight rim={layout.rim} places={layout.turnLight} lamps={lamps} lasts={oneLeft} match={callsMatch} on={on} late={show.late} />", "{null}"],
     [TABLE, "<ClothLight rim={layout.rim} pile={anchors.pile} show={show} armed={dropArmed} deal={deal} />", "{null}"],
   ],
   shake: [["components/impact.ts", "return reduceMotion || shakeOff ? 0 : strikes[", "return reduceMotion || shakeOff || strikes.length > 0 ? 0 : strikes["]],
@@ -34,11 +34,8 @@ const ARMS = {
     ["components/table/pile.tsx", "...evenly(p.scale - (pressed ? pressAt(t - landsAt) : 0))],\n    };", '...evenly(p.scale - (pressed ? pressAt(t - landsAt) : 0))],\n      willChange: !still && t < spec.end + LAND_WOBBLE_MS ? "transform" : "auto",\n    };'],
     ["components/useTableFeedback.ts", "{ rotate: `${shr}deg` }, ...evenly(ks)] };", '{ rotate: `${shr}deg` }, ...evenly(ks)], willChange: "transform" };'],
   ],
-  // A fifth of the window's pixels, and on native the burst is drawn in the wrong place.
-  small: [
-    [NATIVE, "<Canvas style={StyleSheet.absoluteFill}", '<Canvas style={{ position: "absolute", left: "30%", top: "25%", width: "40%", height: "50%" }}'],
-    [WEB, "const MAX_DENSITY = 1.5;", "const MAX_DENSITY = 0.67;"],
-  ],
+  // On the web, whose burst alone is a canvas: a fifth of its pixels.
+  small: [[WEB, "const MAX_DENSITY = 1.5;", "const MAX_DENSITY = 0.67;"]],
 };
 
 const arm = process.argv[2];

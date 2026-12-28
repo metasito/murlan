@@ -1,8 +1,10 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { alpha, createParticles, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
+import { alpha, createParticles, FIRST_SUIT, keepNewest, landingSpawns, LATE, matchPieces, P, pace, PARTICLE_BUDGET, rgb, SHAPES, spawn, step, STRIDE, type Landed, type Particles } from "../../components/table/particles.ts";
 import { bandOver, KNOT_TURNS, KNOTS, landedLights, layBands, rimBands, type RimBand } from "../../components/table/rimBand.ts";
-import { RimLight, SuitPieces } from "../../lib/tokens.ts";
+import { POOLS } from "../../components/table/particleSprites.ts";
+import { RIM_LIGHTS } from "../../components/table/rimLights.ts";
+import { RimLight, RunFx, SuitPieces } from "../../lib/tokens.ts";
 import type { ImpactTier } from "../../components/impact.ts";
 import { mulberry32 } from "../support/game.ts";
 
@@ -131,10 +133,49 @@ describe("what a landing throws", () => {
   });
 
   test("only a Joker throws pieces of all the single cards, a few of them and all red or gold", () => {
-    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "soft");
+    const pieces = (height: 0 | 1 | 2 | 3) => landingSpawns({ ...landed("single", 1), grade: { height, run: 0, cards: 1, suit: null } }, DUST, 1, mulberry32(4)).filter((p) => p.shape !== "dust" && p.shape !== "grains");
     for (const height of [0, 1, 2] as const) assert.equal(pieces(height).length, 0);
     assert.ok(pieces(3).length >= 4 && pieces(3).length <= 8);
     assert.ok(pieces(3).every((p) => p.shape === "hearts" || p.shape === "diamonds"));
+  });
+
+  test("the app has a view for all that any play throws, few of them for a play that comes every few seconds", () => {
+    const grades = ([0, 1, 2, 3] as const).map((height) => ({ height, run: 0 as const, suit: null }));
+    const suited = { height: 3, run: 3, suit: "hearts" } as const;
+    const plays: [ImpactTier, number, Omit<Landed["grade"], "cards">][] = [
+      ...grades.flatMap((grade) => ([["single", 1], ["pair", 2], ["triple", 3]] as const).map(([tier, n]): [ImpactTier, number, typeof grade] => [tier, n, grade])),
+      ["straight", 13, { ...suited, suit: null }], ["royal_straight", 13, suited], ["bomb", 4, grades[0]], ["bomb_on_bomb", 4, grades[0]],
+    ];
+    for (const [tier, cards, grade] of plays) {
+      const all = landingSpawns({ ...landed(tier, cards), grade: { ...grade, cards } }, DUST, 1, mulberry32(5));
+      const of = { dust: all.filter((p) => p.shape === "dust").length, grains: all.filter((p) => p.shape === "grains").length };
+      assert.ok(of.dust <= POOLS.dust && of.grains <= POOLS.grains && all.length - of.dust - of.grains <= POOLS.pieces, `${tier} of ${cards}: ${JSON.stringify(of)} of ${all.length}`);
+      if (cards < 3 && grade.height < 3) assert.ok(all.length + RIM_LIGHTS.length <= 30, `${tier} ${grade.height}`);
+    }
+    assert.ok(RIM_LIGHTS.length + POOLS.dust + POOLS.grains + 2 * POOLS.pieces <= 90);
+  });
+
+  test("of two plays at once the newer keeps every view it needs, and what the older gives up never comes back", () => {
+    const s = createParticles();
+    const [bomb, over] = [thrown("bomb", 4, 1), thrown("bomb_on_bomb", 4, 2)];
+    const [first, last] = [FIRST_SUIT, SHAPES.length - 1];
+    const seen = () => Array.from({ length: s.live }, (_, i) => i * STRIDE).filter((o) => s.f[o + P.life] > 0 && s.f[o + P.shape] >= first).map((o) => s.f[o + P.nth]);
+    for (const p of bomb) spawn(s, p);
+    for (let i = 0; i < 6; i++) step(s, DT);
+    for (const p of over) spawn(s, p);
+    keepNewest(s, first, last, POOLS.pieces);
+    const kept = seen();
+    assert.equal(kept.length, POOLS.pieces);
+    assert.equal(kept.filter((nth) => nth >= bomb.length).length, over.filter((p) => SHAPES.indexOf(p.shape!) >= first).length);
+    for (let i = 0; i < 90; i++) {
+      step(s, DT);
+      keepNewest(s, first, last, POOLS.pieces);
+      assert.ok(seen().every((nth) => kept.includes(nth)));
+    }
+  });
+
+  test("what a straight shakes loose keeps the lamps' own colour", () => {
+    assert.ok(thrown("straight", 5).filter((p) => p.col === RunFx.colour).length >= 3);
   });
 
   test("the fullest moment fits the budget", () => {
@@ -154,7 +195,7 @@ test("a high play's light runs along the rim from its thrower, and none for whom
   const first = knotsAt(bands, 60).map((k) => k.light);
   assert.ok(first.indexOf(Math.max(...first)) < KNOTS / 3, "it sets out beside the player on the left");
   assert.ok(knotsAt(bands, 240)[Math.floor(KNOTS * 0.8)].light > 0.3, "and goes all the way round");
-  assert.ok(knotsAt(bands, 200).every((k) => k.col.every((c, i) => Math.abs(c - rgb(RimLight.steel)[i]) < 1e-3)), "a dark knot has another colour");
+  assert.ok(knotsAt(bands, 200).every((k) => k.col.every((c, i) => Math.abs(c - rgb(RimLight.gold)[i]) < 1e-3)), "a dark knot has another colour");
   assert.ok(bands.every((band) => bandOver({ ...band, ms: 1000 }) && !bandOver({ ...band, ms: 200 })));
   assert.equal(rimBands(landedLights({ ...JOKER, rim: null })).length, 0);
   assert.equal(rimBands(landedLights(landed("single", 1))).length, 0);

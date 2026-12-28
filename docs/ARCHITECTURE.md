@@ -57,6 +57,8 @@ lib/game/gameEngine.ts (offline: called directly)   server/socket/socket.ts (onl
   `roundOver.ts` (`handleRoundOver`) and `dealRound.ts` (the shared fresh-round reset used by
   both the first deal and a rematch). See §3 for how `applyOrForward` reaches the process that
   owns the room.
+- **`public/sw.js`**, sent by `server/http/serviceWorker.ts` and started by `lib/device/serviceWorker.web.ts`,
+  is what opens the web app with no network: ADR-0030.
 - **`components/GameTable.tsx`** + the table's pure model (`seatLayout.ts`,
   `tableLayout.ts`, `impact.ts`, `passes.ts`, `turnTimerUi.ts`, `tableFrame.ts`, `tableA11y.ts` — all
   JSX-free) +

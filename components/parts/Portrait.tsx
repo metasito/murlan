@@ -1,19 +1,21 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
+import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { nameSet } from "@/components/nameFit";
 import { Picture } from "@/components/parts/Picture";
-import Animated, { ReduceMotion, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { ReduceMotion, useAnimatedReaction, useAnimatedStyle, withDelay, withSequence, withSpring, withTiming, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { Eyes, type Mood } from "@/components/parts/Eyes";
 import { Frame, FRAME_TALL, FRAME_WINDOW, framePictures } from "@/components/parts/Frame";
 import { FRAME_PERSPECTIVE } from "@/components/parts/frameModel";
 import { UNDER_FRAME } from "@/components/parts/underFrame";
+import { bearingAt, feelingFor, type Feeling } from "@/components/parts/feelingModel";
 import { figureOf, type Figure, type Hat } from "@/components/parts/figureModel";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useFontScale } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
 import type { BotDifficulty } from "@/lib/game/gameEngine";
+import { webDeps } from "@/lib/platform";
 import { onePlane } from "@/lib/onePlane";
 import { Enamel, Font, Motion, TEXT_FIT_MIN_SCALE } from "@/lib/theme";
 import { drawnFrom, inTwo } from "@/lib/sharp";
@@ -46,6 +48,54 @@ const EYES: Record<Hat, { x: number; y: number }> = { crown: { x: 0.425, y: 0.88
 /** How the figure stands in its own portrait: a little smaller than the card it was drawn for, and up out of the frame. */
 export const FIGURE_AT = { scale: 0.86, y: -0.04 };
 
+/** Where the collar begins, how much of the picture the head keeps under that, and the point it turns about, in card widths. */
+const NECK = { at: 1.172, under: 0.002, turns: 1.2 };
+
+/** A visor shows no mouth: its head says the more. */
+const VISOR_TILTS = 1.25;
+
+/** `feeling` takes them `from` ms on `clock`, which runs whatever they stand in. */
+export interface Takes { feeling: Feeling; clock: SharedValue<number>; from: number }
+
+/** The figure as its head turns on its collar: one picture laid twice and cut at the neck. */
+function Taking({ feeling, clock, from, picture, w, tilts, eyes }: Takes & { picture: number; /** How far the head goes of what its feeling asks. */ tilts: number; w: number; eyes: (mood: Mood) => ReactNode }) {
+  const still = usePrefersReducedMotion();
+  const [felt, setFelt] = useState(still);
+  useAnimatedReaction(
+    () => clock.value >= (still ? 0 : from),
+    (now, was) => {
+      if (now !== was) scheduleOnRN(setFelt, now);
+    },
+    webDeps([clock, from, still])
+  );
+  const settled = feelingFor(feeling);
+  const ms = (e: number) => {
+    "worklet";
+    return still ? (e >= 0 ? settled : 0) : e - from;
+  };
+  const headed = useAnimatedStyle(() => {
+    const { rot, head, body } = bearingAt(feeling, ms(clock.value));
+    return { transform: [{ translateY: (body + head * tilts) * w }, { rotate: `${rot * tilts}deg` }] };
+  });
+  const collared = useAnimatedStyle(() => ({ transform: [{ translateY: bearingAt(feeling, ms(clock.value)).body * w }] }));
+  const reach = w * REACH;
+  const across = { left: -reach, right: -reach };
+  const laid = { ...absoluteBox(PLATE, w), left: PLATE.x * w + reach };
+  return (
+    <>
+      <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: [w / 2, NECK.turns * w, 0] }, headed]}>
+        <View style={[styles.window, across, { top: -reach, height: (NECK.at + NECK.under) * w + reach }]}>
+          <Picture source={picture} style={[laid, { top: PLATE.y * w + reach }]} />
+        </View>
+        {eyes(felt ? (feeling === "champion" ? "proud" : feeling) : "calm")}
+      </Animated.View>
+      <Animated.View style={[styles.window, across, { top: NECK.at * w, height: (PLATE.h + PLATE.y - NECK.at) * w }, collared]}>
+        <Picture source={picture} style={[laid, { top: (PLATE.y - NECK.at) * w }]} />
+      </Animated.View>
+    </>
+  );
+}
+
 /** How far eyes go to look at something beside them, in card widths. */
 const GLANCE = 0.03;
 
@@ -59,6 +109,7 @@ export function Portrait({
   w,
   difficulty,
   mood,
+  takes,
   attention = 0,
   figureStyle,
   frameStyle,
@@ -73,6 +124,8 @@ export function Portrait({
   /** A bot's, which is how it looks at you. */
   difficulty?: BotDifficulty;
   mood?: Mood;
+  /** How they take the place they came in, from when on. Its own face and figure then, over `mood`. */
+  takes?: Takes;
   attention?: number;
   /** While the portrait is on its way to its place: how its figure and its frame differ from how they rest. */
   figureStyle?: object;
@@ -123,6 +176,11 @@ export function Portrait({
   const { hat, who, medal } = shown.figure;
   const foot = w * (FRAME_TALL - FRAME_WINDOW.inset);
   const reach = w * REACH;
+  const eyes = (shows: Mood | undefined) => (
+    <Animated.View style={[styles.eyes, { left: EYES[hat].x * w, top: EYES[hat].y * w }, looking]}>
+      <Eyes x={0} y={0} w={w} who={who} gaze={who === "person" ? "person" : (shown.difficulty ?? "medium")} mood={shows} />
+    </Animated.View>
+  );
   return (
     // A hat reaches over whatever stands above the frame, a key of its own included.
     <Animated.View testID="portrait" pointerEvents="none" style={[{ width: w, height: w * FRAME_TALL }, !stand && turned]} {...a11yHidden()}>
@@ -132,10 +190,14 @@ export function Portrait({
       {/* The window cuts the figure at its foot and nowhere else: a hat may stand out of the frame. */}
       <Animated.View style={[styles.window, { left: -reach, right: -reach, top: -reach, height: foot + reach }, stand && turned]}>
         <Animated.View style={[{ position: "absolute", left: reach, top: reach, width: w, height: w * FRAME_TALL }, { transform: [{ translateY: FIGURE_AT.y * w }, ...evenly(FIGURE_AT.scale)] }, figureStyle]}>
-          <Picture source={PICTURES[who][hat]()} style={absoluteBox(PLATE, w)} />
-          <Animated.View style={[styles.eyes, { left: EYES[hat].x * w, top: EYES[hat].y * w }, looking]}>
-            <Eyes x={0} y={0} w={w} who={who} gaze={who === "person" ? "person" : (shown.difficulty ?? "medium")} mood={mood} />
-          </Animated.View>
+          {takes ? (
+            <Taking {...takes} picture={PICTURES[who][hat]()} w={w} tilts={who === "bot" ? VISOR_TILTS : 1} eyes={eyes} />
+          ) : (
+            <>
+              <Picture source={PICTURES[who][hat]()} style={absoluteBox(PLATE, w)} />
+              {eyes(mood)}
+            </>
+          )}
           {double?.picture}
         </Animated.View>
       </Animated.View>

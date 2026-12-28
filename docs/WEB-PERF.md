@@ -499,7 +499,7 @@ Each was a suspected cost with no number. Production export of `867c7e84`, 4x CP
 |---|---|---|---|
 | Reanimated `insertRule` | `PERF_URL=http://127.0.0.1:<port> npx playwright test --config tests/e2e/playwright.perf.config.ts -g insertRule --workers=1` against a production export (`node scripts/e2e-server.mjs --play`); counts only inserts into the `ReanimatedCSSStyleTag` sheet, and fails if no `@keyframes` reached it | 485 inserts, all `@keyframes`, each name once, 455 deletes, 14.7 ms/s of insertRule's own time (~9 ms each at 4x), 1.5% of the round's ~990 ms/s; an earlier run counting every sheet read 14.2 and 15.7 ms/s, so the time sits in Reanimated's sheet. A `replaceSync` or `textContent` write would not be seen | no change |
 | Audio decode | `ffprobe -v error -show_entries stream=channels,sample_rate:format=duration -of csv=p=0 <file>` over `assets/sounds/*.mp3` and `assets/music/native/*.flac`, then seconds x 48,000 x channels x 4 bytes (float32): an arithmetic bound, not a device reading | effects 26.0 s mono, 5.0 MB; the music loops 40 s and 60 s stereo, 15.4 and 23.0 MB; the engines keep only the one that plays, so 20.4 MB resting on the menu, 28.0 MB at the table and 43.4 MB while the two cross | follow-up #2253: over the 20 MB line on paper, unmeasured on a device |
-| Particle buffers | none yet: native only; the device probe is #2255 | `PARTICLE_BUDGET` = 200 (`components/table/particles.ts:34`) slots in each of the three buffers (`components/table/particleLayer.tsx:204`, `:211`, `:217`): 3 x 200 = 600 callbacks each time the buffers are filled; how often that is on a device is what #2255 measures | undecided: #2255 |
+| Particle buffers | none needed | gone: the app draws no canvas, each piece being a view of its own (`components/table/particleLayer.tsx`, ADR-0024) | gone |
 | Online `safeParse` | `node --test tests/server/gameStateParseCost.test.ts` | p50 7 to 9 us, p95 12 to 18 us a `game:state` frame at full speed | no change |
 | Persisted envelope | `node --test tests/server/envelopeBytes.test.ts`, the envelope as `JSON.stringify`, not the stored jsonb row | p50 2.6 KB, p95 3.3 KB, largest 3.8 KB over 3,048 moves of three matches, and a round's writes together a mean of 201 KB (276 KB at the longest, 99 moves): every move rewrites the envelope, so the cumulative bytes are the write cost. With cards stored whole and replay moves as objects the same probe read p50 7.3 KB, largest 11.0 KB, a mean of 572 KB a round | compacted; the budget is asserted in the probe |
 | Orientation relock | `npx jest tests/native/orientationFirstRender.test.tsx` | no relock in landscape: 3 s of fake time, one lock | no change |
@@ -525,6 +525,12 @@ All at once, the 32 effects held the catalog past the 800 ms `lib/i18n.ts` gives
 paint moves by 1.9 s between runs of one build over HTTP/1.1, so it decides nothing here. The page's load
 event, which waits for the entry bundle, is at 4.8 s. Gained nothing: `fetchPriority = "low"` on the sharp copies
 (over HTTP/1.1, the only one tried), and a near-lossless logo 60 KB smaller.
+
+`fetchpriority="high"` on the opening's word in `public/index.html` gained nothing and is not there (2026-12-28,
+seven alternated loads of each, the conditions above, medians). The word is painted at 1.28 s with it and
+1.33 without over HTTP/2, single loads running from 1.21 to 1.36, and at 1.28 and 1.26 over HTTP/1.1, from 1.12 to 1.37. The entry
+bundle is in at 3.82 s either way. The local server does not order its answers by priority; a host that does
+may differ.
 
 ### The opening over the same line
 
@@ -555,6 +561,17 @@ Joined with the redesign's table and rooms, five alternated loads of each on one
 The first load is 710 KB there and the deferred scripts are 407 KB: one naming order in every module
 (`scripts/metro/minify.js`) took 27 KB off the one and 19 KB off the other, and worklet hashes of four
 digits took 4 KB more off each.
+
+### What a repeat visit waits for
+
+The service worker (ADR-0030) against the same build without one: 874 × 402 at DPR 3, 4x CPU, 150 ms added to
+each request that reaches the server and no limit on its bytes, seven alternated visits each, medians in
+seconds, two runs on a machine other work was sharing: read the gap, not the times. Both make the same 5 requests, 2.3 KB.
+
+| | Without | With |
+| --- | --- | --- |
+| The page's load event | 1.93, 1.83 | 1.44, 1.65 |
+| The film starts | 5.53, 7.12 | 4.12, 4.83 |
 
 ## The gate: `skiaPerf.spec.ts`
 

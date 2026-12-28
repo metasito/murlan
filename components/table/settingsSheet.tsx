@@ -5,7 +5,8 @@
 // the tap away from it along with everything else.
 
 import type { ComponentProps, ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { RAIL_TESTID } from "./chrome";

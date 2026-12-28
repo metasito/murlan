@@ -1,6 +1,6 @@
 # An allowlist, so a new file, a dump or a credential is never sent to the build by default.
 # Runtime + build inputs only: no tests/, tools/, docs/ (except the served legal pages),
-# .claude/, or tooling scripts beyond the eight the image build runs.
+# .claude/, or tooling scripts beyond those the image build runs.
 *
 !package.json
 !package-lock.json
@@ -36,6 +36,7 @@ scripts/lib/*
 !scripts/lib/entry.mjs
 !scripts/metro
 scripts/metro/*
+!scripts/metro/minify.js
 !scripts/metro/webExport.js
 !scripts/metro/workletsVersionOk.js
 !scripts/metro/ionicons.glyphs.json

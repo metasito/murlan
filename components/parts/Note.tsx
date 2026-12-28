@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Slab } from "@/components/parts/Slab";
 import { A11yArriving, a11yHidden } from "@/lib/a11y";

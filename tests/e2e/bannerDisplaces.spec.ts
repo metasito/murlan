@@ -35,9 +35,8 @@ const BANNER = '[data-testid="notification-banner"]';
  */
 const STILL_MS = Reading.slab / 4;
 
-/** Real handsets and a real tablet, both ways up. A banner costs most where the window is shortest. */
+/** Real handsets and a real tablet. A banner costs most where the window is shortest. */
 const VIEWPORTS = [
-  { name: "phone portrait", width: 390, height: 844 },
   { name: "phone landscape", width: 844, height: 390 },
   { name: "small phone landscape", width: 568, height: 320 },
   { name: "tablet landscape", width: 1112, height: 834 },

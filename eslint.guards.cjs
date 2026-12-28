@@ -281,10 +281,10 @@ const GUARDS = [
   },
   {
     id: "skia-image-fit",
-    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`. The one Skia canvas is components/table/particleLayer.tsx.",
+    why: "A Skia <Image> with no `fit` is drawn `contain`, and an <ImageShader> `none`: an image whose aspect or pixel size differs from its box is letterboxed or cropped, and only on windows shaped unlike the one it was checked on. Pass the fit by name, never through a spread or as undefined; an image laid over a design rect is `fill`. The one Skia canvas is the bench's (lib/diagnostics/surface/Surface.tsx).",
     selector: 'JSXOpeningElement[name.name=/^(Image|ImageShader)$/]:has(> JSXAttribute[name.name="image"])',
     refine: (node) => !namesAttribute(node, "fit"),
-    files: DRAWN,
+    files: [...DRAWN, "lib/diagnostics/surface/**/*.tsx"],
     plant: { file: "components/Plant.tsx", code: [
       "const a = <Image image={cloth} x={0} y={0} width={w} height={h} />;",
       "const b = <Image\n  image={rail}\n  width={w}\n  height={h}\n/>;",
@@ -1574,6 +1574,23 @@ const GUARDS = [
       "const d = <View style={styles.row} />;",
       "const f = <Pressable onPress={go} onPressIn={() => setDown(true)} style={styles.row} />;",
     ].map((code) => ({ file: "components/Plant.tsx", code }))),
+  },
+  {
+    id: "press-on-the-move",
+    why: "React Native measures a Pressable where it was last laid out, not where Reanimated has since moved it, and drops the press once the finger stirs. Import Pressable from components/parts/Pressable.tsx.",
+    selector: "ImportDeclaration[source.value=\"react-native\"] > ImportSpecifier[imported.name=\"Pressable\"]",
+    files: [...DRAWN, "lib/**/*.tsx"],
+    ignores: [
+      { glob: "components/parts/Pressable.tsx", reason: "the shared piece itself" },
+      { glob: "components/CardView.tsx", reason: "has no onPress to lose: a tap on the hand is useHandDrag's gesture" },
+      { glob: "components/ErrorFallback.tsx", reason: "stands still, and imports as little as it can" },
+      { glob: "{components/{BenchScreen,CaptureHarness},lib/diagnostics/Figures}.tsx", reason: "still screens no player reaches" },
+    ],
+    plant: { file: "components/Plant.tsx", code: 'import { View, Pressable } from "react-native";\nimport { Pressable as Key } from "react-native";', hits: 2 },
+    spare: [
+      'import { Pressable } from "@/components/parts/Pressable";',
+      'import { View, type PressableProps } from "react-native";',
+    ].map((code) => ({ file: "components/Plant.tsx", code })),
   },
   {
     id: "box-pointer-events-need-a-sheet",

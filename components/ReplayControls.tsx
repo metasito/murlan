@@ -11,13 +11,13 @@ import {
   Platform,
   View,
   Text,
-  Pressable,
   ScrollView,
   type ScrollViewInstance,
   StyleSheet,
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

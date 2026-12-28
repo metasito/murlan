@@ -373,8 +373,6 @@ export const en = {
   // What the other two seats read while the winner decides.
   "exchange.watching": "{{winner}} picks for {{loser}}",
   "exchange.waitingForYou": "{{winner}} picks for you",
-  "exchange.lastGives": "Last place gives their highest card",
-  "exchange.firstAnswers": "First place gives one back, 3 to 10",
   "exchange.confirm": "Give",
   "exchange.confirmA11yReady": "Give {{card}} to {{name}}",
   "exchange.confirmA11yWaiting": "Give a card to {{name}}. Choose one of the highlighted cards first.",
@@ -465,6 +463,7 @@ export const en = {
   "gameTable.rotateTitle": "Turn your device sideways",
   "gameTable.rotateBody": "The table needs the long edge.",
   "gameTable.rotateUnlockBody": "If it stays upright, switch off your phone's rotation lock.",
+  "gameTable.addToHomeScreen": "For full screen: tap Share in Safari's bar or menu, then Add\u00a0to\u00a0Home\u00a0Screen.",
   "gameTable.widenTitle": "Make the window wider",
   "gameTable.turnScreen": "Turn it for me",
   "gameTable.settingsA11yLabel": "Settings",

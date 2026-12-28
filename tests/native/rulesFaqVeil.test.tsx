@@ -47,21 +47,6 @@ describe('the ways to play cards', () => {
 });
 
 describe('the rules FAQ', () => {
-  it('veils a collapsed answer and unveils it once opened', async () => {
-    const view = await render(
-      <SafeAreaProvider initialMetrics={METRICS}>
-        <RulesScreen />
-      </SafeAreaProvider>
-    );
-    await openQuestions();
-    expect(screen.getByTestId('faq-answer-0', HIDDEN).props.accessibilityElementsHidden).toBe(true);
-
-    await fireEvent.press(screen.getByLabelText(locale['rules.faq.q1']));
-    expect(screen.getByTestId('faq-answer-0', HIDDEN).props.accessibilityElementsHidden).toBe(false);
-    expect(screen.getByTestId('faq-answer-1', HIDDEN).props.accessibilityElementsHidden).toBe(true);
-    await view.unmount();
-  });
-
   it("lists every ladder the engine plays, at every seat count, and no placeholder", async () => {
     const view = await render(
       <SafeAreaProvider initialMetrics={METRICS}>

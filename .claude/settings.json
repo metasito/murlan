@@ -3,6 +3,7 @@
     "DO_NOT_TRACK": "1",
     "IMPECCABLE_NO_UPDATE_CHECK": "1"
   },
+  "enabledMcpjsonServers": ["context7"],
   "enabledPlugins": {
     "mattpocock-skills@claude-plugins-official": true,
     "ponytail@ponytail": true,

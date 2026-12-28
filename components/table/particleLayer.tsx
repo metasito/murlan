@@ -1,144 +1,154 @@
-// The native effects layer: one Skia <Atlas>, stepped on the UI
-// thread in one frame callback that is released while nothing flies. The web's is `particleLayer.web.tsx`.
-import { useCallback, useImperativeHandle, useState } from "react";
-import { StyleSheet } from "react-native";
-import {
-  Atlas,
-  Canvas,
-  Group,
-  Path,
-  SweepGradient,
-  useColorBuffer,
-  useImage,
-  useRectBuffer,
-  useRSXformBuffer,
-} from "@shopify/react-native-skia";
-import { useDerivedValue, useSharedValue, type FrameInfo, type SharedValue } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
-import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
+// The app's effects layer: ready-made pictures as views of their own, which the system's own compositor moves. They are mounted once,
+// when the opening table leaves a moment for it, and unseen at rest: a play mounts nothing. The web's is `particleLayer.web.tsx`: one
+// canvas costs a page less than a hundred elements it restyles at every frame.
+import { memo, startTransition, useEffect, useState } from "react";
+import { Platform, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
+import { isRNRuntime } from "react-native-worklets";
+import { whenIdle } from "@/lib/chunk";
 import { evenly } from "@/lib/evenly";
-import { useDuring } from "@/lib/motion";
-import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
-import { isBombTier } from "@/components/impact";
-import { burstIdle, createBurstScene, landInto, lightInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
-import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
-import { PARTICLE_BUDGET } from "./particles";
-import { D, DRAW_STRIDE } from "./particleSprites";
-import { KNOT_TURNS, KNOTS, RIM_MIDDLE, RIM_PATH, RIM_STROKES } from "./rimBand";
-import { RIM_ART } from "./clothRect";
-import { PIECES_ART } from "./tableArt";
-import { useLandingReaction } from "./useLandingReaction";
+import { SuitPieces } from "@/lib/tokens";
+import type { Rect } from "@/components/tableLayout";
+import type { BurstScene } from "./burstScene";
+import type { EffectsProps } from "./effects";
+import { FIRST_SUIT, keepNewest, P, SHAPES, STRIDE } from "./particles";
+import { CELLS, D, DRAW_STRIDE, POOLS, SHEET } from "./particleSprites";
+import { DARK, litAt, RIM_LIGHTS, rimLightsIn, type Lit } from "./rimLights";
+import { DUST_ART, GRAINS_ART, PIECES_ART, RIM_LIGHT_ART } from "./tableArt";
+import { useBurst } from "./useBurst";
 
-const DARK: readonly number[][] = Array.from({ length: KNOTS }, () => [1, 1, 1, 0]);
+/** The views for a won match's pieces, in place of `POOLS.pieces`. */
+const RAIN = SuitPieces.thrown + SuitPieces.falling;
 
-function stepper(scene: SharedValue<BurstScene>) {
-  return (frame: FrameInfo): boolean => {
-    "worklet";
-    const v = scene.value;
-    stepBurst(v, frame.timeSincePreviousFrame ?? 0);
-    scene.modify(undefined, true);
-    return !burstIdle(v);
+const WEB = Platform.OS === "web";
+/** A new view's first look at a shared value from the JS thread stops the UI thread for it: a hundred would stop it a hundred times. */
+const unread = (): boolean => {
+  "worklet";
+  return !WEB && isRNRuntime();
+};
+
+/** A cell's side as it is laid out, in points. */
+const SIDE = 48;
+/** One thing in the air: its middle, turn, size to `SIDE` and opacity, and its colour, or the face it shows on the sheet. */
+interface Drawn { x: number; y: number; turn: number; scale: number; a: number; colour: string; faceX: number; faceY: number }
+/** What flies, by the views it is drawn with, and the rim's lights; empty at rest. Each is written only while there is some of it, so that what a play does not throw costs it nothing. */
+type Shown = Readonly<{ dust: SharedValue<Drawn[]>; grains: SharedValue<Drawn[]>; pieces: SharedValue<Drawn[]>; rim: SharedValue<Lit[]>; /** How many pieces there are views for. */ most: SharedValue<number> }>;
+
+function drawnAt({ s, d }: BurstScene, i: number): Drawn {
+  "worklet";
+  const o = i * DRAW_STRIDE;
+  const cell = CELLS[s.f[i * STRIDE + P.shape]];
+  const [scos, ssin] = [d[o + D.scos], d[o + D.ssin]];
+  return {
+    x: d[o + D.tx] + scos * cell.cx - ssin * cell.cy,
+    y: d[o + D.ty] + ssin * cell.cx + scos * cell.cy,
+    turn: Math.atan2(ssin, scos),
+    scale: (Math.sqrt(scos * scos + ssin * ssin) * cell.w) / SIDE,
+    a: d[o + D.a],
+    colour: `rgb(${Math.round(255 * d[o + D.r])},${Math.round(255 * d[o + D.g])},${Math.round(255 * d[o + D.b])})`,
+    faceX: (-SIDE * d[o + D.x]) / cell.w,
+    faceY: (-SIDE * cell.y) / cell.h,
   };
 }
 
-export function ParticleLayer({ ref, scale, rim, dust, landing, falling }: EffectsProps) {
-  const sheet = useImage(PIECES_ART());
-  const [initial] = useState(createBurstScene);
-  const scene = useSharedValue(initial);
-  const reduced = usePrefersReducedMotion();
-  const gentle = useReduceFlashes();
-  // The compiler drops a `useCallback` around a worklet.
-  const [onFrame] = useState(() => stepper(scene));
-  const wake = useDuring(onFrame);
-  useLandingReaction(landing, (l) => {
-    "worklet";
-    if (reduced || l.catchUp) return;
-    const landed = landedOf(l, scale, gentle ? null : rim);
-    scene.modify((v) => {
-      "worklet";
-      landInto(v, landed, dust, scale, Math.random);
-      return v;
-    }, true);
-    wake();
-    if (isBombTier(l.tier)) scheduleOnRN(traceOnset, "moment", "bombFx");
-  });
+const DUST = SHAPES.indexOf("dust");
+const GRAINS = SHAPES.indexOf("grains");
 
-  useRoll(falling, (f) => {
-    "worklet";
-    if (reduced || gentle) return;
-    const rolled = rolledOf(f, rim);
-    scene.modify((v) => {
-      "worklet";
-      lightInto(v, rolled, f.rollMs);
-      return v;
-    }, true);
-    wake();
-  });
-
-  useTraceSource("live", useCallback(() => scene.value.s.live, [scene]));
-  useTraceSource("dropped", useCallback(() => scene.value.s.dropped, [scene]));
-
-  useImperativeHandle(ref, () => ({
-    emit(spawns) {
-      if (reduced) return;
-      scene.modify((v) => {
-        "worklet";
-        throwInto(v, spawns);
-        return v;
-      }, true);
-      wake();
-    },
-    cue(tier, from) {
-      if (reduced || gentle) return;
-      scene.modify((v) => {
-        "worklet";
-        lightInto(v, { tier, from, rim, grade: { height: 0, suit: null } });
-        return v;
-      }, true);
-      wake();
-    },
-  }), [scene, reduced, gentle, rim, wake]);
-
-  const sprites = useRectBuffer(PARTICLE_BUDGET, (r, i) => {
-    "worklet";
-    const { s, d } = scene.value;
-    const o = i * DRAW_STRIDE;
-    if (i < s.live) r.setXYWH(d[o + D.x], d[o + D.y], d[o + D.w], d[o + D.h]);
-    else r.setXYWH(0, 0, 0, 0);
-  });
-  const transforms = useRSXformBuffer(PARTICLE_BUDGET, (t, i) => {
-    "worklet";
-    const { d } = scene.value;
-    const o = i * DRAW_STRIDE;
-    t.set(d[o + D.scos], d[o + D.ssin], d[o + D.tx], d[o + D.ty]);
-  });
-  const colors = useColorBuffer(PARTICLE_BUDGET, (c, i) => {
-    "worklet";
-    const { s, d } = scene.value;
-    const o = i * DRAW_STRIDE;
-    c[0] = d[o + D.r];
-    c[1] = d[o + D.g];
-    c[2] = d[o + D.b];
-    c[3] = i < s.live ? d[o + D.a] : 0;
-  });
-
-  const along = useDerivedValue(() => {
-    const { bands, rim: light } = scene.value;
-    return bands.length === 0 ? [...DARK] : DARK.map((_, i) => [light[4 * i], light[4 * i + 1], light[4 * i + 2], light[4 * i + 3]]);
-  });
-  const unit = rim.w / RIM_ART.rimW;
-
-  if (!sheet) return null;
-  return (
-    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="particles">
-      <Group transform={[{ translateX: rim.x }, { translateY: rim.y }, ...evenly(unit)]}>
-        {RIM_STROKES.map(({ wide, light }) => (
-          <Path key={wide} path={RIM_PATH} style="stroke" strokeWidth={wide} opacity={light}>
-            <SweepGradient c={RIM_MIDDLE} start={180} end={540} colors={along} positions={KNOT_TURNS} />
-          </Path>
-        ))}
-      </Group>
-      <Atlas image={sheet} sprites={sprites} transforms={transforms} colors={colors} colorBlendMode="modulate" />
-    </Canvas>
-  );
+function showBurst(v: BurstScene, { dust, grains, pieces, rim, most }: Shown): void {
+  "worklet";
+  const of: { dust: Drawn[]; grains: Drawn[]; pieces: Drawn[] } = { dust: [], grains: [], pieces: [] };
+  keepNewest(v.s, DUST, DUST, POOLS.dust);
+  keepNewest(v.s, GRAINS, GRAINS, POOLS.grains);
+  keepNewest(v.s, FIRST_SUIT, SHAPES.length, most.value);
+  for (let i = 0; i < v.s.live; i++) {
+    if (v.s.f[i * STRIDE + P.life] <= 0) continue;
+    const shape = v.s.f[i * STRIDE + P.shape];
+    (shape >= FIRST_SUIT ? of.pieces : shape === DUST ? of.dust : of.grains).push(drawnAt(v, i));
+  }
+  if (of.dust.length > 0 || dust.value.length > 0) dust.value = of.dust;
+  if (of.grains.length > 0 || grains.value.length > 0) grains.value = of.grains;
+  if (of.pieces.length > 0 || pieces.value.length > 0) pieces.value = of.pieces;
+  if (v.bands.length > 0) rim.value = RIM_LIGHTS.map(({ s }) => litAt(v.rim, s));
+  else if (rim.value.length > 0) rim.value = [];
 }
+
+const UNSEEN = { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: "0rad" }, ...evenly(1)] };
+const flown = (p: Drawn | undefined) => {
+  "worklet";
+  return p ? { opacity: p.a, transform: [{ translateX: p.x - SIDE / 2 }, { translateY: p.y - SIDE / 2 }, { rotate: `${p.turn}rad` }, ...evenly(p.scale)] } : UNSEEN;
+};
+
+const Loose = memo(function Loose({ art, of, nth }: { art: () => number; of: SharedValue<Drawn[]>; nth: number }) {
+  const flies = useAnimatedStyle(() => {
+    const p = unread() ? undefined : of.value[nth];
+    return { ...flown(p), tintColor: p ? p.colour : "#ffffff" };
+  });
+  return <Animated.Image source={art()} resizeMode="stretch" fadeDuration={0} style={[styles.piece, flies]} />;
+});
+
+const Piece = memo(function Piece({ of, nth }: { of: SharedValue<Drawn[]>; nth: number }) {
+  const flies = useAnimatedStyle(() => flown(unread() ? undefined : of.value[nth]));
+  const turns = useAnimatedStyle(() => {
+    const p = unread() ? undefined : of.value[nth];
+    return { transform: [{ translateX: p ? p.faceX : 0 }, { translateY: p ? p.faceY : 0 }] };
+  });
+  return (
+    <Animated.View style={[styles.piece, styles.window, flies]}>
+      <Animated.Image source={PIECES_ART()} resizeMode="stretch" fadeDuration={0} style={[styles.sheet, turns]} />
+    </Animated.View>
+  );
+});
+
+const RimLightView = memo(function RimLightView({ of, nth, at }: { of: SharedValue<Lit[]>; nth: number; at: ReturnType<typeof rimLightsIn>[number] }) {
+  const lit = useAnimatedStyle(() => {
+    const { light, colour } = (unread() ? undefined : of.value[nth]) ?? DARK;
+    return { opacity: light, tintColor: colour };
+  });
+  const { art, x, y, w, h, turn, over } = at;
+  return (
+    <Animated.Image
+      source={RIM_LIGHT_ART[art]()}
+      resizeMode="stretch"
+      fadeDuration={0}
+      style={[styles.light, { width: w, height: h, transform: [{ translateX: x - w / 2 }, { translateY: y - h / 2 }, { rotate: `${turn}deg` }, { scaleX: over ? -1 : 1 }] }, lit]}
+    />
+  );
+});
+
+const many = (n: number, one: (nth: number) => React.ReactElement) => Array.from({ length: n }, (_, nth) => one(nth));
+
+const Views = memo(function Views({ shown, rim, rains }: { shown: Shown; rim: Rect; rains: boolean }) {
+  return (
+    <View testID="particles" pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {rimLightsIn(rim).map((at, nth) => <RimLightView key={`rim-${nth}`} of={shown.rim} nth={nth} at={at} />)}
+      {many(POOLS.dust, (nth) => <Loose key={`dust-${nth}`} art={DUST_ART} of={shown.dust} nth={nth} />)}
+      {many(rains ? RAIN : POOLS.pieces, (nth) => <Piece key={`piece-${nth}`} of={shown.pieces} nth={nth} />)}
+      {many(POOLS.grains, (nth) => <Loose key={`grains-${nth}`} art={GRAINS_ART} of={shown.grains} nth={nth} />)}
+    </View>
+  );
+});
+
+export function ParticleLayer({ room: _room, rains = false, ...props }: EffectsProps) {
+  const dust = useSharedValue<Drawn[]>([]);
+  const grains = useSharedValue<Drawn[]>([]);
+  const pieces = useSharedValue<Drawn[]>([]);
+  const rim = useSharedValue<Lit[]>([]);
+  const most = useSharedValue<number>(POOLS.pieces);
+  useEffect(() => most.set(rains ? RAIN : POOLS.pieces), [rains, most]);
+  const [shown] = useState<Shown>(() => ({ dust, grains, pieces, rim, most }));
+  const [draw] = useState(() => (v: BurstScene) => {
+    "worklet";
+    showBurst(v, shown);
+  });
+  useBurst(props, { draw });
+  const [ready, setReady] = useState(false);
+  useEffect(() => whenIdle(() => startTransition(() => setReady(true))), []);
+  return ready ? <Views shown={shown} rim={props.rim} rains={rains} /> : null;
+}
+
+const styles = StyleSheet.create({
+  piece: { position: "absolute", left: 0, top: 0, width: SIDE, height: SIDE },
+  window: { overflow: "hidden" },
+  sheet: { position: "absolute", left: 0, top: 0, width: (SHEET.width * SIDE) / CELLS[FIRST_SUIT].w, height: (SHEET.height * SIDE) / CELLS[FIRST_SUIT].h },
+  light: { position: "absolute", left: 0, top: 0 },
+});

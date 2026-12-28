@@ -4,14 +4,12 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import type { SharedValue } from "react-native-reanimated";
 import { along, eased, type Curve } from "../../lib/timeline/easing.ts";
-import { Motion } from "../../lib/tokens.ts";
 
-/** The way in and the way out, as their beats below are written, how long the front card first draws back, long enough for what has just been put up to be drawn, and the least a turn on the way in takes. */
-export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17, turn: 160 } as const;
+/** The way in and the way out, as their beats below are written, how long the front card first draws back, long enough for what has just been put up to be drawn, and the least a turn on the way in takes.
+ * `handOver`: on an iPhone the room's own screen and home's copy of it stand one over the other for this long, whichever is on its way: they are the same picture, and a new view there is given its pictures only once it is on the screen. */
+export const CAMERA_MS = { in: 640, out: 520, pull: 130, drawn: 17, turn: 160, handOver: 90 } as const;
 /** How long the way in is really flown, whichever card is taken: one that waits comes to the front in the first part of it. Longer than this and a room is felt as something to wait for. `table` is the way to a table there already, whose own picture comes over the end of it; `down` is the room lying down into its table. */
 export const FLOWN_MS = { in: 430, front: 240, table: 240, down: 700 } as const;
-/** On an iPhone the room's own screen and home's copy of it stand one over the other for this long, whichever is on its way: they are the same picture, and a new view there is given its pictures only once it is on the screen. */
-export const HAND_OVER_MS = Motion.duration.flash;
 /** The same flight to a small page (components/PageRoom.tsx), which has less to show: the whole of it runs in this long. */
 export const PAGE_MS = { in: 360, out: 280 } as const;
 

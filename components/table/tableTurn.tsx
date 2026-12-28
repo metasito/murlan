@@ -10,7 +10,7 @@ import { useLampsFollow, type Lamps } from "./lamps";
 export interface TableTurn {
   /** The seat lit as on move; null while an exchange or the round's outcome holds the turn. */
   onMoveSeat: number | null;
-  /** The side of the table whose lamp burns for it. */
+  /** The side of the table whose lamp burns: for the turn, or for the hand an exchange is at. */
   on: FlyDirection | null;
   mine: boolean;
   spoken: string;
@@ -24,11 +24,19 @@ const Turn = createContext<TableTurn | null>(null);
 
 type Facts = Omit<Parameters<typeof turnPresentation>[0], "shownTurnIsMine" | "onMoveName" | "shownTurnSeat">;
 
+/** Something else than the turn has the light, and the seat the lamp burns over meanwhile. */
+export type LightHeld = { lamp: number | null } | null;
+
+/** The side whose lamp burns: over whoever holds the light, else over the seat the turn is at. */
+export function lampSide(held: LightHeld, turnSeat: number, viewerSeat: number, seats: number): FlyDirection | null {
+  const lamp = held ? held.lamp : turnSeat;
+  return lamp === null ? null : seatDirection(lamp, viewerSeat, seats);
+}
+
 /** Draws `children` again only where they read the turn (`WithTurn`): the turn going on is told to who shows it, and not to the table. */
-export function TableTurnProvider({ shown, holds, facts, names, viewerSeat, concealed, currentTurnIndex, lamps, lasts, children }: {
+export function TableTurnProvider({ shown, held, facts, names, viewerSeat, concealed, currentTurnIndex, lamps, lasts, children }: {
   shown: ShownTurn;
-  /** Something else than the turn has the light. */
-  holds: boolean;
+  held: LightHeld;
   facts: Facts;
   /** By seat. */
   names: readonly string[];
@@ -41,8 +49,8 @@ export function TableTurnProvider({ shown, holds, facts, names, viewerSeat, conc
   children: ReactNode;
 }) {
   const seat = useSyncExternalStore(shown.subscribe, shown.now, shown.now);
-  const onMoveSeat = holds ? null : seat;
-  const on = onMoveSeat === null ? null : seatDirection(onMoveSeat, viewerSeat, names.length);
+  const onMoveSeat = held ? null : seat;
+  const on = lampSide(held, seat, viewerSeat, names.length);
   const mine = viewerOwnsSeat(seat, viewerSeat, concealed);
   const turn = turnPresentation({ ...facts, shownTurnIsMine: mine, onMoveName: names[seat] ?? "", shownTurnSeat: onMoveSeat });
   useLampsFollow(lamps, on, lasts);

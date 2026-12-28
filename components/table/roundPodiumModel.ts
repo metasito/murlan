@@ -2,7 +2,9 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { FRAME_TALL } from "../parts/frameModel.ts";
+import { fitSize } from "../nameFit.ts";
 import { CLEAR } from "../seatLayout.ts";
+import { tableFontSize } from "../cardFaceModel.ts";
 import type { Rect, TableLayout } from "../tableLayout.ts";
 import { clamp01, eased } from "../../lib/timeline/easing.ts";
 import { ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
@@ -15,9 +17,9 @@ export const PODIUM = {
   lead: 1.3,
   apart: 20,
   teamsApart: 44,
-  /** Shares of the frame's width: what of the hat stands over it, and the medal with what of it hangs under the frame. */
   /** How much higher the winner stands, on a plate that much taller at its top and at its foot. */
   raise: 6,
+  /** Shares of the frame's width: what of the hat stands over it, and the medal with what of it hangs under the frame. */
   hat: 0.03,
   medal: 0.44,
   hangs: 0.5,
@@ -50,18 +52,93 @@ export interface PodiumPlace {
   noteUnder: Rect;
 }
 
+/** One player, or partners side by side: how wide each one's frame is, and whether they stand raised over the others. */
+export interface RowGroup { frames: readonly number[]; leads: boolean }
+
+const rowApart = (row: readonly RowGroup[]) => (row.some(({ frames }) => frames.length > 1) ? PODIUM.teamsApart : PODIUM.apart);
+const widest = (row: readonly RowGroup[]) => Math.max(...row.flatMap(({ frames }) => frames));
+const plateTall = (names: number) => 2 * PODIUM.plate.padY + names + PODIUM.plate.points;
+const under = (row: readonly RowGroup[]) => widest(row) * PODIUM.medal * PODIUM.hangs + PODIUM.plate.over;
+
+export const rowWide = (row: readonly RowGroup[]): number =>
+  row.reduce((sum, { frames }) => sum + frames.reduce((a, b) => a + b, 0) + (frames.length - 1) * PODIUM.apart, 0) + (row.length - 1) * rowApart(row);
+/** `names`: how tall the names stand on the plates. */
+export const rowTall = (row: readonly RowGroup[], names: number = PODIUM.plate.name): number => widest(row) * (PODIUM.hat + FRAME_TALL) + 2 * PODIUM.raise + under(row) + plateTall(names);
+
+export interface NameSet {
+  size: number;
+  lines: readonly string[];
+  /** How tall the lines stand. */
+  tall: number;
+}
+
+export const NAME = { lead: 1.2, apart: 7, dot: 9 } as const;
+/** What a name is not set under: on one line, before it takes a second, and then before a third. */
+const NAME_LEAST = [12, 10];
+/** A name's width in shares of its size: a letter's, and what a capital or a figure adds, and an M or a W. */
+const INK = { letter: 0.56, tall: 0.1, wide: 0.25 };
+const inked = (name: string) => name.length * INK.letter + name.replace(/[^A-Z\d]/g, "").length * INK.tall + name.replace(/[^MW]/gi, "").length * INK.wide;
+/** How far from where it would part evenly a name is parted after a `_` instead. */
+const NEAR = [0, -1, 1, -2, 2];
+
+function parted(name: string, parts: number): string[] {
+  if (parts === 1) return [name];
+  const even = Math.ceil(name.length / parts);
+  const at = even + (NEAR.find((by) => name[even + by - 1] === "_") ?? 0);
+  return [name.slice(0, at), ...parted(name.slice(at), parts - 1)];
+}
+
+/** `names` whole on a plate `w` wide: partners together or a line each, smaller first, and in up to `most` parts before too small to read. With one part alone it is cut there. */
+export function nameSet(names: readonly string[], w: number, u: number, team: boolean, most = 3): NameSet {
+  const room = w - ((PODIUM.plate.wide * 2) / 3 + (team ? NAME.apart + NAME.dot : 0)) * u;
+  const full = tableFontSize(PODIUM.name, u);
+  const fits = (line: string) => fitSize(1, room, { letter: inked(line), least: 0, full });
+  const set = (all: readonly string[], parts: number): NameSet => {
+    const size = Math.min(...all.map((name) => Math.min(...parted(name, parts).map(fits))));
+    const lines = all.flatMap((name) => (fits(name) >= size ? [name] : parted(name, parts)));
+    return { size, lines, tall: Math.max(PODIUM.plate.name * u, lines.length * size * NAME.lead) };
+  };
+  const together = set([names.join(" · ")], 1);
+  if (most === 1) return { ...together, size: Math.max(together.size, Math.min(full, NAME_LEAST[1])) };
+  if (together.size >= Math.min(full, NAME_LEAST[0])) return together;
+  const tries = Array.from({ length: most }, (_, i) => set(names, i + 1));
+  return tries.find(({ size }, i) => size >= Math.min(full, NAME_LEAST[i] ?? 0)) ?? together;
+}
+
+/** The players of a round's end and of a match's, on one line from `left`, their hats under `top`, each group over its plate. */
+export function layRow(row: readonly RowGroup[], unit: number, left: number, top: number, names: number = PODIUM.plate.name): Pick<PodiumPlace, "stands" | "plates"> {
+  const P = PODIUM;
+  const foot = top + (widest(row) * (P.hat + FRAME_TALL) + P.raise) * unit;
+  const plateY = foot + under(row) * unit;
+  let x = left;
+  const plates: Rect[] = [];
+  const stands = row.map(({ frames, leads }) => {
+    const start = x;
+    const up = leads ? P.raise * unit : 0;
+    const group = frames.map((frame): PodiumStand => {
+      const w = frame * unit;
+      const m = w * P.medal;
+      const at = foot - up;
+      const one = { frame: { x, y: at - w * FRAME_TALL, w, h: w * FRAME_TALL }, medal: { x: x + (w - m) / 2, y: at - m * (1 - P.hangs), w: m, h: m } };
+      x += w + P.apart * unit;
+      return one;
+    });
+    const w = x - P.apart * unit - start;
+    const more = P.plate.wide * unit;
+    plates.push({ x: start - more / 2, y: plateY - up, w: w + more, h: plateTall(names) * unit + 2 * up });
+    x += (rowApart(row) - P.apart) * unit;
+    return group;
+  });
+  return { stands, plates };
+}
+
 /** On `cloth`, inside the table's rim. `groups` are how many stand together, in the order the round was finished; the first of the first is its winner. Without the key that takes the table on, not `keyed`, all of the cloth is theirs. */
 export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furniture" | "corners" | "buttons" | "topRow">, cloth: Rect, groups: readonly number[], noteFrom: number, keyed = true): PodiumPlace {
   const { window, frame, furniture, corners, buttons, topRow } = layout;
   const P = PODIUM;
-  const widthOf = (group: number, at: number) => P.frame * (group === 0 && at === 0 ? P.lead : 1);
-  const teams = groups.some((n) => n > 1);
-  const apart = teams ? P.teamsApart : P.apart;
-  const wide = groups.reduce((sum, n, g) => sum + Array.from({ length: n }, (_, i) => widthOf(g, i)).reduce((a, b) => a + b, 0) + (n - 1) * P.apart, 0) + (groups.length - 1) * apart;
-  const lead = P.frame * P.lead;
-  const plateH = 2 * P.plate.padY + P.plate.name + P.plate.points;
-  const under = lead * P.medal * P.hangs + P.plate.over;
-  const tall = lead * (P.hat + FRAME_TALL) + 2 * P.raise + under + plateH;
+  const row = groups.map((n, g) => ({ frames: Array.from({ length: n }, (_, i) => P.frame * (g === 0 && i === 0 ? P.lead : 1)), leads: g === 0 }));
+  const wide = rowWide(row);
+  const tall = rowTall(row);
   const from = { x: cloth.x + P.edge.x * furniture, y: cloth.y + P.edge.y * furniture };
   const floor = Math.min(cloth.y + cloth.h, window.height - frame.surplus - frame.bottomPad);
   const room = { w: cloth.w - 2 * P.edge.x * furniture, h: floor - P.edge.y * furniture - from.y };
@@ -75,27 +152,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const unit = Math.max(above, Math.min(room.w / wide, (2 * beside) / (wide + P.plate.wide), high(room.h)));
   const free = unit === above ? Math.min(room.h, over) : room.h;
   const top = from.y + Math.max(0, (free - tall * unit) / 2);
-  const foot = top + (lead * (P.hat + FRAME_TALL) + P.raise) * unit;
-  const plateY = foot + under * unit;
-  let x = from.x + (room.w - wide * unit) / 2;
-  const plates: Rect[] = [];
-  const stands = groups.map((n, g) => {
-    const start = x;
-    const group = Array.from({ length: n }, (_, i): PodiumStand => {
-      const w = widthOf(g, i) * unit;
-      const m = w * P.medal;
-      const at = foot - (g === 0 ? P.raise * unit : 0);
-      const one = { frame: { x, y: at - w * FRAME_TALL, w, h: w * FRAME_TALL }, medal: { x: x + (w - m) / 2, y: at - m * (1 - P.hangs), w: m, h: m } };
-      x += w + P.apart * unit;
-      return one;
-    });
-    const w = x - P.apart * unit - start;
-    const more = P.plate.wide * unit;
-    const step = g === 0 ? P.raise * unit : 0;
-    plates.push({ x: start - more / 2, y: plateY - step, w: w + more, h: plateH * unit + 2 * step });
-    x += (apart - P.apart) * unit;
-    return group;
-  });
+  const { stands, plates } = layRow(row, unit, from.x + (room.w - wide * unit) / 2, top);
   const half = Math.min(mid - noteFrom, (corners.reactions?.x ?? window.width - frame.tableRight) - mid) - CLEAR.apart * furniture;
   const glass = Math.min(mid - frame.leftPad, window.width - frame.rightPad - mid) - CLEAR.edge;
   const rowFoot = topRow.y + topRow.h + CLEAR.apart * furniture;
@@ -116,6 +173,11 @@ const STAMP = 300;
 
 /** When the first portrait leaves its seat, in ms of the round's ending: they land as their points count in. */
 export const PODIUM_FROM = ROUND_STEPS.gain - COMES;
+/** When the one who came `order`th stands on the podium. */
+export function podiumLands(order: number): number {
+  "worklet";
+  return ROUND_STEPS.gain + order * ROUND_STEPS.gainStep;
+}
 /** When the last of `players` is back in its seat. */
 export function podiumGone(players: number, still: boolean): number {
   return still ? ROUND_STEPS.close + 1 : ROUND_STEPS.close + (players - 1) * LEAVES.apart + LEAVES.takes;
@@ -124,11 +186,10 @@ export function podiumGone(players: number, still: boolean): number {
 /** How far a player has come from the seat to the podium, `order` of them in: 0 is the seat, 1 the podium, past it on the way in. Reduced motion knows only the two. */
 export function podiumAt(e: number, order: number, still: boolean): number {
   "worklet";
-  const { gain, gainStep, close } = ROUND_STEPS;
+  const { close } = ROUND_STEPS;
   if (still) return e >= 0 && e <= close ? 1 : 0;
   if (e > close) return 1 - eased(clamp01((e - close - order * LEAVES.apart) / LEAVES.takes), "inOutSoft");
-  const lands = gain + order * gainStep;
-  return eased(clamp01((e - lands + COMES) / COMES), "back");
+  return eased(clamp01((e - podiumLands(order) + COMES) / COMES), "back");
 }
 
 /** The way from a seat to the podium, turning over from the one into the other. */
@@ -140,9 +201,9 @@ export function podiumPose(at: number, seat: { x: number; y: number; w: number }
 /** ms since the medal of the one who came `order`th began to be stamped on; it is off again before its portrait leaves. */
 export function podiumStamp(e: number, order: number, still: boolean): number {
   "worklet";
-  const { gain, gainStep, close } = ROUND_STEPS;
+  const { close } = ROUND_STEPS;
   if (still) return e >= 0 && e <= close ? STAMP * 10 : 0;
-  return Math.max(0, e - gain - order * gainStep - PRINT);
+  return Math.max(0, e - podiumLands(order) - PRINT);
 }
 
 /** How much of the hand the round left the viewer with has slid away: it lies there while the last play is read, and makes way as the first portrait is dealt. */

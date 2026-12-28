@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Text, StyleSheet, Pressable, View } from "react-native";
+import { Text, StyleSheet, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import { IconButton } from "@/components/IconButton";
 import { Mark } from "@/components/parts/Note";
 import { Slab } from "@/components/parts/Slab";

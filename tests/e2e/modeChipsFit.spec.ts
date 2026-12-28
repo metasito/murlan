@@ -1,7 +1,7 @@
 // A chip whose word is cut to an ellipsis names nothing: every lobby's mode chips, and the format
 // chips of the offline lobby and the host's room, and the turn clock's chips in the settings menu
-// and an offline table's sheet, show their whole word, in each locale whose words are long, at both
-// orientations of the smallest handset.
+// and an offline table's sheet, show their whole word, in each locale whose words are long, on the
+// smallest handset.
 
 import { test, expect } from "./fixtures";
 import type { Locator, Page } from "@playwright/test";
@@ -24,10 +24,7 @@ import type { TFn } from "../../lib/i18n";
 test.use({ reducedMotion: "reduce" });
 
 const SMALLEST = PHONES.reduce((a, b) => (a.width * a.height <= b.width * b.height ? a : b));
-const ORIENTATIONS = {
-  landscape: { width: SMALLEST.width, height: SMALLEST.height },
-  portrait: { width: SMALLEST.height, height: SMALLEST.width },
-};
+const SMALL_WINDOW = { width: SMALLEST.width, height: SMALLEST.height };
 const LOCALES = { it, sq };
 
 type Catalogue = typeof it;
@@ -123,24 +120,22 @@ function measured(target: Locator) {
   });
 }
 
-async function expectWholeWords(page: Page, words: string[], where: string, orientations = Object.keys(ORIENTATIONS) as (keyof typeof ORIENTATIONS)[]) {
-  for (const orientation of orientations) {
-    await page.setViewportSize(ORIENTATIONS[orientation]);
-    // Read until it settles: turning the window rebuilds the lobby, leaving a detached chip with no
-    // size, and a slow runner has read a just-opened table's sheet chip past the window's edge.
-    await expect(async () => {
-      const chips = await chipFit(page, words);
-      expect(chips, `${where} ${orientation}: every chip measured`).toHaveLength(words.length);
-      for (const chip of chips) {
-        expect(chip.textWidth, `${where} ${orientation}: "${chip.word}" has a label`).toBeGreaterThan(0);
-        expect(chip.cut, `${where} ${orientation}: "${chip.word}" is cut short`).toBe(false);
-        expect(chip.outside, `${where} ${orientation}: "${chip.word}" lies partly outside`).toBeNull();
-      }
-    }).toPass({ timeout: 10_000 });
-  }
+async function expectWholeWords(page: Page, words: string[], where: string) {
+  await page.setViewportSize(SMALL_WINDOW);
+  // Read until it settles: resizing the window rebuilds the lobby, leaving a detached chip with no
+  // size, and a slow runner has read a just-opened table's sheet chip past the window's edge.
+  await expect(async () => {
+    const chips = await chipFit(page, words);
+    expect(chips, `${where}: every chip measured`).toHaveLength(words.length);
+    for (const chip of chips) {
+      expect(chip.textWidth, `${where}: "${chip.word}" has a label`).toBeGreaterThan(0);
+      expect(chip.cut, `${where}: "${chip.word}" is cut short`).toBe(false);
+      expect(chip.outside, `${where}: "${chip.word}" lies partly outside`).toBeNull();
+    }
+  }).toPass({ timeout: 10_000 });
 }
 
-test("the hub's tables show their whole word, in it and sq, portrait and landscape", async ({
+test("the hub's tables show their whole word, in it and sq", async ({
   page,
   baseURL,
 }) => {
@@ -148,7 +143,7 @@ test("the hub's tables show their whole word, in it and sq, portrait and landsca
   await signUp(page, baseURL!, "chips");
 
   for (const [name, L] of Object.entries(LOCALES) as [string, Catalogue][]) {
-    await page.setViewportSize(ORIENTATIONS.portrait);
+    await page.setViewportSize(SMALL_WINDOW);
     await openIn(page, baseURL!, name);
     await openWay(page, L["onlineLobby.title"]);
     await expectWholeWords(page, TABLES.map((key) => L[key]), `${name} /(online)`);
@@ -163,20 +158,18 @@ test("the turn clock chips show their whole word inside the offline table's sett
   await seedSave(page, offlineSave({ seats: 4 }), { holdTurn: true });
   for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
     const clocks = [L["settings.turnClockStandard"], L["settings.turnClockRelaxed"], L["settings.turnClockOff"]];
-    await page.setViewportSize(ORIENTATIONS.portrait);
+    await page.setViewportSize(SMALL_WINDOW);
     await openIn(page, baseURL!, name);
     await page.getByRole("button", { name: L["home.settingsA11yLabel"], exact: true }).click();
     await expectWholeWords(page, clocks, `${name} settings menu`);
 
-    // The table turns a portrait window away behind its rotate notice, so its sheet is read landscape.
-    await page.setViewportSize(ORIENTATIONS.landscape);
     await page.goto(baseURL!);
     await page.getByRole("button", { name: L["home.resumeGame"] }).click();
     await page.locator('[data-testid="game-table"]').waitFor();
     await page.getByRole("button", { name: L["gameTable.settingsA11yLabel"] }).click();
     const sheet = page.locator('[data-testid="settings-sheet"]');
     await sheet.waitFor();
-    await expectWholeWords(page, clocks, `${name} table sheet`, ["landscape"]);
+    await expectWholeWords(page, clocks, `${name} table sheet`);
     for (const word of clocks) {
       const chip = page.getByRole("radio", { name: chipName(word) });
       await chip.scrollIntoViewIfNeeded();
@@ -202,7 +195,7 @@ test("the vs-bot lobby's mode and format chips all lie in the first view, with n
     ];
     await openIn(page, baseURL!, name);
     await openWay(page, L["lobby.titleVsBot"]);
-    for (const size of [...PHONES, ...PHONES.map((p) => ({ width: p.height, height: p.width }))]) {
+    for (const size of PHONES) {
       await page.setViewportSize({ width: size.width, height: size.height });
       const where = `${name} ${size.width}x${size.height}`;
       const measure = async () => {
@@ -280,7 +273,7 @@ test("quick match's tables and the room's places stand centred on a desktop wind
   // Each name stands on one line, in a key at most as wide as its letters ask: on a small phone, a shorter name.
   const whole = apart(lengths.map(({ label }) => label));
   const brief = apart(lengths.map(({ label, short = label }) => short));
-  for (const size of [DESKTOP, { width: 667, height: 375 }, { width: 390, height: 844 }]) {
+  for (const size of [DESKTOP, { width: 667, height: 375 }]) {
     await page.setViewportSize(size);
     await even(`the room at ${size.width}`, MATCH_LENGTHS.map((length) => chipName(it[MATCH_LENGTH_TITLE[length]])), (narrowest) => narrowest * (size.width === 667 ? brief : whole) + 1);
   }
@@ -304,7 +297,7 @@ test("the seat-elsewhere dialog shows its three buttons whole, in en, it and sq"
     await openWay(page, L["onlineLobby.title"]);
     await page.getByRole("button", { name: L["onlineLobby.createRoom"] }).click();
     await page.getByTestId("confirm-alternative").waitFor();
-    for (const size of [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 320, height: 568 }]) {
+    for (const size of [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 844, height: 390 }]) {
       await page.setViewportSize(size);
       const shown = [
         page.getByRole("heading", { name: L["onlineGame.seatElsewhereTitle"] }),
@@ -320,7 +313,7 @@ test("the seat-elsewhere dialog shows its three buttons whole, in en, it and sq"
   expect(found).toEqual([]);
 });
 
-test("the landscape host sees every match length without scrolling, whatever kind of room, and whole words held upright, in en, it and sq, and the room has nothing below a fold", async ({ page, baseURL }) => {
+test("the landscape host sees every match length without scrolling, whatever kind of room, in en, it and sq, and the room has nothing below a fold", async ({ page, baseURL }) => {
   test.setTimeout(3 * 60_000);
   await page.clock.install();
   await signUp(page, baseURL!, "length");
@@ -356,7 +349,7 @@ test("the landscape host sees every match length without scrolling, whatever kin
   };
   /** Every key the room offers is whole on the screen, at each size. */
   const nothingBelowAFold = async () => {
-    for (const size of [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 1000, height: 360 }, { width: 390, height: 600 }, DESKTOP]) {
+    for (const size of [{ width: 568, height: 320 }, { width: 667, height: 375 }, { width: 1000, height: 360 }, DESKTOP]) {
       await resized(page, size.width, size.height);
       await settled(page, 3_000, '[data-testid="room-body"]');
       // The parked banner stands off the top edge with nothing to say.
@@ -371,8 +364,8 @@ test("the landscape host sees every match length without scrolling, whatever kin
     await read(L, `${name} private`);
   };
   const isPublic = async (L: Catalogue, name: string) => {
-    await page.setViewportSize(ORIENTATIONS.portrait);
-    // Past the wait for bots, and short of the ping timeout: a longer jump drops the socket, and every key waits for it to come back.
+    await page.setViewportSize(SMALL_WINDOW);
+    // Past the wait for bots, and past the heartbeat with it: the socket drops, and every key waits for it to come back.
     await page.clock.fastForward(BOTS_OFFERED_AFTER_MS);
     await openPlaces(L, true);
     const bots = page.getByRole("switch", { name: L["room.fillWithBotsA11yLabel"] });
@@ -382,14 +375,12 @@ test("the landscape host sees every match length without scrolling, whatever kin
     await read(L, `${name} public with bots`);
   };
   for (const [name, L] of Object.entries({ en, it, sq }) as [string, Catalogue][]) {
-    await page.setViewportSize(ORIENTATIONS.portrait);
+    await page.setViewportSize(SMALL_WINDOW);
     if (L !== en) {
       await speak(page, name);
       await page.goto(room);
     }
     await page.getByRole("radiogroup", { name: L["lobby.formatLabel"] }).waitFor();
-    // Held landscape, the smallest handset is read below, where nothing may need a scroll.
-    await expectWholeWords(page, MATCH_LENGTHS.map((length) => L[MATCH_LENGTH_TITLE[length]]), `${name} /(online)/room formats`, ["portrait"]);
     await isPrivate(L, name);
     await isPublic(L, name);
   }
@@ -419,7 +410,7 @@ test("the keyboard reaches every online friend in the room, each row whole, at e
   const row = (username: string) =>
     page.getByRole("button", { name: sq["room.inviteA11yLabel"].replace("{{username}}", username), exact: true });
   const found: string[] = [];
-  for (const { width, height } of [ORIENTATIONS.landscape, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 390, height: 844 }, { width: 1180, height: 820 }]) {
+  for (const { width, height } of [SMALL_WINDOW, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 1180, height: 820 }]) {
     await page.setViewportSize({ width, height });
     await row(friends[0]!.username).focus();
     for (const { username } of friends) {
@@ -440,7 +431,7 @@ test("the keyboard reaches every online friend in the room, each row whole, at e
 
 test("every card back and felt shows its whole name on a phone, in en, it and sq", async ({ page, baseURL }) => {
   for (const [name, L] of Object.entries({ en, ...LOCALES }) as [string, Catalogue][]) {
-    await page.setViewportSize({ width: 375, height: 667 });
+    await page.setViewportSize(SMALL_WINDOW);
     await openIn(page, baseURL!, name);
     await page.locator('[data-testid="home-account-profile"] >> visible=true').first().click();
     const backs = CARD_BACK_IDS.map((id) => L[cardBackNameKey(id)]);

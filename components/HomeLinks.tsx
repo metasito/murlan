@@ -1,5 +1,6 @@
 import React, { type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import { Pressable } from "@/components/parts/Pressable";
 import Animated from "react-native-reanimated";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { Avatar } from "@/components/Avatar";

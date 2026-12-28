@@ -1,5 +1,7 @@
 import { fetch } from "expo/fetch";
-import { QueryClient } from "@tanstack/react-query";
+import NetInfo from "@react-native-community/netinfo";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
+import { Platform } from "react-native";
 import type { BodyOf, ParamsOf, QueryOf, ResOf, Route } from "@/shared/http";
 import { ApiError, parseServerPayload } from "./apiError";
 import type { Answer, ApiKey, Read } from "./queries";
@@ -108,15 +110,23 @@ export async function api(target: string | ApiKey, input: { body?: unknown; para
   });
 }
 
+// The library hears the browser's own events and nothing on a phone. `null` is unknown, not offline.
+if (Platform.OS !== "web") {
+  onlineManager.setEventListener((setOnline) => NetInfo.addEventListener((state) => setOnline(state.isConnected !== false)));
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
+    // Asked even offline: a paused query is neither loading nor failed, so its page drew neither.
     queries: {
+      networkMode: "offlineFirst",
       refetchInterval: false,
       refetchOnWindowFocus: false,
       staleTime: Infinity,
       retry: false,
     },
     mutations: {
+      networkMode: "offlineFirst",
       retry: false,
     },
   },

@@ -1,23 +1,18 @@
 // The web's effects layer: a plain 2D canvas that stays mounted and draws only while something flies; no CanvasKit.
-import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PixelRatio } from "react-native";
 import { Asset } from "expo-asset";
-import type { FrameInfo } from "react-native-reanimated";
-import { traceOnset, useTraceSource } from "@/lib/e2eTrace";
-import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { whenIdle } from "@/lib/chunk";
-import { useDuring } from "@/lib/motion";
 import type { PictureSource } from "@/lib/pictures";
-import { isBombTier } from "@/components/impact";
 import type { Rect } from "@/components/tableLayout";
-import { burstIdle, createBurstScene, landInto, lightInto, stepBurst, throwInto, type BurstScene } from "./burstScene";
+import { burstIdle, type BurstScene } from "./burstScene";
 import { RIM_ART } from "./clothRect";
-import { landedOf, rolledOf, useRoll, type EffectsProps } from "./effects";
+import type { EffectsProps } from "./effects";
 import { tableRng } from "./particles";
 import { D, DRAW_STRIDE, SHEET, TINTED } from "./particleSprites";
 import { KNOT_TURNS, RIM_MIDDLE, RIM_PATH, RIM_STROKES } from "./rimBand";
 import { PIECES_ART } from "./tableArt";
-import { useLandingReaction } from "./useLandingReaction";
+import { useBurst } from "./useBurst";
 
 /** A denser canvas than this costs more to clear than its small shapes gain. */
 const MAX_DENSITY = 1.5;
@@ -41,7 +36,7 @@ function sheetOf(paint: Paint): HTMLCanvasElement | null {
   return paint.sheet;
 }
 
-/** The sheet's one row that takes a colour, in that colour. */
+/** The sheet's cells that take a colour, in that colour. */
 function tinted(sheet: HTMLCanvasElement, rgb: string): HTMLCanvasElement {
   const { x, y, w, h } = TINTED;
   const out = offscreen(w, h);
@@ -81,9 +76,11 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.clearRect(0, 0, cv.width, cv.height);
   if (scene.bands.length > 0) paintRim(c, scene.rim, rim, density);
   const draws = scene.d;
-  for (let i = 0; i < scene.s.live; i++) {
-    const d = i * DRAW_STRIDE;
-    if (!draws[d + D.a]) continue;
+  const { live } = scene.s;
+  // The dust lies on the cloth: it goes under the pieces, which are thrown before it.
+  for (let n = 0; n < 2 * live; n++) {
+    const d = (n % live) * DRAW_STRIDE;
+    if (!draws[d + D.a] || draws[d + D.y] >= TINTED.y !== n < live) continue;
     let from = paint.sheet!;
     let y = draws[d + D.y];
     if (y >= TINTED.y) {
@@ -100,34 +97,27 @@ function paintScene(c: CanvasRenderingContext2D, cv: HTMLCanvasElement, scene: B
   c.globalAlpha = 1;
 }
 
-export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }: EffectsProps) {
-  const [scene] = useState(createBurstScene);
+export function ParticleLayer({ room, rains: _rains, ...props }: EffectsProps) {
+  const { rim } = props;
   const [rng] = useState(tableRng);
   const paint = useRef<Paint>({ picture: null, sheet: null, rows: new Map() });
-  const reduced = usePrefersReducedMotion();
-  const gentle = useReduceFlashes();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   /** The canvas's pixels a point: kept from where it is sized, since asking the page for its width lays it out in the middle of a frame. */
   const drawnAt = useRef(1);
   const lies = useRef(rim);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
-  const [paintAfter] = useState(() => (ms: number): boolean => {
-    stepBurst(scene, ms);
+  const [draw] = useState(() => (scene: BurstScene) => {
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    const over = burstIdle(scene);
-    if (cv && c && sheetOf(paint.current)) {
-      paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
-      // Shown empty, the browser still keeps a screen's worth of memory for it and as much again for what lies over it.
-      cv.style.visibility = over ? "hidden" : "visible";
-    }
-    return !over;
+    if (!cv || !c || !sheetOf(paint.current)) return;
+    paintScene(c, cv, scene, paint.current, lies.current, drawnAt.current);
+    // Shown empty, the browser still keeps a screen's worth of memory for it and as much again for what lies over it.
+    cv.style.visibility = burstIdle(scene) ? "hidden" : "visible";
   });
+  useBurst(props, { draw, rng });
   useEffect(() => {
     lies.current = rim;
   }, [rim]);
-  const [frame] = useState(() => (info: FrameInfo): boolean => paintAfter(info.timeSincePreviousFrame ?? 0));
-  const wake = useDuring(frame, false);
   // Its sheet is made once the opening table leaves a moment for it, or by a burst before that. A table whose picture does not come plays on without its pieces.
   useEffect(() => {
     let callOff: (() => void) | undefined;
@@ -151,36 +141,6 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     cv.height = Math.round(room.height * density);
     drawnAt.current = cv.width / room.width;
   }, [room.width, room.height, density]);
-  useLandingReaction(landing, (l) => {
-    "worklet";
-    if (reduced || l.catchUp) return;
-    landInto(scene, landedOf(l, scale, gentle ? null : rim), dust, scale, rng);
-    // A frame callback registered now first runs a frame after the contact.
-    paintAfter(0);
-    wake();
-    if (isBombTier(l.tier)) traceOnset("moment", "bombFx");
-  });
-  useRoll(falling, (f) => {
-    "worklet";
-    if (reduced || gentle) return;
-    lightInto(scene, rolledOf(f, rim), f.rollMs);
-    wake();
-  });
-  useImperativeHandle(ref, () => ({
-    emit(spawns) {
-      if (reduced) return;
-      throwInto(scene, spawns);
-      wake();
-    },
-    cue(tier, from) {
-      if (reduced || gentle) return;
-      lightInto(scene, { tier, from, rim, grade: { height: 0, suit: null } });
-      wake();
-    },
-  }), [scene, reduced, gentle, rim, wake]);
-
-  useTraceSource("live", useCallback(() => scene.s.live, [scene]));
-  useTraceSource("dropped", useCallback(() => scene.s.dropped, [scene]));
 
   return (
     <canvas

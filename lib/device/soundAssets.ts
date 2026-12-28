@@ -64,6 +64,8 @@ const SPECS = {
   goingOut: { file: "room_full", gain: 0.8, rate: 1.12 },
   /** The going-out's own card, heard landing under `goingOut`. */
   goingOutCard: { file: "play", gain: 0.55 },
+  /** The weight under three of a kind, heard with `combo`. */
+  comboWeight: { file: "play", gain: 0.6, rate: 0.78 },
   /** One note a card of a straight, on the way up to its landing: an A4, so `climb`'s rates are intervals from it. */
   climb: { file: "climb", gain: 0.38 },
   run: { file: "run", gain: 1 },

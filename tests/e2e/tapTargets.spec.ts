@@ -1,7 +1,7 @@
 // Every control a player can see must be a control they can actually press.
 //
 // This exists because of a bug screenshots could not settle: on the online
-// lobby in portrait, the "oppure" divider came to rest on top of the create-room
+// lobby, the "oppure" divider came to rest on top of the create-room
 // button and swallowed its taps. The button was visible, enabled, correctly
 // labelled and had pointer-events auto — it simply could not be pressed, so no
 // room could be created on a phone at all. Nothing in the unit, native or
@@ -163,12 +163,9 @@ async function expectNoBuriedControls(page: Page, where: string, minControls: nu
 }
 
 const SIZES = [
-  { name: "phone portrait", width: 390, height: 844 },
   { name: "phone landscape", width: 844, height: 390 },
   { name: "tablet landscape", width: 1280, height: 720 },
 ];
-/** The table forces landscape (components/GameTable.tsx): in portrait there is only the prompt to turn the device. */
-const LYING = SIZES.filter((s) => s.width > s.height);
 
 function atEverySize(
   title: string,
@@ -249,7 +246,7 @@ atEverySize("no control is buried on the menus", SIZES, 90_000, async ({ page, b
   await sweepSizes(page, "rules, questions", [], [copy["rules.faq.q1"]]);
 });
 
-atEverySize("no control is buried on the game table", LYING, 2 * 60_000, async ({ page, baseURL }) => {
+atEverySize("no control is buried on the game table", SIZES, 2 * 60_000, async ({ page, baseURL }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const dealLanded = await watchDeal(page);
   await openApp(page, baseURL!);
@@ -271,10 +268,7 @@ atEverySize("no control is buried on the game table", LYING, 2 * 60_000, async (
   await sweepSizes(page, "game table, the score pill open");
 });
 
-// The screen this check was written for. Its two sections carry `flex: 1` for
-// the landscape row where they sit side by side; stacked in the portrait
-// ScrollView that made them overlap, and the "oppure" divider settled on top of
-// the create-room button and ate its taps.
+// The screen this check was written for.
 atEverySize("no control is buried on the online lobby", SIZES, 2 * 60_000, async ({ page, baseURL }) => {
   await openApp(page, baseURL!);
   await page.getByRole("button", { name: "Accedi", exact: true }).click();
@@ -298,8 +292,7 @@ atEverySize("no control is buried on the online lobby", SIZES, 2 * 60_000, async
   await settled(page, 1500);
   await sweepSizes(page, "online lobby, no such room", [], ["Guarda"]);
 
-  // The waiting room carries the most controls of any menu screen, and it lays them out
-  // differently in each orientation.
+  // The waiting room carries the most controls of any menu screen.
   await createRoom(page, { playerCount: 4, gameMode: "free_for_all" });
   await settled(page, 2500);
   await expectNoBuriedControls(page, "room, waiting for players", 4);
@@ -399,7 +392,7 @@ atEverySize("no control is undersized on friends or under a banner", SIZES, 4 * 
   }
 });
 
-atEverySize("no control is undersized in the table settings sheet", LYING, 2 * 60_000, async ({ page, baseURL }) => {
+atEverySize("no control is undersized in the table settings sheet", SIZES, 2 * 60_000, async ({ page, baseURL }) => {
   await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
   await settled(page, 2500);
 
@@ -409,7 +402,7 @@ atEverySize("no control is undersized in the table settings sheet", LYING, 2 * 6
   await sweepSizes(page, "table settings sheet");
 });
 
-atEverySize("no control is undersized on the result board", LYING, 4 * 60_000, async ({ page, baseURL }) => {
+atEverySize("no control is undersized on the result board", SIZES, 4 * 60_000, async ({ page, baseURL }) => {
   await resumeSaved(page, baseURL!, oneCardFromFinishing({ seats: 4, length: "single", last: card("5", "hearts") }));
   await driveGameToCompletion(page, { isFinished: (p) => p.getByTestId("btn-home").isVisible() });
   await expect(page.getByTestId("btn-new-match")).toBeVisible({ timeout: 15_000 });
@@ -424,8 +417,8 @@ atEverySize("no control is undersized on the result board", LYING, 4 * 60_000, a
 // After an online round: tapTargetsOnlineRound.spec.ts.
 
 // UI-01: a plain View with no ScrollView/maxHeight overflowed the backdrop on
-// any viewport shorter than ~725pt — every phone in landscape, an iPhone SE
-// in portrait, a laptop browser window. 568pt is inside that range.
+// any viewport shorter than ~725pt — every phone in landscape, a laptop
+// browser window. 568pt is inside that range.
 // Signed out, so its last control is Terms; the account buttons show only to an account.
 test("settings scrolls to its last control at a short viewport", async ({ page, baseURL }) => {
   test.setTimeout(60_000);
@@ -437,15 +430,6 @@ test("settings scrolls to its last control at a short viewport", async ({ page, 
   const last = page.getByRole("button", { name: "Termini d'uso" });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
-});
-
-// Home does not scroll, and its links are the row most likely to be pushed out of a short window.
-test("the home menu holds its last row", async ({ page, baseURL }) => {
-  test.setTimeout(60_000);
-  await page.setViewportSize({ width: 375, height: 667 });
-  await openApp(page, baseURL!);
-
-  await expect(page.getByRole("button", { name: "Impostazioni" })).toBeInViewport({ ratio: 1 });
 });
 
 // UI-06: MenuLayout capped its content at 800pt (components/MenuLayout.tsx

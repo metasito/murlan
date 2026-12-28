@@ -18,6 +18,7 @@ import { APP_FONTS } from "@/lib/device/fonts";
 import { installKeyStyles } from "@/components/parts/keyInput";
 import { installGlobalErrorHandlers, setCurrentScreen } from "@/lib/errorReporting";
 import { backgroundMusic, startFeedback } from "@/lib/device/feedback";
+import { startServiceWorker } from "@/lib/device/serviceWorker";
 import type { TrackId } from "@/lib/device/musicTracks";
 import { comesFromRoom, flownScreen } from "@/components/rooms/flightPlan";
 import { UpdateRequired } from "@/components/UpdateRequired";
@@ -131,6 +132,7 @@ export default function RootLayout() {
   // else. Rejected promises, socket callbacks and timers throw past it.
   useEffect(installGlobalErrorHandlers, []);
   useEffect(installKeyStyles, []);
+  useEffect(startServiceWorker, []);
 
   useEffect(() => {
     if ((fontsLoaded || fontError) && localeReady) {

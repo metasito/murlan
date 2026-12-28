@@ -62,19 +62,19 @@ import {
 } from "@/components/table/notices/netNotes";
 import { FinishStand, FinishStatus } from "@/components/table/finishStand";
 import { ExchangeLegs, type RingFlash } from "@/components/table/ExchangeLegs";
-import { exchangeSays } from "@/components/table/exchangeModel";
-import { ExchangeSlab } from "@/components/table/ExchangeSlab";
+import { exchangeLamp, exchangeWord } from "@/components/table/exchangeModel";
+import { ExchangeWords } from "@/components/table/ExchangeWords";
 import { LineSlab } from "@/components/table/ClothSlab";
 import { clockIsActive, keysShown, passKeyOf, type TurnTimerConfig } from "@/components/turnTimerUi";
 import { describeTableForA11y, type TableA11yExchange, type TableA11yLastPlay, type TableA11yOpponent, type TableNews } from "@/components/tableA11y";
 import { TableAnnouncer } from "@/components/table/tableAnnouncer";
 import { pillSays, ScorePill, standingName, standingsSpoken, usePillNeeds } from "@/components/table/scorePill";
-import { BOARD } from "@/components/table/matchBoardModel";
+import { matchStands } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
 import { useLookUp } from "@/components/table/lookUp";
 import { LeavingRoom, useArrival, useStanding, useTableLit, type Leaving } from "@/components/table/arrival";
-import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
+import { MatchBoard, matchGroups, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { MedalsWon } from "@/components/table/medalsSlot";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
@@ -139,7 +139,6 @@ import { topPlay } from "@/components/table/trick";
 import { Later, MountsLater } from "@/components/Later";
 import { HeldCardArt, useWarmCardArt } from "@/components/CardView";
 import { PlayWord, playWordOf } from "@/components/table/playWord";
-import { isGrandTier } from "@/components/impact";
 import { playGrade } from "@/lib/playGrade";
 import { WhoStartsGate, WhoStartsWords, type WhoStarts } from "@/components/table/whoStarts";
 import { Hurry, LastSeconds } from "@/components/table/keyClock";
@@ -149,7 +148,7 @@ import { useCloth } from "@/components/table/cloth";
 import { ParticleLayer } from "@/components/table/particleLayer";
 import { clothOf } from "@/components/table/clothRect";
 import { useLampLevels } from "@/components/table/lamps";
-import { TableTurnProvider, WithTurn, type TableTurn } from "@/components/table/tableTurn";
+import { TableTurnProvider, WithTurn, lampSide, type TableTurn } from "@/components/table/tableTurn";
 import { RoyalSign } from "@/components/table/royalSign";
 import { useShowClock } from "@/components/table/showClock";
 import { MATCH_DARK, type Cue } from "@/components/table/playShow";
@@ -627,7 +626,7 @@ export function GameTable({
   const { frame, handCardH } = layout;
   const seated = JSON.stringify(players.map((p): AtTable => ({ name: p.name, type: p.type, vacated: vacatedOf(p), guest: mode === "passAndPlay" })));
   const looks = useMemo(() => figuresAt(JSON.parse(seated) as AtTable[]), [seated]);
-  const seatFigures = useMemo(() => players.map((p, seat): Seated => ({ name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name) })), [players, looks]);
+  const seatFigures = useMemo(() => players.map((p, seat): Seated => ({ name: p.name, look: looks[seat], difficulty: botDifficultyOf(p.name), mine: p.id === ownId })), [players, looks, ownId]);
   const rowFigures: RowFigures = useMemo(() => {
     const rows: Record<string, Seated[]> = {};
     players.forEach((p, seat) => {
@@ -932,8 +931,10 @@ export function GameTable({
   const effectsOff = useEffectsOff();
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
-    const { box, unit } = layout.matchBoard;
-    effects.current?.emit(matchPieces({ x: box.x + (BOARD.column * unit) / 2, y: box.y + box.h / 2 }, layout.window.width, scale, tableRng()));
+    if (!matchBoard || !pillStandings) return;
+    const [won] = matchStands(layout.matchBoard, matchGroups(pillStandings.rows, rowFigures, matchBoard.winnerKeys)).stands;
+    const [{ frame }, last] = [won[0], won[won.length - 1].frame];
+    effects.current?.emit(matchPieces({ x: (frame.x + last.x + last.w) / 2, y: frame.y + frame.h / 2 }, layout.window.width, scale, tableRng()));
   };
   useAnimatedReaction(
     () => matchEnding.clock.value >= FRAME_LANDED,
@@ -1116,7 +1117,7 @@ export function GameTable({
     turnToken: turnOf(gameState),
     t,
   };
-  const turnHeld = shownExchange !== null || shown !== null;
+  const held = shownExchange ? { lamp: exchangeLamp(shownExchange, stages) } : shown !== null ? { lamp: null } : null;
   const clockActive = clockIsActive(turnFacts);
   const linkDown = linkIsDown(connectionNote) ? connectionNote : null;
   /** A note stands between the pile and the hand, where the cloth's own words are. */
@@ -1161,16 +1162,9 @@ export function GameTable({
     exchangeShift,
   };
   const inPile = (r: Rect): Rect => ({ ...r, x: r.x - layout.pile.x, y: r.y - layout.pile.y });
-  const exchangePlaces = { pass: inPile(layout.exchangeSlab.pass), ask: inPile(layout.exchangeSlab.ask) };
-  const says = exchangeSays({
-    shown: shownExchange,
-    stages,
-    notes: { chip: exchangeChip, pillNote, prompt: exchangePrompt },
-    seats: players.length,
-    across: (seat) => anchors[seatDirection(seat, viewerSeat, players.length)].x,
-    hand: viewerSeat,
-    t,
-  });
+  const exchangePlaces = { pass: inPile(layout.exchangeWords.pass), ask: inPile(layout.exchangeWords.ask) };
+  const underAsk = { ...layout.turnWord.open, y: anchors.pile.y };
+  const word = exchangeWord(shownExchange, stages, { chip: exchangeChip, pillNote, prompt: exchangePrompt });
   const watched = spectating ? watchedSeat(layout) : null;
   const voteCalls = useEndMatchCall(endMatchVote, link !== null);
   // Between two rounds they wait as somebody who went out does: the players say when it goes on.
@@ -1181,7 +1175,7 @@ export function GameTable({
   const heard = voteCalls ? votePlace : (watching ?? (link !== null && !linkIsDown(link) ? layout.sentence : null));
   const seatWords = { top: seatLines(layout, "top", heard), left: seatLines(layout, "left"), right: seatLines(layout, "right") };
   const lasts = OPPONENT_SIDES.filter((side) => opponents[side] && handCountOf(opponents[side].player) === 1).join(" ");
-  const lamps = useLampLevels(turnHeld ? null : seatDirection(gameState.currentTurnIndex, viewerSeat, players.length));
+  const lamps = useLampLevels(lampSide(held, gameState.currentTurnIndex, viewerSeat, players.length));
   // The most one round is worth to a side, and who would win the match with it.
   const most = pointsFor(0, players.length) + (isTeamMode ? pointsFor(1, players.length) : 0);
   const callsMatch = matchScore && !matchScore.single && !gameState.roundOver
@@ -1264,7 +1258,7 @@ export function GameTable({
 
   return (
     <CardTableProvider value={cardTable}>
-    <TableTurnProvider shown={shownTurn} holds={turnHeld} facts={turnFacts} names={seatNames} viewerSeat={viewerSeat} concealed={concealed} currentTurnIndex={gameState.currentTurnIndex} lamps={lamps} lasts={lasts}>
+    <TableTurnProvider shown={shownTurn} held={held} facts={turnFacts} names={seatNames} viewerSeat={viewerSeat} concealed={concealed} currentTurnIndex={gameState.currentTurnIndex} lamps={lamps} lasts={lasts}>
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
@@ -1288,8 +1282,8 @@ export function GameTable({
             <WithTurn>
               {({ mine, countdown }) => (
                 <>
-            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={mine ? turnCalled : null} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? top.key : null} landing={landingSignal} clock={countdown} timed={clockActive} touched={touchedTurn} />
-            {keys.gioca && clockActive && (mine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
+            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={mine ? turnCalled : null} stuck={onlyPass} taken={opening !== null || shownExchange !== null} after={top && playWordOf(top.combo.type, playGrade(top.combo)) !== null ? top.key : null} landing={landingSignal} clock={countdown} timed={clockActive} touched={touchedTurn} />
+            {keys.gioca && clockActive && (mine || exchange.open) && <LastSeconds clock={countdown} at={exchange.open ? underAsk : layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
                 </>
               )}
             </WithTurn>
@@ -1513,7 +1507,7 @@ export function GameTable({
 
         {/* The light on the rim shakes with the rim. */}
         <Animated.View testID="effects" pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: matchOnTable ? Layer.matchPieces : Layer.particles }, shakeStyle]}>
-          {!effectsOff && <ParticleLayer room={layout.window} scale={scale} rim={layout.rim} dust={dust} landing={landingSignal} falling={show.falling} ref={effects} />}
+          {!effectsOff && <ParticleLayer room={layout.window} scale={scale} rim={layout.rim} dust={dust} rains={wonMatch} landing={landingSignal} falling={show.falling} ref={effects} />}
         </Animated.View>
 
         {/* Same coordinates, overflow visible so slots and buttons can extend out.
@@ -1564,22 +1558,12 @@ export function GameTable({
                   falling={show.falling}
                 />
 
+                <ExchangeWords word={settingsOpen ? null : word} places={exchangePlaces} scale={furniture} pulse={refusedGives} veiled={tableWithdrawn} />
+
                 {/* Beside the pile, not beside the table: the flight has to
                     settle exactly where the pile then draws the same cards,
                     and the rail makes the table box asymmetric — centred on the
                     screen instead, the combination lands and then jumps. */}
-                {says && !settingsOpen && (
-                  <ExchangeSlab
-                    key={`${says.kind}${says.sentence}`}
-                    says={says}
-                    figures={seatFigures}
-                    places={exchangePlaces}
-                    ask={exchangeIsMine}
-                    scale={furniture}
-                    pulse={refusedGives}
-                    veiled={tableWithdrawn}
-                  />
-                )}
                 {shownExchange && (
                   <ExchangeLegs
                     key={stages.key}

@@ -7,6 +7,7 @@ import { createRoom, fillWithBotsAndStart, goToOnlineLobby } from "./helpers/onl
 import { driveGameToCompletion } from "./helpers/bot";
 import { settled } from "./helpers/settle";
 import { sweepSizes } from "./helpers/tapTargets";
+import { CARD_BACK_H, CARD_BACK_W } from "../../components/cardFaceModel";
 
 // One size: an online match played out is minutes of bot play, and the board on
 // the felt and the replay only exist after one.
@@ -75,8 +76,8 @@ async function expectScrubKeys(page: Page, bar: { x: number; width: number }) {
   await expect(scrub).toHaveAttribute("aria-valuenow", last);
 }
 
-/** The table's own cut leaves 0.73 of an upright card, and the row's arc and lean take some of it at its ends. */
-const HAND_IN_SIGHT = 0.6;
+/** Of the card itself: the table's own cut leaves 0.73 of an upright one, and the row's arc and lean take some of it at its ends. */
+const HAND_IN_SIGHT = 0.7;
 
 async function expectTransportClear(page: Page) {
   const dock = await page.getByTestId("transport").boundingBox();
@@ -102,7 +103,13 @@ async function expectTransportClear(page: Page) {
   for (let n = 0; n < (await watched.count()); n++) {
     const card = (await watched.nth(n).boundingBox())!;
     const height = Math.min(card.height, Math.floor(foot - card.y));
-    expect(height / card.height, `how much of watched card ${n} is in sight`).toBeGreaterThan(HAND_IN_SIGHT);
+    // Of the card, not of the blank stock it runs on in under the edge.
+    const stock = await watched.nth(n).evaluate((el, aspect) => {
+      const { offsetWidth: w, offsetHeight: h } = el as HTMLElement;
+      return 1 - (w * aspect) / h;
+    }, CARD_BACK_H(1) / CARD_BACK_W(1));
+    const whole = card.height * (1 - stock);
+    expect(height / whole, `how much of watched card ${n} is in sight`).toBeGreaterThan(HAND_IN_SIGHT);
     boxes.push([`watched card ${n}`, { ...card, height }]);
   }
   for (const [name, box] of boxes) {

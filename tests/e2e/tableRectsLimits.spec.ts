@@ -43,9 +43,9 @@ test.describe("the table at its limits is drawn in the solver's rects", () => {
     }
   });
 
-  // One page a size: the card rests on its slab for a moment only, and the held clock keeps it there.
+  // One page a size: the card is over the pile for a moment only, and the held clock keeps it there.
   for (const { vp } of LIMITS)
-    test(`an exchanged card on its slab: ${vp.name}`, async ({ page, baseURL }) => {
+    test(`an exchanged card over the pile: ${vp.name}`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await installVirtualClock(page, 1833);
       await page.emulateMedia({ reducedMotion: "reduce" });
@@ -64,7 +64,7 @@ test.describe("the table at its limits is drawn in the solver's rects", () => {
         viewerSeat: 0,
       });
       const resting: DrawnTable = { ...dealt, base: { ...dealt.base, hand: { ...dealt.base.hand, cards: hand.length - withheldIds.length } } };
-      await check(page, `${vp.name}, a card on the slab`, vp, INSETS["0/0"], "it", resting, { exchange: "pass" });
+      await check(page, `${vp.name}, a card over the pile`, vp, INSETS["0/0"], "it", resting, { exchange: "pass" });
     });
 
   test("a thirteen-card straight over an eighteen-card hand", async ({ page, baseURL }) => {

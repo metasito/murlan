@@ -136,10 +136,8 @@ describe('the invite panel waits for the server', () => {
 describe('who the invite panel offers', () => {
   const EIGHT = Array.from({ length: 8 }, (_, i) => ({ id: `f${i + 1}`, username: `Miku${i + 1}`, lastSeen: null }));
 
-  it.each([
-    ['portrait', PORTRAIT],
-    ['landscape', { width: 844, height: 390 }],
-  ])('every online friend who is not in the room, in %s', async (_name, window) => {
+  it('every online friend who is not in the room', async () => {
+    const window = { width: 844, height: 390 };
     const online = EIGHT.slice(0, 7).map((f) => f.id);
     const view = await renderRoom({ body: EIGHT }, { window, onlineIds: online, joined: ['f1'] });
     const [before, after] = locale['room.inviteA11yLabel'].split('{{username}}');

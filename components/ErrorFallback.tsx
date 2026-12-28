@@ -1,5 +1,4 @@
 import React, { useContext, useState } from "react";
-import { reloadAppAsync } from "expo";
 import {
   StyleSheet,
   View,
@@ -12,6 +11,7 @@ import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Colors, Font, IconSize, Spacing, Radius, FontSize, TOUCH_TARGET_MIN, Layer } from "@/lib/theme";
 import { TerminalNotice } from "@/components/TerminalNotice";
+import { reloadFresh } from "@/lib/device/freshReload";
 import { WindowZoom } from "@/lib/device/orientation";
 import { goHome } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
@@ -43,7 +43,7 @@ export function ErrorFallback({ error, resetError, leaveTable }: ErrorFallbackPr
     setRestarting(true);
     try {
       await leaveTable();
-      await reloadAppAsync();
+      await reloadFresh();
     } catch (restartError) {
       console.error("Failed to restart app:", restartError);
       setRestarting(false);

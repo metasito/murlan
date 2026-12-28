@@ -19,5 +19,6 @@ English column is the term itself.
 
 Address is informal and gender-neutral: Italian "tu", Albanian "ti", and no adjective that agrees
 with the reader or a named player: the ready-made phrases (`reactionLayer.phrase.*`) praise the play or
-the game, so Italian says no "bravo". Every locale sets a dash as a spaced en dash. A combination's name carries no glyph: the icon beside it is drawn by the
+the game, so Italian says no "bravo". The iPhone's Home Screen is "schermata Home" and "ekrani bazë"; iOS has
+no Albanian, so Albanian describes the sharing and quotes no label. Every locale sets a dash as a spaced en dash. A combination's name carries no glyph: the icon beside it is drawn by the
 component (`lib/comboName.ts` `comboMark`). Not yet checked by a native speaker.

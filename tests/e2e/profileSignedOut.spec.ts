@@ -105,11 +105,10 @@ test.describe("Profile without an account", () => {
     expect(consoleErrors.entries, "no console errors on the profile route").toEqual([]);
   });
 
-  // Menus do both orientations, and each back but the first stands partly behind
+  // Each back but the first stands partly behind
   // the near edge. What can go wrong is an option that cannot be worked at that
   // window size, so this operates the last back and the last felt.
   for (const [name, width, height] of [
-    ["portrait", 390, 844],
     ["landscape", 844, 390],
   ] as const) {
     test(`the far end of each picker still works in ${name}`, async ({

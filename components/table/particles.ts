@@ -3,7 +3,7 @@
 // passes through it.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
-import { BombFx, JokerFx, RoyalFx, SuitPieces } from "../../lib/tokens.ts";
+import { BombFx, JokerFx, RoyalFx, RunFx, SuitPieces, TripleFx } from "../../lib/tokens.ts";
 import { dustOf, isBombTier, type ImpactTier } from "../impact.ts";
 import type { FlyDirection } from "../seatLayout.ts";
 import type { Cue } from "./playShow.ts";
@@ -21,9 +21,9 @@ function seeded(seed: number): () => number {
 }
 
 export const SUITS = ["spades", "hearts", "clubs", "diamonds"] as const;
-/** `soft`: a puff. A suit is a solid piece. */
-export type ParticleShape = "soft" | (typeof SUITS)[number];
-export const SHAPES: readonly ParticleShape[] = ["soft", ...SUITS];
+/** `dust`: a few puffs beside one another, lying along what they came out from under. `grains`: a few bright specks. A suit is a solid piece. */
+export type ParticleShape = "dust" | "grains" | (typeof SUITS)[number];
+export const SHAPES: readonly ParticleShape[] = ["dust", "grains", ...SUITS];
 export const FIRST_SUIT = SHAPES.indexOf(SUITS[0]);
 
 export interface ParticleSpawn {
@@ -56,13 +56,15 @@ export interface ParticleSpawn {
 
 export const PARTICLE_BUDGET = 200;
 
-/** Offsets into one particle's `STRIDE` floats of `Particles.f`; `shape` indexes `SHAPES`, `r`…`a` are 0–1, and `life` stands above `max` until its delay is over. */
-export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16, tumble: 17, gold: 18 } as const;
-export const STRIDE = 19;
+/** Offsets into one particle's `STRIDE` floats of `Particles.f`; `shape` indexes `SHAPES`, `r`…`a` are 0–1, `life` stands above `max` until its delay is over, and `nth` tells which came first. */
+export const P = { x: 0, y: 1, vx: 2, vy: 3, g: 4, drag: 5, life: 6, max: 7, size: 8, grow: 9, turn: 10, spin: 11, shape: 12, r: 13, gr: 14, b: 15, a: 16, tumble: 17, gold: 18, nth: 19 } as const;
+export const STRIDE = 20;
 
 /** The live particles are `f`'s first `live × STRIDE` floats, in no particular order. */
 export interface Particles {
   live: number;
+  /** How many have been spawned. */
+  thrown: number;
   dropped: number;
   /** How many may be live: the budget, or less where frames ran late (`pace`). */
   cap: number;
@@ -86,7 +88,7 @@ export interface ParticleEmitter {
 }
 
 export function createParticles(budget: number = PARTICLE_BUDGET): Particles {
-  return { live: 0, dropped: 0, cap: budget, f: new Float32Array(budget * STRIDE) };
+  return { live: 0, thrown: 0, dropped: 0, cap: budget, f: new Float32Array(budget * STRIDE) };
 }
 
 export function rgb(col: string): [number, number, number] {
@@ -118,15 +120,27 @@ export function spawn(s: Particles, p: ParticleSpawn): boolean {
   f[o + P.grow] = p.grow ?? 0;
   f[o + P.turn] = p.turn ?? 0;
   f[o + P.spin] = p.spin ?? 0;
-  f[o + P.shape] = SHAPES.indexOf(p.shape ?? "soft");
+  f[o + P.shape] = SHAPES.indexOf(p.shape ?? "dust");
   f[o + P.r] = r;
   f[o + P.gr] = g;
   f[o + P.b] = b;
   f[o + P.a] = p.alpha ?? 1;
   f[o + P.tumble] = p.tumble ?? 0;
   f[o + P.gold] = p.gold ? 1 : 0;
+  f[o + P.nth] = s.thrown++;
   s.live++;
   return true;
+}
+
+/** Of the live particles whose shape is from `first` to `last`, the newest `most` stay: the others are spent, so that none comes back into sight once there is room again. */
+export function keepNewest(s: Particles, first: number, last: number, most: number): void {
+  "worklet";
+  const { f } = s;
+  const of: number[] = [];
+  for (let o = 0; o < s.live * STRIDE; o += STRIDE) if (f[o + P.life] > 0 && f[o + P.shape] >= first && f[o + P.shape] <= last) of.push(o);
+  if (of.length <= most) return;
+  of.sort((a, b) => f[b + P.nth] - f[a + P.nth]);
+  for (const o of of.slice(most)) f[o + P.life] = 0;
 }
 
 export function step(s: Particles, dt: number): void {
@@ -191,7 +205,12 @@ export interface Landed {
 
 /** How long each kind lives, in seconds, from and to. */
 const LIFE = { puff: [0.3, 0.5], thrown: [1.1, 1.8], falling: [1.5, 2.1] } as const;
-const PUFF_ALPHA = 0.34;
+/** How dense a puff is, off a card laid down and off a bomb. */
+const PUFF_ALPHA = [0.18, 0.36] as const;
+/** The dust: how many clouds, each wide enough to lie over the ones beside it. */
+const CLOUDS = { least: 5, more: 5, size: [40, 66], grow: 58, lean: 0.5, strength: [0.6, 1.15] } as const;
+/** The grains that the light catches in the dust: from this force on, and how many clusters more at the full. */
+const GRAINS = { from: 0.2, more: 5, alpha: 0.9, size: [20, 27], grow: 34, lifeSec: [0.45, 0.9] } as const;
 
 /** What a play raises off the cloth, out from under its cards on every side: `dust` is the cloth's own colour, lighter. */
 function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
@@ -199,15 +218,32 @@ function dustSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn
   const R = (a: number, b: number) => a + rng() * (b - a);
   const force = dustOf(l.tier, l.grade.height);
   const out: ParticleSpawn[] = [];
-  const puffs = Math.round(8 + 16 * force);
-  for (let i = 0; i < puffs; i++) {
-    const a = ((i + rng()) / puffs) * TAU;
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    // From where the ray at `a` leaves the cards' box.
-    const from = Math.min(l.w / 2 / Math.max(1e-6, Math.abs(c)), l.h / 2 / Math.max(1e-6, Math.abs(s))) - 5 * k;
-    const v = R(50, 90) * (0.5 + force) * k;
-    out.push({ x: l.x + c * from, y: l.y + s * from, vx: c * v, vy: s * v, drag: 0.9, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(7, 11) * k, grow: 26 * force * k, col: dust, alpha: PUFF_ALPHA, shape: "soft" });
+  const clouds = Math.round(CLOUDS.least + CLOUDS.more * force * force);
+  const grains = Math.round(GRAINS.more * Math.max(0, force - GRAINS.from));
+  const round = 2 * (l.w + l.h);
+  // Evenly along the cards' own edge, each turned to face away from the side it leaves.
+  const leaves = (share: number) => {
+    const at = (share - Math.floor(share)) * round;
+    if (at < l.w) return { x: at - l.w / 2, y: -l.h / 2, turn: -Math.PI / 2 };
+    if (at < l.w + l.h) return { x: l.w / 2, y: at - l.w - l.h / 2, turn: 0 };
+    if (at < 2 * l.w + l.h) return { x: l.w / 2 - (at - l.w - l.h), y: l.h / 2, turn: Math.PI / 2 };
+    return { x: -l.w / 2, y: l.h / 2 - (at - 2 * l.w - l.h), turn: Math.PI };
+  };
+  const first = rng();
+  for (let i = 0; i < clouds + grains; i++) {
+    const cloud = i < clouds;
+    const from = leaves(first + (cloud ? (i + 0.15 + 0.7 * rng()) / clouds : (i - clouds + 0.2 + 0.6 * rng()) / grains));
+    const far = Math.hypot(from.x, from.y);
+    const [c, s] = [from.x / far, from.y / far];
+    if (cloud) {
+      const v = R(55, 95) * (0.3 + 1.3 * force) * k;
+      const under = R(1, 8) * k;
+      const turn = from.turn + R(-CLOUDS.lean, CLOUDS.lean) + (rng() < 0.5 ? Math.PI : 0);
+      out.push({ x: l.x + from.x - under * c, y: l.y + from.y - under * s, vx: c * v, vy: s * v, drag: 0.9, turn, life: R(...LIFE.puff) * (0.8 + 0.5 * force), size: R(...CLOUDS.size) * (0.85 + 0.35 * force) * k, grow: CLOUDS.grow * force * k, col: dust, alpha: (PUFF_ALPHA[0] + (PUFF_ALPHA[1] - PUFF_ALPHA[0]) * force) * R(...CLOUDS.strength), shape: "dust" });
+    } else {
+      const v = R(110, 260) * (0.3 + force) * k;
+      out.push({ x: l.x + from.x, y: l.y + from.y, vx: c * v, vy: s * v, drag: 0.92, turn: from.turn, life: R(...GRAINS.lifeSec), size: R(...GRAINS.size) * k, grow: GRAINS.grow * k, col: dust, alpha: GRAINS.alpha, shape: "grains" });
+    }
   }
   return out;
 }
@@ -233,8 +269,8 @@ function bombSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
 function royalSpawns(l: Landed, suit: (typeof SUITS)[number], k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
   const R = (a: number, b: number) => a + rng() * (b - a);
-  const { least, perCard, sizes, larger, lifeSec } = RoyalFx;
-  const pieces = Math.round(least + perCard * l.cards);
+  const { least, perCard, most, sizes, larger, lifeSec } = RoyalFx;
+  const pieces = Math.min(most, Math.round(least + perCard * l.cards));
   const size = 1 + larger * Math.max(0, l.cards - 5);
   const out: ParticleSpawn[] = [];
   for (let i = 0; i < pieces; i++) {
@@ -244,17 +280,35 @@ function royalSpawns(l: Landed, suit: (typeof SUITS)[number], k: number, rng: Rn
   return out;
 }
 
-/** A Joker's few pieces, red and gold; none for anything lower. */
-function jokerSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
+/** The few small pieces that a Joker knocks loose, red and gold, and three of a kind, of every suit. */
+function looseSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
-  if (l.grade.height < 3 || (l.tier !== "single" && l.tier !== "pair")) return [];
+  const joker = l.grade.height === 3 && (l.tier === "single" || l.tier === "pair");
+  if (!joker && l.tier !== "triple") return [];
   const R = (a: number, b: number) => a + rng() * (b - a);
-  const { pieceCount, sizes, lifeSec } = JokerFx;
+  const { pieceCount, sizes, lifeSec, speed, from } = joker ? JokerFx : TripleFx;
   const out: ParticleSpawn[] = [];
   for (let i = 0; i < pieceCount; i++) {
     const a = ((i + 0.2 + 0.6 * rng()) / pieceCount) * TAU;
-    const v = R(210, 340) * k;
-    out.push({ x: l.x + Math.cos(a) * l.w * 0.4, y: l.y + Math.sin(a) * l.h * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 70 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 9), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, gold: i % 3 === 1, shape: i % 2 === 0 ? "diamonds" : "hearts" });
+    const v = R(speed[0], speed[1]) * k;
+    const shape = joker ? (i % 2 === 0 ? "diamonds" : "hearts") : SUITS[i % SUITS.length];
+    out.push({ x: l.x + Math.cos(a) * l.w * from, y: l.y + Math.sin(a) * l.h * from, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 70 * k, g: 320 * k, drag: 0.945, turn: R(-0.5, 0.5), spin: R(-2.5, 2.5), tumble: R(5, 9), life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, gold: l.grade.height >= 2 && i % 3 === 1, shape });
+  }
+  return out;
+}
+
+/** What a run shakes loose along its edges once its last card is down, from its lowest card to its highest: the longer, the more. */
+function runSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
+  "worklet";
+  if (l.tier !== "straight") return [];
+  const R = (a: number, b: number) => a + rng() * (b - a);
+  const { cardsEach, overSec, sizes, grow, lifeSec, colour } = RunFx;
+  const n = Math.ceil(l.cards / cardsEach);
+  const out: ParticleSpawn[] = [];
+  for (let i = 0; i < n; i++) {
+    const along = (i + 0.5) / n;
+    const up = i % 2 === 0 ? -1 : 1;
+    out.push({ x: l.x + (along - 0.5) * l.w, y: l.y + up * (l.h / 2 - 2 * k), vx: R(20, 80) * k, vy: up * R(70, 170) * k, drag: 0.93, delay: along * overSec, life: R(lifeSec[0], lifeSec[1]), size: R(sizes[0], sizes[1]) * k, grow: grow * k, turn: (up * Math.PI) / 2, col: colour, alpha: 0.9, shape: "grains" });
   }
   return out;
 }
@@ -262,7 +316,7 @@ function jokerSpawns(l: Landed, k: number, rng: Rng): ParticleSpawn[] {
 /** Everything one landing throws, what matters most first: what the cap leaves out is the dust. */
 export function landingSpawns(l: Landed, dust: string, k: number, rng: Rng): ParticleSpawn[] {
   "worklet";
-  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : jokerSpawns(l, k, rng)), ...dustSpawns(l, dust, k, rng)];
+  return [...(isBombTier(l.tier) ? bombSpawns(l, k, rng) : l.grade.suit ? royalSpawns(l, l.grade.suit, k, rng) : looseSpawns(l, k, rng)), ...runSpawns(l, k, rng), ...dustSpawns(l, dust, k, rng)];
 }
 
 /** A won match: suit pieces thrown out from `at` as the frame lands there, and more of them coming down over a room `w` wide. */

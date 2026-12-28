@@ -22,12 +22,12 @@ export interface Cell {
   across: number;
 }
 
-/** The row under the pieces: what takes a colour of its own. */
-export const TINTED = { x: 0, y: SUITS.length * CELL, w: CELL, h: CELL };
+/** The row under the pieces: what takes a colour of its own, `SHAPES` before the suits side by side. */
+export const TINTED = { x: 0, y: SUITS.length * CELL, w: FIRST_SUIT * CELL, h: CELL };
 
 /** Indexed as `SHAPES`. */
 export const CELLS: readonly Cell[] = SHAPES.map((shape, i) => {
-  if (shape === "soft") return { shape, r: 46, x: 0, y: TINTED.y, w: CELL, h: CELL, cx: CELL / 2, cy: CELL / 2, across: 1 };
+  if (i < FIRST_SUIT) return { shape, r: 46, x: i * CELL, y: TINTED.y, w: CELL, h: CELL, cx: CELL / 2, cy: CELL / 2, across: 1 };
   return { shape, r: 42, x: 0, y: (i - FIRST_SUIT) * CELL, w: CELL, h: CELL, cx: CELL / 2, cy: CELL / 2, across: 2 * FACES };
 });
 
@@ -36,6 +36,9 @@ export const SHEET = { width: 2 * FACES * CELL, height: (SUITS.length + 1) * CEL
 /** One live particle's draw: `sprite` rect on the sheet, its RSXform, its tint and alpha 0–1. */
 export const D = { x: 0, y: 1, w: 2, h: 3, scos: 4, ssin: 5, tx: 6, ty: 7, r: 8, g: 9, b: 10, a: 11 } as const;
 export const DRAW_STRIDE = 12;
+
+/** How many views of each stand ready in the app: what the fullest play throws and what is left of the one before it. Over that the oldest go (`keepNewest`). */
+export const POOLS = { dust: 12, grains: 12, pieces: 24 } as const;
 
 /** Writes each live particle's draw into `out`: a suit piece shrinks as it goes. */
 export function layout(s: Particles, out: Float32Array): void {

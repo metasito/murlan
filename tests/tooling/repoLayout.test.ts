@@ -184,7 +184,7 @@ describe("runtime, tooling, tests, docs and agent files stay separated", () => {
   const BUILD_SCRIPTS = [
     "scripts/postinstall.mjs", "scripts/assertNotE2EFast.js", "scripts/moveSourceMaps.mjs",
     "scripts/precompressDist.mjs", "scripts/assemble-server.mjs", "scripts/lib/entry.mjs",
-    "scripts/metro/webExport.js", "scripts/metro/workletsVersionOk.js",
+    "scripts/metro/minify.js", "scripts/metro/webExport.js", "scripts/metro/workletsVersionOk.js",
     "scripts/metro/ionicons.glyphs.json", "scripts/metro/rnwLeftOut.js", "scripts/metro/rnwStillAnimated.js", "scripts/metro/routerHead.js",
   ];
   const SCRIPT_CONTAINERS = ["scripts", "scripts/lib", "scripts/metro"];

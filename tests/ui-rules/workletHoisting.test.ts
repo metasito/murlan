@@ -84,7 +84,7 @@ function scanned(): [rel: string, code: string][] {
 
 test("no worklet closes over a function the React Compiler hoisted out of it", { timeout: 240_000 }, () => {
   assert.ok(
-    scanned().some(([rel]) => rel === "components/table/particleLayer.tsx"),
+    scanned().some(([rel]) => rel === "components/table/useBurst.ts"),
     "the scan no longer reaches the effects layer's worklets",
   );
   const found = scanned().flatMap(([rel, code]) => remoteCalls(code).map((hit) => `${rel} ${hit}`));
