@@ -232,8 +232,10 @@ describe('the app coming back after a while in the background, its socket still 
 });
 
 describe('the phone moving to another network, its socket still calling itself connected', () => {
-  const on = (type: string, isConnected = true) =>
-    act(async () => [...netInfoListeners()].forEach((listener) => listener({ isConnected, type })));
+  const on = (type: string, isConnected = true) => {
+    const state = { isConnected, type };
+    return act(async () => [...netInfoListeners()].forEach((listener) => listener(state)));
+  };
   const probes = () => lastSocket().acks.filter((ack) => ack.event === 'socket:probe');
 
   it('asks the server, and reconnects when the old link carried no answer', async () => {
