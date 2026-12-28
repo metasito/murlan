@@ -44,7 +44,7 @@ import {
 import { handCountOf, vacatedOf, type ViewedGameState } from "@/shared/protocol";
 import type { CardFrom } from "@/components/flightPose";
 import { NO_LANDING, type LandingSignal } from "@/components/table/useFlightClock";
-import { pileScale, seatLines, tableLayout, watchedSeat, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
+import { seatLines, tableLayout, watchedSeat, type Rect, type Seating, type TableLayout, type TableStage } from "@/components/tableLayout";
 import { useTableExchange } from "@/components/table/useTableExchange";
 import { FloatSlot } from "@/components/table/notices/floats";
 import { useTableFloat } from "@/components/table/useTableFloat";
@@ -76,7 +76,8 @@ import { pillSays, ScorePill, standingName, standingsSpoken, usePillNeeds } from
 import { BOARD } from "@/components/table/matchBoardModel";
 import { matchPieces, tableRng, type ParticleEmitter } from "@/components/table/particles";
 import { useRoomMode } from "@/components/roomMode";
-import { LeavingRoom, useArrival, useStanding, useTableRise, useTableSinking, type Leaving } from "@/components/table/arrival";
+import { useLookUp } from "@/components/table/lookUp";
+import { LeavingRoom, useArrival, useStanding, useTableLit, type Leaving } from "@/components/table/arrival";
 import { MatchBoard, MatchRoom, warmMatchBoard, type MatchBoardActions, type MatchRating, type RowFigures, type Seated } from "@/components/table/matchBoard";
 import { RoundPodium, seatOutOf, standsOf, useMakesWay, usePodium, warmPodium, type Stands } from "@/components/table/roundPodium";
 import { PODIUM_FROM } from "@/components/table/roundPodiumModel";
@@ -153,7 +154,7 @@ import { TableLamps } from "@/components/table/tableLamps";
 import { ClothDark, ClothLight, TablePicture } from "@/components/table/tablePicture";
 import { refuses } from "@/components/table/floatModel";
 import { OpponentSeat, usePassedSeats } from "@/components/table/seats";
-import { botDifficultyOf, figuresAt, type AtTable } from "@/components/parts/figureModel";
+import { botDifficultyOf, figureOf, figuresAt, type AtTable } from "@/components/parts/figureModel";
 import { seatView, type SeatTable } from "@/components/table/seatView";
 import { DealFlights, useDeal } from "@/components/table/deal";
 import { useRoundOutcome } from "@/components/table/useRoundOutcome";
@@ -271,6 +272,8 @@ export interface GameTableProps {
    * places and would put a branch in each of them.
    */
   spectating?: boolean;
+  /** Who is spectating, for the portrait that stands in the room they open the table from. */
+  watcher?: string;
   hand?: TableHand;
 
   /** Only ever called with a selection that is a legal play. */
@@ -366,6 +369,7 @@ export function GameTable({
   matchRating,
   viewerSeat,
   spectating = false,
+  watcher,
   hand = "faces",
   onPlay,
   onPass,
@@ -659,21 +663,28 @@ export function GameTable({
   const pillAnchor = pillNeed ? pillOpen({ ...scoreAtRest, rows: pillRows, fit: liveFit }, layout.standings.right, pillNeed) : scoreAtRest;
 
   const arrival = useArrival();
-  const rise = useTableRise(arrival, H);
+  const lit = useTableLit(arrival);
   const standing = useStanding(arrival);
   const comings = useMemo(() => {
     if (!arrival) return null;
     const { clock, seats: places } = arrival;
     return players.map((_, seat) => {
-      const from = places[seat];
-      return from && seat !== viewerSeat ? { clock, order: seat, from } : undefined;
+      const from = spectating ? null : places[seat];
+      const sits = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);
+      return from && sits ? { clock, sits, from } : undefined;
     });
-  }, [arrival, players, viewerSeat]);
+  }, [arrival, opponents, players, spectating]);
+  /** Nobody who sits here was seen in the room that lies down into the table, so all that is on it comes with its light. */
+  const bare = comings !== null && !comings.some(Boolean);
+  // The room stays until it lies down into the next match's table.
+  const [roomUp, setRoomUp] = useState(false);
+  if (matchOnTable && !roomUp) setRoomUp(true);
   const dealFresh = roundUnplayed(gameState);
   const deal = useDeal({
     layout,
     seating,
     fresh: dealFresh,
+    arrives: roomUp,
     reduceMotion,
   });
   // What the table shows, and what Gioca follows; `canPass` and the clock keep the true turn.
@@ -882,17 +893,13 @@ export function GameTable({
   useEffect(() => {
     if (nearlyOver) warmMatchBoard(mode, locale, { width: W, height: H }, boardUnit, density);
   }, [nearlyOver, mode, locale, W, H, boardUnit, density]);
-  // The room stays until the camera is back down on the next match's table.
-  const [roomUp, setRoomUp] = useState(false);
-  if (matchOnTable && !roomUp) setRoomUp(true);
   useAnimatedReaction(
     () => matchEnding.clock.value === ROUND_IDLE,
     (down, was) => {
       if (down && was === false) scheduleOnRN(setRoomUp, false);
     }
   );
-  const clothSinking = useTableSinking(matchEnding.clock, H);
-  const tableSinking = useTableSinking(matchEnding.clock, H);
+  const leaving = useLookUp(matchEnding.clock, matchOnTable);
   const effects = useRef<ParticleEmitter>(null);
   const wonMatch = matchOnTable && matchOutcome === "won";
   const rainPieces = () => {
@@ -1185,15 +1192,19 @@ export function GameTable({
     );
   };
 
+  const nearSide = ({ w }: { w: number }) => ({ x: W / 2, y: H + w, w });
+  const watches = spectating && arrival?.seats[0];
   const leavers = !arrival
     ? NOBODY
+    : spectating
+    ? watches && watcher ? [{ name: watcher, look: figureOf(watcher), from: watches, to: nearSide(watches), sits: "bottom" as const }] : NOBODY
     : players.flatMap((p, seat): Leaving[] => {
         const from = arrival.seats[seat];
         const place = OPPONENT_SIDES.find((side) => opponents[side]?.seat === seat);
         if (!from || (seat !== viewerSeat && !place)) return [];
         const at = place && layout.seats[place];
-        const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : { x: W / 2, y: H + from.w, w: from.w };
-        return [{ name: p.name, look: looks[seat], from, to, order: comings?.[seat]?.order ?? 0 }];
+        const to = at ? { x: at.x + at.w / 2, y: at.y + at.h / 2, w: at.w } : nearSide(from);
+        return [{ name: p.name, look: looks[seat], from, to, sits: place ?? "bottom" }];
       });
 
   // A key or a card that held focus is withdrawn by the move it made; the next thing to act on takes it.
@@ -1207,18 +1218,20 @@ export function GameTable({
     <View testID="game-root" role="main" style={[styles.root, clipOverflow]} onStartShouldSetResponderCapture={closeScoreElsewhere} onStartShouldSetResponder={continueFromBareTable}>
       <Animated.View testID="table-felt" style={[StyleSheet.absoluteFill, { bottom: dockH, right: side }, FELT_Z, edgeGreyStyle]} pointerEvents="none" {...a11yHidden()}>
         <Animated.View style={[StyleSheet.absoluteFill, shakeStyle]}>
-          <TablePicture rim={layout.rim} rise={arrival && !roomUp ? rise : clothSinking}>
+          <TablePicture rim={layout.rim}>
             <TableLamps rim={layout.rim} places={layout.turnLight} lamps={lamps} on={lightOn} />
           </TablePicture>
           <ClothDark dark={show.dark} />
           <ClothLight rim={layout.rim} pile={anchors.pile} landing={landingSignal} show={show} armed={dropArmed} deal={deal} royal={grade?.suit ?? null} />
           <WhoStartsWords at={layout.turnWord.under} room={cloth.w * OPENING_ROOM} scale={furniture} who={linkDown || deal.dealing || noteUp ? null : opening} arriving={arrival ? standing : undefined} />
-          <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
-          {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, arrival && standing]}>
+            <YourTurn at={layout.turnWord[pileOpen ? "open" : "under"]} chosen={pileOpen ? null : uiSelection.shown} refused={pileOpen ? refuses(float) && refused === null : noteUp} scale={furniture} turn={turnCalled} taken={opening !== null || shownExchange !== null} afterMs={top && (isGrandTier(top.combo.type) || playGrade(top.combo).run === 3) ? Motion.landing.word.end : 0} clock={countdown} timed={turn.clock.active} touched={touchedTurn} />
+            {keys.gioca && turn.clock.active && (shownTurnIsMine || exchange.open) && <LastSeconds clock={countdown} at={layout.turnWord[pileOpen ? "open" : "under"]} scale={furniture} />}
+          </Animated.View>
         </Animated.View>
       </Animated.View>
 
-      {arrival && <LeavingRoom arrival={arrival} height={H} portraits={leavers} />}
+      {arrival && <LeavingRoom arrival={arrival} rim={layout.rim} portraits={leavers} />}
 
       <Animated.View testID="game-layer" style={[styles.game, { bottom: dockH, right: side }, clipOverflow, TABLE_Z]}>
         <TableAnnouncer news={tableNews} strings={tableA11yStrings} veiled={tableWithdrawn} />
@@ -1274,11 +1287,11 @@ export function GameTable({
               away={matchOnTable}
             />
             )}
-            {roomUp && <MatchRoom mode={mode} height={H} ending={matchEnding.clock} />}
+            {roomUp && <MatchRoom mode={mode} rim={layout.rim} ending={matchEnding.clock} />}
           </Animated.View>
         )}
 
-        {matchOnTable && matchBoard && pillStandings && matchScore && (
+        {matchOnTable && !leaving && matchBoard && pillStandings && matchScore && (
           <Animated.View {...behindVeil} exiting={reduceMotion ? undefined : FadeOut.duration(Motion.duration.tap)} testID="match-board-layer" pointerEvents="box-none" style={styles.matchLayer}>
             <A11yVeil veil={behindVeil}>
               <MatchBoard
@@ -1432,13 +1445,12 @@ export function GameTable({
             TABLE_Z,
             layout.tableBox,
             greyStyle,
-            { transformOrigin: `${W / 2 - layout.tableBox.left}px ${H / 2 - layout.tableBox.top}px` },
-            tableSinking,
+            bare && lit,
           ]}
         >
           <A11yVeil veil={behindVeil}>
           <Animated.View testID="table-content" style={[sharedTableStyles.tableContent, shakeStyle]}>
-            <HeldCardArt scale={scale * pileScale(1)} />
+            <HeldCardArt />
             <View testID="table-top-section" style={[sharedTableStyles.topSection, layout.placed.topBand]}>
               <View style={[sharedTableStyles.seat, layout.placed.seatTop]}>{opponentSeat("top")}</View>
             </View>
@@ -1510,6 +1522,7 @@ export function GameTable({
                     scale={scale}
                     clock={deal.clock}
                     startMs={deal.startMs}
+                    after={arrival?.clock}
                     endMs={deal.endMs}
                     onStarted={dealCue}
                     onLanded={deal.onLanded}
@@ -1652,6 +1665,12 @@ export function GameTable({
 
         <A11yVeil veil={behindSheetOnly}>{overlays?.(behindSheetOnly, layout, stage, tray, podiumNow ? standsOf(podiumNow) : undefined)}</A11yVeil>
 
+        {leaving && !matchOnTable && (
+          <View {...a11yHidden()} style={styles.lookingUp}>
+            <MatchRoom mode={mode} rim={layout.rim} ending={matchEnding.clock} />
+          </View>
+        )}
+
         <RotateOverlay up={portrait} />
       </Animated.View>
       {dock && dockH > 0 && (
@@ -1689,6 +1708,8 @@ const styles = StyleSheet.create({
   pileSaid: { position: "absolute", zIndex: Layer.moment },
   pillLayer: { position: "absolute", left: 0, top: 0, right: 0, bottom: 0, zIndex: Layer.moment },
   greyScrim: { ...StyleSheet.absoluteFill, zIndex: Layer.greyScrim, backgroundColor: Colors.shadow },
+  /** Over all that lies on the table or stands at its edge, which it covers as it comes down. */
+  lookingUp: { ...StyleSheet.absoluteFill, zIndex: Layer.sheet },
   matchLayer: { ...StyleSheet.absoluteFill, zIndex: Layer.matchBoard },
   handSlot: { position: "absolute", justifyContent: HAND_ZONE_ALIGN },
   handButton: { position: "absolute" },

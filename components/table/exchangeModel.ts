@@ -10,6 +10,7 @@ import { restPoint, type LegPoints, type LegStage } from "../../lib/timeline/exc
 import type { ViewedGameState } from "../../shared/protocol.ts";
 import { CARD_W, FIELD_SCALE } from "../cardFaceModel.ts";
 import type { CardFrom } from "../flightPose.ts";
+import { FRAME_TALL } from "../parts/frameModel.ts";
 import { seatDirection, viewerOwnsSeat } from "../seatLayout.ts";
 import { ownSlotFrom, type Rect, type Seating, type TableLayout } from "../tableLayout.ts";
 import { CLOTH_SLAB, EXCHANGE_SLAB } from "./clothSlabModel.ts";
@@ -189,7 +190,6 @@ export function tradersAt({ exchangeSlab: { pass }, furniture: u }: Pick<TableLa
   return { left: { x: pass.x + CLOTH_SLAB.side * u, ...one }, right: { x: pass.x + pass.w - (CLOTH_SLAB.side + figure) * u, ...one } };
 }
 
-const FRAME_TALL = 1.4;
 /** Between a card that has just left a figure, or is about to reach it, and that figure; and how large the card is there. */
 const BESIDE = { air: 4, scale: 0.35 };
 

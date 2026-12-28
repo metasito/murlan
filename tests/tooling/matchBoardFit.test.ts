@@ -13,6 +13,7 @@ import { tableFontSize, tableScale } from "../../components/cardFaceModel.ts";
 import { keyScale } from "../../components/seatLayout.ts";
 import { OPEN_W, PILL_HEADER, pillUnit } from "../../components/table/scorePillModel.ts";
 import { tableLayout } from "../../components/tableLayout.ts";
+import { FRAME_TALL } from "../../components/parts/frameModel.ts";
 import { BOARD, matchBoardPlace, winnerFrame } from "../../components/table/matchBoardModel.ts";
 import { roomCloth } from "../../components/parts/roomCloth.ts";
 import { IconSize } from "../../lib/tokens.ts";
@@ -101,7 +102,7 @@ function wrapped(text: string, slot: number, u: number): number {
 /** The winner's column, lost with a rating: the longest of the notes a rated board can end on. */
 function ratedColumn(locale: Locale, u: number): number {
   const t = says(locale);
-  const { frameTall, plate, note: set } = BOARD;
+  const { plate, note: set } = BOARD;
   const small = tableFontSize(set.text, u) * set.lead;
   const lines = (note: string) => wrapped(note, (BOARD.column - 2 * BOARD.plate.padX) * u, u) * small;
   const tallest = Math.max(
@@ -109,7 +110,7 @@ function ratedColumn(locale: Locale, u: number): number {
     lines(t("matchBoard.notRanked")),
     lines(translate(locale, "matchBoard.provisional_other", { count: 12 })),
   );
-  return (winnerFrame(1, true, true) * frameTall + BOARD.name.over + BOARD.name.h + winnerFrame(1, true, true) * BOARD.medal.w * BOARD.medal.hangs + plate.below + 2 * plate.padY) * u + tallest;
+  return (winnerFrame(1, true, true) * FRAME_TALL + BOARD.name.over + BOARD.name.h + winnerFrame(1, true, true) * BOARD.medal.w * BOARD.medal.hangs + plate.below + 2 * plate.padY) * u + tallest;
 }
 
 for (const locale of SUPPORTED_LOCALES) {
@@ -158,13 +159,13 @@ test("the winners' frames stand inside their column and the board, however many 
   const tall = matchBoardPlace({ x: 0, y: 0, w: 844, h: 390 }, KEY, 1, roomCloth({ width: 844, height: 390 }));
   for (const n of [1, 2, 3, 4]) {
     const w = winnerFrame(n, false, false);
-    const over = winnerFrame(n, false, true) * (BOARD.frameTall + BOARD.medal.w * BOARD.medal.hangs) + BOARD.name.over + BOARD.name.h;
+    const over = winnerFrame(n, false, true) * (FRAME_TALL + BOARD.medal.w * BOARD.medal.hangs) + BOARD.name.over + BOARD.name.h;
     assert.ok(over * tall.unit <= tall.box.h, `a frame over its name, ${over}`);
     assert.ok(n * w + (n - 1) * BOARD.framesApart <= BOARD.column + BOARD.apart.least, `${n} frames of ${w}`);
-    assert.ok(w * BOARD.frameTall * tall.unit <= tall.box.h, `a frame of ${w}`);
+    assert.ok(w * FRAME_TALL * tall.unit <= tall.box.h, `a frame of ${w}`);
   }
   assert.ok(winnerFrame(1, false, true, true) + BOARD.framesApart + BOARD.beside.own <= BOARD.column, "the viewer stands out of the column beside the winner");
-  assert.ok(winnerFrame(1, false, false) * BOARD.frameTall * tall.unit >= 280, "the winner stands small in the room");
+  assert.ok(winnerFrame(1, false, false) * FRAME_TALL * tall.unit >= 280, "the winner stands small in the room");
 });
 
 test("the winner's frame stands clear of the menu key, and the board inside the window, at every size a window lies down in", () => {

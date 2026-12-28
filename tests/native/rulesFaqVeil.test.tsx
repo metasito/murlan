@@ -40,9 +40,8 @@ describe('the ways to play cards', () => {
     await fireEvent.press(screen.getByLabelText(locale['rules.viewCombos']));
     type Node = ReturnType<typeof screen.getByRole>;
     const pictures = (node: Node): number => (/Image/.test(node.type) ? 1 : 0) + node.children.reduce((sum, child) => sum + (typeof child === 'string' ? 0 : pictures(child)), 0);
-    // A card's stock is one, and its face's picture another.
     const onKey = (type: CombinationType) => pictures(screen.getByRole('radio', { name: comboName(type, (key) => locale[key]) }));
-    expect((['bomb', 'royal_straight', 'pair'] as const).map(onKey)).toEqual([4 + 4, 5 + 3, 2]);
+    expect((['bomb', 'royal_straight', 'pair'] as const).map(onKey)).toEqual([4, 5, 2]);
     await view.unmount();
   });
 });

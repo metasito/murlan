@@ -219,6 +219,11 @@ export function useA11yHint(hint: string | undefined): {
   };
 }
 
+/** A page's name for a reader alone, where a sighted player has it from the page itself. */
+export function A11yHeading({ children }: { children: string }) {
+  return <Text accessibilityRole="header" style={styles.srOnly}>{children}</Text>;
+}
+
 /** What a keyboard can land on, as react-native-web renders this app. */
 const FOCUSABLE = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
 /** A react-native-web `Modal`, which brings a focus trap of its own. */

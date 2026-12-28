@@ -28,21 +28,26 @@ const ART = { ...RIM_ART, ...TABLE_ART, suitY: 136, suitW: 185, suitH: 199, suit
 /** How wide the rim is of a table whose picture reaches `h` down from it. */
 export const rimWideFor = (h: number) => (h / (ART.h - ART.rimY)) * ART.rimW;
 
-/** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
-export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect; /** While it comes up from under a room. */ rise?: object; /** Shown whatever the player chose. */ cloth?: TableFeltId; children?: ReactNode }) {
+/** The picture of the table whose rim is `rim`, and where in the window it lies. */
+export function useTablePicture(rim: Rect, shown?: TableFeltId) {
   const chosen = useCloth();
   const id = shown ?? chosen;
   const unit = rim.w / ART.rimW;
-  const corner = ART.corner * unit;
-  const { room, cloth } = TablePlain[id];
   const copies = TABLE_COPIES[id];
   const fit = clothCopyFor(rim, useOrientedWindow(), useDensity());
-  const { of, picture: drawn } = useBrought<{ of: ClothCopy; picture: () => number }>({ of: fit, picture: copies[fit] }, { of: "whole", picture: copies.whole });
-  const picture = drawn();
+  const { of, picture } = useBrought<{ of: ClothCopy; picture: () => number }>({ of: fit, picture: copies[fit] }, { of: "whole", picture: copies.whole });
   const piece = CLOTH_COPIES[of];
+  return { id, unit, source: picture(), at: { left: rim.x + (piece.x - ART.rimX) * unit, top: rim.y + (piece.y - ART.rimY) * unit, width: piece.w * unit, height: piece.h * unit } };
+}
+
+/** The table under the game: its room and cloth in plain colour, and over them the picture once it has loaded. */
+export function TablePicture({ rim, cloth: shown, children }: { rim: Rect; /** Shown whatever the player chose. */ cloth?: TableFeltId; children?: ReactNode }) {
+  const { id, unit, source: picture, at } = useTablePicture(rim, shown);
+  const corner = ART.corner * unit;
+  const { room, cloth } = TablePlain[id];
   const { asked, onError } = usePicture(picture);
   return (
-    <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: room }, rise]}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: room }]}>
       <View testID="table-cloth" style={[styles.at, { ...boxStyle(rim), borderTopLeftRadius: corner, borderTopRightRadius: corner, backgroundColor: cloth }]} />
       <Image
         key={asked}
@@ -51,11 +56,11 @@ export function TablePicture({ rim, rise, cloth: shown, children }: { rim: Rect;
         onError={onError}
         resizeMode="stretch"
         fadeDuration={0}
-        style={[styles.at, { left: rim.x + (piece.x - ART.rimX) * unit, top: rim.y + (piece.y - ART.rimY) * unit, width: piece.w * unit, height: piece.h * unit }]}
+        style={[styles.at, at]}
         {...a11yHidden()}
       />
       {children}
-    </Animated.View>
+    </View>
   );
 }
 

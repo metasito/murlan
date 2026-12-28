@@ -11,6 +11,7 @@ import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/
 import { NEUTRAL_ROOM } from "@/components/roomMode";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { event } from "@/lib/device/feedback";
+import { SCREENS } from "@/lib/device/orientation";
 import { e2e } from "@/lib/e2eConfig";
 import { leaveScreen, leavesScreenWith } from "@/lib/goHome";
 import { useOwnedValue } from "@/lib/motion";
@@ -86,16 +87,41 @@ function run(flights: readonly Flight[], heading: 1 | -1, done: () => void): voi
   );
 }
 
-const WEB = Platform.OS === "web";
+/** Longer than a page takes to be made: one that has not come by then was never opened. */
+const NEVER_CAME = 3000;
 
 /**
- * The web's navigator hides at once what a screen lies over, unless that screen is see-through. A phone's keeps both
- * for as long as its own fade between them takes, and is told nothing.
+ * Opens a page with `push`, the camera on its way already: making a page takes longer than a frame, and what is pressed
+ * has to answer in the next one. The page flies on from wherever that has got to.
+ */
+export function flyPast(push: () => void): void {
+  const place = front();
+  const flight = place?.flight;
+  if (flight && place.inFront()) {
+    rest(flight, 0);
+    flight.to.set("page");
+    event([{ kind: "camera", ms: PAGE_MS.in }]);
+    run([flight], 1, () => {});
+    setTimeout(() => {
+      if (front() === place && place.inFront()) rest(flight, 0);
+    }, NEVER_CAME);
+  }
+  push();
+}
+
+const WEB = Platform.OS === "web";
+
+const OVER = { presentation: "transparentModal", contentStyle: { backgroundColor: "transparent" } } as const;
+const ALONE = { presentation: "card", contentStyle: SCREENS.contentStyle } as const;
+
+/**
+ * The web's navigator hides at once what a screen lies over, unless that screen is see-through, down to the night
+ * every screen stands on. A phone's keeps both for as long as its own fade between them takes, and is told nothing.
  */
 function showUnder(navigation: Navigation | undefined, shown: boolean): void {
   if (!WEB) return;
   for (let at = navigation; at; at = at.getParent()) {
-    at.setOptions({ presentation: shown ? "transparentModal" : "card" });
+    at.setOptions(shown ? OVER : ALONE);
     // The first screen of a group lies over whatever the group does.
     if (at.getState().index > 0) return;
   }

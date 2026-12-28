@@ -41,7 +41,6 @@ const ON_BRIGHT = '#0C0C10';
 const IVORY = '#F6F2EC';
 const INK = '#12131B';
 /** The chosen one of several: gold is kept for what to do now. */
-const CHOSEN = '#F8F4EA';
 const SURFACE = '#1D1F2C';
 const SUCCESS = '#4CAF50';
 // White words clear body contrast on this; on the menu's own red (`Menu.mark`) they do not.
@@ -97,7 +96,6 @@ const Palette = {
   danger:       DANGER,                       // fills, borders, icons, text at the large-text bar; white on it reads as body text
   dangerDim:    '#FF9089',                    // the same alarm below that bar
   dangerScrim:  withAlpha(DANGER, 0.92),      // the lobby's error banner
-  redMuted:     withAlpha(DANGER, 0.15),      // the error box's wash, bordered by dangerDim
   // The lantern mockup's #turn.ok and #turn.bad: the turn pill carrying the connection, and `offline*`
   // also a refusal's float.
   onlineInk:    '#D4ECCE',
@@ -113,13 +111,11 @@ const Palette = {
   emberLabel:   '#FFD2B8',
   emberCount:   '#FFB08A',
 
-  // Printed-stock face: warm white in the light, cooling toward the edge.
-  cardPaper:    '#FDFAF4',
-  cardPaperMid: '#FAF7F0',
-  cardPaperEdge:'#EAE6DC',
-  // Engraved line work on the face — neutral, so it never fights the suit colour.
+  // A card's paper, at its top and at its foot.
+  cardPaper:    '#FBFBF9',
+  cardPaperEdge:'#F1F1EE',
+  // The black Joker's ink.
   cardInk:      '#26323C',
-  cardEdge:     'rgba(90,78,52,0.45)',
   // The paper ramp's own shade seen edge-on: a card's lip, and the who-starts tile's.
   cardLip:      '#D6D0BC',
 
@@ -154,7 +150,6 @@ const Palette = {
   podiumBronze: '#CD7F32',
 };
 
-const PANEL_LIT = '#1C1E2B';
 
 export const Colors = {
   ...Palette,
@@ -164,10 +159,7 @@ export const Colors = {
   actionLit:    '#FFF0AE',
   actionSide:   BRIGHT_SIDE,
   actionInk:    ON_BRIGHT,
-  iconInk:      INK, // two icons drawn a shade off the ink beside them, on the action and on a mark
 
-  // What is chosen or switched on.
-  chosen:       CHOSEN,
   scrubKnob:    BRIGHT_LIT, // the replay's
 
   // Anything else that is pressed.
@@ -185,16 +177,10 @@ export const Colors = {
   mark:         BRIGHT,
 
   fill:         light(0.05),
-  fillStrong:   light(0.1),
   edgeSoft:     light(0.13),
   edge:         light(0.18),
 
   dangerInk:    Palette.white,
-  dangerFill:   Palette.redMuted,
-
-  panelLit:     PANEL_LIT,
-  panel:        INK,
-  panelFoot:    '#0D0E15',
   backdropFoot: '#070B24',
 
 };
@@ -215,7 +201,7 @@ export const TableLook = {
   medal: { right: ['#2FB39F', '#0C5C52'], top: ['#F2BE55', '#A8701A'], left: ['#EDE6D8', '#A79C88'], rim: '#15161D', edge: '#6D7184' },
   shade: 'rgba(0,2,20,0.35)',
   /** What lies over a figure that is out of the trick, and how much of it. */
-  out: { tint: '#24262C', of: 0.34, waits: 0.14 },
+  out: { tint: '#24262C', of: 0.34, waits: 0.22 },
   /** Over the hand while there is nothing to do with it. */
   unlit: 'rgba(0,0,0,0.08)',
   /** What the turn's light is made of, over the cloth's own (scripts/bake-table-light.mjs). */
@@ -258,12 +244,8 @@ export const Highlight = {
   clear: 'rgba(255,255,255,0.12)',
 } as const;
 
-// Card face, lit from the top-left corner. Order is the gradient order.
-export const CardFaceGradient = [
-  Colors.cardPaper,
-  Colors.cardPaperMid,
-  Colors.cardPaperEdge,
-] as const;
+/** The paper of a face, top to foot. */
+export const CardFaceGradient = [Colors.cardPaper, Colors.cardPaperEdge] as const;
 
 // The won round's top card: the card-glow mockup's `.card.hi`.
 export const RoundMoment = {
@@ -324,12 +306,11 @@ export const LastCard = {
 // 2026-11-03 (#1966) overrides the lantern mockup's: cards lie skin to skin, so a card on a card casts
 // only `contact`, and on the felt `cast` falls a third of the mockup's (`fall`, `cast.blur`).
 export const CardShadow = {
-  cast: { blur: 3.5, alpha: 0.5 },
+  cast: { blur: 3, alpha: 0.48 },
   contact: { y: 0.5, blur: 1 },
-  alpha: { face: 0.3, back: 0.35, fan: 0.35 },
+  alpha: { face: 0.35, back: 0.35, fan: 0.35 },
   fall: { drop: 1 },
-  lifted: { y: 4, blur: 8, alpha: 0.3 },
-  held: { x: -3, y: 1, blur: 7, alpha: 0.34 },
+  lifted: { y: 5, blur: 12, alpha: 0.24 },
 } as const;
 
 // Design gate G1 (#1259 plan 4), tests/e2e/fixtures/card-glow: under a selected hand card and the going-out catch.
@@ -517,6 +498,14 @@ export const RoomGround = {
   passAndPlay: ['#0E8872', '#05483D'],
 } as const;
 
+/** The half of a page's one card that is written on, from its light to its foot. */
+export const CardInside = {
+  online:      ['#17329F', '#081249'],
+  friends:     ['#8A0F40', '#3A0219'],
+  offline:     ['#8A1D05', '#360500'],
+  passAndPlay: ['#0A5F50', '#032B25'],
+} as const;
+
 /**
  * Which band a view paints in.
  *
@@ -617,12 +606,8 @@ export const Tracking = {
 export const Type = {
   title:      { fontFamily: Font.display,      fontSize: FontSize.xxl,  color: Colors.text },
   heading:    { fontFamily: Font.display,      fontSize: FontSize.xl,   color: Colors.text },
-  subheading: { fontFamily: Font.name,       fontSize: FontSize.md,   color: Colors.textSecondary },
   body:       { fontFamily: Font.text,       fontSize: FontSize.sm,   color: Colors.textSecondary },
   bodyStrong: { fontFamily: Font.textStrong, fontSize: FontSize.sm,   color: Colors.text },
-  label:      { fontFamily: Font.name,       fontSize: FontSize.sm,   color: Colors.textSecondary },
-  /** A felt key and a match-board button. The table sets the size and `Tracking.caps` against its scale. */
-  key:        { fontFamily: Font.title,      textTransform: 'uppercase' },
 } as const satisfies Record<string, TextStyle>;
 
 

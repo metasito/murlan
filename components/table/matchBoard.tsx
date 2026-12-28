@@ -2,18 +2,20 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Gradient } from "@/components/parts/Gradient";
-import Animated, { useAnimatedReaction, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedReaction, useAnimatedStyle, useDerivedValue, type SharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import type { HomeMode } from "@/components/homeMenuModel";
 import { Figure, FIGURE_OVER_MEDAL } from "@/components/parts/Figure";
 import type { Figure as FigureOf } from "@/components/parts/figureModel";
 import { KeyFace, KEY_TRAVEL, SIDE as KEY_SIDE } from "@/components/parts/GoldButton";
+import { FRAME_TALL } from "@/components/parts/frameModel";
 import { FIGURE_AT, Portrait, portraitPictures } from "@/components/parts/Portrait";
 import { useSink } from "@/components/parts/press";
-import { insidePictures, Room } from "@/components/parts/Room";
-import { roomPose } from "@/components/table/arrivalModel";
+import { insidePictures } from "@/components/parts/Room";
+import { Wall } from "@/components/table/wall";
 import { Slab } from "@/components/parts/Slab";
 import { TableText } from "./TableText";
+import type { Rect } from "@/components/tableLayout";
 import { TeamRing } from "@/components/TeamMark";
 import { MedalFace, medalPicture } from "./medal";
 import { Colors, Enamel, Font, IconSize, Layer, LastCard, TableLook, TEAM_RING, TOUCH_TARGET_MIN, type Team } from "@/lib/theme";
@@ -119,16 +121,13 @@ export function warmMatchBoard(mode: HomeMode, locale: Locale, window: { width: 
   fetchPictures([...insidePictures(mode, window, density), ...portraitPictures(BOARD.frame[0] * unit, density), WON[locale].art(), medalPicture(1, SEATS_MAX)]);
 }
 
-/** The room of the way being played, coming down over the table as the camera looks up from it. */
-export function MatchRoom({ mode, height, ending }: { mode: HomeMode; height: number; ending: SharedValue<number> }) {
-  const coming = useAnimatedStyle(() => {
-    const { y, scale } = roomPose(1 - matchRoom(ending.value), height);
-    return { transform: [{ translateY: y }, ...evenly(scale)] };
-  });
+/** The table standing up into the wall of the room it was set in. */
+export function MatchRoom({ mode, rim, ending }: { mode: HomeMode; rim: Rect; ending: SharedValue<number> }) {
+  const gone = useDerivedValue(() => 1 - matchRoom(ending.value));
   return (
-    <Animated.View testID="match-room" pointerEvents="none" style={[styles.room, coming]}>
-      <Room mode={mode} />
-    </Animated.View>
+    <View testID="match-room" pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Wall mode={mode} rim={rim} gone={gone} />
+    </View>
   );
 }
 
@@ -179,7 +178,7 @@ function hopPose(k: number, w: number) {
   const arc = (from: number, to: number) => (k <= from || k >= to ? 0 : Math.sin((Math.PI * (k - from)) / (to - from)));
   const tall = 1 - HOP.squash * (arc(0, crouch) + arc(down, 1)) + HOP.stretch * arc(crouch, down);
   const { scale, y } = FIGURE_AT;
-  const foot = ((1 - tall) * scale * BOARD.frameTall) / 2;
+  const foot = ((1 - tall) * scale * FRAME_TALL) / 2;
   return {
     transform: [
       { translateY: (y + foot - HOP.high * arc(crouch, down)) * w },
@@ -196,7 +195,7 @@ const GLINT = { w: 0.6, h: 2.2, lean: 24, from: -0.6, to: 1.3, strength: 1 };
 
 /** A glint once across the metal of the winner's frame as they hop. */
 function Glint({ w, ending }: { w: number; ending: SharedValue<number> }) {
-  const tall = w * BOARD.frameTall;
+  const tall = w * FRAME_TALL;
   const metal = w * METAL;
   const across = useAnimatedStyle(() => {
     const k = matchCheer(ending.value);
@@ -252,7 +251,7 @@ function MatchMedal({ w, ending }: { w: number; ending: SharedValue<number> }) {
     return { opacity, transform: [...evenly(scale)] };
   });
   return (
-    <Animated.View style={[styles.medal, { left: (w - size) / 2, top: w * BOARD.frameTall - size * (1 - BOARD.medal.hangs) }, pressed]}>
+    <Animated.View style={[styles.medal, { left: (w - size) / 2, top: w * FRAME_TALL - size * (1 - BOARD.medal.hangs) }, pressed]}>
       <MedalFace testID="match-medal" place={1} seats={SEATS_MAX} size={size} />
     </Animated.View>
   );

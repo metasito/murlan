@@ -19,6 +19,8 @@ export interface PlayGrade {
 
 const LONG = 7;
 const GREAT = 10;
+/** The shortest run, and the shortest that sounds the grander of the two landings: a step of the ear's own, past the eye's `GREAT`. */
+export const RUN_HEARD = { from: 5, grand: 12 } as const;
 
 export const runGrade = (cards: number): RunGrade => (cards >= GREAT ? 3 : cards >= LONG ? 2 : 1);
 

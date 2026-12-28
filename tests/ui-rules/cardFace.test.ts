@@ -124,10 +124,9 @@ describe("a face's suit marks are one path", () => {
     const { w, h } = SIZES[1];
     for (const suit of SUITS) {
       for (const [rank, centre] of [...PIP_RANKS.map((r) => [r, Number(r)] as const), ["A", 0] as const, ["J", 0] as const]) {
-        const d = suitMarksPath(suit, faceMarks(rank, w, h, false));
+        const d = suitMarksPath(suit, faceMarks(rank, w, h));
         assert.equal(subpaths(d), (centre + 1) * subpaths(SUIT_GLYPHS[suit]), `${rank} of ${suit}`);
       }
-      assert.equal(faceMarks("10", w, h, true).length, 2);
     }
   });
 

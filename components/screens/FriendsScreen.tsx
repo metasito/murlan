@@ -3,11 +3,12 @@ import { AppState, StyleSheet, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AppModal } from "@/components/AppModal";
+import { useCardPlace } from "@/components/AskCard";
 import { DialogCard, DialogRow, dialogBackdrop } from "@/components/DialogCard";
 import { PagedRow } from "@/components/PagedRow";
 import { FRAME_TALL } from "@/components/parts/Frame";
 import { FIGURE_APART, FigurePlace, figureTall, figureWidth, lineOf, FrameKey, FriendFigure, HAT } from "@/components/FriendFigure";
-import { AddPlace, FriendSearch } from "@/components/FriendSearch";
+import { AddPlace, FriendCard, FriendSearch } from "@/components/FriendSearch";
 import { IconButton } from "@/components/IconButton";
 import { MenuLayout } from "@/components/MenuLayout";
 import { ModalBanner } from "@/components/ModalBanner";
@@ -21,7 +22,8 @@ import { FreePlace, SunkPlace } from "@/components/rooms/SunkPlace";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorBlock, LoadingBlock } from "@/components/StateBlock";
 import { useTextRoom } from "@/components/textRoom";
-import { useNotification } from "@/context/NotificationContext";
+import { useAuth } from "@/context/AuthContext";
+import { useNotification, type NotificationData } from "@/context/NotificationContext";
 import { useOnlineConnection, useOnlineRoom, useServerError } from "@/context/onlineGameHooks";
 import { useInvites, usePresence } from "@/context/SocketContext";
 import { A11yStatus } from "@/lib/a11y";
@@ -93,7 +95,7 @@ export function FriendsScreen() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchDone, setSearchDone] = useState(false);
   const [searchNonce, setSearchNonce] = useState(0);
-  const { showNotification, notifyError } = useNotification();
+  const { showNotification, withdrawNotification, notifyError } = useNotification();
 
   useEffect(() => {
     if (joinError) {
@@ -154,12 +156,16 @@ export function FriendsScreen() {
 
   // A decline is held for the length of its toast: the row is hidden from the
   // list by id, so Undo only lifts the hold and a refetch cannot bring it back.
-  const held = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  // The toast goes with the hold, or it would offer an undo that no longer is.
+  const held = useRef<{ id: string; timer: ReturnType<typeof setTimeout>; toast: NotificationData } | null>(null);
   const releaseHold = useCallback(() => {
-    if (held.current) clearTimeout(held.current.timer);
+    if (held.current) {
+      clearTimeout(held.current.timer);
+      withdrawNotification(held.current.toast);
+    }
     held.current = null;
     setHeldId(null);
-  }, []);
+  }, [withdrawNotification]);
   const commitDecline = useCallback(() => {
     const h = held.current;
     if (!h) return;
@@ -177,9 +183,7 @@ export function FriendsScreen() {
   function handleDecline(r: { id: string }) {
     if (held.current?.id === r.id) return;
     commitDecline();
-    held.current = { id: r.id, timer: setTimeout(commitDecline, Reading.notice) };
-    setHeldId(r.id);
-    showNotification({
+    const toast: NotificationData = {
       type: "game_info",
       title: t("friends.declinedTitle"),
       message: t("friends.declinedUndo"),
@@ -187,7 +191,10 @@ export function FriendsScreen() {
       onPress: () => {
         if (held.current?.id === r.id) releaseHold();
       },
-    });
+    };
+    held.current = { id: r.id, timer: setTimeout(commitDecline, Reading.notice), toast };
+    setHeldId(r.id);
+    showNotification(toast);
   }
 
   function handleAccept(id: string) {
@@ -315,6 +322,8 @@ export function FriendsScreen() {
     setStep(first);
   }
   const page = usePage();
+  const { user } = useAuth();
+  const card = useCardPlace({ rows: 2, headed: true });
   const blockedW = Math.max(TOUCH_TARGET_MIN, Math.min(W.least, figureWidth(useOrientedWindow().height - BLOCKED_BESIDE, false)));
   const text = useTextRoom();
   const offline = useDeviceOffline();
@@ -333,7 +342,7 @@ export function FriendsScreen() {
   const online = others.filter((friend) => onlineIds.has(friend.id));
   const { row, rows, w, between, places, abreast } = figureSize(page, text, count + 1, lineH);
   const nobody = !loading && count === 0;
-  const field = adding || (nobody && failed.length === 0);
+  const alone = nobody && failed.length === 0;
 
   const error = failed.length > 0 && !loading && (
     <ErrorBlock
@@ -402,21 +411,22 @@ export function FriendsScreen() {
   );
 
   const blockedKey = blocked.length > 0 && <IconButton name="ellipsis-horizontal-outline" label={t("friends.sectionBlocked")} onPress={() => setShowBlocked(true)} />;
+  const refused = searchDone ? (searchError ?? undefined) : undefined;
+  const typed = (query: string) => {
+    clearSearch();
+    setSearchQuery(query);
+  };
   const search = (
     <FriendSearch
       w={w}
       query={searchQuery}
-      onQuery={(query) => {
-        clearSearch();
-        setSearchQuery(query);
-      }}
+      onQuery={typed}
       field={searchField}
-      refused={searchDone ? (searchError ?? undefined) : undefined}
-      nobody={nobody}
+      refused={refused}
       busy={searchLoading}
       focus={adding}
       onSearch={handleSearchUsername}
-      onClose={count > 0 ? () => openField(false) : undefined}
+      onClose={() => openField(false)}
       found={searchResult && (
         <FriendFigure name={searchResult.username} w={w} open={{ label: t("playerMenu.openA11yLabel", { username: searchResult.username }), testID: "player-menu", onPress: () => show(searchResult, "menu") }}>
           <FrameKey
@@ -433,19 +443,31 @@ export function FriendsScreen() {
   const joining = acceptedInvite !== null && <Note of="waiting" lines={1}>{t("onlineLobby.joiningInvite")}</Note>;
 
   return (
-    <MenuLayout room="friends" open scrollable={!row || field} onNear={() => setDrawn((n) => (n < count + 1 ? n + DRAWN : n))} header={<ScreenHeader title={t("friends.title")} right={joining || blockedKey} />}>
+    <MenuLayout room="friends" open card={alone ? card : undefined} scrollable={!row || adding} onNear={() => setDrawn((n) => (n < count + 1 ? n + DRAWN : n))} header={<ScreenHeader title={t("friends.title")} right={joining || blockedKey} />}>
       <A11yStatus
         nonce={searchNonce}
-        label={!searchDone ? "" : searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : (searchError ?? "")}
+        label={!searchDone || (alone && !searchResult) ? "" : searchResult ? t("friends.foundA11yLabel", { username: searchResult.username }) : (searchError ?? "")}
       />
-      <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && error}</View>
+      {!alone && <View style={[styles.line, { minHeight: lineH }]}>{count > 0 && error}</View>}
       {loading && count === 0 ? (
         <LoadingBlock label={t("common.loading")}>
           <View style={styles.places}>{Array.from({ length: PLACES }, (_, seat) => <SunkPlace key={seat} w={w} />)}</View>
         </LoadingBlock>
       ) : nobody && error ? (
         <View style={styles.middle}>{error}</View>
-      ) : field ? (
+      ) : alone ? (
+        <FriendCard
+          place={card}
+          self={user?.username}
+          query={searchQuery}
+          onQuery={typed}
+          field={searchField}
+          refused={refused}
+          busy={searchLoading}
+          onSearch={handleSearchUsername}
+          found={searchResult && { username: searchResult.username, adding: addLoading, onAdd: handleSendRequestToFound, onMore: () => show(searchResult, "menu") }}
+        />
+      ) : adding ? (
         <View style={styles.middle}>{search}</View>
       ) : row ? (
         <View style={styles.middle}>

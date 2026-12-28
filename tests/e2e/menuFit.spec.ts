@@ -138,7 +138,7 @@ interface Control {
  *   was added for: `MenuButton` defaults `fullWidth`, so two of them laid out
  *   directly in a `flexDirection: "row"` total 200% and the second leaves the
  *   screen sideways, at a perfectly ordinary height.
- * - `MenuCard` is `overflow: hidden`, so a box can report an in-window
+ * - `MenuLayout`'s slab is `overflow: hidden`, so a box can report an in-window
  *   rectangle while its own painted tail is clipped away. `getBoundingClientRect`
  *   has no opinion about that; the ancestor's does.
  *   `menuHeight.spec.ts` names this hole as the one it avoids, and reopening
@@ -184,7 +184,7 @@ async function survey(page: Page): Promise<Control[]> {
      * A scroller with room left below `el`, which is the only way in.
      *
      * A hidden ancestor is *not* disqualifying on its own — every control on
-     * these screens sits inside a `MenuCard`, and a card below the fold rides
+     * these screens sits inside `MenuLayout`'s slab, and one below the fold rides
      * up with the rest of the content. What disqualifies a control is the clip
      * having actually eaten it, which `clippedBy` answers and the caller checks
      * before asking this.
@@ -222,7 +222,7 @@ async function survey(page: Page): Promise<Control[]> {
       const shownW = Math.min(box.right, window.innerWidth) - Math.max(box.left, 0);
       const onScreen = shownH >= raw.height / 2 && shownW >= raw.width / 2;
       // Whether a real clip has eaten it, as opposed to the window merely not
-      // having reached it yet. A control a `MenuCard` has cut away is gone
+      // having reached it yet. A control the slab has cut away is gone
       // wherever the page is scrolled to; one that is simply further down is
       // not.
       const eaten = box.bottom - box.top < raw.height / 2 || box.right - box.left < raw.width / 2;

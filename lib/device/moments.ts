@@ -1,7 +1,7 @@
 import type { Bus } from "./audioShared";
 import type { PulseStrength, TapHaptic } from "./hapticsEngine";
 import type { SoundId } from "./soundAssets";
-import type { PlayGrade } from "../playGrade";
+import { RUN_HEARD, type PlayGrade } from "../playGrade.ts";
 
 type Outcome = "won" | "lost" | "neutral" | "draw";
 type Plain = "trickStart" | "select" | "deselect" | "reject" | "give" | "exchange" | "turn" | "reconnected" | "seatFill" | "roomFull" | "opening" | "invited";
@@ -148,14 +148,12 @@ function climb({ cards, bomb, stepMs }: Landing): { steps?: readonly Step[] } {
   return { steps: Array.from({ length: n }, (_, i) => ({ sound: "climb", beforeMs: (n - i) * stepMs, rate: climbRate(n - 1 - i) })) };
 }
 
-const RUN_FROM = 5;
-const RUN_LONG_FROM = 12;
 const RUN_GAIN_SHORTEST = 0.8;
 
 /** A straight's landing, grander the longer it is. */
 function runCue(cards: number): Pick<Cue, "sound" | "gain"> {
-  if (cards >= RUN_LONG_FROM) return { sound: "runLong" };
-  return { sound: "run", gain: RUN_GAIN_SHORTEST + ((1 - RUN_GAIN_SHORTEST) * (cards - RUN_FROM)) / (RUN_LONG_FROM - 1 - RUN_FROM) };
+  if (cards >= RUN_HEARD.grand) return { sound: "runLong" };
+  return { sound: "run", gain: RUN_GAIN_SHORTEST + ((1 - RUN_GAIN_SHORTEST) * (cards - RUN_HEARD.from)) / (RUN_HEARD.grand - 1 - RUN_HEARD.from) };
 }
 
 /** A landing that closes the match pulses nothing of its own: `matchOver`'s lead tap is on its contact. */

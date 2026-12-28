@@ -6,8 +6,9 @@ import { returnPathFor } from "@/lib/authRedirect";
 import { OnlineGameProvider } from "@/context/OnlineGameContext";
 import { useResumeOnline, useSessionReplaced } from "@/context/SocketContext";
 import { useOnlineRouting } from "@/context/useOnlineRouting";
+import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { leavesGroupWith } from "@/lib/goHome";
-import { SCREENS, zoomedScreen } from "@/lib/device/orientation";
+import { SCREENS, STILL_SCREENS, zoomedScreen } from "@/lib/device/orientation";
 import { routeErrorBoundary } from "@/components/RouteErrorBoundary";
 import { RoomWait } from "@/components/RoomWait";
 import { comesFromRoom } from "@/components/rooms/flightPlan";
@@ -39,6 +40,7 @@ function FollowTable() {
 
 export default function OnlineLayout() {
   const { user, loading } = useAuth();
+  const reduceMotion = usePrefersReducedMotion();
   const here = returnPathFor(useSegments(), useGlobalSearchParams());
 
   if (loading) return <RoomWait />;
@@ -48,11 +50,11 @@ export default function OnlineLayout() {
   return (
     <OnlineGameProvider userId={user.id}>
       <FollowTable />
-      <Stack screenOptions={SCREENS} screenLayout={zoomedScreen}>
+      <Stack screenOptions={reduceMotion ? STILL_SCREENS : SCREENS} screenLayout={zoomedScreen}>
         {/* An invite opened from any screen brings the one lobby forward, never a second. */}
         <Stack.Screen name="index" dangerouslySingular />
         <Stack.Screen name="room" />
-        <Stack.Screen name="game" options={() => ({ animation: comesFromRoom() ? "none" : "fade" })} />
+        <Stack.Screen name="game" options={() => (comesFromRoom() ? { animation: "none" } : {})} />
         <Stack.Screen name="friends" />
         <Stack.Screen name="replay" />
         <Stack.Screen name="leaderboard" />

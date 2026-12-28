@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { boxStyle } from "@/components/boxStyle";
 import { tableFontSize } from "@/components/cardFaceModel";
+import { FRAME_TALL } from "@/components/parts/frameModel";
 import { Portrait } from "@/components/parts/Portrait";
 import { Slab } from "@/components/parts/Slab";
 import { Leaves, useLanding } from "@/components/sheetMotion";
@@ -43,7 +44,7 @@ function Trader({ who, place, seats, scale: u, named = false }: { who: Seated; p
   return (
     <View testID="exchange-trader">
       <Portrait name={who.name} look={who.look} difficulty={who.difficulty} w={px.figure * u} />
-      <View style={[styles.medal, { right: -size / 4, top: (px.figure * 1.4 * u) - size }]}>
+      <View style={[styles.medal, { right: -size / 4, top: px.figure * FRAME_TALL * u - size }]}>
         <MedalFace testID="exchange-medal" place={place} seats={seats} size={size} />
       </View>
       {named && (

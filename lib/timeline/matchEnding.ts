@@ -4,7 +4,7 @@
 // Free of runtime `@/` imports, so `node --test` can load it — docs/agents/checks.md,
 // "Node's TypeScript loader".
 import { MatchEnding as P } from "../tokens.ts";
-import { clamp01, eased } from "./easing.ts";
+import { clamp01 } from "./easing.ts";
 import { easeOut, type CountSteps } from "./roundEnding.ts";
 
 export const MATCH_STEPS: CountSteps = P;
@@ -34,14 +34,14 @@ const settling = (k: number): number => {
   return k <= 0 ? 0 : 1 + (P.over + 1) * Math.pow(k - 1, 3) + P.over * Math.pow(k - 1, 2);
 };
 
-/** How far the camera has looked up from the table (0) into the room (1). */
+/** The share of the way from the table (0) up into its room (1) that is gone. */
 export function matchRoom(e: number): number {
   "worklet";
-  return eased(clamp01((e - P.room) / P.roomFor), "inOutSoft");
+  return clamp01((e - P.room) / P.roomFor);
 }
 
-/** The camera back down to the table for the next match: the room's part of the clock, run backwards in `ms`. */
-export const MATCH_BACK = { from: P.room + P.roomFor, to: P.room, ms: 360 } as const;
+/** Back down to the table for the next match, or up from one that is left: the room's part of the clock, in `ms`. */
+export const MATCH_BACK = { from: P.room + P.roomFor, to: P.room, ms: 480 } as const;
 
 /** The winner's frame from above the window (0) to its place (1), a little past it on the way. */
 export function matchFrame(e: number): number {

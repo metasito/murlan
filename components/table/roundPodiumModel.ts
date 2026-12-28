@@ -1,6 +1,7 @@
 // Where the players stand on the table when a round ends, and how they come there and leave again.
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
+import { FRAME_TALL } from "../parts/frameModel.ts";
 import type { Rect, TableLayout } from "../tableLayout.ts";
 import { clamp01, eased } from "../../lib/timeline/easing.ts";
 import { ROUND_STEPS } from "../../lib/timeline/roundEnding.ts";
@@ -13,8 +14,7 @@ export const PODIUM = {
   lead: 1.3,
   apart: 20,
   teamsApart: 44,
-  /** Shares of the frame's width: the frame's height, what of the hat stands over it, and the medal with what of it hangs under the frame. */
-  tall: 1.4,
+  /** Shares of the frame's width: what of the hat stands over it, and the medal with what of it hangs under the frame. */
   /** How much higher the winner stands, on a plate that much taller at its top and at its foot. */
   raise: 6,
   hat: 0.03,
@@ -60,7 +60,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const lead = P.frame * P.lead;
   const plateH = 2 * P.plate.padY + P.plate.name + P.plate.points;
   const under = lead * P.medal * P.hangs + P.plate.over;
-  const tall = lead * (P.hat + P.tall) + 2 * P.raise + under + plateH;
+  const tall = lead * (P.hat + FRAME_TALL) + 2 * P.raise + under + plateH;
   const from = { x: cloth.x + P.edge.x * furniture, y: cloth.y + P.edge.y * furniture };
   const floor = Math.min(cloth.y + cloth.h, window.height - frame.surplus - frame.bottomPad);
   const room = { w: cloth.w - 2 * P.edge.x * furniture, h: floor - P.edge.y * furniture - from.y };
@@ -74,7 +74,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
   const unit = Math.max(above, Math.min(room.w / wide, (2 * beside) / (wide + P.plate.wide), high(room.h)));
   const free = unit === above ? Math.min(room.h, over) : room.h;
   const top = from.y + Math.max(0, (free - tall * unit) / 2);
-  const foot = top + (lead * (P.hat + P.tall) + P.raise) * unit;
+  const foot = top + (lead * (P.hat + FRAME_TALL) + P.raise) * unit;
   const plateY = foot + under * unit;
   let x = from.x + (room.w - wide * unit) / 2;
   const plates: Rect[] = [];
@@ -84,7 +84,7 @@ export function podiumPlace(layout: Pick<TableLayout, "window" | "frame" | "furn
       const w = widthOf(g, i) * unit;
       const m = w * P.medal;
       const at = foot - (g === 0 ? P.raise * unit : 0);
-      const one = { frame: { x, y: at - w * P.tall, w, h: w * P.tall }, medal: { x: x + (w - m) / 2, y: at - m * (1 - P.hangs), w: m, h: m } };
+      const one = { frame: { x, y: at - w * FRAME_TALL, w, h: w * FRAME_TALL }, medal: { x: x + (w - m) / 2, y: at - m * (1 - P.hangs), w: m, h: m } };
       x += w + P.apart * unit;
       return one;
     });

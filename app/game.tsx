@@ -19,6 +19,7 @@ import { GameTable } from "@/components/GameTable";
 import { returnFocusToHand } from "@/components/table/useTableKeys";
 import { useRooms } from "@/components/rooms/roomsSlot";
 import { riseInto } from "@/components/rooms/flightPlan";
+import { fromTable } from "@/components/table/leftTable";
 import { RoomModeProvider } from "@/components/roomMode";
 import { e2e } from "@/lib/e2eConfig";
 import { uiFeedback } from "@/lib/device/feedback";
@@ -76,10 +77,12 @@ export default function GameScreen() {
 
   const mode = gameState.players.some((p) => p.type === "bot") ? "offline" : "passAndPlay";
   const goHome = () => {
-    going.current = true;
-    resetGame();
-    riseInto(mode);
-    router.replace("/");
+    fromTable(() => {
+      going.current = true;
+      resetGame();
+      riseInto(mode);
+      router.replace("/");
+    });
   };
 
   return (

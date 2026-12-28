@@ -13,7 +13,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { CardView, useWarmStock } from "@/components/CardView";
+import { CardView } from "@/components/CardView";
 import { CardGlow, Colors, RoundMoment, motionMs, Shadow, Layer } from "@/lib/theme";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOwnedValue } from "@/lib/motion";
@@ -146,8 +146,8 @@ function pressAt(sinceMs: number): number {
 }
 
 /** The shadow a card throws while it is off the cloth, in shares of its height at the top of a plain throw. */
-const CAST = { x: 0.05, y: 0.16, grow: 0.06, opacity: 0.4 };
-const CAST_BLUR = 12;
+const CAST = { x: 0.05, y: 0.16, grow: 0.06, opacity: 0.28 };
+const CAST_BLUR = 16;
 const CAST_COLOR = "rgba(0,0,0,0.8)";
 
 // ─── PlayGroup ────────────────────────────────────────────────────────────────
@@ -435,7 +435,6 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const { trick, flights, signal, roomW, scale = 1, hidden = false, lit = false } = props;
   const reduceMotion = usePrefersReducedMotion();
   // A single card is drawn the largest.
-  useWarmStock(scale * pileScale(1));
   const opaque = useSharedValue(1);
   const shown = props.opacity ?? opaque;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
@@ -528,7 +527,6 @@ export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
 
 // ─── usePileFlight ────────────────────────────────────────────────────────────
 
-/** The `nth` trick to have reached its winner, and their seat. */
 export interface PileFlightInput {
   layout: TableLayout;
   seating: Seating;
@@ -566,7 +564,6 @@ export interface PileFlightInput {
 /**
  * The flying card, the pile under it and the trick on its way to its winner, derived
  * straight from the game state so a card can never be shown twice or dropped.
- * CLAUDE.md marks this load-bearing.
  *
  * `ending.landedAt` is the landing of the play that ended the round, or when `roundOver` was first
  * seen if nothing flew for it; `ending` is null while the round runs or that play flies.

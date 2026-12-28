@@ -245,7 +245,7 @@ describe('app/verify-email', () => {
     await view.unmount();
   });
 
-  it('lying down says a refused code in the place of its own words, so that no key under it moves', async () => {
+  it('lying down says a refused code in its own field, once, and what the page is for stays', async () => {
     await setWindow({ width: 844, height: 390, fontScale: 1 });
     me = { body: { id: 'u1', username: 'signedin', tutorialSeenAt: null, email: 'signedin@example.test', emailVerified: false } };
     serverAnswers({ status: 400, body: { code: 'VERIFICATION_CODE_INVALID', params: {} } });
@@ -256,9 +256,8 @@ describe('app/verify-email', () => {
     await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: locale['verifyEmail.submit'] }));
     });
-    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
-    expect(screen.queryByText(locale['verifyEmail.body'])).toBeNull();
-    expect(screen.queryByTestId('field-error')).toBeNull();
+    await waitFor(() => expect(screen.getAllByRole('alert')).toEqual([screen.getByTestId('field-error')]));
+    expect(screen.getByText(locale['verifyEmail.body'])).toBeTruthy();
     expect(screen.getByTestId('field-refused')).toBeTruthy();
     await view.unmount();
   });

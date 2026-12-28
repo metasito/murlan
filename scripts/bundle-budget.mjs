@@ -85,6 +85,24 @@ export function canvasKitCheck(dir) {
     : { ok: true, message: "No bundle file carries CanvasKit." };
 }
 
+/** Syntax Safari before 16.4 refuses, and the whole file with it: a lookbehind, and a class's static block. */
+const NEWER_THAN_SAFARI_15 = /\(\?<[=!]|\bstatic\s*\{/;
+
+/** Every JS file parses on Safari 15, the dependencies' code too: `murlan/old-safari-parses` reads only our own. */
+export function oldSafariCheck(dir) {
+  const refused = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".js"))
+    .flatMap((f) => {
+      const code = fs.readFileSync(path.join(dir, f), "utf8");
+      const at = code.search(NEWER_THAN_SAFARI_15);
+      return at < 0 ? [] : [`${f}: …${code.slice(Math.max(0, at - 40), at + 40)}…`];
+    });
+  return refused.length
+    ? { ok: false, message: `Safari 15 cannot parse, so draws nothing:\n  ${refused.join("\n  ")}` }
+    : { ok: true, message: "Every bundle file parses on Safari 15." };
+}
+
 const kb = (bytes) => `${(bytes / 1024).toFixed(1)} KB`;
 
 /** The verdict and the numbers behind it — enough to act on without re-running. */
@@ -142,5 +160,7 @@ if (isInvokedDirectly(process.argv[1], import.meta.url)) {
   console.log(canvasKit.message);
   const languages = catalogCheck(BUNDLE_DIR, first);
   console.log(languages.message);
-  if (verdicts.some((v) => v.over) || !canvasKit.ok || !languages.ok) process.exit(1);
+  const oldSafari = oldSafariCheck(BUNDLE_DIR);
+  console.log(oldSafari.message);
+  if (verdicts.some((v) => v.over) || !canvasKit.ok || !languages.ok || !oldSafari.ok) process.exit(1);
 }

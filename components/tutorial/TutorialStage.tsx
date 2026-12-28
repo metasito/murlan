@@ -26,7 +26,7 @@ import { useMoreBelow } from "@/components/useMoreBelow";
 import { TutorialCard } from "@/components/TutorialCard";
 import { LEFT, LessonPile, type Felt } from "@/components/tutorial/LessonPile";
 import { stageLayout, type Held, type StageLayout } from "@/components/tutorial/stageLayout";
-import { pileScale, type Rect } from "@/components/tableLayout";
+import { type Rect } from "@/components/tableLayout";
 import { A11yStatus, a11yHidden, a11yToolbar } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { useOrientedWindow } from "@/lib/device/orientation";
@@ -245,7 +245,7 @@ export function TutorialStage({
       ) : (
         <RoomBackdrop />
       )}
-      <HeldCardArt scale={felt.scale * pileScale(1)} />
+      <HeldCardArt />
       <View style={[styles.at, { left: head.x, top: head.y, width: head.w }]}>{header}</View>
       <View pointerEvents="none" style={[styles.at, boxStyle(seat.at)]}>
         <OpponentSeat place={SIDE} at={seat.at} nameLine={seat.nameLine} markLine={seat.markLine} player={DEA} look={DEA_LOOK} isActive={false} cardCount={held} passed={passed} taken={taken} landing={landing} seat={LEFT} scale={k} />

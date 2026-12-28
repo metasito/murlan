@@ -1,16 +1,16 @@
-// Bakes the card backs and the face's plastic stock into assets/images/cards/.
+// Bakes the cards' backs and faces into assets/images/cards/.
 //
 //   node scripts/bake-card-art.mjs [outDir]
 //
 // CanvasKit's wasm raster and WebP encoder are the same bytes on
 // every OS, which tests/tooling/cardArt.test.ts relies on; a browser canvas is not.
-import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-import { CardBacks, CardFaceGradient, TableLook } from "../lib/tokens.ts";
-import { BAKED, CARD_BACK_H, CARD_BACK_W, CARD_H, CARD_W } from "../components/cardFaceModel.ts";
+import { CardBacks, CardFaceGradient, Colors } from "../lib/tokens.ts";
+import { BAKED, CARD_BACK_H, CARD_BACK_W, pictureRect } from "../components/cardFaceModel.ts";
+import { CK, cellOf, FACE_H, FACE_W, marksOf, RANKS, SHEET, SUITS } from "./art/cards/lacquer.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.resolve(process.argv[2] ?? path.join(repoRoot, "assets", "images", "cards"));
@@ -18,24 +18,10 @@ const outDir = path.resolve(process.argv[2] ?? path.join(repoRoot, "assets", "im
 // @1x covers a card drawn at up to twice the table's base scale.
 const BASE_SCALE = BAKED.table;
 const DENSITIES = [["", 1], ["@2x", 2], ["@3x", 3]];
-const QUALITY = 90;
-const GRAIN = 4;
-
-const skiaRequire = createRequire(createRequire(import.meta.url).resolve("@shopify/react-native-skia/package.json"));
-const CanvasKitInit = skiaRequire("canvaskit-wasm/bin/full/canvaskit.js");
-const CK = await CanvasKitInit({ locateFile: (f) => skiaRequire.resolve(`canvaskit-wasm/bin/full/${f}`) });
+const QUALITY = 78;
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const color = ([r, g, b], a = 1) => CK.Color(r, g, b, a);
-
-function mulberry32(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 function paint(style, rgba, width = 0) {
   const p = new CK.Paint();
@@ -48,9 +34,9 @@ function paint(style, rgba, width = 0) {
 
 const UNPREMUL = (w, h) => ({ width: w, height: h, colorType: CK.ColorType.RGBA_8888, alphaType: CK.AlphaType.Unpremul, colorSpace: CK.ColorSpace.SRGB });
 
-function encode(w, h, px) {
+function encode(w, h, px, quality = QUALITY) {
   const image = CK.MakeImage(UNPREMUL(w, h), px, w * 4);
-  const bytes = image.encodeToBytes(CK.ImageFormat.WEBP, QUALITY);
+  const bytes = image.encodeToBytes(CK.ImageFormat.WEBP, quality);
   image.delete();
   return bytes;
 }
@@ -65,30 +51,16 @@ function snapshot(w, h, draw) {
   return snap;
 }
 
-function pixels(w, h, draw, grain) {
-  const snap = snapshot(w, h, draw);
-  const px = snap.readPixels(0, 0, UNPREMUL(w, h));
-  snap.delete();
-  const next = mulberry32(3);
-  for (let i = 0; grain && i < px.length; i += 4) {
-    if (!px[i + 3]) continue;
-    const v = (next() - 0.5) * grain;
-    for (let c = 0; c < 3; c++) px[i + c] = Math.max(0, Math.min(255, Math.round(px[i + c] + v)));
-  }
-  return px;
-}
-
-function render(w, h, draw, grain) {
-  if (grain) return encode(w, h, pixels(w, h, draw, grain));
+function render(w, h, draw) {
   const snap = snapshot(w, h, draw);
   const bytes = snap.encodeToBytes(CK.ImageFormat.WEBP, QUALITY);
   snap.delete();
   return bytes;
 }
 
-const hatPicture = (file) => CK.MakeImageFromEncoded(readFileSync(path.join(repoRoot, "scripts", "art", file)));
-const HAT = hatPicture("back_hat.webp");
-const LARGE_HAT = hatPicture("back_hat_large.webp");
+const drawing = (...at) => CK.MakeImageFromEncoded(readFileSync(path.join(repoRoot, "scripts", "art", ...at)));
+const HAT = drawing("back_hat.webp");
+const LARGE_HAT = drawing("back_hat_large.webp");
 
 /** A back's colour as the lamp over the table shows it: its own hue, clearer and stronger, so it stands off a cloth of its own colour. */
 const LIT = { saturation: 1.95, lightness: 1.7 };
@@ -102,7 +74,7 @@ function litColor(hex) {
   return [r, g, b].map((v) => Math.round(255 * (lightness + ((v - mid) / (chroma / 2)) * spread)));
 }
 
-/** In shares of the back's width: the ivory edge round the field, the line inside it, the corners of both, and the hat. */
+/** In shares of the back's width: the white edge round the field, the line inside it, the corners of both, and the hat. */
 const BACK = { edge: 0.041, corner: 0.049, line: 0.103, lineW: 0.011, hat: 0.675, light: 0.42 };
 
 const roundedIn = (inset, ww, hh) => CK.RRectXY(CK.XYWHRect(inset * ww, inset * ww, ww - 2 * inset * ww, hh - 2 * inset * ww), BACK.corner * ww, BACK.corner * ww);
@@ -110,7 +82,7 @@ const line = (canvas, ink, ww, hh) => canvas.drawRRect(roundedIn(BACK.line, ww, 
 
 function drawBack(spec, hat = HAT) {
   return (canvas, ww, hh) => {
-    canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), paint("fill", color(rgb(TableLook.ivory))));
+    canvas.drawRect(CK.XYWHRect(0, 0, ww, hh), paint("fill", color(rgb(Colors.cardPaperEdge))));
     const field = new CK.Paint();
     field.setAntiAlias(true);
     field.setShader(CK.Shader.MakeRadialGradient([ww / 2, hh * BACK.light], ww * 0.8, spec.field.map((c) => color(litColor(c))), [0, 1], CK.TileMode.Clamp));
@@ -122,56 +94,82 @@ function drawBack(spec, hat = HAT) {
   };
 }
 
-// ─── The viewer's own cards, their thickness in the picture ───────────────────
+// ─── Faces ────────────────────────────────────────────────────────────────────
+//
+// White paper with its marks in raised lacquer: `lacquer.py` renders how much light every mark keeps and what it mirrors,
+// and here each takes its place and its suit's colour. The figure of a court, an ace or a joker lies over it untouched.
 
-const PAPER_SIDE = "#A39B90";
+const LACQUER = drawing("cards", "lacquer.webp");
+/** The body and the shine, one over the other on that sheet. */
+const [BODY, SHINE] = [0, SHEET.down * SHEET.cell];
+const FACE_QUALITY = 47;
+/** How much of what the lacquer mirrors is seen. */
+const GLOSS = 0.5;
+const LINEAR = Float64Array.from({ length: 256 }, (_, v) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+const encoded = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055));
 
-/** The viewer's own stock, in shares of its width: the side it shows, the lit rim round its face and its corner. */
-const HELD_STOCK = { side: 0.009, rim: 0.014, corner: 0.09 };
-/** How much of the light a card has lost on its way out to the end of a full hand. A baked step each: a filter per card is a layer per card on a phone. */
-const HELD_LOST = { stock_held: 0, stock_held_out: 0.015, stock_held_end: 0.03 };
-const drawHeldStock = (lost) => (canvas, w, h) => {
-  const [side, rim, corner] = [HELD_STOCK.side * w, HELD_STOCK.rim * w, HELD_STOCK.corner * w];
-  const sheet = (inset, right, round) => CK.RRectXY(CK.XYWHRect(inset, inset, w - right - inset, 2 * h), round, round);
-  canvas.drawRRect(sheet(0, 0, corner), paint("fill", color(rgb(PAPER_SIDE))));
-  canvas.drawRRect(sheet(0, side, corner), paint("fill", color(rgb("#FFFFFF"))));
-  canvas.save();
-  canvas.clipRRect(sheet(rim, side, corner - rim), CK.ClipOp.Intersect, true);
-  drawStock(canvas, w, h);
-  canvas.restore();
-  if (lost > 0) canvas.drawRRect(sheet(0, 0, corner), paint("fill", color([0, 0, 0], lost)));
-};
-
-function drawStock(canvas, w, h) {
-  const p = new CK.Paint();
-  p.setShader(CK.Shader.MakeLinearGradient(
-    [0.1 * w, 0], [0.9 * w, h], CardFaceGradient.map((c) => color(rgb(c))), [0, 0.55, 1], CK.TileMode.Clamp,
-  ));
-  canvas.drawRect(CK.XYWHRect(0, 0, w, h), p);
+function drawFace(marks, ink, figure) {
+  const [w, h] = [BAKED.face, Math.round((BAKED.face * FACE_H) / FACE_W)];
+  const k = w / FACE_W;
+  const read = (ground, draw) => {
+    const snap = snapshot(w, h, (canvas) => {
+      canvas.clear(ground);
+      canvas.scale(k, k);
+      draw(canvas);
+    });
+    const px = snap.readPixels(0, 0, UNPREMUL(w, h));
+    snap.delete();
+    return px;
+  };
+  const cells = (from, blend) => (canvas) => {
+    const p = new CK.Paint();
+    p.setBlendMode(blend);
+    for (const mark of marks) {
+      const { x, y, h: tall } = cellOf(mark.cell);
+      const src = CK.XYWHRect((x - SHEET.cell / 2) * SHEET.px, (from + y - tall / 2) * SHEET.px, SHEET.cell * SHEET.px, tall * SHEET.px);
+      canvas.drawImageRectOptions(LACQUER, src, CK.XYWHRect(mark.x - SHEET.cell / 2, mark.y - tall / 2, SHEET.cell, tall), CK.FilterMode.Linear, CK.MipmapMode.Linear, p);
+    }
+  };
+  const body = read(CK.WHITE, cells(BODY, CK.BlendMode.Multiply));
+  const shine = read(CK.BLACK, cells(SHINE, CK.BlendMode.Lighten));
+  const lacquer = read(CK.BLACK, (canvas) => {
+    for (const mark of marks) canvas.drawPath(CK.Path.MakeFromSVGString(mark.d), paint("fill", CK.WHITE));
+  });
+  const [head, foot, tone] = [...CardFaceGradient, ink].map((c) => rgb(c).map((v) => LINEAR[v]));
+  const px = new Uint8Array(w * h * 4).fill(255);
+  for (let i = 0; i < px.length; i += 4) {
+    const on = lacquer[i] / 255;
+    const down = Math.floor(i / 4 / w) / (h - 1);
+    for (let c = 0; c < 3; c++) px[i + c] = encoded(((head[c] + (foot[c] - head[c]) * down) * (1 - on) + tone[c] * on) * LINEAR[body[i]] + GLOSS * on * LINEAR[shine[i]]);
+  }
+  if (!figure) return encode(w, h, px, FACE_QUALITY);
+  const face = CK.MakeImage(UNPREMUL(w, h), px, w * 4);
+  const { left, top, width, height } = pictureRect(w, h);
+  const snap = snapshot(w, h, (canvas) => {
+    canvas.drawImage(face, 0, 0);
+    canvas.drawImageRectOptions(figure, CK.XYWHRect(0, 0, figure.width(), figure.height()), CK.XYWHRect(left, top, width, height), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
+  });
+  const bytes = snap.encodeToBytes(CK.ImageFormat.WEBP, FACE_QUALITY);
+  snap.delete();
+  return bytes;
 }
 
-/** A hand's card runs on past the screen's edge (`HandRow.tail`), by about this much of its face. */
-const HELD_LENGTH = 1.2;
-
-const drawn = (draw, grain) => (w, h) => render(w, h, draw, grain);
-
-const jobs = [
-  ...Object.entries(CardBacks).map(([id, spec]) => [`back_${id}`, CARD_BACK_W(BASE_SCALE), CARD_BACK_H(BASE_SCALE), drawn(drawBack(spec), 0)]),
-  ["stock", CARD_W(BASE_SCALE), CARD_H(BASE_SCALE), drawn(drawStock, GRAIN)],
-  ...Object.entries(HELD_LOST).map(([name, lost]) => [name, CARD_W(BASE_SCALE), CARD_H(BASE_SCALE) * HELD_LENGTH, drawn(drawHeldStock(lost), GRAIN)]),
+/** A suit's colours: the deck's own, and the four-colour deck's where it has another. */
+const INKS = { spades: { "": Colors.spade }, hearts: { "": Colors.heart }, diamonds: { "": Colors.diamond, _blue: Colors.diamondBlue }, clubs: { "": Colors.club, _green: Colors.clubGreen } };
+const COURT = { J: "jack", Q: "queen", K: "king", A: "ace" };
+const faces = [
+  ...SUITS.flatMap((suit) =>
+    RANKS.flatMap((rank) => Object.entries(INKS[suit]).map(([deck, ink]) => ({ name: `${COURT[rank] ?? rank}_of_${suit}${deck}`, marks: marksOf(rank, suit), ink, figure: rank in COURT })))
+  ),
+  { name: "joker_colored", marks: marksOf("joker_colored"), ink: Colors.heart, figure: true },
+  { name: "joker_bw", marks: marksOf("joker_bw"), ink: Colors.cardInk, figure: true },
 ];
 
-mkdirSync(outDir, { recursive: true });
-for (const [name, w, h, produce] of jobs) {
-  for (const [suffix, density] of DENSITIES) {
-    writeFileSync(path.join(outDir, `${name}${suffix}.webp`), produce(w * density, h * density));
-  }
+const save = (name, bytes) => writeFileSync(path.join(outDir, `${name}.webp`), bytes);
+for (const folder of ["faces", "large"]) mkdirSync(path.join(outDir, folder), { recursive: true });
+for (const { name, marks, ink, figure } of faces) save(`faces/${name}`, drawFace(marks, ink, figure ? drawing("cards", "figures", `${name}.webp`) : null));
+for (const [id, spec] of Object.entries(CardBacks)) {
+  for (const [suffix, density] of DENSITIES) save(`back_${id}${suffix}`, render(CARD_BACK_W(BASE_SCALE * density), CARD_BACK_H(BASE_SCALE * density), drawBack(spec)));
+  /** The same for a back drawn past the table's own size, in a single density. */
+  save(`large/back_${id}`, render(CARD_BACK_W(BAKED.largeBack), CARD_BACK_H(BAKED.largeBack), drawBack(spec, LARGE_HAT)));
 }
-
-/** The same for a card drawn past the table's own size, each in a single density. */
-mkdirSync(path.join(outDir, "large"), { recursive: true });
-const large = (name, w, h, draw, grain) => writeFileSync(path.join(outDir, "large", `${name}.webp`), render(w, h, draw, grain));
-for (const [id, spec] of Object.entries(CardBacks)) large(`back_${id}`, CARD_BACK_W(BAKED.largeBack), CARD_BACK_H(BAKED.largeBack), drawBack(spec, LARGE_HAT), 0);
-const [stockW, stockH] = [CARD_W(BAKED.largeStock), CARD_H(BAKED.largeStock)];
-large("stock", stockW, stockH, drawStock, GRAIN);
-for (const [name, lost] of Object.entries(HELD_LOST)) large(name, stockW, stockH * HELD_LENGTH, drawHeldStock(lost), GRAIN);

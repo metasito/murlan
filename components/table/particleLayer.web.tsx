@@ -76,12 +76,14 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
   const reduced = usePrefersReducedMotion();
   const gentle = useReduceFlashes();
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  /** The canvas's pixels a point: kept from where it is sized, since asking the page for its width lays it out in the middle of a frame. */
+  const drawnAt = useRef(1);
   const density = Math.min(MAX_DENSITY, PixelRatio.get());
   const [frame] = useState(() => (info: FrameInfo): boolean => {
     stepBurst(scene, info.timeSincePreviousFrame ?? 0);
     const cv = canvas.current;
     const c = cv?.getContext?.("2d");
-    if (cv && c && paint.current.sheet) paintScene(c, cv, scene, paint.current, cv.width / cv.clientWidth);
+    if (cv && c && paint.current.sheet) paintScene(c, cv, scene, paint.current, drawnAt.current);
     return !burstIdle(scene);
   });
   const wake = useDuring(frame, false);
@@ -99,6 +101,7 @@ export function ParticleLayer({ ref, room, scale, rim, dust, landing, falling }:
     if (!cv) return;
     cv.width = Math.round(room.width * density);
     cv.height = Math.round(room.height * density);
+    drawnAt.current = cv.width / room.width;
   }, [room.width, room.height, density]);
   useLandingReaction(landing, (l) => {
     "worklet";

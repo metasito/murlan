@@ -3,6 +3,7 @@
 //
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { TOUCH_TARGET_MIN } from "../lib/tokens.ts";
+import { FRAME_TALL } from "./parts/frameModel.ts";
 import { sides, type Insets } from "./rooms/stageChrome.ts";
 import { clamp01, mix, smooth } from "../lib/timeline/easing.ts";
 
@@ -61,7 +62,8 @@ export interface HomeLayout {
   cards: CardField;
 }
 
-export const CARD_TALL = 1.4;
+/** The cards stand in the frame the players do. */
+export const CARD_TALL = FRAME_TALL;
 /** The logo file's own proportions, 780 × 508. */
 export const LOGO_ASPECT = 780 / 508;
 /** The letters start this far into the logo's height: the hat hangs out to their left. */

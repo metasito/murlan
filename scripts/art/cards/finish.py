@@ -1,6 +1,6 @@
 """Turns the renders of crowned.py into the app's pictures: each with the shadow it throws on its card.
 
-    python finish.py RAW_DIR OUT_DIR
+    python finish.py RAW_DIR figures
 """
 import os
 import sys

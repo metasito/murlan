@@ -23,6 +23,7 @@ function screenSources(): [string, string][] {
 
 const MENU_LAYOUT = "components/MenuLayout.tsx";
 const ACCOUNT_PAGE = "components/AccountPage.tsx";
+const ASK_CARD = "components/AskCard.tsx";
 /** Parts that hold a text field and are no screen. */
 const FIELD_PARTS = ["components/FormField.tsx", "components/FriendSearch.tsx"];
 
@@ -46,7 +47,16 @@ function trustedWrappers(sources: [string, string][]): string[] {
   assert.ok(menuLayout, `expected ${MENU_LAYOUT} to exist`);
   if (!isKeyboardAware(menuLayout[1])) return ["KeyboardAvoidingView"];
   const accountPage = sources.find(([file]) => file === ACCOUNT_PAGE);
-  return ["KeyboardAvoidingView", "MenuLayout", "MenuFrame", ...(accountPage && renders(accountPage[1], "MenuLayout") ? ["AccountPage"] : [])];
+  return ["KeyboardAvoidingView", "MenuLayout", "MenuFrame", ...(accountPage && renders(accountPage[1], "MenuLayout") && cardKeepsClear(accountPage[1], sources) ? ["AccountPage"] : [])];
+}
+
+/** A page of one card is not moved by its layout: the card itself is laid in what the keyboard leaves, for as long as its place is asked for with rows to type in. */
+function cardKeepsClear(src: string, sources: [string, string][]): boolean {
+  const layouts = openingTags(src).filter((t) => t.name === "MenuLayout");
+  if (!layouts.some((t) => /\bcard=/.test(t.text))) return true;
+  const places = sources.find(([file]) => file === ASK_CARD)?.[1] ?? "";
+  const asked = /export function useCardPlace[\s\S]*?\n}/.exec(blankComments(places))?.[0] ?? "";
+  return /const left = useKeyboardLeaves\(\)/.test(asked) && /left: rows \? left : null/.test(asked) && /useCardPlace\(\{ rows: [^0]/.test(blankComments(src));
 }
 
 /** What a TextInput is called where a form puts one: itself, and every part that renders one. */
@@ -278,6 +288,17 @@ describe("one keyboard strategy", () => {
       [],
       `MenuLayout brings its own; pass avoidsKeyboard={false} if the modal's is the real one: ${doubled.join(", ")}`
     );
+  });
+
+  test("a page whose one card holds a field lays that card over the keyboard", () => {
+    const sources = screenSources();
+    const typed = [ACCOUNT_PAGE, "components/screens/FriendsScreen.tsx"].map((file) => sources.find(([name]) => name === file)!);
+    const deaf = typed.map(([file, src]) => [file, src.replace("useCardPlace({ rows", "useCardPlace({ row")] as [string, string]);
+    assert.deepEqual(typed.filter(([, src]) => !cardKeepsClear(src, sources)).map(([file]) => file), []);
+    assert.equal(deaf.filter(([, src]) => cardKeepsClear(src, sources)).length, 0);
+    const known = new Set(typed.map(([file]) => file));
+    const others = sources.filter(([file, src]) => !known.has(file) && openingTags(src).some((t) => t.name === "MenuLayout" && /\bcard=/.test(t.text)));
+    assert.deepEqual(filesWithTextInput(others).map(([file]) => file), []);
   });
 
   // The floor: a walk finding nothing, or a tag regex matching nothing, passes

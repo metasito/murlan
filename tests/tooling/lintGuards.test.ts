@@ -141,6 +141,7 @@ describe("the guard registry's floor", () => {
   const INTENT: Record<string, string[]> = {
     "no-focused-test": ["tests", "tools/loop/tests"],
     "no-cwd-root": ["tests"],
+    "old-safari-parses": CLIENT_ROOTS,
     "intents-through-send": CLIENT_ROOTS,
     "e2e-flag-owner": CLIENT_ROOTS,
     "socket-owner": CLIENT_ROOTS,

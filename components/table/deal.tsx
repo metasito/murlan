@@ -47,17 +47,20 @@ interface Deal {
  * A fresh deal is a round nobody has opened yet. The first one waits out the
  * table's own entry beat, where the server's deal gate places it
  * (`DEAL_GATE_OFFSET_MS`); a later one, dealt onto a table already standing,
- * starts at once.
+ * starts at once, and one onto a table the last match's room still stands over waits as the first.
  */
 export function useDeal({
   layout,
   seating,
   fresh,
+  arrives = false,
   reduceMotion,
 }: {
   layout: TableLayout;
   seating: Seating;
   fresh: boolean;
+  /** The table is still coming, so a deal waits as the first one does. */
+  arrives?: boolean;
   reduceMotion: boolean;
 }): {
   cards: DealLeg[];
@@ -84,7 +87,7 @@ export function useDeal({
   const [dealtFresh, setDealtFresh] = useState(fresh);
   if (fresh !== dealtFresh) {
     setDealtFresh(fresh);
-    if (fresh) setLast(newDeal((last?.key ?? 0) + 1, 0));
+    if (fresh) setLast(newDeal((last?.key ?? 0) + 1, arrives ? DEAL_GATE_OFFSET_MS : 0));
   }
   const deal = last && !last.landed ? last : null;
   if (deal && reduceMotion) setLast({ ...deal, landed: true });
@@ -173,9 +176,10 @@ function DealPack({ scale, clock, startMs, lastLeavesMs }: { scale: number; cloc
   );
 }
 
-function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, startMs: number, endMs: number, started: (at: number) => void, landed: () => void) {
+function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, startMs: number, endMs: number, after: SharedValue<number> | undefined, started: (at: number) => void, landed: () => void) {
   return (frame: FrameInfo) => {
     "worklet";
+    if (after && after.value === 0) return true;
     if (clock.value >= endMs) {
       if (origin.value < 0) {
         origin.value = frame.timestamp;
@@ -202,17 +206,19 @@ function dealStepper(clock: SharedValue<number>, origin: SharedValue<number>, st
  * when the first card will leave in `performance.now()` ms, so the cue is sent ahead; `onLanded`
  * when the last lands, and its frame callback goes idle.
  */
-export function DealFlights({ cards, scale, clock, startMs, endMs, onStarted, onLanded }: {
+export function DealFlights({ cards, scale, clock, startMs, endMs, after, onStarted, onLanded }: {
   cards: readonly DealLeg[];
   scale: number;
   clock: SharedValue<number>;
   startMs: number;
   endMs: number;
+  /** It begins once this has left 0. */
+  after?: SharedValue<number>;
   onStarted: (at: number) => void;
   onLanded: () => void;
 }) {
   const origin = useSharedValue(-1);
-  const [step] = useState(() => dealStepper(clock, origin, startMs, endMs, onStarted, onLanded));
+  const [step] = useState(() => dealStepper(clock, origin, startMs, endMs, after, onStarted, onLanded));
   useDuring(step, true);
   useEffect(() => () => withdraw("deal"), []);
   const slots = useMemo(() => dealSlots(cards), [cards]);
