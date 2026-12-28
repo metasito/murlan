@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { useOpenPage } from "@/components/pageFlight";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { CARD_H, CARD_W } from "@/components/cardFaceModel";
 import { CardView } from "@/components/CardView";
@@ -32,6 +32,7 @@ const OFFER_H = { lying: 54, upright: 92 };
 /** Every value as one stair, each step stronger than the last, and under it the way to learn it by playing. */
 export function ValuesView({ page: { across, h, lying } }: { page: Page }) {
   const { t } = useTranslation();
+  const openPage = useOpenPage();
   const at = lying ? "lying" : "upright";
   const rows = STAIR.rows[at];
   const each = VALUES.length / rows;
@@ -67,7 +68,7 @@ export function ValuesView({ page: { across, h, lying } }: { page: Page }) {
         <Text style={[styles.note, lying && styles.noteWide]}>{t("rules.startTutorialSubtitle")}</Text>
         <MenuButton
           label={t("rules.startTutorial")}
-          onPress={() => router.push("/tutorial")}
+          onPress={() => openPage("/tutorial")}
           accessibilityLabel={t("rules.startTutorialA11yLabel")}
           icon={<Ionicons name="school" size={IconSize.m} color={Colors.actionInk} />}
           fullWidth={!lying}

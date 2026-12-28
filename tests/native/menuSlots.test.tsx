@@ -1,26 +1,14 @@
-// tests/native/menuSlots.test.tsx — on web the settings, the rules and the tutorial are chunks of
+// tests/native/menuSlots.test.tsx — on web the rules, the tutorial and the screens behind home are chunks of
 // their own: one that cannot be had says so and leaves the player a way on, never a dead button.
 import { beforeEach, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { act, fireEvent, renderHook } from '@testing-library/react-native';
+import { act, fireEvent } from '@testing-library/react-native';
 import { translate, DEFAULT_LOCALE } from '@/shared/i18n';
-import { useSettingsDoor } from '@/components/useSettingsDoor';
 import { renderApp } from './harness/renderApp';
 
 const mockReload = jest.fn(async () => {});
 jest.mock('expo', () => ({ ...(jest.requireActual('expo') as object), reloadAppAsync: () => mockReload() }));
-let mockFocused = true;
-const mockMoved = new Set<(e: object) => void>();
-const mockNavigation = {
-  isFocused: () => mockFocused,
-  addListener: (_: string, on: (e: object) => void) => {
-    mockMoved.add(on);
-    return () => mockMoved.delete(on);
-  },
-};
 jest.mock('expo-router', () => ({
-  useIsFocused: () => mockFocused,
-  useNavigation: () => mockNavigation,
   router: { back: jest.fn(), canGoBack: () => true, push: jest.fn(), replace: jest.fn() },
   useLocalSearchParams: () => ({}),
 }));
@@ -36,7 +24,6 @@ async function mockChunk(name: string) {
 jest.mock('@/components/menuChunks', () => ({
   innerChunk: () => mockChunk('the rooms'),
   rulesChunk: () => mockChunk('the rules'),
-  settingsChunk: () => mockChunk('the settings'),
   tutorialChunk: () => mockChunk('the tutorial'),
 }));
 
@@ -48,7 +35,7 @@ const realIdle = idleHost.requestIdleCallback;
 const realCancelIdle = idleHost.cancelIdleCallback;
 idleHost.requestIdleCallback = () => 0;
 idleHost.cancelIdleCallback = () => {};
-const { RulesSlot, SettingsSlot } = require('@/components/menuSlots.web') as typeof import('@/components/menuSlots.web');
+const { RulesSlot } = require('@/components/menuSlots.web') as typeof import('@/components/menuSlots.web');
 const { GameSettingsSheet } = require('@/components/table/settingsSheetSlot.web') as typeof import('@/components/table/settingsSheetSlot.web');
 const { MedalsWon } = require('@/components/table/medalsSlot.web') as typeof import('@/components/table/medalsSlot.web');
 if (realIdle) idleHost.requestIdleCallback = realIdle;
@@ -101,68 +88,4 @@ it('a result shows no medals while they cannot be had, and shows them once they 
   expect(late.getByText('the rooms')).toBeTruthy();
   await late.unmount();
   mockArrives = undefined;
-});
-
-it('settings that failed to load say so on a page of their own, and open once they can be had', async () => {
-  const onClose = jest.fn();
-  const view = await renderApp(<SettingsSlot visible onClose={onClose} onLeave={() => {}} />);
-  await act(async () => {});
-  expect(view.getByRole('header', { name: say('settings.title') })).toBeTruthy();
-  expect(view.getByLabelText(`${say('common.pageFailedTitle')}. ${say('common.pageFailedBody')}`)).toBeTruthy();
-  expect(view.getByTestId('portrait', { includeHiddenElements: true })).toBeTruthy();
-  await fireEvent.press(view.getByLabelText(say('common.retry')));
-  expect(mockReload).toHaveBeenCalledTimes(1);
-  expect(onClose).not.toHaveBeenCalled();
-  await fireEvent.press(view.getByLabelText(say('common.back')));
-  expect(onClose).toHaveBeenCalledTimes(1);
-  await view.unmount();
-
-  mockArrives = true;
-  const again = await renderApp(<SettingsSlot visible onClose={onClose} onLeave={() => {}} />);
-  await act(async () => {});
-  expect(again.getByText('the settings')).toBeTruthy();
-  expect(onClose).toHaveBeenCalledTimes(1);
-  await again.unmount();
-});
-
-it('the settings come back after the page opened out of them, and not once the player went on from there', async () => {
-  const { result, rerender, unmount } = await renderHook(() => useSettingsDoor());
-  const goes = async (...to: string[]) => {
-    for (const name of to) {
-      mockFocused = name === 'index';
-      await act(async () => mockMoved.forEach((on) => on({ data: { state: { index: 0, routes: [{ name }] } } })));
-      await rerender({});
-    }
-  };
-  expect(result.current.asked).toBe(false);
-  for (const [ways, back] of [
-    [['tutorial', 'index'], true],
-    [['tutorial', 'lobby', 'index'], false],
-    [['tutorial', '(online)', 'index'], false],
-  ] as const) {
-    await act(async () => result.current.open());
-    await act(async () => result.current.leave('/tutorial'));
-    expect(result.current.visible).toBe(false);
-    await goes(...ways);
-    expect(result.current.visible).toBe(back);
-  }
-  expect(result.current.asked).toBe(true);
-  await unmount();
-});
-
-it('settings that are only drawn once another page has come do not open over it', async () => {
-  mockFocused = true;
-  const { result, rerender, unmount } = await renderHook(() => useSettingsDoor());
-  await act(async () => {
-    result.current.open();
-    mockFocused = false;
-  });
-  expect(result.current.visible).toBe(false);
-  mockFocused = true;
-  await rerender({});
-  expect(result.current.visible).toBe(false);
-  expect(result.current.isTaken()).toBe(false);
-  await act(async () => result.current.open());
-  expect(result.current.visible).toBe(true);
-  await unmount();
 });

@@ -7,7 +7,10 @@ import { act, render } from "@testing-library/react-native";
 import { NavigationContext } from "expo-router/react-navigation";
 import { useSharedValue, withTiming } from "react-native-reanimated";
 import { CAMERA_MS, PAGE_MS, type Bound, type Flight } from "@/components/parts/camera";
-import { flownOut, flyPast, usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
+import { flownOut, flyPast, useOpenPage, usePageFlight, useStandsUnderPages } from "@/components/pageFlight";
+
+const mockPush = jest.fn<(...to: unknown[]) => void>();
+jest.mock("expo-router", () => ({ router: { push: (...to: unknown[]) => mockPush(...to) } }));
 
 /** Longer than home waits for a page. */
 const NEVER = 3200;
@@ -22,7 +25,7 @@ function Home() {
   return null;
 }
 function Page() {
-  usePageFlight(undefined, false);
+  usePageFlight(undefined);
   return null;
 }
 const pass = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
@@ -61,7 +64,7 @@ it("lets the page itself fly on from where its waiting was", async () => {
 it("draws a page opened by its address at rest from its first frame, in the place of its waiting", async () => {
   const drawn: number[] = [];
   function Seen() {
-    const { arrival } = usePageFlight(undefined, false);
+    const { arrival } = usePageFlight(undefined);
     const [first] = useState(() => arrival.clock.get());
     useEffect(() => void drawn.push(first), [first]);
     return null;
@@ -153,4 +156,22 @@ it("leaves alone the page opened just after one that never came", async () => {
   expect(got).toBeGreaterThan(0);
   await pass(50);
   expect(home.clock.get()).toBeGreaterThan(got);
+});
+
+it("opens one page however often its key is pressed, and another once the player is back", async () => {
+  let open!: (to: "/auth") => void;
+  function Key() {
+    const opens = useOpenPage();
+    useEffect(() => void (open = opens), [opens]);
+    return null;
+  }
+  const at = await render(<><Home /><Key /></>);
+  const press = () => act(async () => open("/auth"));
+  await press();
+  await press();
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  await at.rerender(<><Home /><Key /><Page /></>);
+  await at.rerender(<><Home /><Key /></>);
+  await press();
+  expect(mockPush).toHaveBeenCalledTimes(2);
 });

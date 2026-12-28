@@ -1,6 +1,5 @@
-// tests/native/settingsOverlay.test.tsx — the settings modal is the only real
-// <Modal> in the normal flow, so it is where a scrollable body (UI-01) and a
-// banner that can paint over it (UI-12) both have to be proved.
+// tests/native/settingsOverlay.test.tsx — the settings: what each switch changes in the game, the body that
+// scrolls (UI-01), a bug report, and leaving the account.
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 import React from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
@@ -8,13 +7,15 @@ import { DeviceEventEmitter, Platform, StyleSheet, Text } from 'react-native';
 
 // Hoisted above the factory below, which is why it carries the `mock` prefix
 // jest requires for an out-of-scope reference.
-const mockReplace = jest.fn();
+const mockPush = jest.fn<(...to: unknown[]) => void>();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  router: { push: (...to: unknown[]) => mockPush(...to), back: jest.fn(), canGoBack: () => true },
+  useLocalSearchParams: () => ({}),
   // The bug-report control sends the route it was opened from.
   usePathname: () => '/lobby',
 }));
 
+import { ModalBanner } from '@/components/ModalBanner';
 import { SettingsModal } from '@/components/SettingsModal';
 import { useBanner, useNotification } from '@/context/NotificationContext';
 import { useScreenShakeEnabled } from '@/lib/screenShake';
@@ -55,13 +56,14 @@ async function mount() {
   return renderApp(
     <>
       <Probe />
-      <SettingsModal visible onClose={() => {}} onLeave={() => {}} />
+      <SettingsModal />
+      <ModalBanner />
     </>,
     { user: { id: 'u1', username: 'Ana' } }
   );
 }
 
-describe('settings modal', () => {
+describe('the settings', () => {
   it('its screen-shake switch turns the table shake off', async () => {
     const view = await mount();
     expect(screen.getByText('shake:true')).toBeTruthy();
@@ -117,24 +119,6 @@ describe('settings modal', () => {
     expect(
       within(body).getByLabelText(locale['settings.deleteAccount'])
     ).toBeTruthy();
-    await view.unmount();
-  });
-
-  it('shows a notification over the modal and stays open', async () => {
-    const view = await mount();
-    await act(async () => {
-      notify.showNotification({
-        type: 'game_invite',
-        title: 'Invito',
-        message: 'Tocca per unirti',
-      });
-    });
-    // The banner starts at opacity 0 and animates in, which is what hides it
-    // from the default accessibility-aware query.
-    expect(
-      screen.getByText('Tocca per unirti', { includeHiddenElements: true })
-    ).toBeTruthy();
-    expect(screen.getByLabelText(locale['settings.closeA11yLabel'])).toBeTruthy();
     await view.unmount();
   });
 
@@ -259,7 +243,7 @@ describe('settings modal', () => {
   describe('logging out', () => {
     beforeEach(() => {
       route('POST', '/api/auth/logout', { body: { ok: true } });
-      mockReplace.mockReset();
+      mockPush.mockReset();
     });
 
     async function pressLogout() {
@@ -289,7 +273,7 @@ describe('settings modal', () => {
       });
 
       expect(logouts()).toBe(1);
-      expect(mockReplace).toHaveBeenCalledWith('/auth');
+      expect(mockPush).toHaveBeenCalledWith('/auth', { inTransition: true });
       await view.unmount();
     });
 
@@ -302,7 +286,7 @@ describe('settings modal', () => {
       });
 
       expect(logouts()).toBe(0);
-      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
       await view.unmount();
     });
 
@@ -321,7 +305,7 @@ describe('settings modal', () => {
       expect(
         screen.getByText(locale['settings.logoutFailedBody'], { includeHiddenElements: true })
       ).toBeTruthy();
-      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockPush).not.toHaveBeenCalled();
       await view.unmount();
     });
 

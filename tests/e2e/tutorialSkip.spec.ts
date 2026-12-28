@@ -47,7 +47,7 @@ test("skipping the first-run tutorial lands on the home screen", async ({ page, 
   await expect(skip).toHaveCount(0);
 });
 
-test("the tutorial played again leads back to the settings it was opened from", async ({ page, baseURL }) => {
+test("the tutorial, the rules and signing in lead back to the settings they were opened from", async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await page.setViewportSize(VIEWPORT);
   await openApp(page, baseURL!);
@@ -58,6 +58,21 @@ test("the tutorial played again leads back to the settings it was opened from", 
   await page.getByRole("button", { name: "Salta il tutorial" }).click();
   await expect(help).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
   await expect(page.getByTestId("settings-tutorial")).toBeVisible();
+
+  const inView = (name: string) => page.getByRole("button", { name, exact: true }).locator("visible=true").last();
+  await page.getByTestId("home-how-to-play").click();
+  await expect(page).toHaveURL(/\/rules$/);
+  await inView("Indietro").click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(help).toHaveAttribute("aria-selected", "true");
+
+  const account = page.getByRole("tab", { name: "Account" });
+  await account.click();
+  await inView("Accedi o registrati").click();
+  await expect(page).toHaveURL(/\/auth$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(account).toHaveAttribute("aria-selected", "true");
 });
 
 // A tutorial card is one button, reached by its role and name, and a tap on it selects it: the

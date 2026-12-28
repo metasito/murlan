@@ -17,9 +17,7 @@ import { PortraitName } from "@/components/parts/Portrait";
 import { LIP, SlabKey, SlabText } from "@/components/parts/Slab";
 import { Track } from "@/components/parts/Track";
 import { Placing } from "@/components/PlaceMedal";
-import { useSettingsDoor } from "@/components/useSettingsDoor";
-import { SettingsSlot } from "@/components/menuSlots";
-import { useRoomMode } from "@/components/roomMode";
+import { useOpenPage } from "@/components/pageFlight";
 import { Strip, useStripH } from "@/components/parts/Strip";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { MedalWall } from "@/components/profile/MedalWall";
@@ -279,8 +277,8 @@ function Profile() {
   const stripH = useStripH();
   const page = usePage();
 
-  const room = useRoomMode();
-  const settings = useSettingsDoor();
+  const openPage = useOpenPage();
+  const openAccount = () => openPage({ pathname: "/settings", params: { view: "account" } });
   /** What is still wanted of the player's e-mail address. */
   const unproved = user && (shouldShowVerifyEmailCard(user) ? t("profile.verifyEmailTitle") : shouldShowAddEmailCard(user) ? t("profile.addEmailTitle") : undefined);
 
@@ -334,67 +332,51 @@ function Profile() {
   );
 
   return (
-    <>
-      <MenuLayout
-        header={
-          <ScreenHeader
-            title={signedOut ? t("home.customize") : t("profile.title")}
-            tabs={signedIn ? <Track views options={views} value={view} onChange={turnTo} a11yLabel={t("profile.title")} /> : undefined}
-            right={
-              signedOut ? (
-                <SlabKey label={t("profile.signedOutAction")} onPress={() => router.push("/auth")} style={{ width: page.lying ? SIGN_IN.w : SIGN_IN.upright, height: TOUCH_TARGET_MIN }}>
-                  <SlabText size={SIGN_IN.words} lines={2}>{t(page.lying ? "profile.signedOutAction" : "auth.tabLogin")}</SlabText>
-                </SlabKey>
-              ) : undefined
-            }
-          />
-        }
-        open
-        scrollable={!look || !lookFits(laid, text)}
-        ground={look ? <LookGround page={laid} /> : undefined}
-      >
-        {loading && !user && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
-        {look && <LookStage page={laid} />}
-        {user && view === "me" && (
-          <View style={lying ? [styles.beside, { minHeight: h }] : styles.under}>
-            <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} under={(fresh ? H.rating + Spacing.sm + EMPTY_H : BESIDE_H) * text + accountH} onRename={draft === null ? () => setDraft(user.username) : undefined} />
-            {draft !== null ? (
-              // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
-              <View style={[styles.board, lying && { width: w }]}>
-                <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
-                <AccountKey word={t("profile.accountDoor")} onPress={settings.open} />
-              </View>
-            ) : (
-              <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
-                {unproved && <AccountKey word={unproved} onPress={settings.open} />}
-                {standing}
-              </Animated.View>
-            )}
-          </View>
-        )}
-        {user && view === "earned" && (
-          <Animated.View entering={entering} style={[styles.earned, lying && { minHeight: h }]}>
-            <Answered page first={achievementsQuery} others={[]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
-              {achievements.length > 0 && <MedalWall page={laid} achievements={achievements} />}
-            </Answered>
-          </Animated.View>
-        )}
-      </MenuLayout>
-      {/* Beside the page, which mounts anew as the player signs out: the settings have still to say so. */}
-      {settings.asked && (
-        <SettingsSlot
-          key={settings.times}
-          visible={settings.visible}
-          first="account"
-          room={room}
-          onClose={settings.shut}
-          onLeave={(to) => {
-            settings.leave(to);
-            router.push(to);
-          }}
+    <MenuLayout
+      header={
+        <ScreenHeader
+          title={signedOut ? t("home.customize") : t("profile.title")}
+          tabs={signedIn ? <Track views options={views} value={view} onChange={turnTo} a11yLabel={t("profile.title")} /> : undefined}
+          right={
+            signedOut ? (
+              <SlabKey label={t("profile.signedOutAction")} onPress={() => openPage("/auth")} style={{ width: page.lying ? SIGN_IN.w : SIGN_IN.upright, height: TOUCH_TARGET_MIN }}>
+                <SlabText size={SIGN_IN.words} lines={2}>{t(page.lying ? "profile.signedOutAction" : "auth.tabLogin")}</SlabText>
+              </SlabKey>
+            ) : undefined
+          }
         />
+      }
+      open
+      scrollable={!look || !lookFits(laid, text)}
+      ground={look ? <LookGround page={laid} /> : undefined}
+    >
+      {loading && !user && <LoadingBlock label={t("profile.statsLoadingA11yLabel")} />}
+      {look && <LookStage page={laid} />}
+      {user && view === "me" && (
+        <View style={lying ? [styles.beside, { minHeight: h }] : styles.under}>
+          <Own username={user.username} drawn={draft?.trim() || user.username} page={laid} under={(fresh ? H.rating + Spacing.sm + EMPTY_H : BESIDE_H) * text + accountH} onRename={draft === null ? () => setDraft(user.username) : undefined} />
+          {draft !== null ? (
+            // At once: what is still arriving on the web is hidden, and a field that is hidden takes no focus.
+            <View style={[styles.board, lying && { width: w }]}>
+              <Rename username={user.username} draft={draft} tight={lying && h < RENAME_AIRY_H} onDraft={setDraft} onDone={() => setDraft(null)} />
+              <AccountKey word={t("profile.accountDoor")} onPress={openAccount} />
+            </View>
+          ) : (
+            <Animated.View entering={entering} style={[styles.board, lying && { width: w }]}>
+              {unproved && <AccountKey word={unproved} onPress={openAccount} />}
+              {standing}
+            </Animated.View>
+          )}
+        </View>
       )}
-    </>
+      {user && view === "earned" && (
+        <Animated.View entering={entering} style={[styles.earned, lying && { minHeight: h }]}>
+          <Answered page first={achievementsQuery} others={[]} has={achievementsQuery.data !== undefined} says={{ loading: t("profile.achievementsLoadingA11yLabel"), title: t("profile.achievementsErrorTitle"), retry: t("profile.retryAchievementsA11yLabel") }}>
+            {achievements.length > 0 && <MedalWall page={laid} achievements={achievements} />}
+          </Answered>
+        </Animated.View>
+      )}
+    </MenuLayout>
   );
 }
 

@@ -16,7 +16,6 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ addListener: () => () => {}, isFocused: () => true }),
 }));
 
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 
 let authUser: { id: string; username: string; tutorialSeenAt: string | null } | null = null;
 let mockLandscape = true;

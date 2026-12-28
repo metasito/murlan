@@ -21,7 +21,6 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('@/components/SettingsModal', () => ({ SettingsModal: () => null }));
 import HomeScreen from '@/app/index';
 import { screen } from '@testing-library/react-native';
 import { renderApp } from './harness/renderApp';

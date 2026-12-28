@@ -12,7 +12,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn(), back: jest.fn() },
+  router: { replace: (...args: unknown[]) => mockReplace(...args), push: jest.fn(), back: jest.fn(), canGoBack: () => false },
   useLocalSearchParams: () => ({}),
 }));
 

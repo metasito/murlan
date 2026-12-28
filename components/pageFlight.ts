@@ -1,10 +1,11 @@
 // Which screens of the menu lie over which, and the camera between them. A page never knows what it
 // was opened from: home, a room and another page each stand here for as long as they are mounted, and
 // the last of them is what a page opened now goes past.
-import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { cancelAnimation, Easing, ReduceMotion, withTiming } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { router, type Href } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import { forgetPress, lastPress } from "@/components/cardLift";
 import type { HomeMode } from "@/components/homeMenuModel";
@@ -40,6 +41,7 @@ const front = (): Place | undefined => places[places.length - 1];
 const openedBy = (screen: Navigation | undefined): Place | undefined => places.findLast((place) => !screen || place.screen !== screen);
 
 function stand(place: Place): () => void {
+  coming = null;
   places.push(place);
   return () => {
     places.splice(places.indexOf(place), 1);
@@ -132,6 +134,29 @@ export function flyPast(push: () => void): void {
   push();
 }
 
+/** The page asked for and not there yet: until it is, what is under it still answers, and a second press would open a second one. */
+let coming: { over: Place | undefined; by: number } | null = null;
+
+/**
+ * Opens a page over whatever it is asked from, home or another page: the one way there, so that Back leads to where
+ * the player stood.
+ */
+export function useOpenPage(): (to: Href) => void {
+  const calm = usePrefersReducedMotion() || e2e.noFlight;
+  return useCallback(
+    (to) => {
+      if (coming && coming.over === front() && performance.now() < coming.by) return;
+      coming = { over: front(), by: performance.now() + NEVER_CAME };
+      // As a transition a page is made in slices, and what the camera goes past moves on meanwhile.
+      const push = () => router.push(to, { inTransition: true });
+      // The tutorial's table is no page, and would let nothing the camera went past come to rest.
+      if (calm || to === "/tutorial") push();
+      else flyPast(push);
+    },
+    [calm]
+  );
+}
+
 const WEB = Platform.OS === "web";
 
 const OVER = { presentation: "transparentModal", contentStyle: { backgroundColor: "transparent" } } as const;
@@ -152,14 +177,14 @@ function showUnder(navigation: Navigation | undefined, shown: boolean): void {
 
 /**
  * A page's part in it: `arrival` moves its things as it is come to and left, `departure` as a page over it is, and
- * `through` says that what lies under it is still seen. `modal`: over its screen in a layer of its own.
+ * `through` says that what lies under it is still seen.
  */
-export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
+export function usePageFlight(named: HomeMode | undefined) {
   const reduceMotion = usePrefersReducedMotion() || e2e.noFlight;
   const above = useContext(NavigationContext);
   const [navigation] = useState(() => above);
   const seen = useInFront();
-  const openedFrom = () => openedBy(modal ? undefined : above);
+  const openedFrom = () => openedBy(above);
   const [stands] = useState(() => reduceMotion || openedFrom() === undefined);
   const own = { clock: useOwnedValue(stands ? CAMERA_MS.in : 0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
   const passing = { clock: useOwnedValue(0), heading: useOwnedValue<1 | -1>(1), to: useOwnedValue<Bound>("page") };
@@ -167,10 +192,9 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
   const [departure] = useState<Flight>(() => passing);
   const [mode] = useState(() => named ?? openedFrom()?.mode() ?? NEUTRAL_ROOM);
   // A page that replaces another never sees that one: which it is over is known only once it is there itself.
-  const over = WEB || modal;
   /** Where what brought it was pressed, which its one card comes up from. */
   const [from] = useState(() => (stands ? null : lastPress()));
-  const [through, setThrough] = useState(() => over && !stands);
+  const [through, setThrough] = useState(() => WEB && !stands);
   const [flown, setFlown] = useState(false);
   const calm = useRef(reduceMotion);
   useLayoutEffect(() => {
@@ -185,8 +209,8 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
     let setOff: number | null = null;
     let soon: ReturnType<typeof setTimeout> | undefined;
     const see = (shown: boolean) => {
-      setThrough(shown && over && past !== null);
-      if (past && !modal) showUnder(navigation, shown);
+      setThrough(shown && WEB && past !== null);
+      if (past) showUnder(navigation, shown);
     };
     // Both are drawn once at rest before anything moves, so a first frame costs the flight nothing.
     const drawn = (go: () => void) => (soon = setTimeout(go, CAMERA_MS.drawn));
@@ -201,13 +225,13 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
       // Still `leaving` then: a press in the frames before the page is taken away would fly home out of sight again.
       const home = () => {
         rest(past, 0);
-        if (over) then();
+        if (WEB) then();
       };
       if (arriving) {
         arriving = false;
         clearTimeout(soon);
         turnRound([past, arrival], setOff === null ? 0 : performance.now() - setOff, home);
-        if (!over) then();
+        if (!WEB) then();
         return;
       }
       past.to.set("page");
@@ -220,11 +244,11 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
       see(true);
       drawn(() => {
         run([past, arrival], -1, home);
-        if (!over) then();
+        if (!WEB) then();
       });
     };
 
-    const place: Place = { mode: () => mode, flight: departure, leave: past ? leave : undefined, inFront: isInFront(navigation), screen: modal ? undefined : navigation };
+    const place: Place = { mode: () => mode, flight: departure, leave: past ? leave : undefined, inFront: isInFront(navigation), screen: navigation };
     const go = stand(place);
 
     if (!under || calm.current) rest(arrival, CAMERA_MS.in);
@@ -244,8 +268,8 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
         run(past && !passed ? [arrival, past] : [arrival], 1, () => {
           arriving = false;
           forgetPress();
-          see(modal);
-          if (past && !modal) rest(past, 0);
+          see(false);
+          if (past) rest(past, 0);
         });
       });
     }
@@ -258,11 +282,11 @@ export function usePageFlight(named: HomeMode | undefined, modal: boolean) {
       setTimeout(() => {
         if (front() !== under) return;
         rest(past, 0);
-        if (!modal) showUnder(navigation, false);
+        showUnder(navigation, false);
       });
     };
-  }, [arrival, departure, modal, mode, navigation, over]);
+  }, [arrival, departure, mode, navigation]);
 
-  useSystemBack(flown && seen && !modal, leaveScreen);
+  useSystemBack(flown && seen, leaveScreen);
   return { arrival, departure, through, mode, from };
 }
