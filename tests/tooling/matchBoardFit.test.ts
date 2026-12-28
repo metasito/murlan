@@ -61,7 +61,7 @@ const MEASURED = [
 /** The resting pill's words, which `tests/ui-rules/scorePillGeometry.test.ts` prices against its width in every language. */
 const PRICED_AT_REST = ["scorePill.place", "scorePill.of", "scorePill.us", "scorePill.them"];
 const SPOKEN_ONLY = [
-  "scorePill.standings", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
+  "scorePill.standings", "matchBoard.finished", "scorePill.a11yLabel", "scorePill.a11yLabelUnplaced", "scorePill.a11yRow", "roundOverOverlay.newMatchA11yLabel", "roundOverOverlay.waitingA11yLabel",
   "matchBoard.ratingLabel", "matchBoard.ratingSpoken", "matchBoard.withdrawVoteA11yHint", "lobby.team",
 ];
 
