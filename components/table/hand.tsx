@@ -588,7 +588,7 @@ function CardItemBase({
         decorative={held?.out}
         style={handStyles.cardLayer}
       />
-      {glint && !faceDown && <CardGlint card={card} order={zIndex} w={cardW} h={cardH} glint={glint} over={VEIL_Z} />}
+      {glint && !faceDown && <CardGlint card={card} order={zIndex} w={cardW} glint={glint} over={VEIL_Z} />}
       {turns && <TurningBack card={card} clock={turns} order={zIndex} scale={size.scale} tail={tail} />}
       {marked && (
         <View

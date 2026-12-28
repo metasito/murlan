@@ -10,6 +10,7 @@ import path from "node:path";
 
 import { CardBacks, CardFaceGradient, Colors } from "../lib/tokens.ts";
 import { BAKED, CARD_BACK_H, CARD_BACK_W, cardRadius, pictureRect } from "../components/cardFaceModel.ts";
+import { cornerCell, edgeCell, GLINT_AT, GLINT_CARDS, GLINT_SHEET } from "../components/table/glintSheet.ts";
 import { CK, cellOf, FACE_H, FACE_W, marksOf, RANKS, SHEET, SUITS } from "./art/cards/lacquer.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -162,60 +163,55 @@ function drawFace(marks, ink, figure) {
 
 // ─── Glints ───────────────────────────────────────────────────────────────────
 //
-// What a face's lacquer mirrors of the viewer's own lamp as that passes over it (components/table/handGlint.tsx): a warm
-// edge along the marks and the figure, gold where it is faint, and the card's upper edge. Open paper has
-// nothing in it. Two pictures a face, the light still to its left and the light past it, and one pair for all decks.
+// What a card mirrors of the viewer's own lamp as that passes over it (components/table/handGlint.tsx): a warm edge along
+// the rank and suit in its corner, gold where it is faint, and the card's upper edge. Open paper has nothing in it. Every
+// corner twice on one sheet, the light still to its left and the light past it.
 
 const GLINTS = drawing("cards", "glint.webp");
 const GLINT = {
-  faint: [255, 176, 72], full: [255, 240, 208], quality: 60, steps: 14, crest: { black: 0.2, red: 0.42 },
-  /** How far down a face goes in a hand, whose foot is past the window's. */
-  seen: 0.82,
+  faint: [255, 176, 72], full: [255, 240, 208], steps: 8, crest: { black: 0.2, red: 0.42 },
   /** The upper edge, in units: how thick, and how much of it each side's light leaves dark at the far end. */
   edge: { at: 0.7, thick: 1.05, light: 1, falls: 0.5 },
-  /** The figure's lit edge, in units, and how much of it is seen. */
-  figure: { wide: 1.1, light: 0.95 },
 };
+/** At full quality it is kept without loss: the same few golds and the same marks over and over, which is also the least there. */
+const LOSSLESS = 100;
 
 /** Only where it is brightest: a whole flank alight would leave its mark paler. */
 const crest = (v, from) => Math.max(0, (v - from) / (1 - from)) ** 1.1;
 
-function drawGlint(marks, red, figure, past) {
-  const [w, whole] = faceSize(BAKED.glint);
-  const h = Math.round(whole * GLINT.seen);
-  const from = GLINT.crest[red ? "red" : "black"];
-  const k = w / FACE_W;
-  const seen = readFace([w, h], CK.BLACK, cells(GLINTS, marks, past * SHEET.down * SHEET.cell, CK.BlendMode.Lighten));
-  const drawn = figure
-    ? readFace([w, h], CK.TRANSPARENT, (canvas) => {
-        const { left, top, width, height } = pictureRect(FACE_W, FACE_H);
-        canvas.drawImageRectOptions(figure, CK.XYWHRect(0, 0, figure.width(), figure.height()), CK.XYWHRect(left, top, width, height), CK.FilterMode.Linear, CK.MipmapMode.Linear, null);
-      })
-    : null;
-  const solid = (x, y) => (drawn && x >= 0 && y >= 0 && x < w && y < h ? Math.max(0, drawn[4 * (y * w + x) + 3] - 128) / 127 : 0);
-  const { at, thick, light, falls } = GLINT.edge;
-  const reach = Math.max(1, Math.round(GLINT.figure.wide * k));
-  const r = cardRadius(FACE_W);
+function drawGlints() {
+  const { w, h } = GLINT_SHEET;
   const px = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = 4 * (y * w + x);
-      const [ux, uy] = [(x + 0.5) / k, (y + 0.5) / k];
-      const body = solid(x, y);
-      let edge = 0;
-      for (let d = 1; d <= reach && body > 0; d++) edge = Math.max(edge, (body - solid(x + (past ? d : -d), y - Math.round(d / 2))) * (1 - (d - 1) / reach));
-      const mark = Math.max(crest(seen[i] / 255, from) * (1 - body), edge * GLINT.figure.light);
-      const inX = Math.min(ux, FACE_W - ux);
-      const under = inX < r && uy < r ? r - Math.hypot(r - inX, r - uy) : uy;
-      const along = past ? ux / FACE_W : 1 - ux / FACE_W;
-      const rim = uy > r ? 0 : light * Math.exp(-(((under - at) / thick) ** 2)) * (1 - falls * (1 - along)) * Math.min(1, (r - uy) / (0.4 * r));
-      const step = Math.round(GLINT.steps * Math.max(mark, rim)) / GLINT.steps;
-      if (step === 0) continue;
-      const pale = mark >= rim ? step * step : 0;
-      for (let c = 0; c < 3; c++) px[i + c] = Math.round(GLINT.faint[c] + (GLINT.full[c] - GLINT.faint[c]) * pale);
-      px[i + 3] = Math.round(255 * step);
+  const put = (x, y, light, pale) => {
+    const step = Math.round(GLINT.steps * light) / GLINT.steps;
+    if (step === 0) return;
+    const i = 4 * (y * w + x);
+    for (let c = 0; c < 3; c++) px[i + c] = Math.round(GLINT.faint[c] + (GLINT.full[c] - GLINT.faint[c]) * (pale ? step * step : 0));
+    px[i + 3] = Math.round(255 * step);
+  };
+  const face = faceSize(BAKED.glint);
+  const k = face[0] / FACE_W;
+  for (const [past, side] of ["left", "right"].entries()) {
+    for (const card of GLINT_CARDS) {
+      const from = GLINT.crest[/hearts|diamonds/.test(card) ? "red" : "black"];
+      const marks = marksOf(...card.split("_"));
+      const seen = readFace(face, CK.BLACK, cells(GLINTS, marks, past * SHEET.down * SHEET.cell, CK.BlendMode.Lighten));
+      const to = cornerCell(card, side);
+      for (let y = 0; y < to.h; y++) for (let x = 0; x < to.w; x++) put(to.x + x, to.y + y, crest(seen[4 * ((y + GLINT_AT.corner.y) * face[0] + x)] / 255, from), true);
     }
-  return encode(w, h, px, GLINT.quality);
+    const { at, thick, light, falls } = GLINT.edge;
+    const r = cardRadius(FACE_W);
+    const to = edgeCell(side);
+    for (let y = 0; y < to.h; y++)
+      for (let x = 0; x < to.w; x++) {
+        const [ux, uy] = [(x + 0.5) / k, (y + 0.5) / k];
+        const inX = Math.min(ux, FACE_W - ux);
+        const under = inX < r && uy < r ? r - Math.hypot(r - inX, r - uy) : uy;
+        const along = past ? ux / FACE_W : 1 - ux / FACE_W;
+        put(to.x + x, to.y + y, uy > r ? 0 : light * Math.exp(-(((under - at) / thick) ** 2)) * (1 - falls * (1 - along)) * Math.min(1, (r - uy) / (0.4 * r)), false);
+      }
+  }
+  return encode(w, h, px, LOSSLESS);
 }
 
 /** A suit's colours: the deck's own, and the four-colour deck's where it has another. */
@@ -230,13 +226,9 @@ const faces = [
 ];
 
 const save = (name, bytes) => writeFileSync(path.join(outDir, `${name}.webp`), bytes);
-for (const folder of ["faces", "glints", "large"]) mkdirSync(path.join(outDir, folder), { recursive: true });
+for (const folder of ["faces", "large"]) mkdirSync(path.join(outDir, folder), { recursive: true });
 for (const { name, marks, ink, figure } of faces) save(`faces/${name}`, drawFace(marks, ink, figure ? drawing("cards", "figures", `${name}.webp`) : null));
-for (const { name, marks, figure } of faces) {
-  if (/_(blue|green)$/.test(name)) continue;
-  const drawnFigure = figure ? drawing("cards", "figures", `${name}.webp`) : null;
-  ["left", "right"].forEach((side, past) => save(`glints/${name}_${side}`, drawGlint(marks, /_(hearts|diamonds)|colored/.test(name), drawnFigure, past)));
-}
+save("glints", drawGlints());
 for (const [id, spec] of Object.entries(CardBacks)) {
   for (const [suffix, density] of DENSITIES) save(`back_${id}${suffix}`, render(CARD_BACK_W(BASE_SCALE * density), CARD_BACK_H(BASE_SCALE * density), drawBack(spec)));
   /** The same for a back drawn past the table's own size, in a single density. */

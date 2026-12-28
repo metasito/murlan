@@ -10,7 +10,8 @@ import path from "node:path";
 
 import { CardBacks } from "../../lib/tokens.ts";
 import { contrastRatio, type Rgb } from "../../lib/contrast.ts";
-import { INDEX_W } from "../../components/cardFaceModel.ts";
+import { BAKED, INDEX_W } from "../../components/cardFaceModel.ts";
+import { cornerCell, GLINT_AT, GLINT_CARDS, GLINT_SHEET } from "../../components/table/glintSheet.ts";
 import { CK } from "../../scripts/art/cards/lacquer.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -23,15 +24,13 @@ test("every committed card WebP is byte-identical to a fresh bake, and none is m
     execFileSync(process.execPath, [path.join(repoRoot, "scripts", "bake-card-art.mjs"), out], { stdio: "pipe" });
     const backs = Object.keys(CardBacks).map((id) => `back_${id}`);
     const baked = webps(out);
-    assert.deepEqual(baked, backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)).sort());
+    assert.deepEqual(baked, [...backs.flatMap((name) => ["", "@2x", "@3x"].map((s) => `${name}${s}.webp`)), "glints.webp"].sort());
     const large = webps(path.join(out, "large"));
     assert.deepEqual(large, backs.map((name) => `${name}.webp`).sort());
     const faces = webps(path.join(out, "faces"));
     assert.equal(faces.length, 80, "the 54 cards, and the four-colour deck's own clubs and diamonds");
-    const glints = webps(path.join(out, "glints"));
-    assert.equal(glints.length, 108, "each of the 54 cards, lit from its left and from its right");
-    for (const [folder, files] of [["", baked], ["large", large], ["faces", faces], ["glints", glints]] as const) assert.deepEqual(webps(path.join(committedDir, folder)), files);
-    for (const f of [...baked, ...large.map((name) => path.join("large", name)), ...faces.map((name) => path.join("faces", name)), ...glints.map((name) => path.join("glints", name))]) {
+    for (const [folder, files] of [["", baked], ["large", large], ["faces", faces]] as const) assert.deepEqual(webps(path.join(committedDir, folder)), files);
+    for (const f of [...baked, ...large.map((name) => path.join("large", name)), ...faces.map((name) => path.join("faces", name))]) {
       assert.ok(readFileSync(path.join(out, f)).equals(readFileSync(path.join(committedDir, f))), `${f} is stale`);
     }
   } finally {
@@ -46,21 +45,28 @@ const pixelsOf = (file: string) => {
 };
 
 test("a light on a face is an edge along its ink: most of the index keeps its own colour, and the paper under it all of its white", () => {
-  for (const file of webps(path.join(committedDir, "glints"))) {
-    const face = pixelsOf(path.join(committedDir, "faces", file.replace(/_(left|right)\.webp$/, ".webp")));
-    const glint = pixelsOf(path.join(committedDir, "glints", file));
-    let [ink, lit, stained] = [0, 0, 0];
-    for (let y = Math.round(0.03 * glint.h); y < glint.h / 2; y++)
-      for (let x = 2; x < glint.w * INDEX_W; x++) {
-        const at = 4 * (Math.round((y * face.w) / glint.w) * face.w + Math.round((x * face.w) / glint.w));
-        const dark = face.px[at + 1] < 110;
-        const light = glint.px[4 * (y * glint.w + x) + 3] / 255;
-        if (dark) ink++;
-        if (dark && light > 0.35) lit++;
-        if (face.px[at + 1] > 235 && light > 0.35) stained++;
-      }
-    assert.ok(ink > 200 && lit / ink > 0.01 && lit / ink < 0.3, `${file}: ${((100 * lit) / ink).toFixed(1)} % of its ink is lit`);
-    assert.ok(stained < 0.03 * ink, `${file}: ${stained} pixels of its paper are lit`);
+  const sheet = pixelsOf(path.join(committedDir, "glints.webp"));
+  assert.deepEqual([sheet.w, sheet.h, GLINT_CARDS.length], [GLINT_SHEET.w, GLINT_SHEET.h, 52]);
+  const named: Record<string, string> = { J: "jack", Q: "queen", K: "king", A: "ace" };
+  const { corner } = GLINT_AT;
+  for (const card of GLINT_CARDS) {
+    const [rank, suit] = card.split("_");
+    const face = pixelsOf(path.join(committedDir, "faces", `${named[rank] ?? rank}_of_${suit}.webp`));
+    for (const side of ["left", "right"] as const) {
+      const cell = cornerCell(card, side)!;
+      let [ink, lit, stained] = [0, 0, 0];
+      for (let y = 0; y < corner.h; y++)
+        for (let x = 2; x < corner.w; x++) {
+          const k = face.w / BAKED.glint;
+          const green = face.px[4 * (Math.round((y + corner.y) * k) * face.w + Math.round(x * k)) + 1];
+          const light = sheet.px[4 * ((cell.y + y) * sheet.w + cell.x + x) + 3] / 255;
+          if (green < 110) ink++;
+          if (green < 110 && light > 0.35) lit++;
+          if (green > 235 && light > 0.35) stained++;
+        }
+      assert.ok(ink > 200 && lit / ink > 0.01 && lit / ink < 0.3, `${card} ${side}: ${((100 * lit) / ink).toFixed(1)} % of its ink is lit`);
+      assert.ok(stained < 0.03 * ink, `${card} ${side}: ${stained} pixels of its paper are lit`);
+    }
   }
 });
 
