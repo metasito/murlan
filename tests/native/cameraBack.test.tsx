@@ -95,7 +95,7 @@ it('opens one screen however often it is asked while home is in front, and anoth
     camera.result.current.enter('online');
     camera.result.current.open(() => mockPush('/rules'));
   });
-  expect(mockPush.mock.calls).toEqual([['/(online)/quickmatch']]);
+  expect(mockPush.mock.calls).toEqual([['/(online)/quickmatch', { inTransition: true }]]);
   await camera.rerender({ focused: false });
   await camera.rerender({ focused: true });
   await act(async () => camera.result.current.open(() => mockPush('/rules')));

@@ -200,7 +200,7 @@ export function useCamera(focused: boolean, ready: boolean, onRise: (mode: HomeM
     last.current = mode;
     keepWay(mode);
     if (reduceMotion || !ready) {
-      open(() => router.push(ROOM_AT[mode]));
+      open(() => router.push(ROOM_AT[mode], { inTransition: true }));
       return;
     }
     asked.current = { draft: keptDraft(mode), start: false, back: false };

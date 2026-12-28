@@ -52,7 +52,7 @@ import { SEAT_MEDAL, SeatMedal } from "@/components/table/medal";
 import { useSeatOut, type SeatOut } from "@/components/table/roundPodium";
 import { pulseRepeats, RING_PULSE_MS, urgentThresholdSeconds } from "@/components/turnTimerUi";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
-import { repeatTimes, useOwnedValue } from "@/lib/motion";
+import { inPixels, lightInSteps, repeatTimes, useOwnedValue } from "@/lib/motion";
 import type { Combination, Player } from "@/lib/game/gameEngine";
 import { useRingProbe } from "@/lib/diagnostics";
 import { webDeps } from "@/lib/platform";
@@ -373,12 +373,13 @@ function SeatRing({
     [pingScale, pingOpacity]
   );
 
+  const disc = seatDisc(scale, side);
   const pingStyle = useAnimatedStyle(() => ({
-    opacity: pingOpacity.value,
-    transform: [...evenly(pingScale.value)],
+    opacity: lightInSteps(pingOpacity.value),
+    transform: [...evenly(inPixels(pingScale.value, disc / 2))],
   }));
 
-  const { risen, light, named } = useRise(isActive, mark?.lit === true, keyScale(scale), side, clock.shown !== null, lamps);
+  const { risen, light, named } = useRise(isActive, mark?.lit === true, keyScale(scale), disc, side, clock.shown !== null, lamps);
 
   const { t } = useTranslation();
   const u = keyScale(scale);
@@ -439,7 +440,7 @@ function SeatRing({
 }
 
 /** The figure on move, or marked by an exchange, stands a little higher and nearer than the rest, in the light over it. Over a table the lamp alone says when a turn is on: it stays a moment on a seat's last card, and nobody else may be named meanwhile. No lamp burns for a mark. */
-function useRise(active: boolean, marked: boolean, u: number, side: OpponentSide, /** Its clock stands where its ring would. */ timed: boolean, lamps?: Lamps) {
+function useRise(active: boolean, marked: boolean, u: number, size: number, side: OpponentSide, /** Its clock stands where its ring would. */ timed: boolean, lamps?: Lamps) {
   const reduceMotion = usePrefersReducedMotion();
   const up = marked || (active && !lamps);
   const at = useOwnedValue(up ? 1 : 0);
@@ -447,8 +448,11 @@ function useRise(active: boolean, marked: boolean, u: number, side: OpponentSide
     at.set(withTiming(up ? 1 : 0, { duration: motionMs("turnLight", reduceMotion), easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never }));
   }, [up, reduceMotion, at]);
   const stands = useDerivedValue(() => Math.max(at.value, lamps ? lamps[side].value : 0));
-  const risen = useAnimatedStyle(() => ({ transform: [{ translateY: -RISE * u * stands.value }, ...evenly(1 + NEARER * stands.value)] }));
-  const named = useAnimatedStyle(() => ({ opacity: timed ? 0 : stands.value }));
+  const risen = useAnimatedStyle(() => {
+    const up = inPixels(stands.value, RISE * u + (NEARER * size) / 2);
+    return { transform: [{ translateY: -RISE * u * up }, ...evenly(1 + NEARER * up)] };
+  });
+  const named = useAnimatedStyle(() => ({ opacity: timed ? 0 : lightInSteps(stands.value) }));
   const light = useDerivedValue(() => (lamps ? Math.max(at.value, shines(burning(lamps[side].value, lamps.dip.value, lamps.own[side].value), lamps.swell.value)) : at.value));
   return { risen, light, named };
 }

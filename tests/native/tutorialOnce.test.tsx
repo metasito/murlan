@@ -141,7 +141,7 @@ describe('the title screen offers the tutorial only while the flag is unset', ()
 
   it('pushes it on a fresh install', async () => {
     const r = await show(<HomeScreen />);
-    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial'));
+    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial', { inTransition: true }));
     await r.unmount();
   });
 
@@ -155,7 +155,7 @@ describe('the title screen offers the tutorial only while the flag is unset', ()
 
     const home = await renderHomeAndSettle();
 
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await home.unmount();
   });
 });
@@ -174,7 +174,7 @@ describe('the account answers where the install cannot', () => {
 
     const home = await renderHomeAndSettle();
 
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await home.unmount();
   });
 
@@ -183,7 +183,7 @@ describe('the account answers where the install cannot', () => {
 
     const home = await show(<HomeScreen />);
 
-    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial'));
+    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial', { inTransition: true }));
     await home.unmount();
   });
 
@@ -198,11 +198,11 @@ describe('the account answers where the install cannot', () => {
       booted: false,
     });
     await act(async () => {});
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
 
     await act(async () => answer({ status: 401 }));
 
-    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial'));
+    await waitFor(() => expect(jest.mocked(router.push)).toHaveBeenCalledWith('/tutorial', { inTransition: true }));
     await home.unmount();
   });
 
@@ -214,7 +214,7 @@ describe('the account answers where the install cannot', () => {
 
     const home = await renderHomeAndSettle();
 
-    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial');
+    expect(jest.mocked(router.push)).not.toHaveBeenCalledWith('/tutorial', { inTransition: true });
     await waitFor(() =>
       expect(asked()).toContainEqual(TUTORIAL_SEEN)
     );

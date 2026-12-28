@@ -210,7 +210,7 @@ export default function HomeScreen() {
       if (!seen) {
         // What was learnt there, or skipped, is best tried against the bots.
         setChosen("offline");
-        router.push("/tutorial");
+        router.push("/tutorial", { inTransition: true });
         return;
       }
       // The device knows and the account does not, so the write that should
@@ -324,7 +324,7 @@ export default function HomeScreen() {
   const leaveSettings = (to: "/rules" | "/tutorial" | "/auth") =>
     flownOut(() => {
       settings.leave(to);
-      open(() => router.push(to));
+      open(() => router.push(to, { inTransition: true }));
     });
   const logoGone = useAnimatedStyle(() => {
     const e = beatAt("home", flight.clock.get(), flight.heading.get());
@@ -370,7 +370,7 @@ export default function HomeScreen() {
     );
   const signInFor = (next: string) => () => openPage({ pathname: "/auth", params: { next } });
   const go: Record<HomeAction, () => void> = {
-    returnToTable: () => dive("online", () => router.push("/(online)")),
+    returnToTable: () => dive("online", () => router.push("/(online)", { inTransition: true })),
     resume: () => {
       if (resumeOrDiscard({ resumeGame, resetGame })) {
         dive("offline", () => router.push("/game", { inTransition: true }));
@@ -385,7 +385,7 @@ export default function HomeScreen() {
     join: () => {
       if (!invite) return;
       acceptInvite(invite.roomCode);
-      dive("friends", () => router.push("/(online)"));
+      dive("friends", () => router.push("/(online)", { inTransition: true }));
     },
     offline: () => enter("offline"),
     friends: () => enter("friends"),

@@ -57,7 +57,7 @@ describe("a friend's invitation on home", () => {
     expect(screen.getByTestId('home-not-now')).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByTestId('home-hero')));
     expect(r.result.current.accepted).toBe('ABC123');
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/(online)'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/(online)', { inTransition: true }));
     await r.unmount();
   });
 
