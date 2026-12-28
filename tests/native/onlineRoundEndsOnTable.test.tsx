@@ -147,6 +147,7 @@ describe('a round ending online', () => {
     await sends(view, ENDED);
     await scores(view, ENDED, POINTS);
     await advance(close + settled);
+    await advance(1);
     expect(podiumUp()).toBe(true);
     expect(struck()).toBe(0);
     await view.unmount();
