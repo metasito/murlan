@@ -11,7 +11,7 @@ const STRIP_H = 48;
 /** The columns every list has alike: the place at its head, the number, and past that a key as wide as a finger with this at its end. */
 export const STRIP = { place: 32, number: 52, end: Spacing.xs };
 const GAP = Spacing.slim;
-/** How much of the next strip shows under the last whole one, going out of sight. */
+/** How much of the next strip shows at least under the last whole one, going out of sight. */
 const PEEK = Spacing.cosy;
 /** The next ones are asked for this many strips before the end. */
 const AHEAD = 3;
@@ -45,7 +45,7 @@ interface Own {
   strip: ReactNode;
 }
 
-/** Strips under one another in a room `h` high: it holds as many as are whole in it, comes to rest on whole ones, and where there are more the next one shows its edge. */
+/** Strips under one another in a room `h` high: it holds as many as are whole in it, comes to rest on whole ones, and where there are more the next one goes out of sight at its foot. */
 export function StripList({ h: room, count, row, own, onNear, testID, children }: { h: number; count: number; own?: Own; /** How high each is, where that is not a strip's own height. */ row?: number; /** The end is near, for a list that has more of them. */ onNear?: () => void; testID?: string; children: ReactNode }) {
   const least = useStripH();
   const step = (row ?? least) + GAP;
@@ -60,6 +60,8 @@ export function StripList({ h: room, count, row, own, onNear, testID, children }
   const inSight = at >= 0 && (all <= room || (seen?.at === at ? seen.inSight : at < wholeIn(room)));
   const h = own && !inSight ? room - step : room;
   const fits = all <= h;
+  // What is left under the last whole one is the next one's, which goes out of sight over all of it.
+  const rest = h - wholeIn(h) * step;
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     scroller.onScroll(e);
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -72,7 +74,7 @@ export function StripList({ h: room, count, row, own, onNear, testID, children }
   const list = (
     <ScrollView
       testID={testID}
-      style={[{ maxHeight: fits ? all : wholeIn(h) * step + PEEK }, styles.list, fadedEdges(hasPast ? PEEK : 0, hasMore ? PEEK : 0)]}
+      style={[{ maxHeight: fits ? all : h }, styles.list, fadedEdges(!hasPast ? 0 : hasMore ? PEEK : rest, hasMore ? rest : 0)]}
       showsVerticalScrollIndicator={false}
       snapToInterval={step}
       decelerationRate="fast"
