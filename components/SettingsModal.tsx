@@ -13,6 +13,7 @@ import { PageRoom } from "@/components/PageRoom";
 import { useOpenPage } from "@/components/pageFlight";
 import { HEADER_TABS_H, usePage, type Page } from "@/components/pageFrame";
 import { Track } from "@/components/parts/Track";
+import { PressBeside } from "@/components/PressBeside";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { SettingsControls } from "@/components/SettingsControls";
 import { AccountKeys, HelpKeys, VERSION_H, type SettingsAction } from "@/components/SettingsKeys";
@@ -20,6 +21,7 @@ import { useTextRoom } from "@/components/textRoom";
 import { useOpenLegalPage } from "@/components/useOpenLegalPage";
 import { shouldShowAddEmailCard, shouldShowVerifyEmailCard } from "@/lib/emailNudge";
 import { api } from "@/lib/query-client";
+import { leaveScreen } from "@/lib/goHome";
 import { fetchCatalogs, useTranslation } from "@/lib/i18n";
 import { clipOverflow } from "@/lib/platform";
 import { saveAccountExport } from "@/lib/saveAccountExport";
@@ -156,6 +158,7 @@ export function SettingsModal() {
 
   return (
     <View style={[styles.page, clipOverflow]} role="main">
+      <PressBeside onPress={leaveScreen} />
       <PageRoom>
         {bugOpen ? (
           <BugForm
@@ -198,6 +201,7 @@ function SettingsPage({ view, onView, account, help }: { view: SettingsView; onV
   return (
     <MenuFrame
       open
+      onBeside={leaveScreen}
       scrollTestID="settings-scroll"
       header={
         <ScreenHeader

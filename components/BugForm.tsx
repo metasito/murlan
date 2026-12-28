@@ -9,6 +9,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { useNotification } from "@/context/NotificationContext";
 import { reportablePlatform } from "@/lib/errorReporting";
 import { useKeyboardUp } from "@/lib/device/keyboard";
+import { leaveScreen } from "@/lib/goHome";
 import { useTranslation } from "@/lib/i18n";
 import { api } from "@/lib/query-client";
 import { Colors, FontSize, Radius, Spacing, Surface, Type } from "@/lib/theme";
@@ -52,7 +53,7 @@ export function BugForm({ text, onText, onSent, onBack }: { text: string; onText
   }
 
   return (
-    <MenuFrame open fades={false} header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
+    <MenuFrame open fades={false} onBeside={leaveScreen} header={<ScreenHeader title={t("settings.reportBug")} onBack={onBack} />} style={styles.form}>
       <TextInput
         value={text}
         onChangeText={onText}
