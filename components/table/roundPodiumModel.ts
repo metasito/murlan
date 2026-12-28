@@ -81,14 +81,26 @@ const inked = (name: string) => name.length * INK.letter + name.replace(/[^A-Z\d
 /** How far from where it would part evenly a name is parted after a `_` instead. */
 const NEAR = [0, -1, 1, -2, 2];
 
-function parted(name: string, parts: number): string[] {
+/** `name` in `parts` lines. */
+export function parted(name: string, parts: number): string[] {
   if (parts === 1) return [name];
   const even = Math.ceil(name.length / parts);
   const at = even + (NEAR.find((by) => name[even + by - 1] === "_") ?? 0);
   return [name.slice(0, at), ...parted(name.slice(at), parts - 1)];
 }
 
-/** `names` whole on a plate `w` wide: partners together or a line each, smaller first, and in up to `most` parts before too small to read. With one part alone it is cut there. */
+/** `names` on one line, the longest shortened until it `fits`, so that none of them is cut away for another. */
+function shared(names: readonly string[], fits: (line: string) => boolean): string {
+  let kept = names.map((name) => name.length);
+  const line = () => names.map((name, i) => (kept[i] < name.length ? `${name.slice(0, kept[i])}…` : name)).join(" · ");
+  while (!fits(line()) && Math.max(...kept) > 1) {
+    const longest = kept.indexOf(Math.max(...kept));
+    kept = kept.map((n, i) => (i === longest ? n - 1 : n));
+  }
+  return line();
+}
+
+/** `names` whole on a plate `w` wide: partners together or a line each, smaller first, and in up to `most` parts before too small to read. With one part alone it is cut there, partners' names each at their own end. */
 export function nameSet(names: readonly string[], w: number, u: number, team: boolean, most = 3): NameSet {
   const room = w - ((PODIUM.plate.wide * 2) / 3 + (team ? NAME.apart + NAME.dot : 0)) * u;
   const full = tableFontSize(PODIUM.name, u);
@@ -99,7 +111,10 @@ export function nameSet(names: readonly string[], w: number, u: number, team: bo
     return { size, lines, tall: Math.max(PODIUM.plate.name * u, lines.length * size * NAME.lead) };
   };
   const together = set([names.join(" · ")], 1);
-  if (most === 1) return { ...together, size: Math.max(together.size, Math.min(full, NAME_LEAST[1])) };
+  if (most === 1) {
+    const size = Math.max(together.size, Math.min(full, NAME_LEAST[1]));
+    return { ...together, size, lines: names.length > 1 ? [shared(names, (line) => fits(line) >= size)] : together.lines };
+  }
   if (together.size >= Math.min(full, NAME_LEAST[0])) return together;
   const tries = Array.from({ length: most }, (_, i) => set(names, i + 1));
   return tries.find(({ size }, i) => size >= Math.min(full, NAME_LEAST[i] ?? 0)) ?? together;

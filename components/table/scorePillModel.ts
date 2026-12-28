@@ -5,6 +5,7 @@
 import { drawnShortEdge, tableFontSize } from "../cardFaceModel.ts";
 import { topRowH, TOP_ROW_RADIUS } from "../seatLayout.ts";
 import { MOCKUP_STAGE_H } from "./noticeModel.ts";
+import { parted } from "./roundPodiumModel.ts";
 import { faceWordsWidth, type NoticeLocale, type Pricing } from "./noticeWidth.ts";
 import { Spacing, TABLE_FONT_SCALE_MAX } from "../../lib/tokens.ts";
 import { SEATS_MAX } from "../../shared/seats.ts";
@@ -44,6 +45,20 @@ const NAME_LEAST = 0.8;
 export function rowNameSize(need: number, room: number): number {
   return PILL_ROW_SET.text * Math.max(NAME_LEAST, Math.min(1, room / need));
 }
+/** The most a name in two lines is set at, which a row is tall enough for. */
+const NAME_IN_TWO = 11;
+/** What a row's name is drawn at in points, `u` of them for one of the panel's: on one line, or in two of half the row each where it would be cut. */
+export function rowNameSet(name: string, room: number, u: number, locale: NoticeLocale, osFontScale = 1): { lines: readonly string[]; fontSize: number; lineHeight?: number } {
+  const need = (said: string) => rowNameNeed(said, locale, osFontScale);
+  const fontSize = tableFontSize(rowNameSize(need(name), room), u);
+  if ((need(name) * fontSize) / PILL_ROW_SET.text <= (room + WHOLE) * u) return { lines: [name], fontSize };
+  const lines = parted(name, 2);
+  const grown = Math.min(osFontScale, TABLE_FONT_SCALE_MAX);
+  const size = Math.min(NAME_IN_TWO, (PILL_ROW_SET.text * grown * room) / Math.max(...lines.map(need)));
+  return { lines, fontSize: tableFontSize(size, u) / grown, lineHeight: (PILL_ROW.h * u) / 2 / grown };
+}
+/** What a name's priced width may be off. */
+const WHOLE = 0.5;
 /** The header over the rows: from their left edge inward, and as far in from their right. */
 export const PILL_HEADER = { x: 12, y: 6, between: 6, chevW: 7 };
 export const PILL_BORDER = 1;

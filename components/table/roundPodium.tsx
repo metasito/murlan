@@ -51,7 +51,7 @@ type Away = { username: string; clock?: { seconds: number; resetKey: string } };
 
 interface Together {
   key: string;
-  names: string;
+  names: readonly string[];
   mine: boolean;
   team?: Team;
   row?: PillRow;
@@ -116,7 +116,7 @@ function podiumOf(i: Finished): Podium {
     ),
     groups: members.map((group, g) => ({
       key: keys[g],
-      names: group.map(({ seat }) => (mineAt(seat) ? i.you : players[seat].name)).join(" · "),
+      names: group.map(({ seat }) => (mineAt(seat) ? i.you : players[seat].name)),
       mine: group.some(({ seat }) => mineAt(seat)),
       team: i.teams ? players[group[0].seat].team : undefined,
       row: i.rows?.find((r) => r.key === keys[g]),
@@ -214,7 +214,7 @@ function Plate({ group, target, unit: u, clock }: { group: Together; target: num
   const { t, tn } = useTranslation();
   const { plate, order, orders, mine, team, names, row, away } = group;
   const places = orders.map((o) => positionLabel(o + 1, t)).join(" · ");
-  const spoken = [names, team && t("lobby.team", { team }), t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
+  const spoken = [names.join(" · "), team && t("lobby.team", { team }), t("seat.finishedA11yLabel", { position: places }), row && tn("gameTable.roundPointsA11yLabel", row.gain, { total: row.total })].filter(Boolean).join(". ");
   const shown = useAnimatedStyle(() => ({ opacity: podiumWords(clock.value, order, still) }));
   const pop = useAnimatedStyle(() => {
     const k = roundRowPop(clock.value, order, ROUND_STEPS);
@@ -227,7 +227,7 @@ function Plate({ group, target, unit: u, clock }: { group: Together; target: num
       unit={u}
       mine={mine}
       team={team}
-      names={nameSet([names], plate.w, u, !!team, 1)}
+      names={nameSet(names, plate.w, u, !!team, 1)}
       shown={shown}
       wrap={(said) => (
         <View {...a11yGroup(spoken)}>

@@ -55,7 +55,7 @@ import {
   PILL_ROW_SET,
   rowNameNeed,
   rowNameRoom,
-  rowNameSize,
+  rowNameSet,
   PILL_SHADOW,
   scorePillBox,
   scorePillFades,
@@ -365,6 +365,7 @@ function StandingRowView({
   const face = PX.figure * u;
   const ink = row.mine ? styles.mineInk : styles.ink;
   const points = tableFontSize(PX.points, u);
+  const named = rowNameSet(name, rowNameRoom(seated.length, gains, openW), u, locale, PixelRatio.getFontScale());
   return (
     <Animated.View
       {...a11yHidden()}
@@ -378,9 +379,13 @@ function StandingRowView({
           {team && <TeamRing team={team} size={face} stroke={TEAM_RING * u} />}
         </Figure>
       ))}
-      <TableText numberOfLines={1} style={[styles.name, ink, { marginLeft: (PX.toName - PX.between) * u, fontSize: tableFontSize(rowNameSize(rowNameNeed(name, locale, PixelRatio.getFontScale()), rowNameRoom(seated.length, gains, openW)), u) }]}>
-        {name}
-      </TableText>
+      <View style={[styles.name, { marginLeft: (PX.toName - PX.between) * u }]}>
+        {named.lines.map((line, i) => (
+          <TableText key={i} testID="score-pill-name" numberOfLines={1} style={[styles.nameLine, ink, { fontSize: named.fontSize, lineHeight: named.lineHeight }]}>
+            {line}
+          </TableText>
+        ))}
+      </View>
       {gains && (
         <Animated.View style={popStyle}>
           <TableText style={[styles.points, row.mine ? styles.mineGain : styles.gain, { width: PX.gain * u, fontSize: points }]}>{row.gain > 0 ? `+${row.gain}` : ""}</TableText>
@@ -422,7 +427,8 @@ const styles = StyleSheet.create({
   ink: { color: Enamel.slab.ink },
   mineInk: { color: Enamel.ivory.ink },
   place: { fontFamily: Font.tableBold, textAlign: "center", fontVariant: ["tabular-nums"] },
-  name: { flex: 1, fontFamily: Font.tableBold },
+  name: { flex: 1 },
+  nameLine: { fontFamily: Font.tableBold },
   glow: { borderWidth: 1, borderColor: Colors.accentText },
   points: { fontFamily: Font.tableBold, textAlign: "right", fontVariant: ["tabular-nums"] },
   gain: { color: Colors.accentText },

@@ -211,6 +211,10 @@ test("a round's end keeps a name on one line at a size that can be read", () => 
       assert.ok(size >= Math.min(full, 10), `${name} at ${u}: ${size}`);
     }
     assert.equal(nameSet(["Ana"], 110 * u, u, false, 1).size, full);
+    const { lines: [both] } = nameSet(LONGEST.slice(0, 2), 170 * u, u, true, 1);
+    const [first, second] = both.split(" · ");
+    assert.ok(second.length > 4 && Math.abs(first.length - second.length) <= 1, `partners do not share the line: ${both}`);
+    assert.deepEqual(nameSet(["Tu", "Ana"], 170 * u, u, true, 1).lines, ["Tu · Ana"]);
   }
 });
 
