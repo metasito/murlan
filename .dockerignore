@@ -36,6 +36,7 @@ scripts/lib/*
 !scripts/lib/entry.mjs
 !scripts/metro
 scripts/metro/*
+!scripts/metro/minify.js
 !scripts/metro/webExport.js
 !scripts/metro/workletsVersionOk.js
 !scripts/metro/ionicons.glyphs.json
