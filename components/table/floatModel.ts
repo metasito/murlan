@@ -10,7 +10,7 @@ export type FloatNote = { type: NotificationType; title: string | null; hold: nu
 
 /**
  * `live` while the state that raised it stands: the region's text goes with it, so the next float is a change.
- * A refusal stands in the place of the table's sentence, or of the turn, until it is `over`.
+ * A refusal stands in the place of the table's sentence, or of the turn, until it is `over`; a note, once it is, is drawn no more.
  */
 export type Float = { id: number; kind: "pass" | "autoPass" | "reject" | "toast" | "note"; text: string; live: boolean; note?: FloatNote; over?: boolean };
 

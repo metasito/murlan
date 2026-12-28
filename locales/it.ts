@@ -437,6 +437,7 @@ export const it: Record<keyof typeof en, string> = {
   // online the server announces its own.
   "game.moveNotDelivered": "La tua mossa non è arrivata al tavolo. Controlla la connessione e riprova.",
   "game.autoPassTitle": "Tempo scaduto: passi",
+  "game.autoExchangedYou": "Tempo scaduto: carta scelta per te",
   "game.autoPlayTitle": "Giocata automatica",
   "game.autoPlayed": "{{username}} non risponde: giocata automatica",
   "game.seatLeft": "{{username}} non c'è, un bot gioca al suo posto",
