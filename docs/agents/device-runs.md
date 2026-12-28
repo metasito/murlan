@@ -66,6 +66,7 @@ One `ios.yml` shard also runs `.maestro/felt-opaque.yaml`: it photographs the ta
 settled, both after the landscape lock resized it, and uploads them as `felt-ios`.
 `tools/ci/edgePixels.mjs` fails the settled one where the rotated cards' edges against the cloth are a
 staircase rather than anti-aliased. Nothing reads them for a felt layer showing black (ADR-0025).
+`ci.yml`'s `ios-build` fails when `patches/@shopify+react-native-skia+2.14.0.patch` did not apply.
 
 A device job proves the flows still run and the app renders *something* — it does not replace
 looking at the device (rule 36); a green Chromium run closed #602 while the owner still saw the

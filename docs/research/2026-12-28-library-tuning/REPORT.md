@@ -10,7 +10,7 @@ against after, never as what a host will do.
 
 | Change | Why, or what it measured |
 | --- | --- |
-| Reanimated and Worklets compiled from source on EAS | Expo's prebuilt Reanimated has both synchronous-props flags compiled in as `false`, and no prebuilt carries `patches/`. The one Skia patch served an `opaque` no canvas asks for, so it is gone and Skia stays prebuilt. `tools/ci/easPods.rb` asks Expo's own resolver |
+| Reanimated, Worklets and Skia compiled from source on EAS | Expo's prebuilt Reanimated has both synchronous-props flags compiled in as `false`, and no prebuilt carries `patches/`. `tools/ci/easPods.rb` asks Expo's own resolver |
 | Android asks for the display's highest rate | Android 15 holds a game to 60 Hz. On 16 and later the request counts only while a view redraws; on 15 it stands while the app is open |
 | Fonts embedded in the native builds | Start-up need not wait for them; about 320 KB more, the loaded copies staying as a fallback |
 | Resource shrinking on, Android's GIF decoder out | Not measured |
@@ -33,8 +33,9 @@ against after, never as what a host will do.
 | `--max-semi-space-size` 16 and 32 MB | Less time in GC, median pause 3.5 to 10 and 15 ms, no gain in acks or CPU |
 | Buffered logs | 2.5 µs a line at most, and the last lines are lost on a kill |
 | `fetchpriority` on the opening's word | 1.28 against 1.33 s, within noise |
+| A third CI shard for the native tests | Slowest job 350 to 318 s, for about 45 % more runner time |
 | Android predictive back | On 13 to 15 it stops `onBackPressed`, and React Native registers its replacement only from 16: the guards on leaving a match would go silent |
-| Building every Expo module from source | Only the two whose flags change need it |
+| Building every Expo module from source | Only the three whose flags or sources change need it |
 | gesture-handler's `Pressable` | Drops the busy and expanded states on iOS |
 
 ## Not answered here

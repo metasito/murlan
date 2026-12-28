@@ -159,7 +159,8 @@
       "ios": {
         "buildFromSource": [
           "react-native-reanimated",
-          "react-native-worklets"
+          "react-native-worklets",
+          "@shopify/react-native-skia"
         ]
       }
     }
