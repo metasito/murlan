@@ -258,7 +258,7 @@ test("while something is said beside it the top seat's name stays whole, and wha
   }
 });
 
-test("the viewer's own vote stands whole with its count without coming nearer, and the offer of one in English and Albanian where it does", () => {
+test("the viewer's own vote stands whole with its count without coming nearer, and the offer of one where it does", () => {
   const cut: string[] = [];
   for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430]] as const)
     for (const reactions of [false, true]) {
@@ -266,8 +266,6 @@ test("the viewer's own vote stands whole with its count without coming nearer, a
       for (const locale of SUPPORTED_LOCALES)
         for (const face of ["regular", "bold"] as const)
           for (const [key, at] of [["game.endMatchVoteShort", voteCall], ["game.endMatchVoted", sentence]] as const) {
-            // The Italian offer is a third of a point too wide at 568 beside the reactions key.
-            if (locale === "it" && key === "game.endMatchVoteShort") continue;
             const room = at.w - (2 * LINE_SLAB.side + LINE_SLAB.apart) * u - tableFontSize(IconSize.s, u);
             const wide = (words: string) => faceWordsWidth(face, { size: tableFontSize(LINE_SLAB.text, u), tracking: 0, upper: false }, locale, words, "snapped");
             const lines = [""];

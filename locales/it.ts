@@ -443,7 +443,7 @@ export const it: Record<keyof typeof en, string> = {
   "game.seatLeft": "{{username}} non c'è, un bot gioca al suo posto",
   "gameTable.watching": "Stai guardando",
   "game.endMatchVoteButton": "Vota per terminare la partita",
-  "game.endMatchVoteShort": "Vota per terminare",
+  "game.endMatchVoteShort": "Vota per finire",
   "game.endMatchVoted": "Votato",
   "game.endMatchWithdrawButton": "Ritira il voto per terminare la partita",
   "game.endMatchConfirmTitle": "Terminare la partita?",
