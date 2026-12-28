@@ -32,6 +32,8 @@ const PHONE = { w: 184, h: 92, bezel: 5 };
 const DEVICE = { share: 0.72, tall: 0.36, most: 420 };
 const LOGO = { share: 0.5, most: 300 };
 const OVER = 0.4;
+/** Window heights, in points, between which the logo and the device grow from nothing to full size over the Home Screen line. */
+const HINT_ROOM = { none: 130, full: 700 };
 const TITLE = 26;
 const CARD_SCALE = 0.44;
 const HAND: Card[] = [
@@ -114,11 +116,13 @@ function RotatePrompt({ up }: { up: boolean }) {
   const reduceMotion = usePrefersReducedMotion();
   const [help, setHelp] = useState(landscapeHelp);
   const k = Math.max(1, keyScale(tableScale({ width, height })));
-  const unit = Math.min(DEVICE.most, width * DEVICE.share, height * DEVICE.tall) / PHONE.w;
   const title = t(WORDS[help].title);
   const body = t(WORDS[help].body);
   const [homeScreen] = useState(gainsFromHomeScreen);
-  const lines = help !== "unlock" ? [] : homeScreen ? [body, t("gameTable.addToHomeScreen")] : [body];
+  const hint = help === "unlock" && homeScreen ? t("gameTable.addToHomeScreen") : null;
+  const fit = hint ? Math.min(1, (height - HINT_ROOM.none) / (HINT_ROOM.full - HINT_ROOM.none)) : 1;
+  const unit = (fit * Math.min(DEVICE.most, width * DEVICE.share, height * DEVICE.tall)) / PHONE.w;
+  const said = [portraitOverlayStyles.sub, { fontSize: FontSize.md * k, lineHeight: FontSize.md * k * BODY_LEADING }];
 
   return (
     // The native apps turn themselves: the words wait out that turn, so entering a table shows a beat of felt and no order to do it.
@@ -128,20 +132,25 @@ function RotatePrompt({ up }: { up: boolean }) {
     >
       <View style={{ flexGrow: OVER }} />
       <View style={{ alignItems: "center", gap: Spacing.lg * k, marginBottom: Spacing.xl * k }} {...a11yHidden()}>
-        <Wordmark width={Math.min(LOGO.most, width * LOGO.share)} />
+        <Wordmark width={fit * Math.min(LOGO.most, width * LOGO.share)} />
         <TurningTable turns={help !== "widen"} unit={unit} />
       </View>
       {/* What is said takes none of the height from what stands over it: the logo and the device keep their place in every state. */}
-      <View style={[styles.told, lines.length > 1 && styles.toldMore]}>
-      <View style={{ alignItems: "center", gap: Spacing.sm * k }} {...(up ? a11yGroup([`${title}. ${body}`, ...lines.slice(1)].join(" ")) : a11yHidden())}>
+      <View style={[styles.told, hint && styles.toldMore]}>
+      <View style={{ alignItems: "center", gap: Spacing.sm * k }} {...(up ? a11yGroup([`${title}. ${body}`, hint].filter(Boolean).join(" ")) : a11yHidden())}>
         <TableText style={[portraitOverlayStyles.title, { fontSize: TITLE * k }]} {...a11yHidden()}>
           {title}
         </TableText>
-        {lines.map((line) => (
-          <TableText key={line} style={[portraitOverlayStyles.sub, { fontSize: FontSize.md * k, lineHeight: FontSize.md * k * BODY_LEADING }]} {...a11yHidden()}>
-            {line}
+        {help === "unlock" && (
+          <TableText style={said} {...a11yHidden()}>
+            {body}
           </TableText>
-        ))}
+        )}
+        {hint && (
+          <TableText style={[said, { marginTop: Spacing.md * k }]} {...a11yHidden()}>
+            {hint}
+          </TableText>
+        )}
       </View>
       {help === "turn" && (
         <MenuButton

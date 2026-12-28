@@ -127,7 +127,7 @@ describe('what a browser player is told', () => {
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent, standalone } });
     const view = await render(<RotateOverlay up />);
     expect(says(view, 'gameTable.addToHomeScreen')).toBe(told);
-    expect(view.queryAllByLabelText(new RegExp(locale['gameTable.addToHomeScreen']), { includeHiddenElements: false })).toHaveLength(told ? 1 : 0);
+    expect(view.queryAllByLabelText(locale['gameTable.addToHomeScreen'], { exact: false, includeHiddenElements: false })).toHaveLength(told ? 1 : 0);
   });
 
   it('asks a mouse for a wider window', async () => {

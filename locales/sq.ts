@@ -465,7 +465,7 @@ export const sq: Record<keyof typeof en, string> = {
   "gameTable.rotateTitle": "Ktheje pajisjen anash",
   "gameTable.rotateBody": "Tavolina ka nevojë për anën e gjatë.",
   "gameTable.rotateUnlockBody": "Nëse mbetet drejt, çaktivizo bllokimin e rrotullimit në telefon.",
-  "gameTable.addToHomeScreen": "Për ekran të plotë, prek butonin e ndarjes dhe shtoje lojën në ekranin bazë.",
+  "gameTable.addToHomeScreen": "Për ekran të plotë: ndaje faqen nga shiriti ose menyja e Safarit, pastaj shtoje në ekranin\u00a0bazë.",
   "gameTable.widenTitle": "Zgjeroje dritaren",
   "gameTable.turnScreen": "Ktheje për mua",
   "gameTable.settingsA11yLabel": "Cilësimet",
