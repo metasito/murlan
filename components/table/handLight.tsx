@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore, type RefObject } from "react";
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, { ReduceMotion, useAnimatedReaction, useAnimatedStyle, withTiming, type SharedValue } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion, useReduceFlashes } from "@/lib/accessibility";
 import { inSteps, lightInSteps, useOwnedValue } from "@/lib/motion";
@@ -57,11 +58,13 @@ export function HandLight({ fan, left, rise, asked, near, allowed, store, lit, o
   /** The fan as it waits its turn. */
   const [calm, setCalm] = useState(fan);
   const [on, setOn] = useState(false);
+  const [fades, setFades] = useState(false);
   if (asked !== was) {
     setWas(asked);
     setOn(asked && allowed && !still && !chosen);
+    setFades(false);
   }
-  if (on && chosen) setOn(false);
+  if (on && chosen && !fades) setFades(true);
   /** The fan as it is laid out for the turn: laid out anew, as in a window of another size, it is no longer the one the light was cut for. */
   const [laid, setLaid] = useState<LitFan | null>(null);
   const lies = on && near ? fan : null;
@@ -70,7 +73,8 @@ export function HandLight({ fan, left, rise, asked, near, allowed, store, lit, o
     if (laid && lies) setOn(false);
   }
   if (!asked && calm !== fan) setCalm(fan);
-  const goOut = useCallback(() => setOn(false), []);
+  const goOut = useCallback(() => setFades(true), []);
+  const gone = useCallback(() => setOn(false), []);
   useLayoutEffect(() => {
     outRef.current = on ? goOut : null;
   }, [on, goOut, outRef]);
@@ -88,7 +92,7 @@ export function HandLight({ fan, left, rise, asked, near, allowed, store, lit, o
     },
     webDeps([left, rise, side])
   );
-  return on && calm && fan && left && lit ? <Light calm={calm} fan={fan} left={left} side={side} near={near} /> : null;
+  return on && calm && fan && left && lit ? <Light calm={calm} fan={fan} left={left} side={side} near={near} fades={fades} onGone={gone} /> : null;
 }
 
 /** In how many steps its outline follows the cards: a soft shade ends there, half a point off at the ends of a wide fan. */
@@ -97,10 +101,19 @@ const OUTLINE_STEPS = 30;
 const cut = ({ turn, ...box }: Turned): ViewStyle => ({ ...box, transform: [{ rotate: `${turn}deg` }] });
 
 /** Laid out and painted once, for the hand as it waited its turn, `calm`, and scaled up with it: at rest nothing of it is written. */
-function Light({ calm: fan, fan: now, left, side, near }: { calm: LitFan; fan: LitFan; left: SharedValue<number>; side: SharedValue<LightFrom | null>; near: boolean }) {
+function Light({ calm: fan, fan: now, left, side, near, fades, onGone }: { calm: LitFan; fan: LitFan; left: SharedValue<number>; side: SharedValue<LightFrom | null>; near: boolean; fades: boolean; onGone: () => void }) {
   const rises = useOwnedValue(false);
   const gathers = useOwnedValue(VEILED);
-  useLayoutEffect(() => gathers.set(withTiming(1, { duration: Motion.turnLight, reduceMotion: ReduceMotion.Never })), [gathers]);
+  // Out in the time a touched hand takes to come near, and all but gone before a card has risen out of the fan it is cut for.
+  useLayoutEffect(() => {
+    if (!fades) return gathers.set(withTiming(1, { duration: Motion.turnLight, reduceMotion: ReduceMotion.Never }));
+    gathers.set(
+      withTiming(0, { duration: Motion.handResize, reduceMotion: ReduceMotion.Never }, (done) => {
+        "worklet";
+        if (done) scheduleOnRN(onGone);
+      })
+    );
+  }, [fades, gathers, onGone]);
   const { box, left: along, right: across, curve, light, w: wide, h } = useMemo(() => {
     const { width, height, x, y, reach, stops } = lightPicture(fan);
     const colours = stops.map(({ at: to, rgb, a }) => `rgba(${rgb.join(",")},${a.toFixed(4)}) ${(100 * to).toFixed(4)}%`);
