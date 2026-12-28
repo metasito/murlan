@@ -302,6 +302,9 @@ settled tables above sit at 1,020 to 1,363.
   for the tree before it, and the ceiling 930 KB; whoever plays in one of the two downloads 19 KB more.
   The accessibility/saves/fair-bots group then measured 932.0 KB, and the ceiling rose to 945 KB
   with it (`scripts/bundle-budget.mjs` says why).
+  On `05ef2fff`, 946.6 KB. Then 917.0 KB, a step at a time: zod's functions named one by one 945.5, the icon
+  names the app draws 937.5, react-native-web's lists out 921.6, the router's `<Head>` out 917.0. What the web
+  leaves out is in `metro.config.js`, and `tests/tooling/webBundleStubs.test.ts` holds that nothing uses it.
 - **`asyncRoutes` (`app.json`):** an export of the same tree with it on loads 868.0 KB first, 99.6 KB
   (10%) less, and the switch is the whole app's, not one group's. Of the saving, the `(online)`
   group's own route chunks are 48 to 65 KB (37.5 KB for friends, history, leaderboard, quickmatch,
