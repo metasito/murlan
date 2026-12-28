@@ -5,7 +5,7 @@ import { handCardSize } from "../../components/cardFaceModel.ts";
 import { fanCorners, REST, type HandPose } from "../../components/fanGeometry.ts";
 import { aligned } from "../../components/flexAlign.ts";
 import { layoutHandRow } from "../../components/handLayout.ts";
-import { PHRASE_TAIL, phrasePlace } from "../../components/phrasePlaces.ts";
+import { PHRASE_TAIL, phrasePadX, phrasePlace } from "../../components/phrasePlaces.ts";
 import { phraseSet } from "../../components/phraseSet.ts";
 import { KEY_BORDER, type FlyDirection, type OpponentSide } from "../../components/seatLayout.ts";
 import { faceWordsWidth, keyLabelSize, keySubLine, keySubSize, type NoticeLocale } from "../../components/table/noticeWidth.ts";
@@ -31,8 +31,10 @@ export interface Bubble {
 
 /** One phrase's bubble in its room: broken between words only, and hugging its corner. `largest` is the OS text at the most the table allows. */
 export function phraseBubble(layout: TableLayout, dir: FlyDirection, stage: TableStage, phrase: Phrase, locale: NoticeLocale, o: { largest?: boolean; watching?: boolean } = {}): Bubble {
-  const { room, across, down, named, padX, padY, grows } = phrasePlace(layout, dir, stage, o.watching ?? false);
+  const place = phrasePlace(layout, dir, stage, o.watching ?? false);
+  const { room, across, down, named, padY, grows } = place;
   const set = phraseSet(layout.scale);
+  const padX = grows === 1 ? phrasePadX(place, set.fontSize, locale, translate(locale, `reactionLayer.phrase.${phrase}`)) : place.padX;
   const grown = o.largest ? grows : 1;
   const width = (words: string) => faceWordsWidth("regular", { size: set.fontSize * grown, tracking: 0, upper: false }, locale, words, o.largest ? "linear" : "snapped");
   const lines = [""];

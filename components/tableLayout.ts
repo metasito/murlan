@@ -388,7 +388,7 @@ export function seatLines(layout: TableLayout, dir: OpponentSide, heard = false)
 const WATCHED = { name: 15, foot: 11, turned: 3 };
 
 /** The viewer's own seat where the viewer only watches: in PASSA's place, its name right under its medal, since its hand lies beside it. Where the table is too low for that under the side seat's words, it stands lower, and then smaller. */
-export function watchedSeat({ anchors, buttons: { passa }, seats, handWindow, frame, window, furniture: u, scale }: TableLayout): { at: Rect; line: SeatLine } {
+export function watchedSeat({ anchors, buttons: { passa }, seats, handWindow, rim, frame, window, furniture: u, scale }: TableLayout): { at: Rect; line: SeatLine } {
   const above = anchors.left.y + (SEAT_LINE.side.mark + SEAT_LINE.markH / 2) * u + CLEAR.apart;
   const tall = 0.5 + figureReach(scale, "left", 1).over;
   const stands = passa.y + passa.h - WATCHED.foot * u;
@@ -400,7 +400,7 @@ export function watchedSeat({ anchors, buttons: { passa }, seats, handWindow, fr
   const centre = Math.min(Math.max(passa.x + passa.w / 2, frame.leftPad + reach), window.width - frame.rightPad - reach);
   const left = passa.x < handWindow.x;
   const off = CLEAR.apart + WATCHED.turned * u;
-  const room = left ? { left: frame.leftPad + CLEAR.edge, right: handWindow.x - off } : { left: handWindow.x + handWindow.w + off, right: window.width - frame.rightPad - CLEAR.edge };
+  const room = left ? { left: frame.leftPad + CLEAR.edge, right: Math.min(handWindow.x - off, rim.x - CLEAR.apart) } : { left: Math.max(handWindow.x + handWindow.w + off, rim.x + rim.w + CLEAR.apart), right: window.width - frame.rightPad - CLEAR.edge };
   return { at: { x: centre - w / 2, y: y - WATCHED.name * u - w, w, h: w }, line: { ...room, centre, y, beside: true } };
 }
 
