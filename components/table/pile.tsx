@@ -434,7 +434,6 @@ export interface PileLayerProps {
 export const PileLayer = memo(function PileLayer(props: PileLayerProps) {
   const { trick, flights, signal, roomW, scale = 1, hidden = false, lit = false } = props;
   const reduceMotion = usePrefersReducedMotion();
-  // A single card is drawn the largest.
   const opaque = useSharedValue(1);
   const shown = props.opacity ?? opaque;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: shown.value }));

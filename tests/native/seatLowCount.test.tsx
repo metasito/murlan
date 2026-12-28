@@ -81,6 +81,28 @@ describe("the light on a seat that comes down to its last card", () => {
     await r.unmount();
   });
 
+  it('names nobody else while it stays: the next seat keeps down, without its ring, until the lamp comes', async () => {
+    function Table({ on, lasts }: { on: 'top' | 'left'; lasts: string }) {
+      const lamps = useLamps(on, lasts);
+      return <OpponentSeat place="left" player={PLAYER} isActive={on === 'left'} cardCount={5} lamps={lamps} />;
+    }
+    await setMotion('off');
+    const r = await render(<Table on="top" lasts="" />);
+    await r.rerender(<Table on="top" lasts="top" />);
+    await pass(60);
+    await r.rerender(<Table on="left" lasts="top" />);
+    const seen = () => {
+      const ring = getAnimatedStyle(screen.getByTestId('seat-turn-ring', { includeHiddenElements: true }));
+      const [{ translateY }] = getAnimatedStyle(screen.getByTestId('seat-figure', { includeHiddenElements: true })).transform as unknown as [{ translateY: number }];
+      return { ring: ring.opacity, risen: translateY < -1 };
+    };
+    await pass(Motion.lastCard / 2);
+    expect(seen()).toEqual({ ring: 0, risen: false });
+    await pass(Motion.lastCard + 400);
+    expect(seen()).toEqual({ ring: 1, risen: true });
+    await r.unmount();
+  });
+
   it('is one lamp at a time, and lights the table and its figures more where all swell', async () => {
     const r = await renderHook(({ on }: { on: FlyDirection | null }) => useLamps(on), { initialProps: { on: 'top' as FlyDirection | null } });
     const lamps = r.result.current;
