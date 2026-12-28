@@ -14,6 +14,7 @@ import type { CardFrom } from '@/components/flightPose';
 import { setMotion } from './harness/env';
 import { touch } from './harness/touch';
 import { HandRow } from '@/components/table/handRow';
+import type { Pass } from '@/components/table/lamps';
 import type { TableFacts } from '@/lib/table/stagedPlay';
 import type { ExchangeStages } from '@/components/table/exchangeModel';
 import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
@@ -56,14 +57,23 @@ const stages = (receive: ExchangeStages['receive'], give: ExchangeStages['give']
   ready: false,
 });
 
-function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }, { hand = HAND, onTurn = false, lamp = makeMutable(1), scale = 1, store = storeOf(), onOrigins = (_: ReadonlyMap<string, CardFrom>) => {} } = {}) {
+/** The table's lamps with the viewer's own at `bottom`, lit before at `from`. */
+const lampsWith = (bottom = makeMutable(0), from: Pass['from'] | null = null) => ({
+  bottom,
+  right: makeMutable(from === 'right' ? 1 : 0),
+  top: makeMutable(from === 'top' ? 1 : 0),
+  left: makeMutable(from === 'left' ? 1 : 0),
+  pass: makeMutable<Pass | null>(null),
+});
+
+function view(exchange: { shown: ExchangeAnnounceData | null; stages: ExchangeStages }, moveTo = jest.fn(), moves = { seq: 0, ownPlay: false }, { hand = HAND, onTurn = false, lamp = makeMutable(1), scale = 1, store = storeOf(), lamps = lampsWith(lamp), onOrigins = (_: ReadonlyMap<string, CardFrom>) => {} } = {}) {
   return (
     <HandRow
       facts={{ ...facts, hand }}
       turnShown={false} handOnTurn={onTurn} lit
       moves={moves}
       rejectX={makeMutable(0)}
-      lamp={{ at: lamp, burns: true, mine: true }}
+      lamp={{ lamps, burns: true, mine: true }}
       viewerSeat={0}
       arrangement={{ arranged: hand, moveTo, order: hand.map((c) => c.id) }}
       exchange={{ ...exchange, giveableIds: undefined, lifted: makeMutable<string[]>([]) }}
@@ -183,14 +193,15 @@ describe('a hand growing into its turn', () => {
     const { transform } = getAnimatedStyle(screen.getByTestId('hand-card-4_spades')) as { transform: Record<string, number>[] };
     return transform.flatMap((t) => [t.scale, t.scaleX]).filter((v) => v !== undefined).every((v) => v === 1);
   };
-  const turnComes = async (motion: 'on' | 'off' = 'off', flashesLess = false, store = storeOf()) => {
+  const turnComes = async (motion: 'on' | 'off' = 'off', flashesLess = false, store = storeOf(), from: Pass['from'] | null = null) => {
     jest.useFakeTimers();
     setReduceFlashes(flashesLess);
     await setMotion(motion);
-    const lamp = makeMutable(0);
+    const lamps = lampsWith(undefined, from);
+    const lamp = lamps.bottom;
     const none = { shown: null, stages: stages('waiting') };
     const [moveTo, moves] = [jest.fn(), { seq: 0, ownPlay: false }];
-    const shown = (onTurn: boolean) => view(none, moveTo, moves, { hand: [card('3'), card('4'), card('5')], onTurn, lamp, store });
+    const shown = (onTurn: boolean) => view(none, moveTo, moves, { hand: [card('3'), card('4'), card('5')], onTurn, lamps, store });
     const { rerender, unmount } = await render(shown(false));
     const small = width();
     expect(light()).toBeNull();
@@ -199,20 +210,43 @@ describe('a hand growing into its turn', () => {
       await unmount();
       jest.useRealTimers();
     };
-    return { lamp, small, end, goes: () => rerender(shown(false)) };
+    /** Its lamp has begun to burn, and the seat's before it to go out. */
+    const passes = () => act(async () => {
+      if (from) lamps.pass.set({ from, to: 'bottom' });
+      lamp.set(0.1);
+    });
+    return { lamp, passes, small, end, goes: () => rerender(shown(false)) };
   };
 
-  it('comes nearer with its lamp, whose light is there until the hand has come, and no longer', async () => {
-    const { lamp, small, end } = await turnComes();
+  /** How far off the hand's middle the light is, to the right. */
+  const aside = () => {
+    let picture = light()!;
+    while (picture.children.length) picture = picture.children[0] as typeof picture;
+    const { transform } = getAnimatedStyle(picture) as { transform: { translateX?: number }[] };
+    return transform.find((t) => t.translateX !== undefined)!.translateX!;
+  };
+
+  it.each([
+    ['right', 1],
+    ['left', -1],
+    ['top', 0],
+    [null, 0],
+  ] as const)('comes nearer with its lamp, whose light comes from the seat it leaves (%s) and rests over it until it is touched', async (from, side) => {
+    const { lamp, passes, small, end } = await turnComes('off', false, storeOf(), from);
     await pass(300);
+    const first = aside();
+    expect(Math.sign(Math.round(first))).toBe(side);
     expect(width()).toBeCloseTo(small, 3);
-    expect(light()).not.toBeNull();
-    await act(async () => lamp.set(0.1));
+    await passes();
     await pass(32);
     expect(width()).toBeGreaterThan(small + 0.5);
-    await pass(Motion.handRise - 100);
-    expect(light()).not.toBeNull();
-    await pass(200);
+    await act(async () => lamp.set(1));
+    await pass(Motion.handRise / 4);
+    if (side !== 0) expect(aside() / first).toBeLessThan(0.9);
+    if (side !== 0) expect(aside() / first).toBeGreaterThan(0.05);
+    await pass(Motion.handRise);
+    expect(aside()).toBeCloseTo(0, 5);
+    await touch(screen.getByTestId('hand-row'));
     expect(light()).toBeNull();
     await end();
   });

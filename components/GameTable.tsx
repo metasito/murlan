@@ -1647,7 +1647,7 @@ export function GameTable({
                 </View>
               ) : (
                 <HandRow
-                  lamp={{ at: lamps.bottom, burns: lightOn !== null, mine: lightOn === "bottom" }}
+                  lamp={{ lamps, burns: lightOn !== null, mine: lightOn === "bottom" }}
                   facts={facts}
                   turnShown={turnShown}
                   handOnTurn={handOnTurn}
