@@ -114,10 +114,11 @@ export function ClothLight({ rim, pile, show, armed, deal }: { rim: Rect; /** Wh
   const round = useAnimatedStyle(() => ({ transform: [{ translateX: lies.value.x }, { translateY: lies.value.y }], ...faded(inSteps(Math.max(reduceMotion ? 0 : show.cloth.value, DEAL.cloth * dealLight(dealt.value - startMs, dealt.value)), 60)) }));
   const { lit } = TablePlain[id];
   const middle = { x: pile.x - cloth.x, y: pile.y - cloth.y };
+  // Its lower corners are rounded too, under the window's foot: two round corners of four are cut by a mask on iOS (`isMasked`, tests/native/clippedShadow.test.tsx).
   return (
     <View
       testID="light-cloth"
-      style={[styles.at, styles.clip, { ...boxStyle(cloth), borderTopLeftRadius: cloth.corner, borderTopRightRadius: cloth.corner }]}
+      style={[styles.at, styles.clip, { ...boxStyle({ ...cloth, h: cloth.h + cloth.corner }), borderRadius: cloth.corner }]}
     >
       <Animated.View testID="cloth-light" style={[styles.at, poolOf(lit, middle, cloth.w, POOL), round]} />
       <Animated.View testID="pile-light" style={[styles.at, poolOf(lit, middle, cloth.w, NEAR), under]} />
