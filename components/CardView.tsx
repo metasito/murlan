@@ -169,7 +169,8 @@ const WARM_AT_ONCE = 6;
 export function warmCardArt(fourColour: boolean): void {
   if (warmed.has(fourColour)) return;
   warmed.add(fourColour);
-  const art = [...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART), STOCK_ART, ...HELD_STOCK_ART].map((load) => load());
+  // The stock first: every card thrown is drawn on it, whatever its face.
+  const art = [STOCK_ART, ...HELD_STOCK_ART, ...Object.values(deckPictures(fourColour)), ...Object.values(BACK_ART)].map((load) => load());
   if (Platform.OS !== "web") {
     Asset.loadAsync(art).catch(() => undefined);
     return;

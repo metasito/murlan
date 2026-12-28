@@ -4,6 +4,20 @@ import type { Page } from "@playwright/test";
 const DRAWN = '[data-testid="card-box"], [data-testid="seat-back"]';
 
 /**
+ * Resolves once the paper a thrown card is drawn on has come and can be drawn. Call before the page is opened. The
+ * pictures come over the real network while the page's clock stands still, so a throw would race the first of them.
+ */
+export function cardPaper(page: Page): () => Promise<void> {
+  const came = page.waitForEvent("requestfinished", (request) => /\/cards\/stock\./.test(request.url()));
+  return async () => {
+    await page.evaluate(async (src) => {
+      await Object.assign(new Image(), { src }).decode();
+      await window.murlanRealFrame();
+    }, (await came).url());
+  };
+}
+
+/**
  * Counts the cards drawn on the table, or `on` another ground, after every task that changes the page, so also between two frames, where a
  * commit that takes a card out of a hand before another draws it on its way would show. A card whose picture is not
  * in its place counts as missing.

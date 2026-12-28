@@ -40,6 +40,8 @@ describe("warmCardArt", () => {
     expect(two.size).toBe(FACES + plain);
     expect(four.size).toBe(FACES + plain);
     expect(new Set([...two, ...four]).size).toBe(FACES + FOUR_COLOUR_FACES + plain);
+    // Every card thrown is drawn on it: last in line, the first of them flew without its paper.
+    expect([...two][0]).toBe(require("@/assets/images/cards/stock.webp"));
   });
 
   it("has no picture on disk that no card draws", () => {
