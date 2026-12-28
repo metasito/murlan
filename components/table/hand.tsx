@@ -24,7 +24,7 @@ import { uiFeedback } from "@/lib/device/feedback";
 import { inPixels, useOwnedValue } from "@/lib/motion";
 import { useTranslation } from "@/lib/i18n";
 import type { Card } from "@/lib/game/gameEngine";
-import { gapsBetween, risen, rippleMs, selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
+import { CHOSEN_EDGE, gapsBetween, risen, rippleMs, selectTilt, entryOffset, layoutHandRow, restingOrigin, slotPlace, type CardPlace } from "@/components/handLayout";
 import { lendBack } from "@/components/handOrder";
 import { byId, propsEqualExcept, shallowEqual } from "@/lib/memo";
 import type { HandSelection } from "./useSelection";
@@ -141,8 +141,6 @@ const VEIL_Z = Layer.table + 1;
 const GIVEABLE_HALO_Z = Layer.felt;
 /** How far past the card's own edge the halo's rim shows. */
 const GIVEABLE_HALO_PAD = 2;
-/** The gold edge round a chosen card, in points at the card's scale. */
-const CHOSEN_EDGE = 2.5;
 
 /**
  * Past every card's own `zIndex`, which is its index in a hand of at most 18.
@@ -453,12 +451,13 @@ function CardItemBase({
     const was = { x: placed.x + put.dx, y: placed.y + put.dy, w: placed.w };
     if (was.w === cardW && Math.abs(was.x - restX) < SAME_PLACE && Math.abs(was.y - restY) < SAME_PLACE) return;
     const [from, k] = [resizeFrom.get(), resizing.get()];
-    resizeFrom.set({ dx: was.x + from.dx * k - restX, dy: was.y + from.dy * k - restY, s: ((1 + (from.s - 1) * k) * was.w) / cardW });
+    const drawnSize = ((1 + (from.s - 1) * k) * was.w) / cardW;
+    resizeFrom.set({ dx: was.x + from.dx * k - restX, dy: was.y + from.dy * k - restY, s: drawnSize });
     resizing.set(1);
     // The hand shrinks as its turn goes with the card: that closes the gap, and is no resizing by itself.
     const resized = was.w !== cardW && wait === null;
     const [step, easing] = !resized ? (["refan", REFAN_EASING] as const) : cardW > was.w ? (["handRise", RISE_EASING] as const) : (["handResize", RESIZE_EASING] as const);
-    if (step === "handRise" && holds && !reduceMotion) return;
+    if (step === "handRise" && holds && !reduceMotion && drawnSize < 1) return;
     const moves = withTiming(0, { duration: motionMs(step, reduceMotion), easing, reduceMotion: ReduceMotion.Never });
     resizing.set(reduceMotion || !wait ? moves : withDelay(wait, moves, ReduceMotion.Never));
   }, [restX, restY, cardW, isHeld, land, reduceMotion, waitMs, gapNth, holds, resizeFrom, resizing]);

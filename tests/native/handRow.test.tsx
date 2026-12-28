@@ -366,6 +366,32 @@ describe('a hand growing into its turn', () => {
     jest.useRealTimers();
   });
 
+  it('closes the gap of a played card though the turn is back before every card has set off', async () => {
+    jest.useFakeTimers();
+    await setMotion('off');
+    const none = { shown: null, stages: stages('waiting') };
+    const lamp = makeMutable(1);
+    const [moveTo, moves, store] = [jest.fn(), { seq: 0, ownPlay: false }, storeOf()];
+    const all = ['3', '4', '5', '6', '7', '8', '9'].map((r) => card(r as Card['rank']));
+    const shown = (hand: Card[], onTurn: boolean) => view(none, moveTo, moves, { hand, onTurn, lamp, store });
+    const { rerender, unmount } = await render(shown(all, true));
+    await pass(Motion.handRise + 200);
+    await rerender(shown(all.slice(0, -1), false));
+    await pass(16);
+    await act(async () => lamp.set(0));
+    await rerender(shown(all.slice(0, -1), true));
+    await pass(16);
+    await act(async () => lamp.set(1));
+    await pass(Motion.handRise + 500);
+    const off = all.slice(0, -1).map((c) => {
+      const { transform } = getAnimatedStyle(screen.getByTestId(`hand-card-${c.id}`)) as { transform: Record<string, number>[] };
+      return Math.abs(transform.find((t) => 'translateX' in t)!.translateX);
+    });
+    expect(Math.max(...off)).toBeLessThan(0.5);
+    await unmount();
+    jest.useRealTimers();
+  });
+
   it('comes within 400 ms of the turn, whatever keeps the lamp', async () => {
     const { small, end } = await turnComes();
     await pass(400 + 32);
