@@ -38,6 +38,11 @@ function smallOnesIn(small: PictureSource): Promise<unknown> {
   const came = Promise.race([fetchPicture(small), new Promise<void>((late) => setTimeout(late, SMALL_FIRST_MS))]);
   standing.add(came);
   void came.then(() => standing.delete(came));
+  return smallPicturesIn();
+}
+
+/** Once every small picture asked for so far is in. */
+export function smallPicturesIn(): Promise<unknown> {
   // A turn later, when all that mounts in this pass has asked.
   return Promise.resolve().then(() => Promise.all(standing));
 }

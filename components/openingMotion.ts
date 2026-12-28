@@ -26,7 +26,7 @@ const FLIGHT_S = 1.35;
 const LANDED_S = 1e-6;
 /** The first launch builds the logo; every later one finds it built and drops the hat on it. */
 export const WHOLE: Cut = { from: 0, reveal: 2.75, end: 2.75 + FLIGHT_S };
-export const SHORT: Cut = { from: 0.62, reveal: 1.95, end: 1.95 + FLIGHT_S };
+export const SHORT: Cut = { from: 0.62, reveal: 2.35, end: 2.35 + FLIGHT_S };
 
 /** 0 to 1, past it, and back. */
 const spring = (t: number, hz: number, damping: number) => {

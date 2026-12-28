@@ -5,25 +5,32 @@ import Animated, { ReduceMotion, useAnimatedStyle, withTiming } from "react-nati
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { homeLayout } from "@/components/homeCardField";
-import { openingChunk } from "@/components/openingChunk";
+import { OPENING_ART, openingChunk } from "@/components/openingChunk";
 import { wordBox } from "@/components/openingPlace";
-import { setOpeningStage, useOpening } from "@/components/openingStage";
+import { opensAt, setOpeningStage, useOpening } from "@/components/openingStage";
 import { a11yHidden } from "@/lib/a11y";
 import { usePrefersReducedMotion } from "@/lib/accessibility";
 import { event } from "@/lib/device/feedback";
 import { useOrientedWindow, WindowZoom } from "@/lib/device/orientation";
 import { useOwnedValue } from "@/lib/motion";
+import { fetchPicture } from "@/lib/pictures";
 import { readStoredSettings } from "@/lib/storedSettings";
 import { Layer, Menu, Motion } from "@/lib/theme";
 import { tutorialSeen } from "@/lib/tutorialSeen";
 
 type Film = Awaited<ReturnType<typeof openingChunk>>["OpeningFilm"];
 
-/** Home is not kept from a player longer than this by a film that has not arrived. */
-const LOAD_MS = 800;
+/** The logo stands this long for its film, which a slow line brings well within it: past it the film is not coming. */
+const LOAD_MS = 5000;
 /** public/index.html shows the still word until the app draws, so on the web the film takes over from there. */
 const STANDING = Platform.OS === "web";
 const WORD = { uri: "/word.webp" };
+
+// As the app is read, ahead of home's own pictures: the player waits for this one.
+if (STANDING && opensAt(window.location.pathname)) {
+  void openingChunk().catch(() => {});
+  void fetchPicture(OPENING_ART);
+}
 
 function OpeningStageView() {
   const size = useOrientedWindow();
