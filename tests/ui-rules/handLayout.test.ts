@@ -7,7 +7,6 @@ import { CARD_H, CARD_W, handCardSize, INDEX_W, tableScale } from "../../compone
 import { computeTableFrame } from "../../components/tableFrame.ts";
 import { PHONES } from "../e2e/helpers/phones.ts";
 import { dealCards } from "../../lib/game/gameEngine.ts";
-import { pressedAgain } from "../../components/table/handCarry.ts";
 import { Motion, TOUCH_TARGET_MIN } from "../../lib/tokens.ts";
 import {
   MAX_STEP_RATIO,
@@ -343,12 +342,12 @@ describe("which card a tap belongs to", () => {
     assert.equal(cardUnder(row, x, -AT_REST.lift / 2, CARD, raised), 3);
   });
 
-  /** A hand of twelve laid out for the turn, and how each card stands before it has come nearer. */
-  const coming = () => {
+  /** A hand laid out for the turn, and how each card stands before it has come nearer. */
+  const coming = (n: number) => {
     const phone = { width: 844, height: 390 };
     const scale = tableScale(phone);
     const frame = computeTableFrame({ ...phone, insets: { top: 0, bottom: 0, left: 0, right: 0 }, scale });
-    const ids = Array.from({ length: 12 }, (_, i) => `c${i}`);
+    const ids = Array.from({ length: n }, (_, i) => `c${i}`);
     const [far, near] = [false, true].map((onTurn) =>
       layoutHandRow({ ids, size: handCardSize(scale, onTurn, false), roomW: frame.handRoomW, availW: frame.handAvailW, ceiling: Infinity })
     );
@@ -367,20 +366,20 @@ describe("which card a tap belongs to", () => {
   };
 
   test("while the hand comes nearer a press lands on the card seen under it", () => {
-    const { near, at } = coming();
-    for (const ms of [0, 60, 120, 200]) {
+    for (const n of [10, 14, 18]) for (const ms of [0, 60, 120, 200]) {
+      const { near, at } = coming(n);
       const strips = at(1 - Math.min(1, ms / Motion.handResize));
       for (let i = 0; i < strips.ids.length; i++) {
         for (const up of [30, 0, -30]) {
           const { x, y } = seen(strips, i, near.size, up);
-          assert.equal(cardUnder(strips, x, y, near.size, { ...AT_REST, lift: near.lift }), i, `card ${i}, ${up} up, at ${ms} ms`);
+          assert.equal(cardUnder(strips, x, y, near.size, { ...AT_REST, lift: near.lift }), i, `card ${i} of ${n}, ${up} up, at ${ms} ms`);
         }
       }
     }
   });
 
   test("beside a leaning card's edge a press is on the card seen there, chosen or not", () => {
-    const { near } = coming();
+    const { near } = coming(12);
     const { lefts, tops, rots } = near.strips;
     const i = 8;
     const rad = (rots[i + 1] * Math.PI) / 180;
@@ -396,7 +395,7 @@ describe("which card a tap belongs to", () => {
   });
 
   test("a chosen card keeps the place it rose from, which its tipping bares", () => {
-    const { near } = coming();
+    const { near } = coming(12);
     for (let i = 0; i < 12; i++) {
       for (const up of [-30, 0, 30]) {
         const { x, y } = seen(near.strips, i, near.size, up);
@@ -406,27 +405,6 @@ describe("which card a tap belongs to", () => {
         }
       }
     }
-  });
-
-  test("a second press that has not moved is the first card's again, though the hand slid under it", () => {
-    const { near, at } = coming();
-    let slid = 0;
-    for (let i = 0; i < 12; i++) {
-      for (const from of [0, 60, 120]) {
-        const [first, then] = [from, from + 200].map((ms) => at(1 - Math.min(1, ms / Motion.handResize)));
-        const { x, y } = seen(first, i, near.size, 0);
-        const edge = Math.min(x + 9, first.lefts[i] + first.widths[i] - 1);
-        const was = { id: `c${i}`, x: edge, y, at: 1000, left: first.lefts[i] };
-        if (cardUnder(then, edge, y, near.size, AT_REST) !== i) slid++;
-        if (then.lefts[i] !== first.lefts[i]) assert.ok(pressedAgain(was, edge, y, 1200, then.lefts[i]), `card ${i} from ${from} ms`);
-      }
-    }
-    assert.ok(slid > 0, "no card ever slid from under the finger");
-    const was = { id: "c1", x: 100, y: 40, at: 1000, left: 80 };
-    assert.ok(!pressedAgain(was, 100, 40, 1200, 80), "a hand that stood still is read as it stands");
-    assert.ok(!pressedAgain(was, 118, 40, 1200, 60), "a finger that moved on chooses anew");
-    assert.ok(!pressedAgain(was, 100, 40, 1600, 60), "and so does one that waited");
-    assert.ok(!pressedAgain(was, 100, 40, 1200, undefined), "a card that has gone is not pressed");
   });
 
   test("the edge a chosen card wears is the card's", () => {

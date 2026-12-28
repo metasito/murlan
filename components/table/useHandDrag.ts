@@ -31,12 +31,10 @@ import {
   homeTurn,
   leanOf,
   NO_OFFSET,
-  pressedAgain,
   pressSide,
   releaseOf,
   travelOf,
   type Offset,
-  type Press,
   type Travel,
 } from "./handCarry";
 import type { HandSelection } from "./useSelection";
@@ -501,7 +499,6 @@ export function useHandDrag(i: {
   const pressed = useSharedValue<string | null>(null);
   const pressAt = useSharedValue(0);
   const refusedPress = useSharedValue<string | null>(null);
-  const lastPress = useSharedValue<Press | null>(null);
   const tap = useTapGesture({
     hitSlop,
     enabled: canTap,
@@ -513,11 +510,7 @@ export function useHandDrag(i: {
       if (e.pointerType === PointerType.KEY) return;
       const { x, y } = onRow(e);
       const drawn = drawnStrips();
-      const was = lastPress.value;
-      const before = was === null ? -1 : strips.ids.indexOf(was.id);
-      const now = Date.now();
-      const at = pressedAgain(was, x, y, now, drawn.lefts[before]) ? before : fingerOn(x, y, drawn);
-      lastPress.value = at === null ? null : { id: strips.ids[at], x, y, at: now, left: drawn.lefts[at] };
+      const at = fingerOn(x, y, drawn);
       if (at !== null) pressAt.value = pressSide(drawn, at, x);
       pressed.value = at === null || refused[at] ? null : strips.ids[at];
       refusedPress.value = at !== null && refused[at] ? strips.ids[at] : null;

@@ -6,7 +6,6 @@
 // JSX-free, runtime imports relative — docs/agents/checks.md, "Node's TypeScript loader".
 import { HELD_SCALE, type CardPlace, type HandStrips } from "../handLayout.ts";
 import { clamp01 } from "../../lib/timeline/easing.ts";
-import { LONG_PRESS_MS } from "../../lib/tokens.ts";
 
 /**
  * How far the finger travels before the hold becomes a drag. The gate the tap
@@ -108,25 +107,6 @@ export function pressSide(strips: Pick<HandStrips, "lefts" | "widths">, i: numbe
   "worklet";
   const half = strips.widths[i] / 2;
   return Math.max(-1, Math.min(1, (x - strips.lefts[i] - half) / half));
-}
-
-/** Where and when a press came down, and how far along the row its card then stood. */
-export interface Press {
-  id: string;
-  x: number;
-  y: number;
-  at: number;
-  left: number;
-}
-
-/**
- * Whether a finger at (`x`, `y`) is the last press come again: a first touch ends the hand's
- * growing at once, which can carry the next card under a second one that never moved.
- */
-export function pressedAgain(was: Press | null, x: number, y: number, at: number, leftNow: number | undefined): was is Press {
-  "worklet";
-  if (was === null || leftNow === undefined || leftNow === was.left) return false;
-  return at - was.at <= LONG_PRESS_MS && Math.hypot(x - was.x, y - was.y) <= DRAG_SLOP;
 }
 
 /** The slot of the hand without `ids` that a drag starting at `grabbed` opens at. */

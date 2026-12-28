@@ -20,7 +20,7 @@ import type { ExchangeStages } from '@/components/table/exchangeModel';
 import type { ExchangeAnnounceData } from '@/lib/game/sharedGameFlow';
 import type { Card, Rank } from '@/lib/game/gameEngine';
 import { StyleSheet } from 'react-native';
-import { Colors, Motion } from '@/lib/theme';
+import { Colors, Hold, Motion } from '@/lib/theme';
 import { stillSelection, storeOf } from './tapHelpers';
 
 /** A phone so slow that no transition commits. */
@@ -272,7 +272,7 @@ describe('a hand growing into its turn', () => {
     await fadesOut();
     await act(async () => lamp.set(1));
     await pass(32);
-    await pass(Motion.handResize + 32);
+    await pass(Hold.secondTap + Motion.handResize + 32);
     expect(light()).toBeNull();
     expect(width()).toBeGreaterThan(small + 0.5);
     expect(grown()).toBe(true);
@@ -299,7 +299,7 @@ describe('a hand growing into its turn', () => {
     await pass(100);
     expect(grown()).toBe(false);
     await touch(screen.getByTestId('hand-row'));
-    await pass(Motion.handResize + 32);
+    await pass(Hold.secondTap + Motion.handResize + 32);
     expect(grown()).toBe(true);
     await end();
   });
@@ -337,7 +337,7 @@ describe('a hand growing into its turn', () => {
     await act(async () => lamp.set(1));
     await pass(116);
     expect(width()).toBeLessThan(small + 0.5);
-    await pass(Motion.handResize + 32);
+    await pass(Hold.secondTap + Motion.handResize + 32);
     expect(grown()).toBe(true);
     await end();
   });
@@ -389,6 +389,43 @@ describe('a hand growing into its turn', () => {
     });
     expect(Math.max(...off)).toBeLessThan(0.5);
     await unmount();
+    jest.useRealTimers();
+  });
+
+  it.each([10, 14, 18])('stands still under a second tap, a hand of %s, whenever the first comes, and grows on after it', async (n) => {
+    jest.useFakeTimers();
+    await setMotion('off');
+    const none = { shown: null, stages: stages('waiting') };
+    const [moveTo, moves, store] = [jest.fn(), { seq: 0, ownPlay: false }, storeOf()];
+    const suits = ['spades', 'hearts', 'clubs', 'diamonds'] as const;
+    const hand = Array.from({ length: n }, (_, i): Card => ({ ...card(`${3 + (i >> 2)}` as Rank), id: `c${i}`, suit: suits[i % 4] }));
+    const drawn = () =>
+      hand.map((c) => {
+        const view = screen.getByTestId(`hand-card-${c.id}`);
+        return [StyleSheet.flatten(view.props.style).left, getAnimatedStyle(view)];
+      });
+    for (const first of [0, 60, 120, 400]) {
+      const lamp = makeMutable(0);
+      const shown = (onTurn: boolean) => view(none, moveTo, moves, { hand, onTurn, lamp, store });
+      const { rerender, unmount } = await render(shown(false));
+      await rerender(shown(true));
+      await pass(16);
+      await act(async () => lamp.set(1));
+      await pass(first);
+      await touch(screen.getByTestId('hand-row'));
+      const seen = drawn();
+      for (const ms of [60, 60, 80, 50]) {
+        await pass(ms);
+        expect(drawn()).toEqual(seen);
+      }
+      await touch(screen.getByTestId('hand-row'));
+      await pass(250);
+      expect(drawn()).toEqual(seen);
+      await pass(Hold.secondTap + Motion.handResize);
+      expect(drawn()).not.toEqual(seen);
+      for (const [, style] of drawn()) expect((style as { transform: Record<string, number>[] }).transform.flatMap((t) => t.scaleX ?? [])).toEqual([1]);
+      await unmount();
+    }
     jest.useRealTimers();
   });
 

@@ -863,6 +863,8 @@ export const Hold = {
   lamp: 400,
   /** The most the finished logo stands for home's pictures, before it hands home over without them. */
   logo: 1200,
+  /** From a touch on the viewer's hand to its going on growing: longer than a second tap takes to follow the first. */
+  secondTap: 300,
   /** Before a portrait turns over: whoever was there is seen, or the last letter of a name is typed. */
   glance: 420,
 } as const;
